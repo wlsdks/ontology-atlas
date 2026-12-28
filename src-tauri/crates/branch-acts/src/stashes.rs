@@ -115,14 +115,27 @@ impl Stash {
 
 /// The hashes on the list, the newest first.
 pub(crate) fn listed(top: &Path) -> Result<Vec<String>, String> {
-    if commit_of(top, "refs/stash")?.is_none() {
+    // That there is none is an answer of its own here, and no failure.
+    let tip = run_git(
+        top,
+        &["for-each-ref", "--format=%(objectname)", "refs/stash"],
+    )?;
+    if !tip.success {
+        return Err("git-command-failed: ".to_string() + tip.stderr.trim());
+    }
+    if tip.stdout.trim().is_empty() {
         return Ok(Vec::new());
     }
     let list = run_git(top, &["log", "-g", "--format=%H", "refs/stash", "--"])?;
     if !list.success {
         return Err("git-command-failed: ".to_string() + list.stderr.trim());
     }
-    Ok(list.stdout.lines().map(String::from).collect())
+    let list: Vec<String> = list.stdout.lines().map(String::from).collect();
+    if list.is_empty() {
+        // Its log is gone or closed, and the last stash is still there.
+        return Ok(vec![tip.stdout.trim().to_string()]);
+    }
+    Ok(list)
 }
 
 /// Refuses for what stands against putting the changes of `here` aside.
@@ -178,7 +191,7 @@ pub(crate) fn drop_exactly(turn: &Turn, top: &Path, hash: &str) -> TakenOff {
         match named_as_dropped(&run.stdout) {
             Some(dropped) if dropped == hash => return TakenOff::Dropped,
             Some(other) => {
-                if !is_stored(turn, top, &other) {
+                if is_stored(turn, top, &other) != Some(true) {
                     return TakenOff::Unknown;
                 }
             }
@@ -200,18 +213,20 @@ fn named_as_dropped(said: &str) -> Option<String> {
 }
 
 /// Puts `hash` on the list under the message of its own commit.
-fn is_stored(turn: &Turn, top: &Path, hash: &str) -> bool {
+fn is_stored(turn: &Turn, top: &Path, hash: &str) -> Option<bool> {
     let said = run_git(top, &["log", "-1", "--no-walk", "--format=%B", hash]);
     let said = said.map_or_else(|_| String::new(), |out| one_line(&out.stdout));
     is_stored_as(turn, top, hash, &said)
 }
 
-/// A Git that was ended on the way may have stored it all the same.
-pub(crate) fn is_stored_as(turn: &Turn, top: &Path, hash: &str, message: &str) -> bool {
+/// A Git that was ended on the way may have stored it all the same; `None` where the list does not say.
+pub(crate) fn is_stored_as(turn: &Turn, top: &Path, hash: &str, message: &str) -> Option<bool> {
     let message = format!("--message={message}");
     let stores = ["stash", "store", "--quiet", &message, hash];
-    is_made(turn, top, &stores) == Some(true)
-        || listed(top).is_ok_and(|list| list.iter().any(|listed| listed == hash))
+    if is_made(turn, top, &stores) == Some(true) {
+        return Some(true);
+    }
+    Some(listed(top).ok()?.iter().any(|listed| listed == hash))
 }
 
 /// A message is one line of the list, whatever was typed or a commit holds.
@@ -423,15 +438,11 @@ impl OneStash {
         kept: &Kept,
     ) -> Became<StashRestored, BranchActFailure> {
         let stash = self.hash.clone();
-        if kept.is_listed || is_stored(turn, &kept.top, &self.hash) {
-            return Became::Done(StashRestored::Restored { stash });
-        }
-        match listed(&kept.top) {
-            Ok(list) if list.contains(&self.hash) => {
-                Became::Done(StashRestored::Restored { stash })
-            }
-            Ok(_) => Became::NotDone(BranchActFailure::GitStopped),
-            Err(_) => Became::Unknown,
+        let is_listed = kept.is_listed.then_some(true);
+        match is_listed.or_else(|| is_stored(turn, &kept.top, &self.hash)) {
+            Some(true) => Became::Done(StashRestored::Restored { stash }),
+            Some(false) => Became::NotDone(BranchActFailure::GitStopped),
+            None => Became::Unknown,
         }
     }
 

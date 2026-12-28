@@ -53,6 +53,79 @@ pub(crate) struct Undoable {
     here: Here,
 }
 
+/// Read from Git's own log of the branch, so it is the same after a restart.
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct LastMerge {
+    /// `null` where the last move of the checked-out branch was no merge.
+    pub(crate) merge: Option<MergeToUndo>,
+}
+
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct MergeToUndo {
+    /// As the act that takes it back is asked.
+    pub(crate) branch: String,
+    pub(crate) before: String,
+    pub(crate) commit: String,
+    /// Why there is no way back now. `null`: there is one.
+    pub(crate) against: Option<BranchRefusal>,
+}
+
+pub(crate) fn last_merge(vault: AskedVault) -> Result<LastMerge, BranchActFailure> {
+    let read = || -> Result<_, Halted> {
+        let top = top_of(&vault)?;
+        let Here {
+            branch: Some(branch),
+            head: Some(commit),
+        } = Here::read(&top)?
+        else {
+            return Ok(None);
+        };
+        let moves = last_moves(&top, &format!("refs/heads/{branch}"))?;
+        Ok(match moves.as_slice() {
+            [(now, how), (before, _)] if *now == commit && how.starts_with("merge ") => {
+                Some((top, branch, before.clone(), commit))
+            }
+            _ => None,
+        })
+    };
+    let found = match read() {
+        Ok(found) => found,
+        // There is no repository to speak of, or its branch is being changed.
+        Err(Halted::Refused(_)) => None,
+        Err(Halted::Failed(failure)) => return Err(failure),
+    };
+    let Some((top, branch, before, commit)) = found else {
+        return Ok(LastMerge { merge: None });
+    };
+    let undo = ToUndo {
+        vault,
+        branch,
+        before,
+        commit,
+    };
+    let against = seen(undo.undoable_at(top))?.err();
+    Ok(LastMerge {
+        merge: Some(MergeToUndo {
+            branch: undo.branch,
+            before: undo.before,
+            commit: undo.commit,
+            against,
+        }),
+    })
+}
+
+/// Where the last two moves of the branch `full` went, and how; the last one first.
+fn last_moves(top: &Path, full: &str) -> Result<Vec<(String, String)>, String> {
+    let log = run_git(top, &["log", "-g", "-2", "--format=%H%x00%gs", full, "--"])?;
+    if !log.success {
+        return Err("git-command-failed: ".to_string() + log.stderr.trim());
+    }
+    let parted = log.stdout.lines().filter_map(|line| line.split_once('\0'));
+    Ok(parted.map(|(to, how)| (to.into(), how.into())).collect())
+}
+
 type Ended = Became<MergeUndone, BranchActFailure>;
 
 impl ToUndo {
@@ -99,26 +172,14 @@ impl ToUndo {
 
     /// Refuses unless the last move of the branch, by Git's own log of it, was a merge from `before`.
     fn require_last(&self, top: &Path) -> Result<(), Halted> {
-        let log = [
-            "log",
-            "-g",
-            "-2",
-            "--format=%H%x00%gs",
-            &self.full_name(),
-            "--",
-        ];
-        let log = run_git(top, &log)?;
-        let moves: Vec<_> = log.stdout.lines().collect();
-        let is_last = match moves.as_slice() {
-            [last, earlier] => {
-                last.strip_prefix(self.commit.as_str())
-                    .is_some_and(|how| how.starts_with("\0merge "))
-                    && earlier.split('\0').next() == Some(&self.before)
+        let is_last = match last_moves(top, &self.full_name())?.as_slice() {
+            [(to, how), (earlier, _)] => {
+                *to == self.commit && how.starts_with("merge ") && *earlier == self.before
             }
             _ => false,
         };
         let is_known = valid_hash(&self.before) && commit_of(top, &self.before)?.is_some();
-        if log.success && is_last && is_known {
+        if is_last && is_known {
             return Ok(());
         }
         Err(BranchRefusal::NotTheLast.into())

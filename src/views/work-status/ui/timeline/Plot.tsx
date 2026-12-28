@@ -18,8 +18,12 @@ import { BAND_ROOM, BODY_PX, clock, clockMinute, figure, LABEL_PX, useStepWidth 
 
 const WORDS_CLASS = 'pointer-events-none absolute whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]';
 const TICK_OFF_NOW = 17;
+/** Of fewer moments none is a peak yet. */
+const MOMENTS_FOR_PEAKS = 6;
 const TIME_OFF_CROSSHAIR = 66;
 const UNREAD_WORDS_FROM = 92;
+/** A record this short says that it goes on by itself. */
+const GROWS_SOON_MS = 60_000;
 /** A flag's words need this much before the next flag, and stand right of the pane's own heading. */
 const FLAG_WORDS = 64;
 const HEADING_WIDTH = { plain: 150, knownFrom: 300 };
@@ -90,7 +94,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
   const paint = useMemo(() => paintPlot(drawing), [drawnKey]);
 
   const plates = useMemo(() => {
-    if (!load || load.unit === 'memory') return [];
+    if (!load || load.unit === 'memory' || load.moments.length < MOMENTS_FOR_PEAKS) return [];
     const found = peaksOf(load.moments, window, single).map(peak => {
       const holders = single ? [] : holdersOf(peak.moment, sessions);
       const during = { fromMs: peak.moment.atMs - SAMPLE_REACH_MS, toMs: peak.moment.atMs };
@@ -141,7 +145,16 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
         const room = x(toMs) - from;
         if (why === 'unread' || room < UNREAD_WORDS_FROM) return null;
         if (why === 'closed') return <p key={fromMs} className={cn(WORDS_CLASS, 'flex h-10 items-end whitespace-normal pb-1')} style={{ left: from + 8, width: room - 16, top: frame.foot - 44 }}>{t('computer.gap')}</p>;
-        return load.recordedFromMs === null ? null : <p key={fromMs} className={cn(WORDS_CLASS, 'text-right')} style={{ right: box.width - from - room + 8, top: frame.foot - 24 }}>{t('timeline.recordedFrom', { time: clockMinute(load.recordedFromMs) })}</p>;
+        if (load.recordedFromMs === null) return null;
+        return (
+          <p key={fromMs} className={cn(WORDS_CLASS, 'whitespace-normal text-center')} style={{ left: from + 8, width: room - 16, top: (frame.top + frame.foot) / 2 - 16 }}>
+            {/* On the ground of the plot, so no line of the scale runs through the words. */}
+            <span className="inline-block bg-[color:var(--color-elevated)] px-3 py-1">
+              {t('timeline.recordedFrom', { time: clockMinute(load.recordedFromMs) })}
+              {window.toMs - load.recordedFromMs < GROWS_SOON_MS ? <span className="block">{t('timeline.grows')}</span> : null}
+            </span>
+          </p>
+        );
       })}
       {tiles.map(({ index, x: left, y: top }) => (
         <span key={sessions[index]!.key} aria-hidden data-testid="timeline-area-tile" className="pointer-events-none absolute flex" style={{ left: left - 9, top: top - 9 }}>
@@ -149,7 +162,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
         </span>
       ))}
       {nowValue === null ? null : (
-        <span aria-hidden data-testid="timeline-now" className="pointer-events-none absolute flex h-5.5 items-center rounded-chip px-2 text-label font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-panel)]" style={{ left: frame.right + 4, top: y(nowValue) - 11, background: colour }}>{figure(nowValue)}</span>
+        <span aria-hidden data-testid="timeline-now" className="pointer-events-none absolute flex h-5.5 items-center rounded-chip px-1.5 text-label font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-panel)]" style={{ left: frame.right + 2, top: y(nowValue) - 11, background: colour }}>{figure(nowValue)}</span>
       )}
       {waitSinceMs === null ? null : <span className="pointer-events-none absolute whitespace-nowrap text-label text-[color:var(--color-status-warning)]" style={{ right: box.width - frame.right + 8, top: frame.top + 6 }}>{t('timeline.wait')}</span>}
 
@@ -175,7 +188,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
       />
 
       {placed.map(({ band, lane, words }) => (
-        <span key={`${band.session.key}:${band.subagent ?? 0}:${band.step.seq}`} data-testid="timeline-band" data-session={band.session.number} className={cn('absolute flex h-5 items-center text-label', words.side === 'left' && 'justify-end')} style={{ left: words.left, width: words.width, top: frame.lanesTop + 8 + lane * LANE }}>
+        <span key={`${band.session.key}:${band.subagent ?? 0}:${band.step.seq}`} data-testid="timeline-band" data-session={band.session.number} className={cn('absolute flex h-5 items-center text-label', words.side === 'left' && 'justify-end', words.side === 'over' && 'box-content bg-[color:var(--color-elevated)] px-1.5')} style={{ left: words.left - (words.side === 'over' ? 6 : 0), width: words.width, top: frame.lanesTop + 8 + lane * LANE }}>
           <StepLine step={{ ...band.step, failed: false }} room={BAND_ROOM[size]} ink="secondary" />
         </span>
       ))}

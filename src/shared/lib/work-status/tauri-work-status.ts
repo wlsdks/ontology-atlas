@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import type {
-  AgentSessionsRead, CommandLineRead, FilePulseRead, LoadAnswer, OpenWorktree, ServerStopInput, ServerStopped, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
+  AgentSessionsRead, CommandLineRead, ComputerInALine, FilePulseRead, LoadAnswer, OpenWorktree, ServerStopInput, ServerStopped, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
 } from '@/shared/contract/work-status';
 
 import { offer, press } from '../atlas-client/act';
@@ -157,6 +157,11 @@ export async function readLoad(
     if (at !== undefined && Number.isSafeInteger(at)) starts[pid] = at;
   }
   return call('work_status_load', { repositoryPath, sessionPids: pids, stepStartsMs: starts });
+}
+
+/** This Mac in a few figures, of the reading `readLoad` shares: no repository, no program and no folder. */
+export async function readThisComputer(): Promise<Reply<ComputerInALine | null>> {
+  return isWorkStatusAvailable() ? call('work_status_this_computer', {}) : NO_APP;
 }
 
 /**

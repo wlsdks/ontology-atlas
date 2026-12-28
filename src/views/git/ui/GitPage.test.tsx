@@ -14,6 +14,7 @@ import { branchLike, forkLike, refsWith } from "@/tests/helpers/repository-refs"
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
 import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
 import { refreshChangedFileCount } from "@/widgets/git-repository";
+import { CAN_SET_ASIDE } from "@/widgets/git-repository/model/set-aside";
 import { GitPage } from "./GitPage";
 
 const native = vi.hoisted(() => ({ available: true, invoke: vi.fn(), watchers: [] as Array<(event: { payload: unknown }) => void> }));
@@ -152,6 +153,29 @@ describe("the bar over every place", () => {
     expect(await facts()).toContain("Push 안 한 커밋 99개");
     expect(await facts()).toContain("마지막 Fetch 12분 전");
     expect(screen.getByTestId("git-branch")).toHaveTextContent("fix/walk-seams");
+  });
+
+  it("says beside the branch only the agents of the open folder's own worktree", async () => {
+    const inFix = { state: "working", worktreeId: "fix" };
+    const seen = (sessions: unknown[]) => ({ work_status_set_agent_sessions_read: null, git_agents_here: { readSerial: 1, openWorktreeId: "main", sessions } });
+    answerWith(seen([inFix, { state: "open", worktreeId: "main" }]));
+    const first = await openPage();
+    expect(await screen.findByTestId("git-agent-here")).toHaveAttribute("data-agent-here", "open");
+    first.unmount();
+
+    answerWith(seen([inFix]));
+    native.invoke.mockClear();
+    await openPage();
+    await waitFor(() => expect(called("git_agents_here")).not.toHaveLength(0));
+    await act(async () => {});
+    expect(screen.queryByTestId("git-agent-here")).toBeNull();
+  });
+
+  it.skipIf(CAN_SET_ASIDE)("has no Stash in the bar while none can be made", async () => {
+    answerWith({ git_changed_file_count: 9, git_repository_changes: recordedChanges.find((each) => each.state === "every kind")!.answer! });
+    await openPage();
+    expect(await screen.findByTestId("git-new-branch")).toBeInTheDocument();
+    expect(screen.queryByTestId("git-stash-press")).toBeNull();
   });
 
   it("lets the time since the last fetch go on while no read answers", async () => {

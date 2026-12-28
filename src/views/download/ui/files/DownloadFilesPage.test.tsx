@@ -6,6 +6,8 @@ import { releaseFilesOf, RELEASE_FILES } from '../../lib/release/release-files';
 import { LINUX_RELEASE_SOURCES } from '../../lib/release/release-files.fixture';
 import { DownloadFilesPage } from './DownloadFilesPage';
 
+// The pictures have tests of their own; jsdom paints no canvas.
+vi.mock('../opening/scenes', () => ({ fetchScene: () => new Promise(() => {}) }));
 vi.mock('@/features/locale-switch', () => ({ LocaleSwitch: () => <div data-testid="locale-switch" /> }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 vi.mock('@/shared/lib/navigation/use-committed-address', async (importOriginal) => ({
@@ -18,6 +20,7 @@ const USER_AGENTS = {
   windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
   linux: 'Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0',
   linuxArm: 'Mozilla/5.0 (X11; Linux aarch64; rv:127.0) Gecko/20100101 Firefox/127.0',
+  unknown: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
   phone: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
 } as const;
 
@@ -38,12 +41,13 @@ describe('DownloadFilesPage', () => {
     ['windows', ['exe'], 'On Windows, run the installer'],
     ['linux', ['deb', 'rpm', 'appimage'], 'On Linux, install or run the file'],
     ['linuxArm', [], 'On a Mac, move it to Applications'],
+    ['unknown', [], 'On a Mac, move it to Applications'],
     ['phone', [], 'On a Mac, move it to Applications'],
   ] as const)('on %s, fills the files that run there and tells the first step that fits', (agent, filled, step) => {
     renderAs(agent, releaseFilesOf(LINUX_RELEASE_SOURCES));
     const own = document.querySelectorAll('[data-this-computer] a[data-testid^="download-file-"]');
     expect([...own].map((button) => button.getAttribute('data-testid'))).toEqual(filled.map((format) => `download-file-${format}`));
-    expect(screen.queryByTestId('download-no-file') === null).toBe(filled.length > 0);
+    expect(screen.queryByTestId('download-hero-none') === null).toBe(filled.length > 0);
     expect(within(screen.getByTestId('download-next')).getByText(step)).toBeInTheDocument();
   });
 

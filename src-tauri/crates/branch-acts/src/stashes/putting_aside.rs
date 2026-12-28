@@ -38,6 +38,24 @@ pub(crate) enum PutAside {
     Unclear(String),
 }
 
+impl From<Halted> for Box<PutAside> {
+    fn from(why: Halted) -> Self {
+        Self::new(PutAside::Halted(why))
+    }
+}
+
+impl From<BranchActFailure> for Box<PutAside> {
+    fn from(why: BranchActFailure) -> Self {
+        Self::new(PutAside::Halted(why.into()))
+    }
+}
+
+impl From<String> for Box<PutAside> {
+    fn from(error: String) -> Self {
+        Self::new(PutAside::Halted(error.into()))
+    }
+}
+
 /// Clearing the folder takes less than half as long as proving the stash did. Where that took longer than
 /// this, nothing is begun: a page waits two minutes for the whole press.
 const LONGEST_PROOF: Duration = Duration::from_mins(1);
@@ -58,23 +76,22 @@ pub(crate) fn put_aside(
 ) -> PutAside {
     let top = alone.top();
     match prepared(turn, alone, here, message, notes) {
-        Ok(None) => PutAside::Nothing,
-        Ok(Some((made, aside))) => clear(turn, top, here, &made, aside),
-        Err(halted) => PutAside::Halted(halted),
+        Ok((made, aside)) => clear(turn, top, here, &made, aside),
+        Err(why) => *why,
     }
 }
 
-/// The stash on the list, and the folder ready to be cleared.
+/// The stash on the list, and the folder ready to be cleared. Else the answer of the press.
 fn prepared(
     turn: &Turn,
     alone: &Alone,
     here: &Here,
     message: Option<&str>,
     notes: Notes<'_>,
-) -> Result<Option<(Made, SetAside)>, Halted> {
+) -> Result<(Made, SetAside), Box<PutAside>> {
     let top = alone.top();
     if !Uncommitted::read(top)?.is_any() {
-        return Ok(None);
+        return Err(PutAside::Nothing.into());
     }
     require_unlocked(top)?;
     let begun = Instant::now();
@@ -87,15 +104,21 @@ fn prepared(
         log::warn!("no folder for set-aside files: {}", error.kind());
         BranchActFailure::GitStopped
     })?;
+    let is_stored = || is_stored_as(turn, top, &made.hash, &made.message);
     let why = if !notes(&made.hash) {
-        BranchActFailure::NotRecorded
-    } else if between_steps(top) && is_stored_as(turn, top, &made.hash, &made.message) {
-        return Ok(Some((made, aside)));
+        BranchActFailure::NotRecorded.into()
+    } else if !between_steps(top) {
+        BranchActFailure::GitStopped.into()
     } else {
-        BranchActFailure::GitStopped
+        match is_stored() {
+            Some(true) => return Ok((made, aside)),
+            Some(false) => BranchActFailure::GitStopped.into(),
+            // It may be on the list, and nothing else has changed.
+            None => PutAside::Unclear(made.hash.clone()).into(),
+        }
     };
     aside.put_back();
-    Err(why.into())
+    Err(why)
 }
 
 /// A stash that is not on the list yet. Two of the same changes in one second are one commit to Git, and
@@ -169,7 +192,9 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
         }
     };
     let unproved = aside.put_back();
-    if unproved.is_empty() && drop_exactly(turn, top, &stash) == TakenOff::Dropped {
+    // Another program may have written the index too.
+    let is_as_before = || unproved.is_empty() && staged_now(top).as_ref() == Ok(&made.staged);
+    if is_as_before() && drop_exactly(turn, top, &stash) == TakenOff::Dropped {
         return PutAside::Halted(why);
     }
     kept(top, stash, &unproved, why)

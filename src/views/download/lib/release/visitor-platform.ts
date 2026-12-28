@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-/** `linux-arm` has no file yet; it is told apart so no x64 file is offered to it as its own. */
-export type VisitorDesktopPlatform = 'mac' | 'windows' | 'linux' | 'linux-arm' | 'handheld';
+/** `linux-arm` and `unknown` (ChromeOS, a BSD) have no file, so none is offered to them as their own. */
+export type VisitorDesktopPlatform = 'mac' | 'windows' | 'linux' | 'linux-arm' | 'handheld' | 'unknown';
 
 /**
  * A handheld cannot install a file, so it gets the browser map first; an Android tablet omits `Mobile`
@@ -13,8 +13,15 @@ export function detectVisitorDesktopPlatform(userAgent: string, touchPoints = 0)
   if (/Macintosh/i.test(userAgent) && touchPoints > 1) return 'handheld';
   if (/Windows/i.test(userAgent)) return 'windows';
   if (/Linux/i.test(userAgent)) return /aarch64|arm/i.test(userAgent) ? 'linux-arm' : 'linux';
-  return 'mac';
+  return !userAgent || /Macintosh/i.test(userAgent) ? 'mac' : 'unknown';
 }
+
+/**
+ * Marks the page with the visitor's system before the first paint, so that the Mac's file, which the
+ * served page holds, is never shown as the one for another computer while the page's code is on its way.
+ */
+export const visitorScript = (): string =>
+  `document.documentElement.dataset.visitor=(${detectVisitorDesktopPlatform.toString()})(navigator.userAgent,navigator.maxTouchPoints)`;
 
 const subscribeNever = () => () => {};
 const clientSnapshot = () => detectVisitorDesktopPlatform(navigator.userAgent, navigator.maxTouchPoints);
@@ -29,3 +36,10 @@ export function useVisitorDesktopPlatform(): VisitorDesktopPlatform {
 export function visitorCardPlatform(platform: VisitorDesktopPlatform): 'mac' | 'windows' | 'linux' | null {
   return platform === 'mac' || platform === 'windows' || platform === 'linux' ? platform : null;
 }
+
+/** Why a visitor's device gets no file of its own; the page says it in these words. */
+export type NoFileReason = 'handheld' | 'linuxArm' | 'unknown';
+
+const NO_FILE: Partial<Record<VisitorDesktopPlatform, NoFileReason>> = { handheld: 'handheld', 'linux-arm': 'linuxArm', unknown: 'unknown' };
+
+export const noFileReason = (platform: VisitorDesktopPlatform): NoFileReason | null => NO_FILE[platform] ?? null;

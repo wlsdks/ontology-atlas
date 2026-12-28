@@ -35,15 +35,16 @@ fn a_move_forward_writes_over_no_ignored_file_either() {
     assert_eq!(why_not(&repo, AtConflict::Refuse), in_way);
 }
 
-/// Git's own merge puts every tracked file back where a strategy fails, and shows no such edit.
+/// It stops only a merge that would write that very file.
 #[test]
-fn an_edit_git_was_told_not_to_show_stops_a_merge_of_two_sides() {
+fn an_edit_git_was_told_not_to_show_is_named_where_the_merge_writes() {
     let repo = two_sides("merge-hidden");
-    repo.git(&["update-index", "--assume-unchanged", "b.md"]);
-    repo.write("b.md", "hidden\n");
-    let hidden = BranchRefusal::NotStashable {
-        files: names(&["b.md"]),
-        because: NotStashable::HiddenEdit,
+    repo.git(&["update-index", "--assume-unchanged", NOTE]);
+    repo.write(NOTE, "hidden\n");
+    let hidden = BranchRefusal::InWay {
+        changed: names(&[NOTE]),
+        new: Vec::new(),
+        ignored: Vec::new(),
     };
     assert_eq!(why_not(&repo, AtConflict::Refuse), hidden);
 }

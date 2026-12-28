@@ -15,7 +15,7 @@ use crate::act_failure::BranchActFailure;
 use crate::branch_names::require_allowed;
 use crate::git_answers::commit_of;
 use crate::here::{
-    Here, LONGEST_NAME, require_fetched, require_nothing_unfinished, require_stashable,
+    Here, LONGEST_NAME, require_fetched, require_nothing_unfinished, require_plain_index,
     require_unfiltered, taken_by_a_stash, top_of,
 };
 use crate::refusal::{BranchRefusal, Halted, NotForeseen, unless_empty};
@@ -125,7 +125,7 @@ impl FilesNamed {
     }
 }
 
-fn count(number: usize) -> Count {
+pub(super) fn count(number: usize) -> Count {
     Count::of(number as u64)
 }
 
@@ -148,8 +148,8 @@ pub(super) struct Tried {
     merging: Result<Merging, NotForeseen>,
 }
 
-/// Answers [`NotForeseen::TooLong`] for a question that took longer than `longest`.
-fn in_time<T>(
+/// `None` for a question that took longer than `longest`.
+pub(super) fn in_time<T>(
     longest: Duration,
     ask: impl FnOnce() -> Result<T, String>,
 ) -> Result<Option<T>, String> {
@@ -236,9 +236,7 @@ impl Tried {
         require_fetched(top, &arriving)?;
         require_clear(top, &arriving)?;
         if !forwards {
-            // A merge Git gives up puts every tracked file back as the last commit has it, and the
-            // changes it can see over them. An edit it was told not to show is gone then.
-            require_stashable(top)?;
+            require_plain_index(top)?;
             require_identity(top)?;
         }
         Ok(Plan {
@@ -290,19 +288,31 @@ fn require_identity(top: &Path) -> Result<(), Halted> {
     Ok(())
 }
 
+/// The commits that `commit` has and the checked-out one lacks, merges among them; `None` where it took
+/// longer than `longest`.
+pub(super) fn incoming(
+    top: &Path,
+    here: &Here,
+    commit: &str,
+    longest: Duration,
+) -> Result<Option<Count>, String> {
+    let Some(head) = &here.head else {
+        return Ok(None);
+    };
+    let range = format!("{head}..{commit}");
+    let args = ["rev-list", "--count", "--end-of-options", &range, "--"];
+    let run = in_time(longest, || run_git(top, &args))?;
+    Ok(run
+        .and_then(|run| run.stdout.trim().parse().ok())
+        .map(Count::of))
+}
+
 pub(crate) fn look(vault: &AskedVault, from: &MergeFrom) -> Result<MergeLooked, BranchActFailure> {
     let looked = || -> Result<_, Halted> {
         let top = top_of(vault)?;
         let here = Here::read(&top)?;
         let commit = from.tip(&top)?;
-        let range = format!("{}..{commit}", here.head.as_deref().unwrap_or("HEAD"));
-        let commits = if here.head.is_some() {
-            let args = ["rev-list", "--count", "--end-of-options", &range, "--"];
-            in_time(LONGEST_TRIAL, || run_git(&top, &args))?
-        } else {
-            None
-        };
-        let commits = commits.and_then(|run| run.stdout.trim().parse().ok());
+        let commits = incoming(&top, &here, &commit, LONGEST_TRIAL)?;
         let tried = Tried::new(&top, here.clone(), commit.clone(), LONGEST_TRIAL)?;
         let brings = tried.brings();
         let against = match tried.plan(&top, &from.name()) {
@@ -313,7 +323,7 @@ pub(crate) fn look(vault: &AskedVault, from: &MergeFrom) -> Result<MergeLooked, 
         Ok(MergeLooked {
             here,
             commit,
-            commits: commits.map(Count::of),
+            commits,
             brings,
             against,
         })

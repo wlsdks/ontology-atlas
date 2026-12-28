@@ -24,6 +24,8 @@ pub enum ReadChoice {
     SessionList,
     /// What this computer spends.
     Load,
+    /// How much of their plans the agents have used, which has Codex ask its maker.
+    PlanUse,
 }
 
 impl ReadChoice {
@@ -31,6 +33,7 @@ impl ReadChoice {
         match self {
             Self::SessionList => "session-list.json",
             Self::Load => "load-read.json",
+            Self::PlanUse => "plan-use-read.json",
         }
     }
 }

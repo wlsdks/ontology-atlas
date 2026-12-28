@@ -33,10 +33,9 @@ const STORE_SECOND_FILES = {
   "capabilities/coupon-redeem": "src/marketing/coupon-wallet.ts",
 };
 
-/** Fixed commit times, so a run is the same on any day; the capture browser's clock is pinned after them. */
+/** Fixed commit times, so a run is the same on any day. */
 export const STORE_FIRST_COMMIT_AT = "2026-12-01T09:00:00Z";
 const STORE_SECOND_COMMIT_AT = "2026-12-10T09:00:00Z";
-export const STORE_DAY = "2026-12-11";
 
 const FIRST_SUBJECT = "Describe what the store does";
 /** What this module adds to the sample in each language: the second commit's subject and why each relation holds. */

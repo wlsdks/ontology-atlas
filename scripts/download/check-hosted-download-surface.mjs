@@ -11,9 +11,9 @@ import { validateHostedUpdaterManifest } from "./stage-hosted-updater-manifest.m
 // The expected copy is read from the shipped message catalog, not duplicated: a hand-copied string
 // list drifts and reddens the gate while the site is fine.
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const shippedCopy = JSON.parse(
-  fs.readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json"), "utf8"),
-);
+const readCopy = (page) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages", "ko", `${page}.json`), "utf8"));
+const shippedDownloadCopy = readCopy("download");
+const shippedOverviewCopy = readCopy("overview");
 
 const DEFAULT_BASE_URL = "https://ontologyatlas.com";
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -23,8 +23,8 @@ function printHelp() {
 
 Verifies the deployed website's Overview and Download tabs and the updater feed:
 - /ko/ exists as HTML and carries the product identity
-- /ko/overview/ carries one string from each landing section, the trust line,
-  the no-backend fact and one of the two release-state CTAs
+- /ko/overview/ carries every section's headline, what leaves the computer and
+  the way to every file
 - /ko/download/ is the files page: its headline, its lead and the stable GitHub
   Releases link
 - /en/ and /en/overview/ canonicalize to /en/overview/, and /en/download/ to
@@ -32,7 +32,7 @@ Verifies the deployed website's Overview and Download tabs and the updater feed:
 - no checked page links to releases/latest
 - /update/latest.json is a valid stable updater feed
 
-Expected copy is read from messages/ko/download.json. Only server-rendered text
+Expected copy is read from messages/ko/overview.json and download.json. Only server-rendered text
 can be asserted: anything that hydrates client-side is not in the static HTML.
 
 This command checks deployed HTML only. It does not deploy or publish anything.
@@ -196,7 +196,8 @@ function assertIncludes(text, label, needles) {
         `(a renamed or deleted message key). Point the check at the current keys.`,
     );
   }
-  const missing = needles.filter((needle) => !text.includes(needle));
+  // The rendered text has one space where a message breaks its line.
+  const missing = needles.filter((needle) => !text.includes(needle.replace(/\s+/g, " ")));
   if (missing.length > 0) {
     throw new Error(`${label} is missing expected text: ${missing.join(", ")}`);
   }
@@ -205,10 +206,10 @@ function assertIncludes(text, label, needles) {
 function assertIncludesOneOf(text, label, needles) {
   const unusable = needles.filter((needle) => typeof needle !== "string" || needle.length === 0);
   if (unusable.length > 0) {
-    throw new Error(`${label} check is misconfigured: a release-state CTA message is missing.`);
+    throw new Error(`${label} check is misconfigured: a release-state message is missing.`);
   }
   if (!needles.some((needle) => text.includes(needle))) {
-    throw new Error(`${label} is missing every release-state CTA text.`);
+    throw new Error(`${label} offers no file and does not lead to the earlier ones.`);
   }
 }
 
@@ -225,7 +226,7 @@ function sitemapEntryFor(entries, urlPath) {
   return entry;
 }
 
-export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS, koDownloadCopy = shippedCopy }) {
+export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS, koDownloadCopy = shippedDownloadCopy, koOverviewCopy = shippedOverviewCopy }) {
   const rootPath = "/ko/";
   const overviewPath = "/ko/overview/";
   const downloadPath = "/ko/download/";
@@ -273,30 +274,23 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
   assertIncludes(rootText, rootPath, ["Ontology Atlas"]);
 
   assertIncludes(overviewText, overviewPath, [
-    // Needles must survive `renderedText()`, which collapses whitespace runs to one space; a string
-    // with `\n` (the headline) never matches, so the headline is not a needle. One needle per section,
-    // so a section dropping out of a deployment is caught.
-    koDownloadCopy.hero?.lead,
-    koDownloadCopy.samePart?.title,
-    koDownloadCopy.quiet?.title,
-    koDownloadCopy.teach?.title,
-    koDownloadCopy.leaves?.title,
-    koDownloadCopy.closing?.title,
-    // The honesty facts: the trust line carries the Apple malware check (notarisation), and the
-    // table's first two rows say where the map stays and that no Atlas server receives code.
-    koDownloadCopy.trustLine,
-    koDownloadCopy.leaves?.rows?.map?.where,
-    koDownloadCopy.leaves?.rows?.agent?.where,
+    // One headline a section, so a section dropping out of a deployment is caught. Needles must
+    // survive `renderedText()`, which collapses whitespace runs to one space.
+    koOverviewCopy.sections?.start?.head2,
+    ...["wait", "again", "overlap", "map", "review", "teach", "tiles"].map((part) => koOverviewCopy.sections?.[part]?.head),
+    koOverviewCopy.end?.head,
+    // The honesty fact: where the code and the map stay, and what the agent's provider receives.
+    koOverviewCopy.end?.honest,
+    koDownloadCopy.files?.otherFiles,
   ]);
-  // A deploy can sit on either side of the release-facts commit: published offers the real file,
-  // pending offers the source.
+  // The HTML holds the Mac's button, or, where a release has no files, the way to the earlier ones.
   assertIncludesOneOf(overviewText, overviewPath, [
-    koDownloadCopy.primaryCtaPublished,
-    koDownloadCopy.githubCta,
+    koDownloadCopy.files?.mac?.get,
+    koDownloadCopy.files?.missingEarlier?.replace(/<[^>]+>/g, ""),
   ]);
 
   // The headline and the lead render in both release states, so an empty files page fails.
-  assertIncludes(downloadText, downloadPath, [koDownloadCopy.files?.headline, koDownloadCopy.files?.lead]);
+  assertIncludes(downloadText, downloadPath, [koDownloadCopy.openings?.map?.title, koDownloadCopy.files?.lead]);
   assertIncludes(download.body, downloadPath, [releasesUrl]);
   assertExcludes(
     [root, overview, download, enRoot, enOverview, enDownload].map((page) => page.body).join("\n"),

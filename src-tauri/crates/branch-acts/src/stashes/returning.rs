@@ -10,7 +10,7 @@ use git_calls::runner::{file_names, run_git, run_git_with_input};
 use git_review::arriving::{ArrivesBy, Arriving, staged, standing_at};
 use shown_changes::held_files::readable;
 
-use super::making::ATTRIBUTES;
+use super::making::{ATTRIBUTES, written_otherwise};
 use super::set_aside::Alone;
 use super::{OneStash, Stash, TakenOff, drop_exactly, listed, why_not};
 use crate::BranchActs;
@@ -204,23 +204,24 @@ fn merged(top: &Path, stash: &Stash, head: &str) -> Result<Merged, String> {
 }
 
 /// What Git goes by as it writes a stored text into a file.
-const RULES: [&str; 5] = ["text", "eol", "working-tree-encoding", "ident", "filter"];
+const RULES: [&str; 6] = [
+    "text",
+    "crlf",
+    "eol",
+    "working-tree-encoding",
+    "ident",
+    "filter",
+];
 
-/// The files of the stash that Git writes by other rules here than where it was made.
-fn rewritten(top: &Path, stash: &Stash) -> Result<Vec<String>, String> {
+/// The files of the stash that have other bytes here than where it was made, as Git writes both.
+fn rewritten(turn: &Turn, top: &Path, stash: &Stash) -> Result<Vec<String>, String> {
     let (base, hash) = (stash.base.as_str(), stash.hash.as_str());
-    let mut names = file_names(
+    let changed = ["diff", "--name-only", "-z", "--no-renames"];
+    let changed = file_names(
         top,
-        &[
-            "diff",
-            "--name-only",
-            "-z",
-            "--no-renames",
-            base,
-            hash,
-            "--",
-        ],
+        &[&changed[..], &["--diff-filter=d", base, hash, "--"]].concat(),
     )?;
+    let mut names = changed.clone();
     if let Some(new) = &stash.new {
         let all = ["ls-tree", "-r", "--name-only", "-z", "--full-tree", new];
         let new = file_names(top, &all)?;
@@ -232,8 +233,6 @@ fn rewritten(top: &Path, stash: &Stash) -> Result<Vec<String>, String> {
     if names.is_empty() {
         return Ok(Vec::new());
     }
-    let auto = run_git(top, &["config", "--get", "core.autocrlf"])?;
-    let is_auto = auto.stdout.trim() == "true";
     let asked = [names.join(&0), vec![0]].concat();
     let rules = |source: &[&str]| {
         let args = [&["check-attr", "-z", "--stdin"], source, &RULES].concat();
@@ -241,35 +240,32 @@ fn rewritten(top: &Path, stash: &Stash) -> Result<Vec<String>, String> {
         if !said.success() {
             return Err(said.stderr_text());
         }
+        // The name, the rule and what it says, for each rule of each name.
         let fields: Vec<Vec<u8>> = said
             .stdout
             .split(|it| *it == 0)
             .map(<[u8]>::to_vec)
             .collect();
-        // The name, the rule and what it says, for each rule of each name.
-        let (said, _) = fields.as_chunks::<3>();
-        let values: Vec<_> = said.iter().map(|[_, _, value]| readable(value)).collect();
-        let (files, _) = values.as_chunks::<{ RULES.len() }>();
-        Ok(files
-            .iter()
-            .map(|it| as_written(it, is_auto))
-            .collect::<Vec<_>>())
+        Ok(fields)
     };
     let there = rules(&[&format!("--source={hash}")])?;
     let here = rules(&[])?;
-    let both = names.iter().zip(there.iter().zip(&here));
-    let others = both.filter(|(_, (there, here))| there != here);
-    Ok(others.map(|(name, _)| readable(name)).collect())
-}
-
-/// What the rules come to: whether lines end as Windows ends them, and the other three.
-fn as_written(
-    [text, eol, rest @ ..]: &[String; RULES.len()],
-    is_auto: bool,
-) -> (bool, [String; 3]) {
-    let is_text = text != "unset";
-    let is_native = eol == "unspecified" && (is_auto || (cfg!(windows) && text != "unspecified"));
-    (is_text && (eol == "crlf" || is_native), rest.clone())
+    let each = 3 * RULES.len();
+    if there.len() != here.len() || there.len() / each != names.len() {
+        return Err("a rule is missing".into());
+    }
+    // Under the same rules both are the same, so Git is asked for the others alone.
+    let pairs = names.iter().zip(there.chunks(each).zip(here.chunks(each)));
+    let (new, changed): (Vec<_>, Vec<_>) = pairs
+        .filter(|(_, (there, here))| there != here)
+        .map(|(name, _)| name.clone())
+        .partition(|name| !changed.contains(name));
+    let written = [(Some(hash), changed), (stash.new.as_deref(), new)];
+    let written = written
+        .iter()
+        .filter_map(|(commit, names)| Some(((*commit)?, names.as_slice())));
+    let differ = written_otherwise(turn, top, hash, &written.collect::<Vec<_>>())?;
+    Ok(differ.iter().map(|name| readable(name)).collect())
 }
 
 /// `None` when Git brought nothing back, or stopped on the way.
@@ -281,7 +277,7 @@ fn bring_back(turn: &Turn, one: &OneStash, returnable: &Returnable) -> Option<St
         is_made(turn, top, &args)
     };
     let returned = |kept| {
-        let rewritten = rewritten(top, stash).ok();
+        let rewritten = rewritten(turn, top, stash).ok();
         Some(StashReturned::Returned { kept, rewritten })
     };
     if apply(&["--index"])? {

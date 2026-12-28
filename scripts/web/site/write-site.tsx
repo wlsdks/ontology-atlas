@@ -8,6 +8,7 @@ import type { AppLocale } from '@/i18n/locales';
 import { LocaleRedirect } from '@/shared/ui/routing/locale-redirect';
 import { GatewayEntryFallback } from '@/shared/ui/fallbacks/gateway-entry-fallback';
 import { AppOnlyPage } from '@/views/app-only';
+import { openingScript, visitorScript } from '@/views/download';
 import { absoluteUrl } from '@/shared/config';
 import { SiteDocument, type SiteAssets, type SiteDocumentPage } from '../../../src/app/document/SiteDocument';
 import { APP_ONLY_FACE_CLASS, workbenchFaceClass } from '../../../src/app/providers/app-address-face-class';
@@ -31,6 +32,15 @@ export type { SiteAssets } from '../../../src/app/document/SiteDocument';
 export interface SiteAssetsReader extends SiteAssets {
   forRoutes(routeIds: string[]): SiteAssets;
 }
+
+const DOWNLOAD_ROUTE = '/$locale/_site/download';
+const OVERVIEW_ROUTE = '/$locale/_site/overview';
+
+/** What a page must settle before its first paint, besides the language: `/download` its picture, and both that offer a file whose computer this is. */
+const pageScripts = (routeIds: string[]): string[] => [
+  ...(routeIds.includes(DOWNLOAD_ROUTE) ? [openingScript()] : []),
+  ...(routeIds.includes(DOWNLOAD_ROUTE) || routeIds.includes(OVERVIEW_ROUTE) ? [visitorScript()] : []),
+];
 
 /** One written file: its path inside the site folder, with `/` on every platform, and its text. */
 export interface SiteFile {
@@ -77,7 +87,7 @@ const documentPage = (
 ): SiteDocumentPage => ({
   locale,
   assets: context.assets.forRoutes(routeIds),
-  bootScript: context.bootScript,
+  bootScript: [context.bootScript, ...pageScripts(routeIds)].join(';'),
   inlineScriptHashes,
   ...(entry ? { entry } : {}),
 });
@@ -113,7 +123,7 @@ async function writeAppAddress(page: Extract<SitePage, { kind: 'app-address' | '
     >
       {atEntry ? (
         <div data-face="workbench" className={workbenchFaceClass(true)}>
-          <IntlProvider locale={page.locale} messages={{ download: messages.download }} timeZone="UTC">
+          <IntlProvider locale={page.locale} messages={{ download: messages.download, overview: messages.overview }} timeZone="UTC">
             <GatewayEntryFallback locale={page.locale} />
           </IntlProvider>
         </div>

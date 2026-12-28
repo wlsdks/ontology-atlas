@@ -76,6 +76,9 @@ fn a_folder_that_takes_no_file_costs_no_text() {
     repo.write("b.md", "mine\n");
     repo.write("새 것.md", "new\n");
     repo.write(".env", "SECRET");
+    // An edit Git was told not to show.
+    repo.git(&["update-index", "--assume-unchanged", "d.md"]);
+    repo.write("d.md", "hidden\n");
     let before = repo.texts();
     let mode = |mode| {
         fs::set_permissions(repo.work.join("문서"), fs::Permissions::from_mode(mode)).unwrap();
@@ -86,6 +89,15 @@ fn a_folder_that_takes_no_file_costs_no_text() {
     assert_eq!(lost(&before, &repo), Vec::<String>::new(), "{went:?}");
     assert_eq!(mine(&repo), MINE, "{went:?}");
     assert_eq!(repo.here().branch.as_deref(), Some("main"));
+    assert_eq!(repo.text("d.md"), "hidden\n");
+    let marks = repo.git(&["ls-files", "-v", "d.md"]);
+    assert_eq!(marks, "h d.md");
+
+    // With the folder open the same merge goes well beside it.
+    let went = merge(&repo, AtConflict::Refuse);
+    let is_merged = matches!(went, Became::Done(BranchMerged::Merged { .. }));
+    assert!(is_merged, "{went:?}");
+    assert_eq!(repo.text("d.md"), "hidden\n");
 }
 
 /// Another program writes a file of the merge as Git begins.

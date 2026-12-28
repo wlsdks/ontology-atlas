@@ -17,5 +17,5 @@ export function useAnsweringAccount(): { name: string | null; ask: (of: TalksOf,
       if (asked.current === turn) setAccount(told);
     });
   }, []);
-  return { name: account && (account.kind === 'of-the-list' ? account.name : t('answerer.terminalAccount')), ask };
+  return { name: account && (account.name ?? t('answerer.terminalAccount')), ask };
 }

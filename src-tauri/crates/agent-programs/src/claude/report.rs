@@ -368,7 +368,7 @@ impl Written {
                     by: error.as_deref().map_or(FailedBy::Unknown, failed_by),
                 },
                 last: None,
-                left_running: Some(RunsOn::MayBe),
+                left_running: None,
             },
             Self::Interrupt {} => Report::Interrupted,
             Self::SessionEnd {} => Report::Ends,

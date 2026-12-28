@@ -35,7 +35,7 @@ test.describe("website page crossing", () => {
     const problems = watchConsole(page);
 
     await page.goto("/ko/overview/");
-    await expect(page.getByTestId("gateway-hero").locator("h1")).toBeVisible();
+    await expect(page.getByTestId("overview-start").locator("h1")).toBeVisible();
     await markDocument(page);
 
     await page.getByTestId("gateway-nav-download").click();
@@ -54,7 +54,7 @@ test.describe("website page crossing", () => {
     await expect(page.locator("main h1")).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/ko\/overview\/?$/);
-    await expect(page.getByTestId("gateway-hero").locator("h1")).toBeVisible();
+    await expect(page.getByTestId("overview-start").locator("h1")).toBeVisible();
 
     expect(problems).toEqual([]);
   });

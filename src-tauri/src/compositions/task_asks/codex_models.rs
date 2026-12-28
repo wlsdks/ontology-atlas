@@ -4,7 +4,8 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use agent_programs::codex_models::{ASKED_BY, Answers, OfferedModels, questions};
+use agent_programs::CODEX_ASKED_BY;
+use agent_programs::codex_models::{Answers, OfferedModels, questions};
 use machine_calls::command_output::run_asked;
 
 /// The person's startup files and one look at their account take a second or three. A conversation begins without
@@ -18,7 +19,7 @@ pub(crate) fn models_of(
     folder: &Path,
 ) -> Option<OfferedModels> {
     // The folder of a project may bring settings and hooks of its own; which settings hold there is asked by name.
-    let codex = codex(ASKED_BY, &std::env::temp_dir())?;
+    let codex = codex(CODEX_ASKED_BY, &std::env::temp_dir())?;
     let mut answers = Answers::default();
     let asked = run_asked(codex, ANSWERS_WITHIN, questions(folder), |printed| {
         answers.take(printed)

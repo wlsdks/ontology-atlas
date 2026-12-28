@@ -38,8 +38,8 @@ async function open(page: Page, answers: Partial<RepositoryAnswers> = {}): Promi
   await answerRepository(page, {
     changes: [{ ...recordedChanges("nothing changed"), head: at(1) }], commits: past(1, "here"), ownName: "Me", refs: REFS,
     histories: { [at(100)]: past(100, "over there"), [at(300)]: past(300, "held"), [at(400)]: past(400, "tagged"), [at(2)]: past(2, "main") },
-    past: { defaultBranch: "main", commits: { "fix/one": 2, [LONG]: 119, "docs/held": 0, "feat/part-1": 4 } },
-    forks: { [at(1)]: forkLike({ commits: 2, hash: at(3) }), [at(100)]: forkLike({ commits: 19, changedFiles: 7, hash: at(102) }), [at(400)]: forkLike({ commits: 0, hash: null }), [at(300)]: forkLike({ commits: 3, hash: null }) },
+    past: { defaultBranch: "main", against: "main", commits: { "fix/one": 2, [LONG]: 119, "docs/held": 0, "feat/part-1": 4 } },
+    forks: { [at(1)]: forkLike({ commits: 2, hash: at(3) }), [at(100)]: forkLike({ commits: 19, changedFiles: 7, hash: at(102) }), [at(400)]: forkLike({ commits: 0, hash: null }), [at(300)]: forkLike({ commits: 3, hash: null, changedFiles: null }) },
     opened: [commitLike(at(900), { subject: "WIP", paths: manyRows(2).map((row) => ({ path: row.path, oldPath: null, change: "modified", added: 1, removed: 0, secret: false })) } as never)],
     ...answers,
   });
@@ -63,7 +63,7 @@ test("a press on another branch reads its commits, and Git is asked to change no
   await expect(sideRow(page, "history")).toHaveAttribute("aria-current", "true");
   await sideRow(page, "branches/feat").click();
   await sideRow(page, `branch:${LONG}`).click();
-  await expect(head(page)).toContainText("19 commits, 7 files not in main");
+  await expect(head(page)).toContainText("19 commits are not in main");
   await expect(commitRow(page)).toHaveCount(3);
   await commitRow(page).nth(1).getByRole("button").click();
   await expect(page.getByTestId("git-commit-heading")).toContainText("over there 2");
@@ -77,23 +77,22 @@ test("a press on another branch reads its commits, and Git is asked to change no
   await sideRow(page, "history").click();
   await expect(commitRow(page).first()).toContainText("here 1");
   await page.goBack();
-  await expect(head(page)).toContainText("19 commits, 7 files not in main");
+  await expect(head(page)).toContainText("19 commits are not in main");
   expect(await gitActs(page)).toEqual([]);
 });
 
 test("a branch another folder has open, a tag, a stash, a worktree and a submodule each say what they are", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 945 });
   await open(page);
-  await sideRow(page, "branches/docs").click();
   await sideRow(page, "branch:docs/held").click();
-  await expect(head(page)).toContainText("Open in the worktree held, so you can't switch to it here");
+  await expect(head(page)).toContainText("Can't switch: open in another worktree");
   await expect(head(page)).toContainText("3 commits with no link to main");
   await expect(sideRow(page, "branch:docs/held").locator("[title]"), "the hover text names the worktree").toHaveAttribute("title", /^docs\/held\nOpen in the worktree held/);
 
   await sideRow(page, "branches").click();
   await sideRow(page, "tags").click();
   await sideRow(page, "tag:v2.0.0").click();
-  await expect(head(page)).toContainText("0 commits not in main");
+  await expect(head(page)).toContainText("All its commits are in main");
   await expect(commitRow(page).first()).toContainText("tagged 1");
   await sideRow(page, "tags").click();
 
@@ -184,7 +183,7 @@ test("the names stand before their numbers, and none moves when they arrive", as
   // Only what follows another branch says how far behind it is, right after its name.
   await expect(current.locator("[data-side-behind]")).toHaveText("1204↓");
   await expect(sideRow(page, "branch:main").locator("[data-side-count]")).toHaveText("");
-  await expect(sideRow(page, "branches")).toContainText("not in main");
+  await expect(sideRow(page, "branches")).toContainText("Not in main");
   await expect(sideRow(page, "branch:feat/part-1").locator("[data-side-count]")).toContainText("4");
   await expect(sideRow(page, "branch:feat/part-1").locator("[data-side-behind]")).toHaveCount(0);
 });
@@ -193,7 +192,7 @@ test("a line parts the branch's own commits from those main holds too, and a sea
   await page.setViewportSize({ width: 1512, height: 945 });
   await open(page);
   const cut = page.getByTestId("git-cut");
-  await expect(cut).toHaveText("All in main from here");
+  await expect(cut).toHaveText("Everything below is in main");
   await expect(page.locator('[data-testid="git-commit-row"][data-own]')).toHaveCount(2);
   const [last, line, shared] = [(await commitRow(page).nth(1).boundingBox())!, (await cut.boundingBox())!, (await commitRow(page).nth(2).boundingBox())!];
   expect([last.y + last.height <= line.y + 0.5, line.y + line.height <= shared.y + 0.5]).toEqual([true, true]);
@@ -215,3 +214,27 @@ for (const [width, height] of [[1040, 720], [1512, 945], [1728, 1085], [1920, 10
     });
     expect(read).toEqual({ over: [], cut: [], wide: 0 });
   });
+
+test("in a small window the search lies folded in its icon, opens over the name, and Escape leads back to the icon", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await open(page);
+  const line = page.getByTestId("git-head-line");
+  const icon = page.getByTestId("git-commit-search-open");
+  const field = page.getByTestId("git-commit-search");
+  await expect(line).toContainText("History");
+  const first = (await commitRow(page).first().boundingBox())!;
+  await icon.click();
+  await expect(field).toBeFocused();
+  await expect(page.getByTestId("git-side-open"), "nothing under the search takes the keyboard").toBeHidden();
+  expect((await commitRow(page).first().boundingBox())!, "opening it moves no row").toEqual(first);
+  await field.fill("here");
+  await expect(commitRow(page)).toHaveCount(3);
+  await field.press("Escape");
+  await expect(icon).toBeFocused();
+  await expect(field).toHaveCount(0);
+  await expect(line).toBeVisible();
+  await expect(page.getByTestId("git-cut")).toHaveCount(1);
+  await goToPlace(page, "changes");
+  await expect(line).toContainText("Changes");
+  await expect(icon).toHaveCount(0);
+});

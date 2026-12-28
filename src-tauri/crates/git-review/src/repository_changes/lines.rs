@@ -311,7 +311,7 @@ pub(super) fn of_commit(
     let guard = GuardedChange::of_commit(repo_root, ".", &commit)?;
     let untracked = match commit.untracked_in_stash(repo_root)? {
         Some(untracked) => Some((
-            GuardedChange::of_commit(repo_root, ".", &untracked)?,
+            GuardedChange::of_untracked(repo_root, &untracked, &guard)?,
             untracked,
         )),
         None => None,

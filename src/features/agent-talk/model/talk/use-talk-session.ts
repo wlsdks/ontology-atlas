@@ -46,7 +46,7 @@ import { forPanelOf, latestOf, listedIn, openTalks, summariesOf, unseenOf } from
 import { canOpenWith, instructionsFor, NEEDS_CLAUDE_CODE, talkProgramOf } from './program-of-talk';
 import { beganAgain, failureOfStep, FIX_COMMANDS_ASK, isPlanStep, modelStandsIn, noticesOfStep, NOT_KEPT, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
-import { needsTerminalOf, openFailure } from './standing-of-talk';
+import { needsTerminalOf, notBegunFailure, openFailure } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
 import { CANNOT_GO_ON, type TalkOpened, type TalkOpening, type TalksHere, type TalkWire } from './talk-contract';
 import { followUndo, type UndoFollowed } from './undo-of-talk';
@@ -146,7 +146,8 @@ export function useTalkSession({
   const [talkView, setTalkView] = useState<TalkView | null>(null);
   const [turnMessage, setTurnMessage] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<SessionTalk['waiting']>([]);
-  const [isLongUnheard, setIsLongUnheard] = useState(false);
+  const [longUnheard, setLongUnheard] = useState<'start' | 'message' | null>(null);
+  const [refusedTerminal, setRefusedTerminal] = useState<string | null>(null);
   const [isTypedOnly, setIsTypedOnly] = useState(false);
   /** Of every agent, for the person to pick from. */
   const [past, setPast] = useState<TalksHere>(NO_TALKS);
@@ -220,6 +221,10 @@ export function useTalkSession({
   const abandonOpeningRef = useRef<(() => void) | null>(null);
   /** Takes the first message back while no word of its program came; `false` once one did. */
   const takeBackUnheardRef = useRef<(() => boolean) | null>(null);
+  /** The program is being started with no message, and a message sent meanwhile goes to that one. What came of it, or the error where none did. */
+  const unaskedRef = useRef<Promise<'opened' | 'stopped' | { failure: string }> | null>(null);
+  /** Takes a message back that waits for the program to stand at its line. */
+  const takeBackWaitingRef = useRef<(() => void) | null>(null);
   const stoppingRef = useRef<Promise<void> | null>(null);
   const showingRef = useRef<Promise<void> | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
@@ -260,6 +265,7 @@ export function useTalkSession({
     const message = wordsAbout(program, said);
     updateEvents((previous) => [...withoutErrorEcho(previous, message)]);
     setError(message);
+    return message;
   }, [program, updateEvents]);
 
   /** With the conversation, as the folder keeps only what was picked last in any of them. */
@@ -419,6 +425,7 @@ export function useTalkSession({
   const stopTurn = useCallback(() => {
     const active = activeTurnRef.current;
     if (!active || active.stopping) return;
+    if (takeBackWaitingRef.current) return takeBackWaitingRef.current();
     if (abandonOpeningRef.current) return abandonOpeningRef.current();
     // It may stand at its first question, which an Escape or an Enter would answer for the person.
     if (takeBackUnheardRef.current?.()) return;
@@ -722,7 +729,14 @@ export function useTalkSession({
       });
     }
     // At rest it ended by itself: the rows stay, and the next message goes on.
-    if (view.stands === 'ended' && activeTurnRef.current === null) void endTerminal().then(restingMode);
+    if ((view.stands === 'ended' || view.notBegun !== null) && activeTurnRef.current === null) {
+      void endTerminal().then(restingMode);
+      // It was started with no message, so no turn says why.
+      if (view.notBegun !== null && !isTakingUpRef.current) {
+        setRefusedTerminal(failTurn(notBegunFailure(view.notBegun)));
+        setStatusTracked('error');
+      }
+    }
     if (change?.kind !== 'grew') setTalkView((previous) => (previous && previous.hears === view.hears && previous.stands === view.stands && previous.sending === view.sending && previous.stopping === view.stopping && previous.asks === view.asks && previous.asksFirst === view.asksFirst ? previous : view));
     listenersRef.current.forEach((listener) => listener());
   }, [beginUnsentTurn, endTerminal, eventsRef, failTurn, finishTurn, link, noteHowTurnsEnded, noteMode, noteTurnUpdate, restingMode, setStatusTracked, takeLine, turnSession, updateEvents]);
@@ -730,7 +744,7 @@ export function useTalkSession({
   /** Whose word the hand goes by for a message; nobody's from a panel out of sight, which shows neither its steps nor its Stop. */
   const handOf = useCallback((by: WrittenBy): WrittenBy | null => (latest.current.putAway || latest.current.isHandWithheld?.() === true ? null : by), [latest]);
 
-  const open = useCallback(async (text: string, limit: TurnLimit, handFor: WrittenBy | null, abandoned: AbortSignal): Promise<void> => {
+  const open = useCallback(async (text: string | null, limit: TurnLimit, handFor: WrittenBy | null, abandoned: AbortSignal): Promise<void> => {
     const { mcpServers: servers, readMoreServers: readMore, systemPromptAppendix: appendix, locale: language } = latest.current;
     const more = await readMore?.();
     const hasVaultMcp = hasVaultMcpServer(servers);
@@ -773,13 +787,59 @@ export function useTalkSession({
     const { standsIn } = opened;
     if (standsIn !== null) updateEvents((rows) => withNotices(rows, null, [modelStandsIn(id, standsIn)]));
     if (opened.fixCommands === 'each-asks') updateEvents((rows) => withNotices(rows, null, [FIX_COMMANDS_ASK]));
-    setIsLongUnheard(false);
+    setLongUnheard(null);
     void holdLimit();
   }, [fixId, holdLimit, keepChosen, latest, limitOfTalk, link, offered, program, setChoices, updateEvents, vaultRoot]);
+
+  /** `text: null`: nothing is sent. One that is stopped before its terminal is there ends as soon as it is. */
+  const openUnlessStopped = useCallback(async (text: string | null, limit: TurnLimit, handFor: WrittenBy | null): Promise<'opened' | 'stopped'> => {
+    const goneOnFrom = goesOnRef.current;
+    const abandoned = new AbortController();
+    const stopped = new Promise<'stopped'>((resolve) => abandoned.signal.addEventListener('abort', () => resolve('stopped')));
+    abandonOpeningRef.current = () => abandoned.abort();
+    // One the person stopped before it was there ends first.
+    const opening = openingRef.current ? openingRef.current.then(() => (abandoned.signal.aborted ? undefined : open(text, limit, handFor, abandoned.signal))) : open(text, limit, handFor, abandoned.signal);
+    const settled = opening.catch(NOTHING).then(() => (abandoned.signal.aborted ? endTerminal() : undefined)).finally(() => {
+      if (openingRef.current === settled) openingRef.current = null;
+    });
+    openingRef.current = settled;
+    const how = await Promise.race([opening, stopped]).finally(() => { abandonOpeningRef.current = null; });
+    if (how !== 'stopped') return 'opened';
+    isIdSpentRef.current = goneOnFrom === null;
+    return 'stopped';
+  }, [endTerminal, open]);
+
+  /** Waits for the program that was started with no message, until one can go to it. A Stop meanwhile gives the message back, and leaves the program. */
+  const untilAtItsLine = useCallback(async (): Promise<void> => {
+    const waits = async () => {
+      const came = await unaskedRef.current;
+      if (came !== null && typeof came === 'object') return came;
+      if (link().terminal() !== null) await link().untilHeard();
+      return 'may-go';
+    };
+    const takenBack = new Promise<'taken-back'>((resolve) => { takeBackWaitingRef.current = () => resolve('taken-back'); });
+    const became = await Promise.race([takenBack, waits()]).finally(() => { takeBackWaitingRef.current = null; });
+    if (became === 'taken-back') {
+      areWordsBackRef.current = true;
+      throw new NotSent('', 'not_started');
+    }
+    const notBegun = link().view()?.notBegun ?? null;
+    if (link().isOver()) {
+      await endTerminal();
+      restingMode();
+    }
+    const failure = typeof became === 'object' ? became.failure : notBegun === null ? null : notBegunFailure(notBegun);
+    if (failure === null) return;
+    areWordsBackRef.current = true;
+    throw new NotSent(failure, 'not_started');
+  }, [endTerminal, link, restingMode]);
 
   const prompt = useCallback<TurnClient['prompt']>(async (_session, blocks, by) => {
     const text = blocks.map((block) => block.text).join('\n\n');
     const generation = generationRef.current;
+    const isStarting = unaskedRef.current !== null || (link().terminal() !== null && (link().view()?.hears ?? 'not-yet') === 'not-yet');
+    if (isStarting) await untilAtItsLine();
+    if (generationRef.current !== generation) return { stopReason: 'cancelled' };
     const turn = activeTurnRef.current;
     const said = eventsRef.current.find((event) => event.id === turn?.start.userEventId);
     const sent: Sent = { id: crypto.randomUUID(), text, row: turn?.start.userEventId ?? null };
@@ -818,23 +878,10 @@ export function useTalkSession({
         isOpening = true;
       }
     }
-    if (isOpening) {
-      const abandoned = new AbortController();
-      const stopped = new Promise<'stopped'>((resolve) => abandoned.signal.addEventListener('abort', () => resolve('stopped')));
-      abandonOpeningRef.current = () => abandoned.abort();
-      // One the person stopped before it was there ends first.
-      const opening = openingRef.current ? openingRef.current.then(() => (abandoned.signal.aborted ? undefined : open(text, limit, handFor, abandoned.signal))) : open(text, limit, handFor, abandoned.signal);
-      const settled = opening.catch(NOTHING).then(() => (abandoned.signal.aborted ? endTerminal() : undefined)).finally(() => {
-        if (openingRef.current === settled) openingRef.current = null;
-      });
-      openingRef.current = settled;
-      const how = await Promise.race([opening, stopped]).finally(() => { abandonOpeningRef.current = null; });
-      if (how === 'stopped') {
-        bookRef.current = withoutSent(bookRef.current, sent.id);
-        isIdSpentRef.current = goneOnFrom === null;
-        areWordsBackRef.current = true;
-        throw new NotSent('', 'not_started');
-      }
+    if (isOpening && await openUnlessStopped(text, limit, handFor) === 'stopped') {
+      bookRef.current = withoutSent(bookRef.current, sent.id);
+      areWordsBackRef.current = true;
+      throw new NotSent('', 'not_started');
     }
     if (generationRef.current !== generation) return { stopReason: 'cancelled' };
     const takenBack = new Promise<'taken-back'>((resolve) => {
@@ -877,7 +924,7 @@ export function useTalkSession({
     }
     if (became.kind === 'failed') throw new Error(became.error);
     return { stopReason: became.stopReason };
-  }, [endForNewStart, endTerminal, eventsRef, followTurnUndo, handOf, limitOfMessage, limitOfTalk, link, open, restingMode, updateEvents, wire]);
+  }, [endForNewStart, endTerminal, eventsRef, followTurnUndo, handOf, limitOfMessage, limitOfTalk, link, openUnlessStopped, restingMode, untilAtItsLine, updateEvents, wire]);
 
   /** Ends those that run in the folder and that no panel has open, so that no second agent begins beside one. */
   const endUnseen = useCallback(async (unseen: ReturnType<typeof unseenOf>) => {
@@ -1107,26 +1154,61 @@ export function useTalkSession({
     return leaveFor(next);
   }, [leaveFor, updateEvents]);
 
+  /** An opening by the conversation's own id that became none leaves the id to nobody. */
+  const replaceSpentId = useCallback(() => {
+    const spent = sessionIdRef.current;
+    if (!isIdSpentRef.current || spent === null) return;
+    isIdSpentRef.current = false;
+    openTalks.leave(spent);
+    sessionIdRef.current = crypto.randomUUID();
+    openTalks.hold(sessionIdRef.current);
+    setSessionId(sessionIdRef.current);
+  }, []);
+  const openUnasked = useCallback(async (): Promise<'opened' | 'stopped' | { failure: string }> => {
+    const generation = generationRef.current;
+    const isLeft = () => generationRef.current !== generation || disposedRef.current;
+    try {
+      await choosingRef.current;
+      return isLeft() ? 'stopped' : await openUnlessStopped(null, 'follows', null);
+    } catch (thrown) {
+      if (isLeft()) return 'stopped';
+      const failure = thrown instanceof Error ? thrown.message : String(thrown);
+      // A message that waits for it says so itself.
+      if (activeTurnRef.current === null) {
+        setRefusedTerminal(failTurn(failure));
+        setStatusTracked('error');
+      }
+      return { failure };
+    } finally {
+      if (activeTurnRef.current === null) replaceSpentId();
+    }
+  }, [failTurn, openUnlessStopped, replaceSpentId, setStatusTracked]);
+  const openTerminal = useCallback(async (): Promise<boolean> => {
+    if (unaskedRef.current === null) {
+      if (link().terminal() !== null) return true;
+      if (statusRef.current === 'starting' || statusRef.current === 'idle' || activeTurnRef.current !== null) return false;
+      setError(null);
+      setStatusTracked('ready');
+      const opening = openUnasked().finally(() => { if (unaskedRef.current === opening) unaskedRef.current = null; });
+      unaskedRef.current = opening;
+    }
+    return await unaskedRef.current === 'opened';
+  }, [link, openUnasked, setStatusTracked]);
+
   const sendInternal = useCallback(async (text: string, guard?: InvestigationSendGuard, shown?: string, author?: WrittenBy, takes?: () => boolean, giveBack?: (to?: 'box') => void): Promise<boolean> => {
     if (statusRef.current === 'starting' || statusRef.current === 'idle') return false;
     setError(null);
+    setRefusedTerminal(null);
     areWordsBackRef.current = false;
     try {
       const isSent = await sendTurn(text, guard, turnSession, shown, author, takes);
       if (!isSent && areWordsBackRef.current) giveBack?.('box');
       return isSent;
     } finally {
-      const spent = sessionIdRef.current;
-      if (isIdSpentRef.current && spent !== null) {
-        isIdSpentRef.current = false;
-        openTalks.leave(spent);
-        sessionIdRef.current = crypto.randomUUID();
-        openTalks.hold(sessionIdRef.current);
-        setSessionId(sessionIdRef.current);
-      }
+      replaceSpentId();
       link().resume();
     }
-  }, [link, turnSession]);
+  }, [link, replaceSpentId, turnSession]);
   const send = useCallback((text: string, shown?: string, author?: WrittenBy, takes?: () => boolean, giveBack?: (to?: 'box') => void) => sendInternal(text, undefined, shown, author, takes, giveBack), [sendInternal]);
   const sendInvestigation = useCallback(async (text: string, guard: InvestigationSendGuard, shown?: string) => {
     const before = investigatesRef.current;
@@ -1163,7 +1245,9 @@ export function useTalkSession({
 
   const restsToChange = useCallback((shows: () => void): Promise<void> => {
     changingModeRef.current += 1;
-    const changing = endTerminal().then(shows).finally(() => {
+    // A program that is on its way would come with what was chosen before.
+    abandonOpeningRef.current?.();
+    const changing = (openingRef.current?.then(endTerminal) ?? endTerminal()).then(shows).finally(() => {
       changingModeRef.current -= 1;
       if (choosingRef.current === changing) choosingRef.current = null;
     });
@@ -1260,8 +1344,11 @@ export function useTalkSession({
     };
   }, []);
 
-  const isUnheard = terminal !== null && (talkView === null || talkView.hears === 'not-yet');
-  useTimeout(() => setIsLongUnheard(true), isUnheard ? { after: LONG_UNHEARD_MS } : null);
+  /** A program that stands at its line need say nothing before a message. */
+  const isUnheard = terminal === null ? null : talkView === null || talkView.hears === 'not-yet' ? 'start' : talkView.hears === 'at-its-line' && status === 'thinking' ? 'message' : null;
+  useTimeout(() => setLongUnheard('start'), isUnheard === 'start' ? { after: LONG_UNHEARD_MS } : null);
+  useTimeout(() => setLongUnheard('message'), isUnheard === 'message' ? { after: LONG_UNHEARD_MS } : null);
+  const isLongUnheard = isUnheard !== null && longUnheard === isUnheard;
   const heard = useMemo<SessionTalk['heard']>(() => ({
     subscribe: (listener) => {
       listenersRef.current.add(listener);
@@ -1270,12 +1357,12 @@ export function useTalkSession({
     read: () => ({ talk: linkRef.current?.view() ?? null }),
   }), []);
   const talk = useMemo<SessionTalk>(() => ({
-    program, terminal, isRejoining, beginsBlank, hand: handGiven !== null && handGiven.session === sessionId ? handGiven.hand : null,
+    program, terminal, openTerminal, isTerminalRefused: error !== null && error === refusedTerminal, isRejoining, beginsBlank, hand: handGiven !== null && handGiven.session === sessionId ? handGiven.hand : null,
     needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'unheard' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
     command: talkView?.sending?.state.kind === 'command-entered' ? talkView.sending.id : null,
     view: talkView, turnMessage, waiting, heard, queue,
     shows: clearedInto ?? sessionId, goOnHereToo: () => void (isWantedHereTooRef.current = true), readModels: () => void readModels(),
-  }), [beginsBlank, clearedInto, handGiven, heard, isLongUnheard, isRejoining, isTypedOnly, program, queue, readModels, sessionId, talkView, terminal, turnMessage, waiting]);
+  }), [beginsBlank, clearedInto, error, handGiven, heard, isLongUnheard, isRejoining, isTypedOnly, openTerminal, program, queue, readModels, refusedTerminal, sessionId, talkView, terminal, turnMessage, waiting]);
   const sessions = useMemo(() => summariesOf(past, vaultRoot ?? ''), [past, vaultRoot]);
   const shownChoices = useMemo(() => withCurrent(aheadModel === undefined ? choices : choicesOf(
     offered(), choices.currentModeId ?? 'the-persons', withItsEffort(offered(), { chosen: knownModel(offered(), aheadModel ?? NO_MODEL_NAMED), isFixed: false, effort: choices.currentEffort }),

@@ -16,6 +16,8 @@ pub(super) struct Clock {
     locale: Retained<NSLocale>,
     /// Hours and minutes, of twelve hours or of twenty-four as the person set it.
     time: &'static str,
+    /// Short where the short one is a word.
+    weekday: &'static str,
 }
 
 impl Clock {
@@ -32,6 +34,10 @@ impl Clock {
             now: Moment::at_epoch_ms(now).expect("the clock is between the years 0 and 9999"),
             locale: spoken_in_the_region_of(&persons, language),
             time: if has_halves { "hmm" } else { "Hmm" },
+            weekday: match language {
+                Language::English => "EEE",
+                Language::Korean | Language::Japanese | Language::Chinese => "EEEE",
+            },
         }
     }
 
@@ -44,6 +50,16 @@ impl Clock {
             self.written(at, &format!("EEE{time}"))
         } else {
             self.written(at, &format!("MMMd{time}"))
+        }
+    }
+
+    /// A moment to come: the time alone within a day, then the weekday, and the date from about a week on.
+    pub(super) fn write_ahead(&self, at: Moment) -> String {
+        const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+        match at.epoch_ms() - self.now.epoch_ms() {
+            ..DAY_MS => self.written(at, self.time),
+            DAY_MS..NAMED_BY_WEEKDAY_MS => self.written(at, self.weekday),
+            _ => self.written(at, "MMMd"),
         }
     }
 
@@ -98,6 +114,19 @@ mod tests {
         assert_ne!(clock.write(ago(48)), clock.write(ago(72)));
         assert!(digits(&clock.write(ago(24 * 9))) > 3);
         assert_ne!(clock.write(ago(24 * 9)), clock.write(ago(24 * 16)));
+    }
+
+    #[test]
+    fn a_moment_to_come_is_a_time_then_a_weekday_then_a_date() {
+        let clock = Clock::now(Language::Korean);
+        let ahead = |hours: i64| {
+            let at = clock.now.epoch_ms() + hours * 60 * 60 * 1000;
+            clock.write_ahead(Moment::at_epoch_ms(at).expect("a moment"))
+        };
+        let has_digits = |text: &str| text.chars().any(|sign| sign.is_ascii_digit());
+        assert!(ahead(23).contains(':'), "{}", ahead(23));
+        assert!(ahead(48).ends_with("요일") && !has_digits(&ahead(48)));
+        assert!(ahead(24 * 9).contains('월') && !ahead(24 * 9).contains(':'));
     }
 
     #[test]

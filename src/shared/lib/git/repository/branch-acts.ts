@@ -13,7 +13,7 @@ import type {
   MergeLooked,
   MergeUndone,
   MergeUndoInput,
-  NotSwitched,
+ 
   StashDropped,
   StashMade,
   StashRestored,
@@ -24,7 +24,7 @@ import { offer, press } from "@/shared/lib/atlas-client/act";
 import { call, type Acts, type Sent } from "@/shared/lib/atlas-client/call";
 import { withinAppWriteWindow } from "@/shared/lib/edit-provenance/app-write-windows";
 
-export type { AtConflict, BranchMerged, BranchRefusal, BranchStart, BranchSwitched, ChangesGo, FoundAside, Here, MergeBrings, MergeFrom, MergeLooked, MergeUndone, NotSwitched, StashDropped, StashMade, StashRestored, StashReturned, SwitchTo };
+export type { AtConflict, BranchMerged, BranchRefusal, BranchStart, BranchSwitched, ChangesGo, FoundAside, Here, MergeBrings, MergeFrom, MergeLooked, MergeUndone, StashDropped, StashMade, StashRestored, StashReturned, SwitchTo };
 
 /**
  * What became of one press. `refused` and `failed` changed nothing: the first names the files or the branch,

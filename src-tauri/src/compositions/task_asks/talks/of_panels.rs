@@ -6,7 +6,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use agent_talk::{Heard, Said, SaidAt, TurnLimit};
 use terminal_host::{FileState, HearsTalk};
-use turn_engine::{Talk, TalkStanding};
+use turn_engine::{Hears, Talk, TalkStanding};
 
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 
@@ -37,12 +37,34 @@ pub(super) struct Pause {
 }
 
 impl HeldTalk {
+    /// Whether its agent waits for a message and for nothing else, also where it was started with none. That one
+    /// goes on from the last turn of the agent before it, if any.
+    fn has_nothing_to_do(&self) -> bool {
+        let was_given_none = || {
+            let view = self.talk.view();
+            let is_heard = matches!(view.hears, Hears::Yes | Hears::AtItsLine);
+            let panel = self.panel.as_ref();
+            is_heard
+                && matches!(
+                    view.stands,
+                    TalkStanding::NoTurn
+                        | TalkStanding::Answered
+                        | TalkStanding::Stopped
+                        | TalkStanding::Failed
+                )
+                && panel.is_some_and(|panel| panel.talk.awaits_message())
+        };
+        let is_at_rest = self.talk.is_at_rest() || was_given_none();
+        is_at_rest && self.pause.messages_on_their_way == 0
+    }
+
     /// When the agent is to be ended where nothing happens before. `None` while it has something to do, or is
     /// being ended.
     pub(super) fn pause_ends_at(&mut self, now: Instant) -> Option<Instant> {
         let ends_after = self.panel.as_ref()?.ends_after;
+        let has_nothing_to_do = self.has_nothing_to_do();
         let pause = &mut self.pause;
-        if !self.talk.is_at_rest() || pause.messages_on_their_way > 0 {
+        if !has_nothing_to_do {
             pause.since = None;
             return None;
         }
@@ -95,7 +117,7 @@ impl HeldTalks {
         let mut talks = held.iter_mut();
         let of = talks.find(|(of, _)| of.terminal == terminal);
         of.is_some_and(|(_, one)| {
-            let is_idle = one.talk.is_at_rest() && one.pause.messages_on_their_way == 0;
+            let is_idle = one.has_nothing_to_do();
             one.pause.is_ending |= is_idle;
             is_idle
         })
@@ -310,6 +332,8 @@ impl HearsTalk for OfPanel {
             match &one.said {
                 Said::GoesOnAs { session } => self.talk.goes_on_as(terminal, session.as_ref()),
                 Said::Rests { .. } => self.talk.rests(),
+                Said::Works { .. } => self.talk.works(terminal),
+                Said::TellsNothing => self.talk.tells_nothing(terminal),
                 Said::Person {
                     text: Some(text), ..
                 } => self.talk.says(terminal, text),

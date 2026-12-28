@@ -8,6 +8,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { AgentState } from "../lib/agents-on-branches";
 import type { GitPlace } from "../lib/git-place";
 import { CutName } from "./CutName";
+import { HEAD_NAME, UNDER_SEARCH, useSideOpener } from "./HeadLine";
 import { PLACE_GLYPH } from "./side/place-glyph";
 
 /** How much of its end a name cut in the middle keeps. */
@@ -17,7 +18,6 @@ const KEPT_END = 12;
 const LOOK = {
   /** The name's letters start 20 under the title bar. */
   frame: "shrink-0 pt-3.5 pr-5 pb-3",
-  name: "text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]",
   mark: "text-[color:var(--color-text-secondary)]",
   facts: "text-body text-[color:var(--color-text-secondary)]",
   answer: "text-body text-[color:var(--color-text-primary)]",
@@ -66,15 +66,18 @@ export function PlaceHead({ kind, name, beside = null, under = null, facts, answ
   className?: string;
 }) {
   const Glyph = PLACE_GLYPH[kind];
+  const opener = useSideOpener();
   const isAnswer = answer !== null;
   const [factsRef, notesRef] = useFadeOnce(answer);
   return (
-    <header data-testid="git-place-head" className={cn(LOOK.frame, className)}>
-      <h2 className="flex h-6 items-center gap-2">
-        <Glyph aria-hidden size={ICON_SIZE.md} className={cn("shrink-0", LOOK.mark)} />
-        <CutName name={name} keepEnd={KEPT_END} className={LOOK.name} />
-        {beside}
-      </h2>
+    <header data-testid="git-place-head" className={cn(LOOK.frame, opener !== null && "pt-3", className)}>
+      <div className={cn("flex h-6 items-center", opener === null ? "gap-2" : cn("gap-1", UNDER_SEARCH, kind !== "stash" && "pr-7"))}>
+        {opener ?? <Glyph aria-hidden size={ICON_SIZE.md} className={cn("shrink-0", LOOK.mark)} />}
+        <h2 className="flex min-w-0 flex-1 items-center gap-2">
+          <CutName name={name} keepEnd={KEPT_END} className={HEAD_NAME} />
+          {beside}
+        </h2>
+      </div>
       {under === null ? null : <p className={cn("min-h-5 truncate", LOOK.facts)}>{under}</p>}
       {/* As high as its press, whether it has one or not yet. */}
       <div className={cn("mt-0.5 flex min-h-8 items-center gap-x-3", under !== null && "@max-[1048px]/git:flex-wrap")}>

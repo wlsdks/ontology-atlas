@@ -185,7 +185,7 @@ fn a_sentence_starts_the_agent_in_a_branch_and_folder_of_its_own_and_goes_on_aft
     assert!(!is_running(&desk.task(ask.id)));
     assert!(task.folder.join("note.md").is_file());
 
-    desk.work.continue_task(ask.id, SIZE).unwrap();
+    desk.work.continue_with(ask.id, "", SIZE).unwrap();
     let again = desk.seen();
     let again = again["args"].as_array().unwrap();
     let session = task.session.to_string();

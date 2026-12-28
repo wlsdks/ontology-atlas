@@ -64,10 +64,13 @@ impl Alone {
     pub(crate) fn enter(top: &Path) -> Result<Self, BranchActFailure> {
         let unlocked = |error: io::Error| {
             log::warn!("no lock for set-aside files: {}", error.kind());
-            BranchActFailure::GitStopped
+            BranchActFailure::LockUnusable
         };
         let folder = run_git(top, &["rev-parse", "--git-common-dir"]);
         let folder = folder.map_err(|error| BranchActFailure::of(&error))?;
+        if !folder.success {
+            return Err(BranchActFailure::GitStopped);
+        }
         let folder = top.join(folder.stdout.trim_end_matches(['\r', '\n']));
         let path = folder.join(LOCK);
         // Whoever sent the repository may have put a link there.
@@ -77,7 +80,12 @@ impl Alone {
             }
             _ => {}
         }
-        let lock = File::options().append(true).create(true).open(&path);
+        // Windows locks no file that is open for appending alone.
+        let lock = File::options()
+            .read(true)
+            .append(true)
+            .create(true)
+            .open(&path);
         let lock = lock.map_err(unlocked)?;
         let begun = Instant::now();
         loop {
@@ -166,7 +174,7 @@ pub(super) struct Press {
     top: PathBuf,
     /// Its own folder, below [`FOLDER`].
     made: PathBuf,
-    is_cleared: bool,
+    pub(super) is_cleared: bool,
     /// What was checked out.
     pub(super) here: Here,
     pub(super) stash: String,
@@ -596,13 +604,33 @@ impl Press {
         self.holds_any() || all.any(|(at, one)| self.is_to_go(at, one))
     }
 
-    /// The places that are not proved to be as the person had them. A file that cannot be read may have
-    /// come back whole, and only the stash is known to have its text.
+    /// Whether the very text the person had stands at its place, or nothing where they had none.
+    fn is_as_it_was(&self, one: &Listed) -> bool {
+        match (Found::at(&self.path(&one.name)), &one.mine) {
+            (Found::Nothing, None) => true,
+            (found, mine) => found.is_file(mine.as_ref()),
+        }
+    }
+
+    /// The files that are as the person had them, where no press took them or it gave them back.
+    pub(super) fn all_as_before(&self) -> Vec<Vec<u8>> {
+        let all = self.listed.iter().filter(|one| self.is_as_it_was(one));
+        all.map(|one| one.name.clone()).collect()
+    }
+
+    /// Whether its list is here still, so that the next look finds it again.
+    pub(super) fn is_open(&self) -> bool {
+        [LIST, CLEARED]
+            .iter()
+            .any(|name| stands(&self.made.join(name)))
+    }
+
+    /// The places that are not proved to be as the person had them: they are empty, hold another text or
+    /// cannot be read. Only the stash is known to have what was there.
     fn not_as_before(&self) -> Vec<Vec<u8>> {
-        let cannot_tell = |one: &Listed| Found::at(&self.path(&one.name)) == Found::CannotTell;
         let all = self.listed.iter().enumerate();
         let unproved = all.filter(|(at, one)| {
-            self.is_to_go(*at, one) || (one.mine.is_some() && cannot_tell(one))
+            self.is_to_go(*at, one) || (one.mine.is_some() && !self.is_as_it_was(one))
         });
         unproved.map(|(_, one)| one.name.clone()).collect()
     }
@@ -893,16 +921,24 @@ fn clear_unlisted(top: &Path, made: &Path) {
 /// disk takes for it. The list came with the folder, which anybody may have sent.
 fn is_plain(name: &[u8]) -> bool {
     name.split(|byte| *byte == b'/').all(|part| {
-        // Some disks pass over letters nobody sees, and over dots and spaces at the end.
-        let seen = part.iter().copied().filter(u8::is_ascii_graphic);
-        let seen = seen.collect::<Vec<u8>>().to_ascii_lowercase();
-        let is_git = seen
-            .strip_prefix(b".git")
-            .is_some_and(|rest| rest.starts_with(b":") || rest.iter().all(|byte| *byte == b'.'));
-        let leads_up = [&b"."[..], b".."].contains(&part.trim_ascii());
+        // A Mac's disk passes over letters nobody sees, and Windows over dots and spaces at the end and
+        // over a stream's name.
+        let seen = String::from_utf8_lossy(part).to_ascii_lowercase();
+        let seen: String = seen.chars().filter(|letter| !is_unseen(*letter)).collect();
+        let own = seen.split(':').next().unwrap_or_default();
+        let own = own.trim_end_matches(['.', ' ']);
+        let is_short = |rest: &str| !rest.is_empty() && rest.bytes().all(|it| it.is_ascii_digit());
+        let is_git = own == ".git" || own.strip_prefix("git~").is_some_and(is_short);
+        let leads_up = [".", ".."].contains(&seen.trim());
         let is_windows_path = cfg!(windows) && part.iter().any(|byte| b"\\:".contains(byte));
-        !(part.is_empty() || leads_up || is_git || seen.starts_with(b"git~") || is_windows_path)
+        !(part.is_empty() || leads_up || is_git || is_windows_path)
     })
+}
+
+/// The letters HFS+ leaves out where it compares two names; Git refuses `.git` with them too.
+fn is_unseen(letter: char) -> bool {
+    matches!(letter,
+        '\u{200c}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{206a}'..='\u{206f}' | '\u{feff}')
 }
 
 /// Whether no link stands for a folder of `path`, which would lead out of the repository.

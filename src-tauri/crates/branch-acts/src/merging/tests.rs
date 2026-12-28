@@ -13,7 +13,7 @@ use git_calls::test_git::a_turn;
 use super::looking::{FilesNamed, MergeBrings, MergeLooked, look};
 use super::undoing::{MergeUndone, ToUndo};
 use super::*;
-use crate::refusal::{NotForeseen, NotStashable};
+use crate::refusal::NotForeseen;
 use crate::test_repository::{Planted, git_in, names, run_in};
 
 #[cfg(unix)]
@@ -22,6 +22,7 @@ mod refused;
 #[cfg(unix)]
 mod stopped;
 mod taken_back;
+mod told_early;
 
 const NOTE: &str = "문서/새 노트.md";
 const FEATURE: &str = "기능/결제";
@@ -152,6 +153,7 @@ fn a_merge_is_the_one_that_git_makes() {
                 commit,
                 files,
                 not_written,
+                kept,
             }) = went
             else {
                 panic!("{went:?}");
@@ -159,7 +161,7 @@ fn a_merge_is_the_one_that_git_makes() {
             assert_eq!((how, &before), (MergeWay::Merge, &start));
             assert_eq!(commit, repo.head());
             assert_eq!(files, Some(Count::of(2)));
-            assert_eq!(not_written, Some(Vec::new()));
+            assert_eq!((not_written, kept), (Some(Vec::new()), Vec::new()));
             let ours = result(&repo);
             repo.git(&["reset", "-q", "--hard", &start]);
             repo.git(&["merge", "-q", "--no-edit", &name]);
@@ -188,6 +190,7 @@ fn a_branch_without_commits_of_its_own_only_moves_on() {
         commit: theirs.clone(),
         files: Some(files),
         not_written: Some(Vec::new()),
+        kept: Vec::new(),
     };
     assert_eq!(went, Became::Done(as_told));
     assert_eq!(repo.head(), theirs);

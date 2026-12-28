@@ -1,7 +1,7 @@
 import type { AgentElsewhere, LoadGroup, LoadRead, OutsideProgram, ProgramSum, SessionLoad } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
-import { gigabytes } from './resource-form';
+import { gigabytes } from './units';
 
 const SMALL_CORES = 0.1;
 const SMALL_GB = 0.1;
@@ -20,22 +20,13 @@ export function sessionProgramsOf(sample: LoadRead, sessions: readonly MonitorSe
   return small.length > 1 ? { rows: all.filter(row => !isSmall(row)), small: small.map(({ session }) => session) } : { rows: all, small: [] };
 }
 
-export interface ProgramKinds {
-  /** Heaviest first. */
-  named: LoadGroup[];
-  /** Processes not named; `allSmall` when each of their kinds is under 0.1 core and 0.1 GB. */
-  others: number;
-  allSmall: boolean;
-}
-
-export function programKindsOf(groups: readonly LoadGroup[], namedAtMost: number): ProgramKinds {
+/** The kinds of program that hold the most, heaviest first; none under 0.1 core and 0.1 GB. */
+export function programKindsOf(groups: readonly LoadGroup[], namedAtMost: number): LoadGroup[] {
   const coresOf = (group: LoadGroup) => (group.cpuCores !== null && group.cpuCores >= SMALL_CORES ? group.cpuCores : 0);
-  const large = groups
+  return groups
     .filter(group => coresOf(group) > 0 || gigabytes(group.memoryBytes) >= SMALL_GB)
-    .sort((a, b) => coresOf(b) - coresOf(a) || b.memoryBytes - a.memoryBytes);
-  const named = large.slice(0, namedAtMost);
-  const others = groups.filter(group => !named.includes(group)).reduce((count, group) => count + group.count, 0);
-  return { named, others, allSmall: large.length === named.length };
+    .sort((a, b) => coresOf(b) - coresOf(a) || b.memoryBytes - a.memoryBytes)
+    .slice(0, namedAtMost);
 }
 
 /** `null` cores: none of them was read. */

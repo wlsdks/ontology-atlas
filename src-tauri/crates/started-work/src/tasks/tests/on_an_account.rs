@@ -117,7 +117,7 @@ fn a_task_goes_on_with_its_own_account_and_never_with_another_in_its_place() {
     assert_eq!(row.account.as_ref().unwrap().name, "second@x");
     assert!(row.can_continue);
     assert_eq!(desk.work.running_on(second), 0);
-    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.work.continue_with(row.id, "", SIZE).unwrap();
     desk.wait_for_agent(row.id, Agent::Running);
     let resumed = format!("resume {}", task.session);
     let calls = || desk.said("calls").unwrap();
@@ -132,7 +132,7 @@ fn a_task_goes_on_with_its_own_account_and_never_with_another_in_its_place() {
     assert!(!row.account.unwrap().folder_is_there);
     let account = |why| Err(Refusal::Account { why });
     let gone = account(AccountRefusal::FolderGone);
-    assert_eq!(desk.work.continue_task(row.id, SIZE), gone);
+    assert_eq!(desk.work.continue_with(row.id, "", SIZE), gone);
     assert_eq!(calls(), before, "Claude Code was started");
 
     let repick = |folder: &str, signed_in| {
@@ -153,7 +153,7 @@ fn a_task_goes_on_with_its_own_account_and_never_with_another_in_its_place() {
     desk.restart();
     let row = desk.work.list().unwrap().remove(0);
     assert!(row.can_continue, "{row:?}");
-    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.work.continue_with(row.id, "", SIZE).unwrap();
     let again = || {
         let calls = desk.said("calls").unwrap();
         calls.matches(&resumed).count()
@@ -168,7 +168,10 @@ fn a_task_follows_its_account_when_the_list_names_the_folder_again() {
     let account = desk.account("first");
     let task = desk.started_on(AccountId::Own(account));
     desk.wait_for_began_in("first", task.session);
-    desk.work.accounts.rename(account, "Work").unwrap();
+    desk.work
+        .accounts
+        .rename(AccountId::Own(account), "Work")
+        .unwrap();
     let moved = desk.move_folder("first", "moved");
     let accounts = &desk.work.accounts;
     let nobody = SignedIn::Nobody;
@@ -303,9 +306,9 @@ fn whoever_signs_in_inside_a_task_leaves_no_figure_at_the_account_it_is_listed_o
     let listed = Some("work-account@x".to_owned());
     let why = AccountRefusal::OtherAccount { listed, now };
     let refused = Err(Refusal::Account { why });
-    assert_eq!(desk.work.continue_task(task.id, SIZE), refused);
+    assert_eq!(desk.work.continue_with(task.id, "", SIZE), refused);
     fs::write(&who, "work-account@x").unwrap();
-    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
     until(
         || matches!(row(&desk).usage, Usage::Figures(_)),
         String::new,
@@ -373,7 +376,7 @@ fn a_task_opens_on_its_account_whatever_the_person_s_shell_makes_of_claude() {
         desk.wait_for_began_in("first", task.session);
         desk.press_enter(task.id);
         desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
-        desk.work.continue_task(task.id, SIZE).unwrap();
+        desk.work.continue_with(task.id, "", SIZE).unwrap();
         let resumed = format!("resume {}", task.session);
         let calls = || desk.said("calls").unwrap();
         until(|| calls().contains(&resumed), calls);
@@ -412,7 +415,7 @@ fn a_script_on_the_search_path_that_opens_another_account_in_the_task_s_folder_s
     assert_eq!(why, other);
     let before = desk.said("calls");
     let refused = Err(Refusal::Account { why: other });
-    assert_eq!(desk.work.continue_task(started.id, SIZE), refused);
+    assert_eq!(desk.work.continue_with(started.id, "", SIZE), refused);
     assert_eq!(desk.said("calls"), before, "Claude Code was started");
     // The account is right everywhere else, so the list goes on naming it.
     let row = desk.work.accounts.list(None).unwrap().accounts.remove(1);
@@ -437,12 +440,12 @@ fn a_refused_start_keeps_its_message_and_continue_sends_it_once_the_account_is_r
             why: refused.clone(),
         };
         assert_eq!(row.account.unwrap().check, Some(check));
-        let again = desk.work.continue_task(id, SIZE);
+        let again = desk.work.continue_with(id, "", SIZE);
         let why = refused.clone();
         assert_eq!(again, Err(Refusal::Account { why }));
     }
     fs::write(desk.at("first/who"), "first@x").unwrap();
-    desk.work.continue_task(id, SIZE).unwrap();
+    desk.work.continue_with(id, "", SIZE).unwrap();
     desk.wait_for_agent(id, Agent::Running);
     until(|| desk.message_of(id).is_some(), String::new);
     assert_eq!(desk.message_of(id).as_deref(), Some("fix login"));
@@ -480,7 +483,7 @@ fn a_key_no_program_and_no_answer_start_nothing_and_signed_out_does() {
         why: AccountRefusal::NoProgram,
     };
     let refused = Err(no_program.clone());
-    assert_eq!(desk.work.continue_task(id, SIZE), refused);
+    assert_eq!(desk.work.continue_with(id, "", SIZE), refused);
     let before = desk.all_there_is();
     let ask = Ask {
         account: AccountId::Own(account),
@@ -494,7 +497,7 @@ fn a_key_no_program_and_no_answer_start_nothing_and_signed_out_does() {
 
     desk.write_program("home/bin/claude", STAND_IN);
     fs::remove_file(desk.at("first/who")).unwrap();
-    desk.work.continue_task(id, SIZE).unwrap();
+    desk.work.continue_with(id, "", SIZE).unwrap();
     desk.wait_for_agent(id, Agent::Running);
 }
 
@@ -523,7 +526,7 @@ fn while_the_account_is_checked_the_row_says_so_and_end_stops_it() {
     until(is_checking, || format!("{:?}", row()));
     let id = row().unwrap().id;
     assert!(!row().unwrap().can_continue);
-    assert_eq!(desk.work.continue_task(id, SIZE), Err(Refusal::Busy));
+    assert_eq!(desk.work.continue_with(id, "", SIZE), Err(Refusal::Busy));
     let began = Instant::now();
     assert_eq!(desk.work.end(&Turns::of_the_app(), id), Ok(OVER));
     assert!(began.elapsed() < Duration::from_secs(1));
@@ -539,7 +542,7 @@ fn while_the_account_is_checked_the_row_says_so_and_end_stops_it() {
 
     let going_on = {
         let work = desk.work.clone();
-        thread::spawn(move || work.continue_task(id, SIZE))
+        thread::spawn(move || work.continue_with(id, "", SIZE))
     };
     until(is_checking, String::new);
     fs::write(desk.at("home/go"), "").unwrap();
@@ -569,7 +572,7 @@ fn a_task_whose_conversation_was_removed_begins_a_new_one_in_the_same_folder() {
     assert!(row(&desk).can_continue);
 
     let id = row(&desk).id;
-    desk.work.continue_task(id, SIZE).unwrap();
+    desk.work.continue_with(id, "", SIZE).unwrap();
     desk.wait_for_began_in("first", task.session);
     assert_eq!(conversation(&desk), InTheAccount::There);
     assert!(row(&desk).conversation_not_found);
@@ -601,7 +604,7 @@ fn a_begun_task_goes_on_only_where_the_account_s_folder_holds_its_conversation()
         assert!(!row.can_continue);
         let why = AccountRefusal::NoConversation;
         let refused = Err(Refusal::Account { why });
-        assert_eq!(desk.work.continue_task(row.id, SIZE), refused);
+        assert_eq!(desk.work.continue_with(row.id, "", SIZE), refused);
         desk.restart();
     }
     assert_eq!(desk.said("calls"), calls, "Claude Code was started");
@@ -640,7 +643,7 @@ fn a_task_left_at_the_trust_question_goes_on_after_atlas_was_closed() {
     assert_eq!(row.from_earlier_run, Some(EarlierRun::AgentOpened));
     assert!(row.can_continue);
     assert_eq!(row.account.unwrap().conversation, InTheAccount::NotSeen);
-    desk.work.continue_task(row.id, SIZE).unwrap();
+    desk.work.continue_with(row.id, "", SIZE).unwrap();
     desk.wait_for_began_in("first", task.session);
     assert_eq!(
         desk.said("calls").unwrap(),
@@ -697,7 +700,10 @@ fn a_task_put_back_has_its_account_and_still_knows_that_its_conversation_began()
 
     // A name given on the list meanwhile is the one it comes back with.
     desk.work.set_aside(id).unwrap();
-    desk.work.accounts.rename(account, "Work").unwrap();
+    desk.work
+        .accounts
+        .rename(AccountId::Own(account), "Work")
+        .unwrap();
     desk.work.list().unwrap();
     assert!(!file.exists());
     desk.work.put_back(id).unwrap();

@@ -14,8 +14,8 @@ fn mark(text: &str) -> String {
 /// name and its text.
 pub(super) fn plant_press(repo: &Planted, stash: &str, held: &[(&str, &str)]) {
     let here = repo.here();
-    let (branch, head) = (here.branch.unwrap(), here.head.unwrap());
-    let mut list = format!("2\0{branch}\0{head}\0{stash}\0");
+    let (branch, commit) = (here.branch.unwrap(), here.head.unwrap());
+    let mut list = format!("2\0{branch}\0{commit}\0{stash}\0");
     let made = repo.work.join(ASIDE).join("1");
     for kind in ["held", "next"] {
         fs::create_dir_all(made.join(kind)).unwrap();
@@ -158,6 +158,10 @@ fn a_list_that_came_with_a_repository_reaches_nothing_outside_or_in_gits_folder(
         ".git/hooks/x",
         ".GIT/config",
         "a/../../x",
+        ".git\u{200c}/hooks/x",
+        ".git. /hooks/x",
+        ".git::$INDEX_ALLOCATION/hooks/x",
+        "git~1/hooks/x",
     ] {
         plant_press(&repo, "", &[(name, "sent\n")]);
         let _ = repo.one("").top();
@@ -165,6 +169,10 @@ fn a_list_that_came_with_a_repository_reaches_nothing_outside_or_in_gits_folder(
         assert!(!repo.dir.join("x").exists(), "{name}");
         assert!(!repo.work.join(".git/hooks/x").exists(), "{name}");
         assert_eq!(repo.everything().git, git, "{name}");
+        if name.starts_with(".git") || name.starts_with("git~") {
+            // Such a list is passed over whole, so the file is where it was.
+            assert!(repo.work.join(ASIDE).join("1/held/0").exists(), "{name}");
+        }
         let _ = fs::remove_dir_all(repo.work.join(ASIDE));
     }
 }
@@ -205,8 +213,36 @@ fn a_link_for_atlas_own_folder_is_not_followed() {
     symlink(&outside, repo.work.join(".git/atlas-set-aside.lock")).unwrap();
     repo.write("a.md", "edited\n");
     let went = repo.stash_as(None);
-    assert_eq!(went, Became::NotDone(BranchActFailure::GitStopped));
+    assert_eq!(went, Became::NotDone(BranchActFailure::LockUnusable));
     assert!(!outside.exists());
+}
+
+#[test]
+fn a_name_that_only_looks_like_gits_own_folder_comes_back() {
+    let repo = Planted::new("aside-names", &[("a.md", "a\n")]);
+    let all = [
+        "저장소.git",
+        "git~notes.md",
+        " .git.메모",
+        ".gitignore 사본",
+        "메모.git/안.md",
+    ];
+    let held = all.map(|name| (name, name));
+    plant_press(&repo, "", &held);
+    assert_eq!(found(&repo).back, names(&all));
+    for name in all {
+        assert_eq!(repo.text(name), name);
+    }
+}
+
+/// A press that ended before it cleared the folder, whose stash was brought back in a terminal since.
+#[test]
+fn a_press_of_which_nothing_is_left_to_say_is_not_told() {
+    let repo = Planted::new("aside-nothing", &[("a.md", "a\n")]);
+    plant_press(&repo, "", &[("a.md", "mine\n")]);
+    fs::remove_file(repo.work.join(ASIDE).join("1/held/0")).unwrap();
+    repo.write("b.md", "new\n");
+    repo.stash();
 }
 
 #[cfg(unix)]

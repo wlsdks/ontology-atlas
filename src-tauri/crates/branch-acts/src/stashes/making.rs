@@ -147,13 +147,13 @@ pub(super) fn make(
     let on_disk = differing(&raw("changed")?);
     let new = git.asks("new", &["ls-files", "-s", "-z"], &[])?;
     let new = entries(&new);
-    let mut held: Vec<Held> = Vec::new();
-    held.extend(on_disk.iter().filter(|it| is_file(&it.now)).map(|it| Held {
+    let mut texts: Vec<Held> = Vec::new();
+    texts.extend(on_disk.iter().filter(|it| is_file(&it.now)).map(|it| Held {
         name: it.name.clone(),
         id: it.now.1.clone(),
         index: "changed",
     }));
-    held.extend(new.into_iter().map(|(name, id)| Held {
+    texts.extend(new.into_iter().map(|(name, id)| Held {
         name,
         id,
         index: "new",
@@ -162,16 +162,16 @@ pub(super) fn make(
         .iter()
         .filter(|it| !is_file(&it.now) && is_file(&it.committed))
         .collect();
-    require_one_name_each(top, &held, &gone)?;
-    let is_converting_otherwise = held.iter().any(|it| it.name.ends_with(ATTRIBUTES));
-    let proved = git.proved(&held, is_converting_otherwise)?;
+    require_one_name_each(top, &texts, &gone)?;
+    let is_converting_otherwise = texts.iter().any(|it| it.name.ends_with(ATTRIBUTES));
+    let proved = git.proved(&texts, is_converting_otherwise)?;
 
     let committed: Vec<_> = on_disk.iter().filter(|it| is_file(&it.committed)).collect();
     let committed: Vec<_> = committed.into_iter().map(|it| it.name.clone()).collect();
     git.lays_out_committed(head, &committed, is_converting_otherwise)?;
     let files = HeldFiles::of(top);
     let mut places = Vec::new();
-    for (it, mine) in held.iter().zip(proved) {
+    for (it, mine) in texts.iter().zip(proved) {
         places.push(Place {
             name: files.on_disk(&it.name),
             mine: Some(mine),
@@ -195,6 +195,40 @@ pub(super) fn make(
         staged,
         _apart: apart,
     })
+}
+
+/// Which files of each commit Git writes with other bytes by the rules here than by those of `rules`.
+pub(super) fn written_otherwise(
+    turn: &Turn,
+    top: &Path,
+    rules: &str,
+    files: &[(&str, &[Vec<u8>])],
+) -> Result<Vec<Vec<u8>>, String> {
+    let mut differ = Vec::new();
+    for (commit, names) in files.iter().filter(|(_, names)| !names.is_empty()) {
+        let apart = Apart::new().map_err(|error| coded("git-command-failed", error))?;
+        let git = OnIndexes {
+            turn,
+            top,
+            apart: &apart,
+        };
+        git.writes("its", &["read-tree", commit], &[])?;
+        git.lays_out("its", "there", names, Some(rules))?;
+        git.lays_out("its", "here", names, None)?;
+        let folders = ["there", "here"].map(|folder| apart.file(folder));
+        for name in *names {
+            let [there, here] = [&folders[0], &folders[1]].map(|folder| {
+                match Stands::at(&HeldFiles::of(folder).path(name)) {
+                    Ok(Stands::File(bytes)) => Ok(bytes),
+                    _ => Err(coded("git-command-failed", "git checkout-index")),
+                }
+            });
+            if there? != here? {
+                differ.push(name.clone());
+            }
+        }
+    }
+    Ok(differ)
 }
 
 /// Lines for `update-index --index-info` that give each name back what the last commit has.
@@ -399,7 +433,15 @@ impl OnIndexes<'_> {
         }
         self.writes("committed", &["read-tree", head], &[])?;
         let source = is_converting_otherwise.then_some(head);
-        self.lays_out("committed", "committed-files", names, source)
+        self.lays_out("committed", "committed-files", names, source)?;
+        // Without one of them the place would stay empty, as if the person had deleted the file.
+        let laid_out = self.apart.file("committed-files");
+        let laid_out = HeldFiles::of(&laid_out);
+        let missing = |name: &Vec<u8>| fs::symlink_metadata(laid_out.path(name)).is_err();
+        if names.iter().any(missing) {
+            return Err(coded("git-command-failed", "git checkout-index"));
+        }
+        Ok(())
     }
 
     /// The commits of the stash, as `git stash` builds and names them.
@@ -430,13 +472,11 @@ impl OnIndexes<'_> {
             }
         };
         let index = commit(&self.tree("staged")?, &[head], &format!("index on {tip}"))?;
-        let new = match has_new {
-            true => Some(commit(
-                &self.tree("new")?,
-                &[],
-                &format!("untracked files on {tip}"),
-            )?),
-            false => None,
+        let new = if has_new {
+            let says = format!("untracked files on {tip}");
+            Some(commit(&self.tree("new")?, &[], &says)?)
+        } else {
+            None
         };
         let message = match message {
             Some(message) => format!("On {on}: {message}"),

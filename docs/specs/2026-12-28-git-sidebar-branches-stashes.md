@@ -1,6 +1,10 @@
 ---
-status: building
+title: "Git: a sidebar, branches and stashes"
+doc_type: spec
+status: draft
+area: git
 date: 2026-12-28
+decisions: [7e2f7689, 610328cf]
 ---
 
 # Git: a sidebar, branches and stashes

@@ -1,11 +1,9 @@
-import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { RuleNews } from '@/shared/contract/work-status';
-import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { withSearch } from '@/shared/lib/navigation/app-address';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { computerPanel } from '@/shared/lib/work-status/computer-panel';
 import { readRuleNews } from '@/shared/lib/work-status/tauri-build-output';
 import { useToast } from '@/shared/ui';
 
@@ -30,8 +28,6 @@ const wholeGb = (bytes: number) => Math.floor(bytes / BYTES_PER_GB);
 export function useDiskNews(): void {
   const t = useTranslations('agentAttention.notice');
   const toast = useToast();
-  const router = useRouter();
-  const navigate = useNavigate({ from: '/$locale' });
   const wasOn = useRef<boolean | null>(null);
   const isShortTold = useRef(false);
   const isShortSaid = useRef(false);
@@ -39,11 +35,9 @@ export function useDiskNews(): void {
   const saidAt = useRef(-Infinity);
 
   const show = (message: string, tone: 'info' | 'warning') => {
-    const open = () => void navigate(withSearch(DESTINATION_ADDRESS.workStatus, { view: 'resources' }));
-    toast.show(message, tone, { label: t('diskCleared.open'), onClick: open }, { waits: true });
+    toast.show(message, tone, { label: t('diskCleared.open'), onClick: computerPanel.open }, { waits: true });
   };
-  // Resources says it itself.
-  const isOnResources = () => router.latestLocation.search.view === 'resources';
+  // The panel says it itself.
   const tellOn = async ({ isOn }: RuleNews) => {
     const isNew = isOn && wasOn.current === false;
     wasOn.current = isOn;
@@ -53,7 +47,7 @@ export function useDiskNews(): void {
     if (shortFreeBytes === null) isShortSaid.current = false;
     else if (!isShortSaid.current && document.hasFocus()) {
       isShortSaid.current = true;
-      if (!isOnResources()) show(t('diskShort.message', { free: wholeGb(shortFreeBytes) }), 'warning');
+      if (!computerPanel.isOpen()) show(t('diskShort.message', { free: wholeGb(shortFreeBytes) }), 'warning');
     }
   };
   const tellShort = async ({ shortFreeBytes }: RuleNews) => {
@@ -68,7 +62,7 @@ export function useDiskNews(): void {
     const size = wholeGb(gainedBytes - saidBytes.current);
     if (size < 1 || !document.hasFocus() || performance.now() - saidAt.current < SAYS_EACH_MS) return;
     saidBytes.current = gainedBytes;
-    if (isOnResources()) return;
+    if (computerPanel.isOpen()) return;
     saidAt.current = performance.now();
     show(t('diskCleared.message', { size }), 'info');
   };

@@ -84,11 +84,11 @@ describe('i18n message catalog', () => {
       assert.equal(ko.download[gone], undefined, `download.${gone} must stay removed`);
     }
 
-    assert.match(en.download.primaryCtaPublished, /Apple Silicon/);
-    assert.match(ko.download.primaryCtaPublished, /Apple Silicon/);
+    assert.match(en.download.files.mac.get, /Apple Silicon/);
+    assert.match(ko.download.files.mac.get, /Apple Silicon/);
     for (const [locale, value] of [
-      ['en', en.download.primaryCtaPublished],
-      ['ko', ko.download.primaryCtaPublished],
+      ['en', en.download.files.mac.get],
+      ['ko', ko.download.files.mac.get],
     ]) {
       assert.doesNotMatch(value, /\{size\}/, `${locale}: the size is drawn by the span`);
       assert.doesNotMatch(value, /\bMB\b|\bGB\b/, `${locale}: size literals are forbidden`);
@@ -98,8 +98,8 @@ describe('i18n message catalog', () => {
     const downloadCopy = { en: JSON.stringify(en.download), ko: JSON.stringify(ko.download) };
     assert.doesNotMatch(downloadCopy.en, /Not signed yet|Open Anyway|certificate pending/i);
     assert.doesNotMatch(downloadCopy.ko, /아직 서명되지 않음|확인 없이 열기|인증서 준비 중/);
-    assert.match(en.download.trustLine, /Apple checked the Mac app/);
-    assert.match(ko.download.trustLine, /Apple의 악성코드 검사/);
+    assert.match(en.download.files.mac.note, /Notarized by Apple/);
+    assert.match(ko.download.files.mac.note, /Apple 공증/);
 
     for (const gone of ['releaseNotesHeading', 'releaseNotesSource', 'releaseNotesCaption']) {
       assert.equal(en.download[gone], undefined, `download.${gone} must stay removed`);
@@ -108,12 +108,12 @@ describe('i18n message catalog', () => {
 
     // Windows is named rather than omitted, and its unsigned build says so where
     // the visitor downloads it.
-    assert.match(en.download.heroWindowsCta, /Windows/);
-    assert.match(ko.download.heroWindowsCta, /Windows/);
-    assert.match(en.download.trustLineWindows, /unsigned/i);
-    assert.match(en.download.trustLineWindows, /SmartScreen/i);
-    assert.match(ko.download.trustLineWindows, /서명되지 않은/);
-    assert.match(ko.download.trustLineWindows, /SmartScreen/i);
+    assert.match(en.download.files.windows.get, /Windows/);
+    assert.match(ko.download.files.windows.get, /Windows/);
+    assert.match(en.download.files.needs.windows, /unsigned/i);
+    assert.match(en.download.files.needs.windows, /SmartScreen/i);
+    assert.match(ko.download.files.needs.windows, /서명되지 않은/);
+    assert.match(ko.download.files.needs.windows, /SmartScreen/i);
 
     // A domain that does not resolve must not be cited as fact.
     assert.doesNotMatch(JSON.stringify(en.download), /ontology-atlas\.dev/);
@@ -462,12 +462,20 @@ describe('i18n message catalog', () => {
     );
   });
 
-  /* A property, not a sentence: the first screen's headline names the coding agent, and the map's part names the agents that write it. */
-  it('names the agent on the gateway first screen, and which agents, in both languages', async () => {
-    for (const [locale, agent] of [['en', /\bagent\b/], ['ko', /에이전트/]]) {
-      const messages = await readJson(path.join(MESSAGES_DIR, `${locale}.json`));
-      assert.match(messages.download.hero.titleLine1, agent, `${locale} headline must name the coding agent`);
-      assert.match(messages.download.samePart.body, /Claude Code/, `${locale} must name the agents that write the map`);
+  /*
+   * A property, not a sentence: Atlas is introduced as the place for work handed to any AI agent, so the
+   * sentence that says what it is names no maker's product; which agents work today stands beside it.
+   */
+  it('introduces Atlas for AI agents on both pages, and says beside it which ones work today', async () => {
+    for (const [locale, agent] of [['en', /AI agents/], ['ko', /AI 에이전트/], ['ja', /AIエージェント/], ['zh', /AI 智能体/]]) {
+      const { overview, download } = await readJson(path.join(MESSAGES_DIR, `${locale}.json`));
+      for (const lead of [overview.sections.start.lead, download.files.lead]) {
+        assert.match(lead, agent, `${locale}: the first sentence must say Atlas is for AI agents`);
+        assert.doesNotMatch(lead, /Claude|Codex/, `${locale}: the first sentence must not make Atlas one product's companion`);
+      }
+      for (const today of [overview.sections.start.caption, ...Object.values(download.files.needs)]) {
+        assert.match(today, /Claude Code[\s\S]*Codex/, `${locale}: the line beside it must name the agents that work today`);
+      }
     }
   });
 });

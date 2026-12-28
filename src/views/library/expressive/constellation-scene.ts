@@ -90,8 +90,8 @@ export function mountLibraryConstellation(
 
   // Lighting and fog multiply a token's contrast down, so the cube also gets emissive.
   const inkSource = cssColor(tokenEl, "--color-text-secondary", "#d2d0c9");
-  const inkPage = cssColor(tokenEl, "--color-text-primary", "#f3f2ee");
-  const accent = cssColor(tokenEl, "--color-indigo-accent", "#8fb0ea");
+  const inkPage = cssColor(tokenEl, "--color-text-primary", "#eceae3");
+  const accent = cssColor(tokenEl, "--color-indigo-accent", "#98b8ee");
   const line = cssColor(tokenEl, "--color-indigo-brand", "#e9e7e0");
 
   renderer.setClearColor(0x000000, 0);

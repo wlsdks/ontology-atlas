@@ -23,8 +23,10 @@ const LINE_STANDS_FOR: Duration = Duration::from_millis(500);
 /// Something may stand in the way of the message for a moment, as a notice that is drawn.
 const TRIES_FOR: Duration = Duration::from_mins(1);
 
-/// The first message of a run, where more is to be done or told of it than that it stands in the call.
+/// How a run begins, where more is to be done or told of it than that its message stands in the call.
 pub(super) enum First {
+    /// It is given no message.
+    Nothing,
     TypedLater(OwnMessage),
     /// The program runs it as it begins.
     CommandOfTheCall(OwnMessage),
@@ -41,8 +43,9 @@ enum WaitsFor {
 pub(super) fn watch(terminal: &Arc<Terminal>, first: Option<First>) -> std::io::Result<()> {
     let mut waits_for = WaitsFor::AReport;
     if let (Some(first), Some(hooks)) = (&first, terminal.hooks()) {
-        let (First::TypedLater(message) | First::CommandOfTheCall(message)) = first;
-        hooks.is_sent_later(message);
+        if let First::TypedLater(message) | First::CommandOfTheCall(message) = first {
+            hooks.is_sent_later(message);
+        }
         if !hooks.is_heard_before_a_message() {
             waits_for = WaitsFor::TheLine;
         }
@@ -77,6 +80,10 @@ fn begins(terminal: &Weak<Terminal>, has_begun: bool, first: Option<First>) {
     let first = match first {
         Some(First::CommandOfTheCall(first)) if !hooks.has_ended() => {
             hooks.ran_with_its_call(&first);
+            None
+        }
+        Some(First::Nothing) if has_begun => {
+            hooks.stands_at_its_line();
             None
         }
         Some(First::TypedLater(first)) => Some(first),

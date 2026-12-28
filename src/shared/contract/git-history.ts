@@ -3,7 +3,7 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
-    /** How many commits each local branch holds that the default branch does not, along first parents. */
+    /** How many commits each local branch holds that the default branch does not. */
     commits_past_default: { kind: 'fetch'; input: CommitsPastDefaultInput; output: CommitsPastDefaultRead; code: never };
     /** Where a ref left the default branch, and how far the two are apart since. */
     fork_of_ref: { kind: 'fetch'; input: ForkOfRefInput; output: ForkOfRefRead; code: never };
@@ -218,22 +218,34 @@ export type Moment = string;
 
 export type PastDefault = { defaultBranch: string,
 /**
- * By the local branch's name: its commits along first parents that the default branch does not
- * hold, merges included. `null` where Git took too long to count.
+ * What its numbers are measured against: `origin/main`, or `main` for the local one.
  */
-commits: { [key in string]: Count } | null, };
+against: string,
+/**
+ * By the name of each local branch that `repository_refs` lists, but the default one: every commit
+ * it holds that the default branch does not, as `git rev-list --count` tells it. `null` where that
+ * took too long, and for one branch where a shallow clone ends before the default branch.
+ */
+commits: { [key in string]: Count | null } | null, };
 
 /**
- * Every number is `null` where Git took too long to count.
+ * Every number is `null` where Git took too long to count, and where a shallow clone lacks commits it
+ * would have to count.
  */
 export type RefFork = { defaultBranch: string,
 /**
- * The first commit along first parents that the default branch holds. `null` where it holds all of
- * them or the two share none; `commits` is `null` too where Git took too long to look.
+ * As in `PastDefault`.
+ */
+against: string,
+/**
+ * The first commit along first parents that the default branch holds, where a list of the ref's
+ * history leaves its own commits. `null` where it holds all of them, where the two share none and
+ * where that is not known.
  */
 hash: string | null,
 /**
- * The commits before it, merges included.
+ * Every commit that the ref holds and the default branch does not, those its merges brought too:
+ * not the rows before `hash`.
  */
 commits: Count | null,
 /**
@@ -242,7 +254,7 @@ commits: Count | null,
 behind: Count | null,
 /**
  * The files that differ from the newest commit both have, so that merging the default branch in
- * adds none. `null` also where the two share no commit.
+ * adds none. `null` also where the two share no commit, and where a partial clone lacks their lists.
  */
 changedFiles: Count | null, };
 
@@ -285,13 +297,13 @@ export type UnreadWork = "no-history" | "history-cut" | "code-unreached" | "unre
  */
 export type Upstream = { "kind": "held", name: string,
 /**
- * `null` where Git took too long to count.
+ * `null` where Git took too long to count, and where a shallow clone lacks some of them.
  */
 apart: Apart | null, } | { "kind": "gone", name: string, };
 
 export type WhichLook = "latest" | "before";
 
 /**
- * The name of the folder Git keeps for a linked worktree, or `main`.
+ * `main` for the main checkout, else one of a linked worktree.
  */
 export type WorktreeId = string;

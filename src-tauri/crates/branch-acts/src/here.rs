@@ -170,18 +170,10 @@ impl Uncommitted {
 
 /// Refuses for what a stash would lose or could never return.
 pub(crate) fn require_stashable(top: &Path) -> Result<(), Halted> {
-    // The index gets new entries of what a stash takes, and those have no mark.
-    let passed_over = passed_over(top)?;
-    let mut marked = Vec::new();
-    if !passed_over.is_empty() {
-        marked = Uncommitted::read(top)?.into_names();
-        marked.retain(|name| passed_over.contains(name));
-    }
     let hidden = unseen_edits(top, ".")?;
     let hidden = hidden.iter().map(|name| readable(name)).collect();
     for (because, files) in [
         (NotStashable::HiddenEdit, hidden),
-        (NotStashable::OnlyAnnounced, announced(top)?),
         (
             NotStashable::InPlaceOfCommitted,
             in_place_of_committed(top)?,
@@ -192,6 +184,23 @@ pub(crate) fn require_stashable(top: &Path) -> Result<(), Halted> {
             because,
         })?;
     }
+    require_plain_index(top)
+}
+
+/// Refuses for what the index alone says of a file: Git forgets it wherever it puts changes aside, as a
+/// merge of two sides does that it gives up.
+pub(crate) fn require_plain_index(top: &Path) -> Result<(), Halted> {
+    // The index gets new entries of what a stash takes, and those have no mark.
+    let passed_over = passed_over(top)?;
+    let mut marked = Vec::new();
+    if !passed_over.is_empty() {
+        marked = Uncommitted::read(top)?.into_names();
+        marked.retain(|name| passed_over.contains(name));
+    }
+    unless_empty(announced(top)?, |files| BranchRefusal::NotStashable {
+        files,
+        because: NotStashable::OnlyAnnounced,
+    })?;
     unless_empty(marked, |files| BranchRefusal::Marked { files })
 }
 

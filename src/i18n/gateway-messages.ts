@@ -10,7 +10,7 @@
  * `gateway-messages.contract.test.ts` walks the import graph of those pages and fails when this list and the
  * namespaces their client modules ask for differ in either direction.
  */
-export const GATEWAY_MESSAGE_PATHS = ['download', 'footer', 'gatewayNav', 'locale'] as const;
+export const GATEWAY_MESSAGE_PATHS = ['download', 'footer', 'gatewayNav', 'locale', 'overview'] as const;
 
 type MessageTree = Record<string, unknown>;
 

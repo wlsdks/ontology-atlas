@@ -20,6 +20,8 @@ act_door::operations! {
     act branch_create::BranchCreate;
     act branch_merge::BranchMerge;
     act branch_switch::BranchSwitch;
+    fetch merge_count::MergeCount;
+    fetch merge_last::MergeLast;
     fetch merge_look::MergeLook;
     act merge_undo::MergeUndo;
     fetch set_aside_found::SetAsideFound;
