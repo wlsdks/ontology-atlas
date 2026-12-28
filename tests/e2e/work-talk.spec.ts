@@ -33,20 +33,20 @@ test("shows what was said and done, opens a step to its output, and folds the st
   await expect(seat(page)).toContainText(PICTURES);
   await expect(page.getByTestId("talk-person").last()).toHaveText(SAID.en.second);
   const commands = page.getByTestId("talk-steps").and(page.locator("[data-act=ran]"));
-  await expect(commands.nth(2)).toContainText("Ran 6 commands");
+  await expect(commands.nth(2)).toHaveAccessibleName(/^Ran 6 commands, pnpm exec vitest run src\/mail/);
   await expect(commands.nth(2)).toContainText("1 failed");
   const top = (await commands.nth(2).boundingBox())!.y;
-  await commands.nth(2).getByRole("button").first().click();
-  await commands.nth(2).getByRole("button", { name: /^Ran, pnpm exec vitest run src\/mail, failed$/ }).click();
+  await commands.nth(2).click();
+  await page.getByTestId("talk-step").getByRole("button", { name: /^Ran, pnpm exec vitest run src\/mail, failed$/ }).click();
   await expect(page.getByTestId("talk-output")).toContainText("expected 'NaN' to be '55,000'");
   await expect(page.getByTestId("talk-output-kept")).toHaveText("Only the last 14 lines are kept.");
   expect((await commands.nth(2).boundingBox())!.y, "a pressed row stays where it is").toBeCloseTo(top, 0);
 
-  await expect(commands.last()).toContainText("Ran 2 commands");
+  await expect(commands.last()).toHaveAccessibleName(/^Ran 2 commands/);
   const at = new Date().toISOString();
   await tell({ kind: "step-became", id: "live", state: "done", startedAt: at, endedAt: at, returned: "nothing" });
   await expect(seat(page)).toHaveText("Working");
-  await expect(commands.last()).toContainText("Ran 1 command");
+  await expect(commands.last()).toHaveAccessibleName(/^Ran 1 command,/);
   await expect(page.getByTestId("talk-output"), "an opened row stays open").toBeVisible();
 });
 

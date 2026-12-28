@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useAccountWords, type AccountState, type AgentAccounts } from '@/features/agent-accounts';
@@ -33,6 +33,24 @@ export function shownAccounts(shown: AgentAccounts | null): { rows: AccountState
 }
 
 const HEADS = 'h-7 items-center text-body leading-body text-[color:var(--color-text-tertiary)]';
+
+/** Where a person types what an account is called. The terminal's own one goes back to its plain name at an empty one, or at that name itself. */
+export function NameField({ accounts, account, onDone }: { accounts: AgentAccounts; account: AccountState; onDone: () => void }) {
+  const t = useTranslations('agents.accounts');
+  const { nameOf } = useAccountWords(accounts.nowMs);
+  return (
+    <RenameField
+      label={t('rename')}
+      name={nameOf(account)}
+      onDone={(typed) => {
+        onDone();
+        if (typed === null) return;
+        const name = account.isComputer && typed.trim() === t('computer') ? '' : typed.trim();
+        if (name !== (account.name ?? '')) accounts.rename(account.id, name);
+      }}
+    />
+  );
+}
 
 /** What an account says of itself, in the table and where it is the only one. */
 export function useAccountFacts(accounts: AgentAccounts) {
@@ -92,6 +110,7 @@ export function useAccountFacts(accounts: AgentAccounts) {
     return {
       isGone,
       name: words.nameOf(account),
+      mark: words.markOf(account),
       address: isSaidElsewhere ? account.address : said.text,
       checking: accounts.checking.has(account.id) && said.text !== t('checking') ? t('checking') : null,
       // Not a second time where it stands in the figures' place.
@@ -106,13 +125,17 @@ export function useAccountFacts(accounts: AgentAccounts) {
 }
 
 /** The accounts Claude Code can open new tasks with, a row each, and with more than one the choice between them. */
-export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
+export function ClaudeAccounts({ accounts, naming, onName }: {
+  accounts: AgentAccounts;
+  /** The account whose name is typed. */
+  naming: string | null;
+  onName: (id: string | null) => void;
+}) {
   const t = useTranslations('agents.accounts');
   const words = useAccountWords(accounts.nowMs);
   const factsOf = useAccountFacts(accounts);
   const headsId = useId();
   const keptFocus = useKeptRowFocus<HTMLDivElement>('data-account');
-  const [renaming, setRenaming] = useState<string | null>(null);
   const { rows, hasFigures } = shownAccounts(accounts);
   const { list, takenOff } = accounts;
   const choosable = list.is === 'read' ? list.accounts.filter((account) => account.canOpenNewTasks).map((account) => account.id) : [];
@@ -135,7 +158,7 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
   const many = rows.length > 1;
 
   const rowOf = (account: AccountState) => {
-    const { isGone, name, address, checking, note, figures, says, noFigures, refused, checkItem } = factsOf(account);
+    const { isGone, name, mark, address, checking, note, figures, says, noFigures, refused, checkItem } = factsOf(account);
     const place = { id: account.id, isDense: rows.length >= MANY, refused };
     if (takenOff?.account.id === account.id && !list.accounts.includes(account)) {
       return (
@@ -157,21 +180,13 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
         key={account.id}
         {...place}
         chosen={many && account.opensNewTasks}
-        radio={!many ? undefined : isGone ? 'off' : account.canOpenNewTasks && renaming !== account.id ? radios.itemProps(choosable.indexOf(account.id)) : renaming === account.id ? 'still' : 'off'}
+        radio={!many ? undefined : isGone ? 'off' : account.canOpenNewTasks && naming !== account.id ? radios.itemProps(choosable.indexOf(account.id)) : naming === account.id ? 'still' : 'off'}
         name={
-          renaming === account.id ? (
-            <RenameField
-              label={t('rename')}
-              name={name}
-              onDone={(next) => {
-                setRenaming(null);
-                if (next !== null) accounts.rename(account.id, next);
-              }}
-            />
-          ) : many ? name : null
+          naming === account.id ? <NameField accounts={accounts} account={account} onDone={() => onName(null)} /> : many || account.name !== null ? name : null
         }
         // One named by its address keeps one line while that is typed over.
         address={address === name ? null : address}
+        mark={mark}
         checking={checking}
         note={note ?? usedIn}
         figures={figures}
@@ -182,10 +197,10 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
             testId="agents-account-menu"
             items={[
               ...checkItem,
+              { label: t('rename'), testId: 'agents-account-rename', onChoose: () => onName(account.id) },
               ...(account.isComputer
                 ? []
                 : [
-                    { label: t('rename'), testId: 'agents-account-rename', onChoose: () => setRenaming(account.id) },
                     ...(isGone ? [] : [{ label: t('showFolder'), testId: 'agents-account-show-folder', onChoose: () => accounts.showFolder(account.id) }]),
                     { label: t('takeOff'), testId: 'agents-account-take-off', apart: true, onChoose: () => accounts.takeOff(account.id) },
                   ]),

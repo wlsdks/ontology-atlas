@@ -89,11 +89,17 @@ describe("blank-screen gate on route entry", () => {
         const [name, widget] = piece.split(" from ");
         return name === child && new RegExp(`import \\{[^}]*\\b${child}\\b[^}]*\\} from ["']@/widgets/${widget}["']`, "u").test(source);
       });
+    // One piece for each language: `const Piece = PIECES[locale]`, where a builder in the same file makes every one with `lazy`.
+    const isLazyByLocale = (child: string, source: string) => {
+      const record = new RegExp(`const ${child} = (\\w+)\\[`, "u").exec(source)?.[1];
+      const builder = record && new RegExp(`const ${record}: Record<AppLocale, ReturnType<typeof (\\w+)>>`, "u").exec(source)?.[1];
+      return Boolean(builder) && new RegExp(`const ${builder} = \\([^)]*\\) => lazy\\(`, "u").test(source);
+    };
     const offenders = users.flatMap((p) => {
       const source = readFileSync(p, "utf-8");
       return [...source.matchAll(/<SilentSuspense>\s*<([A-Z]\w*)/gu)]
         .map((match) => match[1]!)
-        .filter((child) => !new RegExp(`const ${child} = lazy\\(`, "u").test(source) && !loadsItself(child, source))
+        .filter((child) => !new RegExp(`const ${child} = lazy\\(`, "u").test(source) && !loadsItself(child, source) && !isLazyByLocale(child, source))
         .map((child) => `${rel(p)}: ${child}`);
     });
     expect(offenders).toEqual([]);

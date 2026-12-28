@@ -44,6 +44,14 @@ it('tells the two waits apart, and names the terminal\'s own account', () => {
   expect(words.signIn({ is: 'key', name: 'K' }, null, 'codex').note).toBe('이 키가 터미널 계정보다 먼저 쓰여요');
 });
 
+it('marks the terminal\'s own account once it has a name', () => {
+  const words = wordsIn('ko');
+  const named = { ...computer!, name: '개인' };
+  expect([words.nameOf(named), words.markOf(named)]).toEqual(['개인', '터미널']);
+  expect([words.markOf(computer!), words.markOf(work!)]).toEqual([null, null]);
+  expect(words.signIn({ is: 'key', name: 'K' }, named, 'claude').note).toBe('이 키가 개인 계정보다 먼저 쓰여요');
+});
+
 it('says each refusal in its own words', () => {
   const words = wordsIn('en');
   const said = (why: AccountRefusal) => words.refusal(why, accounts, 'Claude Code');

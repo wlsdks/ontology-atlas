@@ -677,7 +677,7 @@ describe('what a message lets the agent do', () => {
     const { talk, now } = await panel({ turnReadOnly: () => true });
     await act(async () => { void now().send('Only look'); });
     await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
-    const { message } = talk.did.opened[0]!;
+    const message = talk.did.opened[0]!.message!;
     await act(async () => talk.tell({ kind: 'sending', message: { id: 'm1', text: message, state: { kind: 'typing' } } }));
     expect(now().talk.turnMessage).toBe('m1');
     expect(users(now().events)).toHaveLength(1);
@@ -690,7 +690,7 @@ describe('what a message lets the agent do', () => {
     let sent!: Promise<boolean>;
     await act(async () => { sent = now().send('Only look'); });
     await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
-    const { message } = talk.did.opened[0]!;
+    const message = talk.did.opened[0]!.message!;
     await act(async () => talk.tell({ kind: 'heard', hears: 'nothing', lastHeardAt: null }, { kind: 'sending', message: { id: 'm1', text: message, state: { kind: 'not-entered', why: 'nothing-holds' } } }));
     expect(await act(async () => sent)).toBe(false);
     expect(now().status).toBe('ready');
@@ -839,6 +839,48 @@ it('says a mode that lets writes pass where somebody moved it, and not where eac
   await act(async () => strict.talk.snapshot(movedTo('bypassPermissions')));
   expect(notices(strict.now().events)).toEqual([]);
   expect(strict.talk.did.stopped).toEqual([]);
+});
+
+describe('a terminal that is opened with nothing sent', () => {
+  const atItsLine = (talk: StandinTalk, hears: TalkView['hears'] = 'yes') => act(async () => talk.tell({ kind: 'heard', hears, lastHeardAt: null }));
+  const opened = (terminal: string): TalkOpened => ({ kind: 'opened', terminal, fixCommands: null, hand: { kind: 'none' }, standsIn: null });
+  /** Its terminal comes once `comes` is called. */
+  async function opening(more: Partial<UseTalkSessionOptions> = {}) {
+    const shown = await panel(more);
+    let comes!: (opened: TalkOpened) => void;
+    shown.talk.next.open = new Promise((resolve) => { comes = resolve; });
+    let press!: Promise<boolean>;
+    await act(async () => { press = shown.now().talk.openTerminal(); });
+    return { ...shown, press, comes: (what: TalkOpened) => act(async () => comes(what)) };
+  }
+
+  it('starts once with what the next message would have, and takes what is typed there as a turn', async () => {
+    const { talk, now, press, comes } = await opening({ asksEachWrite: true });
+    let again!: Promise<boolean>;
+    await act(async () => { again = now().talk.openTerminal(); });
+    await comes(opened('terminal-1'));
+    expect(await Promise.all([press, again])).toEqual([true, true]);
+    expect(talk.did.opened).toHaveLength(1);
+    expect(talk.did.opened[0]).toMatchObject({ message: null, conversation: { kind: 'new' }, limitOfTalk: 'asks-each-write', handFor: null });
+    expect(now()).toMatchObject({ status: 'ready', isUp: true, events: [] });
+    await atItsLine(talk);
+    await act(async () => talk.begin('Typed there', 'elsewhere'));
+    expect(now().status).toBe('thinking');
+    expect(users(now().events)).toHaveLength(1);
+  });
+
+  it('gets the message that was sent meanwhile, once, when it stands at its line', async () => {
+    const { talk, now, comes } = await opening();
+    await act(async () => { void now().send('Hello'); });
+    expect(users(now().events)).toHaveLength(1);
+    await comes(opened('terminal-1'));
+    expect(talk.did.sent).toEqual([]);
+    await atItsLine(talk);
+    await waitFor(() => expect(talk.did.sent.map(({ terminal, text }) => [terminal, text])).toEqual([['terminal-1', 'Hello']]));
+    await act(async () => talk.begin('Hello'));
+    expect(talk.did.opened).toHaveLength(1);
+    expect(users(now().events)).toHaveLength(1);
+  });
 });
 
 it('takes another mode by going on in a new terminal', async () => {

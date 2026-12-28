@@ -71,6 +71,6 @@ it('folds the result as the window becomes too narrow for both, and brings it ba
   render(<Desk />);
   resizeTo(1287);
   expect(seen()).toEqual([true, false]);
-  resizeTo(1288);
+  resizeTo(1320);
   expect(seen()).toEqual([true, true]);
 });

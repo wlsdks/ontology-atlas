@@ -51,13 +51,16 @@ pub struct FoundFolder {
 #[serde(rename_all = "camelCase")]
 pub struct AccountRow {
     pub id: AccountId,
-    /// None for the terminal's own account, as is its folder.
+    /// None for the terminal's own account until the person names it.
     pub name: Option<String>,
+    /// None for the terminal's own account.
     pub folder: Option<String>,
     /// The address last accepted.
     pub address: Option<String>,
     /// The person's shell decided the account when the tool was asked last, so the address is not told.
     pub shell_decides: bool,
+    /// The tool said last that nobody is signed in, so the figures belong to nobody who is here.
+    pub is_signed_out: bool,
     pub folder_is_there: bool,
     pub opens_new_tasks: bool,
     /// The projects that are still on the disk and have this account for their own.
@@ -195,6 +198,8 @@ struct Memory {
     seen: Vec<(AccountId, String)>,
     /// Where the shell decided when the tool was asked last.
     of_the_shell: Vec<AccountId>,
+    /// Where the tool last said that nobody is signed in, and when.
+    signed_out: Vec<(AccountId, i64)>,
     /// The folders tasks run on, which may be of accounts that left the list.
     of_tasks: Vec<String>,
     /// The accounts whose last answer brought no figure.
@@ -309,7 +314,11 @@ impl Accounts {
         let row = |id: AccountId, account: Option<&Account>| AccountRow {
             id,
             shell_decides: of_the_shell.contains(&id),
-            name: account.map(|account| account.name.clone()),
+            is_signed_out: self.is_signed_out(id),
+            name: account.map_or_else(
+                || list.terminal_name.clone(),
+                |account| Some(account.name.clone()),
+            ),
             folder: account.map(|account| account.folder.clone()),
             address: account
                 .map_or_else(
@@ -365,7 +374,15 @@ impl Accounts {
     /// now is written at the next look, and dropped where there is none.
     pub fn told_usage(&self, id: AccountId, opened_at: i64, figures: Option<Figures>) {
         {
-            let told = &mut self.memory().told;
+            let mut memory = self.memory();
+            // Only who signed in since gets an answer.
+            if let Some(figures) = &figures {
+                let is_older = |at: i64| figures.read_at <= at;
+                memory
+                    .signed_out
+                    .retain(|(one, at)| *one != id || is_older(*at));
+            }
+            let told = &mut memory.told;
             told.retain(|one| (one.id, one.opened_at) != (id, opened_at));
             told.push(Told {
                 id,
@@ -474,6 +491,11 @@ impl Accounts {
         self.load().is_ok_and(|list| !list.accounts.is_empty())
     }
 
+    /// None until the person names the terminal's own account.
+    pub fn name_of_the_terminals(&self) -> Option<String> {
+        self.load().ok()?.terminal_name
+    }
+
     /// The account a task is to open on: None for the terminal's own.
     pub fn to_open(&self, id: AccountId) -> Result<Option<Account>, Refusal> {
         let AccountId::Own(id) = id else {
@@ -540,6 +562,11 @@ impl Accounts {
         Ok(Some(folder))
     }
 
+    fn is_signed_out(&self, id: AccountId) -> bool {
+        let memory = self.memory();
+        memory.signed_out.iter().any(|(one, _)| *one == id)
+    }
+
     /// Notes what the tool said of `id`. The first address is taken for the person's; another one
     /// later waits for [`Self::accept`], and the address before it is the answer. An address is noted only
     /// once the figures of the one before are gone, so what fails is tried again with the next answer.
@@ -554,6 +581,19 @@ impl Accounts {
             }
             SignedIn::As(_) | SignedIn::Nobody => {
                 self.memory().of_the_shell.retain(|one| *one != id);
+            }
+            SignedIn::Unknown => {}
+        }
+        match signed_in {
+            SignedIn::Nobody => {
+                let mut memory = self.memory();
+                memory.signed_out.retain(|(one, _)| *one != id);
+                memory
+                    .signed_out
+                    .push((id, epoch_milliseconds(SystemTime::now())));
+            }
+            SignedIn::As(_) | SignedIn::AsTheShellDecides => {
+                self.memory().signed_out.retain(|(one, _)| *one != id);
             }
             SignedIn::Unknown => {}
         }
@@ -695,11 +735,17 @@ impl Accounts {
         })
     }
 
-    pub fn rename(&self, id: Uuid, name: &str) -> Result<(), Refusal> {
-        let name = name_of(name).ok_or(Refusal::NameEmpty)?;
+    /// An empty name takes the terminal's own account back to having none.
+    pub fn rename(&self, id: AccountId, name: &str) -> Result<(), Refusal> {
+        let name = name_of(name);
         self.change(false, |list| {
-            let account = list.find(id).ok_or(Refusal::NotListed)?;
-            account.name.clone_from(&name);
+            match id {
+                AccountId::Terminal => list.terminal_name.clone_from(&name),
+                AccountId::Own(id) => {
+                    let name = name.clone().ok_or(Refusal::NameEmpty)?;
+                    list.find(id).ok_or(Refusal::NotListed)?.name = name;
+                }
+            }
             Ok(())
         })
     }

@@ -21,8 +21,9 @@ pub(crate) use task_talk::{TaskTalk, newest_of};
 #[cfg(all(test, target_os = "macos"))]
 pub(crate) use {
     panel_talk::PanelTalk, panel_talks::PanelTalks, talk_commands::TalkCommands,
-    talk_hold::TalkHold, talk_open::TalkOpen, talk_send::TalkSend, talk_stop::TalkStop,
-    task_earlier_talk::TaskEarlierTalk, task_end_settle::TaskEndSettle, task_ends::TaskEnds,
+    talk_files::TalkFiles, talk_hold::TalkHold, talk_open::TalkOpen, talk_send::TalkSend,
+    talk_stop::TalkStop, task_earlier_talk::TaskEarlierTalk, task_end_settle::TaskEndSettle,
+    task_ends::TaskEnds,
 };
 
 act_door::operations! {
@@ -30,6 +31,7 @@ act_door::operations! {
     fetch talk_models::TalkModels;
     fetch talk_account::TalkAccount;
     fetch talk_commands::TalkCommands;
+    fetch talk_files::TalkFiles;
     act talk_open::TalkOpen;
     act talk_hold::TalkHold;
     act talk_send::TalkSend;

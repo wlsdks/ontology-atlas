@@ -679,21 +679,17 @@ describe('focused check suggestions', () => {
     }
   });
 
-  it('points every download page section and its release controls at the scroll-budget and stillness specs', () => {
+  it('points every overview section, scene and player at the scroll-budget, stillness and scene specs', () => {
     for (const file of [
-      'src/views/download/ui/DownloadPage.tsx',
-      'src/views/download/ui/overview/ReportSection.tsx',
-      'src/views/download/ui/overview/WaitingTask.tsx',
-      'src/views/download/ui/overview/Piece.tsx',
-      'src/views/download/ui/LeavesSection.tsx',
-      'src/views/download/ui/ClosingSection.tsx',
-      'src/views/download/ui/release/DownloadActions.tsx',
-      'src/views/download/ui/release/TrustLine.tsx',
-      'app/styles/gateway.css',
+      'src/views/download/ui/overview/OverviewPage.tsx',
+      'src/views/download/ui/overview/overview.module.css',
+      'src/views/download/ui/overview/scenes/wait/index.ts',
+      'src/views/download/lib/scene/tile-play.ts',
     ]) {
       const commands = domainCommands(suggestFocusedChecks([file]));
       assert.ok(commands.includes('pnpm exec playwright test tests/e2e/gateway/download-scroll-budget.spec.ts'), file);
       assert.ok(commands.includes('pnpm exec playwright test tests/e2e/gateway/download-still.spec.ts'), file);
+      assert.ok(commands.includes('pnpm exec playwright test tests/e2e/gateway/overview-scenes.spec.ts'), file);
     }
   });
 

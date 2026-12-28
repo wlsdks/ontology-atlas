@@ -1,6 +1,7 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { planUsePreference } from '@/shared/lib/preferences/plan-use-preference';
 import { writeLoadRead, writeSessionListRead } from '@/shared/lib/preferences/work-status-preferences';
 
 import { MenuBarChoices } from './MenuBarChoices';
@@ -8,9 +9,11 @@ import { MenuBarChoices } from './MenuBarChoices';
 const tell = vi.hoisted(() => ({
   list: vi.fn((_on: boolean) => Promise.resolve()),
   load: vi.fn((_on: boolean) => Promise.resolve()),
+  planUse: vi.fn((_on: boolean) => Promise.resolve()),
 }));
 const report = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ setAgentSessionsRead: tell.list, setLoadAllowed: tell.load }));
+vi.mock('@/shared/lib/menu-bar/tauri-plan-use', () => ({ setPlanUseRead: tell.planUse }));
 vi.mock('@/shared/lib/failures/report-webview-error', () => ({ reportWebviewError: report }));
 
 afterEach(() => {
@@ -21,6 +24,7 @@ afterEach(() => {
 describe.each([
   { name: 'session list choice', told: tell.list, other: tell.load, write: writeSessionListRead },
   { name: 'load choice', told: tell.load, other: tell.list, write: writeLoadRead },
+  { name: 'plan use choice', told: tell.planUse, other: tell.load, write: planUsePreference.write },
 ])('the $name', ({ name, told, other, write }) => {
   it('is told at the start and each time it changes, on whatever screen', () => {
     render(<MenuBarChoices />);

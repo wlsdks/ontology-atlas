@@ -231,7 +231,7 @@ export function View3dMenu({
         'absolute -left-1.5 top-[calc(100%+var(--chrome-group-inset)+1px+8px)] z-40 w-72 max-w-[calc(100vw-2rem)] whitespace-normal',
         menuSurface('map'),
         // It ends inside the smallest window, and its last rows scroll into reach.
-        'max-h-[calc(100dvh-var(--chrome-inset)*2-var(--chrome-tile-size)-8px)] overflow-y-auto overscroll-contain',
+        'max-h-[calc(100dvh-var(--chrome-inset)*2-var(--chrome-tile-size)-8px-var(--app-status-bar-height,0px))] overflow-y-auto overscroll-contain',
       )}
     >
       <div {...group.groupProps} id={groupId} aria-label={t('mapViewAriaLabel')}>

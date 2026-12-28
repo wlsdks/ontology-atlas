@@ -10,11 +10,11 @@ import { escapeHtml } from "../persistence";
  * values, kept equal to `docs/DESIGN-SYSTEM.md`. Sizes are `rem` so it follows the reader's zoom.
  */
 const POPOUT_TOKENS = {
-  canvas: "#0b0b0a",
-  panel: "#121211",
-  textPrimary: "#f3f2ee",
+  canvas: "#1d1c1b",
+  panel: "#232221",
+  textPrimary: "#eceae3",
   textSecondary: "#d2d0c9",
-  textTertiary: "#a4a29b",
+  textTertiary: "#b3b1a9",
   borderSoft: "rgba(255,255,255,0.08)",
   indigoAlphaStrong: "rgba(160,188,236,0.95)",
   indigoAlphaBorder: "rgba(233,231,224,0.21)",

@@ -34,6 +34,13 @@ export interface SiteAssetsReader extends SiteAssets {
 }
 
 const DOWNLOAD_ROUTE = '/$locale/_site/download';
+const OVERVIEW_ROUTE = '/$locale/_site/overview';
+
+/** What a page must settle before its first paint, besides the language: `/download` its picture, and both that offer a file whose computer this is. */
+const pageScripts = (routeIds: string[]): string[] => [
+  ...(routeIds.includes(DOWNLOAD_ROUTE) ? [openingScript()] : []),
+  ...(routeIds.includes(DOWNLOAD_ROUTE) || routeIds.includes(OVERVIEW_ROUTE) ? [visitorScript()] : []),
+];
 
 /** One written file: its path inside the site folder, with `/` on every platform, and its text. */
 export interface SiteFile {
@@ -80,8 +87,7 @@ const documentPage = (
 ): SiteDocumentPage => ({
   locale,
   assets: context.assets.forRoutes(routeIds),
-  // `/download` chooses its first picture and learns the visitor's system before the first paint, as the boot script chooses the language.
-  bootScript: routeIds.includes(DOWNLOAD_ROUTE) ? `${context.bootScript};${openingScript()};${visitorScript()}` : context.bootScript,
+  bootScript: [context.bootScript, ...pageScripts(routeIds)].join(';'),
   inlineScriptHashes,
   ...(entry ? { entry } : {}),
 });
@@ -117,7 +123,7 @@ async function writeAppAddress(page: Extract<SitePage, { kind: 'app-address' | '
     >
       {atEntry ? (
         <div data-face="workbench" className={workbenchFaceClass(true)}>
-          <IntlProvider locale={page.locale} messages={{ download: messages.download }} timeZone="UTC">
+          <IntlProvider locale={page.locale} messages={{ download: messages.download, overview: messages.overview }} timeZone="UTC">
             <GatewayEntryFallback locale={page.locale} />
           </IntlProvider>
         </div>

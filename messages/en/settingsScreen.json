@@ -41,5 +41,8 @@
   "opensWithMacCaption": "With no window, in the menu bar, so you see when a session needs you, and schedules run.",
   "opensWithMacTurnedOff": "It is turned off in System Settings. Press On to open that page.",
   "opensWithMacRefused": "macOS did not take this. Look in System Settings › General › Login Items.",
-  "opensWithMacKeywords": "login, startup, start, launch, menu bar, automatically"
+  "opensWithMacKeywords": "login, startup, start, launch, menu bar, automatically",
+  "planUseLabel": "Plan use in the menu bar",
+  "planUseCaption": "Its panel shows how much of their plans Claude Code and Codex have used. As it opens, Codex asks OpenAI.",
+  "planUseKeywords": "plan, limit, quota, usage, Claude, Codex, menu bar"
 }

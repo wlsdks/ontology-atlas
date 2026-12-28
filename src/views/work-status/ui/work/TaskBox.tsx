@@ -19,6 +19,8 @@ export interface TaskBoxProps {
   repositoryPath: string;
   /** Those a person chooses from first, where several are open; `repositoryPath` is then not asked. */
   projects?: TaskProjects | null;
+  /** Opens the system's folder chooser; without it the folder is settled. */
+  onChooseFolder?: () => void;
   /** Why nothing can start there. */
   unusable?: string;
   word: string;
@@ -29,7 +31,7 @@ export interface TaskBoxProps {
 }
 
 /** The box as the desk keeps it. */
-export function TaskBox({ boxKey, task, repositoryPath, projects = null, unusable, word, presses, desk, state, nowMs }: TaskBoxProps) {
+export function TaskBox({ boxKey, task, repositoryPath, onChooseFolder, projects = null, unusable, word, presses, desk, state, nowMs }: TaskBoxProps) {
   const box = boxOf(state.boxes, boxKey, task);
   const wanted = box.project ?? projects?.meant ?? null;
   const project = projects?.open.find(({ path }) => path === wanted) ?? null;
@@ -59,6 +61,7 @@ export function TaskBox({ boxKey, task, repositoryPath, projects = null, unusabl
       presses={presses}
       onEdit={(patch) => desk.editBox(boxKey, patch)}
       choice={projects ? { projects: projects.open, chosen: project, onChoose: (path) => desk.editBox(boxKey, { project: path, branch: null, startsFrom: null, place: null, preview: null, refusal: null }) } : null}
+      folder={onChooseFolder && !projects ? { path: repositoryPath, onChoose: onChooseFolder } : null}
       unusable={cannot}
       onPreview={async () => cannot === undefined && place !== null && desk.previewBox(boxKey, place)}
       onStart={() => void start()}

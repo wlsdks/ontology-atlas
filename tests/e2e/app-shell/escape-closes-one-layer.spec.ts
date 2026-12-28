@@ -122,7 +122,7 @@ test("full detail closes alone while only a part of the map is shown", async ({ 
   await expect.poll(() => query(page, "realm")).not.toBeNull();
   const realm = query(page, "realm");
   await waitForMapStill(page, { what: "camera" });
-  const inside = await page.evaluate((root) => {
+  const conceptInside = () => page.evaluate((root) => {
     const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!;
     const box = canvas.getBoundingClientRect();
     const found = window.__atlasMap!.nodes()
@@ -131,7 +131,8 @@ test("full detail closes alone while only a part of the map is shown", async ({ 
       .find((node) => canvas.contains(document.elementFromPoint(node.x, node.y)));
     return found ?? null;
   }, CONCEPT);
-  expect(inside, "a concept inside the part to press").not.toBeNull();
+  await expect.poll(conceptInside, "a concept inside the part to press").not.toBeNull();
+  const inside = await conceptInside();
   await page.mouse.click(inside!.x, inside!.y);
   await expect.poll(() => query(page, "p")).toBe(inside!.id);
   await page.getByTestId("map-detail-panel-open-full-detail").click();

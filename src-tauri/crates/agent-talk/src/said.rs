@@ -167,6 +167,8 @@ pub enum Said {
     },
     /// The agent runs and tells nothing, as where its hooks are switched off.
     TellsNothing,
+    /// The agent stands at its input line, and its program tells nothing before a message.
+    AtItsLine,
     /// What the program asks in its terminal before it begins. `None` once that stands there no more.
     AsksFirst(Option<FirstQuestion>),
     /// Under which name another run can go on with what was said. `None` while nothing was said, as after it

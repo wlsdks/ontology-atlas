@@ -130,7 +130,9 @@ pub(crate) fn agent_line(
     marks: &AgentMarks,
 ) -> Result<AgentLine, Refusal> {
     let message = match start {
-        TalkStart::First { message, .. } | TalkStart::Continue { message, .. } => message.as_str(),
+        TalkStart::First { message, .. }
+        | TalkStart::Continue { message, .. }
+        | TalkStart::GoOnWith { message, .. } => message.as_str(),
         TalkStart::ContinueOrSpare { .. } => "",
     };
     if message.len() > LONGEST_FIRST_MESSAGE || message.contains('\0') {
@@ -158,10 +160,10 @@ pub(crate) fn agent_line(
     } else {
         (String::new(), String::new())
     };
+    let message_behind_a_mark = if has_message { " -- \"$1\"" } else { "" };
     let begin = |session: &Uuid| {
-        let message = if has_message { " -- \"$1\"" } else { "" };
         format!(
-            "{call}{}{option}{message}",
+            "{call}{}{option}{message_behind_a_mark}",
             program.begins(&session.to_string())
         )
     };
@@ -174,6 +176,9 @@ pub(crate) fn agent_line(
             go_on(session),
             and_after(&refused(status), &marks.begins_anew(), &begin(session))
         ),
+        TalkStart::GoOnWith { session, .. } => {
+            format!("{}{message_behind_a_mark}; atlas_left=$?", go_on(session))
+        }
         TalkStart::ContinueOrSpare { session, spare } => format!(
             "atlas_go=0; atlas_from=$SECONDS; {}; atlas_left=$?; {}; {}",
             go_on(session),
@@ -329,6 +334,19 @@ mod tests {
             .unwrap();
         assert!(resumed.ends_with(&format!("claude --resume {}; atlas_left=$?", Uuid::nil())));
         assert!(anew.contains(&format!("claude --session-id {} -- \"$1\"", Uuid::nil())));
+        assert_eq!(on.variable.unwrap().1, "$(id)");
+    }
+
+    #[test]
+    fn a_message_to_go_on_with_begins_no_conversation() {
+        let (session, message) = (Uuid::nil(), "$(id)".into());
+        let (on, own) = told(&TalkStart::GoOnWith { session, message }).unwrap();
+        assert_eq!(
+            own,
+            format!(
+                "set -- \"$ATLAS_FIRST\"; unset ATLAS_FIRST; claude --resume {session} -- \"$1\"; atlas_left=$?; "
+            )
+        );
         assert_eq!(on.variable.unwrap().1, "$(id)");
     }
 

@@ -1,7 +1,7 @@
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
-import { gigabytes, type ResourceSize } from './resource-form';
+import { gigabytes } from './units';
 
 export interface BarPart {
   /** `null`: every program outside sessions. */
@@ -42,51 +42,3 @@ export function memoryBarOf(sample: LoadRead, sessions: readonly MonitorSession[
   return barOf(sessions, gigabytes(sample.mac.memoryUsedBytes), gigabytes(sample.mac.memoryTotalBytes), ({ agent }) =>
     agent.pid === null ? 0 : gigabytes(sample.sessions[agent.pid]?.memoryBytes ?? 0));
 }
-
-/** `under`: the slice is too thin for its number, which then stands below the bar. */
-export type PartLabel = 'full' | 'stacked' | 'beside' | 'tile' | 'under' | 'none';
-
-const THINNEST_SLICE_PX = 1.5;
-const TILE_FITS_PX = 28;
-
-export function partLabelOf(part: BarPart, widthPx: number, size: ResourceSize): PartLabel {
-  if (widthPx < THINNEST_SLICE_PX) return 'none';
-  if (part.session === null) return widthPx < 140 ? 'none' : size === 's' ? 'beside' : 'full';
-  if (size === 's' && widthPx >= part.amount.toFixed(1).length * 7 + 38) return 'beside';
-  if (size !== 's' && widthPx >= 170) return 'full';
-  if (size !== 's' && widthPx >= 32) return 'stacked';
-  return widthPx >= TILE_FITS_PX ? 'tile' : 'under';
-}
-
-const UNDER_TILE_PX = 16;
-const UNDER_STEP_PX = 20;
-
-/** The left edges of the tiles below a bar: each under its slice's middle, pushed right until none touches the last. */
-export function underTileLefts(middlesPx: readonly number[]): number[] {
-  let free = -2;
-  return middlesPx.map(middle => {
-    const left = Math.max(free, middle - UNDER_TILE_PX / 2);
-    free = left + UNDER_STEP_PX;
-    return left;
-  });
-}
-
-const CLOSEST_TICKS_PX = 6;
-
-/** One tick a unit, or a doubled number of them where they would stand closer than can be told apart. */
-export function rulerOf(total: number, strongEvery: number, widthPx: number): { at: number; strong: boolean }[] {
-  if (widthPx <= 0) return [];
-  let step = 1;
-  while ((widthPx / total) * step < CLOSEST_TICKS_PX) step *= 2;
-  const ticks = [];
-  for (let at = step; at < total; at += step) ticks.push({ at, strong: at % strongEvery === 0 });
-  return ticks;
-}
-
-const FREE_FROM_PX: Record<ResourceSize, number> = { s: 130, m: 90, w: 90 };
-const FIGURE_CHARACTER_PX: Record<ResourceSize, number> = { s: 7, m: 9, w: 12.5 };
-/** The longest unit and the room beside it, in characters. */
-const UNIT_CHARACTERS = 9;
-
-export const freeLabelFits = (widthPx: number, figure: string, size: ResourceSize): boolean =>
-  widthPx >= Math.max(FREE_FROM_PX[size], (figure.length + UNIT_CHARACTERS) * FIGURE_CHARACTER_PX[size]);

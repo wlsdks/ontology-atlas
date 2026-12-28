@@ -82,7 +82,7 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     pulse: null,
     load: LOAD_PENDING,
     trail: { status: 'pending', hands: new Map() },
-    go: { openTab: () => undefined, openComputer: () => undefined, select: () => undefined, nameTask: () => undefined, setTimeline: () => undefined },
+    go: { openTab: () => undefined, select: () => undefined, nameTask: () => undefined, setTimeline: () => undefined },
     actions: {
       answers: new Map(),
       stops: new Map(),

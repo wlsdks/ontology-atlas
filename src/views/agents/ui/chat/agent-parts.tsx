@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
@@ -47,7 +47,7 @@ function AgentName({ entry, size, unlit = false, fact, children }: {
       <div className="w-full min-w-0 break-keep">
         <h2 className={cn('tracking-display font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]', NAME[size])}>{entry.label}</h2>
         {children ? (
-          <p className={cn('text-body leading-body', size === 'large' ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]')}>{children}</p>
+          <div className={cn('text-body leading-body', size === 'large' ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]')}>{children}</div>
         ) : null}
         {fact ? <div className="text-body leading-body text-pretty text-[color:var(--color-text-tertiary)]">{fact}</div> : null}
       </div>
@@ -59,9 +59,11 @@ function AgentName({ entry, size, unlit = false, fact, children }: {
  * An agent with accounts to show or a command to run: one row of its name and its presses, and under it what it has to show.
  * It measures its own width, as the page's says nothing of a block that stands beside others.
  */
-export function LargeAgent({ entry, unlit, line, presses, hidden, children, ...data }: {
+export function LargeAgent({ entry, unlit, head, line, presses, hidden, children, ...data }: {
   entry: ChatAgentEntry;
   unlit?: boolean;
+  /** Keeps the keyboard within the row of its name and its presses. */
+  head?: Pick<ComponentProps<'header'>, 'ref' | 'onFocus' | 'onBlur'>;
   /** Under the name. */
   line?: ReactNode;
   presses: ReactNode;
@@ -72,7 +74,7 @@ export function LargeAgent({ entry, unlit, line, presses, hidden, children, ...d
   return (
     <li aria-label={entry.label} {...data} hidden={hidden} className={BLOCK}>
       <div className="@container/page grid min-w-0 content-center gap-5 py-6">
-        <header className="flex min-w-0 items-center justify-between gap-6 @max-[54rem]/page:flex-wrap @max-[54rem]/page:gap-y-3">
+        <header {...head} className="flex min-w-0 items-center justify-between gap-6 @max-[54rem]/page:flex-wrap @max-[54rem]/page:gap-y-3">
           <AgentName entry={entry} size="large" unlit={unlit}>{line}</AgentName>
           <div className="flex shrink-0 items-center gap-4">{presses}</div>
         </header>

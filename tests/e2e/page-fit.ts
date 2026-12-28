@@ -133,6 +133,12 @@ export async function mediaBandFloors(page: Page, floor: number): Promise<number
   }, floor);
 }
 
+/** The frame shown at the right and foot of the page's sheet. */
+export const SHEET_GAP = 8;
+
+/** The window whose map is as large as one with no frame round it, for motion that was judged at that size. */
+export const windowRoundMap = ({ width, height }: { width: number; height: number }) => ({ width: width + SHEET_GAP, height: height + SHEET_GAP });
+
 /** The smallest window the app allows (`src-tauri/tauri.conf.json`), and the text sizes Settings offers. */
 export const SMALLEST_WINDOW = { width: 1040, height: 720 } as const;
 export const TEXT_SIZES = Object.keys(TEXT_SIZE_ROOT_PERCENT) as TextSize[];

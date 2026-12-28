@@ -1,72 +1,14 @@
 {
-  "back": "返回地图",
-  "eyebrow": "开源 · MIT",
   "downloadSectionLabel": "下载",
-  "primaryCtaPublished": "下载 Apple Silicon 版",
-  "windowsDownloadCta": "下载 Windows x64 测试版",
-  "trustLine": "免费开源（MIT），无需注册。Mac 应用已通过 Apple 的恶意软件检查。",
-  "trustLineWindows": "免费开源（MIT），无需注册。在 Windows 上交任务是首次提供。这是未签名的测试版，SmartScreen 可能会发出警告。",
-  "trustLineHandheld": "免费开源（MIT），无需注册。",
-  "trustLineLinux": "免费开源（MIT），无需注册。提供校验和与更新密钥签名，未经公证。",
-  "heroWindowsCta": "Windows x64 测试版",
-  "githubCta": "在 GitHub 上查看源码",
-  "windowsUnsignedShort": "未签名",
-  "hero": {
-    "category": "为交给 AI 智能体的工作而做的桌面应用",
-    "titleLine1": "“做完了。”智能体说。",
-    "titleLine2": "“没做的事在这里。”",
-    "example": "我们以一家小型网店写的示例。",
-    "lead": "写下要做的事，Atlas 就会在单独的分支和文件夹里启动你自己的 Claude Code。它停下后，先看 Atlas 请它写的报告，再看改动的文件。",
-    "saidAlt": "有人交代：满 50 美元的订单还在收运费，修一下。Claude Code 改了 3 个文件，运行了 2 条命令，读了 3 个文件，最后说：修好了，214 个测试全部通过。",
-    "leftOutAlt": "Claude Code 的报告，4 分钟前结束。没有做的事：订单历史页面，免运费的订单仍显示 3 美元运费。没有检查的事：真实的支付页面，以及今天之前付款的订单。"
-  },
-  "tasks": {
-    "label": "交给 Atlas 的四个任务",
-    "ship": "修复免运费的错误",
-    "refund": "修改退款邮件",
-    "search": "按电话号码查找订单",
-    "stock": "库存不足时提醒"
-  },
-  "answer": {
-    "waits": "四个任务里，有⁠一⁠个在等你回答。",
-    "allowed": "正在运行。没有智能体在等你了。",
-    "denied": "没有运行。没有智能体在等你了。",
-    "allow": "仅允许一次",
-    "deny": "拒绝",
-    "again": "再问我一次",
-    "tryIt": "可以试试：这里的 Allow once 和 Deny 都能点。",
-    "waitsAlt": "它想运行一条命令，向测试邮箱发送一封退款邮件。可以选择仅允许一次、拒绝，或写下让它改做什么。",
-    "allowedAlt": "命令正在运行。",
-    "refusedAlt": "已拒绝。智能体说不会发送邮件，改用测试来检查这处改动。",
-    "deniedAlt": "测试正在运行。"
-  },
-  "samePart": {
-    "title": "两个任务改了同一部分。",
-    "body": "哪个文件属于哪一部分，地图上都有写。地图是你仓库里的 Markdown：由你自己的 Claude Code 或 Codex 来写，你审阅并提交。还没有地图？照样可以交任务。",
-    "alt": "按电话号码查找订单时改动的文件，列在订单和支付下面。还有一行写着：修复免运费的错误这个任务也改了支付。",
-    "mapAlt": "同一家网店的 Atlas 地图，选中了支付：能看到它的功能退款处理，以及用到它的订单。"
-  },
-  "quiet": {
-    "title": "库存提醒不用你管。",
-    "body": "这是你自己的 Claude Code，用的是你自己的设置。在 Mac 上可以关掉窗口：有智能体在等你时，菜单栏会告诉你，命令也可以直接在那里回答。",
-    "alt": "任务是库存低于 5 件时通知负责人。智能体回答说，先看看库存数量是在哪里减少的。",
-    "runsAlt": "正在运行 rg -n stock src。"
-  },
-  "teach": {
-    "title": "也可以教它客⁠户组织的工作。",
-    "body": "用一句话描述一项工作。智能体先用虚构的案例试做，再问你它不知道的事。每个回答都会作为规则写进 Markdown 文件，并注明是谁决定的。",
-    "alt": "教 AI 做事的页面：智能体问给老顾客打多少折，有填写答案和决定人的输入框。"
-  },
   "factUnpublished": "尚未发布",
   "tabs": {
     "overview": "概览",
     "download": "下载",
     "label": "站点页面"
   },
-  "heroLinuxCta": "Linux x64",
   "files": {
     "title": "下载 Ontology Atlas",
-    "lead": "写下任务，这款桌面应用就在新分支上启动 Claude Code，并把智能体报告的没做和没检查的事放在最上面。",
+    "lead": "写下任务，这款桌面应用就在新工作树中启动 Claude Code，\n并把智能体报告的没做和没检查的事放在最上面。",
     "release": "{tag}，{date}",
     "changesLink": "更新内容",
     "mac": {
@@ -84,8 +26,8 @@
       "choose": "选择 Linux 文件"
     },
     "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。请在电脑上下载文件。",
-    "linuxArm": "还没有适用于 Arm Linux 的文件。下面的文件只能在 Apple Silicon Mac 和 x64 电脑上运行。",
-    "unknown": "无法识别这台电脑。下面的文件可在 Apple Silicon Mac 以及 x64 的 Windows 和 Linux 上运行。",
+    "linuxArm": "还没有适用于 Arm Linux 的文件。Atlas 可在 Apple Silicon Mac 以及 x64 的 Windows 和 Linux 上运行。",
+    "unknown": "无法识别这台电脑。Atlas 可在 Apple Silicon Mac 以及 x64 的 Windows 和 Linux 上运行。",
     "missing": "这个版本没有 {platform} 文件",
     "missingEarlier": "以前的文件在 <releases>GitHub Releases</releases>。",
     "next": {
@@ -108,7 +50,7 @@
       },
       "task": {
         "title": "在“工作”中写下任务，点“开始”",
-        "text": "Atlas 会在新的分支和文件夹里启动 Claude Code，并请它报告没有做的事。如果 Claude Code 询问是否信任该文件夹，请选 Yes。"
+        "text": "Atlas 会新建工作树和分支，在其中启动 Claude Code，并请它报告没有做的事。如果 Claude Code 询问是否信任该文件夹，请选 Yes。"
       }
     },
     "differs": {
@@ -153,38 +95,9 @@
       "another": "换个场景",
       "shown": {
         "title": "一句话交出任务，先看漏了什么",
-        "lead": "智能体在新分支和新文件夹里工作，你现在的文件保持不变。完成后，最先出现的是它写的报告。"
+        "lead": "智能体在新工作树里工作，你当前文件夹中的文件保持不变。完成后，最先出现的是它写的报告。"
       }
     }
-  },
-  "leaves": {
-    "title": "哪些数据会离⁠开你的电脑？",
-    "columns": {
-      "what": "内容",
-      "where": "去向"
-    },
-    "rows": {
-      "map": {
-        "what": "你的地图",
-        "where": "Atlas 不会上传它。它以 Markdown 文件的形式保存在你的仓库里。"
-      },
-      "agent": {
-        "what": "智能体读取的内容",
-        "where": "和你平时用它写代码一样，发送给智能体的服务商。Atlas 没有接收你代码的服务器。"
-      },
-      "update": {
-        "what": "更新检查",
-        "where": "自动向 ontologyatlas.com 询问是否有新版本，可在设置中关闭。"
-      },
-      "pressed": {
-        "what": "下载、AI 模型调用、Git push",
-        "where": "只在你点击时发生。你启动的智能体，在它自己的设置允许时也可以 push。"
-      }
-    },
-    "more": "每条路径及其发送的内容，详见 <guide>《数据、隐私与安全》</guide>。"
-  },
-  "closing": {
-    "title": "先交给它一个任务。"
   },
   "openings": {
     "map": {
@@ -248,8 +161,8 @@
       "leftWhy": "订单记录页面没有改。已免运费的订单仍显示 12 元运费：",
       "decided": "自行决定的事",
       "decidedWhat": "保留 200 元的标准，只改了用来比较的金额",
-      "safe": "在新文件夹中工作，现有文件保持不变。",
-      "ask": "完成后请它报告没有做和没有检查的事",
+      "safe": "在新工作树中工作。当前文件夹中的文件保持不变。",
+      "ask": "让它也报告遗漏和未检查的事",
       "map": "地图",
       "harness": "Harness",
       "wiki": "Wiki",
@@ -257,7 +170,7 @@
       "work": "工作",
       "review": "审阅",
       "agents": "智能体设置",
-      "newJob": "新任务",
+      "newJob": "新工作树",
       "read": "读取 3 个文件",
       "changedFiles": "更改 {count} 个文件",
       "edited": "更改",

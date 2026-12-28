@@ -192,6 +192,7 @@ test("past commits come a page at a time, name only other people, and answer a s
   // The field and the first row stay where they are while somebody types.
   await column.evaluate((el) => el.scrollTo(0, 0));
   await expect(row.filter({ hasText: "change 450" })).toBeInViewport();
+  await page.getByTestId("git-commit-search-open").click();
   const search = page.getByTestId("git-commit-search");
   const field = (await search.boundingBox())!;
   const firstRow = (await row.first().boundingBox())!;
@@ -353,6 +354,7 @@ test("the history comes back to a commit deep inside a large merge", async ({ pa
   const past = commits(120);
   await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: [...past.slice(0, 40), whole, ...past.slice(40)], merged: { [whole.hash]: inner } });
   const field = page.getByTestId("git-commit-search");
+  await page.getByTestId("git-commit-search-open").click();
   // The second page of what the merge brought.
   await field.fill("part 249 of the refund");
   await field.press("Enter");
@@ -505,6 +507,7 @@ test("a found word stays in sight where the subject is too long for its row", as
   await page.setViewportSize({ width: 1040, height: 720 });
   const long = { ...commits(1)[0]!, hash: "b".repeat(40), subject: "fix(shop): keep every ordinary order whole while the last items are counted by the warehouse" };
   await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: [long, ...commits(3)] });
+  await page.getByTestId("git-commit-search-open").click();
   await page.getByTestId("git-commit-search").fill("warehouse");
   const row = page.getByTestId("git-commit-row").filter({ hasText: "warehouse" });
   const mark = row.locator("mark");

@@ -236,6 +236,8 @@ enum Told {
     Undo(TurnUndo),
     /// Its agent stands at its input line, and no hook told a thing.
     Nothing,
+    /// The same of a program that tells nothing before a message.
+    AtItsLine,
     AsksFirst(Option<FirstQuestion>),
 }
 
@@ -639,6 +641,7 @@ impl Listening {
                 }) => self.runner.judged(at, &call, held_back, notes),
                 Come::Told(Told::Undo(undo)) => self.runner.undo(at, undo),
                 Come::Told(Told::Nothing) => self.runner.tells_nothing(at),
+                Come::Told(Told::AtItsLine) => self.runner.at_its_line(at),
                 Come::Told(Told::AsksFirst(asks)) => self.runner.asks_first(at, asks),
                 Come::Missed(why) => self.runner.missed(at, why),
             }

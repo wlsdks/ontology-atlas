@@ -37,8 +37,9 @@ pub enum RuledStart {
 pub struct RuledRun {
     pub program: &'static dyn TalkProgram,
     pub start: RuledStart,
-    /// What the program is given to answer. It is not empty.
-    pub message: String,
+    /// What the program is given to answer. It is not empty. `None` where it stops at its input line, for the
+    /// person or a later message.
+    pub message: Option<String>,
     /// Beside what the program tells its model of itself.
     pub instructions: Option<String>,
     /// What stands in its settings file, which goes over the person's own.
@@ -87,17 +88,30 @@ impl RuledRun {
     pub(crate) fn is_typed_later(&self) -> bool {
         let is_held_by_hooks = self.held_to() > TurnLimit::Follows
             && self.program.holds_a_limit_by() == HoldsBy::ItsHooks;
-        is_held_by_hooks || self.begins_on_a_command() && !self.program.runs_a_command_of_its_call()
+        self.message.is_some()
+            && (is_held_by_hooks
+                || self.begins_on_a_command() && !self.program.runs_a_command_of_its_call())
+    }
+
+    /// The message that stands in the call of the program.
+    pub(crate) fn message_of_the_call(&self) -> Option<&str> {
+        let message = self.message.as_deref();
+        message.filter(|_| !self.is_typed_later())
     }
 
     pub(crate) fn begins_on_a_command(&self) -> bool {
-        self.first_message()
-            .is_ok_and(|message| message.is_a_command())
+        let message = self.first_message().ok().flatten();
+        message.is_some_and(|message| message.is_a_command())
     }
 
-    pub(crate) fn first_message(&self) -> Result<OwnMessage, NoMessage> {
-        let message = OwnMessage::new(self.message_id, &self.message)?;
-        Ok(message.held_to(self.limit).written_by(self.written_by))
+    pub(crate) fn first_message(&self) -> Result<Option<OwnMessage>, NoMessage> {
+        let Some(message) = &self.message else {
+            return Ok(None);
+        };
+        let message = OwnMessage::new(self.message_id, message)?;
+        Ok(Some(
+            message.held_to(self.limit).written_by(self.written_by),
+        ))
     }
 
     fn held_to(&self) -> TurnLimit {

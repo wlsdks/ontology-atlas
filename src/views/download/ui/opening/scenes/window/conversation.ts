@@ -1,7 +1,8 @@
 import { between } from '../../../../lib/scene/easing';
 import type { SceneText } from '../../../../lib/scene/scene';
-import { element } from '../element';
-import { added, code, lineIcon, removed, say, show } from './drawing';
+import { element, say, show } from '../element';
+import { lineIcon } from '../line-icon';
+import { added, code, removed } from './drawing';
 import { addedLines, EDITS, FILE_READ_FIRST, linesAfter, removedLines, TEST_COMMAND } from './example';
 import { ARRIVES, arrival, roomMade, type Moment } from './timeline';
 import styles from './window.module.css';

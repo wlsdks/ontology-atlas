@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::VecDeque;
 
 use agent_talk::{TurnLimit, WrittenBy};
+use confined_files::composed_name;
 use uuid::Uuid;
 
 /// In characters.
@@ -78,12 +79,24 @@ impl OwnMessage {
     /// Return would take the one that is offered: a space ends that word.
     pub(crate) fn as_drawn(&self) -> Cow<'_, str> {
         let last = self.text.split_whitespace().last();
-        if last.is_some_and(|word| word.starts_with(['@', '$'])) {
+        if last.is_some_and(|word| word.starts_with(['@', '$']))
+            || ends_in_a_quoted_name(&self.text)
+        {
             Cow::Owned(format!("{} ", self.text))
         } else {
             Cow::Borrowed(&self.text)
         }
     }
+}
+
+/// Whether the last thing in `text` is a file whose name has a space, as `@"my notes.md"`.
+fn ends_in_a_quoted_name(text: &str) -> bool {
+    let named = text
+        .strip_suffix('"')
+        .and_then(|text| text.rsplit_once("@\""));
+    named.is_some_and(|(before, name)| {
+        !name.contains('"') && before.chars().next_back().is_none_or(char::is_whitespace)
+    })
 }
 
 /// An agent may take the unseen ones out as well, and then may want a second Return.
@@ -139,9 +152,11 @@ pub(crate) fn is_the_command(said: &str, sent: &str) -> bool {
             .is_some_and(|(said, sent)| said.starts_with(&sent))
 }
 
-/// `text` as it reads however its lines are broken, so that what is drawn can be held against it.
+/// `text` as it reads however its lines are broken and its letters composed, so that what is drawn can be held
+/// against it.
 pub(crate) fn squeezed(text: &str) -> String {
-    let kept = text.chars();
+    let composed = composed_name(text);
+    let kept = composed.chars();
     kept.filter(|one| !one.is_whitespace() && !is_unseen(*one) && !joins(*one))
         .collect()
 }
@@ -274,6 +289,17 @@ mod tests {
         assert_eq!(typed("one\n@a"), "one\r@a ");
         assert_eq!(typed("@a is it"), "@a is it");
         assert_eq!(typed("me@x"), "me@x");
+        assert_eq!(typed("see @\"my notes.md\""), "see @\"my notes.md\" ");
+        assert_eq!(typed("he said \"see it\""), "he said \"see it\"");
+        assert_eq!(typed("@\"a b\" is \"it\""), "@\"a b\" is \"it\"");
+    }
+
+    #[test]
+    fn words_read_the_same_in_either_form_of_their_letters() {
+        assert_eq!(
+            squeezed("@\u{1112}\u{1161}\u{11ab}.md"),
+            squeezed("@\u{d55c}.md")
+        );
     }
 
     #[test]

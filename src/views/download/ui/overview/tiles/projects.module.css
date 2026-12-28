@@ -1,0 +1,45 @@
+.ground {
+  background: var(--color-map-ground);
+}
+
+.heading {
+  position: absolute;
+  top: 26px;
+  left: 28px;
+  display: grid;
+  white-space: nowrap;
+}
+
+.heading > * {
+  grid-area: 1 / 1;
+}
+
+.row {
+  position: absolute;
+  top: 72px;
+  right: 4px;
+  left: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.project {
+  text-align: center;
+  color: var(--color-text-primary);
+}
+
+.project svg {
+  display: block;
+  width: 126px;
+  height: 126px;
+  margin: 0 auto 8px;
+}
+
+.waits {
+  position: absolute;
+  right: 0;
+  left: 0;
+  margin-top: 22px;
+  white-space: nowrap;
+  color: var(--color-status-warning);
+}

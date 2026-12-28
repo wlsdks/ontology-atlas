@@ -128,7 +128,7 @@ fn it_stands_as_it_was_drawn() {
     assert_eq!((well.size.width, well.size.height), (404.0, 180.0));
     let cpu = figure(&layout, Figure::Cpu);
     assert_eq!(below(cpu) + cpu.texts[0].frame.origin.y, 11.0);
-    let bar = cpu.bar.expect("a bar");
+    let bar = cpu.bars[0];
     assert_eq!(bar.frame, rect(78.0, 29.0, 316.0, 8.0));
     let memory = figure(&layout, Figure::Memory);
     assert_eq!(below(memory) + memory.texts[0].frame.origin.y, 54.0);
@@ -165,7 +165,7 @@ fn a_bar_says_who_takes_the_most_and_how_much_is_used_of_how_much() {
         ["CPU", "12.8", "/ 18 cores", "fix", "4.6 cores", "other"]
     );
     assert_eq!(cpu.spoken, "CPU, fix 4.6 cores, 12.8 / 18 cores");
-    let bar = cpu.bar.expect("a bar");
+    let bar = cpu.bars[0];
     assert_eq!(bar.cells, 18);
     assert!((bar.named - 4.6 / 18.0).abs() < 1e-9);
     assert!((bar.named + bar.others - 12.8 / 18.0).abs() < 1e-9);
@@ -174,7 +174,7 @@ fn a_bar_says_who_takes_the_most_and_how_much_is_used_of_how_much() {
         said(memory),
         ["Memory", "44", "/ 64 GB", "fix", "10.0 GB", "other"]
     );
-    assert_eq!(memory.bar.expect("a bar").cells, 16);
+    assert_eq!(memory.bars[0].cells, 16);
     for part in &layout.rows.parts[2..] {
         nothing_overlaps(part);
     }
@@ -310,7 +310,7 @@ fn before_the_first_figure_every_row_has_its_place_already() {
     let layout = over(ThisMac { load, ..mac() }, &[], 900.0);
     let cpu = figure(&layout, Figure::Cpu);
     assert_eq!(said(cpu), ["CPU", "Reading"]);
-    assert_eq!(cpu.bar.expect("a bar").cells, 18);
+    assert_eq!(cpu.bars[0].cells, 18);
 
     let load = Load::Unread;
     let layout = over(ThisMac { load, ..first }, &[], 900.0);
@@ -386,7 +386,7 @@ fn without_a_holder_the_bar_stands_without_a_name() {
     let layout = over(ThisMac { load, ..mac() }, &[], 900.0);
     let cpu = figure(&layout, Figure::Cpu);
     assert_eq!(said(cpu), ["CPU", "12.8", "/ 18 cores"], "it has ended");
-    let bar = cpu.bar.expect("a bar");
+    let bar = cpu.bars[0];
     assert!(bar.named.abs() < 1e-9 && bar.others > 0.7);
 }
 

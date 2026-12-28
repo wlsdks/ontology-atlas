@@ -173,7 +173,7 @@ impl Desk {
     pub(crate) fn goes_on(&self) {
         let size = Size { cols: 80, rows: 24 };
         let task = Uuid::parse_str(TASK).unwrap();
-        self.reads.work.continue_task(task, size).unwrap();
+        self.reads.work.continue_with(task, "", size).unwrap();
     }
 
     /// Where Claude Code keeps the conversation of the task.
@@ -249,7 +249,7 @@ impl Desk {
         let task = Uuid::parse_str(TASK).unwrap();
         let size = Size { cols: 80, rows: 24 };
         until("the next agent", || {
-            self.reads.work.continue_task(task, size).is_ok()
+            self.reads.work.continue_with(task, "", size).is_ok()
         });
     }
 

@@ -22,9 +22,9 @@ const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 const CARD_COMES_MS = 1_000;
 
 /** One line and what stands at its right end, which goes below where the column is too narrow for both. */
-function StateLine({ glyph, hasButton = false, end, children }: { glyph: RowGlyph; hasButton?: boolean; end?: ReactNode; children: ReactNode }) {
+function StateLine({ glyph, hasButton = false, isBoxed = false, end, children }: { glyph: RowGlyph; hasButton?: boolean; /** In a card of its own; else it begins and ends with the words above it. */ isBoxed?: boolean; end?: ReactNode; children: ReactNode }) {
   return (
-    <div data-testid="talk-state-line" className={cn('flex min-h-10 flex-wrap items-center gap-x-2 py-1 pl-[var(--card-pad)] text-body leading-body text-[color:var(--color-text-primary)] @sm:flex-nowrap', hasButton ? 'pr-2' : 'pr-[var(--card-pad)]')}>
+    <div data-testid="talk-state-line" className={cn('flex min-h-10 flex-wrap items-center gap-x-2 py-1 text-body leading-body text-[color:var(--color-text-primary)] @sm:flex-nowrap', isBoxed && 'pl-[var(--card-pad)]', isBoxed && (hasButton ? 'pr-2' : 'pr-[var(--card-pad)]'))}>
       <StateGlyph glyph={glyph} />
       <div className="flex min-w-0 flex-1 basis-[calc(100%-2rem)] items-baseline gap-x-2 @sm:basis-0">{children}</div>
       {end ? <div className={cn('flex min-w-14 flex-none items-center justify-end gap-2 tabular-nums max-@sm:ml-auto', TERTIARY)}>{end}</div> : null}
@@ -47,10 +47,10 @@ function AskedThere({ ask, open }: { ask: OpenAsk | null; open: ReactNode }) {
   const isAwaited = ask?.answerable === 'here' && !isLate;
   useTimeout(() => setIsLate(true), isAwaited ? { after: CARD_COMES_MS } : null);
   if (isAwaited) return <div className="min-h-10" />;
-  if (ask === null || ask.what.kind === 'choice') return <StateLine glyph="waits" hasButton end={open}>{ask === null ? t('inTerminal') : title(ask)}</StateLine>;
+  if (ask === null || ask.what.kind === 'choice') return <StateLine glyph="waits" isBoxed hasButton end={open}>{ask === null ? t('inTerminal') : title(ask)}</StateLine>;
   return (
     <>
-      <StateLine glyph="waits" hasButton end={open}>{title(ask)}</StateLine>
+      <StateLine glyph="waits" isBoxed hasButton end={open}>{title(ask)}</StateLine>
       <div tabIndex={0} role="region" aria-label={title(ask)} data-testid="talk-asked-there" className="atlas-scroll-quiet max-h-80 min-h-0 overflow-y-auto px-[var(--card-pad)] pb-3"><AskedThing what={ask.what} /></div>
     </>
   );

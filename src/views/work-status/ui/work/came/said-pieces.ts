@@ -55,3 +55,32 @@ export const piecesOfWords = (text: string, listed: readonly string[]): SaidPiec
   });
 
 export const paragraphsOf = (text: string): string[] => text.split(/\n(?:[ \t]*\n)+/).filter((paragraph) => paragraph.trim() !== '');
+
+const FENCED = /^[ \t]*(`{3,}|~{3,})[^\n]*\n([\s\S]*?)(?:\n[ \t]*\1[ \t]*(?=\n|$)|$(?![\s\S]))/gm;
+const HEADING = /^#{1,6}[ \t]+(.+?)[ \t]*#*$/gm;
+
+/** An agent's words in paragraphs, with its fenced code apart; a heading is a strong line. */
+export function blocksOfWords(text: string): { kind: 'words' | 'code'; text: string }[] {
+  const wordsOf = (part: string) => paragraphsOf(part).map((paragraph) => ({ kind: 'words' as const, text: paragraph.replace(HEADING, (_, line: string) => `**${line.replaceAll('**', '')}**`).trim() }));
+  const blocks: { kind: 'words' | 'code'; text: string }[] = [];
+  let from = 0;
+  for (const match of text.matchAll(FENCED)) {
+    blocks.push(...wordsOf(text.slice(from, match.index)));
+    if (match[2]!.trim() !== '') blocks.push({ kind: 'code', text: match[2]! });
+    from = match.index + match[0].length;
+  }
+  return [...blocks, ...wordsOf(text.slice(from))];
+}
+
+/** `strong` and `code` without the signs they were written with. Two stars beside a slash are a path's own. */
+export function markedParts(text: string): { kind: 'plain' | 'strong' | 'code'; text: string }[] {
+  const parts: { kind: 'plain' | 'strong' | 'code'; text: string }[] = [];
+  let from = 0;
+  for (const match of text.matchAll(/(?<![\w/*])\*\*(?=[^\s*])([^\n]*?[^\s*])\*\*(?![\w/*])|`([^`\n]+)`/g)) {
+    if (match.index > from) parts.push({ kind: 'plain', text: text.slice(from, match.index) });
+    parts.push(match[1] === undefined ? { kind: 'code', text: match[2]! } : { kind: 'strong', text: match[1].replaceAll('`', '') });
+    from = match.index + match[0].length;
+  }
+  if (from < text.length) parts.push({ kind: 'plain', text: text.slice(from) });
+  return parts;
+}
