@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { askServeProgram } from "../../scripts/design/look/source-text-program.mjs";
 import { installMapCheckBridge } from "./automations-map-check-fixture";
 import { navigateInApp } from "./navigate-in-app";
 import { openFolderFromFirstRun } from "./open-folder";
@@ -28,11 +29,15 @@ interface Probe {
 }
 const probed = <T>(page: Page, read: (map: Probe) => T) => page.evaluate(`(${read.toString()})(window.__atlasMap)`) as Promise<T>;
 
-async function openReview(page: Page, size = { width: 1728, height: 1085 }) {
+async function openFolder(page: Page, size: { width: number; height: number }, docs = DOCS) {
   await page.setViewportSize(size);
   await page.addInitScript(() => localStorage.setItem("atlas.talk.open", "off"));
-  await installMapCheckBridge(page, { docs: DOCS });
+  await installMapCheckBridge(page, { docs });
   await openFolderFromFirstRun(page, "en");
+}
+
+async function openReview(page: Page, size = { width: 1728, height: 1085 }) {
+  await openFolder(page, size);
   await navigateInApp(page, "/en/changes/?e2e=1");
   await expect(page.getByTestId("review-relations")).toBeVisible({ timeout: 30_000 });
 }
@@ -59,6 +64,52 @@ test("the concept in question stands on the map with its domain and what it rela
   }
   await expect(page.getByTestId("review-map")).toContainText("concepts near it");
 });
+
+/** A document that asks about nothing else on the map, so the map stands beside it on Needs you. */
+const THIN = {
+  ...DOCS,
+  "capabilities/refund-review.md": DOCS["capabilities/refund-review.md"]!
+    .replace(/^(?:dependencies|relation_notes):.*\n/gm, "")
+    .replace(/- Does a partial refund.*/, "- How large is a small amount?"),
+};
+
+async function openNeedsYou(page: Page, size: { width: number; height: number }) {
+  const notes = Object.entries(THIN).map(([file, text]) => [file.slice(0, -".md".length), text]);
+  const { ok: rows } = await askServeProgram({ command: "for_you_rows_in_texts", notes, locale: "en", answered: [] }) as { ok: unknown };
+  await page.addInitScript((read) => {
+    // The bridge is set after this script, so its `invoke` is wrapped when the page first asks for it.
+    let internals: { invoke: (command: string, ...rest: unknown[]) => Promise<unknown> } | undefined;
+    Object.defineProperty(window, "__TAURI_INTERNALS__", {
+      configurable: true,
+      get: () => internals,
+      set: (given: NonNullable<typeof internals>) => {
+        const base = given.invoke.bind(given);
+        given.invoke = (command, ...rest) => (command === "for_you_rows" ? Promise.resolve(read) : base(command, ...rest));
+        internals = given;
+      },
+    });
+  }, rows);
+  await openFolder(page, size, THIN);
+  await navigateInApp(page, "/en/for-you/?e2e=1");
+  await page.getByTestId("for-you-row").filter({ hasText: "How large is a small amount?" }).click({ timeout: 30_000 });
+}
+
+for (const size of [{ width: 1728, height: 1085 }, { width: 1920, height: 1050 }]) for (const [screen, open, asked] of [["Review", openReview, "capability:refund"], ["Needs you", openNeedsYou, "capability:refund-review"]] as const) {
+  test(`the asked concept stands near the middle of its map on ${screen}, its name clear of the edge, at ${size.width}`, async ({ page }) => {
+    await open(page, size);
+    await expect(page.getByTestId("review-map")).toBeVisible();
+    await waitForMapSettled(page);
+    const { labels, camera, nodes } = await probed(page, (map) => ({ labels: map.labels(), camera: map.camera(), nodes: map.nodes() }));
+    const at = nodes.find((node) => node.id === asked)!;
+    for (const share of [at.x / camera.width, at.y / camera.height]) {
+      expect(share).toBeGreaterThan(0.35);
+      expect(share).toBeLessThan(0.65);
+    }
+    const name = labels.find((label) => label.nodeId === asked)!;
+    expect(name.minX).toBeGreaterThanOrEqual(24);
+    expect(name.maxX).toBeLessThanOrEqual(camera.width - 24);
+  });
+}
 
 test("a pressed concept is read in place, the map holds still, and Back and Escape return to the same line", async ({ page }) => {
   await openReview(page, { width: 1728, height: 800 });

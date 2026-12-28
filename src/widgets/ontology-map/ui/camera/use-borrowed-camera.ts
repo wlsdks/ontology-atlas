@@ -13,7 +13,7 @@ import { dialOverviewFit } from "../world/framing/dial-world-framing";
 import type { TopologyWorld } from "../world/topology-world";
 import { computeOverviewCameraTarget } from "./target/fit-targets";
 import type { FocusLeashPx } from "./target/pan-leash";
-import { overviewBoundsFor } from "./topology-overview-fit";
+import { overviewBoundsFor, type OverviewFit } from "./topology-overview-fit";
 
 interface Dependencies {
   mapLensKind: TopologyMapLensKind;
@@ -49,7 +49,7 @@ interface Dependencies {
   realmTransitionRef: RefObject<RealmTransitionState>;
   worldRef: RefObject<TopologyWorld | null>;
   viewportRef: RefObject<{ width: number; height: number; dpr: number }>;
-  overviewFitRef: RefObject<"full" | "spine">;
+  overviewFitRef: RefObject<OverviewFit>;
   expandedParentsRef: RefObject<ReadonlySet<string>>;
   clusteredIdsRef: RefObject<ReadonlySet<string>>;
 }

@@ -31,8 +31,7 @@ import { type FocusLeashPx } from "./target/pan-leash";
 import {
   foldedPanelTokens,
   overviewBoundsFor,
-  overviewFitTokens
-} from "./topology-overview-fit";
+  overviewFitTokens, type OverviewFit } from "./topology-overview-fit";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import { realmCameraTarget, realmVisibleBounds, type RealmRuntimeData } from "../world/realm/topology-realm-runtime";
 import { computeDrawnSpineBounds, computePathPickBounds } from "../world/framing/world-bounds";
@@ -60,7 +59,7 @@ interface Dependencies {
   domeRuntimeRef: RefObject<DomeRuntime | null>;
   domeFitTarget: (model: DomeModel, yaw: number, pitch: number, width: number, height: number, tokens: OntologyMapTokens) => CameraTarget | null;
   lastActiveMsRef: RefObject<number>;
-  overviewFitRef: RefObject<"full" | "spine">;
+  overviewFitRef: RefObject<OverviewFit>;
   spotlightIdsRef: RefObject<ReadonlySet<string> | null>;
   /** While a lens with ranked concepts is open, the concepts the spotlight fit frames instead of the spotlight. */
   lensFitIdsRef: RefObject<ReadonlySet<string> | null>;

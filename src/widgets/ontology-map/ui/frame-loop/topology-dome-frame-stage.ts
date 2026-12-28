@@ -52,7 +52,7 @@ import type { RealmTransitionState } from "../../model/realm/realm-transition";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { computeOverviewCameraTarget, computeOverviewFitScale } from "../camera/target/fit-targets";
 import { computeDomeFocusCameraTarget } from "../camera/target/focus-fit";
-import { overviewBoundsFor } from "../camera/topology-overview-fit";
+import { overviewBoundsFor, type OverviewFit } from "../camera/topology-overview-fit";
 import { dialOverviewFit } from "../world/framing/dial-world-framing";
 import { radiusForKind } from "../world/geometry/node-radius";
 import type { ArrangeFailure } from "../world/lifecycle/use-topology-world-lifecycle";
@@ -90,7 +90,7 @@ export interface DomeFrameStageSources {
   cameraAngularFreqRef: SourceRef<number | null>;
   userDrivenCameraRef: SourceRef<boolean>;
   overviewScaleRef: SourceRef<number>;
-  overviewFitRef: SourceRef<"spine" | "full">;
+  overviewFitRef: SourceRef<OverviewFit>;
   expandedParentsRef: SourceRef<ReadonlySet<string>>;
   clusteredIdsRef: SourceRef<ReadonlySet<string>>;
   pointerMachineRef: SourceRef<PointerMachineState>;

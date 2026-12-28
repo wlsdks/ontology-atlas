@@ -19,6 +19,7 @@ import type { HoverAvoidRect } from "../input/topology-pointer-types";
 import type { ArrangeFailure } from "../world/lifecycle/use-topology-world-lifecycle";
 
 import type { OntologyMapProps } from "../OntologyMap";
+import type { OverviewFit } from "../camera/topology-overview-fit";
 import type { HeldMapCamera } from "../camera/held-camera";
 
 export interface UseTopologyLoopArgs {
@@ -43,7 +44,7 @@ export interface UseTopologyLoopArgs {
    * hub bbox, `"full"` is every node's bbox. See the same name on
    * `OntologyMapProps`.
    */
-  overviewFit?: "spine" | "full";
+  overviewFit?: OverviewFit;
   fitViewToken: number;
   /** See the same name on `OntologyMapProps`. */
   roomFitToken?: number;

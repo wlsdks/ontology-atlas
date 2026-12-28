@@ -27,6 +27,21 @@ function node(partial: Partial<WorldNode> & Pick<WorldNode, "id" | "kind" | "x" 
   };
 }
 
+describe("overview frames — a map about one concept", () => {
+  const nodes = [node({ id: "d", kind: "domain", x: 0, y: 0 }), node({ id: "asked", kind: "capability", x: 300, y: 10, parentId: "d" })];
+  const world = { nodes, nodeById: new Map(nodes.map((each) => [each.id, each] as const)), bounds: { minX: -300, minY: -200, maxX: 300, maxY: 220 } } as unknown as TopologyWorld;
+  const framed = (around: string) => overviewBoundsFor({ around }, world, tokens, new Set(), null);
+
+  it("gives a concept at the edge room on that side, and leaves the axis it is in the middle of alone", () => {
+    const { minX, maxX, minY, maxY } = framed("asked");
+    expect((300 - minX) / (maxX - minX)).toBeCloseTo(0.6);
+    expect([minX, minY, maxY]).toEqual([-300, -200, 220]);
+  });
+
+  it("frames every concept where the one it is about is not drawn", () => {
+    expect(framed("gone")).toEqual(world.bounds);
+  });
+});
 
 describe("overview frames — a folded hub", () => {
   const p = node({ id: "p", kind: "project", x: 0, y: 0 });

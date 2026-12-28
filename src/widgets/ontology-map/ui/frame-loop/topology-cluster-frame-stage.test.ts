@@ -4,6 +4,7 @@ import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { OntologyMapEdge, OntologyMapNode } from "../OntologyMap";
 import { clusterBatchShownCount, createClusterFrameStage } from "./topology-cluster-frame-stage";
 import type { RealmRuntimeData } from "../world/realm/topology-realm-runtime";
+import type { OverviewFit } from "../camera/topology-overview-fit";
 import { buildTopologyWorld } from "../world/drained-world.fixture";
 
 describe("clusterBatchShownCount", () => {
@@ -67,7 +68,7 @@ function crowdedWorld() {
 function stageSources() {
   return {
     expandedParentsRef: { current: new Set<string>() as ReadonlySet<string> },
-    overviewFitRef: { current: "spine" as "spine" | "full" },
+    overviewFitRef: { current: "spine" as OverviewFit },
     realmExpandChainRef: { current: null as { rootId: string; chain: ReadonlySet<string> } | null },
     realmDataRef: { current: null as RealmRuntimeData | null },
     focusedSlugRef: { current: null as string | null },

@@ -18,7 +18,7 @@ import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import type { OntologyMapEdge, OntologyMapNode } from "../ui/OntologyMap";
 import { computeOverviewCameraTarget, overviewEntryArea } from "../ui/camera/target/fit-targets";
 import { lastDrawnNodeAlphas } from "../ui/frame-draw/topology-frame-draw";
-import { overviewBoundsFor, overviewFitTokens } from "../ui/camera/topology-overview-fit";
+import { overviewBoundsFor, overviewFitTokens, type OverviewFit } from "../ui/camera/topology-overview-fit";
 import { readOntologyMapTokensOrNull } from "../tokens/topology-read-tokens";
 import { layoutSizeOf } from "../ui/camera/use-topology-viewport-lifecycle";
 import { runStepsSliced, type LayoutSteps } from "../ui/world/lifecycle/run-steps-sliced";
@@ -220,7 +220,7 @@ function predictOntologyMapMarks({
   edges: readonly OntologyMapEdge[];
   host: HTMLCanvasElement;
   tokens: OntologyMapTokens;
-  overviewFit: "spine" | "full";
+  overviewFit: OverviewFit;
   expandedParents: ReadonlySet<string>;
   dialLabels?: DialLabels | null;
   signal: AbortSignal;
@@ -267,7 +267,7 @@ export interface MapLayoutTargetInput {
   edges: readonly OntologyMapEdge[];
   hexPlacement: HexPlacementRecord | null;
   hexRelief?: boolean;
-  overviewFit: "spine" | "full";
+  overviewFit: OverviewFit;
   expandedParents: ReadonlySet<string>;
   dialLabels?: DialLabels | null;
 }

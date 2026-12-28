@@ -27,8 +27,7 @@ import type { UseTopologyLoopArgs } from "../../loop/topology-loop-contract";
 import {
   overviewBoundsFor,
   foldedPanelTokens,
-  overviewFitTokens
-} from "../../camera/topology-overview-fit";
+  overviewFitTokens, type OverviewFit } from "../../camera/topology-overview-fit";
 import type { NodeDragState } from "../../input/topology-pointer-types";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { applyWorldPatch, carryNames, differsInMarksOnly, forgetDrawnNames, planWorldPatch } from "../assembly/patch-world";
@@ -71,7 +70,7 @@ interface Dependencies {
   worldRef: RefObject<TopologyWorld | null>;
   viewportRef: RefObject<{ width: number; height: number; dpr: number; }>;
   cameraRef: RefObject<CameraAxes>;
-    overviewFitRef: RefObject<"full" | "spine">;
+    overviewFitRef: RefObject<OverviewFit>;
   expandedParentsRef: RefObject<ReadonlySet<string>>;
   clusteredIdsRef: RefObject<ReadonlySet<string>>;
   cameraTokens: <T extends { safeInsetLeft: number; safeInsetRight: number; }>(tokens: T) => T;

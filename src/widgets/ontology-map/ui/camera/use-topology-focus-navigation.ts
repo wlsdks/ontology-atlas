@@ -27,8 +27,7 @@ import { computeFocusCameraTarget } from "./target/focus-fit";
 import { focusPanBounds, focusTargetLeashPx, type FocusLeashPx } from "./target/pan-leash";
 import {
   foldedPanelTokens,
-  overviewBoundsFor
-} from "./topology-overview-fit";
+  overviewBoundsFor, type OverviewFit } from "./topology-overview-fit";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import { realmCameraTarget, realmVisibleBounds, type RealmRuntimeData } from "../world/realm/topology-realm-runtime";
@@ -80,7 +79,7 @@ interface Dependencies {
   expandedParentsRef: RefObject<ReadonlySet<string>>;
   cameraTokens: <T extends { safeInsetLeft: number; safeInsetRight: number; }>(tokens: T) => T;
   focusLeashPxRef: RefObject<FocusLeashPx | null>;
-  overviewFitRef: RefObject<"full" | "spine">;
+  overviewFitRef: RefObject<OverviewFit>;
   clusteredIdsRef: RefObject<ReadonlySet<string>>;
   mapLensKindRef: RefObject<TopologyMapLensKind>;
   spotlightIdsRef: RefObject<ReadonlySet<string> | null>;

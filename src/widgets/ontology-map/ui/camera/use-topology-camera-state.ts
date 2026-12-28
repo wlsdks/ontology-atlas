@@ -3,6 +3,7 @@ import type { CameraAxes, CameraTarget, PanBounds } from "@/shared/lib/map-canva
 import { type CameraTween, type ZoomEase } from "../../model/camera/camera-easing";
 import type { SelectionCamera } from "../../model/camera/flat-selection-camera";
 import type { PanelInsets } from "../../interaction/free-area";
+import type { OverviewFit } from "./topology-overview-fit";
 import {
   type ViewportReframeMotion
 } from "./use-topology-viewport-lifecycle";
@@ -10,7 +11,7 @@ import {
 interface Dependencies {
   relayoutToken: number;
   fitViewToken: number;
-  overviewFit: "full" | "spine";
+  overviewFit: OverviewFit;
 }
 
 /** Own camera axes, navigation intents, and fit bookkeeping. */

@@ -22,8 +22,7 @@ import type { WardingFitState } from "../../../model/realm/realm-warding-fit";
 import { createHomeSpring, type HomeSpringState } from "../../../model/layout/relayout-home";
 import { computeOverviewCameraTarget, computeOverviewFitScale } from "../../camera/target/fit-targets";
 import {
-  overviewBoundsFor
-} from "../../camera/topology-overview-fit";
+  overviewBoundsFor, type OverviewFit } from "../../camera/topology-overview-fit";
 import type { NodeDragState } from "../../input/topology-pointer-types";
 import { readOntologyMapTokensOrNull } from "../../../tokens/topology-read-tokens";
 import type { RadialLayoutSource } from "../../../model/layout/layout";
@@ -69,7 +68,7 @@ interface Dependencies {
   cameraAngularFreqRef: RefObject<number | null>;
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number) => void;
   simRef: RefObject<ForceSimulation | null>;
-  overviewFitRef: RefObject<"full" | "spine">;
+  overviewFitRef: RefObject<OverviewFit>;
   clusteredIdsRef: RefObject<ReadonlySet<string>>;
   overviewScaleRef: RefObject<number>;
 }
