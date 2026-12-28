@@ -58,7 +58,10 @@
      * The line-height pair is explicitly set by the consumer using `leading-caption` —
      * because arbitrary length references(`text-[length:var(…)]`) carry only size, not companions.
      */
-    --app-nav-rail-label-size: calc(var(--text-caption) * var(--topology-ui-scale-factor));
+    /* The cap keeps "Atlas Hand" on one line of the rail with larger text. */
+    --app-nav-rail-label-size: calc(min(var(--text-caption), 12.5px) * var(--topology-ui-scale-factor));
+    --app-nav-rail-entry-gap: 2px;
+    --app-nav-rail-label-gap: 4px;
     --app-nav-rail-tile-width: calc(38px * var(--topology-ui-scale-factor));
     --app-nav-rail-tile-height: calc(32px * var(--topology-ui-scale-factor));
     /* The readout's corner stands on the chrome inset like the utility rail above it,

@@ -1,5 +1,5 @@
 {
-  "tab": "Atlas Hand",
+  "name": "Atlas Hand",
   "title": "AI uses the apps on this Mac for you",
   "lede": "Agents look at and press only the apps you allow, behind your windows. Your mouse, keyboard and front window stay yours.",
   "onlyClaude": "For now this works only in chats with Claude.",

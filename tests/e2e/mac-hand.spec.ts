@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { HandAsk, HandAtWork, HandRecord, HandStateItem, HandStateSnapshot, HandStep, PickRow } from "../../src/features/mac-hand/contract";
 import { agentsOf } from "./agent-talks";
+import { FIXTURE_OVERVIEW } from "./organization/organization-bridge";
+import { openToday } from "./organization/organization-screen-harness";
 import { fakeOperations, fakeStream } from "./fake-operations";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "./library-work-harness";
@@ -54,6 +56,7 @@ async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): 
   let picking = "";
   let answered = "";
   await fakeOperations(page, {
+    hand_is_offered: () => present.isOffered,
     hand_app_icon: () => ({ png: null }),
     hand_apps: ({ find }) => {
       const has = ({ name }: { name: string }) => name.toLowerCase().includes(find.toLowerCase());
@@ -176,8 +179,8 @@ async function request(page: Page, text: string): Promise<void> {
 
 async function openApps(page: Page, locale = "ko"): Promise<void> {
   await openFolderFromFirstRun(page, locale);
-  await page.goto(`/${locale}/agents/?tab=apps&guides=off&e2e=1`);
-  await expect(page.getByTestId("mac-hand-tab")).toBeVisible();
+  await page.goto(`/${locale}/atlas-hand/?guides=off&e2e=1`);
+  await expect(page.getByTestId("mac-hand-board")).toBeVisible();
 }
 
 test.describe("the apps agents may use", () => {
@@ -211,11 +214,13 @@ test("macOS is set up first, with nothing picked, and one plain line says when t
   await openFolder(page);
   const desk = await installDesk(page, { permission: "unknown" });
   await openApps(page);
-  await expect(page.getByTestId("agents-tab-apps")).toHaveText("Atlas Hand");
+  const tile = page.getByTestId("app-nav-rail-item-atlasHand");
+  await expect(tile).toHaveText("Atlas Hand");
+  await expect(tile).toHaveAttribute("aria-current", "page");
   const notice = page.getByTestId("mac-hand-permission");
   await expect(notice).toContainText("macOS에서 처음 한 번만 허락하면 끝나요");
   await expect(page.getByTestId("mac-hand-picked")).toHaveCount(0);
-  expect(desk.heard, "opening the tab asks macOS for nothing").toEqual([]);
+  expect(desk.heard, "opening the screen asks macOS for nothing").toEqual([]);
   const topOf = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
   expect(await topOf("mac-hand-permission")).toBeLessThan(await topOf("mac-hand-switch-row"));
   await notice.getByRole("button", { name: "시스템 설정 열기" }).click();
@@ -283,12 +288,12 @@ test("an Off for every app that this Mac did not keep is said, with a press that
   expect(desk.heard).toEqual(["picked apps", "picked apps"]);
 });
 
-test("Settings says how the hand stands and leads to its tab, and only where the hand is", async ({ page }) => {
+test("Settings says how the hand stands and leads to its screen, and only where the hand is", async ({ page }) => {
   await openFolder(page);
   const desk = await installDesk(page, { permission: "unknown" });
   await openFolderFromFirstRun(page, "ko");
   await page.goto("/ko/agents/?tab=mcp&guides=off&e2e=1");
-  await expect(page.getByTestId("agents-tab-apps")).toBeVisible();
+  await expect(page.getByTestId("app-nav-rail-item-atlasHand")).toBeVisible();
   await page.keyboard.press("Meta+,");
   await page.getByTestId("app-settings-nav-agents").click();
   const door = page.getByTestId("app-settings-door-atlas-hand");
@@ -298,11 +303,11 @@ test("Settings says how the hand stands and leads to its tab, and only where the
   await desk.tell({ kind: "switched", switch: { isOn: false, isKept: true, stopped: null } });
   await expect(door).toContainText("꺼짐");
   await door.click();
-  await expect(page.getByTestId("mac-hand-tab")).toBeVisible();
-  await expect(page).toHaveURL(/tab=apps/);
+  await expect(page.getByTestId("mac-hand-board")).toBeVisible();
+  await expect(page).toHaveURL(/\/atlas-hand\//);
 });
 
-test("the switch on the apps tab turns the hand off, says what was done last, and turns it on again", async ({ page }) => {
+test("the switch on Atlas Hand turns the hand off, says what was done last, and turns it on again", async ({ page }) => {
   await openFolder(page);
   const desk = await installDesk(page, { picks: [picked(REMINDERS)], atWork: [works({ conversation: "another" })] });
   await openApps(page);
@@ -322,7 +327,7 @@ test("the switch on the apps tab turns the hand off, says what was done last, an
   expect(desk.heard).toEqual(["off", "off", "on"]);
 });
 
-test("the small control is hidden and shown from the apps tab without turning the hand, and its keys are named only while they work", async ({ page }) => {
+test("the small control is hidden and shown from Atlas Hand without turning the hand, and its keys are named only while they work", async ({ page }) => {
   await openFolder(page);
   const desk = await installDesk(page, { picks: [picked(NOTES)] });
   await openApps(page);
@@ -590,7 +595,7 @@ test("the app at work opens the app's own talk beside the page it is pressed on"
   await expect(page.getByTestId("mac-hand-strip")).toBeHidden();
   await page.getByTestId("mac-hand-at-work").click();
   await expect(page.getByTestId("mac-hand-strip")).toBeVisible();
-  await expect(page).toHaveURL(/\/agents\//);
+  await expect(page).toHaveURL(/\/atlas-hand\//);
 });
 
 test("a record stands under its own turn when a second turn follows", async ({ page }) => {
@@ -616,14 +621,44 @@ test("a record stands under its own turn when a second turn follows", async ({ p
   expect(places).toEqual(places.toSorted((one, other) => one - other));
 });
 
-test("without the switch there is no tab, no note and no question", async ({ page }) => {
+test("without the switch there is no tile, no note and no question", async ({ page }) => {
   await openFolder(page);
   await installDesk(page, { isOffered: false, asks: [asks()], atWork: [works()], picks: [picked(NOTES)] });
   await openChat(page);
   await request(page, "안녕");
   await expect(page.locator("[data-testid^='mac-hand']")).toHaveCount(0);
   await expect(chatOf(page)).not.toContainText("30일");
-  await page.goto("/ko/agents/?tab=apps&guides=off&e2e=1");
-  await expect(page.getByTestId("agents-page")).toHaveAttribute("data-agents-tab", "agents");
-  await expect(page.getByTestId("agents-tab-apps")).toHaveCount(0);
+  await page.goto("/ko/atlas-hand/?guides=off&e2e=1");
+  await expect(page.getByTestId("agents-page")).toBeVisible();
+  await expect(page.getByTestId("app-nav-rail-item-agents")).toBeVisible();
+  await expect(page.getByTestId("app-nav-rail-item-atlasHand")).toHaveCount(0);
 });
+
+test("G then S opens Atlas Hand from another screen, and Back returns there", async ({ page }) => {
+  await openFolder(page);
+  await installDesk(page);
+  await openFolderFromFirstRun(page, "ko");
+  await page.goto("/ko/agents/?guides=off&e2e=1");
+  await expect(page.getByTestId("app-nav-rail-item-atlasHand")).toBeVisible();
+  await page.keyboard.press("g");
+  await page.keyboard.press("s");
+  await expect(page.getByTestId("mac-hand-board")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("agents-page")).toBeVisible();
+});
+
+for (const textSize of ["default", "larger"]) {
+  test(`the fullest rail shows every label whole at the smallest window with ${textSize} text`, async ({ page }) => {
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await page.addInitScript((size) => localStorage.setItem("atlas.appearance.text-size", size), textSize);
+    await openToday(page, FIXTURE_OVERVIEW);
+    const goes = page.getByTestId("app-nav-rail-item-atlasHand");
+    await expect(goes).toHaveCount(0);
+    await fakeOperations(page, { hand_is_offered: () => true });
+    await page.goto("/ko/today/?guides=off");
+    await expect(goes).toBeVisible();
+    const rail = goes.locator("xpath=ancestor::nav");
+    await expect.poll(() => rail.evaluate((nav) => nav.scrollHeight - nav.clientHeight)).toBeLessThanOrEqual(0);
+    expect(await goes.locator("span").last().evaluate((label) => Math.round(label.getBoundingClientRect().height / parseFloat(getComputedStyle(label).lineHeight))), "its name stays on one line").toBe(1);
+  });
+}

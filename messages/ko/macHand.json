@@ -1,5 +1,5 @@
 {
-  "tab": "Atlas Hand",
+  "name": "Atlas Hand",
   "title": "AI가 이 Mac의 앱을 대신 써요",
   "lede": "허락한 앱만 화면 뒤에서 보고 눌러요. 그동안 마우스와 키보드, 앞에 있는 창은 그대로 쓰면 돼요.",
   "onlyClaude": "지금은 Claude와 나누는 대화에서만 쓸 수 있어요.",
