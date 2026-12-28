@@ -491,6 +491,11 @@ impl Accounts {
         self.load().is_ok_and(|list| !list.accounts.is_empty())
     }
 
+    /// None until the person names the terminal's own account.
+    pub fn name_of_the_terminals(&self) -> Option<String> {
+        self.load().ok()?.terminal_name
+    }
+
     /// The account a task is to open on: None for the terminal's own.
     pub fn to_open(&self, id: AccountId) -> Result<Option<Account>, Refusal> {
         let AccountId::Own(id) = id else {
