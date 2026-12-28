@@ -85,9 +85,12 @@ Before it merges, Atlas looks at what the merge would write. If a file no commit
 holds stands there, such as an ignored `.env`, nothing is merged: the page names
 the first five such files and counts the rest. An ignored file that already
 equals the incoming one stops nothing. Git itself refuses to merge over the
-person's uncommitted changes, and those files are named the same way. The
-fetched commits stay, so the next
-Pull starts from them. A file another program writes between the look and the
+person's uncommitted changes, and those files are named the same way. Where
+both sides have commits, a merge that Git gives up, for example because a
+folder takes no file, puts every tracked file back as committed. So an edit Git
+was told not to look at (`--assume-unchanged`), and a file that stands where a
+committed folder was, stop such a Pull too, whatever arrives. The fetched
+commits stay, so the next Pull starts from them. A file another program writes between the look and the
 merge is not seen.
 
 Atlas also stops when it cannot foresee the merge (`pull-not-foreseeable`):

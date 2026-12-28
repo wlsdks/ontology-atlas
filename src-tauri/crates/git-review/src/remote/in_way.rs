@@ -59,9 +59,7 @@ pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec
     let met = met.iter().filter(|it| !same.contains(it.name));
     found.extend(met.map(|it| held.on_disk(it.name)));
     if !forwards || terms.sets_aside {
-        found.extend(taken_by_a_reset(
-            repo_root, &held, &coming, forwards, &terms,
-        )?);
+        found.extend(taken_by_a_reset(repo_root, &held, forwards)?);
     }
     Ok(found.iter().map(|name| readable(name)).collect())
 }
@@ -295,37 +293,32 @@ fn refusal(run: GitOutput) -> String {
 }
 
 /// What `git` would lose by putting every tracked file back as the last commit has it. It does so
-/// before a merge that sets edits aside, and when it gives a merge of two sides up over edits. The
-/// edits it can see come back after; what stands in a tracked file's place, and an edit it was told
-/// not to show, do not.
+/// before a merge that sets edits aside, and when it gives a merge of two sides up: over edits, and
+/// also where a folder or a full disk takes no file, which nobody can tell beforehand. The edits it can
+/// see come back after; what stands in a tracked file's place, and an edit it was told not to show, do
+/// not.
 fn taken_by_a_reset(
     repo_root: &Path,
     held: &HeldFiles<'_>,
-    coming: &Changes,
     forwards: bool,
-    terms: &MergeTerms,
 ) -> Result<BTreeSet<Vec<u8>>, String> {
     let mut found = BTreeSet::new();
     let on_disk = changes(repo_root, &["--ignore-submodules=all", "HEAD"])?;
-    let is_staged = !changes(repo_root, &["--cached", "HEAD"])?.is_empty();
-    let unseen = unseen_edits(repo_root, ".")?;
-    let collides = |(name, change): (&Vec<u8>, &Change)| {
-        // A file that is only missing is written again.
-        change.kind != Kind::Gone && coming.contains_key(name)
-    };
-    let sets_aside = terms.sets_aside && (is_staged || !on_disk.is_empty());
-    let gives_up = !forwards
-        && (unseen.iter().any(|name| coming.contains_key(name))
-            || (!terms.sets_aside && (is_staged || on_disk.iter().any(collides))));
-    if sets_aside || gives_up {
+    let is_staged = || Ok::<_, String>(!changes(repo_root, &["--cached", "HEAD"])?.is_empty());
+    if !forwards || !on_disk.is_empty() || is_staged()? {
         for (name, _) in on_disk.iter().filter(|(_, it)| it.kind != Kind::Edited) {
             if look_at(held, name, false, &mut found)?.is_some() {
                 found.insert(held.on_disk(name));
             }
         }
     }
-    if gives_up {
-        found.extend(unseen);
+    if !forwards {
+        for name in unseen_edits(repo_root, ".")? {
+            // One that is gone has no text to lose, and to move it away is what the person was told.
+            if stands_at(held, &name)?.is_some() {
+                found.insert(name);
+            }
+        }
     }
     Ok(found)
 }

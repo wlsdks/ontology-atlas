@@ -339,14 +339,9 @@ fn a_merge_git_would_give_up_is_stopped_before_it_resets_the_folder() {
     pair.stops_for(&[".env", "conf", "keep/"]);
 }
 
-/// The same folder where Git's merge fits, or gives up without touching anything.
+/// The same folder where the branch only moves on: Git puts nothing back then.
 #[test]
-fn the_same_files_hold_no_merge_that_leaves_them() {
-    let pair = with_unheld_places("in-way-no-reset");
-    pair.diverge();
-    write(pair.here(), "other.md", "unsaved\n");
-    pair.brings_beside(&PLACES, 1);
-
+fn the_same_files_hold_no_move_forward() {
     let pair = with_unheld_places("in-way-forward");
     write(pair.here(), "both.md", "unsaved\n");
     pair.stops_for_changes(&["both.md"]);
