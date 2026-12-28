@@ -46,6 +46,8 @@ export interface UseTalkSessionOptions {
   job?: string | null;
   /** No screen shows it, or its dock is closed: its agent ends after ten minutes at rest, never while a command it started runs. */
   putAway?: boolean;
+  /** With `putAway`: the person sent words here before they left, so what they picked for them is taken too. */
+  sendsLeftWords?: boolean;
   /** With `putAway`: it was at rest when its screen was left, so the agent need not wait the ten minutes. */
   leftAtRest?: boolean;
   /** On show, while another conversation is about to work in its folder: what it left running is told, and it stays. */
@@ -99,6 +101,8 @@ export interface HeldSession {
   isUp: boolean;
   talk: SessionTalk;
   staysFor: StaysFor | null;
+  /** At rest on show it was looked at, and no command or message of it goes on. */
+  leftNothing: boolean;
   lastTurnUpdateAt: number | null;
   events: TalkEvent[];
   activeTurnReadOnly: boolean;
