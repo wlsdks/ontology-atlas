@@ -14,6 +14,7 @@ use terminal_host::{Refusal, RuledRun, RuledStart, Size};
 use uuid::Uuid;
 
 use super::LeftRunning;
+use crate::compositions::task_asks::codex_models::Wants;
 use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
     OfOpening, PlaceOfRun, Prepared, check, kind_of, name_of_atlas_server, prepare,
@@ -546,17 +547,25 @@ impl Reads {
         &self,
         program: TalkProgram,
         picked: Option<&str>,
-        ran_in: Option<&str>,
+        earlier: Option<&PanelTalk>,
         folder: &Path,
     ) -> Option<StandInModel> {
-        let offered = self.app.models_of(program, folder)?;
-        let ran = || {
-            let of = OfTalk::new(Whose::Panel, ran_in?);
+        let offered = self.app.models_of(program, folder, Wants::Lately)?;
+        let runs_with = |talk: &PanelTalk| {
+            let of = OfTalk::new(Whose::Panel, &talk.terminal()?);
             self.talks
                 .of(&of, |talk| talk.view().runs_with.model.clone())
         };
-        let wanted = picked.map(str::to_owned).or_else(ran);
-        let wanted = wanted.or_else(|| offered.named.clone())?;
+        let ran = earlier.and_then(runs_with);
+        let wanted = match picked.map(str::to_owned).or(ran) {
+            Some(wanted) => wanted,
+            // Codex goes on with the model that answered last, whatever the settings name by now.
+            None => match earlier.and_then(|talk| self.app.model_last(talk)) {
+                Some(last) if last.is_of_another_maker => return None,
+                Some(last) => last.model,
+                None => offered.named.clone()?,
+            },
+        };
         StandInModel::of(&offered, &wanted)
     }
 
@@ -564,12 +573,12 @@ impl Reads {
         &self,
         run: &mut RuledRun,
         asked: &TalkOpenInput,
-        ran_in: Option<&str>,
+        earlier: Option<&PanelTalk>,
         place: &PlaceOfRun,
     ) -> Option<StandInModel> {
         let picked = run.model.as_ref().map(ModelName::as_str);
-        let model = self.model_that_stands_in(asked.program, picked, ran_in, place.folder())?;
-        run.model = ModelName::read(&model.id.0);
+        let model = self.model_that_stands_in(asked.program, picked, earlier, place.folder())?;
+        run.model = Some(ModelName::read(&model.id.0)?);
         Some(model)
     }
 
@@ -628,6 +637,8 @@ impl Reads {
         if let Some(talk) = &earlier {
             self.bring_up_to_date(talk);
         }
+        // Codex may take a second or two to say, and the agent that runs is ended after that.
+        let stands_in = self.names_a_model_it_has(&mut run, asked, earlier.as_deref(), &place);
         let before = earlier.as_ref().and_then(|talk| talk.terminal());
         if let (Some(talk), Some(terminal)) = (&earlier, &before) {
             if !self.ends_agent(terminal) {
@@ -637,7 +648,6 @@ impl Reads {
             run.start = RuledStart::GoesOn(session_of(talk)?);
         }
         run.mode = self.mode_on_the_line(run.mode, earlier.as_deref(), folder);
-        let stands_in = self.names_a_model_it_has(&mut run, asked, before.as_deref(), &place);
         let talk = earlier.unwrap_or_else(|| {
             let run = kind_of(&asked.run);
             let words = kept_words(asked.message.as_str());
