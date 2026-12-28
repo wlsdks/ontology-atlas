@@ -258,10 +258,10 @@ describe('the first screen', () => {
 
   const both = ['AGENTS.md', 'CLAUDE.md'];
   it.each([
-    ['ko', 'AGENTS.md와 CLAUDE.md에 더하기', 'AGENTS.md와 CLAUDE.md 끝에'],
-    ['en', 'Add to AGENTS.md and CLAUDE.md', 'the end of AGENTS.md and CLAUDE.md'],
-    ['ja', 'AGENTS.mdとCLAUDE.mdに加える', 'AGENTS.mdとCLAUDE.mdの最後に'],
-    ['zh', '加入 AGENTS.md 和 CLAUDE.md', 'AGENTS.md 和 CLAUDE.md 末尾'],
+    ['ko', 'AGENTS.md와 CLAUDE.md에 더하기', 'AGENTS.md와 CLAUDE.md에 아래'],
+    ['en', 'Add to AGENTS.md and CLAUDE.md', 'below to AGENTS.md and CLAUDE.md'],
+    ['ja', 'AGENTS.mdとCLAUDE.mdに加える', 'AGENTS.mdとCLAUDE.mdに'],
+    ['zh', '加入 AGENTS.md 和 CLAUDE.md', 'AGENTS.md 和 CLAUDE.md 中加上'],
   ])('names in %s both files the press adds to, on the press and in the sentence', async (locale, onPress, inSentence) => {
     shop([], { rule: { ...RULE, files: both } });
     await show(`/${locale}/tickets/`);
@@ -273,7 +273,7 @@ describe('the first screen', () => {
     shop([], { rule: { ...RULE, files: ['CLAUDE.md'], havingIt: ['AGENTS.md'] } });
     await show();
     expect((await screen.findByTestId('tickets-rule-add')).textContent).toBe('CLAUDE.md에 더하기');
-    expect(screen.getByTestId('tickets-rule-text').previousElementSibling!.textContent).toBe('CLAUDE.md 끝에 아래 글을 더해요. AGENTS.md에는 이미 있어요.');
+    expect(screen.getByTestId('tickets-rule-text').previousElementSibling!.textContent).toBe('CLAUDE.md에 아래 글을 더해요. AGENTS.md에는 이미 있어요.');
   });
 
   it('offers no press where every file has the rule, and names them', async () => {

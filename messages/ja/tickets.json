@@ -241,7 +241,7 @@
       "left": "省いたことや確認できなかったこと"
     },
     "add": "このプロジェクトのルールに加える",
-    "adds": "<file></file>の最後に次の文章を加えます。",
+    "adds": "<file></file>に次の文章を加えます。",
     "addsNew": "次の文章で<file></file>を作ります。",
     "both": "<first></first>と<second></second>",
     "have": "<file></file>にはすでにあります。",
