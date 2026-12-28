@@ -69,6 +69,11 @@ export interface TooltipProps {
    */
   panelClassName?: string;
   toggleOnPress?: boolean;
+  /**
+   * What a screen reader hears as the description, where the panel also draws what the trigger's own name
+   * already says; `null` for nothing beyond that name. Left out, it hears the panel.
+   */
+  description?: string | null;
 }
 
 export function Tooltip({
@@ -80,6 +85,7 @@ export function Tooltip({
   delayMs = 300,
   panelClassName,
   toggleOnPress = false,
+  description,
 }: TooltipProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -105,6 +111,7 @@ export function Tooltip({
       <TooltipPrimitive.Trigger
         asChild
         ref={triggerRef}
+        {...(description === null ? { "aria-describedby": undefined } : undefined)}
         // A prevented focus skips Radix's open on focus.
         onFocus={(event) => {
           if (focusHandedBack.has(event.currentTarget)) event.preventDefault();
@@ -123,7 +130,7 @@ export function Tooltip({
       </TooltipPrimitive.Trigger>
       {/* Unmounted once closed: Radix keeps a closing panel as the top dismissable layer, where it takes the next Escape. */}
       {open && <TooltipPrimitive.Portal>
-        <TooltipContent side={side} align={align} panelClassName={panelClassName} onEscapeKeyDown={keepEscapeForTheLayer}
+        <TooltipContent aria-label={description === null ? " " : description} side={side} align={align} panelClassName={panelClassName} onEscapeKeyDown={keepEscapeForTheLayer}
           onPointerDownOutside={(event) => {
             if (toggleOnPress && triggerRef.current?.contains(event.target as Node)) event.preventDefault();
           }}

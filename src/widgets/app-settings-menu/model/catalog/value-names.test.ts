@@ -7,6 +7,7 @@ import { CANVAS_BACKGROUNDS } from '@/shared/lib/preferences/canvas-appearance-p
 import { MAP_SPEEDS } from '@/shared/lib/preferences/map-navigation-speed-preferences';
 import { CURSOR_SHAPES, LINE_SPACINGS, SCROLLBACK_LINES, TERMINAL_FONTS, TERMINAL_THEMES } from '@/shared/lib/preferences/terminal-preferences';
 import { CHAT_SEND_KEYS } from '@/shared/lib/preferences/agent-default-preferences';
+import { RAIL_NAME_CHOICES } from '@/shared/lib/preferences/rail-names';
 import { TEXT_SIZES } from '@/shared/lib/preferences/text-size';
 import { choiceName, switchName, tableName } from '@/shared/lib/settings/value-names';
 
@@ -25,6 +26,7 @@ const VALUES: Record<string, readonly unknown[]> = {
   'launch-folder': ['several', 'last', 'ask'],
   'view-mode': [true, false],
   'type-size': TEXT_SIZES,
+  'rail-names': RAIL_NAME_CHOICES,
   'map-view': ['flat', 'hex', 'neural'],
   'hex-relief': [true, false],
   'canvas-background': CANVAS_BACKGROUNDS,
