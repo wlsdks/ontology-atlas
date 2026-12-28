@@ -97,6 +97,8 @@ pub(super) struct Runner {
     /// Calls that no one said the end of before their turn's, as of a command in the background. Kept for a
     /// program that does not say itself what it left running.
     run_on: Vec<LeftRunning>,
+    /// What the program itself said last of what it left running. A turn that fails says nothing of it.
+    said_to_run_on: RunsOn,
     /// Calls that are over. The hook and the program's file both say it, and the later one may come after the turn.
     ended: VecDeque<ItemKey>,
     asks: Vec<OpenAsk>,
@@ -123,6 +125,7 @@ impl Runner {
             step_ended: None,
             steps: Vec::new(),
             run_on: Vec::new(),
+            said_to_run_on: RunsOn::Nothing,
             ended: VecDeque::new(),
             asks: Vec::new(),
             withdrawn: Vec::new(),
@@ -698,7 +701,15 @@ impl Runner {
         reads: Option<String>,
         left_running: Option<RunsOn>,
     ) {
-        let left_running = left_running.unwrap_or_else(|| self.left_running());
+        let left_running = if let Some(said) = left_running {
+            self.said_to_run_on = said;
+            said
+        } else {
+            match self.left_running() {
+                RunsOn::Nothing => self.said_to_run_on,
+                found => found,
+            }
+        };
         let is_known = self.turn_at(at).is_some_and(|turn| match &turn.over {
             None => true,
             Some(over) => at <= over.at,
