@@ -765,7 +765,7 @@
     "onlyForward": "바꾼 것이 없어요. Git 설정이 Merge 커밋을 막고 있고, 두 브랜치에 서로 다른 커밋이 있어요.",
     "unrelated": "바꾼 것이 없어요. 두 브랜치에 같은 커밋이 하나도 없어서 Atlas는 Merge하지 않아요.",
     "ownMerge": "바꾼 것이 없어요. 이 저장소는 이 파일을 자체 프로그램으로 합치는데, Atlas는 그 프로그램을 실행하지 않아요: {files}. 터미널에서 Merge하세요.",
-    "noIdentity": "커밋에 쓸 이름이나 이메일이 없어요. 채운 뒤 Merge하세요.",
+    "noIdentity": "커밋에 쓸 이름이나 이메일이 Git에 없어요. 채운 뒤 Merge하세요.",
     "setting": "Merge 방식을 바꾸는 Git 설정이 있어서 미리 확인할 수 없고, 그래서 시작하지 않아요: {setting}. 터미널에서 Merge하세요.",
     "gitTooOld": "이 컴퓨터의 Git이 오래된 버전이라 미리 확인할 수 없고, 그래서 시작하지 않아요. Git을 업데이트하거나 터미널에서 Merge하세요.",
     "tooLong": "확인이 너무 오래 걸려서 Merge를 시작하지 않았어요.",
