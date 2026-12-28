@@ -16,6 +16,7 @@ use super::*;
 use crate::refusal::NotStashable;
 use crate::test_repository::{Planted, names, returned, run_in, write_in};
 
+mod converted;
 #[cfg(unix)]
 mod others_meanwhile;
 #[cfg(unix)]

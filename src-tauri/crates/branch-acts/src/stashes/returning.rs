@@ -183,7 +183,13 @@ fn merged(top: &Path, stash: &Stash, head: &str) -> Result<Merged, String> {
     if out.success {
         return Ok(Merged::Tree(tree.to_string()));
     }
-    let mut files: Vec<String> = parts.map(String::from).collect();
+    // Where a file meets a folder, Git calls the file `<name>~<commit>`.
+    let named = parts.map(|name| match name.rsplit_once('~') {
+        Some((name, commit)) if [head, stash.hash.as_str()].contains(&commit) => name,
+        _ => name,
+    });
+    let named = named.map(String::from);
+    let mut files: Vec<String> = named.collect();
     files.dedup();
     Ok(Merged::Clash(files))
 }

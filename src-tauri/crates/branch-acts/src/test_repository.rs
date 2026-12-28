@@ -61,6 +61,16 @@ impl Planted {
         let dir = TestFolder::canonical(label);
         let work = dir.join("내 작업 work");
         test_git_settings::repository(&work, &test_git_settings::TESTER);
+        Self::over(dir, work)
+    }
+
+    /// One that another program planted, and takes away.
+    #[cfg(unix)]
+    pub(crate) fn at(work: PathBuf) -> Self {
+        Self::over(TestFolder::canonical("at"), work)
+    }
+
+    fn over(dir: TestFolder, work: PathBuf) -> Self {
         let scope = EnforcedScope::as_the_app(&work, &[]);
         Self {
             dir,
@@ -299,7 +309,7 @@ fn halted_as<Did>(halted: Halted, refused: impl FnOnce(BranchRefusal) -> Did) ->
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Everything {
     pub(crate) files: BTreeMap<PathBuf, Vec<u8>>,
-    git: Vec<String>,
+    pub(crate) git: Vec<String>,
 }
 
 fn read_below(top: &Path, folder: &Path, files: &mut BTreeMap<PathBuf, Vec<u8>>) {

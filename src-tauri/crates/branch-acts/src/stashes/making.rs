@@ -2,6 +2,7 @@
 //! moves: Git writes it back into a folder of its own, and that is compared with the person's files.
 //! Git's own `stash push` clears the folder at once, whatever another program wrote there meanwhile.
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -28,7 +29,8 @@ pub(super) struct Made {
     pub(super) places: Vec<Place>,
     /// What was staged, as Git tells it.
     pub(super) staged: Vec<u8>,
-    /// The same names as the last commit has them, for `update-index --index-info`.
+    /// Every name that differs as the last commit has it, for `update-index --index-info`. Also what is
+    /// not staged: Git calls a file changed by its length alone, and line ends may change that.
     pub(super) unstaged: Vec<u8>,
     /// Holds the committed files of `places`.
     _apart: Apart,
@@ -187,22 +189,25 @@ pub(super) fn make(
         hash,
         message,
         places,
-        unstaged: as_committed(&differing(&staged)),
+        unstaged: as_committed(differing(&staged), on_disk),
         staged,
         _apart: apart,
     })
 }
 
 /// Lines for `update-index --index-info` that give each name back what the last commit has.
-fn as_committed(staged: &[Differs]) -> Vec<u8> {
+fn as_committed(staged: Vec<Differs>, on_disk: Vec<Differs>) -> Vec<u8> {
+    let mut committed: BTreeMap<Vec<u8>, (String, String)> = BTreeMap::new();
+    let all = staged.into_iter().chain(on_disk);
+    committed.extend(all.map(|it| (it.name, it.committed)));
     // A name that goes may leave the room for one that comes.
-    let (gone, back): (Vec<_>, Vec<_>) = staged.iter().partition(|it| it.committed.0 == NOTHING);
-    let line = |it: &&Differs| {
-        let facts = match it.committed.0.as_str() {
-            NOTHING => format!("0 {}\t", it.committed.1),
-            mode => format!("{mode} {}\t", it.committed.1),
+    let (gone, back): (Vec<_>, Vec<_>) = committed.iter().partition(|(_, it)| it.0 == NOTHING);
+    let line = |(name, (mode, id)): &(&Vec<u8>, &(String, String))| {
+        let facts = match mode.as_str() {
+            NOTHING => format!("0 {id}\t"),
+            mode => format!("{mode} {id}\t"),
         };
-        [facts.as_bytes(), &it.name, b"\0"].concat()
+        [facts.as_bytes(), name, b"\0"].concat()
     };
     gone.iter().chain(&back).flat_map(line).collect()
 }
