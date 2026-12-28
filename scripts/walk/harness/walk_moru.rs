@@ -11,7 +11,7 @@ use objc2_foundation::{MainThreadMarker, NSDictionary, NSString};
 use tauri::AppHandle;
 
 use super::super::rows::{Session, Shown, State, Wish};
-use super::{MORU, Moru, News, brings, follows, is_opened, is_pointed_at, is_sent_away, tells, with_moru};
+use super::{MORU, Moru, News, brings, follows, is_opened, is_pointed_at, is_sent_away, is_tickled, tells, with_moru};
 
 /// `wait` has a session wait for half a minute already, `long` for six, `answer` has it work again, `fail` and
 /// `done` end it, `news:<what>` has him bring something else, `question` waits for an answer,
