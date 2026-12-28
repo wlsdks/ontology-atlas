@@ -54,6 +54,8 @@ it('closes for Escape, keeps what was typed, and opens for the next command', as
   expect(box().value).toBe('/comp');
   write('/compa');
   expect(isOpen()).toBe(false);
+  write('/');
+  expect(screen.queryByTestId('talk-commands-in-terminal'), 'a lone slash runs nothing').toBeNull();
   write('');
   write('/c');
   expect(isOpen()).toBe(true);

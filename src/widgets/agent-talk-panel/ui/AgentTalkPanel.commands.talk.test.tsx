@@ -18,7 +18,7 @@ it('says where the answer to a command shows, and opens that place once there is
   await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
   type('Look at a/b');
   expect(notice()).toBeNull();
-  type('/');
+  type('/mo');
   expect(notice()).toHaveTextContent('talk.commands');
   expect(within(notice()!).queryByRole('button')).toBeNull();
   type('Run the checks.');
