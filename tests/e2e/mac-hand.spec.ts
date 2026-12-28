@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { HandAsk, HandAtWork, HandRecord, HandStateItem, HandStateSnapshot, HandStep, PickRow } from "../../src/features/mac-hand/contract";
 import { agentsOf } from "./agent-talks";
+import { FIXTURE_OVERVIEW } from "./organization/organization-bridge";
+import { openToday } from "./organization/organization-screen-harness";
 import { fakeOperations, fakeStream } from "./fake-operations";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "./library-work-harness";
@@ -54,6 +56,7 @@ async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): 
   let picking = "";
   let answered = "";
   await fakeOperations(page, {
+    hand_is_offered: () => present.isOffered,
     hand_app_icon: () => ({ png: null }),
     hand_apps: ({ find }) => {
       const has = ({ name }: { name: string }) => name.toLowerCase().includes(find.toLowerCase());
@@ -643,3 +646,19 @@ test("G then S opens Atlas Hand from another screen, and Back returns there", as
   await page.goBack();
   await expect(page.getByTestId("agents-page")).toBeVisible();
 });
+
+for (const textSize of ["default", "larger"]) {
+  test(`the fullest rail shows every label whole at the smallest window with ${textSize} text`, async ({ page }) => {
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await page.addInitScript((size) => localStorage.setItem("atlas.appearance.text-size", size), textSize);
+    await openToday(page, FIXTURE_OVERVIEW);
+    const goes = page.getByTestId("app-nav-rail-item-atlasHand");
+    await expect(goes).toHaveCount(0);
+    await fakeOperations(page, { hand_is_offered: () => true });
+    await page.reload();
+    await expect(goes).toBeVisible();
+    const rail = goes.locator("xpath=ancestor::nav");
+    await expect.poll(() => rail.evaluate((nav) => nav.scrollHeight - nav.clientHeight)).toBeLessThanOrEqual(0);
+    expect(await goes.locator("span").last().evaluate((label) => label.getClientRects().length), "its name stays on one line").toBe(1);
+  });
+}

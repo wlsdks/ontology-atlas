@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { MacHandBoard, useHandState } from '@/features/mac-hand';
+import { MacHandBoard, useHandOffer } from '@/features/mac-hand';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { PageHeaderBar } from '@/shared/ui';
 
@@ -10,7 +10,7 @@ import { PageHeaderBar } from '@/shared/ui';
 export function AtlasHandPage() {
   const t = useTranslations('macHand');
   const navigate = useNavigate({ from: '/$locale' });
-  const isMissing = useHandState()?.isOffered === false;
+  const isMissing = useHandOffer() === false;
   useEffect(() => {
     if (isMissing) void navigate({ ...DESTINATION_ADDRESS.agents, replace: true });
   }, [isMissing, navigate]);

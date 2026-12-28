@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import type { RailDestinationId } from '@/shared/config/destinations';
 
-import { useIsHandOffered } from './use-hand-state';
+import { useIsHandOffered } from './is-hand-offered';
 
 /** The destinations a folder has, without Atlas Hand where this Atlas has no hand. */
 export function useDestinationsHere(ofFolder: ReadonlySet<RailDestinationId>): ReadonlySet<RailDestinationId> {

@@ -1,10 +1,11 @@
 export type { HandAnswer, HandAsk, HandAtWork, HandRecord } from './contract';
 export { doorOfHandTalk, usePublishHandTalk } from './model/hand-talks';
 export { handStandingOf } from './model/hand-standing';
+export { isHandOffered, useHandOffer, useIsHandOffered } from './model/is-hand-offered';
 export { recordsByTurn, type TurnOfRecords } from './model/records-by-turn';
 export { useDestinationsHere } from './model/use-destinations-here';
 export { stopHand } from './model/use-hand-press';
-export { isHandOffered, useHandState, useIsHandOffered } from './model/use-hand-state';
+export { useHandState } from './model/use-hand-state';
 export { useAppInSentence } from './model/use-hand-words';
 export { MacHandAsk } from './ui/MacHandAsk';
 export { MacHandAtWork } from './ui/MacHandAtWork';

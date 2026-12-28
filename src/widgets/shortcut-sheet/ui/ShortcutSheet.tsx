@@ -7,6 +7,7 @@ import {
   DESTINATION_KEY,
   NAV_LEADER_KEY,
   destinationsForVaultShape,
+  EXAMPLE_DESTINATIONS,
   type RailDestinationId,
 } from "@/shared/config/destinations";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
@@ -237,10 +238,10 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector, mapLines }: 
       setOnScreen(sectionsOnScreen());
     }
   }
-  const vault = useLocalVaultState("manifest");
+  const vault = useLocalVaultState("manifest", "example");
   const folderDestinations = useMemo(
-    () => destinationsForVaultShape(vault.manifest ? contentsOfFolder(vault.manifest).shape : null),
-    [vault.manifest],
+    () => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vault.manifest ? contentsOfFolder(vault.manifest).shape : null)),
+    [vault.example, vault.manifest],
   );
   const shownDestinations = useDestinationsHere(folderDestinations);
   const dialogRef = useRef<HTMLDivElement | null>(null);
