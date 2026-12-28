@@ -15,6 +15,7 @@ const SIZES: [string, Page, Parameters<typeof layoutOf>[1]][] = [
   ['flat, 1024x768', { shape: 'flat', width: 1024, height: 768, claim: 185, words: 332, foot: 46 }, pairs({ x: 24, width: 317 }, { x: 683, width: 317 })],
   ['flat, 1366x768', { shape: 'flat', width: 1366, height: 768, claim: 185, words: 306, foot: 46 }, pairs({ x: 24, width: 400 }, { x: 942, width: 400 })],
   ['tall, 820x1180', { shape: 'tall', width: 820, height: 1180, claim: 222, words: 391, foot: 46 }, pairs({ x: 24, width: 378 }, { x: 418, width: 378 })],
+  ['tall, 820x1180 with the line for Windows', { shape: 'tall', width: 820, height: 1180, claim: 222, words: 421, foot: 46 }, pairs({ x: 24, width: 378 }, { x: 418, width: 378 })],
 ];
 
 const covers = (box: Box, x: number, y: number, clear: number) => x > box.x - clear && x < box.x + box.width + clear && y > box.y - clear && y < box.y + box.height + clear;

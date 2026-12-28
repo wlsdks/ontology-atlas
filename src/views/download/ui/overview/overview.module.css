@@ -166,6 +166,11 @@
     --column: 100%;
   }
 
+  /* The line of needs on Windows is up to two rows longer than the facts it stands for: the map gives them up. */
+  .first:has(.needs) {
+    --room: max(711px, 87vw);
+  }
+
   .first h1 {
     font-size: min(2.625rem, 5.1vw);
   }

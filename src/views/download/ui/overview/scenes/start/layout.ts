@@ -135,11 +135,13 @@ export function layoutOf(page: Page, spans: Readonly<Record<keyof Layout['boxes'
   const [upper, lower] = [terminalHeight(4, small), 258];
   const top = words + 20;
   const under = foot - 8 - lower;
+  // More words over the picture leave the map a smaller gap, and it keeps clear of both pairs.
+  const fits = clamp((under - top - upper) / 316, 0.8, 1);
   return {
     boxes: { phone: at(spans.phone, top, upper), stock: at(spans.stock, top, upper), free: at(spans.free, under, lower), refund: at(spans.refund, under, lower) },
     front: small,
     back: small,
-    camera: floorCamera({ x: Math.max(118, width * 0.144), y: mix(top + upper, under, 0.5), scale: 0.86 * clamp(width / 820, 1, 1.35), tilt: 0.86, turn: 0.3, flat: 0.74 }),
+    camera: floorCamera({ x: Math.max(118, width * 0.144), y: mix(top + upper, under, 0.5), scale: 0.86 * clamp(width / 820, 1, 1.35) * fits, tilt: 0.86, turn: 0.3, flat: 0.74 }),
     marks: 1,
     isShort: true,
   };

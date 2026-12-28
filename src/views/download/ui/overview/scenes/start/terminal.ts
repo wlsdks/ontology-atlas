@@ -87,10 +87,10 @@ export function terminal(id: TaskId, task: Task, text: SceneText) {
       room = screen.clientHeight - UNDER_ROWS;
       if (!raised) return;
       raised.style.height = '';
-      // Grown to the last whole row over it, so none is cut and none stands empty.
-      const written = heights.reduce((sum, height) => sum + height, 0) / row;
-      const free = Math.max(0, Math.min(written, Math.floor((room - raised.offsetHeight) / row)));
-      raisedHeight = room - free * row;
+      // Grown to the last whole line over it, so none is cut, none loses its beginning and none stands empty.
+      const free = room - raised.offsetHeight;
+      const over = heights.reduceRight(({ sum, isFull }, height) => (isFull || sum + height > free ? { sum, isFull: true } : { sum: sum + height, isFull }), { sum: 0, isFull: false }).sum;
+      raisedHeight = room - over;
       raised.style.height = `${raisedHeight + UNDER_ROWS}px`;
     },
     draw(t: number) {
