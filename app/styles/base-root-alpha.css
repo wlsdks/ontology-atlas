@@ -423,6 +423,8 @@
      * blocking scrim contract violation, design.md "modality required for modals"). Token name (`--overlay-scrim`) and nature "alpha only, no blur/glow" remain per spec, value fixed to existing dark backdrop family.
      */
     --overlay-scrim: var(--color-backdrop-strong);
+    /* Behind a question about what the page shows, which must stay readable while it is answered (`Dialog` `scrim="light"`). */
+    --overlay-scrim-light: rgba(8, 9, 10, 0.4);
     /* Audit trail preservation token for SearchPalette's deprecated low-damping spring (stiffness:320/damping:28) literal — not consumed by layout (width/height). Elevates these two numbers from inline magic numbers to token, leaving grep contract (value itself replaced by critical damping spring above, no longer used in motion). */
     /* Overlay close button default 32px — coarse-pointer promoted to --touch-target-min (44px) in existing
        `@media (pointer: coarse)` block below (single source pattern matching other chrome controls). */

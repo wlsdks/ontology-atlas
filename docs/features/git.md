@@ -158,12 +158,15 @@ screen with stashes made again.
   those another worktree has open. Typing narrows it; Enter switches to the marked
   one, or opens to read one that is open elsewhere, and Escape returns to the name.
 - **Switch** stands in the head over a branch's commits. With nothing uncommitted
-  it goes at once. Otherwise it asks once, over the list of those files:
+  it goes at once. Otherwise it asks once, in the middle of the window, with those
+  files, their folders and the lines changed in each, and the branch left and the one
+  gone to; the page behind stays readable. More than eight files scroll, by the keyboard too.
   *Bring them* leaves them as they are, uncommitted, and *Stash* puts them aside
   first, and *Go back* takes them out again. A remote's branch is made in this folder under its own name.
 - **A file in the way.** Where the other branch would write over uncommitted files
   they are named and only Stash is offered. Where no stash would keep them as they
-  are, because Git ignores them for example, nothing is offered and nothing changes.
+  are, because Git ignores them for example, nothing is offered and nothing changes; a
+  press on a file it names opens that file in Changes, unless Git ignores it.
   Where only a stash would change them, only bringing them is offered. Files that
   another program saves during the press stop it: they are named, with *See the
   files* and *Switch again*, which asks anew.

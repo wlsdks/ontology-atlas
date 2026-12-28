@@ -548,7 +548,6 @@
     "remoteNote": "切り替えると、このフォルダに同じ名前のブランチができます",
     "tagNote": "新しいブランチはこのコミットから始まります",
     "askTitle": "未コミットのファイル{count, number}件をどうしますか？",
-    "askBody": "<b>{branch}</b>に切り替えます。",
     "askOpenTitle": "{branch}に切り替えますか？",
     "askOpenAgent": "このフォルダでエージェントが開いています。これから書く内容は{branch}に残ります。",
     "moreFiles": "ほか{count, number}件",
@@ -632,7 +631,7 @@
     "leftFacts": "<b>{commit}</b>、離れたコミット",
     "askBringTitle": "未コミットのファイル{count, number}件を持っていきますか？",
     "willBring": "切り替えると、未コミットのファイル{count, number}件も持っていきます",
-    "blockedCommitBody": "切り替え先のファイルがこのファイルを上書きします。何も変わっていません。先にコミットしてから、もう一度行ってください。"
+    "blockedCommitBody": "未コミットのこのファイルが上書きされます。先にコミットしてから、もう一度行ってください。"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {ほか#件}}",

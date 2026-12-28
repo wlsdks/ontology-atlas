@@ -548,7 +548,6 @@
     "remoteNote": "切换会在这个文件夹中创建同名分支",
     "tagNote": "新分支从这个提交开始",
     "askTitle": "要如何处理 {count, number} 个未提交的文件？",
-    "askBody": "将切换到 <b>{branch}</b>。",
     "askOpenTitle": "切换到 {branch}？",
     "askOpenAgent": "这个文件夹中打开着一个智能体。它接下来写的内容会留在 {branch}。",
     "moreFiles": "另有 {count, number} 个",
@@ -632,7 +631,7 @@
     "leftFacts": "<b>{commit}</b>，你离开的提交",
     "askBringTitle": "要带上 {count, number} 个未提交的文件吗？",
     "willBring": "切换时会带上 {count, number} 个未提交的文件",
-    "blockedCommitBody": "另一个分支会覆盖这些文件。没有任何更改。请先提交，然后重试。"
+    "blockedCommitBody": "{count, plural, =1 {这个} other {这些}}未提交的文件会被覆盖。请先提交，然后重试。"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {，另有 # 个}}",

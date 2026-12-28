@@ -548,7 +548,6 @@
     "remoteNote": "Switch하면 이 폴더에 같은 이름의 브랜치가 생겨요",
     "tagNote": "새 브랜치가 이 커밋에서 시작해요",
     "askTitle": "커밋 안 한 파일 {count, number}개를 어떻게 할까요?",
-    "askBody": "<b>{branch}</b> 브랜치로 옮겨요.",
     "askOpenTitle": "{branch} 브랜치로 Switch할까요?",
     "askOpenAgent": "이 폴더에 에이전트가 열려 있어요. 앞으로 쓰는 내용은 {branch} 브랜치에 남아요.",
     "moreFiles": "외 {count, number}개",
@@ -632,7 +631,7 @@
     "leftFacts": "<b>{commit}</b>, 떠나온 커밋",
     "askBringTitle": "커밋 안 한 파일 {count, number}개를 가져갈까요?",
     "willBring": "Switch하면 커밋 안 한 파일 {count, number}개도 가져가요",
-    "blockedCommitBody": "다른 브랜치의 파일이 이 파일을 덮어쓰게 돼요. 바꾼 것은 없어요. 먼저 커밋한 뒤 다시 해 주세요."
+    "blockedCommitBody": "커밋 안 한 {count, plural, =1 {이 파일을} other {이 파일들을}} 덮어쓰게 돼요. 먼저 커밋한 뒤 다시 해 주세요."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { 외 #개}}",

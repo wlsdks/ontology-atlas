@@ -52,6 +52,8 @@ async function open(page: Page, more: Partial<Parameters<typeof actingRepository
 const head = (page: Page) => page.getByTestId("git-place-head");
 const popped = (page: Page) => page.getByTestId("git-popped");
 const question = (page: Page) => page.getByTestId("git-switch-question");
+/** The files a question names, by their paths. */
+const namedFiles = (page: Page) => question(page).getByRole("listitem").evaluateAll((rows) => rows.map((row) => row.getAttribute("title")));
 const branchPress = (page: Page) => page.getByTestId("git-branch-press");
 const finder = (page: Page) => page.getByTestId("git-branch-list");
 const line = (page: Page) => page.getByTestId("git-answer");
@@ -125,14 +127,14 @@ test("a file in the way is named: a stash is all that is offered, and nothing wh
   };
   await ask(inWay({ changed: ["src/taken.ts"] }));
   await expect(question(page)).toContainText("1 file is in the way");
-  await expect(question(page).getByRole("listitem")).toHaveText(["src/taken.ts"]);
+  expect(await namedFiles(page)).toEqual(["src/taken.ts"]);
   await expect(question(page).getByRole("radio")).toHaveCount(0);
 
   // The stash would not keep it either: nothing is left to press but Close.
   refuse("branch_switch", { kind: "not-stashable", files: ["src/taken.ts"], because: "hidden-edit" });
   await question(page).getByRole("button", { name: "Stash and switch" }).click();
   await expect(question(page)).toContainText("a stash would not keep it exactly");
-  await expect(question(page).getByRole("button")).toHaveText(["Close"]);
+  await expect(question(page).getByTestId("git-switch-go")).toHaveCount(0);
   await question(page).getByRole("button", { name: "Close" }).click();
 
   await ask(inWay({ ignored: [".env.local"] }));
@@ -410,7 +412,7 @@ test("files saved during the press stop the switch: they are named, and it is as
   refuse("branch_switch", { kind: "being-written", files: [path] });
   await question(page).getByTestId("git-switch-go").click();
   await expect(question(page)).toContainText("All 3 uncommitted files are still here.");
-  await expect(question(page).getByRole("listitem")).toHaveText([path]);
+  expect(await namedFiles(page)).toEqual([path]);
   await question(page).getByTestId("git-switch-again").click();
   await expect(question(page)).toContainText("What about your 3 uncommitted files?");
   await expect(question(page).getByRole("radio", { checked: true })).toBeFocused();
@@ -433,12 +435,33 @@ test("with uncommitted files and no stash to make, a switch offers to bring them
   refuse("branch_switch", { kind: "in-way", changed: ["src/taken.ts"], new: [], ignored: [] });
   await question(page).getByTestId("git-switch-go").click();
   await expect(question(page)).toContainText("Commit it first");
-  await expect(question(page).getByRole("listitem")).toHaveText(["src/taken.ts"]);
+  expect(await namedFiles(page)).toEqual(["src/taken.ts"]);
   await expect(question(page)).not.toContainText(/stash/i);
-  await expect(question(page).getByRole("button")).toHaveText(["Close"]);
+  await expect(question(page).getByTestId("git-switch-go")).toHaveCount(0);
+  await expect(question(page).getByRole("button", { name: "Close" }), "the one press, before the files over it").toBeFocused();
   await question(page).getByRole("button", { name: "Close" }).click();
   expect(pressed).toEqual([]);
   await head(page).getByTestId("git-switch").click();
   await question(page).getByTestId("git-switch-go").click();
   await expect(head(page)).toContainText("Switched, with your 3 files.");
+});
+
+test("a file that holds a switch back opens in Changes from its row, and one that Git ignores is only named", async ({ page }) => {
+  test.skip(CAN_SET_ASIDE, "a stash is offered again");
+  const { refuse } = await open(page, { rows: manyRows(3) });
+  const path = manyRows(3)[1]!.path;
+  const askWith = async (files: { changed: string[]; ignored: string[] }) => {
+    await goToPlace(page, "branch:main");
+    await head(page).getByTestId("git-switch").click();
+    refuse("branch_switch", { kind: "in-way", new: [], ...files });
+    await question(page).getByTestId("git-switch-go").click();
+  };
+  await askWith({ changed: [], ignored: [".env.local"] });
+  await expect(question(page)).toContainText("which Git ignores");
+  await expect(question(page).getByRole("button")).toHaveText(["Close"]);
+  await question(page).getByRole("button", { name: "Close" }).click();
+  await askWith({ changed: [path], ignored: [] });
+  await question(page).getByRole("button", { name: path, exact: true }).click();
+  await expect(question(page)).toHaveCount(0);
+  await expect(page.locator(`[data-path="${path}"] [data-row-index]`)).toHaveAttribute("aria-current", "true");
 });

@@ -40,7 +40,7 @@ it("asks only whether to bring the files, and where they are in the way says to 
   rerender(<SwitchQuestion asked={asked(offers)} onGo={vi.fn()} onCancel={vi.fn()} onAgain={vi.fn()} onSee={vi.fn()} />);
   expect(screen.getByRole("dialog")).toHaveTextContent("Commit them first");
   expect(screen.getByRole("dialog")).not.toHaveTextContent(/stash/i);
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Close"]);
+  expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["a.ts", "b.ts", "Close"]);
 });
 
 it("offers no other stash after a Pop", () => {

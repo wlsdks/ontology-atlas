@@ -548,7 +548,6 @@
     "remoteNote": "Switch makes a branch of this name in this folder",
     "tagNote": "A new branch starts from this commit",
     "askTitle": "What about your {count, plural, one {# uncommitted file} other {# uncommitted files}}?",
-    "askBody": "Switching to <b>{branch}</b>.",
     "askOpenTitle": "Switch to {branch}?",
     "askOpenAgent": "An agent is open in this folder. What it writes next will be on {branch}.",
     "moreFiles": "and {count, number} more",
@@ -632,7 +631,7 @@
     "leftFacts": "<b>{commit}</b>, the commit you left",
     "askBringTitle": "Bring your {count, plural, one {# uncommitted file} other {# uncommitted files}}?",
     "willBring": "Your {count, plural, one {# uncommitted file comes} other {# uncommitted files come}} along",
-    "blockedCommitBody": "The other branch would overwrite {count, plural, one {this file} other {these files}}. Nothing changed. Commit {count, plural, one {it} other {them}} first, then try again."
+    "blockedCommitBody": "This would overwrite {count, plural, one {this uncommitted file} other {these uncommitted files}}. Commit {count, plural, one {it} other {them}} first, then try again."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { and # more}}",
