@@ -7,7 +7,7 @@ mod concept_places;
 mod start;
 mod update;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use work_tickets::{Found, NEWEST, NotWritten, Scope, Ticket, TicketStore, WorkPlace};
@@ -22,6 +22,7 @@ use crate::runtime::Config;
 const LONGEST_CALL: Duration = Duration::from_secs(5);
 /// Of it, the most Git is asked before the ticket is written.
 const BEFORE_THE_WRITE: Duration = Duration::from_millis(2500);
+const HOW_TO_NAME: &str = "Give one place an item: a concept slug of the map, as `capabilities/cart`, or a path from the top of the repository, as `src/cart.js`, a folder with `/` at its end.";
 const GOES_ON: &str = "Nothing was written; go on with the work.";
 
 /// The result of ticket tool `name`, or `None` when this build does not handle it.
@@ -82,7 +83,8 @@ impl From<NotWritten> for ToolError {
                 "close.done_when must have {points} entries, one for each point of the ticket in its order."
             ),
             NotWritten::NotTaken => {
-                "No agent has taken this ticket yet: call start_ticket and name it in take.".into()
+                "No agent has taken this ticket yet: call start_ticket with take, may_change and done_when."
+                    .into()
             }
             NotWritten::Newer => {
                 "A newer Atlas wrote this ticket, and this one may not change it.".into()
@@ -155,16 +157,54 @@ fn newest(store: &TicketStore) -> Result<Vec<Ticket>, ToolError> {
 }
 
 /// The places an agent named, also where it wrote the whole path of one in its worktree.
-fn places(texts: &[String], field: &str, top: &Path) -> Result<Vec<Scope>, ToolError> {
+fn places(
+    texts: &[String],
+    field: &str,
+    top: &Path,
+    config: &Config,
+) -> Result<Vec<Scope>, ToolError> {
     let read = texts.iter().map(|text| {
         let below = below_top(text.trim(), top);
-        Scope::of(below.as_deref().unwrap_or(text)).ok_or_else(|| {
+        let scope = Scope::of(below.as_deref().unwrap_or(text)).ok_or_else(|| {
             ToolError::invalid(format!(
-                "{field}: \"{text}\" names no place of this repository. Give a concept slug of the map, or a path from the top of the repository, a folder with `/` at its end."
+                "{field}: \"{text}\" names no place of this repository. {HOW_TO_NAME}"
             ))
-        })
+        })?;
+        if is_words(&scope, top, &config.vault_root) {
+            return Err(ToolError::invalid(format!(
+                "{field}: \"{text}\" is words and leads to nothing here. {HOW_TO_NAME} Where you do not know the files yet, name the folder; `update_ticket` widens it later."
+            )));
+        }
+        Ok(scope)
     });
     read.collect()
+}
+
+/// Whether `scope` has white space and is still no place: no concept of the vault, nothing that is there and
+/// nothing new in a folder that is.
+fn is_words(scope: &Scope, top: &Path, vault: &Path) -> bool {
+    let is_there = |path: PathBuf| confined_files::real_path(&path).is_ok();
+    if !scope.text().contains(char::is_whitespace) {
+        return false;
+    }
+    let place = match scope {
+        Scope::Concept(slug) => return !is_there(vault.join(format!("{slug}.md"))),
+        Scope::Path(place) => place.trim_end_matches('/'),
+    };
+    if is_there(top.join(place)) {
+        return false;
+    }
+    let Some((folder, _)) = place.split_once('/') else {
+        return true;
+    };
+    // `src/ and test/`, `src/cart, src/order`
+    let is_a_list = place.contains(", ") || place.split('/').any(|part| part.trim() != part);
+    // `src/cart.js and its tests`
+    let begins_with_a_file = confined_files::ProbeFolder::open(top).is_ok_and(|top| {
+        let mut ends = place.match_indices(char::is_whitespace);
+        ends.any(|(at, _)| place.get(..at).is_some_and(|first| top.has_file(first)))
+    });
+    is_a_list || begins_with_a_file || !is_there(top.join(folder))
 }
 
 /// The path from `top` of a whole path below it, however the way there is spelled.

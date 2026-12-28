@@ -177,7 +177,7 @@ fn a_full_ticket_takes_no_finding_and_still_a_report() {
     let shop = Shop::new();
     shop.begin(&shop.till());
     let store = shop.store();
-    let lines = Addition::Found(vec!["a".into(); 100]);
+    let lines = Addition::Found((0..100).map(|at| format!("a{at}")).collect());
     store.add(number(1), &[lines]).expect("a hundred fit");
     let one_more = store.add(number(1), &[Addition::Found(vec!["b".into()])]);
     assert!(matches!(one_more, Err(NotWritten::Full)));

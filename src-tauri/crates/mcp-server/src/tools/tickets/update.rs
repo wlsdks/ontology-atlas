@@ -25,7 +25,7 @@ const MOST_FILES_NAMED: usize = 40;
 struct Answer {
     ticket: String,
     branch: Option<String>,
-    /// What this call wrote.
+    /// What this call brought. A line that stood there already is not written again.
     added: Vec<&'static str>,
     closed: bool,
     /// Points said to be met without a word on how that was seen.
@@ -63,7 +63,12 @@ pub(super) fn call(
     }
     if let Some(widen) = update.widen {
         more.push(Addition::Widen {
-            may_change: places(&widen.may_change, "widen.may_change", &here.place.folder)?,
+            may_change: places(
+                &widen.may_change,
+                "widen.may_change",
+                &here.place.folder,
+                context.config(),
+            )?,
             why: widen.why,
         });
         added.push("widen");

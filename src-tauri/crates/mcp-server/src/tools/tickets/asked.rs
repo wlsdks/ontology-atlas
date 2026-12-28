@@ -18,6 +18,16 @@ const MOST_WORDS_KEPT: usize = 5;
 const MOST_POINTS_WRITTEN: usize = 5;
 const MOST_LINES: usize = 10;
 
+/// What a call of `start_ticket` is for.
+pub(super) enum StartCall {
+    /// `take` alone: the ticket's words, and nothing is written.
+    Read {
+        number: TicketNumber,
+        folder: Option<PathBuf>,
+    },
+    Write(Start),
+}
+
 pub(super) struct Start {
     pub(super) asked: Option<String>,
     pub(super) asked_is: AskedIs,
@@ -160,8 +170,22 @@ fn folder(arguments: &Arguments) -> Result<Option<PathBuf>, ToolError> {
     }
 }
 
-impl Start {
+impl StartCall {
     pub(super) fn read(arguments: &Arguments) -> Result<Self, ToolError> {
+        let names_a_plan = !list(arguments, "may_change", MOST_PLACES)?.is_empty()
+            || !list(arguments, "done_when", MOST_POINTS_WRITTEN)?.is_empty();
+        match ticket(arguments, "take")? {
+            Some(number) if !names_a_plan => Ok(Self::Read {
+                number,
+                folder: folder(arguments)?,
+            }),
+            _ => Start::read(arguments).map(Self::Write),
+        }
+    }
+}
+
+impl Start {
+    fn read(arguments: &Arguments) -> Result<Self, ToolError> {
         let asked: Option<String> = arguments.read("asked")?;
         let title: Option<String> = arguments.read("title")?;
         let take = ticket(arguments, "take")?;
