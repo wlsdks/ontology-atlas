@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
@@ -15,6 +15,7 @@ export function BroughtCommits({ vaultPath, merge, onOpen }: { vaultPath: string
   const t = useTranslations("atlasGit");
   const [brought, setBrought] = useState<{ commits: readonly GitPastCommit[]; more: boolean } | null>(null);
   const [showsAll, setShowsAll] = useState(false);
+  const headingId = useId();
   useEffect(() => {
     let isOver = false;
     mergedCommits(vaultPath, merge, 0).then(
@@ -31,15 +32,18 @@ export function BroughtCommits({ vaultPath, merge, onOpen }: { vaultPath: string
   const { commits, more } = brought;
   const left = commits.length - SHOWN_FIRST;
   return (
-    <section aria-label={t("history.brought", { count: commits.length })} data-testid="git-brought-commits" className="mt-3 max-w-(--git-measure)">
+    <section aria-labelledby={headingId} data-testid="git-brought-commits" className="mt-3 max-w-(--git-measure)">
+      <h3 id={headingId} className="flex h-8 items-center text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] tabular-nums">
+        {more ? t("history.foundMore", { count: commits.length }) : t("history.brought", { count: commits.length })}
+      </h3>
       <ul className="-mx-2.5">
         {commits.slice(0, showsAll ? undefined : SHOWN_FIRST).map((commit) => {
-          const { kind, scope, title } = readSubject(commit);
+          const { scope, title } = readSubject(commit);
           return (
             <li key={commit.hash}>
               <RowButton size="sm" onClick={() => onOpen(commit.hash)} className="h-7 gap-3.5 rounded-chip px-2.5 py-0 text-body hover:bg-[color:var(--color-overlay-1)]">
                 <span title={title} className="min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]">{title}</span>
-                {kind === null ? null : <span className="max-w-2/5 shrink-0 truncate text-[color:var(--color-text-tertiary)]">{scope === null ? kind : `${kind}(${scope})`}</span>}
+                {scope === null ? null : <span className="max-w-2/5 shrink-0 truncate text-[color:var(--color-text-tertiary)]">{scope}</span>}
               </RowButton>
             </li>
           );

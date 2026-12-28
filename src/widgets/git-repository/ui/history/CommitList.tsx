@@ -11,7 +11,6 @@ import { commitItems, DAY_HEIGHT, placeOfLine, type CommitsHeading } from "../..
 import { canOpen, eachChangeOnce, landedRows } from "../../lib/landed-rows";
 import { readSubject } from "../../lib/read-subject";
 import { dayApart } from "../../lib/day-apart";
-import { useFileCounts } from "../../model/use-file-counts";
 import { useMergedCommits } from "../../model/use-merged-commits";
 import type { PastCommits } from "../../model/use-past-commits";
 import type { ListHandle } from "../files/use-file-rows";
@@ -35,7 +34,7 @@ export interface SearchReturn {
   align: "center" | "auto";
 }
 
-/** The commits of the branch that are read, a heading for each day; a search's answer says the date on each row. */
+/** The commits of the branch that are read, a heading for each day; over a search's answer the first says how many were found. */
 export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, made, room, scrollRef, returnTo, onReturned, onMadeShown, onOpen, onNearEnd, onEscape }: {
   ref?: Ref<Pick<ListHandle, "focus">>;
   vaultPath: string;
@@ -60,9 +59,10 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ma
   const t = useTranslations("atlasGit");
   const format = useFormatter();
   const { query, more } = past;
+  // GitHub may write the same name in other capitals on the merges it makes.
+  const isOwn = (author: string) => author.toLowerCase() === ownName?.toLowerCase();
   const commits = useMemo(() => (query === null ? past.commits : eachChangeOnce(past.commits)), [past.commits, query]);
   const { opened: unfolded, merged, failed, toggle, readMore } = useMergedCommits(vaultPath);
-  const files = useFileCounts(vaultPath, commits);
   const rows = useMemo(() => landedRows(commits, unfolded, merged), [commits, unfolded, merged]);
   const { items, itemOfRow } = useMemo(() => {
     const now = new Date();
@@ -74,17 +74,11 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ma
       if (apart === 1) return { text: t("history.yesterday"), beside: date };
       return { text: date, beside: format.dateTime(day, { weekday: "long" }) };
     };
-    // A search's count takes the first day's place, so nothing under the field moves while somebody types.
-    const count = { text: more ? t("history.foundMore", { count: commits.length }) : t("history.found", { count: commits.length }), beside: null };
-    const lines = commitItems(rows, query === null ? headingOf : () => count);
+    const lines = commitItems(rows, headingOf);
     const places: number[] = [];
     for (const [place, line] of lines.entries()) if (line.kind === "row") places[line.index] = place;
     return { items: lines, itemOfRow: places };
-  }, [rows, commits.length, query, more, format, t]);
-  const dateOf = (isoTime: string) => {
-    const at = new Date(isoTime);
-    return format.dateTime(at, { month: "short", day: "numeric", ...(at.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
-  };
+  }, [rows, format, t]);
 
   const [focused, setFocused] = useState<number | null>(null);
   const { listRef, height, drawn, first, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), { ceiling: DAY_HEIGHT });
@@ -170,6 +164,7 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ma
   };
 
   const place = placeOfLine(items, rows, first);
+  const foundCount = query === null ? null : t(more ? "history.foundMore" : "history.found", { count: commits.length });
   const headingOfMerge = (merge: GitPastCommit) => {
     const { title, pullRequest } = readSubject(merge);
     return pullRequest === null ? { text: title, beside: null } : { text: `#${pullRequest}`, beside: title };
@@ -188,7 +183,7 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ma
       className="relative transition-none"
       style={{ height }}
     >
-      {place === null ? null : <StayingHeading height={DAY_HEIGHT} {...("day" in place ? place.day : headingOfMerge(place.merge))} live={query !== null} />}
+      {place === null ? null : <StayingHeading height={DAY_HEIGHT} {...("day" in place ? place.day : headingOfMerge(place.merge))} count={foundCount} />}
       {drawn.map(({ item, key, top }) => {
         // The first in view is said by the heading that stays, which stands over it.
         if (item.kind === "heading") return item === items[first] ? null : <DayHeading key={key} top={top} height={item.height} text={item.text} beside={item.beside ?? null} />;
@@ -208,10 +203,8 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ma
             key={key}
             {...shared}
             commit={commit}
-            author={commit.author === ownName ? null : commit.author}
-            date={query === null ? null : dateOf(commit.isoTime)}
-            files={files.get(commit.hash)}
-            upstream={upstream?.hash === commit.hash ? upstream.name : null}
+            otherAuthor={isOwn(commit.author) ? null : commit.author}
+            upstream={upstream?.hash === commit.hash && index > 0 ? upstream.name : null}
             isUnfolded={row.isOpen}
             onToggle={toggle}
           />

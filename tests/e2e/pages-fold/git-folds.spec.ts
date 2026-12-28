@@ -124,7 +124,7 @@ test("the ontology's timeline folds the same way", async ({ page }) => {
 const WAITS = { status: { branch: BRANCH, ahead: 3, behind: 2 }, fetchedMinutesAgo: 5 };
 const REMOTE = {
   en: { button: "Remote, 2 commits to pull, 3 unpushed commits", pull: "2 commits to pull", push: "3 unpushed commits", pullFirst: "Pull first, then you can push." },
-  ko: { button: "원격 저장소, 풀할 커밋 2개, 푸시 안 한 커밋 3개", pull: "풀할 커밋 2개", push: "푸시 안 한 커밋 3개", pullFirst: "푸시는 풀한 다음에 돼요." },
+  ko: { button: "원격 저장소, Pull할 커밋 2개, Push 안 한 커밋 3개", pull: "Pull할 커밋 2개", push: "Push 안 한 커밋 3개", pullFirst: "Push는 Pull한 다음에 돼요." },
 } as const;
 
 for (const locale of ["en", "ko"] as const)
