@@ -38,6 +38,14 @@ export function currentOpening(): Opening {
   return isOpening(root.dataset.opening) ? root.dataset.opening : SERVED_OPENING;
 }
 
+const watchers = new Set<() => void>();
+
+/** Tells when another opening is chosen by hand. */
+export function watchOpening(changed: () => void): () => void {
+  watchers.add(changed);
+  return () => watchers.delete(changed);
+}
+
 /** The opening after this one, in the listed order, kept as the one last seen. */
 export function nextOpening(from: Opening): Opening {
   const next = OPENINGS[(OPENINGS.indexOf(from) + 1) % OPENINGS.length]!;
@@ -47,5 +55,6 @@ export function nextOpening(from: Opening): Opening {
   } catch {
     // Only the next visit's choice is lost.
   }
+  for (const changed of watchers) changed();
   return next;
 }

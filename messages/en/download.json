@@ -144,6 +144,12 @@
       },
       "recordStep": "If you have the GitHub CLI, run this as well. It names the workflow run and the commit that built the file, and fails if the file was changed after the build.",
       "recordMissing": "{tag} was published before each file got a build record, so only the checksum applies to it."
+    },
+    "opening": {
+      "play": "Play",
+      "pause": "Pause",
+      "replay": "Play again",
+      "another": "Another scene"
     }
   },
   "leaves": {
