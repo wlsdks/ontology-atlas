@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronDown, Folder, GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { PicturesOfBox, usePicturePaste } from '@/shared/ui/agent-dock/message-pictures';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
@@ -68,7 +69,6 @@ export function StartBox({ box, project, nowMs, choice = null, folder = null, wo
   const field = useRef<HTMLTextAreaElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const keptAtFault = useKeptAtFault();
-  const [hasPastedPicture, setHasPastedPicture] = useState(false);
   /** Why the last press on an offer, or on another folder, did nothing; it goes with the next change. */
   const [keepSays, setKeepSays] = useState<'notKept' | 'notUndone' | StartedWorkRefusal | null>(null);
   const { text, branch, startsFrom, place, areOptionsOpen, preview, isStarting } = box;
@@ -95,7 +95,6 @@ export function StartBox({ box, project, nowMs, choice = null, folder = null, wo
   }, [asked]);
 
   const write = (next: string) => {
-    setHasPastedPicture(false);
     onEdit({ text: next, refusal: null });
   };
   const latest = useRef(write);
@@ -123,9 +122,7 @@ export function StartBox({ box, project, nowMs, choice = null, folder = null, wo
     // An empty box is started with the button alone: Enter there is a slip more often than a wish.
     if (!event.repeat && !isEmpty && unusable === undefined && !lacksProject) onStart();
   };
-  const onPaste = ({ clipboardData }: ClipboardEvent) => {
-    if (clipboardData.getData('text/plain') === '' && [...clipboardData.items].some(({ kind, type }) => kind === 'file' && type.startsWith('image/'))) setHasPastedPicture(true);
-  };
+  const { isLost, onPaste } = usePicturePaste(write);
 
   const refusal = box.refusal ?? (preview?.is === 'refused' ? preview.why : null) ?? would?.problem ?? null;
   // The folder that is kept or was picked takes none now: the options stay, as another one is picked there.
@@ -137,7 +134,7 @@ export function StartBox({ box, project, nowMs, choice = null, folder = null, wo
   const ofKept = would ? keptAtFault(would) : null;
   const lacksAgent = refusal === null && would?.agentMissing === true;
   const door = unusable !== undefined ? null : refusal?.is === 'account' ? doorOf(refusal.why) : lacksAgent ? 'setUp' : null;
-  const says = unusable ?? (refusal ? wordsOf(refusal) : null) ?? (lacksAgent ? t('agentMissing') : null) ?? notKept ?? (hasPastedPicture ? t('picture') : null) ?? ofKept?.says;
+  const says = unusable ?? (refusal ? wordsOf(refusal) : null) ?? (lacksAgent ? t('agentMissing') : null) ?? notKept ?? ofKept?.says;
   return (
     <div data-testid="work-box" className="w-full">
       <div
@@ -147,6 +144,7 @@ export function StartBox({ box, project, nowMs, choice = null, folder = null, wo
         className="rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-frame)] transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)] data-[file-over]:border-[color:var(--color-indigo-focus-ring)]"
       >
         <div data-message-box>
+          <PicturesOfBox text={text} isLost={isLost} onWrite={write} className="mb-0 px-4.5 pt-4.5" />
           <Textarea
             ref={field}
             aria-label={t('ask')}

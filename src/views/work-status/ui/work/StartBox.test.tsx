@@ -1,4 +1,4 @@
-import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -80,18 +80,6 @@ it('says in place of its promise why it cannot start', () => {
   draw({ preview: { ...plannedStart, problem: { is: 'nameTaken', free: 'fix-login-2' } } });
   expect(screen.getByTestId('work-box-start')).toBeDisabled();
   expect(screen.getByRole('alert')).toHaveTextContent('fix-login-2 is free');
-});
-
-it('says where a pasted picture goes, and takes pasted text as text', () => {
-  const { field } = draw();
-  const paste = (text: string) => {
-    const event = createEvent.paste(field, { clipboardData: { getData: () => text, items: [{ kind: 'file', type: 'image/png' }] } });
-    fireEvent(field, event);
-  };
-  paste('words');
-  expect(screen.queryByRole('alert')).toBeNull();
-  paste('');
-  expect(screen.getByRole('alert')).toHaveTextContent('Paste');
 });
 
 it('says that the account let nothing start, keeps the text, and leads to Agents', () => {

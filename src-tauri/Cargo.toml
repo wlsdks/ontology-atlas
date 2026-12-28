@@ -322,6 +322,7 @@ actor-kit = { path = "crates/actor-kit" }
 command-pool = { path = "crates/command-pool" }
 # What an operation is declared with (`src/organization/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
+base64 = "0.23"
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
 # The conversation of a started task, which the page draws (`src/compositions/task_asks`).

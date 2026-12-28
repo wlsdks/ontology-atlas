@@ -1,3 +1,4 @@
+import { withPictureLines } from '@/shared/lib/agent-chat/chat-pictures';
 import type { ChosenPlace, ChosenStart } from '@/shared/contract/new-tasks';
 import { sleep } from '@/shared/lib/scheduling/sleep';
 import type { LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
@@ -397,7 +398,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     editBox(NEW_TASK, { id, project, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
   }
 
-  const requestOf = ({ text, branch, startsFrom, place }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch, asksReport: asksReport(), startsFrom: startsFrom ?? undefined, place: place?.to });
+  const requestOf = ({ text, branch, startsFrom, place }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: withPictureLines(text), branch, asksReport: asksReport(), startsFrom: startsFrom ?? undefined, place: place?.to });
 
   /** The repository each box was last asked about: an answer about another one is not for what the box says now. */
   const askedAbout = new Map<string, string>();

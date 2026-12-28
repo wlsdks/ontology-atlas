@@ -13,6 +13,7 @@ import { Textarea } from '../fields/input';
 import { Tooltip } from '../hints/tooltip';
 import { ICON_SIZE } from '../tokens/icon-size';
 import { CHAT_SEND_BUTTON_CLASS } from './chat-composer-card';
+import { PicturesOfBox, usePicturePaste } from './message-pictures';
 
 export interface ComposerTextProps {
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -39,8 +40,10 @@ export interface ComposerTextProps {
 export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, onCaret, isDisabled = false, onFocusChange, takesKey, onSubmit, list }: ComposerTextProps) {
   useCaretAfterText(inputRef);
   const textSize = chatTextSize.use();
+  const { isLost, onPaste } = usePicturePaste(onWrite);
   return (
     <div className="relative" data-message-box data-chat-text={textSize}>
+      <PicturesOfBox text={text} isLost={isLost} onWrite={onWrite} />
       <Textarea
         {...list}
         ref={inputRef}
@@ -58,6 +61,7 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
           transitionDuration: 'var(--motion-base)',
           transitionTimingFunction: 'var(--motion-ease)',
         }}
+        onPaste={onPaste}
         onFocus={() => onFocusChange?.(true)}
         onBlur={() => onFocusChange?.(false)}
         onChange={({ target }) => {

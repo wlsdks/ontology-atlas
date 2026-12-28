@@ -557,7 +557,6 @@
     "workingCopy": "工作文件夹 {name}",
     "missing": "不包含",
     "missingWhat": "Git 忽略的文件，例如 .env 和 node_modules",
-    "picture": "请在启动后把图片粘贴到 Claude 中。这里可以拖入文件。",
     "tooLong": "第一条消息最多 {max} 个字符，现在有 {count} 个。请存成文件后拖到这里。",
     "offMap": "{count} 个正在运行的任务更改的位置不在地图上",
     "making": "正在创建文件夹… {seconds} 秒",

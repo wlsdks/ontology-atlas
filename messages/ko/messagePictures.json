@@ -1,0 +1,5 @@
+{
+  "name": "그림 {number}",
+  "remove": "그림 {number} 빼기",
+  "notKept": "그림을 붙여 넣지 못했어요. 10MB까지의 PNG, JPEG, GIF, WebP만 넣을 수 있어요."
+}

@@ -1,0 +1,5 @@
+{
+  "name": "画像{number}",
+  "remove": "画像{number}を外す",
+  "notKept": "画像を貼り付けられませんでした。貼り付けられるのは10MBまでのPNG、JPEG、GIF、WebPです。"
+}

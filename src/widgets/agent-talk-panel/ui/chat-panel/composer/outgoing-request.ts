@@ -1,4 +1,5 @@
 import { selectedConceptLine, type SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
+import { pictureLines, withPicturesInLine } from '@/shared/lib/agent-chat/chat-pictures';
 import { quotedLine } from '@/shared/lib/agent-request/data-block';
 import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
 import type { HeldRequest, SessionState } from '../chat-panel-props';
@@ -51,8 +52,8 @@ export function planSubmit({
   const ownWords = !request?.detail && !lead.startsWith('/');
   const tellsUndone = undone !== null && ownWords;
   const text = ownWords
-    ? [lead, tellsUndone ? undone : null, selected && selectedConceptLine(selected)].filter(Boolean).join('\n\n')
-    : seatedRequestText(lead, request);
+    ? [lead, tellsUndone ? undone : null, pictureLines(lead), selected && selectedConceptLine(selected)].filter(Boolean).join('\n\n')
+    : withPicturesInLine(seatedRequestText(lead, request));
   return { lead, text, hold: mustWait || status !== 'ready', tellsUndone };
 }
 
