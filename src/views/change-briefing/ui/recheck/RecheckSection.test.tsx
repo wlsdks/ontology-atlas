@@ -517,11 +517,11 @@ describe('Review', () => {
   });
 
   describe('No longer right', () => {
-    const openFix = (settle = vi.fn()) => {
+    const openFix = (settle = vi.fn(), uncommitted = new Set<string>()) => {
       const { page } = parts(1);
       cited.lines.mockReturnValue({ code: code('capabilities/p0', [place({ pathNow: 'src/moved.ts', changed: 4 }), place({ path: 'src/b.ts', start: 3, end: 5, pathNow: null, changed: 3 })]), isRead: true, isUnread: false });
-      const shown = render(page([], { settle }));
-      return { ...shown, settle, again: () => shown.rerender(page([], { settle })) };
+      const shown = render(page([], { settle, uncommitted }));
+      return { ...shown, settle, again: () => shown.rerender(page([], { settle, uncommitted })) };
     };
     const wrong = () => screen.getByRole('button', { name: 'part 0 is no longer right' });
 
@@ -555,21 +555,51 @@ describe('Review', () => {
       expect(screen.queryByTestId('review-fix')).toBeNull();
     });
 
+    const turnIn = ({ again }: { again: () => void }) => (more: object) => {
+      const key = ownDraftKey('correction', '/vault', 'capabilities/p0');
+      chat.turns = new Map([[key, { key, rootPath: '/vault', slug: 'capabilities/p0', statement: 'part 0', subject: 'correction', typed: 'It reserves first.', agent: 'Claude Code', from: 'review', phase: 'settled', startedAt: 1, endedAt: 2, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...more }]]);
+      again();
+      return screen.getByTestId('review-fix-turn');
+    };
+    const passage = { line: 9, text: 'It reserves, then charges.', stamp: "(a person's answer, 2026-12-28)", under: null };
+
     it('says written only when the document holds the passage, and Undo is one press', () => {
-      const { again } = openFix();
-      const turn = (more: object) => {
-        const key = ownDraftKey('correction', '/vault', 'capabilities/p0');
-        chat.turns = new Map([[key, { key, rootPath: '/vault', slug: 'capabilities/p0', statement: 'part 0', subject: 'correction', typed: 'It reserves first.', agent: 'Claude Code', from: 'review', phase: 'settled', startedAt: 1, endedAt: 2, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...more }]]);
-        again();
-        return screen.getByTestId('review-fix-turn');
-      };
+      const turn = turnIn(openFix());
       expect(turn({ phase: 'writing', outcome: null, undo: 'none' })).toHaveAttribute('data-fix-stage', 'writing');
       expect(screen.queryByTestId('review-fix-undo')).toBeNull();
       expect(turn({ outcome: 'partly' })).not.toHaveTextContent(en.changeBriefing.review.fix.turn.written);
-      expect(turn({ passage: { line: 9, text: 'It reserves, then charges.', stamp: "(a person's answer, 2026-12-28)", under: null } })).toHaveTextContent(en.changeBriefing.review.fix.turn.written);
+      expect(turn({ outcome: 'partly', passage }), 'a stopped turn whose words did land').toHaveTextContent('Claude Code did not finish, but your correction is in the document.');
+      expect(turn({ passage })).toHaveTextContent(en.changeBriefing.review.fix.turn.written);
       expect(screen.getByTestId('review-fix-passage')).toHaveTextContent('It reserves, then charges.');
       fireEvent.click(screen.getByTestId('review-fix-undo'));
       expect(chat.undo).toHaveBeenCalledOnce();
+    });
+
+    it('asks to commit the correction first only while Still right waits for that', () => {
+      const words = en.changeBriefing.review.fix;
+      const uncommitted = new Set(['capabilities/p0']);
+      const turn = turnIn(openFix(vi.fn(), uncommitted));
+      turn({ passage });
+      expect(screen.getByTestId('recheck-uncommitted')).toBeVisible();
+      expect(screen.getByTestId('review-fix-then')).toHaveTextContent(words.thenCommit);
+      uncommitted.clear();
+      turn({ passage });
+      expect(screen.getByTestId('review-still-right')).toBeVisible();
+      expect(screen.getByTestId('review-fix-then')).toHaveTextContent(words.thenYou);
+    });
+
+    it('closes on a correction that came to nothing, and stays open on one that runs or stands in the document', () => {
+      const turn = turnIn(openFix());
+      turn({ phase: 'undone', undo: 'none' });
+      expect(wrong()).toBeEnabled();
+      fireEvent.click(wrong());
+      expect(screen.queryByTestId('review-fix')).toBeNull();
+      fireEvent.click(wrong());
+      expect(screen.getByTestId('review-fix')).toBeVisible();
+      for (const more of [{ passage }, { phase: 'writing', outcome: null }]) {
+        turn(more);
+        expect(wrong()).toBeDisabled();
+      }
     });
   });
 

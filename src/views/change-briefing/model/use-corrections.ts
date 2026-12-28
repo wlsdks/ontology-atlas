@@ -1,6 +1,7 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'use-intl';
 
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { ownDraftKey, useAnswerDrafts } from '@/features/question-answer';
 import { answerTurns, followDraft, useFolderAgents, useLeftCommand, useUnverifiedConversation, type AnswerSendResult, type AnswerTurn } from '@/widgets/agent-talk-panel';
 import type { RecheckRow } from './recheck';
@@ -11,13 +12,30 @@ const NO_ROWS: readonly RecheckRow[] = [];
 
 const correctionKey = (rootPath: string | null, slug: string) => ownDraftKey('correction', rootPath, slug);
 const isOver = ({ phase }: AnswerTurn) => phase === 'settled' || phase === 'undone';
+const COME_TO: ReadonlySet<AnswerTurn['outcome']> = new Set(['written', 'partly', 'lost', null]);
+/** A correction on its way, or in the document with its result to read. Any other ending leaves the words in the field and the row to its own list. */
+export const isStanding = (turn: AnswerTurn) => !isOver(turn) || (turn.phase === 'settled' && COME_TO.has(turn.outcome));
 const useTurns = () => useSyncExternalStore(answerTurns.subscribe, answerTurns.read, answerTurns.read);
+
+/** Lets go of the result of a correction to `slug`, and with it of a row the list no longer holds. One under way, or being undone, stays. */
+export function forgetCorrection(rootPath: string | null, slug: string): void {
+  const key = correctionKey(rootPath, slug);
+  const turn = answerTurns.read().get(key);
+  if (!turn || !isOver(turn) || turn.undo === 'running') return;
+  answerTurns.forget(key);
+  sentRows.delete(key);
+}
 
 /** The rows of this folder whose correction runs or stands with its result, which stay listed until the person is done with it. */
 export function useCorrectedRows(rootPath: string | null): readonly RecheckRow[] {
   const turns = useTurns();
+  // What a correction leaves is uncommitted, which Still right must know of before it is pressed.
+  const ended = [...turns.values()].filter((turn) => turn.subject === 'correction' && turn.rootPath === rootPath && isOver(turn)).map(({ key, phase, startedAt }) => `${key}:${phase}:${startedAt}`).join();
+  useEffect(() => {
+    if (ended !== '') lookAtGitAgain();
+  }, [ended]);
   return useMemo(() => {
-    const rows = [...turns.values()].flatMap((turn) => (turn.subject === 'correction' && turn.rootPath === rootPath ? sentRows.get(turn.key) ?? [] : []));
+    const rows = [...turns.values()].flatMap((turn) => (turn.subject === 'correction' && turn.rootPath === rootPath && isStanding(turn) ? sentRows.get(turn.key) ?? [] : []));
     return rows.length === 0 ? NO_ROWS : rows;
   }, [rootPath, turns]);
 }
@@ -73,11 +91,6 @@ export function useCorrection({ rootPath, row, slug, cited }: { rootPath: string
     },
     onStop: () => (turn?.phase === 'connecting' ? answerTurns.cancel(key) : answerTurns.stop(key)),
     onUndo: () => void answerTurns.undo(key),
-    /** Lets go of the result, and with it of a row the list no longer holds. */
-    onDone: () => {
-      if (!turn || !isOver(turn) || turn.undo === 'running') return;
-      answerTurns.forget(key);
-      sentRows.delete(key);
-    },
+    onDone: () => forgetCorrection(rootPath, slug),
   };
 }

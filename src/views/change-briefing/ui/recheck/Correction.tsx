@@ -16,7 +16,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import { LastStep, LeftCommands, useUndoStopWords, type AnswerTurn } from '@/widgets/agent-talk-panel';
 import type { RecheckRow } from '../../model/recheck';
-import { useCorrection } from '../../model/use-corrections';
+import { isStanding, useCorrection } from '../../model/use-corrections';
 
 const LINE = 'text-label [overflow-wrap:anywhere] [word-break:keep-all]';
 const QUIET = 'text-[color:var(--color-text-tertiary)]';
@@ -36,15 +36,15 @@ function useEditByHand(docSlug: string) {
 }
 
 /** A description that no longer holds, put right where it is asked about: the person says what is right, the agent writes it. */
-export function Correction({ row, docSlug, code, className }: { row: RecheckRow; docSlug: string; code: CitedCode | null; className?: string }) {
+export function Correction({ row, docSlug, code, mustCommit, className }: { row: RecheckRow; docSlug: string; code: CitedCode | null; /** Still right waits until the document is committed. */ mustCommit: boolean; className?: string }) {
   const t = useTranslations('changeBriefing.review');
   const byHand = useEditByHand(docSlug);
   return <div data-testid="review-fix" data-opened="fix" className={className}>
-    {row.isKept ? <><p className={cn(LINE, QUIET)}>{t('fix.kept')}</p><div className={FOOT}>{byHand}</div></> : <Asked key={docSlug} row={row} docSlug={docSlug} code={code} />}
+    {row.isKept ? <><p className={cn(LINE, QUIET)}>{t('fix.kept')}</p><div className={FOOT}>{byHand}</div></> : <Asked key={docSlug} row={row} docSlug={docSlug} code={code} mustCommit={mustCommit} />}
   </div>;
 }
 
-function Asked({ row, docSlug, code }: { row: RecheckRow; docSlug: string; code: CitedCode | null }) {
+function Asked({ row, docSlug, code, mustCommit }: { row: RecheckRow; docSlug: string; code: CitedCode | null; mustCommit: boolean }) {
   const t = useTranslations('changeBriefing.review.fix');
   const id = useId();
   const rootPath = useOpenFolderRoot();
@@ -52,8 +52,7 @@ function Asked({ row, docSlug, code }: { row: RecheckRow; docSlug: string; code:
   const byHand = useEditByHand(docSlug);
   const { state: copied, copy } = useCopyFeedback();
   const { turn, draft, agent, folder, leftCommand } = fix;
-  const isRunning = turn !== null && turn.phase !== 'settled' && turn.phase !== 'undone';
-  if (turn && (isRunning || turn.outcome === 'written' || turn.outcome === 'partly' || turn.outcome === 'lost' || turn.outcome === null) && turn.phase !== 'undone') return <Sent turn={turn} folder={folder} fix={fix} byHand={byHand} />;
+  if (turn && isStanding(turn)) return <Sent turn={turn} folder={folder} fix={fix} byHand={byHand} mustCommit={mustCommit} />;
 
   const canSend = agent !== null && folder === 'free' && !leftCommand && draft.trim() !== '';
   const says = folder !== 'free' ? t(`blocked.${folder}`) : leftCommand ? t('blocked.command') : fix.refused === null ? (agent === null ? null : t('does', { agent }))
@@ -84,7 +83,7 @@ function Caption({ turn }: { turn: AnswerTurn }) {
   const t = useTranslations('changeBriefing.review.fix');
   const isRunning = turn.phase !== 'settled' && turn.phase !== 'undone';
   const elapsed = useWorkRunElapsed(isRunning ? { phase: 'running', startedAt: turn.startedAt, endedAt: turn.endedAt } : null);
-  const stage = turn.phase === 'settled' ? turn.outcome === 'keptOpen' || turn.outcome === 'lost' ? 'partly' : turn.outcome ?? 'unread'
+  const stage = turn.phase === 'settled' ? turn.outcome === 'keptOpen' || turn.outcome === 'lost' ? 'partly' : turn.outcome === 'partly' && turn.passage ? 'cut' : turn.outcome ?? 'unread'
     : turn.phase === 'stopping' || turn.phase === 'reading' ? 'writing' : turn.phase;
   return <div className="mb-2.5 space-y-1.5">
     <p role="status" data-testid="review-fix-turn" data-fix-stage={stage} className="flex items-center gap-2 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] [word-break:keep-all]">
@@ -97,7 +96,7 @@ function Caption({ turn }: { turn: AnswerTurn }) {
 }
 
 /** A correction on its way or in the document: what was typed, what the document now says, and one press back. */
-function Sent({ turn, folder, fix, byHand }: { turn: AnswerTurn; folder: string; fix: ReturnType<typeof useCorrection>; byHand: React.ReactNode }) {
+function Sent({ turn, folder, fix, byHand, mustCommit }: { mustCommit: boolean; turn: AnswerTurn; folder: string; fix: ReturnType<typeof useCorrection>; byHand: React.ReactNode }) {
   const t = useTranslations('changeBriefing.review.fix');
   const undoStop = useUndoStopWords()(turn.undo);
   const isRunning = turn.phase !== 'settled';
@@ -115,6 +114,6 @@ function Sent({ turn, folder, fix, byHand }: { turn: AnswerTurn; folder: string;
       {isRunning ? null : byHand}
     </div>
     {undoStop ? <p role="alert" className={cn('mt-2 text-[color:var(--color-status-warning)]', LINE)}>{undoStop}</p>
-      : !isRunning && turn.outcome === 'written' ? <p className={cn('mt-2', LINE, QUIET)}>{t('thenYou')}</p> : null}
+      : !isRunning && (turn.outcome === 'written' || turn.passage !== null) ? <p data-testid="review-fix-then" className={cn('mt-2', LINE, QUIET)}>{t(mustCommit ? 'thenCommit' : 'thenYou')}</p> : null}
   </>;
 }

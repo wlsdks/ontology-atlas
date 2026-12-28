@@ -67,9 +67,11 @@ Needs input), and the waiting count stays on its tile.
 - A kept document is headed by its agent's note or, without one, its first open question; the rest of
   its questions stand under it. A document that says neither says so.
 - Answer a kept document in the same field, with the same keys. No agent writes in one, so Atlas puts the
-  words in as typed, with the same dated mark, and nothing leaves this Mac. The document is read again:
-  only then does the card say it is in the document. Undo gives the file back to the byte, unless it changed
-  since, and puts the words back in the field. The document stays kept until the person presses
+  words in as typed, with the same dated mark, and nothing leaves this Mac: Markdown marks and line breaks in
+  them are written so that the document shows what was typed. A document that changed after it was shown takes
+  nothing, and the words stay in the field. The document is read again: only then does the card say it is in the
+  document. Until Atlas quits, Undo gives the file back as it was, unless it changed since, and puts the words back
+  in the field; a `uid` the save gave a file without one stays. A save goes on when the page is left. The document stays kept until the person presses
   **Mark as decided**, which no agent can. Decision
   `2026-12-28-answers-are-written-where-they-are-asked`.
 - Answer a question under its own words. Enter on its row puts the cursor in the field, Enter in the

@@ -120,7 +120,7 @@ export function useReviewMark() {
     setUndoing((now) => new Set([...now].filter((other) => other !== slug)));
   }, [identity, keep, saveDoc, saving]);
 
-  /** `keysOf` gives the review keys to write; a second press waits for nothing it asks. */
+  /** `keysOf` gives the review keys to write; a second press waits for nothing it asks. Says whether the review was written. */
   const press = useCallback(async (doc: ReviewedDocument, keysOf: () => Promise<ReviewPatch>, settled: boolean, message: string, name = doc.title) => {
     const mark = await saving(doc.slug, async (): Promise<ReviewMark> => {
       const keys = await keysOf();
@@ -134,11 +134,12 @@ export function useReviewMark() {
       const after = await saveDoc(doc.slug, edited, { expectedText: text, expectedMtime: doc.mtime });
       return { before, after, keys, settled };
     });
-    if (!mark) return;
+    if (!mark) return false;
     keep({ ...written.current, [doc.slug]: mark });
     const offer = offerOf(identity, doc.slug);
     offers.current.add(offer);
     toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(doc.slug), undoes: true }, { description: name, offer });
+    return true;
   }, [fileHandles, identity, keep, saveDoc, saving, t, toast, undo]);
 
   /** `waited`: the document was listed for this review. `message` says what the press did when it is more than that, `name` what the pressed row calls the concept. */
@@ -146,13 +147,13 @@ export function useReviewMark() {
     // An open question goes only by the press that says so (`release`).
     if (doc.frontmatter.review_state === 'human_decides') {
       toast.show(t('questionOpen'), 'warning', undefined, { description: name ?? doc.title });
-      return;
+      return false;
     }
     const approved = async (): Promise<ReviewPatch> => {
       const { digest } = await askOpenFolder((at) => askValidation(at, { type: 'reviewDigest', slug: doc.slug }));
       return { ...reviewKeysOf(doc), review_state: 'confirmed', review_note: null, reviewed_at: reviewMoment(new Date()), reviewed_digest: digest };
     };
-    await press(doc, approved, waited, message ?? t('confirmed'), name);
+    return press(doc, approved, waited, message ?? t('confirmed'), name);
   }, [askOpenFolder, press, t, toast]);
 
   const release = useCallback(

@@ -14,7 +14,7 @@ import type { RecheckRow } from '../../model/recheck';
 import { canMarkChecked, canMarkStillTrue, rowKey, rowScope } from '../../model/recheck-triage';
 import type { Heap, Question } from '../../model/review-queue';
 import { useShownTurn } from '@/widgets/agent-talk-panel';
-import { useCorrectionOf } from '../../model/use-corrections';
+import { forgetCorrection, isStanding, useCorrectionOf } from '../../model/use-corrections';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { Correction } from './Correction';
 import { FOLDED_AWAY, FOLDED_ONLY, FOLDED_QUESTION, YIELDS } from './folded-question';
@@ -41,22 +41,28 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
   isInText?: boolean;
 }) {
   const t = useTranslations('changeBriefing.review');
-  const { turn, isBegun, isRunning } = useCorrectionOf(useOpenFolderRoot(), row.docSlug);
+  const rootPath = useOpenFolderRoot();
+  const { turn, isBegun, isRunning } = useCorrectionOf(rootPath, row.docSlug);
   useShownTurn(turn);
   /** What the person last pressed; until then words typed before, or a correction on its way, open the field. */
   const [wrong, setWrong] = useState<{ key: string; isOpen: boolean } | null>(null);
-  const isWrong = turn !== null || (wrong?.key === key ? wrong.isOpen : isBegun);
+  const isHeldOpen = turn !== null && isStanding(turn);
+  const isWrong = isHeldOpen || (wrong?.key === key ? wrong.isOpen : isBegun);
   const skip = onSkip === null ? null : <button type="button" data-testid="review-skip" onClick={onSkip} className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: cn('justify-self-start', FOLDED_AWAY) })}>{t('notSure')}</button>;
   const receipts = isWrong ? null : <PressReceipts board={board} onUndone={onUndone} askedAbove={rowScope(row)} />;
   return <div data-testid="review-answers" className={cn('group/answers', isInText ? 'mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5 @max-[36rem]/pane:grid-cols-1' : cn('space-y-3.5 @min-[64rem]/code:grid @min-[64rem]/code:grid-cols-2 @min-[64rem]/code:gap-x-3 @min-[64rem]/code:gap-y-3.5 @min-[64rem]/code:space-y-0', FOLDED_QUESTION.answers))}>
     <StillRight row={row} heap={heap} board={board} isReading={isReading || isRunning} />
     {row.docSlug === null ? null : <div className="min-w-0">
-      <Button variant="outline" size="md" data-testid="review-wrong" aria-expanded={isWrong} disabled={turn !== null} aria-label={t('noLabel', { concept: row.name })} className={cn(WIDE, isWrong && 'border-[color:var(--color-text-primary)]')} onClick={() => setWrong({ key, isOpen: !isWrong })}>
+      <Button variant="outline" size="md" data-testid="review-wrong" aria-expanded={isWrong} disabled={isHeldOpen} aria-label={t('noLabel', { concept: row.name })} className={cn(WIDE, isWrong && 'border-[color:var(--color-text-primary)]')} onClick={() => {
+        // Closed, it lets go of a turn that came to nothing; the words stay for the next press.
+        if (isWrong) forgetCorrection(rootPath, row.docSlug!);
+        setWrong({ key, isOpen: !isWrong });
+      }}>
         <X size={ICON_SIZE.md} aria-hidden />{t('no')}
       </Button>
       <p className={cn(NOTE, isWrong && FOLDED_ONLY)}>{t('noNote')}</p>
     </div>}
-    {isWrong && row.docSlug !== null ? <Correction row={row} docSlug={row.docSlug} code={code} className={cn('col-span-full min-w-0', FOLDED_QUESTION.opened)} /> : null}
+    {isWrong && row.docSlug !== null ? <Correction row={row} docSlug={row.docSlug} code={code} mustCommit={canMarkStillTrue(row) && board.uncommitted.has(row.docSlug)} className={cn('col-span-full min-w-0', FOLDED_QUESTION.opened)} /> : null}
     {skip}
     {receipts}
   </div>;

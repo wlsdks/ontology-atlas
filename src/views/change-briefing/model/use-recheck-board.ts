@@ -16,6 +16,7 @@ import { canMarkStillTrue, changesBehind, commitsBehind, rowKey, rowScope, rowSt
 import { detailOf, documentPath, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
 import { useTurnWait } from '@/shared/lib/git/repository/turn-wait';
 import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk, type StandingRow } from './recheck-desk';
+import { forgetCorrection } from './use-corrections';
 import { domainTitles } from './use-change-digest';
 import { useStaleNotes } from './use-stale-notes';
 
@@ -268,7 +269,9 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       live = false;
     };
   }, [bridge, canMark, look, setHold]);
-  const markable = useMemo(() => [...new Set(recheck.groups.flatMap((group) => group.rows).filter(canMarkStillTrue).map((row) => row.docSlug!))].sort(), [recheck]);
+  // By its names: a running correction is told of at each step, and Git need not be asked at each.
+  const markableNames = useMemo(() => [...new Set([...recheck.groups.flatMap((group) => group.rows), ...corrected].filter(canMarkStillTrue).map((row) => row.docSlug!))].sort().join('\0'), [corrected, recheck]);
+  const markable = useMemo(() => (markableNames === '' ? [] : markableNames.split('\0')), [markableNames]);
   const [uncommitted, setUncommitted] = useState(NO_SLUGS);
   useEffect(() => {
     if (!bridge || markable.length === 0) return;
@@ -335,6 +338,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (outcome.kind === 'settled') {
         const listed = rowsBy(outcome.press.rows.map((row) => row.key));
         const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), diskDiffers: named(outcome.diskDiffers), listed, scope, place };
+        for (const row of listed) forgetCorrection(rootPath, row.docSlug!);
         const answered = new Set(listed.map(rowScope));
         desk.change((now) => ({
           presses: { ...now.presses, [id]: press },
@@ -359,7 +363,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
         tell(desk, scope, outcome);
       }
     });
-  }, [bridge, desk, listedNow, setHold, steadyNow]);
+  }, [bridge, desk, listedNow, rootPath, setHold, steadyNow]);
 
   const undo = useCallback((id: string) => {
     if (!bridge) return;
@@ -391,8 +395,10 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const { confirm, undo: undoReview, undoable, marks } = reviews;
   const check = useCallback((row: RecheckRow, message?: string) => {
     const doc = steadyNow.current ? docOf(row) : undefined;
-    if (doc) void confirm(doc, { waited: row.reason !== 'stale', message, name: row.name });
-  }, [confirm, docOf, steadyNow]);
+    if (doc) void confirm(doc, { waited: row.reason !== 'stale', message, name: row.name }).then((isMarked) => {
+      if (isMarked) forgetCorrection(rootPath, doc.slug);
+    });
+  }, [confirm, docOf, rootPath, steadyNow]);
   const uncheckOf = useCallback((row: RecheckRow) => {
     const doc = docOf(row);
     return doc && undoable(doc) ? () => void undoReview(doc.slug) : null;

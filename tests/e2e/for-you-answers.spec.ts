@@ -20,6 +20,8 @@ class Documents {
   readonly texts = new Map<string, string>();
   readonly atStart: ReadonlyMap<string, string>;
   unreadable = false;
+  /** While set, a save of the person's own words waits for it. */
+  saving: Promise<void> | null = null;
   /** Other files each write is recorded with, as a call that changes several leaves them. */
   also: readonly string[] = [];
   private readonly groups: { id: string; turn: number; undone: boolean; undoUnfinished: boolean; mayHoldOthers: boolean; files: { path: string; change: 'modified'; heldBack: null }[] }[] = [];
@@ -72,6 +74,7 @@ class Documents {
         return { ok: { restored: [`${held.slug}.md`], refused: [], changes: this.changes(args.conversationId) } };
       }
       case 'write_vault_text_file':
+        await this.saving;
         // The person's own press writes through the app, whose file the reads here then answer from.
         this.texts.set(String(args.relativePath).replace(/\.md$/u, ''), String(args.content));
         return null;
@@ -795,6 +798,35 @@ test('a document kept for the person takes their words as typed, asks no agent, 
   expect(documents.texts.get(RESERVED.slug)).not.toContain('human_decides');
 });
 
+test('two kept documents answered while the first is still being saved, and the page left meanwhile, both keep their answer', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const second: AnswerTrial = { ...LONG, slug: 'capabilities/second', text: LONG.text.replace(/^---\n/u, '---\nreview_state: human_decides\n').replace(/^uid: .*$/mu, 'uid: 00000000-0000-4000-8000-000000000077') };
+  const { documents } = await openNeedsYou(page, [LONG, RESERVED, second]);
+  let save = () => undefined as void;
+  documents.saving = new Promise((resolve) => { save = resolve; });
+  const kept = (trial: AnswerTrial) => keptRow(page).filter({ hasText: trial.question });
+  for (const trial of [RESERVED, second]) {
+    await kept(trial).click();
+    await field(page).fill(trial.typed);
+    await field(page).press('ControlOrMeta+Enter');
+    await expect(field(page)).not.toBeEditable();
+  }
+  await leave(page);
+  await page.getByTestId('app-nav-rail-item-forYou').click();
+  await kept(RESERVED).click();
+  await expect(field(page), 'the write is still under way').not.toBeEditable();
+  save();
+  await expect(stageOf(page).getByTestId('for-you-landed')).toHaveAttribute('data-written', 'true');
+  await keptRow(page).nth(1).click();
+  await expect(stageOf(page).getByTestId('for-you-typed')).toHaveText(second.typed);
+  await keptRow(page).nth(0).click();
+  await expect(stageOf(page).getByTestId('for-you-typed')).toHaveText(RESERVED.typed);
+  await stageOf(page).getByTestId('for-you-undo').click();
+  await expect(field(page)).toHaveValue(RESERVED.typed);
+  expect(documents.texts.get(RESERVED.slug)).toBe(RESERVED.text);
+  expect(documents.texts.get(second.slug)).toContain('a person');
+});
+
 const CORRECTED = 'It is charged once the parcel leaves.';
 const REVIEWED: AnswerTrial = {
   ...SHORT, slug: 'capabilities/pay', question: 'none', typed: 'The card is charged once the parcel leaves.', written: CORRECTED, reply: 'I corrected the document.',
@@ -835,6 +867,29 @@ test.describe('a description Review asks about', () => {
     await expect(fixTurn(page)).toHaveAttribute('data-fix-stage', 'undone');
     await expect(correction(page)).toHaveValue(REVIEWED.typed);
     expect(documents.texts.get(REVIEWED.slug)).toBe(REVIEWED.text);
+
+    // Taken back, the question stands as before: the field closes and opens again with the words.
+    const wrong = page.getByTestId('review-wrong');
+    await wrong.click();
+    await expect(page.getByTestId('review-fix')).toHaveCount(0);
+    await expect(page.getByTestId('review-still-right')).toBeVisible();
+    await wrong.click();
+    await expect(correction(page)).toHaveValue(REVIEWED.typed);
+    await expect(fixTurn(page)).toHaveCount(0);
+  });
+
+  test('leaves Review for good once the person presses Still right on it', async ({ page }) => {
+    const opened = await openReview(page);
+    await correction(page).fill(REVIEWED.typed);
+    await page.getByTestId('review-correct').click();
+    await expect.poll(() => prompts(opened.harness, page)).toBe(1);
+    await finish(page, opened, REVIEWED);
+    await expect(page.getByTestId('review-fix-then')).toContainText('Still right');
+    await page.getByTestId('review-still-right').click();
+    await expect(page.getByTestId('review-asks')).toHaveCount(0);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await page.getByTestId('app-nav-rail-item-changes').click();
+    await expect(page.getByTestId('review-asks')).toHaveCount(0);
   });
 
   test('is not called corrected when the agent says so and changed nothing', async ({ page }) => {
@@ -845,6 +900,8 @@ test.describe('a description Review asks about', () => {
     await finish(page, opened, REVIEWED, null);
     await expect(fixTurn(page)).toHaveAttribute('data-fix-stage', 'notWritten');
     await expect(correction(page)).toHaveValue(REVIEWED.typed);
+    await page.getByTestId('review-wrong').click();
+    await expect(page.getByTestId('review-fix')).toHaveCount(0);
   });
 });
 

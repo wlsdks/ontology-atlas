@@ -1,31 +1,16 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { useLocalVaultActions, useLocalVaultState, useReviewMark, useVaultSessionIdentityScope, VaultConflictError } from '@/entities/vault-session';
 import { ownDraftKey, useAnswerDrafts, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
 import { call } from '@/shared/lib/atlas-client/call';
 import { CodedFailure } from '@/shared/lib/failures/failure-code';
-import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { versionOf } from '@/shared/lib/vault-folder/checked-save';
 import { readDocumentAnswers } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 
 import type { ForYouKeptRow } from './for-you-row';
-
-/** What a person wrote into a document only they decide, kept for the app's run so its Undo stays. */
-export interface LandedAnswer {
-  /** The whole file before the press, a byte order mark included, which Undo writes back over `after` alone. */
-  before: string;
-  after: string;
-  typed: string;
-  /** The question answered; `null` for the document as a whole. */
-  question: string | null;
-  /** Null when the document, read again after the save, did not show the answer: it is not called written. */
-  passage: AnswerPassage | null;
-}
-
-/** Why a press wrote nothing. `changed`: the document is no longer the one that was read. */
-export type KeptRefusal = 'gone' | 'changed' | 'failed';
+import { keptAnswers, useKeptState, type KeptRefusal, type LandedAnswer } from './kept-answers-store';
 
 export interface KeptAnswers {
   draftOf: (row: ForYouKeptRow) => string;
@@ -46,7 +31,9 @@ export const keptQuestionOf = (row: Pick<ForYouKeptRow, 'note' | 'questions'>): 
 
 /** The passage the save brought, or `null` when the document still asks or holds no more answers than before. */
 export function landedPassage(before: DocumentAnswers, after: DocumentAnswers, question: string | null): AnswerPassage | null {
-  if (question !== null && after.questions.some(({ statement }) => statement === question)) return null;
+  const timesAsked = ({ questions }: DocumentAnswers) => questions.filter(({ statement }) => statement === question).length;
+  // A document may ask the same twice: one answer settles one of them.
+  if (question !== null && timesAsked(after) >= timesAsked(before)) return null;
   const left = before.passages.map(({ stamp, text }) => `${stamp}\0${text}`);
   const fresh = after.passages.filter(({ stamp, text }) => {
     const at = left.indexOf(`${stamp}\0${text}`);
@@ -56,8 +43,6 @@ export function landedPassage(before: DocumentAnswers, after: DocumentAnswers, q
   return fresh[0] ?? null;
 }
 
-type Landed = Readonly<Record<string, LandedAnswer>>;
-const NOTHING: Landed = {};
 const without = <Value,>(held: Readonly<Record<string, Value>>, slug: string) => Object.fromEntries(Object.entries(held).filter(([key]) => key !== slug)) as Record<string, Value>;
 
 /**
@@ -71,10 +56,16 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
   const { saveDoc } = useLocalVaultActions();
   const reviews = useReviewMark();
   const [drafts, changeDrafts] = useAnswerDrafts();
-  const [landed, setLanded] = useArrivalMemory<Landed>(`${identity}:kept-answers`, NOTHING);
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
-  const [refused, setRefused] = useState<Readonly<Record<string, KeptRefusal>>>({});
-  const pressed = useRef(new Set<string>());
+  const folder = identity ?? '';
+  const { landed, busy, refused } = useKeptState(folder);
+  const isReserved = useCallback((slug: string) => manifest?.docs.find((doc) => doc.slug === slug)?.frontmatter.review_state === 'human_decides', [manifest]);
+
+  // The answer was to a decision still open: once the document is no longer kept, no later one shows it.
+  useEffect(() => {
+    if (!manifest) return;
+    const over = Object.keys(landed).filter((slug) => !busy.has(slug) && !isReserved(slug));
+    if (over.length > 0) keptAnswers.change(folder, (now) => ({ landed: over.reduce(without, now.landed) }));
+  }, [busy, folder, isReserved, landed, manifest]);
 
   const keyOf = (row: ForYouKeptRow) => ownDraftKey('kept', rootPath, row.slug, keptQuestionOf(row));
   const textOf = useCallback(async (slug: string) => {
@@ -85,19 +76,18 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
     return seen.text;
   }, [fileHandles]);
 
-  /** One press at a time for each document. */
-  const pressing = async (slug: string, work: () => Promise<KeptRefusal | null>) => {
-    if (pressed.current.has(slug)) return;
-    pressed.current.add(slug);
-    setBusy(new Set(pressed.current));
-    setRefused((was) => without(was, slug));
+  const pressing = async (slug: string, work: () => Promise<KeptRefusal | null>, isUndo = false) => {
+    if (keptAnswers.read(folder).busy.has(slug)) return;
+    keptAnswers.change(folder, (now) => ({ busy: new Set(now.busy).add(slug), refused: without(now.refused, slug) }));
     const why = await work().catch((error: unknown): KeptRefusal => {
       console.error('[kept-answer] write failed', error);
-      return error instanceof VaultConflictError ? 'changed' : 'failed';
+      const isChanged = error instanceof VaultConflictError;
+      return isUndo ? (isChanged ? 'undoChanged' : 'undoFailed') : isChanged ? 'changed' : 'failed';
     });
-    pressed.current.delete(slug);
-    setBusy(new Set(pressed.current));
-    if (why !== null) setRefused((was) => ({ ...was, [slug]: why }));
+    keptAnswers.change(folder, (now) => ({
+      busy: new Set([...now.busy].filter((other) => other !== slug)),
+      refused: why === null ? now.refused : { ...now.refused, [slug]: why },
+    }));
   };
 
   const write = async (row: ForYouKeptRow): Promise<KeptRefusal | null> => {
@@ -106,6 +96,9 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
     const key = keyOf(row);
     const typed = drafts[key] ?? '';
     if (rootPath === null || typed.trim() === '') return null;
+    // The document as it stands on this screen: a later one was not in front of the person, and an unkept one is an agent's to write.
+    const shown = manifest?.docs.find((doc) => doc.slug === slug);
+    if (!shown || !isReserved(slug)) return 'changed';
     const asked = await readDocumentAnswers(rootPath, slug);
     const before = await textOf(slug);
     const text = withoutByteOrderMark(before);
@@ -113,20 +106,20 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
     const edited = await call('vault_answered_text', { text, question, answer: typed, date: todayStamp() });
     if (edited.kind === 'failed') return 'failed';
     if (edited.value === null) return 'gone';
-    const after = await saveDoc(slug, before.slice(0, before.length - text.length) + edited.value, { expectedText: text });
+    const after = await saveDoc(slug, before.slice(0, before.length - text.length) + edited.value, { expectedText: text, expectedMtime: shown.mtime });
     // eslint-disable-next-line no-restricted-syntax -- an unread document has no passage, which the card says in words
     const now = await readDocumentAnswers(rootPath, slug).catch(() => null);
     const passage = now === null ? null : landedPassage(asked, now, question);
-    setLanded({ ...landed, [slug]: { before, after, typed, question, passage } });
+    keptAnswers.change(folder, (now) => ({ landed: { ...now.landed, [slug]: { before, after, typed, question, passage } } }));
     if (passage !== null) changeDrafts((held) => ({ ...held, [key]: held[key] === typed ? '' : (held[key] ?? '') }));
     return null;
   };
 
   const undo = async ({ slug }: ForYouKeptRow): Promise<KeptRefusal | null> => {
-    const answer = landed[slug];
+    const answer = keptAnswers.read(folder).landed[slug];
     if (!answer) return null;
     await saveDoc(slug, answer.before, { expectedText: answer.after });
-    setLanded(without(landed, slug));
+    keptAnswers.change(folder, (now) => ({ landed: without(now.landed, slug) }));
     const key = ownDraftKey('kept', rootPath, slug, answer.question);
     changeDrafts((held) => ((held[key] ?? '').trim() === '' ? { ...held, [key]: answer.typed } : held));
     return null;
@@ -135,18 +128,18 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
   return {
     draftOf: (row) => drafts[keyOf(row)] ?? '',
     onDraft: (row, text) => {
-      setRefused((was) => without(was, row.slug));
+      if (refused[row.slug]) keptAnswers.change(folder, (now) => ({ refused: without(now.refused, row.slug) }));
       changeDrafts((held) => ({ ...held, [keyOf(row)]: text }));
     },
     landedOf: ({ slug }) => landed[slug] ?? null,
     busyOf: ({ slug }) => busy.has(slug) || reviews.busy,
     refusedOf: ({ slug }) => refused[slug] ?? null,
     onWrite: (row) => void pressing(row.slug, () => write(row)),
-    onUndo: (row) => void pressing(row.slug, () => undo(row)),
+    onUndo: (row) => void pressing(row.slug, () => undo(row), true),
     onDecided: (row) => {
       const doc = manifest?.docs.find(({ slug }) => slug === row.slug);
       if (doc) void reviews.release(doc);
     },
-    onNextQuestion: ({ slug }) => setLanded(without(landed, slug)),
+    onNextQuestion: ({ slug }) => keptAnswers.change(folder, (now) => ({ landed: without(now.landed, slug), refused: without(now.refused, slug) })),
   };
 }

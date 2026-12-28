@@ -10,7 +10,8 @@ import { AskedCard, AskMark, type DocumentAnswerMarks } from '@/widgets/docs-vau
 
 import { conceptNameOf, forYouRowKey, type ForYouKeptRow } from '../../model/for-you-row';
 import { settledDay } from '../../model/settled-day';
-import { keptQuestionOf, type KeptAnswers, type LandedAnswer } from '../../model/use-kept-answers';
+import type { LandedAnswer } from '../../model/kept-answers-store';
+import { keptQuestionOf, type KeptAnswers } from '../../model/use-kept-answers';
 import { AskedSheet } from '../AskedSheet';
 import { useRowTitle } from '../ForYouQueue';
 import { ACT_LINK, KEYED, PRIMARY, QUIET_BUTTON, SECONDARY, STAGE_LINK, TERTIARY } from '../stage-parts';
@@ -46,19 +47,20 @@ export function KeptStage({ row, answers, leaving, onLeaveField, onOpen, onNext 
   const lifted = landed ? null : question;
   const marks = useMarks(lifted, struck, stamp, day);
   const next = onNext === null ? null : <button type="button" data-testid="for-you-next" aria-keyshortcuts="J" className={cn(STAGE_LINK, 'ml-auto')} onClick={onNext}>{t('turn.next')}</button>;
-  const refusal = refused === null ? null : <p role="alert" data-testid="for-you-kept-refused" className="basis-full break-keep text-body leading-body text-[color:var(--color-status-warning)]">{t(`kept.refused.${refused}`)}</p>;
+  const refusal = refused === null ? null : <p role="alert" data-testid="for-you-kept-refused" className="basis-full break-keep text-body leading-body text-[color:var(--color-status-warning)]">{t(`kept.refused.${refused}`)}{refused === 'undoChanged' ? <> <button type="button" data-testid="for-you-open-document" className={ACT_LINK} onClick={onOpen}>{t('action.document')}</button></> : null}</p>;
   const sendKey = answerSendKey();
   const canWrite = !busy && row.document !== null && draft.trim() !== '';
 
+  const stillAsks = row.questions.length > 0;
   const card = landed ? (
     <AskedCard isSettled isQuiet asked={title} askedTestId="for-you-ask">
       <Landed landed={landed} />
       <div className={FOOT}>
         <Button variant="primary" size="md" data-testid="for-you-decided" className="flex-none" disabled={busy} onClick={() => answers.onDecided(row)}>{t('kept.decided')}</Button>
         <Button variant="outline" size="md" data-testid="for-you-undo" className={QUIET_BUTTON} disabled={busy} onClick={() => answers.onUndo(row)}>{t('undo')}</Button>
-        {row.questions.length > 0 ? <button type="button" data-testid="for-you-next-question" className={ACT_LINK} onClick={() => answers.onNextQuestion(row)}>{t('kept.nextQuestion')}</button> : null}
+        {stillAsks ? <button type="button" data-testid="for-you-next-question" className={ACT_LINK} onClick={() => answers.onNextQuestion(row)}>{t('kept.nextQuestion')}</button> : null}
         {next}
-        <Says under>{t('kept.decidedDoes')}</Says>
+        <Says under>{t('kept.decidedDoes', { open: stillAsks ? 'yes' : 'no' })}</Says>
         {refusal}
       </div>
     </AskedCard>

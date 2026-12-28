@@ -91,7 +91,7 @@ describe('an answer to a document kept for the person', () => {
     const later = disk;
     await press(hook, 'onUndo');
     expect(disk).toBe(later);
-    expect(hook.result.current.refusedOf(row)).toBe('changed');
+    expect(hook.result.current.refusedOf(row)).toBe('undoChanged');
   });
 
   it('keeps half-typed words over leaving the screen, and writes nothing where the question is gone', async () => {
@@ -106,6 +106,89 @@ describe('an answer to a document kept for the person', () => {
     await vi.waitFor(() => expect(hook.result.current.refusedOf(gone)).toBe('gone'));
     expect(disk).toBe(NOTE);
   });
+
+  it('writes nothing into a document that is no longer the one shown, or no longer kept, and holds the words', async () => {
+    const hook = open();
+    act(() => hook.result.current.onDraft(row, 'The lead.'));
+    vault.saveDoc = (async (_slug: string, _text: string, { expectedMtime }: { expectedMtime?: number }) => {
+      if (expectedMtime !== folder.vault().manifest!.docs[0]!.mtime) throw new VaultConflictError(SLUG, 1, 2);
+    }) as never;
+    await folder.save({ [PATH]: `${NOTE}\nMore.\n` });
+    await press(hook, 'onWrite');
+    expect(hook.result.current.refusedOf(row)).toBe('changed');
+    expect(hook.result.current.draftOf(row)).toBe('The lead.');
+
+    await folder.save({ [PATH]: NOTE.replace('human_decides', 'confirmed') });
+    Object.assign(vault, { ...folder.vault() });
+    hook.rerender();
+    await press(hook, 'onWrite');
+    expect(hook.result.current.refusedOf(row)).toBe('changed');
+    expect(disk).toBe(NOTE);
+  });
+
+  it('lets a written answer go once the document is no longer kept', async () => {
+    const hook = open();
+    act(() => hook.result.current.onDraft(row, 'The lead.'));
+    await press(hook, 'onWrite');
+    expect(hook.result.current.landedOf(row)).not.toBeNull();
+    await folder.save({ [PATH]: disk.replace('review_state: human_decides\n', '') });
+    Object.assign(vault, { ...folder.vault() });
+    hook.rerender();
+    await vi.waitFor(() => expect(hook.result.current.landedOf(row)).toBeNull());
+    await folder.save({ [PATH]: disk });
+    Object.assign(vault, { ...folder.vault() });
+    hook.rerender();
+    expect(hook.result.current.landedOf(row), 'a later decision is asked afresh').toBeNull();
+  });
+
+  describe('while a save takes its time', () => {
+    const files: Record<string, string> = {};
+    const saves: Record<string, () => void> = {};
+    beforeEach(async () => {
+      Object.assign(files, { a: NOTE, b: NOTE });
+      for (const slug of Object.keys(saves)) delete saves[slug];
+      const both = await heldVaultThroughRust({ 'a.md': NOTE, 'b.md': NOTE });
+      api.invoke.mockImplementation((command: string, args: Record<string, unknown>) => (TEXT_COMMANDS.includes(command) ? askTextCommand(command, args) : both.invoke(command, args)));
+      api.read.mockImplementation(async (_root: string, slug: string) => (files[slug] === NOTE ? { questions: row.questions, passages: [] } : { questions: [], passages: [passage(slug)] }));
+      vault = { ...both.vault(), saveDoc: (async (slug: string, text: string) => {
+        await new Promise<void>((resolve) => { saves[slug] = resolve; });
+        files[slug] = text;
+        return withoutByteOrderMark(text);
+      }) as never };
+    });
+    const [a, b] = ['a', 'b'].map((slug) => ({ ...row, slug })) as [ForYouKeptRow, ForYouKeptRow];
+    const end = async (hook: ReturnType<typeof open>, of: ForYouKeptRow) => {
+      await vi.waitFor(() => expect(saves[of.slug]).toBeDefined());
+      act(() => saves[of.slug]!());
+      await vi.waitFor(() => expect(hook.result.current.busyOf(of)).toBe(false));
+    };
+
+    it('two documents answered one after the other both keep their answer and its Undo', async () => {
+      const hook = open();
+      act(() => { hook.result.current.onDraft(a, 'one'); hook.result.current.onDraft(b, 'two'); });
+      act(() => hook.result.current.onWrite(a));
+      act(() => hook.result.current.onWrite(b));
+      await end(hook, a);
+      await end(hook, b);
+      expect(hook.result.current.landedOf(a)?.typed).toBe('one');
+      expect(hook.result.current.landedOf(b)?.typed).toBe('two');
+    });
+
+    it('a screen left and opened again still shows the write, takes no second press, and shows what landed', async () => {
+      const first = open();
+      act(() => first.result.current.onDraft(a, 'one'));
+      act(() => first.result.current.onWrite(a));
+      await vi.waitFor(() => expect(saves.a).toBeDefined());
+      first.unmount();
+      const hook = open();
+      expect(hook.result.current.busyOf(a)).toBe(true);
+      const began = api.read.mock.calls.length;
+      act(() => hook.result.current.onWrite(a));
+      expect(api.read.mock.calls.length).toBe(began);
+      await end(hook, a);
+      expect(hook.result.current.landedOf(a)).toMatchObject({ typed: 'one', passage: { text: 'a' } });
+    });
+  });
 });
 
 it('finds the passage a save brought, beside an equal one of the same day', () => {
@@ -113,4 +196,6 @@ it('finds the passage a save brought, beside an equal one of the same day', () =
   expect(landedPassage({ questions: [], passages: [same] }, { questions: [], passages: [same] }, null)).toBeNull();
   expect(landedPassage({ questions: [], passages: [same] }, { questions: [], passages: [same, { ...same, line: 12 }] }, null)).toEqual({ ...same, line: 12 });
   expect(landedPassage({ questions: [{ line: 1, statement: 'Q?' }], passages: [] }, { questions: [{ line: 1, statement: 'Q?' }], passages: [same] }, 'Q?')).toBeNull();
+  const twice = [1, 2].map((line) => ({ line, statement: 'Q?' }));
+  expect(landedPassage({ questions: twice, passages: [] }, { questions: twice.slice(1), passages: [same] }, 'Q?'), 'one of two copies answered').toEqual(same);
 });
