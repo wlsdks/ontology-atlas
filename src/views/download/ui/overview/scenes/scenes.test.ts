@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createTranslator } from 'use-intl/core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import en from '../../../../../../messages/en/overview.json';
 import ja from '../../../../../../messages/ja/overview.json';
 import ko from '../../../../../../messages/ko/overview.json';
@@ -43,18 +43,7 @@ function seen(stage: HTMLElement): string {
   return copy.textContent ?? '';
 }
 
-/** jsdom paints nothing: a canvas takes every order and answers only what a scene reads back. */
-const paper = new Proxy({}, { get: (_, order) => () => (order === 'createRadialGradient' ? { addColorStop() {} } : undefined), set: () => true });
-
-// jsdom lays nothing out either, and the first scene's camera divides by what it measures.
-beforeEach(() => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(paper as CanvasRenderingContext2D);
-  for (const size of ['offsetWidth', 'offsetHeight'] as const) vi.spyOn(HTMLElement.prototype, size, 'get').mockReturnValue(800);
-});
-afterEach(() => {
-  vi.restoreAllMocks();
-  document.body.replaceChildren();
-});
+afterEach(() => document.body.replaceChildren());
 
 const SCENES = [...Object.entries({ start, wait, again, git, review }).map(([name, mount]) => ({ name, mount, part: `scenes.${name}` })), ...tiles.map(({ name, mount }) => ({ name, mount, part: `tiles.${name}` }))];
 
