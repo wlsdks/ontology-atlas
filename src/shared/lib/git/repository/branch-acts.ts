@@ -1,4 +1,5 @@
 import type {
+  BranchActOffer,
   BranchRefusal,
   BranchStart,
   BranchSwitched,
@@ -28,25 +29,25 @@ type Answer<Name extends BranchAct> = BranchAnswer<Did<Name> | { kind: "refused"
 
 /** Makes a branch and goes to it. `seen` is what the page showed. */
 export const createBranch = (vaultPath: string, asked: { name: string; start: BranchStart; seen: Here }): Promise<BranchAnswer<BranchSwitched>> =>
-  act("branch_create", { vaultPath, ...asked });
+  act(vaultPath, "branch_create", { vaultPath, ...asked });
 
 /** Goes to a local branch, or makes one of a remote here and follows it. */
 export const switchBranch = (vaultPath: string, asked: { to: SwitchTo; changes: ChangesGo; seen: Here }): Promise<BranchAnswer<BranchSwitched>> =>
-  act("branch_switch", { vaultPath, ...asked });
+  act(vaultPath, "branch_switch", { vaultPath, ...asked });
 
 /** `null` leaves the name to Git: the branch and its commit. */
-export const makeStash = (vaultPath: string, message: string | null): Promise<BranchAnswer<StashMade>> => act("stash_make", { vaultPath, message });
+export const makeStash = (vaultPath: string, message: string | null): Promise<BranchAnswer<StashMade>> => act(vaultPath, "stash_make", { vaultPath, message });
 
 /** Brings a stash back; `stash` is its commit here and below, since its place in the list moves. */
-export const returnStash = (vaultPath: string, stash: string): Promise<BranchAnswer<StashReturned>> => act("stash_return", { vaultPath, stash });
+export const returnStash = (vaultPath: string, stash: string): Promise<BranchAnswer<StashReturned>> => act(vaultPath, "stash_return", { vaultPath, stash });
 
-export const dropStash = (vaultPath: string, stash: string): Promise<BranchAnswer<StashDropped>> => act("stash_drop", { vaultPath, stash });
+export const dropStash = (vaultPath: string, stash: string): Promise<BranchAnswer<StashDropped>> => act(vaultPath, "stash_drop", { vaultPath, stash });
 
 /** Undoes a drop. */
-export const restoreStash = (vaultPath: string, stash: string): Promise<BranchAnswer<StashRestored>> => act("stash_restore", { vaultPath, stash });
+export const restoreStash = (vaultPath: string, stash: string): Promise<BranchAnswer<StashRestored>> => act(vaultPath, "stash_restore", { vaultPath, stash });
 
-async function act<Name extends BranchAct>(name: Name, input: Sent<Acts[Name]["input"]>): Promise<Answer<Name>> {
-  return withinAppWriteWindow(input.vaultPath, async () => {
+async function act<Name extends BranchAct>(vaultPath: string, name: Name, input: Sent<Acts[Name]["input"]>): Promise<Answer<Name>> {
+  return withinAppWriteWindow(vaultPath, async () => {
     const first = await once(name, input);
     // It moved between the look and the change, and nothing was done: a second look says what stands against it.
     return "code" in first && first.code === "target-changed" ? once(name, input) : first;
@@ -56,7 +57,8 @@ async function act<Name extends BranchAct>(name: Name, input: Sent<Acts[Name]["i
 async function once<Name extends BranchAct>(name: Name, input: Sent<Acts[Name]["input"]>): Promise<Answer<Name>> {
   const offered = await offer(name, input);
   if (offered.kind === "failed") return { kind: "failed", code: offered.failure.code };
-  if (offered.value.shown.kind === "refused") return offered.value.shown;
+  const shown: BranchActOffer = offered.value.shown;
+  if (shown.kind === "refused") return shown;
   const pressed = await press(offered.value);
   if (pressed.kind === "failed") return { kind: "failed", code: pressed.failure.code };
   const became = pressed.kind === "ok" ? pressed.value[0] : undefined;
