@@ -6,6 +6,8 @@ import type { Page } from "@playwright/test";
 import type { GitChangedRow, GitFileLines, GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
 import type { GitPastCommit, GitRepositoryCommit } from "@/shared/lib/git/repository/history";
 
+import { fakeOperations } from "../fake-operations";
+
 /**
  * Git's answers for the Repository tab, laid over the bridge of `git-bridge.ts`. Every shape is one
  * Rust recorded in `tests/fixtures/git-screen/`; a spec only gives a recorded row another path.
@@ -96,6 +98,7 @@ export interface RepositoryAnswers {
 /** Call after `installGitBridge`. */
 export async function answerRepository(page: Page, answers: RepositoryAnswers): Promise<void> {
   const history = answers.commits ?? (recorded("git_repository_history")[1]!.answer as { commits: GitPastCommit[] }).commits;
+  const opened = answers.opened ?? [];
   await page.addInitScript(
     ({ changes, readMs, commits, merged, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
       const held = window as unknown as {
@@ -108,7 +111,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
       held.__repository = repository;
       const nowChanges = () => repository.changes[0] as { rows: unknown[]; total: number } | string;
       internals.invoke = async (command, args = {}) => {
-        if (!/^(git_(repository|identity|changed_file_count|file_lines|open_in_editor)|merged_commits|changed_file_counts)/.test(command)) return fallback(command, args);
+        if (!/^git_(repository|identity|changed_file_count|file_lines|open_in_editor)/.test(command)) return fallback(command, args);
         repository.calls.push({ command, args });
         switch (command) {
           case "git_repository_changes": {
@@ -130,15 +133,6 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
               : commits;
             const skip = Number(args.skip);
             return { from: commits[0]?.hash ?? "", commits: found.slice(skip, skip + 200), more: found.length > skip + 200 };
-          }
-          case "merged_commits": {
-            const brought = merged[String(args.merge)] ?? [];
-            const skip = Number(args.skip);
-            return { kind: "read", commits: brought.slice(skip, skip + 200), more: brought.length > skip + 200 };
-          }
-          case "changed_file_counts": {
-            const counted = (hash: string) => (opened.find((each) => each.hash === hash) ?? plainCommit).paths.length;
-            return { kind: "read", files: Object.fromEntries((args.commits as string[]).map((hash) => [hash, counted(hash)])) };
           }
           case "git_file_lines": {
             const asked = (args.files as { path: string }[]).map((file) => file.path);
@@ -182,8 +176,18 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
       };
     },
     { changes: answers.changes, readMs: answers.readMs ?? 0, commits: history, merged: answers.merged ?? {}, ownName: answers.ownName ?? history[0]?.author ?? null,
-      lines: answers.lines ?? [], opened: answers.opened ?? [], recordedLines: [...linesByPath.values()], linesOfChange: LINES_OF_CHANGE, plainCommit: commitLike("") },
+      lines: answers.lines ?? [], opened, recordedLines: [...linesByPath.values()], linesOfChange: LINES_OF_CHANGE, plainCommit: commitLike("") },
   );
+  await fakeOperations(page, {
+    merged_commits: ({ merge, skip }) => {
+      const brought = answers.merged?.[merge] ?? [];
+      return { kind: "read", commits: brought.slice(skip, skip + 200), more: brought.length > skip + 200 };
+    },
+    changed_file_counts: ({ commits }) => {
+      const counted = (hash: string) => (opened.find((each) => each.hash === hash) ?? commitLike("")).paths.length;
+      return { kind: "read", files: Object.fromEntries(commits.map((hash) => [hash, counted(hash)])) };
+    },
+  });
 }
 
 /** What Git answers from the next read on. */
