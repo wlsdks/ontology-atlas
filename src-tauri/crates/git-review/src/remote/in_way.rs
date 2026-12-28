@@ -279,6 +279,15 @@ fn merged_by_name(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Ch
 /// Leaves out what a sparse checkout keeps off the disk: the merge changes that in the index alone,
 /// unless it is a conflict. A Git before 2.41 does not tell the patterns, and all of it stays in.
 fn keep_what_is_laid_out(repo_root: &Path, coming: &mut Changes) -> Result<(), String> {
+    keep_laid_out_or(repo_root, coming, |_| false)
+}
+
+/// [`keep_what_is_laid_out`] that leaves what `is_kept` in as well.
+fn keep_laid_out_or(
+    repo_root: &Path,
+    coming: &mut Changes,
+    is_kept: impl Fn(&[u8]) -> bool,
+) -> Result<(), String> {
     let sparse = ["config", "--type=bool", "--get", "core.sparseCheckout"];
     if run_git(repo_root, &sparse)?.stdout.trim() != "true" {
         return Ok(());
@@ -290,7 +299,9 @@ fn keep_what_is_laid_out(repo_root: &Path, coming: &mut Changes) -> Result<(), S
         && out.success()
     {
         let laid_out: BTreeSet<_> = out.stdout.split(|byte| *byte == 0).collect();
-        coming.retain(|name, change| change.is_conflict || laid_out.contains(&name[..]));
+        coming.retain(|name, change| {
+            change.is_conflict || laid_out.contains(&name[..]) || is_kept(name)
+        });
     }
     Ok(())
 }

@@ -43,16 +43,18 @@ fn a_new_branch_goes_again_when_git_then_refuses() {
 }
 
 #[test]
-fn changes_that_cannot_be_put_back_are_in_the_stash_that_is_named() {
+fn a_file_written_as_git_refuses_leaves_the_stash_to_be_named() {
     let repo = clashing("stopped-kept");
     // Someone writes a file where the stash has one, just before Git refuses.
     let body = format!("printf later > '{}/새 것.md'; exit 1", repo.work.display());
     let went = repo.beside("switch", &body, || repo.switch(FEATURE, ChangesGo::Stash));
     let stash = repo.stashes().remove(0);
-    let only_stashed = BranchSwitched::OnlyStashed {
+    // Whether that file is Git's or someone's is not known here.
+    let unclear = BranchSwitched::Unclear {
         stash: stash.clone(),
+        here: Some(repo.here()),
     };
-    assert_eq!(went, Became::Done(only_stashed));
+    assert_eq!(went, Became::Done(unclear));
     assert_eq!(repo.here().branch.as_deref(), Some("main"));
     assert_eq!(repo.text("새 것.md"), "later");
     assert_eq!(repo.git(&["show", &format!("{stash}^3:새 것.md")]), "new");
@@ -60,17 +62,23 @@ fn changes_that_cannot_be_put_back_are_in_the_stash_that_is_named() {
 }
 
 #[test]
-fn a_git_ended_on_the_way_never_says_that_nothing_happened() {
-    for word in ["push", "switch"] {
+fn a_switch_ended_on_the_way_names_the_stash_whatever_git_got_to() {
+    for (body, is_there) in [
+        ("git \"$@\" >/dev/null 2>&1; kill -9 $$", true),
+        ("kill -9 $$", false),
+    ] {
         let repo = clashing("stopped-killed");
-        let ended = "git \"$@\" >/dev/null 2>&1; kill -9 $$";
-        let went = repo.beside(word, ended, || repo.switch(FEATURE, ChangesGo::Stash));
+        let went = repo.beside("switch", body, || repo.switch(FEATURE, ChangesGo::Stash));
         let stash = repo.stashes().remove(0);
-        if word == "push" {
-            assert_eq!(went, Became::Unknown);
-        } else {
+        if is_there {
             // It moved the files and the branch, which can be told by looking.
             assert_eq!(stashed_on_the_way(went), stash);
+        } else {
+            let unclear = BranchSwitched::Unclear {
+                stash: stash.clone(),
+                here: Some(repo.here()),
+            };
+            assert_eq!(went, Became::Done(unclear));
         }
         assert_eq!(repo.git(&["show", &format!("{stash}:{NOTE}")]), "mine");
         assert_eq!(repo.git(&["show", &format!("{stash}^3:새 것.md")]), "new");
@@ -90,7 +98,8 @@ fn a_file_git_could_not_write_is_named() {
         branch: FEATURE.into(),
         stash: None,
         is_hook_left_out: false,
-        not_written: names(&[NOTE]),
+        left_commit: None,
+        not_written: Some(names(&[NOTE])),
     };
     assert_eq!(went, Became::Done(switched));
     assert_eq!(repo.text(NOTE), "one\n");
@@ -123,7 +132,56 @@ fn a_branch_that_moved_since_the_look_is_not_gone_to() {
     let next = repo.git(&["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "next"]);
     repo.git(&["update-ref", &format!("refs/heads/{FEATURE}"), &next]);
     let before = repo.everything();
-    let went = go(&a_turn(), &way, &ways);
+    let went = go(&a_turn(), &way, &ways, &|_| true);
     assert_eq!(went, Became::NotDone(BranchActFailure::Changed));
     assert_eq!(repo.everything(), before);
+}
+
+/// Git stops, and the stash cannot return either: the answer says what stopped the switch.
+#[test]
+fn a_stash_that_stays_says_why_there_was_no_switch() {
+    let kept = |said: &str| {
+        let repo = clashing("stopped-why");
+        // Its own list is where the stash would leave from.
+        let lock = repo.work.join(".git/refs/stash.lock");
+        let body = format!(
+            "printf '%s\\n' \"{said}\" >&2; : > '{}'; exit 1",
+            lock.display()
+        );
+        let went = repo.beside("switch", &body, || repo.switch(FEATURE, ChangesGo::Stash));
+        let _ = fs::remove_file(lock);
+        match went {
+            Became::Done(BranchSwitched::OnlyStashed { because, stash, .. }) => {
+                assert_eq!(repo.stashes(), [stash]);
+                assert_eq!(repo.text(NOTE), "mine\n");
+                because
+            }
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(kept("error: something else"), NotSwitched::NotKnown);
+    let full = "fatal: cannot create '문서/x': No space left on device";
+    assert_eq!(kept(full), NotSwitched::DiskFull);
+    let denied = "error: unable to create file 문서/새 노트.md: Permission denied";
+    let unwritable = NotSwitched::Unwritable {
+        files: names(&[NOTE]),
+    };
+    assert_eq!(kept(denied), unwritable);
+    assert_eq!(
+        kept("error: unable to unlink old '문서/새 노트.md': Permission denied"),
+        unwritable
+    );
+}
+
+#[test]
+fn a_git_that_holds_what_is_checked_out_is_named_before_a_file_moves() {
+    let repo = clashing("stopped-head");
+    repo.write(NOTE, "one\n");
+    let lock = repo.work.join(".git/HEAD.lock");
+    fs::write(&lock, "").unwrap();
+    for changes in [ChangesGo::Bring, ChangesGo::Stash] {
+        let why = repo.no_way(Goal::Branch(FEATURE.into()), changes);
+        let file = lock.to_string_lossy().into_owned();
+        assert_eq!(why, BranchRefusal::Locked { file });
+    }
 }

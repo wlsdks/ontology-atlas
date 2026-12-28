@@ -61,6 +61,28 @@ pub(crate) enum BranchRefusal {
         files: Vec<String>,
         because: NotStashable,
     },
+    /// Git keeps another text of these than they have, as a filter, `ident` or a rule for line ends
+    /// makes it, and would not write theirs back.
+    Converted {
+        files: Vec<String>,
+    },
+    /// Another program wrote these while they were put aside. All of it is back in the folder.
+    BeingWritten {
+        files: Vec<String>,
+    },
+    /// Git was told to pass over these (`--assume-unchanged`, `--skip-worktree`), and would forget it.
+    Marked {
+        files: Vec<String>,
+    },
+    /// The disk lets nobody move these.
+    Unmovable {
+        files: Vec<String>,
+    },
+    /// A press that was cut off had set these aside, and something else has their places by now: they
+    /// lie in the folder under these names. The next press goes on.
+    LeftBeside {
+        files: Vec<String>,
+    },
     /// The stash holds staged text and these files are staged here: Git would take the staging of one
     /// of the two away.
     StagedHere {
@@ -92,7 +114,8 @@ pub(crate) enum BranchRefusal {
 #[wire(output)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NotStashable {
-    /// Git was told to show no change of them (`--assume-unchanged`), and would take the edit away.
+    /// Git was told to show no change of them (`--assume-unchanged`, `--skip-worktree`), so no stash
+    /// has the edit.
     HiddenEdit,
     /// Git was told of the file and not of its text (`git add -N`).
     OnlyAnnounced,

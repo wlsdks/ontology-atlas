@@ -5,14 +5,13 @@ use std::path::{Path, PathBuf};
 
 use act_door::{Became, Claim, Cleared, OfferOf, Performs, Record, Turn};
 use atlas_contract::{Budget, Halt, wire};
-use git_calls::changed::Changed;
 use git_calls::repo::valid_hash;
 use git_calls::runner::{run_git, run_git_write};
 use granted_vault::AskedVault;
 
 use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
-use crate::git_answers::{change, commit_of, is_made, require_unlocked};
+use crate::git_answers::{commit_of, is_made, require_unlocked};
 use crate::here::{
     Here, Uncommitted, require_nothing_unfinished, require_stashable, require_unfiltered, top_of,
 };
@@ -21,8 +20,13 @@ use crate::operations::{
 };
 use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen};
 use crate::switching::claims_of;
+use putting_aside::{Notes, PutAside, put_aside};
 
+mod file_bytes;
+mod making;
+pub(crate) mod putting_aside;
 pub(crate) mod returning;
+pub(crate) mod set_aside;
 #[cfg(test)]
 mod tests;
 
@@ -31,6 +35,12 @@ mod tests;
 pub(crate) enum StashMade {
     Made {
         /// Its commit.
+        stash: String,
+        /// What is uncommitted in the folder all the same: another program wrote it meanwhile.
+        left: Vec<String>,
+    },
+    /// The changes are in `stash`, and whether they are out of the folder cannot be told.
+    Unclear {
         stash: String,
     },
     Refused {
@@ -122,51 +132,6 @@ pub(crate) fn require_possible(top: &Path, here: &Here) -> Result<(), Halted> {
     require_stashable(top)
 }
 
-/// How putting changes aside ended.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Pushed {
-    Made(String),
-    /// There was nothing to put aside.
-    Nothing,
-    /// Nothing is changed.
-    NotMade,
-    Unknown,
-}
-
-/// Puts the changed and new files of `here` aside. Git makes an empty stash where only another
-/// repository's folder is new, so it is asked for one only when there is something.
-pub(crate) fn push(turn: &Turn, top: &Path, here: &Here, message: Option<&str>) -> Pushed {
-    let before = Uncommitted::read(top).and_then(|held| Ok((held.is_any(), listed(top)?)));
-    let before = match before {
-        Err(_) => return Pushed::NotMade,
-        Ok((false, _)) => return Pushed::Nothing,
-        Ok((true, before)) => before,
-    };
-    let message = message.map(|message| format!("--message={message}"));
-    // Git takes the new files out of the folder with a `git clean -- :/` of its own, which removes none
-    // while names are read as they are spelled. No name is handed over here.
-    let mut args = vec!["--no-literal-pathspecs", "stash", "push"];
-    args.extend(["--include-untracked", "--quiet"]);
-    args.extend(message.as_deref());
-    let made = || {
-        let of_here = |hash: &String| {
-            let stash = Stash::read(top, hash).ok().flatten();
-            stash.is_some_and(|stash| Some(&stash.base) == here.head.as_ref())
-        };
-        let now = listed(top).ok()?;
-        let is_new = |hash: &String| !before.contains(hash) && of_here(hash);
-        Some(now.into_iter().filter(is_new).collect::<Vec<_>>())
-    };
-    let ended = change(turn, top, &args, || ());
-    // Another program may have put something aside meanwhile, from the same commit.
-    match (ended, made().as_deref()) {
-        (Changed::Done, Some([stash])) => Pushed::Made(stash.clone()),
-        (Changed::Done, Some([])) => Pushed::Nothing,
-        (Changed::NotDone, Some([])) => Pushed::NotMade,
-        _ => Pushed::Unknown,
-    }
-}
-
 /// Puts the changes back that this press put aside, staged as they were, and takes the stash off the
 /// list. Not so when it answers `false`: the stash is kept.
 pub(crate) fn is_put_back(turn: &Turn, top: &Path, stash: &str) -> bool {
@@ -235,8 +200,15 @@ fn named_as_dropped(said: &str) -> Option<String> {
 fn is_stored(turn: &Turn, top: &Path, hash: &str) -> bool {
     let said = run_git(top, &["log", "-1", "--no-walk", "--format=%B", hash]);
     let said = said.map_or_else(|_| String::new(), |out| one_line(&out.stdout));
-    let message = format!("--message={said}");
-    is_made(turn, top, &["stash", "store", "--quiet", &message, hash]) == Some(true)
+    is_stored_as(turn, top, hash, &said)
+}
+
+/// A Git that was ended on the way may have stored it all the same.
+fn is_stored_as(turn: &Turn, top: &Path, hash: &str, message: &str) -> bool {
+    let message = format!("--message={message}");
+    let stores = ["stash", "store", "--quiet", &message, hash];
+    is_made(turn, top, &stores) == Some(true)
+        || listed(top).is_ok_and(|list| list.iter().any(|listed| listed == hash))
 }
 
 /// A message is one line of the list, whatever was typed or a commit holds.
@@ -257,6 +229,12 @@ pub(crate) fn why_not<Did>(
         Err(Halted::Failed(failure)) => Became::NotDone(failure),
         Ok(()) => Became::NotDone(BranchActFailure::GitStopped),
     }
+}
+
+/// Has the act log say which stash holds the changes, before any of them leaves the folder.
+pub(crate) fn is_noted<Target, Seen>(cleared: &Cleared<'_, Target, Seen>, stash: &str) -> bool {
+    let found = Record::default().name("stash", stash);
+    cleared.also_recorded(&found).is_ok()
 }
 
 /// The changes to put aside, under a name or none.
@@ -289,14 +267,20 @@ impl ToStash {
         &self,
         turn: &Turn,
         stashable: &Stashable,
+        notes: Notes<'_>,
     ) -> Became<StashMade, BranchActFailure> {
-        let refused = |why| StashMade::Refused { why };
         let Stashable { top, here } = stashable;
-        match push(turn, top, here, self.message.as_deref()) {
-            Pushed::Made(stash) => Became::Done(StashMade::Made { stash }),
-            Pushed::Nothing => Became::Done(refused(BranchRefusal::NothingToStash)),
-            Pushed::NotMade => why_not(refused, || self.read().map(|_| ()), top),
-            Pushed::Unknown => Became::Unknown,
+        let refused = |why| Became::Done(StashMade::Refused { why });
+        match put_aside(turn, top, here, self.message.as_deref(), notes) {
+            PutAside::Done(stash) => Became::Done(StashMade::Made {
+                stash,
+                left: Vec::new(),
+            }),
+            PutAside::Kept { stash, left, .. } => Became::Done(StashMade::Made { stash, left }),
+            PutAside::Unclear(stash) => Became::Done(StashMade::Unclear { stash }),
+            PutAside::Nothing => refused(BranchRefusal::NothingToStash),
+            PutAside::Halted(Halted::Refused(why)) => refused(why),
+            PutAside::Halted(Halted::Failed(failure)) => Became::NotDone(failure),
         }
     }
 }
@@ -333,21 +317,28 @@ impl Performs<StashMake> for BranchActs {
         cleared: Cleared<'_, ToStash, Self::Seen>,
     ) -> Became<StashMade, BranchActFailure> {
         match cleared.seen() {
-            Ok(stashable) => cleared.target().make(cleared.turn(), stashable),
+            Ok(stashable) => {
+                let notes = |stash: &str| is_noted(&cleared, stash);
+                cleared.target().make(cleared.turn(), stashable, &notes)
+            }
             Err(why) => Became::Done(StashMade::Refused { why: why.clone() }),
         }
     }
 
     fn word(did: &StashMade) -> &'static str {
         match did {
-            StashMade::Made { .. } => "done",
+            StashMade::Made { left, .. } if left.is_empty() => "done",
+            StashMade::Made { .. } => "done-and-left",
+            StashMade::Unclear { .. } => "unclear",
             StashMade::Refused { .. } => "refused",
         }
     }
 
     fn recorded_after(did: &StashMade) -> Record {
         match did {
-            StashMade::Made { stash } => Record::default().name("stash", stash),
+            StashMade::Made { stash, .. } | StashMade::Unclear { stash } => {
+                Record::default().name("stash", stash)
+            }
             StashMade::Refused { .. } => Record::default(),
         }
     }
@@ -376,7 +367,7 @@ impl OneStash {
         Self { vault, hash }
     }
 
-    pub(crate) fn top(&self) -> Result<PathBuf, BranchActFailure> {
+    pub(crate) fn top(&self) -> Result<PathBuf, Halted> {
         top_of(&self.vault)
     }
 

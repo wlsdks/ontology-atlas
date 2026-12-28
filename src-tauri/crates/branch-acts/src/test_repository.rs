@@ -6,7 +6,7 @@
     reason = "it makes and reads a repository with the plain Git"
 )]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -61,6 +61,16 @@ impl Planted {
         let dir = TestFolder::canonical(label);
         let work = dir.join("내 작업 work");
         test_git_settings::repository(&work, &test_git_settings::TESTER);
+        Self::over(dir, work)
+    }
+
+    /// One that another program planted, and takes away.
+    #[cfg(unix)]
+    pub(crate) fn at(work: PathBuf) -> Self {
+        Self::over(TestFolder::canonical("at"), work)
+    }
+
+    fn over(dir: TestFolder, work: PathBuf) -> Self {
         let scope = EnforcedScope::as_the_app(&work, &[]);
         Self {
             dir,
@@ -140,6 +150,34 @@ impl Planted {
         }
     }
 
+    /// Every text a person can reach here: in a file, staged, or in a stash on the list.
+    pub(crate) fn texts(&self) -> BTreeSet<Vec<u8>> {
+        let mut texts: BTreeSet<Vec<u8>> = self.everything().files.into_values().collect();
+        let staged = self.git(&["ls-files", "-s"]);
+        let mut ids: BTreeSet<String> = BTreeSet::new();
+        ids.extend(
+            staged
+                .lines()
+                .filter_map(|it| Some(it.split(' ').nth(1)?.into())),
+        );
+        for stash in self.stashes() {
+            for part in ["", "^2", "^3"] {
+                let part = format!("{stash}{part}");
+                let tree = run_in(&self.work, &["ls-tree", "-r", "--full-tree", &part]);
+                let tree = String::from_utf8_lossy(&tree.stdout).into_owned();
+                let id = |line: &str| Some(line.split(&[' ', '\t'][..]).nth(2)?.to_string());
+                ids.extend(tree.lines().filter_map(id));
+            }
+        }
+        for id in ids {
+            let kept = run_in(&self.work, &["cat-file", "blob", &id]);
+            if kept.status.success() {
+                texts.insert(kept.stdout);
+            }
+        }
+        texts
+    }
+
     /// Runs `press` with a `git` that does `body` once, on its way to `word`, and is else the real one.
     #[cfg(unix)]
     pub(crate) fn beside<T>(&self, word: &str, body: &str, press: impl FnOnce() -> T) -> T {
@@ -194,14 +232,14 @@ impl Planted {
             message: message.map(String::from),
         };
         match asked.read() {
-            Ok(stashable) => asked.make(&a_turn(), &stashable),
+            Ok(stashable) => asked.make(&a_turn(), &stashable, &|_| true),
             Err(halted) => halted_as(halted, |why| StashMade::Refused { why }),
         }
     }
 
     pub(crate) fn stash(&self) -> String {
         match self.stash_as(None) {
-            Became::Done(StashMade::Made { stash }) => stash,
+            Became::Done(StashMade::Made { stash, left }) if left.is_empty() => stash,
             other => panic!("{other:?}"),
         }
     }
@@ -255,7 +293,7 @@ impl Planted {
 
 pub(crate) fn go_way(way: &Way) -> Ended<BranchSwitched> {
     match way.look() {
-        Ok(Ok(ways)) => go(&a_turn(), way, &ways),
+        Ok(Ok(ways)) => go(&a_turn(), way, &ways, &|_| true),
         Ok(Err(why)) => Became::Done(BranchSwitched::Refused { why }),
         Err(failure) => Became::NotDone(failure),
     }
@@ -271,7 +309,7 @@ fn halted_as<Did>(halted: Halted, refused: impl FnOnce(BranchRefusal) -> Did) ->
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Everything {
     pub(crate) files: BTreeMap<PathBuf, Vec<u8>>,
-    git: Vec<String>,
+    pub(crate) git: Vec<String>,
 }
 
 fn read_below(top: &Path, folder: &Path, files: &mut BTreeMap<PathBuf, Vec<u8>>) {
@@ -298,7 +336,8 @@ pub(crate) fn switched(branch: &str) -> Ended<BranchSwitched> {
         branch: branch.into(),
         stash: None,
         is_hook_left_out: false,
-        not_written: Vec::new(),
+        left_commit: None,
+        not_written: Some(Vec::new()),
     })
 }
 

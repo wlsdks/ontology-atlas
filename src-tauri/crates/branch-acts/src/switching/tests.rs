@@ -10,7 +10,9 @@ use crate::test_repository::{
     Ended, Planted, git_in, go_way, names, run_in, stashed_on_the_way, switched, write_in,
 };
 
+mod left_behind;
 mod names_of_others;
+mod no_room;
 #[cfg(unix)]
 mod stopped;
 
@@ -367,7 +369,8 @@ fn a_hook_and_the_other_settings_of_a_repository_start_nothing() {
             branch: FEATURE.into(),
             stash: None,
             is_hook_left_out: true,
-            not_written: Vec::new(),
+            left_commit: None,
+            not_written: Some(Vec::new()),
         })
     );
     assert!(!ran.exists());

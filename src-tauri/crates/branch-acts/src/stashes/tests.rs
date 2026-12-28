@@ -17,7 +17,13 @@ use crate::refusal::NotStashable;
 use crate::test_repository::{Planted, names, returned, run_in, write_in};
 
 #[cfg(unix)]
+mod at_random;
+mod converted;
+mod left_aside;
+#[cfg(unix)]
 mod others_meanwhile;
+#[cfg(unix)]
+mod putting_aside;
 
 const NOTE: &str = "문서/새 노트.md";
 

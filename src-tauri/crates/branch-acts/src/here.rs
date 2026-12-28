@@ -1,18 +1,20 @@
 //! What is checked out, and what of it is in no commit.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use atlas_contract::{Text, wire};
 use git_calls::repo::{checked_out_ref, find_repo_root_or_refusal, read_head, unfinished};
 use git_calls::runner::{file_names, filtered_files, replaces_a_filter};
-use git_review::arriving::{Arriving, changed_on_disk, in_place_of_committed, staged};
+use git_review::arriving::{Arriving, changed_on_disk, in_place_of_committed, passed_over, staged};
 use granted_vault::AskedVault;
 use hardened_git::Filtered;
-use shown_changes::held_files::readable;
+use shown_changes::held_files::{alike, readable};
 use shown_changes::unseen_edits::unseen_edits;
 
 use crate::act_failure::BranchActFailure;
 use crate::refusal::{BranchRefusal, Halted, NotStashable, unless_empty};
+use crate::stashes::set_aside::recover;
 
 /// The letters of a commit's name, where Git names by SHA-256.
 pub(crate) const LONGEST_HASH: usize = 64;
@@ -68,12 +70,18 @@ impl Here {
     }
 }
 
-/// The top of the repository around the folder a page named, under its grant as it is now.
-pub(crate) fn top_of(vault: &AskedVault) -> Result<PathBuf, BranchActFailure> {
+/// The top of the repository around the folder a page named, under its grant as it is now. What a press
+/// that was cut off had set aside is back in the folder then: nothing here may be told of it before.
+pub(crate) fn top_of(vault: &AskedVault) -> Result<PathBuf, Halted> {
     let vault = vault.granted().map_err(BranchActFailure::Vault)?;
-    find_repo_root_or_refusal(&vault)
-        .map_err(|error| BranchActFailure::of(&error))?
-        .ok_or(BranchActFailure::NoRepository)
+    let top = find_repo_root_or_refusal(&vault)?.ok_or(BranchActFailure::NoRepository)?;
+    let beside = recover(&top).map_err(|error| {
+        log::warn!("set-aside files were not put back: {}", error.kind());
+        BranchActFailure::GitStopped
+    })?;
+    let files = beside.iter().map(|name| readable(name)).collect();
+    unless_empty(files, |files| BranchRefusal::LeftBeside { files })?;
+    Ok(top)
 }
 
 /// Refuses in the middle of a merge or another act, and beside files left in conflict.
@@ -134,19 +142,31 @@ impl Uncommitted {
         })
     }
 
+    /// Each file once.
+    pub(crate) fn into_names(self) -> Vec<String> {
+        let names = self.new.into_iter().chain(self.staged).chain(self.changed);
+        names.collect::<BTreeSet<_>>().into_iter().collect()
+    }
+
     pub(crate) fn is_any(&self) -> bool {
         !(self.new.is_empty() && self.staged.is_empty() && self.changed.is_empty())
     }
 }
 
-/// Refuses for what `git stash` would lose or could never return.
+/// Refuses for what a stash would lose or could never return.
 pub(crate) fn require_stashable(top: &Path) -> Result<(), Halted> {
+    // The index gets new entries of what a stash takes, and those have no mark.
+    let passed_over = passed_over(top)?;
+    let mut marked = Vec::new();
+    if !passed_over.is_empty() {
+        marked = Uncommitted::read(top)?.into_names();
+        marked.retain(|name| passed_over.contains(name));
+    }
     let hidden = unseen_edits(top, ".")?;
     let hidden = hidden.iter().map(|name| readable(name)).collect();
-    let announced = ["diff", "--name-only", "-z", "--diff-filter=A", "--"];
     for (because, files) in [
         (NotStashable::HiddenEdit, hidden),
-        (NotStashable::OnlyAnnounced, names(top, &announced)?),
+        (NotStashable::OnlyAnnounced, announced(top)?),
         (
             NotStashable::InPlaceOfCommitted,
             in_place_of_committed(top)?,
@@ -157,7 +177,28 @@ pub(crate) fn require_stashable(top: &Path) -> Result<(), Halted> {
             because,
         })?;
     }
-    Ok(())
+    unless_empty(marked, |files| BranchRefusal::Marked { files })
+}
+
+/// The files of `git add -N`, on disk or not: what the index has only where Git is asked to count them.
+fn announced(top: &Path) -> Result<Vec<String>, String> {
+    let staged = |counted: &str| {
+        let ask = [
+            "diff",
+            "--cached",
+            "--raw",
+            "-z",
+            "--no-abbrev",
+            "--no-renames",
+        ];
+        let found = file_names(top, &[&ask[..], &[counted, "HEAD", "--"]].concat())?;
+        let (entries, _) = found.as_chunks::<2>();
+        Ok::<BTreeSet<_>, String>(entries.iter().cloned().collect())
+    };
+    let without = staged("--ita-invisible-in-index")?;
+    let with = staged("--ita-visible-in-index")?;
+    let only = with.difference(&without);
+    Ok(only.map(|[_, name]| readable(name)).collect())
 }
 
 /// How many names one command line takes.
@@ -185,10 +226,16 @@ pub(crate) fn taken_by_a_stash(
         left.extend(own);
         taken.extend(new);
     }
-    let is_below = |name: &String, place: &String| {
-        name == place || (place.ends_with('/') && name.starts_with(place.as_str()))
+    // A Mac's Git lists a syllable composed that the disk may hold apart.
+    let form = |names: &[String]| -> Vec<Vec<u8>> {
+        names.iter().map(|name| alike(name.as_bytes())).collect()
     };
-    let is_at = |found: &[String], place: &String| found.iter().any(|name| is_below(name, place));
+    let (taken, left) = (form(&taken), form(&left));
+    let is_at = |found: &[Vec<u8>], place: &String| {
+        let place = alike(place.as_bytes());
+        let is_below = |name: &Vec<u8>| place.ends_with(b"/") && name.starts_with(&place);
+        found.iter().any(|name| *name == place || is_below(name))
+    };
     // One Git lists nowhere is not known to be held by any stash.
     let (new, ignored) = standing
         .into_iter()

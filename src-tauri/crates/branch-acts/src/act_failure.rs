@@ -18,6 +18,8 @@ pub(crate) enum BranchActFailure {
     GitStopped,
     /// What it rests on changed since the look.
     Changed,
+    /// The act log could not say which stash holds the changes, so none was put aside.
+    NotRecorded,
 }
 
 impl BranchActFailure {
@@ -48,6 +50,7 @@ impl FailureCode for BranchActFailure {
             Self::NoGit => "git-not-runnable",
             Self::GitStopped => "git-command-failed",
             Self::Changed => "target-changed",
+            Self::NotRecorded => "cannot-record",
         }
     }
 
@@ -60,7 +63,8 @@ impl FailureCode for BranchActFailure {
             | Self::RepositoryFilter
             | Self::Late
             | Self::NoGit
-            | Self::GitStopped => FailureClass::Outside,
+            | Self::GitStopped
+            | Self::NotRecorded => FailureClass::Outside,
             Self::Changed => FailureClass::Superseded,
         }
     }

@@ -71,6 +71,36 @@ fn a_change_with_its_ending_is_named_no_more() {
 }
 
 #[test]
+fn what_an_act_found_out_on_the_way_is_told_with_its_line_and_outlives_a_cut() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut log = ActLog::take(folder.path()).unwrap();
+    let change = Change {
+        offer: OfferId::new(),
+        n: 0,
+        of: 1,
+        by: BegunBy::Person,
+    };
+    let will = Record::default().name("branch", "기능/결제");
+    log.will(change, "probe", &will).unwrap();
+    let found = Record::default().name("stash", "abc");
+    log.also(change, &found).unwrap();
+    drop(log);
+
+    let path = folder.path().join("acts.log");
+    let held = fs::read_to_string(&path).unwrap();
+    log_holding(&folder, &(held + &ended_changes()));
+    // The first start cuts the log, and the second reads what is left.
+    for _ in 0..2 {
+        let log = ActLog::take(folder.path()).unwrap();
+        let [one] = log.unended() else {
+            panic!("{:?}", log.unended());
+        };
+        assert_eq!(one.will, json!({ "branch": "기능/결제", "stash": "abc" }));
+    }
+    assert!(fs::metadata(&path).unwrap().len() <= CUT_PAST_BYTES as u64);
+}
+
+#[test]
 fn a_line_a_person_has_seen_is_named_no_more_and_takes_no_other_with_it() {
     let folder = tempfile::tempdir().unwrap();
     let line = |id: &str, n: u64| {

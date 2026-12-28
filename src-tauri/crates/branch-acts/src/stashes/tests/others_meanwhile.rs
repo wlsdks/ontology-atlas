@@ -38,7 +38,7 @@ fn a_stash_pushed_by_another_worktree_between_the_look_and_the_drop_is_kept() {
 fn a_stash_pushed_by_another_while_this_one_is_made_is_not_taken_for_it() {
     let repo = with_changes("meanwhile-push");
     let push = agents_folder(&repo);
-    let stash = repo.beside("push", &push, || repo.stash());
+    let stash = repo.beside("store", &push, || repo.stash());
     assert_eq!(repo.stashes().len(), 2);
     assert_eq!(repo.git(&["show", &format!("{stash}:b.md")]), "edited");
 }

@@ -16,7 +16,7 @@ const seen = { branch: "main", head: "a".repeat(40) };
 const stash = "b".repeat(40);
 const READY: BranchActOffer = { kind: "ready" };
 const MOVED: BranchActOffer = { kind: "refused", why: { kind: "moved", now: { branch: "기능/결제", head: null } } };
-const WENT: BranchSwitched = { kind: "switched", branch: "기능/결제", stash: null, isHookLeftOut: false, notWritten: [] };
+const WENT: BranchSwitched = { kind: "switched", branch: "기능/결제", stash: null, isHookLeftOut: false, leftCommit: null, notWritten: [] };
 const refusedWith = <Code extends string>(code: Code) => ({ code, class: "changed", retry: { kind: "never" } }) as const;
 
 /** Rust offers each of `shown` in turn, the last one again and again. */
