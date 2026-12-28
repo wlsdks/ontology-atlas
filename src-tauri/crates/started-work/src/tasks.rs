@@ -1106,7 +1106,7 @@ impl Held {
     ) -> Result<Destination, Refusal> {
         let Destination { branch, folder, .. } = &destination;
         let mut occupied = self.occupied().into_iter();
-        if let Some(taken) = occupied.find(|one| one.branch == *branch && one.folder == *folder) {
+        if let Some(taken) = occupied.find(|one| one.folder == *folder) {
             return Err(Refusal::BranchHasTask { task: taken.task });
         }
         if reserved.branches.contains(branch) || reserved.folders.contains(folder) {

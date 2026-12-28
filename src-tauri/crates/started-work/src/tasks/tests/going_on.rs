@@ -156,6 +156,41 @@ fn a_free_worktree_is_gone_on_in_with_what_is_uncommitted_there() {
         desk.refused(on("refs/heads/login")),
         Refusal::BranchHasTask { task: task.id }
     );
+
+    // An agent may change the branch in its folder.
+    git(&trees, &["switch", "-q", "-c", "other"]);
+    let StartAnswer::Refused { why } = desk.start_so("go on", on("refs/heads/other")) else {
+        panic!("a second task started in the worktree")
+    };
+    assert_eq!(why, Refusal::BranchHasTask { task: task.id });
+}
+
+#[test]
+fn a_branch_that_git_would_read_as_an_option_is_refused_and_changes_nothing() {
+    let desk = Desk::new();
+    let shop = desk.at("shop");
+    let main = git(&shop, &["rev-parse", "main"]);
+    for name in ["-M", "-Bfeature"] {
+        for reference in ["refs/heads/", "refs/remotes/origin/"].map(|of| format!("{of}{name}")) {
+            git(&shop, &["update-ref", &reference, &main]);
+            let before = desk.all_there_is();
+            assert_eq!(desk.refused(on(&reference)), Refusal::BranchGone);
+            assert_eq!(desk.all_there_is(), before, "{reference}");
+            git(&shop, &["update-ref", "-d", &reference]);
+        }
+    }
+}
+
+#[test]
+fn a_branch_that_cannot_follow_its_remote_is_taken_back() {
+    let desk = Desk::new();
+    desk.branch_on_origin("search");
+    fs::write(desk.at("shop/.git/config.lock"), "").unwrap();
+    let before = desk.all_there_is();
+    let (_, _, said, left) = failed(desk.start_so("go on", on("refs/remotes/origin/search")));
+    assert!(!said.is_empty());
+    assert!(left.is_nothing(), "{left:?}");
+    assert_eq!(desk.all_there_is(), before);
 }
 
 #[test]
@@ -185,6 +220,8 @@ fn a_start_that_fails_leaves_a_branch_that_was_there_and_takes_back_its_own() {
     desk.branch_on_origin("search");
     // Git cannot write below a file.
     fs::write(desk.at("shop-worktrees"), "in the way").unwrap();
+    let described = ["config", "branch.search.description", "kept by the person"];
+    git(&desk.at("shop"), &described);
     let before = desk.all_there_is();
     let config = git(&desk.at("shop"), &["config", "--local", "--list"]);
     for reference in ["refs/heads/login", "refs/remotes/origin/search"] {

@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use confined_files::{
-    EntryKind, ProbeFolder, composed_name, folded_name, has_no_git_entry, is_repository_top_of,
-    is_same_folder,
+    ProbeFolder, composed_name, folded_name, has_no_git_entry, is_checkout_of,
+    is_repository_top_of, is_same_folder,
 };
 
 use crate::answers::{BaseGone, LeftOut, Refusal, StartingPoint};
@@ -85,12 +85,8 @@ impl Checkout {
         let shared = absolute(&git, "--git-common-dir").ok_or(Refusal::NoRepository)?;
         let folders = listed_folders(&git).ok_or(Refusal::NoRepository)?;
         let is_linked = own != shared;
-        let is_known = if is_linked {
-            folders.iter().any(|one| is_same_folder(&one.path, &top))
-        } else {
-            holds_its_repository(&top) || is_submodule(&git, &top, &shared)
-        };
-        if !is_known || !keeps_its_own_names(&shared) {
+        let named = git.line(&["config", "--get", "core.worktree"]);
+        if !is_checkout_of(&top, &own, &shared, named.as_deref()) {
             return Err(Refusal::NotItsCheckout);
         }
         Ok(Self {
@@ -110,26 +106,6 @@ pub(crate) fn absolute(git: &Git, what: &str) -> Option<PathBuf> {
 
 pub(crate) fn top_of(git: &Git) -> Option<PathBuf> {
     absolute(git, "--show-toplevel")
-}
-
-/// The repository is a folder in the checkout itself, and no link to another one's.
-fn holds_its_repository(top: &Path) -> bool {
-    let kind = ProbeFolder::open(top).and_then(|top| top.facts(".git"));
-    matches!(kind, Ok(Some(facts)) if facts.kind == EntryKind::Directory)
-}
-
-/// Where these are links, a new branch is written into the repository they lead to.
-fn keeps_its_own_names(shared: &Path) -> bool {
-    ["objects", "refs"].iter().all(|part| {
-        let kind = ProbeFolder::open(shared).and_then(|shared| shared.facts(part));
-        matches!(kind, Ok(Some(facts)) if facts.kind == EntryKind::Directory)
-    })
-}
-
-/// A submodule's repository lies in the outer one and names its checkout from there.
-fn is_submodule(git: &Git, top: &Path, shared: &Path) -> bool {
-    git.line(&["config", "--get", "core.worktree"])
-        .is_some_and(|checkout| is_same_folder(&shared.join(checkout), top))
 }
 
 impl Project {
@@ -388,14 +364,16 @@ fn names(git: &Git) -> Option<Names> {
 /// Whether `name` is the full name of a branch, here or of a remote. The `HEAD` of a remote is only
 /// another name of one.
 pub(crate) fn is_branch_reference(name: &str) -> bool {
+    // Git takes a branch that begins with a dash for an option, and makes none by such a name.
+    let is_a_name = |name: &str| !name.is_empty() && !name.starts_with('-');
     let is_clean = !name.chars().any(|one| one.is_control() || one == ' ');
     let of_a_remote = |name: &str| {
         let branch = name.split_once('/').map(|(_, branch)| branch);
-        branch.is_some_and(|branch| !branch.is_empty() && branch != "HEAD")
+        branch.is_some_and(|branch| is_a_name(branch) && branch != "HEAD")
     };
     let here = name.strip_prefix(LOCAL_BRANCHES);
     let there = name.strip_prefix(REMOTE_BRANCHES);
-    is_clean && (here.is_some_and(|name| !name.is_empty()) || there.is_some_and(of_a_remote))
+    is_clean && (here.is_some_and(is_a_name) || there.is_some_and(of_a_remote))
 }
 
 /// A branch as a person reads it: `develop`, `origin/develop`.

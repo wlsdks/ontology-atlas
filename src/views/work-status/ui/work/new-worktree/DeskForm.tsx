@@ -36,6 +36,8 @@ export function DeskForm({ task, repository, projects, unusable, waiting, onChoo
   const form = useWorktreeForm({ boxKey, task: failed, repository: failed?.repository ?? repository, projects: failed ? null : projects, unusable: failed ? undefined : unusable, waiting, making: making?.box, uncommittedOf, desk: workDesk, state });
   const start = useStartWorktree(onTask);
   const isStanding = useRef(false);
+  // Over another screen nobody has asked for the tasks yet, and one of them may work on the branch that is chosen.
+  useEffect(() => void workDesk.refresh(), []);
   useEffect(() => {
     isStanding.current = true;
     return () => void (isStanding.current = false);

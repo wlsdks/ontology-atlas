@@ -626,3 +626,27 @@ fn a_connected_code_folder_receives_from_origin_and_no_other_folder_does() {
     assert_eq!(fetched(), Ok(true));
     assert_ne!(scratch.git(&["rev-parse", "origin/main"]), before);
 }
+
+#[test]
+fn a_code_folder_receives_nothing_for_a_repository_that_is_not_its_own() {
+    let scratch = Scratch::new("fetch-of-another");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    let before = scratch.git(&["rev-parse", "origin/main"]);
+    let (inside, names_it) = (
+        scratch.work.join("inside"),
+        scratch.work.with_file_name("names-it"),
+    );
+    std::fs::create_dir_all(&inside).unwrap();
+    std::fs::create_dir_all(&names_it).unwrap();
+    let line = format!("gitdir: {}\n", scratch.work.join(".git").display());
+    std::fs::write(names_it.join(".git"), line).unwrap();
+    let _scope = granted_vault::EnforcedScope::granting(&[]);
+    for folder in [inside, names_it] {
+        granted_vault::grant_source_root(&folder);
+        let fetched = fetch_code_folder(&Turns::of_the_app(), &folder.to_string_lossy());
+        assert_eq!(fetched, Ok(false), "{}", folder.display());
+    }
+    assert_eq!(scratch.git(&["rev-parse", "origin/main"]), before);
+}

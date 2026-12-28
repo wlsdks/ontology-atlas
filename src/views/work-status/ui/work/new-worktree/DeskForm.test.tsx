@@ -286,3 +286,20 @@ it('makes nothing before a project is chosen', async () => {
   fireEvent.click(button());
   await waitFor(() => expect(requestOf()).toMatchObject({ repositoryPath: '/dev/blog' }));
 });
+
+it('makes nothing on a branch that is gone, and takes the one here for its namesake on origin', async () => {
+  workDesk.editBox(NEW_TASK, { goesOnWith: 'refs/heads/deleted' });
+  await draw();
+  await waitFor(() => expect(workDesk.read().boxes[NEW_TASK]!.goesOnWith).toBeNull());
+  expect(screen.getByRole('radio', { name: words.newBranch })).toBeChecked();
+  cleanup();
+  workDesk.editBox(NEW_TASK, { goesOnWith: 'refs/remotes/origin/feat/list' });
+  await draw();
+  await waitFor(() => expect(workDesk.read().boxes[NEW_TASK]!.goesOnWith).toBe('refs/heads/feat/list'));
+});
+
+it('asks for the tasks as it opens, so a worktree taken since is not offered as free', async () => {
+  link.tasks = [startedTask];
+  await draw();
+  await waitFor(() => expect(workDesk.read().tasks).toEqual([startedTask]));
+});

@@ -95,6 +95,12 @@ export function useWorktreeForm({ boxKey, task, repository, projects, unusable, 
   const chosen = goesOnWith === null ? null : find(goesOnWith);
 
   const isMaking = making !== null || box.isStarting;
+  // A branch chosen before may be gone by now, or be here as well since: a start would go on with what no tile shows.
+  const isGone = goesOnWith !== null && branches.choices !== null && chosen === null && !isMaking;
+  const namesake = isGone ? find(goesOnWith.replace(/^refs\/remotes\/[^/]+\//, 'refs/heads/')) : null;
+  useEffect(() => {
+    if (isGone) desk.editBox(boxKey, { goesOnWith: namesake?.reference ?? null, preview: null });
+  }, [isGone, namesake?.reference, desk, boxKey]);
   const asksReport = reportPreference.use();
   // Settings opens over this form: what is kept there changes what a start makes of the same words.
   const keptForIt = useToldChoices(readable);
@@ -134,7 +140,7 @@ export function useWorktreeForm({ boxKey, task, repository, projects, unusable, 
     hasNoCommit: refusal?.is === 'noCommit',
     unusable: cannot,
     press,
-    canPress: cannot === undefined && place !== null && (leadsThere || (standing === null && !isCounting && chosen?.stand.is !== 'missing')),
+    canPress: cannot === undefined && place !== null && (leadsThere || (standing === null && !isCounting && !isGone && chosen?.stand.is !== 'missing')),
     edit: (patch) => desk.editBox(boxKey, { ...patch, refusal: null }),
     chooseProject: (path) => {
       setLastChosen(null);

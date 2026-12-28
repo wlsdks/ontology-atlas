@@ -6,7 +6,7 @@ use granted_vault::GrantedSource;
 
 use super::repository_refs::{RepositoryRefs, RepositoryRefsRead};
 use crate::reads::Reads;
-use crate::repository_refs::repository_refs;
+use crate::repository_refs::refs_of_code;
 
 /// A path is no longer on any system Atlas runs on.
 const LONGEST_PATH: usize = 4096;
@@ -42,7 +42,7 @@ impl Fetches<CodeFolderRefs> for Reads {
         budget: &Budget,
     ) -> Result<RepositoryRefsRead, Halt<Infallible>> {
         let folder = GrantedSource::named(input.repository_path.as_str()).map_err(|_| ());
-        let read = folder.and_then(|folder| repository_refs(&folder, budget).map_err(|_| ()));
+        let read = folder.and_then(|folder| refs_of_code(&folder, budget).map_err(|_| ()));
         budget.left()?;
         Ok(read.into())
     }

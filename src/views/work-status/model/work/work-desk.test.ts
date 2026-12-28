@@ -333,6 +333,20 @@ describe('starting from the box', () => {
     expect(vi.mocked(link.start).mock.calls.map(([id, { message }]) => [id, message])).toEqual([['box-1', 'fix login'], ['box-1', 'fix login']]);
   });
 
+  it('asks for the same branch and a terminal alone again after a failed start', async () => {
+    const { desk, link, listed } = deskOver([], { start: vi.fn(async () => ({ is: 'failed', task: { ...failedTask, unsent: null } }) as const) });
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'look', goesOnWith: 'refs/heads/login', opensTerminalOnly: true });
+    listed.tasks = [failedTask];
+    await desk.startBox(NEW_TASK, '/code/shop');
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ text: '', goesOnWith: null, opensTerminalOnly: false });
+    await desk.startBox('box-1', '/code/shop');
+    const [first, again] = vi.mocked(link.start).mock.calls;
+    expect(again).toEqual(first);
+    await desk.takeOff('box-1');
+    expect(desk.read().boxes['box-1']).toBeUndefined();
+  });
+
   it('moves no view when the person went to another task before the start answered', async () => {
     const { desk, link, listed } = deskOver([startedTask]);
     await desk.refresh();

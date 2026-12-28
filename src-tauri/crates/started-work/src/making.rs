@@ -166,37 +166,43 @@ pub(crate) fn make(
 fn make_branch(turn: &Turn, git: &Git, destination: &Destination) -> Result<(), Made> {
     const MUST_NOT_EXIST: &str = "";
     let Destination { branch, from, .. } = destination;
-    let made = if destination.makes == Makes::FollowingBranchAndWorktree {
-        let followed = format!("refs/remotes/{}", from.name);
-        git.change(turn, &["branch", "--quiet", "--track", branch, &followed])
-    } else {
-        let reason = format!("{CREATED}{}", from.name);
-        let reference = format!("refs/heads/{branch}");
-        git.change(
-            turn,
-            &[
-                "update-ref",
-                "-m",
-                &reason,
-                &reference,
-                &from.commit,
-                MUST_NOT_EXIST,
-            ],
-        )
-    };
-    if made.as_ref().is_some_and(GitOutput::success) {
-        return Ok(());
-    }
+    let reason = format!("{CREATED}{}", from.name);
+    let reference = format!("refs/heads/{branch}");
+    let made = git.change(
+        turn,
+        &[
+            "update-ref",
+            "-m",
+            &reason,
+            &reference,
+            &from.commit,
+            MUST_NOT_EXIST,
+        ],
+    );
+    let is_made = made.as_ref().is_some_and(GitOutput::success);
     // Without an answer the branch may be there, and may be this start's.
     let is_unsure = made.is_none() && has_branch(git, branch);
+    let (failed, left) = if !is_made {
+        (made, is_unsure.then(|| branch.clone()))
+    } else if destination.makes == Makes::FollowingBranchAndWorktree {
+        let follows = format!("--set-upstream-to=refs/remotes/{}", from.name);
+        let followed = git.change(turn, &["branch", "--quiet", &follows, "--", branch]);
+        if followed.as_ref().is_some_and(GitOutput::success) {
+            return Ok(());
+        }
+        take_back(turn, git, destination);
+        (followed, left_branch(git, destination))
+    } else {
+        return Ok(());
+    };
     let mut said = LastLines::default();
-    said.hear(&made.map_or_else(Vec::new, |made| made.stderr));
+    said.hear(&failed.map_or_else(Vec::new, |failed| failed.stderr));
     Err(Made::NotMade {
         ended: SetUpEnd::Failed,
         said: said.lines(),
         left: Left {
             folder: None,
-            branch: is_unsure.then(|| branch.clone()),
+            branch: left,
         },
     })
 }
@@ -226,8 +232,11 @@ fn take_back(turn: &Turn, git: &Git, destination: &Destination) {
     if destination.makes == Makes::FollowingBranchAndWorktree
         && taken.is_some_and(|taken| taken.success())
     {
-        let follows = format!("branch.{branch}");
-        git.change(turn, &["config", "--local", "--remove-section", &follows]);
+        // The person may have kept other settings for a branch of this name.
+        for own in ["remote", "merge"] {
+            let setting = format!("branch.{branch}.{own}");
+            git.change(turn, &["config", "--local", "--unset-all", &setting]);
+        }
     }
 }
 

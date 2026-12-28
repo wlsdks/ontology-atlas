@@ -129,7 +129,8 @@ fn worktree_in_use(
     if project.is_own_checkout(&folder) {
         return Err(Refusal::BranchOpenHere { folder });
     }
-    let is_there = |one: &&Occupied| one.branch == branch && is_same_folder(&one.folder, &folder);
+    // An agent may have changed the branch in its folder since.
+    let is_there = |one: &&Occupied| is_same_folder(&one.folder, &folder);
     if let Some(taken) = occupied.iter().find(is_there) {
         return Err(Refusal::BranchHasTask { task: taken.task });
     }

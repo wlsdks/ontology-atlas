@@ -5,8 +5,8 @@ use serde::Serialize;
 
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{
-    divergence_counts, find_repo_root, get_current_branch, get_remote_url, get_upstream_ref,
-    read_head, require_repo_root, valid_hash,
+    divergence_counts, get_current_branch, get_remote_url, get_upstream_ref, read_head,
+    repository_of_code, require_repo_root, valid_hash,
 };
 use super::runner::{
     GitRun, refuse_named_program, replaces_a_filter, run_git, run_git_with_input, run_git_write,
@@ -338,7 +338,7 @@ pub async fn git_fetch_code_folder(repository_path: String) -> Result<bool, Stri
 
 fn fetch_code_folder(turns: &Turns, repository_path: &str) -> Result<bool, String> {
     let folder = GrantedSource::named(repository_path)?;
-    let repo_root = find_repo_root(&folder)?;
+    let repo_root = repository_of_code(&folder)?;
     Ok(repo_root.is_some_and(|root| fetch_prune_origin(turns, &root)))
 }
 

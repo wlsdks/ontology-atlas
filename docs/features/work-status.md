@@ -42,7 +42,7 @@ terminals on the right, under
   five seconds holds no start back.
 - **New branch, or one that is there.** A new branch gets a name from the sentence, which can be typed over, and
   leaves from the base branch or another one picked for this worktree alone. Or the person picks a branch of this
-  computer or of origin, with the subject and the time of its last commit beside it. Those with no worktree come first, then those whose
+  computer or of a remote, with the subject and the time of its last commit beside it. Those with no worktree come first, then those whose
   worktree is free, then those an agent works on; Fetch brings the list up to
   date on a press. A branch that has a task leads to that task. One whose worktree has none goes on in it, after a
   line that counts what is not committed there. A branch behind origin is not brought up to date, and the window

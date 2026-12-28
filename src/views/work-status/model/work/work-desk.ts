@@ -480,6 +480,8 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
         return refused;
       }
       show();
+      // What was chosen is asked for again with the next press, not only the sentence Rust kept.
+      if (answer.task.phase.is === 'failed') set({ boxes: { ...state.boxes, [box.id]: { ...box, preview: null, isStarting: false, refusal: null } } });
       if (answer.is === 'withoutAgent' && answer.why.is !== 'ended') set({ refusal: { task: answer.task.id, why: answer.why } });
       return answer.task.id;
     } catch (error) {
@@ -511,6 +513,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     },
     /** The row makes room for the way back; `forget` follows once that is gone. However Atlas ends before, the task is off the list. */
     async takeOff(id: string) {
+      if (state.boxes[id]) emptyBox(id);
       set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: now() }, ...(state.open === id ? { open: NEW_TASK } : null) });
       await move(id, link.setAside);
     },

@@ -490,20 +490,35 @@ fn a_connected_code_folder_tells_its_branches_and_is_no_opened_folder() {
     let planted = Planted::new("refs-of-code");
     commit(&planted, "first");
     planted.git(&["branch", "login"]);
+    // Git would read these as options, so no start takes them.
+    planted.git(&["update-ref", "refs/heads/-M", "HEAD"]);
+    planted.git(&["remote", "add", "origin", "nowhere"]);
+    planted.git(&["update-ref", "refs/remotes/origin/-M", "HEAD"]);
+    planted.git(&["update-ref", "refs/remotes/origin/search", "HEAD"]);
     let opened = planted.top.join("opened");
+    let names_it = planted.top.join("names-it");
     fs::create_dir_all(&opened).unwrap();
-    let of_code = || {
-        let input = serde_json::from_value(json!({ "repositoryPath": planted.work })).unwrap();
+    fs::create_dir_all(&names_it).unwrap();
+    let line = format!("gitdir: {}\n", planted.work.join(".git").display());
+    fs::write(names_it.join(".git"), line).unwrap();
+    let of = |folder: &Path| {
+        let input = serde_json::from_value(json!({ "repositoryPath": folder })).unwrap();
         let budget = Budget::of(CodeFolderRefs::DEADLINE);
         let answer = Fetches::<CodeFolderRefs>::fetch(&Reads, input, &budget);
         serde_json::to_value(answer.unwrap()).unwrap()
     };
+    let of_code = || of(&planted.work);
     let unread = json!({ "kind": "unread", "why": "unreadable" });
     let _scope = EnforcedScope::granting(std::slice::from_ref(&opened));
+    granted_vault::grant_source_root(&names_it);
+    let no_history = json!({ "kind": "unread", "why": "no-history" });
+    assert_eq!(of(&names_it), no_history);
     assert_eq!(of_code(), unread);
     granted_vault::grant_source_root(&planted.work);
     let names = each(&of_code()["refs"]["branches"], &["name"]);
     assert_eq!(names.len(), 2, "{names:?}");
+    let there = each(&of_code()["refs"]["remotes"][0]["branches"], &["name"]);
+    assert_eq!(there, [json!(["search"])]);
     assert_eq!(asked(&planted.work), unread);
 }
 
