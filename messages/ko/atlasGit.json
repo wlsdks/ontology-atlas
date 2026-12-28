@@ -733,7 +733,7 @@
     },
     "noteUnread": "전에 끊긴 작업의 기록을 읽지 못했어요",
     "keptNameless": "어느 파일이었는지는 이 파일을 열어야 알 수 있어요",
-    "leftByMergeBody": "중간에 끊긴 Merge가 남긴 파일이에요. 그 Merge가 쓴 내용 그대로이고 내가 고친 것은 없으니, 버린 뒤 다시 확인하세요."
+    "leftByMergeBody": "앞선 Merge가 쓴 파일이 남아 있어요. 그때 쓴 내용 그대로이고 내가 고친 것은 없으니, 버린 뒤 다시 확인하세요."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { 외 #개}}",
@@ -788,7 +788,7 @@
     "mergeNotFetched": "이 파일의 내용이 이 컴퓨터에 없어서 Merge를 시작하지 않았어요: {files}. Git이 내려받을 수 있게 터미널에서 Merge하세요.",
     "notTheLast": "이 Merge 뒤에 브랜치가 또 바뀌어서 여기서는 되돌릴 수 없어요.",
     "knownOnRemote": "이 Merge는 이미 리모트에 있어서 여기서는 되돌릴 수 없어요: {on}",
-    "leftByMerge": "중간에 끊긴 Merge가 남긴 파일이 있어요: {files}. 내 변경이 아니에요.",
+    "leftByMerge": "앞선 Merge가 쓴 파일이 남아 있어요: {files}. 내 변경이 아니에요.",
     "editsAside": "전에 끊긴 Pull이나 Merge 때의 변경이 아직 커밋에만 있어요. 먼저 Stashes에 넣은 뒤 Merge하세요."
   },
   "finder": {

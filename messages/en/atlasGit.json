@@ -733,7 +733,7 @@
     },
     "noteUnread": "The note of an earlier act that was cut off could not be read",
     "keptNameless": "Only this file tells which file it was",
-    "leftByMergeBody": "A merge that was cut off left {count, plural, one {this file, with exactly the text it wrote. Nothing in it is your work, so discard it} other {these files, with exactly the text it wrote. Nothing in them is your work, so discard them}} and check again."
+    "leftByMergeBody": "{count, plural, one {An earlier merge wrote this file, and it was left behind as that merge wrote it. Nothing in it is your work, so discard it} other {An earlier merge wrote these files, and they were left behind as that merge wrote them. Nothing in them is your work, so discard them}} and check again."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { and # more}}",
@@ -788,7 +788,7 @@
     "mergeNotFetched": "The contents of these files are not on this computer, so the merge was not started: {files}. Merge in a terminal, where Git can download them.",
     "notTheLast": "This merge is no longer the last thing that happened to this branch, so it can't be undone here.",
     "knownOnRemote": "This merge is on the remote already ({on}), so it can't be undone here.",
-    "leftByMerge": "A merge that was cut off left these files: {files}. They are not your work.",
+    "leftByMerge": "An earlier merge wrote these files, and they were left behind: {files}. They are not your work.",
     "editsAside": "Edits from a Pull or merge that was cut off are still only in a commit. Put them in Stashes first, then merge."
   },
   "finder": {

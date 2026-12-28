@@ -9,6 +9,7 @@ import en from "../../../../../../messages/en.json";
 import { placeId, type GitPlace } from "../../../lib/git-place";
 import { branchActs } from "../../../model/branch-acts";
 import { useBranchActs } from "../../../model/use-branch-acts";
+import { useKnownChangedFileCount } from "../../../model/use-changed-file-count";
 import { useMerge } from "../../../model/use-merge";
 import { useFoundAside } from "../../../model/found-aside";
 import { FoundAsideNotice } from "../FoundAsideNotice";
@@ -18,6 +19,8 @@ import { MergeQuestion } from "./MergeQuestion";
 import { useMergeSaid } from "./use-merge-said";
 
 const rust = vi.hoisted(() => ({ countForMerge: vi.fn(), lookAtMerge: vi.fn(), mergeBranch: vi.fn(), lastMerge: vi.fn(), undoMerge: vi.fn(), stop: vi.fn(async () => true) }));
+const git = vi.hoisted(() => ({ gitChangedFileCount: vi.fn(async (): Promise<number | null> => null) }));
+vi.mock("@/shared/lib/git/tauri-git", async (importOriginal) => ({ ...(await importOriginal<object>()), ...git }));
 vi.mock("@/shared/lib/git/repository/branch-acts", async (importOriginal) => ({ ...(await importOriginal<object>()), ...rust }));
 vi.mock("@/shared/lib/git/repository/commit", async (importOriginal) => ({ ...(await importOriginal<object>()), gitCommitStop: rust.stop }));
 
@@ -43,7 +46,7 @@ let on = "main";
 function Page() {
   const status = { initialized: true, repoRoot: folder, branch: on, detached: false, headHash: head, operation: null } as unknown as GitStatusResult;
   const acts = useBranchActs({ vaultPath: folder, status, here: [], isBusy: false, refresh: async () => undefined, isOnScreen: () => true, onOpen: opened, onRefused: refused, onBegin: () => {}, failureLookup: () => undefined });
-  const merge = useMerge({ vaultPath: folder, mine: "main", uncommitted: 3, acts, failureLookup: () => undefined });
+  const merge = useMerge({ vaultPath: folder, mine: "main", uncommitted: useKnownChangedFileCount(folder) ?? 3, acts, failureLookup: () => undefined });
   const said = useMergeSaid(folder, acts, { ...status, headHash: acts.said?.kind === "merged" ? acts.said.commit : head });
   const found = useFoundAside({ vaultPath: null, top: folder, readAgain: async () => undefined });
   return (
@@ -285,13 +288,17 @@ describe("before the press", () => {
     expect(screen.getAllByRole("button").map((each) => each.textContent)).toEqual(expect.not.arrayContaining(["Merge", "Check again"]));
   });
 
-  it("tells a leftover of a merge that was cut off from work to commit, by its files", async () => {
+  it("tells what an earlier merge left from work to commit, by its files, and counts again once they are gone", async () => {
     const dialog = await ask({ ...clean, against: { kind: "left-by-merge", files: ["new.ts"] } });
-    await waitFor(() => expect(dialog).toHaveTextContent("A merge that was cut off left this file, with exactly the text it wrote. Nothing in it is your work"));
+    await waitFor(() => expect(dialog).toHaveTextContent("An earlier merge wrote this file, and it was left behind as that merge wrote it. Nothing in it is your work"));
     expect(screen.getByTestId("git-question-files")).toHaveTextContent("new.ts");
     expect(dialog).not.toHaveTextContent(/commit it|commit them/i);
-    expect(button("Check again")).toBeInTheDocument();
     expect(button("Merge")).toBeNull();
+    await waitFor(() => expect(dialog).toHaveTextContent("3 uncommitted files"));
+    git.gitChangedFileCount.mockResolvedValue(1);
+    rust.lookAtMerge.mockResolvedValue({ kind: "ok", value: clean });
+    await act(async () => fireEvent.click(button("Check again")!));
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("Your 1 uncommitted file stays as it is."));
   });
 
   it("puts edits of an earlier act in Stashes under a press that does not say Merge", async () => {

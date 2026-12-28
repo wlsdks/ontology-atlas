@@ -9,6 +9,7 @@ import type { MergeAnswer, MergeAsked } from "../ui/acts/merge/merge-asked";
 import { stopCommit } from "./commit-press";
 import type { BranchActs, MergeRefused } from "./use-branch-acts";
 import { folderMemory } from "./folder-memory";
+import { refreshChangedFileCount } from "./use-changed-file-count";
 import { useFailureWords, useRefusalWords, type SaidRefusal } from "./use-refusal-words";
 
 /** The branch a person wants merged, as a row names it. */
@@ -69,6 +70,8 @@ export function useMerge({ vaultPath, mine, uncommitted, acts, failureLookup }: 
     if (now?.id === id) change({ asked: { ...now, ...part } });
   };
   const lookFor = async (id: number, source: MergeSource) => {
+    // Another look is asked for after files were seen to, and the window counts them.
+    void refreshChangedFileCount(folder);
     const looked = await lookAtMerge(folder, source.from);
     if (looked.kind === "ok") standAs(id, { looked: looked.value, answer: answerOf(looked.value), isMerging: false });
     else standAs(id, { answer: { kind: "unknown", says: failureWords(looked.failure.code), canLookAgain: true }, isMerging: false });
@@ -96,7 +99,7 @@ export function useMerge({ vaultPath, mine, uncommitted, acts, failureLookup }: 
   const go = async () => {
     if (asked === null || asked.looked === null || asked.isMerging) return;
     const { id, source, looked, answer } = asked;
-    standAs(id, { isMerging: true });
+    standAs(id, { isMerging: true, uncommitted });
     const refused = await acts.merge({ source, looked, atConflict: answer.kind === "clash" || answer.kind === "undecided" ? "stop-there" : "refuse" });
     // The edits are in Stashes now, so the window goes on to the merge it was opened for.
     if (refused?.kind === "found-aside" && answer.kind === "blocked" && answer.putsAside) return lookFor(id, source);
@@ -114,7 +117,8 @@ export function useMerge({ vaultPath, mine, uncommitted, acts, failureLookup }: 
       mine: asked.mine,
       isTheirsFromMine: leftFrom === "here" ? true : leftFrom === "elsewhere" ? false : null,
       brings: commits === null || commits === 0 ? null : { commits, files: looked !== null && "files" in looked.brings ? looked.brings.files : null },
-      uncommitted: asked.uncommitted,
+      // A merge under way writes files of its own.
+      uncommitted: asked.isMerging ? asked.uncommitted : uncommitted,
       answer,
       isMerging: asked.isMerging,
     };

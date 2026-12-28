@@ -223,9 +223,10 @@ to stand in the row.
     somebody's work. *Nothing changed* is said only where a comparison showed it. After an
     undoing, the notice names each file that did not go back, or says that nobody could
     look. A merge that landed on another branch, as another program had switched, names it.
-  - What an earlier merge that was cut off left in the way is named as its leftover, not as
-    a file to commit. Edits that only a commit holds are first put in Stashes, by a press
-    that says so and merges nothing; the window then looks again and offers the merge.
+  - What an earlier merge wrote, and a cut-off or an undoing left in the way, is named as
+    its leftover, not as a file to commit. *Check again* also counts the uncommitted files
+    anew. Edits that only a commit holds are first put in Stashes, by a press that says so
+    and merges nothing; the window then looks again and offers the merge.
 - **New branch** starts from the checked-out commit and takes the uncommitted files
   along; over a tag it starts from the tag's commit. Why a name cannot be had stands
   beside the field.
