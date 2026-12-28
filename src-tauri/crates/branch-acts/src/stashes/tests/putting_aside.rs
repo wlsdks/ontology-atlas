@@ -87,6 +87,40 @@ fn plain_git_reads_shows_and_pops_it() {
     assert_eq!(trees("stash@{0}"), ours);
 }
 
+/// Whatever is dropped, each text is in its place or in a stash of the list that the answer names.
+#[test]
+fn a_program_that_drops_the_stash_meanwhile_costs_no_text() {
+    let drops: [&[&str]; 2] = [&["stash", "drop", "-q"], &["stash", "clear"]];
+    thread::scope(|scope| {
+        for drops in drops {
+            scope.spawn(move || {
+                for at in 0.. {
+                    let repo = with_changes("aside-dropped");
+                    let (before, work) = (repo.texts(), repo.work.clone());
+                    let other = Fault::Meanwhile(Box::new(move || {
+                        // There may be none yet.
+                        run_in(&work, drops);
+                    }));
+                    let run = FaultRun::under(&repo.work, at, other);
+                    let went = repo.stash_as(None);
+                    let reached = run.reached();
+                    drop(run);
+                    if reached.is_none() {
+                        assert!(at > 20, "{at}");
+                        break;
+                    }
+                    let say = format!("{drops:?} at {at} {reached:?}: {went:?}");
+                    assert_eq!(lost(&before, &repo), Vec::<String>::new(), "{say}");
+                    let Became::Done(StashMade::Made { stash, left }) = went else {
+                        panic!("{say}");
+                    };
+                    assert_eq!((repo.stashes(), left), (vec![stash], Vec::new()), "{say}");
+                }
+            });
+        }
+    });
+}
+
 /// The stash is the only place of a text then, wherever the press was.
 #[test]
 fn a_program_that_clears_the_folder_meanwhile_costs_no_text() {
