@@ -407,12 +407,13 @@ impl Writer<'_> {
             (Judged::SlightlyHigh, _) => OfMac::SlightlyHigh,
             (Judged::Normal, _) => OfMac::Normal,
         });
+        spoken.insert(0, said.clone());
         let hottest = self.tells(OfMac::HottestSensor);
         let mut help = self.say(Said::OpensResources);
         if let Some(degrees) = degrees {
             let degrees = self.written(&degrees, (left, top), style, ink);
             left = right_of(&degrees) + BESIDE_FIGURE;
-            spoken.splice(0..0, [degrees.words.clone(), hottest.clone(), said.clone()]);
+            spoken.splice(0..0, [degrees.words.clone(), hottest.clone()]);
             help = read_aloud(&[&degrees.words, &hottest, &help]);
             texts.push(degrees);
         }

@@ -301,6 +301,8 @@ fn before_the_first_figure_every_row_has_its_place_already() {
     assert_eq!(places(&before), places(&after));
     assert_eq!(said(figure(&before, Figure::Cpu)), ["CPU", "Reading"]);
     assert_eq!(said(figure(&before, Figure::Disk)), ["Disk", "Reading"]);
+    let heat = &figure(&before, Figure::Heat).spoken;
+    assert_eq!(heat, "Heat, Reading, Fan 1,462 / 5,777 rpm");
 
     let mut no_rate = overview();
     no_rate.busy_cores = None;
@@ -343,10 +345,9 @@ fn a_mac_that_tells_no_heat_has_no_row_for_it() {
         fan: None,
     });
     let layout = over(ThisMac { heat, ..mac() }, &[], 900.0);
-    assert_eq!(
-        said(figure(&layout, Figure::Heat)),
-        ["Heat", "Mac may slow down"]
-    );
+    let heat = figure(&layout, Figure::Heat);
+    assert_eq!(said(heat), ["Heat", "Mac may slow down"]);
+    assert_eq!(heat.spoken, "Heat, Mac may slow down");
 }
 
 #[test]
