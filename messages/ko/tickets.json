@@ -243,6 +243,8 @@
     "add": "이 프로젝트의 규칙에 더하기",
     "adds": "<file></file> 끝에 아래 글을 더해요.",
     "addsNew": "아래 글로 <file></file> 파일을 만들어요.",
+    "both": "<first></first>와 <second></second>",
+    "have": "<file></file>에는 이미 있어요.",
     "text": "더할 글",
     "isARequest": "규칙은 부탁이라서, 티켓 없이 일한 브랜치는 따로 보여 줘요.",
     "needsAtlas": "에이전트에 Atlas가 연결돼 있어야 티켓을 쓸 수 있어요.",
@@ -256,8 +258,8 @@
     "ruleUnread": "이 프로젝트의 규칙을 읽지 못해서 여기서는 규칙을 더할 수 없어요.",
     "without": "티켓 없이 일한 브랜치가 {count}개 있어요.<see></see>",
     "seeWithout": "보기",
-    "failed": "더하지 못했어요. {file} 파일은 그대로예요.",
-    "file-changed": "방금 {file} 파일이 바뀌어서 더하지 않았어요. 위의 글은 새로 읽은 것이에요."
+    "failed": "{file}에 규칙을 더하지 못했어요.",
+    "file-changed": "방금 규칙 파일이 바뀌어서 더하지 않았어요. 위의 글은 새로 읽은 것이에요."
   },
   "yesterday": "어제 {time}",
   "onDay": "{day} {time}"

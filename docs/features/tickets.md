@@ -83,9 +83,10 @@ Undo, which opens it again.
 - **Left again and again**: what three tickets or more left in the last 30 days,
   under one name each, and one ticket that settles all of it.
 - **The first screen**, while there is no ticket: the rule that asks agents for
-  one, word for word, and the press that adds it to `AGENTS.md`. Only an agent that
-  is connected to Atlas can write a ticket, so a line under the press says so and
-  leads to Agents. It is left out where `.mcp.json` or `.codex/config.toml` of the
+  one, word for word, and the press that adds it to `AGENTS.md`, and to
+  `CLAUDE.md` where that file does not import the other. It names each file it goes
+  to and one that has it already. Only an agent that is connected to Atlas can write
+  a ticket, so a line under the press says so and leads to Agents. It is left out where `.mcp.json` or `.codex/config.toml` of the
   repository connects one; a connection in an agent's own settings cannot be read.
 - **A folder in no Git repository** has no place for tickets, and the page says that
   instead of a failed read.

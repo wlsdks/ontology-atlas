@@ -26,7 +26,7 @@ const repository = vi.hoisted(() => ({ root: '/shop' }));
 vi.mock('../model/use-ticket-repository', () => ({ useTicketRepository: () => ({ root: repository.root, goneProject: null, attempt: 0, readAgain: () => undefined }) }));
 
 const LANGUAGES = { en, ja, ko, zh };
-const RULE: TicketsRuleOutput = { kind: 'read', file: 'AGENTS.md', isNew: false, text: 'Write a ticket first.', already: false, seen: 'x' };
+const RULE: Extract<TicketsRuleOutput, { kind: 'read' }> = { kind: 'read', files: ['AGENTS.md'], havingIt: [], isNew: false, text: 'Write a ticket first.', seen: 'x' };
 const closed = { kind: 'closed', closedAt: '2026-12-28T05:52:00.000Z', left: 0 } as const;
 
 /** Goes on from test to test, so that no answer of an earlier one still stands. */
@@ -152,6 +152,33 @@ describe('the first screen', () => {
     const says = (await screen.findByTestId('tickets-rule-text')).previousElementSibling!.textContent!;
     expect(says).toContain('AGENTS.md');
     expect(says.toLowerCase()).not.toContain(claim);
+  });
+
+  const both = ['AGENTS.md', 'CLAUDE.md'];
+  it.each([
+    ['ko', 'AGENTS.md와 CLAUDE.md에 더하기', 'AGENTS.md와 CLAUDE.md 끝에'],
+    ['en', 'Add to AGENTS.md and CLAUDE.md', 'the end of AGENTS.md and CLAUDE.md'],
+    ['ja', 'AGENTS.mdとCLAUDE.mdに加える', 'AGENTS.mdとCLAUDE.mdの最後に'],
+    ['zh', '加入 AGENTS.md 和 CLAUDE.md', 'AGENTS.md 和 CLAUDE.md 末尾'],
+  ])('names in %s both files the press adds to, on the press and in the sentence', async (locale, onPress, inSentence) => {
+    shop([], { rule: { ...RULE, files: both } });
+    await show(`/${locale}/tickets/`);
+    expect((await screen.findByTestId('tickets-rule-add')).textContent).toBe(onPress);
+    expect(screen.getByTestId('tickets-rule-text').previousElementSibling!.textContent).toContain(inSentence);
+  });
+
+  it('adds to the one that lacks the rule and names the one that has it', async () => {
+    shop([], { rule: { ...RULE, files: ['CLAUDE.md'], havingIt: ['AGENTS.md'] } });
+    await show();
+    expect((await screen.findByTestId('tickets-rule-add')).textContent).toBe('CLAUDE.md에 더하기');
+    expect(screen.getByTestId('tickets-rule-text').previousElementSibling!.textContent).toBe('CLAUDE.md 끝에 아래 글을 더해요. AGENTS.md에는 이미 있어요.');
+  });
+
+  it('offers no press where every file has the rule, and names them', async () => {
+    shop([], { rule: { ...RULE, files: [], havingIt: both } });
+    await show();
+    expect((await screen.findByTestId('tickets-rule-says')).textContent).toContain('규칙은 이미 AGENTS.md와 CLAUDE.md에 있어요');
+    expect(screen.queryByTestId('tickets-rule-add')).toBeNull();
   });
 
   const CONNECTED = { mcpJson: true, mcpJsonValid: true, codexConfig: false, mcpExample: false };

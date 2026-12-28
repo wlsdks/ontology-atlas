@@ -243,6 +243,8 @@
     "add": "Add to this project’s rules",
     "adds": "Adds the text below to the end of <file></file>.",
     "addsNew": "Makes the file <file></file> with the text below.",
+    "both": "<first></first> and <second></second>",
+    "have": "<file></file> has it already.",
     "text": "The text that is added",
     "isARequest": "A rule is a request, so branches worked on without a ticket are listed separately.",
     "needsAtlas": "An agent can write tickets only while it is connected to Atlas.",
@@ -256,8 +258,8 @@
     "ruleUnread": "Atlas could not read this project’s rules, so the rule cannot be added from here.",
     "without": "{count, plural, one {# branch has} other {# branches have}} work without a ticket.<see></see>",
     "seeWithout": "See the work",
-    "failed": "Nothing was added. {file} is as it was.",
-    "file-changed": "{file} changed just now, so nothing was added. The text above is the new one."
+    "failed": "The rule could not be added to {file}.",
+    "file-changed": "A rules file changed just now, so nothing was added. The text above is the new one."
   },
   "yesterday": "yesterday {time}",
   "onDay": "{day}, {time}"
