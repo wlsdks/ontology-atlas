@@ -69,6 +69,18 @@ describe("DocsVaultViewer", () => {
     expect(link.getAttribute("rel")).toBe("noreferrer noopener");
   });
 
+  it("reads an agent's file as text alone: its own headings, and nothing to press", async () => {
+    const { container } = renderViewer(
+      "# Guide\n\n## Definition\n\nCall `list_concepts` as [the site](https://example.com) says.\n\n| Want | Call |\n| --- | --- |\n| all | `list` |\n",
+      { isPlainText: true },
+    );
+    expect(await screen.findByRole("heading", { name: "Guide" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Definition" })).toBeVisible();
+    expect(container).toHaveTextContent("Call list_concepts as the site says.");
+    expect(screen.getByRole("cell", { name: "list" })).toBeVisible();
+    expect(container.querySelector("a, button")).toBeNull();
+  });
+
   it("renders a vault-external link as non-routing text, not a dead 404", async () => {
     renderViewer("See [MCP docs](../mcp/README.md) for setup.");
 
