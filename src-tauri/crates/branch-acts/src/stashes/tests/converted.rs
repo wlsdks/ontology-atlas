@@ -32,6 +32,9 @@ fn line_ends_that_would_not_come_back_are_refused_with_the_files() {
         "ends-auto",
         &[(".gitattributes", "* text=auto\n"), (TEXT, "a\n")],
     );
+    // Git for Windows writes CRLF for them of itself.
+    repo.git(&["config", "core.autocrlf", "false"]);
+    repo.git(&["config", "core.eol", "lf"]);
     repo.branch_with(FEATURE, &[("b.md", "b\n")]);
     repo.write(TEXT, "a\r\nmine\r\n");
     repo.write("새 것.txt", "one\r\n");

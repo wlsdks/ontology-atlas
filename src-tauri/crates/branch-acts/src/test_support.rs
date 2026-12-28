@@ -60,7 +60,7 @@ impl Planted {
     }
 
     pub(crate) fn unborn(label: &str) -> Self {
-        let dir = TestFolder::canonical(label);
+        let dir = TestFolder::plain(label);
         let work = dir.join("내 작업 work");
         test_git_settings::repository(&work, &test_git_settings::TESTER);
         Self::over(dir, work)
