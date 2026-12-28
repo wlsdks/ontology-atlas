@@ -208,7 +208,9 @@ export type StashReturned = { "kind": "returned",
 kept: StashKept | null,
 /**
  * Files that may have other bytes than were put aside, as other line ends: the rules for them
- * are others here. `null` where nobody can tell, as with a Git before 2.40.
+ * are others here. `null` where nobody can tell, as with a Git before 2.40. It sees changed
+ * attributes and no changed settings: with `core.autocrlf` or `core.eol` set in between, a file
+ * may have other bytes and not be named. An empty list is no proof that all is as it was.
  */
 rewritten: Array<string> | null, } | { "kind": "refused", why: BranchRefusal, };
 
