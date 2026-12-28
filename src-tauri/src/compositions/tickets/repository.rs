@@ -428,8 +428,10 @@ impl Looking {
                 continue;
             }
             let mut known = ticket.clone();
-            // On a branch main has already, the main branch too, the work may go on.
-            let may_go_on = ticket.landed.is_none() || present.own_worktree_of(ticket).is_some();
+            // On a branch main has already, the main branch too, the work goes on until its agent closes it:
+            // what is made there later is no work of this ticket.
+            let may_go_on = ticket.landed.is_none()
+                || (ticket.closed.is_none() && present.own_worktree_of(ticket).is_some());
             if may_go_on && Instant::now() < until {
                 let before = looked.remove(&ticket.number).unwrap_or_default();
                 let (facts, now) = work_of(store, present, &git.now, ticket, before, now_ms);
