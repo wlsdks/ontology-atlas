@@ -19,7 +19,7 @@ use granted_vault::GrantedVault;
 use granted_vault::blocking::run_blocking;
 
 mod already_there;
-mod in_way;
+pub(crate) mod in_way;
 mod merge_terms;
 #[cfg(test)]
 mod tests;

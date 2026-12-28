@@ -73,6 +73,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `wiki-pages` | rule | library | The wiki page contract: judge one page against its template, and a folder of pages for the links and shared sources only the whole folder shows |
 | `workaround-count` | rule | connected-source | Workarounds in TypeScript and JavaScript source: which line is one, the concept or folder that owns it, the places ranked, and whether a fix removed them |
 | `worktree-conflicts` | rule | repository | Which branches open in a repository's worktrees collide when Git merges them, and the lines each side changed |
+| `branch-acts` | service | repository | The operations of branch-acts |
 | `machine-facts` | service | machine | What Atlas holds of this computer: which of the person's processes run and what they spend, each read once for everyone who asks |
 | `tower-watch` | service | hosted-sessions | Keeps the control tower's answer true with nobody asking: which project each session belongs to, when to look, and what a look told |
 | `turn-engine` | service | conversations | The one conversation a page draws of an agent in a terminal: its turns, their steps and what waits for the person |

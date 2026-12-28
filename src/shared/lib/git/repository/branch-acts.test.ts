@@ -1,0 +1,81 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { BranchActOffer, BranchSwitched } from "@/shared/contract/branch-acts";
+import { wroteInApp } from "@/shared/lib/edit-provenance/app-write-windows";
+import { invokeOf, type ActFake } from "@/tests/helpers/fake-operations";
+import { createBranch, dropStash, makeStash, restoreStash, returnStash, switchBranch } from "./branch-acts";
+
+const rust = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tauri-apps/api/core")>()),
+  invoke: rust.invoke,
+  Channel: class {},
+}));
+
+const seen = { branch: "main", head: "a".repeat(40) };
+const stash = "b".repeat(40);
+const READY: BranchActOffer = { kind: "ready" };
+const MOVED: BranchActOffer = { kind: "refused", why: { kind: "moved", now: { branch: "기능/결제", head: null } } };
+const WENT: BranchSwitched = { kind: "switched", branch: "기능/결제", stash: null, isHookLeftOut: false, notWritten: [] };
+const refusedWith = <Code extends string>(code: Code) => ({ code, class: "changed", retry: { kind: "never" } }) as const;
+
+/** Rust offers each of `shown` in turn, the last one again and again. */
+function rustOffers(shown: BranchActOffer[], press: ActFake<"branch_switch">["press"]) {
+  const pressed = vi.fn(press);
+  const offered = vi.fn(() => ({ shown: shown.length > 1 ? shown.shift()! : shown[0]! }));
+  rust.invoke.mockImplementation(invokeOf({ branch_switch: { offer: offered, press: pressed } }));
+  return { offered, pressed };
+}
+const go = () => switchBranch("/repo", { to: { kind: "local", branch: "기능/결제" }, changes: "bring", seen });
+
+afterEach(() => vi.clearAllMocks());
+
+describe("one press of an act on branches", () => {
+  it("is offered and pressed at once, as a change of this app", async () => {
+    const { pressed } = rustOffers([READY], () => {
+      expect(wroteInApp("/repo", Date.now())).toBe(true);
+      return [{ kind: "done", did: WENT }];
+    });
+    await expect(go()).resolves.toEqual(WENT);
+    expect(pressed).toHaveBeenCalledOnce();
+  });
+
+  it("hands a refusal on, and presses nothing", async () => {
+    const { pressed } = rustOffers([MOVED], () => []);
+    await expect(go()).resolves.toEqual(MOVED);
+    expect(pressed).not.toHaveBeenCalled();
+  });
+
+  it("looks once more where something moved before the change", async () => {
+    const { pressed } = rustOffers([READY, MOVED], () => [{ kind: "not-done", failure: refusedWith("target-changed") }]);
+    await expect(go()).resolves.toEqual(MOVED);
+    expect(pressed).toHaveBeenCalledOnce();
+
+    const moving = rustOffers([READY], () => [{ kind: "not-done", failure: refusedWith("target-changed") }]);
+    await expect(go()).resolves.toEqual({ kind: "failed", code: "target-changed" });
+    expect(moving.pressed).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells a failure from an ending nobody knows, and tries neither again", async () => {
+    const failed = rustOffers([READY], () => [{ kind: "not-done", failure: refusedWith("git-command-failed") }]);
+    await expect(go()).resolves.toEqual({ kind: "failed", code: "git-command-failed" });
+    expect(failed.pressed).toHaveBeenCalledOnce();
+
+    const unknown = rustOffers([READY], () => [{ kind: "unknown" }]);
+    await expect(go()).resolves.toEqual({ kind: "unknown" });
+    expect(unknown.pressed).toHaveBeenCalledOnce();
+  });
+});
+
+it.each([
+  ["branch_create", { name: "새것", start: { kind: "here" }, seen }, () => createBranch("/repo", { name: "새것", start: { kind: "here" }, seen })],
+  ["stash_make", { message: null }, () => makeStash("/repo", null)],
+  ["stash_return", { stash }, () => returnStash("/repo", stash)],
+  ["stash_drop", { stash }, () => dropStash("/repo", stash)],
+  ["stash_restore", { stash }, () => restoreStash("/repo", stash)],
+] as const)("%s is asked with what the person chose", async (name, input, ask) => {
+  const offered = vi.fn(() => ({ shown: MOVED }));
+  rust.invoke.mockImplementation(invokeOf({ [name]: { offer: offered, press: () => [] } }));
+  await expect(ask()).resolves.toEqual(MOVED);
+  expect(offered).toHaveBeenCalledExactlyOnceWith({ vaultPath: "/repo", ...input });
+});
