@@ -13,13 +13,14 @@
     "times": "最初の{ratio}倍",
     "sameAsFirst": "最初の記録のまま",
     "notYet": "月曜日から日曜日までの1週間に3日以上の記録がたまると、力が表示されます。",
+    "shapeSays": "点線は最初の記録です。外側にいくほど、最初の記録より大きく伸びています。",
     "splitting": {
       "name": "分けて任せる",
-      "counted": "1週間のサブエージェント"
+      "counted": "1週間に任せたサブエージェント"
     },
     "reaching": {
       "name": "広く任せる",
-      "counted": "1週間のコードフォルダー"
+      "counted": "1週間にコミットしたコードフォルダー"
     },
     "teaching": {
       "name": "教える",
@@ -27,7 +28,7 @@
     },
     "fewWords": {
       "name": "ひと言で任せる",
-      "counted": "ひと言あたりのツール"
+      "counted": "ひと言あたりのツール使用回数"
     },
     "growing": {
       "name": "マップを育てる",
@@ -75,6 +76,8 @@
   },
   "counted": {
     "what": "Claude、Codex、Cursor、Copilot、Geminiの名前が入ったコミットと、Claude Codeとの会話を数えます。",
+    "commitsAlone": "Claude、Codex、Cursor、Copilot、Geminiの名前が入ったコミットを数えます。",
+    "conversationsAlone": "Claude Codeとの会話を数えます。",
     "conversations": "会話は始めた日に1回だけ数え、{from}から{checked}までが対象です。"
   },
   "missing": {
@@ -88,9 +91,9 @@
     },
     "sessions": {
       "unsupported": "会話を数えられるのはMacだけです。",
-      "checks-off": "改善がオフのため、新しい会話は数えていません。",
-      "never-on": "改善がオフのため、会話は数えていません。",
-      "never-checked": "改善がまだチェックしていないため、会話は数えていません。コードフォルダーが1つ接続されているとチェックします。",
+      "checks-off": "ハーネスの改善がオフのため、新しい会話は数えていません。",
+      "never-on": "ハーネスの改善がオフのため、会話は数えていません。",
+      "never-checked": "ハーネスの改善がまだチェックしていないため、会話は数えていません。コードフォルダーが1つ接続されているとチェックします。",
       "newer-atlas": "より新しいAtlasが書いた会話の記録のため、ここでは読めません。",
       "code-unreached": "接続したコードフォルダーに届かないため、その会話は数えていません。",
       "unreadable": "会話の記録を読めなかったため、会話は数えていません。"

@@ -186,13 +186,17 @@ function Missing({ year, tryAgain, isOld }: { year: WorkYear; tryAgain: ReactNod
 }
 
 /** The foot of the page: whose work counts, and between which days conversations are known. */
-function Counted({ year: { sessionsFromDate, sessionsCheckedAt, lastDate }, className }: { year: WorkYear; className?: string }) {
+function Counted({ year: { weeks, sessionsFromDate, sessionsCheckedAt, lastDate }, className }: { year: WorkYear; className?: string }) {
   const t = useTranslations('myConstellation.counted');
   const format = useFormatter();
+  const hasCommits = weeks.some(({ commits }) => commits !== null);
+  const hasSessions = weeks.some(({ sessions }) => sessions !== null);
+  // A source that was not read has its own line above; this one does not say that it counts.
+  const what = hasCommits === hasSessions ? 'what' : hasCommits ? 'commitsAlone' : 'conversationsAlone';
   const isOlder = sessionsFromDate?.slice(0, 4) !== lastDate.slice(0, 4);
   return (
     <p data-testid="my-constellation-counted" className={cn(QUIET, className)}>
-      {t('what')}
+      {t(what)}
       {sessionsFromDate && sessionsCheckedAt
         ? ` ${t('conversations', {
             from: format.dateTime(new Date(`${sessionsFromDate}T00:00:00Z`), { year: isOlder ? 'numeric' : undefined, month: 'long', day: 'numeric', timeZone: 'UTC' }),

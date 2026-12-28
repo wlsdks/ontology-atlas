@@ -12,13 +12,20 @@ const FEWEST_CORNERS = 3;
 
 const HALVES = 'mt-4 grid items-center gap-x-14 gap-y-8 @min-[1200px]/page:grid-cols-2';
 const HEADING = 'text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
+const QUIET = 'mt-2 text-body leading-body text-[color:var(--color-text-tertiary)]';
 
+/** Its heading and an unseen line hold the shape where the told one will stand. */
 export function StillAbilities() {
+  const t = useTranslations('myConstellation.abilities');
   return (
-    <div className={cn(HALVES, 'pt-6')}>
-      <StillShape />
-      <StillRows />
-    </div>
+    <section>
+      <h2 className={HEADING}>{t('heading')}</h2>
+      <p aria-hidden className={cn(QUIET, 'invisible')}>{t('shapeSays')}</p>
+      <div className={HALVES}>
+        <StillShape />
+        <StillRows />
+      </div>
+    </section>
   );
 }
 
@@ -37,12 +44,15 @@ export function Abilities({ abilities }: { abilities: readonly Ability[] }) {
     <section aria-labelledby="my-abilities" data-testid="abilities">
       <h2 id="my-abilities" className={HEADING}>{t('abilities.heading')}</h2>
       {abilities.length === 0 ? (
-        <p data-testid="abilities-not-yet" className="mt-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('abilities.notYet')}</p>
+        <p data-testid="abilities-not-yet" className={QUIET}>{t('abilities.notYet')}</p>
       ) : (
-        <div className={HALVES}>
-          {hasShape ? <AbilityShape {...shared} /> : null}
-          <AbilityRows {...shared} figureOf={figureOf} />
-        </div>
+        <>
+          {hasShape ? <p className={QUIET}>{t('abilities.shapeSays')}</p> : null}
+          <div className={HALVES}>
+            {hasShape ? <AbilityShape {...shared} /> : null}
+            <AbilityRows {...shared} figureOf={figureOf} />
+          </div>
+        </>
       )}
     </section>
   );

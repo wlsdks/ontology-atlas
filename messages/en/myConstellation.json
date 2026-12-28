@@ -13,6 +13,7 @@
     "times": "{ratio}× the first",
     "sameAsFirst": "No change from the first",
     "notYet": "Abilities appear once a week, Monday to Sunday, holds three days of record.",
+    "shapeSays": "The dotted line is your first record. The further out, the more you grew beyond it.",
     "splitting": {
       "name": "Splitting work",
       "counted": "subagents in a week"
@@ -75,6 +76,8 @@
   },
   "counted": {
     "what": "Commits that name Claude, Codex, Cursor, Copilot or Gemini and conversations with Claude Code are counted.",
+    "commitsAlone": "Commits that name Claude, Codex, Cursor, Copilot or Gemini are counted.",
+    "conversationsAlone": "Conversations with Claude Code are counted.",
     "conversations": "Conversations count once, on the day they began, from {from} to {checked}."
   },
   "missing": {

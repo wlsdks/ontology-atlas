@@ -206,7 +206,7 @@ function DayWords({ index, words, scroller }: { index: number; words: { date: st
       <div
         ref={box}
         data-testid="day-words"
-        className={cn('absolute bottom-full mb-1.5 flex gap-2 whitespace-nowrap rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-2 py-1 text-label text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)]', SIDES[side])}
+        className={cn('absolute bottom-full mb-1.5 flex gap-2 whitespace-nowrap rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-2 py-1 text-label text-[color:var(--color-text-primary)]', SIDES[side])}
       >
         <span className="text-[color:var(--color-text-tertiary)]">{words.date}</span>
         <span className="tabular-nums">{words.counted}</span>
