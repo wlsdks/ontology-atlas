@@ -684,8 +684,8 @@
   "tree": {
     "current": "現在のブランチ",
     "currentCommit": "現在のコミット",
-    "branch": "ブランチ {name}",
-    "branchHolds": "ブランチ {name}、コミット{count, number}件",
+    "branch": "ブランチ{name}",
+    "branchHolds": "ブランチ{name}、コミット{count, number}件",
     "commitsHere": "コミットを表示",
     "moreCommits": "コミットをさらに{count, number}件表示",
     "moreUncounted": "コミットをさらに表示",
