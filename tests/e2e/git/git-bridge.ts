@@ -89,10 +89,19 @@ export async function openGit(page: Page): Promise<void> {
   await arriveAtGit(page);
 }
 
-/** Git's documents tab, reached from the rail of the folder that is open. */
-export async function openOntologyTab(page: Page): Promise<void> {
+/** A line of the sidebar by its name in the code: `changes`, `branches/feat`, `branch:feat/a`. */
+export const sideRow = (page: Page, key: string) => page.locator(`[data-side="${key}"]`).getByRole("button");
+
+/** Presses a line of the sidebar, brought over the list first where the window has no room for it. */
+export async function goToPlace(page: Page, key: string): Promise<void> {
+  if (!(await page.getByTestId("git-side").isVisible())) await page.getByTestId("git-side-open").click();
+  await sideRow(page, key).click();
+}
+
+/** Git's documents, reached from the rail of the folder that is open. */
+export async function openOntology(page: Page): Promise<void> {
   await arriveAtGit(page);
-  await page.getByTestId("git-tab-ontology").click();
+  await goToPlace(page, "ontology");
   await page.getByTestId("atlas-git-workbench").waitFor({ timeout: 60_000 });
 }
 

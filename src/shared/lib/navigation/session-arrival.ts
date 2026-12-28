@@ -1,14 +1,15 @@
-/** What was pressed: a session, by its program, or a task started here, by its id. */
+/** What was pressed: a session, by its program; a task started here, by its id; or, on Git, the agents in a worktree, by the id Work's reads give it. */
 type Pressed =
   | {
       process: number;
       /** When it began, which tells it from a later program of the same number. */
       startedAtMs: number;
     }
-  | { task: string };
+  | { task: string }
+  | { worktree: string };
 
 /**
- * A session or a task pressed in the menu bar, on its way to Work. Its folders and process stand in no address: the
+ * A session or a task pressed in the menu bar, or a worktree's agents pressed on Git, on its way to Work. Its folders and process stand in no address: the
  * page holds them here, in memory, until it is on show, was not found, or Work was left.
  */
 export type PressedSession = Pressed & {

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFormatter, useTranslations } from "use-intl";
 
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
-import { GIT_EDGE, GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
+import { GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
 import { gitOpenInEditor, type GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
@@ -28,12 +28,11 @@ import { endAsked, mergeActs } from "../model/merge-acts";
 import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit, type NextCommit } from "../model/next-commit";
 import { useIsRemoteAhead } from "../model/push-branch";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
-import { useCommitName } from "../model/use-commit-name";
+import type { CommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
-import { NONE_MEANWHILE, useOpenedCommit, type NameCommit } from "../model/use-opened-commit";
-import { hasLeft, usePastCommits } from "../model/use-past-commits";
-import { canTakeBack } from "../model/take-back";
-import { useRepositoryChanges, type ReadBeside } from "../model/use-repository-changes";
+import type { OpenedCommit } from "../model/use-opened-commit";
+import { usePastCommits } from "../model/use-past-commits";
+import type { RepositoryChanges } from "../model/use-repository-changes";
 import { FileList } from "./files/FileList";
 import { FilesHeading } from "./files/FilesHeading";
 import { ListNotice } from "./files/ListNotice";
@@ -43,10 +42,6 @@ import { HELD_LINE, HeldFiles } from "./held/HeldFiles";
 import { CommitForm } from "./form/CommitForm";
 import { CommitMade } from "./form/CommitMade";
 import { CommitRefused, isRefusal } from "./form/CommitRefused";
-import { CommitList, type SearchReturn } from "./history/CommitList";
-import { CommitSearch } from "./history/CommitSearch";
-import { PastCommitsHeading } from "./history/PastCommitsHeading";
-import { CommitPane } from "./pane/CommitPane";
 import { LinesPane, type PaneHandle } from "./pane/LinesPane";
 import { readingPlace } from "./pane/reading-place";
 import { StoppedFiles } from "./stopped/StoppedFiles";
@@ -54,52 +49,46 @@ import { useConflicts } from "./stopped/use-conflicts";
 import { useStoppedFiles } from "./stopped/use-stopped-files";
 import { useStoppedMerge } from "./stopped/use-stopped-merge";
 import { MarkedWords } from "./MarkedWords";
+import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { useDiscards } from "./use-discards";
+import { useWidth } from "./use-width";
 
-/** The past commits' heading at the foot of the files. */
-const FLOOR = 44;
 const DAY_MS = 86_400_000;
 /** More files than stand in view under the form in the shortest window: the list can then be narrowed. */
 const SEEN_AT_A_LOOK = 8;
-const NO_NAMES: ReadonlyMap<string, string> = new Map();
+const NO_HEARER = () => {};
 /** What a question on the page is not about. */
 const STEPS_BACK = "opacity-(--opacity-stepped-back)";
-/** The room at the right of what stands over the list; on a narrow page the column has the page's edge. */
-const PLACE_FOLDED = "@fold/page:@max-[1036px]/git:pr-5 @max-fold/page:pr-0";
-
-export interface RepositoryTabHandle {
-  /** Reads the files and the bar and shows both at once. `isAfterAct`: the bar did an act. */
-  readAll: (isAfterAct: boolean) => Promise<void>;
-}
-
-/** The whole repository: every changed file with its lines, the next commit, and all past ones. */
-export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status, document: askedDocument, onDocumentRead, commit: named, nameCommit, readBar, onActed, onPull, listSeat, hasTabs }: {
-  ref?: Ref<RepositoryTabHandle>;
+/** Every uncommitted file with its lines, and the next commit. */
+export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, toSee, onSeen, listSeat }: {
   vaultPath: string;
   /** What the reader calls the folder's documents, by path below the folder. */
-  documentNames?: ReadonlyMap<string, string>;
+  documentNames: ReadonlyMap<string, string>;
   /** The repository as the bar shows it: where a push goes, and what is pushed. */
   status: GitStatusResult;
+  changes: RepositoryChanges;
+  name: CommitName;
+  /** What a person did since they arrived. */
+  acts: number;
+  /** What bringing a stash back came to, over the files. */
+  said: ReactNode;
+  /** Reads everything after an act of this page. */
+  readAgain: () => Promise<void>;
   /** The slug of a document of the open folder to open among the changed files, once they are read. */
   document?: string;
   onDocumentRead: () => void;
-  /** The past commit the address names. */
-  commit: string | null;
-  nameCommit: NameCommit;
-  /** Reads the repository for the bar, which shows it when the files are shown. */
-  readBar: () => Promise<ReadBeside>;
-  /** An act of this tab was done. */
-  onActed: () => void;
+  /** The commit just made, opened in the history. */
+  onOpenCommit: (opened: OpenedCommit) => void;
   /** The bar's own Pull. */
   onPull: () => void;
+  /** A file to open once the files are read. */
+  toSee: string | null;
+  onSeen: () => void;
   /** In the title bar: where the press that brings the list stands on a narrow page. */
   listSeat: HTMLElement | null;
-  /** The page's tabs lie over the start of this one's first row. */
-  hasTabs: boolean;
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
-  const { read, refresh, listRef } = useRepositoryChanges(vaultPath, readBar);
   const { shown, notice } = read;
   const rows = useMemo(() => shown?.rows ?? [], [shown]);
   /** What Git was stopped in the middle of. Nothing is chosen or committed by file until that is over. */
@@ -143,6 +132,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     () => (leftOutOnly ? kept.filter((row) => leftOutOnly.has(row.path) || !isTicked(ticks, row)) : kept),
     [kept, leftOutOnly, ticks],
   );
+  const linesInView = kept.reduce((sum, row) => ({ added: sum.added + (row.added ?? 0), removed: sum.removed + (row.removed ?? 0) }), { added: 0, removed: 0 });
   const tickedInView = kept.reduce((count, row) => count + (isTicked(ticks, row) ? 1 : 0), 0);
   const canNarrow = rows.length > SEEN_AT_A_LOOK || isNarrowed(narrowing);
   const onNarrow = (next: Narrowing) => {
@@ -156,58 +146,14 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     scrollRef.current?.scrollTo({ top: 0 });
   };
 
-  const [search, setSearch] = useState("");
-  const [acts, setActs] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [returnTo, setReturnTo] = useState<SearchReturn | null>(null);
-  const [opened, setOpened] = useOpenedCommit(vaultPath, named, nameCommit, (hash) => {
-    if (hash !== null && search.trim() === "") setReturnTo({ hash, merge: null, scrollTop: scrollRef.current?.scrollTop ?? 0, align: "auto" });
-  });
-  const past = usePastCommits(vaultPath, shown === null ? undefined : shown.head, search, acts, (before, now) => {
-    // On no branch, as in a bisect, a commit missing here may well stand on the one left behind.
-    if (opened && shown?.branch && hasLeft(opened.hash, before, now)) setOpened(null, { replace: true });
-  });
-  const name = useCommitName(vaultPath, shown?.head);
+  // The history is read ahead here, and says whether the commit just made still stands on the branch.
+  const past = usePastCommits(vaultPath, { id: null, head: shown === null ? undefined : shown.head }, "", acts, NO_HEARER);
 
   const sectionRef = useRef<HTMLElement | null>(null);
-  const { read: readName } = name;
-  /** After an act, wherever it was pressed, the name and the commits are read too. */
-  const readAll = useCallback(
-    async (isAfterAct: boolean) => {
-      await Promise.all([refresh(isAfterAct), isAfterAct ? readName() : null]);
-      if (isAfterAct) setActs((before) => before + 1);
-    },
-    [refresh, readName],
-  );
-  useImperativeHandle(ref, () => ({ readAll }), [readAll]);
-  const readAgain = () => {
-    onActed();
-    return readAll(true);
-  };
-
   const keptScroll = useKeptScroll(`${vaultPath}:git-repository`, scrollRef);
-  const commitsRef = useRef<HTMLDivElement | null>(null);
-  const [room, setRoom] = useState(0);
-  useEffect(() => {
-    const column = scrollRef.current;
-    if (!column) return undefined;
-    const observer = new ResizeObserver(() => setRoom(column.clientWidth));
-    observer.observe(column);
-    return () => observer.disconnect();
-  }, []);
-  const [areCommitsUp, setCommitsUp] = useState(false);
-  /** One more than the heading's height, or its rule and the files' own would touch. */
-  const commitsTop = () => (commitsRef.current?.offsetTop ?? 0) - FLOOR + 1;
-  const bringCommitsUp = () => scrollRef.current?.scrollTo({ top: commitsTop() });
+  const room = useWidth(scrollRef);
   const isClean = shown !== null && shown.total === 0 && operation === null;
-  const openCommit = useCallback(
-    (hash: string, changedMeanwhile = NONE_MEANWHILE) => {
-      readingPlace(vaultPath, hash).forget();
-      setOpened({ hash, changedMeanwhile });
-    },
-    [vaultPath, setOpened],
-  );
-
   const lines = useFileLines(vaultPath, null, read.shownAtMs);
   const stalePaths = useMemo(
     () => new Set(rows.filter((row) => (lines.state.seen.has(row.path) || lines.state.held.has(row.path)) && isStale(fileOfRow(row), lines.state)).map((row) => row.path)),
@@ -224,7 +170,6 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   const filesRef = useRef<ListHandle | null>(null);
   const restRef = useRef<ListHandle | null>(null);
   const ownRef = useRef<ListHandle | null>(null);
-  const commitListRef = useRef<Pick<ListHandle, "focus"> | null>(null);
   const linesRef = useRef<PaneHandle | null>(null);
   /** The list follows the reading: a row out of sight is brought in, by a jump. */
   const readOn = useCallback(
@@ -235,19 +180,16 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     [setInView],
   );
   const openFile = useCallback(
-    (path: string, options?: { replace: boolean }) => {
-      setOpened(null, options);
+    (path: string) => {
       setInView(path);
-      // Not there while a commit is open: it is then drawn with this file at its top.
-      if (!linesRef.current) readingPlace(vaultPath, null).forget();
       linesRef.current?.jump(path);
     },
-    [vaultPath, setOpened, setInView],
+    [setInView],
   );
   const intent = useFocusIntent();
   const readFile = useCallback(
-    (path: string, options?: { replace: boolean }) => {
-      openFile(path, options);
+    (path: string) => {
+      openFile(path);
       intent.step(() => {
         linesRef.current?.focusHeading(path);
         return linesRef.current !== null;
@@ -265,7 +207,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
         setNarrowing(NOT_NARROWED);
         setLeftOutOnly(null);
       }
-      readFile(path, { replace: true });
+      readFile(path);
     }
     onDocumentRead();
   });
@@ -273,6 +215,21 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     // eslint-disable-next-line react-hooks/set-state-in-effect -- an address asks once, then gives up its document
     if (askedDocument && (askedPath !== null || isAnswered)) openAsked(askedPath);
   }, [askedDocument, askedPath, isAnswered]);
+  const seePath = useEffectEvent((path: string) => {
+    if (rows.some((row) => row.path === path)) {
+      if (!listed.some((row) => row.path === path)) {
+        setNarrowing(NOT_NARROWED);
+        setLeftOutOnly(null);
+      }
+      readFile(path);
+    }
+    onSeen();
+  });
+  const isShown = shown !== null;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a press asks once, then the file is only one of them
+    if (toSee !== null && isShown) seePath(toSee);
+  }, [toSee, isShown]);
   const wordsOfRow = useRowWords();
   const toast = useToast();
   const revealFailure = useRevealFailure();
@@ -301,8 +258,6 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   const placeRef = useRef<HTMLDivElement | null>(null);
   const way: PushWay = { branch: shown?.branch ?? null, upstream: status.upstream, isFirst: status.upstream === null };
   const canPush = status.upstream !== null || (status.hasOrigin === true && status.detached !== true);
-  const [justMade, setJustMade] = useState<string | null>(null);
-  const forgetMade = useCallback(() => setJustMade(null), []);
   const outcome = run?.outcome ?? null;
   /** Lands what a press came to only after the files and the bar are read again, whoever pressed it and when. */
   const landWhenRead = useEffectEvent(async (isOver: () => boolean) => {
@@ -312,7 +267,6 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     const landed = landRun(nextCommitOf(vaultPath));
     changeNextCommit(vaultPath, landed);
     if (outcome?.kind !== "answered" || outcome.answer.state !== "committed" || run?.of === "push") return;
-    setJustMade(outcome.answer.hash);
     setLeftOutOnly(null);
     setNarrowing(NOT_NARROWED);
     if (hadFocus) intent.focus(() => titleRef.current ?? placeRef.current?.querySelector<HTMLElement>("button"), { preventScroll: true });
@@ -334,7 +288,6 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   const discards = useDiscards({
     vaultPath,
     listed: listedFiles,
-    isCommitOpen: opened !== null,
     canPress: run === null,
     stampOf: shownStamp,
     chosenOf: (row) => (ticks.begun || ticks.byHand.has(row.path) ? isTicked(ticks, row) : null),
@@ -359,10 +312,6 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   });
   const { files } = discards;
   const hasHeld = discards.held.acts.length > 0;
-  /** The commit beside the list; with nothing uncommitted the newest, until the person opens another. */
-  const isNothingToRead = isClean || (stopped !== null && listedFiles.length === 0);
-  const commitShown = opened?.hash ?? (isNothingToRead && !discards.hasResult ? past.newest : null);
-
   const conflicts = useConflicts({
     vaultPath,
     stopped,
@@ -391,32 +340,9 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   });
 
   const isAbortAsked = merge.onCancel !== null;
-  const list = useFoldedList(shown !== null && (commitShown !== null || files.length > 0), "[data-row-index]");
+  const list = useFoldedList(files.length > 0, "[data-row-index]");
   const listId = useId();
   const { showList, showContent } = list;
-  /** Where the history stood when a search began, and the commit then open. */
-  const beforeSearch = useRef({ scrollTop: 0, opened: commitShown });
-  const onSearch = (text: string) => {
-    showList();
-    const [wasOn, isOn] = [search.trim() !== "", text.trim() !== ""];
-    if (!wasOn && isOn) {
-      beforeSearch.current = { scrollTop: scrollRef.current?.scrollTop ?? 0, opened: commitShown };
-      setReturnTo(null);
-      bringCommitsUp();
-    } else if (wasOn && !isOn) {
-      const hash = commitShown === beforeSearch.current.opened ? null : commitShown;
-      const merge = past.shown?.commits.find((commit) => commit.hash === hash)?.broughtBy?.hash ?? null;
-      setReturnTo({ hash, merge, scrollTop: beforeSearch.current.scrollTop, align: "center" });
-    }
-    setSearch(text);
-  };
-  const onOpenFirst = () =>
-    past.whenFound((found) => {
-      const first = found.commits[0];
-      if (!first) return;
-      openCommit(first.hash);
-      showContent();
-    });
   const readRow = useCallback(
     (path: string) => {
       showContent();
@@ -425,7 +351,6 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     [showContent, readFile],
   );
   const away = list.isShown ? null : FOLDED_AWAY;
-  const pastCount = past.shown ? (past.shown.more ? `${past.shown.commits.length}+` : past.shown.commits.length) : null;
 
   const onCommit = () => {
     fileActs.change(vaultPath, { asked: null, said: null });
@@ -455,8 +380,8 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
       needsPull={isRemoteAhead || (status.behind ?? 0) > 0}
       onPull={onPull}
       onOpen={() => {
-        showContent();
-        openCommit(made.answer.hash, made.answer.alsoHeld.map((file) => file.path));
+        readingPlace(vaultPath, made.answer.hash).forget();
+        onOpenCommit({ hash: made.answer.hash, changedMeanwhile: made.answer.alsoHeld.map((file) => file.path) });
       }}
       // Refused once, a pull may lie on top by now; one held back sends exactly the commit it names.
       onPush={() => void pushCommitted(vaultPath, (made.push.state === "failed" ? status.headHash : null) ?? made.answer.hash, way)}
@@ -475,10 +400,10 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
         event.stopPropagation();
         cancel();
       }}
-      className={cn("flex min-h-0 flex-1 @max-fold/page:flex-col @fold/page:@max-[1036px]/git:[--git-code-gutter:var(--git-code-gutter-narrow)] @max-fold/page:[--git-code-gutter:--spacing(17)]", GIT_EDGE)}
+      className={LIST_AND_PAGE}
     >
       {listSeat ? createPortal(
-        <PageListButton list={list} controls={listId} name={commitShown !== null || isClean ? "commits" : "files"} count={commitShown !== null || isClean ? pastCount : (shown?.total ?? null)} />,
+        <PageListButton list={list} controls={listId} name="files" count={shown?.total ?? null} />,
         listSeat,
       ) : null}
       <div
@@ -490,22 +415,8 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
           (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
       >
-        <div className={cn("flex h-(--page-toolbar-height) shrink-0 items-center justify-end pr-5 @max-fold/page:pr-0", !list.isShown && "@max-fold/page:px-(--git-edge)")}>
-          {shown && shown.head !== null ? (
-            <CommitSearch
-              search={search}
-              onSearch={onSearch}
-              onOpenFirst={onOpenFirst}
-              onEnterList={() => {
-                const first = past.shown?.commits[0];
-                if (first) commitListRef.current?.focus(first.hash);
-              }}
-              className={hasTabs ? "w-46 @max-[1036px]/git:w-40" : "w-full"}
-            />
-          ) : null}
-        </div>
         {operation !== null ? (
-          <div ref={placeRef} className={cn("shrink-0 pt-2 pr-5", PLACE_FOLDED, !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:pb-3")}>
+          <div ref={placeRef} className={cn("shrink-0 pt-3.5", LIST_END, !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:pb-3")}>
             {merge.place}
             {listedFiles.length > 0 || (stopped?.clean ?? 0) > 0 || atStop.own.length > 0 ? (
               <div className={cn("flex h-10 shrink-0 items-center border-b border-[color:var(--color-divider)]", away, isAbortAsked && STEPS_BACK)}>
@@ -516,7 +427,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
             ) : null}
           </div>
         ) : shown && !isClean ? (
-          <div ref={placeRef} className={cn("shrink-0 pt-2 pr-5", PLACE_FOLDED, !list.isShown && "@max-fold/page:pt-0")}>
+          <div ref={placeRef} className={cn("shrink-0 pt-2.5", LIST_END, !list.isShown && "@max-fold/page:pt-0")}>
             <CommitForm
               isOverLines={!list.isShown}
               next={next}
@@ -544,6 +455,9 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
             />
             <FilesHeading
               className={away}
+              said={saidOfStash}
+              total={isNarrowed(narrowing) ? kept.length : shown.total}
+              lines={linesInView}
               ticked={tickedInView}
               leftOut={kept.length - tickedInView}
               isLeftOutOnly={leftOutOnly !== null}
@@ -555,9 +469,9 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
             />
           </div>
         ) : isClean ? (
-          <div ref={placeRef} className={cn("shrink-0 pr-5", PLACE_FOLDED)}>
+          <div ref={placeRef} className={cn("shrink-0", LIST_END)}>
             {madeWords || (said && isRefusal(said)) ? (
-              <div role={madeWords ? "status" : "alert"} className={cn("pt-2", !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:py-3")}>
+              <div role={madeWords ? "status" : "alert"} className={cn("pt-3.5", !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:py-3")}>
                 {madeWords ?? (said ? <CommitRefused said={said} branch={shown?.branch ?? null} /> : null)}
               </div>
             ) : null}
@@ -567,10 +481,9 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
         <div
           ref={keptScroll}
           data-testid="git-column"
-          onScroll={(event) => setCommitsUp(event.currentTarget.scrollTop >= commitsTop() - 1)}
-          className={cn("relative -ml-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-4 [scrollbar-width:none]", away, isAbortAsked && STEPS_BACK)}
+          className={cn("relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3.5 [scrollbar-width:none]", away, isAbortAsked && STEPS_BACK)}
         >
-          <div className={cn("pr-5", PLACE_FOLDED)}>
+          <div className={LIST_END}>
             {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}
             {notice?.kind === "readFailed" ? (
               <ListNotice live onAgain={again}>
@@ -608,9 +521,9 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
                         own={atStop.own}
                         isOwnOpen={atStop.isOwnOpen}
                         onOwnOpen={atStop.setOwnOpen}
-                        inView={commitShown === null ? inView : null}
+                        inView={inView}
                         room={room}
-                        floor={hasHeld ? FLOOR + HELD_LINE : FLOOR}
+                        floor={hasHeld ? HELD_LINE : 0}
                         scrollRef={scrollRef}
                         onOpen={openFile}
                         onRead={readRow}
@@ -624,10 +537,10 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
                       names={names}
                       ticks={ticks}
                       stalePaths={stalePaths}
-                      inView={commitShown === null ? inView : null}
+                      inView={inView}
                       isActing={run !== null || discards.isActing}
                       room={room}
-                      floor={hasHeld ? FLOOR + HELD_LINE : FLOOR}
+                      floor={hasHeld ? HELD_LINE : 0}
                       scrollRef={scrollRef}
                       onTick={onTick}
                       onOpen={openFile}
@@ -635,68 +548,17 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
                     />
                   )}
                 </div>
-                <HeldFiles {...discards.held} room={room} column={{ ref: scrollRef, foot: FLOOR }} />
-                <div
-                  data-closes-up=""
-                  className={cn(
-                    "sticky bottom-0 z-1 flex h-11 items-center gap-2 bg-[color:var(--color-canvas)]",
-                    // One rule stands over both while the held files are one line on it.
-                    (!hasHeld || discards.held.isOpen) && "mt-5 border-t border-[color:var(--color-border-soft)]",
-                  )}
-                >
-                  <PastCommitsHeading isUp={areCommitsUp} onPress={() => (areCommitsUp ? scrollRef.current?.scrollTo({ top: 0 }) : bringCommitsUp())} />
-                </div>
+                <HeldFiles {...discards.held} room={room} column={{ ref: scrollRef, foot: 0 }} />
               </>
             ) : null}
-            {past.failed ? <ListNotice live onAgain={past.retry}>{t("stale.commits")}</ListNotice> : null}
-            {past.shown && past.shown.commits.length === 0 ? (
-              <p role="status" className="pt-5 pr-3 text-body text-[color:var(--color-text-secondary)]">
-                {past.shown.query === null
-                  ? isClean ? t("history.nothingYet") : t("history.noCommits", { count: ticked })
-                  : t("history.noMatch", { query: past.shown.query })}
-              </p>
-            ) : null}
-          </div>
-          <div ref={commitsRef} data-closes-up="" className="pb-4">
-            {past.shown && past.shown.commits.length > 0 ? (
-              <CommitList
-                ref={commitListRef}
-                vaultPath={vaultPath}
-                upstream={status.upstream !== null && status.upstreamHash ? { name: status.upstream, hash: status.upstreamHash } : null}
-                past={past.shown}
-                ownName={name.identity?.name ?? null}
-                opened={commitShown}
-                made={justMade}
-                onMadeShown={forgetMade}
-                room={room}
-                scrollRef={scrollRef}
-                returnTo={returnTo}
-                onReturned={() => setReturnTo(null)}
-                onOpen={openCommit}
-                onNearEnd={past.readMore}
-                onEscape={() => {
-                  if (rows.length > 0) setOpened(null);
-                }}
-              />
+            {isClean ? (
+              <p role="status" className="pt-3.5 pr-3 text-body text-[color:var(--color-text-secondary)]">{t(shown?.head === null ? "history.nothingYet" : "calm.clean")}</p>
             ) : null}
           </div>
         </div>
       </div>
       <div className={cn("flex min-w-0 flex-1 @max-fold/page:min-h-0", list.isShown && FOLDED_AWAY, isAbortAsked && STEPS_BACK)}>
-        {commitShown !== null ? (
-          <CommitPane
-            vaultPath={vaultPath}
-            hash={commitShown}
-            changedMeanwhile={opened?.changedMeanwhile ?? NONE_MEANWHILE}
-            takesBack={canTakeBack(opened?.hash ?? null, status, past.plain)}
-            onOpen={openCommit}
-            onEscape={() => {
-              showList();
-              commitListRef.current?.focus(commitShown);
-            }}
-            onGone={() => setOpened(null, { replace: true })}
-          />
-        ) : files.length > 0 ? (
+        {files.length > 0 ? (
           <LinesPane
             ref={linesRef}
             vaultPath={vaultPath}
@@ -717,7 +579,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
             }}
           />
         ) : (
-          <div className="min-w-0 flex-1 rounded-tl-card bg-[color:var(--color-elevated)] @max-fold/page:rounded-none" />
+          <div className={EMPTY_PAGE} />
         )}
       </div>
     </section>

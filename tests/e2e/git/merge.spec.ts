@@ -307,7 +307,7 @@ test("Abort names every file whose edits go, waits for a yes, and gives back wha
   const inkOf = (at: Locator) => at.evaluate((element) => getComputedStyle(element).color);
   expect(await inkOf(lost)).not.toBe(await inkOf(kept));
   // Everything the question is not about steps back, and comes forward again with the answer.
-  const beside = [page.getByTestId("git-conflicts"), page.getByRole("heading", { name: "6 files in conflict" }), page.getByTestId("git-commit-row").first(), page.getByTestId("git-lines")];
+  const beside = [page.getByTestId("git-conflicts"), page.getByRole("heading", { name: "6 files in conflict" }), page.getByTestId("git-lines")];
   for (const each of beside) expect(await opacityOf(each)).toBeCloseTo(0.4);
   expect(await opacityOf(question(page))).toBe(1);
   for (const name of ["cover.png", "orders.md", "both.ts", "ours-gone.ts", "theirs-gone.ts"]) await expect(question(page).getByText(name, { exact: true })).toBeVisible();

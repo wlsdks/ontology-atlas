@@ -43,15 +43,23 @@ async function readPages(vaultPath: string, wanted: number, before: PastCommits,
   return next;
 }
 
+/** Whose commits are read: those of what is checked out, or of a branch, tag or worktree beside it. */
+export interface CommitsOf {
+  /** Names them in what is remembered; `null` for what is checked out. */
+  id: string | null;
+  /** The commit it stands on now; `undefined` while that is not known, `null` before the first one. */
+  head: string | null | undefined;
+}
+
 /**
- * The branch's commits, or those a search finds, 200 at a time. The plain history is remembered for a
+ * The commits of one branch, or those of it a search finds, 200 at a time. The plain history is remembered for a
  * return to the screen. When `HEAD` moves it is read again down to where the person had come, so the
  * rows they look at stay in the list. Until an answer lands the one before stays drawn. `acts` counts
  * what a person did since they arrived: each reads the commits again too. `onRead` hears of the plain
  * history read before and now.
  */
-export function usePastCommits(vaultPath: string, head: string | null | undefined, typed: string, acts: number, onRead: (before: PastCommits, now: PastCommits) => void) {
-  const [plain, setPlain] = useArrivalMemory<PastCommits | null>(`${vaultPath}:git-commits`, null);
+export function usePastCommits(vaultPath: string, { id, head }: CommitsOf, typed: string, acts: number, onRead: (before: PastCommits, now: PastCommits) => void) {
+  const [plain, setPlain] = useArrivalMemory<PastCommits | null>(`${vaultPath}:git-commits${id === null ? "" : `:${id}`}`, null);
   const [found, setFound] = useState<PastCommits | null>(null);
   const [failed, setFailed] = useState(false);
   const settled = useDebounced(typed.trim(), TYPING_RESTS_MS);
@@ -69,7 +77,7 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
       asked.current += 1;
       const mine = asked.current;
       const isNewest = () => mine === asked.current;
-      readPages(vaultPath, wanted, before ?? { commits: [], from: null, more: true, query: forQuery, head: head ?? null }, isNewest).then(
+      readPages(vaultPath, wanted, before ?? { commits: [], from: id === null ? null : (head ?? null), more: true, query: forQuery, head: head ?? null }, isNewest).then(
         (next) => {
           if (!next) return;
           setFailed(false);
@@ -91,7 +99,7 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
         },
       );
     },
-    [vaultPath, head, setPlain, latest],
+    [vaultPath, id, head, setPlain, latest],
   );
 
   const shown = found ?? plain;
@@ -105,7 +113,7 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
     readAfter.current = acts;
     retry();
   });
-  useEffect(() => readIfOld(), [vaultPath, head, query, acts]);
+  useEffect(() => readIfOld(), [vaultPath, id, head, query, acts]);
 
   const readMore = useCallback(() => {
     if (shown?.more && isCurrent) readDownTo(shown.commits.length + 1, shown.query, shown);

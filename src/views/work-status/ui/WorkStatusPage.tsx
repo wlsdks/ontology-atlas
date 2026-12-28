@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 import { FolderGit2, RefreshCw } from 'lucide-react';
 
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
+import { standsIn } from '@/features/projects-folder';
 import { cn } from '@/shared/lib/cn';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
@@ -41,10 +42,10 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const connect = useTranslations('codeFolder');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
   const { root, isRootKnown: rootKnown, vaultRoot, bound, chosen, setChosen, readAttempt, readAgain, choose } = useWorkRepository(native);
-  // A session pressed in the menu bar names its repository, which may not be the one connected here.
+  // A session pressed in the menu bar names its repository, which may not be the one connected here; Git names a folder of it.
   const arriving = useArrivingSession();
   const { root: boundRoot, goneProject, settled: isBoundKnown } = bound;
-  const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository);
+  const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository || ('worktree' in arriving && standsIn(arriving.repository, boundRoot)));
   useEffect(() => {
     if (arriving !== null && isBoundKnown) setChosen(isReadUnasked ? null : arriving.repository);
   }, [arriving, isBoundKnown, isReadUnasked, setChosen]);
@@ -172,7 +173,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 function MonitorScreen({ comparedRoot, readAtMs, isStopped, isWhereArrived, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
-  const monitor = useMonitor({ ...read, search: useKeptSession(read.search, read.root) });
+  const monitor = useMonitor({ ...read, isWhereArrived, search: useKeptSession(read.search, read.root) });
   const { address: { tab }, switches, load: { namesGone } } = monitor;
   useEffect(() => {
     if (namesGone || !switches.list || !switches.names || !switches.steps) forgetPorts();

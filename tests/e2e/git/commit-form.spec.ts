@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { answerCommits, commitAnswer, identityWhere, recordedNameElsewhere, statusNow, type CommitAnswers } from "./commit-answers";
-import { gitActs, installGitBridge, type GitAnswers } from "./git-bridge";
+import { gitActs, goToPlace, installGitBridge, type GitAnswers } from "./git-bridge";
 import { answerRepository, changesWith, comeBackFromTerminal, comeToFront, linesLike, nowAnswers, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
 
 /** The form of the next commit: what goes in, what the press comes to, and whose name it carries. */
@@ -100,6 +100,8 @@ test("commits the ticked files as they were shown, and begins the next one", asy
 
   await said.getByRole("button", { name: "View commit" }).click();
   await expect(page.getByTestId("git-commit-heading")).toContainText("count refunds");
+  await goToPlace(page, "changes");
+  await expect(said, "the answer waits there").toContainText("Committed 2 files.");
   await title(page).fill("n");
   await expect(said).toHaveCount(0);
   expect(await gitActs(page)).toEqual([]);
@@ -185,24 +187,31 @@ for (const [when, isReadAtItsLines, says] of [
   });
 }
 
-test("with nothing left the form goes, and what was committed stands over the past", async ({ page }) => {
+test("with nothing left the form goes, and what was committed is one press away in the history", async ({ page }) => {
   await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: recordedChanges("nothing changed") }] });
   await title(page).fill("fix(shop): count refunds");
   await commit(page).click();
   await expect(page.getByTestId("git-commit-place")).toHaveCount(0);
   await expect(page.getByTestId("git-commit-made")).toContainText("Committed 3 files.");
-  await expect(page.getByTestId("git-commit-row").first()).toContainText("count refunds");
-  await expect(page.getByRole("button", { name: "View commit" })).toBeFocused();
+  await expect(page.getByTestId("git-commit-row"), "the past is another place").toHaveCount(0);
+  const view = page.getByRole("button", { name: "View commit" });
+  await expect(view).toBeFocused();
 
-  // It stands beside the list by itself; how to take it back is said once somebody asks to see it.
+  // How to take it back is said to whoever asks to see it.
+  await view.click();
+  await expect(page).toHaveURL(new RegExp(`tab=history&commit=${HASH}`));
   const heading = page.getByTestId("git-commit-heading");
   await expect(heading).toContainText("count refunds");
-  await expect(heading).not.toContainText("git reset");
-  await page.getByRole("button", { name: "View commit" }).click();
   await expect(heading).toContainText("To take this commit back and keep its changes, ask your agent or run git reset --soft HEAD~1 in a terminal. Only before it is pushed.");
   await page.getByTestId("git-commit-row").nth(1).getByRole("button").click();
   await expect(heading).not.toContainText("count refunds");
   await expect(heading).not.toContainText("git reset");
+
+  // Back over the commits read there, and then to the answer.
+  await page.goBack();
+  await expect(heading).toContainText("count refunds");
+  await page.goBack();
+  await expect(page.getByTestId("git-commit-made")).toContainText("Committed 3 files.");
 });
 
 const fileRows = (page: Page) => page.getByTestId("git-file-row");
@@ -421,22 +430,22 @@ test("the bar pushes no commit whose hooks still run, nor one with files nobody 
   // The commit exists, and a post-commit hook runs on.
   await statusNow(page, { ahead: 1, aheadHashes: [HASH], headHash: HASH });
   await comeToFront(page);
-  await expect(page.getByTestId("git-bar-facts")).toContainText("1");
+  await expect(page.getByTestId("git-push")).toContainText("1");
   await barPush(page).click({ force: true });
   await expect(page.getByTestId("git-bar-told")).toContainText("Available when the running task ends");
   expect(await gitActs(page)).toEqual([]);
 
-  await page.getByTestId("git-tab-ontology").click();
+  await goToPlace(page, "ontology");
   await page.evaluate(() => (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string): Promise<unknown> } }).__TAURI_INTERNALS__.invoke("git_commit_stop"));
   await comeToFront(page);
-  await expect(page.getByTestId("git-tab-repository")).toBeVisible();
+  await expect(page.getByTestId("atlas-git-workbench")).toBeVisible();
   await expect.poll(async () => {
     await barPush(page).click({ force: true });
     return page.getByTestId("git-bar-told").innerText();
-  }).toContain("First check on Repository what else was committed.");
+  }).toContain("First check in Changes what else was committed.");
   expect(await gitActs(page)).toEqual([]);
 
-  await page.getByTestId("git-tab-repository").click();
+  await goToPlace(page, "changes");
   await expect(page.getByTestId("git-commit-made")).toContainText("changed or added while committing: hook.ts");
   await barPush(page).click();
   await expect.poll(() => gitActs(page)).toEqual(["git_push_only"]);
@@ -584,7 +593,7 @@ test("a commit is said to be pushed once its branch has nothing left to push, no
   await statusNow(page, { headHash: "f".repeat(40), aheadHashes: [], ahead: 0 });
   await comeToFront(page);
   await expect(page.getByTestId("git-file-row")).toHaveCount(3);
-  await expect(page.getByTestId("git-bar-facts")).not.toContainText("unpushed");
+  await expect(page.getByTestId("git-push")).not.toContainText("unpushed");
   await expect(said).toContainText("Committed 2 files.");
 
   // git reset HEAD@{1} and git push
@@ -727,8 +736,8 @@ test("a file that was read, left the list and is back with other text holds the 
 });
 
 const elsewhere = {
-  "another screen": { go: "app-nav-rail-item-map", back: "app-nav-rail-item-git" },
-  "the other tab": { go: "git-tab-ontology", back: "git-tab-repository" },
+  "another screen": { go: (page: Page) => page.getByTestId("app-nav-rail-item-map").click(), back: (page: Page) => page.getByTestId("app-nav-rail-item-git").click() },
+  "the history": { go: (page: Page) => goToPlace(page, "history"), back: (page: Page) => goToPlace(page, "changes") },
 };
 for (const [name, { go, back }] of Object.entries(elsewhere)) {
   test(`a file read before a visit to ${name} and changed meanwhile holds the commit too`, async ({ page }) => {
@@ -736,12 +745,12 @@ for (const [name, { go, back }] of Object.entries(elsewhere)) {
     await title(page).fill("fix(shop): count refunds");
     const read = page.locator('[data-pane-file="src/a.ts"]');
     await expect(read.locator("[data-line]").first()).toBeVisible();
-    await page.getByTestId(go).click();
+    await go(page);
     await expect(page.getByTestId("git-commit-place")).toHaveCount(0);
     const later = structuredClone(before);
     later.rows[0]!.stamp = "an agent wrote";
     await nowAnswers(page, later);
-    await page.getByTestId(back).click();
+    await back(page);
 
     const place = page.getByTestId("git-commit-place");
     await expect(place).toContainText("Changed after it was shown: a.ts");

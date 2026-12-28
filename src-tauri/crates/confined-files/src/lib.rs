@@ -96,6 +96,7 @@ pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with
 pub use format_folders::{
     is_another_format, mark_opened, prune_other_formats, prune_unopened_folder,
 };
+pub use free_name::rename_to_free_name;
 #[cfg(windows)]
 pub use held_folder::{Created, HeldFolder, HeldFolderError};
 pub use held_profile::{ClearEnd, ClearStep, HeldProfile, HeldProfileError};

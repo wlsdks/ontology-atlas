@@ -34,6 +34,15 @@ export function useOpenArrivingTask(isThere: boolean, tasks: readonly { id: stri
 const isItsProgram = ({ pid, startedAtMs }: MonitorSession['agent'], session: ArrivingSession): boolean =>
   'process' in session && pid === session.process && (startedAtMs === null || startedAtMs <= session.startedAtMs + START_SLACK_MS);
 
+/**
+ * The session in the pressed worktree: the one that waits. Of several where none is known to wait, `isSettled` says
+ * that Work's lists have had the time to tell it.
+ */
+function inWorktree(sessions: readonly MonitorSession[], worktree: string, isSettled: boolean): MonitorSession | undefined {
+  const there = sessions.filter(({ agent, endedAtMs }) => endedAtMs === null && agent.tool === 'claudeCode' && !agent.isVisitor && agent.worktreeId === worktree);
+  return there.find(({ agent }) => agent.group === 'needsYou') ?? (there.length === 1 || isSettled ? there[0] : undefined);
+}
+
 /** `watch` hears of each list Work gets, and draws nothing while no session is looked for; `notFound` is the one those lists did not name. */
 export function useArrivalWatch() {
   const [notFound, setNotFound] = useState<ArrivingSession | null>(null);
@@ -52,15 +61,17 @@ export function useArrivalWatch() {
   return { watch, notFound };
 }
 
-/** Selects the session pressed in the menu bar once a list names its process. One that ended meanwhile is let go, and so is one the person chose another for. */
-export function useSelectArriving(notFound: ArrivingSession | null, sessions: readonly MonitorSession[], { tab, session: selected }: MonitorAddress, select: (key: string) => void): void {
+/** Selects the session pressed in the menu bar once a list names its process, or on Git by its worktree, whose id counts only once Work `isThere`, on its repository. One that ended meanwhile is let go, and so is one the person chose another for. */
+export function useSelectArriving(notFound: ArrivingSession | null, isThere: boolean, sessions: readonly MonitorSession[], { tab, session: selected }: MonitorAddress, select: (key: string) => void): void {
   const arriving = useArrivingSession();
   useEffect(() => {
     if (arriving === null || 'task' in arriving) return;
     const isFree = tab === 'sessions' && selected === null;
-    const found = isFree ? sessions.find(({ agent, endedAtMs }) => endedAtMs === null && isItsProgram(agent, arriving)) : undefined;
+    if (isFree && 'worktree' in arriving && !isThere) return;
+    const pressed = () => ('worktree' in arriving ? inWorktree(sessions, arriving.worktree, notFound === arriving) : sessions.find(({ agent, endedAtMs }) => endedAtMs === null && isItsProgram(agent, arriving)));
+    const found = isFree ? pressed() : undefined;
     if (!found && notFound !== arriving) return;
     arrivingSession.write(null);
     if (found) select(found.key);
-  }, [arriving, notFound, sessions, tab, selected, select]);
+  }, [arriving, notFound, isThere, sessions, tab, selected, select]);
 }

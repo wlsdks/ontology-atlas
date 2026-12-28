@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { gitActs, installGitBridge, openGit, openOntologyTab } from "../git/git-bridge";
+import { gitActs, installGitBridge, openGit, openOntology } from "../git/git-bridge";
 import { answerRepository, changesWith, rowLike } from "../git/repository-answers";
 import { waitFrames } from "../settle";
 import { expectPressable, giveRoomBack, narrowPageTo, NARROWEST_PAGE, pastThePage } from "./narrow-page";
@@ -28,7 +28,7 @@ for (const [width, window] of [[NARROWEST_PAGE, { width: 1040, height: 720 }], [
     await expect(page.getByTestId("git-branch")).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId("git-branch")).toContainText("-two-steps-again".slice(-10));
     await expectPressable(commit);
-    await expectPressable(page.getByTestId("git-fetch"));
+    await expectPressable(page.getByTestId("git-fetch").or(page.getByTestId("git-sync-menu")).filter({ visible: true }));
     await expect(list).toHaveText("Files47");
     await expect(list).toHaveAccessibleName("Files 47, Show the list and keep the chat open");
     expect(await pastThePage(page)).toEqual([]);
@@ -104,7 +104,7 @@ test("the ontology's timeline folds the same way", async ({ page }) => {
   await installGitBridge(page, { status: { branch: BRANCH, ahead: 0 } });
   await answerRepository(page, { changes: [changesWith(FILES)] });
   await openGit(page);
-  await openOntologyTab(page);
+  await openOntology(page);
   await narrowPageTo(page, NARROWEST_PAGE);
   const steps = page.getByTestId("atlas-git-steps");
   const reader = page.getByTestId("atlas-git-evidence");
