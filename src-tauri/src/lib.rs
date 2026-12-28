@@ -15,6 +15,8 @@
 
 use ::agent_setup::{connectors, detection, install, isolation, runtime};
 #[cfg(test)]
+use ::branch_acts;
+#[cfg(test)]
 use ::confined_files::verbatim;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
@@ -493,6 +495,7 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         app.state::<started_work::StartedWork>().inner(),
     );
+    branch_acts::register(catalogue, &branch_acts::BranchActs);
 }
 
 #[cfg(target_os = "macos")]
