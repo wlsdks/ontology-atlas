@@ -300,3 +300,21 @@ const gitFields = {
 export type GitSearch = ScreenSearch<typeof gitFields>;
 
 export const gitSearch = screenSearch(gitFields);
+
+/** A ticket by its number, as it is written: `T-214`. */
+const ticketNumber: SearchField<string> = (text) => (/^T-[1-9]\d{0,8}$/.test(text) ? text : undefined);
+
+const ticketsFields = {
+  ticket: ticketNumber,
+  view: oneOf(["new", "without-ticket", "left-again"]),
+  about: anyText,
+};
+
+/**
+ * Tickets' query. `ticket` is the opened one and `view` a page that is no ticket, which goes before it; with
+ * neither, the page opens what was last open here, else the first ticket of its list. `about` is the label of
+ * the group chosen on `left-again`.
+ */
+export type TicketsSearch = ScreenSearch<typeof ticketsFields>;
+
+export const ticketsSearch = screenSearch(ticketsFields);

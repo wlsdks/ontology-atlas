@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, 
 import { flushSync } from 'react-dom';
 
 import { cn } from '@/shared/lib/cn';
-import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
+import { usePageFolds, type FoldLine } from '@/shared/lib/navigation/use-page-folds';
 
 import { useFolderCrumb } from './folder-crumb';
 import { metaFitsInline } from './page-header-meta-fit';
@@ -73,6 +73,7 @@ export function PageHeaderBar({
   list,
   onMetaAway,
   hasFoldedActions = false,
+  foldsAt = 'fold',
   isOverFolders = false,
   tabsTestId,
   titleClassName,
@@ -106,6 +107,8 @@ export function PageHeaderBar({
   onMetaAway?: (isAway: boolean) => void;
   /** On such a page the actions fold when they do not fit: the caller draws both forms and hides one by `ACTIONS_FOLDED`. */
   hasFoldedActions?: boolean;
+  /** Where the page leaves its list out. */
+  foldsAt?: FoldLine;
   /** The page shows several folders at once, so the one in front is not named before its title. */
   isOverFolders?: boolean;
   tabsTestId?: string;
@@ -118,7 +121,7 @@ export function PageHeaderBar({
   const crumb = isOverFolders ? null : folder;
   const rowRef = useRef<HTMLDivElement>(null);
   const metaRef = useRef<HTMLDivElement>(null);
-  const keepsRow = usePageFolds() && Boolean(list);
+  const keepsRow = usePageFolds(foldsAt) && Boolean(list);
   const place = useMetaPlace(rowRef, metaRef, Boolean(meta) && !keepsRow);
   useFolderGivesWay(rowRef, keepsRow, onMetaAway ? 'data-fact-away' : hasFoldedActions ? 'data-actions-folded' : null, onMetaAway);
   // What sticks inside the page stops below the line under the bar too, not only below the bar.

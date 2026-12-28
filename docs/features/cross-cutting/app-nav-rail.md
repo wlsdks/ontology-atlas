@@ -25,7 +25,7 @@ routes: []
   Map (`/`, `/topology`, its Documents view `/docs`, and Domains, `/projects` or `/project/*`,
   which its View menu opens) · Harness (`/architecture`) · Wiki (`/library`); after a gap the loop of one piece of work,
   For you (`/for-you`, the rail's one count of what waits; [`for-you.md`](../for-you.md)) ·
-  Work (`/work-status`) · Review (`/changes`) · Git (`/git`); after another gap Agents
+  Work (`/work-status`) · Tickets (`/tickets`, `g k`, [`tickets.md`](../tickets.md)) · Review (`/changes`) · Git (`/git`); after another gap Agents
   (`/agents`, agent setup only, with the count of finished installs not seen yet), Atlas Hand
   (`/atlas-hand`, [`atlas-hand.md`](../atlas-hand.md), on every rail with Agents, on macOS in a build with the hand alone:
   `useDestinationsHere`) and Automations

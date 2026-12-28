@@ -15,6 +15,7 @@
   "git": "Git",
   "changes": "Review",
   "workStatus": "Work",
+  "tickets": "Tickets",
   "folderLanding": "{folder} does not have the screen you were on, so this opened {page}.",
   "hints": {
     "teach": "Tell the AI a job in a sentence and teach it the rest",
@@ -26,7 +27,8 @@
     "atlasHand": "The apps of this Mac your AI may use",
     "architecture": "What your agent reads, what stops it, and what checks it",
     "git": "Uncommitted files, and commit, push and pull",
-    "workStatus": "Hand a task to an agent here, and see which one needs you"
+    "workStatus": "Hand a task to an agent here, and see which one needs you",
+    "tickets": "What each agent set out to do, and what it left"
   },
   "usage": {
     "agentFallback": "Your agent",

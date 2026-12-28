@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: agents
 date: 2026-12-28
-decisions: [4c537888-dc53-4753-b7e6-ebeb38c5135e]
+decisions: [4c537888]
 ---
 
 # Tickets: agents write down their work before, during and after it

@@ -54,8 +54,8 @@ interface Destination extends Door {
 
 /**
  * The rail's groups in order, a gap between two: an organization folder's own screens and what an agent
- * works from, then the loop of one piece of work in time order (what waits on you, an agent works, you
- * review, you commit), then what is set up once.
+ * works from, then the loop of one piece of work in time order (what waits on you, an agent works, what
+ * its ticket says, you review, you commit), then what is set up once.
  */
 const RAIL_GROUPS = ['read', 'loop', 'setup'] as const;
 type RailGroup = (typeof RAIL_GROUPS)[number];
@@ -184,14 +184,14 @@ const DESTINATIONS = {
     address: { to: '/$locale/changes/' },
     key: 'b', icon: 'merged', name: 'changes',
     in: { codebase: 'tile', example: 'tile', none: 'tile' },
-    rail: { group: 'loop', place: 3, hint: true },
+    rail: { group: 'loop', place: 4, hint: true },
     alsoAt: ['/unknowns'],
   },
   git: {
     address: { to: '/$locale/git/' },
     key: 'g', icon: 'git', name: 'git',
     in: { codebase: 'tile', wiki: 'tile', organization: 'tile' },
-    rail: { group: 'loop', place: 4, hint: true, badge: true },
+    rail: { group: 'loop', place: 5, hint: true, badge: true },
   },
   // Which agent session works in which worktree; it reads a repository, not the open folder.
   workStatus: {
@@ -200,6 +200,14 @@ const DESTINATIONS = {
     key: 'w', icon: 'workshop', name: 'workStatus',
     in: { codebase: 'tile', none: 'tile' },
     rail: { group: 'loop', place: 2, hint: true },
+  },
+  // What each piece of an agent's work set out to do, and what came of it.
+  tickets: {
+    address: { to: '/$locale/tickets/' },
+    // `t` belongs to Today and `c` to MCP; `k` keeps the word's hard sound.
+    key: 'k', icon: 'ticket', name: 'tickets',
+    in: { codebase: 'tile' },
+    rail: { group: 'loop', place: 3, hint: true },
   },
 } as const satisfies Record<string, Destination>;
 

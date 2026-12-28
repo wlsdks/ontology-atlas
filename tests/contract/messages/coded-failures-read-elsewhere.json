@@ -608,5 +608,37 @@
       }
     ],
     "why": "No screen starts over yet. The disk did not take it, and the damaged file stays where it is."
+  },
+  "ticket-*": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/tickets/ui/beside/NewTicket.tsx",
+        "sentence": "tickets.newTicket.failed"
+      },
+      {
+        "file": "src/views/tickets/ui/opened/BelowTicket.tsx",
+        "sentence": "tickets.leftFailed"
+      },
+      {
+        "file": "src/views/tickets/ui/beside/LeftAgain.tsx",
+        "sentence": "tickets.leftFailed"
+      },
+      {
+        "file": "src/views/tickets/ui/opened/StubAlone.tsx",
+        "sentence": "tickets.remove.failed"
+      }
+    ],
+    "why": "Every act refused with one of these wrote nothing, which is what each sentence says, and the words and the press stay for another try. A folder that is no longer allowed or no repository turns the whole page into its own reason, with the press for it, at the next read."
+  },
+  "tickets-rule-*": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/tickets/ui/beside/FirstScreen.tsx",
+        "sentence": "tickets.first.failed"
+      }
+    ],
+    "why": "Nothing was added and the file is as it was, whichever of them it is; the page reads the file again and shows what it may do next. A rule that is there already, and a file that changed, are told by their code in use-tickets-rule.ts."
   }
 }

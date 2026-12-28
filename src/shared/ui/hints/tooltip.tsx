@@ -74,6 +74,8 @@ export interface TooltipProps {
    * already says; `null` for nothing beyond that name. Left out, it hears the panel.
    */
   description?: string | null;
+  /** Asked as it would open: `false` keeps it shut, as for a name that already stands there whole. */
+  opensFor?: (trigger: HTMLElement) => boolean;
 }
 
 export function Tooltip({
@@ -86,6 +88,7 @@ export function Tooltip({
   panelClassName,
   toggleOnPress = false,
   description,
+  opensFor,
 }: TooltipProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -93,6 +96,7 @@ export function Tooltip({
   // an open hint would take the next Escape, which belongs to the map.
   const openUnlessExpanded = (next: boolean) => {
     if (next && triggerRef.current?.getAttribute("aria-expanded") === "true") return;
+    if (next && opensFor && triggerRef.current && !opensFor(triggerRef.current)) return;
     setOpen(next);
   };
   // A hint whose trigger stops being drawn (a breakpoint hides it) points at nothing: Radix would
