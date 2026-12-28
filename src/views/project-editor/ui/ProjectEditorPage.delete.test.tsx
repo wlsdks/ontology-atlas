@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useLocation } from "@tanstack/react-router";
 import { IntlProvider } from "use-intl";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -37,18 +37,23 @@ async function readFolder(disk: AppDisk) {
   return { status: "loaded" as const, example: false, handle: disk.folder, manifestHandle: disk.folder, manifest: manifest!, fileHandles };
 }
 
+/** Reads the folder again, as the session does after a change from outside. */
+let readAgain: () => Promise<void> = async () => {};
+
 /** The app's own writer over `disk`, reading the folder again after each write as the session does. */
 function DiskVault({ disk, first, children }: { disk: AppDisk; first: Awaited<ReturnType<typeof readFolder>>; children: ReactNode }) {
   const [folder, setFolder] = useState(first);
   const stateRef = useRef(first);
+  const load = async () => {
+    stateRef.current = await readFolder(disk);
+    setFolder(stateRef.current);
+  };
+  useEffect(() => { readAgain = load; });
   const core = {
     stateRef,
     setState: () => undefined,
     heldIdentity: () => null,
-    load: async () => {
-      stateRef.current = await readFolder(disk);
-      setFolder(stateRef.current);
-    },
+    load,
   } as unknown as VaultSessionCore;
   const writes = useVaultDocWrites(core, disk.folder, async () => false);
   return <FixedLocalVault vault={{ ...folder, ...writes }}>{children}</FixedLocalVault>;
@@ -149,4 +154,15 @@ it("refuses to delete a project that changed since the page read it, and stays o
   await waitFor(() => expect(screen.getByTestId("project-delete")).toBeEnabled());
   expect(disk.text(PATH)).toBe(`${SHOP}an agent's line\r\n`);
   expect(screen.queryByText("Project list")).toBeNull();
+});
+
+it("refuses to delete a project that an agent changed while the question stood open", async () => {
+  const { disk } = await openEditor(SHOP);
+  fireEvent.click(await screen.findByTestId("project-delete"));
+  const confirm = await screen.findByTestId("project-delete-confirm");
+  disk.write(PATH, `${SHOP}an agent's line\r\n`);
+  await act(() => readAgain());
+  fireEvent.click(confirm);
+  await screen.findByText(/^Not deleted: the file changed/);
+  expect(disk.text(PATH)).toBe(`${SHOP}an agent's line\r\n`);
 });
