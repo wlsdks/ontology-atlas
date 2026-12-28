@@ -20,7 +20,7 @@ const FIGURE_CLIPS = [
 /** What he does on the Mac's screen. The app takes the sheets themselves from the catalogue. */
 const SCREEN_CLIPS = [
   'picked-up', 'galumph-left', 'call-out', 'knock', 'plead', 'angry', 'sulk', 'tearful', 'proud', 'thanks', 'hop-out',
-  'look-at-me', 'somersault', 'sing', 'magic-fish', 'star-sneeze', 'pup-peek', 'nose-balance', 'laugh',
+  'look-at-me', 'giggle', 'twirl', 'ball-bounce', 'serenade', 'fish-magic', 'big-sneeze', 'hide-peek',
 ];
 const FIGURE_FACES = ['portrait', 'working', 'waiting', 'done', 'failed'];
 

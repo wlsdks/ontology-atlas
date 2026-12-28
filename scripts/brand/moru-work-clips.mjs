@@ -199,8 +199,8 @@ const TEAR = {
   large: ['   #   ', '  ###  ', '  ###  ', ' ##### ', '#######', '#######', '#######', ' ##### '],
 };
 const HEART = {
-  small: ['# #', '###', ' # '],
-  large: [' ## ## ', '#..#..#', '#.....#', ' #...# ', '  #.#  ', '   #   '],
+  small: ['## ##', '#####', ' ### ', '  #  '],
+  large: [' ## ## ', '#..####', '#.#####', ' ##### ', '  ###  ', '   #   '],
 };
 /** Short strokes round a flipper as it hits the glass, one at each corner. */
 const HIT = [
@@ -218,6 +218,21 @@ const HIT = [
   ' #         # ',
   '#           #',
 ];
+/** The ball, and the ball a quarter turned. */
+const BALL = {
+  first: ['  iiii  ', ' iiii.. ', 'iiii....', 'iii...ii', 'ii...iii', '....iiii', ' ..iiii ', '  iiii  '],
+  second: ['  iiii  ', ' ..iiii ', '....iiii', 'ii...iii', 'iii...ii', 'iiii....', ' iiii.. ', '  iiii  '],
+};
+/** The fish Moru conjures up: on its way up, over his head and down. */
+const FISH = {
+  up: ['  ii  ', ' iiii ', ' ikii ', 'iiiii.', 'iiiii.', ' iii. ', ' iii. ', '  ii  ', ' mmmm ', 'mm  mm'],
+  over: ['  iiiii  m', ' iiiiiiimm', 'ikiiiiiim ', 'iiiiiiiim ', ' .....iimm', '  ....   m'],
+  down: ['mm  mm', ' mmmm ', '  ii  ', ' iii. ', ' iii. ', 'iiiii.', 'iiiii.', ' ikii ', ' iiii ', '  ii  '],
+};
+const TUNE = {
+  small: ['  ## ', '  # #', '  #  ', '  #  ', '###  ', '###  '],
+  large: ['  #####', '  #####', '  #   #', '  #   #', '### ###', '### ###'],
+};
 /** Three strokes over the head when something catches Moru's attention. */
 const NOTICE = {
   small: [
@@ -331,7 +346,10 @@ function art({ pixelMap, stamp, snap, rig, INK, MUTED, INDIGO, STONE, IVORY }) {
     tear: maps(TEAR, { '#': INDIGO }, UNIT / 2),
     steam: maps(PUFF, { '#': INDIGO }, UNIT + 2),
     hit: pixelMap(HIT, { '#': INDIGO }, UNIT + 2),
-    heart: maps(HEART, { '#': INDIGO, '.': IVORY }, UNIT),
+    ball: maps(BALL, { '.': IVORY, i: INDIGO }, UNIT, RING),
+    fish: maps(FISH, { '.': IVORY, i: INDIGO, m: MUTED, k: INK }, UNIT, RING),
+    tune: maps(TUNE, { '#': INDIGO }, UNIT),
+    heart: maps(HEART, { '#': INDIGO, '.': IVORY }, UNIT, RING),
     notice: maps(NOTICE, { '#': INDIGO }, UNIT),
     lever,
     slot: squares => pixelMap(['#'.repeat(squares)], { '#': INDIGO }, UNIT),
@@ -1341,4 +1359,249 @@ const ANGRY = {
   }],
 };
 
-export const WORK_CLIPS = { art, clips: [MONITOR_READ, DESK_TYPE, NOD_OFF, HEADS_UP, SIGH, CRATE_SEND, LEVER_PULL, MERGE_CHEER, GALUMPH, SETTLE_IN, GALUMPH_LEFT, NOTEPAD_JOT, TWO_SHEETS, PIN_NOTE, BOARD_POINT, GLIDE, PICKED_UP, CUT_OFF, CALL_OUT, PLEAD, SULK, TEARFUL, PROUD, LOOK_AT_ME, THANKS, HOP_OUT, KNOCK, ANGRY] };
+/** Laughing: the head thrown up, and the body shaken low. */
+const HAHA = { ...GLAD, mouth: 'open' };
+const GIGGLE = {
+  id: 'giggle',
+  label: 'Giggle',
+  context: 'On the screen, over other apps: a trick to be looked at. Moru laughs until the tears fly and slaps the floor.',
+  frames: 24,
+  airborne: true,
+  durationsMs: [420, 110, 130, 90, 90, 90, 90, 90, 90, 90, 90, 80, 90, 80, 90, 80, 90, 80, 110, 160, 130, 120, 120, 600],
+  keys: [
+    { at: 1, pose: { tall: 0.98, faceY: 2 }, shapes: GLAD, ease: 'out' },
+    { at: 2, pose: { tall: 0.96, wide: 1.02, faceY: 4 }, shapes: GLAD },
+    ...[3, 7].flatMap(at => [
+      { at, pose: { tall: 1.05, wide: 0.98, faceY: -6, bend: -6, cant: -4, tail: 10 }, shapes: HAHA }, { at: at + 1, pose: { tall: 0.97, wide: 1.02, faceY: -1, bend: -4, cant: -3, tail: 2 }, shapes: HAHA },
+      { at: at + 2, pose: { tall: 1.05, wide: 0.98, faceY: -6, bend: 6, cant: 4, tail: 10 }, shapes: HAHA }, { at: at + 3, pose: { tall: 0.97, wide: 1.02, faceY: -1, bend: 4, cant: 3, tail: 2 }, shapes: HAHA },
+    ]),
+    ...[11, 13, 15].flatMap(at => [
+      { at, pose: { tall: 0.98, wide: 1.02, faceX: 4, faceY: 2, bend: 6, cant: 4, leftX: -4, leftY: -22, tail: 12 }, shapes: { ...HAHA, left: 'raised' } },
+      { at: at + 1, pose: { tall: 0.94, wide: 1.04, faceX: 4, faceY: 5, bend: 6, cant: 4, leftX: -4, tail: -4 }, shapes: HAHA },
+    ]),
+    { at: 18, pose: { tall: 1.03, faceY: -3, tail: 4 }, shapes: HAHA },
+    { at: 20, pose: { tall: 0.99, tail: 2 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 5 || index > 17) return [];
+    const age = (index - 5) % 4, crown = crownOf(pose, art), tear = art.tear[age ? 'large' : 'small'];
+    return [-1, 1].map(side => placed(art, tear, crown.x - 6 + side * (64 + age * 6) - tear.w / 2, crown.y + 10 - age * 7 + (age > 2 ? 8 : 0)));
+  }],
+};
+
+/** Round once: to the viewer, to the other side and back. */
+const ROUND = (at, lift) => [
+  { at, pose: { ...SQUEEZED, slide: -11, lift: lift / 2 }, shapes: HAHA },
+  { at: at + 1, pose: { ...FRONT.pose, lift }, shapes: { ...HAHA, ...FRONT.shapes } },
+  { at: at + 2, pose: { ...SQUEEZED, slide: -11, lift }, shapes: { ...HAHA, mirror: true } },
+  { at: at + 3, pose: { ...TURNED_REST, tall: 0.96 }, shapes: { ...GLAD, mirror: true } },
+  { at: at + 4, pose: { ...SQUEEZED, slide: -11, lift: lift / 2 }, shapes: { ...HAHA, mirror: true } },
+  { at: at + 5, pose: { ...FRONT.pose, lift }, shapes: { ...HAHA, ...FRONT.shapes } },
+];
+const DIZZY = { eyes: 'crossed', mouth: 'open' };
+const TWIRL = {
+  id: 'twirl',
+  label: 'Twirl',
+  context: 'On the screen, over other apps: a trick to be looked at. Moru twirls twice, is dizzy, and flings a flipper up.',
+  frames: 32,
+  airborne: true,
+  durationsMs: [420, 110, 80, 80, 80, 90, 80, 80, 70, 70, 70, 80, 70, 70, 80, 120, 130, 130, 130, 130, 130, 130, 130, 160, 110, 100, 260, 160, 130, 120, 120, 600],
+  keys: [
+    { at: 1, pose: { ...CROUCH, tail: -6 }, shapes: GLAD, ease: 'out' },
+    ...ROUND(2, 10), ...ROUND(8, 14),
+    { at: 14, pose: { ...SQUEEZED, slide: -11, lift: 4 }, shapes: HAHA },
+    { at: 15, pose: { tall: 0.93, wide: 1.04, faceY: 3, tail: -6 }, shapes: DIZZY },
+    { at: 17, pose: { tall: 0.99, bend: 12, cant: 6, faceX: 6, tail: 6 }, shapes: DIZZY },
+    { at: 19, pose: { tall: 0.98, bend: -14, cant: -6, faceX: -8, tail: -4 }, shapes: DIZZY },
+    { at: 21, pose: { tall: 0.99, bend: 8, cant: 4, faceX: 4, tail: 4 }, shapes: DIZZY },
+    { at: 23, pose: { tall: 0.96, faceY: 3 }, shapes: BLINK },
+    { at: 25, pose: SWAY_LEFT, shapes: FLUNG_RIGHT, ease: 'out' },
+    { at: 27, pose: { ...SWAY_LEFT, tail: 8 }, shapes: FLUNG_RIGHT },
+    { at: 29, pose: { tall: 0.99, tail: 2 }, shapes: GLAD },
+    { at: 30, pose: {} },
+  ],
+  // Two sparks go round his head while it swims.
+  props: [(pose, shapes, index, art) => {
+    if (index < 15 || index > 22) return [];
+    const crown = crownOf(pose, art);
+    return [0, Math.PI].map((from, i) => { const turn = from + index * 0.8, spark = art.spark[i ? 'small' : 'large']; return placed(art, spark, crown.x + Math.cos(turn) * 46 - spark.w / 2, crown.y - 24 + Math.sin(turn) * 9 - spark.h / 2, { behind: Math.sin(turn) < 0 }); });
+  }],
+};
+
+/** How far the ball is over the head, pose by pose: thrown up, three times off the head, then at rest on it. */
+const BALL_OVER = { 5: 20, 6: 34, 7: 24, 8: 0, 9: 24, 10: 34, 11: 24, 12: 0, 13: 24, 14: 34, 15: 24, 16: 0, 17: 12, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 16 };
+const UNDER_BALL = { tall: 0.98, wide: 1.01, faceY: -9, gazeY: -3 };
+const BALL_BOUNCE = {
+  id: 'ball-bounce',
+  label: 'Ball bounce',
+  context: 'On the screen, over other apps: a trick to be looked at. Moru heads a ball three times and holds it on its head.',
+  frames: 32,
+  airborne: true,
+  durationsMs: [420, 110, 120, 160, 90, 70, 100, 70, 80, 70, 100, 70, 80, 70, 100, 70, 80, 90, 110, 130, 130, 130, 130, 130, 130, 160, 80, 120, 180, 130, 120, 600],
+  keys: [
+    { at: 1, pose: { faceX: 4, tall: 0.99 }, ease: 'out' },
+    { at: 3, pose: { faceX: -6, gazeX: 5, slide: -16, rightX: 10, rightY: -20 }, shapes: { right: 'raised', flank: 'round' } },
+    { at: 4, pose: { faceX: -12, faceY: -8, gazeX: 5, slide: -16, rightX: 12, rightY: -34, tall: 1.04 }, shapes: { right: 'raised', flank: 'round', mouth: 'open' } },
+    { at: 5, pose: { ...UNDER_BALL, slide: -4 } },
+    ...[8, 12, 16].flatMap((at, i) => [
+      { at: at - 1, pose: { ...UNDER_BALL, tall: 0.95, wide: 1.03, tail: -6 } },
+      { at, pose: { tall: 1.05, wide: 0.98, faceY: -7, lift: 4, tail: 10 }, shapes: i === 1 ? BLINK : { mouth: 'open' } },
+      { at: at + 1, pose: { ...UNDER_BALL, tail: 4 } },
+    ]),
+    { at: 18, pose: { tall: 0.95, wide: 1.03, faceY: -6 } },
+    { at: 20, pose: { tall: 1, bend: -6, cant: -2, faceY: -6, tail: 10 }, shapes: GLAD },
+    { at: 22, pose: { tall: 1, bend: 6, cant: 2, faceY: -6, tail: -4 }, shapes: GLAD },
+    { at: 24, pose: { tall: 1, bend: -4, cant: -2, faceY: -6, tail: 10 }, shapes: HAHA },
+    { at: 25, pose: { tall: 0.96, wide: 1.02, faceY: -4 }, shapes: GLAD },
+    { at: 26, pose: { tall: 1.05, wide: 0.98, faceY: -8, lift: 4, tail: 10 }, shapes: HAHA },
+    { at: 28, pose: { tall: 1.03, faceY: -5, tail: 12 }, shapes: HAHA },
+    { at: 30, pose: { tall: 0.99 } },
+  ],
+  // It comes up in his flipper with a spark, and goes as one.
+  props: [(pose, shapes, index, art) => {
+    const crown = crownOf(pose, art), middle = (sprite, x, y) => placed(art, sprite, x - sprite.w / 2, y - sprite.h / 2);
+    const inHand = [226 + pose.slide + pose.rightX, 162 + pose.rightY];
+    if (index === 2) return [middle(art.spark.large, 226, 122)];
+    if (index === 3 || index === 4) return [middle(art.ball.first, inHand[0], inHand[1] - 22)];
+    if (index === 27) return [middle(art.spark.large, crown.x, 48), middle(art.spark.small, crown.x - 26, 40), middle(art.spark.small, crown.x + 26, 40)];
+    if (index === 28) return [middle(art.spark.small, crown.x, 34), middle(art.spark.small, crown.x - 38, 32), middle(art.spark.small, crown.x + 38, 32)];
+    const over = BALL_OVER[index];
+    if (over === undefined) return [];
+    const ball = art.ball[index % 2 ? 'second' : 'first'];
+    return [middle(ball, crown.x + (index === 5 ? 20 : 0), crown.y + 6 - ball.h / 2 - over)];
+  }],
+};
+
+const SERENADE = {
+  id: 'serenade',
+  label: 'Serenade',
+  context: 'On the screen, over other apps: a trick to be looked at. Moru sings, a flipper on the chest, and holds the last note long.',
+  frames: 24,
+  airborne: true,
+  durationsMs: [420, 110, 130, 120, 140, 120, 140, 120, 140, 120, 140, 120, 140, 130, 110, 110, 110, 110, 110, 160, 130, 120, 120, 600],
+  keys: [
+    { at: 1, pose: { tall: 1.03, faceY: -3 }, ease: 'out' },
+    ...[2, 6, 10].flatMap(at => [
+      { at, pose: { tall: 1.04, wide: 0.98, bend: -8, cant: -4, faceX: -4, faceY: -7, tail: 10 }, shapes: { ...HAHA } }, { at: at + 1, pose: { tall: 0.98, bend: -4, cant: -2, faceX: -2, faceY: -3, tail: 4 }, shapes: GLAD },
+      { at: at + 2, pose: { tall: 1.04, wide: 0.98, bend: 8, cant: 4, faceX: 4, faceY: -7, tail: -4 }, shapes: { ...HAHA } }, { at: at + 3, pose: { tall: 0.98, bend: 4, cant: 2, faceX: 2, faceY: -3, tail: 2 }, shapes: GLAD },
+    ]),
+    ...[14, 16].flatMap(at => [{ at, pose: { ...SWAY_RIGHT, slide: 0, tail: 12 }, shapes: FLUNG_LEFT }, { at: at + 1, pose: { ...SWAY_RIGHT, slide: 0, tall: 1.06, leftY: -48, tail: 8 }, shapes: FLUNG_LEFT }]),
+    { at: 18, pose: { ...SWAY_RIGHT, slide: 0, tail: 12 }, shapes: FLUNG_LEFT },
+    { at: 20, pose: { tall: 0.98, faceY: 1, tail: 2 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => [2, 5, 8, 11, 14].flatMap((start, i) => {
+    const age = index - start;
+    if (age < 0 || age > 5) return [];
+    const tune = art.tune[i % 2 ? 'large' : 'small'], side = i % 2 ? 1 : -1;
+    return [placed(art, tune, 152 + side * (62 + age * 2) + (age % 2 ? 3 : -3) - tune.w / 2, 84 - age * 10 - tune.h / 2)];
+  })],
+};
+
+/** Where the fish is, pose by pose: out of the flipper, over the head and down behind him. */
+const LEAP = { 7: ['up', 212, 92], 8: ['up', 204, 58], 9: ['over', 184, 36], 10: ['over', 152, 28], 11: ['over', 118, 34], 12: ['down', 88, 62], 13: ['down', 76, 104], 14: ['down', 74, 150] };
+const FLOURISH = { faceX: -18, gazeX: 5, faceY: -5, slide: -18, rightX: 10, rightY: -46, tall: 1.03, tail: 8 };
+const FISH_MAGIC = {
+  id: 'fish-magic',
+  label: 'Fish magic',
+  context: 'On the screen, over other apps: a trick to be looked at. Moru waves a flipper and a fish leaps out of it, over the head and down behind.',
+  frames: 24,
+  airborne: true,
+  durationsMs: [420, 110, 120, 110, 110, 110, 130, 80, 80, 90, 110, 90, 80, 80, 80, 220, 260, 130, 130, 180, 140, 120, 120, 600],
+  keys: [
+    { at: 1, pose: { ...CROUCH, slide: -6, tail: -4 }, shapes: GLAD, ease: 'out' },
+    { at: 3, pose: { ...FLOURISH, rightX: 14, rightY: -34 }, shapes: { ...GLAD, ...READY } },
+    { at: 4, pose: { ...FLOURISH, rightX: 4, rightY: -44 }, shapes: { ...GLAD, ...READY } },
+    { at: 5, pose: { ...FLOURISH, rightX: 14, rightY: -40 }, shapes: { ...GLAD, ...READY } },
+    { at: 6, pose: { ...FLOURISH, tall: 0.98 }, shapes: { ...BLINK, ...READY } },
+    { at: 7, pose: { ...FLOURISH, tall: 1.05 }, shapes: { ...READY, mouth: 'open' } },
+    { at: 10, pose: { slide: -8, faceY: -12, gazeY: -3, faceX: -14, tall: 1.03, rightX: 6, rightY: -26 }, shapes: { ...READY, mouth: 'open' } },
+    { at: 13, pose: { faceX: -14, gazeX: -5, faceY: -2, lean: -4 }, shapes: { mouth: 'open' } },
+    { at: 14, pose: { faceX: -16, gazeX: -6, faceY: 2, lean: -6 }, shapes: { mouth: 'open' } },
+    { at: 15, pose: { faceX: -16, gazeX: -6, faceY: 2, lean: -6, tail: 14 } },
+    { at: 17, pose: { ...SWAY_LEFT, tail: 8 }, shapes: FLUNG_RIGHT },
+    { at: 19, pose: { ...SWAY_LEFT, tail: 14 }, shapes: FLUNG_RIGHT },
+    { at: 21, pose: { tall: 0.99, tail: 2 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    const middle = (sprite, x, y, more) => placed(art, sprite, x - sprite.w / 2, y - sprite.h / 2, more);
+    const leap = LEAP[index];
+    if (leap) return [middle(art.fish[leap[0]], leap[1], leap[2], { behind: true })];
+    if (index >= 3 && index <= 6) return [middle(art.spark[index % 2 ? 'small' : 'large'], 214 + (index % 2 ? 12 : -8), 104 - index * 4)];
+    if (index === 15 || index === 16) return [middle(art.spark.small, 60, 150 - (index - 15) * 14), middle(art.spark.small, 78, 124 - (index - 15) * 14)];
+    return [];
+  }],
+};
+
+const SNIFF = { tall: 1.06, wide: 0.98, bend: -10, cant: -5, faceX: -6, faceY: -10, slide: -16, tail: 6 };
+const BIG_SNEEZE = {
+  id: 'big-sneeze',
+  label: 'Big sneeze',
+  context: 'On the screen, over other apps: a trick to be looked at. A sneeze builds up in Moru, lifts it off the floor, and leaves it as surprised as anyone.',
+  frames: 24,
+  airborne: true,
+  durationsMs: [420, 140, 160, 130, 130, 160, 110, 110, 220, 60, 90, 90, 90, 110, 260, 160, 260, 140, 160, 160, 130, 120, 120, 600],
+  keys: [
+    { at: 1, pose: { faceX: 4, slide: -4 }, shapes: { eyes: 'half' }, ease: 'out' },
+    { at: 3, pose: { ...SNIFF, tall: 1.03, faceY: -5 }, shapes: { eyes: 'half', mouth: 'open' } },
+    { at: 4, pose: { tall: 1, faceY: -1, slide: -12 }, shapes: { eyes: 'half' } },
+    { at: 6, pose: { ...SNIFF, tall: 1.05 }, shapes: { eyes: 'half', mouth: 'open' } },
+    { at: 8, pose: { ...SNIFF, tall: 1.08, bend: -14 }, shapes: { ...BLINK, mouth: 'open' } },
+    { at: 9, pose: { tall: 0.9, wide: 1.04, lean: 6, bend: 8, cant: 6, faceX: 4, faceY: 6, slide: -18, tail: 18, lift: 4 }, shapes: { ...BLINK, mouth: 'open' }, ease: 'out' },
+    { at: 10, pose: { tall: 0.93, wide: 1.03, bend: 6, cant: 4, faceX: 2, faceY: 4, slide: -22, tail: 22, lift: 12 }, shapes: { ...BLINK, mouth: 'open' } },
+    { at: 12, pose: { tall: 0.92, wide: 1.05, faceY: 4, slide: -22, tail: -8 }, shapes: BLINK },
+    { at: 14, pose: { tall: 1.04, wide: 0.98, faceY: -5, slide: -20, tail: 6 }, shapes: { mouth: 'open' } },
+    { at: 15, pose: { tall: 1.03, wide: 0.98, faceY: -4, slide: -20 }, shapes: BLINK },
+    { at: 16, pose: { tall: 1.03, faceY: -4, slide: -20 } },
+    { at: 18, pose: { tall: 0.98, faceX: -8, faceY: 3, slide: -18, tail: 6 }, shapes: { ...GLAD, brows: 'sad' } },
+    { at: 20, pose: { tall: 1, faceX: -4, slide: -8, tail: 2 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  // What flies out spreads from his mouth.
+  props: [(pose, shapes, index, art) => {
+    const age = index - 9;
+    if (age < 0 || age > 4) return [];
+    return [-0.75, -0.3, 0.1].map((turn, i) => {
+      const far = 68 + age * 6, puff = i === 1 ? art.steam[age < 3 ? 'large' : 'small'] : art.spark[age < 2 ? 'large' : 'small'];
+      return placed(art, puff, 150 + Math.cos(turn) * far - puff.w / 2, 158 + Math.sin(turn) * far * 1.3 - puff.h / 2);
+    });
+  }],
+};
+
+/** Both flippers over the eyes. */
+const COVERED = { faceX: -20, faceY: 2, slide: -10, leftX: 6, leftY: -50, rightX: -32, rightY: -50, tall: 0.98 };
+const BEHIND_HANDS = { left: 'raised', right: 'raised', flank: 'round' };
+const HIDE_PEEK = {
+  id: 'hide-peek',
+  label: 'Hide and peek',
+  context: 'On the screen, over other apps: a trick to be looked at. Moru hides behind its flippers, peeks past one, and is there again.',
+  frames: 24,
+  airborne: true,
+  durationsMs: [420, 110, 100, 180, 180, 180, 110, 300, 110, 260, 110, 160, 160, 70, 110, 110, 160, 160, 130, 130, 120, 120, 120, 600],
+  keys: [
+    { at: 1, pose: { ...CROUCH, slide: -4 }, shapes: GLAD, ease: 'out' },
+    { at: 2, pose: { ...COVERED, leftY: -28, rightY: -28 }, shapes: { ...BLINK, ...BEHIND_HANDS } },
+    { at: 3, pose: COVERED, shapes: { ...BLINK, ...BEHIND_HANDS } },
+    { at: 5, pose: { ...COVERED, tall: 0.96, tail: 10 }, shapes: { ...BLINK, ...BEHIND_HANDS } },
+    { at: 6, pose: { ...COVERED, bend: 6, cant: 3, rightX: -8, rightY: -46 }, shapes: BEHIND_HANDS },
+    { at: 7, pose: { ...COVERED, bend: 8, cant: 4, rightX: 10, rightY: -38, gazeX: 3 }, shapes: BEHIND_HANDS },
+    { at: 8, pose: COVERED, shapes: { ...BLINK, ...BEHIND_HANDS } },
+    { at: 9, pose: { ...COVERED, bend: -8, cant: -4, leftX: -34, leftY: -40 }, shapes: BEHIND_HANDS },
+    { at: 10, pose: COVERED, shapes: { ...BLINK, ...BEHIND_HANDS } },
+    { at: 12, pose: { ...COVERED, tall: 0.93, wide: 1.03, tail: -8 }, shapes: { ...BLINK, ...BEHIND_HANDS } },
+    { at: 14, pose: { tall: 1.07, wide: 0.97, lift: 12, faceX: -10, faceY: -7, slide: -10, leftX: -34, leftY: -46, rightX: 14, rightY: -46, tail: 14 }, shapes: { ...HAHA, ...BEHIND_HANDS }, ease: 'out' },
+    { at: 16, pose: { tall: 1.02, faceX: -10, faceY: -5, slide: -10, leftX: -34, leftY: -40, rightX: 14, rightY: -40, tail: 8 }, shapes: { ...HAHA, ...BEHIND_HANDS } },
+    { at: 17, pose: { tall: 1.03, faceX: -10, faceY: -5, slide: -10, leftX: -34, leftY: -44, rightX: 14, rightY: -44, tail: 12 }, shapes: { ...HAHA, ...BEHIND_HANDS } },
+    { at: 19, pose: { tall: 0.98, faceX: -4, slide: -4, tail: 4 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 13 || index > 17) return [];
+    const crown = crownOf(pose, art), notice = art.notice[index < 16 ? 'large' : 'small'];
+    return [placed(art, notice, crown.x - notice.w / 2, crown.y - 26)];
+  }],
+};
+
+export const WORK_CLIPS = { art, clips: [MONITOR_READ, DESK_TYPE, NOD_OFF, HEADS_UP, SIGH, CRATE_SEND, LEVER_PULL, MERGE_CHEER, GALUMPH, SETTLE_IN, GALUMPH_LEFT, NOTEPAD_JOT, TWO_SHEETS, PIN_NOTE, BOARD_POINT, GLIDE, PICKED_UP, CUT_OFF, CALL_OUT, PLEAD, SULK, TEARFUL, PROUD, LOOK_AT_ME, THANKS, HOP_OUT, KNOCK, ANGRY, GIGGLE, TWIRL, BALL_BOUNCE, SERENADE, FISH_MAGIC, BIG_SNEEZE, HIDE_PEEK] };

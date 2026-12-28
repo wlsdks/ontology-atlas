@@ -5,7 +5,7 @@ server and provides Play/Pause, frame scrubbing, 64/128px inspection, light/dark
 backgrounds and individual downloads. Reduced motion stays still; offscreen and
 hidden canvases pause.
 
-The pack contains **102 clips: 86 authored motions and 16 labelled compositions**.
+The pack contains **109 clips: 93 authored motions and 16 labelled compositions**.
 There are **65 authored clips with 24 timed poses**, **20 with 32** and one with 12. Each composition has **47**. These are authored pose counts, not display fps.
 The pack also has **20 static poses**, including separately simplified 32px/16px faces and
 the 32px faces of four working states, typed in `scripts/brand/moru-small-faces.mjs`.
