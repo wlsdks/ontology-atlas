@@ -70,6 +70,8 @@ impl Planted {
             command.env(name, self.variable(name).unwrap());
         }
         command
+            // A Mac guesses a name where a test gives none, and Windows refuses.
+            .args(["-c", "user.useConfigOnly=true"])
             .env("GIT_CEILING_DIRECTORIES", self.top.as_os_str())
             .env("GIT_AUTHOR_DATE", &date)
             .env("GIT_COMMITTER_DATE", &date)

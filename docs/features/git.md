@@ -255,22 +255,24 @@ macOS; elsewhere the page shows the file in its folder.
 ### Commit history
 
 What landed on the current branch, newest first, 200 commits at a time: its own
-commits and the merges into it, a heading for each day. A row says what the
-commit did, its type and scope, its pull request, its author where it is another
-person, its tag, and how many files it changed; the commit the remote's branch
-stood on at the last fetch wears that branch's name. A merge that brought more
-than one commit says how many, and opens in place to them, by a press or with
-Right and Left. A merge GitHub names after its branch is called by its pull
-request's title.
+commits and the merges into it, a heading for each day. A row is one
+line: what the commit did, and one thing beside it. That is where the remote's
+branch stood at the last fetch while newer commits are only here, else a tag,
+else the author where it is another person, else the scope. Its type, pull
+request, author, time and files stand on the opened commit. A merge that brought
+more than one commit has a chevron, shown on hover, on focus and while it is
+open, and opens in place to them, by a press or with Right and Left. A merge GitHub
+names after its branch is called by its pull request's title.
 
 While the list is scrolled, one line at its top keeps saying which day the first
 row in view is of, or which merge brought it.
 
 Search looks in the message, the author and the hash of every commit, those a
-merge brought included, not in file names. A commit found inside a merge names
-that merge's pull request, and one that is the whole of a merge also found is
-listed once. Enter opens the first one found and Down goes on to the list. When
-the search is cleared, the list shows the commit opened from it, or where it
+merge brought included, not in file names. The days stay over what was found,
+with the count beside the first; a row whose title does not hold the searched
+words shows beside it what does. A commit that is the whole of a merge also
+found is listed once. Enter opens the first one found and Down goes on to the
+list. When the search is cleared, the list shows the commit opened from it, or where it
 stood before.
 
 Each commit opened is a step Back returns from, to the one before and then to
@@ -280,8 +282,8 @@ screen from the rail gives back the commit that was open last.
 
 An opened commit is a page of its own beside the list: what it did, the facts of
 it, its reason, and its files against its first parent. A merge without words of
-its own shows those of the one commit it brought; one that brought more lists
-them, five at first, each a press away. The short hash copies the whole one. From two files on, the files
+its own shows those of the one commit it brought; one that brought more says
+how many and lists them, five at first, each a press away. The short hash copies the whole one. From two files on, the files
 stand in their folders beside the lines, with their counts and a field that finds
 one by name; each file's heading steps to the one before or after. Where the page
 is too narrow for both they are one line that opens over the lines. Code is inked
