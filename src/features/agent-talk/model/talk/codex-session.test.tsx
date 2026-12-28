@@ -33,6 +33,34 @@ describe('a conversation with Codex', () => {
     expect(talk.did.opened[0]).toMatchObject({ program: 'codex', model: null, instructions: '', message: 'Write it down' });
   });
 
+  const offered = { models: [{ id: 'luna', name: 'Luna' }, { id: 'small', name: 'Small' }], answers: { id: 'luna', name: 'Luna' }, standsIn: { wanted: 'astra', id: 'luna', name: 'Luna' } };
+
+  it('offers the models of the account it is signed in with, and opens with the one that was picked', async () => {
+    const talk = standinTalk();
+    talk.next.models = offered;
+    const asked = vi.spyOn(talk.wire, 'models');
+    const { now } = await codex({}, talk);
+    expect(asked, 'a panel that is only looked at starts nothing').not.toHaveBeenCalled();
+    await act(async () => now().talk.readModels());
+    await waitFor(() => expect(now().choices.models.map(({ id }) => id)).toEqual(['the-persons', 'luna', 'small']));
+    await act(async () => now().chooseModel('astra'));
+    expect(now().choices.currentModelId).toBe('the-persons');
+    await act(async () => now().chooseModel('small'));
+    await act(async () => { void now().send('Write it down'); });
+    await waitFor(() => expect(talk.did.opened[0]).toMatchObject({ model: 'small' }));
+    expect(now().events.filter(({ kind }) => kind === 'notice')).toEqual([]);
+  });
+
+  it('says once which model answers in the place of one the account lacks, and shows that one as chosen', async () => {
+    const talk = standinTalk();
+    talk.next.models = offered;
+    talk.next.open = { kind: 'opened', terminal: 'terminal-1', fixCommands: null, hand: { kind: 'none' }, standsIn: offered.standsIn };
+    const { now } = await codex({}, talk);
+    await act(async () => { void now().send('Write it down'); });
+    await waitFor(() => expect(now().events).toContainEqual(expect.objectContaining({ text: 'model-stands-in', detail: 'astra', model: 'Luna' })));
+    expect(now().choices.currentModelId).toBe('luna');
+  });
+
   it('opens nothing for a screen with rules of its own, or for a fix, and gives the words back', async () => {
     for (const options of [{ systemPromptAppendix: 'Cite every page.' }, { fixId: 'fix-1' }]) {
       const { talk, now } = await codex(options);

@@ -9,6 +9,7 @@ use crate::claude_run::{
     AddedRules, Sources, ToolsOfAtlas, Writes, follows_the_person, has_no_tool,
     refuses_to_read_below,
 };
+use agent_programs::codex_models::OfferedModels;
 use agent_talk::{SessionName, TurnLimit};
 use atlas_contract::Text;
 use confined_files::verbatim;
@@ -54,6 +55,7 @@ type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
 type FindOwnMode = dyn Fn(&Path, &Path, Option<&str>) -> Mode + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
 type FindServer = dyn Fn(&str, &Path, Option<&Path>) -> Option<PathBuf> + Send + Sync;
+type FindModels = dyn Fn(&Path) -> Option<OfferedModels> + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
@@ -82,6 +84,8 @@ pub(crate) struct OfTheApp {
     /// The file by which Claude Code would load another server of a name in a folder, also by the settings
     /// folder of the account where that is known.
     pub(crate) file_naming: Box<FindServer>,
+    /// What Codex says of its models, for a conversation in a folder. It waits for the answer.
+    pub(crate) codex_models: Box<FindModels>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
@@ -114,6 +118,14 @@ impl PlaceOfRun {
 }
 
 impl OfTheApp {
+    /// `None` where the program tells of none. Claude Code takes the names of kinds of models instead.
+    pub(crate) fn models_of(&self, program: TalkProgram, folder: &Path) -> Option<OfferedModels> {
+        match program {
+            TalkProgram::ClaudeCode => None,
+            TalkProgram::Codex => (self.codex_models)(folder),
+        }
+    }
+
     pub(crate) fn place(&self, asked: &TalkOpenInput) -> Result<PlaceOfRun, TalkOpenFailure> {
         self.place_of(&asked.folder, &kind_of(&asked.run))
     }

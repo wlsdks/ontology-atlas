@@ -9,6 +9,7 @@ use std::time::Duration;
 use act_door::{Catalogue, CatalogueBuilder, Door};
 use agent_accounts::Accounts;
 use agent_programs::CODEX_WITH_HOOKS;
+use agent_programs::codex_models::Answers;
 use agent_talk::program::Mode;
 use serde_json::{Value, json};
 use started_work::StartedWork;
@@ -99,6 +100,7 @@ until (-e "$own/leaves") {
 "#;
 
 const LEFT_RUNNING: &str = "left-running";
+const CODEX_MODELS: &str = "codex-models";
 pub(in crate::compositions::task_asks) const TOKEN: &str = "tok_secret_1";
 
 pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
@@ -115,6 +117,7 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         runs_under: Box::new(|_| LeftRunning::Nothing {}),
         hand: Arc::new(|| None),
         file_naming: Box::new(|_, _, _| None),
+        codex_models: Box::new(|_| None),
     }
 }
 
@@ -230,6 +233,15 @@ impl PanelDesk {
             }),
             hand: Arc::new(|| None),
             file_naming: Box::new(|_, _, _| None),
+            // A test writes down what the account of Codex has.
+            codex_models: Box::new({
+                let told = root.join(CODEX_MODELS);
+                move |_| {
+                    let mut answers = Answers::default();
+                    answers.take(&fs::read(&told).ok()?);
+                    answers.offered()
+                }
+            }),
         };
         let mut reads = Reads::of(work, app);
         reads.talks = Arc::new(HeldTalks::ending_idle_after(idle));
@@ -307,6 +319,22 @@ impl PanelDesk {
             asked[field] = json!(is);
         }
         (desk, asked)
+    }
+
+    /// The account has the models `luna`, which it takes by itself, and `small`; the settings name `named`.
+    pub(in crate::compositions::task_asks) fn codex_settings_name(&self, named: &str) {
+        let model = |id: &str, is_default: bool, hidden: bool| json!({ "model": id, "displayName": id.to_uppercase(), "isDefault": is_default, "hidden": hidden });
+        let models = [
+            model("review", false, true),
+            model("luna", true, false),
+            model("small", false, false),
+        ];
+        let lines = [
+            json!({ "id": 2, "result": { "data": models } }),
+            json!({ "id": 3, "result": { "config": { "model": named } } }),
+        ];
+        let lines = lines.map(|line| format!("{line}\n")).concat();
+        fs::write(self.root.join(CODEX_MODELS), lines).unwrap();
     }
 
     pub(in crate::compositions::task_asks) fn codex_answers(&self, turn: &str, message: &str) {

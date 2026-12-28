@@ -32,7 +32,7 @@ export async function openTalk(opening: TalkOpening): Promise<TalkOpened> {
   if (pressed.kind === 'unknown') return pressed;
   const became = pressed.kind === 'ok' ? pressed.value[0]! : { kind: 'not-done' as const, failure: pressed.failure };
   switch (became.kind) {
-    case 'done': return { kind: 'opened', terminal: became.did.terminal, fixCommands: became.did.fixCommands, hand: became.did.hand };
+    case 'done': return { kind: 'opened', terminal: became.did.terminal, fixCommands: became.did.fixCommands, hand: became.did.hand, standsIn: became.did.standsIn };
     case 'unknown': return became;
     case 'not-done':
       // Another program changed the file, so the next opening names what stands there now.

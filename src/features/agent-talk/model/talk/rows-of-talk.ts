@@ -1,4 +1,4 @@
-import type { KeptDetail, Step, StepState, TalkLine } from '@/shared/contract/task-asks';
+import type { KeptDetail, StandInModel, Step, StepState, TalkLine } from '@/shared/contract/task-asks';
 import { readRequestLine } from '@/shared/lib/agent-request/request-line';
 
 import type { TalkEvent } from '../conversation/talk-events';
@@ -86,6 +86,8 @@ export const FIX_COMMANDS_ASK: TalkEvent = { kind: 'notice', id: 'fix-commands-a
 export const NOTHING_TOLD: TalkEvent = { kind: 'notice', id: 'talk-nothing-told', text: 'talk-nothing-told' };
 
 /** Its program was started again, as it takes another limit from its start only. */
+/** Another model answers than the one that was picked or that the person's settings name. */
+export const modelStandsIn = (id: string, { wanted, name }: StandInModel): TalkEvent => ({ kind: 'notice', id: `model-stands-in-${id}`, text: 'model-stands-in', detail: wanted, model: name });
 export const beganAgain = (id: string): TalkEvent => ({ kind: 'notice', id: `talk-began-again-${id}`, text: 'talk-began-again' });
 
 /** Its line could not be written, so it is not found again after Atlas was closed. */

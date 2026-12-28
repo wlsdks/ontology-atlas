@@ -273,6 +273,13 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             let own: Vec<_> = folders.map(|one| one.join(".claude.json")).collect();
             connectors::same_name::file_naming(name, folder, &own)
         }),
+        codex_models: Box::new({
+            let app = app.clone();
+            move |folder| {
+                let codex = runtime::program_here(&app, "codex")?;
+                compositions::task_asks::codex_models::asked_of(codex, folder)
+            }
+        }),
     }
 }
 

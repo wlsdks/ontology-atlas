@@ -48,6 +48,8 @@ export type TalkEvent =
       because?: TalkRefusalReason;
       /** The concept an Atlas write named by `detail` is about, when it names one. */
       concept?: string;
+      /** The model that `model-stands-in` has in the place of the one `detail` names. */
+      model?: string;
       /** What a call allowed just before a stop may have done all the same. */
       may?: 'written' | 'run';
       /** The mode the adapter moved this session into, verbatim: it is the id the tool itself shows, and a friendly name for a mode this app refuses to offer would name something nobody can pick. */

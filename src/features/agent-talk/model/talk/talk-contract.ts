@@ -1,6 +1,6 @@
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { EarlierLines, FixCommands, GivenAnswer, HandOfTalk, KeptDetail, LeftRunning, ListedTalk, TalkChange, TalkConversation, TalkHeld, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
+import type { EarlierLines, FixCommands, GivenAnswer, HandOfTalk, KeptDetail, LeftRunning, ListedTalk, StandInModel, TalkChange, TalkConversation, TalkHeld, TalkModelsOffered, TalkPanel, TalkProgram, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit, WrittenBy } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
@@ -40,7 +40,7 @@ export const CANNOT_GO_ON = 'talk-open-cannot-go-on' satisfies OpenRefusal;
 export const RUNS_ELSEWHERE = 'talk-open-runs-elsewhere' satisfies OpenRefusal;
 
 export type TalkOpened =
-  | { kind: 'opened'; terminal: string; fixCommands: FixCommands | null; hand: HandOfTalk }
+  | { kind: 'opened'; terminal: string; fixCommands: FixCommands | null; hand: HandOfTalk; standsIn: StandInModel | null }
   | { kind: 'refused'; why: OpenRefusal | (string & {}) }
   | { kind: 'unknown' };
 
@@ -74,6 +74,8 @@ export interface TalkWire {
   /** Which commands of its agent run on after its turn, and end with the terminal. */
   leftRunning: (terminal: string) => Promise<LeftRunning>;
   end: (terminal: string) => Promise<void>;
+  /** What the account the program is signed in with has. `not-told`: it did not say, and its own settings name the model. */
+  models: (program: TalkProgram, folder: string) => Promise<TalkModelsOffered | 'not-told'>;
   /** Those of the folder's panels, also of before Atlas was closed. It starts nothing. */
   list: (of: TalksOf) => Promise<TalksHere>;
   /** Under which `read` tells the conversation, whether or not its agent runs, and what a turn that runs may do. */
