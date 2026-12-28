@@ -323,11 +323,12 @@ fn two_worktrees_of_one_repository_tell_each_commit_and_session_once() {
     let project = Project::new("work-year-worktrees");
     let by_agent = format!("work\n\n{CLAUDE}");
     project.commit(MINE, NOW, &by_agent, &["src/a/b/one.ts"]);
-    let places = test_folder::TestFolder::canonical("work-year-second");
-    let second = places.join("second");
-    let name = places.file_name().expect("a name").to_string_lossy();
-    let place = format!("../{name}/second");
+    // As Git for Windows takes it, and then as the other folders here are spelled.
+    let given = test_folder::TestFolder::plain("work-year-second");
+    let place = given.join("second").to_string_lossy().into_owned();
     project.git_as(MINE, NOW, &["worktree", "add", "-q", "-b", "two", &place]);
+    let places = confined_files::verbatim::canonicalize(&*given).expect("a folder");
+    let second = places.join("second");
     let map = places.join("map");
     std::fs::create_dir_all(&map).expect("made");
     connect(&map, &[("app", &project.0), ("server", &second)]);
