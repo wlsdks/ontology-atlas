@@ -204,7 +204,7 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
         {/* What is kept is put right in Settings. */}
         {ofKept !== null && says === ofKept.says ? <Button variant="ghost" size="xs" data-testid="work-box-settings" className="-my-1 ml-1" onClick={() => requestSettingsOpen({ settingId: ofKept.settingId })}>{t('keep.open')}</Button> : null}
       </p>
-      {door ? <div className="px-4.5 pt-1"><AgentsLink door={door} /></div> : null}
+      {door ? <div className="px-4.5 pb-2 pt-1"><AgentsLink door={door} /></div> : null}
       {request === null ? null : (
         // It takes no height, so the box in the middle of the screen stays where it is as this comes.
         <div className="h-0">
