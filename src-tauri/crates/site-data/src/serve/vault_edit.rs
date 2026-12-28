@@ -31,7 +31,7 @@ use vault_edit::{
     editor_check_patch, editor_describe, editor_edit_frontmatter, editor_given_uid,
     editor_identify, editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node,
     editor_new_slug, editor_plan_redirect, editor_replace_body, editor_slug, in_shape_of,
-    mark_evidence_checked, preview_patch,
+    mark_evidence_checked, preview_patch, with_person_answer,
 };
 
 /// The files of a line could not be laid out to be read.
@@ -663,6 +663,28 @@ pub(super) struct DescriptionAsked {
 )]
 pub(super) fn description(asked: &DescriptionAsked) -> Result<String, String> {
     Ok(editor_describe(&asked.text, &asked.description))
+}
+
+/// What a `vault_edit_answer` line carries.
+#[derive(Debug, Deserialize)]
+pub(super) struct AnswerAsked {
+    text: String,
+    question: Option<String>,
+    answer: String,
+    date: String,
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
+pub(super) fn answer(asked: &AnswerAsked) -> Result<Option<String>, String> {
+    Ok(with_person_answer(
+        &asked.text,
+        asked.question.as_deref(),
+        &asked.answer,
+        &asked.date,
+    ))
 }
 
 /// What a `vault_edit_evidence_mark` line carries.

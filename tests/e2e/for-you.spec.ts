@@ -65,7 +65,7 @@ test('admits a question and a kept concept, its questions in its detail, and wri
   await expect(rows.nth(0)).toContainText('Catalog');
   await expect(rows.nth(1)).toHaveAttribute('data-row-kind', 'kept');
   await expect(rows.nth(1)).toContainText('Who owns refunds?');
-  await expect(rows.nth(1)).toContainText('Payment · Checkout');
+  await expect(rows.nth(1)).toContainText('Payment');
   await rows.nth(1).click();
   await expect(page.getByTestId('for-you-ask')).toHaveText('Who owns refunds?');
   await expect(page.getByTestId('for-you-others')).toContainText('Which currency first?');
@@ -487,33 +487,31 @@ test.describe('the two panes fill the page', () => {
   test.use({ colorScheme: 'dark' });
 
   for (const size of WINDOWS) {
-    test(`at ${size.width}: both reach the foot, every headline stands in one place, and nothing runs wide`, async ({ page }) => {
+    test(`at ${size.width}: both reach the foot, each answer is in view, and nothing runs wide`, async ({ page }) => {
       await page.setViewportSize(size);
       await openScene(page, 'question', 'en');
+      const main = (await page.getByRole('main').boundingBox())!;
       for (const pane of ['for-you-queue', 'for-you-stage']) {
         const box = (await page.getByTestId(pane).boundingBox())!;
-        expect(Math.abs(box.y + box.height - (size.height - SHEET_GAP)), pane).toBeLessThanOrEqual(1);
+        expect(Math.abs(box.y + box.height - (main.y + main.height)), pane).toBeLessThanOrEqual(1);
       }
       const stageBox = (await page.getByTestId('for-you-stage').boundingBox())!;
       expect(Math.abs(stageBox.x + stageBox.width - (size.width - SHEET_GAP))).toBeLessThanOrEqual(1);
-      const headline = (await page.getByTestId('for-you-quote').boundingBox())!;
+      await expect(page.getByTestId('for-you-quote')).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId('for-you-sheet')).toBeVisible();
       await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });
-      // The answer is typed with the document in view: its first lines at every supported width.
-      await expect(page.getByTestId('for-you-definition')).toBeInViewport();
+      await expect(page.getByTestId('asked-head')).toBeInViewport({ ratio: 1 });
       expect(await overflowing(page)).toEqual([]);
 
       await page.locator(ROW('harness')).first().click();
       await expect(page.getByTestId('for-you-detail-leaving')).toHaveCount(0);
       await expect(page.getByTestId('for-you-action')).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId('for-you-not-now')).toBeInViewport({ ratio: 1 });
-      const next = (await page.getByTestId('for-you-ask').boundingBox())!;
-      expect({ x: next.x, y: next.y }).toEqual({ x: headline.x, y: headline.y });
       expect(await overflowing(page)).toEqual([]);
     });
   }
 
-  test('the last item settled hands the queue its width back to the calm page', async ({ page }) => {
+  test('the last item settled leaves what was just decided in the list, and the calm page beside it', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installHarnessRuntime(page);
     await installImproveStore(page, { proposals: [LONG_SESSION] });
@@ -522,10 +520,10 @@ test.describe('the two panes fill the page', () => {
     await expect(page.getByTestId('for-you-row')).toHaveCount(1);
     await page.keyboard.press('n');
     await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
-    await expect(page.getByTestId('for-you-queue')).toHaveCount(0);
+    await expect(page.getByTestId('for-you-queue').getByRole('link')).toHaveText(/New task, new session/);
     await waitForAnimationsDone(page.locator('body'));
-    const [work, stage] = [(await page.getByTestId('for-you-work').boundingBox())!, (await page.getByTestId('for-you-stage').boundingBox())!];
-    expect(Math.abs(stage.width - work.width)).toBeLessThanOrEqual(1);
+    const [queue, work, stage] = [(await page.getByTestId('for-you-queue').boundingBox())!, (await page.getByTestId('for-you-work').boundingBox())!, (await page.getByTestId('for-you-stage').boundingBox())!];
+    expect(Math.abs(queue.width + stage.width - work.width)).toBeLessThanOrEqual(1);
     expect(await overflowing(page)).toEqual([]);
   });
 });

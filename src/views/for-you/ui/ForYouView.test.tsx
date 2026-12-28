@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { LocalVaultProvider } from '@/entities/vault-session';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import type { HarnessImproveKeptRow, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ToastProvider } from '@/shared/ui';
@@ -22,6 +23,7 @@ import type { ForYouAnswers } from './question/QuestionStage';
 import { GROUP_PAGE } from './ForYouQueue';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+vi.mock('@tanstack/react-router', async (original) => ({ ...(await original<object>()), useNavigate: () => vi.fn() }));
 
 /** A wide page, which jsdom does not lay out: all of it stands but the button that brings the queue on a narrow one. */
 beforeEach(() => {
@@ -71,8 +73,8 @@ const calm: ForYouSourceReads = {
   cutOff: { status: 'ready', rows: [], project: { openFolder: null, codeFolder: null } },
   working: null,
   ledger: null,
-  toReview: { kind: 'none' },
-  documents: null,
+  toReview: { kind: 'none', raised: new Set() },
+  settled: [],
 };
 
 const question = { kind: 'question' as const, slug: 'capabilities/cache', line: 3, statement: 'Is the cache shared?', name: 'Cache', domain: 'Storage', document: null };
@@ -107,9 +109,11 @@ const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
 function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; onDismiss?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers; initialKey?: ComponentProps<typeof ForYouView>['initialKey'] } = {}) {
   const view = (next: ForYouSourceReads, answers = options.answers ?? answersOf()) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
+      <LocalVaultProvider>
       <ToastProvider>
         <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} onDismiss={options.onDismiss ?? (() => undefined)} respond={chatWaits.respond} answers={answers} initialKey={options.initialKey} harnessActions={options.harnessActions} />
       </ToastProvider>
+      </LocalVaultProvider>
     </IntlProvider>
   );
   const rendered = render(view(reads));
@@ -125,7 +129,7 @@ describe('For you', () => {
     renderView(waiting);
     // With agents stopped, the head names them first and leaves the decisions' age out.
     expect(screen.getByTestId('for-you-head')).toHaveTextContent('2 agents are stopped · 1 question, 1 to decide and 1 memory proposal also waiting');
-    expect(within(screen.getByTestId('for-you-group-stopped')).getByRole('heading', { level: 2 })).toHaveTextContent(`${enMessages.forYou.groupStopped}2${enMessages.forYou.groupAgeStopped}`);
+    expect(within(screen.getByTestId('for-you-group-stopped')).getByRole('heading', { level: 2 })).toHaveTextContent(`${enMessages.forYou.groupStopped}2`);
     expect(rowTitles()).toEqual([
       'Claude wants to run a command',
       'Claude Code waits for your answer in feat-a',
@@ -302,7 +306,6 @@ describe('For you', () => {
     // Its document could not be read, so it is not answered here.
     expect(within(stage()).queryByTestId('answer-field')).toBeNull();
     expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.document);
-    expect(within(stage()).getByTestId('for-you-map')).toHaveAttribute('href', '/topology/?p=capabilities%2Fcache');
 
     fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
     // The first thing to decide is the headline itself, and the rest stand under it.
@@ -311,26 +314,6 @@ describe('For you', () => {
     expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent('Decide in the document');
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'kept', slug: 'capabilities/billing' }));
-  });
-
-  it('sets what a document says under its question, each part once and none empty', () => {
-    const asked = (rest: Partial<RowDocument> = {}) => ({ ...calm, vault: { status: 'ready' as const, rows: [{ ...question, document: { ...cacheDocument, ...rest } }] } });
-    const { update } = renderView(asked());
-    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent('Cache · Storage');
-    const definition = within(stage()).getByTestId('for-you-definition');
-    expect(definition).toHaveTextContent('Keeps the last answer (store.ts:12) for cache.ts readers.');
-    expect(within(definition).getByText('store.ts:12')).toHaveAttribute('title', 'src/cache/store.ts:12');
-    expect(within(definition).getByText('cache.ts')).not.toHaveAttribute('title');
-    const lists = within(stage()).getByTestId('for-you-document').querySelectorAll('section');
-    expect([...lists].map((list) => list.textContent)).toEqual(['CoversReadsWrites', 'Leaves outEviction', 'Unverified lines hereIts size was not read.']);
-    // A long path breaks after a folder, never inside a name.
-    expect(within(stage()).getByTestId('for-you-code').querySelectorAll('wbr')).toHaveLength(2);
-    expect(within(stage()).getByTestId('for-you-code')).toHaveTextContent('Codesrc/cache/store.ts');
-
-    update(asked({ excludes: [], unverified: [], path: null }));
-    expect(within(stage()).queryByTestId('for-you-document-excludes')).toBeNull();
-    expect(within(stage()).queryByTestId('for-you-document-unverified')).toBeNull();
-    expect(within(stage()).queryByTestId('for-you-code')).toBeNull();
   });
 
   it('names what is to decide in the words of the document, and says when it has none or was not read', () => {
@@ -420,24 +403,35 @@ describe('For you with nothing waiting', () => {
     verdict: { kind: 'helped', low: 4, high: 8, sessions: 15 }, edited: false, bytesAdded: 120, ...overrides,
   });
 
-  it('says so, then what still works, what was read and the last check, each in a sentence', () => {
-    renderView({ ...calm, working: ['main-4'], documents: 214, ledger: { kept: [], dismissed: [], checkedAtMs: NOW - 30 * 60_000, memoryPath: null, keepOffered: true } });
+  it('says so alone, with the way to what still works', () => {
+    const { update } = renderView({ ...calm, working: ['main-4', 'feat-a'] });
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent(enMessages.forYou.calm);
-    expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
-    expect(screen.getByTestId('for-you-calm-working')).toHaveTextContent('1 Claude Code session is working, and none is stoppedmain-4');
-    expect(screen.getByTestId('for-you-calm-working').querySelector('[data-state-dot]')).toHaveAttribute('data-state-dot', 'live');
-    expect(screen.getByTestId('for-you-calm-questions')).toHaveTextContent("This folder's 214 documents hold 0 open questions");
-    expect(screen.getByTestId('for-you-calm-checked')).toHaveTextContent('The last check for memory proposals was today at 11:30');
-    // The figure in each sentence is the one word set stronger.
-    expect(screen.getByTestId('for-you-calm-checked').querySelector('b')).toHaveTextContent('today at 11:30');
+    expect(screen.getByTestId('for-you-calm-working')).toHaveTextContent('2 Claude Code sessions are working');
+    expect(within(screen.getByTestId('for-you-calm-working')).getByRole('link')).toHaveAttribute('href', expect.stringContaining('/work-status'));
     expect(screen.queryByTestId('for-you-recent')).toBeNull();
+    update({ ...calm, working: [] });
+    expect(screen.queryByTestId('for-you-calm-working')).toBeNull();
+  });
+
+  it('lists what was settled lately, the newest first, and opens each in its document', () => {
+    const answer = (slug: string, line: number, date: string) => ({ slug, line, text: `Settled on line ${line}.`, stamp: `(a person's answer, ${date})`, date, name: `Name of ${slug}`, domain: null });
+    renderView({ ...calm, settled: [answer('capabilities/refund', 12, '1970-01-29'), answer('capabilities/cache', 4, '1970-01-20')] });
+    expect(screen.getAllByTestId('for-you-recent-row').map((row) => row.textContent)).toEqual(['Settled on line 12.Name of capabilities/refundJan 29', 'Settled on line 4.Name of capabilities/cacheJan 20']);
+    expect(screen.getAllByTestId('for-you-calm')).toHaveLength(1);
+    expect(screen.getByTestId('for-you-settled')).toHaveTextContent('Name of capabilities/refund');
+    const open = () => document.querySelector('[data-stage-phase="enter"] [data-testid="for-you-settled"]');
+    fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
+    expect(open()).toHaveTextContent('Name of capabilities/cache');
+    expect(document.querySelector('[data-settled-key][aria-current]')).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK' });
+    expect(document.querySelector('[data-settled-key][aria-current]')).toHaveTextContent('Settled on line 12.');
   });
 
   it('points to Review, and never says nothing is left, while Review holds something', () => {
     const { update } = renderView({ ...calm, toReview: null });
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'reading');
-    update({ ...calm, toReview: { kind: 'due', total: 64, changed: 0, raised: 0, due: new Set(), untold: 0 } });
+    update({ ...calm, toReview: { kind: 'due', total: 64, changed: 0, raised: new Set(), due: new Set(), untold: 0 } });
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent('64 things are waiting in Review');
     expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
     expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
@@ -447,11 +441,11 @@ describe('For you with nothing waiting', () => {
   });
 
   it('never says nothing needs the person while concepts could not be compared, and leads to Review', () => {
-    const { update } = renderView({ ...calm, toReview: { kind: 'untold', untold: 65 } });
+    const { update } = renderView({ ...calm, toReview: { kind: 'untold', untold: 65, raised: new Set() } });
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent('65 concepts could not be compared with the code');
     expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
     expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
-    update({ ...calm, toReview: { kind: 'due', total: 13, changed: 0, raised: 0, due: new Set(), untold: 46 } });
+    update({ ...calm, toReview: { kind: 'due', total: 13, changed: 0, raised: new Set(), due: new Set(), untold: 46 } });
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent('13 things are waiting in Review');
     expect(screen.getByTestId('for-you-untold')).toHaveTextContent('46 not compared with code');
   });
@@ -470,13 +464,9 @@ describe('For you with nothing waiting', () => {
     const [watched, judged, putOff] = screen.getAllByTestId('for-you-recent-row');
     expect(screen.getByTestId('for-you-recent')).toHaveTextContent(enMessages.forYou.recent);
     expect(judged).toHaveTextContent(enMessages.harnessImprove.kinds.waitTurns.title);
-    expect(within(judged!).getByTestId('for-you-recent-outcome')).toHaveTextContent('It helpedCheck-only turns fell from 6.3 to 1.8 per session');
-    expect(within(judged!).getByTestId('for-you-recent-outcome')).toHaveAttribute('data-verdict-ink', 'good');
-    expect(within(watched!).getByTestId('for-you-recent-outcome')).toHaveTextContent('WatchingJudged after 9 more sessions');
-    expect(within(putOff!).getByTestId('for-you-recent-outcome')).toHaveTextContent('Put offShown again if it grows');
-    expect(within(putOff!).getByTestId('for-you-recent-outcome')).toHaveAttribute('data-verdict-ink', 'receded');
-    // The sentence carries the change; no range figure is drawn beside it.
-    expect(screen.getByTestId('for-you-recent').querySelector('[data-range-verdict]')).toBeNull();
+    expect(within(judged!).getByTestId('for-you-recent-outcome')).toHaveTextContent('It helped · Check-only turns fell from 6.3 to 1.8 per session');
+    expect(within(watched!).getByTestId('for-you-recent-outcome')).toHaveTextContent('Watching · Judged after 9 more sessions');
+    expect(within(putOff!).getByTestId('for-you-recent-outcome')).toHaveTextContent('Put off · Shown again if it grows');
   });
 });
 
@@ -1026,14 +1016,9 @@ describe('Answering a question', () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it('shows the change it will ask for, with both conditions, before anything is sent', () => {
+  it('says what recording does, and which line goes, before anything is sent', () => {
     renderView(reads(asked), { answers: answersOf({ draftOf: () => typed }) });
-    const planned = within(stage()).getByTestId('for-you-planned');
-    expect(planned.querySelector('ins')).toHaveTextContent(typed);
-    expect(planned.querySelector('del')).toHaveTextContent(asked.statement);
-    expect(planned).toHaveTextContent(enMessages.forYou.answer.language);
-    expect(planned).toHaveTextContent('If the answer contradicts the code');
-    expect(field()).toHaveAccessibleDescription(expect.stringContaining(typed));
+    expect(field()).toHaveAccessibleDescription(`Claude Code writes it into the document and removes the question on line ${asked.line}. You can undo it. Your answer and the files the agent reads go to its provider.`);
   });
 
   it('opens the document of a question it could not read, instead of answering it', () => {
@@ -1062,13 +1047,12 @@ describe('Answering a question', () => {
     expect(row()).toHaveFocus();
   });
 
-  it('shows the last four steps, and stops through the turn itself', () => {
+  it('shows the step at hand, and stops through the turn itself', () => {
     const steps = Array.from({ length: 6 }, (_, at) => ({ id: `${at}`, label: { kind: 'kind' as const, text: 'read' }, file: `src/deep/file-${at}.ts`, at: at * 1_000, endedAt: at === 5 ? null : at * 1_000 + 2_000 }));
     const onStop = vi.fn();
     renderView(reads(asked), { answers: withTurn({ phase: 'writing', steps }, { onStop }) });
     const shown = within(stage()).getAllByTestId('for-you-step');
-    expect(shown.map((step) => step.textContent)).toEqual(['Readfile-2.ts2s', 'Readfile-3.ts2s', 'Readfile-4.ts2s', 'Readfile-5.ts']);
-    expect(shown.at(-1)).toHaveAttribute('data-now', 'true');
+    expect(shown.map((step) => step.textContent)).toEqual(['Read file-5.ts']);
     fireEvent.click(within(stage()).getByTestId('for-you-stop'));
     expect(onStop).toHaveBeenCalledWith(expect.objectContaining({ key: 'k' }));
   });
@@ -1084,16 +1068,15 @@ describe('Answering a question', () => {
     expect(within(stage()).getByTestId('for-you-allow')).not.toHaveFocus();
   });
 
-  it('sets the written passage beside the words as typed, marks it in the document, and goes on only when asked', () => {
+  it('sets the written passage over the words as typed, and goes on only when asked', () => {
     const passage = { line: 5, text: 'One cache serves every reader.', stamp: "(a person's answer, 1970-01-31)", under: null };
     const written = { ...asked, asSent: asked, left: true, document: { ...cacheDocument, definition: `${cacheDocument.definition} ${passage.text} ${passage.stamp}` } };
     const onUndo = vi.fn();
     const answers = withTurn({ outcome: 'written', passage: { ...passage, text: `${cacheDocument.definition} ${passage.text}` }, undo: 'ready' }, { onUndo });
     renderView(reads(written, other), { answers });
     expect(within(stage()).getByTestId('for-you-turn')).toHaveTextContent(enMessages.forYou.turn.written);
-    expect(within(stage()).getByTestId('for-you-passage')).toHaveTextContent(`${passage.text} ${passage.stamp}`);
+    expect(within(stage()).getByTestId('for-you-passage')).toHaveTextContent(new RegExp(`${passage.text}$`));
     expect(within(stage()).getByTestId('for-you-own')).toHaveTextContent(typed);
-    expect(within(stage()).getByTestId('for-you-added')).toHaveTextContent(new RegExp(`^${passage.text}$`));
     expect(within(stage()).queryByTestId('answer-field')).toBeNull();
     expect(row()).toHaveAttribute('aria-current', 'true');
     expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 question waiting');
@@ -1134,7 +1117,7 @@ describe('Answering a question', () => {
       cleanup();
     }
     renderView(reads(holding({ excludes: [line] })), { answers: withTurn({ outcome: 'partly', passage }) });
-    expect(within(stage()).getByTestId('for-you-agent')).toHaveTextContent(`${heading.excludes}${line}`);
+    expect(within(stage()).getByTestId('for-you-agent')).toHaveTextContent(line);
   });
 
   it('draws no link to a conversation that cannot be opened, in any state', () => {
@@ -1361,7 +1344,6 @@ describe('Answering a question', () => {
       expect(field()).toHaveAccessibleDescription(`${document === null ? enMessages.forYou.answer.questionClosed
         : enMessages.forYou.answer.questionChanged} Your answer stays until you move or discard it.`);
       expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
-      expect(within(stage()).queryByTestId('for-you-planned')).toBeNull();
       enter(field(), { metaKey: true });
     }
     expect(onSend).not.toHaveBeenCalled();
@@ -1387,7 +1369,6 @@ describe('Answering a question', () => {
       expect(field()).toHaveValue(typed);
       // What became of the answer stays beside the words.
       expect(within(stage()).getByTestId('for-you-agent')).toBeVisible();
-      expect(within(stage()).getByTestId('for-you-agent')).not.toHaveTextContent(enMessages.unknowns.diffLabel);
       fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 1 });
       expect(onDiscard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }));
       expect(onDone).toHaveBeenCalledTimes(letsGo ? 1 : 0);
@@ -1565,8 +1546,6 @@ describe('Answering a question', () => {
       const onUndo = vi.fn();
       renderView(reads(asked), { answers: withTurn({ outcome: 'written', undo }, { onUndo }) });
       expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent(new RegExp(`^${says.replaceAll('.', '\\.')}`));
-      // Beside the button, not in the part that scrolls away.
-      expect(within(stage()).getByTestId('for-you-undo-refused').closest('[data-pane-scroll]')).toBeNull();
       fireEvent.click(within(stage()).getByTestId('for-you-undo'));
       expect(onUndo).toHaveBeenCalledTimes(1);
       cleanup();

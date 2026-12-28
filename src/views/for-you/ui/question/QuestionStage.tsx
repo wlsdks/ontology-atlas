@@ -1,21 +1,24 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import { AnswerField, answerSendKey } from '@/features/question-answer';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
+import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { Button, KeyMark } from '@/shared/ui';
 import { LeftCommands, useScreenWords, type AnswerSendResult, type AnswerTurn, type FolderAgents, type LeftCommand } from '@/widgets/agent-talk-panel';
+import { AskedCard, AskMark, type DocumentAnswerMarks } from '@/widgets/docs-vault';
 
-import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionClosed, isQuestionGone, isResultHeld, isUnderWay } from '../../model/answer-turn';
+import { answerStageOf, canLetGo, isPaired, isQuestionClosed, isQuestionGone, isResultHeld, isUnderWay } from '../../model/answer-turn';
 import { askedAndWhy } from '../../model/asked-and-why';
-import type { ForYouQuestionRow } from '../../model/for-you-row';
-import { documentSays, DocumentSections } from '../DocumentText';
-import { KEYED, PaneScroll, QUIET_BUTTON, SECONDARY, STAGE_RULE, StageAsk, StageItem, TERTIARY } from '../stage-parts';
-import { AgentActs, AgentBody, AgentCaption, HalfCaption, type AgentActions } from './AgentHalf';
-import { DocumentHead } from './DocumentHead';
+import { conceptNameOf, forYouRowKey, type ForYouQuestionRow } from '../../model/for-you-row';
+import { settledDay } from '../../model/settled-day';
+import { AskedSheet } from '../AskedSheet';
+import { KEYED, QUIET_BUTTON, STAGE_LINK, TERTIARY } from '../stage-parts';
+import { LastStep } from './LastStep';
 import { MoveAnswer } from './MoveAnswer';
+import { AgentActs, TurnCaption, TurnFound, type AgentActions } from './TurnResult';
 
 /** Why a press sent nothing while the question still stands. */
 export type SendRefusal = Exclude<AnswerSendResult, 'sent' | 'gone'>;
@@ -60,8 +63,6 @@ export interface ForYouAnswers {
 export interface QuestionStageProps {
   row: ForYouQuestionRow;
   answers: ForYouAnswers;
-  /** The pane holds the two halves side by side. */
-  wide: boolean;
   /** Puts the focus back on the question's row. */
   onLeaveField: () => void;
   /** Opens the next row; `null` on the last. */
@@ -97,31 +98,19 @@ function useAsItStood<T>(leaving: boolean, now: T, isSame: (a: T, b: T) => boole
 const NO_ROWS: readonly ForYouQuestionRow[] = [];
 const sameRows = (a: readonly ForYouQuestionRow[], b: readonly ForYouQuestionRow[]) => a.length === b.length && a.every((row, index) => row === b[index]);
 
-const ACTS = 'flex min-h-8 flex-wrap items-center self-start gap-x-4 gap-y-2 text-body leading-body';
-const RULE = 'border-t border-[color:var(--color-border-strong)] pt-2';
-/** Halves share three rows: captions, bodies, actions, each level with the other's. */
-/** One column that keeps to its half: without `grid-cols-1` a line that cannot wrap, such as a command, widens it over the other. */
-const HALF = 'row-span-3 grid min-w-0 grid-cols-1 grid-rows-subgrid';
-/**
- * The bodies' row keeps one height and the actions' row holds its longest sentence, whatever is typed and through
- * every stage: a planned line that wraps, or a turn that starts, must not move the document under the
- * reader's eyes. What is longer scrolls inside its half.
- */
-const HALVES = 'grid grid-cols-2 grid-rows-[auto_9.5rem_minmax(6.5rem,auto)] @min-[1421px]/for-you:grid-rows-[auto_9.5rem_minmax(3.75rem,auto)]';
-/** Over the document the agent's half holds room for a planned answer of three lines, for the same reason. */
-const OVER_FLOOR = 'min-h-43';
+/** A line under the field: the button, what it does, and at the right the way on. Two lines stay free, so nothing moves as it changes. */
+const FOOT = 'mt-3.5 flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2';
 
 /**
- * A question and where it is answered: the question, the answer and the agent's half stay in view
- * while the document scrolls. In a narrow pane the agent's half goes over the document instead,
- * until the answer is written and the two are one pair.
+ * A question where it is answered: inside its document, under the first paragraph. Its own line in the
+ * text is left to the card, and stands struck through once an answer is typed, over what recording does.
  */
-export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext, onDone, onDiscard, movesOf, onMove, leaving = false, onSeeRequest }: QuestionStageProps) {
+export function QuestionStage({ row, answers, onLeaveField, onNext, onDone, onDiscard, movesOf, onMove, leaving = false, onSeeRequest }: QuestionStageProps) {
   const t = useTranslations('forYou');
   const tAnswer = useTranslations('unknowns');
   const tCard = useTranslations('workCard');
+  const format = useFormatter();
   const id = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const turn = useAsItStood(leaving, answers.turnOf(row));
   const last = useAsItStood(leaving, onNext === null);
@@ -129,8 +118,7 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
   const underWay = isUnderWay(turn);
   const draft = useAsItStood(leaving, answers.draftOf(row));
   const paired = turn !== null && isPaired(stage);
-  const bodyKey = stage === 'asking' ? 'writing' : stage;
-  const swap = useSwapped(bodyKey);
+  const swap = useSwapped(stage === 'asking' ? 'writing' : stage);
   const gone = isQuestionClosed(row, turn);
   const holdsWords = gone && row.gone === 'words';
   // With no turn of its own it still takes words: a sentence under way is finished here and moved, not cut off.
@@ -139,81 +127,91 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
   const leftCommand = answers.folder === 'free' ? answers.leftCommand ?? null : null;
   const where = useScreenWords(leftCommand?.screen ?? null);
 
-  // A sent answer leaves the field to the turn: the keys go back to the queue, and the steps come into view.
+  // A sent answer leaves the field to the turn: the keys go back to the queue.
   useEffect(() => {
-    if (!underWay) return;
-    rootRef.current?.querySelector('[data-pane-scroll]')?.scrollTo?.({ top: 0 });
-    if (fieldRef.current && fieldRef.current === document.activeElement) onLeaveField();
+    if (underWay && fieldRef.current && fieldRef.current === document.activeElement) onLeaveField();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the start of a turn moves anything
   }, [underWay]);
 
   const { asked, why } = askedAndWhy(row.statement);
-  const ask = (
-    <>
-      <DocumentHead row={row} />
-      <StageAsk testId="for-you-quote" quiet={isQuestionGone(stage)}>{asked}</StageAsk>
-      {why ? <p data-testid="for-you-why" className={cn('mt-3 max-w-[var(--measure-stage-column)] break-keep text-body-lg leading-body-lg [overflow-wrap:anywhere]', SECONDARY)}>{why}</p> : null}
-    </>
+  const words = underWay && turn ? turn.typed : draft;
+  const struck = words.trim() !== '' ? t('answer.lineGoes') : null;
+  const passage = turn?.phase === 'settled' && stage !== 'keptOpen' ? turn.passage : null;
+  const stamp = passage?.stamp ?? null;
+  const day = stamp === null ? null : t('settled.on', { date: settledDay(format, stamp) });
+  const marks = useMemo<DocumentAnswerMarks>(
+    () => ({ question: paired || gone ? null : { statement: row.statement, struck }, settled: stamp !== null && day !== null ? new Map([[stamp, day]]) : undefined }),
+    [day, gone, paired, row.statement, stamp, struck],
+  );
+  const sheet = (card: ReactNode) => (
+    <AskedSheet slug={row.slug} name={conceptNameOf(row)} asks={row.statement} answers={marks} card={card} scrollKey={leaving ? null : `for-you:item:${forYouRowKey(row)}`} />
   );
 
   // What cannot be read here cannot be answered here.
   if (row.document === null && turn === null && !gone) {
-    return (
-      <StageItem testId="for-you-sheet" behind={<p data-testid="for-you-unread" className={cn('break-keep text-body leading-body', TERTIARY)}>{t('kept.unread')}</p>}>
-        {ask}
-        <Button variant="primary" size="sm" className={cn('mt-6', KEYED)} data-testid="for-you-action" onClick={() => answers.onOpenDocument(row)}>
+    return sheet(
+      <AskedCard mark={<AskMark />} kicker={t('asks')} asked={asked} why={why} askedTestId="for-you-quote">
+        <p data-testid="for-you-unread" className={cn('mt-3 break-keep text-body leading-body', TERTIARY)}>{t('kept.unread')}</p>
+        <Button variant="primary" size="md" className={cn('mt-3.5', KEYED)} data-testid="for-you-action" onClick={() => answers.onOpenDocument(row)}>
           {t('action.document')}
           <KeyMark>↵</KeyMark>
         </Button>
-      </StageItem>
+      </AskedCard>,
     );
   }
 
   const canSend = !gone && !underWay && answers.agent !== null && answers.folder === 'free' && !answers.leftCommand && draft.trim() !== '';
-  const field = (
-    <AnswerField
-      ref={fieldRef}
-      value={underWay && turn ? turn.typed : draft}
-      onChange={(text) => answers.onDraft(row, text)}
-      onSend={() => answers.onSend(row)}
-      onLeave={onLeaveField}
-      canSend={canSend}
-      onEnter={() => answers.onEnterField(row)}
-      disabled={underWay || (gone && !takesWords)}
-      label={tAnswer('answerLabel')}
-      placeholder={stage === 'keptOpen' ? t('answer.again') : tAnswer('answerPlaceholder')}
-      size="page"
-      describedBy={gone ? `${id}-send` : `${id}-agent`}
-    />
-  );
   const refused = answers.refusedOf?.(row) ?? null;
   let sendSays: string | null = null;
   if (answers.folder !== 'free') sendSays = t(`blocked.${answers.folder}`);
   else if (leftCommand) sendSays = t(`blocked.${leftCommand.work}`, where);
   else if (refused) sendSays = t(`blocked.${refused}`, where);
-  else if (answers.agent !== null) sendSays = t('answer.does', { agent: answers.agent });
-  const goOn = (does: 'next' | 'done', press: (() => void) | null, disabled = false) => (
-    <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid={`for-you-${does}`} disabled={disabled} onClick={press ?? undefined}>
-      {t(`turn.${does}`)}
+  else if (answers.agent !== null) sendSays = t('answer.does', { agent: answers.agent, line: row.line ?? 0 });
+
+  const next = onNext === null ? null : (
+    <button type="button" data-testid="for-you-next" aria-keyshortcuts="J" className={cn(STAGE_LINK, 'ml-auto')} onClick={onNext}>{t('turn.next')}</button>
+  );
+  const done = last && isResultHeld(row, turn) ? (
+    <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid="for-you-done" disabled={turn !== null && !canLetGo(turn)} onClick={onDone ?? undefined}>
+      {t('turn.done')}
       <KeyMark>J</KeyMark>
     </Button>
-  );
-  const done = last && isResultHeld(row, turn) ? goOn('done', onDone, turn !== null && !canLetGo(turn)) : null;
-  let personActs: ReactNode;
+  ) : null;
+  const actions: AgentActions = {
+    onCancel: () => turn && answers.onCancel(turn),
+    onStop: () => turn && answers.onStop(turn),
+    onUndo: () => turn && answers.onUndo(turn),
+    onSeeRequest: turn ? onSeeRequest(turn) : null,
+    onOpenDocument: () => answers.onOpenDocument(row),
+    onOpenConversation: answers.conversationDoorOf(row),
+  };
+  const result = turn === null || stage === 'planned' ? null : <TurnCaption row={row} stage={stage} turn={turn} swap={swap} />;
+
   if (paired) {
-    personActs = (
-      <>
-        {last ? done : goOn('next', onNext)}
+    return sheet(
+      <AskedCard isSettled asked={asked} askedTestId="for-you-quote" isQuiet={isQuestionGone(stage)}>
+        <div data-testid="for-you-agent" className={cn('mt-3 grid gap-2.5', swap)}>
+          {stage === 'written' ? null : result}
+          <TurnFound row={row} stage={stage} turn={turn} />
+          {stage === 'written' ? result : null}
+        </div>
+        <div className={FOOT}>
+          <AgentActs row={row} stage={stage} turn={turn} folder={answers.folder} {...actions}>{done}</AgentActs>
+          {next}
+        </div>
         {stage === 'written' ? <Says>{t('turn.leaves')}{turn.undo === 'none' ? null : ` ${t(last ? 'turn.undoUntilDone' : 'turn.undoHere')}`}</Says> : null}
-      </>
+      </AskedCard>,
     );
-  } else if (gone) {
-    personActs = (
+  }
+
+  let foot: ReactNode;
+  if (gone) {
+    foot = (
       <>
         {holdsWords ? (
           // Keyed apart from Record, so a focused Record never turns into Discard under the next Enter; a double
           // click's second press must not reach the words of the item that takes this one's place.
-          <Button key="discard" variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={firstPress(onDiscard)}>
+          <Button key="discard" variant="outline" size="md" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={firstPress(onDiscard)}>
             {t('answer.discard')}
           </Button>
         ) : done}
@@ -224,121 +222,75 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
         </Says>
       </>
     );
-  } else if (underWay) {
-    personActs = stage === 'asking' ? null : <Says>{t('turn.meanwhile')}</Says>;
-  } else if (answers.agent === null && !answers.checking) {
-    personActs = (
+  } else if (underWay && turn) {
+    foot = (
       <>
-        <Button variant="primary" size="sm" className="flex-none" data-testid="for-you-connect" onClick={answers.onConnect}>{t('connectAgent')}</Button>
-        <Button variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-answer-in-document" onClick={() => answers.onOpenDocument(row)}>{t('action.answerInDocument')}</Button>
+        <div className="min-w-0 flex-1">
+          {result}
+          <LastStep steps={turn.steps} />
+        </div>
+        <AgentActs row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} className="ml-auto" />
+      </>
+    );
+  } else if (answers.agent === null && !answers.checking) {
+    foot = (
+      <>
+        <Button variant="primary" size="md" className="flex-none" data-testid="for-you-connect" onClick={answers.onConnect}>{t('connectAgent')}</Button>
+        <Button variant="outline" size="md" className={QUIET_BUTTON} data-testid="for-you-answer-in-document" onClick={() => answers.onOpenDocument(row)}>{t('action.answerInDocument')}</Button>
         <CopyAnswer text={draft} />
+        {next}
         <Says under>{t('blocked.noAgent')}</Says>
       </>
     );
   } else {
-    personActs = (
+    const sendKey = answerSendKey();
+    foot = (
       <>
-        <Button key="record" variant="primary" size="sm" className={KEYED} data-testid="for-you-record" aria-keyshortcuts={answerSendKey().aria} aria-describedby={`${id}-send`} disabled={!canSend} onClick={() => answers.onSend(row)}>
+        <Button key="record" variant="primary" size="md" className={KEYED} data-testid="for-you-record" title={t('answer.mark', { stamp: `(a person's answer, ${todayStamp()})` })} aria-keyshortcuts={sendKey.aria} aria-describedby={`${id}-send`} disabled={!canSend} onClick={() => answers.onSend(row)}>
           {tAnswer('answerAction')}
-          <KeyMark>{answerSendKey().mark}</KeyMark>
+          <KeyMark>{sendKey.mark}</KeyMark>
         </Button>
         {done}
         {leftCommand ? (
-          <Button variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-stop-command" onClick={leftCommand.stop}>{tCard('stop')}</Button>
+          <Button variant="outline" size="md" className={QUIET_BUTTON} data-testid="for-you-stop-command" onClick={leftCommand.stop}>{tCard('stop')}</Button>
         ) : null}
         <Says id={`${id}-send`} live>
           {sendSays}
           {leftCommand ? <LeftCommands commands={leftCommand.commands} className="mt-1" /> : null}
         </Says>
+        {next}
       </>
     );
   }
 
-  const actions: AgentActions = {
-    onCancel: () => turn && answers.onCancel(turn),
-    onStop: () => turn && answers.onStop(turn),
-    onUndo: () => turn && answers.onUndo(turn),
-    onSeeRequest: turn ? onSeeRequest(turn) : null,
-    onOpenDocument: () => answers.onOpenDocument(row),
-    onOpenConversation: answers.conversationDoorOf(row),
-  };
-  const agentCaption = <AgentCaption row={row} stage={stage} turn={turn} swap={swap} />;
-  const agentBody = <div key={`body-${bodyKey}`} id={`${id}-agent`} className={swap}><AgentBody row={row} stage={stage} turn={turn} answer={draft} /></div>;
-  const agentActs = (className: string) => <AgentActs key={`acts-${bodyKey}`} row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} className={cn(className, swap)} />;
-  const movesBeside = beside && turn === null;
-  const moveList = moves.length > 0 ? <MoveAnswer to={moves} onMove={onMove} beside={movesBeside} empty={!holdsWords} /> : null;
-  const typed = turn ? <p data-testid="for-you-own" className={cn('whitespace-pre-wrap break-keep text-body-lg leading-body-lg [overflow-wrap:anywhere]', SECONDARY)}>{turn.typed}</p> : null;
-
-  let answerBand: ReactNode;
-  if (beside) {
-    answerBand = (
-      <div className={cn(HALVES, 'gap-x-[var(--for-you-halves)] [--for-you-halves:2.5rem] @min-[1421px]/for-you:[--for-you-halves:3.5rem] @min-[2000px]/for-you:grid-cols-[33rem_minmax(0,1fr)_minmax(0,1fr)]')}>
-        <div data-testid="for-you-person" className={HALF}>
-          <HalfCaption className="mb-2">{paired ? t('answer.yours') : tAnswer('answerLabel')}</HalfCaption>
-          {paired ? (
-            // One line runs over both halves and the space between them.
-            <div className={cn(RULE, 'relative flex min-h-0 flex-col before:absolute before:-top-px before:left-full before:w-[var(--for-you-halves)] before:border-t before:border-[color:var(--color-border-strong)]', swap)}>
-              <PaneScroll focusable>{typed}</PaneScroll>
-            </div>
-          ) : (
-            <div className="flex min-h-0 flex-col">{field}</div>
-          )}
-          <div className={cn(ACTS, 'mt-3.5')}>{personActs}</div>
-        </div>
-        {gone && turn === null ? (moveList ? <div className={HALF}>{moveList}</div> : null) : (
-          <div data-testid="for-you-agent" className={HALF}>
-            {agentCaption}
-            <div className={cn(RULE, 'flex min-h-0 flex-col')}><PaneScroll focusable>{agentBody}</PaneScroll></div>
-            {agentActs('mt-3.5 self-start')}
-          </div>
-        )}
-      </div>
-    );
-  } else if (paired) {
-    answerBand = (
-      <div data-testid="for-you-agent">
-        {agentCaption}
-        <div className={RULE}><PaneScroll focusable className={stage === 'written' ? 'max-h-32' : 'max-h-48'}>{agentBody}</PaneScroll></div>
-        <HalfCaption className="mt-3 mb-0.5">{t('answer.yours')}</HalfCaption>
-        <PaneScroll focusable className="max-h-24">{typed}</PaneScroll>
-        {agentActs('mt-3')}
-        <div className={cn(ACTS, 'mt-2')}>{personActs}</div>
-      </div>
-    );
-  } else {
-    answerBand = (
-      <div data-testid="for-you-person">
-        <HalfCaption className="mb-2">{tAnswer('answerLabel')}</HalfCaption>
-        <div className="flex flex-col">{field}</div>
-        <div className={cn(ACTS, 'mt-3.5')}>{personActs}</div>
-      </div>
-    );
-  }
-
-  const added = turn?.passage && turn.phase === 'settled' ? { text: addedWords(turn.passage.text, row.asSent?.document ?? null, row.statement), stamp: turn.passage.stamp } : null;
-  const says = documentSays(row.document) ? row.document : null;
-  const agentOver = !beside && !paired && !(gone && turn === null);
-  const movesOver = moveList !== null && !movesBeside;
-  const answering = agentOver || movesOver;
-  const behind = answering || says ? (
-    <>
-      {movesOver ? <div className={agentOver ? 'mb-7' : undefined}>{moveList}</div> : null}
-      {agentOver ? (
-        <div data-testid="for-you-agent">
-          {agentCaption}
-          <div className={cn(RULE, OVER_FLOOR)}>{agentBody}</div>
-          {agentActs('mt-2.5')}
+  return sheet(
+    <AskedCard mark={<AskMark />} kicker={t(gone ? 'asked' : 'asks')} asked={asked} why={why} askedTestId="for-you-quote">
+      {!underWay && result && turn ? (
+        <div data-testid="for-you-agent" className={cn('mt-3.5 grid gap-2.5 border-t border-[color:var(--color-border-strong)] pt-3.5', swap)}>
+          {result}
+          <TurnFound row={row} stage={stage} turn={turn} />
+          <AgentActs row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} />
         </div>
       ) : null}
-      {answering && says ? <div className={cn(STAGE_RULE, 'pt-6')} /> : null}
-      {says ? <DocumentSections document={says} added={added} /> : null}
-    </>
-  ) : null;
-  return (
-    <StageItem ref={rootRef} testId="for-you-sheet" ruled={!answering} behind={behind}>
-      {ask}
-      <div className="mt-6">{answerBand}</div>
-    </StageItem>
+      <div data-testid="for-you-person" className="mt-3.5">
+        <AnswerField
+          ref={fieldRef}
+          value={words}
+          onChange={(text) => answers.onDraft(row, text)}
+          onSend={() => answers.onSend(row)}
+          onLeave={onLeaveField}
+          canSend={canSend}
+          onEnter={() => answers.onEnterField(row)}
+          disabled={underWay || (gone && !takesWords)}
+          label={tAnswer('answerLabel')}
+          placeholder={stage === 'keptOpen' ? t('answer.again') : tAnswer('answerPlaceholder')}
+          size="page"
+          describedBy={`${id}-send`}
+        />
+        <div className={FOOT}>{foot}</div>
+      </div>
+      {moves.length > 0 ? <MoveAnswer to={moves} onMove={onMove} empty={!holdsWords} /> : null}
+    </AskedCard>,
   );
 }
 
@@ -347,13 +299,13 @@ function CopyAnswer({ text }: { text: string }) {
   const t = useTranslations('forYou.answer');
   const { state, copy } = useCopyFeedback();
   return (
-    <Button variant="outline" size="sm" className="flex-none" data-testid="for-you-copy" disabled={text.trim() === ''} onClick={() => void copy(text)}>
+    <Button variant="outline" size="md" className="flex-none" data-testid="for-you-copy" disabled={text.trim() === ''} onClick={() => void copy(text)}>
       <span role="status">{t(state === 'copied' ? 'copied' : state === 'failed' ? 'copyFailed' : 'copy')}</span>
     </Button>
   );
 }
 
 /** `live` speaks a line that changes under the person's hand; `under` sets it below its buttons. */
-function Says({ id, live = false, under = false, children }: { id?: string; live?: boolean; under?: boolean; children: ReactNode }) {
-  return <p id={id} role={live ? 'status' : undefined} className={cn('min-w-0 break-keep', under ? 'basis-full' : 'flex-1 basis-56', TERTIARY)}>{children}</p>;
+export function Says({ id, live = false, under = false, children }: { id?: string; live?: boolean; under?: boolean; children: ReactNode }) {
+  return <p id={id} role={live ? 'status' : undefined} className={cn('min-w-0 break-keep text-body leading-body', under ? 'basis-full' : 'flex-1 basis-56', TERTIARY)}>{children}</p>;
 }

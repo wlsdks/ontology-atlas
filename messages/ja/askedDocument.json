@@ -1,0 +1,18 @@
+{
+  "backToAsked": "「{concept}」の文書に戻る",
+  "mapShows": "地図:「{concept}」と近くの概念{count, number}件。文書の末尾の関係からも開けます。",
+  "beside": "このドキュメントと一緒に読むもの",
+  "named": "質問に出てくる概念",
+  "linked": "つながるドキュメント",
+  "code": "コード",
+  "tie": {
+    "domain": "ドメイン",
+    "dependsOn": "依存先",
+    "dependedOn": "このドキュメントに依存"
+  },
+  "openDocument": "ドキュメントを開く",
+  "openDocumentLabel": "{concept}のドキュメントを開く",
+  "showOnMap": "マップで見る",
+  "showOnMapLabel": "{concept}をマップで見る",
+  "namedInAnswer": "答えに出てくる概念"
+}

@@ -134,12 +134,19 @@ pub fn for_you_row_count(root: &VaultRoot) -> usize {
 }
 
 /// Each document `read` gives by its slug, read once however many rows name it.
-struct HeldDocuments<Read> {
+pub(crate) struct HeldDocuments<Read> {
     read: Read,
     held: HashMap<String, Option<Document>>,
 }
 
 impl<Read: Fn(&str) -> Option<Document>> HeldDocuments<Read> {
+    pub(crate) fn reading(read: Read) -> Self {
+        Self {
+            read,
+            held: HashMap::new(),
+        }
+    }
+
     fn get(&mut self, slug: &str) -> Option<&Document> {
         self.held
             .entry(slug.to_string())
@@ -151,20 +158,20 @@ impl<Read: Fn(&str) -> Option<Document>> HeldDocuments<Read> {
     /// `domains/`.
     fn domain_name(&mut self, reference: &str, locale: &str) -> Option<String> {
         if let Some(domain) = self.get(reference) {
-            return name_in(domain.frontmatter(), locale);
+            return concept_name_in(domain.frontmatter(), locale);
         }
         if reference.contains('/') {
             return None;
         }
         self.get(&format!("domains/{reference}"))
-            .and_then(|domain| name_in(domain.frontmatter(), locale))
+            .and_then(|domain| concept_name_in(domain.frontmatter(), locale))
     }
 
-    fn label(&mut self, slug: &str, locale: &str) -> ConceptLabel {
+    pub(crate) fn label(&mut self, slug: &str, locale: &str) -> ConceptLabel {
         let Some(document) = self.get(slug) else {
             return ConceptLabel::default();
         };
-        let name = name_in(document.frontmatter(), locale);
+        let name = concept_name_in(document.frontmatter(), locale);
         let reference = stated(document.frontmatter(), "domain").map(str::to_string);
         ConceptLabel {
             name,
@@ -181,10 +188,7 @@ fn described(
     answered: &[String],
     read: impl Fn(&str) -> Option<Document>,
 ) -> ForYouRows {
-    let mut documents = HeldDocuments {
-        read,
-        held: HashMap::new(),
-    };
+    let mut documents = HeldDocuments::reading(read);
     let (set_aside, for_a_person): (Vec<_>, Vec<_>) = rows
         .into_iter()
         .partition(|row| matches!(row.state, UnknownState::Unread | UnknownState::NeedsRun));
@@ -255,7 +259,7 @@ pub(crate) fn stated<'a>(frontmatter: &'a Frontmatter, key: &str) -> Option<&'a 
 
 /// What the map calls a concept in `locale`: never a name whose bytes were read in the wrong
 /// encoding (UTF-8 read as Latin-1 leaves C1 controls, a decoder leaves U+FFFD).
-pub(crate) fn name_in(frontmatter: &Frontmatter, locale: &str) -> Option<String> {
+pub fn concept_name_in(frontmatter: &Frontmatter, locale: &str) -> Option<String> {
     let is_broken = |character| matches!(character, '\u{80}'..='\u{9f}' | '\u{fffd}');
     let localized = (locale.len() == 2 && locale.bytes().all(|byte| byte.is_ascii_lowercase()))
         .then(|| stated(frontmatter, &format!("display_{locale}")))

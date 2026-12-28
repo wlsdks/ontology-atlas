@@ -33,7 +33,7 @@ export function MapRecheckLine({ nodes, vaultHandle, readiness, onSelectNode }: 
   if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} readiness={readiness} onSelectNode={onSelectNode} />;
   const untold = state.untold > 0 ? untoldPhrase(state.untold) : null;
   const total = state.kind === "due" ? state.total : null;
-  const said = [state.kind === "due" ? t("due", { total: state.total, changed: state.changed, raised: state.raised }) : null, untold].filter((part) => part !== null).join(". ");
+  const said = [state.kind === "due" ? t("due", { total: state.total, changed: state.changed }) : null, untold].filter((part) => part !== null).join(". ");
   return (
     <ChromeSegment
       onClick={() => void navigate({ to: "/$locale/changes/" })}

@@ -8,7 +8,7 @@ export { useVaultDocDates, useVaultDocFileDates } from './model/use-vault-doc-fr
 export { useVaultConceptGaps } from './model/use-vault-concept-gaps';
 export { useReviewRows, useReviewStanding, type ReviewRows } from './model/use-review-rows';
 export { useChangedSinceReviewLine, type PastReview } from './model/use-changed-since-review-line';
-export { dueOf, useToReviewCounts, type ToReviewCounts } from './model/to-review-counts';
+export { dueOf, markedOf, useToReviewCounts, type ToReviewCounts } from './model/to-review-counts';
 export { useUntoldPhrase } from './model/use-untold-phrase';
 export { useAdaptiveRecentChanges } from './model/use-recent-changes';
 export { useRecentNotes } from './model/use-recent-notes';

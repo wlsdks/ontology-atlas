@@ -70,21 +70,58 @@ pub fn document_answers_in(text: &str) -> Option<DocumentAnswers> {
     answers_of(&Document::from_text(text))
 }
 
-fn answers_of(document: &Document) -> Option<DocumentAnswers> {
-    if document.shape() == RawShape::Unclosed {
-        return None;
+/// Whether a file's bytes can hold a dated answer, for a walk that parses no other.
+pub(crate) fn may_hold_answers(bytes: &[u8]) -> bool {
+    const NAMED: &[u8] = b"s answer, ";
+    bytes.windows(NAMED.len()).any(|window| window == NAMED)
+}
+
+/// The first and last 1-based lines of the file the open question `statement` of `document` takes,
+/// with whatever stands beneath it; `None` when the document does not ask it.
+pub fn question_lines(document: &Document, statement: &str) -> Option<(usize, usize)> {
+    let body = BodyAt::of(document)?;
+    open_questions(body.kind, body.text, body.first_line)
+        .into_iter()
+        .find(|question| question.statement == statement)
+        .map(|question| (question.line, question.last_line))
+}
+
+/// A concept document's body and where it starts in the file.
+struct BodyAt<'a> {
+    kind: &'a str,
+    text: &'a str,
+    first_line: usize,
+}
+
+impl<'a> BodyAt<'a> {
+    /// `None` for a file that is no concept.
+    fn of(document: &'a Document) -> Option<Self> {
+        if document.shape() == RawShape::Unclosed {
+            return None;
+        }
+        let kind = document
+            .frontmatter()
+            .text("kind")
+            .filter(|kind| !kind.is_empty())?;
+        let raw = document.raw();
+        let body_range = document.body_range();
+        let lines_before_body = raw
+            .get(..body_range.start)
+            .map_or(0, |head| head.matches('\n').count());
+        Some(Self {
+            kind,
+            text: raw.get(body_range).unwrap_or_default(),
+            first_line: lines_before_body + 1,
+        })
     }
-    let kind = document
-        .frontmatter()
-        .text("kind")
-        .filter(|kind| !kind.is_empty())?;
-    let raw = document.raw();
-    let body_range = document.body_range();
-    let lines_before_body = raw
-        .get(..body_range.start)
-        .map_or(0, |head| head.matches('\n').count());
-    let first_line = lines_before_body + 1;
-    let body = raw.get(body_range).unwrap_or_default();
+}
+
+pub(crate) fn answers_of(document: &Document) -> Option<DocumentAnswers> {
+    let BodyAt {
+        kind,
+        text: body,
+        first_line,
+    } = BodyAt::of(document)?;
     let questions = open_questions(kind, body, first_line);
     let mut passages = passages_outside(&questions, body, first_line);
     for question in &questions {

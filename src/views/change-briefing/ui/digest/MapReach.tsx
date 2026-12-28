@@ -30,6 +30,7 @@ interface MapReachProps {
  */
 export function MapReach({ reach, conceptTitle, conceptDomain, formatTime, onReveal, onSeeAll }: MapReachProps) {
   const t = useTranslations('changeDigest');
+  const opens = useTranslations('askedDocument');
   const headingId = useId();
   const [expanded, setExpanded] = useState(false);
   const drawn = expanded ? reach.concepts : reach.concepts.slice(0, CONCEPTS_DRAWN);
@@ -55,8 +56,8 @@ export function MapReach({ reach, conceptTitle, conceptDomain, formatTime, onRev
           </div>
           <ChangeLines changes={changes} formatTime={formatTime} onReveal={onReveal} />
           <div className="mt-auto flex flex-wrap gap-2 pt-4">
-            <Link {...topologyReturnAddress(id)} aria-label={t('reach.showOnMapLabel', { concept: title })} className={ACTION}>{t('reach.showOnMap')}</Link>
-            <Link {...docsVaultAddress({ slug: id, via: OPENED_FROM_REVIEW })} aria-label={t('reach.openDocumentLabel', { concept: title })} className={ACTION}>{t('reach.openDocument')}</Link>
+            <Link {...topologyReturnAddress(id)} aria-label={opens('showOnMapLabel', { concept: title })} className={ACTION}>{opens('showOnMap')}</Link>
+            <Link {...docsVaultAddress({ slug: id, via: OPENED_FROM_REVIEW })} aria-label={opens('openDocumentLabel', { concept: title })} className={ACTION}>{opens('openDocument')}</Link>
           </div>
         </li>;
       })}

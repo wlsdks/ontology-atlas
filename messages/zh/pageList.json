@@ -11,5 +11,6 @@
   "experiments": "实验记录",
   "unknowns": "还不知道",
   "show": "保持对话打开并显示列表",
-  "hide": "关闭列表"
+  "hide": "关闭列表",
+  "settled": "最近决定的事"
 }

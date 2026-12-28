@@ -9,6 +9,7 @@ import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';
 import { useMapEvidenceStates, useOntologyInsight, useToReviewCounts, type ToReviewCounts } from '@/features/vault-ontology';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
+import { readSettledAnswers, type SettledAnswer } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
@@ -57,8 +58,8 @@ export interface ForYouSourceReads {
   ledger: ForYouLedger | null;
   /** What Review lists, asked only while nothing waits here: none until then, `null` while it is read. */
   toReview: ToReviewCounts | null;
-  /** The open folder's concept count, as its record holds it; `null` when it holds none. */
-  documents: number | null;
+  /** The answers its documents hold, asked only while nothing waits here; `null` while they are read. */
+  settled: readonly SettledAnswer[] | null;
 }
 
 /** Keep and Not now with their undos, all Improve's own commands, which re-read Improve when they end. */
@@ -338,7 +339,7 @@ export function useHarnessRows(folderStamp: unknown, { root, unread, settled }: 
 
 const isEmpty = (read: SourceRead<unknown>) => read.status === 'ready' && read.rows.length === 0;
 
-const NOT_ASKED: ToReviewCounts = { kind: 'none' };
+const NOT_ASKED: ToReviewCounts = { kind: 'none', raised: new Set() };
 
 /** What Review holds, so a page with nothing waiting never reads as all done; none outside a repository. */
 function useReviewLeft(nothingWaits: boolean): ToReviewCounts | null {
@@ -348,6 +349,29 @@ function useReviewLeft(nothingWaits: boolean): ToReviewCounts | null {
   const counts = useToReviewCounts(nodes, evidence);
   if (!nothingWaits) return NOT_ASKED;
   return evidence.availability === 'reading' ? null : counts;
+}
+
+const NONE_SETTLED: readonly SettledAnswer[] = [];
+
+/** What the folder's documents hold of settled questions, for the calm page alone; the last read stays while a new one is out. */
+function useSettledAnswers(rootPath: string | null, folderStamp: unknown): readonly SettledAnswer[] | null {
+  const locale = useLocale();
+  const [read, setRead] = useState<{ of: string; answers: readonly SettledAnswer[] } | null>(null);
+  const of = `${rootPath}\n${locale}`;
+  useEffect(() => {
+    if (rootPath === null) return undefined;
+    let current = true;
+    const hold = (answers: readonly SettledAnswer[]) => {
+      if (current) setRead({ of, answers });
+    };
+    // Without them the page still says, truly, that nothing waits.
+    readSettledAnswers(rootPath, locale).then(hold, () => hold(NONE_SETTLED));
+    return () => {
+      current = false;
+    };
+  }, [rootPath, locale, folderStamp, of]);
+  if (rootPath === null) return NONE_SETTLED;
+  return read?.of === of ? read.answers : null;
 }
 
 /** Every source the page reads, for the open folder; a new `refreshKey` reads the documents again. */
@@ -363,11 +387,12 @@ export function useForYouSources(refreshKey: number = 0, inHand: InHand | null =
   const code = useBoundCodeFolder();
   const harness = useHarnessRows(manifest, code);
   const cutOff = useCutOffActsOf(rootPath, code);
-  const documents = manifest?.contents?.conceptCount ?? null;
-  const toReview = useReviewLeft(asks.length === 0 && isEmpty(vault) && isEmpty(sessions.read) && isEmpty(harness.read));
+  const nothingWaits = asks.length === 0 && isEmpty(vault) && isEmpty(sessions.read) && isEmpty(harness.read);
+  const toReview = useReviewLeft(nothingWaits);
+  const settled = useSettledAnswers(nothingWaits ? rootPath : null, manifest);
   const reads = useMemo<ForYouSourceReads>(
-    () => ({ asks, vault, sessions: sessions.read, harness: harness.read, cutOff, working: sessions.working, ledger: harness.ledger, toReview, documents }),
-    [asks, vault, sessions.read, sessions.working, harness.read, cutOff, harness.ledger, toReview, documents],
+    () => ({ asks, vault, sessions: sessions.read, harness: harness.read, cutOff, working: sessions.working, ledger: harness.ledger, toReview, settled }),
+    [asks, vault, sessions.read, sessions.working, harness.read, cutOff, harness.ledger, toReview, settled],
   );
   return { reads, rootPath, harnessActions: harness.actions, turns: answers.turns };
 }

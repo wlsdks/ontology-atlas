@@ -252,7 +252,7 @@ describe('useRecheckBoard', () => {
 });
 
 /** Parts by name, each with the commit its row names. */
-const partsAt = (commits: Record<string, string>, reviewRows: { slug: string; title: string; reason: 'raised' }[] = []): Recheck => buildRecheck({
+const partsAt = (commits: Record<string, string>, reviewRows: { slug: string; title: string; reason: 'changed-since-review' }[] = []): Recheck => buildRecheck({
   locale: 'en',
   nodes: Object.keys(commits).map((name) => ({ id: `capability:${name}`, title: name, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/${name}`] })) as never,
   reviewRows,
@@ -283,7 +283,7 @@ describe('what a mark covers', () => {
   const staleRows = (list: Recheck) => list.groups.find((group) => group.reason === 'stale')!.rows;
   const press = (result: { current: ReturnType<typeof useRecheckBoard> }, scope: string, rows: readonly ReturnType<typeof staleRows>[number][]) => act(() => result.current.settle(scope, rows, place));
 
-  it('lists a settled part again for a new change, and for a decision raised on it', async () => {
+  it('lists a settled part again for a new change, and for a review its document moved past', async () => {
     const list = partsAt({ a: ONE });
     const { result, rerender } = board(list);
     await steadied(result);
@@ -293,8 +293,8 @@ describe('what a mark covers', () => {
     rerender({ list: partsAt({ a: TWO }) });
     expect(result.current.triage.total, 'a new change').toBe(1);
     expect(result.current.settled).toBe(0);
-    rerender({ list: partsAt({ a: ONE }, [{ slug: 'capabilities/a', title: 'a', reason: 'raised' }]) });
-    expect(result.current.triage.first.groups.map((group) => group.reason), 'a decision').toEqual(['raised']);
+    rerender({ list: partsAt({ a: ONE }, [{ slug: 'capabilities/a', title: 'a', reason: 'changed-since-review' }]) });
+    expect(result.current.triage.first.groups.map((group) => group.reason), 'a review').toEqual(['changed-since-review']);
   });
 
   it('marks the commit the row was listed at, not the one the repository stands at when it is pressed', async () => {

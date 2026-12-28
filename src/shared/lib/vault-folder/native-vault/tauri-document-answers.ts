@@ -20,6 +20,15 @@ export interface AnswerPassage {
   under: string | null;
 }
 
+/** One dated answer of the folder's concept documents, with what the map calls its document. */
+export interface SettledAnswer extends Pick<AnswerPassage, 'line' | 'text' | 'stamp'> {
+  slug: string;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  name: string | null;
+  domain: string | null;
+}
+
 /** What a document still asks and where it carries answers, each in line order. */
 export interface DocumentAnswers {
   questions: AskedQuestion[];
@@ -34,4 +43,10 @@ export interface DocumentAnswers {
 export async function readDocumentAnswers(rootPath: string, slug: string, invoke: TauriInvoke | null = getTauriInvoke()): Promise<DocumentAnswers | null> {
   if (!invoke) return null;
   return invoke<DocumentAnswers | null>('document_answers', { rootPath, slug });
+}
+
+/** The newest answers the folder's concept documents hold, none beneath a question still asked; none outside the installed app. */
+export async function readSettledAnswers(rootPath: string, locale: string): Promise<SettledAnswer[]> {
+  const invoke = getTauriInvoke();
+  return invoke ? invoke<SettledAnswer[]>('settled_answers', { rootPath, locale }) : [];
 }

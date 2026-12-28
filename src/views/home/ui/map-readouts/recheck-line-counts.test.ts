@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ToReviewCounts } from "@/features/vault-ontology";
 import { recheckLineState } from "./recheck-line-counts";
 
-const counts: ToReviewCounts = { kind: "due", total: 2, changed: 1, raised: 1, due: new Set(["capability:refund", "capability:closure"]), untold: 0 };
-const none: ToReviewCounts = { kind: "none" };
+const counts: ToReviewCounts = { kind: "due", total: 2, changed: 1, raised: new Set(), due: new Set(["capability:refund", "capability:closure"]), untold: 0 };
+const none: ToReviewCounts = { kind: "none", raised: new Set(["capability:closure"]) };
 
 describe("the map's recheck line", () => {
   it("shows due items, else asks for the code folder while code was never compared, else hides", () => {
@@ -16,7 +16,7 @@ describe("the map's recheck line", () => {
   });
 
   it("says how many could not be told, although nothing is due", () => {
-    const untold: ToReviewCounts = { kind: "untold", untold: 65 };
+    const untold: ToReviewCounts = { kind: "untold", untold: 65, raised: new Set() };
     expect(recheckLineState(untold, "measured", "bound", false)).toEqual(untold);
     expect(recheckLineState(untold, "unreadable", "bound", true), "no connected folder could be read: connecting comes first").toEqual({ kind: "unmeasured" });
   });

@@ -64,38 +64,43 @@ async function beyondRuntime(scripts) {
 
 /** What the folder's concept documents record as unknown, as the app's `recorded_unknowns` answers. */
 export async function recordedUnknowns(files) {
-  const notes = Object.entries(files)
-    .filter(([path]) => path.endsWith(".md") && !path.startsWith("sources/"))
-    .map(([path, text]) => [path.replace(/\.md$/, ""), text]);
-  const answered = await askServeProgram({ command: "recorded_unknowns_in_texts", notes });
+  const answered = await askServeProgram({ command: "recorded_unknowns_in_texts", notes: conceptNotes(files) });
   if ("error" in answered) throw new Error(answered.error);
   return answered.ok;
 }
 
 const FOR_YOU_LOCALES = ["en", "ko", "ja", "zh"];
 
-/** For you's document rows of `files` in each language, as the app's `for_you_rows` answers them. */
-async function forYouRows(files) {
-  const notes = Object.entries(files)
+const conceptNotes = (files) =>
+  Object.entries(files)
     .filter(([path]) => path.endsWith(".md") && !path.startsWith("sources/"))
     .map(([path, text]) => [path.replace(/\.md$/, ""), text]);
+
+/** What `command` answers of `files` in each language. */
+async function askedInEach(command, files) {
   const byLocale = {};
   for (const locale of FOR_YOU_LOCALES) {
-    const answered = await askServeProgram({ command: "for_you_rows_in_texts", notes, locale });
+    const answered = await askServeProgram({ command, notes: conceptNotes(files), locale });
     if ("error" in answered) throw new Error(answered.error);
     byLocale[locale] = answered.ok;
   }
   return byLocale;
 }
 
-/** Answers For you's two commands from rows read once per language; every other command goes on. */
-function answerForYouRows(byLocale) {
+/** For you's document rows of `files` in each language, as the app's `for_you_rows` answers them. */
+async function forYouRows(files) {
+  return { rows: await askedInEach("for_you_rows_in_texts", files), settled: await askedInEach("settled_answers_in_texts", files) };
+}
+
+/** Answers For you's commands from what was read once per language; every other command goes on. */
+function answerForYouRows({ rows: byLocale, settled }) {
   const internals = window.__TAURI_INTERNALS__;
   const inner = internals.invoke.bind(internals);
   internals.invoke = (command, args = {}) => {
     const rows = byLocale[args.locale] ?? byLocale.en;
     if (command === "for_you_rows") return Promise.resolve(rows);
     if (command === "for_you_row_count") return Promise.resolve(byLocale.en.kept.length + byLocale.en.questions.length);
+    if (command === "settled_answers") return Promise.resolve(settled[args.locale] ?? settled.en);
     return inner(command, args);
   };
 }
