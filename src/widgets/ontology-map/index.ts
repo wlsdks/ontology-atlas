@@ -30,6 +30,7 @@ export { refreshIndexDependentTokens } from './tokens/read-map-tokens';
 export { ambientSleepFactor, isAmbientAsleep } from './model/ambient/ambient-sleep';
 export { PLAIN_TIER_REVEAL, RECENT_SPOTLIGHT_REVEAL_MAX } from './model/visibility/tier-visibility';
 export { OntologyMapEdgePanel } from './ui/OntologyMapEdgePanel';
+export { buildOntologyMapGraph, keepOntologyMapGraph, type OntologyMapGraph } from './model/folder-graph/map-adapter';
 export { useMapModel } from "./model/map-model";
 export { resolveContainsParents } from "./ui/world/assembly/contains-parents";
 export { readDomainUsage, type DomainUsage } from "./model/domain-usage";
