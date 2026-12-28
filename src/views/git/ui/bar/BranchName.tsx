@@ -9,6 +9,7 @@ import { cn } from "@/shared/lib/cn";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { controlClass } from "@/shared/ui";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
+import { ACTIONS_FOLDED } from "@/shared/ui/layout/page-header-bar";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { BranchFinder } from "./BranchFinder";
@@ -62,6 +63,8 @@ function roomIn(row: HTMLElement, name: HTMLElement, folds: boolean): number | n
 
 /** What stands in the press beside the name's letters: its insets, the glyph, the chevron and their gaps. */
 const PRESS_PX = 54;
+/** Of that, the glyph and its gap, which leave with the bar's presses. */
+const GLYPH_PX = 18;
 
 /** Of `room`, what the kept end and whole characters of the start fill: a cut inside one would leave a gap. */
 function wholeCharacters(name: HTMLElement, room: number): number {
@@ -78,7 +81,8 @@ function fit(name: HTMLElement | null, folds: boolean) {
   const room = roomIn(row, name, folds);
   if (folds) {
     const kept = name.querySelector("[data-name-end]")?.getBoundingClientRect().width ?? 0;
-    name.style.maxWidth = room === null ? "" : `${Math.max(Math.ceil(kept), wholeCharacters(name, room - PRESS_PX)) + PRESS_PX}px`;
+    const beside = row.hasAttribute("data-actions-folded") ? PRESS_PX - GLYPH_PX : PRESS_PX;
+    name.style.maxWidth = room === null ? "" : `${Math.max(Math.ceil(kept), wholeCharacters(name, room - beside)) + beside}px`;
     return;
   }
   const least = name.nextElementSibling ? LEAST_BESIDE_AN_AGENT_PX : LEAST_SHOWN_PX;
@@ -137,7 +141,8 @@ export function BranchName({ status, refs, onSwitch, onRead, onNew }: {
       onClick={() => refs !== null && setOpen(!open)}
       className={controlClass({ shape: "row", active: open, className: "h-8 min-h-0 w-auto min-w-0 max-w-full gap-1.5 px-2 py-0" })}
     >
-      <GitBranch aria-hidden size={ICON_SIZE.sm} className="shrink-0 text-[color:var(--color-text-tertiary)]" />
+      {/* Gives its room to the name where the bar has the least. */}
+      <GitBranch aria-hidden size={ICON_SIZE.sm} className={cn("shrink-0 text-[color:var(--color-text-tertiary)]", ACTIONS_FOLDED.gone)} />
       {end ? <span className="sr-only">{name}</span> : null}
       <span aria-hidden={end ? true : undefined} className={cn("flex min-w-0 text-[color:var(--color-text-primary)]", detached ? "font-mono text-label leading-label" : "text-body leading-body")}>
         <span data-gives-way="" className="min-w-0 truncate">{start}</span>
