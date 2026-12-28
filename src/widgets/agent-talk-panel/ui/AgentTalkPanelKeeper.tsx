@@ -79,6 +79,7 @@ export function AgentTalkPanelKeeper() {
                   leftAtRest={leftAtRest(panel)}
                   isFolderWanted={isAwaitedOnShow(panel)}
                   onWorkEnded={sayWorkEnded}
+                  onWordsUnsent={(held) => keptPanels.giveWordsBack(panel.key, held)}
                   onAgentUpChange={keptPanels.agentReporter(panel.key)}
                   onTurnStarted={keptPanels.turnReporter(panel.key)}
                   onBusyChange={keptPanels.busyReporter(panel.key)}

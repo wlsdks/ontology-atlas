@@ -8,6 +8,7 @@ import en from '../../../../messages/en.json';
 import type { TalkSessionChoices } from '../model/session-choices/talk-session-choices';
 import { OFFERED_UNASKED } from '../model/talk/models-of-talk';
 import { modelsTold } from '../model/talk/models-told';
+import { pageTalkWire } from '../model/talk/page-talk-wire';
 import { AnswererChoice } from './AnswererChoice';
 
 const words = en.agentTalk.answerer;
@@ -24,7 +25,7 @@ function open(props: Partial<ComponentProps<typeof AnswererChoice>> = {}, talkCh
     <IntlProvider locale="en" messages={en}>
       <AnswererChoice
         testId="who" folder="/vault" runtimes={[{ id: 'claude-acp', label: 'Claude Agent' }, { id: 'codex-acp', label: 'Codex' }]}
-        talk={{ runtimeId: 'claude-acp', label: 'Claude Agent', choices: talkChoices, chooseModel: did.chooseModel, chooseEffort: did.chooseEffort }}
+        talk={{ runtimeId: 'claude-acp', label: 'Claude Agent', opened: 'talk-1', choices: talkChoices, chooseModel: did.chooseModel, chooseEffort: did.chooseEffort }}
         isBusy={false} leaving="goes-on" direct={[{ provider: 'anthropic', label: 'Anthropic', kind: 'API key' }]} provider={null}
         onPickAgent={did.onPickAgent} onPickDirect={did.onPickDirect} note="It goes to Claude Code." {...props}
       />
@@ -59,6 +60,26 @@ describe('who answers', () => {
     expect(screen.getByTestId('who')).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('names the account that answers on the heading of Claude Code alone, and nothing where there is one', async () => {
+    const asked = vi.spyOn(pageTalkWire, 'account').mockResolvedValue({ kind: 'of-the-list', name: 'Work' });
+    open();
+    expect(await within(group('Claude Code')).findByText('Work')).toBeInTheDocument();
+    expect(asked).toHaveBeenLastCalledWith({ folder: '/vault', fix: null }, 'talk-1');
+    expect(group('Codex')).not.toHaveTextContent('Work');
+
+    asked.mockResolvedValue({ kind: 'the-terminals' });
+    fireEvent.click(screen.getByTestId('who'));
+    fireEvent.click(screen.getByTestId('who'));
+    expect(await within(group('Claude Code')).findByText(words.terminalAccount)).toBeInTheDocument();
+
+    asked.mockResolvedValue(null);
+    fireEvent.click(screen.getByTestId('who'));
+    fireEvent.click(screen.getByTestId('who'));
+    await act(async () => {});
+    expect(group('Claude Code').firstElementChild).toHaveTextContent(/^Claude Code$/);
+    asked.mockRestore();
+  });
+
   it('stays open at another model of the same agent, so that its thinking can follow', () => {
     open();
     fireEvent.click(screen.getByRole('option', { name: 'Sonnet' }));
@@ -86,7 +107,7 @@ describe('who answers', () => {
   });
 
   it('claims nothing about how long a model thinks before the program told of its models', async () => {
-    const codex = { runtimeId: 'codex-acp', label: 'Codex', choices: { ...choices, models: [], currentModelId: 'the-persons', efforts: [], currentEffort: null }, chooseModel: did.chooseModel, chooseEffort: did.chooseEffort };
+    const codex = { runtimeId: 'codex-acp', label: 'Codex', opened: null, choices: { ...choices, models: [], currentModelId: 'the-persons', efforts: [], currentEffort: null }, chooseModel: did.chooseModel, chooseEffort: did.chooseEffort };
     open({ talk: codex });
     const sheet = screen.getByTestId('who-sheet');
     expect(sheet).toHaveTextContent('Codex has not listed its models yet');

@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use agent_accounts::Account;
 use agent_talk::{KeptSession, TurnLimit};
 use confined_files::StoredError;
 use started_work::kept_words;
@@ -252,6 +253,10 @@ impl PanelTalk {
 
     pub(crate) fn line(&self) -> KeptTalk {
         locked(&self.now).line.clone()
+    }
+
+    pub(crate) fn follows_its_account(&self, now: Account) {
+        locked(&self.now).line.follows_its_account(now);
     }
 
     /// `None` where nothing was said that another agent could go on with.

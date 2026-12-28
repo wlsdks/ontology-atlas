@@ -173,7 +173,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
     scope: "global",
     file: "src/features/agent-talk/model/session-choices/remembered-choices.ts",
     provenBy: "src/features/agent-talk/model/session-choices/remembered-choices.test.ts",
-    note: "The chat tool and model last chosen, keyed inside by absolute folder path; a convenience of this Mac that an unknown tool or model simply ignores",
+    note: "The chat tool and model last chosen, keyed inside by absolute folder path, and those of each conversation, by its id; a convenience of this Mac that an unknown tool or model simply ignores",
   },
   {
     key: "ontology-atlas:machine-approvals-change",

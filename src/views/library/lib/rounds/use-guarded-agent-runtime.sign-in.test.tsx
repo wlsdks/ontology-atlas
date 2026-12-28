@@ -9,7 +9,7 @@ const detection = vi.hoisted(() => ({ state: "login-needed" }));
 vi.mock("@/shared/lib/agent-chat/agent-runtimes", async (original) => ({
   ...await original<typeof import("@/shared/lib/agent-chat/agent-runtimes")>(),
   detectAgentRuntimes: async () => [
-    { id: "claude-acp", label: "Claude Agent", state: detection.state, chattedBefore: true, verified: true },
+    { id: "claude-acp", label: "Claude Agent", state: detection.state, hasChatHere: true, verified: true },
   ],
 }));
 

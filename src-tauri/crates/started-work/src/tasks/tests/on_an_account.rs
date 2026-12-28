@@ -1,6 +1,6 @@
 //! Tasks on two accounts of Claude Code, each a folder the stand-in keeps its conversations in.
 
-use agent_accounts::{Chosen, Limit, Refusal as AccountRefusal, SignedIn, Usage};
+use agent_accounts::{Chosen, Limit, SignedIn, Usage};
 
 use super::*;
 use crate::answers::{AccountCheck, EarlierRun, InTheAccount};
@@ -469,14 +469,26 @@ fn a_key_no_program_and_no_answer_start_nothing_and_signed_out_does() {
     answers(r#""loggedIn": "perhaps""#);
     assert_eq!(desk.refused_on(account).1, AccountRefusal::NotKnown);
     desk.write_program("home/bin/claude", "#!/bin/sh\necho 2.1.300\n");
-    assert_eq!(desk.refused_on(account).1, AccountRefusal::TooOld);
+    let (id, why) = desk.refused_on(account);
+    assert_eq!(why, AccountRefusal::TooOld);
 
     // As an installer of before left it: the program is known to an alias only.
     fs::rename(desk.at("home/bin/claude"), desk.at("home/local")).unwrap();
     desk.write_program("home/local", STAND_IN);
     desk.starts_with("alias claude=$HOME/local");
-    let (id, why) = desk.refused_on(account);
-    assert_eq!(why, AccountRefusal::NoProgram);
+    let no_program = Refusal::Account {
+        why: AccountRefusal::NoProgram,
+    };
+    let refused = Err(no_program.clone());
+    assert_eq!(desk.work.continue_task(id, SIZE), refused);
+    let before = desk.all_there_is();
+    let ask = Ask {
+        account: AccountId::Own(account),
+        ..desk.ask("fix login")
+    };
+    let answer = desk.work.start(&Turns::of_the_app(), &ask);
+    assert_eq!(answer, StartAnswer::Refused { why: no_program });
+    assert_eq!(desk.all_there_is(), before);
     let plain = desk.started_on(AccountId::Terminal);
     desk.wait_for_begin(plain.id);
 
@@ -490,6 +502,7 @@ fn a_key_no_program_and_no_answer_start_nothing_and_signed_out_does() {
 fn while_the_account_is_checked_the_row_says_so_and_end_stops_it() {
     let desk = Desk::new();
     let account = desk.account("first");
+    desk.asks_for_claude();
     // Longer than any guess of before waited.
     desk.starts_with("while [ ! -e $HOME/go ]; do sleep 0.05; done");
     let start = {
@@ -728,6 +741,7 @@ fn a_question_that_hung_once_holds_no_start_back_for_good() {
     let mut desk = Desk::new();
     let turn = Duration::from_millis(500);
     desk.work.sign_ins = sign_ins(&desk.at("home")).with_turn(turn);
+    desk.asks_for_claude();
     // The first question never answers until the test is over, or its home is gone; every later one does.
     let hangs_once = r#"echo "$PWD" >> "$HOME/said/asked"
   if mkdir "$HOME/hung"; then while [ -d "$HOME/said" ] && [ ! -e "$HOME/over" ]; do /bin/sleep 0.05; done; fi"#;

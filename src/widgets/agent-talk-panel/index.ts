@@ -32,6 +32,7 @@ export { useDockSettled } from './model/use-dock-settled';
 export { DOCK_SETTLE_FALLBACK_MS } from './model/dock-settle';
 export { useChatWidth } from './model/use-chat-width';
 export { useRememberedTool } from './model/use-remembered-tool';
+export { withChatsHere } from './model/chats-here';
 export {
   useVaultAgentRuntime,
   type VaultAgentRuntime,

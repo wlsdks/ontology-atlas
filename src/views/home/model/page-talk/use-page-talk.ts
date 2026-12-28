@@ -8,6 +8,7 @@ import type { ScreenContextSnapshot } from "@/features/vault-agent";
 import { useOntologyInsight } from "@/features/vault-ontology";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { CODING_AGENT_ANSWERER, dockAnswererPreference } from "@/shared/lib/llm-connection/dock-answerer";
+import { subscribeAgentChatIntent } from "@/shared/lib/agent-chat/agent-chat-intent";
 import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
 import { directProviderOf } from "@/shared/ui/agent-dock/answerer-picker";
 import { agentChatDoor, keyBranchYieldsToRuntime, talkOpenPreference, useAppTalk, useTalkScreen, useVaultServers, type AnswererFocusRequest, type FolderCounts, type TalkOffer } from "@/widgets/agent-talk-panel";
@@ -99,6 +100,18 @@ export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: Pag
     seatDockOn(direct === null);
     enter();
   }, [chooseAgentRuntime, enter, folder, keptProvider, replaceBuiltIn, seatDockOn, setAgentOpeningRequest]);
+
+  // A page that asks for one agent's talk gets it here. A request with words, or for whichever agent is ready, is the map's.
+  const { codingAgentAnswerers, builtInAtWork } = answerer;
+  useEffect(() => subscribeAgentChatIntent((runtimeId, prompt) => {
+    if (prompt !== null || builtInAtWork || !isScreenOnShow() || !codingAgentAnswerers.some(({ id }) => id === runtimeId)) return false;
+    chooseAnswerer(`${RUNTIME_VALUE_PREFIX}${runtimeId}`);
+    talkOpenPreference.write(true);
+    // The person came to write, so the box takes the keyboard and not the picker.
+    setAnswererFocus(null);
+    setEntries((count) => count + 1);
+    return true;
+  }), [builtInAtWork, chooseAnswerer, codingAgentAnswerers, isScreenOnShow]);
 
   const navigate = useNavigate({ from: "/$locale" });
   const onSelect = useCallback((id: string) => void navigate({ ...DESTINATION_ADDRESS.map, search: { p: id } }), [navigate]);

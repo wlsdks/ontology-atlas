@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use act_door::Turns;
-use agent_accounts::{AccountId, Accounts, Chosen, Refusal as AccountRefusal};
+use agent_accounts::{AccountId, Accounts};
 use serde::Serialize;
 use started_work::{
     Ask, ChosenPlace, ChosenStart, EndAnswer, ForThisTask, LostLine, Preview, Refusal, ReportAsked,
@@ -75,7 +75,13 @@ pub(crate) async fn started_work_start(
     let work = work.inner().clone();
     run_blocking(move || {
         let repository = PathBuf::from(repository_path);
-        let account = account.map_or_else(|| project_account(&repository), Ok);
+        let account = account.map_or_else(
+            || {
+                let own = Accounts::of_the_app().of_a_new_task(&repository)?;
+                Ok(own.map_or(AccountId::Terminal, |own| AccountId::Own(own.id)))
+            },
+            Ok,
+        );
         let account = match account {
             Ok(account) => account,
             Err(why) => {
@@ -103,13 +109,6 @@ fn report_asked(asks_report: Option<bool>) -> ReportAsked {
         ReportAsked::Yes
     } else {
         ReportAsked::No
-    }
-}
-
-fn project_account(repository: &Path) -> Result<AccountId, AccountRefusal> {
-    match Accounts::of_the_app().list(Some(repository))?.chosen {
-        Some(Chosen::Account { id, .. }) => Ok(id),
-        Some(Chosen::NotListed) | None => Err(AccountRefusal::NotListed),
     }
 }
 
