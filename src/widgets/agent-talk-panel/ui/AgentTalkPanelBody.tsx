@@ -639,7 +639,7 @@ export function AgentTalkPanelBody({
 
   const canType = status !== 'exited';
   const submit = useCallback(() => submitText(draft), [draft, submitText]);
-  const canList = composerFocused && canType && shownTerminal === null && pending === null;
+  const canList = composerFocused && canType && pending === null;
   const commandList = useCommandList({
     t, program: talk.program, agent: runtimeLabel, runtimeId, folder: vaultRoot, fixId, draft, setDraft, run: submitText, canShow: canList,
   });
