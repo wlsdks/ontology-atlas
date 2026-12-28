@@ -14,27 +14,38 @@ import type { ChatAgentEntry, ChatAgentList } from '../../model/chat-agents';
 import { useConnectTitle } from '../../model/use-connect-title';
 import { homeRelative } from '../agent-actions';
 import { AddAccountDialog } from './AddAccountDialog';
-import { PART, SMALL_AGENTS, SmallAgent } from './agent-parts';
-import { AgentWall } from './AgentWall';
+import { SmallAgent } from './agent-parts';
 import { useClaudeAgent } from './ClaudeAgent';
 import { useCodexAgent } from './CodexAgent';
 import type { FolderEntry } from './ConnectSheet';
 import { Asking } from './detail-parts';
+import { OtherAgents } from './OtherAgents';
 import { useConnectSheet } from './use-connect-sheet';
 
 const CLAUDE = 'claude-acp';
 const CODEX = 'codex-acp';
 
-/** As wide as every page's column, and at least as high as the window, so that the wall reaches its foot. */
-const BOARD = 'mx-auto flex min-h-full w-full max-w-[var(--page-max)] flex-col gap-8 px-4 py-6' as const;
-/** Its outer corners are its first and last part's own: a panel that clips would cut the menus that open over its edge. */
-const PANEL =
-  'grid gap-0.5 [&>:nth-child(1_of_:not([hidden]))]:rounded-t-panel [&>:nth-last-child(1_of_:not([hidden]))]:rounded-b-panel' as const;
+const BOARD = 'mx-auto grid w-full max-w-[var(--page-max)] gap-8 px-4 py-6' as const;
+
+/**
+ * Where the blocks stand, by whether a large Claude leads them and how many come after it. Two columns under it, or, on a page
+ * wide enough, one beside it: 33.5% is the least that holds a small agent's three lines and its press at 90rem, and leaves
+ * Claude the width its two limits need. A wide page has room for three beside one another where four or more would stand higher
+ * than it. A single other one takes the whole width of a page too narrow for two.
+ */
+function placesOf(leads: boolean, others: number): string {
+  const columns = others === 1 && leads ? 'grid-cols-1' : 'grid-cols-2 @max-[40rem]/page:grid-cols-1';
+  if (!leads) return cn(columns, others > 2 && '@[90rem]/page:grid-cols-3');
+  if (others === 0 || others > 3) return cn(columns, '[&>:first-child]:col-span-full', others > 3 && '@[90rem]/page:grid-cols-3');
+  const beside = { 1: '', 2: '@[90rem]/page:[&>:first-child]:row-span-2', 3: '@[90rem]/page:[&>:first-child]:row-span-3' }[others];
+  // As high as one account with its figures, so that the ones beside it stay where they are when those arrive.
+  return cn(columns, '[&>:first-child]:col-span-full @[90rem]/page:grid-cols-[minmax(0,1fr)_33.5%] @[90rem]/page:[&>:first-child]:col-span-1 @[90rem]/page:[&>:first-child]:min-h-59', beside);
+}
 const NONE: readonly ChatAgentEntry[] = [];
 
 /**
- * Every agent on one page: a panel of the ones on this computer and the ones a chat opens for, those with accounts to show or
- * a command to run first and largest; then a wall of every other agent. `list` is null until this computer first answered.
+ * Every agent on one page: a block for each one on this computer or that a chat opens for, Claude first and largest; then a
+ * list of every other agent. `list` is null until this computer first answered.
  */
 export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, onRuntimesChanged }: {
   list: ChatAgentList | null;
@@ -85,7 +96,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   }, [isThere]);
   const { installs, open, sheet } = useConnectSheet({ here, others, finding, folder, page: board, onRuntimesChanged });
   // An agent that changes its size is drawn anew, and the press that did it may go with the old one.
-  const keptFocus = useKeptRowFocus<HTMLDivElement>('data-agent', 'first');
+  const keptFocus = useKeptRowFocus<HTMLUListElement>('data-agent', 'first');
 
   if (list === null) {
     return (
@@ -96,44 +107,39 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
     );
   }
   const views = [claude, codex].filter((view) => view !== null);
-  const small = views.filter((view) => !view.isLarge);
-  const smallEntries = [...chats.filter((entry) => small.some((view) => view.id === entry.id)), ...here];
+  const shown = [...chats, ...here].filter((entry) => !isHidden(entry));
+  const leads = claude?.isLarge === true && !isHidden(chatOf(CLAUDE));
   const noChatHere = chats.every((entry) => entry.lane.reason === 'install');
   const isEmptySaid = noChatHere && (chats.length === 0 || chats.some((entry) => matching.has(entry)));
   const isNoneHere = here.length === 0;
   return (
     <div ref={board} className={BOARD}>
       {above}
-      <div {...keptFocus} hidden={!isEmptySaid && [...chats, ...here].every(isHidden)} className={PANEL}>
-        {isEmptySaid ? (
-          <header data-testid="agents-chat-empty" className={cn(PART, 'py-6 break-keep')}>
-            <h2 className="text-display leading-display tracking-display font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t(isNoneHere ? 'chat.empty.noneTitle' : 'chat.empty.title')}</h2>
-            <p className="mt-1 text-body leading-body text-[color:var(--color-text-secondary)]">{t(isNoneHere ? 'chat.empty.noneBody' : 'chat.empty.body')}</p>
-          </header>
-        ) : null}
-        {views.map((agent) => (agent.isLarge ? agent.view : null))}
-        {/* Out of view, not gone: an agent keeps what it was asked. */}
-        <div hidden={smallEntries.every(isHidden)} className={PART}>
-          <ul data-testid="agents-here" className={SMALL_AGENTS}>
-            {small.map((agent) => agent.view)}
-            {here.map((entry) => {
-              const program = homeRelative(entry.runtime.cliPath ?? '');
-              return (
-                <SmallAgent
-                  key={entry.id}
-                  data-agent={entry.id}
-                  entry={entry}
-                  hidden={isHidden(entry)}
-                  state={t('chat.terminalOnly')}
-                  press={<Button variant="fill" size="sm" aria-haspopup="dialog" aria-label={titleOf(entry)} data-testid={`agents-chat-row-${entry.id}`} onClick={() => open(entry.id)}>{t('chat.connectMcp')}</Button>}
-                  fact={<span title={program} className="block truncate font-mono text-label leading-label">{program}</span>}
-                />
-              );
-            })}
-          </ul>
-        </div>
-      </div>
-      <AgentWall agents={others.filter((entry) => matching.has(entry))} noMatchFor={query.trim() !== '' && matching.size === 0 ? query.trim() : null} installs={installs} finding={finding} onOpen={open} />
+      {isEmptySaid ? (
+        <header data-testid="agents-chat-empty" className="px-6 break-keep">
+          <h2 className="text-display leading-display tracking-display font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t(isNoneHere ? 'chat.empty.noneTitle' : 'chat.empty.title')}</h2>
+          <p className="mt-1 text-body leading-body text-[color:var(--color-text-secondary)]">{t(isNoneHere ? 'chat.empty.noneBody' : 'chat.empty.body')}</p>
+        </header>
+      ) : null}
+      {/* Out of view, not gone: an agent keeps what it was asked. */}
+      <ul {...keptFocus} hidden={shown.length === 0} data-testid="agents-here" className={cn('grid gap-3', placesOf(leads, shown.length - (leads ? 1 : 0)))}>
+        {views.map((agent) => agent.view)}
+        {here.map((entry) => {
+          const program = homeRelative(entry.runtime.cliPath ?? '');
+          return (
+            <SmallAgent
+              key={entry.id}
+              data-agent={entry.id}
+              entry={entry}
+              hidden={isHidden(entry)}
+              state={t('chat.terminalOnly')}
+              press={<Button variant="fill" size="sm" aria-haspopup="dialog" aria-label={titleOf(entry)} data-testid={`agents-chat-row-${entry.id}`} onClick={() => open(entry.id)}>{t('chat.connectMcp')}</Button>}
+              fact={<span title={program} className="block truncate font-mono text-label leading-body">{program}</span>}
+            />
+          );
+        })}
+      </ul>
+      <OtherAgents agents={others.filter((entry) => matching.has(entry))} noMatchFor={query.trim() !== '' && matching.size === 0 ? query.trim() : null} installs={installs} finding={finding} onOpen={open} />
       {views.map((agent) => <Fragment key={agent.id}>{agent.questions}</Fragment>)}
       {sheet}
       {accounts ? (

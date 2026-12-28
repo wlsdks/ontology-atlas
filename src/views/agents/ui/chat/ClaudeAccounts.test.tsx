@@ -246,7 +246,7 @@ it('goes on to the next account to add, or the one before it, with the keyboard'
 it('says how to sign in to Codex first, whatever the list of agents lacks', async () => {
   await show({ whoIsSignedIn: async (tool: string) => (tool === 'codex' ? says({ is: 'signedOut' }) : atHome) }, 'node-missing');
   const codex = screen.getByTestId('agents-plate-codex-acp');
-  expect(within(codex).getByTestId('agents-account')).toHaveTextContent('codex login');
+  expect(codex).toHaveTextContent('codex login');
   expect(within(codex).getByTestId('agents-chat-command')).toBeInTheDocument();
   expect(within(codex).getByTestId('agents-chat-state')).toHaveTextContent('Sign in from a terminal; Atlas checks when you come back');
 });
@@ -254,7 +254,7 @@ it('says how to sign in to Codex first, whatever the list of agents lacks', asyn
 it('says to sign in to Codex again once a chat was refused, though Codex calls itself signed in, until a chat is answered', async () => {
   const seen = { now: { is: 'signedIn', address: null } as Parameters<typeof says>[0] };
   await show({ whoIsSignedIn: async (tool: string) => (tool === 'codex' ? says(seen.now) : atHome) }, 'ready');
-  const account = () => within(screen.getByTestId('agents-plate-codex-acp')).getByTestId('agents-account');
+  const account = () => screen.getByTestId('agents-plate-codex-acp');
   expect(account()).toHaveTextContent(en.agents.chat.signedIn);
 
   act(() => noteSignIn('codex-acp', 'refused'));

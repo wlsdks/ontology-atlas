@@ -37,7 +37,7 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
   if (entry === null) return null;
 
   const { runtime, lane } = entry;
-  const place = { ...agentData(entry), key: entry.id, entry, hidden, block: 'agents-account' };
+  const place = { ...agentData(entry), key: entry.id, entry, hidden };
   if (lane.action === 'installGuide') {
     const isMissing = lane.reason === 'install';
     return {

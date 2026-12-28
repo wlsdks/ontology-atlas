@@ -77,12 +77,12 @@ function Says({ press, ...said }: RowSays) {
 }
 
 /**
- * Said for as long as a pressed check runs, without a place of its own, so that nothing moves: under the address, and level
- * with the name on a page so narrow that something stands right below. Its box must be `relative`.
+ * Said for as long as a pressed check runs, without a place of its own, so that nothing moves: under the address, and in a
+ * row so narrow that its figures stand right below, level with the name. Its box must be `relative`.
  */
-export function CheckingWord({ under, children }: { /** Where the address starts. */ under: 'left-0' | 'left-8' | 'left-14'; children: string | null }) {
+export function CheckingWord({ under = 'left-0', isInRow = false, children }: { /** Where the address starts. */ under?: 'left-0' | 'left-8'; isInRow?: boolean; children: string | null }) {
   return children === null ? null : (
-    <span aria-hidden data-testid="agents-account-checking" className={cn('absolute top-full text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)] @max-[54rem]/page:top-1 @max-[54rem]/page:right-0 @max-[54rem]/page:left-auto @max-[54rem]/page:bg-[color:var(--color-elevated)] @max-[54rem]/page:pl-2', under)}>{children}</span>
+    <span aria-hidden data-testid="agents-account-checking" className={cn('absolute top-full text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)]', under, isInRow && '@max-[54rem]/page:top-1 @max-[54rem]/page:right-0 @max-[54rem]/page:left-auto @max-[54rem]/page:bg-[color:var(--color-elevated)] @max-[54rem]/page:pl-2')}>{children}</span>
   );
 }
 
@@ -115,7 +115,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
       {address === null || address === name ? null : (
         <span title={address} data-testid="agents-account-address" className={name === null ? leading : 'truncate text-body leading-body text-[color:var(--color-text-tertiary)]'}>{address}</span>
       )}
-      {note ? <span title={note} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{checking ?? note}</span> : <CheckingWord under={radio === undefined ? 'left-0' : 'left-8'}>{checking}</CheckingWord>}
+      {note ? <span title={note} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{checking ?? note}</span> : <CheckingWord isInRow under={radio === undefined ? 'left-0' : 'left-8'}>{checking}</CheckingWord>}
     </>
   );
   const ring = radio === 'gone' ? null : (

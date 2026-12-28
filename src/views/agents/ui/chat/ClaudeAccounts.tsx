@@ -126,7 +126,7 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
   if (list.is === 'lost') {
     const damaged = list.why.is === 'listLost' && list.why.why === 'damaged';
     return (
-      <p role="alert" data-testid="agents-accounts-lost" className="pb-3 text-body leading-body break-keep text-[color:var(--color-text-primary)]">
+      <p role="alert" data-testid="agents-accounts-lost" className="text-body leading-body break-keep text-[color:var(--color-text-primary)]">
         {damaged ? <>{t('refused.listUnreadable')} <span className="text-[color:var(--color-text-secondary)]">{t('addAgain')}</span></> : words.refusal(list.why, [], 'Claude')}
       </p>
     );
@@ -196,7 +196,8 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
   };
 
   return (
-    <>
+    // Its head and its last row hold air of their own; no row does where its words stand below one another.
+    <div className="-mt-1 -mb-6 @max-[54rem]/page:mb-0">
       {keyOfAll === null ? null : (
         <p data-testid="agents-key-of-all" className="pb-3 text-body leading-body text-[color:var(--color-text-primary)]">
           {t.rich('keyForAll', { key: () => <span className="font-mono text-label">{keyOfAll}</span> })}
@@ -214,6 +215,6 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
       <div {...keptFocus} {...(many ? { ...radios.groupProps, 'aria-labelledby': headsId } : null)}>
         {rows.map(rowOf)}
       </div>
-    </>
+    </div>
   );
 }

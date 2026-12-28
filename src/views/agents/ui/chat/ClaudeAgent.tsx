@@ -17,7 +17,7 @@ import { CLAUDE_CODE_SETUP } from '@/shared/config/agent/claude-code-setup';
 import type { ChatAgentEntry } from '../../model/chat-agents';
 import { chatInTerminalOf } from '../../model/chat-in-terminal';
 import { useListCatchesUp } from '../../model/use-list-catches-up';
-import { AgentName, agentData, PART, SmallAgent, type AgentView } from './agent-parts';
+import { agentData, LargeAgent, SmallAgent, type AgentView } from './agent-parts';
 import { ClaudeAccounts, shownAccounts } from './ClaudeAccounts';
 import { Asking, InstallGuideLink, OpenChatPress } from './detail-parts';
 import { OneAccount } from './OneAccount';
@@ -67,7 +67,7 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
     </>
   );
   const answer = isRemoving || error || removed ? (
-    <div className="grid gap-2 pb-3 text-body leading-body text-[color:var(--color-text-secondary)]">
+    <div className="grid gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
       {isRemoving ? <p role="status">{tSetup('remove.removing')}</p> : null}
       {waitsForKeychain ? <KeychainWaitLine /> : null}
       {error ? <RemoveErrorLine error={error} /> : null}
@@ -119,7 +119,7 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
       unconfirmed: <>{t('chat.unconfirmed')} {t('chat.next.loginUnconfirmed.body')}</>,
       toInstall: t('chat.next.installGuide.body'),
     }[chat];
-    // One account without figures takes one row; while the list is read, it most likely ends as that.
+    // One account without figures has no table; while the list is read, it most likely ends as that.
     if (accounts.list.is === 'reading' || (isRead && rows.length === 1 && !hasFigures)) {
       return {
         id: entry.id,
@@ -148,14 +148,10 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
       isLarge: true,
       questions,
       view: (
-        <section key={entry.id} aria-label={entry.label} {...data} hidden={hidden} className={`${PART} pb-3`}>
-          <header data-testid="agents-chat-state" className="flex min-w-0 items-center justify-between gap-6 pt-5 pb-3 @max-[54rem]/page:flex-wrap @max-[54rem]/page:gap-y-3">
-            <AgentName entry={entry} size="large">{line}</AgentName>
-            <div className="flex shrink-0 items-center gap-4">{addPress}{press}{menu}</div>
-          </header>
+        <LargeAgent key={entry.id} {...data} hidden={hidden} entry={entry} line={line && <span data-testid="agents-chat-state">{line}</span>} presses={<>{addPress}{press}{menu}</>}>
           {answer}
           <ClaudeAccounts accounts={accounts} />
-        </section>
+        </LargeAgent>
       ),
     };
   }

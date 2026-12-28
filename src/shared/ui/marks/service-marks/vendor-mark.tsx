@@ -23,11 +23,11 @@ function maskOf(src: string, ink: string): CSSProperties {
   };
 }
 
-const MAKER_MARK_SIZE = { title: 'size-6', heading: 'size-8', block: 'size-10' } as const;
-/** `quaternary` is an agent that cannot work yet; `current` follows the words beside it. */
-const MAKER_MARK_INK = { primary: 'var(--color-text-primary)', quaternary: 'var(--color-text-quaternary)', current: 'currentColor' } as const;
+const MAKER_MARK_SIZE = { line: 'size-5', title: 'size-6', heading: 'size-8', block: 'size-10' } as const;
+/** `tertiary` is one of a list, `quaternary` an agent that cannot work yet. */
+const MAKER_MARK_INK = { primary: 'var(--color-text-primary)', tertiary: 'var(--color-text-tertiary)', quaternary: 'var(--color-text-quaternary)' } as const;
 
-/** The same mark in the page's own ink and without a plate, beside the product's name: a heading, a sheet's `title`, or the `block` that leads a page. */
+/** The same mark in the page's own ink and without a plate, beside the product's name: a heading, a `line` of a list, a sheet's `title`, or the `block` that leads a page. */
 export function MakerMark({ src, size = 'heading', ink = 'primary' }: { src: string | null; size?: keyof typeof MAKER_MARK_SIZE; ink?: keyof typeof MAKER_MARK_INK }) {
   const safe = src && BUNDLED_MARK.test(src) ? src : null;
   return <span aria-hidden data-maker-mark={safe ? 'true' : 'empty'} className={cn('shrink-0', MAKER_MARK_SIZE[size])} style={safe ? maskOf(safe, MAKER_MARK_INK[ink]) : undefined} />;

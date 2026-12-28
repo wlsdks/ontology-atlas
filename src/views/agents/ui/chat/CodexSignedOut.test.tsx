@@ -43,7 +43,7 @@ describe('the chat of Codex and its sign-in', () => {
     const plate = await show({ is: 'signedOut' }, 'ready');
     expect(plate.getByTestId('agents-chat-state')).toHaveTextContent('Sign in from a terminal; Atlas checks when you come back');
     expect(plate.queryByTestId('app-settings-runtime-chat-codex-acp')).toBeNull();
-    expect(plate.getByTestId('agents-account')).toHaveTextContent('codex login');
+    expect(screen.getByTestId('agents-plate-codex-acp')).toHaveTextContent('codex login');
     expect(told, 'the panel looks again for who can answer').toHaveBeenCalledTimes(1);
   });
 

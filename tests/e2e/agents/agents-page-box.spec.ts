@@ -7,8 +7,8 @@ import { clippedText, SMALLEST_WINDOW, setTextSize } from "../page-fit";
 import { answerCommands, pastThePage } from "../pages-fold/narrow-page";
 
 /**
- * The agents tab is a panel of the agents on this computer and a wall of every other one: they share both edges, what the
- * panel holds starts on its columns, and no window it opens in cuts a name or scrolls sideways.
+ * The agents tab is a block for each agent on this computer, Claude first and largest, over a list of every other one. A
+ * MacBook's and a display's whole window come first: there the page of a new person fits without a scroll.
  */
 
 const agent = (id: string, label: string, extra: Record<string, unknown> = {}) => ({
@@ -56,66 +56,75 @@ async function openTheTab(page: Page, locale = "en", accounts = [account("comput
   await expect(page.locator("html.route-crossfade")).toHaveCount(0);
 }
 
-const tiles = (page: Page) =>
-  page.getByTestId("agents-not-here").getByRole("button").evaluateAll((all) => all.map((tile) => { const { x, y, width, height } = tile.getBoundingClientRect(); return [x, y, width, height].map(Math.round); }));
+const CLAUDE = '[data-testid="agents-plate-claude-acp"]';
+const lines = (page: Page) =>
+  page.getByTestId("agents-not-here").getByRole("button").evaluateAll((all) => all.map((line) => { const { x, y, width, height } = line.getBoundingClientRect(); return [x, y, width, height].map(Math.round); }));
 
-for (const [width, height, columns] of [[1040, 720, 6], [1512, 900, 9], [2400, 1300, 11]] as const) {
-  test(`the panel stands on its columns and the wall fills its rows (${width})`, async ({ page }) => {
+/** The page at its whole width, or beside the chat, once nothing moves. */
+async function standChat(page: Page, isOpen: boolean) {
+  const box = page.getByTestId("agent-talk-panel").getByRole("textbox");
+  if (isOpen) {
+    await page.getByTestId("app-settings-runtime-chat-codex-acp").click();
+    await expect(box).toBeFocused();
+  } else if (await page.getByTestId("analysis-workbench-close").isVisible()) await page.getByTestId("analysis-workbench-close").click();
+  await expect(box).toBeVisible({ visible: isOpen });
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter(({ playState, effect }) => playState === "running" && effect?.getTiming().iterations !== Infinity).length)).toBe(0);
+}
+
+for (const [width, height, columns] of [[1728, 1085, 6], [1920, 1050, 6], [1512, 900, 5], [1040, 720, 4], [2400, 1300, 6]] as const) {
+  test(`the agents here stand over a list of the others (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openTheTab(page);
+    await standChat(page, false);
     await expect(page.getByTestId("agents-find-again")).toBeInViewport({ ratio: 1 });
-    // Every other agent, and the tile for one the list does not hold, stand there without a press.
+    // Every other agent, and the line for one the list does not hold, stand there without a press.
     await expect(page.getByTestId("agents-not-here").getByRole("listitem")).toHaveCount(LISTED.length - HERE.length + 1);
-    await expect.poll(async () => { const all = await tiles(page); return all.filter(([, y]) => y === all[0]![1]).length; }).toBe(columns);
+    await expect.poll(async () => { const all = await lines(page); return all.filter(([, y]) => y === all[0]![1]).length; }).toBe(columns);
 
     const at = await page.evaluate(() => {
-      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-      const edges = (selector: string) => { const { left, right } = box(selector); return [Math.round(left), Math.round(right)]; };
-      const starts = (selector: string) => Math.round(box(selector).left);
+      const box = (selector: string) => { const { left, right, top, bottom } = document.querySelector(selector)!.getBoundingClientRect(); return { left: Math.round(left), right: Math.round(right), top: Math.round(top), bottom: Math.round(bottom) }; };
+      const scroller = document.querySelector('[data-testid="agents-chat"]')!;
       return {
-        large: edges('[data-testid="agents-plate-claude-acp"]'),
-        smallPart: edges('div:has(> [data-testid="agents-here"])'),
-        wall: edges('[data-testid="agents-not-here"]'),
-        first: starts('[data-testid="agents-plate-claude-acp"] h2'),
-        codex: starts('[data-agent="codex-acp"] h2'),
-        muse: starts('[data-agent="muse-code"] h2'),
-        presses: [starts('[data-testid="agents-chat-command"]'), starts('[data-agent="codex-acp"] button')],
+        claude: box('[data-testid="agents-plate-claude-acp"]'), codex: box('[data-agent="codex-acp"]'), muse: box('[data-agent="muse-code"]'),
+        here: box('[data-testid="agents-here"]'), list: box('[data-testid="agents-not-here"]'),
+        marks: ['[data-testid="agents-plate-claude-acp"] [data-maker-mark]', '[data-testid="agents-not-here"] [data-maker-mark]'].map((mark) => box(mark).left),
+        hidden: scroller.scrollHeight - scroller.clientHeight,
       };
     });
-    expect(at.smallPart).toEqual(at.large);
-    expect(at.wall).toEqual(at.large);
-    expect(at.codex, "a small agent starts where the large one does").toBe(at.first);
-    expect(at.presses[1], "and its press where the command does").toBe(at.presses[0]);
-    if (columns === 6) expect(at.muse, "one stands on a row of a narrow page").toBe(at.first);
-    else {
-      const says = await page.getByTestId("agents-chat-state").first().boundingBox();
-      const second = await page.locator('[data-agent="muse-code"]').boundingBox();
-      expect(Math.round(second!.x), "the second starts on the next column").toBe(Math.round(says!.x));
+    expect(at.here.bottom, "the agents here stand above the list").toBeLessThan(at.list.top);
+    expect([at.list.left, at.list.right]).toEqual([at.here.left, at.here.right]);
+    expect(at.marks[1], "the list starts where the blocks' words do").toBe(at.marks[0]);
+    if (width === 1040) {
+      expect([at.claude.left, at.claude.right], "Claude stands across").toEqual([at.here.left, at.here.right]);
+      expect(at.muse.top, "the others under it, side by side").toBe(at.codex.top);
+      expect(at.codex.right).toBeLessThan(at.muse.left);
+    } else {
+      expect([at.claude.top, at.claude.bottom], "Claude stands beside the others, as high as they are").toEqual([at.codex.top, at.muse.bottom]);
+      expect(at.muse.left).toBe(at.codex.left);
+      expect(at.claude.right).toBeLessThan(at.codex.left);
     }
-    // One or two free places on the last row go to its last tile, so the wall ends square; a longer gap stays one.
-    const [left, , span] = (await tiles(page)).at(-1)!;
-    if (columns !== 6) expect(Math.abs(left! + span! - at.wall[1]!)).toBeLessThanOrEqual(1);
+    if (width === 1728 || width === 1920) expect(at.hidden, "nothing is left to scroll to").toBeLessThanOrEqual(0);
 
     // A program's path may end in dots: its whole text is in its title.
     expect((await clippedText(page)).filter((line) => !line.includes("/fixture/")), "no name is cut").toEqual([]);
     expect(await pastThePage(page)).toEqual([]);
-    const tile = page.getByTestId(`agents-chat-row-${LAST_LISTED}`);
-    await tile.scrollIntoViewIfNeeded();
-    await expect(tile).toBeInViewport({ ratio: 0.99 });
+    const last = page.getByTestId(`agents-chat-row-${LAST_LISTED}`);
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 0.99 });
   });
 }
 
-test("an install that starts moves no tile", async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
+test("an install that starts moves no line", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
   await openTheTab(page);
-  const before = await tiles(page);
+  const before = await lines(page);
   const gemini = page.getByTestId("agents-chat-row-gemini");
   await gemini.click();
   await page.getByTestId("agents-connect-install-press").click();
   await page.getByTestId("agents-connect-close").click();
   await expect(page.getByTestId("agents-connect")).toHaveCount(0);
   await expect(gemini).toContainText("Installing");
-  expect(await tiles(page)).toEqual(before);
+  expect(await lines(page)).toEqual(before);
 });
 
 /* Found at 1040 wide: beside two presses the name was cut to its first letter. */
@@ -197,16 +206,12 @@ async function checkAndWatch(page: Page, block: string) {
   }, block);
 }
 
-for (const [width, height, chat] of [[1040, 720, false], [1512, 900, false], [1725, 1068, false], [1040, 720, true], [1512, 900, true]] as const) {
+for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [1728, 1085, true], [1040, 720, false], [1040, 720, true]] as const) {
   for (const [shape, accounts] of Object.entries(SHAPES)) {
     test(`a pressed check moves nothing (${shape}, ${width}${chat ? " beside the chat" : ""})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await openTheTab(page, "en", accounts);
-      if (chat) {
-        await page.getByTestId("app-settings-runtime-chat-codex-acp").click();
-        await expect(page.getByTestId("agent-talk-panel").getByRole("textbox")).toBeFocused();
-        await expect.poll(() => page.evaluate(() => document.getAnimations().filter(({ playState, effect }) => playState === "running" && effect?.getTiming().iterations !== Infinity).length)).toBe(0);
-      }
+      await standChat(page, chat);
       const rows = accounts[0]!.address === null ? ['[data-testid="agents-plate-claude-acp"]'] : accounts.map(({ id }) => `[data-account="${id}"]`);
       for (const block of [...rows, '[data-testid="agents-plate-codex-acp"]'])
         expect(await checkAndWatch(page, block), block).toEqual({ isSaid: true, isGone: true, places: 1, touched: [] });
@@ -215,8 +220,10 @@ for (const [width, height, chat] of [[1040, 720, false], [1512, 900, false], [17
 }
 
 test("a signed-out account beside another holds its hint level with the command", async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
+  // The one page wide enough for the two limits beside each other: Claude across it, and the chat beside it.
+  await page.setViewportSize({ width: 1920, height: 1050 });
   await openTheTab(page, "en", [account("computer", null), account("work", "sam@work.example", { name: "Work" })]);
+  await standChat(page, true);
   const middle = (one: Element) => { const { top, bottom } = one.getBoundingClientRect(); return (top + bottom) / 2; };
   const command = await page.getByTestId("agents-chat-command").evaluate(middle);
   const hint = await page.evaluate(() => {
@@ -230,24 +237,37 @@ test("a signed-out account beside another holds its hint level with the command"
 
 const NO_FIGURES = { usage: { is: "afterAnswer" } };
 const heightOf = (page: Page, block: string) => page.locator(block).evaluate((one) => one.getBoundingClientRect().height);
-const CLAUDE = '[data-testid="agents-plate-claude-acp"]';
 
-for (const width of [1512, 1725]) {
-  test(`one account without figures takes one row, as high as the prompt (${width})`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await openTheTab(page, "en", [account("computer", "sam@home.example", NO_FIGURES)]);
-    await expect(page.locator(CLAUDE)).toContainText("Start a task with this account in Work");
-    await expect(page.getByTestId("agents-column-heads")).toHaveCount(0);
-    expect(await heightOf(page, CLAUDE)).toBe(112);
-    await expect(page.getByTestId("agents-add-account")).toBeVisible();
-    await expect(page.getByTestId("app-settings-runtime-chat-claude-acp")).toBeVisible();
-  });
+/** What the program told last, which the next look at the list brings. */
+const tellFigures = (page: Page, accounts: unknown[]) => page.evaluate((now) => {
+  const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> } }).__TAURI_INTERNALS__;
+  const below = internals.invoke.bind(internals);
+  internals.invoke = (command, args) => (command === "agent_accounts_list" ? Promise.resolve({ is: "done", value: { accounts: now, chosen: null } }) : below(command, args));
+}, accounts);
+
+for (const [width, height] of [[1728, 1085], [1920, 1050]] as const) {
+  for (const here of [HERE, HERE.slice(0, 2)]) {
+    test(`the first figures move no other agent (${width}, ${here.length} here)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openTheTab(page, "en", [account("computer", "sam@home.example", NO_FIGURES)], here);
+      await standChat(page, false);
+      await expect(page.locator(CLAUDE)).toContainText("Start a task with this account in Work");
+      await expect(page.getByTestId("agents-column-heads")).toHaveCount(0);
+      const places = () => page.evaluate(() => [...document.querySelectorAll('[data-testid="agents-here"] > li, [data-testid="agents-not-here"], [data-agent="codex-acp"] *')].map((one) => { const { x, y, width: w, height: h } = one.getBoundingClientRect(); return [x, y, w, h].join(" "); }));
+      const before = await places();
+      // Read before the program last said who is signed in, so they are this account's and show at once.
+      await tellFigures(page, [{ ...HOME, usage: { ...HOME.usage, readAt: Date.now() - 300_000 } }]);
+      await page.getByTestId("agents-find-again").click();
+      await expect(page.getByTestId("agents-account-limit")).toHaveCount(2);
+      expect(await places()).toEqual(before);
+    });
+  }
 }
 
 test("beside the figures' column an ordinary address reads whole, and a row without figures stays low", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
   await openTheTab(page, "ko", [account("computer", "claude@example.com", NO_FIGURES), account("work", "claude-work@example.com", NO_FIGURES), account("team", "sam@team.example")]);
-  expect(await clippedText(page)).toEqual([]);
+  expect((await clippedText(page)).filter((line) => !line.includes("/fixture/"))).toEqual([]);
   expect(await heightOf(page, '[data-account="work"]')).toBe(76);
   expect(await page.getByTestId("agents-chat").evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0);
 });
@@ -289,7 +309,7 @@ for (const [shape, accounts] of [["one without figures", [account("computer", "s
     const scroller = page.getByTestId("agents-chat");
     const asked = () => page.evaluate(() => (window as unknown as { asked: { going: number; lists: number } }).asked);
     for (const back of ["Back", "rail"]) {
-      await scroller.evaluate((one) => { one.scrollTop = 300; });
+      await scroller.evaluate((one) => { one.scrollTop = 200; });
       const { lists } = await asked();
       await page.getByTestId("app-nav-rail-item-git").click();
       await expect(scroller).toHaveCount(0);
@@ -302,7 +322,7 @@ for (const [shape, accounts] of [["one without figures", [account("computer", "s
         for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
         return one.scrollTop;
       });
-      expect(at, back).toBe(300);
+      expect(at, back).toBe(200);
     }
   });
 }
