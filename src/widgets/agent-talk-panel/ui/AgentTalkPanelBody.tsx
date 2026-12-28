@@ -66,7 +66,6 @@ import { MappingRunRow } from './chat-panel/mapping-run/MappingRunRow';
 import { MappingRunRequests, numberedRequests, useRequestLine } from './chat-panel/mapping-run/MappingRunRequests';
 import { MappingRunRequestsDialog, type RunRequestItem } from './chat-panel/mapping-run/MappingRunRequestsDialog';
 import { groupRunConversations, isRunRequestText, requestWithoutCount, useRequestOpenings, type HistoryRow } from '../model/mapping-run-history';
-import { formatDate } from '@/shared/lib/locale-text/format-date';
 import type { AgentTalkPanelProps, TalkTurnRequest, HeldRequest } from './chat-panel/chat-panel-props';
 import { useHistoryMenu } from './chat-panel/composer/use-composer-menus';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
@@ -867,7 +866,7 @@ export function AgentTalkPanelBody({
     setRequestList(row.sessions.map((session, index) => ({
       key: session.sessionId,
       label: t('mapRun.listItem', { part: index + 1 }),
-      detail: session.updatedAt ? formatDate(session.updatedAt) : null,
+      at: session.updatedAt,
       sessionId: session.sessionId,
     })));
   };
@@ -1091,7 +1090,7 @@ export function AgentTalkPanelBody({
             onOpenAll={() => setRequestList(numberedRequests(mapping.run?.finished ?? []).map((request) => ({
               key: String(request.part),
               label: requestLine(request),
-              detail: null,
+              at: null,
               sessionId: request.sessionId,
             })))}
           />

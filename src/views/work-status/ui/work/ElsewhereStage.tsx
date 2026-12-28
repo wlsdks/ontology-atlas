@@ -12,7 +12,7 @@ import { PROBE, useCodeAdvance } from '../sessions/use-code-advance';
 
 const PROBE_CLASS = 'pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-mono';
 
-/** An agent in no terminal of Atlas's: its opened row says what it does, and one in Atlas's own chat is answered here. */
+/** An agent of no task: its opened row says what it does, and what Atlas's own chat asks is answered here. */
 export function ElsewhereStage({ monitor, session }: { monitor: Monitor; session: ListRow }) {
   const bodyProbe = useRef<HTMLSpanElement>(null);
   const labelProbe = useRef<HTMLSpanElement>(null);

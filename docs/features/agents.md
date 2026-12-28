@@ -145,7 +145,8 @@ connectors section closes the tab (see below). The server's lifetime and
 traffic (not resident, no port, no network request; the agent talks to its own provider) sit in
 a hint beside the band's title.
 
-**Find agents again**, in the bar of both tabs, reruns detection with the login probe. Detection, the
+**Find agents again**, in the bar of both tabs, reruns detection with the login probe, and asks about every
+account anew: an answer of the last minute, which screens share, does not stand in for it. Detection, the
 folder's config status and the connection check are the existing ones; the page adds no
 detection and no network call, and detection runs only while Agents or MCP is open.
 

@@ -17,7 +17,7 @@ import { watchDroppedFiles } from '@/features/terminal';
 import { reportPreference } from '@/shared/lib/preferences/report-preference';
 import type { TaskProject } from '../../model/work/task-projects';
 import type { StartBox as Box } from '../../model/work/work-desk';
-import { AccountsLink } from './AccountsLink';
+import { AgentsLink, doorOf } from './AgentsLink';
 import { StartOptions } from './StartOptions';
 import { useKeptAtFault } from './use-kept-at-fault';
 import { useRefusalWords } from './use-refusal-words';
@@ -127,7 +127,9 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
   // An undo that did not take leaves the setting as it was kept, which is what the settings' own sentence says.
   const notKept = keepSays === null ? null : keepSays === 'notUndone' ? kept('notSaved') : keepSays === 'notKept' ? t('keep.notKept', { project: project?.name ?? '' }) : wordsOf(keepSays);
   const ofKept = would ? keptAtFault(would) : null;
-  const says = unusable ?? (refusal ? wordsOf(refusal) : null) ?? notKept ?? (hasPastedPicture ? t('picture') : null) ?? ofKept?.says;
+  const lacksAgent = refusal === null && would?.agentMissing === true;
+  const door = unusable !== undefined ? null : refusal?.is === 'account' ? doorOf(refusal.why) : lacksAgent ? 'setUp' : null;
+  const says = unusable ?? (refusal ? wordsOf(refusal) : null) ?? (lacksAgent ? t('agentMissing') : null) ?? notKept ?? (hasPastedPicture ? t('picture') : null) ?? ofKept?.says;
   return (
     <div data-testid="work-box" className="w-full max-w-170">
       <div
@@ -202,7 +204,7 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
         {/* What is kept is put right in Settings. */}
         {ofKept !== null && says === ofKept.says ? <Button variant="ghost" size="xs" data-testid="work-box-settings" className="-my-1 ml-1" onClick={() => requestSettingsOpen({ settingId: ofKept.settingId })}>{t('keep.open')}</Button> : null}
       </p>
-      {unusable === undefined && refusal?.is === 'account' ? <div className="px-4.5 pt-1"><AccountsLink /></div> : null}
+      {door ? <div className="px-4.5 pt-1"><AgentsLink door={door} /></div> : null}
       {request === null ? null : (
         // It takes no height, so the box in the middle of the screen stays where it is as this comes.
         <div className="h-0">

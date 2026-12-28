@@ -134,7 +134,9 @@ A chat goes on while the window is closed, and the panel that opens joins it whe
 waits. After Atlas was closed the list of past chats is there again, and opening one shows what was said, read from
 Claude Code's own file, without the "No response requested." that it puts there itself; nothing starts until a
 message is sent, which goes on with that session. A chat Claude Code
-no longer has says so in the list and offers a new one. Chats from before the terminal can be read. Undo of an
+no longer has says so in the list and offers a new one. Every list tells a chat by its first
+words, a command with its slash, and by when it was last spoken in: the time today, with the weekday within a week
+and with the date beyond it. Chats from before the terminal can be read. Undo of an
 earlier chat is there for as long as the undo store keeps it (14 days).
 
 An answer that Atlas's own end cut off says so. A chat cleared in its terminal goes on as a second one in the list,

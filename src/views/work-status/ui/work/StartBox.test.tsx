@@ -104,6 +104,22 @@ it('says that the account let nothing start, keeps the text, and leads to Agents
   expect(screen.getByTestId('work-box-start')).toBeEnabled();
 });
 
+it('says before a press that Claude Code is missing, with the way to set it up, and can still be pressed', () => {
+  const { onStart, field } = draw({ preview: { ...plannedStart, agentMissing: true } });
+  expect(screen.getByRole('alert')).toHaveTextContent(en.workStatus.startWork.agentMissing);
+  expect(screen.getByTestId('work-set-up-agent')).toHaveAttribute('href', '/agents/?tab=agents');
+  expect(field).toHaveValue('fix login');
+  fireEvent.click(screen.getByTestId('work-box-start'));
+  expect(onStart).toHaveBeenCalledOnce();
+});
+
+it('says after a press that found no Claude Code that nothing was started, with the same way', () => {
+  draw({ preview: { ...plannedStart, agentMissing: true }, refusal: { is: 'account', why: { is: 'noProgram' } } });
+  expect(screen.getByRole('alert')).toHaveTextContent(en.workStatus.taskAccount.noProgram);
+  expect(screen.getByTestId('work-set-up-agent')).toBeVisible();
+  expect(screen.queryByTestId('work-accounts')).toBeNull();
+});
+
 const projects = ['shop', 'blog'].map((name) => ({ name, path: `/dev/${name}` }));
 
 it('starts nothing before a project is chosen, by button or Enter, and says what is missing', () => {

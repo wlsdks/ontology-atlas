@@ -174,6 +174,8 @@ export interface RunningAgent {
   isVisitor: boolean;
   /** The session's own name; `null` shows its branch. */
   name: string | null;
+  /** The program it runs in: `atlas` for a chat panel's agent and a task's; `null` when unknown. */
+  terminal: TerminalProgram | null;
   branch: string | null;
   /** The folder it works from, and every folder it is seen at work in. */
   worktreeId: string | null;
@@ -242,7 +244,7 @@ export interface HandSigns {
 }
 
 /** What only the page knew of an agent, for its row once it left. */
-type Remembered = Pick<RunningAgent, 'startedAtMs' | 'name' | 'worktreeId' | 'toolUsesPer20s'>;
+type Remembered = Pick<RunningAgent, 'startedAtMs' | 'name' | 'terminal' | 'worktreeId' | 'toolUsesPer20s'>;
 
 /** What `memory` holds of this very program, not of another that had its pid. */
 function rememberedOf(memory: RunningMemory, key: string, startedAtMs: number | null): Remembered | null {
@@ -252,13 +254,13 @@ function rememberedOf(memory: RunningMemory, key: string, startedAtMs: number | 
 
 /**
  * What to remember of an agent at work. One that ends leaves the list of programs and the list of
- * sessions at different reads: its name stands while only its program is listed, and its start,
- * which tells it from a later program of the same pid, while only its session is.
+ * sessions at different reads: its name stands while only its program is listed, and its terminal
+ * and its start, which tells it from a later program of the same pid, while only its session is.
  */
-function rememberedAfter(memory: RunningMemory, { key, startedAtMs, name, worktreeId, toolUsesPer20s }: RunningAgent): Remembered {
+function rememberedAfter(memory: RunningMemory, { key, startedAtMs, name, terminal, worktreeId, toolUsesPer20s }: RunningAgent): Remembered {
   const known = memory.known.get(key);
   if (known && known.startedAtMs !== null && startedAtMs === null) return known;
-  return { startedAtMs, name: name ?? rememberedOf(memory, key, startedAtMs)?.name ?? null, worktreeId, toolUsesPer20s };
+  return { startedAtMs, name: name ?? rememberedOf(memory, key, startedAtMs)?.name ?? null, terminal, worktreeId, toolUsesPer20s };
 }
 
 /** What Running remembers between reads, in page memory only. */
@@ -707,6 +709,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     goesOn: session?.state === 'working' || session?.state === 'replied',
     isVisitor: candidate.isVisitor === true,
     name,
+    terminal: candidate.terminal ?? (candidate.startedAtMs === null ? (memory.known.get(candidate.key)?.terminal ?? null) : null),
     branch: home.branch,
     worktreeId: home.id,
     folder: home.path,
@@ -808,7 +811,7 @@ function worktreeLeft({ worktrees }: LastLeft, remembered: Remembered | null, in
 }
 
 function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: WorktreeRow, remembered: Remembered | null, files: CreditedFiles | null): RunningAgent {
-  const { lastHereMs, program, tool } = agent;
+  const { lastHereMs, program, terminal, tool } = agent;
   const hasEnded = program === 'ended';
   return {
     key,
@@ -819,6 +822,7 @@ function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: Work
     goesOn: false,
     isVisitor: false,
     name: remembered?.name ?? null,
+    terminal,
     branch: worktree.branch,
     worktreeId: worktree.id,
     folder: worktree.path,

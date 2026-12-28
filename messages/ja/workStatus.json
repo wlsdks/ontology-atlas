@@ -305,6 +305,7 @@
     "changeFile": "{file}を変更しようとしています"
   },
   "terminal": {
+    "atlas": "Atlas",
     "terminal": "ターミナル",
     "iterm": "iTerm",
     "ghostty": "Ghostty",
@@ -608,6 +609,7 @@
     "local": "このコンピュータの{base}",
     "folder": "フォルダ",
     "keeps": "新しいフォルダで作業します。今のフォルダのファイルはそのままです。",
+    "agentMissing": "ターミナルでClaude Codeが見つかりませんでした。先に準備してから、ここで開始してください。",
     "keepsIn": "{project}の新しいフォルダで作業します。今のフォルダのファイルはそのままです。",
     "workingCopy": "作業フォルダ{name}",
     "missing": "含まないもの",

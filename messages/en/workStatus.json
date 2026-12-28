@@ -305,6 +305,7 @@
     "changeFile": "Wants to change {file}"
   },
   "terminal": {
+    "atlas": "Atlas",
     "terminal": "Terminal",
     "iterm": "iTerm",
     "ghostty": "Ghostty",
@@ -608,6 +609,7 @@
     "local": "{base} on this computer",
     "folder": "Folder",
     "keeps": "It works in a new folder. The files in your current folder stay as they are.",
+    "agentMissing": "Claude Code was not found in your terminal. Set it up first, then start here.",
     "keepsIn": "It works in a new folder of {project}. The files in your folder stay as they are.",
     "workingCopy": "working copy {name}",
     "missing": "Left out",

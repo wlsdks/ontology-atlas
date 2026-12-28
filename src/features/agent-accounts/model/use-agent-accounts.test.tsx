@@ -121,9 +121,8 @@ describe('asking', () => {
     await tool.asked[1]!.answer(signedInAtWork);
     expect(freshOf()).toEqual([['computer', false], [workAccount, false]]);
     whoIsSignedIn.mockClear();
-    await press(() => view.result.current!.lookAfresh());
-    act(() => announceAgentRuntimesChanged());
-    await settle();
+    await press(() => announceAgentRuntimesChanged());
+    await press(() => view.result.current!.lookAgain());
     expect(freshOf()).toEqual([['computer', true], ['computer', false]]);
     await tool.asked[3]!.answer(null);
     await tool.asked[4]!.answer(signedInAtWork);
@@ -155,6 +154,44 @@ describe('asking', () => {
     expect(askedOfComputer(), 'an answer of the last minute will do for who is signed in').toEqual([false]);
     expect(changed, 'the chats are told once').toHaveBeenCalledOnce();
     stop();
+  });
+
+  describe('where the shell had no claude a moment ago', () => {
+    /** Rust shares each answer for a minute, so an older one still says what was so before. */
+    function installing() {
+      const now = { seen: { is: 'noProgram' } as SignInSeen };
+      let shared = now.seen;
+      const whoIsSignedIn = vi.fn(async (_tool: string, _id?: string, how?: { afresh?: boolean }) => {
+        if (how?.afresh) shared = now.seen;
+        return shared;
+      });
+      link.now = scriptedAgentAccounts({ whoIsSignedIn });
+      return now;
+    }
+    const shown = (view: Shown) => accounts(view).map(({ signIn }) => signIn.is);
+
+    it('finds it on the press of Find agents again', async () => {
+      const computer = installing();
+      const view = await show();
+      expect(shown(view)).toEqual(['noProgram', 'noProgram']);
+      computer.seen = signedInAtWork;
+      await press(() => announceAgentRuntimesChanged());
+      expect(shown(view)).toEqual(['signedIn', 'signedIn']);
+    });
+
+    it('finds it when the page opens, and when the person comes back', async () => {
+      const computer = installing();
+      computer.seen = signedInAtWork;
+      const view = await show();
+      expect(shown(view)).toEqual(['signedIn', 'signedIn']);
+      view.unmount();
+
+      const installed = installing();
+      const back = await show();
+      installed.seen = signedInAtWork;
+      await press(() => { window.dispatchEvent(new Event('focus')); });
+      expect(shown(back)).toEqual(['signedIn', 'signedIn']);
+    });
   });
 
   it('checks one account alone on a press, and says meanwhile that it is asked', async () => {
@@ -426,6 +463,35 @@ describe('adding', () => {
     expect(view.result.current.found.map(({ id, isAnotherApps }) => [id, isAnotherApps])).toEqual([['one', false], ['two', true]]);
     view.rerender({ open: false });
     expect(view.result.current.found).toEqual([]);
+  });
+
+  it('finds an account that was signed in since the last look', async () => {
+    let now = { ...signedInAtWork, signIn: { is: 'signedOut' } } as SignInSeen;
+    let shared: SignInSeen | null = null;
+    const whoIsSignedIn = async (_tool: string, _id?: string, how?: { afresh?: boolean }) => (shared = how?.afresh ? now : (shared ?? now));
+    link.now = scriptedAgentAccounts({ find: async () => ({ is: 'done', value: folders.slice(0, 1) }), whoIsSignedIn });
+    const view = await search();
+    view.rerender({ open: true });
+    await settle();
+    expect(view.result.current).toMatchObject({ looking: false, found: [] });
+    view.rerender({ open: false });
+    now = signedInAtWork;
+    view.rerender({ open: true });
+    await settle();
+    expect(view.result.current.found).toMatchObject([{ id: 'one', address: 'sam@work.example' }]);
+  });
+
+  it('waits for the question that was late, and puts no second one beside it', async () => {
+    vi.useFakeTimers();
+    const tool = heldTool();
+    const whoIsSignedIn = vi.fn(tool.whoIsSignedIn);
+    link.now = scriptedAgentAccounts({ find: async () => ({ is: 'done', value: folders.slice(0, 1) }), whoIsSignedIn });
+    const view = await search();
+    view.rerender({ open: true });
+    await settle();
+    await tool.asked[0]!.answer(null);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(whoIsSignedIn.mock.calls.map(([, , how]) => how?.afresh)).toEqual([true, false]);
   });
 
   it('adds a found folder and one from the picker, and says why one was refused', async () => {

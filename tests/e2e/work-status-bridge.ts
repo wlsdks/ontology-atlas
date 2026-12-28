@@ -599,6 +599,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       started_work_preview: ({ branch, message }) => ({
         is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null, baseGone: null, settingsFile: "read", unreadable: [],
         reportRequest: /^\s*(\/|$)/.test(String(message)) ? null : reportRequest,
+        agentMissing: false,
         from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
       }),
       terminal_attach: ({ id, output: channel }) => {

@@ -15,7 +15,7 @@ export type WorkRow =
 
 export interface WorkRows {
   rows: WorkRow[];
-  /** Agents started elsewhere that wait for nothing. */
+  /** Agents in terminals that are not Atlas's own, and the built-in one, that wait for nothing. */
   elsewhere: ListRow[];
 }
 
@@ -74,7 +74,9 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, inT
     const session = hasJustEnded ? null : (here.find((row) => row.endedAtMs === null && !row.agent.isVisitor) ?? null);
     return { kind: 'task', key: task.id, task, session };
   });
-  const others = listed.filter((row) => !ofTask.has(row));
+  // The chat puts its question among the rows itself, with the answers; its agent's own row would ask it again.
+  const asksInChat = new Set(listed.filter((row) => row.agent.tool === 'atlas' && waitsForPerson(row)).map((row) => row.agent.worktreeId));
+  const others = listed.filter((row) => !ofTask.has(row) && !(row.agent.terminal === 'atlas' && asksInChat.has(row.agent.worktreeId)));
   rows.push(...others.filter(waitsForPerson).map((session): WorkRow => ({ kind: 'session', key: session.key, session })));
   const startedAt = (row: WorkRow) => (row.kind === 'task' ? row.task.startedAt : 0);
   return {
@@ -82,7 +84,7 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, inT
       const [waitA, waitB] = [waitingSince(a), waitingSince(b)];
       return waitA === waitB ? startedAt(b) - startedAt(a) : waitA - waitB;
     }),
-    elsewhere: others.filter((row) => !waitsForPerson(row)),
+    elsewhere: others.filter((row) => row.agent.terminal !== 'atlas' && !waitsForPerson(row)),
   };
 }
 

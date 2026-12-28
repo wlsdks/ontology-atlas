@@ -3,13 +3,13 @@ import type { RefObject } from 'react';
 import { titleWithoutRequest } from '@/shared/lib/agent-request/request-line';
 import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
 import { cn } from '@/shared/lib/cn';
-import { formatDate } from '@/shared/lib/locale-text/format-date';
 import { RowButton, Surface } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 
 import type { HistoryRow } from '../../model/mapping-run-history';
 import type { ChatT } from './chat-panel-props';
 import { ChatAgentMark, type AgentMarks } from './folder-talk/ChatAgentMark';
+import { useTimeOfTalk } from './folder-talk/use-time-of-talk';
 import { useProgramOfPanel } from './talk/program-context';
 
 interface HistoryPopoverProps {
@@ -28,6 +28,11 @@ interface HistoryPopoverProps {
   onMeasure: () => void;
   onPick: (sessionId: string) => void;
   onPickRun: (row: Extract<HistoryRow, { kind: 'run' }>) => void;
+}
+
+function RowDetail({ updatedAt, stands }: { updatedAt: string | null; stands: string | null }) {
+  const timeOf = useTimeOfTalk();
+  return [timeOf(updatedAt), stands].filter(Boolean).join(' · ') || '\u00A0';
 }
 
 export function HistoryPopover({
@@ -94,7 +99,9 @@ export function HistoryPopover({
           >
             {rows.map((row) => {
               const run = row.kind === 'run';
-              const updatedAt = run ? row.updatedAt : row.session.updatedAt;
+              const stands = run || !row.session.cannotGoOn
+                ? null
+                : t(`historyCannotGoOn.${row.session.cannotGoOn}`, { program: row.session.program ? nameOfProgram(row.session.program) : programName });
               return (
                 <li key={run ? row.key : row.session.sessionId}>
                   <RowButton
@@ -112,7 +119,7 @@ export function HistoryPopover({
                       </span>
 
                       <span className="truncate text-label leading-label text-[color:var(--color-text-quaternary)]">
-                        {[updatedAt ? formatDate(updatedAt) : null, !run && row.session.cannotGoOn ? t(`historyCannotGoOn.${row.session.cannotGoOn}`, { program: row.session.program ? nameOfProgram(row.session.program) : programName }) : null].filter(Boolean).join(' · ') || '\u00A0'}
+                        <RowDetail updatedAt={run ? row.updatedAt : row.session.updatedAt} stands={stands} />
                       </span>
                     </span>
                   </RowButton>
