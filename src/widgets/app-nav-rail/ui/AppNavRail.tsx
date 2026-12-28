@@ -42,7 +42,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { useHarnessImproveCount } from "../model/use-harness-improve-count";
 import { useAudienceFolderBinding } from "../model/use-audience-folder-binding";
-import { RailTileLabel } from "@/shared/ui/hints/rail-tile-label";
+import { RailTileLabel } from "@/shared/ui/controls/rail-tile-label";
 import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
 import { useRailNames } from "@/shared/lib/preferences/rail-names";
 

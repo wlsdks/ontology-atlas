@@ -12,7 +12,7 @@ import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useRailNames } from '@/shared/lib/preferences/rail-names';
-import { RailTileLabel } from '@/shared/ui/hints/rail-tile-label';
+import { RailTileLabel } from '@/shared/ui/controls/rail-tile-label';
 import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';

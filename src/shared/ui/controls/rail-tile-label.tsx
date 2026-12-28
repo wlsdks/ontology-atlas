@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-import { KeyMark } from "@/shared/ui/controls/key-mark";
+import { Tooltip } from "@/shared/ui/hints/tooltip";
 
-import { Tooltip } from "./tooltip";
+import { KeyMark } from "./key-mark";
 
 /** Shorter than a hint's: the label is the tile's only visible name. A pointer that crosses the rail still raises none. */
 const NAME_DELAY_MS = 200;
