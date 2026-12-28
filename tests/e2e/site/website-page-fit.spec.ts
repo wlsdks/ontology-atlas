@@ -18,7 +18,7 @@ test.use({ contextOptions: { reducedMotion: "reduce" } });
  * pass. The addresses are written out so the app-route runtime check reads them as public pages.
  */
 const websitePages = (locale: string) => [
-  { name: "overview", url: `/${locale}/overview/`, proof: "gateway-closing" },
+  { name: "overview", url: `/${locale}/overview/`, proof: "overview-closing" },
   { name: "download", url: `/${locale}/download/`, proof: "download-check-record" },
 ];
 
