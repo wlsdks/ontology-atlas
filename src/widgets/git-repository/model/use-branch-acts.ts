@@ -292,13 +292,13 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
             await refresh();
             return onRefused(t("merged.takenBack"));
           case "only-stashed": {
-            const { stash, left: still, kept } = answer;
-            return open({ kind: "stashed", stash, files: 0, ended: { kind: "not-merged", left: still, kept, said: [] } });
+            const { stash, left: still, kept, said: words } = answer;
+            return open({ kind: "stashed", stash, files: 0, ended: { kind: "not-merged", left: still, kept, said: words } });
           }
           case "given-up": {
-            const { left: still, kept } = answer;
+            const { left: still, kept, said: words } = answer;
             await refresh();
-            return notice({ ended: "given-up", left: still, kept });
+            return notice({ ended: "given-up", left: still, kept, said: words });
           }
           case "refused":
             if (answer.why.kind === "found-aside") return refuse(answer);

@@ -13,7 +13,7 @@ export function MergeNoticeCard({ notice: { id, ended, notWritten, left, kept, s
   const isMerged = ended === "merged";
   const lines = [
     ...(notWritten === null ? [t("act.unseen")] : notWritten.length > 0 ? [t("act.merged.notWritten", { files: named(notWritten) })] : []),
-    ...(!isMerged && kept.length === 0 ? [t("act.merged.asBefore")] : []),
+    ...(!isMerged && kept.length === 0 ? [t(left.length === 0 ? "act.merged.nothing" : "act.merged.asBefore")] : []),
     ...(left.length > 0 ? [t("act.merged.givenUpLeft", { files: named(left) })] : []),
   ];
   return (

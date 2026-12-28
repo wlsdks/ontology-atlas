@@ -42,7 +42,7 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, mer
   const returnedWords = useReturnedWords();
   const name = looked?.worktree?.folderName ?? looked?.name ?? ("name" in place ? place.name : "");
   const head = (more: { kept?: 1 | 3; facts?: ReactNode; answer?: object; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
-    <PlaceHead kind={place.kind} name={name} facts={factsOf(looked, fork)} {...more} />
+    <PlaceHead kind={place.kind} name={name} facts={factsOf(looked, fork) ?? (fork === undefined ? "" : null)} {...more} />
   );
   if (looked === null || refs === null) return head({});
 

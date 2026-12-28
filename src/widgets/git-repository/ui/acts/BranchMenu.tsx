@@ -13,6 +13,8 @@ import type { MergeSource } from "../../model/use-merge";
 export const BRANCH_MENU_KEYS = "Shift+F10";
 
 const EDGE = 8;
+/** On the row the menu is of; its ground stands as under the pointer. No list is drawn again. */
+const MARKS = "data-menu-open";
 const ITEM = '[role="menuitem"]';
 
 interface Asked {
@@ -20,7 +22,9 @@ interface Asked {
   x: number;
   y: number;
   /** Has the keyboard again once the menu closes. */
-  row: HTMLElement | null;
+  focus: HTMLElement | null;
+  /** Marked while the menu stands. */
+  row: HTMLElement;
 }
 
 /** What can be done with a branch, by a right click on its row, or by Shift+F10 or the menu key from it. */
@@ -44,7 +48,7 @@ export function BranchMenu({ page, sourceOf, canSwitch, onMerge, onSwitch }: {
     if (!row || !source) return;
     event.preventDefault();
     const box = row.getBoundingClientRect();
-    setAsked({ source, ...(at ?? { x: box.left + EDGE * 4, y: box.bottom }), row: row.querySelector<HTMLElement>("[data-row-index]") });
+    setAsked({ source, ...(at ?? { x: box.left + EDGE * 4, y: box.bottom }), focus: row.querySelector<HTMLElement>("[data-row-index]"), row });
     setOpen(true);
   });
   useEffect(() => {
@@ -70,8 +74,13 @@ export function BranchMenu({ page, sourceOf, canSwitch, onMerge, onSwitch }: {
   }, []);
   const close = useCallback(() => {
     setOpen(false);
-    if (menu.current?.contains(document.activeElement)) asked?.row?.focus({ preventScroll: true });
+    if (menu.current?.contains(document.activeElement)) asked?.focus?.focus({ preventScroll: true });
   }, [asked]);
+  useEffect(() => {
+    if (!isOpen || !asked) return undefined;
+    asked.row.setAttribute(MARKS, "");
+    return () => asked.row.removeAttribute(MARKS);
+  }, [isOpen, asked]);
   useEscapeLayer({ open: isOpen, onEscape: close });
   useEffect(() => {
     if (!isOpen) return undefined;

@@ -48,7 +48,7 @@ export function useMergeSaid(vaultPath: string, acts: BranchActs, status: Pick<G
     words: t("here"),
     whole: [t("whole", { count: merged.commits ?? 0 }), ...(known?.against ? [known.against] : [])].join(" "),
     press: known === null || known.against !== null ? null : (
-      <AnswerPress className="h-7 min-h-0" waiting={acts.waits !== null} busy={acts.running === "undoMerge"} onClick={() => void acts.undoMerge()}>{t("undo")}</AnswerPress>
+      <AnswerPress className="h-7 min-h-0" waiting={acts.waits !== null} busy={acts.running === "undoMerge"} aria-label={t("undo")} onClick={() => void acts.undoMerge()}>{t("undoPress")}</AnswerPress>
     ),
   };
 }

@@ -143,20 +143,33 @@ describe("a merge that was pressed", () => {
   });
 
   it("opens the stash that holds the edits, with what still lies in the folder and in Git's own", async () => {
-    await mergeTo({ kind: "only-stashed", stash: STASH, left: ["b.ts"], kept });
+    await mergeTo({ kind: "only-stashed", stash: STASH, left: ["b.ts"], kept, said: ["fatal: no room"] });
     expect(places()).toEqual([`stash:${STASH}`]);
     const stash = screen.getByTestId("git-place-head");
-    for (const words of ["Your changes to files Git already tracks are in Stashes.", "Still in the folder: b.ts", "The text these files had before is kept here:", "/repo/.git/atlas/a"]) expect(stash).toHaveTextContent(words);
+    for (const words of ["Your changes to files Git already tracks are in Stashes.", "Still in the folder: b.ts", "The text these files had before is kept here:", "/repo/.git/atlas/a", "fatal: no room"]) expect(stash).toHaveTextContent(words);
     expect(button("Pop")).toBeEnabled();
   });
 
+  it("says that nothing happened, with the words of Git, where a merge was given up and left nothing", async () => {
+    await mergeTo({ kind: "given-up", left: [], kept: [], said: ["fatal: cannot lock ref"] });
+    const card = screen.getByTestId("git-merge-notice");
+    expect(card).toHaveTextContent("Git gave up the mergeNothing was merged and nothing changed.");
+    expect(card).toHaveTextContent("fatal: cannot lock ref");
+  });
+
+  it("closes for edits that an earlier merge left, and names their stash", async () => {
+    await mergeTo({ kind: "refused", why: { kind: "found-aside", back: [], beside: [], kept: [], stashes: [STASH], unlinked: [] } });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(opened).not.toHaveBeenCalled();
+  });
+
   it("claims that the edits are as they were only where no text is kept", async () => {
-    await mergeTo({ kind: "given-up", left: ["new.ts"], kept: [] });
+    await mergeTo({ kind: "given-up", left: ["new.ts"], kept: [], said: [] });
     const card = screen.getByTestId("git-merge-notice");
     expect(card).toHaveTextContent("Git gave up the mergeYour uncommitted changes are as they were.In the folder since the merge began: new.ts");
     cleanup();
     folder = `${folder}-again`;
-    await mergeTo({ kind: "given-up", left: [], kept });
+    await mergeTo({ kind: "given-up", left: [], kept, said: ["error: lock"] });
     expect(screen.getByTestId("git-merge-notice")).toHaveTextContent("These files could not be put back.");
     expect(screen.getByTestId("git-merge-notice")).not.toHaveTextContent("as they were");
   });

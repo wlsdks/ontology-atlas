@@ -5,6 +5,7 @@ import { useTranslations } from "use-intl";
 import type { MergeCounts } from "@/shared/contract/branch-acts";
 import { countForMerge } from "@/shared/lib/git/repository/branch-acts";
 import { cn } from "@/shared/lib/cn";
+import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { holdFor } from "@/shared/lib/scheduling/delays";
 
 import type { ActWait } from "../../../model/branch-acts";
@@ -91,6 +92,9 @@ export function MergeDrag({ page, vaultPath, mine, sourceOf, waits, onDrop }: {
   const pointer = useRef({ x: 0, y: 0 });
   /** The drag whose count is waited for. */
   const latest = useRef<Lifted | null>(null);
+  /** Ends the drag under way with nothing done. */
+  const end = useRef(() => {});
+  useEscapeLayer({ open: lifted !== null, onEscape: () => end.current() });
 
   const follow = () => {
     const box = plate.current;
@@ -182,13 +186,8 @@ export function MergeDrag({ page, vaultPath, mine, sourceOf, waits, onDrop }: {
       }
       press = null;
     }, { signal });
-    window.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !press?.held || press.isSpent) return;
-      event.preventDefault();
-      event.stopPropagation();
-      leave();
-    }, { capture: true, signal });
-    for (const end of ["pointercancel", "blur"]) window.addEventListener(end, leave, { signal });
+    end.current = leave;
+    for (const lost of ["pointercancel", "blur"]) window.addEventListener(lost, leave, { signal });
     document.documentElement.addEventListener("pointerleave", leave, { signal });
     return () => {
       leave();

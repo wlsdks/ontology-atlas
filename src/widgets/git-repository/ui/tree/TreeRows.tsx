@@ -26,8 +26,9 @@ interface RowPlace {
   onFocus: (index: number) => void;
 }
 
-const LEAVING = "pointer-events-none motion-safe:animate-[overlayFadeOut_var(--motion-fast)_var(--motion-ease)_both]";
-const HOVER = "hover:bg-[color:var(--color-overlay-1)]";
+/** Gone before the rows over it, on their way down, come to where it stands. */
+const LEAVING = "pointer-events-none motion-safe:animate-[overlayFadeOut_calc(var(--motion-fast)/2)_var(--motion-ease)_both]";
+const HOVER = "hover:bg-[color:var(--color-overlay-1)] in-data-menu-open:bg-[color:var(--color-overlay-1)]";
 const TERTIARY = "text-[color:var(--color-text-tertiary)]";
 /** Where every title starts, right of three lines. */
 const TITLE = "pl-[calc(2*var(--git-lane-step)+--spacing(4.5))]";
@@ -161,8 +162,7 @@ export function HeadingLine({ name, beside, said = null }: HeadingWords) {
       <CutName name={name} keepEnd={KEPT_END} className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" />
       {said !== null ? (
         <span title={said.whole} data-testid="git-tree-said" className="git-fade-in flex shrink-0 grow items-end gap-2 text-[color:var(--color-text-secondary)]">
-          {/* In a narrow list the press alone says it, and the name keeps the room. */}
-          <span aria-hidden className={cn(said.press !== null && "@max-[1036px]/git:hidden")}>{said.words}</span>
+          <span aria-hidden>{said.words}</span>
           <span role="status" className="sr-only">{said.whole}</span>
           {said.press === null ? null : <span className="-mb-1 ml-auto shrink-0">{said.press}</span>}
         </span>
