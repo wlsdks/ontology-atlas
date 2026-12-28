@@ -34,7 +34,11 @@ terminals on the right, under
 
 - **Start.** One sentence and Enter: Atlas makes a branch and a worktree at
   `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
-  Code with the sentence. It copies and installs nothing.
+  Code with the sentence. It copies and installs nothing. Where the person's
+  shell finds no `claude`, nothing is made: the box says so with **Set up an agent**,
+  the way to Agents, already before the press if the shell was asked before, and each
+  press asks it anew. An alias or a function counts, and a shell that says nothing for
+  five seconds holds no start back.
 - **For this task, or for good.** In the box's options the branch can be typed, and another starting point or
   folder picked, for this task alone. Beside a changed value stands one offer: keep it for the project. A typed
   `fix/cart-total` offers `fix/`. Nothing is kept without that press; after it the same place says so, with Undo
@@ -199,6 +203,8 @@ folder ([what the line holds](../../.claude/rules/surface-exceptions-workshop.md
 That file also holds what came of the task when its agent last came to rest: how it
 ended, and its report, or else what it said last.
 [How a task's end is read](../specs/2026-12-24-start-work.md#what-came-of-a-task) says by what rule.
+The chat panel's agent is no session of another terminal: it is in the list only while it asks,
+once, and by the chat's own row where that one can answer.
 A Claude Code that stands in a task's folder is that task's; one that stands elsewhere and
 only ran a command there changes neither the task's row nor its Continue.
 
@@ -371,7 +377,8 @@ stalls or panics holds no place against the worktree reads that follow:
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - An agent of a panel or of a task runs in one of Atlas's own terminals, so it
-  is found as any agent program is. The built-in agent has no program: its turn,
+  is found as any agent program is, and Atlas knows it for its own by the app's own
+  process above it. The built-in agent has no program: its turn,
   and any request that waits, stands as **Agent in Atlas** on the worktree of
   its folder.
 

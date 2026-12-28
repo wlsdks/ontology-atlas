@@ -33,7 +33,7 @@ import {
   type MappingFiguresReader,
   type MappingRunDriver,
 } from '../model/use-mapping-run';
-import { giveBack } from '@/shared/lib/agent-chat/message-box';
+import { giveBack, together } from '@/shared/lib/agent-chat/message-box';
 import { useMessageBox } from '@/shared/lib/agent-chat/use-message-box';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
 import { turnRequestOf } from '../model/turn-request';
@@ -66,7 +66,6 @@ import { MappingRunRow } from './chat-panel/mapping-run/MappingRunRow';
 import { MappingRunRequests, numberedRequests, useRequestLine } from './chat-panel/mapping-run/MappingRunRequests';
 import { MappingRunRequestsDialog, type RunRequestItem } from './chat-panel/mapping-run/MappingRunRequestsDialog';
 import { groupRunConversations, isRunRequestText, requestWithoutCount, useRequestOpenings, type HistoryRow } from '../model/mapping-run-history';
-import { formatDate } from '@/shared/lib/locale-text/format-date';
 import type { AgentTalkPanelProps, TalkTurnRequest, HeldRequest } from './chat-panel/chat-panel-props';
 import { useHistoryMenu } from './chat-panel/composer/use-composer-menus';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
@@ -77,6 +76,7 @@ import { usePermissionReview } from './chat-panel/permission/use-permission-revi
 import { panelNameOf } from '../model/panel-name';
 import { usePanelTalk } from '../model/use-panel-talk';
 import { CommandSheet } from '@/shared/ui/agent-dock/command-sheet';
+import { useBoxKeys } from './chat-panel/composer/use-box-keys';
 import { useCommandList } from './chat-panel/composer/use-command-list';
 import { CommandsNotice, NeedsTerminalNotice, TalkNotice, ToolsLeftOutNotice, WholeWordsNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
@@ -123,6 +123,8 @@ export interface AgentTalkPanelBodyProps extends AgentTalkPanelProps {
   isFolderWanted?: boolean;
   /** Its agent ended unasked, and a command that agent had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
+  /** Takes the words that waited for an agent which Atlas ended; `false` leaves them to the composer here. */
+  onWordsUnsent?: (held: HeldRequest) => boolean;
   /** Hears the agent program start and end, and why it stays once its screen was left at rest. */
   onAgentUpChange?: (up: boolean, staysFor: StaysFor | null, isRejoining: boolean, leftNothing: boolean) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
@@ -169,6 +171,7 @@ export function AgentTalkPanelBody({
   leftAtRest,
   isFolderWanted,
   onWorkEnded,
+  onWordsUnsent,
   onAgentUpChange,
   runtimes = [],
   onRuntimeChange,
@@ -237,6 +240,7 @@ export function AgentTalkPanelBody({
   const tHand = useTranslations('macHandTalk');
   const reducedMotion = usePrefersReducedMotion();
   const runTurnStartRef = useRef<MappingRunDriver['observeTurnStart'] | null>(null);
+  const takeLineBackRef = useRef<(texts: readonly string[]) => void>(() => {});
   const {
     meaningTransitions,
     captureWorkReceipt,
@@ -322,6 +326,7 @@ export function AgentTalkPanelBody({
     leftAtRest,
     isFolderWanted,
     onWorkEnded,
+    onWaitingUnsent: (texts) => takeLineBackRef.current(texts),
     onWorkReceipt: captureWorkReceipt,
     onTurnStarted: captureTurnStart,
     captureTaskBaseline,
@@ -391,6 +396,18 @@ export function AgentTalkPanelBody({
   const { draft, request: seatedRequest } = box;
   const seatedRequestWaiting = seatedRequest !== null;
 
+  /** What was sent while the agent worked, as it stood in the box. */
+  const lineRef = useRef<Pick<HeldRequest, 'text' | 'lead' | 'request' | 'undone'>[]>([]);
+  useLayoutEffect(() => {
+    takeLineBackRef.current = (texts) => {
+      const written = texts.map((text) => lineRef.current.findLast((sent) => sent.text === text) ?? { text, lead: text, request: null });
+      lineRef.current = [];
+      for (const { undone } of written) if (undone) undoneFiles.note(undone);
+      const lead = together(...written.map((sent) => sent.lead));
+      const held: HeldRequest = { text: lead, lead, request: written.find(({ request }) => request)?.request ?? null, runtimeId, vaultRoot };
+      if (!onWordsUnsent?.(held)) setBox((now) => giveBack(now, held.lead, held.request));
+    };
+  });
   const giveWordsBack = useCallback((words: string) => setBox((now) => giveBack(now, words, null)), [setBox]);
   const { shownTerminal, isTurnedTo, showTerminal, hideTerminal } = useShownTerminal(talk);
   const underWay = useTalkUnderWay({ talk, sessionId, onWordsBack: giveWordsBack, onOpenTerminal: showTerminal });
@@ -441,6 +458,10 @@ export function AgentTalkPanelBody({
     dropPending,
   } = usePermissionReview({ pending, inputRef, setDraft, t });
 
+  const leaveTerminal = useCallback(() => {
+    hideTerminal();
+    moveToComposer();
+  }, [hideTerminal, moveToComposer]);
   /* A terminal that goes by itself, once the program goes on, takes the keyboard with it. */
   const stoodTerminal = useRef(shownTerminal);
   useEffect(() => {
@@ -599,6 +620,7 @@ export function AgentTalkPanelBody({
     setDraft('');
     if (status === 'thinking') {
       if (undone) undoneFiles.toldOf(undone);
+      lineRef.current.push({ text: plan.text, lead: plan.lead, request: seatedRequest, undone });
       void talk.queue(plan.text).then((went) => {
         if (!went && undone) undoneFiles.note(undone);
         if (!went) setBox((now) => giveBack(now, plan.lead, seatedRequest));
@@ -640,6 +662,7 @@ export function AgentTalkPanelBody({
   const chatActions = (className?: string) => (
     <ChatActions
       t={t}
+      terminal={{ isShown: shownTerminal !== null, onTurn: talk.terminal === null ? null : shownTerminal === null ? showTerminal : leaveTerminal }}
       hasHistory={sessions.length > 0 || sessionsUnreadable}
       historyOpen={historyOpen}
       onToggleHistory={() => setHistoryOpen((open) => !open)}
@@ -861,7 +884,7 @@ export function AgentTalkPanelBody({
     setRequestList(row.sessions.map((session, index) => ({
       key: session.sessionId,
       label: t('mapRun.listItem', { part: index + 1 }),
-      detail: session.updatedAt ? formatDate(session.updatedAt) : null,
+      at: session.updatedAt,
       sessionId: session.sessionId,
     })));
   };
@@ -879,6 +902,18 @@ export function AgentTalkPanelBody({
     // Any Stop ends the whole run, the composer's included.
     stop: () => macHand.stopFirst(() => (mapping.driving ? mapping.stop() : stopRequestTurn())),
     onTurnWorkChange, onTurnStopChange, onBusyChange,
+  });
+  const { modes, currentModeId } = choices;
+  const takesBoxKey = useBoxKeys({
+    events, draft, setDraft,
+    isWorking: busy && !waitsForPerson,
+    isStopping: turnStopping,
+    stop: () => {
+      stopTurn();
+      // A second tap of the same press would hide the panel once the turn has ended.
+      moveToComposer();
+    },
+    nextMode: busy || modes.length < 2 ? null : () => void chooseMode(modes[(modes.findIndex(({ id }) => id === currentModeId) + 1) % modes.length]!.id),
   });
 
   const newChat = () => {
@@ -1016,7 +1051,7 @@ export function AgentTalkPanelBody({
       testId="talk-runtime"
       folder={vaultRoot}
       runtimes={onRuntimeChange ? runtimes : []}
-      talk={{ runtimeId, label: adapterLabel, choices, chooseModel: pickModel, chooseEffort: (effort) => void chooseEffort(effort) }}
+      talk={{ runtimeId, label: adapterLabel, opened: talk.shows, choices, chooseModel: pickModel, chooseEffort: (effort) => void chooseEffort(effort) }}
       isBusy={busy}
       leaving={answerableAway ? 'goes-on' : 'ends'}
       direct={onChooseDirect ? directAnswerers : []}
@@ -1073,7 +1108,7 @@ export function AgentTalkPanelBody({
             onOpenAll={() => setRequestList(numberedRequests(mapping.run?.finished ?? []).map((request) => ({
               key: String(request.part),
               label: requestLine(request),
-              detail: null,
+              at: null,
               sessionId: request.sessionId,
             })))}
           />
@@ -1190,7 +1225,7 @@ export function AgentTalkPanelBody({
           onEscapeSuggestions={() => inputRef.current?.focus()}
         />
       </ChatTranscriptPane>
-      {shownTerminal !== null ? <TalkTerminal t={t} terminal={shownTerminal} needs={talk.needs} isCommand={talk.command !== null} isTurnedTo={isTurnedTo} onBack={() => { hideTerminal(); moveToComposer(); }} /> : null}
+      {shownTerminal !== null ? <TalkTerminal t={t} terminal={shownTerminal} needs={talk.needs} isCommand={talk.command !== null} isTurnedTo={isTurnedTo} onBack={leaveTerminal} /> : null}
       </div>
 
       {isStartFailed ? (
@@ -1207,6 +1242,9 @@ export function AgentTalkPanelBody({
           t={t}
           error={error}
           trouble={trouble}
+          folder={vaultRoot}
+          fix={fixId ?? null}
+          opened={talk.shows}
           canChooseAnotherTool={canChooseAnotherTool}
           failedAgain={failedAgain}
           begun={failed?.begun === true}
@@ -1312,6 +1350,7 @@ export function AgentTalkPanelBody({
           submit={submit}
           strayKey={strayKey}
           commands={commandList}
+          takesBoxKey={takesBoxKey}
         />
         <CommandSheet {...commandList.sheet} />
 

@@ -226,7 +226,8 @@ Website: none. Linux: as macOS, without what the session list tells. Windows: `n
 | Kept lines that cannot be read | `lost`, under the list | clear the damaged ones |
 | No commit; Git refused | `fail.noCommit`; `fail.folder`, or `fail.leftover` naming what is left. The text stays | try again |
 | Setup hook failed | `fail.setup`; the agent starts all the same | read the lines |
-| Claude Code or shell missing | `fail.agent`, `fail.shell`; the folder stays | `again` |
+| Claude Code missing at the press | `taskAccount.noProgram` in the box; nothing is made | `taskAccount.setUp` |
+| Claude Code gone since, or shell missing | `fail.agent`, `fail.shell`; the folder stays | `again` |
 | Twelve terminals open | `fail.limit` | end one |
 | Quit with terminals open | `leaveQuestion.{terminals,chats,staysOnDisk}`; Return keeps working (`leaveQuestion.keepWorking`) | stay or quit |
 
@@ -497,6 +498,9 @@ box shows the sentence.
 - 2026-12-27: the chooser of slice 3b is Settings › Terminal, not a panel beside the terminal:
   `docs/specs/2026-12-27-settings-that-follow-the-person.md`, slice 2. The panels around a terminal keep one grey in every
   theme.
+- 2026-12-28: a start with no `claude` in the person's shell makes nothing. It made the folder and the branch, and the
+  terminal then said "command not found". The shell is asked before anything is made, and only where this run of Atlas
+  does not know the program already.
 - 2026-12-28: the owner used Work in 2.18.0 and found the way about it wrong: a press on the computer's line left the list,
   and only the grey page name led back. The list now never leaves. Worktrees and this computer are rows at its foot and open
   beside it; the toolbar with its tabs, figures and waiting pill is gone, since the list says who waits. The folded sessions

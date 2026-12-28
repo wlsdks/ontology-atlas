@@ -13,9 +13,11 @@ use std::process::Command;
 use std::thread;
 
 use act_door::Claim;
+use agent_accounts::Refusal as AccountRefusal;
 #[cfg(target_os = "macos")]
 use confined_files::is_same_folder;
 use tempfile::TempDir;
+use terminal_host::Question;
 
 use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
@@ -252,6 +254,17 @@ impl Desk {
                 ..self.ask("work")
             },
         )
+    }
+
+    /// The page asks about the terminal's own account, as it does before anyone presses Start.
+    fn asks_for_claude(&self) {
+        let question = Question {
+            tool: SETTINGS.program,
+            account: None,
+            folder: None,
+        };
+        self.work.sign_ins.ask(&question, PATIENCE).unwrap();
+        let _ = fs::remove_file(self.at("home/said/asked"));
     }
 
     fn row(&self, id: Uuid) -> StartedTask {
@@ -846,9 +859,96 @@ fn a_repository_atlas_cannot_begin_in_is_refused_before_anything_is_made() {
 }
 
 #[test]
-fn a_missing_claude_code_leaves_the_folder_and_continue_starts_it_later() {
+fn where_the_shell_has_no_claude_code_a_start_makes_nothing_until_it_is_there() {
     let desk = Desk::new();
     fs::remove_file(desk.at("home/bin/claude")).unwrap();
+    let before = desk.all_there_is();
+    let ask = desk.ask("fix login");
+    let start = || desk.work.start(&Turns::of_the_app(), &ask);
+    let why = Refusal::Account {
+        why: AccountRefusal::NoProgram,
+    };
+    assert_eq!(start(), StartAnswer::Refused { why });
+    assert_eq!(desk.all_there_is(), before);
+    assert_eq!(desk.work.list().unwrap(), []);
+    assert_eq!(desk.kept(), Vec::<PathBuf>::new());
+
+    // The same box, a moment after it was installed.
+    desk.write_program("home/bin/claude", STAND_IN);
+    let StartAnswer::Started { task } = start() else {
+        panic!("it is there now")
+    };
+    desk.wait_for_begin(task.id);
+    assert_eq!(desk.message_of(task.id).unwrap(), "fix login");
+}
+
+#[test]
+fn a_start_goes_on_where_only_the_shell_knows_claude_code_or_it_says_nothing_in_time() {
+    let mut desk = Desk::new();
+    fs::rename(desk.at("home/bin/claude"), desk.at("home/mine")).unwrap();
+    let startup = |lines: &str| {
+        let text = format!("PATH=$HOME/bin:/usr/bin:/bin\n{lines}\n");
+        fs::write(desk.at("home/.zshrc"), text).unwrap();
+    };
+    startup("alias claude=$HOME/mine");
+    let task = desk.started("by its alias");
+    desk.wait_for_begin(task.id);
+
+    fs::rename(desk.at("home/mine"), desk.at("home/bin/claude")).unwrap();
+    startup("until [ -e $HOME/go ]; do /bin/sleep 0.01; done");
+    desk.work.sign_ins = sign_ins(&desk.at("home"));
+    desk.work.longest_look = Duration::from_millis(200);
+    let task = desk.started("in a slow shell");
+    fs::write(desk.at("home/go"), "").unwrap();
+    desk.wait_for_begin(task.id);
+}
+
+#[test]
+fn a_start_asks_nobody_where_the_program_was_found_before_and_is_still_there() {
+    let desk = Desk::new();
+    desk.asks_for_claude();
+    desk.started("one");
+    assert_eq!(desk.said("asked"), None);
+
+    fs::remove_file(desk.at("home/bin/claude")).unwrap();
+    let why = Refusal::Account {
+        why: AccountRefusal::NoProgram,
+    };
+    assert_eq!(desk.start("two"), StartAnswer::Refused { why });
+}
+
+#[test]
+fn the_box_says_that_claude_code_is_missing_once_the_shell_said_so() {
+    let desk = Desk::new();
+    let is_missing = || {
+        let own = ForThisTask::default();
+        let shop = desk.at("shop");
+        match desk
+            .work
+            .preview(&shop, "work", None, &own, ReportAsked::No)
+        {
+            Preview::Would {
+                agent_missing,
+                problem: None,
+                ..
+            } => agent_missing,
+            other => panic!("{other:?}"),
+        }
+    };
+    fs::remove_file(desk.at("home/bin/claude")).unwrap();
+    assert!(!is_missing(), "nobody asked yet");
+    desk.asks_for_claude();
+    assert!(is_missing());
+
+    desk.write_program("home/bin/claude", STAND_IN);
+    desk.started("it was set up meanwhile");
+    assert!(!is_missing());
+}
+
+#[test]
+fn a_claude_code_that_went_after_the_press_leaves_the_folder_and_continue_starts_it_later() {
+    let desk = Desk::new();
+    desk.hook(&format!("rm '{}'", desk.at("home/bin/claude").display()));
     let task = desk.started("no agent here");
     desk.wait_for_agent(task.id, Agent::NotFound);
     assert!(task.folder.join("note.md").is_file());

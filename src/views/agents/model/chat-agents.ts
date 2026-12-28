@@ -28,7 +28,7 @@ export interface ChatAgentEntry {
 export type InstallWay = 'here' | 'app' | 'guide' | 'unknown';
 
 export interface ChatAgentList {
-  /** Agents a chat can open for: the ones on this computer, then the ones to install. */
+  /** Agents a chat can open for, in one order wherever their programs are. */
   chats: ChatAgentEntry[];
   /** Agents no install or sign-in brings into a chat here, found on this computer. */
   here: ChatAgentEntry[];
@@ -60,7 +60,7 @@ function installWayOf(runtime: AgentRuntimeStatus): InstallWay {
 }
 
 /**
- * On this computer first, then the ones to install, then the ones this app cannot chat with; in each group the MCP targets' agents lead in their own
+ * The ones a chat opens for, then the others on this computer, then the rest; in each group the MCP targets' agents lead in their own
  * order, then the agents people ask for by name, then by name.
  */
 export function chatAgentListOf(
@@ -91,10 +91,7 @@ export function chatAgentListOf(
       };
     });
   return {
-    chats: [
-      ...entries.filter((entry) => entry.chats && isHere(entry.runtime)),
-      ...entries.filter((entry) => entry.chats && !isHere(entry.runtime)),
-    ],
+    chats: entries.filter((entry) => entry.chats),
     here: entries.filter((entry) => !entry.chats && entry.install === 'here'),
     others: entries.filter((entry) => !entry.chats && entry.install !== 'here'),
   };

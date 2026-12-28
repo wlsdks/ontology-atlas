@@ -5,6 +5,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { homeShort } from '@/shared/lib/work-status/home-short';
 
 import type { Refusal } from '../../model/work/work-desk';
+import { doorOf, type AgentsDoor } from './AgentsLink';
 
 const PLACE_KEY = { notGranted: 'notGranted', folderUnfinished: 'unfinished', folderUnknown: 'unknown', folderReplaced: 'replaced' } as const;
 
@@ -42,8 +43,8 @@ function useAccountRefusalWords(): (why: AccountRefusal, isTextKept: boolean) =>
 
 export interface AccountWords {
   text: string;
-  /** Whether Agents is where it is put right: not while the account is only being asked. */
-  isAtFault: boolean;
+  /** What is put right on Agents: nothing while the account is only being asked. */
+  door: AgentsDoor | null;
 }
 
 /** What the account of a task whose agent does not run says of it; `null` where it stands in the way of nothing. */
@@ -52,12 +53,12 @@ export function useAccountWords(): (task: StartedTask) => AccountWords | null {
   const wordsOf = useAccountRefusalWords();
   return ({ account, holdsMessage }) => {
     if (account === null) return null;
-    const lacks = (first: string) => ({ text: t('both', { first, then: t('goneKept') }), isAtFault: true });
+    const lacks = (first: string) => ({ text: t('both', { first, then: t('goneKept') }), door: 'accounts' as const });
     if (!account.folderIsThere) return lacks(t('gone', { whose: 'other', name: account.name }));
     if (account.conversation === 'otherFolder') return lacks(t('noConversation'));
     if (account.check === null) return null;
-    if (account.check.is === 'running') return { text: t('checking'), isAtFault: false };
-    return { text: wordsOf(account.check.why, holdsMessage), isAtFault: true };
+    if (account.check.is === 'running') return { text: t('checking'), door: null };
+    return { text: wordsOf(account.check.why, holdsMessage), door: doorOf(account.check.why) };
   };
 }
 

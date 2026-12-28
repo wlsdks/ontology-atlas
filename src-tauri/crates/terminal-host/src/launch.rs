@@ -36,19 +36,19 @@ impl Launch {
     ) -> Result<Self, Refusal> {
         let mut environment = environment(account, &opening.folder, of_atlas);
         let marks = AgentMarks::new();
+        let on = match opening.account {
+            Some(_) => OnAccount::OfTheList,
+            None => OnAccount::TheTerminals,
+        };
         let (agent, told) = match &opening.program {
             Program::Shell => (None, None),
             Program::Talk(program, start) => {
-                let on = match opening.account {
-                    Some(_) => OnAccount::OfTheList,
-                    None => OnAccount::TheTerminals,
-                };
                 let hands_over = of_the_line.is_some();
                 let told = agent_line(&account.shell, *program, start, on, hands_over, &marks)?;
                 (Some(*program), Some(told))
             }
             Program::Ruled(run) => {
-                let told = ruled_line(&account.shell, run, &marks)?;
+                let told = ruled_line(&account.shell, run, on, &marks)?;
                 (Some(run.program), Some(told))
             }
         };

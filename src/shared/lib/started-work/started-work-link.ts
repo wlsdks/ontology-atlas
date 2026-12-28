@@ -113,6 +113,8 @@ export type StartPreview =
        * `asksReport` only while it is shown. Null for an empty message and for a command such as `/review`.
        */
       reportRequest: string | null;
+      /** The person's shell found no Claude Code when it was asked last. Start asks anew, so it can still be pressed. */
+      agentMissing: boolean;
       problem: StartedWorkRefusal | null;
     }
   | { is: 'refused'; why: StartedWorkRefusal };

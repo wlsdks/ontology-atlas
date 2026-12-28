@@ -35,8 +35,8 @@ pub use destination::Makes;
 pub use git::{BaseLine, FindBase};
 pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
 pub use tasks::{
-    Ask, BranchToStartFrom, ChosenPlace, ChosenStart, EndedTask, ForThisTask, KeptBranch,
-    KeptFolder, KeptPlace, KeptStart, NewTaskChoices, NewTaskSetting, NotSettled, Opens,
+    Ask, BranchToStartFrom, CheckedAccount, ChosenPlace, ChosenStart, EndedTask, ForThisTask,
+    KeptBranch, KeptFolder, KeptPlace, KeptStart, NewTaskChoices, NewTaskSetting, NotSettled, Opens,
     OwnStatusLine, PlaceStands, SettingChange, SettingName, SettingNotKept, SettingUndo, Settings,
     SettingsFile, Standing, StartedWork, Talks, TaskEnd, TaskFolder, TaskFolders, signed_in,
 };

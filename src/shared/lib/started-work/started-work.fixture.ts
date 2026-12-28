@@ -20,6 +20,7 @@ export const plannedStart: Extract<StartPreview, { is: 'would' }> = {
   uncommitted: null,
   leftOut: 'ignoredFiles',
   reportRequest: 'At the end, say what you did.',
+  agentMissing: false,
   problem: null,
 };
 

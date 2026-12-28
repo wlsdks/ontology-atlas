@@ -154,7 +154,7 @@ fn no_words_to_go_on_with_are_as_continue_alone_and_too_many_open_nothing() {
 #[test]
 fn a_work_whose_agent_never_began_comes_back_without_its_message() {
     let mut desk = Desk::new();
-    fs::remove_file(desk.at("home/bin/claude")).unwrap();
+    desk.hook(&format!("rm '{}'", desk.at("home/bin/claude").display()));
     let task = desk.started("no agent here");
     desk.wait_for_agent(task.id, Agent::NotFound);
     desk.restart();

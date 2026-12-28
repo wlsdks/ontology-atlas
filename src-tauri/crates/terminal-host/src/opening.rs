@@ -118,7 +118,6 @@ pub struct Size {
 pub enum Program {
     Shell,
     Talk(&'static dyn TalkProgram, TalkStart),
-    /// On the terminal's own account, whatever the opening names.
     Ruled(Box<RuledRun>),
 }
 

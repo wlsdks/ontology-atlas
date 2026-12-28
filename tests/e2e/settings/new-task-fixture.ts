@@ -129,6 +129,7 @@ async function fakeNewTasks(page: Page, world: NewTaskWorld): Promise<void> {
       baseGone: isBaseGone ? { branch: own.startingPoint, base: 'origin/main' } : null,
       problem: /\s|\.\.|~/.test(branch) ? { is: 'nameInvalid' } : null,
       reportRequest: words === '' ? null : 'When the work is over, end your last message with these four headings.',
+      agentMissing: false,
       from: { name, isRemote: name.startsWith('origin/'), commit: 'a'.repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
     };
   };

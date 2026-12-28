@@ -7,6 +7,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use super::ON_THE_ACCOUNT;
 use crate::TurnLimit;
 
 const LONGEST_MODEL_NAME: usize = 128;
@@ -173,12 +174,15 @@ impl Word {
 }
 
 impl RuledCall {
-    /// Past every alias and function of the person's.
-    pub fn in_a_line(&self) -> String {
+    /// Past every alias and function of the person's, and on the account of the list where the variable for its
+    /// folder is `named`.
+    pub fn in_a_line(&self, named: Option<&str>) -> String {
+        let account = named.map(|name| format!(r#" {name}="${ON_THE_ACCOUNT}""#));
         let variables = self.variables.iter().map(|name| format!(" {name}=1"));
         let words = self.words.iter().map(Word::in_a_line);
         format!(
-            "'/usr/bin/env'{} '{}'{}{}",
+            "'/usr/bin/env'{}{} '{}'{}{}",
+            account.unwrap_or_default(),
             variables.collect::<String>(),
             self.command,
             self.starts,
@@ -317,7 +321,7 @@ mod tests {
             ],
         };
         assert_eq!(
-            call.in_a_line(),
+            call.in_a_line(None),
             r#"'/usr/bin/env' ONE=1 'agent' --resume a --strict --set='a="b c"' "" --file="$atlas_run/one.json" --say="$(/bin/cat "$atlas_run/two")""#
         );
         let mut file = OsString::from("--file=");

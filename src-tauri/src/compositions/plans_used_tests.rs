@@ -12,6 +12,7 @@ fn row(name: Option<&str>, usage: Usage) -> AccountRow {
         folder: None,
         address: Some("one@example.com".into()),
         shell_decides: false,
+        is_signed_out: false,
         folder_is_there: true,
         opens_new_tasks: true,
         used_in: Vec::<PathBuf>::new(),

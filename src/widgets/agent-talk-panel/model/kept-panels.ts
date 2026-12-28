@@ -652,6 +652,22 @@ export const keptPanels = {
   keepWords(key: string, held: HeldRequest) {
     if (key) strayWords.add(key, held.runtimeId, [{ held, told: true }]);
   },
+  /**
+   * Words that waited for an agent which Atlas ended: they go to the composer of their panel, or of the next one of its
+   * dock where that panel is gone, and are named while nobody sees that composer.
+   */
+  giveWordsBack(key: string, held: HeldRequest): true {
+    const panel = panels.find((candidate) => candidate.key === key);
+    const told = panel === undefined || !onScreen(panel);
+    if (told) sayNotSent?.(held.text, 'beside');
+    if (panel) {
+      patch(key, { handed: [...panel.handed, { held, told }] });
+      return true;
+    }
+    keptPanels.keepWords(key, held);
+    publish(panels);
+    return true;
+  },
   wordsFor: strayWords.read,
   dropWords: strayWords.drop,
   nameRequest: openingLedger.name,

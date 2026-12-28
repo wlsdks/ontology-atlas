@@ -11,7 +11,7 @@ import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
 import { agentTerminalOf, hasEnded, isLeftOut, isOpen, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { WholePath } from '../ask/FolderPath';
-import { AccountsLink } from './AccountsLink';
+import { AgentsLink } from './AgentsLink';
 import { pageAsks } from './answer/page-asks';
 import { TaskAnswer, useTaskAnswer } from './answer/TaskAnswer';
 import { RestingRow } from './RestingRow';
@@ -90,7 +90,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const lost = hasEnded(task) || isFolderAway(task) ? lostPlaceOf(task) : null;
   const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
   const account = hasEnded(task) && !lost && !isElsewhere ? accountWords(task) : null;
-  const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || !account.isAtFault)));
+  const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || account.door === null)));
   const refused = refusal === null || isSaid ? null : wordsOf(refusal);
   const mayHaveTalk = agent === null && task.phase.is === 'ready' && lost === null && !isElsewhere && !task.holdsMessage && task.fromEarlierRun !== 'noAgentOpened';
   const earlier = useEarlierTalk(mayHaveTalk ? task.id : null);
@@ -114,7 +114,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
     task.canContinue && !isElsewhere ? (
       <Button size="xs" variant="primary" data-testid="work-continue" className="flex-none" onClick={() => void desk.continueTask(task.id)}>{word}</Button>
     ) : null;
-  const tryAccount = account?.isAtFault ? <span className="flex flex-none gap-2">{again(ofAccount('tryAgain'))}<AccountsLink /></span> : null;
+  const tryAccount = account?.door ? <span className="flex flex-none gap-2">{again(ofAccount('tryAgain'))}<AgentsLink door={account.door} /></span> : null;
   const stillRun = state.stillRun[task.id] ?? 0;
 
   const leftBefore = task.leftBefore.length > 0 && (!isAnswered || ended) ? <StageStrip testId="work-left-before" text={t('leftBefore')} lines={linesOf(task.leftBefore, { folder: t('folder'), branch: t('branch') })} /> : null;
@@ -136,8 +136,8 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   // Atlas offers no Continue while it opens the agent, and the box stays through that.
   const rests: TaskRests | null = !ended || copy || place || isElsewhere || !(task.canContinue || isStarting) ? null : {
     says: refused ?? account?.text ?? t('rests'),
-    word: account?.isAtFault ? ofAccount('tryAgain') : t('continue'),
-    more: account?.isAtFault ? <AccountsLink /> : undefined,
+    word: account?.door ? ofAccount('tryAgain') : t('continue'),
+    more: account?.door ? <AgentsLink door={account.door} /> : undefined,
     isStarting,
     onStart,
   };
@@ -196,7 +196,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {isRestSaid ? null : refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
-      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={again(t('again'))} /> : ended ? (
+      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
         <StageStrip testId="work-agent-ended" text={endedWords} lines={words ?? notHeard} action={<>{copy ?? (notHeard && <CopyWords text={outgoing!.text} />)}{again(t('continue'))}</>} />
       ) : null}
     </>
@@ -244,7 +244,8 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
   return (
     <div data-testid="work-agent" data-terminal={id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* The library stacks its own layers; none may reach above the file. Under its conversation it stays as large as it is, so the program draws nothing anew. */}
-      <div inert={isTalkShown && offer === 'both'} className="isolate flex min-h-0 flex-1 flex-col" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
+      {/* Beside the result its ground ends 16 px before the cards, as they do before the page's edge. */}
+      <div inert={isTalkShown && offer === 'both'} className="isolate flex min-h-0 flex-1 flex-col group-data-[result-beside]/stage:mr-4" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
         <TerminalPane terminal={terminal} name={name} isEndSaid={isEndSaid} onLeave={() => (titleRef.current ? titleRef.current.focus({ preventScroll: true }) : onLeave())} />
       </div>
       {isTalkShown ? null : (

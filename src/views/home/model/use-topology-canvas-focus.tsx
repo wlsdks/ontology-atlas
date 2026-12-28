@@ -4,9 +4,9 @@ import { buildChatNodeIndex, resolveNodeAgentTarget } from "@/entities/knowledge
 import { presentationRelationKeysForGraphEdge, type KnownRelations } from "@/features/agent-talk";
 import { requestOntologyMapFrame } from "@/widgets/ontology-map";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { loadFullDetail } from "@/widgets/full-detail";
 import { expectSecondPress } from "./second-press";
-type FullDetailComponent = Awaited<ReturnType<typeof importFullDetail>>["FullDetail"];
-const importFullDetail = () => import("@/widgets/full-detail");
+type FullDetailComponent = Awaited<ReturnType<typeof loadFullDetail>>["FullDetail"];
 interface Options {
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "selectedOntologyNode" | "fullDetailSlug" | "setFullDetailSlug">;
 }
@@ -93,7 +93,7 @@ export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
     if (FullDetailCard) return;
     if (!selectedOntologyNode && fullDetailSlug == null) return;
     let cancelled = false;
-    void importFullDetail()
+    void loadFullDetail()
       .then((mod) => {
         // Wrapped so the function is not taken for a state updater.
         if (!cancelled) setFullDetailCard(() => mod.FullDetail);

@@ -11,6 +11,7 @@ import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 
 import type { ChatAgentEntry } from '../../model/chat-agents';
 import type { AgentInstall } from '../../model/use-agent-installs';
+import { useConnectTitle } from '../../model/use-connect-title';
 import { EntryText, ExternalLink, homeRelative, markOf } from '../agent-actions';
 import { AgentDialog } from './AgentDialogs';
 
@@ -34,8 +35,7 @@ export function ConnectSheet({ entry, open, install, finding, folder, onInstall,
   onExited: () => void;
 }) {
   const t = useTranslations('agents.chat');
-  const installs = entry?.install === 'app' || entry?.install === 'guide';
-  const title = entry === null ? t('connect.titleUnlisted') : t(installs ? 'connect.titleInstall' : 'connect.title', { agent: entry.label });
+  const title = useConnectTitle()(entry);
   return (
     <AgentDialog
       open={open}

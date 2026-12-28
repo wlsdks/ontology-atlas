@@ -58,6 +58,8 @@ pub struct AccountRow {
     pub address: Option<String>,
     /// The person's shell decided the account when the tool was asked last, so the address is not told.
     pub shell_decides: bool,
+    /// The tool said last that nobody is signed in, so the figures belong to nobody who is here.
+    pub is_signed_out: bool,
     pub folder_is_there: bool,
     pub opens_new_tasks: bool,
     /// The projects that are still on the disk and have this account for their own.
@@ -311,6 +313,7 @@ impl Accounts {
         let row = |id: AccountId, account: Option<&Account>| AccountRow {
             id,
             shell_decides: of_the_shell.contains(&id),
+            is_signed_out: self.is_signed_out(id),
             name: account.map(|account| account.name.clone()),
             folder: account.map(|account| account.folder.clone()),
             address: account
@@ -332,24 +335,7 @@ impl Accounts {
         let own = list.accounts.iter();
         let own = own.map(|account| row(AccountId::Own(account.id), Some(account)));
         let accounts = std::iter::once(row(AccountId::Terminal, None)).chain(own);
-        let chosen = repository.map(|repository| {
-            let repository = spelled(repository);
-            let own = list
-                .projects
-                .iter()
-                .find(|one| one.repository == repository);
-            match own {
-                Some(own) if !list.has(own.account) => Chosen::NotListed,
-                Some(own) => Chosen::Account {
-                    id: own.account,
-                    is_own: true,
-                },
-                None => Chosen::Account {
-                    id: list.new_tasks,
-                    is_own: false,
-                },
-            }
-        });
+        let chosen = repository.map(|repository| chosen(&list, repository));
         Ok(Listed {
             accounts: accounts.collect(),
             chosen,
@@ -467,6 +453,40 @@ impl Accounts {
         Ok(())
     }
 
+    /// What a new task of `repository` opens on, and a new chat about it: None for the terminal's own. Its
+    /// folder may be gone.
+    pub fn of_a_new_task(&self, repository: &Path) -> Result<Option<Account>, Refusal> {
+        let mut list = self.load()?;
+        let Chosen::Account { id, .. } = chosen(&list, repository) else {
+            return Err(Refusal::NotListed);
+        };
+        let AccountId::Own(id) = id else {
+            return Ok(None);
+        };
+        list.find(id).cloned().map(Some).ok_or(Refusal::NotListed)
+    }
+
+    /// Whether some project has an account of its own, so that it matters which one a folder is of.
+    pub fn some_project_has_its_own(&self) -> Result<bool, Refusal> {
+        Ok(!self.load()?.projects.is_empty())
+    }
+
+    /// Not where the list cannot be read, which is no word about it.
+    pub fn left_the_list(&self, id: Uuid) -> bool {
+        self.load().is_ok_and(|list| !list.has(AccountId::Own(id)))
+    }
+
+    /// The one of every project that has none of its own. The terminal's own where the list cannot be read, which
+    /// each start then says.
+    pub fn opens_new_tasks(&self) -> AccountId {
+        self.load().map_or_default(|list| list.new_tasks)
+    }
+
+    /// Whether there is another account than the terminal's own.
+    pub fn has_several(&self) -> bool {
+        self.load().is_ok_and(|list| !list.accounts.is_empty())
+    }
+
     /// The account a task is to open on: None for the terminal's own.
     pub fn to_open(&self, id: AccountId) -> Result<Option<Account>, Refusal> {
         let AccountId::Own(id) = id else {
@@ -480,9 +500,11 @@ impl Accounts {
         Ok(Some(account))
     }
 
-    /// As the list has it now, which a task follows as long as its account is on it.
-    pub fn as_listed(&self, id: Uuid) -> Option<Account> {
-        self.load().ok()?.find(id).cloned()
+    /// An account that is kept elsewhere, as the list has it now. One that left the list stays as it was.
+    pub fn as_it_is_now(&self, kept: &Account) -> Account {
+        let listed = self.load().ok();
+        let listed = listed.and_then(|mut list| list.find(kept.id).cloned());
+        listed.unwrap_or_else(|| kept.clone())
     }
 
     /// A task runs, or ran, on this folder, so [`Self::folders`] names it.
@@ -531,8 +553,7 @@ impl Accounts {
         Ok(Some(folder))
     }
 
-    /// Whether the tool said so last. The figures of the account then belong to nobody who is here.
-    pub fn is_signed_out(&self, id: AccountId) -> bool {
+    fn is_signed_out(&self, id: AccountId) -> bool {
         let memory = self.memory();
         memory.signed_out.iter().any(|(one, _)| *one == id)
     }
@@ -610,13 +631,23 @@ impl Accounts {
     }
 
     /// The person takes `shown`, the address they saw, for theirs, as long as the tool named no other since.
+    /// An account nobody renamed is called by its address, so its name goes with it.
     pub fn accept(&self, id: AccountId, shown: &str) -> Result<(), Refusal> {
         let seen = self.seen(id).ok_or(Refusal::NotKnown)?;
         if seen != shown {
             return Err(Refusal::SignInChanged { now: Some(seen) });
         }
         self.change(false, |list| {
-            *list.address(id).ok_or(Refusal::NotListed)? = Some(seen.clone());
+            let before = list
+                .address(id)
+                .ok_or(Refusal::NotListed)?
+                .replace(seen.clone());
+            if let AccountId::Own(id) = id
+                && let Some(account) = list.find(id)
+                && Some(&account.name) == before.as_ref()
+            {
+                account.name.clone_from(&seen);
+            }
             Ok(())
         })
     }
@@ -789,6 +820,22 @@ impl Accounts {
             }
             Ok(())
         })
+    }
+}
+
+fn chosen(list: &AccountList, repository: &Path) -> Chosen {
+    let repository = spelled(repository);
+    let mut projects = list.projects.iter();
+    match projects.find(|one| one.repository == repository) {
+        Some(own) if !list.has(own.account) => Chosen::NotListed,
+        Some(own) => Chosen::Account {
+            id: own.account,
+            is_own: true,
+        },
+        None => Chosen::Account {
+            id: list.new_tasks,
+            is_own: false,
+        },
     }
 }
 

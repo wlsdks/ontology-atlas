@@ -32,7 +32,6 @@ use crate::{
     command_may_be_seen,
 };
 
-use super::codex_models::Wants;
 use super::operations::{
     AtlasServerFor, HandOfTalk, HandedConnector, LeftRunning, RoundChanges, TalkMode,
     TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
@@ -56,13 +55,17 @@ type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
 type FindOwnMode = dyn Fn(&Path, &Path, Option<&str>) -> Mode + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
 type FindServer = dyn Fn(&str, &Path, Option<&Path>) -> Option<PathBuf> + Send + Sync;
-type FindModels = dyn Fn(&Path, Wants) -> Option<OfferedModels> + Send + Sync;
+type FindModels = dyn Fn(&Path) -> Option<OfferedModels> + Send + Sync;
+type FindProject = dyn Fn(&Path) -> Option<PathBuf> + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
 pub(crate) struct OfTheApp {
     /// Where a fix runs, by its id and one of its folders.
     pub(crate) fix: Box<FindFix>,
+    /// The repository that work about a folder is work of, as Work names it. The folder where there is none, `None` where Git
+    /// did not say.
+    pub(crate) project_of: Box<FindProject>,
     /// The program of Atlas's own server.
     pub(crate) atlas_server: Box<dyn Fn() -> Option<PathBuf> + Send + Sync>,
     /// The token of a connector, by its reference.
@@ -120,15 +123,10 @@ impl PlaceOfRun {
 
 impl OfTheApp {
     /// `None` where the program tells of none. Claude Code takes the names of kinds of models instead.
-    pub(crate) fn models_of(
-        &self,
-        program: TalkProgram,
-        folder: &Path,
-        wants: Wants,
-    ) -> Option<OfferedModels> {
+    pub(crate) fn models_of(&self, program: TalkProgram, folder: &Path) -> Option<OfferedModels> {
         match program {
             TalkProgram::ClaudeCode => None,
-            TalkProgram::Codex => (self.codex_models)(folder, wants),
+            TalkProgram::Codex => (self.codex_models)(folder),
         }
     }
 

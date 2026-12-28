@@ -5,7 +5,7 @@ import type { Acts } from '@/shared/lib/atlas-client/call';
 import type { ActFakes } from './fake-operations';
 
 /** Every one of them: a call the stand-in lacks fails only where nobody waits for it. */
-const ACTS: Readonly<Record<keyof TalkWire, true>> = { open: true, read: true, send: true, stop: true, answer: true, step: true, hold: true, leftRunning: true, end: true, models: true, commands: true, list: true, show: true, before: true };
+const ACTS: Readonly<Record<keyof TalkWire, true>> = { open: true, read: true, send: true, stop: true, answer: true, step: true, hold: true, leftRunning: true, end: true, models: true, commands: true, account: true, list: true, show: true, before: true };
 
 /** The page's way to a conversation, which reaches the stand-in of the test that runs at that moment. */
 export const wireTo = (now: () => TalkWire): TalkWire =>

@@ -79,7 +79,27 @@
     },
     "shelf": {
       "search": "Find by name",
-      "none": "No agent matches “{query}”"
+      "none": "No agent matches “{query}”. Try another name.",
+      "alsoCalled": {
+        "claude-acp": "Claude",
+        "codex-acp": "Codex",
+        "cursor": "Cursor",
+        "gemini": "Gemini",
+        "github-copilot-cli": "GitHub Copilot",
+        "antigravity-acp": "Antigravity",
+        "grok-build": "Grok",
+        "qwen-code": "Qwen",
+        "kimi-code": "Kimi",
+        "kimi": "Kimi",
+        "goose": "goose",
+        "devin": "Devin",
+        "opencode": "OpenCode",
+        "amp-acp": "Amp",
+        "mistral-vibe": "Mistral",
+        "minimax-code": "MiniMax",
+        "gitlab-duo": "GitLab Duo",
+        "cline": "Cline"
+      }
     }
   },
   "models": {
@@ -221,13 +241,14 @@
         "body": "Opening a chat shows at once whether you are signed in."
       },
       "installGuide": {
-        "body": "Install as {agent}'s guide says, then press Find agents again."
+        "body": "Install it, then come back. Atlas finds it by itself."
       },
       "cantDetect": {
         "body": "Read the install guide, or press Find agents again if it is already installed."
       }
     },
     "copyCommandName": "Copy command: {command}",
+    "copyFailed": "Not copied",
     "details": "Details",
     "facts": {
       "license": "License",
@@ -246,14 +267,12 @@
     "here": "On this computer",
     "notYet": "Not here yet",
     "needs": "What it needs",
-    "installsItself": "You install it",
     "guideFirst": "Sign in in a terminal and you can chat with {agent} in the app too.",
-    "signInByCommand": "Sign in with <command></command> in a terminal to see it here",
-    "signInAgainByCommand": "The last chat was refused with this sign-in. Sign in again with <command></command> in a terminal, then go on with the chat",
+    "signInThenBack": "Sign in from a terminal; Atlas checks when you come back",
+    "refusedThenBack": "The last chat was refused with this sign-in. Sign in again, then go on with the chat",
     "unconfirmed": "Couldn't confirm the sign-in.",
-    "othersNote": "Not found on this computer. Install one to connect it to this folder.",
+    "pickFirst": "Pick one to see how it installs first",
     "cell": {
-      "install": "Install",
       "installing": "Installing…",
       "failed": "Install failed"
     },
@@ -323,7 +342,6 @@
     "usedInMany": "Used in {count, plural, one {# project} other {# projects}}",
     "computer": "Terminal account",
     "menu": "More for {name}",
-    "chatRow": "Atlas chat",
     "missing": "Your shell does not find the command {command}.",
     "checking": "Checking…",
     "noAnswer": "Your shell did not answer in {seconds} seconds. A slow shell set-up file can cause this.",
@@ -360,30 +378,28 @@
       "here": "Accounts already signed in on this computer.",
       "elsewhereWhat": "Another app manages this folder. If you change the sign-in there, it changes here too.",
       "looking": "Looking for accounts signed in on this computer…",
-      "none": "No other account was found. If you signed in with another folder, choose that folder.",
+      "none": "No other account was found on this computer.",
       "use": "Add",
       "chooseFolder": "Choose another folder…",
       "notSignedIn": "There is no {agent} sign-in in this folder. Choose the folder you signed in with.",
       "listed": "This account is already on the list: {name}",
-      "fresh": "Sign in to another account",
-      "share": "Share my skills and instructions",
-      "shareWhat": "This account sees the skills and {file} of your terminal's account. An edit to one of them shows in both.",
-      "apart": "Kept apart: conversations, memory, settings and MCP servers you added yourself. Settings and MCP servers in the repository work as usual.",
-      "waiting": "Choose a way and finish in the browser, and the account is added.",
-      "consoleWarn": "Choosing Anthropic Console can end your Claude subscription sign-in on this computer.",
-      "stop": "Stop",
-      "same": "The browser signed in to an account that is already on the list: {name}. Switch the account in the browser, then sign in again.",
       "title": "Add a {agent} account",
       "useName": "Add {address}",
-      "hereWhat": "Atlas neither reads nor copies the sign-in."
+      "hereWhat": "Atlas neither reads nor copies the sign-in.",
+      "signInElsewhere": "To sign in to another account, run this command in a terminal. Come back once you are signed in, and it shows here."
     },
     "usage": {
       "fiveHour": "5-hour",
       "weekly": "Weekly",
-      "afterAnswer": "No usage received yet",
-      "none": "No usage came for this account",
+      "afterAnswer": "Start a task with this account in Work to see its usage",
+      "none": "The last answer brought no usage. Atlas looks again at the next answer in Work",
       "codex": "Codex usage can't be shown yet",
-      "codexInMenuBar": "Its usage shows in the menu bar's panel"
+      "codexInMenuBar": "See its usage in the menu bar",
+      "resetsIn": {
+        "days": "resets in {days} d{hours, plural, =0 {} other { # h}}",
+        "hours": "resets in {hours} h{minutes, plural, =0 {} other { # min}}",
+        "minutes": "resets in {minutes} min"
+      }
     },
     "refused": {
       "otherAccount": "This folder belongs to another account.",
@@ -400,13 +416,11 @@
       "account": "Account",
       "fiveHour": "5-hour usage",
       "weekly": "Weekly usage",
-      "newTasks": "New tasks open with"
+      "newTasks": "Account for new tasks and chats"
     },
     "chatSentence": {
-      "same": "Chat with {agent} in this app. It uses the {agent} sign-in above.",
       "plain": "Chat with {agent} in this app."
     },
-    "signInByTerminal": "Open <command></command> in a terminal and sign in to see the account here",
     "signInEnded": "Start a new task with this account and type <command></command> to sign in again",
     "askAgain": "Check again",
     "checkSignIn": "Check the sign-in again",
