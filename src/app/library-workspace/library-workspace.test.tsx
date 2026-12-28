@@ -1,0 +1,111 @@
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../../messages/en.json';
+import type { RecentChange, WikiChange, WikiPartOutput, WikiRecentOutput } from '@/shared/contract/wiki';
+import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
+import { librarySearch } from '@/shared/lib/navigation/screen-searches';
+import { ToastProvider } from '@/shared/ui/toast/toast';
+import { renderScreenInRouter } from '@/tests/helpers/app-router';
+import { invokeOf } from '@/tests/helpers/fake-operations';
+import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
+import { waitFor } from '@/tests/helpers/wait-for';
+
+import { LibraryWorkspace } from './index';
+
+const invoke = vi.hoisted(() => ({ now: (_command: string, _input?: unknown): Promise<unknown> => Promise.reject(new Error('nothing answers')) }));
+vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), invoke: (command: string, input?: unknown) => invoke.now(command, input), isTauri: () => true, Channel: class { onmessage = () => {}; } }));
+const repository = vi.hoisted(() => ({ root: '/shop' }));
+vi.mock('@/features/harness-report', async (original) => ({ ...(await original<object>()), useCodeRepository: () => ({ root: repository.root, goneProject: null, attempt: 0, readAgain: () => undefined }) }));
+vi.mock('@/views/library', async (original) => ({ ...(await original<object>()), LibraryPage: ({ segment }: { segment: string }) => <main data-testid="documents">{segment}</main> }));
+
+const hash = (letter: string) => letter.repeat(40);
+const change = (letter: string, title: string, over: Partial<WikiChange> = {}): WikiChange => ({
+  commit: hash(letter), committedAt: '2026-12-28T05:52:00.000Z', title, lead: `${title}, because it broke.`, paragraphs: [`${title}, because it broke. Nobody saw it.`],
+  lines: 10, files: [{ path: 'src/pay/till.ts', lines: 10 }], moreFiles: 0, shapes: [0, 12, 2, 30], ...over,
+});
+const recentOf = (path: string, one: WikiChange): RecentChange => ({ part: { kind: 'folder', path }, change: one });
+const FOLDERS = ['src/pay', 'src/door'];
+const PART: WikiPartOutput = {
+  kind: 'read', lines: 60, filesUnread: 0,
+  reasons: [change('a', 'Count the till')], repairs: [change('b', 'Take a coin')], rest: [change('c', 'Tidy', { lead: '', paragraphs: [] })], restCount: 1,
+};
+
+function git(recent: () => WikiRecentOutput, part: () => WikiPartOutput = () => PART) {
+  invoke.now = invokeOf({ wiki_recent: () => recent(), wiki_part: () => part() });
+}
+const TWO: WikiRecentOutput = { kind: 'read', recent: [recentOf('src/pay', change('a', 'Count the till')), recentOf('src/door', change('d', 'Hang a door'))], folders: FOLDERS };
+
+const page = { slug: 'wiki/pay', path: 'wiki/pay.md', title: 'Paying', tags: [], frontmatter: {} };
+const folder = (docs: object[] = []): FixedVault => ({ status: 'loaded', partialTotal: 0, handle: { name: 'shop', rootPath: '/shop' } as unknown as FileSystemDirectoryHandle, manifest: { docs, sources: [] } as unknown as FixedVault['manifest'] });
+
+async function show(address = '/en/library/', vault = folder()) {
+  window.history.replaceState({}, '', address);
+  return renderScreenInRouter((search) => (
+    <IntlProvider locale="en" messages={en} timeZone="UTC">
+      <ToastProvider><FixedLocalVault vault={vault}><LibraryWorkspace search={search} /></FixedLocalVault></ToastProvider>
+    </IntlProvider>
+  ), { validateSearch: librarySearch });
+}
+
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+});
+afterEach(() => {
+  clearArrivalMemory();
+  vi.unstubAllGlobals();
+});
+
+describe('the Wiki that work writes', () => {
+  it('shows without a press what changed last and why, and opens the part of one with that change unfolded', async () => {
+    git(() => TWO);
+    await show();
+    const [first] = await screen.findAllByTestId('wiki-recent-change');
+    expect(first!.textContent).toContain('Count the till, because it broke.');
+    await act(async () => { fireEvent.click(first!); });
+    const opened = await waitFor(() => screen.getAllByTestId('wiki-change').find((row) => row.dataset.commit === hash('a'))!);
+    expect(within(opened).getByTestId('wiki-change-said').textContent).toContain('Nobody saw it.');
+    expect(within(opened).getByTestId('wiki-change-git').getAttribute('href')).toContain(hash('a'));
+  });
+
+  it('keeps repairs apart, and tells the rest only when it is asked for', async () => {
+    git(() => TWO);
+    await show('/en/library/?part=src%2Fpay');
+    expect(await screen.findByRole('heading', { name: 'What went wrong here' })).toBeTruthy();
+    expect(screen.queryByText('Tidy')).toBeNull();
+    fireEvent.click(screen.getByTestId('wiki-rest'));
+    expect(screen.getByText('Tidy')).toBeTruthy();
+  });
+
+  it('says of commits with a title alone that no reason was written', async () => {
+    git(() => TWO, () => ({ ...PART, reasons: [change('a', 'Count the till', { lead: '', paragraphs: [] })], repairs: [] }));
+    await show('/en/library/?part=src%2Fpay');
+    expect(await screen.findByTestId('wiki-titles-only')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Why it is this way' })).toBeNull();
+  });
+
+  it.each([['no-commit', 'Reasons gather from your first commit'], ['no-repository', 'This folder has no Git history'], ['unreadable', 'Git could not be read']] as const)('says in a sentence why there is nothing: %s', async (why, title) => {
+    git(() => ({ kind: 'unread', why }));
+    await show();
+    expect((await screen.findByTestId('wiki-trouble')).textContent).toContain(title);
+  });
+
+  it('opens on the written pages where Git has nothing to tell and there are some', async () => {
+    git(() => ({ kind: 'unread', why: 'no-repository' }));
+    await show('/en/library/', folder([page]));
+    expect((await screen.findByTestId('documents')).textContent).toBe('wiki');
+  });
+
+  it('leads to the pages and back, and gives back what was open when the person returns', async () => {
+    git(() => TWO);
+    const { router } = await show('/en/library/?part=src%2Fpay');
+    await screen.findByTestId('wiki-part');
+    await act(() => router.navigate({ to: '.', search: {} }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ part: 'src/pay' }));
+    await act(async () => { fireEvent.click(screen.getByTestId('wiki-row-pages')); });
+    await screen.findByTestId('documents');
+    await act(async () => { fireEvent.click(screen.getByTestId('wiki-back-to-parts')); });
+    expect(await screen.findByTestId('wiki-recent')).toBeTruthy();
+  });
+});

@@ -1,10 +1,12 @@
 import { useState } from 'react';
 
 import { useLocalVaultState } from '@/entities/vault-session';
-import { useBoundCodeFolder } from '@/features/harness-report';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
-export interface TicketRepository {
+import { useBoundCodeFolder } from './use-harness-repository';
+
+/** The repository whose code a screen is about. */
+export interface CodeRepository {
   /** The connected code folder, else the open folder's own repository; `null` while neither is known. */
   root: string | null;
   /** Whose connected folder is not where it was, so no other folder may stand in for it. */
@@ -14,7 +16,7 @@ export interface TicketRepository {
   readAgain: () => void;
 }
 
-export function useTicketRepository(): TicketRepository {
+export function useCodeRepository(): CodeRepository {
   const { handle } = useLocalVaultState('handle');
   const [attempt, setAttempt] = useState(0);
   const bound = useBoundCodeFolder(true, attempt);

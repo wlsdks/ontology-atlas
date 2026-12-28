@@ -23,7 +23,7 @@ const invoke = vi.hoisted(() => ({ now: (_command: string, _input?: unknown): Pr
 vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), invoke: (command: string, input?: unknown) => invoke.now(command, input), isTauri: () => true, Channel: class { onmessage = () => {}; } }));
 
 const repository = vi.hoisted(() => ({ root: '/shop' }));
-vi.mock('../model/use-ticket-repository', () => ({ useTicketRepository: () => ({ root: repository.root, goneProject: null, attempt: 0, readAgain: () => undefined }) }));
+vi.mock('@/features/harness-report', async (original) => ({ ...(await original<object>()), useCodeRepository: () => ({ root: repository.root, goneProject: null, attempt: 0, readAgain: () => undefined }) }));
 
 const LANGUAGES = { en, ja, ko, zh };
 const RULE: Extract<TicketsRuleOutput, { kind: 'read' }> = { kind: 'read', files: ['AGENTS.md'], havingIt: [], isNew: false, text: 'Write a ticket first.', seen: 'x' };

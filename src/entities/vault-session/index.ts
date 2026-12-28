@@ -23,6 +23,7 @@ export { useArrivingManifest } from './model/vault-opening/vault-arrival';
 export { readReviewTime, type ReviewTime } from './model/review-mark/review-time';
 export { useReviewMark } from './model/review-mark/use-review-mark';
 export { useAskOpenFolder } from './model/held-folder/use-ask-open-folder';
+export { useAskedMap } from './model/held-folder/use-asked-map';
 export { useRevisionPast, type RevisionPast } from './model/held-folder/use-revision-past';
 export { useGrantedVaultFiles, type GrantedVaultFiles } from './model/vault-provider/use-granted-vault-files';
 export { useOpenFolderManifest } from './model/vault-provider/use-open-folder-manifest';

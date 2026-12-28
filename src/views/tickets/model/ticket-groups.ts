@@ -1,6 +1,6 @@
 import type { RowRead, TicketRow } from '@/shared/contract/tickets';
 
-import { groupedBy } from './grouped-by';
+import { groupedBy } from '@/shared/lib/grouped-by';
 
 /** The day something was merged on, by this computer's clock: `2026-12-28`. */
 export type Day = string;

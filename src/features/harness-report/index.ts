@@ -1,5 +1,6 @@
 export { resolveSourceBinding, useHarnessReport } from './model/use-harness-report';
-export { useBoundCodeFolder, useHarnessRepository } from './model/use-harness-repository';
+export { useCodeRepository, type CodeRepository } from './model/use-code-repository';
+export { projectSlugs, useBoundCodeFolder, useHarnessRepository } from './model/use-harness-repository';
 export {
   declaresAny,
   heldList,
