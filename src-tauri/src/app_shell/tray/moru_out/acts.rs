@@ -218,6 +218,8 @@ pub(super) struct Shot {
     pub(super) x: f64,
     pub(super) y: f64,
     pub(super) size: f64,
+    /// Drawn the other way round, as he goes left in an act that looks to the right.
+    pub(super) is_turned: bool,
     /// Nothing moves him from one frame to the next but his own cells.
     pub(super) stands: bool,
 }
@@ -442,6 +444,7 @@ impl Story {
             x: places.stays,
             y: places.floor,
             size: 1.0,
+            is_turned: false,
             stands: true,
         })
     }
@@ -483,12 +486,14 @@ fn shot(act: &Act, cell: u8, places: &Places, since: Duration) -> Shot {
     };
     // His head may not stand over the menu bar while he comes out of it.
     let y = y.max(CELL.mul_add(size * 0.78, door.1));
+    let turns = (share * PATROL_TURNS * std::f64::consts::TAU).cos();
     Shot {
         clip: act.clip,
         cell,
         x,
         y,
         size,
+        is_turned: act.way == Way::Patrols && turns < 0.0,
         stands: matches!(act.way, Way::Stays | Way::Lands),
     }
 }

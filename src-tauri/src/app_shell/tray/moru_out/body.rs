@@ -4,8 +4,10 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use objc2::rc::Retained;
-use objc2_app_kit::{NSGraphicsContext, NSImage, NSImageInterpolation};
-use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
+use objc2_app_kit::{
+    NSAffineTransformNSAppKitAdditions as _, NSGraphicsContext, NSImage, NSImageInterpolation,
+};
+use objc2_foundation::{MainThreadMarker, NSAffineTransform, NSPoint, NSRect, NSSize};
 
 use super::acts::{CELL, Clip, Shot};
 use crate::app_shell::dark_panel::{floating_window, image, in_each_space};
@@ -103,7 +105,8 @@ impl Body {
     pub(super) fn stands_at(&self, shot: Shot, screen: NSRect) {
         let was = self.drawn.shot.replace(Some(shot));
         let looks_another = was.is_none_or(|was| {
-            (was.clip, was.cell, was.stands) != (shot.clip, shot.cell, shot.stands)
+            (was.clip, was.cell, was.stands, was.is_turned)
+                != (shot.clip, shot.cell, shot.stands, shot.is_turned)
                 || was.size.to_bits() != shot.size.to_bits()
         });
         if was.is_none_or(|was| was.clip != shot.clip) {
@@ -141,6 +144,12 @@ fn draw(drawn: &Drawn, scale: f64) {
     if shot.stands {
         let shadow = rect(CELL / 2.0 - 32.0, FEET - 4.0, 64.0, 8.0);
         fill(scaled(shadow, scale), 4.0 * scale, black(0.18));
+    }
+    if shot.is_turned {
+        let turn = NSAffineTransform::transform();
+        turn.translateXBy_yBy(CELL * scale, 0.0);
+        turn.scaleXBy_yBy(-1.0, 1.0);
+        turn.concat();
     }
     let left = shot.clip.middle().mul_add(-shot.size, CELL / 2.0);
     let top = FEET.mul_add(-shot.size, FEET);
