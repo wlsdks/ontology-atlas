@@ -10,7 +10,8 @@ use granted_vault::GrantedVault;
 use super::graph::{At, Name};
 use super::reading::Read;
 use super::repository::{Found, Refs, find};
-use super::{Inside, On, Own, Place, Row, Twig};
+use super::{Inside, On, Own, Place, Row, Tree, Twig};
+use crate::base_line::BaseLine;
 use crate::repo::find_repo_root;
 use crate::repository_history::{GitPastCommit, PAGE, commits_named};
 use crate::repository_refs::Asked;
@@ -174,101 +175,105 @@ struct Kept {
 type Seat = Arc<Mutex<Option<Kept>>>;
 
 /// Of the repositories asked last, the newest at the end.
-static KEPT: Mutex<Vec<(PathBuf, Seat)>> = Mutex::new(Vec::new());
+#[derive(Default)]
+pub(crate) struct KeptTrees(Mutex<Vec<(PathBuf, Seat)>>);
+
 const MOST_KEPT: usize = 4;
 
-fn seat_of(repo_root: &Path) -> Seat {
-    let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
-    let at = kept.iter().position(|(root, _)| root == repo_root);
-    let seat = at.map_or_else(
-        || (repo_root.to_path_buf(), Seat::default()),
-        |at| kept.remove(at),
-    );
-    let answer = Arc::clone(&seat.1);
-    kept.push(seat);
-    if kept.len() > MOST_KEPT {
-        kept.remove(0);
-    }
-    answer
-}
-
-/// `None` outside a repository and before its first commit.
-pub(crate) fn branch_tree(
-    vault: &GrantedVault,
-    budget: &Budget,
-) -> Result<Option<DrawnTree>, String> {
-    // Where nothing moved these two are all of Git that is asked, side by side.
-    let (repo_root, refs) = std::thread::scope(|scope| {
-        let refs = scope.spawn(|| {
-            Refs::read(&Asked {
-                repo_root: vault,
-                budget,
-            })
-        });
-        let repo_root = find_repo_root(vault);
-        (repo_root, refs.join())
-    });
-    let Some(repo_root) = repo_root? else {
-        return Ok(None);
-    };
-    let mut refs = refs.unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
-    let git = Asked {
-        repo_root: &repo_root,
-        budget,
-    };
-    let seat = seat_of(&repo_root);
-    let mut kept = seat.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(same) = kept
-        .as_ref()
-        .filter(|kept| kept.is_final && kept.printed == refs.printed)
-    {
-        return Ok(Some(same.tree.clone()));
-    }
-    let mut before = kept.take().map(|kept| kept.read);
-    // A ref that moved between two questions is met once; the second time it is an error.
-    for _ in 0..2 {
-        if let Some(found) = find(&git, refs, before.take())? {
-            *kept = Kept::of(&git, found)?;
-            return Ok(kept.as_ref().map(|kept| kept.tree.clone()));
+impl KeptTrees {
+    fn seat_of(&self, repo_root: &Path) -> Seat {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let at = kept.iter().position(|(root, _)| root == repo_root);
+        let seat = at.map(|at| kept.remove(at));
+        let seat = seat.unwrap_or_else(|| (repo_root.to_path_buf(), Seat::default()));
+        let answer = Arc::clone(&seat.1);
+        kept.push(seat);
+        if kept.len() > MOST_KEPT {
+            kept.remove(0);
         }
-        refs = Refs::read(&git)?;
+        answer
     }
-    Err(atlas_contract::coded_error::coded(
-        "git-command-failed",
-        "rev-list",
-    ))
-}
 
-/// The rows of a line after `skip`, up to `take` and never more than 200, and what is below them; `None`
-/// where `hash` is no longer the newest commit of a line of the tree that was answered last.
-pub(crate) fn branch_line(
-    vault: &GrantedVault,
-    hash: &str,
-    skip: u32,
-    take: u32,
-) -> Result<Option<(Vec<GitPastCommit>, Below)>, String> {
-    let Some(repo_root) = find_repo_root(vault)? else {
-        return Ok(None);
-    };
-    let seat = seat_of(&repo_root);
-    let line = {
-        let kept = seat.lock().unwrap_or_else(PoisonError::into_inner);
-        let line = |kept: &Kept| kept.lines.get(&Name::read(hash)?).cloned();
-        kept.as_ref().and_then(line)
-    };
-    let Some(line) = line else {
-        return Ok(None);
-    };
-    let count = |it: u32| usize::try_from(it).unwrap_or(usize::MAX);
-    let from = line.rows.get(count(skip)..).unwrap_or_default();
-    let (page, below) = from.split_at(count(take).min(PAGE).min(from.len()));
-    let mut commits = titles(&repo_root, page.iter().map(|(name, ..)| *name))?;
-    let page = page.iter().filter_map(|(name, brought, _)| {
-        let mut commit = commits.remove(&name.to_string())?;
-        commit.brought = brought.map(Count::of);
-        Some(commit)
-    });
-    Ok(Some((page.collect(), Below::of(below, line.is_cut))))
+    /// `None` outside a repository and before its first commit.
+    pub(crate) fn tree(
+        &self,
+        vault: &GrantedVault,
+        budget: &Budget,
+    ) -> Result<Option<DrawnTree>, String> {
+        // Where nothing moved these two are all of Git that is asked, side by side.
+        let (repo_root, refs) = std::thread::scope(|scope| {
+            let refs = scope.spawn(|| {
+                Refs::read(&Asked {
+                    repo_root: vault,
+                    budget,
+                })
+            });
+            let repo_root = find_repo_root(vault);
+            (repo_root, refs.join())
+        });
+        let Some(repo_root) = repo_root? else {
+            return Ok(None);
+        };
+        let mut refs = refs.unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
+        let git = Asked {
+            repo_root: &repo_root,
+            budget,
+        };
+        let seat = self.seat_of(&repo_root);
+        let mut kept = seat.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(same) = kept
+            .as_ref()
+            .filter(|kept| kept.is_final && kept.printed == refs.printed)
+        {
+            return Ok(Some(same.tree.clone()));
+        }
+        let mut before = kept.take().map(|kept| kept.read);
+        // A ref that moved between two questions is met once; the second time it is an error.
+        for _ in 0..2 {
+            if let Some(found) = find(&git, refs, before.take())? {
+                *kept = Kept::of(&git, found)?;
+                return Ok(kept.as_ref().map(|kept| kept.tree.clone()));
+            }
+            refs = Refs::read(&git)?;
+        }
+        Err(atlas_contract::coded_error::coded(
+            "git-command-failed",
+            "rev-list",
+        ))
+    }
+
+    /// The rows of a line after `skip`, up to `take` and never more than 200, and what is below them; `None`
+    /// where `hash` is no longer the newest commit of a line of the tree that was answered last.
+    pub(crate) fn line(
+        &self,
+        vault: &GrantedVault,
+        hash: &str,
+        skip: u32,
+        take: u32,
+    ) -> Result<Option<(Vec<GitPastCommit>, Below)>, String> {
+        let Some(repo_root) = find_repo_root(vault)? else {
+            return Ok(None);
+        };
+        let seat = self.seat_of(&repo_root);
+        let line = {
+            let kept = seat.lock().unwrap_or_else(PoisonError::into_inner);
+            let line = |kept: &Kept| kept.lines.get(&Name::read(hash)?).cloned();
+            kept.as_ref().and_then(line)
+        };
+        let Some(line) = line else {
+            return Ok(None);
+        };
+        let count = |it: u32| usize::try_from(it).unwrap_or(usize::MAX);
+        let from = line.rows.get(count(skip)..).unwrap_or_default();
+        let (page, below) = from.split_at(count(take).min(PAGE).min(from.len()));
+        let mut commits = titles(&repo_root, page.iter().map(|(name, ..)| *name))?;
+        let page = page.iter().filter_map(|(name, brought, _)| {
+            let mut commit = commits.remove(&name.to_string())?;
+            commit.brought = brought.map(Count::of);
+            Some(commit)
+        });
+        Ok(Some((page.collect(), Below::of(below, line.is_cut))))
+    }
 }
 
 fn titles(
@@ -296,131 +301,48 @@ impl Kept {
             return Ok(None);
         }
         let tree = read.tree();
-        let name = |at: At| read.graph.name(at);
-        let text = |at: At| name(at).map(|it| it.to_string()).unwrap_or_default();
+        let twigs = || {
+            let places = tree.places.iter();
+            places.flat_map(|place| place.twigs.iter().chain(&place.folded))
+        };
         let shown_rows = || {
             tree.trunk
                 .iter()
                 .chain(tree.mine.rows.iter().take(tree.shown))
         };
-        let twigs = || {
-            tree.places
-                .iter()
-                .flat_map(|it| it.twigs.iter().chain(&it.folded))
-        };
         let titled = shown_rows()
             .map(|row| row.at)
             .chain(twigs().map(|twig| twig.shows));
         let titled = titled.chain(tree.inside.iter().filter_map(|inside| inside.by));
-        let titled: BTreeSet<Name> = titled.filter_map(name).collect();
+        let titled: Vec<Name> = titled.filter_map(|at| read.graph.name(at)).collect();
         let (commits, is_shallow) = std::thread::scope(|scope| {
-            let is_shallow =
-                scope.spawn(|| tree.reaches_a_first_commit && git.is_shallow().unwrap_or(true));
+            let is_shallow = || tree.reaches_a_first_commit && git.is_shallow().unwrap_or(true);
+            let is_shallow = scope.spawn(is_shallow);
             let commits = titles(git.repo_root, titled.into_iter());
             (commits, is_shallow.join().unwrap_or(true))
         });
+        let telling = Telling {
+            read: &read,
+            refs: &refs,
+            default: default.as_ref(),
+            is_shallow,
+        };
         let mut commits = commits?;
         for row in shown_rows() {
-            if let Some(commit) = commits.get_mut(&text(row.at)) {
+            if let Some(commit) = commits.get_mut(&telling.text(row.at)) {
                 commit.brought = row.brought.map(Count::of);
             }
         }
-
-        let rows = |rows: &[Row]| -> Vec<String> { rows.iter().map(|row| text(row.at)).collect() };
-        let at = |tip: Option<Name>| -> Vec<String> {
-            let heads = read
-                .tips
-                .heads
-                .iter()
-                .filter(|(_, name)| Some(*name) == tip);
-            heads.map(|(branch, _)| branch.clone()).collect()
-        };
-        let trunk_name = default.as_ref().map(|default| default.branch.clone());
-        let trunk_name = trunk_name.or_else(|| refs.checked_out.clone());
-        let is_mine_cut = read.is_cut && tree.meets.is_none();
-        let line_of = |own: &Own, is_cut: bool| {
-            let rows = own.rows.iter();
-            let rows = rows.filter_map(|row| Some((name(row.at)?, row.brought, row.commits)));
-            Line {
-                rows: rows.collect(),
-                is_cut,
-            }
-        };
-        let trunk = read.tips.trunk.map(|tip| TreeTrunk {
-            name: trunk_name.clone(),
-            against: default
-                .as_ref()
-                .map(|default| read_name(&default.reference)),
-            hash: tip.to_string(),
-            names: at(Some(tip)),
-            rows: rows(&tree.trunk),
-            more: tree.trunk_goes_on,
-        });
-        let mine = read.tips.mine.map(|tip| MyLine {
-            checked_out: refs.checked_out.clone(),
-            hash: tip.to_string(),
-            names: at(Some(tip)),
-            rows: rows(tree.mine.rows.get(..tree.shown).unwrap_or_default()),
-            commits: (!is_mine_cut).then(|| Count::of(tree.mine.commits)),
-            below: Below::of(
-                line_of(&tree.mine, false)
-                    .rows
-                    .get(tree.shown..)
-                    .unwrap_or_default(),
-                is_mine_cut,
-            ),
-            meets: tree.meets.map(text),
-        });
-        let twig = |twig: &Twig| BranchTwig {
-            names: twig.names.clone(),
-            hash: text(twig.tip),
-            shows: text(twig.shows),
-            commits: (!twig.is_cut).then(|| Count::of(twig.own.commits)),
-            rows: Count::of(twig.own.rows.len() as u64),
-        };
-        let place = |place: &Place| {
-            let on = match place.on {
-                On::Mine(row) => TreeRow::Mine { hash: text(row) },
-                On::Trunk(row) => TreeRow::Trunk { hash: text(row) },
-                On::Nothing if !is_shallow => TreeRow::Nothing,
-                On::Nothing | On::Unknown => TreeRow::Unknown,
-            };
-            TreePlace {
-                on,
-                twigs: place.twigs.iter().map(twig).collect(),
-                folded: place.folded.iter().map(twig).collect(),
-            }
-        };
-        let inside = |inside: &Inside| {
-            let holder = name(inside.holder);
-            BranchInside {
-                names: inside.names.clone(),
-                hash: text(inside.tip),
-                holder: if holder == read.tips.trunk {
-                    trunk_name.clone()
-                } else if holder == read.tips.mine {
-                    refs.checked_out.clone()
-                } else {
-                    at(holder).into_iter().next()
-                },
-                by: inside.by.map(text),
-            }
-        };
         let drawn = DrawnTree {
-            trunk,
-            mine,
-            places: tree.places.iter().map(place).collect(),
-            inside: tree.inside.iter().map(inside).collect(),
+            trunk: telling.trunk(&tree),
+            mine: telling.mine(&tree),
+            places: tree.places.iter().map(|it| telling.place(it)).collect(),
+            inside: tree.inside.iter().map(|it| telling.inside(it)).collect(),
             commits,
             left_out: Count::of(left_out as u64),
         };
-        let lines =
-            twigs().filter_map(|twig| Some((name(twig.tip)?, line_of(&twig.own, twig.is_cut))));
-        let lines = lines.chain(
-            read.tips
-                .mine
-                .map(|tip| (tip, line_of(&tree.mine, is_mine_cut))),
-        );
+        let lines = twigs().filter_map(|it| Some((telling.name(it.tip)?, telling.line(&it.own))));
+        let lines = lines.chain(read.tips.mine.map(|tip| (tip, telling.line(&tree.mine))));
         Ok(Some(Self {
             lines: lines.collect(),
             is_final: !read.is_cut && !is_shallow,
@@ -428,5 +350,127 @@ impl Kept {
             tree: drawn,
             read,
         }))
+    }
+}
+
+/// Says what a tree holds by the names of its commits and branches.
+struct Telling<'a> {
+    read: &'a Read,
+    refs: &'a Refs,
+    default: Option<&'a BaseLine>,
+    is_shallow: bool,
+}
+
+impl Telling<'_> {
+    fn name(&self, at: At) -> Option<Name> {
+        self.read.graph.name(at)
+    }
+
+    fn text(&self, at: At) -> String {
+        self.name(at)
+            .map_or_else(String::new, |name| name.to_string())
+    }
+
+    fn texts(&self, rows: &[Row]) -> Vec<String> {
+        rows.iter().map(|row| self.text(row.at)).collect()
+    }
+
+    fn branches_at(&self, tip: Name) -> Vec<String> {
+        let here = self.read.tips.heads.iter().filter(|(_, name)| *name == tip);
+        here.map(|(branch, _)| branch.clone()).collect()
+    }
+
+    fn trunk_name(&self) -> Option<String> {
+        let default = self.default.map(|default| default.branch.clone());
+        default.or_else(|| self.refs.checked_out.clone())
+    }
+
+    /// Where a shallow clone ends, a commit seems to have no parent.
+    fn is_cut(&self, own: &Own) -> bool {
+        own.is_cut || (self.is_shallow && own.reaches_a_first_commit)
+    }
+
+    fn commits(&self, own: &Own) -> Option<Count> {
+        (!self.is_cut(own)).then(|| Count::of(own.commits))
+    }
+
+    fn line(&self, own: &Own) -> Line {
+        let rows = own.rows.iter();
+        let rows = rows.filter_map(|row| Some((self.name(row.at)?, row.brought, row.commits)));
+        Line {
+            rows: rows.collect(),
+            is_cut: self.is_cut(own),
+        }
+    }
+
+    fn trunk(&self, tree: &Tree) -> Option<TreeTrunk> {
+        let tip = self.read.tips.trunk?;
+        Some(TreeTrunk {
+            name: self.trunk_name(),
+            against: self.default.map(|default| read_name(&default.reference)),
+            hash: tip.to_string(),
+            names: self.branches_at(tip),
+            rows: self.texts(&tree.trunk),
+            more: tree.trunk_goes_on,
+        })
+    }
+
+    fn mine(&self, tree: &Tree) -> Option<MyLine> {
+        let tip = self.read.tips.mine?;
+        let (shown, _) = tree.mine.rows.split_at(tree.shown);
+        let line = self.line(&tree.mine);
+        Some(MyLine {
+            checked_out: self.refs.checked_out.clone(),
+            hash: tip.to_string(),
+            names: self.branches_at(tip),
+            rows: self.texts(shown),
+            commits: self.commits(&tree.mine),
+            below: Below::of(line.rows.get(tree.shown..).unwrap_or_default(), line.is_cut),
+            meets: tree.meets.map(|at| self.text(at)),
+        })
+    }
+
+    fn place(&self, place: &Place) -> TreePlace {
+        let on = match place.on {
+            On::Mine(row) => TreeRow::Mine {
+                hash: self.text(row),
+            },
+            On::Trunk(row) => TreeRow::Trunk {
+                hash: self.text(row),
+            },
+            On::Nothing if !self.is_shallow => TreeRow::Nothing,
+            On::Nothing | On::Unknown => TreeRow::Unknown,
+        };
+        TreePlace {
+            on,
+            twigs: place.twigs.iter().map(|it| self.twig(it)).collect(),
+            folded: place.folded.iter().map(|it| self.twig(it)).collect(),
+        }
+    }
+
+    fn twig(&self, twig: &Twig) -> BranchTwig {
+        BranchTwig {
+            names: twig.names.clone(),
+            hash: self.text(twig.tip),
+            shows: self.text(twig.shows),
+            commits: self.commits(&twig.own),
+            rows: Count::of(twig.own.rows.len() as u64),
+        }
+    }
+
+    fn inside(&self, inside: &Inside) -> BranchInside {
+        let holder = self.name(inside.holder);
+        BranchInside {
+            names: inside.names.clone(),
+            hash: self.text(inside.tip),
+            holder: if holder == self.read.tips.trunk {
+                self.trunk_name()
+            } else if holder == self.read.tips.mine {
+                self.refs.checked_out.clone()
+            } else {
+                holder.and_then(|tip| self.branches_at(tip).into_iter().next())
+            },
+            by: inside.by.map(|at| self.text(at)),
+        }
     }
 }

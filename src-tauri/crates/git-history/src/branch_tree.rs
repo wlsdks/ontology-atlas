@@ -22,7 +22,11 @@ const MOST_AT_ONE_PLACE: usize = 4;
 const MY_ROWS: usize = 5;
 const MY_ROWS_WITH_TWIGS: usize = 8;
 /// Of the trunk, with the first answer. A page of the history gives the ones below.
+/// Few in a test, whose histories are short: the walk has to end before the last of them there too.
+#[cfg(not(test))]
 const TRUNK_ROWS: usize = 30;
+#[cfg(test)]
+const TRUNK_ROWS: usize = 3;
 
 /// Where the repository stands, by places in a graph.
 struct Stand {
@@ -58,9 +62,13 @@ struct Own {
     rows: Vec<Row>,
     /// All it holds that the lines before it do not, as `git rev-list --count` tells it.
     commits: u64,
+    /// One of them was not read.
+    is_cut: bool,
+    /// One of them has no parent, or none that a shallow clone has.
+    reaches_a_first_commit: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum On {
     /// The newest row of the checked-out branch's line that the twig holds.
     Mine(At),
@@ -80,8 +88,6 @@ struct Twig {
     /// The newest commit made on it that is no merge, else its newest row, else its newest commit.
     shows: At,
     own: Own,
-    /// Not all of its rows were read.
-    is_cut: bool,
 }
 
 #[derive(Debug)]
@@ -89,6 +95,27 @@ struct Place {
     on: On,
     twigs: Vec<Twig>,
     folded: Vec<Twig>,
+}
+
+/// Where a twig hangs, by the place of a row in its line; in the order the places come.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Spot {
+    Mine(usize),
+    Trunk(usize),
+    Nothing,
+    Unknown,
+}
+
+impl Spot {
+    fn on(self, mine: &Own, trunk: &Trunk) -> On {
+        let on = match self {
+            Self::Mine(row) => mine.rows.get(row).map(|row| On::Mine(row.at)),
+            Self::Trunk(row) => trunk.line.get(row).map(|at| On::Trunk(*at)),
+            Self::Nothing => Some(On::Nothing),
+            Self::Unknown => None,
+        };
+        on.unwrap_or(On::Unknown)
+    }
 }
 
 impl Place {
@@ -136,9 +163,7 @@ struct Tree {
     reaches_a_first_commit: bool,
 }
 
-/// Linear in the commits read, but for a walk of its own that each twig takes over what it holds.
-fn lay_out(graph: &Graph, stand: &Stand) -> Tree {
-    let trunk = Trunk::of(graph, stand);
+fn names_by_tip(stand: &Stand) -> BTreeMap<At, Vec<String>> {
     let mut names: BTreeMap<At, Vec<String>> = BTreeMap::new();
     for (name, tip) in &stand.heads {
         names.entry(*tip).or_default().push(name.clone());
@@ -146,6 +171,13 @@ fn lay_out(graph: &Graph, stand: &Stand) -> Tree {
     for names in names.values_mut() {
         names.sort_unstable();
     }
+    names
+}
+
+/// Linear in the commits read, but for a walk of its own that each twig takes over what it holds.
+fn lay_out(graph: &Graph, stand: &Stand) -> Tree {
+    let trunk = Trunk::of(graph, stand);
+    let names = names_by_tip(stand);
 
     let mut my_lines = Lines::new(graph);
     let own = stand.mine.filter(|tip| !trunk.holds(*tip));
@@ -159,7 +191,6 @@ fn lay_out(graph: &Graph, stand: &Stand) -> Tree {
     }
     let on_mine = least(graph, &trunk.order, &my_places);
     let on_trunk = least(graph, &trunk.order, &trunk.places);
-    let is_cut = cut(graph, &trunk);
 
     // A branch that another one holds comes with that one, so what is left are those that none holds.
     let mut is_held = Marks::of(graph, false);
@@ -176,7 +207,7 @@ fn lay_out(graph: &Graph, stand: &Stand) -> Tree {
     let within: Vec<At> = within.filter(|at| !is_mine(*at)).collect();
 
     let mut lines = Lines::new(graph);
-    let mut hanging: BTreeMap<(u8, usize), Vec<(i64, Twig)>> = BTreeMap::new();
+    let mut hanging: BTreeMap<Spot, Vec<(i64, Twig)>> = BTreeMap::new();
     for (tip, names) in &names {
         if is_held.get(*tip) || trunk.holds(*tip) || stands_apart(*tip) {
             continue;
@@ -189,39 +220,32 @@ fn lay_out(graph: &Graph, stand: &Stand) -> Tree {
                 *first = took.min(*first);
             }
         }
-        let made_on_it = line.iter().copied().find(|at| !graph.is_merge(*at));
-        let shows = made_on_it
-            .or_else(|| its_own.rows.first().map(|row| row.at))
-            .unwrap_or(*tip);
-        let place = match (on_mine.get(*tip), on_trunk.get(*tip)) {
-            (Some(row), _) => (0, row),
-            (None, Some(row)) => (1, row),
-            (None, None) => (if is_cut.get(*tip) { 3 } else { 2 }, 0),
+        let shows = shown_by(graph, &line, &its_own).unwrap_or(*tip);
+        let spot = match (on_mine.get(*tip), on_trunk.get(*tip)) {
+            (Some(row), _) => Spot::Mine(row),
+            (None, Some(row)) => Spot::Trunk(row),
+            (None, None) if its_own.is_cut => Spot::Unknown,
+            (None, None) => Spot::Nothing,
         };
         let twig = Twig {
             names: names.clone(),
             tip: *tip,
             shows,
             own: its_own,
-            is_cut: is_cut.get(*tip),
         };
         hanging
-            .entry(place)
+            .entry(spot)
             .or_default()
             .push((graph.made(shows), twig));
     }
 
-    let lowest = hanging.keys().filter(|(line, _)| *line == 0);
-    let lowest = lowest.map(|(_, row)| row + 1).max().unwrap_or(0);
-    let places = hanging.into_iter().map(|((line, row), twigs)| {
-        let on = match line {
-            0 => mine.rows.get(row).map(|row| On::Mine(row.at)),
-            1 => trunk.line.get(row).map(|at| On::Trunk(*at)),
-            2 => Some(On::Nothing),
-            _ => None,
-        };
-        Place::of(on.unwrap_or(On::Unknown), twigs)
+    let lowest = hanging.keys().filter_map(|spot| match spot {
+        Spot::Mine(row) => Some(row + 1),
+        _ => None,
     });
+    let lowest = lowest.max().unwrap_or(0);
+    let places = hanging.into_iter();
+    let places = places.map(|(spot, twigs)| Place::of(spot.on(&mine, &trunk), twigs));
     let places = places.collect();
 
     let inside = names.into_iter().filter_map(|(tip, names)| {
@@ -245,12 +269,6 @@ fn lay_out(graph: &Graph, stand: &Stand) -> Tree {
     let mut inside: Vec<Inside> = inside.collect();
     inside.sort_by(|a, b| a.names.cmp(&b.names));
 
-    let meets = match own {
-        Some(tip) => on_trunk
-            .get(tip)
-            .and_then(|place| trunk.line.get(place).copied()),
-        None => stand.mine.and_then(|tip| trunk.taken_by(tip)),
-    };
     let is_first = |at: &At| graph.is_read(*at) && graph.parents(*at).is_empty();
     Tree {
         trunk: trunk_rows(graph, &trunk),
@@ -259,10 +277,29 @@ fn lay_out(graph: &Graph, stand: &Stand) -> Tree {
             .clamp(MY_ROWS, MY_ROWS_WITH_TWIGS)
             .min(mine.rows.len()),
         mine,
-        meets,
+        meets: meeting(stand, &trunk, own, &on_trunk),
         places,
         inside,
         reaches_a_first_commit: trunk.order.iter().any(is_first),
+    }
+}
+
+/// The newest commit made on a line that is no merge, else its newest row.
+fn shown_by(graph: &Graph, line: &[At], own: &Own) -> Option<At> {
+    let made_on_it = line.iter().copied().find(|at| !graph.is_merge(*at));
+    made_on_it.or_else(|| own.rows.first().map(|row| row.at))
+}
+
+/// The commit of the trunk where my line ends. `own` is that line's tip where it has rows.
+fn meeting(
+    stand: &Stand,
+    trunk: &Trunk,
+    own: Option<At>,
+    on_trunk: &Marks<Option<usize>>,
+) -> Option<At> {
+    match own {
+        Some(tip) => trunk.line.get(on_trunk.get(tip)?).copied(),
+        None => trunk.taken_by(stand.mine?),
     }
 }
 
@@ -275,16 +312,6 @@ fn least(graph: &Graph, order: &[At], places: &Marks<Option<usize>>) -> Marks<Op
         least.set(*at, found);
     }
     least
-}
-
-/// Whether it holds a commit that is not read and that the trunk does not hold either.
-fn cut(graph: &Graph, trunk: &Trunk) -> Marks<bool> {
-    let mut is_cut = Marks::of(graph, false);
-    for at in trunk.order.iter().rev().filter(|at| !trunk.holds(**at)) {
-        let any = !graph.is_read(*at) || graph.parents(*at).iter().any(|of| is_cut.get(*of));
-        is_cut.set(*at, any);
-    }
-    is_cut
 }
 
 fn trunk_rows(graph: &Graph, trunk: &Trunk) -> Vec<Row> {

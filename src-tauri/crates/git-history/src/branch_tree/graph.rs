@@ -25,7 +25,7 @@ impl Name {
                 .and_then(|it| u8::try_from(it).ok())
         };
         let mut bytes = [0; 32];
-        for (byte, pair) in bytes.iter_mut().zip(hex.as_bytes().chunks_exact(2)) {
+        for (byte, pair) in bytes.iter_mut().zip(hex.as_bytes().as_chunks::<2>().0) {
             *byte = pair
                 .iter()
                 .try_fold(0, |so_far, letter| Some(so_far * 16 + digit(letter)?))?;
@@ -143,18 +143,15 @@ impl Graph {
                 open.push((tip, 0));
             }
             while let Some((at, looked_at)) = open.last_mut() {
-                match self.parents(*at).get(*looked_at) {
-                    Some(parent) => {
-                        *looked_at += 1;
-                        if !is_seen.get(*parent) {
-                            is_seen.set(*parent, true);
-                            open.push((*parent, 0));
-                        }
-                    }
-                    None => {
-                        order.push(*at);
-                        open.pop();
-                    }
+                let Some(parent) = self.parents(*at).get(*looked_at) else {
+                    order.push(*at);
+                    open.pop();
+                    continue;
+                };
+                *looked_at += 1;
+                if !is_seen.get(*parent) {
+                    is_seen.set(*parent, true);
+                    open.push((*parent, 0));
                 }
             }
         }

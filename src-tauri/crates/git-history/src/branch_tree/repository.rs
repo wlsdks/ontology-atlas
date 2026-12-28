@@ -155,7 +155,9 @@ pub(super) fn find(
         Ok(found) => return Ok(found),
         Err(failed) => failed,
     };
-    let broken = git.names(&["--format=%(refname)"], &["refs/heads"])?.broken;
+    let broken = git
+        .names(&["--format=%(objecttype)"], &["refs/heads"])?
+        .broken;
     if broken.is_empty() {
         return Err(failed);
     }
