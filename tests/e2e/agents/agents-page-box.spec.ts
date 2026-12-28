@@ -22,7 +22,7 @@ const HERE = ["claude-acp", "codex-acp", "muse-code"];
 const LAST_LISTED = LISTED.filter(({ id }) => !HERE.includes(id)).at(-1)!.id;
 
 const account = (id: string, address: string | null, more: Record<string, unknown> = {}) => ({
-  id, name: null, folder: id === "computer" ? null : `/fixture/.claude-${id}`, address, shellDecides: false, isSignedOut: false, folderIsThere: true, opensNewTasks: id === "computer", usedIn: [],
+  id, name: null as string | null, folder: id === "computer" ? null : `/fixture/.claude-${id}`, address, shellDecides: false, isSignedOut: false, folderIsThere: true, opensNewTasks: id === "computer", usedIn: [],
   usage: address === null ? { is: "afterAnswer" } : { is: "figures", fiveHour: { percent: 43, resetsAt: Date.now() + 7_500_000 }, weekly: { percent: 12, resetsAt: Date.now() + 300_000_000 }, readAt: Date.now() }, ...more,
 });
 

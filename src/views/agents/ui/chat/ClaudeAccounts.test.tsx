@@ -231,7 +231,7 @@ it.each([
   if (typed !== null) fireEvent.change(field, { target: { value: typed } });
   fireEvent.keyDown(field, { key });
   await settle();
-  expect(link.now.rename.mock.calls).toEqual(renamed === null ? [] : [renamed]);
+  expect(vi.mocked(link.now.rename).mock.calls).toEqual(renamed === null ? [] : [renamed]);
   expect(row('found')).toHaveTextContent('found@x.example');
   expect(document.activeElement).toBe(within(row('found')).getByTestId('agents-account-menu'));
 });
