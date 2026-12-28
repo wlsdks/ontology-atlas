@@ -34,35 +34,12 @@ export function shownAccounts(shown: AgentAccounts | null): { rows: AccountState
 
 const HEADS = 'h-7 items-center text-body leading-body text-[color:var(--color-text-tertiary)]';
 
-/** The accounts Claude Code can open new tasks with, a row each, and with more than one the choice between them. */
-export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
+/** What an account says of itself, in the table and where it is the only one. */
+export function useAccountFacts(accounts: AgentAccounts) {
   const t = useTranslations('agents.accounts');
   const tChat = useTranslations('agents.chat');
   const words = useAccountWords(accounts.nowMs);
-  const headsId = useId();
-  const keptFocus = useKeptRowFocus<HTMLDivElement>('data-account');
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const { rows, hasFigures } = shownAccounts(accounts);
-  const { list, takenOff } = accounts;
-  const choosable = list.is === 'read' ? list.accounts.filter((account) => account.canOpenNewTasks).map((account) => account.id) : [];
-  const radios = useRovingRadioGroup({
-    value: rows.find((account) => account.opensNewTasks)?.id ?? '',
-    values: choosable,
-    onChange: accounts.choose,
-    busy: accounts.busy !== null,
-  });
-  // As high as the heads and one row, so that nothing moves once the list is there.
-  if (list.is === 'reading') return <div data-testid="agents-accounts-reading" className="h-31 @wide/page:h-26" />;
-  if (list.is === 'lost') {
-    const damaged = list.why.is === 'listLost' && list.why.why === 'damaged';
-    return (
-      <p role="alert" data-testid="agents-accounts-lost" className="pb-3 text-body leading-body break-keep text-[color:var(--color-text-primary)]">
-        {damaged ? <>{t('refused.listUnreadable')} <span className="text-[color:var(--color-text-secondary)]">{t('addAgain')}</span></> : words.refusal(list.why, [], 'Claude')}
-      </p>
-    );
-  }
-  const { keyOfAll } = list;
-  const many = rows.length > 1;
+  const { accounts: listed, keyOfAll } = accounts.list.is === 'read' ? accounts.list : { accounts: [], keyOfAll: null };
   const busyWith = (account: AccountState, act: 'accept' | 'repick') => accounts.busy?.act === act && accounts.busy.id === account.id;
 
   /** What takes the figures' place, for a state that says more than the account's own column holds. */
@@ -71,7 +48,7 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
     switch (signIn.is) {
       case 'signedOut':
         return account.isComputer
-          ? { needs: t('signedOut'), text: <CommandLine inRow command="claude" />, press: <p className="text-body leading-body text-balance break-keep text-[color:var(--color-text-secondary)]">{tChat('signInThenBack')}</p> }
+          ? { needs: t('signedOut'), text: <CommandLine inRow command="claude" />, press: <p data-testid="agents-sign-in-hint" className="text-body leading-body text-balance @wide/page:pt-[calc(var(--leading-body)+var(--spacing)*0.5)] break-keep text-[color:var(--color-text-secondary)]">{tChat('signInThenBack')}</p> }
           : {
               needs: t('signedOut'),
               text: t.rich('signInEnded', { command: () => <Code>/login</Code> }),
@@ -104,9 +81,61 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
     }
   };
 
+  return (account: AccountState) => {
+    const { signIn } = account;
+    const said = words.signIn(signIn, account, 'claude');
+    const says = saysOf(account, said.note);
+    const usage = figuresOf(account, keyOfAll);
+    const isGone = signIn.is === 'folderGone';
+    // One key for all is said above the rows, and a state that waits for the person in the figures' place: each says whose it is instead.
+    const isSaidElsewhere = signIn.is === 'signedOut' || isGone || (signIn.is === 'key' && keyOfAll !== null);
+    return {
+      isGone,
+      name: words.nameOf(account),
+      address: isSaidElsewhere ? account.address : said.text,
+      checking: accounts.checking.has(account.id) && said.text !== t('checking') ? t('checking') : null,
+      // Not a second time where it stands in the figures' place.
+      note: says === null && !isSaidElsewhere ? said.note : null,
+      figures: says === null && usage ? { shown: usage, words: words.figures(usage) } : null,
+      says,
+      noFigures: account.usage && account.usage.is !== 'figures' ? words.noFigures(account.usage) : null,
+      refused: accounts.refusal?.id === account.id ? words.refusal(accounts.refusal.why, listed, 'Claude') : null,
+      checkItem: isGone ? [] : [{ label: t('checkSignIn'), testId: 'agents-account-check', onChoose: () => accounts.askAgain(account.id) }],
+    };
+  };
+}
+
+/** The accounts Claude Code can open new tasks with, a row each, and with more than one the choice between them. */
+export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
+  const t = useTranslations('agents.accounts');
+  const words = useAccountWords(accounts.nowMs);
+  const factsOf = useAccountFacts(accounts);
+  const headsId = useId();
+  const keptFocus = useKeptRowFocus<HTMLDivElement>('data-account');
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const { rows, hasFigures } = shownAccounts(accounts);
+  const { list, takenOff } = accounts;
+  const choosable = list.is === 'read' ? list.accounts.filter((account) => account.canOpenNewTasks).map((account) => account.id) : [];
+  const radios = useRovingRadioGroup({
+    value: rows.find((account) => account.opensNewTasks)?.id ?? '',
+    values: choosable,
+    onChange: accounts.choose,
+    busy: accounts.busy !== null,
+  });
+  if (list.is === 'reading') return null;
+  if (list.is === 'lost') {
+    const damaged = list.why.is === 'listLost' && list.why.why === 'damaged';
+    return (
+      <p role="alert" data-testid="agents-accounts-lost" className="pb-3 text-body leading-body break-keep text-[color:var(--color-text-primary)]">
+        {damaged ? <>{t('refused.listUnreadable')} <span className="text-[color:var(--color-text-secondary)]">{t('addAgain')}</span></> : words.refusal(list.why, [], 'Claude')}
+      </p>
+    );
+  }
+  const { keyOfAll } = list;
+  const many = rows.length > 1;
+
   const rowOf = (account: AccountState) => {
-    const name = words.nameOf(account);
-    const refused = accounts.refusal?.id === account.id ? words.refusal(accounts.refusal.why, list.accounts, 'Claude') : null;
+    const { isGone, name, address, checking, note, figures, says, noFigures, refused, checkItem } = factsOf(account);
     const place = { id: account.id, isDense: rows.length >= MANY, refused };
     if (takenOff?.account.id === account.id && !list.accounts.includes(account)) {
       return (
@@ -122,14 +151,7 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
         />
       );
     }
-    const { signIn } = account;
-    const said = words.signIn(signIn, account, 'claude');
-    const says = saysOf(account, said.note);
-    const usage = figuresOf(account, keyOfAll);
     const usedIn = account.usedIn.length > 1 ? t('usedInMany', { count: account.usedIn.length }) : account.usedIn.length === 1 ? t('usedIn', { project: account.usedIn[0]!.split('/').findLast(Boolean) ?? '' }) : null;
-    const isGone = signIn.is === 'folderGone';
-    // One key for all is said above the rows, and a state that waits for the person in the figures' place: each says whose it is instead.
-    const isSaidElsewhere = signIn.is === 'signedOut' || isGone || (signIn.is === 'key' && keyOfAll !== null);
     return (
       <AccountRow
         key={account.id}
@@ -148,18 +170,17 @@ export function ClaudeAccounts({ accounts }: { accounts: AgentAccounts }) {
             />
           ) : many ? name : null
         }
-        address={isSaidElsewhere ? account.address : said.text}
-        checking={accounts.checking.has(account.id) && said.text !== t('checking') ? t('checking') : null}
-        // Not a second time where it stands in the figures' place.
-        note={(says === null && !isSaidElsewhere ? said.note : null) ?? usedIn}
-        figures={says === null && usage ? { shown: usage, words: words.figures(usage) } : null}
-        says={says ?? (account.usage && account.usage.is !== 'figures' ? { text: words.noFigures(account.usage) } : null)}
+        address={address}
+        checking={checking}
+        note={note ?? usedIn}
+        figures={figures}
+        says={says ?? (noFigures === null ? null : { text: noFigures })}
         menu={
           <RowMenu
             label={t('menu', { name })}
             testId="agents-account-menu"
             items={[
-              ...(isGone ? [] : [{ label: t('checkSignIn'), testId: 'agents-account-check', onChoose: () => accounts.askAgain(account.id) }]),
+              ...checkItem,
               ...(account.isComputer
                 ? []
                 : [

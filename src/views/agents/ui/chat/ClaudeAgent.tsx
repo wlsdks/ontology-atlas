@@ -20,6 +20,7 @@ import { useListCatchesUp } from '../../model/use-list-catches-up';
 import { AgentName, agentData, PART, SmallAgent, type AgentView } from './agent-parts';
 import { ClaudeAccounts, shownAccounts } from './ClaudeAccounts';
 import { Asking, InstallGuideLink, OpenChatPress } from './detail-parts';
+import { OneAccount } from './OneAccount';
 import { RowMenu } from './RowMenu';
 import { SignInPrompt } from './SignInPrompt';
 
@@ -39,7 +40,7 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
 }): AgentView | null {
   const t = useTranslations('agents');
   const tSetup = useTranslations('agentSetup');
-  const { rows } = shownAccounts(accounts);
+  const { rows, hasFigures } = shownAccounts(accounts);
   const isRead = accounts?.list.is === 'read';
   /** The account a terminal has without Atlas setting one, which the chat uses too. */
   const terminals = accounts?.list.is === 'read' ? accounts.list.accounts.find((account) => account.isComputer) ?? null : null;
@@ -116,8 +117,32 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
       // With several accounts the terminal's own row gives the command.
       signedOut: rows.length > 1 ? null : t('chat.guideFirst', { agent: entry.label }),
       unconfirmed: <>{t('chat.unconfirmed')} {t('chat.next.loginUnconfirmed.body')}</>,
-      toInstall: t('chat.next.installGuide.body', { agent: entry.label }),
+      toInstall: t('chat.next.installGuide.body'),
     }[chat];
+    // One account without figures takes one row; while the list is read, it most likely ends as that.
+    if (accounts.list.is === 'reading' || (isRead && rows.length === 1 && !hasFigures)) {
+      return {
+        id: entry.id,
+        isLarge: true,
+        questions,
+        view: (
+          <OneAccount
+            key={entry.id}
+            {...data}
+            hidden={hidden}
+            entry={entry}
+            accounts={accounts}
+            account={rows[0] ?? null}
+            // What the account itself says of its check stands under the name.
+            line={chat === 'asking' ? null : line}
+            press={<>{addPress}{press}</>}
+            removals={removals}
+            isRemoving={isRemoving}
+            answer={answer}
+          />
+        ),
+      };
+    }
     return {
       id: entry.id,
       isLarge: true,
@@ -146,7 +171,7 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
     open: t('accounts.chatSentence.plain', { agent: entry.label }),
     signedOut: null,
     unconfirmed: t('chat.next.loginUnconfirmed.body'),
-    toInstall: t('chat.next.installGuide.body', { agent: entry.label }),
+    toInstall: t('chat.next.installGuide.body'),
   }[chat];
   return {
     id: entry.id,

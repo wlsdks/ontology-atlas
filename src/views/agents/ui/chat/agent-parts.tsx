@@ -10,7 +10,7 @@ import { markOf } from '../agent-actions';
  * Who the agent or the account is, the two limits, and the dots at the edge. On a narrower page the limits share a column, and
  * beside the agent's panel, below 54rem, they stand under who it is.
  */
-export const COLUMNS = 'grid grid-cols-[13rem_minmax(0,1fr)_2rem] gap-x-4 @max-[54rem]/page:grid-cols-[minmax(0,1fr)_2rem] @wide/page:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)_2rem]';
+export const COLUMNS = 'grid grid-cols-[15rem_minmax(0,1fr)_2rem] gap-x-4 @max-[54rem]/page:grid-cols-[minmax(0,1fr)_2rem] @wide/page:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)_2rem]';
 
 /** One part of the panel; its words start under the page's tabs. */
 export const PART = 'min-w-0 bg-[color:var(--color-elevated)] px-6';
@@ -55,7 +55,7 @@ export function AgentName({ entry, size, unlit = false, className, children }: {
 
 /** Two stand on a row of a wide page, the second from the weekly limit's column on. */
 export const SMALL_AGENTS =
-  'grid gap-x-4 py-3 @wide/page:grid-flow-row-dense @wide/page:grid-cols-[calc(16rem+(100%-20rem)/2)_minmax(0,1fr)]';
+  'grid gap-x-4 py-3 @max-[54rem]/page:py-1 @wide/page:grid-flow-row-dense @wide/page:grid-cols-[calc(16rem+(100%-20rem)/2)_minmax(0,1fr)]';
 
 /** An agent in one row: its name and state, its press, and one fact beside that. */
 export function SmallAgent({ entry, state, press, menu, fact, answer, block, chat, hidden, ...data }: {
@@ -75,7 +75,7 @@ export function SmallAgent({ entry, state, press, menu, fact, answer, block, cha
   return (
     <>
       <li {...data} hidden={hidden}>
-        <div data-testid={block} className="grid min-h-16 grid-cols-[13rem_minmax(0,1fr)] items-center gap-x-4 @wide/page:grid-cols-[15rem_minmax(0,1fr)]">
+        <div data-testid={block} className="grid min-h-16 grid-cols-[15rem_minmax(0,1fr)] items-center gap-x-4 @max-[54rem]/page:grid-cols-[13rem_minmax(0,1fr)] @max-[54rem]/page:py-2">
           <AgentName entry={entry} size="small">{state}</AgentName>
           <div {...chat} className="flex min-w-0 items-center gap-1 @max-[54rem]/page:flex-wrap">
             {press}

@@ -49,7 +49,7 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
           key={place.key}
           state={t(isMissing ? 'board.chat.install' : 'board.chat.cantDetect')}
           press={runtime.website ? <InstallGuideLink href={runtime.website} testId="app-settings-runtime-install" /> : null}
-          fact={t(isMissing ? 'chat.next.installGuide.body' : 'chat.next.cantDetect.body', { agent: entry.label })}
+          fact={isMissing ? t('chat.next.installGuide.body') : t('chat.next.cantDetect.body', { agent: entry.label })}
         />
       ),
     };

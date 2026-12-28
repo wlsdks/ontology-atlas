@@ -241,7 +241,7 @@
         "body": "Opening a chat shows at once whether you are signed in."
       },
       "installGuide": {
-        "body": "Install as {agent}'s guide says, then press Find agents again."
+        "body": "Install it, then come back. Atlas finds it by itself."
       },
       "cantDetect": {
         "body": "Read the install guide, or press Find agents again if it is already installed."

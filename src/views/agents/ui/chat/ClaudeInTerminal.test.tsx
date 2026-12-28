@@ -123,7 +123,7 @@ describe('the chat of Claude in a terminal', () => {
 
   it('says that Claude Code is not here and how to install it, and offers no download', async () => {
     await show(() => ({ is: 'noProgram', before: null, sameAs: null }), 'cli-missing', null);
-    expect(plate()).toHaveTextContent("Install as Claude's guide says, then press Find agents again.");
+    expect(plate()).toHaveTextContent("Install it, then come back. Atlas finds it by itself.");
     expect(within(plate()).getByTestId('agents-install-claude')).toHaveAttribute('href', 'https://code.claude.com/docs/en/setup');
     expect(opens()).toBeNull();
     noSetUp();
@@ -140,7 +140,15 @@ describe('the chat of Claude in a terminal', () => {
 
 describe('what an earlier Atlas installed or signed in', () => {
   const signedIn = () => says({ is: 'signedIn', address: 'sam@home.example' });
-  const menu = () => within(plate()).queryByTestId('agents-chat-menu');
+  const menu = () => within(plate()).queryByTestId('agents-chat-menu') ?? within(plate()).queryByTestId('agents-account-menu');
+  /** What the menu offers to remove; the menu is closed again. */
+  const offered = () => {
+    if (!menu()) return [];
+    fireEvent.click(menu()!);
+    const items = screen.getAllByRole('menuitem').map((item) => item.getAttribute('data-testid')!).filter((item) => item.startsWith('agent-setup'));
+    fireEvent.click(menu()!);
+    return items;
+  };
   const choose = async (item: string) => {
     fireEvent.click(menu()!);
     fireEvent.click(screen.getByTestId(item));
@@ -152,7 +160,7 @@ describe('what an earlier Atlas installed or signed in', () => {
   it("offers nothing to remove of the person's own program", async () => {
     await show(signedIn, 'ready');
     expect(native.asked).toContain('acp_setup_plan');
-    expect(menu()).toBeNull();
+    expect(offered()).toEqual([]);
   });
 
   it('removes what Atlas installed once the person agrees, and then has nothing to offer', async () => {
@@ -169,7 +177,7 @@ describe('what an earlier Atlas installed or signed in', () => {
     await choose('agent-setup-remove');
     expect(removals()).toEqual(['acp_setup_remove']);
     expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent('Removed. Your past chats were kept.The Claude Code you installed yourself stays.');
-    expect(menu()).toBeNull();
+    expect(offered()).toEqual([]);
   });
 
   it('keeps its answer when the program was the only one, so that nothing but a guide is left', async () => {
@@ -187,7 +195,6 @@ describe('what an earlier Atlas installed or signed in', () => {
   it('goes from the menu of the account where nobody is signed in', async () => {
     atlasHolds({ program: true });
     await show(() => says({ is: 'signedOut' }), 'login-needed');
-    expect(menu()).toBeNull();
     fireEvent.click(within(plate()).getByTestId('agents-account-menu'));
     expect(screen.getAllByRole('menuitem').map((item) => item.getAttribute('data-testid'))).toEqual(['agents-account-check', 'agent-setup-remove']);
   });
@@ -211,6 +218,6 @@ describe('what an earlier Atlas installed or signed in', () => {
     await choose('agent-setup-remove-sign-in');
     expect(removals()).toEqual(['acp_reset_connection']);
     expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent("Atlas's own sign-in was deleted.");
-    expect(menu()).toBeNull();
+    expect(offered()).toEqual([]);
   });
 });

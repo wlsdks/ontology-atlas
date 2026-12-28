@@ -52,10 +52,10 @@ export interface RowSays {
   press?: ReactNode;
 }
 
-function Says({ needs, text, press }: RowSays) {
+/** The sentence alone; its press stands where the row has a place for it. */
+export function SaysText({ needs, text, className }: Omit<RowSays, 'press'> & { className?: string }) {
   return (
-    <>
-      <div className={cn('min-w-0 text-body leading-body break-keep', press === undefined && '@wide/page:col-span-2', needs === undefined ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>
+      <div className={cn('min-w-0 text-body leading-body break-keep', className, needs === undefined ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>
         {needs === undefined ? null : (
           <p className="flex items-center gap-2 font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
             <span aria-hidden className="h-3.5 w-1.5 shrink-0 bg-[color:var(--color-status-warning)]" />
@@ -64,8 +64,25 @@ function Says({ needs, text, press }: RowSays) {
         )}
         <div className={cn(needs !== undefined && 'mt-0.5')}>{text}</div>
       </div>
+  );
+}
+
+function Says({ press, ...said }: RowSays) {
+  return (
+    <>
+      <SaysText {...said} className={press === undefined ? '@wide/page:col-span-2' : undefined} />
       {press === undefined ? null : <div className="justify-self-start">{press}</div>}
     </>
+  );
+}
+
+/**
+ * Said for as long as a pressed check runs, without a place of its own, so that nothing moves: under the address, and level
+ * with the name on a page so narrow that something stands right below. Its box must be `relative`.
+ */
+export function CheckingWord({ under, children }: { /** Where the address starts. */ under: 'left-0' | 'left-8' | 'left-14'; children: string | null }) {
+  return children === null ? null : (
+    <span aria-hidden data-testid="agents-account-checking" className={cn('absolute top-full text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)] @max-[54rem]/page:top-1 @max-[54rem]/page:right-0 @max-[54rem]/page:left-auto @max-[54rem]/page:bg-[color:var(--color-elevated)] @max-[54rem]/page:pl-2', under)}>{children}</span>
   );
 }
 
@@ -80,7 +97,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
   name: ReactNode;
   /** Or a word in its place, where nobody knows one. */
   address?: string | null;
-  /** Said while a pressed check of its sign-in runs, in the note's place. */
+  /** Said while a pressed check of its sign-in runs, in the note's place where one stands. */
   checking?: string | null;
   note?: string | null;
   figures?: { shown: Extract<ShownUsage, { is: 'figures' }>; words: UsageWords } | null;
@@ -98,7 +115,7 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
       {address === null || address === name ? null : (
         <span title={address} data-testid="agents-account-address" className={name === null ? leading : 'truncate text-body leading-body text-[color:var(--color-text-tertiary)]'}>{address}</span>
       )}
-      {checking ?? note ? <span title={checking ?? note ?? undefined} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{checking ?? note}</span> : null}
+      {note ? <span title={note} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{checking ?? note}</span> : <CheckingWord under={radio === undefined ? 'left-0' : 'left-8'}>{checking}</CheckingWord>}
     </>
   );
   const ring = radio === 'gone' ? null : (
@@ -108,11 +125,11 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
   );
   const withRing = 'relative grid min-w-0 pl-8';
   return (
-    <div data-testid="agents-account" data-account={id} className={cn(COLUMNS, 'relative items-center not-first:mt-2 @max-[54rem]/page:gap-y-1 @max-[54rem]/page:not-first:mt-4 @wide/page:not-first:mt-0', isDense ? 'min-h-22 @wide/page:min-h-16' : 'min-h-24 @wide/page:min-h-19', !figures && '@max-[54rem]/page:min-h-0')}>
+    <div data-testid="agents-account" data-account={id} className={cn(COLUMNS, 'relative items-center not-first:mt-2 @max-[54rem]/page:gap-y-1 @max-[54rem]/page:not-first:mt-4 @wide/page:not-first:mt-0', isDense ? 'min-h-16' : 'min-h-19', figures ? (isDense ? '@max-wide/page:min-h-22' : '@max-wide/page:min-h-24') : '@max-[54rem]/page:min-h-0')}>
       {/* Apart from the name, which a radio reads as one label. */}
       <span role="status" className="sr-only">{checking}</span>
       {radio === undefined ? (
-        <div className="grid min-w-0">{who}</div>
+        <div className="relative grid min-w-0">{who}</div>
       ) : typeof radio === 'string' ? (
         <div className={withRing}>{ring}{who}</div>
       ) : (
