@@ -242,7 +242,7 @@ const searchable = (text: string) => text.normalize('NFC').replace(/\s+/g, '').t
 export function matchingAgents<Agent extends { label: string; runtime: Pick<AgentRuntimeStatus, 'id' | 'label' | 'description'> }>(agents: readonly Agent[], query: string, alsoCalled: Readonly<Record<string, string>>): Agent[] {
   const needle = searchable(query);
   const holding = (textsOf: (agent: Agent) => string[]) => agents.filter((agent) => textsOf(agent).some((text) => searchable(text).includes(needle)));
-  const named = holding(({ label, runtime }) => [label, runtime.label, runtime.id, ...(alsoCalled[runtime.id]?.split(',') ?? [])]);
+  const named = holding(({ label, runtime }) => [label, runtime.label, runtime.id, ...(alsoCalled[runtime.id]?.split(/[,、]/) ?? [])]);
   return named.length > 0 ? named : holding(({ runtime }) => [runtime.description]);
 }
 
