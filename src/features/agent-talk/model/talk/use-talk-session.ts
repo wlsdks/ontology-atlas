@@ -24,7 +24,7 @@ import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { hasVaultMcpServer } from '../runtime-wiring/vault-mcp-server';
 import type { TalkSessionChoices } from '../session-choices/talk-session-choices';
 import { modeKeepsGate } from '../session-choices/mode-safety';
-import { pickAhead, usePickedAhead } from '../session-choices/picked-ahead';
+import { pickAhead, talkPickedAhead, usePickedAhead } from '../session-choices/picked-ahead';
 import { rememberedEffort, rememberedModel, rememberEffort, rememberModel } from '../session-choices/remembered-choices';
 import { withoutErrorEcho } from '../trouble/error-echo';
 import { isSameTrouble } from '../trouble/talk-trouble';
@@ -41,7 +41,7 @@ import { askThePerson, type Pressed } from './ask-the-person';
 import { NO_MODEL_NAMED, type ModelsOffer } from './models-of-talk';
 import { modelsTold } from './models-told';
 import { offerShownOf } from './offer-shown';
-import { forPanelOf, latestOf, openTalks, summariesOf, unseenOf } from './past-talks';
+import { forPanelOf, latestOf, listedIn, openTalks, summariesOf, unseenOf } from './past-talks';
 import { canOpenWith, instructionsFor, NEEDS_CLAUDE_CODE, talkProgramOf } from './program-of-talk';
 import { beganAgain, failureOfStep, FIX_COMMANDS_ASK, isPlanStep, modelStandsIn, noticesOfStep, NOT_KEPT, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
@@ -147,6 +147,7 @@ export function useTalkSession({
   const [waiting, setWaiting] = useState<SessionTalk['waiting']>([]);
   const [isLongUnheard, setIsLongUnheard] = useState(false);
   const [isTypedOnly, setIsTypedOnly] = useState(false);
+  /** Of every agent, for the person to pick from. */
   const [past, setPast] = useState<TalksHere>(NO_TALKS);
 
   const listenersRef = useRef(new Set<() => void>());
@@ -260,7 +261,7 @@ export function useTalkSession({
     const shown = sessionIdRef.current;
     const all = await wire.list({ folder: vaultRoot, fix: fixId });
     const read = forPanelOf(program, latest.current.job, all);
-    setPast(read);
+    setPast(listedIn(program, latest.current.job, all));
     if (shown === null || sessionIdRef.current !== shown) return { here: read, all };
     const there = shownInRef.current === null ? undefined : read.talks.find(({ terminal: at }) => at === shownInRef.current);
     const now = there ?? read.talks.find(({ id }) => id === (clearedIntoRef.current ?? shown));
@@ -934,7 +935,8 @@ export function useTalkSession({
       const { here, all } = await readPast();
       // Another start, or an end, came meanwhile.
       if (generationRef.current !== generation || disposedRef.current || statusRef.current !== 'idle' || sessionIdRef.current !== null) return;
-      const wished = nextRef.current !== undefined ? nextRef.current : here.talks.some(({ id }) => id === first) ? first : wantsLatest || ofJob !== null ? latestOf(here, ofJob, openTalks.isOpen) : null;
+      const ahead = talkPickedAhead(vaultRoot, runtimeId);
+      const wished = nextRef.current !== undefined ? nextRef.current : here.talks.some(({ id }) => id === ahead) ? ahead! : here.talks.some(({ id }) => id === first) ? first : wantsLatest || ofJob !== null ? latestOf(here, ofJob, openTalks.isOpen) : null;
       const row = wished === null || openTalks.isOpen(wished) ? undefined : here.talks.find(({ id }) => id === wished);
       const unseen = unseenOf(all, row?.id ?? null, openTalks.isOpen);
       if (onlyShows && (row === undefined || row.runs || unseen.length > 0)) return;
@@ -1152,22 +1154,22 @@ export function useTalkSession({
     await chooseAnswer({ ...modelRef.current, chosen });
   }, [chooseAnswer, offered]);
   const ahead = usePickedAhead(putAway ? null : vaultRoot, runtimeId);
-  const waitsAhead = ahead.model !== undefined;
+  const aheadModel = ahead.of?.model;
   /** While a pick still waits for this conversation, as when its folder is held, the next one takes its place. */
   const chooseModel = useCallback(async (id: string) => {
-    if (waitsAhead && vaultRoot !== null) pickAhead(vaultRoot, runtimeId, id === NO_MODEL_NAMED ? null : id);
+    if (aheadModel !== undefined && vaultRoot !== null) pickAhead(vaultRoot, runtimeId, { ...ahead.of, model: id === NO_MODEL_NAMED ? null : id });
     else await takeModel(id);
-  }, [runtimeId, takeModel, vaultRoot, waitsAhead]);
+  }, [ahead.of, aheadModel, runtimeId, takeModel, vaultRoot]);
   const chooseEffort = useCallback(async (effort: string | null) => {
     if (activeTurnRef.current || effort === modelRef.current.effort || (effort !== null && !choicesRef.current.efforts.includes(effort))) return;
     await chooseAnswer({ ...modelRef.current, effort });
   }, [chooseAnswer]);
   useEffect(() => {
-    if (ahead.model === undefined || status !== 'ready') return;
+    if (ahead.of === null || status !== 'ready') return;
     ahead.take();
     // One that runs with a chosen model keeps it as it goes on.
-    if (ahead.model !== null || !modelRef.current.isFixed) void takeModel(ahead.model ?? NO_MODEL_NAMED);
-  }, [ahead, status, takeModel]);
+    if (aheadModel !== undefined && (aheadModel !== null || !modelRef.current.isFixed)) void takeModel(aheadModel ?? NO_MODEL_NAMED);
+  }, [ahead, aheadModel, status, takeModel]);
 
   const rest = useCallback(async () => {
     if (activeTurnRef.current || openAsksRef.current > 0) return;
@@ -1234,9 +1236,9 @@ export function useTalkSession({
     shows: clearedInto ?? sessionId, goOnHereToo: () => void (isWantedHereTooRef.current = true), readModels: () => void readModels(),
   }), [beginsBlank, clearedInto, handGiven, heard, isLongUnheard, isRejoining, isTypedOnly, program, queue, readModels, sessionId, talkView, terminal, turnMessage, waiting]);
   const sessions = useMemo(() => summariesOf(past, vaultRoot ?? ''), [past, vaultRoot]);
-  const shownChoices = useMemo(() => withCurrent(ahead.model === undefined ? choices : choicesOf(
-    offered(), choices.currentModeId ?? 'the-persons', withItsEffort(offered(), { chosen: knownModel(offered(), ahead.model ?? NO_MODEL_NAMED), isFixed: false, effort: choices.currentEffort }),
-  )), [ahead.model, choices, offered]);
+  const shownChoices = useMemo(() => withCurrent(aheadModel === undefined ? choices : choicesOf(
+    offered(), choices.currentModeId ?? 'the-persons', withItsEffort(offered(), { chosen: knownModel(offered(), aheadModel ?? NO_MODEL_NAMED), isFixed: false, effort: choices.currentEffort }),
+  )), [aheadModel, choices, offered]);
 
   return {
     status, sessionId, isUp: terminal !== null, staysFor, lastTurnUpdateAt, events, activeTurnReadOnly, activeTurnOutlivesScreen, turnStopping, error,

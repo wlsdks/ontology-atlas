@@ -13,7 +13,7 @@ it('shows the five latest conversations, each one press from going on', () => {
   const onPick = vi.fn();
   render(
     <IntlProvider locale="en" timeZone="UTC">
-      <PastTalks t={t} rows={[talk(1, 'Which orders are late?', '2026-01-05T09:41:00Z'), talk(2, null, null), talk(3, 'c', null), talk(4, 'd', null), talk(5, 'e', null), talk(6, 'f', null)]} onPick={onPick} onPickRun={vi.fn()} />
+      <PastTalks t={t} rows={[talk(1, 'Which orders are late?', '2026-01-05T09:41:00Z'), talk(2, null, null), talk(3, 'c', null), talk(4, 'd', null), talk(5, 'e', null), talk(6, 'f', null)]} marks={null} onPick={onPick} onPickRun={vi.fn()} />
     </IntlProvider>,
   );
   const rows = screen.getAllByRole('button');

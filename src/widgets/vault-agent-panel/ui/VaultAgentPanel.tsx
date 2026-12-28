@@ -271,7 +271,7 @@ export function VaultAgentPanel({
       direct={answerers.direct}
       provider={provider}
       onPickAgent={(runtimeId, model) => {
-        if (vaultPath) pickAhead(vaultPath, runtimeId, model);
+        if (vaultPath) pickAhead(vaultPath, runtimeId, { model });
         answerers.onChoose(`runtime:${runtimeId}`);
       }}
       onPickDirect={(picked) => answerers.onChoose(directAnswererValue(picked))}

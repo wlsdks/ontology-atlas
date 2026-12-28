@@ -1,12 +1,12 @@
 import { useTranslations } from 'use-intl';
 
-import { AGENT_CLIENTS } from '@/entities/vault-session';
 import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import { directAnswererValue, type DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 import { AnswererPicker, type AnswererEffort, type AnswererGroup } from '@/shared/ui/agent-dock/answerer-sheet';
 
 import { answersOfRuntime, answersOfTalk, useModelsTold, type OfferedAnswer } from '../model/session-choices/answerer-groups';
+import { markOfRuntime } from '../model/session-choices/agent-mark';
 import type { TalkSessionChoices } from '../model/session-choices/talk-session-choices';
 import { talkProgramOf } from '../model/talk/program-of-talk';
 import { NO_MODEL_NAMED } from '../model/talk/models-of-talk';
@@ -45,7 +45,6 @@ interface AnswererChoiceProps {
 }
 
 const keyOf = (runtimeId: string, id: string | null) => `${runtimeId}:${id ?? ''}`;
-const markOf = (runtimeId: string) => AGENT_CLIENTS.find(({ icon }) => icon === `/acp-icons/${runtimeId}.svg`)?.icon ?? null;
 
 /** Who answers: each agent with its models, the direct connections, and how long the chosen model thinks. */
 export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, leaving, direct, provider, onPickAgent, onPickDirect, note }: AnswererChoiceProps) {
@@ -75,7 +74,7 @@ export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, leaving
     return {
       key: runtimeId,
       name: nameOf(runtimeId, label),
-      icon: markOf(runtimeId),
+      icon: markOfRuntime(runtimeId),
       note: isHeld ? t('answerer.afterTurn') : isCurrent ? undefined : t(isBusy && leaving === 'ends' ? 'answerer.anotherEnds' : 'answerer.another'),
       isHeld,
       rows: isCurrent

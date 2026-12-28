@@ -48,8 +48,10 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
   They stand at the foot, over the box they fill.
-- Where the agent has chats of before and none is open, the five latest stand in place of those words
+- Where the folder has chats of before and none is open, the five latest stand in place of those words
   (`PastTalks.tsx`), one line each with when it was last used; the rest are under past conversations in the head.
+  Both lists hold the chats of every agent that can be picked here, with its mark where there is more than one. A
+  press on another agent's chat goes to that agent with that chat, and its answer under way goes on as at any pick.
 - Before anything starts, a line at the box's foot says that a press on the box starts the one named beside Send.
   Opening the choice there starts nothing. Picking another agent goes on to its box, and its program still
   starts at the first message only.

@@ -7,14 +7,16 @@ import { controlClass } from '@/shared/ui/control-class';
 
 import type { HistoryRow } from '../../../model/mapping-run-history';
 import type { ChatT } from '../chat-panel-props';
+import { ChatAgentMark, type AgentMarks } from './ChatAgentMark';
 
 /** As many as leave the questions in sight in a short window; the rest are in the head's list. */
 const SHOWN = 5;
 
 /** The latest conversations of the folder, while the panel holds none. */
-export function PastTalks({ t, rows, onPick, onPickRun }: {
+export function PastTalks({ t, rows, marks, onPick, onPickRun }: {
   t: ChatT;
   rows: readonly HistoryRow[];
+  marks: AgentMarks;
   onPick: (sessionId: string) => void;
   onPickRun: (row: Extract<HistoryRow, { kind: 'run' }>) => void;
 }) {
@@ -34,6 +36,7 @@ export function PastTalks({ t, rows, onPick, onPickRun }: {
                 onClick={() => (isRun ? onPickRun(row) : onPick(row.session.sessionId))}
                 className={controlClass({ shape: 'row', size: 'md', tone: 'strong', className: 'h-9 w-full gap-3 px-2 text-left text-body leading-body' })}
               >
+                <ChatAgentMark marks={marks} program={(isRun ? row.sessions[0] : row.session)?.program} />
                 <span className="min-w-0 flex-1 truncate">
                   {isRun ? t('mapRun.historyRow', { count: row.sessions.length }) : row.session.title ? titleWithoutRequest(row.session.title) : t('untitled')}
                 </span>

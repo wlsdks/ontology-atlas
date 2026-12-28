@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
@@ -6,7 +6,7 @@ import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
-import { AnswererChoice, NO_MODEL_NAMED, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, pickAhead, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, usePickedAhead, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
+import { AnswererChoice, NO_MODEL_NAMED, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, markOfRuntime, nextStepsBesideCodeToMap, pickAhead, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, usePickedAhead, type ChatSuggestion, type PickedOfAgent, type StaysFor } from '@/features/agent-talk';
 import { MacHandOff, MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -559,7 +559,8 @@ export function AgentTalkPanelBody({
   }, [arrivals, requestComposerFocus]);
 
   /* Picked in another agent's chat: the person goes on writing here. */
-  const isJustPicked = usePickedAhead(putAway ? null : vaultRoot, runtimeId).model !== undefined;
+  const pickedAhead = usePickedAhead(putAway ? null : vaultRoot, runtimeId);
+  const isJustPicked = pickedAhead.of !== null;
   useEffect(() => {
     if (isJustPicked) requestComposerFocus();
   }, [isJustPicked, requestComposerFocus]);
@@ -767,9 +768,22 @@ export function AgentTalkPanelBody({
   // One run reads as one conversation: its finished requests stand above the one on screen, and History groups them.
   const mappingSessions = useMappingSessions();
   const requestOpenings = useRequestOpenings(historyOpen || events.length === 0);
+  /** The agent to go to for a chat of before; `null` for this panel's own. */
+  const agentOf = (session: { program?: string } | undefined) => (session?.program === undefined || session.program === talk.program
+    ? null : runtimes.find(({ id }) => talkProgramOf(id) === session.program)?.id ?? null);
+  /** Without those of an agent that cannot be picked here. */
+  const offeredSessions = useMemo(() => {
+    const programs = onRuntimeChange ? runtimes.map(({ id }) => talkProgramOf(id)) : [];
+    return sessions.filter(({ program }) => program === undefined || program === talk.program || programs.includes(program));
+  }, [onRuntimeChange, runtimes, sessions, talk.program]);
+  /** Told apart only where the list holds chats of more than one agent. */
+  const marks = useMemo(() => {
+    const listed = new Set(offeredSessions.map(({ program }) => program));
+    return listed.size < 2 ? null : new Map(runtimes.map(({ id }) => [talkProgramOf(id), markOfRuntime(id)]));
+  }, [offeredSessions, runtimes]);
   const historyRows = useMemo(
-    () => groupRunConversations(sessions, mappingSessions.map((entry) => entry.sessionIds), (title) => isRunRequestText(title, requestOpenings)),
-    [mappingSessions, requestOpenings, sessions],
+    () => groupRunConversations(offeredSessions, mappingSessions.map((entry) => entry.sessionIds), (title) => isRunRequestText(title, requestOpenings)),
+    [mappingSessions, offeredSessions, requestOpenings],
   );
   const liveRequestSession = mapping.run ? mappingSessions.find((entry) => entry.runId === mapping.run?.id)?.sessionIds.at(-1) ?? null : null;
   // A request opened from its line stays on screen until the run sends its next one.
@@ -780,24 +794,10 @@ export function AgentTalkPanelBody({
   const canOpenRequest = mayOpenRunRequest({ driving: mapping.driving, busy, folderBusy: folderBusy !== null, run: mapping.run });
   const turnUnderWay = pending !== null || awaitingAnswer ? 'waiting' : (busy && !turnStopping) || mapping.driving ? 'working' : null;
   const { leaveConversation, question, stay, leave } = useLeaveConversation({ work: turnUnderWay, leftRunning, putAway });
-  /** The chat on screen is already open, so picking it only closes the list it was picked from. */
-  const openPastChat = (picked: string, onLeft?: () => void) => {
-    setHistoryOpen(false);
-    if (picked === (talk.shows ?? sessionId)) return;
-    void leaveConversation((asked) => {
-      onLeft?.();
-      startOver();
-      void switchSession(picked, asked);
-    });
-  };
-  const openRequest = (picked: string) => {
-    setRequestList(null);
-    openPastChat(picked, () => setOpenedRequest({ sessionId: picked, whileLive: liveRequestSession }));
-  };
   /** Another tool is another conversation. A turn under way moves with the pick or is said to have ended. */
-  const pickRuntime = (picked: string, model: string | null) => {
+  const pickRuntime = (picked: string, of: PickedOfAgent) => {
     const goThere = () => {
-      if (vaultRoot) pickAhead(vaultRoot, picked, model);
+      if (vaultRoot) pickAhead(vaultRoot, picked, of);
       onRuntimeChange?.(picked);
     };
     if (!agentUp || turnUnderWay !== null) {
@@ -808,6 +808,34 @@ export function AgentTalkPanelBody({
       if (asked) void stop(true);
       goThere();
     });
+  };
+  /** The chat on screen is already open, so picking it only closes the list it was picked from. Another agent's opens with that agent. */
+  const openPastChat = (picked: string, onLeft?: () => void) => {
+    setHistoryOpen(false);
+    if (picked === (talk.shows ?? sessionId)) return;
+    const itsAgent = agentOf(offeredSessions.find((session) => session.sessionId === picked));
+    if (itsAgent !== null) {
+      pickRuntime(itsAgent, { talk: picked });
+      return;
+    }
+    void leaveConversation((asked) => {
+      onLeft?.();
+      startOver();
+      void switchSession(picked, asked);
+    });
+  };
+  const openPicked = useEffectEvent((picked: string) => {
+    pickedAhead.take();
+    openPastChat(picked);
+  });
+  /* A start begins with the chat that was picked; one that already stood, or worked out of sight, moves to it. */
+  const pickedTalk = status === 'ready' || status === 'thinking' || status === 'error' ? pickedAhead.of?.talk : undefined;
+  useEffect(() => {
+    if (pickedTalk !== undefined) openPicked(pickedTalk);
+  }, [pickedTalk]);
+  const openRequest = (picked: string) => {
+    setRequestList(null);
+    openPastChat(picked, () => setOpenedRequest({ sessionId: picked, whileLive: liveRequestSession }));
   };
   const listRunRequests = (row: Extract<HistoryRow, { kind: 'run' }>) => {
     setHistoryOpen(false);
@@ -952,6 +980,7 @@ export function AgentTalkPanelBody({
       open={historyOpen}
       isUnderHead={isUnderHead}
       rows={historyRows}
+      marks={marks}
       unreadable={sessionsUnreadable}
       listRef={historyListRef}
       edge={historyEdge}
@@ -973,7 +1002,7 @@ export function AgentTalkPanelBody({
       leaving={answerableAway ? 'goes-on' : 'ends'}
       direct={onChooseDirect ? directAnswerers : []}
       provider={null}
-      onPickAgent={pickRuntime}
+      onPickAgent={(picked, model) => pickRuntime(picked, { model })}
       onPickDirect={(provider) => onChooseDirect?.(provider)}
       note={whereItGoes}
     />
@@ -1045,7 +1074,7 @@ export function AgentTalkPanelBody({
           <>
             <FirstWords
               words={folderTalk.words}
-              past={historyRows.length > 0 ? <PastTalks t={t} rows={historyRows} onPick={openPastChat} onPickRun={listRunRequests} /> : null}
+              past={historyRows.length > 0 ? <PastTalks t={t} rows={historyRows} marks={marks} onPick={openPastChat} onPickRun={listRunRequests} /> : null}
               onAsk={(question) => {
                 seat(question);
                 requestComposerFocus();

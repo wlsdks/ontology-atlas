@@ -910,7 +910,7 @@ describe('choosing the model', () => {
   it('takes a model picked from the conversation of another agent, also in one of before', async () => {
     const talk = standinTalk();
     talk.keep('c-6', {});
-    pickAhead(ROOT, 'claude-acp', 'opus');
+    pickAhead(ROOT, 'claude-acp', { model: 'opus' });
     const { now } = await panel({ resumeLatest: true }, talk);
     await waitFor(() => expect(now().choices.currentModelId).toBe('opus'));
     expect(now().sessionId).toBe('c-6');
