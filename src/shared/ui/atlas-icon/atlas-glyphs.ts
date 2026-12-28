@@ -3,8 +3,8 @@ import { circle, hexagon, roundedRect, spoke } from "./glyph-geometry";
 /**
  * Atlas's own icon set, drawn from scratch on a 20-unit grid: one pen, a line of
  * `--icon-stroke` with round caps and joins, ink inside the live area 2–18, and a filled dot
- * only where the drawing means a point. Each glyph is built from the four concept-kind
- * primitives (hexagon, rounded rectangle, circle, square) plus a line.
+ * only where the drawing means a point. A glyph is built from the four concept-kind
+ * primitives (hexagon, rounded rectangle, circle, square) plus a line; the settings gear is the one exception.
  */
 
 /** One line of the pen. `dash` is an SVG dash array in grid units. */
@@ -87,21 +87,13 @@ export const ATLAS_GLYPHS = {
     ],
   },
   hand: {
-    metaphor: "a pointer pressing inside an app's window",
-    strokes: [
-      { d: "M17.25 8.25v-2.5a2.5 2.5 0 0 0-2.5-2.5h-9.5a2.5 2.5 0 0 0-2.5 2.5v7.5a2.5 2.5 0 0 0 2.5 2.5h2.5" },
-      { d: "M9.75 8.75l7.5 2.9-3.2 1.45-1.45 3.2z" },
-    ],
-    points: [{ cx: 6, cy: 6.5, r: 1 }],
+    metaphor: "a pointer beside the point it pressed",
+    strokes: [{ d: "M7.25 7.25l10 3.9-4.35 1.75-1.75 4.35z" }],
+    points: [{ cx: 4.25, cy: 4.25, r: 1.5 }],
   },
   merged: {
-    metaphor: "two lines joining into one",
-    strokes: [
-      { d: circle(5, 4.5, 1.75) },
-      { d: circle(15, 4.5, 1.75) },
-      { d: circle(10, 15.5, 1.75) },
-      { d: "M5 6.25V7c0 2.75 5 2.25 5 5v1.75M15 6.25V7c0 2.75-5 2.25-5 5" },
-    ],
+    metaphor: "lines that were read, and a tick",
+    strokes: [{ d: "M2.75 4.5h11M2.75 9h5.25" }, { d: "M8.25 12.75l3 3 6-7.25" }],
     points: [],
   },
   git: {
@@ -123,8 +115,11 @@ export const ATLAS_GLYPHS = {
     points: [],
   },
   settings: {
-    metaphor: "a project with a bore through it",
-    strokes: [{ d: hexagon(10, 10, 7.25) }, { d: circle(10, 10, 2.5) }],
+    metaphor: "a gear: a round body with eight short, broad teeth",
+    strokes: [
+      { d: "M8.8 4.63L8.93 2.88A7.2 7.2 0 0 1 11.07 2.88L11.2 4.63A5.5 5.5 0 0 1 12.95 5.36L14.28 4.21A7.2 7.2 0 0 1 15.79 5.72L14.64 7.05A5.5 5.5 0 0 1 15.37 8.8L17.12 8.93A7.2 7.2 0 0 1 17.12 11.07L15.37 11.2A5.5 5.5 0 0 1 14.64 12.95L15.79 14.28A7.2 7.2 0 0 1 14.28 15.79L12.95 14.64A5.5 5.5 0 0 1 11.2 15.37L11.07 17.12A7.2 7.2 0 0 1 8.93 17.12L8.8 15.37A5.5 5.5 0 0 1 7.05 14.64L5.72 15.79A7.2 7.2 0 0 1 4.21 14.28L5.36 12.95A5.5 5.5 0 0 1 4.63 11.2L2.88 11.07A7.2 7.2 0 0 1 2.88 8.93L4.63 8.8A5.5 5.5 0 0 1 5.36 7.05L4.21 5.72A7.2 7.2 0 0 1 5.72 4.21L7.05 5.36A5.5 5.5 0 0 1 8.8 4.63z" },
+      { d: circle(10, 10, 2.25) },
+    ],
     points: [],
   },
   teach: {
@@ -146,11 +141,11 @@ export const ATLAS_GLYPHS = {
     points: [{ cx: 10, cy: 12.75, r: 1.75 }],
   },
   forYou: {
-    metaphor: "a tray holding one thing that waits to be taken",
+    metaphor: "an open tray with one sheet over it, waiting to be taken",
     strokes: [
-      { d: "M2.75 11.25V15.25C2.75 16.35 3.65 17.25 4.75 17.25H15.25C16.35 17.25 17.25 16.35 17.25 15.25V11.25" },
-      { d: "M2.75 11.25H6.5L7.75 13.25H12.25L13.5 11.25H17.25" },
-      { d: roundedRect(6.25, 3.25, 7.5, 5, 1.25) },
+      { d: "M2.75 9.75v4.5a2.5 2.5 0 0 0 2.5 2.5h9.5a2.5 2.5 0 0 0 2.5-2.5v-4.5" },
+      { d: "M2.75 9.75h3.5l1.5 2.5h4.5l1.5-2.5h3.5" },
+      { d: "M6 5.25h8" },
     ],
     points: [],
   },
