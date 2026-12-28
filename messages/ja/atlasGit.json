@@ -361,7 +361,10 @@
     "documentsOnly": "文書のみ",
     "tickOnly": "この{count, number}件だけを選択",
     "noMatch": "一致するファイルはありません",
-    "noLines": "表示できる行がありません"
+    "noLines": "表示できる行がありません",
+    "find": "ファイル名で検索",
+    "previous": "前のファイル",
+    "next": "次のファイル"
   },
   "history": {
     "title": "コミット履歴",
@@ -373,7 +376,14 @@
     "nothingYet": "このリポジトリにはまだコミットがありません。変更したファイルはここに表示されます。",
     "backToFiles": "未コミットの変更に戻る",
     "parentNotFetched": "このリポジトリのコピーにはこのコミットより前の内容がないため、変更を表示できません。",
-    "takeBack": "変更を残したままこのコミットを取り消すには、エージェントに頼むか、ターミナルで{command}を実行してください。プッシュする前に限ります。"
+    "takeBack": "変更を残したままこのコミットを取り消すには、エージェントに頼むか、ターミナルで{command}を実行してください。プッシュする前に限ります。",
+    "find": "コミットを検索",
+    "today": "今日",
+    "yesterday": "昨日",
+    "upstreamHere": "{upstream}の位置",
+    "brought": "コミット{count, number}件",
+    "fileCount": "ファイル{count, number}件",
+    "broughtFailed": "読み取れませんでした。押すと再試行します。"
   },
   "stale": {
     "commits": "コミットを読み直せませんでした",
@@ -405,7 +415,8 @@
     "waiting": "コミットの順番待ち · {time}",
     "notAllowed": "コミットしていません。ここではコミットできないファイル：{name}{more, plural, =0 {} other {ほか#件}}",
     "changedMeanwhile": "コミット中に変更されたファイル{count, number}件",
-    "chosenFiles": "選んだファイル{count, number}件"
+    "chosenFiles": "選んだファイル{count, number}件",
+    "copyHash": "ハッシュ全体をコピー"
   },
   "messageLabel": "コミットの件名",
   "confirmButton": "コミット",

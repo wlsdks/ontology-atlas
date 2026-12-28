@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import type { GitPastCommit } from "@/shared/lib/git/repository/history";
+
+import type { LandedRow } from "./landed-rows";
 import { commitItems, fileItems } from "./list-items";
 
 const shape = (items: ReturnType<typeof fileItems>) =>
@@ -15,9 +18,19 @@ describe("list items", () => {
   });
 
   it("names each day once, and again when it returns after another; one text stands once", () => {
-    const at = (hash: string, isoTime: string) => ({ hash, isoTime });
-    const commits = [at("a", "2026-12-22"), at("b", "2026-12-22"), at("c", "2026-12-21"), at("d", "2026-12-22")];
-    expect(shape(commitItems(commits, (time) => time))).toEqual(["2026-12-22", 0, 1, "2026-12-21", 2, "2026-12-22", 3]);
-    expect(shape(commitItems(commits, () => "2 commits"))).toEqual(["2 commits", 0, 1, 2, 3]);
+    const at = (hash: string, day: string): LandedRow => ({ kind: "landed", isOpen: false, commit: { hash, isoTime: day } as GitPastCommit });
+    const rows = [at("a", "22"), at("b", "22"), at("c", "21"), at("d", "22")];
+    expect(shape(commitItems(rows, (day) => ({ text: day, beside: null })))).toEqual(["22", 0, 1, "21", 2, "22", 3]);
+    expect(shape(commitItems(rows, () => ({ text: "2 commits", beside: null })))).toEqual(["2 commits", 0, 1, 2, 3]);
+  });
+
+  it("puts room under what an opened merge brought, and no day between them", () => {
+    const commit = (hash: string, day: string) => ({ hash, isoTime: day }) as GitPastCommit;
+    const rows: LandedRow[] = [
+      { kind: "landed", isOpen: true, commit: commit("m", "22") },
+      { kind: "merged", merge: "m", isFirst: true, isLast: true, commit: commit("a", "20") },
+      { kind: "landed", isOpen: false, commit: commit("b", "22") },
+    ];
+    expect(shape(commitItems(rows, (day) => ({ text: day, beside: null })))).toEqual(["22", 0, 1, "gap", 2]);
   });
 });

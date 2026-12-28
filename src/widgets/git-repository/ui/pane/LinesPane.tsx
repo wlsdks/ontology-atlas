@@ -28,6 +28,8 @@ const heightOf: typeof measureElement = (file, entry, virtual) =>
   virtual.scrollElement?.clientHeight === 0
     ? (virtual.measurementsCache[virtual.indexFromElement(file)]?.size ?? 0)
     : measureElement(file, entry, virtual);
+/** The narrowest page where the files of a commit stand beside their lines. */
+const FILES_BESIDE_FROM = 800;
 /** JetBrains Mono's advance at `text-body`, and what a line has beside its text. */
 const LETTER_WIDTH = 7.8;
 const BESIDE_TEXT = 76;
@@ -43,7 +45,7 @@ export interface PaneHandle {
 }
 
 /** One continuous read of `files` in the list's order, each under a heading that stays while it is read. */
-export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, titleOver, startAt, tickOf, wordsOf, onInView, onEditor, onEscape, acts }: {
+export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, chooser, titleOver, startAt, tickOf, wordsOf, onInView, onEditor, onEscape, acts }: {
   ref?: Ref<PaneHandle>;
   vaultPath: string;
   /** The commit these files are of; `null` for the uncommitted ones. */
@@ -53,6 +55,8 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
   lines: FileLines;
   /** What stands over the first file: the commit these files belong to. */
   top?: ReactNode;
+  /** The files to choose from: beside the lines, where they stay while the lines are read, or over them in a narrow page. */
+  chooser?: (isBeside: boolean) => ReactNode;
   /** A heading over the files from this one on. */
   titleOver?: (path: string) => string | null;
   /** The file at the pane's top when it is first drawn. */
@@ -78,9 +82,11 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
 }) {
   const paneRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const besideRef = useRef<HTMLDivElement | null>(null);
   const [above, setAbove] = useState(0);
   const [columns, setColumns] = useState(80);
   const [paneHeight, setPaneHeight] = useState(0);
+  const [isBeside, setBeside] = useState<boolean | null>(null);
   useLayoutEffect(() => {
     const pane = paneRef.current;
     const list = listRef.current;
@@ -88,12 +94,22 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
     const observer = new ResizeObserver(() => {
       setAbove(list.offsetTop);
       setPaneHeight(pane.clientHeight);
-      setColumns(Math.max(20, Math.floor((pane.clientWidth - BESIDE_TEXT) / LETTER_WIDTH)));
+      // Behind the list of a narrow page it has no width, and nothing is laid out anew.
+      if (pane.clientWidth > 0) setBeside(pane.clientWidth >= FILES_BESIDE_FROM);
+      setColumns(Math.max(20, Math.floor((list.clientWidth - BESIDE_TEXT) / LETTER_WIDTH)));
     });
     observer.observe(pane);
+    observer.observe(list);
     for (const child of pane.children) observer.observe(child);
     return () => observer.disconnect();
   }, []);
+
+  /** The chooser ends where the pane does, also while the commit's words still stand over it. */
+  const fitChooser = useEffectEvent(() => {
+    const [pane, beside] = [paneRef.current, besideRef.current];
+    if (pane && beside && paneHeight > 0) beside.style.height = `${paneHeight - Math.max(0, above - pane.scrollTop)}px`;
+  });
+  useLayoutEffect(() => fitChooser(), [paneHeight, above, isBeside]);
 
   const { state } = lines;
   const places = useMemo(() => new Map(files.map((file, index) => [file.path, index])), [files]);
@@ -151,6 +167,15 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
       if (top !== undefined && (top < at || top > at + paneHeight - FILE_HEADING_HEIGHT)) jump(path);
     },
   }), [jump, intent, virtual, places, paneHeight]);
+  /** To the file before or after, with the focus on the same press there, or on the other at an end. */
+  const stepFile = (index: number, by: 1 | -1) => {
+    const next = files[index + by];
+    if (!next) return;
+    jump(next.path);
+    const isEnd = files[index + 2 * by] === undefined;
+    const press = by === 1 !== isEnd ? "next" : "previous";
+    intent.focus(() => paneRef.current?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(next.path)}"] [data-focus="${press}"]`), { preventScroll: true });
+  };
   const readsOn = () => {
     brought.current = null;
     returning.current = null;
@@ -203,7 +228,10 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
   });
   useEffect(() => {
     const pane = paneRef.current;
-    const keep = () => keepPlace();
+    const keep = () => {
+      fitChooser();
+      keepPlace();
+    };
     pane?.addEventListener("scroll", keep, { passive: true });
     return () => pane?.removeEventListener("scroll", keep);
   }, []);
@@ -248,60 +276,65 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
         if (event.key === "Escape") onEscape();
         else readsOn();
       }}
-      className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] border-l border-[color:var(--color-border-soft)] @max-fold/page:border-l-0 bg-[color:var(--color-panel)] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
+      className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain rounded-tl-card bg-[color:var(--color-elevated)] [overflow-anchor:none] @max-fold/page:rounded-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
     >
-      {top ? <div>{top}</div> : null}
-      <div ref={listRef} className="relative transition-none" style={{ height: virtual.getTotalSize() + under }}>
-        {drawn.map((item) => {
-          const file = files[item.index]!;
-          const stale = isStale(file, state);
-          const isWaiting = isAwaited(file, state);
-          const tick = tickOf(file);
-          return (
-            <section
-              key={item.key}
-              ref={virtual.measureElement}
-              data-index={item.index}
-              data-pane-file={file.path}
-              aria-label={file.path}
-              className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", file.row ? "[--name-edge:--spacing(13)] @max-fold/page:[--name-edge:--spacing(17)]" : "[--name-edge:--spacing(6)] @max-fold/page:[--name-edge:var(--git-edge)]")}
-              // Not a transform: a sticky heading takes its place from the layout and would stand elsewhere.
-              // Until its lines land a file keeps the room it was given, so those below it stay put.
-              style={{ top: item.start - above, paddingBottom: file.isGone || file.conflict || showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
-            >
-              {titleOver?.(file.path) ? (
-                <h2 className="px-6 @max-fold/page:pl-(--git-edge) pt-5 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
-              ) : null}
-              {file.isGone ? (
-                acts?.instead(file)
-              ) : (
-                <>
-                  <FileHeading
-                    file={file}
-                    words={wordsOf(file)}
-                    tick={tick}
-                    onRenew={stale && !acts?.saysStale(file) ? lines.renew : null}
-                    press={acts?.press(file)}
-                  >
-                    {acts?.under(file)}
-                  </FileHeading>
-                  {file.conflict && !file.hasLines ? acts?.body?.(file, columns) : (
-                    <FileBody
+      {top ? <div>{top}{isBeside === false ? chooser?.(false) : null}</div> : null}
+      <div className="flex items-start">
+        {chooser && isBeside ? <div ref={besideRef} className="sticky top-0 w-(--git-files-w) shrink-0 @min-[1636px]/git:w-(--git-files-w-wide)">{chooser(true)}</div> : null}
+        <div ref={listRef} className={cn("relative min-w-0 flex-1 rounded-tl-card bg-[color:var(--color-panel)] transition-none @max-fold/page:rounded-none", top && !chooser && isBeside && "ml-5")} style={{ height: virtual.getTotalSize() + under }}>
+          {drawn.map((item) => {
+            const file = files[item.index]!;
+            const stale = isStale(file, state);
+            const isWaiting = isAwaited(file, state);
+            const tick = tickOf(file);
+            return (
+              <section
+                key={item.key}
+                ref={virtual.measureElement}
+                data-index={item.index}
+                data-pane-file={file.path}
+                aria-label={file.path}
+                className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", file.row ? "[--name-edge:--spacing(11)] @max-fold/page:[--name-edge:--spacing(17)]" : "[--name-edge:--spacing(4)] @max-fold/page:[--name-edge:var(--git-edge)]")}
+                // Not a transform: a sticky heading takes its place from the layout and would stand elsewhere.
+                // Until its lines land a file keeps the room it was given, so those below it stay put.
+                style={{ top: item.start - above, paddingBottom: file.isGone || file.conflict || showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
+              >
+                {titleOver?.(file.path) ? (
+                  <h2 className="px-4 @max-fold/page:pl-(--git-edge) pt-5 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
+                ) : null}
+                {file.isGone ? (
+                  acts?.instead(file)
+                ) : (
+                  <>
+                    <FileHeading
                       file={file}
-                      state={state}
-                      stale={stale}
-                      ticked={tick?.ticked ?? false}
-                      columns={columns}
-                      onOpen={lines.open}
-                      onRenew={lines.renew}
-                      onEditor={onEditor}
-                    />
-                  )}
-                </>
-              )}
-            </section>
-          );
-        })}
+                      words={wordsOf(file)}
+                      tick={tick}
+                      onRenew={stale && !acts?.saysStale(file) ? lines.renew : null}
+                      press={acts?.press(file)}
+                      place={chooser && files.length > 1 ? { at: item.index + 1, of: files.length, onStep: (by) => stepFile(item.index, by) } : null}
+                      isRounded={item.index === 0}
+                    >
+                      {acts?.under(file)}
+                    </FileHeading>
+                    {file.conflict && !file.hasLines ? acts?.body?.(file, columns) : (
+                      <FileBody
+                        file={file}
+                        state={state}
+                        stale={stale}
+                        ticked={tick?.ticked ?? false}
+                        columns={columns}
+                        onOpen={lines.open}
+                        onRenew={lines.renew}
+                        onEditor={onEditor}
+                      />
+                    )}
+                  </>
+                )}
+              </section>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

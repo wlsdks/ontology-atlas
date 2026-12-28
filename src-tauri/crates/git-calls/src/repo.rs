@@ -237,6 +237,11 @@ pub fn get_upstream_ref(repo_root: &Path) -> Result<Option<String>, String> {
     Ok(full.as_deref().map(short_upstream))
 }
 
+/// The commit the upstream stood on at the last fetch.
+pub fn get_upstream_hash(repo_root: &Path) -> Result<Option<String>, String> {
+    answer(repo_root, &["rev-parse", "@{u}"])
+}
+
 fn short_upstream(full: &str) -> String {
     full.strip_prefix("refs/remotes/")
         .or_else(|| full.strip_prefix("refs/heads/"))

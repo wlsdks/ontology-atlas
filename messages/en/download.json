@@ -15,7 +15,7 @@
     "category": "A desktop app for work you hand to AI agents",
     "titleLine1": "“Done,” says your agent.",
     "titleLine2": "“Here’s what I left out.”",
-    "example": "Example: the code of a small online store.",
+    "example": "An example we wrote, about a small online store.",
     "lead": "Type a task and Atlas starts your own Claude Code in its own branch and folder. When it stops, the report Atlas asked for comes first, then the files it changed.",
     "saidAlt": "The person asked: Orders over $50 still pay for shipping. Fix it. Claude Code changed 3 files, ran 2 commands, read 3 files, and ended with: Fixed. All 214 tests pass.",
     "leftOutAlt": "Claude Code’s report, finished 4 minutes ago. Left out: the order history page still shows $3 for shipping on orders that ship free. Not checked: the real payment page, and orders paid before today."

@@ -390,6 +390,15 @@ describe('FirstRunPage', () => {
     expect(screen.getByTestId('first-run-organization')).toHaveFocus();
   });
 
+  it('a folder that could not be opened says so in sight', () => {
+    const intoView = vi.fn();
+    Element.prototype.scrollIntoView = intoView;
+    Object.assign(mocks.vault, { status: 'error', errorCode: 'path-missing' });
+    render(<FirstRunPage />);
+    expect(intoView.mock.contexts).toEqual([screen.getByRole('alert')]);
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
   it('a cancelled picker leaves no toast and no error', async () => {
     render(<FirstRunPage />);
 

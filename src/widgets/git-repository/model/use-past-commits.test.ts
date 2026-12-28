@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { hasLeft, type PastCommits } from "./use-past-commits";
 
 const read = (names: string, more = true): PastCommits => ({
-  commits: [...names].map((hash) => ({ hash, shortHash: hash, subject: "", author: "", isoTime: "", merge: false })), from: names[0]!, more, query: null, head: names[0]!,
+  commits: [...names].map((hash) => ({ hash, shortHash: hash, subject: "", author: "", isoTime: "", merge: false, brought: null, broughtBy: null, pullRequestTitle: null, tags: [] })), from: names[0]!, more, query: null, head: names[0]!,
 });
 
 it("tells a commit the branch lost from one that is only further down", () => {

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import type { GitDiscardAnswer } from "@/shared/lib/git/repository/discard";
 import type { GitPastCommit } from "@/shared/lib/git/repository/history";
@@ -205,19 +205,19 @@ test("a file with newer changes is not overwritten: its kept text is copied, a s
 });
 
 const many = Array.from({ length: 26 }, (_, index) => rowLike("src/app.ts", `src/file-${String(index).padStart(2, "0")}.ts`, { added: 1, removed: 1 }));
-const past = Array.from({ length: 40 }, (_, index) => ({ hash: String(index).padEnd(40, "0"), shortHash: String(index).padStart(8, "0"), subject: `fix(shop): step ${index}`, author: "Jun", merge: false, isoTime: "2026-12-20T09:00:00+09:00" }));
+const past = Array.from({ length: 40 }, (_, index) => ({ hash: String(index).padEnd(40, "0"), shortHash: String(index).padStart(8, "0"), subject: `fix(shop): step ${index}`, author: "Jun", merge: false, brought: null, broughtBy: null, pullRequestTitle: null, tags: [], isoTime: "2026-12-20T09:00:00+09:00" }));
 const heldLine = (page: Page) => held(page).getByTestId("git-held-line");
 const boxOf = (locator: ReturnType<Page["locator"]>) => locator.evaluate((element) => {
   const { top, bottom } = element.getBoundingClientRect();
   return { top, bottom };
 });
 
-test("with nothing uncommitted the rule parts the held files from the commit history", async ({ page }) => {
+test("with nothing uncommitted a rule parts the held files from the commits", async ({ page }) => {
   await openTab(page, { held: recordedHeld() }, recordedChanges("nothing changed"), past);
-  const widthOver = (at: Locator) => at.evaluate((element) => getComputedStyle(element).borderTopWidth);
-  const history = page.getByRole("heading", { name: "Commit history" }).locator("xpath=ancestor::div[contains(@class, 'border-b')][1]");
-  expect([await widthOver(heldLine(page)), await widthOver(history)]).toEqual(["0px", "1px"]);
-  expect((await boxOf(history)).top - (await boxOf(heldLine(page))).bottom).toBe(20);
+  await expect(page.getByTestId("git-commit-row").first()).toBeVisible();
+  const rule = held(page).locator("xpath=..");
+  expect(await rule.evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe("1px");
+  expect((await boxOf(rule)).bottom).toBeLessThanOrEqual((await boxOf(page.getByTestId("git-commits"))).top);
 });
 
 test("the way back keeps to the floor under a long list, and its press brings the held files up", async ({ page }) => {
