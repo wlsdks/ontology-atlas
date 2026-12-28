@@ -1,7 +1,7 @@
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 import { type ChangedSource, type RoundPassEntry, type RoundRecord, type RoundUndone, type StartedRun, roundPlaceLabels, roundPlaces } from "@/entities/library-round";
 import { pageIdentity, passLedgerFacts } from "@/features/library-rounds";
-import type { LastRun } from "@/shared/lib/desktop-shell/closed-window";
+import type { LastRun } from "@/shared/contract/closed-window";
 
 export type PassEntryStart = Pick<
   RoundPassEntry,
