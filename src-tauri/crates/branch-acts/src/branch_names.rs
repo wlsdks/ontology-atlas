@@ -106,8 +106,10 @@ mod tests {
             &long,
         ] {
             assert!(is_allowed(good), "{good}");
-            let git = ["check-ref-format", "--branch", good];
-            let git = Command::new("git").args(git).output().unwrap();
+            let mut git = Command::new("git");
+            machine_calls::no_console::hide_console(&mut git);
+            git.args(["check-ref-format", "--branch", good]);
+            let git = git.output().unwrap();
             assert!(git.status.success(), "{good}");
         }
         for bad in [

@@ -20,7 +20,7 @@ use git_history::commands::{git_repository_commit, git_repository_history};
 use git_review::commands::git_document_diff;
 use git_review::held_text::git_held_text;
 use git_review::repository_changes::{
-    FileAsked, changed_file_count, git_file_lines, repository_changes,
+    FileAsked, changed_file_count, file_lines, repository_changes,
 };
 use git_review::test_support::presses::{
     git_discard, git_discard_ask, git_held_texts, git_put_back,
@@ -254,8 +254,14 @@ const READS: [(&str, Read); 19] = [
             .chain([None])
             .flat_map(|commit| files.chunks(20).map(move |files| (commit.clone(), files)))
             .map(|(commit, files)| {
-                let vault = asked.vault.clone();
-                answered(git_file_lines(vault, commit, files.to_vec(), every.clone()))
+                let (vault, files) = (&asked.vault, files.to_vec());
+                answered(file_lines(
+                    vault,
+                    commit,
+                    files,
+                    &every,
+                    &PageIndexes::default(),
+                ))
             })
             .collect()
     }),

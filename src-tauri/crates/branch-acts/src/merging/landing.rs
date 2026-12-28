@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use git_calls::runner::run_git;
+use git_review::arriving::changed_on_disk;
 use git_review::brought::Brought;
 use shown_changes::held_files::{HeldFiles, readable};
 
@@ -114,7 +115,7 @@ pub(super) fn not_written(
 ) -> Option<Vec<String>> {
     let went = Brought::of(top, from, to).ok()?;
     let mut found = went.names();
-    let changed = Uncommitted::read(top).ok()?.changed;
+    let changed = changed_on_disk(top).ok()?;
     found.retain(|name| changed.contains(name));
     let held = HeldFiles::of(top);
     // One that stayed is a new file to Git, or an ignored one. The disk may know a renamed one by both names.

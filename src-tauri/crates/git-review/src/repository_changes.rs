@@ -146,24 +146,35 @@ pub struct FileAsked {
 /// none unless it is one of `open`. `None` outside a repository.
 #[tauri::command(async)]
 pub fn git_file_lines(
+    app: tauri::AppHandle,
     vault_path: String,
     commit: Option<String>,
     files: Vec<FileAsked>,
     open: Vec<String>,
 ) -> Result<Option<Vec<GitFileLines>>, String> {
     actor_kit::blocking::in_place(|| {
-        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
-        let Some(repo_root) = find_repo_root(&vault_dir)? else {
-            return Ok(None);
-        };
-        let mut paths: Vec<String> = files.into_iter().map(|file| file.path).collect();
-        paths.truncate(MAX_FILES_ASKED);
-        match commit {
-            None => lines::uncommitted(&repo_root, &paths, &open),
-            Some(commit) => lines::of_commit(&repo_root, &commit, &paths, &open),
-        }
-        .map(Some)
+        file_lines(&vault_path, commit, files, &open, &PageIndexes::of(&app))
     })
+}
+
+pub fn file_lines(
+    vault_path: &str,
+    commit: Option<String>,
+    files: Vec<FileAsked>,
+    open: &[String],
+    indexes: &PageIndexes,
+) -> Result<Option<Vec<GitFileLines>>, String> {
+    let vault_dir = GrantedVault::named_or_code(vault_path)?;
+    let Some(repo_root) = find_repo_root(&vault_dir)? else {
+        return Ok(None);
+    };
+    let mut paths: Vec<String> = files.into_iter().map(|file| file.path).collect();
+    paths.truncate(MAX_FILES_ASKED);
+    match commit {
+        None => lines::uncommitted(&repo_root, &paths, open, indexes),
+        Some(commit) => lines::of_commit(&repo_root, &commit, &paths, open),
+    }
+    .map(Some)
 }
 
 /// Opens the changed file `path`, named from the top of the repository, in the text editor of

@@ -21,7 +21,8 @@ therefore compared all files again.
 Those questions read a private index that Atlas keeps in its cache folder. Git notes there what it
 learned, on one thread. The kept index is made anew when the repository's own moves, or a file that
 decides the answer does (`src-tauri/crates/hardened-git/src/kept_index.rs`). A step that changes
-files asks as before.
+files asks as before. Since 2026-12-29 the changed lines of uncommitted files are read over it too
+(`git-review/src/repository_changes/lines.rs`).
 
 ## What it saved
 
@@ -37,6 +38,10 @@ Processor time of one round of `git status`, 15,635 files, a busy Mac, medians o
 | all files got new times, after the first read | 1,403 to 40 ms | 7,238 to 219 ms |
 | a file staged before each read | 233 to 117 ms | 1,054 to 550 ms |
 
+The lines of 15 files, 24 calls in each of three rounds, 2026-12-29, middle median: 148 to 113 ms
+among 17,985 files, 76 to 64 ms among 5,000. The first call, which makes the index, took 267 before
+and 359 ms after; in the app the list of files should have made it already.
+
 ## What we compared it with
 
 Git's settings alone gave wrong answers: a touched file stayed clean after an attribute changed, and
@@ -48,6 +53,9 @@ setting. Now each file a setting names is watched, there or not. Named changes a
 then gave the answers of plain Git.
 
 ## What it can miss, and when to go back
+
+Which files are withheld as secret is asked anew at each call for lines. That depends on the text of
+files nobody asked for, and no cheaper proof than the listing says that none was written.
 
 The first read after the index moved takes longer: 118 ms, not 71. Outside a Mac's own disk, and with
 submodules or a split or sparse index, Atlas asks as before. While Git may not read a `.gitignore`, nothing new is remembered. If a list ever
