@@ -66,16 +66,21 @@ function Ends({ group: { about, lines, tickets }, root, onOpen }: { group: LeftG
   const [isWhole, setWhole] = useState(false);
   const [doing, setDoing] = useState<'make' | 'settle' | null>(null);
   const at = lines.map(({ ticket, line }) => ({ ticket, line }));
+  const sayStanding = (standing: number | null) => toast.show(standing === null ? all('leftFailed') : all('leftPartly', { count: standing }), 'error');
+  const undo = async () => {
+    const standing = await settleLines(root, at, 'undo');
+    if (standing !== 0) sayStanding(standing);
+  };
   const press = async (act: 'make' | 'settle') => {
     setDoing(act);
     if (act === 'make') {
       const made = await writeTicket(root, asked.trim(), at);
+      if (made?.notSettled.length !== 0) sayStanding(made && made.notSettled.length);
       if (made) onOpen(made.number);
-      else toast.show(all('leftFailed'), 'error');
     } else {
-      const went = await settleLines(root, at, 'not-needed');
-      if (went) toast.show(t('settled', { count: lines.length }), 'info', { label: all('undo'), onClick: () => void settleLines(root, at, 'undo'), undoes: true });
-      else toast.show(all('leftFailed'), 'error');
+      const standing = await settleLines(root, at, 'not-needed');
+      if (standing === 0) toast.show(t('settled', { count: lines.length }), 'info', { label: all('undo'), onClick: () => void undo(), undoes: true });
+      else sayStanding(standing);
     }
     setDoing(null);
   };

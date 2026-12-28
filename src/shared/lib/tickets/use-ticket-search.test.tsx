@@ -1,7 +1,9 @@
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import type { RowRead, TicketsSearchInput } from '@/shared/contract/tickets';
+import type { RowRead } from '@/shared/contract/tickets';
+
+import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import { useTicketSearch } from './use-ticket-search';
 
@@ -13,19 +15,20 @@ const found = (...numbers: string[]): RowRead[] => numbers.map((number) => ({ ki
 
 it('asks once the words settle, goes on while old tickets are read, and adds the next rows', async () => {
   let asked = 0;
-  invoke.mockImplementation((command: string, { text, skip }: TicketsSearchInput) => {
-    if (command !== 'tickets_search') throw new Error(command);
-    asked += 1;
-    if (skip > 0) return Promise.resolve({ kind: 'read', rows: found(`${text}-later`), hasMore: false, isStillReading: false });
-    return Promise.resolve({ kind: 'read', rows: found(`${text}-first`), hasMore: true, isStillReading: asked === 1 });
-  });
+  invoke.mockImplementation(invokeOf({
+    tickets_search: ({ text, skip }) => {
+      asked += 1;
+      if (skip > 0) return { kind: 'read', rows: found(`${text}-later`), hasMore: false, isStillReading: false };
+      return { kind: 'read', rows: found(`${text}-first`), hasMore: true, isStillReading: asked === 1 };
+    },
+  }));
   const { result, rerender } = renderHook(({ text }) => useTicketSearch('/repo', text), { initialProps: { text: '' } });
   expect(result.current.rows).toBeNull();
   expect(asked).toBe(0);
 
   rerender({ text: ' menu ' });
   await waitFor(() => expect(result.current.rows).toEqual(found('menu-first')));
-  await waitFor(() => expect(result.current.isStillReading).toBe(false), { timeout: 3_000 });
+  await waitFor(() => expect(result.current.isStillReading).toBe(false));
   expect(asked).toBe(2);
 
   act(() => result.current.readMore());

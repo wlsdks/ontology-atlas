@@ -41,7 +41,8 @@
       animation-duration: var(--motion-fast) !important;
     }
     .paper-ticket-strip {
-      animation: none !important;
+      animation-name: none !important;
+      animation-duration: var(--motion-fast) !important;
     }
   }
 }

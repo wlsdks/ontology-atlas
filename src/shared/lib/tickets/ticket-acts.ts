@@ -8,11 +8,11 @@ export async function writeTicket(repositoryPath: string, asked: string, from: r
   return became?.kind === 'done' ? became.did : null;
 }
 
-/** Marks lines that tickets left as not needed, or opens them again. `false` where any of them stands as it did. */
-export async function settleLines(repositoryPath: string, lines: readonly AskedLine[], how: SettleHow): Promise<boolean> {
+/** Marks lines that tickets left as not needed, or opens them again. How many of them stand as they did; `null`: nothing was written. */
+export async function settleLines(repositoryPath: string, lines: readonly AskedLine[], how: SettleHow): Promise<number | null> {
   const pressed = await offerAndPress('ticket_settle', { repositoryPath, lines: [...lines], how });
   const became = pressed.kind === 'ok' ? pressed.value[0] : null;
-  return became?.kind === 'done' && became.did.notSettled.length === 0;
+  return became?.kind === 'done' ? became.did.notSettled.length : null;
 }
 
 /** Takes a ticket off the list with its file, or puts back the one that was just removed. */

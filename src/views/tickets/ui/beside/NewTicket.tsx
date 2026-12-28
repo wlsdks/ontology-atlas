@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { writeTicket } from '@/shared/lib/tickets/ticket-acts';
 import { Button, Textarea } from '@/shared/ui';
 import { LoneStub } from '@/shared/ui/paper-ticket/paper-ticket';
@@ -49,7 +50,7 @@ export function NewTicket({ root, draft, onDraft, onMade, onCancel, words }: { r
               value={draft}
               onChange={(event) => onDraft(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void make(event);
+                if (event.key === 'Enter' && !isImeComposing(event) && (event.metaKey || event.ctrlKey)) void make(event);
               }}
             />
             <p id={hintId} role={over > 0 ? 'alert' : undefined} className={`mt-2.5 mb-3 text-body leading-body ${over > 0 ? 'text-[color:var(--color-danger-text)]' : 'text-[color:var(--color-text-tertiary)]'}`}>

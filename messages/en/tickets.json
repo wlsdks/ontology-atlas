@@ -102,6 +102,8 @@
   "saidNotNeeded": "Not needed",
   "undo": "Undo",
   "leftFailed": "The ticket could not be changed. Nothing was written.",
+  "leftPartly": "{count, plural, one {# line} other {# lines}} could not be changed and still {count, plural, one {stands} other {stand}} here.",
+  "writtenOnly": "{ticket} was written, but this line still stands here.",
   "why": "Why it was done this way",
   "decided": "Decided",
   "found": "Found",
@@ -237,7 +239,8 @@
     "already": "The rule is in <file></file> already. A ticket appears here when an agent starts its next work.",
     "fileUnread": "Atlas could not read <file></file>, so the rule cannot be added from here.",
     "ruleUnread": "Atlas could not read this project’s rules, so the rule cannot be added from here.",
-    "without": "{count, plural, one {# branch has} other {# branches have}} work without a ticket.<see>See the work</see>",
+    "without": "{count, plural, one {# branch has} other {# branches have}} work without a ticket.<see></see>",
+    "seeWithout": "See the work",
     "failed": "Nothing was added. {file} is as it was.",
     "file-changed": "{file} changed just now, so nothing was added. The text above is the new one."
   },

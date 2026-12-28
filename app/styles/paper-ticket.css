@@ -16,7 +16,7 @@
   --file-block-gap: 4px;
   --file-block-radius: 3px;
 }
-/* "4분째" takes less room than "for 4 min". */
+/* A time takes less room in Korean than "for 4 min". */
 :root:not(:lang(ko)) {
   --ticket-slip-stub-w: 98px;
 }

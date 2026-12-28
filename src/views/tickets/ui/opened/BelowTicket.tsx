@@ -58,15 +58,16 @@ type PressRef = (element: HTMLElement | null) => void;
 function OpenLine({ ticket, line, root, onSeeAll, pressRef, onSettled }: { ticket: string; line: OpenLeft; root: string; onSeeAll: (about: string) => void; pressRef: PressRef; onSettled: () => void }) {
   const t = useTranslations('tickets');
   const [doing, setDoing] = useState<'settle' | 'write' | null>(null);
-  const [hasFailed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const at = [{ ticket, line: line.line }];
   const press = async (act: 'settle' | 'write') => {
     setDoing(act);
-    setFailed(false);
-    const isSettled = act === 'settle' ? await settleLines(root, at, 'not-needed') : (await writeTicket(root, line.text, at))?.notSettled.length === 0;
-    if (!isSettled) {
+    setFailure(null);
+    const written = act === 'write' ? await writeTicket(root, line.text, at) : null;
+    const standing = act === 'write' ? (written && written.notSettled.length) : await settleLines(root, at, 'not-needed');
+    if (standing !== 0) {
       setDoing(null);
-      setFailed(true);
+      setFailure(written ? t('writtenOnly', { ticket: written.number }) : t('leftFailed'));
       return;
     }
     // The line leaves with the ticket's next read, and stays busy until then.
@@ -77,7 +78,7 @@ function OpenLine({ ticket, line, root, onSeeAll, pressRef, onSettled }: { ticke
       <div className="min-w-0 flex-1 basis-60 break-words">
         <Authored text={line.text} />
         {line.alsoLeftBy > 0 ? <span className={cn('block text-body leading-body', TERTIARY)}>{t('alsoLeftBy', { count: line.alsoLeftBy })}</span> : null}
-        {hasFailed ? <span role="alert" className="block text-body leading-body text-[color:var(--color-danger-text)]">{t('leftFailed')}</span> : null}
+        {failure ? <span role="alert" className="block text-body leading-body text-[color:var(--color-danger-text)]">{failure}</span> : null}
       </div>
       {line.settledBy ? <span className={cn('flex-none text-body leading-body', TERTIARY)}>{t(`settledBy.${line.settledBy}`)}</span> : null}
       <div className="flex min-w-44 items-center justify-end gap-1">
@@ -100,7 +101,7 @@ function SettledLine({ ticket, line, root, onOpen, pressRef, onTakenBack }: { ti
   const { settled } = line;
   const undo = async () => {
     setUndoing(true);
-    if (await settleLines(root, [{ ticket, line: line.line }], 'undo')) onTakenBack();
+    if ((await settleLines(root, [{ ticket, line: line.line }], 'undo')) === 0) onTakenBack();
     else setUndoing(false);
   };
   return (

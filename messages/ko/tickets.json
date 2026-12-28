@@ -102,6 +102,8 @@
   "saidNotNeeded": "필요 없다고 한 일",
   "undo": "되돌리기",
   "leftFailed": "티켓을 바꾸지 못했어요. 아무것도 쓰지 않았어요.",
+  "leftPartly": "{count}개는 바꾸지 못해서 그대로 남아 있어요.",
+  "writtenOnly": "{ticket} 티켓은 만들었지만, 이 일은 그대로 남아 있어요.",
   "why": "왜 이렇게 했나",
   "decided": "정함",
   "found": "알게 됨",
@@ -237,7 +239,8 @@
     "already": "규칙은 이미 <file></file>에 있어요. 에이전트가 다음 일을 시작하면 여기에 티켓이 생겨요.",
     "fileUnread": "<file></file> 파일을 읽지 못해서 여기서는 규칙을 더할 수 없어요.",
     "ruleUnread": "이 프로젝트의 규칙을 읽지 못해서 여기서는 규칙을 더할 수 없어요.",
-    "without": "티켓 없이 일한 브랜치가 {count}개 있어요.<see>보기</see>",
+    "without": "티켓 없이 일한 브랜치가 {count}개 있어요.<see></see>",
+    "seeWithout": "보기",
     "failed": "더하지 못했어요. {file} 파일은 그대로예요.",
     "file-changed": "방금 {file} 파일이 바뀌어서 더하지 않았어요. 위의 글은 새로 읽은 것이에요."
   },
