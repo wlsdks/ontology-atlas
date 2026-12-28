@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { waitFrames } from "../settle";
 
-const SCENES = ["start", "wait", "again", "overlap", "map", "review", "teach"];
+const SCENES = ["start", "wait", "again", "map", "git", "review"];
 
 function scrollHostTo(page: Page, top: number | "bottom"): Promise<void> {
   return page.evaluate((target) => {
@@ -64,7 +64,7 @@ test.describe("overview — still", () => {
     await waitFrames(page, 20);
     expect(await drawn(), "a scene moved by itself").toEqual(first);
     // The first scene ends with the overlap it is there to show.
-    await expect(page.getByTestId("overview-stage-start").getByText("Another task also changed")).toBeVisible();
+    await expect(page.getByTestId("overview-stage-start").getByText("Two tasks changed Payments")).toBeVisible();
   });
 
   test.describe("with scripting off", () => {

@@ -21,6 +21,7 @@ export function useOverviewScene(name: SceneName, stage: RefObject<HTMLElement |
         text,
         letters: Object.values(t.raw(name) as Record<string, string>).join(''),
         textBottom: (host) => (words.current ? words.current.getBoundingClientRect().bottom - host.getBoundingClientRect().top : 0),
+        textRight: (host) => (words.current ? words.current.getBoundingClientRect().right - host.getBoundingClientRect().left : 0),
       });
   }, [name, near, t, words]);
   return useScene(stage, staged, SHARE_SEEN);
