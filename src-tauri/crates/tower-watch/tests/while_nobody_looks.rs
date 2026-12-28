@@ -79,7 +79,7 @@ impl Surroundings for Claude {
         }])
     }
 
-    fn held_by(&self, folder: &Path) -> Option<PathBuf> {
+    fn lies_at(&self, folder: &Path) -> Option<PathBuf> {
         std::fs::canonicalize(folder).ok()
     }
 
