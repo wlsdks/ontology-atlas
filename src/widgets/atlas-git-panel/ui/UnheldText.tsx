@@ -7,7 +7,7 @@ export function UnheldText({ t, goes }: { t: CopyTranslate; goes: Unheld }) {
     <p role="alert" data-testid="atlas-git-unheld" className="text-label leading-prose text-[color:var(--color-text-secondary)]">
       {goes === "lost" ? (
         <>
-          <strong className="block font-[var(--font-weight-emphasis)] text-[color:var(--color-danger-text)]">{t("discard.unrecoverable")}</strong>
+          <strong className="block font-[var(--font-weight-emphasis)] text-[color:var(--color-danger-text-strong)]">{t("discard.unrecoverable")}</strong>
           {t("discard.bodyNotHeldUncounted")}
         </>
       ) : (

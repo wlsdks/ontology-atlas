@@ -306,7 +306,7 @@ test("sends what is written in the box, shows it until it is said back, and queu
   await expect(underWay(page)).toHaveCount(1);
   await tell(
     { kind: "sending-became", state: { kind: "sent" } },
-    { kind: "added", before: null, line: { ...line("p3", { kind: "person", text: message!.text, written: "here" }), turn: "three" } },
+    { kind: "added", before: null, line: { ...line("p3", { kind: "person", text: message!.text, added: null, written: "here" }), turn: "three" } },
     { kind: "turned", turn: { ...now.turns[0]!, id: "three", startedAt: new Date().toISOString(), endedAt: null, ended: null } },
     { kind: "stands", stands: "works" },
   );
@@ -325,7 +325,7 @@ test("sends what is written in the box, shows it until it is said back, and queu
   const next = (await sent(page))[1]!;
   await tell(
     { kind: "sending", message: { ...next, state: { kind: "sent" } } },
-    { kind: "added", before: null, line: { ...line("p4", { kind: "person", text: next.text, written: "here" }), turn: null } },
+    { kind: "added", before: null, line: { ...line("p4", { kind: "person", text: next.text, added: null, written: "here" }), turn: null } },
   );
   await expect(underWay(page)).toHaveCount(0);
   await expect(page.locator("[data-talk-group=p4]")).toContainText("Queued");

@@ -932,6 +932,7 @@
     "keptEnd": "Only the last {count, plural, one {line is} other {# lines are}} kept.",
     "keptEndCut": "Only the last part is kept.",
     "allWords": "Show all",
+    "addedReport": "Atlas asked for a report",
     "past": {
       "earlier": "Part of this conversation is not here.",
       "gap": "{from} to {to} is missing here.",

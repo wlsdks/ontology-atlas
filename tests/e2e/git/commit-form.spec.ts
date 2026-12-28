@@ -99,7 +99,7 @@ test("commits the ticked files as they were shown, and begins the next one", asy
   await expect(page.getByTestId("git-tick-all")).toBeFocused();
 
   await said.getByRole("button", { name: "View commit" }).click();
-  await expect(page.getByTestId("git-commit-heading")).toContainText("fix(shop): count refunds");
+  await expect(page.getByTestId("git-commit-heading")).toContainText("count refunds");
   await title(page).fill("n");
   await expect(said).toHaveCount(0);
   expect(await gitActs(page)).toEqual([]);
@@ -191,17 +191,17 @@ test("with nothing left the form goes, and what was committed stands over the pa
   await commit(page).click();
   await expect(page.getByTestId("git-commit-place")).toHaveCount(0);
   await expect(page.getByTestId("git-commit-made")).toContainText("Committed 3 files.");
-  await expect(page.getByTestId("git-commit-row").first()).toContainText("fix(shop): count refunds");
+  await expect(page.getByTestId("git-commit-row").first()).toContainText("count refunds");
   await expect(page.getByRole("button", { name: "View commit" })).toBeFocused();
 
   // It stands beside the list by itself; how to take it back is said once somebody asks to see it.
   const heading = page.getByTestId("git-commit-heading");
-  await expect(heading).toContainText("fix(shop): count refunds");
+  await expect(heading).toContainText("count refunds");
   await expect(heading).not.toContainText("git reset");
   await page.getByRole("button", { name: "View commit" }).click();
   await expect(heading).toContainText("To take this commit back and keep its changes, ask your agent or run git reset --soft HEAD~1 in a terminal. Only before it is pushed.");
   await page.getByTestId("git-commit-row").nth(1).getByRole("button").click();
-  await expect(heading).not.toContainText("fix(shop): count refunds");
+  await expect(heading).not.toContainText("count refunds");
   await expect(heading).not.toContainText("git reset");
 });
 

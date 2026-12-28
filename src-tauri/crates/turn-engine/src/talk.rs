@@ -15,6 +15,7 @@ mod tests;
 use std::collections::VecDeque;
 use std::time::Instant;
 
+use agent_talk::report_request::request_in;
 use agent_talk::{
     Ask, AskEnd, Can, Earlier, Ended, FirstQuestion, Heard, ItemKey, Offer, Part, RunsOn, Said,
     SaidAt, Step, StepDetail, StepState, TurnUndo, WhyHeldBack, WhyMissed, WriteNote, Written,
@@ -282,9 +283,11 @@ impl Talk {
         let place = self.rows.find(&of);
         let line = place.and_then(|place| self.rows.line(place));
         let body = match line.map(|line| (&line.body, &line.turn)) {
-            None | Some((LineBody::Gap { .. }, _)) => {
-                text.map(|text| LineBody::Person { text, written })
-            }
+            None | Some((LineBody::Gap { .. }, _)) => text.map(|text| LineBody::Person {
+                added: request_in(&text).map(str::to_owned),
+                text,
+                written,
+            }),
             Some((before @ LineBody::Person { .. }, None)) => {
                 turn.is_some().then(|| before.clone())
             }

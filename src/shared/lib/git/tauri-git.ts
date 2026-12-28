@@ -79,6 +79,8 @@ export interface GitStatusResult {
   /** `[ahead, behind]` as of the last fetch; both `null` with no upstream. */
   ahead: number | null;
   behind: number | null;
+  /** The commit the upstream stood on at the last fetch; absent with no upstream. */
+  upstreamHash?: string;
   /**
    * The full ids `ahead` counts (`@{u}..HEAD`), newest first and repository-wide, at most 200
    * while `ahead` stays exact. Absent without an upstream, when git could not list them, or from

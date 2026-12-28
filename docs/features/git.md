@@ -254,11 +254,41 @@ macOS; elsewhere the page shows the file in its folder.
 
 ### Commit history
 
-The current branch, newest first, 200 commits at a time. Search looks in the
-message, the author and the hash, not in file names. An opened commit shows its
-message, its author and co-authors, and its files against its first parent. It
-closes once the branch no longer has it, as after an amend in a terminal, but
-not while no branch is checked out, as during a bisect.
+What landed on the current branch, newest first, 200 commits at a time: its own
+commits and the merges into it, a heading for each day. A row says what the
+commit did, its type and scope, its pull request, its author where it is another
+person, its tag, and how many files it changed; the commit the remote's branch
+stood on at the last fetch wears that branch's name. A merge that brought more
+than one commit says how many, and opens in place to them, by a press or with
+Right and Left. A merge GitHub names after its branch is called by its pull
+request's title.
+
+While the list is scrolled, one line at its top keeps saying which day the first
+row in view is of, or which merge brought it.
+
+Search looks in the message, the author and the hash of every commit, those a
+merge brought included, not in file names. A commit found inside a merge names
+that merge's pull request, and one that is the whole of a merge also found is
+listed once. Enter opens the first one found and Down goes on to the list. When
+the search is cleared, the list shows the commit opened from it, or where it
+stood before.
+
+Each commit opened is a step Back returns from, to the one before and then to
+the files or the newest commit; its row comes into view again, and it is read on
+from where it was left. The address names it (`?commit=<hash>`). Coming to the
+screen from the rail gives back the commit that was open last.
+
+An opened commit is a page of its own beside the list: what it did, the facts of
+it, its reason, and its files against its first parent. A merge without words of
+its own shows those of the one commit it brought; one that brought more lists
+them, five at first, each a press away. The short hash copies the whole one. From two files on, the files
+stand in their folders beside the lines, with their counts and a field that finds
+one by name; each file's heading steps to the one before or after. Where the page
+is too narrow for both they are one line that opens over the lines. Code is inked
+by its syntax, more quietly than the change itself.
+
+The commit closes once the branch no longer has it, as after an amend in a
+terminal, but not while no branch is checked out, as during a bisect.
 The newest one, once a person opens it, also says how to take it back and keep its
 changes, unless it is a merge, the first commit, or not known to be unpushed.
 

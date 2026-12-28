@@ -71,9 +71,12 @@ export function useWorkbenchSelection({
 
   /*
    * Default: the first changed document while anything is edited, else the newest commit, so the
-   * reader is never empty. A choice whose row is gone (the remote stretch after a Pull) falls back.
+   * reader is never empty. A choice whose row is gone falls back: the remote stretch
+   * after a Pull, the last change after Discard.
    */
-  const choice = selectionChoice?.kind === "remote" && !hasRemoteOnly ? null : selectionChoice;
+  const isGone =
+    (selectionChoice?.kind === "remote" && !hasRemoteOnly) || (selectionChoice?.kind === "pending" && !hasChanges);
+  const choice = isGone ? null : selectionChoice;
   const selection: WorkbenchSelection =
     choice ??
     (hasChanges

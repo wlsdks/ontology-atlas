@@ -3,7 +3,7 @@ import { LINE_HEIGHT, linesHeight } from "@/shared/ui/changed-lines/lines-height
 import { isAwaited, isFolded, type LinesState } from "../model/file-lines";
 import type { PaneFile } from "../model/pane-file";
 
-export const FILE_HEADING_HEIGHT = 56;
+export const FILE_HEADING_HEIGHT = 44;
 /** The ground under a file's lines. A file with none stands close to the next: its heading has its own room. */
 export const FILE_GAP = 28;
 const SENTENCE_HEIGHT = 36;

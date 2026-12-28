@@ -1,4 +1,5 @@
 import { createContext, Fragment, memo, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import type { Components } from 'react-markdown';
 import { useTranslations } from 'use-intl';
 
@@ -13,6 +14,7 @@ import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { chatMarkdownFrames } from '@/shared/ui/chat-markdown/chat-markdown-frames';
 import { Address } from '@/shared/ui/chat-markdown/plan-text';
+import { controlClass } from '@/shared/ui/control-class';
 
 import type { TalkGroup, TalkRow } from '../../../model/talk/talk-rows';
 import { AskedThing } from '../answer/AskedThing';
@@ -38,7 +40,7 @@ export function useTalkMarkdown(): Components {
 }
 
 /** A message to the agent, wherever it was written; a long one shows its first lines and opens. */
-const Said = memo(function Said({ text }: { text: string }) {
+const Said = memo(function Said({ text, added }: { text: string; added: string | null }) {
   const t = useTranslations('workStatus.conversation');
   const [isWhole, setIsWhole] = useState(false);
   const [isCut, setIsCut] = useState(false);
@@ -54,9 +56,25 @@ const Said = memo(function Said({ text }: { text: string }) {
     <ChatUserBubble data-testid="talk-person">
       <span ref={words} className={cn('block wrap-anywhere', !isWhole && 'line-clamp-12')}>{spelledOutInProse(text)}</span>
       {isCut && !isWhole ? <Button size="xs" variant="outline" data-testid="talk-all-words" className="mt-2" onClick={() => setIsWhole(true)}>{t('allWords')}</Button> : null}
+      {added === null ? null : <Added text={added} />}
     </ChatUserBubble>
   );
 });
+
+/** Atlas put it behind the person's words and it went out with them, so it is told apart and can be read. */
+function Added({ text }: { text: string }) {
+  const t = useTranslations('workStatus.conversation');
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button type="button" data-testid="talk-added" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className={controlClass({ shape: 'link', tone: 'default', hoverInk: 'strong', className: 'mt-1 flex gap-1 text-label' })}>
+        <ChevronRight aria-hidden size={12} className={cn('flex-none transition-transform duration-[var(--motion-fast)] motion-reduce:transition-none', isOpen && 'rotate-90')} />
+        {t('addedReport')}
+      </button>
+      {isOpen ? <span data-testid="talk-added-text" className="mt-1 block text-label leading-label text-[color:var(--color-text-secondary)] wrap-anywhere">{text}</span> : null}
+    </>
+  );
+}
 
 function Picks({ picks }: { picks: Extract<TalkRow, { kind: 'picks' }>['picks'] }) {
   return (
@@ -133,7 +151,7 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isQueued, 
     <div data-talk-group={group.id} className="flex flex-col gap-3">
       {group.rows.map((row) => {
         switch (row.kind) {
-          case 'person': return <Fragment key={row.id}><Said text={row.text} />{isQueued && row.id === group.id ? <QueuedMark /> : null}</Fragment>;
+          case 'person': return <Fragment key={row.id}><Said text={row.text} added={row.added} />{isQueued && row.id === group.id ? <QueuedMark /> : null}</Fragment>;
           case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS)}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
           case 'steps': return <StepRows key={row.id} of={of} kinds={row.kinds} onPress={onPress} />;
           case 'picks': return <Picks key={row.id} picks={row.picks} />;
