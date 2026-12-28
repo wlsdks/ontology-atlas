@@ -32,6 +32,8 @@ export type TalkEvent =
       rawOutput?: unknown;
       /** A trimmed answer's analysis rows, held only until its turn is captured. */
       outputEvidence?: ToolOutputEvidence;
+      /** How long a command ran, once it is over. */
+      tookMs?: number;
       /** Told again by a loaded conversation: a line of its history, never something to act on. */
       replayed?: true;
     }

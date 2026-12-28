@@ -383,13 +383,13 @@ test('a prepared draft in Korean leads with both names, keeps its evidence folde
   await expect(detail).toContainText('bodyDigest');
   await composer.fill('제가 고친 조사 질문이에요');
   await page.getByTestId('talk-runtime').click();
-  await page.getByRole('option', { name: 'Codex', exact: true }).click();
+  await page.getByRole('group', { name: 'Codex', exact: true }).getByRole('option').first().click();
   await expect(composer).toHaveText('제가 고친 조사 질문이에요');
   await expect(heading).toContainText('재시도 전달');
   await composer.fill('');
   await expect(heading).not.toContainText('쓰기 권한 규칙');
   await page.getByTestId('talk-runtime').click();
-  await page.getByRole('option', { name: 'Claude Code', exact: true }).click();
+  await page.getByRole('group', { name: 'Claude Code', exact: true }).getByRole('option').first().click();
   await expect(composer).toHaveText('');
   await expect(heading).not.toContainText('쓰기 권한 규칙');
   await composer.fill('다른 질문을 준비해요');

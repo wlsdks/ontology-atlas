@@ -22,8 +22,8 @@ const TITLE_BY_KIND: Readonly<Record<string, string>> = { read: 'Read', edit: 'E
 
 /** Whether the row reads what the tool was given and gave back, which a line leaves out. */
 export function readsDetail(step: Step): boolean {
-  // The answer of the hand names its record.
-  return isPlanStep(step) || isHandTool(step.tool) || atlasToolMode(pageToolName(step.tool, step.isAtlas), VAULT_MCP_SERVER_NAME) !== null;
+  // The answer of the hand names its record, and what was searched for stands only in what the search was given.
+  return isPlanStep(step) || step.does === 'search' || isHandTool(step.tool) || atlasToolMode(pageToolName(step.tool, step.isAtlas), VAULT_MCP_SERVER_NAME) !== null;
 }
 
 function inputOf(step: Step, folder: string, detail: KeptDetail | null): Record<string, unknown> {
@@ -70,7 +70,12 @@ export function rowOf({ id, body }: TalkLine, read: RowsRead): TalkEvent | null 
       return { kind: 'user', id, text, ...(shown ? { shown } : { fromPerson: true as const }) };
     }
     case 'words': return body.text === '' ? null : { kind: 'agent', id, text: body.text };
-    case 'step': return isPlanStep(body.step) ? null : stepRowOf(id, body.step, body.state, read);
+    case 'step': {
+      if (isPlanStep(body.step)) return null;
+      const row = stepRowOf(id, body.step, body.state, read);
+      const { startedAt, endedAt } = body;
+      return body.step.command === null || startedAt === null || endedAt === null ? row : { ...row, tookMs: Date.parse(endedAt) - Date.parse(startedAt) };
+    }
     case 'gap': return { kind: 'notice', id, text: 'talk-gap' };
     // The question had its card, and its row says how it went.
     case 'answer': return body.answer.kind === 'chose' ? { kind: 'notice', id, text: 'talk-chose', detail: body.answer.picked.map((each) => each.join(', ')).join(' · ') } : null;

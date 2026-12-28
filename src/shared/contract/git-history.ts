@@ -3,8 +3,6 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
-    /** How many files each of a page of commits changed against its first parent. */
-    changed_file_counts: { kind: 'fetch'; input: ChangedFileCountsInput; output: ChangedFileCountsRead; code: never };
     /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
     last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
     /** The commits that a merge brought onto the branch, newest first, 200 at a time and without the merges among them. */
@@ -32,14 +30,6 @@ export type ChangedCode = { path: string,
  * `null` for a file Git counts no lines of.
  */
 lines: ChangedLines | null, };
-
-export type ChangedFileCountsInput = { vaultPath: AskedVault, commits: Array<string>, };
-
-export type ChangedFileCountsRead = { "kind": "read",
-/**
- * By the commit's hash.
- */
-files: { [key in string]: Count }, } | { "kind": "unread", why: UnreadWork, };
 
 export type ChangedLines = { added: number, removed: number, };
 

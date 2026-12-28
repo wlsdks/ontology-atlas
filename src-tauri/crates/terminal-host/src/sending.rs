@@ -60,9 +60,14 @@ impl OwnMessage {
         Self { limit, ..self }
     }
 
-    /// Whether the agent would run it and not hand it to its model: a command, or a line for the shell.
+    /// Whether the agent runs it itself: it hands it to no model, and may tell nothing of it.
     pub(crate) fn is_a_command(&self) -> bool {
-        self.text.starts_with(['/', '!'])
+        is_for_the_program(&self.text)
+    }
+
+    /// The agent asks nothing before it runs one, so the person enters it where they see it stand.
+    pub(crate) fn is_for_the_shell(&self) -> bool {
+        self.text.starts_with('!')
     }
 
     pub(crate) fn typed(&self) -> String {
@@ -110,6 +115,30 @@ const fn joins(one: char) -> bool {
     matches!(one, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}')
 }
 
+/// Whether `text` is a command of the program's, as it would be where the person types it. A second slash makes it
+/// the path of a file, but for a skill that is named by its folder, as `/apps/web:deploy`.
+fn is_for_the_program(text: &str) -> bool {
+    let Some(name) = text
+        .strip_prefix('/')
+        .and_then(|rest| rest.split_whitespace().next())
+    else {
+        return text.starts_with('/');
+    };
+    let is_of_a_folder = name.rsplit_once(':').is_some_and(|(folder, skill)| {
+        !folder.contains('.') && skill.starts_with(char::is_alphabetic)
+    });
+    !name.contains('/') || is_of_a_folder
+}
+
+/// Whether the program said the command `sent` back as `said`. It completes the name of one that was cut short.
+pub(crate) fn is_the_command(said: &str, sent: &str) -> bool {
+    let name = |text: &str| text.split_whitespace().next().map(str::to_owned);
+    is_for_the_program(sent)
+        && name(said)
+            .zip(name(sent))
+            .is_some_and(|(said, sent)| said.starts_with(&sent))
+}
+
 /// `text` as it reads however its lines are broken, so that what is drawn can be held against it.
 pub(crate) fn squeezed(text: &str) -> String {
     let kept = text.chars();
@@ -122,7 +151,9 @@ pub(crate) fn squeezed(text: &str) -> String {
 pub enum Sent {
     /// The agent says it back in a moment.
     Entered,
-    /// A command: it stands in the input line, and the person enters it there.
+    /// A command. What came of it stands in the terminal, and the agent need not say it back.
+    CommandEntered,
+    /// A line for the shell: it stands in the input line, and the person enters it there.
     TypedOnly,
     /// It was given before.
     Known,
@@ -193,6 +224,28 @@ mod tests {
     }
 
     #[test]
+    fn a_path_at_its_head_makes_no_command() {
+        for command in [
+            "/model",
+            "/compact now",
+            "/mcp__atlas__read",
+            "/plugin:run a/b",
+            "/apps/web:deploy",
+            "/",
+        ] {
+            assert!(is_for_the_program(command), "{command}");
+        }
+        for words in [
+            "/Users/me/a.ts explain this",
+            "/src/a.ts:12 is wrong",
+            "/Users/me/a.ts:go",
+            "model /",
+        ] {
+            assert!(!is_for_the_program(words), "{words}");
+        }
+    }
+
+    #[test]
     fn nothing_in_a_message_can_end_its_paste_or_press_a_key() {
         let planted = "a\x1b[201~\r/quit\r\u{9b}201~\x03\x04\u{7f}\u{85}b\tc\u{202e}\u{e0041}";
         assert_eq!(text(planted).unwrap(), "a[201~\n/quit\n201~b\tc");
@@ -225,24 +278,29 @@ mod tests {
 
     #[test]
     fn a_command_is_known_by_its_first_letter_after_what_is_not_drawn() {
-        for command in [
-            "/model",
-            " \u{200b}/model",
-            "\x1b!rm x",
-            "\u{ad}/model",
-            "\u{61c}\u{180e}!rm x",
-            "\u{3164} \u{200d}/model",
+        let runs = |text: &str| {
+            let message = OwnMessage::new(Uuid::nil(), text).unwrap();
+            (message.is_a_command(), message.is_for_the_shell())
+        };
+        for hidden in [
+            "",
+            " \u{200b}",
+            "\x1b",
+            "\u{ad}",
+            "\u{61c}\u{180e}",
+            "\u{3164} \u{200d}",
         ] {
-            assert!(
-                OwnMessage::new(Uuid::nil(), command)
-                    .unwrap()
-                    .is_a_command()
-            );
+            assert_eq!(runs(&format!("{hidden}/model")), (true, false));
+            assert_eq!(runs(&format!("{hidden}!rm x")), (false, true));
         }
-        assert!(
-            !OwnMessage::new(Uuid::nil(), "see /model")
-                .unwrap()
-                .is_a_command()
-        );
+        assert_eq!(runs("see /model"), (false, false));
+    }
+
+    #[test]
+    fn a_command_is_said_back_by_its_whole_name() {
+        assert!(is_the_command("/review now", "/rev"));
+        assert!(!is_the_command("/init", "/model"));
+        assert!(!is_the_command("model", "/model"));
+        assert!(!is_the_command("words that go on", "words"));
     }
 }

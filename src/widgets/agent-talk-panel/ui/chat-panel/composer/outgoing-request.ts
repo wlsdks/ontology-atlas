@@ -19,8 +19,11 @@ export function filesInLine(files: readonly string[]): { files: string; more: nu
   return { files: files.slice(0, FILES_NAMED).map(quotedLine).join(', '), more: Math.max(0, files.length - FILES_NAMED) };
 }
 
+/** Nothing, or a `/` that names no command yet: the program would take that for the first one of its own list. */
+export const saysNothing = (draft: string): boolean => ['', '/'].includes(draft.trim());
+
 /**
- * What pressing Send does with a draft: nothing for a blank one or while the agent cannot take it,
+ * What pressing Send does with a draft: nothing for one that says nothing or while the agent cannot take it,
  * otherwise send it, or hold it while the agent is still starting or it `mustWait` for something else.
  * Words the person typed go with the concept selected on the map; a request the app wrote names its
  * own, and an agent's `/command` takes no other text. `undone` tells of files the person undid, in the
@@ -44,7 +47,7 @@ export function planSubmit({
   undone?: string | null;
 }): { lead: string; text: string; hold: boolean; tellsUndone: boolean } | null {
   const lead = draft.trim();
-  if (!lead || (status !== 'ready' && !connecting && !mustWait)) return null;
+  if (saysNothing(lead) || (status !== 'ready' && !connecting && !mustWait)) return null;
   const ownWords = !request?.detail && !lead.startsWith('/');
   const tellsUndone = undone !== null && ownWords;
   const text = ownWords

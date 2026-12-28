@@ -188,7 +188,7 @@ function panelElement(overrides: Partial<PanelProps> = {}) {
         }}
         onFocusNode={vi.fn()}
         draftStore={draftStore}
-        folderTalk={{ words: { title: '이 폴더를 읽고 답하거나 고쳐요', more: null, questions: [] }, enter: vi.fn(), hasEntered: true, isLooking: false }}
+        folderTalk={{ words: { title: '이 폴더를 읽고 답하거나 고쳐요', more: null, asks: 'Worth asking now', questions: [] }, enter: vi.fn(), hasEntered: true, isLooking: false }}
         {...overrides}
       />
     </IntlProvider>
@@ -239,7 +239,7 @@ describe('VaultAgentPanel', () => {
 
   it('says the first words while nobody answers, and shows who could once the person goes in', () => {
     const enter = vi.fn();
-    const words = { title: '모루가 이 폴더를 읽고 답하거나 고쳐요', more: null, questions: ['이 폴더에 무엇이 들어 있는지 알려 줘'] };
+    const words = { title: '모루가 이 폴더를 읽고 답하거나 고쳐요', more: null, asks: 'Worth asking now', questions: ['이 폴더에 무엇이 들어 있는지 알려 줘'] };
     const panel = (hasEntered: boolean) => panelElement({ provider: null, takesFocusOnOpen: false, folderTalk: { words, enter, hasEntered, isLooking: false } });
     const { rerender } = render(panel(false));
     expect(screen.queryByTestId('agent-choose-connection')).not.toBeInTheDocument();
@@ -440,7 +440,7 @@ describe('VaultAgentPanel', () => {
     expect(screen.getByTestId('talk-sentence')).toHaveTextContent(sentTo);
     expect(await within(screen.getByTestId('talk-sentence')).findByTestId('agent-connection-log')).toHaveTextContent(messages.vaultAgentPanel.connection.log);
     expect(screen.getAllByTestId('vault-agent-answerer')).toHaveLength(1);
-    expect(within(screen.getByTestId('talk-head')).getByTestId('vault-agent-answerer')).toHaveAccessibleDescription(sentTo);
+    expect(within(screen.getByTestId('vault-agent-composer')).getByTestId('vault-agent-answerer')).toHaveAccessibleDescription(sentTo);
 
     const input = screen.getByTestId('vault-agent-input');
     fireEvent.change(input, { target: { value: '결제 처리를 설명해 줘' } });
@@ -672,7 +672,7 @@ describe('VaultAgentPanel', () => {
       expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
     });
 
-    it('offers every answerer in the head beside the consent sheet, so a wrong choice is undone before anything is sent', async () => {
+    it('offers every answerer beside the consent sheet, so a wrong choice is undone before anything is sent', async () => {
       const onChoose = vi.fn();
       renderPanel({ provider: 'anthropic', localEndpoint: null, answerers: { ...ANSWERERS, onChoose } });
       await screen.findByTestId('agent-scope-sheet');
@@ -680,7 +680,7 @@ describe('VaultAgentPanel', () => {
       expect(picker).toHaveTextContent('Anthropic');
       fireEvent.keyDown(picker, { key: 'ArrowDown' });
       expect(within(screen.getByRole('listbox')).getAllByRole('group')).toHaveLength(2);
-      fireEvent.click(screen.getByRole('option', { name: /Claude Code/ }));
+      fireEvent.click(within(screen.getByRole('group', { name: /Claude Code/ })).getAllByRole('option')[0]!);
       expect(onChoose).toHaveBeenCalledWith('runtime:claude-acp');
     });
 

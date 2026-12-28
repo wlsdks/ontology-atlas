@@ -33,7 +33,7 @@ describe('a conversation with Codex', () => {
     expect(talk.did.opened[0]).toMatchObject({ program: 'codex', model: null, instructions: '', message: 'Write it down' });
   });
 
-  const offered = { models: [{ id: 'luna', name: 'Luna' }, { id: 'small', name: 'Small' }], answers: { id: 'luna', name: 'Luna' }, standsIn: { wanted: 'astra', id: 'luna', name: 'Luna' } };
+  const offered = { models: [{ id: 'luna', name: 'Luna', efforts: ['low', 'high'] }, { id: 'small', name: 'Small', efforts: ['low'] }], answers: { id: 'luna', name: 'Luna', efforts: ['low', 'high'] }, standsIn: { wanted: 'astra', id: 'luna', name: 'Luna' } };
 
   it('offers the models of the account it is signed in with, and opens with the one that was picked', async () => {
     const talk = standinTalk();
@@ -49,6 +49,20 @@ describe('a conversation with Codex', () => {
     await act(async () => { void now().send('Write it down'); });
     await waitFor(() => expect(talk.did.opened[0]).toMatchObject({ model: 'small' }));
     expect(now().events.filter(({ kind }) => kind === 'notice')).toEqual([]);
+  });
+
+  it('thinks only as long as the chosen model can', async () => {
+    const talk = standinTalk();
+    talk.next.models = offered;
+    const { now } = await codex({}, talk);
+    await act(async () => now().talk.readModels());
+    await waitFor(() => expect(now().choices.efforts).toEqual(['low', 'high']));
+    await act(async () => now().chooseEffort('high'));
+    await act(async () => now().chooseModel('small'));
+    expect([now().choices.currentEffort, now().choices.efforts]).toEqual([null, ['low']]);
+    await act(async () => now().chooseEffort('low'));
+    await act(async () => { void now().send('Write it down'); });
+    await waitFor(() => expect(talk.did.opened[0]).toMatchObject({ model: 'small', effort: 'low' }));
   });
 
   it('says once which model answers in the place of one the account lacks, and shows that one as chosen', async () => {

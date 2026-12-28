@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::opened::git_repository_commit;
 use super::{GitPastCommit, GitRepositoryHistory, git_repository_history, merged_commits};
-use crate::operations::{ChangedFileCounts, MergedCommits};
+use crate::operations::MergedCommits;
 use crate::reads::Reads;
 use atlas_contract::{Budget, Count, Fetch, Fetches};
 use granted_vault::GrantedVault;
@@ -333,7 +333,8 @@ fn the_history_lists_what_came_onto_the_branch_and_a_merge_what_it_brought() {
         "Merge pull request #7 from jun/whole\n\nSell the whole shop\n\nMore words.",
     );
     planted.git(&["tag", "v1.0.0"]);
-    planted.git(&["tag", "-a", "-m", "signed off", "ready,set"]);
+    let signed = ["tag", "-a", "-m", "signed off", "ready,set"];
+    planted.git(&[&MINA[..], &signed].concat());
     planted.commit_by(MINA, "last");
 
     let page = planted.page(None, 0, None);
@@ -403,31 +404,6 @@ fn a_merge_says_what_its_one_commit_said_and_no_subject_twice() {
 }
 
 #[test]
-fn the_files_of_a_page_are_counted_as_an_opened_commit_lists_them() {
-    let planted = Planted::new("history-file-counts");
-    planted.write("old.txt", "1\n2\n3\n4\n5\n");
-    planted.write("그림/한 장.txt", "x\n");
-    let first = planted.commit_by(MINA, "first");
-    planted.git(&["switch", "-q", "-c", "side"]);
-    planted.git(&["mv", "old.txt", "new.txt"]);
-    planted.write("side.txt", "side\n");
-    planted.commit_by(JUN, "side");
-    planted.git(&["switch", "-q", "main"]);
-    let merge = planted.merge_by(MINA, "side", "Merge side");
-    let empty = planted.commit_by(MINA, "empty");
-    let asked = vec![empty.clone(), merge.clone(), first.clone()];
-    let read = planted.asked::<ChangedFileCounts>(json!({ "commits": asked }));
-    for commit in &asked {
-        let opened = rows(&planted.opened(commit)).len();
-        assert_eq!(read["files"][commit], json!(opened), "{commit}");
-    }
-    let counts = [&empty, &merge, &first].map(|commit| read["files"][commit].clone());
-    assert_eq!(counts, [0, 2, 2].map(|count| json!(count)));
-    let none = planted.asked::<ChangedFileCounts>(json!({ "commits": [] }));
-    assert_eq!(none, json!({ "kind": "read", "files": {} }));
-}
-
-#[test]
 fn a_merge_that_says_only_who_helped_keeps_their_names() {
     let planted = Planted::new("history-co-authors");
     planted.commit_by(MINA, "first");
@@ -450,47 +426,18 @@ fn who_helped_is_no_title_of_a_pull_request() {
 }
 
 #[test]
-fn a_partial_clone_without_the_texts_still_counts_the_files() {
-    let planted = Planted::new("history-partial");
-    planted.write("old.txt", "1\n2\n3\n4\n5\n6\n7\n8\n");
-    planted.commit_by(MINA, "first");
-    planted.git(&["mv", "old.txt", "between.txt"]);
-    let before = planted.commit_by(MINA, "only renamed");
-    planted.git(&["mv", "between.txt", "new.txt"]);
-    planted.write("new.txt", "1\n2\n3\n4\n5\n6\n7\nnine\n");
-    let edited = planted.commit_by(MINA, "renamed and edited");
-    planted.git(&["mv", "new.txt", "last.txt"]);
-    let after = planted.commit_by(MINA, "only renamed again");
-    planted.git(&["config", "uploadpack.allowFilter", "true"]);
-    let partial = planted.top.join("partial");
-    let origin = format!("file://{}", slashed(&planted.work));
-    let clone = ["clone", "-q", "--no-checkout", "--filter=blob:none"];
-    let ends = [origin.as_str(), &partial.to_string_lossy()];
-    planted.git_in(&planted.top, &[&clone[..], &ends].concat());
-    let vault = GrantedVault::named_or_code(&partial.to_string_lossy()).unwrap();
-    let limit = std::time::Duration::from_secs(30);
-    let counts =
-        super::file_counts::changed_file_counts(&vault, &[&after, &edited, &before], limit);
-    let counts = counts.unwrap().unwrap();
-    let each = [&after, &edited, &before].map(|commit| counts[commit]);
-    assert_eq!(each, [1, 2, 1].map(Count::of));
-}
-
-#[test]
 fn what_is_no_commit_and_what_is_no_repository_are_told_apart() {
     let planted = Planted::new("history-no-commit");
     planted.commit_by(MINA, "first");
     let unread = |why: &str| json!({ "kind": "unread", "why": why });
     for not_one in ["--all", "HEAD", &"0".repeat(40)] {
-        let counts = planted.asked::<ChangedFileCounts>(json!({ "commits": [not_one] }));
         let merged = planted.asked::<MergedCommits>(json!({ "merge": not_one, "skip": 0 }));
-        assert_eq!([counts, merged], [(); 2].map(|()| unread("unreadable")));
+        assert_eq!(merged, unread("unreadable"));
     }
     fs::remove_dir_all(planted.work.join(".git")).unwrap();
     let hash = "a".repeat(40);
-    let counts = planted.asked::<ChangedFileCounts>(json!({ "commits": [hash] }));
     let merged = planted.asked::<MergedCommits>(json!({ "merge": hash, "skip": 0 }));
-    assert_eq!([counts, merged], [(); 2].map(|()| unread("no-history")));
+    assert_eq!(merged, unread("no-history"));
 }
 
 #[test]
@@ -670,15 +617,6 @@ fn the_git_screens_stubs_serve_the_history_rust_answers() {
     pages.push(page(None, 0, Some("customers")));
     pages.push(page(None, 0, Some("nothing like it")));
     let side = planted.merged(&from, 0).0;
-    let hashes: Vec<String> = planted
-        .page(None, 0, None)
-        .commits
-        .into_iter()
-        .map(|commit| commit.hash)
-        .collect();
-    let asked = json!({ "commits": hashes });
-    let counts = planted.asked::<ChangedFileCounts>(asked.clone());
-    assert_recorded("changed_file_counts", &[call(asked, counts)]);
     for commit in planted.page(None, 0, None).commits.iter().chain(&side) {
         let answer = planted.steady(planted.opened(&commit.hash));
         opened.push(call(json!({ "commit": commit.hash }), answer));

@@ -163,6 +163,8 @@ export interface AgentTalkPanelProps {
   /** Names that matter for as long as the folder has it: its conversation is found again by this after Atlas was closed. */
   job?: string | null;
   putAway?: boolean;
+  /** With `putAway`: words the person sent here before they left wait to go out, with what they picked for them. */
+  sendsLeftWords?: boolean;
   /** Only runtimes with a guard; with one entry there is nothing to choose. */
   runtimes?: ReadonlyArray<{ id: string; label: string }>;
   onRuntimeChange?: (runtimeId: string) => void;
@@ -210,8 +212,8 @@ export interface AgentTalkPanelProps {
   onHoverSlug?: (slug: string | null) => void;
   onTurnActivityChange?: (activity: TalkTurnActivity | null) => void;
   folderTalk?: FolderTalk | null;
-  /** `useAnswererSlot`, which `AgentTalkPanel` reads for a body that is drawn elsewhere. */
-  answererSlot?: HTMLElement | null;
+  /** `useHeadSlot`, which `AgentTalkPanel` reads for a body that is drawn elsewhere. */
+  headSlot?: HTMLElement | null;
   /** The session as it stands on every change, for a host that follows the calls themselves; null once the panel is gone. */
   onSessionTold?: (told: TalkSessionTold | null) => void;
   /** The exact active tool snapshot; callers must not derive a target from agent prose. */
@@ -247,6 +249,8 @@ export interface AgentTalkPanelProps {
    * offers that one's Stop until it lets go. What the person sends here waits until then.
    */
   folderBusy?: FolderBusy | null;
+  /** The name of another agent whose request goes out once this conversation is done. */
+  awaitedBy?: string | null;
   captureTaskBaseline?: (turn: TalkTurnStart) => Promise<TaskBaselineCaptureResult>;
   meaningTransitionContext?: MeaningTransitionContext;
   /**

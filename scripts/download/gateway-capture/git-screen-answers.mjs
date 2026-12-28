@@ -212,12 +212,6 @@ export function mergedCommits(repository, { merge, skip }) {
   return { commits: read.slice(0, 200), more: read.length > 200 };
 }
 
-/** How many files each of `hashes` changed against its first parent. */
-export function changedFileCounts(repository, hashes) {
-  const filesOf = (hash) => git(repository, "show", "--first-parent", "--diff-merges=first-parent", "--format=", "--name-only", hash).split("\n").filter(Boolean);
-  return Object.fromEntries(hashes.map((hash) => [hash, filesOf(hash).length]));
-}
-
 export function repositoryCommit(repository, hash) {
   const [commit] = commits(repository, "-1", hash);
   const changed = git(repository, "show", "--format=", "--name-status", "--no-renames", hash).split("\n").filter(Boolean);

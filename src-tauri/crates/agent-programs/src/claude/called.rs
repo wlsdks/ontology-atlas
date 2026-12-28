@@ -37,6 +37,10 @@ pub(super) fn ruled_call(run: &RuledWords<'_>) -> RuledCall {
         let model = TextOfWord::Quoted(model.as_str().to_owned());
         words.extend([Word::plain("--model"), Word::of("", model)]);
     }
+    if let Some(effort) = run.effort {
+        let effort = TextOfWord::Quoted(effort.as_str().to_owned());
+        words.extend([Word::plain("--effort"), Word::of("", effort)]);
+    }
     let in_quotes = |text| Word::of("", TextOfWord::InDoubleQuotes(text));
     if run.settings == Settings::TheRulesAlone {
         words.extend([Word::plain("--setting-sources"), in_quotes("")]);

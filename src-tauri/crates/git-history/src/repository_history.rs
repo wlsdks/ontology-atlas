@@ -20,7 +20,6 @@ use atlas_contract::{Count, wire};
 use granted_vault::GrantedVault;
 
 mod brought;
-pub(crate) mod file_counts;
 pub(super) mod opened;
 #[cfg(test)]
 mod tests;

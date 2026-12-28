@@ -86,7 +86,7 @@ it('leaves the program of the folder as it was for a message in the conversation
 
 it('names the models of the account in the open list of who answers, and starts Codex with the picked one', async () => {
   const codex = newClaude();
-  codex.talk.next.models = { models: [{ id: 'luna', name: 'Luna' }, { id: 'small', name: 'Small' }], answers: null, standsIn: null };
+  codex.talk.next.models = { models: [{ id: 'luna', name: 'Luna', efforts: ['low', 'high'] }, { id: 'small', name: 'Small', efforts: ['low'] }], answers: null, standsIn: null };
   await openPanel(CODEX as never, codex);
   fireEvent.click(screen.getByTestId('talk-runtime'));
   fireEvent.click(await screen.findByRole('option', { name: /Small/ }));
@@ -99,4 +99,14 @@ it('gives a model the account lacks a card of its own, and not a fault without a
   const { claude: codex } = await working('Tidy the notes.', CODEX);
   await inTalk(() => codex.finish({ kind: 'failed', by: 'no-such-model' } as never));
   expect(await screen.findByTestId('talk-error')).toHaveAttribute('data-trouble', 'model');
+});
+
+it('goes on to say why there is no answer once the card is gone', async () => {
+  const codex = newClaude();
+  codex.talk.next.models = { models: [{ id: 'luna', name: 'Luna', efforts: ['low'] }, { id: 'small', name: 'Small', efforts: ['low'] }], answers: null, standsIn: null };
+  await working('Tidy the notes.', CODEX, codex);
+  await inTalk(() => codex.finish({ kind: 'failed', by: 'no-such-model' } as never));
+  fireEvent.click(await screen.findByRole('button', { name: 'Small' }));
+  await waitFor(() => expect(screen.queryByTestId('talk-error')).not.toBeInTheDocument());
+  expect(document.querySelector('[data-notice="turn-without-model"]')).toHaveTextContent('notice.turnWithoutModel');
 });

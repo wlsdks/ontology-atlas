@@ -7,6 +7,7 @@ mod composed_folder;
 mod drawn_line;
 mod handed;
 mod offers;
+mod own_commands;
 mod record;
 mod report;
 mod sign_in;
@@ -19,9 +20,9 @@ use std::time::Duration;
 
 use agent_talk::program::{
     AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HoldsBy,
-    HookLine, HookWay, InputLine, IsJudged, LastModel, Named, OnAccount, Record, Report, RuledCall,
-    RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, TextOfWord,
-    ToHandOver, ToolCall, ToolGiven, Word,
+    HookLine, HookWay, InputLine, IsJudged, LastModel, Named, OnAccount, OwnCommand, Record,
+    Report, RuledCall, RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells,
+    TextOfWord, ToHandOver, ToolCall, ToolGiven, Word,
 };
 use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value};
@@ -133,6 +134,14 @@ impl TalkProgram for ClaudeCode {
         Duration::from_secs(5)
     }
 
+    fn is_heard_before_a_message(&self) -> bool {
+        true
+    }
+
+    fn runs_a_command_of_its_call(&self) -> bool {
+        true
+    }
+
     fn hooks(&self, line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map<String, Value> {
         handed::hooks(line, judged)
     }
@@ -167,6 +176,10 @@ impl TalkProgram for ClaudeCode {
 
     fn began(&self, beginning: &[u8], session: &SessionName) -> Option<(String, SaidAt)> {
         record::began(beginning, session)
+    }
+
+    fn own_commands(&self, beginning: &[u8]) -> Vec<OwnCommand> {
+        own_commands::told(beginning)
     }
 
     fn ran_last(&self, end: &[u8]) -> Option<String> {

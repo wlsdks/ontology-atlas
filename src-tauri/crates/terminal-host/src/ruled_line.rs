@@ -27,7 +27,7 @@ pub(crate) fn ruled_line(
     if message.len() > LONGEST_FIRST_MESSAGE || message.contains('\0') {
         return Err(Refusal::MessageNotCarried);
     }
-    let is_typed_later = run.waits_to_be_heard();
+    let is_typed_later = run.is_typed_later();
     let first = if is_typed_later { "" } else { r#" -- "$1""# };
     let starts = match &run.start {
         RuledStart::Anew(session) => run.program.begins(&session.to_string()),
