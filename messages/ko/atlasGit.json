@@ -586,7 +586,7 @@
     },
     "dropAsk": "{count, plural, =0 {이 Stash를 지울까요?} other {파일 #개가 든 이 Stash를 지울까요?}}",
     "dropAskNote": "Atlas를 닫기 전까지 되돌릴 수 있어요.",
-    "dropYes": "지우기",
+    "dropYes": "Delete",
     "dropped": "Stash를 지웠어요.",
     "putBack": "되돌리기",
     "answerAgent": "답하러 가기",
