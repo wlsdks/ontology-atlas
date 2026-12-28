@@ -186,18 +186,6 @@ export async function analysesAnswer(files) {
   return answered.ok;
 }
 
-/**
- * What the app answers `vault_open_lines` for a folder of these files.
- * @param {Iterable<readonly [path: string, content: string]>} files
- * @param {string} locale
- */
-export async function openLinesAnswer(files, locale) {
-  const notes = [...files].filter(([path]) => /\.md$/.test(path) && !/^sources\/|(?:^|\/)\./.test(path)).map(([path, content]) => [path.slice(0, -".md".length), content]);
-  const answered = await askServeProgram({ command: "open_lines_in_texts", notes, locale });
-  if ("error" in answered) throw answered.error;
-  return answered.ok;
-}
-
 const served = new WeakSet();
 
 /**

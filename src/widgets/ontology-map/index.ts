@@ -9,7 +9,6 @@ export { predictMapLayoutTarget } from './morph/map-marks';
 export type { HexBoardLabels } from './ui/hex-board/hex-board-labels';
 export type { DialLabels, DialModel } from './dial/dial-shapes';
 export { capabilityTierRead } from './dial/placement';
-export { adoptBodyLabelFont, bodyLabelFontAdopted, bodyLabelFontSettled } from './render/labels';
 export type { FlatDialState, FlatPlacedStore } from './ui/loop/topology-loop-contract';
 export { FLAT_LINE_BITS } from './flat-graph/attention';
 export type { OntologyMapNode, OntologyMapEdge, } from './ui/OntologyMap';
