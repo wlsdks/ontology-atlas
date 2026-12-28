@@ -9,6 +9,7 @@ pub(crate) use branch_create::{BranchCreate, BranchCreateInput, BranchStart};
 pub(crate) use branch_switch::{BranchSwitch, BranchSwitchInput, SwitchTo};
 pub(crate) use merge::{Merge, MergeInput};
 pub(crate) use merge_look::{MergeLook, MergeLookInput};
+pub(crate) use set_aside_found::{SetAsideFound, SetAsideFoundInput};
 pub(crate) use stash_drop::{StashDrop, StashDropInput};
 pub(crate) use stash_make::{StashMake, StashMakeInput};
 pub(crate) use stash_restore::{StashRestore, StashRestoreInput};
@@ -20,6 +21,7 @@ act_door::operations! {
     act branch_switch::BranchSwitch;
     act merge::Merge;
     fetch merge_look::MergeLook;
+    fetch set_aside_found::SetAsideFound;
     act stash_drop::StashDrop;
     act stash_make::StashMake;
     act stash_restore::StashRestore;

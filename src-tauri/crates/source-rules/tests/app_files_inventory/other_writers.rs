@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 53] = [
+pub const NO_APP_FILE: [(&str, &str); 64] = [
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -151,6 +151,50 @@ pub const NO_APP_FILE: [(&str, &str); 53] = [
     (
         "ontology_atlas::app_shell::save_text_file::write_text",
         "the file the person chose in the save panel",
+    ),
+    (
+        "branch_acts::stashes::making::copied_index",
+        "a copy of Git's index in a folder of the system's temporary one, gone with the press",
+    ),
+    (
+        "branch_acts::stashes::set_aside::Alone::enter",
+        "the empty lock file in the Git folder of the repository, which every press of these holds",
+    ),
+    (
+        "branch_acts::stashes::set_aside::Press::stood",
+        "the person's file, back at its place or beside it",
+    ),
+    (
+        "branch_acts::stashes::set_aside::Press::take_away",
+        "the committed file Atlas laid down, out of the way of the person's again",
+    ),
+    (
+        "branch_acts::stashes::set_aside::Press::write",
+        "the list of the files one press sets aside, in the worktree until the press ends",
+    ),
+    (
+        "branch_acts::stashes::set_aside::SetAside::begin",
+        "the rule by which Git ignores the folder of files set aside, gone with it",
+    ),
+    (
+        "branch_acts::stashes::set_aside::SetAside::delete",
+        "that list, under the name that says the worktree is cleared",
+    ),
+    (
+        "branch_acts::stashes::set_aside::SetAside::take",
+        "the person's file, moved aside for a stash, and the committed one in its place",
+    ),
+    (
+        "branch_acts::stashes::set_aside::copied",
+        "a committed file of the repository, on its way to its place",
+    ),
+    (
+        "branch_acts::stashes::set_aside::copied_link",
+        "that file, where it is a link",
+    ),
+    (
+        "branch_acts::stashes::set_aside::keep_below",
+        "the person's file, kept in the worktree under its own name after a crash",
     ),
     (
         "git_review::discard::act::last_commit_over_trashed",
@@ -309,7 +353,12 @@ pub const NO_APP_FILE: [(&str, &str); 53] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 9] = [
+    (
+        "branch_acts::stashes::set_aside::Alone::enter",
+        "atlas-set-aside.lock",
+        "makes it in the Git folder of the person's repository, empty, in no place of the app's own",
+    ),
     (
         "hardened_git::index_copy::IndexCopy::of",
         "index.lock",

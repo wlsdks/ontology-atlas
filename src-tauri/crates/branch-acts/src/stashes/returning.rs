@@ -10,6 +10,8 @@ use git_calls::runner::{file_names, run_git, run_git_with_input};
 use git_review::arriving::{ArrivesBy, Arriving, staged, standing_at};
 use shown_changes::held_files::readable;
 
+use super::making::ATTRIBUTES;
+use super::set_aside::Alone;
 use super::{OneStash, Stash, TakenOff, drop_exactly, listed, why_not};
 use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
@@ -28,6 +30,9 @@ pub(crate) enum StashReturned {
     Returned {
         /// Why the stash is still on the list; `null` once it is off, with all of it staged as it was.
         kept: Option<StashKept>,
+        /// Files that may have other bytes than were put aside, as other line ends: the rules for them
+        /// are others here. `null` where nobody can tell, as with a Git before 2.40.
+        rewritten: Option<Vec<String>>,
     },
     Refused {
         why: BranchRefusal,
@@ -52,7 +57,10 @@ pub(crate) struct Returnable {
 
 impl OneStash {
     pub(crate) fn returnable(&self) -> Result<Returnable, Halted> {
-        let top = self.top()?;
+        self.returnable_at(self.top()?)
+    }
+
+    fn returnable_at(&self, top: PathBuf) -> Result<Returnable, Halted> {
         let here = Here::read(&top)?;
         require_nothing_unfinished(&top)?;
         let is_listed = listed(&top)?.contains(&self.hash);
@@ -195,6 +203,75 @@ fn merged(top: &Path, stash: &Stash, head: &str) -> Result<Merged, String> {
     Ok(Merged::Clash(files))
 }
 
+/// What Git goes by as it writes a stored text into a file.
+const RULES: [&str; 5] = ["text", "eol", "working-tree-encoding", "ident", "filter"];
+
+/// The files of the stash that Git writes by other rules here than where it was made.
+fn rewritten(top: &Path, stash: &Stash) -> Result<Vec<String>, String> {
+    let (base, hash) = (stash.base.as_str(), stash.hash.as_str());
+    let mut names = file_names(
+        top,
+        &[
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            base,
+            hash,
+            "--",
+        ],
+    )?;
+    if let Some(new) = &stash.new {
+        let all = ["ls-tree", "-r", "--name-only", "-z", "--full-tree", new];
+        let new = file_names(top, &all)?;
+        if new.iter().any(|name| name.ends_with(ATTRIBUTES)) {
+            return Err("the rules came along".into());
+        }
+        names.extend(new);
+    }
+    if names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let auto = run_git(top, &["config", "--get", "core.autocrlf"])?;
+    let is_auto = auto.stdout.trim() == "true";
+    let asked = [names.join(&0), vec![0]].concat();
+    let rules = |source: &[&str]| {
+        let args = [&["check-attr", "-z", "--stdin"], source, &RULES].concat();
+        let said = run_git_with_input(top, &args, &asked)?;
+        if !said.success() {
+            return Err(said.stderr_text());
+        }
+        let fields: Vec<Vec<u8>> = said
+            .stdout
+            .split(|it| *it == 0)
+            .map(<[u8]>::to_vec)
+            .collect();
+        // The name, the rule and what it says, for each rule of each name.
+        let (said, _) = fields.as_chunks::<3>();
+        let values: Vec<_> = said.iter().map(|[_, _, value]| readable(value)).collect();
+        let (files, _) = values.as_chunks::<{ RULES.len() }>();
+        Ok(files
+            .iter()
+            .map(|it| as_written(it, is_auto))
+            .collect::<Vec<_>>())
+    };
+    let there = rules(&[&format!("--source={hash}")])?;
+    let here = rules(&[])?;
+    let both = names.iter().zip(there.iter().zip(&here));
+    let others = both.filter(|(_, (there, here))| there != here);
+    Ok(others.map(|(name, _)| readable(name)).collect())
+}
+
+/// What the rules come to: whether lines end as Windows ends them, and the other three.
+fn as_written(
+    [text, eol, rest @ ..]: &[String; RULES.len()],
+    is_auto: bool,
+) -> (bool, [String; 3]) {
+    let is_text = text != "unset";
+    let is_native = eol == "unspecified" && (is_auto || (cfg!(windows) && text != "unspecified"));
+    (is_text && (eol == "crlf" || is_native), rest.clone())
+}
+
 /// `None` when Git brought nothing back, or stopped on the way.
 fn bring_back(turn: &Turn, one: &OneStash, returnable: &Returnable) -> Option<StashReturned> {
     let Returnable { top, stash, .. } = returnable;
@@ -203,7 +280,10 @@ fn bring_back(turn: &Turn, one: &OneStash, returnable: &Returnable) -> Option<St
         let args = [&["stash", "apply", "--quiet"], index, &[hash]].concat();
         is_made(turn, top, &args)
     };
-    let returned = |kept| Some(StashReturned::Returned { kept });
+    let returned = |kept| {
+        let rewritten = rewritten(top, stash).ok();
+        Some(StashReturned::Returned { kept, rewritten })
+    };
     if apply(&["--index"])? {
         return returned(match drop_exactly(turn, top, hash) {
             TakenOff::Dropped | TakenOff::Absent => None,
@@ -223,6 +303,10 @@ impl OneStash {
         turn: &Turn,
         returnable: &Returnable,
     ) -> Became<StashReturned, BranchActFailure> {
+        let _alone = match Alone::for_press(&returnable.top) {
+            Ok(alone) => alone,
+            Err(failure) => return Became::NotDone(failure),
+        };
         if let Some(returned) = bring_back(turn, self, returnable) {
             return Became::Done(returned);
         }
@@ -240,7 +324,8 @@ impl OneStash {
 
     /// Whether everything is as the look found it, so that Git has changed nothing.
     fn is_untouched(&self, returnable: &Returnable) -> bool {
-        self.returnable().is_ok_and(|now| now == *returnable)
+        self.returnable_at(returnable.top.clone())
+            .is_ok_and(|now| now == *returnable)
     }
 }
 
@@ -274,7 +359,7 @@ impl Performs<StashReturn> for BranchActs {
 
     fn word(did: &StashReturned) -> &'static str {
         match did {
-            StashReturned::Returned { kept: None } => "done",
+            StashReturned::Returned { kept: None, .. } => "done",
             StashReturned::Returned { .. } => "returned-and-kept",
             StashReturned::Refused { .. } => "refused",
         }

@@ -32,6 +32,7 @@ use crate::refusal::{
 };
 use crate::stashes;
 use crate::stashes::putting_aside::{Notes, PutAside, left, put_aside};
+use crate::stashes::set_aside::Alone;
 
 mod elsewhere;
 #[cfg(test)]
@@ -341,6 +342,10 @@ type Went = Became<BranchSwitched, BranchActFailure>;
 pub(crate) fn go(turn: &Turn, way: &Way, ways: &Ways, notes: Notes<'_>) -> Went {
     let Ways { top, here, to } = ways;
     let branch = way.to.branch();
+    let alone = match Alone::for_press(top) {
+        Ok(alone) => alone,
+        Err(failure) => return Became::NotDone(failure),
+    };
     // Git moves the files first and finds the lock of `HEAD` after.
     if let Err(why) = require_unlocked(top) {
         return refused_for(why);
@@ -366,7 +371,7 @@ pub(crate) fn go(turn: &Turn, way: &Way, ways: &Ways, notes: Notes<'_>) -> Went 
     }
     let stash = match way.changes {
         ChangesGo::Bring => None,
-        ChangesGo::Stash => match put_aside(turn, top, here, None, notes) {
+        ChangesGo::Stash => match put_aside(turn, &alone, here, None, notes) {
             PutAside::Done(stash) => Some(stash),
             PutAside::Nothing => None,
             PutAside::Halted(Halted::Refused(why)) => {

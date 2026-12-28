@@ -793,6 +793,7 @@ dependencies = [
  "test-folder",
  "test-git-settings",
  "tokio",
+ "uuid",
  "vault-document",
  "vault-index",
 ]
