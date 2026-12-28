@@ -10,11 +10,17 @@ const PRESSING: readonly AgentState[] = ["waiting", "working", "open"];
 export const mostPressing = (states: readonly AgentState[]): AgentState | null => PRESSING.find((state) => states.includes(state)) ?? null;
 
 /**
- * The state of the agents seen on each branch, by the branch's name. `here` are the sessions of the open
- * folder's own worktree. A branch that is missing says nothing: it does not mean that nobody works there.
+ * The state of the agents seen on each branch, by the branch's name, joined by the worktree's id and never by its
+ * path. A branch that is missing says nothing: it does not mean that nobody works there.
  */
-export function agentsOnBranches(refs: ListedRefs | null, here: readonly AgentHere[]): ReadonlyMap<string, AgentState> {
-  const state = mostPressing(here.map((session) => session.state));
-  const current = refs?.branches.find((branch) => branch.isCurrent)?.name;
-  return new Map(state !== null && current !== undefined ? [[current, state]] : []);
+export function agentsOnBranches(refs: ListedRefs | null, everywhere: readonly AgentHere[]): ReadonlyMap<string, AgentState> {
+  if (refs === null || everywhere.length === 0) return new Map();
+  const thisOne = refs.worktrees.find((worktree) => worktree.isThis)?.id ?? null;
+  return new Map(
+    refs.branches.flatMap((branch): [string, AgentState][] => {
+      const id = branch.isCurrent ? thisOne : branch.openInWorktreeId;
+      const state = id === null ? null : mostPressing(everywhere.filter((session) => session.worktreeId === id).map((session) => session.state));
+      return state === null ? [] : [[branch.name, state]];
+    }),
+  );
 }

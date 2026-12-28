@@ -66,7 +66,14 @@ pub(crate) struct LocalBranch {
     is_current: bool,
     /// The folder of another worktree that has it checked out.
     open_in: Option<String>,
+    /// That worktree's id, as `git_agents_here` says it; `null` where Git's own records do not admit it.
+    open_in_worktree_id: Option<WorktreeId>,
 }
+
+/// The name of the folder Git keeps for a linked worktree, or `main`.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct WorktreeId(String);
 
 /// The branch this one follows, as of the last fetch: `origin/main`, or a bare name for a local one.
 #[wire(output)]
@@ -133,6 +140,8 @@ pub(crate) struct Stash {
 #[wire(output)]
 #[derive(Debug)]
 pub(crate) struct ListedWorktree {
+    /// As `git_agents_here` says it; `null` where Git's own records do not admit the folder.
+    id: Option<WorktreeId>,
     path: String,
     folder_name: String,
     /// `null` when its head is detached.

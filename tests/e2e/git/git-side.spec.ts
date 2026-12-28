@@ -21,14 +21,14 @@ const REFS = refsWith({
     branchLike("main", at(2)),
     branchLike(LONG, at(100), { upstream: { kind: "held", name: "origin/main", apart: { ahead: 128, behind: 340 } } }),
     ...Array.from({ length: 12 }, (_, i) => branchLike(`feat/part-${i}`, at(200 + i))),
-    branchLike("docs/held", at(300), { openIn: "/work/held" }),
+    branchLike("docs/held", at(300), { openIn: "/work/held", openInWorktreeId: "held" }),
   ],
   remotes: [{ name: "origin", branches: [{ name: "main", hash: at(2), committedAt: null }], leftOut: 0 }],
   tags: Array.from({ length: 129 }, (_, i) => ({ name: `v2.${i}.0`, hash: at(400 + i), madeAt: null })),
   stashes: [{ hash: at(900), message: "keep the draft", isNamed: true, branch: "fix/one", madeAt: "2026-12-20T09:00:00.000Z" }],
   worktrees: [
-    { path: "/work/here", folderName: "here", branch: "fix/one", hash: at(1), isThis: true, isMissing: false },
-    { path: "/work/held", folderName: "held", branch: "docs/held", hash: at(300), isThis: false, isMissing: false },
+    { id: "main", path: "/work/here", folderName: "here", branch: "fix/one", hash: at(1), isThis: true, isMissing: false },
+    { id: "held", path: "/work/held", folderName: "held", branch: "docs/held", hash: at(300), isThis: false, isMissing: false },
   ],
   submodules: [{ path: "lib/fonts", hash: "abcdef1".padEnd(40, "0") }],
 });
@@ -197,7 +197,7 @@ test("a line parts the branch's own commits from those main holds too, and a sea
   await expect(page.locator('[data-testid="git-commit-row"][data-own]')).toHaveCount(2);
   const [last, line, shared] = [(await commitRow(page).nth(1).boundingBox())!, (await cut.boundingBox())!, (await commitRow(page).nth(2).boundingBox())!];
   expect([last.y + last.height <= line.y + 0.5, line.y + line.height <= shared.y + 0.5]).toEqual([true, true]);
-  await page.getByTestId("git-commit-search").getByRole("searchbox").fill("here");
+  await page.getByTestId("git-commit-search").fill("here");
   await expect(cut).toHaveCount(0);
   await expect(commitRow(page)).toHaveCount(3);
 });

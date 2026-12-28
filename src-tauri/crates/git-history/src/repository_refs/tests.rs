@@ -183,14 +183,15 @@ fn each_kind_is_listed_with_where_it_stands() {
     assert_eq!(
         each(
             &refs["worktrees"],
-            &["folderName", "branch", "isThis", "isMissing"]
+            &["id", "folderName", "branch", "isThis", "isMissing"]
         ),
         [
-            json!(["work", "main", true, false]),
-            json!(["beside", "feat/주문", false, false]),
-            json!(["removed", null, false, true]),
+            json!(["main", "work", "main", true, false]),
+            json!(["beside", "beside", "feat/주문", false, false]),
+            json!([null, "removed", null, false, true]),
         ]
     );
+    assert_eq!(refs["branches"][1]["openInWorktreeId"], "beside");
     let part = planted.git(&["rev-parse", "HEAD:part"]);
     assert_eq!(
         refs["submodules"],

@@ -1553,7 +1553,7 @@ mod for_git {
                 false,
             );
             let worktree = worktree_at(top, &worktrees);
-            serde_json::to_value(cut(read, worktree.as_deref())).expect("an answer")
+            serde_json::to_value(cut(read, worktree)).expect("an answer")
         }
 
         /// The first session listed uses a tool in `repo` now, and its files are read.
@@ -1618,6 +1618,7 @@ mod for_git {
             ("several", vec![replied(), working(), asking()]),
             ("ended", vec![]),
         ];
+        let inner = planted.inner.clone();
         let mut calls = vec![];
         for (case, says) in cases {
             let sessions: Vec<(&Path, Value)> = says
@@ -1632,6 +1633,10 @@ mod for_git {
         let held = calls[6]["answer"]["readSerial"].as_u64();
         calls.push(json!({
             "case": "unchanged", "args": { "readSerial": held }, "answer": planted.answer(&repo, held),
+        }));
+        planted.listed(&[(&repo, replied()), (&inner, asking()), (&inner, working())]);
+        calls.push(json!({
+            "case": "in another worktree too", "args": { "readSerial": null }, "answer": planted.answer(&repo, None),
         }));
         // What `None` is on the page, which `a_read_switched_off_answers_git_nothing` makes.
         calls.push(json!({
@@ -1652,7 +1657,7 @@ mod for_git {
     }
 
     #[test]
-    fn a_session_counts_for_the_worktree_its_folder_lies_in_and_for_no_other() {
+    fn a_session_is_told_with_the_worktree_its_folder_lies_in() {
         let mut planted = Planted::new("folders");
         let (repo, inner) = (planted.repo.clone(), planted.inner.clone());
         let [below, below_inner, beside] = [
@@ -1666,16 +1671,51 @@ mod for_git {
             (&below_inner, asking()),
             (&beside, replied()),
         ]);
-        assert_eq!(
-            planted.states(&repo),
-            json!([{ "state": "working", "worktreeId": "main" }])
-        );
-        assert_eq!(
-            planted.states(&inner),
-            json!([{ "state": "waiting", "worktreeId": "fix" }])
-        );
+        let both = json!([
+            { "state": "working", "worktreeId": "main" },
+            { "state": "waiting", "worktreeId": "fix" },
+        ]);
+        for (top, own) in [(&repo, "main"), (&inner, "fix")] {
+            let answer = planted.answer(top, None);
+            assert_eq!(answer["sessions"], both, "the neighbour is left out");
+            assert_eq!(answer["openWorktreeId"], own);
+        }
         // The top of no listed worktree is told nothing of the one around it.
         assert_eq!(planted.states(&repo.join("map")), json!([]));
+    }
+
+    #[test]
+    fn a_detached_worktree_and_two_sessions_in_one_are_told_each() {
+        let mut planted = Planted::new("detached");
+        let repo = planted.repo.clone();
+        let detached = planted.base.join("shop-detached");
+        let to = detached.to_string_lossy().into_owned();
+        planted.git(&["worktree", "add", "-q", "--detach", &to]);
+        planted.listed(&[(&detached, working()), (&detached, asking())]);
+        let answer = planted.answer(&repo, None);
+        assert_eq!(answer["openWorktreeId"], "main");
+        assert_eq!(
+            answer["sessions"],
+            json!([
+                { "state": "working", "worktreeId": "shop-detached" },
+                { "state": "waiting", "worktreeId": "shop-detached" },
+            ])
+        );
+    }
+
+    /// Its folder lay inside the main worktree, so by its path alone it would count for that one.
+    #[test]
+    fn an_agent_whose_worktree_was_removed_counts_for_no_other() {
+        let mut planted = Planted::new("removed");
+        let (repo, inner) = (planted.repo.clone(), planted.inner.clone());
+        planted.listed(&[(&inner, working())]);
+        let before = planted.answer(&repo, None);
+        assert_eq!(before["sessions"][0]["worktreeId"], "fix");
+        let held = before["readSerial"].as_u64();
+        fs::remove_dir_all(&inner).expect("the folder goes first");
+        assert_eq!(planted.answer(&repo, held)["sessions"], json!([]));
+        planted.git(&["worktree", "prune"]);
+        assert_eq!(planted.states(&repo), json!([]));
     }
 
     #[test]
@@ -1727,7 +1767,8 @@ mod for_git {
     fn nothing_but_a_state_and_a_worktree_reaches_git() {
         let mut planted = Planted::new("payload");
         let repo = planted.repo.clone();
-        planted.listed(&[(&repo, working())]);
+        let inner = planted.inner.clone();
+        planted.listed(&[(&repo, working()), (&inner, asking())]);
         let worktrees = planted.uses_a_tool_now(&repo);
 
         let monitors = planted.reader.answer(
@@ -1746,7 +1787,11 @@ mod for_git {
             answer,
             json!({
                 "readSerial": answer["readSerial"],
-                "sessions": [{ "state": "working", "worktreeId": "main" }],
+                "openWorktreeId": "main",
+                "sessions": [
+                    { "state": "working", "worktreeId": "main" },
+                    { "state": "waiting", "worktreeId": "fix" },
+                ],
             })
         );
     }

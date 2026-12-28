@@ -4,8 +4,10 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { branchLike, refsWith } from "../../helpers/repository-refs";
 import { FIT_LOCALES } from "../locales";
-import { installGitBridge, ORDER_EDITED, type GitAnswers } from "./git-bridge";
+import { installGitBridge, ORDER_EDITED, sideRow, type GitAnswers } from "./git-bridge";
+import { answerRepository, recordedChanges } from "./repository-answers";
 
 /**
  * The line beside the branch that says a Claude Code session is in this folder: what it says for each
@@ -15,6 +17,7 @@ import { installGitBridge, ORDER_EDITED, type GitAnswers } from "./git-bridge";
 
 interface Answer {
   readSerial: number;
+  openWorktreeId?: string;
   sessions?: { state: string; worktreeId: string }[];
 }
 
@@ -119,6 +122,35 @@ test("each answer is said in its own words, and none seen, an ended session or a
     await page.clock.runFor(2_500);
     await expect(line(page)).toHaveCount(0);
   }
+});
+
+test("a session in another folder marks that folder's branch, and never says that it is here", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 945 });
+  await installAgents(page, { readSerial: 1, openWorktreeId: "main", sessions: [{ state: "open", worktreeId: "held" }, { state: "waiting", worktreeId: "held" }, { state: "working", worktreeId: "held" }, { state: "working", worktreeId: "not listed" }] });
+  const hash = "a".repeat(40);
+  await answerRepository(page, {
+    changes: [recordedChanges("nothing changed")],
+    refs: refsWith({
+      head: { kind: "branch", name: "fix/walk-seams", hash },
+      branches: [branchLike("fix/walk-seams", hash, { isCurrent: true }), branchLike("main", hash), branchLike("docs/held", hash, { openIn: "/work/held", openInWorktreeId: "held" }), branchLike("docs/unknown", hash, { openIn: "/work/unknown" })],
+      worktrees: [{ id: "main", path: "/work/here", folderName: "here", branch: "fix/walk-seams", hash, isThis: true, isMissing: false }, { id: "held", path: "/work/held", folderName: "held", branch: "docs/held", hash, isThis: false, isMissing: false }],
+    }),
+  });
+  await openGit(page);
+  const agents = page.locator("[data-side-agent]");
+  // Folded, the folder says what waits in it; of several sessions on a branch the most pressing one is said.
+  await expect(sideRow(page, "branches/docs")).toContainText("Waiting for you");
+  await expect(agents).toHaveCount(1);
+  await expect(line(page)).toHaveCount(0);
+  await sideRow(page, "branches/docs").click();
+  await expect(sideRow(page, "branch:docs/held")).toContainText("Waiting for you");
+  await expect(agents).toHaveCount(1);
+  await sideRow(page, "branch:docs/held").click();
+  await expect(page.getByTestId("git-place-note")).toHaveText("An agent is waiting for you in the folder held");
+  await answerWith(page, { readSerial: 2, openWorktreeId: "main", sessions: [{ state: "working", worktreeId: "main" }] });
+  await expect(line(page)).toHaveText("Claude Code is working here");
+  await expect(sideRow(page, "branch:fix/walk-seams")).toContainText("Working");
+  await expect(agents).toHaveCount(1);
 });
 
 test("a press opens Work, and the keyboard hears what Atlas cannot see", async ({ page }) => {
@@ -230,7 +262,7 @@ for (const width of [1040, 1100, 1440, 2400]) {
           cut: [agent, ...document.querySelectorAll('[data-testid="git-bar-facts"] > li')].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
           past: boxes.filter((box) => box.right > innerWidth).length,
           afterBranch: agent.getBoundingClientRect().left - branch.getBoundingClientRect().right,
-          facts: [...document.querySelectorAll('[data-testid="git-bar-facts"] > li')].filter(shown).map((el) => (el as HTMLElement).dataset.fact),
+          facts: [...document.querySelectorAll('[data-testid="git-bar"] [data-fact]')].filter(shown).map((el) => (el as HTMLElement).dataset.fact),
         };
       });
       expect(read.covered, "one part of the bar covers another").toEqual([]);
@@ -238,7 +270,7 @@ for (const width of [1040, 1100, 1440, 2400]) {
       expect(read.past, "parts past the window's edge").toBe(0);
       expect(read.afterBranch).toBeCloseTo(16, 0);
       // Under 1100 the last fetch gives way first, then the pre-push line; the number stands in its press.
-      expect(read.facts).toEqual(width < 1100 ? [] : ["last-fetch", "skips-hook"]);
+      expect(read.facts).toEqual(width < 1100 ? [] : ["skips-hook", "last-fetch"]);
     });
   }
 }

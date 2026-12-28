@@ -25,12 +25,15 @@ pub(crate) enum ForkOfRefRead {
         /// else `master`.
         fork: Option<RefFork>,
     },
-    Unread { why: UnreadWork },
+    Unread {
+        why: UnreadWork,
+    },
 }
 
 impl Operation for ForkOfRef {
     const NAME: &'static str = "fork_of_ref";
-    const SUMMARY: &'static str = "Where a ref left the default branch, and how far the two are apart since.";
+    const SUMMARY: &'static str =
+        "Where a ref left the default branch, and how far the two are apart since.";
 }
 
 impl Fetch for ForkOfRef {
@@ -45,15 +48,26 @@ impl Fetch for ForkOfRef {
 }
 
 impl Fetches<ForkOfRef> for Reads {
-    fn fetch(&self, input: ForkOfRefInput, budget: &Budget) -> Result<ForkOfRefRead, Halt<Infallible>> {
+    fn fetch(
+        &self,
+        input: ForkOfRefInput,
+        budget: &Budget,
+    ) -> Result<ForkOfRefRead, Halt<Infallible>> {
         let read = input.vault_path.granted().map_err(|_| ());
-        let read = read.and_then(|vault| past_default::ref_fork(&vault, input.hash.as_str(), budget, COUNTING_LIMIT).map_err(|_| ()));
+        let read = read.and_then(|vault| {
+            past_default::ref_fork(&vault, input.hash.as_str(), budget, COUNTING_LIMIT)
+                .map_err(|_| ())
+        });
         budget.left()?;
         Ok(match read {
             Ok(Measured::FromDefault(fork)) => ForkOfRefRead::Read { fork: Some(fork) },
-Ok(Measured::NoDefaultBranch) => ForkOfRefRead::Read { fork: None },
-            Ok(Measured::NoRepository) => ForkOfRefRead::Unread { why: UnreadWork::NoHistory },
-            Err(()) => ForkOfRefRead::Unread { why: UnreadWork::Unreadable },
+            Ok(Measured::NoDefaultBranch) => ForkOfRefRead::Read { fork: None },
+            Ok(Measured::NoRepository) => ForkOfRefRead::Unread {
+                why: UnreadWork::NoHistory,
+            },
+            Err(()) => ForkOfRefRead::Unread {
+                why: UnreadWork::Unreadable,
+            },
         })
     }
 }

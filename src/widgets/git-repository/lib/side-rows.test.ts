@@ -13,8 +13,8 @@ const REFS = refsWith({
   remotes: [{ name: "team/origin", branches: [{ name: "feat/chat", hash: at(6), committedAt: null }], leftOut: 0 }],
   tags: [{ name: "v1", hash: at(7), madeAt: null }],
   worktrees: [
-    { path: "/work/here", folderName: "here", branch: "feat/list", hash: at(1), isThis: true, isMissing: false },
-    { path: "/work/chat", folderName: "chat", branch: null, hash: at(8), isThis: false, isMissing: false },
+    { id: "main", path: "/work/here", folderName: "here", branch: "feat/list", hash: at(1), isThis: true, isMissing: false },
+    { id: "chat", path: "/work/chat", folderName: "chat", branch: null, hash: at(8), isThis: false, isMissing: false },
   ],
 });
 

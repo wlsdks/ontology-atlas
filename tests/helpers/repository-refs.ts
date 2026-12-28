@@ -1,6 +1,6 @@
 import type { ListedRefs, LocalBranch, RefFork } from "@/shared/contract/git-history";
 
-export const branchLike = (name: string, hash: string, more: Partial<LocalBranch> = {}): LocalBranch => ({ name, hash, committedAt: "2026-12-20T00:26:00.000Z", upstream: null, isCurrent: false, openIn: null, ...more });
+export const branchLike = (name: string, hash: string, more: Partial<LocalBranch> = {}): LocalBranch => ({ name, hash, committedAt: "2026-12-20T00:26:00.000Z", upstream: null, isCurrent: false, openIn: null, openInWorktreeId: null, ...more });
 
 /** Three commits, two files, and one commit of `main` that is not here. */
 export const forkLike = (more: Partial<RefFork> = {}): RefFork => ({ defaultBranch: "main", hash: "e".repeat(40), commits: 3, behind: 1, changedFiles: 2, ...more });

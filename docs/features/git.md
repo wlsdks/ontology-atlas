@@ -114,8 +114,17 @@ itself runs the person's driver once. The rules are in
   the others are left out at none, and Worktrees when this folder is the only one.
 - **Branches.** The checked-out one is first, ticked, under its whole name. Then
   `main` or `master`, the others without a `/`, and folders by the part before the
-  first `/`, closed until a branch in them is looked at. Commits ahead and behind
-  the branch each one follows stand at the right, from the last fetch.
+  first `/`, closed until a branch in them is looked at. At the right of each stands
+  how many of its commits the default branch does not have (the one `origin/HEAD`
+  names, else `main` or `master`); the names come first and keep their place when
+  the numbers do. `5↓` after a name counts what the branch it follows has over it, as
+  of the last fetch. A branch open in another folder has a folder's mark in place
+  of the tick. On no branch, the commit that is checked out stands ticked over them.
+- **Agents.** A branch says when a Claude Code session Atlas can see works, waits for
+  the person or is open in the folder that has the branch, of several the most
+  pressing, and so does the folded folder over it. A branch that says nothing may
+  still have one: Atlas sees Claude Code alone, on macOS, with the list of sessions
+  switched on.
 - **A field** finds a branch, a tag or a worktree by name, once there are more than
   eight branches and tags. Enter opens the first one found and Escape clears it.
 - At most 1,000 branches and tags are read, and 200 of each other kind; a line
@@ -128,7 +137,7 @@ itself runs the person's driver once. The rules are in
 
 **A press on a name reads and changes nothing on disk.** A branch, a remote's
 branch, a tag or a worktree opens its commits under a head that names it and says
-how many of them the checked-out branch does not have, or in which folder the
+how many commits and files the default branch does not have, and in which folder the
 branch is open. A stash opens its files, new ones included, with when and on which
 branch it was made. A submodule opens nothing: its path and the commit it is set
 to stand in the row.
@@ -301,6 +310,11 @@ more than one commit has a chevron, shown on hover, on focus and while it is
 open, and opens in place to them, by a press or with Right and Left. A merge GitHub
 names after its branch is called by its pull request's title.
 
+Where the branch left the default one, a line in the list says that everything from
+there on is in that branch too. Above it stand the branch's own commits, its merges in a
+quieter ink. A search, a branch that never left and one that shares nothing have no such
+line. When Git takes long to find the place, the line waits until it moves no row in view.
+
 While the list is scrolled, one line at its top keeps saying which day the first
 row in view is of, or which merge brought it.
 
@@ -322,7 +336,7 @@ An opened commit is a page of its own beside the list: what it did, the facts of
 it, its reason, and its files against its first parent. A merge without words of
 its own shows those of the one commit it brought; one that brought more says
 how many and lists them, five at first, each a press away. The short hash copies the whole one. From two files on, the files
-stand in their folders beside the lines, with their counts and a field that finds
+stand in their folders beside the lines, or on a page under 1160 behind one row over them, with their counts and a field that finds
 one by name; each file's heading steps to the one before or after. Where the page
 is too narrow for both they are one line that opens over the lines. Code is inked
 by its syntax, more quietly than the change itself.

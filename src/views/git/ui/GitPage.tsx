@@ -51,8 +51,8 @@ export function GitPage({ search }: { search: GitSearch }) {
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
   const { state, refs, freshRefs, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
   const past = usePastDefault(vaultPath, freshRefs);
-  const sessions = useAgentsHere(vaultPath);
-  const agents = useMemo(() => agentsOnBranches(refs, sessions), [refs, sessions]);
+  const { here, everywhere } = useAgentsHere(vaultPath);
+  const agents = useMemo(() => agentsOnBranches(refs, everywhere), [refs, everywhere]);
   const changedFiles = useKnownChangedFileCount(vaultPath);
   const { place, goTo, document: askedDocument, dropDocument, commit, nameCommit, openInHistory } = useGitPlace(search, vaultPath, { changedFiles, refs: freshRefs, hasOntology: reading !== null });
 
@@ -222,7 +222,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           ) : null
         }
         hasFoldedActions
-        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} sessions={sessions} /> : null}
+        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} sessions={here} /> : null}
         actions={
           bar ? (
             <SyncBar

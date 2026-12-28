@@ -10,6 +10,7 @@
             "isCurrent": true,
             "name": "main",
             "openIn": null,
+            "openInWorktreeId": null,
             "upstream": {
               "apart": {
                 "ahead": 1,
@@ -25,6 +26,7 @@
             "isCurrent": false,
             "name": "feat/주문",
             "openIn": "/planted/beside",
+            "openInWorktreeId": "beside",
             "upstream": null
           },
           {
@@ -33,6 +35,7 @@
             "isCurrent": false,
             "name": "gone",
             "openIn": null,
+            "openInWorktreeId": null,
             "upstream": {
               "kind": "gone",
               "name": "team/web/gone"
@@ -44,6 +47,7 @@
             "isCurrent": false,
             "name": "old",
             "openIn": null,
+            "openInWorktreeId": null,
             "upstream": {
               "apart": {
                 "ahead": 0,
@@ -129,6 +133,7 @@
             "branch": "main",
             "folderName": "work",
             "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "id": "main",
             "isMissing": false,
             "isThis": true,
             "path": "/planted/work"
@@ -137,6 +142,7 @@
             "branch": "feat/주문",
             "folderName": "beside",
             "hash": "39cec52c7bd30b39ba2791b44363cd5b0db12464",
+            "id": "beside",
             "isMissing": false,
             "isThis": false,
             "path": "/planted/beside"
@@ -145,6 +151,7 @@
             "branch": null,
             "folderName": "removed",
             "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "id": null,
             "isMissing": true,
             "isThis": false,
             "path": "/planted/removed"
@@ -165,6 +172,7 @@
             "isCurrent": false,
             "name": "main",
             "openIn": null,
+            "openInWorktreeId": null,
             "upstream": {
               "apart": {
                 "ahead": 1,
@@ -180,6 +188,7 @@
             "isCurrent": false,
             "name": "feat/주문",
             "openIn": "/planted/beside",
+            "openInWorktreeId": "beside",
             "upstream": null
           },
           {
@@ -188,6 +197,7 @@
             "isCurrent": false,
             "name": "gone",
             "openIn": null,
+            "openInWorktreeId": null,
             "upstream": {
               "kind": "gone",
               "name": "team/web/gone"
@@ -199,6 +209,7 @@
             "isCurrent": false,
             "name": "old",
             "openIn": null,
+            "openInWorktreeId": null,
             "upstream": {
               "apart": {
                 "ahead": 0,
@@ -283,6 +294,7 @@
             "branch": null,
             "folderName": "work",
             "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "id": "main",
             "isMissing": false,
             "isThis": true,
             "path": "/planted/work"
@@ -291,6 +303,7 @@
             "branch": "feat/주문",
             "folderName": "beside",
             "hash": "39cec52c7bd30b39ba2791b44363cd5b0db12464",
+            "id": "beside",
             "isMissing": false,
             "isThis": false,
             "path": "/planted/beside"
@@ -299,6 +312,7 @@
             "branch": null,
             "folderName": "removed",
             "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "id": null,
             "isMissing": true,
             "isThis": false,
             "path": "/planted/removed"
@@ -335,6 +349,7 @@
             "branch": "main",
             "folderName": "unborn",
             "hash": null,
+            "id": "main",
             "isMissing": false,
             "isThis": true,
             "path": "/planted/unborn"

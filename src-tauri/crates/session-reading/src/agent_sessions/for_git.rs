@@ -1,5 +1,5 @@
-//! What Git's page learns of the Claude Code sessions in the worktree its folder stands in: each
-//! one's state, and that worktree. It is the same read on the same pace as Monitor's and Needs
+//! What Git's page learns of the Claude Code sessions in the worktrees of the open repository: each
+//! one's state and its worktree, and which worktree the open folder stands in. It is the same read on the same pace as Monitor's and Needs
 //! you's; everything else a row holds stays here.
 
 use std::path::Path;
@@ -37,7 +37,10 @@ struct AgentHere {
 #[serde(rename_all = "camelCase")]
 pub struct AgentsHere {
     read_serial: u64,
-    /// Absent when the ask already held `read_serial`. Empty also when no read went well yet: the
+    /// The open folder's own worktree: what a commit, a switch or a stash there is about. `null` where
+    /// Git lists none for it, and then no session is told either.
+    open_worktree_id: Option<String>,
+    /// Those of every worktree Git lists for the repository. Absent when the ask already held `read_serial`. Empty also when no read went well yet: the
     /// page says nothing then, never that nobody is here.
     #[serde(skip_serializing_if = "Option::is_none")]
     sessions: Option<Vec<AgentHere>>,
@@ -64,7 +67,8 @@ pub fn agents_for_git(
     )
 }
 
-/// The sessions in the worktree whose top is `top`, a session started in a folder below it too.
+/// The sessions in the worktrees of the repository around `top`, the top of one of them; a session
+/// started in a folder below a top too, and none whose folder is gone.
 /// `None` while another read runs and unless the person has the read switched on. The ask never says
 /// `steps`, and by itself it keeps no session's name.
 pub(crate) fn agents_here(
@@ -78,23 +82,23 @@ pub(crate) fn agents_here(
         ..Folders::default()
     };
     let read = read_held(&asked, processes, working_folder, held_serial, false, false)?;
-    let worktree = worktree_at(top, &worktree_folders(top));
-    Some(cut(read, worktree.as_deref()))
+    Some(cut(read, worktree_at(top, &worktree_folders(top))))
 }
 
-pub(super) fn cut(read: SessionsRead, worktree: Option<&str>) -> AgentsHere {
-    let here = |row: &SessionRow| Some(row.worktree_id.as_str()) == worktree;
+pub(super) fn cut(read: SessionsRead, open_worktree_id: Option<String>) -> AgentsHere {
+    let is_told = |row: &SessionRow| open_worktree_id.is_some() && !row.is_folder_gone;
     AgentsHere {
         read_serial: read.read_serial,
         sessions: read.rows.map(|rows| {
             rows.into_iter()
-                .filter(here)
+                .filter(is_told)
                 .map(|row| AgentHere {
                     state: state_here(row.state),
                     worktree_id: row.worktree_id,
                 })
                 .collect()
         }),
+        open_worktree_id,
     }
 }
 

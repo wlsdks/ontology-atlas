@@ -34,10 +34,10 @@ pub(super) fn read(
         tags: Vec::new(),
         has_stash: false,
     };
-    let open_elsewhere: HashMap<&str, &str> = worktrees
+    let open_elsewhere: HashMap<&str, &ListedWorktree> = worktrees
         .iter()
         .filter(|worktree| !worktree.is_this)
-        .filter_map(|worktree| Some((worktree.branch.as_deref()?, worktree.path.as_str())))
+        .filter_map(|worktree| Some((worktree.branch.as_deref()?, worktree)))
         .collect();
     let folders = ["refs/heads", "refs/remotes", "refs/tags", "refs/stash"];
     let listed = git.printed(&[&["for-each-ref", ROW], &folders[..]].concat())?;
@@ -45,7 +45,7 @@ pub(super) fn read(
     let followed = Followed::read(git, &rows, counting_limit);
     for row in rows {
         if let Some(name) = row.full_name.strip_prefix("refs/heads/") {
-            let open_in = open_elsewhere.get(name).map(ToString::to_string);
+            let open_in = open_elsewhere.get(name).copied();
             named.branches.push(row.branch(name, open_in, &followed));
         } else if let Some(name) = row.full_name.strip_prefix("refs/tags/") {
             named.tags.extend(row.tag(name));
@@ -129,14 +129,20 @@ impl<'a> Row<'a> {
         })
     }
 
-    fn branch(&self, name: &str, open_in: Option<String>, followed: &Followed<'_>) -> LocalBranch {
+    fn branch(
+        &self,
+        name: &str,
+        open_in: Option<&ListedWorktree>,
+        followed: &Followed<'_>,
+    ) -> LocalBranch {
         LocalBranch {
             name: name.to_string(),
             hash: self.hash.to_string(),
             committed_at: self.made_at,
             upstream: followed.upstream_of(self),
             is_current: self.is_current,
-            open_in,
+            open_in: open_in.map(|worktree| worktree.path.clone()),
+            open_in_worktree_id: open_in.and_then(|worktree| worktree.id.clone()),
         }
     }
 

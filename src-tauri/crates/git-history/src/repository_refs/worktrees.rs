@@ -1,11 +1,12 @@
 //! The worktrees Git lists, those whose folder is gone included.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use git_calls::worktree_places::{read_admin_file, resolve_as_far_as_it_exists};
+use git_calls::worktree_places::{read_admin_file, resolve_as_far_as_it_exists, worktree_folders};
 use hardened_git::worktree_listing;
 
-use super::{Asked, ListedWorktree, refused};
+use super::{Asked, ListedWorktree, WorktreeId, refused};
 use crate::repo::valid_hash;
 
 pub(super) fn listed(git: &Asked<'_>) -> Result<Vec<ListedWorktree>, String> {
@@ -22,6 +23,7 @@ pub(super) fn listed(git: &Asked<'_>) -> Result<Vec<ListedWorktree>, String> {
 fn worktrees_of(listing: &str, repo_root: &Path) -> Vec<ListedWorktree> {
     let mut listed: Vec<ListedWorktree> = Vec::new();
     let git_folder = git_folder_elsewhere(repo_root);
+    let ids: HashMap<PathBuf, String> = worktree_folders(repo_root).into_iter().collect();
     for record in listing.split("\0\0") {
         let field = |key: &str| {
             let fields = record.split('\0');
@@ -38,6 +40,10 @@ fn worktrees_of(listing: &str, repo_root: &Path) -> Vec<ListedWorktree> {
         let folder = if is_this { repo_root } else { Path::new(path) };
         let name = folder.file_name().unwrap_or(folder.as_os_str());
         listed.push(ListedWorktree {
+            id: ids
+                .get(&resolve_as_far_as_it_exists(path))
+                .cloned()
+                .map(WorktreeId),
             path: folder.to_string_lossy().into_owned(),
             folder_name: name.to_string_lossy().into_owned(),
             branch: field("branch").map(|full| {
