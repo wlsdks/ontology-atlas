@@ -106,7 +106,7 @@ export function useSyncActs({
           throw error;
         });
         if (!answer) return null;
-        const isTold = tellOfPull(top, answer, answer.failed ?? null, refs);
+        const isTold = tellOfPull(top, answer, answer.ok ? null : (answer.failed ?? null), refs);
         forgetRefusedPush(vaultPath);
         if (answer.ok) return said(answer.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: answer.changedFiles }));
         if (isTold) return null;
