@@ -434,22 +434,20 @@ fn one_project_that_stands_above_already_is_told_by_its_worktrees() {
         one("shop", Some("fix")),
         one("shop", Some("a11y")),
     ];
-    let waits = [one("shop", None)];
-    assert_eq!(named(&shop, &[]), Named::Projects(vec!["shop"]));
     assert_eq!(
-        named(&shop, &waits),
+        named(&shop),
         Named::Worktrees {
             names: vec!["fix", "a11y"],
             unnamed: 1
         }
     );
-    assert_eq!(named(&shop[..1], &waits), Named::Projects(vec!["shop"]));
+    assert_eq!(named(&shop[..1]), Named::Projects(vec!["shop"]));
     let two = [
         one("shop", Some("fix")),
         one("atlas", None),
         one("shop", None),
     ];
-    assert_eq!(named(&two, &waits), Named::Projects(vec!["shop", "atlas"]));
+    assert_eq!(named(&two), Named::Projects(vec!["shop", "atlas"]));
 }
 
 #[test]
