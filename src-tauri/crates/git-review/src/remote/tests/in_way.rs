@@ -12,6 +12,8 @@ use shown_changes::test_support::Scratch;
 
 #[cfg(unix)]
 mod as_git_merges;
+#[cfg(unix)]
+mod hidden_edits;
 
 fn git_in(folder: &Path, args: &[&str]) -> String {
     let out = Command::new("git")

@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 64] = [
+pub const NO_APP_FILE: [(&str, &str); 67] = [
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -273,6 +273,18 @@ pub const NO_APP_FILE: [(&str, &str); 64] = [
         "a copy of Git's index beside it, removed once the commit was compared",
     ),
     (
+        "shown_changes::second_names::Folder::make",
+        "the names of the person's files that have a second one in Git's folder while Git merges",
+    ),
+    (
+        "shown_changes::second_names::SecondNames::of",
+        "that second name, a link to the same file",
+    ),
+    (
+        "shown_changes::second_names::give_back",
+        "the person's file, back at its place after a merge Git gave up",
+    ),
+    (
         "shown_changes::unseen_edits::IndexCopy::of",
         "a copy of Git's index beside it, for one question and removed at once",
     ),
@@ -353,7 +365,7 @@ pub const NO_APP_FILE: [(&str, &str); 64] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 9] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 10] = [
     (
         "branch_acts::stashes::set_aside::Alone::enter",
         "atlas-set-aside.lock",
@@ -388,6 +400,11 @@ pub const NAMED_ONLY: [(&str, &str, &str); 9] = [
         "model_calls::llm_audit::log_file::open_audit_file",
         "llm-audit.jsonl",
         "names it below the folder `llm_audit::append` gives, which its line lists",
+    ),
+    (
+        "shown_changes::second_names::Folder::make",
+        "names",
+        "writes one into the folder of second names, in Git's own, in no place of the app's own",
     ),
     (
         "vault_index::lifecycle::delete_locked",

@@ -14,11 +14,8 @@ pub(super) struct MergeTerms {
     /// What `-X` gives the merge.
     pub(super) options: Vec<String>,
     pub(super) allows_unrelated: bool,
-    may_forward: bool,
-    /// Whether Git merges nothing where both sides have commits.
-    pub(super) only_forwards: bool,
-    /// Whether Git leaves the result staged and no merge under way.
-    pub(super) squashes: bool,
+    pub(super) forward: Forward,
+    pub(super) leaves: Leaves,
     /// Whether unsaved edits are set aside first and put back after. Atlas turns `merge.autoStash`
     /// off in every pull; the option goes over that.
     pub(super) sets_aside: bool,
@@ -28,6 +25,35 @@ pub(super) struct MergeTerms {
     unknown: Option<String>,
     /// The setting that gives a merge of two sides to a strategy no look can repeat.
     strategy: Option<String>,
+}
+
+/// Where this side has no commit of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Forward {
+    /// Git makes a merge all the same.
+    Never,
+    MovesOn,
+    /// The branch moves on, and Git merges nothing where both sides have commits.
+    Only,
+}
+
+impl Forward {
+    /// As `merge.ff` and `pull.ff` say it.
+    fn of(setting: Option<&str>) -> Self {
+        match setting {
+            Some("false") => Self::Never,
+            Some("only") => Self::Only,
+            _ => Self::MovesOn,
+        }
+    }
+}
+
+/// What a merge of two sides ends in.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Leaves {
+    Commit,
+    /// The result staged, and no merge under way (`--squash`).
+    Staged,
 }
 
 /// Options that change no file's place, as `branch.<name>.mergeOptions` may name them.
@@ -69,7 +95,7 @@ impl MergeTerms {
         let mut terms = Self::of_a_merge(repo_root)?;
         // Atlas gives the merge what `pull.ff` says, and that goes over the other two.
         if let Some(forward) = setting(repo_root, "--type=bool-or-str", "pull.ff")? {
-            terms.may_forward = forward != "false" && !terms.never_forwards;
+            terms.forward = Forward::of(Some(&forward));
         }
         Ok(terms)
     }
@@ -81,9 +107,8 @@ impl MergeTerms {
         let mut terms = Self {
             options: Vec::new(),
             allows_unrelated: false,
-            may_forward: merges_forward.as_deref() != Some("false"),
-            only_forwards: merges_forward.as_deref() == Some("only"),
-            squashes: false,
+            forward: Forward::of(merges_forward.as_deref()),
+            leaves: Leaves::Commit,
             never_forwards: false,
             sets_aside: false,
             unknown: None,
@@ -109,7 +134,6 @@ impl MergeTerms {
         // With these two Git makes a merge where a fast-forward would do.
         let merges = |it: &String| ["ours", "subtree"].contains(&it.as_str());
         terms.never_forwards = strategies.iter().any(merges);
-        terms.may_forward &= !terms.never_forwards;
         let is_the_default = match &strategies[..] {
             [] => true,
             [one] => one == "ort" || (one == "recursive" && recursive_is_ort()?),
@@ -145,12 +169,11 @@ impl MergeTerms {
                 }
                 (_, Some(option)) => self.options.push(option.to_string()),
                 _ if strategy.is_some() => strategies.extend(strategy.map(String::from)),
-                ("--ff" | "--ff-only" | "--no-ff", _) => {
-                    self.may_forward = word != "--no-ff";
-                    self.only_forwards = word == "--ff-only";
-                }
-                ("--squash", _) => self.squashes = true,
-                ("--no-squash", _) => self.squashes = false,
+                ("--ff", _) => self.forward = Forward::MovesOn,
+                ("--ff-only", _) => self.forward = Forward::Only,
+                ("--no-ff", _) => self.forward = Forward::Never,
+                ("--squash", _) => self.leaves = Leaves::Staged,
+                ("--no-squash", _) => self.leaves = Leaves::Commit,
                 ("--autostash", _) => self.sets_aside = true,
                 ("--no-autostash", _) => self.sets_aside = false,
                 ("--allow-unrelated-histories", _) => self.allows_unrelated = true,
@@ -165,7 +188,7 @@ impl MergeTerms {
     /// Whether a branch without a commit of its own takes the other side's commit as it is. Nothing is
     /// merged then, so no strategy says anything about it.
     pub(super) fn may_forward(&self) -> bool {
-        self.may_forward && self.unknown.is_none()
+        self.forward != Forward::Never && !self.never_forwards && self.unknown.is_none()
     }
 
     /// The setting for which no look can repeat a merge of two sides.

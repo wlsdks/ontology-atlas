@@ -89,12 +89,12 @@ pub(crate) struct TextAside {
     /// Its file, from the top of the repository.
     pub(crate) name: String,
     /// The file that holds it, in full.
-    pub(crate) lies_at: String,
+    pub(crate) held_by: String,
 }
 
 impl TextAside {
     fn all(kept: Vec<KeptText>) -> Vec<Self> {
-        let aside = |KeptText { name, lies_at }| Self { name, lies_at };
+        let aside = |KeptText { name, held_by }| Self { name, held_by };
         kept.into_iter().map(aside).collect()
     }
 }
@@ -216,7 +216,7 @@ impl ToMerge {
         let args = as_persons_merge(&args);
         let run = match between_steps(top) {
             true => run_git_until_stopped(turn, top, &args, b"", &is_stopped),
-            false => Err(BranchActFailure::GitStopped.code().to_string()),
+            false => Err("git-command-failed: ended before Git".to_string()),
         };
         between_steps(top);
         let mut kept = Vec::new();

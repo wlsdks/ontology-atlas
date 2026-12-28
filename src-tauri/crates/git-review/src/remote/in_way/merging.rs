@@ -6,6 +6,7 @@ use std::path::Path;
 
 use super::arriving::{ArrivesBy, Arriving, local_changes};
 use super::{MergeTerms, readable, refusal, run_git, run_git_with_input, tree_and_conflicts};
+use crate::remote::merge_terms::{Forward, Leaves};
 use crate::runner::{LocalRun, file_names, run_local};
 
 /// What the merge comes to.
@@ -50,7 +51,7 @@ pub fn merging(repo_root: &Path, commit: &str) -> Result<Merging, String> {
         return Ok(Merging::AlreadyIn);
     }
     let terms = MergeTerms::of_a_merge(repo_root)?;
-    if terms.squashes {
+    if terms.leaves == Leaves::Staged {
         return unforeseen(NotForeseen::Setting("--squash".into()));
     }
     if terms.may_forward() && is_ancestor(repo_root, "HEAD", commit)? {
@@ -60,7 +61,7 @@ pub fn merging(repo_root: &Path, commit: &str) -> Result<Merging, String> {
     if let Some(setting) = terms.unforeseen() {
         return unforeseen(NotForeseen::Setting(setting.into()));
     }
-    if terms.only_forwards {
+    if terms.forward == Forward::Only {
         return unforeseen(NotForeseen::OnlyForwards);
     }
     let shared = run_git(repo_root, &["merge-base", "HEAD", commit])?;
@@ -168,13 +169,12 @@ fn by_a_program(repo_root: &Path, commit: &str) -> Result<ByProgram, String> {
         if ["set", "unset", "unspecified", "text", "binary", "union"].contains(&driver.as_str()) {
             continue;
         }
-        let whose = match known.get(&driver) {
-            Some(whose) => *whose,
-            None => {
-                let whose = whose_driver(repo_root, &driver)?;
-                known.insert(driver, whose);
-                whose
-            }
+        let whose = if let Some(whose) = known.get(&driver) {
+            *whose
+        } else {
+            let whose = whose_driver(repo_root, &driver)?;
+            known.insert(driver, whose);
+            whose
         };
         match whose {
             Whose::Nobodys => {}

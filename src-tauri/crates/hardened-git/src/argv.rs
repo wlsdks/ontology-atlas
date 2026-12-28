@@ -447,8 +447,8 @@ mod tests {
         // What a message says marks nothing, and neither does the mark before another verb.
         let status = as_persons_merge(&["status"]);
         for other in [&args[..], &["merge", "x"], &["pull", ".", "x"], &status] {
-            let argv = strings(&built(&cwd, other, true).expect("argv"));
-            assert!(argv.contains(&no_hooks), "{other:?}");
+            let line = strings(&built(&cwd, other, true).expect("argv"));
+            assert!(line.contains(&no_hooks), "{other:?}");
         }
     }
 
