@@ -30,7 +30,7 @@ export type QuietTurnEnd =
 
 const openingOf = (folder: string, message: string): TalkOpening => ({
   id: crypto.randomUUID(), folder, program: 'claude-code', message, conversation: { kind: 'new' }, run: { kind: 'without-tools' }, panel: { kind: 'of-the-folder' },
-  instructions: '', servers: [], mode: 'the-persons', model: null, limit: 'follows', limitOfTalk: 'follows', keepsAsking: false, mayHaveHand: false, handFor: null,
+  instructions: '', servers: [], mode: 'the-persons', model: null, effort: null, limit: 'follows', limitOfTalk: 'follows', keepsAsking: false, mayHaveHand: false, handFor: null,
 });
 
 const usesATool = ({ lines, asks }: TalkView): boolean => asks.length > 0 || lines.some(({ body }) => body.kind === 'step');

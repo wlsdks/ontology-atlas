@@ -122,7 +122,7 @@ test.describe("organization read-the-sources turn", () => {
     await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
     const asked = await lastPrompt(page, harness);
     await page.getByTestId("talk-runtime").click();
-    await page.getByRole("option", { name: "Codex", exact: true }).click();
+    await page.getByRole("group", { name: "Codex", exact: true }).getByRole("option").first().click();
     await expect.poll(() => prompts(page, harness), { timeout: 30_000 }).toEqual([asked, asked]);
     await expect(page.getByTestId("organization-after-turn")).toHaveCount(0);
     await setOverview(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [] });
@@ -151,7 +151,7 @@ test.describe("organization read-the-sources turn", () => {
       await expect.poll(async () => (await prompts(page, harness)).length).toBe(1);
       const asked = await lastPrompt(page, harness);
       await page.getByTestId("talk-runtime").click();
-      await page.getByRole("option", { name: "Codex", exact: true }).click();
+      await page.getByRole("group", { name: "Codex", exact: true }).getByRole("option").first().click();
       await expect.poll(() => prompts(page, harness)).toEqual([asked, asked]);
       await expect(page.locator(atWork)).toBeVisible();
       await harness.answer(page, "Done.");

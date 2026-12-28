@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 
 import { titleWithoutRequest } from '@/shared/lib/agent-request/request-line';
+import { cn } from '@/shared/lib/cn';
 import { formatDate } from '@/shared/lib/locale-text/format-date';
 import { RowButton, Surface } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
@@ -12,6 +13,8 @@ import { useProgramOfPanel } from './talk/program-context';
 interface HistoryPopoverProps {
   t: ChatT;
   open: boolean;
+  /** Its button stands in the head, so the list hangs from there. */
+  isUnderHead: boolean;
   /** Past conversations, a run's requests as one row. */
   rows: readonly HistoryRow[];
   /** The agent's list could not be read: said in the popover, so an empty history is not taken for "no past chats". */
@@ -27,6 +30,7 @@ interface HistoryPopoverProps {
 export function HistoryPopover({
   t,
   open,
+  isUnderHead,
   rows,
   unreadable,
   listRef,
@@ -38,10 +42,10 @@ export function HistoryPopover({
 }: HistoryPopoverProps) {
   const { name: programName } = useProgramOfPanel();
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-2 flex justify-end px-[var(--card-pad)]">
+    <div className={cn('pointer-events-none absolute inset-x-0 z-20 flex justify-end', isUnderHead ? '-top-1' : 'bottom-full mb-2 px-[var(--card-pad)]')}>
       <Surface
         open={open && (rows.length > 0 || unreadable)}
-        origin="bottom right"
+        origin={isUnderHead ? 'top right' : 'bottom right'}
         motion="overlay"
         className="pointer-events-auto w-[min(320px,100%)]"
       >

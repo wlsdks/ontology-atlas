@@ -243,12 +243,24 @@
   "modeUnverified": "{name} · 확인 안 됨",
   "modeUnverifiedHint": "이 방식은 아직 확인 안 했어요.",
   "runtimePicker": "대화할 에이전트",
-  "runtimeGroup": {
-    "codingAgents": "내 코딩 에이전트",
-    "codingAgentsHint": "그 프로그램에서, 그 도구와 계정으로 돌아가요",
-    "directModel": "모델에 직접",
-    "directModelHint": "Atlas가 요청을 하나씩 보내고 기록에 남겨요",
-    "afterTurn": "{kind} · 이 답이 끝난 뒤"
+  "answerer": {
+    "another": "이 대화는 그대로 남아요",
+    "afterTurn": "답이 끝나면 바꿀 수 있어요",
+    "unnamed": "기본 모델",
+    "default": "기본",
+    "direct": "모델에 직접",
+    "directHint": "Atlas가 요청을 하나씩 보내고 기록에 남겨요",
+    "effortOf": "{model} 추론 강도",
+    "effortHint": "높을수록 더 오래 생각해요",
+    "effortNone": "이 모델은 강도를 따로 고르지 않아요",
+    "effort": {
+      "minimal": "최소",
+      "low": "낮음",
+      "medium": "보통",
+      "high": "높음",
+      "xhigh": "더 높음",
+      "max": "최대"
+    }
   },
   "tool": {
     "connect": "폴더 연결",

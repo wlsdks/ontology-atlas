@@ -601,7 +601,7 @@ describe('a chat of before, where Atlas was quit in the middle of a turn', () =>
     expect(claude.asksToOpen, 'nothing starts by itself').toBe(0);
 
     fireEvent.click(within(seated()).getByTestId('talk-runtime'));
-    fireEvent.click(await screen.findByRole('option', { name: 'Claude Code · Opus' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Opus' }));
     await settled();
     send('Go on.');
     await waitFor(() => expect(claude.asked).toEqual(['Go on.']));

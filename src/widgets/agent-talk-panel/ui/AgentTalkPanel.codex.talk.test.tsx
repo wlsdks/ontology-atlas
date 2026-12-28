@@ -86,7 +86,7 @@ it('leaves the program of the folder as it was for a message in the conversation
 
 it('names the models of the account in the open list of who answers, and starts Codex with the picked one', async () => {
   const codex = newClaude();
-  codex.talk.next.models = { models: [{ id: 'luna', name: 'Luna' }, { id: 'small', name: 'Small' }], answers: null, standsIn: null };
+  codex.talk.next.models = { models: [{ id: 'luna', name: 'Luna', efforts: ['low', 'high'] }, { id: 'small', name: 'Small', efforts: ['low'] }], answers: null, standsIn: null };
   await openPanel(CODEX as never, codex);
   fireEvent.click(screen.getByTestId('talk-runtime'));
   fireEvent.click(await screen.findByRole('option', { name: /Small/ }));

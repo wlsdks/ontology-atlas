@@ -243,12 +243,24 @@
   "modeUnverified": "{name} · Not checked",
   "modeUnverifiedHint": "Not checked yet.",
   "runtimePicker": "Agent to chat with",
-  "runtimeGroup": {
-    "codingAgents": "Your coding agents",
-    "codingAgentsHint": "Runs in that program, with its tools and its account",
-    "directModel": "Direct to a model",
-    "directModelHint": "Atlas sends each request and writes it to the log",
-    "afterTurn": "{kind} · after this turn"
+  "answerer": {
+    "another": "This chat stays as it is",
+    "afterTurn": "Can change once this answer is done",
+    "unnamed": "Default model",
+    "default": "Default",
+    "direct": "Direct to a model",
+    "directHint": "Atlas sends each request and writes it to the log",
+    "effortOf": "{model} reasoning effort",
+    "effortHint": "Higher thinks longer",
+    "effortNone": "This model has no effort to choose",
+    "effort": {
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Higher",
+      "max": "Max"
+    }
   },
   "tool": {
     "connect": "Connect to the folder",

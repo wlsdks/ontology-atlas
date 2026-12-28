@@ -504,7 +504,11 @@ turn: ItemKey | null, saidAt: Moment | null, body: LineBody, };
 
 export type TalkMode = "the-persons" | "asks" | "accepts-edits" | "plans" | "auto";
 
-export type TalkModel = { id: ModelId, name: string, };
+export type TalkModel = { id: ModelId, name: string,
+/**
+ * How long it can think, by the program's own words, the shortest first. Empty where it told none.
+ */
+efforts: Array<string>, };
 
 export type TalkModelsInput = { program: TalkProgram,
 /**
@@ -573,7 +577,11 @@ connectors: Array<HandedConnector>, mode: TalkMode,
 /**
  * `None` for the one the person's own settings name.
  */
-model?: string | null, };
+model?: string | null,
+/**
+ * `None` for the one the person's own settings name, or the model takes by itself.
+ */
+effort?: string | null, };
 
 /**
  * The conversation is read as that of any terminal, with no task.

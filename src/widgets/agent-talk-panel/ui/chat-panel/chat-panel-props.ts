@@ -210,8 +210,8 @@ export interface AgentTalkPanelProps {
   onHoverSlug?: (slug: string | null) => void;
   onTurnActivityChange?: (activity: TalkTurnActivity | null) => void;
   folderTalk?: FolderTalk | null;
-  /** `useAnswererSlot`, which `AgentTalkPanel` reads for a body that is drawn elsewhere. */
-  answererSlot?: HTMLElement | null;
+  /** `useHeadSlot`, which `AgentTalkPanel` reads for a body that is drawn elsewhere. */
+  headSlot?: HTMLElement | null;
   /** The session as it stands on every change, for a host that follows the calls themselves; null once the panel is gone. */
   onSessionTold?: (told: TalkSessionTold | null) => void;
   /** The exact active tool snapshot; callers must not derive a target from agent prose. */

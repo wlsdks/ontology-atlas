@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use agent_talk::program::{
-    Attaches, HoldsBy, Mode, ModelName, RuledWords, Settings, TalkProgram, Tools,
+    Attaches, Effort, HoldsBy, Mode, ModelName, RuledWords, Settings, TalkProgram, Tools,
 };
 use agent_talk::{SessionName, TurnLimit, WrittenBy};
 use serde_json::{Map, Value};
@@ -50,6 +50,8 @@ pub struct RuledRun {
     pub mode: Mode,
     /// `None` for the one the person's settings name.
     pub model: Option<ModelName>,
+    /// `None` for the one the person's settings name, or the model takes by itself.
+    pub effort: Option<Effort>,
     /// The name Atlas's own server has among `servers`.
     pub atlas_server: Option<String>,
     /// What the message is held to beside `rules`, and the id by which it is told of where it is held.
@@ -69,6 +71,7 @@ impl RuledRun {
             starts,
             mode: self.mode,
             model: self.model.as_ref(),
+            effort: self.effort.as_ref(),
             settings: self.settings,
             tools: self.tools,
             limit: self.held_to(),

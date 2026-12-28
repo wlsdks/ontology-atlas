@@ -110,7 +110,7 @@ const SCREEN_BOUND = [
   'noticeActions',
   'beforeComposer',
   'emptyNote',
-  'answererSlot',
+  'headSlot',
 ] as const satisfies ReadonlyArray<keyof AgentTalkPanelProps>;
 
 let panels: readonly KeptPanel[] = NONE;

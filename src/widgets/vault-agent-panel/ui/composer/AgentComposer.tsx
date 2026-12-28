@@ -29,6 +29,7 @@ export function AgentComposer({
   onHidesTopChange,
   subject,
   seat,
+  answerer,
   status,
   elapsedSeconds,
   running,
@@ -47,8 +48,10 @@ export function AgentComposer({
   onHidesTopChange: (hidesTop: boolean) => void;
   /** The concept the question is about, named in the placeholder. */
   subject: string | null;
-  /** The provider's name or a local model's, or the picker of who answers when there is a choice. */
-  seat: ReactNode;
+  /** One line at the foot's start, such as what the draft waits for. */
+  seat: string;
+  /** The choice of who answers, beside Send. */
+  answerer: ReactNode;
   status: 'thinking' | 'stopped' | null;
   elapsedSeconds: number | null;
   running: boolean;
@@ -116,15 +119,9 @@ export function AgentComposer({
         />
       </div>
       <div data-testid="vault-agent-footer" className="mt-2 flex min-w-0 items-center gap-1">
-        {typeof seat === 'string' ? (
-          <span data-testid="vault-agent-seat" className="min-w-0 flex-1 text-pretty text-label leading-label text-[color:var(--color-text-tertiary)] [word-break:keep-all] [overflow-wrap:anywhere]">
-            {seat}
-          </span>
-        ) : (
-          <span data-testid="vault-agent-seat" className="-m-0.5 flex min-w-0 flex-1 items-center overflow-hidden p-0.5">
-            {seat}
-          </span>
-        )}
+        <span data-testid="vault-agent-seat" className="min-w-0 flex-1 text-pretty text-label leading-label text-[color:var(--color-text-tertiary)] [word-break:keep-all] [overflow-wrap:anywhere]">
+          {seat}
+        </span>
         {status ? (
           <WorkingText
             data-testid="vault-agent-status"
@@ -134,6 +131,7 @@ export function AgentComposer({
             words={[tChat(`status.${status}`), status === 'thinking' && elapsedSeconds !== null ? elapsedLabel(elapsedSeconds) : null].filter(Boolean).join(' · ')}
           />
         ) : null}
+        {answerer}
         {running ? (
           <Chip size="md" tone="secondary" data-testid="vault-agent-stop" onClick={onStop}>
             <Square size={ICON_SIZE.sm} aria-hidden />

@@ -243,12 +243,24 @@
   "modeUnverified": "{name} · 未確認",
   "modeUnverifiedHint": "まだ確認していません。",
   "runtimePicker": "会話するエージェント",
-  "runtimeGroup": {
-    "codingAgents": "あなたのコーディングエージェント",
-    "codingAgentsHint": "そのプログラムの中で、そのツールとアカウントで動きます",
-    "directModel": "モデルに直接",
-    "directModelHint": "Atlasがリクエストを一つずつ送り、ログに残します",
-    "afterTurn": "{kind} · この回答のあとで"
+  "answerer": {
+    "another": "この会話はそのまま残ります",
+    "afterTurn": "回答が終わると変更できます",
+    "unnamed": "既定のモデル",
+    "default": "既定",
+    "direct": "モデルに直接",
+    "directHint": "Atlasがリクエストを一つずつ送り、ログに残します",
+    "effortOf": "{model}の推論の強さ",
+    "effortHint": "高いほど長く考えます",
+    "effortNone": "このモデルでは強さを選べません",
+    "effort": {
+      "minimal": "最小",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "xhigh": "より高",
+      "max": "最大"
+    }
   },
   "tool": {
     "connect": "フォルダに接続",

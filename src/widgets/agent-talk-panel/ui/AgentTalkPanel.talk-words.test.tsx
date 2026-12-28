@@ -148,21 +148,23 @@ it('says before the first message whose sign-in and settings the chat runs on', 
 
 describe('under a head', () => {
   const underHead = (props: Partial<ComponentProps<typeof AgentTalkPanel>> = {}) => (
-    <TalkUnderHead title="Folder chat" name="Moru" agent="Claude Code" closeLabel="Close" closeTestId="close" onClose={() => {}}>
+    <TalkUnderHead title="Folder chat" name="Moru" closeLabel="Close" closeTestId="close" onClose={() => {}}>
       <AgentTalkPanel key={props.keepKey} {...PANEL} {...props} />
     </TalkUnderHead>
   );
   const PROMISE = 'folderTalk.sentence:{"agent":"Claude Code"}';
 
-  it('puts the one menu of who answers in it, which says where what is sent goes though nobody else can answer', async () => {
+  it('puts what acts on the conversation in it, and who answers beside Send, which says where what is sent goes', async () => {
     newClaude();
     render(underHead());
-    const menu = await within(screen.getByTestId('talk-head')).findByTestId('talk-runtime');
+    const menu = await within(screen.getByTestId('talk-footer')).findByTestId('talk-runtime');
+    expect(within(screen.getByTestId('talk-head')).getByTestId('talk-new')).toBeInTheDocument();
+    expect(screen.getAllByTestId('talk-new')).toHaveLength(1);
     expect(screen.getAllByTestId('talk-runtime')).toHaveLength(1);
     expect(menu).toHaveAccessibleDescription(PROMISE);
     expect(screen.getByTestId('talk-sentence')).toHaveTextContent(PROMISE);
     fireEvent.click(menu);
-    expect(within(screen.getByRole('listbox')).getByText(PROMISE)).toBeInTheDocument();
+    expect(within(screen.getByTestId('talk-runtime-sheet')).getByText(PROMISE)).toBeInTheDocument();
   });
 
   it('only names the program of a fix, which cannot be changed', async () => {
@@ -170,11 +172,11 @@ describe('under a head', () => {
     render(underHead({ fixId: 'fix-1' }));
     await screen.findByTestId('agent-talk-panel');
     expect(screen.queryByTestId('talk-runtime')).not.toBeInTheDocument();
-    expect(screen.getByTestId('talk-head-agent')).toHaveTextContent('Claude Code');
+    expect(screen.getByTestId('talk-runtime-label')).toHaveTextContent('Claude Code');
     expect(screen.queryByTestId('agent-connection-identity')).not.toBeInTheDocument();
   });
 
-  it('takes out the menu of a talk that goes on out of sight', async () => {
+  it('takes out what acts on a talk that goes on out of sight', async () => {
     const claude = newClaude();
     const of = (keepKey: string) => <><AgentTalkPanelKeeper />{underHead({ keepKey })}</>;
     const { rerender } = render(of('library:/vault:claude-acp'));
@@ -182,7 +184,7 @@ describe('under a head', () => {
     await say(claude, WORDS);
     rerender(of('project:/vault:claude-acp'));
     await waitFor(() => expect(screen.getAllByTestId('agent-talk-panel')).toHaveLength(2));
-    expect(within(screen.getByTestId('talk-head')).getAllByTestId('talk-runtime')).toHaveLength(1);
+    expect(within(screen.getByTestId('talk-head')).getAllByTestId('talk-new')).toHaveLength(1);
   });
 });
 

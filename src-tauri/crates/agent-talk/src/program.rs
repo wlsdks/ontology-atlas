@@ -27,7 +27,7 @@ pub use drawn::{DrawnCell, DrawnRow, Escape, InputLine, Look, in_one_line};
 pub use record::{FollowsRecord, Record};
 pub use report::{By, Named, NamedSession, OfferMade, Report, Request, ToolCall, Wrote, WroteOver};
 pub use run::{
-    Attaches, FilesOfRun, HOOK_PROGRAM, Handed, HoldsBy, HookLine, HookWay, IsJudged, Mode,
+    Attaches, Effort, FilesOfRun, HOOK_PROGRAM, Handed, HoldsBy, HookLine, HookWay, IsJudged, Mode,
     ModelName, RULED_FOLDER, ReportsBy, RuledCall, RuledWords, Settings, StatusLineOf, TextOfWord,
     ToHandOver, Tools, Word,
 };

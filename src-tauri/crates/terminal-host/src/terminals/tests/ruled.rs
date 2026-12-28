@@ -85,6 +85,7 @@ pub(super) fn run(message: &str) -> RuledRun {
         attaches: Attaches::WhatIsNamed,
         mode: Mode::Asks,
         model: None,
+        effort: None,
         atlas_server: None,
         limit: TurnLimit::Follows,
         message_id: Uuid::nil(),

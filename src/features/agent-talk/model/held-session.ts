@@ -120,6 +120,8 @@ export interface HeldSession {
    */
   writesWithoutCard: boolean | null;
   chooseModel: (modelId: string) => Promise<void>;
+  /** `null`: what the person's own settings say. */
+  chooseEffort: (effort: string | null) => Promise<void>;
   chooseMode: (modeId: string) => Promise<void>;
   start: () => Promise<void>;
   /** What `start` would show of before. Absent where a start needs the agent. */

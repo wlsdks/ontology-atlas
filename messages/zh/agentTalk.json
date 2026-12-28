@@ -243,12 +243,24 @@
   "modeUnverified": "{name} · 未检查",
   "modeUnverifiedHint": "尚未检查。",
   "runtimePicker": "选择对话的智能体",
-  "runtimeGroup": {
-    "codingAgents": "你的编程智能体",
-    "codingAgentsHint": "在该程序中运行，使用它的工具和账户",
-    "directModel": "直接连接模型",
-    "directModelHint": "Atlas 逐个发送请求并写入日志",
-    "afterTurn": "{kind} · 本次回答结束后"
+  "answerer": {
+    "another": "这段对话会保留",
+    "afterTurn": "回答结束后可以更改",
+    "unnamed": "默认模型",
+    "default": "默认",
+    "direct": "直接连接模型",
+    "directHint": "Atlas 逐个发送请求并写入日志",
+    "effortOf": "{model} 推理强度",
+    "effortHint": "越高思考越久",
+    "effortNone": "此模型不能选择强度",
+    "effort": {
+      "minimal": "最低",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "xhigh": "更高",
+      "max": "最高"
+    }
   },
   "tool": {
     "connect": "连接文件夹",

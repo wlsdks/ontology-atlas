@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Ended, TalkView, Wanted, WhyHeldBack } from '@/shared/contract/task-asks';
 import { askOf, did as stepOf, lineOf, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import { pickAhead } from '../session-choices/picked-ahead';
 import { agentsEnded } from '@/tests/helpers/agents-ended';
 import { standinTalk, type StandinTalk } from '@/tests/helpers/standin-talk';
 import { waitFor } from '@/tests/helpers/wait-for';
@@ -887,6 +888,35 @@ describe('choosing the model', () => {
     const { now } = await panel({ resumeLatest: true }, talk);
     await waitFor(() => expect(now()).toMatchObject({ status: 'ready', sessionId: 'c-6' }));
     expect(now().choices.currentModelId).toBe('the-persons');
+  });
+
+  it('thinks as long as was chosen from its next start on, which the next conversation of the folder keeps', async () => {
+    const { talk, now, sent } = await working();
+    await act(async () => now().chooseEffort('xhigh'));
+    expect(now().choices.currentEffort, 'a turn runs').toBeNull();
+    await act(async () => { talk.finish(); await sent; });
+    await act(async () => now().chooseEffort('no such step'));
+    expect(now().choices.currentEffort).toBeNull();
+    await act(async () => now().chooseEffort('xhigh'));
+    expect(talk.did.ended).toEqual(['terminal-1']);
+    await act(async () => { void now().send('Go on'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+    expect(talk.did.opened.map(({ effort }) => effort)).toEqual([null, 'xhigh']);
+    await act(async () => { talk.finish(); });
+    await act(async () => now().switchSession(null));
+    expect(now().choices.currentEffort).toBe('xhigh');
+  });
+
+  it('takes a model picked from the conversation of another agent, also in one of before', async () => {
+    const talk = standinTalk();
+    talk.keep('c-6', {});
+    pickAhead(ROOT, 'claude-acp', 'opus');
+    const { now } = await panel({ resumeLatest: true }, talk);
+    await waitFor(() => expect(now().choices.currentModelId).toBe('opus'));
+    expect(now().sessionId).toBe('c-6');
+    await act(async () => { void now().send('Go on'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(1));
+    expect(talk.did.opened[0]).toMatchObject({ model: 'opus', conversation: { kind: 'goes-on' } });
   });
 
   it('is no longer said to be the chosen one once another was picked in the terminal', async () => {

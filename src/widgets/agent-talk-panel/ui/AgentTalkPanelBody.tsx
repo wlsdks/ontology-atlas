@@ -6,7 +6,7 @@ import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
-import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
+import { AnswererChoice, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, pickAhead, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
 import { MacHandOff, MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -36,13 +36,12 @@ import {
 import { giveBack } from '@/shared/lib/agent-chat/message-box';
 import { useMessageBox } from '@/shared/lib/agent-chat/use-message-box';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
-import { answererPicker, directProviderOf } from '@/shared/ui/agent-dock/answerer-picker';
 import { turnRequestOf } from '../model/turn-request';
 import { askSummaryOf } from '../model/ask-summary';
 import { splitAppRequest } from './request-parts';
 import { turnActivity, type TurnActivity } from './turn-activity';
 import { ComposerInput } from './chat-panel/composer/ComposerInput';
-import { ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter';
+import { ChatActions, ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter';
 import { CommandLeftLine, SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
 import { ErrorCard } from './chat-panel/ErrorCard';
 import { MacHandAskSlot } from './chat-panel/mac-hand/MacHandAskSlot';
@@ -73,7 +72,6 @@ import type { AgentTalkPanelProps, TalkTurnRequest, HeldRequest } from './chat-p
 import { useHistoryMenu } from './chat-panel/composer/use-composer-menus';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
 import { filesInLine, planSubmit } from './chat-panel/composer/outgoing-request';
-import { toolPickerOptions, toolPickerValueOf } from './chat-panel/composer/tool-picker';
 import { useHeldRequest } from './chat-panel/composer/use-held-request';
 import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
 import { usePermissionReview } from './chat-panel/permission/use-permission-review';
@@ -205,7 +203,7 @@ export function AgentTalkPanelBody({
   onTurnActivityChange,
   onTurnToolActivityChange,
   onSessionTold,
-  answererSlot,
+  headSlot,
   folderTalk = null,
   onTerminalToolObservation,
   onMapIntent,
@@ -291,6 +289,7 @@ export function AgentTalkPanelBody({
     reportedPlan,
     writesWithoutCard,
     chooseModel,
+    chooseEffort,
     chooseMode,
     start,
     readKeptTalk,
@@ -595,40 +594,19 @@ export function AgentTalkPanelBody({
   const busy = status === 'thinking';
   const writesUnseen = talk.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;
   useTellsOfSignIn({ runtimeId, isRefused: trouble?.kind === 'auth', busy, isAnswered: error === null && events.at(-1)?.kind === 'agent' });
-  const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
-  const toolPicker = answererPicker({
-    value: toolPickerValue,
-    codingAgents: toolPickerOptions({ runtimes: runtimes.map(({ id, label }) => ({ id, label: panelNameOf(id, label) })), runtimeId, runtimeLabel, models: choices.models, isModelHeld: busy }),
-    direct: onChooseDirect ? directAnswerers : [],
-    // A running turn keeps this dock; another tool keeps its own conversation, as before.
-    blocked: { codingAgents: false, direct: busy },
-    labels: {
-      codingAgents: t('runtimeGroup.codingAgents'),
-      codingAgentsHint: t('runtimeGroup.codingAgentsHint'),
-      direct: t('runtimeGroup.directModel'),
-      directHint: t('runtimeGroup.directModelHint'),
-      afterTurn: (kind) => t('runtimeGroup.afterTurn', { kind }),
-    },
-  });
-  const isUnderHead = answererSlot !== undefined;
-  // Codex names its models once the list is opened.
-  const toolIsPicker = canChooseAnotherTool || toolPicker.options.length > 1 || talk.program === 'codex';
-  const pickTool = (value: string) => {
-    const direct = directProviderOf(value);
-    if (direct) onChooseDirect?.(direct);
-    else if (value.startsWith('model:')) void chooseModel(value.slice('model:'.length));
-    else pickRuntime(value.slice('runtime:'.length));
-  };
-  const sessionButtonStandDown = busy || connecting ? 'hidden @min-[296px]/composer:inline-flex' : undefined;
-  const choicesRow = (
-    <ChoicesRow
+  const isUnderHead = headSlot !== undefined;
+  const chatActions = (className?: string) => (
+    <ChatActions
       t={t}
-      choices={choices}
-      busy={busy}
-      toolIsPicker={toolIsPicker}
-      onChooseMode={(value) => void chooseMode(value)}
+      hasHistory={sessions.length > 0 || sessionsUnreadable}
+      historyOpen={historyOpen}
+      onToggleHistory={() => setHistoryOpen((open) => !open)}
+      isStarting={connecting}
+      onNewChat={newChat}
+      className={className}
     />
   );
+  const choicesRow = <ChoicesRow t={t} choices={choices} busy={busy} onChooseMode={(value) => void chooseMode(value)} />;
 
   const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
   const askBeforeEveryWrite = useAskBeforeEveryWrite();
@@ -796,15 +774,18 @@ export function AgentTalkPanelBody({
     openPastChat(picked, () => setOpenedRequest({ sessionId: picked, whileLive: liveRequestSession }));
   };
   /** Another tool is another conversation. A turn under way moves with the pick or is said to have ended. */
-  const pickRuntime = (picked: string) => {
-    if (picked === runtimeId) return;
-    if (!agentUp || turnUnderWay !== null) {
+  const pickRuntime = (picked: string, model: string | null) => {
+    const goThere = () => {
+      if (vaultRoot) pickAhead(vaultRoot, picked, model);
       onRuntimeChange?.(picked);
+    };
+    if (!agentUp || turnUnderWay !== null) {
+      goThere();
       return;
     }
     void leaveConversation((asked) => {
       if (asked) void stop(true);
-      onRuntimeChange?.(picked);
+      goThere();
     });
   };
   const listRunRequests = (row: Extract<HistoryRow, { kind: 'run' }>) => {
@@ -940,6 +921,40 @@ export function AgentTalkPanelBody({
       : `${t('folderTalk.sentence', { agent: runtimeLabel })} ${tHand('noHand', { file: takenBy })}`;
   const whereItGoes = handNote ?? t('folderTalk.sentence', { agent: runtimeLabel });
 
+  const history = (
+    <HistoryPopover
+      t={t}
+      open={historyOpen}
+      isUnderHead={isUnderHead}
+      rows={historyRows}
+      unreadable={sessionsUnreadable}
+      listRef={historyListRef}
+      edge={historyEdge}
+      mask={historyMask}
+      onMeasure={measureHistoryEdges}
+      onPick={openPastChat}
+      onPickRun={listRunRequests}
+    />
+  );
+  const answerer = fixId ? (
+    <span data-testid="talk-runtime-label" className="hidden min-w-0 truncate px-2 text-label leading-label text-[color:var(--color-text-tertiary)] @min-[286px]/composer:inline">{runtimeLabel}</span>
+  ) : (
+    <AnswererChoice
+      testId="talk-runtime"
+      folder={vaultRoot}
+      runtimes={onRuntimeChange ? runtimes : []}
+      talk={{ runtimeId, label: adapterLabel, choices, chooseModel: (id) => void chooseModel(id), chooseEffort: (effort) => void chooseEffort(effort) }}
+      isBusy={busy}
+      // A running turn keeps this dock; another agent has its own conversation beside it.
+      mayLeaveTurn
+      direct={onChooseDirect ? directAnswerers : []}
+      provider={null}
+      onPickAgent={pickRuntime}
+      onPickDirect={(provider) => onChooseDirect?.(provider)}
+      note={whereItGoes}
+    />
+  );
+
   return (
     <section
       ref={panelRef}
@@ -948,21 +963,8 @@ export function AgentTalkPanelBody({
       className="relative flex h-full min-h-0 flex-1 flex-col gap-3"
       aria-label={t('ariaLabel', { runtime: runtimeLabel })}
     >
-      {answererSlot && !fixId ? createPortal(
-        <Select
-          ariaLabel={t('runtimePicker')}
-          size="sm"
-          quiet
-          value={toolPickerValue}
-          placeholder={runtimeLabel}
-          onChange={pickTool}
-          onOpen={talk.readModels}
-          options={toolPicker.options}
-          groups={toolPicker.groups}
-          note={whereItGoes}
-          data-testid="talk-runtime"
-          className="min-w-0 max-w-full"
-        />, answererSlot) : null}
+      {headSlot && footSays === null ? createPortal(chatActions(), headSlot) : null}
+      {isUnderHead ? history : null}
       <Surface open={openingScopeMismatch} role="status" className="text-caption text-[color:var(--color-text-secondary)]">
         {t('openingScopeChanged')}
       </Surface>
@@ -1246,29 +1248,17 @@ export function AgentTalkPanelBody({
         <ComposerFooter
           t={t}
           says={footSays}
-          isAtRest={isAsleep}
-          runtimeLabel={runtimeLabel}
           contextLabel={contextLabel}
-          toolPicker={toolPicker.options}
-          isPickerElsewhere={isUnderHead}
-          toolPickerGroups={toolPicker.groups}
-          toolIsPicker={toolIsPicker}
-          toolPickerValue={toolPickerValue}
-          onPickTool={pickTool}
-          onPickerOpen={talk.readModels}
+          answerer={answerer}
           choicesRow={choicesRow}
+          actions={isUnderHead ? null : chatActions(busy || connecting ? 'hidden @min-[296px]/composer:inline-flex' : undefined)}
           busy={busy}
           connecting={isStarting && !folderBusy?.work}
           // The strip says what runs and for how long; a second clock would run beside it.
           footerStatus={folderBusy?.work || macHand.work ? null : footerStatus}
           displayStatus={displayStatus}
           turnElapsedLabel={turnElapsedLabel}
-          hasHistory={sessions.length > 0 || sessionsUnreadable}
-          historyOpen={historyOpen}
           folderHeld={folderBusy !== null}
-          onToggleHistory={() => setHistoryOpen((open) => !open)}
-          sessionButtonStandDown={sessionButtonStandDown}
-          onNewChat={newChat}
           isStopAbove={macHand.work !== null}
           onStop={() => {
             stopTurn();
@@ -1287,18 +1277,7 @@ export function AgentTalkPanelBody({
           onSend={submit}
         />
 
-        <HistoryPopover
-          t={t}
-          open={historyOpen}
-          rows={historyRows}
-          unreadable={sessionsUnreadable}
-          listRef={historyListRef}
-          edge={historyEdge}
-          mask={historyMask}
-          onMeasure={measureHistoryEdges}
-          onPick={openPastChat}
-          onPickRun={listRunRequests}
-        />
+        {isUnderHead ? null : history}
         <MappingRunRequestsDialog items={requestList} canOpen={canOpenRequest} onOpen={openRequest} onClose={() => setRequestList(null)} />
         <LeaveConversationQuestion subject={question} commands={commands} onStay={stay} onLeave={leave} />
       </div>
