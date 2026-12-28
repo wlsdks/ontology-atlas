@@ -307,6 +307,7 @@
 .answers {
   display: flex;
   gap: 8px;
+  align-self: flex-start;
 }
 
 .answers span {

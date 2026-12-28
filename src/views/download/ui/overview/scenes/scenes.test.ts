@@ -83,8 +83,8 @@ describe.each(SCENES)('the $name scene', ({ mount, part }) => {
 
 describe('the answers of the review scene', () => {
   it.each([
-    ['yes', en.scenes.review.answered, en.scenes.review.stays],
-    ['no', en.scenes.review.stays, en.scenes.review.answered],
+    ['yes', en.scenes.review.answered, en.scenes.review.noThen],
+    ['no', en.scenes.review.noThen, en.scenes.review.answered],
   ])('says what "%s" does, takes both buttons away, and starts clean when played again', (answer, says, saysNot) => {
     const { stage, scene } = put(review, 'en', 'scenes.review');
     scene.draw(scene.total);

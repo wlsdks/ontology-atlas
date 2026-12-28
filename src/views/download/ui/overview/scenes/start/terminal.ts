@@ -33,7 +33,10 @@ function drawLine(line: Line) {
 }
 
 function question(text: SceneText) {
-  const answers = element('div', styles.answers, element('span', undefined, text('allow')), element('span', undefined, text('deny')));
+  const answers = element('a', styles.answers, element('span', undefined, text('allow')), element('span', undefined, text('deny')));
+  // Part of the picture, but they look like buttons: a press leads to the part where the same two answer.
+  answers.href = '#wait';
+  answers.tabIndex = -1;
   return element('div', `${styles.raised} ${styles.question}`, element('p', undefined, text('asks')), element('code', undefined, ...MAIL_COMMAND.flatMap((part, index) => [index ? ' ' : '', element('span', undefined, part)])), answers);
 }
 

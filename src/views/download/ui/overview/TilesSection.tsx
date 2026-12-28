@@ -55,7 +55,7 @@ export function TilesSection() {
         ))}
       </ul>
       <div className={FOOT_CLASS}>
-        {state ? <PlayControl state={state} onPress={press} again={t('play.all')} testId="overview-play-tiles" className={PLAY_CLASS} /> : null}
+        {state ? <PlayControl state={state} onPress={press} testId="overview-play-tiles" className={PLAY_CLASS} /> : null}
       </div>
     </section>
   );

@@ -32,8 +32,7 @@ export const mount: MountScene = (stage, { text }) => {
   const no = actButton('no', icons.no(), text('no'));
   const answerLines = [yes, element('p', undefined, text('yesDoes')), no, element('p', undefined, text('noDoes'))];
   const answers = element('div', styles.answers, ...answerLines);
-  const choice = (key: string) => element('b', undefined, text(key));
-  const choices = element('div', styles.choices, choice('byAgent'), choice('byHand'), element('p', undefined, text('stays')));
+  const choices = element('div', styles.choices, element('p', undefined, text('noThen')));
 
   const head = (key: string) => element('p', styles.codeHead, element('b', undefined, text(key)), code('src/total.mjs'));
   const heads = [head('then'), head('now')] as const;

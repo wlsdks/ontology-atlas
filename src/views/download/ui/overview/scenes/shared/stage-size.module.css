@@ -38,7 +38,7 @@
   position: relative;
   width: 100%;
   /* A window taller than it is wide gives no more room beside the part in the middle. */
-  height: max(960px, min(100svh, 66vw));
+  height: max(860px, min(100svh, 66vw));
 }
 
 /* The Git screen is laid out for each width instead of drawn smaller: its lines are there to be read. */

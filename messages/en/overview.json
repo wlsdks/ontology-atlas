@@ -1,7 +1,4 @@
 {
-  "play": {
-    "all": "Play all again"
-  },
   "sections": {
     "start": {
       "eye": "An agentic development environment (ADE)",
@@ -16,7 +13,7 @@
         "map": "Map",
         "mapWith": "any agent that speaks MCP"
       },
-      "caption": "A drawing with an example shop."
+      "caption": "A drawing: the app shows one terminal at a time."
     },
     "wait": {
       "head": "It asks before it runs a command.",
@@ -27,18 +24,18 @@
     "again": {
       "head": "Send back what it left out.",
       "lead": "One line, and the same conversation goes on.",
-      "caption": "The agent writes the report. Atlas does not check it."
+      "caption": "Atlas does not check the agent’s report."
     },
     "map": {
       "head": "Two tasks changed Payments.\nThree parts use it.",
-      "lead": "Atlas tells you, even when the files differ.\nThe changed lines show whether they clash.",
-      "caption": "An example shop. The map is Markdown in your repository; without a map, Atlas compares files.",
+      "lead": "Atlas tells you, even when the files differ.\nRead the changed lines to judge whether they clash.",
+      "caption": "Example shop. The map is Markdown in your repository; without one, Atlas compares files.",
       "tip": "Point at another part too."
     },
     "git": {
       "head": "Commit only the files you have read.",
       "lead": "Untick what stays out. If a file changes after you saw it,\nAtlas tells you instead of committing.",
-      "caption": "An example repository. You merge a task’s branch yourself.",
+      "caption": "Example repository. You merge a task’s branch yourself.",
       "tip": "The ticks and the Commit button work here."
     },
     "review": {
@@ -209,11 +206,9 @@
       "yesDoes": "Adds a line to the document and commits.",
       "no": "No longer right",
       "noDoes": "Choose how to correct the document.",
-      "byAgent": "Ask an agent",
-      "byHand": "Edit it myself",
-      "stays": "The question stays until the document is corrected.",
       "now": "Code now",
-      "then": "Code on Dec 1"
+      "then": "Code on Dec 1",
+      "noThen": "In the app you then ask an agent to correct the document, or edit it yourself. The question stays until it is corrected."
     }
   },
   "tiles": {
@@ -276,7 +271,7 @@
     },
     "wiki": {
       "name": "Wiki",
-      "line": "Press a citation, see the line.",
+      "line": "A citation opens the cited line.",
       "title": "Refund policy",
       "rule": "Customers can ask for a refund within 7 days of delivery.",
       "next": "Opened items are decided case by case.",

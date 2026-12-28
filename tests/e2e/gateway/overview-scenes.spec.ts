@@ -96,13 +96,13 @@ test("of the nine small scenes at most three move at once, and all of them reach
   await comeTo(page, "overview-tiles");
   await expect(page.getByTestId("overview-tiles").locator("li")).toHaveCount(9);
   const all = page.getByTestId("overview-play-tiles");
-  await expect(all).toHaveText("Play all again", { timeout: 60_000 });
+  await expect(all).toHaveText("Play again", { timeout: 60_000 });
   await page.evaluate(() => { (window as unknown as { __mostMoving: { now: number } }).__mostMoving.now = 0; });
   await all.click();
-  await expect(all).not.toHaveText("Play all again");
+  await expect(all).not.toHaveText("Play again");
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await page.evaluate(() => { (window as unknown as { __mostMoving: { now: number } }).__mostMoving.now = 0; });
-  await expect(all).toHaveText("Play all again", { timeout: 60_000 });
+  await expect(all).toHaveText("Play again", { timeout: 60_000 });
   const most = await page.evaluate(() => (window as unknown as { __mostMoving: { now: number } }).__mostMoving.now);
   expect(most).toBeGreaterThan(0);
   expect(most).toBeLessThanOrEqual(3);

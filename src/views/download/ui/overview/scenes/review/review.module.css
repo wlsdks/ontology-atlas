@@ -128,27 +128,17 @@
   width: 100%;
 }
 
-.answers p,
-.choices p {
+.answers p {
+  margin: 7px 0 13px;
   color: var(--color-text-tertiary);
 }
 
-.answers p {
-  margin: 7px 0 13px;
-}
-
-/* What the app offers next. Only the two answers are played here. */
+/* What the app does next, told and not played. */
 .choices {
-  pointer-events: none;
-}
-
-.choices > b {
-  display: block;
-  margin-bottom: 8px;
   font-size: 17px;
-  font-weight: var(--font-weight-emphasis);
-  line-height: 26px;
+  line-height: 28px;
   color: var(--color-text-primary);
+  pointer-events: none;
 }
 
 .codes {
