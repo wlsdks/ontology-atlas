@@ -275,15 +275,19 @@ export type MonitorSearch = ScreenSearch<typeof monitorFields>;
 
 export const monitorSearch = screenSearch(monitorFields);
 
+const commitHash = (text: string) => (/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(text) ? text : undefined);
+
 const gitFields = {
   tab: oneOf(["ontology"]),
   document: anyText,
+  commit: commitHash,
 };
 
 /**
  * Git's query. No `tab` is the repository; `ontology` is the reading tab, whatever its name on screen.
  * `document` is the slug of a document of the open folder to open among the changed files on arrival;
  * Repository reads it once and drops it, and one with nothing to commit opens the files as they are.
+ * `commit` is the past commit open in Repository, by its whole hash.
  */
 export type GitSearch = ScreenSearch<typeof gitFields>;
 

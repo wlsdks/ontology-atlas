@@ -40,8 +40,19 @@ export function useListWindow(items: readonly ListItem[], scrollRef: RefObject<H
       [kept],
     ),
   });
-  const { scrollToIndex } = virtual;
-  const showItem = useCallback((index: number, align: "auto" | "center" = "auto") => scrollToIndex(index, { align }), [scrollToIndex]);
+  const { scrollToIndex, getOffsetForIndex } = virtual;
+  // The virtualizer's own `auto` measures from its last scroll event, so of two jumps in a row the second could stay away.
+  const showItem = useCallback(
+    (index: number, align: "auto" | "center" = "auto") => {
+      if (align === "center") return scrollToIndex(index, { align });
+      const now = scrollRef.current?.scrollTop ?? 0;
+      const highest = getOffsetForIndex(index, "start")?.[0] ?? now;
+      const lowest = getOffsetForIndex(index, "end")?.[0] ?? now;
+      if (now > highest) scrollToIndex(index, { align: "start" });
+      else if (now < lowest) scrollToIndex(index, { align: "end" });
+    },
+    [scrollToIndex, getOffsetForIndex, scrollRef],
+  );
   const drawn = virtual.getVirtualItems().map((each) => ({ item: items[each.index]!, key: each.key, top: each.start - above }));
   const rows = drawn.flatMap(({ item }) => (item.kind === "row" ? [item.index] : []));
   return {
