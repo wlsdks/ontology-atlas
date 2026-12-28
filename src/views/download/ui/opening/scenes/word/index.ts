@@ -3,7 +3,7 @@ import type { MountScene, ScenePointer } from '../../../../lib/scene/scene';
 import { element, paintedCanvas } from '../element';
 import { context, fit, layGrain, mixColor, NO_BOX, offscreen, ramp, sprite, type Rgb } from '../light';
 import { floorShadow } from './floor-shadow';
-import { drawWord, lineWidth, soften } from './lettering';
+import { drawLine, lineWidth, soften, type Line } from './lettering';
 import styles from './word.module.css';
 
 const TOTAL_MS = 3700;
@@ -63,6 +63,9 @@ export const mount: MountScene = (stage, { text, textBottom }) => {
   stage.append(canvas, element('p', styles.said, text('saidWhen')), leftOut);
   layGrain(canvas);
   const paint = context(canvas);
+  const family = getComputedStyle(leftOut).fontFamily;
+  const wordLine: Line = { text: text('word'), family, tracking: -0.04 };
+  const truthLine: Line = { text: text('leftWhat'), family, tracking: -0.02 };
   const haze = sprite(HAZE, 512);
   const core = sprite(CORE);
 
@@ -71,17 +74,17 @@ export const mount: MountScene = (stage, { text, textBottom }) => {
     const top = textBottom() + 54;
     const room = height - 50 - top;
     const wanted = Math.min(width - 110, 840 * clamp(height / 900, 0.86, 1.16));
-    const size = Math.min((100 * wanted) / lineWidth(text('word'), 100, -0.04), room * 0.5);
-    const word = drawWord(text('word'), size, -0.04, dpr, '#fff');
-    const rim = drawWord(text('word'), size, -0.04, dpr, '#fff', 1.7).canvas;
+    const size = Math.min((100 * wanted) / lineWidth(wordLine, 100), room * 0.5);
+    const word = drawLine(wordLine, size, dpr, '#fff');
+    const rim = drawLine(wordLine, size, dpr, '#fff', 1.7).canvas;
     const tall = word.foot - word.head;
     const depth = Math.min(room - tall - 58, size * 0.86);
     const floor = Math.round(top + 8 + tall + Math.max(0, room - tall - depth - 62) * 0.4);
     stage.style.setProperty('--word-said-top', `${Math.round(floor - tall - 44)}px`);
     stage.style.setProperty('--word-left-out-top', `${Math.round(floor + depth + 20)}px`);
 
-    const truthSize = Math.min((100 * word.advance) / lineWidth(text('leftWhat'), 100, -0.02), size * 0.62);
-    const truth = drawWord(text('leftWhat'), truthSize, -0.02, dpr, SHADOW);
+    const truthSize = Math.min((100 * word.advance) / lineWidth(truthLine, 100), size * 0.62);
+    const truth = drawLine(truthLine, truthSize, dpr, SHADOW);
     const mirrored = offscreen(word.canvas.width, word.canvas.height);
     const flip = context(mirrored);
     flip.translate(0, mirrored.height);

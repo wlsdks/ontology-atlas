@@ -1,7 +1,5 @@
 import { context, offscreen } from '../light';
 
-const FAMILY = '"Pretendard Variable", system-ui, sans-serif';
-
 export interface Lettering {
   canvas: HTMLCanvasElement;
   /** The width of the letters, and the empty margin left on each side of them. */
@@ -12,36 +10,44 @@ export interface Lettering {
   foot: number;
 }
 
-function setFont(paint: CanvasRenderingContext2D, size: number, tracking: number) {
-  paint.font = `700 ${size}px ${FAMILY}`;
+/** One line as it is to be set. `family` is the page's own, which differs by language. */
+export interface Line {
+  text: string;
+  family: string;
+  /** The space added between letters, as a share of their size. */
+  tracking: number;
+}
+
+function setFont(paint: CanvasRenderingContext2D, { family, tracking }: Line, size: number) {
+  paint.font = `700 ${size}px ${family}`;
   paint.letterSpacing = `${tracking * size}px`;
 }
 
 /** The width a line takes at a size, with the tracking the browser counts after its last letter. */
-export function lineWidth(text: string, size: number, tracking: number): number {
+export function lineWidth(line: Line, size: number): number {
   const paint = context(offscreen(1, 1));
-  setFont(paint, size, tracking);
-  return paint.measureText(text).width;
+  setFont(paint, line, size);
+  return paint.measureText(line.text).width;
 }
 
 /** Draws one line of heavy letters as a picture, `dpr` device pixels to one of the page's. */
-export function drawWord(text: string, size: number, tracking: number, dpr: number, color: string, edge = 0): Lettering {
+export function drawLine(line: Line, size: number, dpr: number, color: string, edge = 0): Lettering {
   // The tracking after the last letter is no ink.
-  const advance = lineWidth(text, size, tracking) - tracking * size;
+  const advance = lineWidth(line, size) - line.tracking * size;
   const pad = size * 0.12;
   const canvas = offscreen((advance + 2 * pad) * dpr, size * 1.3 * dpr);
   const paint = context(canvas);
   paint.scale(dpr, dpr);
-  setFont(paint, size, tracking);
+  setFont(paint, line, size);
   paint.textBaseline = 'alphabetic';
   paint.fillStyle = color;
   if (edge > 0) {
     paint.strokeStyle = color;
     paint.lineWidth = edge;
     paint.lineJoin = 'round';
-    paint.strokeText(text, pad, size);
+    paint.strokeText(line.text, pad, size);
   }
-  paint.fillText(text, pad, size);
+  paint.fillText(line.text, pad, size);
   const { head, foot } = inkRows(canvas);
   return { canvas, advance, pad, head: head / dpr, foot: foot / dpr };
 }

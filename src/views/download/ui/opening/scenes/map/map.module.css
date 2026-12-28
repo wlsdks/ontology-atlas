@@ -1,0 +1,123 @@
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #08080b;
+}
+
+.task {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: calc(var(--map-text-bottom) + clamp(18px, 3vh, 46px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-elevated) 92%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  white-space: nowrap;
+  font-size: 14.5px;
+  line-height: 22px;
+  letter-spacing: -0.005em;
+}
+
+.task small {
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+}
+
+.task p {
+  /* The caret is painted on the canvas; its room is kept here. */
+  padding-right: 6px;
+  color: var(--color-text-primary);
+}
+
+.label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  opacity: 0;
+  will-change: transform, opacity;
+  text-shadow:
+    0 0 6px #08080b,
+    0 0 3px #08080b,
+    0 0 12px #08080b;
+}
+
+.file {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 18px;
+  color: #dfe2ff;
+}
+
+.added {
+  margin-left: 8px;
+  color: #9fc79a;
+}
+
+.removed {
+  margin-left: 5px;
+  color: #e09a92;
+}
+
+.leftOut {
+  text-shadow:
+    0 0 14px rgba(20, 12, 3, 0.9),
+    0 0 5px rgba(20, 12, 3, 0.8);
+}
+
+/* A darker place in the eclipse's light, so the words on it stay easy to read. */
+.leftOut::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 34px -34px -22px -26px;
+  background: radial-gradient(closest-side, rgba(18, 10, 2, 0.62), rgba(18, 10, 2, 0.4) 55%, transparent);
+}
+
+.leftOut b {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 560;
+  color: #ffcf6b;
+}
+
+.leftOut strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 28px;
+  line-height: 36px;
+  letter-spacing: -0.028em;
+  font-weight: 560;
+  color: #fffaf0;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.leftOut span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: #fbf6ea;
+}
+
+.unchecked {
+  font-size: 13px;
+  line-height: 18px;
+  color: #f0ebdf;
+}
+
+.unchecked b {
+  margin-right: 6px;
+  font-weight: 400;
+  color: #e0d8c6;
+}
