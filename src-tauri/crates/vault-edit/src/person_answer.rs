@@ -2,7 +2,9 @@
 //! `document_answers` reads, and the question they answer ticked off. Every other byte stays.
 
 use answer_format::whitespace::trim;
-use vault_document::{Document, bare_address_end, lead_paragraph, question_lines, recorded_titles};
+use vault_document::{
+    Document, bare_address_end, false_address_mark, lead_paragraph, question_lines, recorded_titles,
+};
 
 /// `raw` with `answer`, given on `date` (`YYYY-MM-DD`), beneath `question`, which becomes a done
 /// item and is asked no more; without one, as a paragraph under the document's first. `None` when
@@ -90,10 +92,18 @@ fn as_typed(answer: &str) -> Vec<String> {
 }
 
 fn ends_in_address(line: &str) -> bool {
-    let last_word = line.rfind(char::is_whitespace).unwrap_or(0);
-    line.char_indices()
-        .skip_while(|(at, _)| *at < last_word)
-        .any(|(at, _)| bare_address_end(line, at) == Some(line.len()))
+    let mut from = line.rfind(char::is_whitespace).unwrap_or(0);
+    // Past each address found, so that a run of them is read once.
+    while let Some((at, end)) = line.get(from..).and_then(|rest| {
+        rest.char_indices()
+            .find_map(|(at, _)| Some((from + at, bare_address_end(line, from + at)?)))
+    }) {
+        if end == line.len() {
+            return true;
+        }
+        from = end.max(at + 1);
+    }
+    false
 }
 
 /// One typed line with a backslash before each character Markdown would read as a mark. A bare web
@@ -102,12 +112,17 @@ fn as_words(line: &str) -> String {
     let mut words = String::with_capacity(line.len() + 8);
     let opening = opening_mark(line);
     let mut address_to = 0;
+    let mut false_address = None;
     for (at, character) in line.char_indices() {
         if at >= address_to && matches!(character, 'h' | 'H' | 'w' | 'W') {
             address_to = bare_address_end(line, at).unwrap_or(at);
+            false_address = false_address_mark(line, at).or(false_address);
         }
-        // A tag typed right behind an address cannot be told from it by a backslash either.
-        if at < address_to || (at == address_to && at > 0 && character == '<') {
+        // A tag or `][` typed right behind an address cannot be told from it by a backslash either.
+        let ends_address = at > 0
+            && ((at == address_to && character == '<')
+                || (at == address_to + 1 && line.get(address_to..=at) == Some("][")));
+        if at < address_to || ends_address {
             words.push(character);
             continue;
         }
@@ -116,6 +131,7 @@ fn as_words(line: &str) -> String {
             .get(at + character.len_utf8()..)
             .and_then(|text| text.chars().next());
         let is_mark = Some(at) == opening
+            || Some(at) == false_address
             || match character {
                 '*' | '`' | '[' | '~' => true,
                 '\\' => after.is_none_or(|next| next.is_ascii_punctuation()),
@@ -178,14 +194,20 @@ fn opening_mark(line: &str) -> Option<usize> {
 fn ticked(line: &str) -> Option<(String, String)> {
     let text = line.trim_start_matches([' ', '\t']);
     let margin = line.get(..line.len() - text.len())?;
-    let mark = text.find([' ', '\t'])?;
+    // A mark may stand alone on its line, its words on the next.
+    let mark = text.find([' ', '\t', '\r', '\n'])?;
     let (bullet, rest) = text.split_at_checked(mark)?;
     let words = rest.trim_start_matches([' ', '\t']);
     let words = words
         .strip_prefix("[ ]")
         .map_or(words, |open| open.trim_start_matches([' ', '\t']));
     let indent = format!("{margin}{}", " ".repeat(bullet.chars().count() + 1));
-    Some((format!("{margin}{bullet} [x] {words}"), indent))
+    let gap = if words.starts_with(['\r', '\n']) {
+        ""
+    } else {
+        " "
+    };
+    Some((format!("{margin}{bullet} [x]{gap}{words}"), indent))
 }
 
 #[cfg(test)]
@@ -221,6 +243,32 @@ mod tests {
             None
         );
         assert_eq!(answered("# Refund\n", None, " \n "), None);
+    }
+
+    #[test]
+    fn a_question_under_a_mark_alone_on_its_line_is_answered_too() {
+        for line_end in ["\n", "\r\n"] {
+            let body = "## Uncertainty\n\n-\n  Who?\n".replace('\n', line_end);
+            let after = answered(&body, Some("Who?"), "The shop.").expect("asked");
+            assert_eq!(
+                after.replace("\r\n", "\n"),
+                "## Uncertainty\n\n- [x]\n  Who?\n\n  The shop. (a person's answer, 2026-12-28)\n"
+            );
+            let read = document_answers_in(&format!("{HEAD}{after}")).expect("a concept");
+            assert_eq!(read.questions, vec![]);
+            assert_eq!(read.passages.len(), 1);
+        }
+    }
+
+    #[test]
+    fn a_long_run_of_failed_or_cut_addresses_is_read_in_a_time_that_grows_with_its_length() {
+        for typed in ["_www.".repeat(80_000), "http://a.b/<".repeat(33_000)] {
+            let started = std::time::Instant::now();
+            let after = answered("# Refund\n", None, &typed).expect("words");
+            assert!(document_answers_in(&format!("{HEAD}{after}")).is_some());
+            // About 40 s before the host was bounded, in a build without optimisation.
+            assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+        }
     }
 
     #[test]
@@ -288,6 +336,11 @@ mod tests {
                 "\\*a\\* https://a.com/_next/*~x* www.a.com/_b_ \\*c\\*",
             ),
             ("https://a.com<b> _c", "https://a.com<b> \\_c"),
+            ("https://a.com/_x][b", "https://a.com/_x][b"),
+            // No address as typed, and none once its underscore is marked.
+            ("x*www.b.com_ x", "x\\*www\\.b.com\\_ x"),
+            ("http://b_/c", "http\\://b\\_/c"),
+            ("https://a_b.com/c", "https://a_b.com/c"),
         ] {
             assert_eq!(as_typed(typed), vec![written.to_string()], "{typed}");
         }
