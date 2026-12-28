@@ -3,7 +3,7 @@
 //! and not at all while his news is switched off.
 
 mod judge;
-mod stopped_merge;
+mod merge_at_rest;
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
@@ -156,7 +156,7 @@ fn merges(standing: &Standing) -> Vec<Merge> {
         there.any(|(_, doing)| *doing == Doing::Works)
     };
     let still = folders.into_iter().filter(|folder| !works(folder));
-    let stopped = still.filter(|folder| stopped_merge::is_in(folder));
+    let stopped = still.filter(|folder| merge_at_rest::is_in(folder));
     let named = stopped.filter_map(|folder| {
         let project = standing.projects.repository_holding(folder)?;
         let mut projects = standing.answer.projects.iter();
