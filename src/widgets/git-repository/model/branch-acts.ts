@@ -6,6 +6,7 @@ import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 
 import type { GitPlace } from "../lib/git-place";
 import { folderMemory } from "./folder-memory";
+import { CAN_SET_ASIDE } from "./set-aside";
 
 /** Where a press wants to go: to a branch, or to a new one from another commit than the checked-out one. */
 export type SwitchGoal = { kind: "switch"; to: SwitchTo } | { kind: "create"; name: string; commit: string };
@@ -18,14 +19,8 @@ export interface AskedFile {
   removed: number | null;
 }
 
-/**
- * Whether a switch may put the uncommitted files into a stash on its way. With `false` it offers to bring them
- * and nothing else; Stash in the title bar and Pop stay.
- */
-const CAN_STASH_ON_SWITCH = true;
-
 /** What may become of the files, the first one chosen at first. */
-export const WAYS: readonly ChangesGo[] = CAN_STASH_ON_SWITCH ? ["bring", "stash"] : ["bring"];
+export const WAYS: readonly ChangesGo[] = CAN_SET_ASIDE ? ["bring", "stash"] : ["bring"];
 
 /** Asked once before a switch: what becomes of the uncommitted files, or whether to go while an agent is open here. */
 export interface SwitchQuestion {
@@ -47,8 +42,8 @@ export type SwitchOffer =
   | { kind: "only-stash"; files: readonly string[] }
   /** A stash would not keep them as they are. */
   | { kind: "only-bring"; files: readonly string[] }
-  /** In the way, and no stash holds them: `isIgnored` by Git, or not kept as they are. */
-  | { kind: "nothing"; files: readonly string[]; isIgnored: boolean }
+  /** In the way, and nothing takes them along: Git ignores them, a stash would not keep them as they are, or none can be made. */
+  | { kind: "nothing"; files: readonly string[]; because: "ignored" | "not-kept" | "uncommitted" }
   /** Nothing was switched: another program saved them during the press. */
   | { kind: "saved-meanwhile"; files: readonly string[] };
 
@@ -124,11 +119,12 @@ export function actWaitOf(here: readonly AgentHere[], status: GitStatusResult | 
 
 /** What is left to offer when files are in the way; of files that Git ignores a stash holds none. */
 export function offerOver({ changed, new: added, ignored }: Extract<BranchRefusal, { kind: "in-way" }>, before: SwitchOffer): SwitchOffer {
-  if (ignored.length > 0) return { kind: "nothing", files: ignored, isIgnored: true };
+  if (ignored.length > 0) return { kind: "nothing", files: ignored, because: "ignored" };
   const files = [...changed, ...added];
-  return before.kind === "only-bring" || !CAN_STASH_ON_SWITCH ? { kind: "nothing", files, isIgnored: false } : { kind: "only-stash", files };
+  if (!CAN_SET_ASIDE) return { kind: "nothing", files, because: "uncommitted" };
+  return before.kind === "only-bring" ? { kind: "nothing", files, because: "not-kept" } : { kind: "only-stash", files };
 }
 
 /** What is left once a stash would not keep `files` as they are: bringing them, unless that was refused before. */
 export const offerWithoutStash = (before: SwitchOffer, files: readonly string[]): SwitchOffer =>
-  before.kind === "only-stash" || before.kind === "nothing" ? { kind: "nothing", files, isIgnored: false } : { kind: "only-bring", files };
+  before.kind === "only-stash" || before.kind === "nothing" ? { kind: "nothing", files, because: "not-kept" } : { kind: "only-bring", files };

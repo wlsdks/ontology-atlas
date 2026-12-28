@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 import type { BranchRefusal } from "@/shared/lib/git/repository/branch-acts";
 
 import { folderNameOf } from "../lib/looked-at";
+import { CAN_SET_ASIDE } from "./set-aside";
 
 /** A sentence names this many files and counts the rest. */
 const FILES_NAMED = 5;
@@ -26,7 +27,7 @@ export function useRefusalWords(): (why: BranchRefusal) => string {
         case "open-elsewhere":
           return t("openElsewhere", { branch: why.branch, folder: folderNameOf(why.folder) });
         case "in-way":
-          return why.ignored.length > 0 ? t("inWayIgnored", { files: named(why.ignored) }) : t("inWay", { files: named([...why.changed, ...why.new]) });
+          return why.ignored.length > 0 ? t("inWayIgnored", { files: named(why.ignored) }) : t(CAN_SET_ASIDE ? "inWay" : "inWayCommit", { files: named([...why.changed, ...why.new]) });
         case "clash":
           return t("clash", { files: named(why.files) });
         case "name-taken":

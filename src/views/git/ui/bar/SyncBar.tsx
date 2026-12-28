@@ -73,8 +73,8 @@ export function SyncBar({
   /** `form` stands under the press while it is asked for a name. */
   newBranch: { isOpen: boolean; onPress: () => void; form: ReactNode };
   newBranchRef: Ref<HTMLDivElement>;
-  /** `waits` says why there is nothing to do now. */
-  stash: { waits: string | null; onPress: () => void };
+  /** `waits` says why there is nothing to do now; `null` where no stash can be made, and then the press is not there. */
+  stash: { waits: string | null; onPress: () => void } | null;
 }) {
   const t = useTranslations("atlasGit");
   const words =
@@ -141,9 +141,9 @@ export function SyncBar({
         ) : null}
       </ul>
       <div ref={newBranchRef} className="relative flex shrink-0 items-center gap-2">
-        <div role="group" aria-label={t("act.branchAndStash")} data-testid="git-branch-acts" className={cn("inline-flex shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
-          <ChromeSegment data-testid="git-new-branch" tone="secondary" active={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className={ROOMY}>{t("act.newBranch")}</ChromeSegment>
-          <ChromeSegment data-testid="git-stash-press" tone="secondary" waiting={stash.waits !== null} title={stash.waits ?? undefined} onClick={stash.onPress}>{t("act.stash")}</ChromeSegment>
+        <div role="group" aria-label={t(stash === null ? "act.newBranch" : "act.branchAndStash")} data-testid="git-branch-acts" className={cn("inline-flex shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
+          <ChromeSegment data-testid="git-new-branch" tone="secondary" active={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className={stash === null ? undefined : ROOMY}>{t("act.newBranch")}</ChromeSegment>
+          {stash === null ? null : <ChromeSegment data-testid="git-stash-press" tone="secondary" waiting={stash.waits !== null} title={stash.waits ?? undefined} onClick={stash.onPress}>{t("act.stash")}</ChromeSegment>}
         </div>
         {newBranch.form}
         <SyncMenu
@@ -153,7 +153,7 @@ export function SyncBar({
           words={words}
           items={[
             { kind: "newBranch", label: t("act.newBranch"), press: { calls: false, isWaiting: false }, notes: [], onPress: newBranch.onPress },
-            { kind: "stash", label: t("act.stash"), press: { calls: false, isWaiting: stash.waits !== null }, notes: stash.waits === null ? [] : [stash.waits], onPress: stash.onPress },
+            ...(stash === null ? [] : [{ kind: "stash" as const, label: t("act.stash"), press: { calls: false, isWaiting: stash.waits !== null }, notes: stash.waits === null ? [] : [stash.waits], onPress: stash.onPress }]),
             ...inMenu("fetch", t("remoteFetch"), [lastFetchMs !== null ? <LastFetch key="last-fetch" atMs={lastFetchMs} /> : neverFetched && t("bar.noFetch")]),
             ...inMenu("pull", t("track.pullLabel"), [toPull > 0 && t("bar.toPull", { count: toPull })]),
             ...inMenu("push", t("remotePush"), [toPush > 0 && t("bar.toPush", { count: toPush }), pushHint]),
