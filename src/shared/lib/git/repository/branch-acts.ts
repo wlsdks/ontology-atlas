@@ -4,6 +4,7 @@ import type {
   BranchStart,
   BranchSwitched,
   ChangesGo,
+  FoundAside,
   Here,
   NotSwitched,
   StashDropped,
@@ -13,10 +14,10 @@ import type {
   SwitchTo,
 } from "@/shared/contract/branch-acts";
 import { offer, press } from "@/shared/lib/atlas-client/act";
-import type { Acts } from "@/shared/lib/atlas-client/call";
+import { call, type Acts } from "@/shared/lib/atlas-client/call";
 import { withinAppWriteWindow } from "@/shared/lib/edit-provenance/app-write-windows";
 
-export type { BranchRefusal, BranchStart, BranchSwitched, ChangesGo, Here, NotSwitched, StashDropped, StashMade, StashRestored, StashReturned, SwitchTo };
+export type { BranchRefusal, BranchStart, BranchSwitched, ChangesGo, FoundAside, Here, NotSwitched, StashDropped, StashMade, StashRestored, StashReturned, SwitchTo };
 
 /**
  * What became of one press. `refused` and `failed` changed nothing: the first names the files or the branch,
@@ -47,6 +48,16 @@ export const dropStash = (vaultPath: string, stash: string): Promise<BranchAnswe
 
 /** Undoes a drop. */
 export const restoreStash = (vaultPath: string, stash: string): Promise<BranchAnswer<StashRestored>> => act(vaultPath, () => offer("stash_restore", { vaultPath, stash }));
+
+/**
+ * Puts back what a press cut off by a crash had set aside, and tells of it; `null` where nobody could look, as
+ * while another press is at work. For the first read of a repository after a start: each act looks for itself.
+ */
+export const findSetAside = (vaultPath: string): Promise<FoundAside | null> =>
+  withinAppWriteWindow(vaultPath, async () => {
+    const reply = await call("set_aside_found", { vaultPath });
+    return reply.kind === "ok" ? reply.value : null;
+  });
 
 /** `look` offers the act: its name stands there, where the compiler holds it. */
 async function act<Name extends BranchAct>(vaultPath: string, look: () => Offered<Name>): Promise<Answer<Name>> {

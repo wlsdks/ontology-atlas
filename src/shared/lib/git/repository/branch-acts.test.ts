@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BranchActOffer, BranchSwitched } from "@/shared/contract/branch-acts";
 import { wroteInApp } from "@/shared/lib/edit-provenance/app-write-windows";
 import { invokeOf, type ActFake } from "@/tests/helpers/fake-operations";
-import { createBranch, dropStash, makeStash, restoreStash, returnStash, switchBranch } from "./branch-acts";
+import { createBranch, dropStash, findSetAside, makeStash, restoreStash, returnStash, switchBranch } from "./branch-acts";
 
 const rust = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
@@ -78,4 +78,12 @@ it.each([
   rust.invoke.mockImplementation(invokeOf({ [name]: { offer: offered, press: () => [] } }));
   await expect(ask()).resolves.toEqual(MOVED);
   expect(offered).toHaveBeenCalledExactlyOnceWith({ vaultPath: "/repo", ...input });
+});
+
+it("tells what a press cut off had set aside, and nothing where nobody could look", async () => {
+  const found = { back: ["새 것.md"], beside: [], kept: [], stashes: [stash] };
+  rust.invoke.mockImplementation(invokeOf({ set_aside_found: () => found }));
+  await expect(findSetAside("/repo")).resolves.toEqual(found);
+  rust.invoke.mockImplementation(invokeOf({}));
+  await expect(findSetAside("/repo")).resolves.toBeNull();
 });

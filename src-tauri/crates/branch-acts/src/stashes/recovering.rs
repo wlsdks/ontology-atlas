@@ -8,6 +8,7 @@ use atlas_contract::{Fetch, Fetches, Halt, wire};
 use shown_changes::held_files::readable;
 
 use super::listed;
+use super::making::staged_now;
 use super::set_aside::{Alone, is_any};
 use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
@@ -50,7 +51,12 @@ pub(crate) fn recover(top: &Path) -> Result<Option<FoundAside>, BranchActFailure
         if is_on_list {
             found.stashes.push(press.stash.clone());
         }
-        if Here::read(top).map_err(failed)? == press.here {
+        // It may have been cut off once all was done but the mark.
+        let is_done =
+            is_on_list && press.has_taken_all() && staged_now(top).map_err(failed)?.is_empty();
+        if is_done {
+            press.forget();
+        } else if Here::read(top).map_err(failed)? == press.here {
             let placed = press.back();
             found.back.extend(all_readable(&placed.back));
             found.beside.extend(all_readable(&placed.beside));

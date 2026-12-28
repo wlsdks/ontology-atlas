@@ -202,7 +202,12 @@ export type StashReturned = { "kind": "returned",
 /**
  * Why the stash is still on the list; `null` once it is off, with all of it staged as it was.
  */
-kept: StashKept | null, } | { "kind": "refused", why: BranchRefusal, };
+kept: StashKept | null,
+/**
+ * Files that may have other bytes than were put aside, as other line ends: the rules for them
+ * are others here. `null` where nobody can tell, as with a Git before 2.40.
+ */
+rewritten: Array<string> | null, } | { "kind": "refused", why: BranchRefusal, };
 
 export type SwitchTo = { "kind": "local", branch: string, } | { "kind": "remote", remote: string, branch: string, };
 

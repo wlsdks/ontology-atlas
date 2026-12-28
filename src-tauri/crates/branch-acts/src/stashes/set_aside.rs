@@ -629,6 +629,19 @@ impl Press {
         Stood::Nowhere
     }
 
+    /// Whether every file is set aside as the stash has it, and every place is as the last commit has it.
+    pub(super) fn has_taken_all(&self) -> bool {
+        self.is_all_in_stash()
+            && self.listed.iter().enumerate().all(|(at, one)| {
+                let path = self.path(&one.name);
+                (one.mine.is_none() || self.is_mine(at))
+                    && match &one.next {
+                        Some(_) => own_mark_at(&path) == one.next,
+                        None => mark_at(&path).is_none(),
+                    }
+            })
+    }
+
     /// Deletes the copies, all of which are in the stash.
     pub(super) fn forget(&self) {
         for at in (0..self.listed.len()).filter(|at| self.is_mine(*at)) {

@@ -246,6 +246,7 @@ fn a_stash_whose_staging_cannot_return_stays_on_the_list() {
 
     let kept = StashReturned::Returned {
         kept: Some(StashKept::StagingNotRestored),
+        rewritten: Some(Vec::new()),
     };
     assert_eq!(repo.give_back(&stash), Became::Done(kept));
     assert_eq!(repo.text(NOTE), lines("committed", "edited"));

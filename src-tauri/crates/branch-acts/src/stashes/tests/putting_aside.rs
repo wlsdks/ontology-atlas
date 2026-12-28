@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::thread;
 
 use confined_files::fault_points::{Fault, FaultRun};
@@ -202,16 +202,15 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
         let is_clean = |repo: &Planted| status(repo).is_empty();
         let was_cleared = is_clean(&repo);
         let told = repo.one(&noted).listed();
-        let is_told = matches!(told, Err(Halted::Refused(BranchRefusal::FoundAside { .. })));
         assert_eq!(
             repo.one(&noted).top(),
             Ok(repo.work.clone()),
             "at {at}: {said}"
         );
         if was_cleared {
-            // Every file is in the stash. Nothing of it moves again without a word.
-            assert_eq!(is_clean(&repo), !is_told, "at {at}: {said}");
-            stayed += usize::from(!is_told);
+            // Every file is in the stash, and none moves again.
+            assert!(is_clean(&repo), "at {at}: {said}, {told:?}");
+            stayed += 1;
             assert_eq!(repo.stashes(), [noted.as_str()], "at {at}: {said}");
         }
         assert_eq!(
@@ -229,6 +228,105 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
         }
     }
     assert!(steps > 20 && stayed > 3, "{steps}, {stayed}");
+}
+
+/// This test program again, as another Atlas that makes one press or one look and may die at `dies`.
+fn another_atlas(repo: &Planted, does: &str, dies: Option<usize>) -> Command {
+    let test = "stashes::tests::putting_aside::another_atlas_at_work";
+    let mut atlas = Command::new(std::env::current_exe().unwrap());
+    atlas.args([test, "--ignored", "--exact", "--nocapture"]);
+    atlas.env(WORK, &repo.work).env(DOES, does);
+    if let Some(at) = dies {
+        atlas.env(DIES, format!("dies:{at}:{}", repo.work.display()));
+    }
+    atlas.stdout(Stdio::piped()).stderr(Stdio::piped());
+    atlas
+}
+
+const DOES: &str = "ATLAS_CRASH_DOES";
+
+#[test]
+#[ignore = "another test starts it"]
+fn another_atlas_at_work() {
+    let work = PathBuf::from(std::env::var(WORK).unwrap());
+    let does = std::env::var(DOES).unwrap();
+    if does == "look" {
+        let _scope = EnforcedScope::as_the_app(&work, &[]);
+        let _ = OneStash::of(work.as_path().into(), "").top();
+        return;
+    }
+    match stash_noted(&work) {
+        Became::Done(StashMade::Made { stash, .. }) => println!("made {stash}"),
+        other => println!("{other:?}"),
+    }
+}
+
+/// The press is cut off, the person writes on, and the look that puts things back is cut off too.
+#[test]
+fn a_look_that_dies_at_any_step_loses_nothing_that_was_written_since() {
+    const SINCE: [&str; 2] = ["b.md", "새 폴더/새 것.md"];
+    let died = |mut atlas: Command| atlas.output().unwrap().status.code() == Some(DIED);
+    let (mut presses, mut looks) = (0, 0);
+    for press in (0..).step_by(2) {
+        for look in 0.. {
+            let repo = with_changes("aside-dies-twice");
+            if !died(another_atlas(&repo, "press", Some(press))) {
+                assert!(presses > 2 && looks > 10, "{presses}, {looks}");
+                return;
+            }
+            let held = repo.work.join(ASIDE).join("1/held/0");
+            if !held.exists() {
+                break;
+            }
+            presses += usize::from(look == 0);
+            for name in SINCE {
+                repo.write(name, &format!("hours of work on {name}\n"));
+            }
+            let texts = repo.texts();
+            if !died(another_atlas(&repo, "look", Some(look))) {
+                break;
+            }
+            looks += 1;
+            let _ = repo.one("").top();
+            let mut lost = lost(&texts, &repo);
+            // Not what is Atlas's own: the list, the rule, and copies of what is committed.
+            let own = ["*\n", "one\n", "b\n", "x\n"];
+            lost.retain(|text| !text.contains('\0') && !own.contains(&text.as_str()));
+            assert_eq!(lost, Vec::<String>::new(), "{press}, {look}");
+        }
+    }
+}
+
+/// Two programs, each with a door of its own, press at one moment, and a third one looks.
+#[test]
+fn two_atlas_programs_make_one_stash_and_neither_takes_it_off() {
+    for _ in 0..8 {
+        let repo = with_changes("aside-two");
+        let before = repo.texts();
+        let begun = ["press", "press", "look"]
+            .map(|does| another_atlas(&repo, does, None).spawn().unwrap());
+        let said = begun.map(|atlas| {
+            let out = atlas.wait_with_output().unwrap();
+            assert!(out.status.success(), "{out:?}");
+            String::from_utf8(out.stdout).unwrap()
+        });
+        let made = |said: &String| Some(said.split_once("made ")?.1.lines().next()?.to_string());
+        let made: Vec<String> = said.iter().filter_map(made).collect();
+        assert_eq!(repo.stashes(), made, "{said:?}");
+        assert_eq!(made.len(), 1, "{said:?}");
+        assert_eq!(repo.git(&["status", "--porcelain"]), "", "{said:?}");
+        assert_eq!(lost(&before, &repo), Vec::<String>::new(), "{said:?}");
+    }
+}
+
+/// Git makes one commit of the same changes in the same second.
+#[test]
+fn a_stash_that_was_on_the_list_before_the_press_is_not_the_one_it_makes() {
+    let repo = with_changes("aside-same");
+    let first = repo.stash();
+    repo.git(&["stash", "apply", "-q", "--index", &first]);
+    let second = repo.stash();
+    assert_eq!(repo.stashes(), [second, first]);
 }
 
 /// Measured by hand, with the numbers in the decision record:

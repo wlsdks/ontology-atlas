@@ -5,6 +5,7 @@ use std::process::Command;
 
 use super::*;
 use crate::switching::{ChangesGo, Goal};
+use crate::test_repository::stashed_on_the_way;
 
 const FEATURE: &str = "기능/결제";
 const TEXT: &str = "새 글 a.txt";
@@ -95,7 +96,11 @@ fn a_rule_that_goes_along_vouches_for_no_text() {
     repo.write(TEXT, "a\nmine\n");
     let stash = repo.stash();
     assert_eq!(repo.git(&["show", &format!("{stash}:{TEXT}")]), "a\nmine");
-    assert_eq!(repo.give_back(&stash), returned());
+    let as_told = StashReturned::Returned {
+        kept: None,
+        rewritten: None,
+    };
+    assert_eq!(repo.give_back(&stash), Became::Done(as_told));
 
     // A changed one: the committed files take their places by the committed rule.
     let repo = Planted::new(
@@ -163,4 +168,22 @@ fn with_a_filter_of_the_persons_own() {
     assert_eq!(repo.text("b.up"), "stored:one\n");
     assert_eq!(repo.give_back(&stash), returned());
     assert_eq!(repo.everything(), before);
+}
+
+/// Git writes a text by the rules it finds, and this branch has none for it.
+#[test]
+fn a_text_that_another_branch_writes_with_other_line_ends_is_named_as_it_comes_back() {
+    let rule = "*.txt text eol=crlf\n";
+    let repo = Planted::new("ends-elsewhere", &[(".gitattributes", rule)]);
+    repo.branch_with(FEATURE, &[(".gitattributes", "# none\n")]);
+    repo.write(TEXT, "one\r\n");
+    repo.write("plain.md", "one\n");
+    let stash = stashed_on_the_way(repo.switch(FEATURE, ChangesGo::Stash));
+    let went = repo.give_back(&stash);
+    let as_told = StashReturned::Returned {
+        kept: None,
+        rewritten: Some(names(&[TEXT])),
+    };
+    assert_eq!(went, Became::Done(as_told));
+    assert_eq!(repo.text(TEXT), "one\n");
 }

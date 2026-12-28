@@ -48,7 +48,7 @@ const DIFFERS: [&str; 7] = [
 ];
 const REPOSITORY: &str = "160000";
 const NOTHING: &str = "000000";
-const ATTRIBUTES: &[u8] = b".gitattributes";
+pub(super) const ATTRIBUTES: &[u8] = b".gitattributes";
 
 /// What is staged here now.
 pub(super) fn staged_now(top: &Path) -> Result<Vec<u8>, String> {
