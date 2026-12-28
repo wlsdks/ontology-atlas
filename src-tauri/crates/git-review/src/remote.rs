@@ -38,13 +38,19 @@ pub struct GitPullResult {
     /// there while Git gave a merge up, or Atlas was ended in one.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub kept: Vec<KeptText>,
-    /// Stashes that hold edits of the person's which are not in the folder: this pull or one that was cut
-    /// off put them on the list, or Git did where a setting has it set edits aside.
+    /// Stashes new since this press, with edits of the person's that are not in the folder: a merge that
+    /// failed took them, or they did not fit what came, where a setting has Git set edits aside.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stashes: Vec<String>,
     /// Commits that hold such edits, where they could not be put on that list.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub commits: Vec<String>,
+    /// Stashes with the edits of an earlier press that was cut off, found by this one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub earlier_stashes: Vec<String>,
+    /// Commits that hold such edits, where they could not be put on that list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub earlier_commits: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -495,12 +501,13 @@ fn telling(
     let before = listed_stashes(&repo_root)?;
     let LeftBefore {
         mut kept,
-        mut stashes,
-        mut commits,
+        stashes: earlier_stashes,
+        commits: earlier_commits,
     } = left_before(turn, &repo_root)?;
     let acted =
         act(&repo_root).unwrap_or_else(|failed| PullEnded::Failed { ok: false, failed }.into());
     kept.extend(acted.kept);
+    let (mut stashes, mut commits) = (Vec::new(), Vec::new());
     match acted.edits {
         Some((commit, Settled::InCommit)) => commits.push(commit),
         Some((commit, _)) => stashes.push(commit),
@@ -511,11 +518,15 @@ fn telling(
         Vec::new()
     });
     for stash in now {
-        if !before.contains(&stash) && !stashes.contains(&stash) {
+        if ![&before, &earlier_stashes, &stashes]
+            .iter()
+            .any(|known| known.contains(&stash))
+        {
             stashes.push(stash);
         }
     }
-    let has_more = !(kept.is_empty() && stashes.is_empty() && commits.is_empty());
+    let edits = [&stashes, &commits, &earlier_stashes, &earlier_commits];
+    let has_more = !kept.is_empty() || edits.iter().any(|commits| !commits.is_empty());
     match acted.ended {
         PullEnded::Failed { failed, .. } if !has_more => Err(failed),
         ended => Ok(GitPullResult {
@@ -523,6 +534,8 @@ fn telling(
             kept,
             stashes,
             commits,
+            earlier_stashes,
+            earlier_commits,
         }),
     }
 }
