@@ -487,6 +487,52 @@ fn a_stash_that_took_a_secret_name_away_withholds_its_untracked_files() {
     assert_eq!(stashed(), [Value::Null, Value::Null, secret]);
 }
 
+#[test]
+fn a_stash_withholds_a_text_that_was_only_staged_under_a_secret_name() {
+    let planted = Planted::unborn("lines-stash-staged");
+    let login = "{\n  \"user\": \"mina\",\n  \"password\": \"planted\"\n}\n";
+    let whys = |options: &[&str], paths: &[&str]| {
+        planted.git(&[&["stash", "push", "-q"], options].concat());
+        let stash = planted.git(&["rev-parse", "stash@{0}"]);
+        let answer = planted.lines(Some(&stash), paths, &[]);
+        let whys = answer.as_array().unwrap().iter();
+        whys.map(|file| file["content"]["why"].clone())
+            .collect::<Vec<_>>()
+    };
+    planted.write("a.txt", "1\n");
+    planted.write("b.txt", "1\n");
+    planted.commit_all("root");
+    let staged = || {
+        planted.write("credentials.json", login);
+        planted.git(&["add", "credentials.json"]);
+        planted.write("a.txt", "2\n");
+    };
+    let secret = json!("secret");
+
+    staged();
+    std::fs::remove_file(planted.work.join("credentials.json")).unwrap();
+    planted.write("b.txt", login);
+    let without = whys(&[], &["a.txt", "b.txt"]);
+    assert_eq!(without, [Value::Null, secret.clone()], "a tracked file");
+
+    staged();
+    std::fs::remove_file(planted.work.join("credentials.json")).unwrap();
+    planted.write("notes.txt", format!("{login}more\n").as_str());
+    let gone = whys(&["-u"], &["a.txt", "notes.txt"]);
+    assert_eq!(gone, [Value::Null, secret.clone()], "an untracked file");
+
+    staged();
+    planted.write("credentials.json", "{}\n");
+    planted.write("new.txt", "new\n");
+    planted.write("notes.txt", login);
+    let stands = whys(&["-u"], &["a.txt", "new.txt", "notes.txt"]);
+    assert_eq!(
+        stands,
+        [Value::Null, Value::Null, secret],
+        "another text stands there"
+    );
+}
+
 /// Everything the commit holds would read as added by it.
 #[test]
 fn a_commit_whose_parent_is_not_here_has_no_lines() {
