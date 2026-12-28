@@ -31,6 +31,7 @@ use super::deep_link::{keep_resources, keep_session, keep_session_setting, keep_
 use super::quit::ask_to_quit;
 use super::quit_when_done;
 use super::system_calls::macos::panel::{PressTarget, when_pressed};
+use super::this_mac;
 use super::window::show_main_window;
 use crate::{APP_LOCALES, DEFAULT_APP_LOCALE};
 
@@ -167,6 +168,11 @@ pub(crate) fn toggles(app: &AppHandle) {
         return;
     };
     is_lit(&tray, true);
+    let of_the_panel = app.clone();
+    let measures = this_mac::watches(app, now.shown.listed(), move |mac| {
+        // Only once Atlas ends does the main thread take nothing more.
+        let _ = of_the_panel.run_on_main_thread(move || panel::measures(mac));
+    });
     let (answers, reads, cleared) = (app.clone(), app.clone(), app.clone());
     let host = Host {
         item,
@@ -175,6 +181,7 @@ pub(crate) fn toggles(app: &AppHandle) {
         closed: Box::new(move || is_lit(&tray, false)),
         words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
         cleared: Box::new(move || to_tell(&cleared)),
+        measures,
     };
     panel::opens(mtm, now.shown, language(), host);
 }

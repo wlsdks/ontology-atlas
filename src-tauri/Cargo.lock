@@ -6373,7 +6373,6 @@ dependencies = [
  "git-calls",
  "granted-vault",
  "libc",
- "log",
  "machine-calls",
  "machine-facts",
  "model-calls",

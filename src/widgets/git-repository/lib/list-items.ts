@@ -28,12 +28,12 @@ export function fileItems(groups: readonly RowGroup[], keyOf: (index: number) =>
   return items;
 }
 
-/** A commit of the branch: its title, and a line of facts under it. */
-const LANDED_HEIGHT = 52;
+/** A commit, whether made on the branch or brought by a merge. */
+const COMMIT_HEIGHT = 32;
 /** A day's name, 20 high, and the room over and under it. */
 export const DAY_HEIGHT = 40;
 
-/** What stands over the commits of one day, or over all that a search found. */
+/** What stands over the commits of one day. */
 export interface CommitsHeading {
   text: string;
   beside: string | null;
@@ -67,7 +67,7 @@ export function commitItems(rows: readonly LandedRow[], headingOf: (isoTime: str
         shown = words;
       }
     }
-    items.push({ kind: "row", key: row.kind === "merged" ? `${row.merge} ${key}` : key, height: row.kind === "landed" ? LANDED_HEIGHT : ROW_HEIGHT, index });
+    items.push({ kind: "row", key: row.kind === "merged" ? `${row.merge} ${key}` : key, height: COMMIT_HEIGHT, index });
   }
   return items;
 }

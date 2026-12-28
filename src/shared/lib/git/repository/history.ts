@@ -34,14 +34,6 @@ export async function mergedCommits(vaultPath: string, merge: string, skip: numb
   return reply.value;
 }
 
-/** How many files each of at most 200 `commits` changed, by its hash. */
-export async function changedFileCounts(vaultPath: string, commits: string[]): Promise<Record<string, number | undefined>> {
-  const reply = await call("changed_file_counts", { vaultPath, commits });
-  if (reply.kind === "failed") throw new Error(reply.failure.code);
-  if (reply.value.kind === "unread") throw new Error(reply.value.why);
-  return reply.value.files;
-}
-
 /** Rust `GitCommitPath`. */
 export interface GitCommitPath {
   path: string;
