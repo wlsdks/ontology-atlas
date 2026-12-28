@@ -33,8 +33,8 @@ export function downloadStructuredData(locale: string, description: string, nami
     url: `${SITE_URL}/${locale}/download/`,
     inLanguage: locale,
     image: `${SITE_URL}/og/${locale}.png`,
-    // What an answer engine can cite beside the claim: an agent's report as the app shows it, and the guide.
-    screenshot: `${SITE_URL}/gateway/work-left-out.${locale === 'ko' ? 'ko' : 'en'}.webp`,
+    // What an answer engine can cite beside the claim: a real screen of the app, and the guide.
+    screenshot: `${SITE_URL}/gateway/git.${locale === 'ko' ? 'ko' : 'en'}.webp`,
     softwareHelp: { '@type': 'CreativeWork', url: `${SITE_URL}/${locale}/guide/` },
     sameAs: [GITHUB_REPO_URL],
     // The root layout declares the Organization once; this joins that node instead of restating it.
