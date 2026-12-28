@@ -100,6 +100,38 @@ test.describe("the download page", () => {
     }
   });
 
+  test("says what the file needs in three lines at most on a Windows laptop, so that the picture keeps its room", async ({ browser }) => {
+    const context = await browser.newContext({ userAgent: ON_WINDOWS, viewport: { width: 1366, height: 768 }, reducedMotion: "reduce" });
+    const page = await context.newPage();
+    for (const locale of ["en", "ko", "ja", "zh"]) {
+      await page.goto(`/${locale}/download/?scene=map`, { waitUntil: "load" });
+      await expect(page.getByTestId("download-stage-play")).toBeVisible();
+      const needs = page.locator("#download-needs");
+      const lines = await needs.evaluate((p) => Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)));
+      expect.soft(lines, `${locale}: lines of what the file needs`).toBeLessThanOrEqual(3);
+    }
+    await context.close();
+  });
+
+  test("never shows a Windows visitor the Mac's file while the page's code is on its way", async ({ browser }) => {
+    const context = await browser.newContext({ userAgent: ON_WINDOWS, viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/assets\/.*\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/en/download/", { waitUntil: "commit" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByTestId("download-hero-others")).toBeVisible();
+    await expect(page.getByTestId("download-hero-file")).toBeHidden();
+    release();
+    await expect(page.getByTestId("download-hero-file")).toHaveAttribute("href", /\.exe$/);
+    await expect(page.getByTestId("download-hero-file")).toBeVisible();
+    await context.close();
+  });
+
   test("plays the opening it chose once, rests, and shows another on a press", async ({ page }) => {
     await page.goto("/en/download/?scene=compass", { waitUntil: "load" });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(enDownload.openings.compass.title, { useInnerText: true });

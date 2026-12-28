@@ -35,7 +35,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
   const t = useTranslations('download.files');
   const visitor = useVisitorDesktopPlatform();
   const thisComputer = visitorCardPlatform(visitor);
-  const noFile = visitor === 'handheld' ? 'handheld' : visitor === 'linux-arm' ? 'linuxArm' : null;
+  const noFile = visitor === 'handheld' ? 'handheld' : visitor === 'linux-arm' ? 'linuxArm' : visitor === 'unknown' ? 'unknown' : null;
   /** Whose first step is told: the visitor's system, or the Mac's when this release has no file for them. */
   const stepsFor = thisComputer && filesFor(release, thisComputer).length > 0 ? thisComputer : 'mac';
 

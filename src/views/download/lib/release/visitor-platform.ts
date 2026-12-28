@@ -16,6 +16,13 @@ export function detectVisitorDesktopPlatform(userAgent: string, touchPoints = 0)
   return !userAgent || /Macintosh/i.test(userAgent) ? 'mac' : 'unknown';
 }
 
+/**
+ * Marks the page with the visitor's system before the first paint, so that the Mac's file, which the
+ * served page holds, is never shown as the one for another computer while the page's code is on its way.
+ */
+export const visitorScript = (): string =>
+  `document.documentElement.dataset.visitor=(${detectVisitorDesktopPlatform.toString()})(navigator.userAgent,navigator.maxTouchPoints)`;
+
 const subscribeNever = () => () => {};
 const clientSnapshot = () => detectVisitorDesktopPlatform(navigator.userAgent, navigator.maxTouchPoints);
 // Static export paints the mac default; the client snapshot splits once after mount.

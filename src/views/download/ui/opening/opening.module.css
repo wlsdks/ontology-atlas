@@ -20,8 +20,7 @@
   display: none;
 }
 
-/* As tall as the window it opens in, within what the scenes were drawn for. */
-/* Drawn up under the site's bar, which keeps its place in the page: a move between two tabs then finds both pages at the same height. */
+/* Drawn up under the site's bar, which keeps its place in the page: a move between two tabs then finds both pages at the same height. As tall as the window it opens in, within what the scenes were drawn for. */
 .opening {
   position: relative;
   overflow: hidden;
@@ -50,6 +49,11 @@
 }
 
 /* The window scene keeps 22px above itself and 50px below. */
+/* The served page holds the Mac's file. Until the page's code puts the visitor's own there, its place stays empty for anyone else. */
+:global(html[data-visitor]:not([data-visitor='mac'])) .servedForMac {
+  visibility: hidden;
+}
+
 .windowStage {
   height: 45rem;
   margin-top: 1rem;

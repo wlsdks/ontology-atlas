@@ -50,13 +50,15 @@ export function OpeningSection({ children }: { children: ReactNode }) {
         </div>
       </div>
       <div ref={controls} className={cn(styles.controls, 'absolute inset-x-6 bottom-3 z-1 flex min-h-8 flex-wrap items-center justify-center gap-x-2 text-body leading-body text-[color:var(--color-text-tertiary)]')}>
-        <p>
-          {OPENINGS.map((name) => (
-            <span key={name} data-only={name} className={styles.only}>
-              {t(`openings.${name}.legend`)}
-            </span>
-          ))}
-        </p>
+        {failed && !waiting ? null : (
+          <p>
+            {OPENINGS.map((name) => (
+              <span key={name} data-only={name} className={styles.only}>
+                {t(`openings.${name}.legend`)}
+              </span>
+            ))}
+          </p>
+        )}
         {state ? <PlayControl state={state} disabled={waiting} onPress={press} testId="download-stage-play" /> : null}
         {state || failed ? (
           <Button variant="ghost" size="sm" data-testid="download-stage-another" onClick={() => nextOpening(opening)}>

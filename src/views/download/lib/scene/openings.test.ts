@@ -36,6 +36,8 @@ describe('the opening of /download', () => {
     history.replaceState(null, '', '/ko/download/');
     localStorage.setItem('atlas.site.opening', 'word');
     expect(Array.from({ length: 20 }, visit)).toEqual(Array(20).fill('word'));
+    history.replaceState(null, '', '/ko/download/?scene=map');
+    expect(visit()).toBe('word');
     history.replaceState(null, '', '/en/download/');
     expect(visit()).not.toBe('word');
   });

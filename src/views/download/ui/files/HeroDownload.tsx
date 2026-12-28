@@ -2,10 +2,12 @@ import { Download } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui';
+import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { RELEASE_MIN_MACOS, RELEASE_MIN_WINDOWS } from '../../lib/release/release-facts';
 import { filesFor, type ReleaseFiles, type SitePlatform } from '../../lib/release/release-files';
 import { formatAssetSize } from '../../lib/release/release-state';
+import styles from '../opening/opening.module.css';
 import { NOTE_CLASS } from './text-class';
 import { INLINE_LINK_CLASS, SENTENCE_LINKS } from './way-in-links';
 
@@ -15,7 +17,7 @@ export interface HeroDownloadProps {
   release: ReleaseFiles;
   thisComputer: SitePlatform | null;
   /** Why this device gets no file of its own, when it gets none. */
-  noFile: 'handheld' | 'linuxArm' | null;
+  noFile: 'handheld' | 'linuxArm' | 'unknown' | null;
 }
 
 /**
@@ -26,6 +28,7 @@ export interface HeroDownloadProps {
 export function HeroDownload({ release, thisComputer, noFile }: HeroDownloadProps) {
   const t = useTranslations('download.files');
   const [file] = thisComputer ? filesFor(release, thisComputer) : [];
+  const guessed = useHydrated() ? undefined : styles.servedForMac;
   return (
     <>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
@@ -41,7 +44,7 @@ export function HeroDownload({ release, thisComputer, noFile }: HeroDownloadProp
           </a>
         ) : null}
         {file && file.platform !== 'linux' ? (
-          <a href={file.downloadUrl} data-testid="download-hero-file" aria-describedby="download-needs" className={BIG_BUTTON}>
+          <a href={file.downloadUrl} data-testid="download-hero-file" aria-describedby="download-needs" className={cn(BIG_BUTTON, guessed)}>
             <Download size={ICON_SIZE.lg} aria-hidden />
             {t(`${file.platform}.get`)}
             <span className="ml-1 text-body leading-body font-normal tabular-nums">{formatAssetSize(file.sizeBytes)}</span>
@@ -51,9 +54,9 @@ export function HeroDownload({ release, thisComputer, noFile }: HeroDownloadProp
           {t('otherFiles')}
         </a>
       </div>
-      <p id="download-needs" className={cn(NOTE_CLASS, 'mx-auto mt-3 max-w-[38.75rem] [text-wrap:balance]')}>
+      <p id="download-needs" className={cn(NOTE_CLASS, 'mx-auto mt-3 max-w-[46rem] [text-wrap:balance]')}>
         {release.published ? t('free') : t.rich('missingEarlier', SENTENCE_LINKS)}
-        {file ? <span className="block">{t(`needs.${file.platform}`, { min: file.platform === 'windows' ? RELEASE_MIN_WINDOWS : RELEASE_MIN_MACOS })}</span> : null}
+        {file ? <span className={cn('block', guessed)}>{t(`needs.${file.platform}`, { min: file.platform === 'windows' ? RELEASE_MIN_WINDOWS : RELEASE_MIN_MACOS })}</span> : null}
       </p>
     </>
   );

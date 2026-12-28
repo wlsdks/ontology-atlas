@@ -46,8 +46,14 @@ reduced motion, shows the new page at once.
   pointer; one button stops, goes on or replays it and another shows the next.
   It stops out of sight and in a hidden tab. Under reduced motion it stands on
   its last frame. With scripts off the headline and the file stand
-  alone; a picture that cannot be fetched leaves them and the way to another. The
-  same page in another language keeps the picture.
+  alone; a picture that cannot be fetched leaves them and the way to another, and
+  the app's window below is then left out. The same page in another language keeps
+  the picture.
+- **Whose file** is settled in the browser. The served page holds the Mac's; a
+  script marks the visitor's system before the first paint, so on any other
+  computer the button's place stays empty until its own file stands there. A
+  phone or tablet, Arm Linux and a system the page does not know (ChromeOS, a
+  BSD) get a sentence instead of a file.
 - **The app's window** (`WindowSection.tsx`) is the window opening again, played
   when half of it is on the screen, and left out when the page opened on it.
 - **Every file is a button, in one order** (`FileButtons.tsx`): Mac, Windows,

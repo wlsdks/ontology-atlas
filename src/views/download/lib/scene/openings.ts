@@ -16,11 +16,11 @@ function choose(openings: readonly string[], key: string): void {
   } catch {
     // A browser that keeps nothing still gets a scene; it may see the same one twice.
   }
-  // From this page in another language: the reader wants the sentence they were reading, not another one.
+  // From this page in another language, whose link keeps the address's `scene`: the reader wants the sentence they were reading, not another one.
   const [from = ''] = document.referrer.split(/[?#]/);
   const inOtherWords = from.startsWith(`${location.origin}/`) && from.endsWith('/download/') && from !== location.origin + location.pathname;
   const others = openings.filter((name) => name !== last);
-  const chosen = openings.includes(asked) ? asked : inOtherWords && last && openings.includes(last) ? last : others[Math.floor(Math.random() * others.length)]!;
+  const chosen = inOtherWords && last && openings.includes(last) ? last : openings.includes(asked) ? asked : others[Math.floor(Math.random() * others.length)]!;
   root.dataset.opening = chosen;
   try {
     localStorage.setItem(key, chosen);
