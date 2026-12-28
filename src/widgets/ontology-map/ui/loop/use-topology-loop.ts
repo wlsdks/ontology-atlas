@@ -175,7 +175,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     dampingRef, cameraAngularFreqRef, overviewScaleRef, hasInitializedRef, fittedDataSourceKeyRef,
     drawnFarTRef, drawnPanBoundsRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
     runSpotlightFitRef, reframeViewportRef, viewportCameraTrackedRef, initialRelayoutTokenRef, panelInsetsRef,
-    overviewFitRef, selectionCameraRef,
+    overviewFitRef, selectionCameraRef, talkReachRef,
   } = useTopologyCameraState({
     relayoutToken,
     fitViewToken,
@@ -380,6 +380,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onArrangeFailureChange,
     heldCamera,
     selectionCameraRef,
+    talkReachRef,
     cameraGestureRevisionRef,
     focusLeashPxRef,
     canvasRef,
@@ -534,6 +535,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     domeFocusPendingRef,
     reframeViewportRef,
     selectionCameraRef,
+    talkReachRef,
     cameraGestureRevisionRef,
     focusLeashPxRef,
   });
@@ -898,7 +900,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   });
   useKeptLeftView({
     dataSourceKey: args.dataSourceKey ?? null, view3dRef, focusedSlugRef, viewportRef, worldRef, cameraTargetRef, overviewScaleRef, userDrivenCameraRef,
-    selectionCameraRef, cameraGestureRevisionRef, focusLeashPxRef, domeRuntimeRef, hasInitializedRef, realmDataRef,
+    selectionCameraRef, cameraGestureRevisionRef, focusLeashPxRef, domeRuntimeRef, hasInitializedRef, realmDataRef, talkReachRef,
   });
   const onFreeCameraMoveRef = useLatestRef(args.onFreeCameraMove);
   const { handlersRef, handlers, wrappedHandlers } = useTopologyInput({

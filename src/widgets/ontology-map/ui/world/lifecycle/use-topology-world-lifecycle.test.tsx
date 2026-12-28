@@ -124,7 +124,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     dialLabels: null, loadProgress: null, placingTierRead: false,
     openBranchRootRef: ref(null), mapModelSource: () => Promise.reject("unused"),
     flatLayoutSource: () => Promise.resolve({ outcome: "settled" } as FlatLayoutReply), onArrangeFailureChange: () => {}, heldCamera: { target: () => null, neural: () => null, letGo: () => {}, left: () => null, forgetLeft: () => {} },
-    canvasRef: ref(null), selectionCameraRef: ref(null), cameraGestureRevisionRef: ref(0), focusLeashPxRef: ref(null),
+    canvasRef: ref(null), selectionCameraRef: ref(null), talkReachRef: ref(0), cameraGestureRevisionRef: ref(0), focusLeashPxRef: ref(null),
   };
 }
 
