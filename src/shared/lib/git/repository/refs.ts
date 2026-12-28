@@ -12,3 +12,14 @@ export async function repositoryRefs(vaultPath: string): Promise<ListedRefs | nu
   if (reply.value.why === "no-history") return null;
   throw new Error(reply.value.why);
 }
+
+/**
+ * How many commits `hash` holds that the checked-out one does not. `null` where Git took too long to
+ * count, and before the first commit; throws the code of the reason when it could not be read.
+ */
+export async function commitsNotInHead(vaultPath: string, hash: string): Promise<number | null> {
+  const reply = await call("commits_not_in_head", { vaultPath, hash });
+  if (reply.kind === "failed") throw new Error(reply.failure.code);
+  if (reply.value.kind === "unread") throw new Error(reply.value.why);
+  return reply.value.count;
+}

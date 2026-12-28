@@ -13,6 +13,7 @@ use super::repo::{checked_out_ref, find_repo_root, read_head};
 use super::runner::run_git_while;
 
 mod named;
+pub(crate) mod not_in_head;
 mod stashes;
 mod submodules;
 #[cfg(test)]
@@ -163,7 +164,7 @@ pub(crate) struct LeftOut {
 
 /// Counting grows with the followed branches times the commits between, so a long history would hold
 /// the names back with it: 500 old branches behind 30,000 commits took 1.1 s.
-const COUNTING_LIMIT: Duration = Duration::from_secs(2);
+pub(crate) const COUNTING_LIMIT: Duration = Duration::from_secs(2);
 
 /// `None` outside a repository.
 pub(crate) fn repository_refs(
