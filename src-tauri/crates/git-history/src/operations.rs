@@ -13,6 +13,7 @@ pub(crate) use {
     changed_file_counts::ChangedFileCounts, merged_commits::MergedCommits,
     repository_refs::RepositoryRefs,
 };
+pub(crate) use {merged_commits::MergedCommits, repository_refs::RepositoryRefs};
 
 act_door::operations! {
     pub register for Reads;
