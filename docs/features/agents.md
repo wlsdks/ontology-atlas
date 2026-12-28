@@ -70,7 +70,7 @@ the row can undo in place.
 lets the person choose another folder. An account is used where it is: Atlas neither reads nor copies the sign-in. Signing in to a
 new account inside Atlas is not built. Codex has one row, which says whether it is signed in (and, once a chat was refused with that
 sign-in, to sign in again until a chat is answered, since `codex login status` calls an expired one signed in), and how to sign in where nobody
-is, also while its chat lacks Node.js; its usage is not shown yet.
+is, also while its chat lacks Node.js; its usage shows in [the menu bar](menu-bar.md#plan-use) alone yet.
 
 **The chat's row** gives the one press that moves the chat forward. A chat runs the person's own Claude Code or Codex with the
 settings and sign-in it has in a terminal, so Atlas signs in nothing and the row goes by the account above it
