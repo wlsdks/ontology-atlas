@@ -40,8 +40,8 @@ export const DECLARED_CLIMBS = {
     notRead: ['tests'],
   },
   [`${boundary}/src/absorbed_file.rs`]: {
-    why: 'folds names and prints a relative link; it opens nothing by them',
-    climbs: ['folders.pop()', 'parts.extend(from.iter().skip(shared).map(|_| "..".to_string()))'],
+    why: 'folds names, prints a relative link and refuses spellings in a temporary folder; it opens nothing by them',
+    climbs: ['for name in ["../AGENTS.md", "docs/AGENTS.md", "..", ".env.md", "a.txt"]', 'folders.pop()', 'parts.extend(from.iter().skip(shared).map(|_| "..".to_string()))'],
   },
   [`${boundary}/src/confined_root.rs`]: {
     why: 'folds the dots of a path it is given',
