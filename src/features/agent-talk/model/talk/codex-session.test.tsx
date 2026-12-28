@@ -6,6 +6,8 @@ import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-p
 import { standinTalk } from '@/tests/helpers/standin-talk';
 
 import type { UseTalkSessionOptions } from '../held-session';
+import { forgetRememberedChoices, keepChosenInTalk } from '../session-choices/remembered-choices';
+import { modelsTold } from './models-told';
 import type { TalkWire } from './talk-contract';
 import { openInputOf } from './talk-open';
 import { useTalkSession } from './use-talk-session';
@@ -14,6 +16,8 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => true, C
 vi.mock('use-intl', () => ({ useLocale: () => 'en' }));
 afterEach(() => {
   cleanup();
+  modelsTold.forget();
+  forgetRememberedChoices();
   writeAskBeforeEveryWrite(false);
 });
 
@@ -73,6 +77,17 @@ describe('a conversation with Codex', () => {
     await act(async () => { void now().send('Write it down'); });
     await waitFor(() => expect(now().events).toContainEqual(expect.objectContaining({ text: 'model-stands-in', detail: 'astra', model: 'Luna' })));
     expect(now().choices.currentModelId).toBe('luna');
+  });
+
+  it('goes on with the model it ran with, until its account is known to lack that one', async () => {
+    const talk = standinTalk();
+    talk.next.models = offered;
+    talk.keep('c-6', {}, { program: 'codex' });
+    keepChosenInTalk('c-6', { model: 'astra', effort: 'low', hasRun: true });
+    const { now } = await codex({ rememberChoices: true, resumeLatest: true }, talk);
+    expect([now().sessionId, now().choices.currentModelId, now().choices.currentEffort]).toEqual(['c-6', 'astra', 'low']);
+    await act(async () => now().talk.readModels());
+    expect([now().choices.currentModelId, now().choices.currentEffort]).toEqual(['the-persons', 'low']);
   });
 
   it('opens nothing for a screen with rules of its own, or for a fix, and gives the words back', async () => {

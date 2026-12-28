@@ -294,6 +294,7 @@
     "changeFile": "想要更改 {file}"
   },
   "terminal": {
+    "atlas": "Atlas",
     "terminal": "终端",
     "iterm": "iTerm",
     "ghostty": "Ghostty",
@@ -467,13 +468,14 @@
     "notChecked": "无法检查账户，因此没有开始。",
     "otherAccount": "当前登录的是{now, select, none {其他账户} other { {now}}}，而不是{listed, select, none {此账户} other { {listed}}}，因此没有开始。",
     "keyUsed": "Claude Code 会先使用{name, select, none {其他密钥} apiKeyHelper {设置中的 apiKeyHelper} other { {name}}}，而不是此登录，因此没有开始。",
-    "noProgram": "找不到程序 claude，因此没有开始。",
+    "noProgram": "没有找到 Claude Code，因此没有开始。",
     "tooOld": "Claude Code 低于 2.1.317，无法检查账户，因此没有开始。请更新后重试。",
     "scriptDecides": "你的 claude 是会打开其他文件夹的脚本，因此没有开始。",
     "removed": "Claude Code 中已没有此对话。继续会开始新的对话。",
     "tryAgain": "重试",
     "goneKept": "此任务的文件夹和分支仍然保留。",
     "manage": "管理账户",
+    "setUp": "准备智能体",
     "usageFiveHour": "5 小时 {percent, number}%",
     "usageWeekly": "每周 {percent, number}%",
     "folderGone": "账户的文件夹不存在，因此没有开始。",
@@ -554,6 +556,7 @@
     "local": "这台电脑上的 {base}",
     "folder": "文件夹",
     "keeps": "在新文件夹中工作。当前文件夹中的文件保持不变。",
+    "agentMissing": "在终端里没有找到 Claude Code。",
     "keepsIn": "将在 {project} 的新文件夹中工作，当前文件夹的文件保持不变。",
     "workingCopy": "工作文件夹 {name}",
     "missing": "不包含",
@@ -828,7 +831,8 @@
         "not-heard": "Atlas 已关闭，没有听到结束"
       }
     },
-    "askReport": "附加一句，请它在结束时报告没有做和没有检查的事",
+    "askReport": "让它也报告遗漏和未检查的事",
+    "askReportAdds": "附加在消息末尾的话",
     "keep": {
       "prefix": "在 <project>{name}</project> 中继续使用 <prefix>{text}</prefix>",
       "notKept": "未能为 {project} 保存。这次任务仍按这里显示的内容开始。",

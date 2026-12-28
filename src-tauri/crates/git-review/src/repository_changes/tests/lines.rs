@@ -459,6 +459,34 @@ fn a_stash_has_the_lines_of_its_untracked_files_too() {
     assert_eq!(answer[2]["content"]["why"], "secret");
 }
 
+#[test]
+fn a_stash_that_took_a_secret_name_away_withholds_its_untracked_files() {
+    let planted = Planted::unborn("lines-stash-secret");
+    let login = "{\n  \"user\": \"mina\",\n  \"password\": \"planted\"\n}\n";
+    planted.write("a.txt", "1\n");
+    planted.write("credentials.json", login);
+    planted.commit_all("root");
+    let stashed = || {
+        planted.git(&["stash", "push", "-q", "-u"]);
+        let stash = planted.git(&["rev-parse", "stash@{0}"]);
+        let answer = planted.lines(Some(&stash), &["a.txt", "new.txt", "notes.txt"], &[]);
+        [0, 1, 2].map(|at| answer[at]["content"]["why"].clone())
+    };
+    let change = || {
+        planted.write("a.txt", "2\n");
+        planted.write("new.txt", "new\n");
+        planted.write("notes.txt", login);
+    };
+
+    change();
+    std::fs::remove_file(planted.work.join("credentials.json")).unwrap();
+    let secret = json!("secret");
+    assert_eq!(stashed(), [Value::Null, secret.clone(), secret.clone()]);
+    change();
+    planted.write("credentials.json", "{}\n");
+    assert_eq!(stashed(), [Value::Null, Value::Null, secret]);
+}
+
 /// Everything the commit holds would read as added by it.
 #[test]
 fn a_commit_whose_parent_is_not_here_has_no_lines() {

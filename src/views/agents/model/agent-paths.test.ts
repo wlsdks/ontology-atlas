@@ -203,11 +203,15 @@ describe('rows', () => {
   it('finds by name or id, and by the maker only when no name holds the word', () => {
     const agent = (id: string, label: string, description: string) => ({ label, runtime: { id, label, description } });
     const agents = [agent('qwen-code', 'Qwen Code', 'A coding agent by Alibaba'), agent('gemini', 'Gemini CLI', 'A coding agent by Google'), agent('codex-acp', 'Codex', 'A coding agent')];
-    const found = (query: string) => matchingAgents(agents, query).map((entry) => entry.label);
+    const alsoCalled = { 'codex-acp': '코덱스, 코덱스 앱' };
+    const found = (query: string) => matchingAgents(agents, query, alsoCalled).map((entry) => entry.label);
     expect(found('QWEN')).toEqual(['Qwen Code']);
     expect(found('alibaba')).toEqual(['Qwen Code']);
     expect(found('co')).toEqual(['Qwen Code', 'Codex']);
     expect(found('  ')).toHaveLength(3);
     expect(found('nobody')).toEqual([]);
+    expect(found('코덱스')).toEqual(['Codex']);
+    expect(found('코덱스'.normalize('NFD')), 'typed as separate letters').toEqual(['Codex']);
+    expect(found('코덱스앱'), 'with no space').toEqual(['Codex']);
   });
 });

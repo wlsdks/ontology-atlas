@@ -51,6 +51,8 @@ pub enum Preview {
         /// The sentence Start puts behind the message, where the person leaves it there. None where the
         /// message is empty or a command of the agent, which takes what follows for its own.
         report_request: Option<&'static str>,
+        /// The person's shell found no such program when it was asked last. A press asks anew.
+        agent_missing: bool,
         /// What stands in the way with this text and this name.
         problem: Option<Refusal>,
     },
@@ -600,6 +602,7 @@ mod tests {
             unreadable: vec![SettingName::StartingPoint],
             left_out: LeftOut::IgnoredFiles,
             report_request: Some("tell"),
+            agent_missing: false,
             problem: Some(Refusal::TooLong { most: 1, count: 2 }),
         };
         let told = json!({
@@ -612,6 +615,7 @@ mod tests {
             "unreadable": ["starting-point"],
             "leftOut": "ignoredFiles",
             "reportRequest": "tell",
+            "agentMissing": false,
             "problem": { "is": "tooLong", "most": 1, "count": 2 },
         });
         assert_eq!(serde_json::to_value(preview).unwrap(), told);

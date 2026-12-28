@@ -62,6 +62,18 @@ fn a_name_reads_as_the_sentence_or_its_first_noun_phrase() {
 }
 
 #[test]
+fn what_is_shown_of_a_message_keeps_the_slash_of_its_command() {
+    for (message, shown) in [
+        ("/ontology-sync 결제", "/ontology-sync 결제"),
+        ("  /goal fix the login. Then stop", "/goal fix the login"),
+        ("hello, /map", "/map"),
+        ("- fix the login", "fix the login"),
+    ] {
+        assert_eq!(kept_words(message), shown, "{message:?}");
+    }
+}
+
+#[test]
 fn a_name_is_the_same_whichever_way_its_letters_were_composed() {
     let message = "서재 화면 테스트가 이름대로 확인하는지 봐 줘. café";
     let apart = confined_files::decomposed_name(message);

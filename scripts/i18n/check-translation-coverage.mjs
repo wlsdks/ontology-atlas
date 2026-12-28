@@ -103,6 +103,7 @@ export const ACCEPTED = {
       'harnessSkipAsking.value.mode.bypassPermissions': "Claude Code's own mode name, as its /permissions screen prints it",
       'workStatus.timeline.cpu': 'the usual short name of the processor, the same in every language',
       'workStatus.terminal.iterm': "a terminal app's own name, shown as written",
+      'workStatus.terminal.atlas': "this app's own name, shown as written",
       'workStatus.terminal.ghostty': "a terminal app's own name, shown as written",
       'workStatus.terminal.vscode': "a terminal app's own name, shown as written",
       'workStatus.terminal.cursor': "a terminal app's own name, shown as written",

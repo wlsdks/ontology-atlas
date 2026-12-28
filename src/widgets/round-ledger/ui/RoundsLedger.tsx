@@ -6,6 +6,7 @@ import { checkedNothing, type RoundPassEntry, type RoundPassOutcome } from "@/en
 import { WRITE_AGAIN_ADDRESS, undoneReasonKey } from "@/features/library-rounds";
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
+import { isOfTheAccount } from "@/shared/lib/agent-chat/talk/account-refusal";
 import { cn } from "@/shared/lib/cn";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { badgeClass } from "@/shared/ui/badge-class";
@@ -190,6 +191,7 @@ export function RoundsLedger({
   const landOn = useLandOnce();
   const durationWords = useDurationWords();
   const failureSentence = useFailureSentence();
+  const agentsDoor = <Link {...DESTINATION_ADDRESS.agents} className={controlClass({ shape: "link", size: "md", tone: "accent" })}>{t("ledger.openAgents")}</Link>;
   const [showSleep, setShowSleep] = useState(false);
   const sleepCount = entries.filter((entry) => entry.outcome === "asleep").length;
   const visibleEntries = showSleep ? entries : entries.filter((entry) => entry.outcome !== "asleep");
@@ -329,9 +331,10 @@ export function RoundsLedger({
                         {entry.note === "no-agent" ? (
                           <p className="mt-2 text-label leading-label text-[color:var(--color-amber-source-a90)]">
                             {t("ledger.noAgent")}{" "}
-                            <Link {...DESTINATION_ADDRESS.agents} className={controlClass({ shape: "link", size: "md", tone: "accent" })}>{t("ledger.openAgents")}</Link>
+                            {agentsDoor}
                           </p>
                         ) : null}
+                        {isOfTheAccount(entry.summary) ? <p className="mt-2 text-label leading-label">{agentsDoor}</p> : null}
                         {entry.note === "stopped" ? (
                           <p className="mt-2 text-label leading-label text-[color:var(--color-text-tertiary)]">{tAutomations("runStopped")}</p>
                         ) : null}

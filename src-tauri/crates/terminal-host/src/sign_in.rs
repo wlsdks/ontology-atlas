@@ -66,6 +66,10 @@ impl SignIns {
 
     pub fn anew(&self, _question: &Question, _by: By) {}
 
+    pub fn said_last(&self, _question: &Question) -> Option<Answered> {
+        None
+    }
+
     pub fn forget_answered(&self, _question: &Question) {}
 
     pub fn go_past_a_held_one(&self, _question: &Question) {}

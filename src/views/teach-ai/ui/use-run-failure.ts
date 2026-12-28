@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { openRefusalOf, readTalkTrouble } from '@/features/agent-talk';
+import { isOfTheAccount } from '@/shared/lib/agent-chat/talk/account-refusal';
 import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { WhyNotBegun } from '@/shared/contract/task-asks';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
@@ -10,7 +11,7 @@ import type { NoAnswer } from '../model/job-work';
 
 export interface RunFailure {
   sentence: string;
-  /** The program to sign in to on Agents, where that is what helps. */
+  /** The program whose sign-in or account Agents mends, where that is what helps. */
   repair: { runtimeId: string } | null;
   /** What the program said, for a person who wants to look. */
   raw: string | null;
@@ -34,7 +35,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       case 'model': return { sentence: t('model.title'), repair: null, raw };
       case 'talkOpen': {
         const refusal = openRefusalOf(error);
-        return { sentence: refusal.is === 'refused' ? knownFailure({ code: refusal.code }) ?? otherwise : tNotBegun(refusal.why as WhyNotBegun | 'not-heard', { program: nameOfProgram('claude-code') }), repair: null, raw: lines.join('\n') || null };
+        return { sentence: refusal.is === 'refused' ? knownFailure({ code: refusal.code }) ?? otherwise : tNotBegun(refusal.why as WhyNotBegun | 'not-heard', { program: nameOfProgram('claude-code') }), repair: refusal.is === 'refused' && isOfTheAccount(refusal.code) ? { runtimeId } : null, raw: lines.join('\n') || null };
       }
       case 'exited':
       case 'talkGone':

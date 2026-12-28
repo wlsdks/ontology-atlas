@@ -458,7 +458,11 @@ startedAt: number | null,
 /**
  * Milliseconds since the epoch: when Atlas last saw it at work here, not when it ended.
  */
-lastHereMs: number, program: LeftAgentProgram, };
+lastHereMs: number, program: LeftAgentProgram,
+/**
+ * As [`WorktreeProcess::terminal`].
+ */
+terminal: TerminalProgram | null, };
 
 export type LeftAgentProgram = "running" | "ended";
 
@@ -758,9 +762,10 @@ steps?: AgentSteps, };
 export type SubagentsStatus = "read" | "unknown";
 
 /**
- * The program an agent runs in, from the kernel names of its ancestors.
+ * The program an agent runs in, from its ancestors: this app by its own number, any other by its
+ * kernel name.
  */
-export type TerminalProgram = "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty";
+export type TerminalProgram = "atlas" | "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty";
 
 export type ToolUseStep = {
 /**
@@ -946,8 +951,8 @@ startedAt: number | null,
  */
 standsHere: boolean,
 /**
- * The terminal program it runs in, from its ancestors' kernel names; none when none is in
- * the closed list (tmux, a launchd job, an unknown program).
+ * The terminal program it runs in, Atlas among them; none when none of its ancestors is in the
+ * closed list (tmux, a launchd job, an unknown program).
  */
 terminal: TerminalProgram | null, };
 

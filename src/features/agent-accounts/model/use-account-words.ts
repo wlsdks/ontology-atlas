@@ -12,17 +12,15 @@ const SHELL_SECONDS = 60;
 export interface SignInWords {
   /** An address, a key's name or a short state; null while there is nothing to say yet but `note`. */
   text: string | null;
-  /**
-   * `sure` is what the tool just said, `known` an address nothing confirmed yet, `state` a word in the address's
-   * place, and `changed` waits for the person.
-   */
-  tone: 'sure' | 'known' | 'state' | 'changed';
   note: string | null;
 }
 
 export interface LimitWords {
   name: string;
+  /** The clock time it starts anew. */
   resets: string;
+  /** The time left until then. */
+  resetsIn: string;
 }
 
 export interface UsageWords {
@@ -31,32 +29,45 @@ export interface UsageWords {
   asOf: string | null;
 }
 
+const MINUTES_OF_DAY = 1440;
+
+/** The time left, rounded up to the minute, in the two largest units; a last minute is one until it is over. */
+export function timeLeftOf(ms: number): { is: 'days'; days: number; hours: number } | { is: 'hours'; hours: number; minutes: number } | { is: 'minutes'; minutes: number } {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  if (minutes >= MINUTES_OF_DAY) return { is: 'days', days: Math.floor(minutes / MINUTES_OF_DAY), hours: Math.floor((minutes % MINUTES_OF_DAY) / 60) };
+  return minutes >= 60 ? { is: 'hours', hours: Math.floor(minutes / 60), minutes: minutes % 60 } : { is: 'minutes', minutes };
+}
+
 /** What each state of an account, each refusal and each limit is called, whatever draws it. */
 export function useAccountWords(nowMs: number) {
   const t = useTranslations('agents.accounts');
   const tSignedIn = useTranslations('agents.chat');
   const tUsage = useTranslations('navRail.usage');
   const clock = useClockTime(nowMs);
+  const resetsIn = (resetsAt: number) => {
+    const { is, ...left } = timeLeftOf(resetsAt - nowMs);
+    return t(`usage.resetsIn.${is}`, left);
+  };
   const nameOf = (account: Pick<AccountState, 'isComputer' | 'name'>) => account.name ?? t('computer');
 
   /** `account` is null for Codex, which has the terminal's own and is on no list. */
   const signIn = (state: AccountSignIn, account: Pick<AccountState, 'isComputer' | 'name'> | null, command: string): SignInWords => {
-    const known = (address: string | null, note: string | null): SignInWords => ({ text: address, tone: 'known', note });
+    const known = (address: string | null, note: string | null): SignInWords => ({ text: address, note });
     switch (state.is) {
       case 'asking':
         if (state.late) return known(state.address, t('noAnswer', { seconds: ANSWER_SECONDS }));
-        return state.address === null ? { text: t('checking'), tone: 'known', note: null } : known(state.address, null);
+        return state.address === null ? { text: t('checking'), note: null } : known(state.address, null);
       case 'signedIn':
-        return state.address === null ? { text: tSignedIn('signedIn'), tone: 'state', note: null } : { text: state.address, tone: 'sure', note: null };
+        return state.address === null ? { text: tSignedIn('signedIn'), note: null } : { text: state.address, note: null };
       case 'switched':
-        return { text: state.address, tone: 'changed', note: t('before', { before: state.before }) };
+        return { text: state.address, note: t('before', { before: state.before }) };
       case 'key':
-        return { text: state.name ?? t('key'), tone: 'sure', note: t('keyUsed', { whose: account?.name ? 'other' : 'computer', name: account?.name ?? '' }) };
+        return { text: state.name ?? t('key'), note: t('keyUsed', { whose: account?.name ? 'other' : 'computer', name: account?.name ?? '' }) };
       case 'signedOut':
       case 'shellDecides':
-        return { text: t(state.is), tone: 'state', note: null };
+        return { text: t(state.is), note: null };
       case 'folderGone':
-        return { text: t('folderGone'), tone: 'changed', note: null };
+        return { text: t('folderGone'), note: null };
       case 'tooOld':
         return known(state.address, t('updateToSee'));
       case 'notRead':
@@ -112,7 +123,7 @@ export function useAccountWords(nowMs: number) {
 
   /** The words beside each limit's figure, and the sentence where there is none. */
   const figures = (shown: Extract<ShownUsage, { is: 'figures' }>): UsageWords => ({
-    limits: shown.limits.map((limit) => ({ name: t(`usage.${limit.window}`), resets: tUsage('resets', { time: clock(limit.resetsAt) }) })),
+    limits: shown.limits.map((limit) => ({ name: t(`usage.${limit.window}`), resets: tUsage('resets', { time: clock(limit.resetsAt) }), resetsIn: resetsIn(limit.resetsAt) })),
     asOf: shown.isOld ? tUsage('asOf', { time: clock(shown.readAt) }) : null,
   });
   const noFigures = (shown: Exclude<ShownUsage, { is: 'figures' }>): string => t(shown.is === 'afterAnswer' ? 'usage.afterAnswer' : 'usage.none');
