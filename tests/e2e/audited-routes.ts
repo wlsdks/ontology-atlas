@@ -25,6 +25,7 @@ export const AUDITED_ROUTES = [
   "/ko/agents/",
   "/ko/agents/?tab=mcp",
   "/ko/agents/?tab=models",
+  "/ko/atlas-hand/",
   "/ko/library/",
   "/ko/changes/?view=unverified",
   "/ko/organization/",

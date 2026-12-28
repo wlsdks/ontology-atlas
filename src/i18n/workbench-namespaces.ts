@@ -85,9 +85,10 @@ const MAP_NAMESPACES = [
 
 /** Keyed by the screen's route id. */
 export const SCREEN_NAMESPACES = {
-  '/$locale/_app/agents': ['agentConnect', 'agentSetup', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'macHand', 'metadata', 'openVaultCta', 'pageList', 'termHints'],
+  '/$locale/_app/agents': ['agentConnect', 'agentSetup', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'termHints'],
   '/$locale/_app/all-projects': ['metadata'],
   '/$locale/_app/architecture': ['codeFolder', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'pageList', 'previewStage'],
+  '/$locale/_app/atlas-hand': ['macHand', 'metadata'],
   '/$locale/_app/automations': ['atlasGit', 'automations', 'changeBriefing', 'codeFolder', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'atlasGit', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'prBriefing', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'conceptSections', 'constellations', 'copyFilePath', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'saveTextFile', 'skillParity', 'vaultWidgets'],

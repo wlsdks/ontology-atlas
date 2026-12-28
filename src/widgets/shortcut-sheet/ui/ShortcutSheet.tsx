@@ -13,6 +13,7 @@ import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { isTauriVaultRuntime } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useLocalVaultState } from "@/entities/vault-session";
+import { useDestinationsHere } from "@/features/mac-hand";
 import { CloseButton } from "@/shared/ui/controls/close-button";
 import {
   EXIT_TRANSITION,
@@ -237,10 +238,11 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector, mapLines }: 
     }
   }
   const vault = useLocalVaultState("manifest");
-  const shownDestinations = useMemo(
+  const folderDestinations = useMemo(
     () => destinationsForVaultShape(vault.manifest ? contentsOfFolder(vault.manifest).shape : null),
     [vault.manifest],
   );
+  const shownDestinations = useDestinationsHere(folderDestinations);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 

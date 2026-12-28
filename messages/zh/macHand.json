@@ -1,5 +1,5 @@
 {
-  "tab": "Atlas Hand",
+  "name": "Atlas Hand",
   "title": "AI 代你使用这台 Mac 上的应用",
   "lede": "智能体只在窗口后面查看和点按你允许的应用。这期间，鼠标、键盘和最前面的窗口照常使用。",
   "onlyClaude": "目前只能在与 Claude 的对话中使用。",
