@@ -33,6 +33,7 @@ pub(crate) struct Planted {
 
 pub(crate) fn run_in(folder: &Path, args: &[&str]) -> Output {
     let mut git = Command::new("git");
+    machine_calls::no_console::hide_console(&mut git);
     git.args(args).current_dir(folder).output().unwrap()
 }
 
