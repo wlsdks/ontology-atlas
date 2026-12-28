@@ -1,5 +1,4 @@
-import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { isProjectConcept } from "./project-to-check";
+import { isProjectConcept, type KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { nameOrder } from "@/shared/lib/locale-text/text-order";
 
 export interface ProjectChangedRow {

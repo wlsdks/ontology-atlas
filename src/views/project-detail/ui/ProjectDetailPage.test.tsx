@@ -417,8 +417,9 @@ describe("ProjectDetailPage", () => {
     expect(screen.getByTestId("project-detail-review-legend")).toHaveTextContent(/^To review0$/);
   });
 
-  it("writes its day on every changed row, and dates the project by the newest of them", () => {
-    mocks.insightNodes = BASE_NODES;
+  it("writes its day on every changed row, and dates the project by the newest change to what it holds", () => {
+    mocks.insightNodes = BASE_NODES.map((node) => (node.id === "element:cli" ? { ...node, evidenceIds: ["elements/cli"] } : node));
+    mocks.docDates = { reading: false, index: new Map([["project", "2025-03-04T12:00:00.000Z"], ["elements/cli", new Date().toISOString()]]) };
     mocks.insightEdges = BASE_EDGES;
     const [first, second, third] = BASE_NODES;
     const days = [[first, 0], [second, 0], [third, 2]] as const;

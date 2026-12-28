@@ -71,6 +71,7 @@ export type {
   DomainCensusRow,
   OntologyTreeBuildResult,
 } from "./lib/ontology-tree";
+export { isProjectConcept, projectChangedAtMs } from "./lib/project-concepts";
 export { isCanonicalConcept, isGraphDrawnKind, isMapConcept } from "./lib/ontology-tree/drawn-kinds";
 export { buildConnections, groupConnectionsByRole } from "./lib/ontology-tree/connections";
 export type { ConnectionSourceEdge, ConnectionSourceNode, DatasheetConnection } from "./lib/ontology-tree/connections";
