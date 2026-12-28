@@ -35,9 +35,12 @@ pub fn with_person_answer(
         let (done, indent) = ticked(asked)?;
         *asked = done;
         close(lines.get_mut(end.checked_sub(1)?)?);
-        let beneath = words
-            .into_iter()
-            .map(|line| format!("{indent}{line}{line_end}"));
+        // A paragraph of its own, so that no reader runs the answer into the question.
+        let beneath = std::iter::once(line_end.to_string()).chain(
+            words
+                .into_iter()
+                .map(|line| format!("{indent}{line}{line_end}")),
+        );
         lines.splice(end..end, beneath);
         return Some(lines.concat());
     }
@@ -112,11 +115,12 @@ mod tests {
                 answered(&body, Some("Who decides?"), "The shop.\n\n# Always").expect("asked");
             assert_eq!(
                 after,
-                "# Refund\n\n## Uncertainty\n\n- [x] Who\n  decides?\n  The shop.\n  \\# Always (a person's answer, 2026-12-28)\n- Unread."
+                "# Refund\n\n## Uncertainty\n\n- [x] Who\n  decides?\n\n  The shop.\n  \\# Always (a person's answer, 2026-12-28)\n- Unread."
             );
             let read = document_answers_in(&format!("{HEAD}{after}")).expect("a concept");
             assert_eq!(read.questions, vec![]);
             assert_eq!(read.passages.len(), 1);
+            assert!(read.passages[0].text.starts_with("The shop."));
         }
         assert_eq!(
             answered("# Refund\n", Some("Who decides?"), "The shop."),
@@ -153,7 +157,7 @@ mod tests {
         assert_eq!(
             with_person_answer(raw, Some("Who?"), "Me.", "2026-12-28").as_deref(),
             Some(
-                "---\r\nkind: capability\r\n---\r\nFirst.\r\n\r\n## Uncertainty\r\n- [x] Who?\r\n  Me. (a person's answer, 2026-12-28)\r\n"
+                "---\r\nkind: capability\r\n---\r\nFirst.\r\n\r\n## Uncertainty\r\n- [x] Who?\r\n\r\n  Me. (a person's answer, 2026-12-28)\r\n"
             )
         );
     }
