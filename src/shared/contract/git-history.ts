@@ -3,6 +3,8 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** The branches a new worktree can start on, with what else the repository of a code folder names. */
+    code_folder_refs: { kind: 'fetch'; input: CodeFolderRefsInput; output: RepositoryRefsRead; code: never };
     /** How many commits each local branch holds that the default branch does not, along first parents. */
     commits_past_default: { kind: 'fetch'; input: CommitsPastDefaultInput; output: CommitsPastDefaultRead; code: never };
     /** Where a ref left the default branch, and how far the two are apart since. */
@@ -43,6 +45,8 @@ export type ChangedCode = { path: string,
 lines: ChangedLines | null, };
 
 export type ChangedLines = { added: number, removed: number, };
+
+export type CodeFolderRefsInput = { repositoryPath: string, };
 
 export type CommitTag = { name: string,
 /**

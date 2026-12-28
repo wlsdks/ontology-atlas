@@ -178,12 +178,12 @@ pub(crate) struct LeftOut {
 /// the names back with it: 500 old branches behind 30,000 commits took 1.1 s.
 pub(crate) const COUNTING_LIMIT: Duration = Duration::from_secs(2);
 
-/// `None` outside a repository.
+/// `granted` is a folder the person opened or connected. `None` outside a repository.
 pub(crate) fn repository_refs(
-    vault: &GrantedVault,
+    granted: &Path,
     budget: &Budget,
 ) -> Result<Option<ListedRefs>, String> {
-    let Some(repo_root) = find_repo_root(vault)? else {
+    let Some(repo_root) = find_repo_root(granted)? else {
         return Ok(None);
     };
     let git = Asked {

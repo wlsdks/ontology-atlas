@@ -9,12 +9,13 @@ mod merged_since_tests;
 
 #[cfg(test)]
 pub(crate) use {
-    commits_past_default::CommitsPastDefault, fork_of_ref::ForkOfRef,
+    code_folder_refs::CodeFolderRefs, commits_past_default::CommitsPastDefault, fork_of_ref::ForkOfRef,
     merged_commits::MergedCommits, repository_refs::RepositoryRefs,
 };
 
 act_door::operations! {
     pub register for Reads;
+    fetch code_folder_refs::CodeFolderRefs;
     fetch commits_past_default::CommitsPastDefault;
     fetch fork_of_ref::ForkOfRef;
     fetch last_work::LastWork;

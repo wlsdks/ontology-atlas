@@ -4,7 +4,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::past_default::{Measured, commits_past_default, ref_fork};
-use crate::operations::{CommitsPastDefault, ForkOfRef, RepositoryRefs};
+use crate::operations::{CodeFolderRefs, CommitsPastDefault, ForkOfRef, RepositoryRefs};
 use crate::reads::Reads;
 use crate::repository_history::git_repository_history;
 use crate::repository_history::opened::git_repository_commit;
@@ -413,4 +413,26 @@ fn a_folder_in_no_repository_is_told_from_one_that_is_not_open() {
     let unread = |why: &str| json!({ "kind": "unread", "why": why });
     assert_eq!(asked(&open), unread("no-history"));
     assert_eq!(asked(&other), unread("unreadable"));
+}
+
+#[test]
+fn a_connected_code_folder_tells_its_branches_and_is_no_opened_folder() {
+    let planted = Planted::new("refs-of-code");
+    commit(&planted, "first");
+    planted.git(&["branch", "login"]);
+    let opened = planted.top.join("opened");
+    fs::create_dir_all(&opened).unwrap();
+    let of_code = || {
+        let input = serde_json::from_value(json!({ "repositoryPath": planted.work })).unwrap();
+        let budget = Budget::of(CodeFolderRefs::DEADLINE);
+        let answer = Fetches::<CodeFolderRefs>::fetch(&Reads, input, &budget);
+        serde_json::to_value(answer.unwrap()).unwrap()
+    };
+    let unread = json!({ "kind": "unread", "why": "unreadable" });
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&opened));
+    assert_eq!(of_code(), unread);
+    granted_vault::grant_source_root(&planted.work);
+    let names = each(&of_code()["refs"]["branches"], &["name"]);
+    assert_eq!(names.len(), 2, "{names:?}");
+    assert_eq!(asked(&planted.work), unread);
 }
