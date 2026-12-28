@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { TooltipProvider } from '@/shared/ui/hints/tooltip';
 import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -483,10 +484,10 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
 
     mocks.locale = 'ko';
     render(
-      <>
+      <TooltipProvider>
         <AppSettingsMenu mode="no-folder" triggerVariant="rail-tile" />
         <AppSettingsMenu mode="no-folder" triggerVariant="chrome-tile" />
-      </>,
+      </TooltipProvider>,
     );
     reportTriggerLayout();
     const triggers = screen.getAllByTestId('app-settings-trigger');

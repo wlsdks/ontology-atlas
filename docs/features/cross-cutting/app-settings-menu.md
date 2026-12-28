@@ -29,7 +29,7 @@ routes: []
   folders exist (default), the last folder, or always ask — view mode, Developer or General, for
   the open folder (each folder keeps its own, keyed by its absolute path; it is set
   nowhere else), text size
-  Default / Large / Larger, Motion status); Map, opening on its Map view group
+  Default / Large / Larger, Left menu — Icons only (default) or Icons and names, which widens the rail from 52 to 64px at once — Motion status); Map, opening on its Map view group
   (the View menu's own choice, Flat · Hex · Neural, and the Hex relief row only while Hex
   is the view, and Replay how it was built, which closes the sheet and plays on Flat), then Canvas
   (background, drag and zoom speed, INDEX default only where the map injects it, and The path you

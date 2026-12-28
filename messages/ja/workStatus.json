@@ -522,7 +522,7 @@
     "notChecked": "アカウントを確認できなかったため、開始しませんでした。",
     "otherAccount": "{listed, select, none {このアカウント} other {{listed}}}ではなく{now, select, none {別のアカウント} other {{now}}}でサインインしているため、開始しませんでした。",
     "keyUsed": "Claude Codeがこのサインインより先に{name, select, none {別のキー} apiKeyHelper {設定のapiKeyHelper} other {{name}}}を使うため、開始しませんでした。",
-    "noProgram": "プログラムclaudeが見つからなかったため、開始しませんでした。",
+    "noProgram": "Claude Codeが見つからなかったため、開始しませんでした。",
     "tooOld": "Claude Codeが2.1.317より古く、アカウントを確認できないため、開始しませんでした。更新してからもう一度試してください。",
     "scriptDecides": "claudeが別のフォルダを開くスクリプトのため、開始しませんでした。",
     "removed": "この会話はClaude Codeにもうありません。続けると新しい会話を始めます。",
@@ -609,7 +609,7 @@
     "local": "このコンピュータの{base}",
     "folder": "フォルダ",
     "keeps": "新しいフォルダで作業します。今のフォルダのファイルはそのままです。",
-    "agentMissing": "ターミナルでClaude Codeが見つかりませんでした。先に準備してから、ここで開始してください。",
+    "agentMissing": "ターミナルでClaude Codeが見つかりませんでした。",
     "keepsIn": "{project}の新しいフォルダで作業します。今のフォルダのファイルはそのままです。",
     "workingCopy": "作業フォルダ{name}",
     "missing": "含まないもの",
@@ -884,7 +884,8 @@
         "not-heard": "Atlasが閉じ、終わりを確認できず"
       }
     },
-    "askReport": "終わったら、やり残したことと確認していないことを報告するよう書き添える",
+    "askReport": "やり残しと未確認のことも報告してもらう",
+    "askReportAdds": "メッセージの最後に書き添える言葉",
     "keep": {
       "prefix": "<project>{name}</project>で<prefix>{text}</prefix>を使い続ける",
       "notKept": "{project}に保存できませんでした。この仕事はここに書かれたとおりに始まります。",

@@ -522,7 +522,7 @@
     "notChecked": "The account could not be checked, so nothing was started.",
     "otherAccount": "{now, select, none {Another account} other {{now}}} is signed in instead of {listed, select, none {this account} other {{listed}}}, so nothing was started.",
     "keyUsed": "Claude Code uses {name, select, none {another key} apiKeyHelper {the apiKeyHelper of the settings} other {{name}}} before this sign-in, so nothing was started.",
-    "noProgram": "The program claude was not found, so nothing was started.",
+    "noProgram": "Claude Code was not found, so nothing was started.",
     "tooOld": "Claude Code is older than 2.1.317, so the account could not be checked and nothing was started. Update it, then try again.",
     "scriptDecides": "Your claude is a script that opens another folder, so nothing was started.",
     "removed": "Claude Code no longer has this conversation. Continue begins a new one.",
@@ -609,7 +609,7 @@
     "local": "{base} on this computer",
     "folder": "Folder",
     "keeps": "It works in a new folder. The files in your current folder stay as they are.",
-    "agentMissing": "Claude Code was not found in your terminal. Set it up first, then start here.",
+    "agentMissing": "Claude Code was not found in your terminal.",
     "keepsIn": "It works in a new folder of {project}. The files in your folder stay as they are.",
     "workingCopy": "working copy {name}",
     "missing": "Left out",
@@ -884,7 +884,8 @@
         "not-heard": "Atlas closed, end not heard"
       }
     },
-    "askReport": "Ask it to report what it left out and did not check",
+    "askReport": "Have it report what it left out or did not check",
+    "askReportAdds": "Added to the end of your message",
     "keep": {
       "prefix": "Keep <prefix>{text}</prefix> for <project>{name}</project>",
       "notKept": "Not kept for {project}. This task still starts as shown here.",

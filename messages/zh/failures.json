@@ -269,7 +269,7 @@
   "talk-open-account-key-used": "没有启动。Claude Code 会先使用密钥，而不是此账户的登录，费用会算到其他账户。",
   "talk-open-account-shell-decides": "没有启动。你的 claude 是会打开其他账户的脚本。",
   "talk-open-account-too-old": "没有启动。Claude Code 低于 2.1.317，无法检查账户。请更新后重试。",
-  "talk-open-account-no-program": "没有启动。找不到程序 claude。",
+  "talk-open-account-no-program": "没有启动。没有找到 Claude Code。",
   "talk-open-account-not-told": "没有启动。Claude Code 没有回答此账户登录的是谁。请重试。",
   "talk-open-account-left-folder-gone": "没有启动。此对话的账户已不在列表中，文件夹也不存在。请开始新对话。要使用该账户，请在“智能体”中重新添加。",
   "talk-open-account-left-is-another": "没有启动。此对话的账户已不在列表中，那里现在登录的是其他账户。请开始新对话。要使用该账户，请在“智能体”中重新添加。",

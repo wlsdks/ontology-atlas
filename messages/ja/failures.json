@@ -269,7 +269,7 @@
   "talk-open-account-key-used": "始められませんでした。Claude Codeがこのアカウントのサインインより先にキーを使うため、別のアカウントに請求されます。",
   "talk-open-account-shell-decides": "始められませんでした。claudeは別のアカウントを開くスクリプトです。",
   "talk-open-account-too-old": "始められませんでした。Claude Codeが2.1.317より古く、アカウントを確認できません。更新してからもう一度試してください。",
-  "talk-open-account-no-program": "始められませんでした。プログラムclaudeが見つかりませんでした。",
+  "talk-open-account-no-program": "始められませんでした。Claude Codeが見つかりませんでした。",
   "talk-open-account-not-told": "始められませんでした。このアカウントで誰がサインインしているか、Claude Codeが答えませんでした。もう一度試してください。",
   "talk-open-account-left-folder-gone": "始められませんでした。このチャットのアカウントはリストから外され、フォルダもありません。新しいチャットを始めてください。そのアカウントを使うには、エージェント画面でもう一度追加してください。",
   "talk-open-account-left-is-another": "始められませんでした。このチャットのアカウントはリストから外され、今は別のアカウントでサインインしています。新しいチャットを始めてください。そのアカウントを使うには、エージェント画面でもう一度追加してください。",
