@@ -172,7 +172,7 @@ fn what_the_writes_left_counts_as_copied_and_a_full_turn_copies_no_later_write()
     let store = place.store().with_bounds(100, 150);
     let writes: [(&str, &[u8]); 3] = [
         ("a.csv", &[b'c'; 80]),
-        ("a.csv", &[b'd'; 80]),
+        ("a.csv", &[b'd'; 81]),
         ("b.csv", b"x"),
     ];
     turn(&place, &store, "one", &writes);
