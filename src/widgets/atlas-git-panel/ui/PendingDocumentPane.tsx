@@ -63,7 +63,7 @@ export function PendingDocumentPane({
     <div data-testid="atlas-git-pending-pane" className="flex min-h-0 flex-1 flex-col">
       <header
         data-testid="atlas-git-change-groups"
-        className="git-fade-in grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 border-b border-[color:var(--color-divider)] px-4 pt-5 pb-3.5"
+        className="git-fade-in grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 border-b border-[color:var(--color-divider)] px-5 pt-3.5 pb-3.5"
       >
         <h2 className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 text-display leading-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {kind ? <ConceptGlyph kind={kind} size={20} stale={stale} staleLabel={t("track.reader.stale")} /> : null}
@@ -215,7 +215,7 @@ export function DocumentChangeReader({
       // destructive door.
       tabIndex={0}
       aria-label={label}
-      className="git-fade-in flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+      className="git-fade-in flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
     >
       {/*
         One reading measure for header, door, box and body, left-anchored at every width, so

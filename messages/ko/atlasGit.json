@@ -180,9 +180,7 @@
     },
     "row": {
       "remoteNote": "풀하면 내용이 보여요",
-      "outside": "이 폴더 밖 파일만 바꾼 커밋 {count}개",
-      "today": "오늘",
-      "yesterday": "어제 · {date}"
+      "outside": "이 폴더 밖 파일만 바꾼 커밋 {count}개"
     },
     "reader": {
       "stale": "코드가 문서보다 나중에 바뀜"

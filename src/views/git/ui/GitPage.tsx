@@ -228,10 +228,10 @@ export function GitPage({ search }: { search: GitSearch }) {
         <div
           data-page-toolbar=""
           className={cn(
-            "flex h-[var(--page-toolbar-height)] shrink-0 items-stretch border-b",
+            // The list and its page both begin under the title bar, so the tabs lie over the list's first row.
+            "z-1 -mb-(--page-toolbar-height) flex h-[var(--page-toolbar-height)] shrink-0 items-stretch self-start",
             PAGE_HEADER_FRAMES.panes,
-            // The repository's list and its page both begin under the title bar, so its tabs lie over the list's first row.
-            tab === "repository" ? "z-1 -mb-(--page-toolbar-height) self-start border-transparent md:pr-0" : "border-[color:var(--color-divider)]",
+            "md:pr-0",
           )}
         >
           <nav data-testid="git-tabs" className="flex min-w-0 items-center">
