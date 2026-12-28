@@ -29,6 +29,11 @@ export interface LibrarySourceRow extends VaultSourceFile {
   writeUps?: readonly LibraryWriteUpLink[];
 }
 
+/** Whether a source waits for its first page. An empty file has none either, and nothing to write one from. */
+export function awaitsFirstPage(source: Pick<LibrarySourceRow, 'state' | 'isBlank'>): boolean {
+  return source.state === 'not-compiled' && !source.isBlank;
+}
+
 /** A page under `wiki/`, as the Library lists it. */
 export interface LibraryWikiPage {
   slug: string;
