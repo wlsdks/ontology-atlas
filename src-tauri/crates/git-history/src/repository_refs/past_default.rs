@@ -11,8 +11,17 @@ use super::{Asked, MOST_NAMED, refused};
 use crate::base_line::{BaseLine, base_line};
 use crate::repo::{find_repo_root, valid_hash};
 
-/// By a commit's hash, its first parent where it has one.
-type FirstParents = HashMap<String, Option<String>>;
+/// The commits that some tips hold and the default branch does not.
+struct Past {
+    places: HashMap<String, usize>,
+    commits: Vec<PastCommit>,
+}
+
+struct PastCommit {
+    /// Those of its parents that are among them too.
+    parents: Vec<usize>,
+    first_parent: Option<String>,
+}
 
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
@@ -20,9 +29,9 @@ pub(crate) struct PastDefault {
     default_branch: String,
     /// What its numbers are measured against: `origin/main`, or `main` for the local one.
     against: String,
-    /// By the name of each local branch that `repository_refs` lists, but the default one: its commits
-    /// along first parents that the default branch does not hold, merges included. `null` where Git took
-    /// too long to count, and for one branch where a shallow clone ends before the default branch.
+    /// By the name of each local branch that `repository_refs` lists, but the default one: every commit
+    /// it holds that the default branch does not, as `git rev-list --count` tells it. `null` where that
+    /// took too long, and for one branch where a shallow clone ends before the default branch.
     commits: Option<BTreeMap<String, Option<Count>>>,
 }
 
@@ -34,10 +43,12 @@ pub(crate) struct RefFork {
     default_branch: String,
     /// As in `PastDefault`.
     against: String,
-    /// The first commit along first parents that the default branch holds. `null` where it holds all of
-    /// them or the two share none; `commits` is `null` too where that is not known.
+    /// The first commit along first parents that the default branch holds, where a list of the ref's
+    /// history leaves its own commits. `null` where it holds all of them, where the two share none and
+    /// where that is not known.
     hash: Option<String>,
-    /// The commits before it, merges included.
+    /// Every commit that the ref holds and the default branch does not, those its merges brought too:
+    /// not the rows before `hash`.
     commits: Option<Count>,
     /// The commits of the default branch that the ref does not have.
     behind: Option<Count>,
@@ -76,10 +87,10 @@ pub(crate) fn commits_past_default(
     ];
     let names = git.printed(&names)?;
     let is_shallow = git.is_shallow()?;
-    let parents = first_parents_past(&git, &["--branches"], &default, limit)?;
+    let counting = Budget::of(limit);
+    let past = Past::read(&git, &["--branches"], &default, limit)?;
     Ok(Measured::FromDefault(PastDefault {
-        commits: parents.map(|parents| {
-            let mut counted = HashMap::new();
+        commits: past.and_then(|past| {
             let mut rows: Vec<&str> = names.lines().collect();
             rows.sort_by_key(|row| !row.starts_with('*'));
             let tips = rows.into_iter().take(MOST_NAMED).filter_map(|row| {
@@ -88,9 +99,10 @@ pub(crate) fn commits_past_default(
             });
             tips.filter(|(_, name)| *name != default.branch)
                 .map(|(tip, name)| {
-                    let chain = chain_of(tip, &parents, &mut counted);
-                    let is_known = !(is_shallow && chain.is_to_its_end);
-                    (name.to_string(), is_known.then(|| Count::of(chain.length)))
+                    counting.left().ok()?;
+                    let held = past.held_by(tip);
+                    let is_known = !(is_shallow && held.reaches_a_first_commit);
+                    Some((name.to_string(), is_known.then(|| Count::of(held.count))))
                 })
                 .collect()
         }),
@@ -123,8 +135,9 @@ pub(crate) fn ref_fork(
     let left = || counting.left().unwrap_or(Duration::ZERO);
     let is_shallow = git.is_shallow()?;
     let is_cut = is_shallow && git.is_cut_between(&default.reference, hash, left());
-    let parents = first_parents_past(&git, &["--end-of-options", &commit], &default, left())?;
-    let parents = parents.filter(|parents| !(is_shallow && parents.values().any(Option::is_none)));
+    let past = Past::read(&git, &["--end-of-options", &commit], &default, left())?;
+    let end = past.as_ref().map(|past| past.end_of(hash));
+    let held = past.map(|past| past.held_by(hash));
     let behind = [
         "rev-list",
         "--count",
@@ -134,8 +147,10 @@ pub(crate) fn ref_fork(
         "--",
     ];
     Ok(Measured::FromDefault(RefFork {
-        hash: parents.as_ref().and_then(|parents| end_of(hash, parents)),
-        commits: parents.map(|parents| Count::of(parents.len() as u64)),
+        hash: end.flatten(),
+        commits: held
+            .filter(|held| !(is_shallow && held.reaches_a_first_commit))
+            .map(|held| Count::of(held.count)),
         changed_files: if is_cut {
             None
         } else {
@@ -156,27 +171,6 @@ fn default_branch(git: &Asked<'_>) -> Option<BaseLine> {
     base_line(&|args: &[&str]| git.answer(args, None).ok().flatten())
 }
 
-/// Every commit along the first parents of `tips` that `default` does not hold; `None` where Git took
-/// longer than `limit`.
-fn first_parents_past(
-    git: &Asked<'_>,
-    tips: &[&str],
-    default: &BaseLine,
-    limit: Duration,
-) -> Result<Option<FirstParents>, String> {
-    let not_default = format!("^{}", default.reference);
-    let options = ["rev-list", "--first-parent", "--parents"];
-    let args = [&options[..], tips, &[&not_default, "--"]].concat();
-    let listed = git.in_time(&args, limit)?;
-    Ok(listed.map(|listed| {
-        let rows = listed.lines().filter_map(|row| {
-            let mut hashes = row.split(' ').map(str::to_string);
-            Some((hashes.next()?, hashes.next()))
-        });
-        rows.collect()
-    }))
-}
-
 /// As a person reads the ref.
 fn read_name(full_name: &str) -> String {
     let short = full_name
@@ -185,52 +179,78 @@ fn read_name(full_name: &str) -> String {
     short.unwrap_or(full_name).to_string()
 }
 
-#[derive(Clone, Copy, Default)]
-struct Chain {
-    length: u64,
-    /// Its last commit has no parent, and in a shallow clone none that is there.
-    is_to_its_end: bool,
+struct Held {
+    count: u64,
+    /// One of them has no parent, and in a shallow clone none that is there.
+    reaches_a_first_commit: bool,
 }
 
-/// The commits on the way from `tip` until none of `parents` is left. `counted` keeps what was walked,
-/// so that all tips together take a time linear in `parents`.
-fn chain_of<'a>(
-    tip: &'a str,
-    parents: &'a FirstParents,
-    counted: &mut HashMap<&'a str, Chain>,
-) -> Chain {
-    let mut walked = Vec::new();
-    let mut next = Some(tip);
-    let mut chain = Chain::default();
-    while let Some(hash) = next {
-        if let Some(known) = counted.get(hash) {
-            chain = *known;
-            break;
-        }
-        let Some(parent) = parents.get(hash) else {
-            break;
+impl Past {
+    /// `None` where Git took longer than `limit`.
+    fn read(
+        git: &Asked<'_>,
+        tips: &[&str],
+        default: &BaseLine,
+        limit: Duration,
+    ) -> Result<Option<Self>, String> {
+        let not_default = format!("^{}", default.reference);
+        let args = [&["rev-list", "--parents"], tips, &[&not_default, "--"]].concat();
+        Ok(git.in_time(&args, limit)?.map(|listed| Self::of(&listed)))
+    }
+
+    /// `listed` holds a line for each commit: its hash, then its parents'.
+    fn of(listed: &str) -> Self {
+        let hashes = |row: &str| row.split_whitespace().next().map(str::to_string);
+        let places: HashMap<String, usize> = (listed.lines().filter_map(hashes))
+            .enumerate()
+            .map(|(at, hash)| (hash, at))
+            .collect();
+        let commit = |row: &str| {
+            let parents = || row.split_whitespace().skip(1);
+            PastCommit {
+                parents: parents().filter_map(|of| places.get(of).copied()).collect(),
+                first_parent: parents().next().map(str::to_string),
+            }
         };
-        walked.push(hash);
-        next = parent.as_deref();
-        chain.is_to_its_end = next.is_none();
-    }
-    for hash in walked.into_iter().rev() {
-        chain.length += 1;
-        counted.insert(hash, chain);
-    }
-    chain
-}
-
-/// The first commit past those of `parents`, on the way from `tip`.
-fn end_of(tip: &str, parents: &FirstParents) -> Option<String> {
-    let mut at = parents.get(tip)?;
-    while let Some(parent) = at {
-        match parents.get(parent) {
-            Some(next) => at = next,
-            None => return Some(parent.clone()),
+        Self {
+            commits: listed.lines().map(commit).collect(),
+            places,
         }
     }
-    None
+
+    /// What `tip` holds of them, in a walk linear in that.
+    fn held_by(&self, tip: &str) -> Held {
+        let mut held = Held {
+            count: 0,
+            reaches_a_first_commit: false,
+        };
+        let mut is_seen = vec![false; self.commits.len()];
+        let mut open: Vec<usize> = self.places.get(tip).copied().into_iter().collect();
+        while let Some(at) = open.pop() {
+            let (Some(commit), Some(is_seen)) = (self.commits.get(at), is_seen.get_mut(at)) else {
+                continue;
+            };
+            if std::mem::replace(is_seen, true) {
+                continue;
+            }
+            held.count += 1;
+            held.reaches_a_first_commit |= commit.first_parent.is_none();
+            open.extend(&commit.parents);
+        }
+        held
+    }
+
+    /// The first commit that is not one of them, on the way from `tip` along first parents.
+    fn end_of(&self, tip: &str) -> Option<String> {
+        let mut at = *self.places.get(tip)?;
+        loop {
+            let parent = self.commits.get(at)?.first_parent.as_ref()?;
+            match self.places.get(parent) {
+                Some(next) => at = *next,
+                None => return Some(parent.clone()),
+            }
+        }
+    }
 }
 
 fn changed_files(

@@ -556,17 +556,17 @@ if (
   hostedDownloadSurfaceScript.includes("assertIncludesOneOf(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.primaryCtaPublished") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.githubCta") &&
-  // The Download tab is the files page: its headline and the stable Releases link.
-  hostedDownloadSurfaceScript.includes("assertIncludes(downloadText, downloadPath, [koDownloadCopy.files?.headline") &&
+  // The Download tab is the files page: the served opening's title, the lead and the stable Releases link.
+  hostedDownloadSurfaceScript.includes("assertIncludes(downloadText, downloadPath, [koDownloadCopy.openings?.map?.title, koDownloadCopy.files?.lead]") &&
   hostedDownloadSurfaceScript.includes("assertIncludes(download.body, downloadPath, [releasesUrl])") &&
   hostedDownloadSurfaceScript.includes('["https://github.com/wlsdks/ontology-atlas/releases/latest"]') &&
   hostedDownloadSurfaceScript.includes("deploy-pages.yml") &&
   hostedDownloadSurfaceScript.includes("gh workflow run deploy-pages.yml")
 ) {
-  pass("hosted website verifier sources expected copy from the message catalog, requires the overview's trust line plus both release-state CTAs, and the download tab's files title and Releases link");
+  pass("hosted website verifier sources expected copy from the message catalog, requires the overview's trust line plus both release-state CTAs, and the download tab's lead and Releases link");
 } else {
   fail(
-    "package.json must expose desktop:verify-hosted, test:desktop:check must cover it, and scripts/download/check-hosted-download-surface.mjs must read expected copy from messages/ko/download.json (not hand-copied strings), require the hosted /ko/overview/ route with the hero trust line and both release-state CTAs, require the hosted /ko/download/ files page with its title and a stable GitHub Releases link, reject releases/latest, and print the deploy-pages recovery path",
+    "package.json must expose desktop:verify-hosted, test:desktop:check must cover it, and scripts/download/check-hosted-download-surface.mjs must read expected copy from messages/ko/download.json (not hand-copied strings), require the hosted /ko/overview/ route with the hero trust line and both release-state CTAs, require the hosted /ko/download/ files page with its lead and a stable GitHub Releases link, reject releases/latest, and print the deploy-pages recovery path",
   );
 }
 

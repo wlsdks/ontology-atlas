@@ -22,7 +22,7 @@ export function Differences({ told }: { told: SitePlatform | null }) {
       <h2 id={TITLE_ID} className={HEADING_CLASS}>
         {t('title')}
       </h2>
-      <dl className="mt-4 grid gap-x-6 gap-y-6 md:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,4fr)_minmax(0,4fr)_minmax(0,3fr)]">
+      <dl className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
         <Difference name="Mac">
           {install('mac')}
           {t('mac')}
