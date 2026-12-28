@@ -1,568 +1,148 @@
-/*
- * The first screen's picture: four terminals around the shop's map, on one floor. `--shape` tells the
- * scene how they stand; each terminal's left edge and width are set here, its height by `layout.ts`.
- */
-.root {
-  --shape: wide;
-  --terminal-ground: #0f0f0e;
-  --terminal-head: #1a1a18;
-  --asking-ground: #241c0b;
-  --asking-head: #33270c;
-  --asking-ink: #ffd36b;
-  --asking-light: rgba(244, 183, 49, 0.34);
-  --report-ground: #e9e7e0;
-  --report-ink: #141413;
-  --report-quiet: #4b4a44;
-  --report-label: #66645d;
-  --report-left-out: #8a5a00;
-  --lilac-row: rgba(154, 162, 255, 0.28);
-  --lilac-plate: #24264a;
-  --lilac-words: #dfe1ff;
-  --plate-ground: #24241f;
-  --dim: #a5a49f;
-  --terminal-ring: rgba(255, 255, 255, 0.13);
-  --on-floor: 0 0 6px var(--color-map-ground), 0 0 3px var(--color-map-ground), 0 1px 2px var(--color-map-ground);
-  /* Shared with the page: the column of words between the two terminals in front. */
-  --side: clamp(24px, 2.4%, 52px);
-  --front: clamp(372px, 26.2%, 500px);
-  --apart: 2%;
-  --behind: calc((100% - 2 * var(--side) - 2 * var(--front) - 3 * var(--apart)) / 2);
-
-  line-height: 20px;
-}
-
-.canvas {
+.card {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  /* The floor runs out before the next part of the page begins. */
-  mask-image: linear-gradient(#000 calc(100% - 90px), transparent);
-}
-
-.terminal {
-  position: absolute;
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
-  border-radius: 12px;
-  background: var(--terminal-ground);
+  border-radius: 16px;
   box-shadow:
-    0 0 0 1px var(--terminal-ring),
-    0 40px 70px -20px #000;
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 -12px 32px -12px rgba(0, 0, 0, 0.7);
 }
 
-.free {
-  left: var(--side);
-  width: var(--front);
-}
-
-.refund {
-  right: var(--side);
-  width: var(--front);
-}
-
+/* Each card stands a step nearer than the one behind it: wider, lower and lighter. */
 .phone {
-  left: calc(var(--side) + var(--front) + var(--apart));
-  width: var(--behind);
+  inset: 0 48px auto;
+  height: 80px;
+  background: #121211;
 }
 
 .stock {
-  right: calc(var(--side) + var(--front) + var(--apart));
-  width: var(--behind);
+  inset: 48px 32px auto;
+  height: 80px;
+  background: #171715;
 }
 
-.waits {
-  box-shadow:
-    0 0 0 1.5px var(--color-status-warning),
-    0 40px 90px -20px #000,
-    0 0 110px -10px var(--asking-light);
+.refund {
+  inset: 96px 16px auto;
+  height: 80px;
+  background: #1e1e1b;
+}
+
+.free {
+  inset: 146px 0 0;
+  background: var(--scene-terminal);
 }
 
 .head {
   display: flex;
-  flex: none;
   align-items: center;
-  gap: 10px;
-  height: 44px;
-  padding: 0 16px;
-  background: var(--terminal-head);
+  gap: 14px;
+  height: 50px;
+  padding: 0 24px;
+  font-size: 17px;
   white-space: nowrap;
 }
 
-.waits .head {
-  background: var(--asking-head);
-}
-
-.name {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 14.5px;
-  font-weight: var(--font-weight-emphasis);
-  letter-spacing: -0.01em;
-  color: var(--color-text-primary);
-}
-
-.free .head,
-.refund .head {
-  height: 50px;
-  padding: 0 18px;
-}
-
-.free .name,
-.refund .name {
-  font-size: 16px;
-  line-height: 24px;
-}
-
-.branch {
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: -0.02em;
-  color: var(--color-text-tertiary);
-}
-
-.state {
-  flex: none;
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--color-text-tertiary);
-}
-
-.waits .state {
-  color: var(--asking-ink);
-}
-
-.done .state {
-  color: var(--color-text-primary);
-}
-
-/* At work, asking, finished: the mark says it without its colour. */
 .mark {
   position: relative;
   flex: none;
-  width: 14px;
-  height: 14px;
+  width: 20px;
+  height: 20px;
 }
 
 .mark > * {
   position: absolute;
   inset: 0;
-  visibility: hidden;
 }
 
-.mark > i {
-  inset: 3px;
-  border-radius: 50%;
-  background: var(--color-text-secondary);
+.mark > :first-child:not(svg) {
+  inset: 6px;
+  background: var(--color-text-tertiary);
 }
 
-.root .mark > b {
-  border-radius: 50%;
-  background: var(--color-status-warning);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 14px;
-  text-align: center;
-  color: var(--color-text-on-accent);
+.mark svg {
+  width: 20px;
+  height: 20px;
 }
 
-.mark > svg {
-  width: 14px;
-  height: 14px;
+.state {
+  margin-left: auto;
+  font-size: 16px;
+  color: var(--color-text-tertiary);
+}
+
+.waits .head {
   color: var(--color-text-primary);
 }
 
-.terminal:not(.waits, .done) .mark > i,
-.waits .mark > b,
-.done .mark > svg {
-  visibility: visible;
+.waits .state {
+  color: var(--color-status-warning);
 }
 
-.screen {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  margin-top: 8px;
-  overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: var(--letters);
-  font-variant-ligatures: none;
-  line-height: var(--row);
+.free > .head,
+.report > .head {
+  height: 58px;
+  font-size: 19px;
+  font-weight: var(--font-weight-emphasis);
+  letter-spacing: -0.012em;
+  color: var(--color-text-primary);
+}
+
+.free > .head .state,
+.report > .head .state {
+  font-weight: 400;
   letter-spacing: 0;
-  color: var(--color-text-secondary);
 }
 
 .rows {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
+  padding: 8px 24px 0 58px;
+}
+
+/* The agent speaks here, so it is the one light surface. */
+.report {
+  --paper-ink: #141413;
+
+  inset: 0;
+  border-radius: 0;
+  background: #e9e7e0;
+  box-shadow: none;
+}
+
+.report > .head {
+  color: var(--paper-ink);
+}
+
+.report > .head .state {
+  color: #66645d;
+}
+
+.told {
+  padding: 8px 24px 0 58px;
+}
+
+.leftOut {
+  font-size: 17px;
+  line-height: 26px;
+  color: #8a5a00;
 }
 
 .line {
-  padding: 0 16px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.free .line,
-.refund .line {
-  padding: 0 18px;
-}
-
-/* The space between two words is set in the letters of one width, too wide between Hangul's. */
-.said:lang(ko),
-.asked:lang(ko) {
-  word-spacing: -0.24em;
-}
-
-.asked {
-  font-weight: 700;
-  color: var(--color-text-primary);
-}
-
-.asked::before,
-.command::before {
-  content: "$ ";
-  font-weight: 400;
-  color: var(--dim);
-}
-
-.asked::before {
-  content: "> ";
-}
-
-.command {
-  color: var(--color-text-primary);
-}
-
-.output {
-  color: var(--dim);
-}
-
-.passed {
-  color: #90be8a;
-}
-
-.saved > :nth-child(2) {
-  margin-left: 0.75em;
-}
-
-.overlaps {
-  background: var(--lilac-row);
-}
-
-.caret {
-  display: inline-block;
-  width: 0.5em;
-  height: 1.05em;
-  margin: 0 -0.5em 0 1px;
-  background: var(--color-text-secondary);
-  vertical-align: -0.18em;
-}
-
-/* The question and the report rise over the rows, from the terminal's lower edge. */
-.raised {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 12px 18px 14px;
-  font-family: var(--font-sans);
-  letter-spacing: -0.006em;
-}
-
-.question {
-  background: var(--asking-ground);
-}
-
-.question p {
-  font-size: clamp(20px, 1.39vw, 26px);
+  font-size: 30px;
   font-weight: var(--font-weight-emphasis);
-  line-height: 1.4;
-  color: var(--asking-ink);
-}
-
-.question code {
-  margin: 4px 0 12px;
-  font-family: var(--font-mono);
-  font-size: clamp(14px, 0.9vw, 17px);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  word-break: normal;
-  color: var(--color-text-primary);
-}
-
-.question code > span {
-  display: inline-block;
-}
-
-.answers {
-  display: flex;
-  gap: 8px;
-  align-self: flex-start;
-}
-
-.answers span {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 7px;
-  box-shadow: inset 0 0 0 1px var(--color-border-strong);
-  font-size: 14.5px;
-  font-weight: var(--font-weight-emphasis);
-  line-height: 34px;
+  line-height: 44px;
+  letter-spacing: -0.026em;
   white-space: nowrap;
-  color: var(--color-text-primary);
-}
-
-.answers span:first-child {
-  background: var(--color-indigo-brand);
-  box-shadow: none;
-  color: var(--color-text-on-accent);
-}
-
-.report {
-  background: var(--report-ground);
-  font-size: 14.5px;
-  line-height: 22px;
-}
-
-.report small {
-  font-size: 14.5px;
-  color: var(--report-label);
-}
-
-.root .report > b {
-  color: var(--report-left-out);
-}
-
-.report > p {
-  font-size: clamp(20px, 1.39vw, 26px);
-  font-weight: 560;
-  line-height: 1.4;
-  color: var(--report-ink);
+  color: var(--paper-ink);
 }
 
 .unchecked {
-  margin-top: 8px;
-  color: var(--report-quiet);
-}
-
-.root .unchecked b {
-  color: var(--report-quiet);
-}
-
-.short .unchecked {
-  display: none;
-}
-
-.label,
-.plate,
-.meeting {
-  position: absolute;
-  z-index: 5;
-  top: 0;
-  left: 0;
-  white-space: nowrap;
-}
-
-.label {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 19px;
-  letter-spacing: -0.03em;
-  text-shadow: var(--on-floor);
-}
-
-.label b {
-  display: block;
-  font-family: var(--font-sans);
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
   font-size: 16px;
-  line-height: 24px;
+  line-height: 26px;
+  white-space: nowrap;
+  color: #4b4a44;
 }
 
-.label code,
-.plate code {
-  display: block;
-  font-family: var(--font-mono);
-  font-variant-ligatures: none;
-}
-
-.label code > :first-child,
-.plate code > :first-child {
-  margin-left: 7px;
-}
-
-.label code > :last-child {
-  margin-left: 5px;
-}
-
-.under {
-  text-align: center;
-}
-
-.root .untouched b {
-  font-size: 14.5px;
-  font-weight: 510;
-  color: var(--color-text-tertiary);
-}
-
-.plate {
-  padding: 7px 14px 8px;
-  border-radius: 8px;
-  background: var(--plate-ground);
-  font-size: 14.5px;
-  text-align: center;
-  color: var(--color-text-primary);
-}
-
-.plate span {
-  letter-spacing: -0.01em;
-}
-
-.plate > span {
-  display: block;
-}
-
-.plate code {
-  font-size: 13.5px;
-  letter-spacing: 0;
-}
-
-.overlapping {
-  background: var(--lilac-plate);
-}
-
-.meeting {
-  font-size: 30px;
-  font-weight: var(--font-weight-emphasis);
-  line-height: 34px;
-  letter-spacing: -0.02em;
-  color: var(--lilac-words);
-  text-shadow:
-    0 0 12px var(--color-map-ground),
-    0 0 4px var(--color-map-ground);
-}
-
-.partName {
-  color: var(--color-text-primary);
-}
-
-.mapName {
-  position: absolute;
-  bottom: 21px;
-  left: var(--side);
-  font-size: 13px;
-  color: var(--color-text-tertiary);
-}
-
-.mapName b {
-  margin-right: 10px;
-  font-size: 14.5px;
-}
-
-@media (width < 100rem) {
-  .meeting {
-    font-size: 23px;
-    line-height: 28px;
-  }
-}
-
-/* The windows between a tablet and a wide screen, and a tablet held upright. */
-@media (width < 87.5rem) {
-  .root {
-    --shape: tall;
-    --side: 24px;
-    --pair: calc((100% - 2 * var(--side) - 16px) / 2);
-  }
-
-  .terminal {
-    width: var(--pair);
-  }
-
-  .phone {
-    left: var(--side);
-  }
-
-  .stock {
-    right: var(--side);
-  }
-
-  .free .head,
-  .refund .head {
-    height: 44px;
-    padding: 0 16px;
-  }
-
-  .free .name,
-  .refund .name {
-    font-size: 14.5px;
-  }
-
-  .free .line,
-  .refund .line {
-    padding: 0 16px;
-  }
-
-  .waits {
-    box-shadow: 0 0 0 1.5px var(--color-status-warning);
-  }
-
-  .raised {
-    padding-inline: 16px;
-  }
-
-  .question p,
-  .report > p {
-    font-size: 17px;
-  }
-
-  .question code {
-    font-size: 13.5px;
-  }
-
-  .plate {
-    padding: 4px 10px;
-  }
-
-  .plate > span:first-child,
-  .mapName {
-    display: none;
-  }
-
-  .meeting {
-    font-size: 19px;
-    line-height: 24px;
-  }
-}
-
-/* A tablet held flat, or a low laptop screen: a pair on each side of the map. */
-@media (60rem <= width < 87.5rem) and (height < 62.5rem) {
-  .root {
-    --shape: flat;
-    --pair: clamp(300px, 31%, 400px);
-  }
-
-  .plate {
-    display: none;
-  }
-}
-
-/* Narrower than a tablet the picture is laid out as on one and drawn smaller. CSS divides no length by a length. */
-@media (width < 700px) {
-  .root {
-    right: auto;
-    bottom: auto;
-    width: 700px;
-    height: calc(100% * tan(atan2(700px, 100vw)));
-    transform: scale(tan(atan2(100vw, 700px)));
-    transform-origin: 0 0;
-  }
+.unchecked > :first-child {
+  color: #66645d;
 }
