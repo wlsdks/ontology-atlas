@@ -10,7 +10,7 @@ fn ago(minutes: i64) -> Option<Moment> {
     Moment::at_epoch_ms((NOW_MIN - minutes) * 60_000)
 }
 
-fn session(agent: &str, project: &str, worktree: Option<&str>, state: State) -> Session {
+pub(super) fn session(agent: &str, project: &str, worktree: Option<&str>, state: State) -> Session {
     Session {
         agent: agent.into(),
         project: project.into(),
@@ -28,7 +28,7 @@ fn session(agent: &str, project: &str, worktree: Option<&str>, state: State) -> 
     }
 }
 
-fn nothing() -> Shown {
+pub(super) fn nothing() -> Shown {
     Shown {
         waits: vec![],
         statement: None,
@@ -55,11 +55,24 @@ pub(in super::super) fn laid_out_with(shown: &Shown, cards: &Cards, room: f64) -
     layout(shown, &setting)
 }
 
+/// With the figures of this Mac below the sessions.
+pub(super) fn laid_out_on(
+    shown: &Shown,
+    figures: &Figures,
+    unfolded: &[Group],
+    room: f64,
+) -> Layout {
+    let cards = Cards::default();
+    let mut setting = setting(&cards, unfolded, room);
+    setting.figures = Some(figures);
+    layout(shown, &setting)
+}
+
 fn lay_out(shown: &Shown, cards: &Cards, unfolded: &[Group], room: f64) -> Layout {
     layout(shown, &setting(cards, unfolded, room))
 }
 
-fn setting<'a>(cards: &'a Cards, unfolded: &'a [Group], room: f64) -> Setting<'a> {
+pub(super) fn setting<'a>(cards: &'a Cards, unfolded: &'a [Group], room: f64) -> Setting<'a> {
     Setting {
         language: Language::English,
         now: ago(0).expect("a moment"),
@@ -68,6 +81,7 @@ fn setting<'a>(cards: &'a Cards, unfolded: &'a [Group], room: f64) -> Setting<'a
         unfolded,
         cards,
         cleared: None,
+        figures: None,
         room,
     }
 }
@@ -102,7 +116,7 @@ fn what_atlas_did_by_itself_stands_last_and_leads_to_where_it_is_set() {
     assert!(stops.iter().any(|stop| stop.part.name == Name::ByItself));
 }
 
-fn said(part: &Part) -> Vec<&str> {
+pub(super) fn said(part: &Part) -> Vec<&str> {
     let texts = part.texts.iter().chain(&part.button);
     texts.map(|text| text.words.as_str()).collect()
 }
@@ -245,7 +259,8 @@ fn a_line_unfolds_into_its_sessions_and_half_of_the_ninth_says_that_there_are_mo
     assert_eq!(said(&area.parts[0]), ["slice-0", "12 min"]);
     let line = &layout.rows.parts[1];
     assert_eq!(said(line), ["13 working", "shop"], "no row below names it");
-    assert!(area.parts[0].texts[0].frame.origin.x > line.texts[0].frame.origin.x);
+    let left = |part: &Part, at: usize| part.texts[at].frame.origin.x;
+    assert!((left(&area.parts[0], 0) - left(line, 1)).abs() < f64::EPSILON);
     assert_eq!(layout.rows.parts[2].frame.origin.y.round(), 310.0);
     // Down through the unfolded rows, then on to the next line and the foot.
     let stops = layout.stops();
@@ -259,7 +274,7 @@ fn a_line_unfolds_into_its_sessions_and_half_of_the_ninth_says_that_there_are_mo
     };
     let layout = laid_out(&two, &[Group::Works], 900.0);
     let line = &layout.rows.parts[0];
-    assert_eq!(said(line), ["2 working", ""], "the names stand below");
+    assert_eq!(said(line), ["2 working"], "the names stand below");
     let rows = &layout.unfolded[0].1.parts;
     assert_eq!(said(&rows[0]), ["shop", "slice-0", "12 min"]);
     assert_eq!(said(&rows[1]), ["atlas", "12 min"]);
@@ -335,7 +350,7 @@ fn who_stands_still_is_listed_with_since_when() {
     assert_eq!(
         ages(several),
         [
-            "4 idle, shop",
+            "4 idle, shop, a, b, c, d",
             "a, just now",
             "b, 5 min",
             "c, 3 h",
@@ -424,8 +439,14 @@ fn a_long_name_loses_its_middle_the_worktree_first_and_nothing_overlaps() {
 
 #[test]
 fn a_line_names_as_many_as_fit_and_counts_the_rest() {
-    let names = ["oh-my-ontology", "design-notes", "customer-portal", "shop"];
-    let works = (0..4).map(|at| session(&at.to_string(), names[at], None, State::Works));
+    let names = [
+        "oh-my-ontology",
+        "design-notes",
+        "customer-portal",
+        "warehouse-of-the-north",
+        "shop",
+    ];
+    let works = (0..5).map(|at| session(&at.to_string(), names[at], None, State::Works));
     let shown = Shown {
         works: works.collect(),
         ..nothing()
@@ -436,12 +457,15 @@ fn a_line_names_as_many_as_fit_and_counts_the_rest() {
         assert!(wide(&part.texts[1].words, Style::Line) <= part.texts[1].frame.size.width);
         part.texts[1].words.clone()
     };
-    assert_eq!(line(&shown), "oh-my-ontology and 3 more projects");
+    assert_eq!(
+        line(&shown),
+        "oh-my-ontology, design-notes and 3 more projects"
+    );
     let mut long = shown;
     long.works[0].project = "a-name-that-does-not-fit-on-one-line-of-the-panel".into();
     let cut = line(&long);
     assert!(
-        cut.contains('…') && cut.ends_with(" and 3 more projects"),
+        cut.contains('…') && cut.ends_with(" and 4 more projects"),
         "{cut}"
     );
 }

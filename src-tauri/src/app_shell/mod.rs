@@ -36,6 +36,8 @@ pub(crate) mod started_work;
 #[allow(unsafe_code)]
 pub(crate) mod system_calls;
 pub(crate) mod terminal;
+#[cfg(target_os = "macos")]
+pub(crate) mod this_mac;
 pub(crate) mod title_bar;
 #[cfg(target_os = "macos")]
 pub(crate) mod tray;

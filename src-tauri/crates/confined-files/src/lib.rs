@@ -43,6 +43,8 @@ mod held_profile;
 // the same names are re-exported at the root below, and the module closes once it moves there.
 pub mod confined_root;
 mod copy_hashing;
+#[cfg(target_os = "macos")]
+mod kept_choice;
 mod literal_path;
 mod markdown_walk;
 mod memory_folder;
@@ -97,6 +99,8 @@ pub use format_folders::{
 #[cfg(windows)]
 pub use held_folder::{Created, HeldFolder, HeldFolderError};
 pub use held_profile::{ClearEnd, ClearStep, HeldProfile, HeldProfileError};
+#[cfg(target_os = "macos")]
+pub use kept_choice::{KeptChoice, ReadChoice};
 pub use literal_path::verbatim_path;
 pub use markdown_walk::{RawSourceListing, utf16_order};
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};

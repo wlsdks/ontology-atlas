@@ -9,12 +9,16 @@ use objc2::{class, msg_send};
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSPoint, NSRect, NSSize, NSString};
 use tauri::AppHandle;
 
+use super::super::super::this_mac;
+use super::super::words::Language;
 use super::super::{DRAWN, answers_to, control_tower, language, to_tell};
 use super::layout::Part;
-use super::{Host, Key, OPEN, Touch, closes, hears, is_open, opens, touched};
+use super::{Host, Key, OPEN, Touch, closes, hears, is_open, measures, opens, touched};
 
 /// `open` opens or closes it, `key:down` is a key, `press:<words>` presses the first part that is read
-/// so, `shot:<file>` takes a picture. What stands there then is written to `into`.
+/// so, `shot:<file>` takes a picture, `look:light` or `look:dark` changes the look, `say:ja` the
+/// language, and `trouble` has this
+/// Mac low on memory and disk and too hot until the next reading. What stands there then is written to `into`.
 pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
     let (what, with) = act.split_once(':').unwrap_or((act, ""));
     match what {
@@ -52,9 +56,40 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
             touched(&pressed, Touch::Pressed);
         }
         "shot" => shoots(with),
+        "look" => OPEN.with_borrow_mut(|open| {
+            if let Some(panel) = open {
+                panel.wishes.is_dark = with == "dark";
+                panel.takes_ground();
+            }
+        }),
+        "say" => OPEN.with_borrow_mut(|open| {
+            if let Some(panel) = open {
+                panel.language = Language::of(with);
+                panel.is_laid_out_anew();
+            }
+        }),
+        "trouble" => {
+            let now = OPEN.with_borrow(|open| Some(open.as_ref()?.figures.as_ref()?.mac.clone()));
+            measures(now.map(troubled));
+        }
         _ => {}
     }
     let _ = std::fs::write(into, told());
+}
+
+fn troubled(mut mac: this_mac::ThisMac) -> this_mac::ThisMac {
+    if let this_mac::Load::Read(overview) = &mut mac.load {
+        overview.memory.pressure = Some(machine_calls::resources::Pressure::Critical);
+        overview.memory.used_bytes = overview.memory.total_bytes / 32 * 31;
+    }
+    if let Some(disk) = &mut mac.disk {
+        disk.free = atlas_contract::ByteSize::of(12_400_000_000);
+        disk.is_low = true;
+    }
+    if let Some(heat) = &mut mac.heat {
+        heat.judged = this_mac::Judged::SlowsTheMac;
+    }
+    mac
 }
 
 fn stands(app: &AppHandle) {
@@ -62,6 +97,10 @@ fn stands(app: &AppHandle) {
         return;
     };
     let (answers, reads, cleared) = (app.clone(), app.clone(), app.clone());
+    let measured = app.clone();
+    let watching = this_mac::watches(app, now.shown.listed(), move |mac| {
+        let _ = measured.run_on_main_thread(move || measures(mac));
+    });
     let host = Host {
         item: NSRect::new(NSPoint::new(900.0, 876.0), NSSize::new(30.0, 24.0)),
         spoken: now.item.spoken,
@@ -72,6 +111,7 @@ fn stands(app: &AppHandle) {
         closed: Box::new(|| {}),
         words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
         cleared: Box::new(move || to_tell(&cleared)),
+        measures: watching,
     };
     opens(mtm, now.shown, language(), host);
 }
