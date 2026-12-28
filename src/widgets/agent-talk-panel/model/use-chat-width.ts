@@ -7,6 +7,7 @@ import {
   readStoredChatWidth,
   writeStoredChatWidth,
 } from './panel-width';
+import { readRailWidth, subscribeRailNames } from '@/shared/lib/preferences/rail-names';
 
 /**
  * Remembers the chat panel's width. `useSyncExternalStore` reads the stored width (`localStorage`)
@@ -21,10 +22,13 @@ function subscribe(onChange: () => void): () => void {
   // When the window narrows, the stored width exceeds this screen's upper bound — fold it again.
   window.addEventListener('resize', onChange);
   window.addEventListener('storage', onChange);
+  // Names on the rail take their width from the same bound.
+  const forgetRail = subscribeRailNames(onChange);
   return () => {
     listeners.delete(onChange);
     window.removeEventListener('resize', onChange);
     window.removeEventListener('storage', onChange);
+    forgetRail();
   };
 }
 
@@ -35,8 +39,8 @@ function subscribe(onChange: () => void): () => void {
 function snapshot(): number {
   const stored = readStoredChatWidth(window.localStorage);
   return stored === null
-    ? defaultChatWidth(window.innerWidth)
-    : clampChatWidth(stored, window.innerWidth);
+    ? defaultChatWidth(window.innerWidth, readRailWidth())
+    : clampChatWidth(stored, window.innerWidth, readRailWidth());
 }
 
 function serverSnapshot(): number {
@@ -52,11 +56,11 @@ export function useChatWidth(): {
   const [dragging, setDragging] = useState<number | null>(null);
 
   const setWidth = useCallback((next: number) => {
-    setDragging(clampChatWidth(next, window.innerWidth));
+    setDragging(clampChatWidth(next, window.innerWidth, readRailWidth()));
   }, []);
 
   const commitWidth = useCallback((next: number) => {
-    writeStoredChatWidth(window.localStorage, clampChatWidth(next, window.innerWidth));
+    writeStoredChatWidth(window.localStorage, clampChatWidth(next, window.innerWidth, readRailWidth()));
     setDragging(null);
     for (const listener of listeners) listener();
   }, []);

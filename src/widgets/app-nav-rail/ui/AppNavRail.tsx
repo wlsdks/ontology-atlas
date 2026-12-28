@@ -11,6 +11,8 @@ import { useTranslations } from "use-intl";
 import {
   DESTINATION_ADDRESS,
   DESTINATION_ICON,
+  DESTINATION_KEY,
+  NAV_LEADER_KEY,
   RAIL_ORDER,
   destinationHint,
   destinationName,
@@ -40,7 +42,9 @@ import { controlClass } from '@/shared/ui/control-class';
 import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { useHarnessImproveCount } from "../model/use-harness-improve-count";
 import { useAudienceFolderBinding } from "../model/use-audience-folder-binding";
+import { RailTileLabel } from "@/shared/ui/controls/rail-tile-label";
 import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
+import { useRailNames } from "@/shared/lib/preferences/rail-names";
 
 /** Long enough that a pointer crossing the rail raises no hint; moving along it then shows each at once. */
 const RAIL_HINT_DELAY_MS = 500;
@@ -136,6 +140,8 @@ export function AppNavRail({
   // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs you tile.
   const [harnessImproveCount, setHarnessImproveCount] = useState(0);
 
+  const isNamed = useRailNames() === "names";
+
   const waitingCount = forYouCount + harnessImproveCount;
 
   const activeId = resolveActiveNavRailItem(pathname);
@@ -186,15 +192,19 @@ export function AppNavRail({
         data-testid="app-nav-rail-title-cell"
         className="h-[var(--app-title-bar-height)] w-full shrink-0 border-[color:var(--color-divider)] group-has-[[data-page-header-bar]]/shell:border-b"
       />
+      {/*
+       * One provider for the whole rail, so one label shows at a time and the next tile's follows at once.
+       * Beside icons alone a label goes as the pointer leaves its tile: it may lie over a row of the page.
+       */}
+      <TooltipProvider delayDuration={RAIL_HINT_DELAY_MS} disableHoverableContent={!isNamed}>
       {/* Only the destinations pane scrolls; the utility tier never shrinks. */}
       <div className="flex min-h-0 w-full flex-1 flex-col items-center border-r border-[color:var(--color-border-soft)] pt-2 pb-3">
       <nav
         aria-label={t("ariaLabel")}
         className="flex w-full min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain"
       >
-        <TooltipProvider delayDuration={RAIL_HINT_DELAY_MS}>
         {/*
-         * Every label stays on the rail at the smallest window: larger text and the usage tile take
+         * Every entry stays on the rail at the smallest window: larger text and the usage tile take
          * their room from the air around the tiles, never from the last entries.
          */}
         <ul ref={containerRef} className="relative flex max-h-full w-full flex-col gap-[var(--app-nav-rail-entry-gap)]">
@@ -214,6 +224,8 @@ export function AppNavRail({
             const run = workRuns.find((candidate) => candidate.destination === id) ?? null;
             const badgeCount = run?.state === "finished" ? run.count : badgeOf[id]?.count;
             const badgeSpoken = run ? undefined : badgeOf[id]?.spoken;
+            // One text with the name where both are only spoken, or a reader pauses between them.
+            const spokenCount = badgeCount ? `, ${badgeSpoken ?? badgeCount}` : null;
             const runName = run?.state === "running"
               ? run.fraction === undefined
                 ? tWork("railRunning", { destination: label })
@@ -228,7 +240,7 @@ export function AppNavRail({
             const isShownActive = shownActiveId === id;
             const surfacePath = screenPathOf(address);
             const hintKey = destinationHint(id);
-            const hint = hintKey && t(hintKey);
+            const hint = hintKey ? t(hintKey) : null;
             const link = (
                 <Link
                   {...withRouteFocus(address)}
@@ -245,8 +257,8 @@ export function AppNavRail({
                     }
                   }}
                   /*
-                   * No `title`: the label is visible under the icon and a native tooltip would
-                   * cover it; the hint opens to the rail's right instead.
+                   * No `title`: a native tooltip would cover the rail or stand beside the label
+                   * that opens to its right.
                    */
                   aria-current={isActive ? "page" : undefined}
                   aria-label={runName}
@@ -297,13 +309,13 @@ export function AppNavRail({
                         className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:var(--color-status-warning)]"
                       />
                     ) : badgeCount ? (
-                      // Warning tone for unrecorded changes. `99+` is the widest it draws, so the pill
-                      // stays off the label; the spoken name keeps the whole number. The ground is opaque,
-                      // or the icon's strokes run through a wide count.
+                      // Warning tone for unrecorded changes. It stands on the icon's top edge, which begins
+                      // two of the glyph's twenty units down, so no count covers a stroke whatever its width.
+                      // `99+` is the widest it draws; the spoken name keeps the whole number.
                       <span
                         data-testid={`app-nav-rail-badge-${id}`}
                         aria-hidden
-                        className="absolute -right-1 -top-0.5 grid h-[15px] min-w-[15px] place-items-center rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:color-mix(in_srgb,var(--color-status-warning)_14%,var(--color-canvas))] px-[3px] text-caption font-[var(--font-weight-strong)] leading-display-tight tabular-nums text-[color:var(--color-status-warning)]"
+                        className="absolute -right-1 bottom-[calc(50%+var(--app-nav-rail-icon-size)*0.4)] grid h-[15px] min-w-[15px] place-items-center rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:color-mix(in_srgb,var(--color-status-warning)_14%,var(--color-canvas))] px-[3px] text-caption font-[var(--font-weight-strong)] leading-display-tight tabular-nums text-[color:var(--color-status-warning)]"
                       >
                         {badgeCount > BADGE_CAP ? `${BADGE_CAP}+` : badgeCount}
                       </span>
@@ -313,6 +325,8 @@ export function AppNavRail({
                     className={cn(
                       // Leading named explicitly: an arbitrary-length size does not bring its ramp
                       // leading.
+                      // Without names it is still what a screen reader hears.
+                      !isNamed && "sr-only",
                       "text-[length:var(--app-nav-rail-label-size)] leading-caption transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease)]",
                       isShownActive
                         ? "font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]"
@@ -320,14 +334,24 @@ export function AppNavRail({
                     )}
                   >
                     {label}
+                    {isNamed ? null : spokenCount}
                   </span>
-                  {badgeCount ? <span className="sr-only">{`, ${badgeSpoken ?? badgeCount}`}</span> : null}
+                  {isNamed && spokenCount ? <span className="sr-only">{spokenCount}</span> : null}
                 </Link>
             );
             const opensGroup = groupStarts.has(index);
             return (
-              <li key={id} data-rail-group-start={opensGroup ? "" : undefined} className={cn("flex basis-[calc(var(--app-nav-rail-tile-height)+var(--leading-caption)+12px)] flex-col", opensGroup && "mt-3")}>
-                {hint ? (
+              <li key={id} data-rail-group-start={opensGroup ? "" : undefined} className={cn("flex basis-[var(--app-nav-rail-entry-height)] flex-col", opensGroup && "mt-3")}>
+                {!isNamed ? (
+                  <RailTileLabel
+                    name={label}
+                    hint={hint}
+                    keys={[NAV_LEADER_KEY.toUpperCase(), DESTINATION_KEY[id].toUpperCase()]}
+                    testId={`app-nav-rail-hint-${id}`}
+                  >
+                    {link}
+                  </RailTileLabel>
+                ) : hint ? (
                   /*
                    * The label says the name; the hint says the job, in one line, on hover and on
                    * keyboard focus, beside the rail so it covers no label.
@@ -345,7 +369,6 @@ export function AppNavRail({
             );
           })}
         </ul>
-        </TooltipProvider>
       </nav>
 
       <div
@@ -358,6 +381,7 @@ export function AppNavRail({
         {settingsSlot}
       </div>
       </div>
+      </TooltipProvider>
     </aside>
   );
 }
