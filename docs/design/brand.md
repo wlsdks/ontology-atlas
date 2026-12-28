@@ -34,9 +34,11 @@ Moru is a character, not an ontology kind or a work detector. He stands for the 
 panel while it is hidden (decision `moru-stands-for-the-panel`, 2026-12-26): he shows only states the
 program reported, and the panel's header always names the program that answers. He also stands in the first
 row of the menu bar's panel, as [what that row says](../features/menu-bar.md); the menu bar itself keeps the compass.
+On the Mac's screen, over other programs, he [comes out](../features/menu-bar.md#moru-on-the-screen) for a session that
+waits, failed or ended long work; inside Atlas he still roams over no graph, document or navigation.
 
 The complete project pack is [assets/brand/moru](../../assets/brand/moru/):
-76 authored motions (57 with 24 poses and 19 with 32), 16 explicitly labelled composed sequences and
+85 authored motions (one with 12 poses, 65 with 24 and 19 with 32), 16 explicitly labelled composed sequences and
 20 static poses. Sizes/formats never count as additional designs.
 Open [preview.html](../../assets/brand/moru/preview.html) locally to play, pause,
 scrub frames, inspect 64/128px exports, and download individual assets.
@@ -74,6 +76,11 @@ looking up to listen (reading), holding up two sheets whose lines differ and loo
 the other (searching), pinning a note beside another on a dark pin board (writing), and pointing
 along a small ivory board of two boxes joined by a line (answering). None stamps, checks or
 approves anything, and none shows a person. No surface plays these four either.
+
+Nine gestures are for the Mac's screen, drawn in code from the front, a view the other clips do not have:
+dropping in, calling with a raised flipper, a dance to be looked at, pleading, sulking, tears, pride, thanks and
+hopping out (`scripts/brand/moru-front.mjs`). His face carries the feeling, by eyes, brows and mouth; the outline
+and colours are the catalogue's. He sulks at a long wait, never at an error, over which he has tears.
 
 ### Cast
 

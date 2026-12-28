@@ -178,6 +178,24 @@ brings the old way back: there closing quits Atlas.
   release to 60 MB, 0.1% of a core and one wakeup a second, the icon's 3.4 MB aside
   ([the budget](../specs/2026-12-25-atlas-at-rest.md)).
 
+## Moru on the screen
+
+A session that has waited for you for 30 seconds while another program is in front has Moru come out. He
+falls from the compass, runs to a place above the Dock and calls you; a card over his head says which project
+waits, for what, and how many more do.
+
+- **What you can do.** Press him or **Open** to go to the session. **Later** sends him away, and he does not come
+  for that wait again. He leaves by himself, with thanks, once the session has its answer, and without them once
+  you open Atlas. The card folds after 20 seconds; pointing at him brings it back.
+- **His feelings.** He calls and dances, pleads, and sulks from the fifth minute on. For a session that failed he
+  has tears; for long work that ended he is proud. Those two ask for nothing, and he goes after 14 seconds.
+- **Long work** is what **Settings › Notifications › Finished** says, or 15 minutes where any length is chosen.
+- **What he leaves alone.** Your keyboard, the program in front, and an app in full screen. With Reduce Motion he
+  appears in his place and stands still. While he stands before you, no notice says the same.
+- **His switch** is **Settings › Notifications › Moru on the screen**, on at first. Each of the three moments also
+  has to be on there.
+- **Not told apart yet.** He takes the screen whose menu bar is in use, and one session at a time.
+
 ## When you log in to the Mac
 
 Atlas opens in the menu bar with no window, so a session that waits shows before you open anything.
