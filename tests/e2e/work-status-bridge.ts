@@ -696,7 +696,8 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   // Beside a task the folder is picked in the pane of a new one, which would then stay open; a view of the computer has only the folder to ask for.
   const throughView = !options.view && (options.tasks?.length ?? 0) > 0;
   await page.goto(`/${options.locale ?? "en"}/work-status/${options.view || throughView ? `?view=${options.view ?? "resources"}` : ""}`);
-  await page.getByTestId("work-status-choose").click();
+  // Where a work was started before, Work stands in its repository by itself.
+  if ((options.tasks?.length ?? 0) === 0) await page.getByTestId("work-status-choose").click();
   // Tasks stand in a list before a folder is chosen too; only a folder's own Work has its worktrees.
   if (!options.view && (options.readStatus ?? "ready") === "ready" && options.agentProcessesRead?.kind !== "unknown") await page.getByTestId("work-worktrees").waitFor();
   if (throughView && (options.readStatus ?? "ready") === "ready") await page.getByTestId("work-computer").click();
