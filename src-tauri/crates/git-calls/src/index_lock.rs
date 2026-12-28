@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const LOOK: Duration = Duration::from_millis(20);
+const LONGEST_READ: Duration = Duration::from_secs(1);
 
 /// Goes when it is dropped, and the index stays as it was.
 pub struct IndexLock {
@@ -58,8 +59,22 @@ impl IndexLock {
 
     /// What is in the locked file is the index from here on.
     pub fn becomes_index(mut self) -> IoResult<()> {
-        File::open(&self.file)?.sync_all()?;
-        fs::rename(&self.file, &self.index)?;
+        // Windows flushes no file that was opened to be read.
+        let written = File::options()
+            .read(true)
+            .write(cfg!(windows))
+            .open(&self.file)?;
+        written.sync_all()?;
+        drop(written);
+        let begun = Instant::now();
+        while let Err(error) = fs::rename(&self.file, &self.index) {
+            // Windows also replaces none that another Git has open, which it has for a moment.
+            let is_open = cfg!(windows) && error.kind() == ErrorKind::PermissionDenied;
+            if !is_open || begun.elapsed() > LONGEST_READ {
+                return Err(error);
+            }
+            std::thread::sleep(LOOK);
+        }
         // Whatever stands under the name from now on is another Git's.
         self.is_held = false;
         Ok(())
