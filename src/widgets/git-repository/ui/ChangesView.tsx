@@ -35,6 +35,7 @@ import { usePastCommits } from "../model/use-past-commits";
 import type { RepositoryChanges } from "../model/use-repository-changes";
 import { FileList } from "./files/FileList";
 import { FilesHeading } from "./files/FilesHeading";
+import { HeadLine, useSideOpener } from "./HeadLine";
 import { ListNotice } from "./files/ListNotice";
 import type { ListHandle } from "./files/use-file-rows";
 import { NO_WORDS, useRowWords } from "./files/use-row-words";
@@ -341,6 +342,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
 
   const isAbortAsked = merge.onCancel !== null;
   const list = useFoldedList(files.length > 0, "[data-row-index]");
+  const isSideFolded = useSideOpener() !== null;
   const listId = useId();
   const { showList, showContent } = list;
   const readRow = useCallback(
@@ -415,6 +417,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
           (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
       >
+        <HeadLine name={t("side.changes")} className={cn(LIST_END, away)} />
         {operation !== null ? (
           <div ref={placeRef} className={cn("shrink-0 pt-3.5", LIST_END, !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:pb-3")}>
             {merge.place}
@@ -427,7 +430,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
             ) : null}
           </div>
         ) : shown && !isClean ? (
-          <div ref={placeRef} className={cn("shrink-0 pt-2.5", LIST_END, !list.isShown && "@max-fold/page:pt-0")}>
+          <div ref={placeRef} className={cn("shrink-0", isSideFolded ? "pt-0" : "pt-2.5", LIST_END, !list.isShown && "@max-fold/page:pt-0")}>
             <CommitForm
               isOverLines={!list.isShown}
               next={next}

@@ -386,7 +386,8 @@
     "fileCount": "ファイル{count, number}件",
     "broughtFailed": "読み取れませんでした。押すと再試行します。",
     "sharedFromHere": "ここから先はすべて{branch}にあります",
-    "findInBranch": "このブランチで検索"
+    "findInBranch": "このブランチで検索",
+    "closeSearch": "検索を閉じる"
   },
   "stale": {
     "commits": "コミットを読み直せませんでした",

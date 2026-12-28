@@ -386,7 +386,8 @@
     "fileCount": "파일 {count, number}개",
     "broughtFailed": "읽지 못했어요. 누르면 다시 읽어요.",
     "sharedFromHere": "여기부터 모두 {branch}에 있어요",
-    "findInBranch": "이 브랜치에서 찾기"
+    "findInBranch": "이 브랜치에서 찾기",
+    "closeSearch": "찾기 닫기"
   },
   "stale": {
     "commits": "커밋을 다시 읽지 못했어요",

@@ -386,7 +386,8 @@
     "fileCount": "{count, number} 个文件",
     "broughtFailed": "无法读取。按下可重试。",
     "sharedFromHere": "从这里起都在 {branch} 中",
-    "findInBranch": "在此分支中查找"
+    "findInBranch": "在此分支中查找",
+    "closeSearch": "关闭搜索"
   },
   "stale": {
     "commits": "无法重新读取提交",

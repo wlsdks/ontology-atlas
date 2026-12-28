@@ -214,3 +214,27 @@ for (const [width, height] of [[1040, 720], [1512, 945], [1728, 1085], [1920, 10
     });
     expect(read).toEqual({ over: [], cut: [], wide: 0 });
   });
+
+test("in a small window the search lies folded in its icon, opens over the name, and Escape leads back to the icon", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await open(page);
+  const line = page.getByTestId("git-head-line");
+  const icon = page.getByTestId("git-commit-search-open");
+  const field = page.getByTestId("git-commit-search");
+  await expect(line).toContainText("History");
+  const first = (await commitRow(page).first().boundingBox())!;
+  await icon.click();
+  await expect(field).toBeFocused();
+  await expect(page.getByTestId("git-side-open"), "nothing under the search takes the keyboard").toBeHidden();
+  expect((await commitRow(page).first().boundingBox())!, "opening it moves no row").toEqual(first);
+  await field.fill("here");
+  await expect(commitRow(page)).toHaveCount(3);
+  await field.press("Escape");
+  await expect(icon).toBeFocused();
+  await expect(field).toHaveCount(0);
+  await expect(line).toBeVisible();
+  await expect(page.getByTestId("git-cut")).toHaveCount(1);
+  await goToPlace(page, "changes");
+  await expect(line).toContainText("Changes");
+  await expect(icon).toHaveCount(0);
+});

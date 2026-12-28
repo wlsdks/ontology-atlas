@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useLocale } from "use-intl";
 import { cn } from "@/shared/lib/cn";
@@ -122,6 +122,8 @@ export interface GitWorkbenchProps {
   focusedConceptId: string | null;
   setFocusedConceptId: (id: string) => void;
   /** In the title bar: where the press that brings the timeline stands on a narrow page. */
+  /** Over the list of steps. */
+  head: ReactNode;
   listSeat: HTMLElement | null;
 }
 
@@ -321,8 +323,9 @@ export function GitWorkbench(props: GitWorkbenchProps) {
           ref={timelineRef}
           id={timelineId}
           onClickCapture={list.onClickCapture}
-          className={cn(GIT_LIST_COLUMN, "min-h-0 pt-(--page-toolbar-height) @max-fold/page:flex-1 @max-fold/page:pt-2", !list.isShown && FOLDED_AWAY)}
+          className={cn(GIT_LIST_COLUMN, "min-h-0 @max-fold/page:flex-1", props.head === null ? "pt-(--page-toolbar-height) @max-fold/page:pt-2" : "pt-0", !list.isShown && FOLDED_AWAY)}
         >
+          {props.head}
           <MergedWorktreesDoor t={t} vaultPath={vaultPath} />
           <StepListScroller
             scrollKey={`${vaultPath}:git:steps`}
