@@ -8,21 +8,21 @@ import { writeFileSync } from "node:fs";
  */
 const WEBP_QUALITY = 0.9;
 
-export async function writeWebp(browser, png, file, quality = WEBP_QUALITY) {
+export async function writeWebp(browser, png, file, quality = WEBP_QUALITY, width = undefined) {
   const page = await browser.newPage();
   try {
     const url = await page.evaluate(
-      async ([data, q]) => {
+      async ([data, q, w]) => {
         const image = new Image();
         image.src = `data:image/png;base64,${data}`;
         await image.decode();
         const canvas = document.createElement("canvas");
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        canvas.getContext("2d").drawImage(image, 0, 0);
+        canvas.width = w ?? image.naturalWidth;
+        canvas.height = Math.round((image.naturalHeight * canvas.width) / image.naturalWidth);
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
         return canvas.toDataURL("image/webp", q);
       },
-      [png.toString("base64"), quality],
+      [png.toString("base64"), quality, width],
     );
     if (!url.startsWith("data:image/webp;base64,")) throw new Error("this Chromium cannot encode WebP");
     writeFileSync(file, Buffer.from(url.slice(url.indexOf(",") + 1), "base64"));

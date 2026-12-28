@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { DOWNLOAD_SHOTS } from '@/views/download/model/download-shots';
 import { GATEWAY_SCREEN_LOCALES, gatewayScreenLocale } from '@/views/download/model/gateway-screens';
 import { pieceSrc, workPieces, type PieceName } from '@/views/download/model/work-pieces';
 
@@ -22,10 +23,14 @@ const PIECE_SCALE = 4;
 const PICTURES = (locale: string): Record<string, { width: number; height: number }> => ({
   // The READMEs' picture: a whole app window, 1336x860 CSS pixels at scale 2.
   git: { width: 2672, height: 1720 },
+  ...DOWNLOAD_SHOTS,
   ...Object.fromEntries(
     Object.entries(workPieces(locale).sizes).map(([name, { width, height }]) => [name, { width: width * PIECE_SCALE, height: height * PIECE_SCALE }]),
   ),
 });
+
+/** The app's icon has no words, so every language shows one file. */
+const APP_ICON = 'download-app-icon.webp';
 
 const read = (name: string, locale: string) => readFileSync(join(DIR, `${name}.${locale}.webp`));
 
@@ -42,7 +47,7 @@ describe('gateway screen captures: one set per locale', () => {
   }
 
   it('no capture is left that no page or README reads', () => {
-    const expected = new Set(GATEWAY_SCREEN_LOCALES.flatMap((locale) => Object.keys(PICTURES(locale)).map((name) => `${name}.${locale}.webp`)));
+    const expected = new Set([APP_ICON, ...GATEWAY_SCREEN_LOCALES.flatMap((locale) => Object.keys(PICTURES(locale)).map((name) => `${name}.${locale}.webp`))]);
     expect(readdirSync(DIR).filter((name) => !expected.has(name))).toEqual([]);
   });
 
