@@ -97,12 +97,8 @@ function Asked({ titleId, asked, onGo, onCancel, onAgain, onSee }: { titleId: st
         </div>
       ) : null}
       <p data-testid="git-switch-way" className={`${QUESTION.branch} mt-5 flex min-w-0 gap-2`}>
-        {from ? (
-          <>
-            <CutName name={from} keepEnd={KEPT_BRANCH_END} />
-            <span className="font-normal text-[color:var(--color-text-tertiary)]">→</span>
-          </>
-        ) : null}
+        {from ? <CutName name={from} keepEnd={KEPT_BRANCH_END} /> : null}
+        {from ? <span className="font-normal text-[color:var(--color-text-tertiary)]">→</span> : null}
         <CutName name={branch} keepEnd={KEPT_BRANCH_END} />
       </p>
       <div {...QUESTION_ACTS} className={QUESTION.acts}>
