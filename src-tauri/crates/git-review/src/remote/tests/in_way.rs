@@ -12,6 +12,7 @@ use shown_changes::test_support::Scratch;
 
 #[cfg(unix)]
 mod as_git_merges;
+mod as_plain_git;
 #[cfg(unix)]
 mod hidden_edits;
 
