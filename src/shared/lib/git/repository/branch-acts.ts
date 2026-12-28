@@ -50,14 +50,10 @@ export const dropStash = (vaultPath: string, stash: string): Promise<BranchAnswe
 export const restoreStash = (vaultPath: string, stash: string): Promise<BranchAnswer<StashRestored>> => act(vaultPath, () => offer("stash_restore", { vaultPath, stash }));
 
 /**
- * Puts back what a press cut off by a crash had set aside, and tells of it; `null` where nobody could look, as
- * while another press is at work. For the first read of a repository after a start: each act looks for itself.
+ * Puts back what a press cut off by a crash had set aside, and tells of it; `act-busy` while another press is at
+ * work. For the first read of a repository after a start: each act looks for itself.
  */
-export const findSetAside = (vaultPath: string): Promise<FoundAside | null> =>
-  withinAppWriteWindow(vaultPath, async () => {
-    const reply = await call("set_aside_found", { vaultPath });
-    return reply.kind === "ok" ? reply.value : null;
-  });
+export const findSetAside = (vaultPath: string) => withinAppWriteWindow(vaultPath, () => call("set_aside_found", { vaultPath }));
 
 /** `look` offers the act: its name stands there, where the compiler holds it. */
 async function act<Name extends BranchAct>(vaultPath: string, look: () => Offered<Name>): Promise<Answer<Name>> {

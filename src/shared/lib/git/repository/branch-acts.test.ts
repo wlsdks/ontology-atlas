@@ -80,10 +80,8 @@ it.each([
   expect(offered).toHaveBeenCalledExactlyOnceWith({ vaultPath: "/repo", ...input });
 });
 
-it("tells what a press cut off had set aside, and nothing where nobody could look", async () => {
+it("tells what a press cut off had set aside", async () => {
   const found = { back: ["새 것.md"], beside: [], kept: [], stashes: [stash] };
   rust.invoke.mockImplementation(invokeOf({ set_aside_found: () => found }));
-  await expect(findSetAside("/repo")).resolves.toEqual(found);
-  rust.invoke.mockImplementation(invokeOf({}));
-  await expect(findSetAside("/repo")).resolves.toBeNull();
+  await expect(findSetAside("/repo")).resolves.toEqual({ kind: "ok", value: found });
 });
