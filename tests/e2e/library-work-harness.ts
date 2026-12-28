@@ -445,8 +445,6 @@ export async function installLibraryWorkHarness(
         if (command === "discover_source_candidates") return Promise.resolve({ candidates: [], truncated: false, unreadableRoots: [], walkedRoots: [] });
         if (command === "pick_vault_directory") return Promise.resolve(vaultRoot);
         if (command === "vault_path_exists") { const path = relative(args.relativePath); return Promise.resolve(args.kind === "directory" ? path === "" || [...directories].some((directory) => directory === path) || Object.keys(files).some((file) => file.startsWith(`${path}/`)) : path in files); }
-        // In no repository, so the Wiki opens on its pages and sources.
-        if (command === "wiki_recent") return Promise.resolve({ kind: "unread", why: "no-repository" });
         if (command === "wiki_judge_page_write") {
           // Judged by the app's own Rust over the harness's files (`site-data serve`).
           const isSource = (path: string) => path.startsWith("sources/");
@@ -509,6 +507,8 @@ export async function installLibraryWorkHarness(
   await pickedFolderOpens(page);
   // The folder is in no Git repository, so it has no sessions to list.
   await fakeOperations(page, {
+    // In no repository, so the Wiki opens on its pages and sources.
+    wiki_recent: () => ({ kind: "unread", why: "no-repository" }),
     acts_cut_off: () => [],
     work_status_read: () => boardAnswer({ status: "not-repository", root: "", repository: "", baseBranch: null }),
   });

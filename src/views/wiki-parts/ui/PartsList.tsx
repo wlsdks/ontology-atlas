@@ -18,7 +18,7 @@ import { findInWiki, keyOfPlace, listItems, type WikiPart } from '../model/parts
 import { useFoundReasons } from '../model/use-wiki';
 
 const ROW =
-  'flex h-8 min-w-0 flex-none items-center gap-2.5 rounded-card pl-2.5 pr-2 text-left text-body leading-body text-[color:var(--color-text-secondary)] outline-none transition-colors hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] aria-[current]:font-[var(--font-weight-emphasis)] aria-[current]:text-[color:var(--color-text-primary)]';
+  'flex h-8 min-w-0 flex-none scroll-my-10 items-center gap-2.5 rounded-card pl-2.5 pr-2 text-left text-body leading-body text-[color:var(--color-text-secondary)] outline-none transition-colors hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] aria-[current]:font-[var(--font-weight-emphasis)] aria-[current]:text-[color:var(--color-text-primary)]';
 
 export interface WikiDocuments {
   pages: { slug: string; title: string }[];
@@ -53,7 +53,7 @@ export function PartsList({ parts, recent, documents, root, map, opened }: Parts
   const edges = useScrollEdges(scroller);
   // The opened row is brought to where it is seen once, not each time the list is read again.
   useEffect(() => {
-    scroller.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest' });
+    scroller.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
   }, [opened, isFinding]);
 
   return (

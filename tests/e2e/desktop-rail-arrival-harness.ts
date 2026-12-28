@@ -1573,9 +1573,6 @@ export async function installDesktopRailRuntime(
             }
             return slow(null);
           }
-          // The folder is in no repository, so the Wiki opens on its pages and sources.
-          case "wiki_recent":
-            return slow({ kind: "unread", why: "no-repository" });
           // No Claude Code session is seen: Git's bar then says nothing about an agent.
           case "git_agents_here":
           // No task was started here.
@@ -1677,7 +1674,12 @@ export async function installDesktopRailRuntime(
       layoutHold: FLAT_LAYOUTS,
     },
   );
-  await fakeOperations(page, { panel_talks: () => ({ talks: [], unreadable: 0 }), agent_work_year: answerWorkYear });
+  await fakeOperations(page, {
+    panel_talks: () => ({ talks: [], unreadable: 0 }),
+    agent_work_year: answerWorkYear,
+    // The folder is in no repository, so the Wiki opens on its pages and sources.
+    wiki_recent: () => ({ kind: "unread", why: "no-repository" }),
+  });
   await answerWithoutMacHand(page);
   await pickedFolderOpens(page);
   await serveProjectSource(page, options.goneCodeFolders);

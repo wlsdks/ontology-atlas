@@ -78,7 +78,7 @@ test("a search finds a reason of the whole history, and says so where there is n
 
 test("the rail gives back the part that was open, and Moru stands beside it", async ({ page }) => {
   await openWiki(page, 1040);
-  await page.getByTestId("wiki-row-part").nth(1).click();
+  await page.getByTestId("wiki-row-part").last().click();
   await expect(page.getByTestId("wiki-part")).toBeVisible();
   const key = await page.getByTestId("wiki-part").getAttribute("data-part");
   await expect(page.getByTestId("moru").or(page.getByTestId("agent-talk-panel")).first()).toBeVisible();
@@ -86,4 +86,5 @@ test("the rail gives back the part that was open, and Moru stands beside it", as
   await expect(page.getByTestId("wiki-part")).toBeHidden();
   await page.getByTestId("app-nav-rail-item-library").click();
   await expect(page.getByTestId("wiki-part")).toHaveAttribute("data-part", key!);
+  await expect(page.getByTestId("wiki-rows").locator("[aria-current]"), "the open part is seen in the list").toBeInViewport({ ratio: 1 });
 });
