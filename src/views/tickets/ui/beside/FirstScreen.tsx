@@ -3,10 +3,12 @@ import { useTranslations } from 'use-intl';
 
 import { useTicketsRule } from '@/shared/lib/tickets/use-tickets-rule';
 import { Button } from '@/shared/ui';
-import { TextPress } from '@/shared/ui/controls/text-press';
+import { textPressClass, TextPress } from '@/shared/ui/controls/text-press';
+import { Link } from '@/shared/ui/routing/link';
 import { PaperTicket } from '@/shared/ui/paper-ticket/paper-ticket';
 import { useToast } from '@/shared/ui/toast/toast';
 
+import { useReadsConnected } from '../../model/use-reads-connected';
 import { OpenedHead } from '../opened/OpenedHead';
 
 const HOLDS = ['asked', 'scope', 'mustNot', 'doneWhen', 'left'] as const;
@@ -62,31 +64,46 @@ function Rule({ root, onWrite }: { root: string; onWrite: () => void }) {
     const came = await add();
     setAdding(false);
     setRefused(came === 'added' ? null : came);
-    if (came === 'added' && rule?.kind === 'read') toast.show(t('added', { file: rule.file }), 'success');
+    if (came === 'added' && rule?.kind === 'read') toast.show(t('added', { file: joined(rule.files) }), 'success');
   };
-  const file = (name: string) => () => <span className="font-mono text-body">{name}</span>;
+  // At most two: AGENTS.md, and CLAUDE.md where it does not import that one.
+  const joined = ([first = '', second]: string[]) => (second === undefined ? first : t.markup('both', { first: () => first, second: () => second }));
+  const path = (name: string) => <span className="font-mono text-body">{name}</span>;
+  const file = ([first = '', second]: string[]) => () => (second === undefined ? path(first) : t.rich('both', { first: () => path(first), second: () => path(second) }));
   const write = <Button variant="ghost" data-testid="tickets-first-write" onClick={onWrite}>{t('write')}</Button>;
-  const name = rule && rule.kind !== 'unread' ? rule.file : null;
   return (
     <div className="flex h-full flex-col">
       <h3 className={CAP}>{t('add')}</h3>
-      {rule?.kind === 'read' && !rule.already ? (
+      {rule?.kind === 'read' && rule.files.length > 0 ? (
         <>
-          <p className={`mb-3.5 mt-1 text-body-lg leading-body-lg ${SECONDARY}`}>{t.rich(rule.isNew ? 'addsNew' : 'adds', { file: file(rule.file) })}</p>
+          <p className={`mb-3.5 mt-1 text-body-lg leading-body-lg ${SECONDARY}`}>{t.rich(rule.isNew ? 'addsNew' : 'adds', { file: file(rule.files) })}{rule.havingIt.length > 0 ? <> {t.rich('have', { file: file(rule.havingIt) })}</> : null}</p>
           <pre data-testid="tickets-rule-text" tabIndex={0} aria-label={t('text')} className="atlas-scroll-quiet max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-code leading-code outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]">{rule.text.trimEnd()}</pre>
           <p className="mt-3 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('isARequest')}</p>
-          {refused ? <p role="alert" className="mt-2 text-body leading-body text-[color:var(--color-danger-text)]">{t(refused, { file: rule.file })}</p> : null}
+          {refused ? <p role="alert" className="mt-2 text-body leading-body text-[color:var(--color-danger-text)]">{t(refused, { file: joined(rule.files) })}</p> : null}
           <div className="mt-auto flex flex-wrap gap-2 pt-5">
-            <Button data-testid="tickets-rule-add" busy={isAdding} busyLabel={t('adding')} onClick={() => void press()}>{t('addTo', { file: rule.file })}</Button>
+            <Button data-testid="tickets-rule-add" busy={isAdding} busyLabel={t('adding')} onClick={() => void press()}>{t('addTo', { file: joined(rule.files) })}</Button>
             {write}
           </div>
+          <NeedsAtlas root={root} />
         </>
       ) : rule ? (
         <>
-          <p data-testid="tickets-rule-says" className={`mt-1 text-body-lg leading-body-lg ${SECONDARY}`}>{name === null ? t('ruleUnread') : t.rich(rule.kind === 'read' ? 'already' : 'fileUnread', { file: file(name) })}</p>
+          <p data-testid="tickets-rule-says" className={`mt-1 text-body-lg leading-body-lg ${SECONDARY}`}>{rule.kind === 'unread' ? t('ruleUnread') : rule.kind === 'read' ? t.rich('already', { file: file(rule.havingIt) }) : t.rich('fileUnread', { file: file([rule.file]) })}</p>
           <div className="mt-auto flex gap-2 pt-5"><Button variant="outline" data-testid="tickets-first-write" onClick={onWrite}>{t('write')}</Button></div>
+          <NeedsAtlas root={root} />
         </>
       ) : null}
     </div>
+  );
+}
+
+/** The rule asks for tickets, and only an agent that has Atlas's tools can write one. Silent where such a connection is read. */
+function NeedsAtlas({ root }: { root: string }) {
+  const t = useTranslations('tickets.first');
+  if (useReadsConnected(root) !== false) return null;
+  return (
+    <p data-testid="tickets-needs-atlas" className="mt-3 text-body leading-body text-[color:var(--color-text-tertiary)]">
+      {t('needsAtlas')} <Link to="/$locale/agents/" search={{ tab: 'mcp' }} className={textPressClass({ className: 'ml-1 inline-flex' })}>{t('connect')}</Link>
+    </p>
   );
 }

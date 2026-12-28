@@ -25,7 +25,7 @@ export function useTicketsRule(repositoryPath: string): { rule: TicketsRuleOutpu
     const pressed = await offerAndPress('tickets_rule_add', { repositoryPath, seen: rule.seen });
     const became = pressed.kind === 'ok' ? pressed.value[0] : null;
     const code = pressed.kind === 'failed' ? pressed.failure.code : became?.kind === 'not-done' ? became.failure.code : null;
-    // Whatever became of it, the file tells what the page may show next.
+    // Whatever became of it, the files tell what the page may show next.
     setRule(await read());
     if (became?.kind === 'done' || code === 'tickets-rule-already-there') return 'added';
     return code === 'tickets-rule-file-changed' ? 'file-changed' : 'failed';

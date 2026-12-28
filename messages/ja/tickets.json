@@ -16,6 +16,7 @@
   "withoutTicket": "チケットのない作業",
   "leftAgain": "繰り返し残る作業",
   "row": {
+    "ended": "完了 · 未マージ",
     "outside": "範囲外のファイル{count}",
     "left": "残り{count}",
     "sharesWith": "{tickets}と同じファイル",
@@ -31,6 +32,7 @@
   "ago": "{time}前",
   "justNow": "たった今",
   "unread": {
+    "noPlace": "このフォルダーにはチケットを置く場所がありません",
     "title": "チケットを読み込めませんでした",
     "not-granted": "Atlasはまだコードフォルダーを見られません。もう一度選んで許可してください。",
     "no-repository": "チケットはGitリポジトリの中に置きますが、このフォルダーはリポジトリではありません。",
@@ -57,6 +59,7 @@
   "soFar": "ここまでにしたこと",
   "done": "実際にしたこと",
   "mergedAt": "{time}マージ",
+  "endedAt": "{time}完了 · 未マージ",
   "changed": "ファイルを{count}件変更しました",
   "changedOutside": "ファイルを{count}件変更し、<out>{outside}件は範囲外</out>です",
   "changedNone": "変更したファイルはまだありません",
@@ -238,10 +241,14 @@
       "left": "省いたことや確認できなかったこと"
     },
     "add": "このプロジェクトのルールに加える",
-    "adds": "<file></file>の最後に次の文章を加えます。このフォルダで働くエージェントは皆このファイルを読みます。",
-    "addsNew": "次の文章で<file></file>を作ります。このフォルダで働くエージェントは皆このファイルを読みます。",
+    "adds": "<file></file>の最後に次の文章を加えます。",
+    "addsNew": "次の文章で<file></file>を作ります。",
+    "both": "<first></first>と<second></second>",
+    "have": "<file></file>にはすでにあります。",
     "text": "加える文章",
     "isARequest": "ルールはお願いなので、チケットなしで進めたブランチは別に表示します。",
+    "needsAtlas": "エージェントがチケットを書くには、Atlasへの接続が必要です。",
+    "connect": "接続する",
     "addTo": "{file}に加える",
     "adding": "追加中…",
     "added": "{file}にルールを加えました",
@@ -251,8 +258,8 @@
     "ruleUnread": "このプロジェクトのルールを読めなかったため、ここからルールを加えられません。",
     "without": "チケットなしで進めたブランチが{count}本あります。<see></see>",
     "seeWithout": "見る",
-    "failed": "加えられませんでした。{file}はそのままです。",
-    "file-changed": "{file}がたった今変わったので、加えませんでした。上の文章は読み直したものです。"
+    "failed": "{file}にルールを加えられませんでした。",
+    "file-changed": "ルールのファイルがたった今変わったので、加えませんでした。上の文章は読み直したものです。"
   },
   "yesterday": "昨日{time}",
   "onDay": "{day} {time}"

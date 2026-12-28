@@ -81,7 +81,7 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
     tickets_rule: () => planted.rule,
     tickets_rule_add: {
       offer: offer(() => {
-        if (planted.rule.kind === "read") planted.rule = { ...planted.rule, already: true };
+        if (planted.rule.kind === "read") planted.rule = { ...planted.rule, files: [], havingIt: [...planted.rule.havingIt, ...planted.rule.files] };
         changed();
         return null;
       }),

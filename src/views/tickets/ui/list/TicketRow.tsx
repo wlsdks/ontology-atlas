@@ -8,7 +8,7 @@ import { Tooltip } from '@/shared/ui/hints/tooltip';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { pageRowClass } from '@/shared/ui/page-ground';
 
-import { numberOfRead } from '../../model/ticket-groups';
+import { endedUnmergedAt, isWorkedOn, numberOfRead } from '../../model/ticket-groups';
 import { WorksArc } from '../TicketMarks';
 import type { TicketWords } from '../use-ticket-words';
 
@@ -69,11 +69,23 @@ export function TicketRow({ read, isOpened, question, words, onOpen }: TicketRow
 function OpenRow({ row, isOpened, question, words, onOpen }: { row: Row } & Omit<TicketRowProps, 'read'>) {
   const t = useTranslations('tickets');
   const waits = row.state === 'waits-for-you';
-  const works = !waits && (row.state === 'working' || row.agentNow === 'works');
-  const time = waits ? row.waitingSinceAt && words.goingOnFor(row.waitingSinceAt) : works && row.beganAt ? words.goingOnFor(row.beganAt) : words.ago(row.lastWordAt);
+  const endedAt = endedUnmergedAt(row);
+  const works = isWorkedOn(row);
+  const time = waits ? row.waitingSinceAt && words.goingOnFor(row.waitingSinceAt) : works && row.beganAt ? words.goingOnFor(row.beganAt) : words.ago(endedAt ?? row.lastWordAt);
   const known = row.places.filter(words.isOnMap);
   const offMap = row.places.length - known.length;
-  const stands = [...known.map(words.place), ...(offMap > 0 ? [t('row.offMap', { count: offMap })] : []), ...(row.sharesWith.length > 0 ? [t('row.sharesWith', { tickets: row.sharesWith.join(', ') })] : [])].join(', ');
+  const outside = row.outside ? t('row.outside', { count: row.outside }) : null;
+  const asks = waits ? question : null;
+  // The line is cut at its end, so what a person has to act on stands before the places.
+  const facts = [
+    ...(endedAt ? [t('row.ended')] : []),
+    ...(asks ? [] : [
+      ...(outside ? [outside] : []),
+      ...(row.sharesWith.length > 0 ? [t('row.sharesWith', { tickets: row.sharesWith.join(', ') })] : []),
+      ...known.map(words.place),
+      ...(offMap > 0 ? [t('row.offMap', { count: offMap })] : []),
+    ]),
+  ].join(', ');
   const agent = AGENT_CLIENTS.find(({ id }) => id === row.agent);
   return (
     <WholeRow
@@ -85,15 +97,15 @@ function OpenRow({ row, isOpened, question, words, onOpen }: { row: Row } & Omit
       timeLead={works ? <WorksArc /> : null}
       isTimeLoud={waits}
       facts={
-        waits && question ? <span className="text-[color:var(--color-text-primary)]">{question}</span> : (
+        asks ? <>{facts ? `${facts}, ` : null}<span className="text-[color:var(--color-text-primary)]">{asks}</span></> : (
           <>
             {agent ? <span className="mr-1.5 inline-flex align-[-2px]"><MakerMark src={agent.icon} size="line" /></span> : null}
             {row.agent ? <span className="sr-only">{agent?.name ?? row.agent} </span> : null}
-            {stands}
+            {facts}
           </>
         )
       }
-      aside={row.outside ? t('row.outside', { count: row.outside }) : null}
+      aside={asks ? outside : null}
     />
   );
 }

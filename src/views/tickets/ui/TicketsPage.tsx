@@ -24,6 +24,7 @@ import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/
 
 import { questionOf } from '../model/task-asks';
 import { firstTicketOf, numberOfRead, ticketGroups } from '../model/ticket-groups';
+import { isShownRepository, useShownRepository } from '../model/shown-repository';
 import { useTaskAsks } from '../model/use-task-asks';
 import { useTicketRepository, type TicketRepository } from '../model/use-ticket-repository';
 import { FirstScreen } from './beside/FirstScreen';
@@ -93,7 +94,7 @@ function Unread({ body, why, repository }: { body: string; why: TicketsUnread | 
   // Choosing the folder allows Atlas to read it; the folder that is connected stays the same.
   const allow: ReadFailedAction = { label: t('choose'), testId: 'tickets-choose', onClick: () => void pickTauriSourceDirectory(choose).then((picked) => picked && repository.readAgain()) };
   const action = why === 'not-granted' ? allow : why === 'unreadable' ? again : undefined;
-  return <ReadFailedStage data-testid="tickets-unread" data-why={why} title={t('title')} body={body} action={action} />;
+  return <ReadFailedStage data-testid="tickets-unread" data-why={why} title={t(why === 'no-repository' ? 'noPlace' : 'title')} body={body} action={action} />;
 }
 
 const rowOf = (read: RowRead | undefined): TicketRow | null => (read?.kind === 'ticket' ? read.row : null);
@@ -130,6 +131,13 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Rea
     focus.focus(() => document.querySelector<HTMLElement>(to.ticket ? `[data-testid="ticket-row-${to.ticket}"]` : '[data-testid="tickets-new"]'));
   };
 
+  useShownRepository(root);
+  /** An Undo outlives this screen: elsewhere the ticket is only what the way back opens, and another repository's tickets stay as they are. */
+  const showAgain = (number: string) => {
+    if (isShownRepository(root)) openAndLand({ ticket: number });
+    else setLast({ ticket: number });
+  };
+
   if (list.rows.length === 0 && list.older === 0 && !view) {
     return <Stage isWide><FirstScreen root={root} withoutTicket={list.withoutTicket.length} onWrite={() => open({ view: 'new' })} onWithoutTicket={() => open({ view: 'without-ticket' })} /></Stage>;
   }
@@ -138,7 +146,7 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Rea
     : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} />
     : view === 'left-again' ? <LeftAgain keeps={list.keeps} about={about} root={root} onChoose={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} />
     : opened === null ? null
-    : <OpenedPane key={opened} root={root} number={opened} map={map} keeps={list.keeps} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => openAndLand({ ticket: firstTicketOf(groups, opened) ?? undefined })} />;
+    : <OpenedPane key={opened} root={root} number={opened} map={map} keeps={list.keeps} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => openAndLand({ ticket: firstTicketOf(groups, opened) ?? undefined })} onPutBack={showAgain} />;
   const row = rowOf(list.rows.find((read) => numberOfRead(read) === opened));
   const [first] = groups;
   const openCount = first?.kind === 'open' ? first.tickets.length : 0;
@@ -216,9 +224,10 @@ interface OpenedPaneProps {
   onOpen: (number: string) => void;
   onAgain: (asked: string) => void;
   onRemoved: () => void;
+  onPutBack: (number: string) => void;
 }
 
-function OpenedPane({ root, number, map, keeps, asks, words, onSeeAll, onOpen, onAgain, onRemoved }: OpenedPaneProps) {
+function OpenedPane({ root, number, map, keeps, asks, words, onSeeAll, onOpen, onAgain, onRemoved, onPutBack }: OpenedPaneProps) {
   const t = useTranslations('tickets.opened');
   const [attempt, setAttempt] = useState(0);
   const { value, hasFailed } = useOpenTicket(root, number, map, attempt);
@@ -227,7 +236,7 @@ function OpenedPane({ root, number, map, keeps, asks, words, onSeeAll, onOpen, o
   if (value?.kind !== 'open') return <p role="status" data-testid="ticket-not-shown" className="mx-auto max-w-md py-16 text-center text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t(value?.kind === 'gone' ? 'gone' : 'unread')}</p>;
   const { ticket } = value;
   const { state, task } = ticket.row;
-  const alone = { ticket, root, words, onRemoved };
+  const alone = { ticket, root, words, onRemoved, onPutBack };
   return (
     <div className="motion-swap-in" data-testid="ticket-open" data-ticket={number} data-state={state}>
       {state === 'not-taken' ? <NotTaken {...alone} />

@@ -16,6 +16,7 @@
   "withoutTicket": "没有工单的工作",
   "leftAgain": "反复遗留的工作",
   "row": {
+    "ended": "已完成 · 未合并",
     "outside": "范围外文件 {count}",
     "left": "遗留 {count}",
     "sharesWith": "与 {tickets} 改动相同文件",
@@ -31,6 +32,7 @@
   "ago": "{time} 前",
   "justNow": "刚刚",
   "unread": {
+    "noPlace": "这个文件夹里没有存放工单的地方",
     "title": "无法读取工单",
     "not-granted": "Atlas 还不能查看代码文件夹。请再选一次以允许访问。",
     "no-repository": "工单保存在 Git 仓库里，而这个文件夹不在任何仓库中。",
@@ -57,6 +59,7 @@
   "soFar": "到目前为止做的",
   "done": "实际做的",
   "mergedAt": "{time} 合并",
+  "endedAt": "{time} 完成 · 未合并",
   "changed": "修改了 {count} 个文件",
   "changedOutside": "修改了 {count} 个文件，范围外的有 <out>{outside}</out> 个",
   "changedNone": "还没有修改文件",
@@ -238,10 +241,14 @@
       "left": "略过的或没能确认的"
     },
     "add": "加入这个项目的规则",
-    "adds": "在 <file></file> 末尾加上下面这段文字。在这个文件夹里工作的智能体都会读这个文件。",
-    "addsNew": "用下面这段文字新建 <file></file>。在这个文件夹里工作的智能体都会读这个文件。",
+    "adds": "在 <file></file> 末尾加上下面这段文字。",
+    "addsNew": "用下面这段文字新建 <file></file>。",
+    "both": "<first></first> 和 <second></second>",
+    "have": "<file></file> 里已经有了。",
     "text": "要加上的文字",
     "isARequest": "规则只是请求，所以没有工单就开工的分支会单独列出。",
+    "needsAtlas": "智能体连接 Atlas 后才能写工单。",
+    "connect": "去连接",
     "addTo": "加入 {file}",
     "adding": "正在加入…",
     "added": "已把规则加入 {file}",
@@ -251,8 +258,8 @@
     "ruleUnread": "没能读取这个项目的规则，所以无法在这里加入规则。",
     "without": "有 {count} 个分支在没有工单的情况下开工。<see></see>",
     "seeWithout": "查看",
-    "failed": "没有加入。{file} 保持原样。",
-    "file-changed": "{file} 刚刚有变化，所以没有加入。上面是重新读取的文字。"
+    "failed": "没能把规则加入 {file}。",
+    "file-changed": "规则文件刚刚有变化，所以没有加入。上面是重新读取的文字。"
   },
   "yesterday": "昨天 {time}",
   "onDay": "{day} {time}"
