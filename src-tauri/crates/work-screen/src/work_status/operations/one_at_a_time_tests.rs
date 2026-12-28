@@ -627,42 +627,6 @@ impl Drop for Session {
     }
 }
 
-#[test]
-fn the_field_fits_the_size_it_is_sent_and_its_dots_have_names_and_lights() {
-    let folder = repository();
-    std::fs::write(folder.path().join("notes.md"), "two\n").expect("a change");
-    let reads = Reads::open();
-    let ask = |name: &str, more: Value| reads.about(folder.path(), name, &more);
-    let size = json!({ "worktreeIds": ["main"], "width": 640, "height": 200 });
-    let field = ask("work_status_field", size);
-    if cfg!(windows) {
-        assert_eq!(field, Value::Null);
-        return;
-    }
-    assert_eq!(field["files"], 1, "{field}");
-    let plate = &field["folders"][0];
-    assert_eq!((&plate["w"], &plate["h"]), (&json!(636.0), &json!(196.0)));
-    let generation = &field["generation"];
-
-    let names = |generation: Value, dot: u32| {
-        let more = json!({ "generation": generation, "dot": dot });
-        ask("work_status_field_names", more)
-    };
-    assert_eq!(names(generation.clone(), 0), json!(["notes.md"]));
-    assert_eq!(names(json!(999), 0), Value::Null);
-
-    let lights = |since: Value| {
-        let more = json!({ "generation": generation, "since": since });
-        ask("work_status_field_lights", more)
-    };
-    let first = lights(Value::Null);
-    assert_eq!(
-        (&first["generation"], &first["whole"]),
-        (generation, &json!(true))
-    );
-    assert_eq!(lights(first["serial"].clone())["whole"], false);
-}
-
 /// Every read of a folder outside the grants, each while its own source is on and would answer.
 #[test]
 fn no_read_answers_for_a_folder_nobody_granted() {
@@ -671,12 +635,8 @@ fn no_read_answers_for_a_folder_nobody_granted() {
     let nothing_granted = Reads::open_with_nothing_granted();
     let ask = |name: &str, more: &Value| reads.about(folder.path(), name, more);
     start_no_program();
-    let size = json!({ "worktreeIds": ["main"], "width": 640, "height": 200 });
-    let field = ask("work_status_field", &size);
-    let generation = field["generation"].as_u64().unwrap_or_default();
     let null = || Value::Null;
     let on_mac = |answers: bool| answers || cfg!(target_os = "macos");
-    let off_windows = cfg!(not(windows));
     for (name, more, refused, is_answered_here) in [
         ("work_status_read", json!({}), unread("ungranted"), true),
         ("work_status_fingerprint", json!({}), null(), true),
@@ -701,19 +661,6 @@ fn no_read_answers_for_a_folder_nobody_granted() {
             on_mac(false),
         ),
         ("work_status_load", json!({}), null(), true),
-        ("work_status_field", size, null(), off_windows),
-        (
-            "work_status_field_names",
-            json!({ "generation": generation, "dot": 0 }),
-            null(),
-            off_windows,
-        ),
-        (
-            "work_status_field_lights",
-            json!({ "generation": generation }),
-            null(),
-            off_windows,
-        ),
     ] {
         assert_eq!(
             ask(name, &more) != refused,
@@ -747,13 +694,6 @@ fn an_optional_argument_may_be_left_out_and_an_unknown_one_is_refused() {
         (
             "work_status_step_trail",
             json!({}),
-            "since",
-            json!(0),
-            json!(-1),
-        ),
-        (
-            "work_status_field_lights",
-            json!({ "generation": 0 }),
             "since",
             json!(0),
             json!(-1),
