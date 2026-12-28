@@ -46,6 +46,10 @@ fn no_secret_reaches_the_disk_whatever_field_it_is_in() {
         new.plan.must_not = vec![text.clone()];
         new.plan.done_when.push(text.clone());
         let store = shop.store();
+        new.taker = Some(Taker {
+            agent: Some(text.clone()),
+            place: store.place_of(&shop.till()).expect("a worktree"),
+        });
         store.begin(&new).expect("written");
         let mut close = Close {
             did: vec![text.clone()],
@@ -66,6 +70,9 @@ fn no_secret_reaches_the_disk_whatever_field_it_is_in() {
             Addition::Close(close),
         ];
         store.add(number(1), &more).expect("added");
+        let found = Addition::Found(vec!["a".into()]);
+        let by = format!("codex {text}");
+        store.add_as(number(1), Some(&by), &[found]).expect("added");
         let kept = shop.text(1);
         assert!(
             !kept.contains(&secret),
@@ -116,7 +123,8 @@ fn a_ticket_a_person_wrote_is_taken_once() {
     let store = shop.store();
     let mut new = asked("show the heat", &["docs/"]);
     new.written_by = WrittenBy::Person;
-    store.begin(&new).expect("written");
+    let written = store.begin(&new).expect("written").ticket().clone();
+    assert_eq!(written.began, None, "nobody works on it");
     let by = |folder: &Path| Taker {
         agent: Some("codex".into()),
         place: store.place_of(folder).expect("a worktree"),
@@ -140,6 +148,8 @@ fn a_ticket_a_person_wrote_is_taken_once() {
         ["heat is shown", "right with no fan", "it is quick"]
     );
     assert!(taken.start.is_some());
+    assert!(taken.began.is_some());
+    assert_eq!(taken.written, written.written);
     let again = store
         .take(number(1), &by(&shop.main()), &plan)
         .expect("answered");

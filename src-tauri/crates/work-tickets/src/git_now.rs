@@ -4,14 +4,16 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use atlas_contract::Moment;
 use hardened_git::{CommitId, GitRunError, HeadMove, head_moves};
 
-use crate::additions::WorkPlace;
+use crate::additions::{GitFacts, WorkPlace};
 use crate::kept_text::at_seconds;
-use crate::place::{asked, worktrees};
+use crate::place::{Asking, worktrees};
 use crate::state::GitSays;
 use crate::store::TicketStore;
 use crate::ticket::{Landed, Ticket};
+use crate::trial::Trial;
 
 const HEADS: &str = "refs/heads/";
 const REMOTE: &str = "refs/remotes/origin/";
@@ -23,6 +25,7 @@ const LANDINGS_LOOKED_AT: usize = 64;
 const MOST_NAMES: usize = 400;
 
 pub struct GitNow {
+    git: Asking,
     folder: std::path::PathBuf,
     /// The full names main has: here, and as last fetched.
     main_line: Vec<String>,
@@ -42,12 +45,13 @@ struct OfMain {
 
 impl GitNow {
     pub fn of(store: &TicketStore) -> Result<Self, GitRunError> {
+        let git = store.git();
         let folder = store.top().to_path_buf();
         let remotes = ["HEAD", "main", "master"].map(|name| format!("{REMOTE}{name}"));
         let format = "--format=%(refname) %(objectname) %(symref)";
         let mut args = vec!["for-each-ref", format, HEADS];
         args.extend(remotes.iter().map(String::as_str));
-        let printed = asked(&folder, &args, None)?.unwrap_or_default();
+        let printed = git.asked(&folder, &args, None)?.unwrap_or_default();
         let mut tips: HashMap<&str, &str> = HashMap::new();
         let mut default = None;
         for row in printed.lines() {
@@ -84,7 +88,8 @@ impl GitNow {
         });
         Ok(Self {
             branches: branches.collect(),
-            worktrees: worktrees(&folder)?,
+            worktrees: worktrees(git, &folder, store.shared())?,
+            git,
             main_line,
             main_tips,
             folder,
@@ -106,7 +111,10 @@ impl GitNow {
     }
 
     fn lines(&self, args: &[&str], stdin: Option<&[u8]>) -> Result<Vec<String>, GitRunError> {
-        let printed = asked(&self.folder, args, stdin)?.unwrap_or_default();
+        let printed = self
+            .git
+            .asked(&self.folder, args, stdin)?
+            .unwrap_or_default();
         Ok(printed.lines().map(str::to_string).collect())
     }
 
@@ -120,7 +128,7 @@ impl GitNow {
         let mut followed: HashMap<(Option<&str>, Option<&Path>), &Ticket> = HashMap::new();
         for ticket in tickets {
             let newest = followed.entry(place_of(ticket)).or_insert(ticket);
-            if (ticket.began, ticket.number) > (newest.began, newest.number) {
+            if ticket.order() > newest.order() {
                 *newest = ticket;
             }
         }
@@ -137,16 +145,51 @@ impl GitNow {
         says.collect()
     }
 
-    /// Whether main has the work of `ticket`, looked at as it stands now.
-    pub(crate) fn has_landed(&self, ticket: &Ticket) -> bool {
-        let made = self.newest_made(ticket).ok().flatten();
-        let newest = made.as_deref().or(ticket.commit.as_deref());
-        let Some(newest) = newest else {
-            return false;
+    /// The newest commit of `ticket` and what brought it into main, looked at as it stands now. `None`
+    /// where main has not all of it.
+    pub(crate) fn landed_now(&self, ticket: &Ticket) -> Result<Option<GitFacts>, GitRunError> {
+        let made = self.newest_made(ticket)?;
+        let Some(commit) = made.or_else(|| ticket.commit.clone()) else {
+            return Ok(None);
         };
-        let is_in_main = self.in_main(&HashSet::from([newest]));
-        is_in_main.is_ok_and(|found| !found.is_empty())
-            || matches!(self.squashed_as(newest, None), Ok(Some(_)))
+        let landed = match self.merged_as(&commit)? {
+            None => self.squashed_as(&commit, None)?,
+            merged => merged,
+        };
+        Ok(landed.map(|landed| GitFacts {
+            base: None,
+            commit: Some(commit),
+            landed: Some(landed),
+        }))
+    }
+
+    /// The worktree in the folder of `ticket`, when another branch was checked out there that has all its
+    /// commits, and its own branch stands in no worktree. It is none on main, in the middle of a rebase, or
+    /// once main has the work: then the branch is the next work's.
+    pub(crate) fn went_on_in(&self, ticket: &Ticket) -> Result<Option<&WorkPlace>, GitRunError> {
+        let here = ticket.folder.as_deref().and_then(|folder| {
+            let mut worktrees = self.worktrees.iter();
+            worktrees.find(|place| confined_files::is_same_folder(&place.folder, folder))
+        });
+        let Some(place) = here.filter(|place| place.branch.is_some()) else {
+            return Ok(None);
+        };
+        let is_main = |branch: &String| self.main_line.contains(&format!("{HEADS}{branch}"));
+        if place.branch == ticket.branch
+            || place.branch.as_ref().is_some_and(is_main)
+            || self.worktree_of(ticket).is_some()
+        {
+            return Ok(None);
+        }
+        let made = self.newest_made(ticket)?;
+        let newest = made.as_ref().or(ticket.commit.as_ref());
+        let has_it = match (newest.or(ticket.start.as_ref()), &place.start) {
+            (Some(commit), Some(tip)) => self.is_ancestor(commit, tip)?,
+            (None, _) => true,
+            (Some(_), None) => false,
+        };
+        let goes_on = has_it && self.landed_now(ticket)?.is_none();
+        Ok(goes_on.then_some(place))
     }
 
     fn is_there(&self, ticket: &Ticket) -> bool {
@@ -198,6 +241,9 @@ impl GitNow {
     /// where the branch stands in none, by the log of the branch. None of a branch that only moved to
     /// what others made.
     pub fn newest_made(&self, ticket: &Ticket) -> Result<Option<String>, GitRunError> {
+        let Some(began) = ticket.began else {
+            return Ok(None);
+        };
         let branch = ticket.branch.as_ref().map(|name| format!("{HEADS}{name}"));
         let (folder, name, tip) = match (self.worktree_of(ticket), &branch) {
             (Some(place), _) => (place.folder.as_path(), "HEAD", place.start.clone()),
@@ -211,9 +257,11 @@ impl GitNow {
             return Ok(None);
         };
         let moves = head_moves(name, |args| {
-            asked(folder, args, None).map(|printed| printed.map(String::into_bytes))
+            self.git
+                .asked(folder, args, None)
+                .map(|printed| printed.map(String::into_bytes))
         })?;
-        for made in moves_since(&moves, ticket).filter(|row| row.is_made()) {
+        for made in moves_since(&moves, ticket, began).filter(|row| row.is_made()) {
             // A commit made on another branch here, or thrown away since, is none of this work.
             if self.is_ancestor(&made.commit, &tip)? {
                 return Ok(Some(made.commit.clone()));
@@ -222,9 +270,65 @@ impl GitNow {
         Ok(None)
     }
 
+    /// The files that differ from the commit `ticket` began at, new ones too: what an earlier ticket of the
+    /// same branch changed is not among them. `None` where that commit or the worktree is gone.
+    pub fn changed_since_start(
+        &self,
+        ticket: &Ticket,
+    ) -> Result<Option<HashSet<String>>, GitRunError> {
+        let (Some(start), Some(place)) = (ticket.start.as_deref(), self.worktree_of(ticket)) else {
+            return Ok(None);
+        };
+        self.differs_from(place, start)
+    }
+
+    /// [`Self::changed_since_start`] without what only main changed: a file as main has it is main's. Main
+    /// that has commits of this work itself cannot tell them apart, and takes nothing away.
+    pub fn changed_beside_main(
+        &self,
+        ticket: &Ticket,
+    ) -> Result<Option<HashSet<String>>, GitRunError> {
+        let changed = self.changed_since_start(ticket)?;
+        let (Some(mut changed), Some(place)) = (changed, self.worktree_of(ticket)) else {
+            return Ok(None);
+        };
+        let made = self.newest_made(ticket)?;
+        for tip in &self.main_tips {
+            let has_the_work = match &made {
+                Some(made) => self.is_ancestor(made, tip)?,
+                None => false,
+            };
+            if !has_the_work && let Some(differs) = self.differs_from(place, tip)? {
+                changed.retain(|name| differs.contains(name));
+            }
+        }
+        Ok(Some(changed))
+    }
+
+    /// The files of a worktree that are not as `commit` has them, new ones too.
+    fn differs_from(
+        &self,
+        place: &WorkPlace,
+        commit: &str,
+    ) -> Result<Option<HashSet<String>>, GitRunError> {
+        let differ = ["diff", "--name-only", "-z", "--no-renames", commit, "--"];
+        let Some(differ) = self.git.asked(&place.folder, &differ, None)? else {
+            return Ok(None);
+        };
+        let new = ["ls-files", "-z", "--others", "--exclude-standard"];
+        let new = self
+            .git
+            .asked(&place.folder, &new, None)?
+            .unwrap_or_default();
+        let names = differ
+            .split_terminator('\0')
+            .chain(new.split_terminator('\0'));
+        Ok(Some(names.map(str::to_string).collect()))
+    }
+
     fn is_ancestor(&self, older: &str, newer: &str) -> Result<bool, GitRunError> {
         let args = ["merge-base", "--is-ancestor", older, newer];
-        Ok(asked(&self.folder, &args, None)?.is_some())
+        Ok(self.git.asked(&self.folder, &args, None)?.is_some())
     }
 
     /// The commit of main that has the work of `ticket`, by its recorded `commit`: the merge that brought it,
@@ -288,6 +392,7 @@ impl GitNow {
         commit: &str,
         seen: Option<&[String]>,
     ) -> Result<Option<Landed>, GitRunError> {
+        let mut trial = None;
         for tip in &self.main_tips {
             let Some(fork) = self.lines(&["merge-base", tip, commit], None)?.pop() else {
                 continue;
@@ -301,7 +406,10 @@ impl GitNow {
                 commit,
                 "--",
             ];
-            let changed = asked(&self.folder, &args, None)?.unwrap_or_default();
+            let changed = self
+                .git
+                .asked(&self.folder, &args, None)?
+                .unwrap_or_default();
             let changed: Vec<String> = changed.split_terminator('\0').map(str::to_string).collect();
             if changed.is_empty() {
                 continue;
@@ -314,10 +422,16 @@ impl GitNow {
                 args.extend(changed.iter().map(String::as_str));
             }
             for candidate in self.of_main(&args)?.iter().rev() {
+                if trial.is_none() {
+                    trial = Trial::new(self.git, &self.folder)?;
+                }
+                let Some(trial) = &trial else {
+                    return Ok(None);
+                };
                 let merge = ["merge-tree", "--write-tree", &candidate.commit, commit];
                 // A Git before 2.38 refuses, and a conflict is no landing.
-                let merged = self.lines(&merge, None)?;
-                if merged.first() == Some(&candidate.tree) {
+                let merged = self.git.tried(&self.folder, &merge, trial)?;
+                if merged.is_some_and(|it| it.lines().next() == Some(&candidate.tree)) {
                     return Ok(Some(landed_as(candidate)));
                 }
             }
@@ -342,8 +456,12 @@ fn place_of(ticket: &Ticket) -> (Option<&str>, Option<&Path>) {
 }
 
 /// The rows above the one the work began at.
-fn moves_since<'a>(moves: &'a [HeadMove], ticket: &Ticket) -> impl Iterator<Item = &'a HeadMove> {
-    let began = ticket.began.epoch_ms() / 1000;
+fn moves_since<'a>(
+    moves: &'a [HeadMove],
+    ticket: &Ticket,
+    began: Moment,
+) -> impl Iterator<Item = &'a HeadMove> {
+    let began = began.epoch_ms() / 1000;
     let start = ticket.start.clone().and_then(|it| CommitId::new(&it));
     moves.iter().take_while(move |row| {
         let is_start = start.as_ref().is_some_and(|it| it.as_str() == row.commit);

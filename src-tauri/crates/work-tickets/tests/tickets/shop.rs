@@ -66,6 +66,22 @@ impl Shop {
         fs::write(self.tickets().join(format!("T-{number}.md")), text).expect("the ticket");
     }
 
+    /// Writes ticket `of`, as if one without a name took it in a folder of its own.
+    pub fn of_nobody(&self, of: u32) {
+        let begun = self.store().begin(&asked("a", &["src/"])).expect("written");
+        assert_eq!(begun.ticket().number, number(of));
+        let taken = format!("folder: /gone/{of}\nasked_is:");
+        self.write(of, &self.text(of).replacen("asked_is:", &taken, 1));
+    }
+
+    /// Its work began long ago, and not in the second in which the test does everything.
+    pub fn began_long_ago(&self, of: u32) {
+        let text = self.text(of);
+        let began = text.lines().find(|it| it.starts_with("began:"));
+        let long_ago = "began: 2025-01-01T00:00:00Z";
+        self.write(of, &text.replace(began.expect("it began"), long_ago));
+    }
+
     /// Begins a ticket for the work in `folder`.
     pub fn begin(&self, folder: &Path) -> Ticket {
         match self.begun(folder, &["src/"]) {

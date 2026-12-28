@@ -19,20 +19,21 @@ mod scope;
 mod state;
 mod store;
 mod ticket;
+mod trial;
 
 pub use additions::{Addition, Checked, Close, GitFacts, NewLeft, WorkPlace};
 pub use form::{
-    Found, LONGEST_HOW, LONGEST_LABEL, LONGEST_LINE, LONGEST_TITLE, NewTicket, Plan, Taker,
+    Found, LONGEST_HOW, LONGEST_LABEL, LONGEST_LINE, LONGEST_TITLE, MOST_POINTS, NewTicket, Plan,
+    Taker,
 };
 pub use git_now::GitNow;
 pub use overlap::{SharesPlaces, may_change_the_same};
 pub use scope::{Scope, shared_places};
 pub use state::{AgentNow, GitSays, TicketState, state};
 pub use store::{
-    Begun, LeftLine, MOST_LINES_SETTLED, NEWEST, NotSettled, NotWritten, Removed, TicketStore,
-    WhyNotSettled,
+    Begun, MOST_LINES_SETTLED, NEWEST, NotSettled, NotWritten, Removed, TicketStore, WhyNotSettled,
 };
 pub use ticket::{
-    AskedIs, Check, DoneWhen, Finding, Landed, Left, LineId, Met, Settled, SettledAs, SettledBy,
-    Ticket, TicketNumber, Widened, WrittenBy,
+    AskedIs, Check, DoneWhen, Finding, Landed, Left, LeftLine, LineId, Met, Said, Settled,
+    SettledAs, SettledBy, Ticket, TicketNumber, Widened, WrittenBy,
 };

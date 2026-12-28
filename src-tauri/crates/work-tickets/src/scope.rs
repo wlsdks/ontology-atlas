@@ -25,8 +25,8 @@ pub enum Scope {
 }
 
 impl Scope {
-    /// `None` for what names no place of a repository: nothing, a way out of it, far too long a text,
-    /// or one with a token in it.
+    /// `None` for what names no place of a repository: nothing, a way out of it, a pattern with more than
+    /// all of a folder at its end, far too long a text, or one with a token in it.
     pub fn of(text: &str) -> Option<Self> {
         let written = composed_name(text.trim()).replace('\\', "/");
         let is_plain = |one: char| !one.is_control() && one != '`';
@@ -48,7 +48,11 @@ impl Scope {
         while parts.last().is_some_and(|last| ["*", "**"].contains(last)) {
             parts.pop();
         }
-        if parts.contains(&"..") {
+        // What else a pattern would leave out nothing here can tell.
+        if parts
+            .iter()
+            .any(|part| *part == ".." || part.contains(['*', '?']))
+        {
             return None;
         }
         let Some((first, below)) = parts.split_first() else {
@@ -149,6 +153,10 @@ mod tests {
             ("", None),
             ("../other", None),
             ("src/../../other", None),
+            ("src/api/*.ts", None),
+            ("src/**/a.ts", None),
+            ("src/a?.ts", None),
+            ("app/[id]/page.tsx", path("app/[id]/page.tsx")),
             ("/Users/x/shop/src", None),
             ("a`b", None),
             ("a\nb", None),

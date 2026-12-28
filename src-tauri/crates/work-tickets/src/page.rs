@@ -5,11 +5,12 @@ const FENCE: &str = "---";
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
 /// The order a new key and a new heading are put in.
-const KEYS: [&str; 17] = [
+const KEYS: [&str; 19] = [
     "format",
     "number",
     "id",
     "written_by",
+    "written",
     "began",
     "closed",
     "agent",
@@ -21,6 +22,7 @@ const KEYS: [&str; 17] = [
     "landed",
     "landed_at",
     "asked_is",
+    "from",
     "may_change",
     "must_not_change",
 ];
