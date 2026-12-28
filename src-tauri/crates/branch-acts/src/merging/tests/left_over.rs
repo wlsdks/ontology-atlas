@@ -1,5 +1,5 @@
-//! Files that Git leaves behind or could not write, which are told from the person's, and ignored files
-//! that are already what a merge writes.
+//! Files that Git leaves behind or could not write, which are told from the person's, and files of the
+//! person's that have the very text a merge writes.
 
 use std::os::unix::fs::PermissionsExt;
 
@@ -83,60 +83,52 @@ fn a_way_back_names_the_files_that_did_not_go_back() {
     }
 }
 
-/// The other side has `.env`, which is ignored here.
-fn with_ignored(label: &str, has_own: bool) -> Planted {
-    let repo = Planted::new(label, &[(".gitignore", ".env\n"), ("문서/a.md", "a\n")]);
-    repo.branch_with(
-        FEATURE,
-        &[(".env", "SAME"), ("문서/그쪽 것.md", "theirs\n")],
-    );
-    if has_own {
-        repo.commit(&[("e.md", "e\n")]);
-    }
-    repo.write(".env", "SAME");
-    repo
-}
-
-fn second_names_are_gone(repo: &Planted) -> bool {
-    let mut all = fs::read_dir(repo.work.join(".git")).unwrap();
-    !all.any(|it| {
-        let name = it.unwrap().file_name();
-        name.to_string_lossy().starts_with("atlas-second-names")
-    })
-}
-
+/// The other side has `.env`, which is ignored here. Git would write over it.
 #[test]
-fn an_ignored_file_with_the_text_that_arrives_stops_no_merge() {
+fn an_ignored_file_stands_against_a_merge_also_with_the_text_that_arrives() {
     for has_own in [false, true] {
-        let repo = with_ignored("merge-same", has_own);
-        assert_eq!(looked(&repo, &local(FEATURE)).against, None);
-        let _ = undo_of(&repo, &merge(&repo, AtConflict::Refuse));
-        assert_eq!(repo.text(".env"), "SAME");
-        assert_eq!(repo.git(&["status", "--short"]), "");
-        assert!(second_names_are_gone(&repo));
-
-        // One that is given up leaves it where it was.
-        let repo = with_ignored("merge-same-closed", has_own);
-        close(&repo, 0o555);
-        let went = merge(&repo, AtConflict::Refuse);
-        close(&repo, 0o755);
-        let is_given_up = matches!(went, Became::Done(BranchMerged::GivenUp { .. }));
-        assert!(is_given_up, "{went:?}");
-        assert_eq!(repo.text(".env"), "SAME");
+        let repo = Planted::new("merge-ignored", &[(".gitignore", ".env\n")]);
+        repo.branch_with(FEATURE, &[(".env", "SAME")]);
+        if has_own {
+            repo.commit(&[("e.md", "e\n")]);
+        }
+        for text in ["SAME", "MINE"] {
+            repo.write(".env", text);
+            let own = fs::Permissions::from_mode(0o600);
+            fs::set_permissions(repo.work.join(".env"), own).unwrap();
+            let before = fs::metadata(repo.work.join(".env")).unwrap();
+            let why = BranchRefusal::InWay {
+                changed: Vec::new(),
+                new: Vec::new(),
+                ignored: names(&[".env"]),
+            };
+            assert_eq!(why_not(&repo, AtConflict::Refuse), why);
+            assert_eq!(looked(&repo, &local(FEATURE)).against, Some(why));
+            let after = fs::metadata(repo.work.join(".env")).unwrap();
+            assert_eq!(after.permissions(), before.permissions());
+            assert_eq!(after.modified().unwrap(), before.modified().unwrap());
+        }
     }
 }
 
-/// Saved over between the look and Git, in the way of an editor.
+/// So a merge that goes back never meets one: `reset --merge` would take such a file for its own.
 #[test]
-fn a_newer_text_of_such_a_file_is_not_written_over() {
-    for has_own in [false, true] {
-        let repo = with_ignored("merge-same-newer", has_own);
-        let asked = to_merge(&repo, local(FEATURE), AtConflict::Refuse);
-        let plan = asked.look().unwrap().unwrap();
-        repo.write(".env.new", "NEWER");
-        fs::rename(repo.work.join(".env.new"), repo.work.join(".env")).unwrap();
-        let went = asked.merge(&a_turn(), &plan, &|_| true);
-        let _ = undo_of(&repo, &went);
-        assert_eq!(repo.text(".env"), "NEWER", "{went:?}");
+fn an_edit_git_was_told_not_to_show_stands_against_a_merge_also_with_the_text_that_arrives() {
+    for flag in ["--assume-unchanged", "--skip-worktree"] {
+        for has_own in [false, true] {
+            let repo = Planted::new("merge-hidden-same", &[("d.md", "d\n")]);
+            repo.branch_with(FEATURE, &[("d.md", "SAME\n"), ("c.md", "c\n")]);
+            if has_own {
+                repo.commit(&[("e.md", "e\n")]);
+            }
+            repo.git(&["update-index", flag, "d.md"]);
+            repo.write("d.md", "SAME\n");
+            let why = BranchRefusal::InWay {
+                changed: names(&["d.md"]),
+                new: Vec::new(),
+                ignored: Vec::new(),
+            };
+            assert_eq!(why_not(&repo, AtConflict::Refuse), why, "{flag}");
+        }
     }
 }

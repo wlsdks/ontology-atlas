@@ -99,7 +99,8 @@ pub(crate) enum BranchMerged {
         left: Vec<String>,
         /// Files Git took away and whose places could not be given back, since another program wrote
         /// there meanwhile or the disk refused. What stands there stays, and the text from before the
-        /// merge lies in Git's folder.
+        /// merge lies in Git's folder. Or the file went back in the very moment another program saved
+        /// it, and that program's text lies there.
         kept: Vec<TextAside>,
         /// Files that another program wrote or staged meanwhile, or of which nobody can say what Git did.
         /// They are as they were found, and may be somebody's work.
@@ -268,7 +269,7 @@ impl ToMerge {
         between_steps(top);
         // Merged, or open at a conflict, Git put nothing back.
         let went_well = Here::read(top).is_ok_and(|now| now != plan.here) || is_open(plan);
-        let of_this = aside.put_back(went_well);
+        let of_this = aside.0.put_back(went_well);
         let mut replaced = Vec::new();
         if !went_well {
             replaced = TextAside::all(of_this.clone());
@@ -289,14 +290,13 @@ impl ToMerge {
         match &ended {
             Some(Became::Unknown) => {}
             Some(Became::Done(BranchMerged::GivenUp { left, .. })) if !left.is_empty() => {
-                aside.names.close_but_brought();
+                aside.0.close_but_brought();
             }
             Some(Became::Done(BranchMerged::OnlyStashed { .. })) => {
-                aside.names.close_but_brought();
+                aside.0.close_but_brought();
             }
-            _ => aside.names.close(),
+            _ => aside.0.close(),
         }
-        aside.moved.close();
         if let Some(ended) = ended {
             return ended;
         }
@@ -387,11 +387,7 @@ fn what_is_left(turn: &Turn, top: &Path) -> Result<Vec<KeptText>, Halted> {
 }
 
 /// The person's files that are held while Git runs, and what is noted for whoever comes after Atlas ended.
-struct Aside<'a> {
-    names: SecondNames<'a>,
-    /// Ignored files with the text that arrives: out of the way, so that Git may be told to write over none.
-    moved: SecondNames<'a>,
-}
+struct Aside<'a>(SecondNames<'a>);
 
 impl<'a> Aside<'a> {
     fn before(plan: &'a Plan, copy: Option<&SeenEdits>) -> Result<Self, Halted> {
@@ -403,38 +399,24 @@ impl<'a> Aside<'a> {
         };
         let noted = copy.map_or(Ok(()), |copy| names.note_edits(copy.commit()));
         let noted = noted.and_then(|()| names.note_brought(&[&plan.tree, &plan.commit]));
-        let there_already = plan
-            .there_already
-            .iter()
-            .map(|name| name.clone().into_bytes());
-        let moved = noted.and_then(|()| SecondNames::taking(top, there_already.collect()));
-        let moved = match moved {
-            Ok(moved) => moved,
-            Err(error) => {
-                names.put_back(false);
-                names.close();
-                return Err(error.into());
-            }
-        };
-        let aside = Self { names, moved };
+        let aside = Self(names);
+        if let Err(error) = noted {
+            aside.0.put_back(false);
+            aside.0.close();
+            return Err(error.into());
+        }
         // Once more, as near to Git as can be: somebody may have gone to another branch.
         match Here::read(top) {
             Ok(now) if now == plan.here => Ok(aside),
             now => {
-                aside.put_back(false);
-                aside.names.close();
-                aside.moved.close();
+                aside.0.put_back(false);
+                aside.0.close();
                 Err(match now {
                     Ok(now) => BranchRefusal::Moved { now }.into(),
                     Err(error) => error.into(),
                 })
             }
         }
-    }
-
-    fn put_back(&self, went_well: bool) -> Vec<KeptText> {
-        let names = self.names.put_back(went_well);
-        [names, self.moved.put_back(went_well)].concat()
     }
 }
 

@@ -27,6 +27,8 @@ mod cut_off;
 #[cfg(unix)]
 mod hooks;
 #[cfg(unix)]
+mod killed;
+#[cfg(unix)]
 mod landing;
 #[cfg(unix)]
 mod left_over;

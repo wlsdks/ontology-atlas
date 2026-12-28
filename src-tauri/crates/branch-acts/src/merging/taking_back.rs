@@ -14,7 +14,8 @@ use std::time::{Duration, SystemTime};
 
 use act_door::Turn;
 use git_calls::index_lock::IndexLock;
-use git_calls::runner::{file_names, run_git, run_git_on_index, run_git_write_on_index};
+use git_calls::runner::{file_names, run_git, run_git_on_index};
+use git_review::arriving::{ArrivesBy, Arriving};
 use git_review::brought::Brought;
 use shown_changes::held_files::readable;
 
@@ -169,6 +170,12 @@ fn take_back_alone(turn: &Turn, plan: &Plan) -> Result<bool, String> {
     if !is_as_seen || entries_of(&lock, top)? != tree_of(top, &plan.tree)? {
         return Ok(false);
     }
+    // Git would write over an ignored file where one of the last commit comes back, and says nothing.
+    let head = plan.here.head.as_deref().unwrap_or("HEAD");
+    let back = Arriving::between(top, &plan.tree, head, ArrivesBy::Merge)?;
+    if !back.standing(top)?.is_empty() {
+        return Ok(false);
+    }
     if !between_steps(top) {
         return Ok(false);
     }
@@ -181,7 +188,7 @@ fn take_back_alone(turn: &Turn, plan: &Plan) -> Result<bool, String> {
         "--merge",
         "HEAD",
     ];
-    let run = run_git_write_on_index(turn, top, &args, lock.file(), b"", &[])?;
+    let run = lock.change(turn, top, &args)?;
     between_steps(top);
     if !run.success() {
         return Ok(false);
@@ -192,7 +199,7 @@ fn take_back_alone(turn: &Turn, plan: &Plan) -> Result<bool, String> {
 
 fn entries_of(lock: &IndexLock, top: &Path) -> Result<Entries, String> {
     let list = ["ls-files", "--stage", "-z", "--full-name"];
-    let out = run_git_on_index(top, &list, lock.file(), b"")?;
+    let out = run_git_on_index(top, &list, &lock.file(), b"")?;
     if !out.success() {
         return Err(readable(&out.stderr));
     }

@@ -3,7 +3,6 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -135,12 +134,8 @@ impl<'a> IndexBefore<'a> {
     }
 
     fn write(&self, lock: IndexLock) -> std::io::Result<()> {
-        let mut file = fs::File::options().write(true).open(lock.file())?;
-        file.write_all(&self.bytes)?;
-        file.sync_all()?;
-        file.set_modified(self.written)?;
-        drop(file);
-        fs::set_permissions(lock.file(), fs::metadata(&self.file)?.permissions())?;
+        let now = fs::metadata(&self.file)?;
+        lock.write(&self.bytes, self.written, now.permissions())?;
         lock.becomes_index()
     }
 }

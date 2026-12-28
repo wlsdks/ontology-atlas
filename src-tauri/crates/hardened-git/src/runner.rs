@@ -75,6 +75,9 @@ pub struct GitInvocation<'a> {
     pub stop: Option<&'a dyn Fn() -> bool>,
     /// Bytes written to standard input; `None` closes it.
     pub stdin: Option<&'a [u8]>,
+    /// A file `git` has open as its standard input in place of [`Self::stdin`], for a lock on it that
+    /// lasts as long as `git`.
+    pub held: Option<std::fs::File>,
     /// A file `git` takes for the repository's index, as `git` spells it from [`Self::cwd`]. An
     /// inherited `GIT_INDEX_FILE` never reaches a run.
     pub index_file: Option<&'a Path>,
@@ -105,6 +108,7 @@ impl<'a> GitInvocation<'a> {
             timeout: READ_TIMEOUT,
             stop: None,
             stdin: None,
+            held: None,
             index_file: None,
             kept: None,
             end_group: None,
@@ -456,12 +460,13 @@ pub(crate) fn watch_over(
     deadline: Option<Instant>,
 ) -> Result<GitOutput, GitRunError> {
     let stopped = || invocation.stop.is_some_and(|stop| stop());
+    let input = match &invocation.held {
+        Some(file) => file.try_clone().map_err(GitRunError::Spawn)?.into(),
+        None if invocation.stdin.is_some() => Stdio::piped(),
+        None => Stdio::null(),
+    };
     command
-        .stdin(if invocation.stdin.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
+        .stdin(input)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     prepare_tree(&mut command, invocation.end_group, invocation.on_spawn);

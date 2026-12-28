@@ -105,7 +105,8 @@ left: Array<string>,
 /**
  * Files Git took away and whose places could not be given back, since another program wrote
  * there meanwhile or the disk refused. What stands there stays, and the text from before the
- * merge lies in Git's folder.
+ * merge lies in Git's folder. Or the file went back in the very moment another program saved
+ * it, and that program's text lies there.
  */
 kept: Array<TextAside>,
 /**

@@ -17,7 +17,7 @@ use shown_changes::second_names::Noted;
 
 use crate::act_failure::BranchActFailure;
 use crate::branch_names::require_allowed;
-use crate::git_answers::commit_of;
+use crate::git_answers::{commit_of, require_unlocked};
 use crate::here::{
     Here, LONGEST_NAME, require_fetched, require_nothing_unfinished, require_plain_index,
     require_unfiltered, taken_by_a_stash, top_of,
@@ -143,8 +143,6 @@ pub(crate) struct Plan {
     pub(crate) tree: String,
     /// The branch only moves on.
     pub(crate) forwards: bool,
-    /// Ignored files that are what the merge writes. Nothing is lost by it, and they step aside for it.
-    pub(crate) there_already: Vec<String>,
     /// Where the merge would or may stop.
     pub(crate) may_stop_at: Vec<String>,
 }
@@ -243,8 +241,7 @@ impl Tried {
         let forwards = tree.is_none();
         require_unfiltered(top, &["HEAD", &commit], &[])?;
         require_fetched(top, &arriving)?;
-        let there_already = arriving.there_already(top)?;
-        require_clear(top, &arriving, &there_already)?;
+        require_clear(top, &arriving)?;
         if !forwards {
             require_plain_index(top)?;
             require_identity(top)?;
@@ -255,7 +252,6 @@ impl Tried {
             tree: tree.unwrap_or_else(|| commit.clone()),
             commit,
             forwards,
-            there_already,
             may_stop_at,
         })
     }
@@ -275,20 +271,15 @@ fn unforeseen(why: &Unforeseen) -> NotForeseen {
     }
 }
 
-/// Refuses for uncommitted files that would be written over, but for `there_already`. What an earlier
-/// merge left there is no work of the person's, and is told apart.
-pub(super) fn require_clear(
-    top: &Path,
-    arriving: &Arriving,
-    there_already: &[String],
-) -> Result<(), Halted> {
-    let mut standing = arriving.standing(top)?;
-    standing.retain(|name| !there_already.contains(name));
-    let (mut new, mut ignored) = taken_by_a_stash(top, standing)?;
+/// Refuses for uncommitted files that would be written over. What an earlier merge left there is no work
+/// of the person's, and is told apart; and a Git that is at work is told before any file.
+pub(super) fn require_clear(top: &Path, arriving: &Arriving) -> Result<(), Halted> {
+    let (mut new, mut ignored) = taken_by_a_stash(top, arriving.standing(top)?)?;
     let mut changed = arriving.over_changes(top)?;
     if changed.is_empty() && new.is_empty() && ignored.is_empty() {
         return Ok(());
     }
+    require_unlocked(top)?;
     let left = left_of(top, &Noted::read(top)?.brought)?;
     // The disk may spell a name otherwise than Git.
     let left: Vec<Vec<u8>> = left.iter().map(|name| alike(name.as_bytes())).collect();

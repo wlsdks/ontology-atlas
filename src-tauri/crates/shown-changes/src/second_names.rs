@@ -6,13 +6,12 @@
 //! Both names are one file, so what a program writes into it meanwhile is in both. One that saves a new
 //! file in its place has that place, and the older text is never put over it.
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs::{self, File, Permissions, TryLockError};
 use std::io::{ErrorKind, Read as _, Result as IoResult, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use atlas_contract::coded_error::coded;
 use serde::Serialize;
@@ -43,8 +42,6 @@ pub struct SecondNames<'a> {
     folder: Option<Folder>,
     /// Git puts the tracked files back also in a merge that goes well.
     pub sets_aside: bool,
-    /// The files are under their second names alone, so that Git writes over none.
-    are_moved: bool,
     /// The rights of each folder on the way to one, which Git may take away with the last file in it.
     rights: BTreeMap<Vec<u8>, Permissions>,
 }
@@ -120,7 +117,6 @@ impl<'a> SecondNames<'a> {
             top,
             folder: None,
             sets_aside,
-            are_moved: false,
             rights: BTreeMap::new(),
         };
         let mut names = files_of(top, names).map_err(failed)?;
@@ -152,33 +148,6 @@ impl<'a> SecondNames<'a> {
         folder.let_go(|_, _| true);
         folder.close();
         Ok(Err(without))
-    }
-
-    /// Moves `names` under their second names, whatever is in them by then, and leaves their places free:
-    /// Git may then be told to write over nothing at all. However it ends, [`Self::put_back`] compares
-    /// each with what stands there.
-    pub fn taking(top: &'a Path, names: Vec<Vec<u8>>) -> Result<Self, String> {
-        let mut held = Self {
-            top,
-            folder: None,
-            sets_aside: false,
-            are_moved: true,
-            rights: BTreeMap::new(),
-        };
-        if names.is_empty() {
-            return Ok(held);
-        }
-        let folder = Folder::make(&place_in_git(top)?, names).map_err(failed)?;
-        let mut each = folder.names.iter().enumerate();
-        let moved =
-            each.try_for_each(|(at, name)| fs::rename(top.join(path_of(name)), folder.second(at)));
-        held.folder = Some(folder);
-        if let Err(error) = moved {
-            held.put_back(false);
-            held.close();
-            return Err(failed(error));
-        }
-        Ok(held)
     }
 
     /// Notes, for whoever comes after a press that was cut off, that the edits Git can see are in `commit`,
@@ -220,23 +189,28 @@ impl<'a> SecondNames<'a> {
     }
 
     /// Once Git ended: puts each file back that it took away or wrote over. The answer names what found
-    /// no place, and stays under its second name.
+    /// no place, and stays under its second name; and what another program saved in such a place in the
+    /// very moment, which stays beside them.
     pub fn put_back(&self, went_well: bool) -> Vec<KeptText> {
         let Some(folder) = &self.folder else {
             return Vec::new();
         };
-        if went_well && !self.sets_aside && !self.are_moved {
+        if went_well && !self.sets_aside {
             // Git put nothing back. What changed meanwhile, the person's own programs did.
             return folder.let_go(|_, _| true);
         }
-        let committed = Committed::read(self.top);
-        let is_git_s = |name: &[u8]| committed.as_ref().is_ok_and(|it| it.has(name));
-        let made = RefCell::new(Vec::new());
-        let kept = folder.let_go(|name, second| {
-            give_back(self.top, name, second, is_git_s, &mut made.borrow_mut())
-        });
+        let mut back = GivesBack {
+            top: self.top,
+            folder,
+            committed: Committed::read(self.top, &folder.names),
+            next: folder.names.len(),
+            made: Vec::new(),
+            saved: Vec::new(),
+        };
+        let mut kept = folder.let_go(|name, second| back.give_back(name, second));
+        kept.append(&mut back.saved);
         // Last, since they may close a folder; the one inside another first.
-        for folder in made.into_inner().iter().rev() {
+        for folder in back.made.iter().rev() {
             if let Some(rights) = self.rights.get(folder) {
                 let _ = fs::set_permissions(self.top.join(path_of(folder)), rights.clone());
             }
@@ -364,7 +338,7 @@ impl Folder {
     }
 
     /// Takes away each second name that `needs_none` says is not needed, and answers with the others.
-    fn let_go(&self, needs_none: impl Fn(&[u8], &Path) -> bool) -> Vec<KeptText> {
+    fn let_go(&self, mut needs_none: impl FnMut(&[u8], &Path) -> bool) -> Vec<KeptText> {
         let mut kept = Vec::new();
         let all = || (0..self.names.len()).collect();
         let numbers = self.numbers().unwrap_or_else(|_| all());
@@ -503,37 +477,90 @@ fn is_locked(_: &Path) -> bool {
     false
 }
 
-/// Whether the file is at its place, or was put there. What another program wrote there keeps it. Adds
-/// each folder it had to make to `made`.
-fn give_back(
-    top: &Path,
-    name: &[u8],
-    second: &Path,
-    is_git_s: impl Fn(&[u8]) -> bool,
-    made: &mut Vec<Vec<u8>>,
-) -> bool {
-    let place = top.join(path_of(name));
-    if has_one_text(second, &place) {
-        return true;
+/// The way back of the files that Git took away or wrote over.
+struct GivesBack<'a> {
+    top: &'a Path,
+    folder: &'a Folder,
+    committed: Result<Committed<'a>, String>,
+    /// The number of the next file that goes out of the way.
+    next: usize,
+    /// Each folder that had to be made.
+    made: Vec<Vec<u8>>,
+    /// What stood in the place of one, and is not Git's.
+    saved: Vec<KeptText>,
+}
+
+impl GivesBack<'_> {
+    /// Whether the file is at its place, or was put there. What another program wrote there keeps it.
+    fn give_back(&mut self, name: &[u8], second: &Path) -> bool {
+        let place = self.top.join(path_of(name));
+        if has_one_text(second, &place) {
+            return true;
+        }
+        // Git's file may also stand where one of its folders was.
+        for above in folders_of(name) {
+            if self.is_git_s(above) {
+                let moved = self.out_of_the_way(above);
+                self.judge(above, moved);
+            }
+        }
+        let moved = self.is_git_s(name).then(|| self.out_of_the_way(name));
+        for above in folders_of(name) {
+            if fs::create_dir(self.top.join(path_of(above))).is_ok() {
+                self.made.push(above.to_vec());
+            }
+        }
+        // This takes no place that is taken.
+        let is_back = fs::hard_link(second, &place).is_ok();
+        if let Some(moved) = moved {
+            if !is_back && let Some(moved) = &moved {
+                // The place is as it was, unless it is somebody's by now.
+                let _ = fs::hard_link(moved, &place);
+            }
+            self.judge(name, moved);
+        }
+        is_back
     }
-    // Git's file may also stand where one of its folders was.
-    for above in folders_of(name) {
-        let path = top.join(path_of(above));
-        if is_file(&path) && is_git_s(above) {
-            let _ = fs::remove_file(path);
+
+    fn is_git_s(&self, name: &[u8]) -> bool {
+        let is_git_s = self.committed.as_ref().is_ok_and(|it| it.has(name));
+        is_git_s && is_file(&self.top.join(path_of(name)))
+    }
+
+    /// Moves what stands there into the folder, where it is compared: a program may save the file between
+    /// the last look at it and any step that takes it away. The name goes first, for whoever comes after
+    /// Atlas ended.
+    fn out_of_the_way(&mut self, name: &[u8]) -> Option<PathBuf> {
+        let mut names = self.folder.lock.as_ref()?;
+        names.write_all(&[name, b"\0"].concat()).ok()?;
+        let to = self.folder.second(self.next);
+        self.next += 1;
+        fs::rename(self.top.join(path_of(name)), &to).ok()?;
+        Some(to)
+    }
+
+    /// Git's own text goes, and another's is told.
+    fn judge(&mut self, name: &[u8], moved: Option<PathBuf>) {
+        let Some(moved) = moved else { return };
+        let looked_at = self.committed.as_ref().ok();
+        let looked_at = looked_at.and_then(|it| it.stamps.get(name)?.as_ref());
+        let is_the_one = looked_at.is_some() && stamp(&moved).as_ref() == looked_at;
+        if !is_the_one || fs::remove_file(&moved).is_err() {
+            self.saved.push(KeptText {
+                name: readable(name),
+                held_by: shown_path(&moved),
+                is_note: false,
+            });
         }
     }
-    if is_file(&place) && is_git_s(name) {
-        // The place is never empty this way.
-        return fs::rename(second, &place).is_ok();
-    }
-    for above in folders_of(name) {
-        if fs::create_dir(top.join(path_of(above))).is_ok() {
-            made.push(above.to_vec());
-        }
-    }
-    // This takes no place that is taken.
-    fs::hard_link(second, &place).is_ok()
+}
+
+/// What tells that a file was written since, or is another one.
+type Stamp = (u64, SystemTime, (u64, u64));
+
+fn stamp(path: &Path) -> Option<Stamp> {
+    let stands = fs::symlink_metadata(path).ok()?;
+    Some((stands.len(), stands.modified().ok()?, number_of(&stands)))
 }
 
 fn is_file(path: &Path) -> bool {
@@ -545,14 +572,25 @@ struct Committed<'a> {
     held: HeldFiles<'a>,
     /// Those that are not, with the ones Git was told not to look at.
     changed: Vec<Vec<u8>>,
+    /// Of the files at the places of the names and of their folders, from before that was asked.
+    stamps: BTreeMap<Vec<u8>, Option<Stamp>>,
 }
 
 impl<'a> Committed<'a> {
-    fn read(top: &'a Path) -> Result<Self, String> {
+    fn read(top: &'a Path, names: &[Vec<u8>]) -> Result<Self, String> {
+        let places = names
+            .iter()
+            .flat_map(|name| folders_of(name).chain([&**name]));
+        let stamps = places.map(|name| (name.to_vec(), stamp(&top.join(path_of(name)))));
+        let stamps = stamps.collect();
         let differ = ["diff", "--name-only", "-z", "--no-renames", "HEAD", "--"];
         let changed = [file_names(top, &differ)?, unseen_edits(top, ".")?].concat();
         let held = HeldFiles::of(top);
-        Ok(Self { held, changed })
+        Ok(Self {
+            held,
+            changed,
+            stamps,
+        })
     }
 
     fn has(&self, name: &[u8]) -> bool {
@@ -566,7 +604,8 @@ fn has_one_text(one: &Path, other: &Path) -> bool {
     let (Ok(first), Ok(second)) = (fs::symlink_metadata(one), fs::symlink_metadata(other)) else {
         return false;
     };
-    if is_one_file(&first, &second) {
+    // The standard library tells no sign of it on Windows.
+    if cfg!(unix) && number_of(&first) == number_of(&second) {
         return true;
     }
     if first.is_symlink() || second.is_symlink() {
@@ -578,14 +617,14 @@ fn has_one_text(one: &Path, other: &Path) -> bool {
         && matches!((fs::read(one), fs::read(other)), (Ok(one), Ok(other)) if one == other)
 }
 
+/// Which file it is, where that can be told.
 #[cfg(unix)]
-fn is_one_file(one: &fs::Metadata, other: &fs::Metadata) -> bool {
+fn number_of(file: &fs::Metadata) -> (u64, u64) {
     use std::os::unix::fs::MetadataExt;
-    (one.dev(), one.ino()) == (other.dev(), other.ino())
+    (file.dev(), file.ino())
 }
 
-/// The standard library tells no sign of it here.
 #[cfg(not(unix))]
-fn is_one_file(_: &fs::Metadata, _: &fs::Metadata) -> bool {
-    false
+fn number_of(_: &fs::Metadata) -> (u64, u64) {
+    (0, 0)
 }
