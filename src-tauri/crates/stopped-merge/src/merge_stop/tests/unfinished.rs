@@ -110,10 +110,19 @@ fn is_lock(name: &str) -> bool {
     name == "index.lock" || name.starts_with("atlas-index-lock")
 }
 
-fn is_locked(planted: &Planted) -> bool {
+fn is_begun(planted: &Planted) -> bool {
     let entries = fs::read_dir(planted.work.join(".git")).unwrap().flatten();
     let mut names = entries.map(|entry| entry.file_name().to_string_lossy().into_owned());
     names.any(|name| is_lock(&name))
+}
+
+/// A folder killed before it had its lock, or as it went, holds nobody off and can stay.
+fn is_locked(planted: &Planted) -> bool {
+    let mut entries = fs::read_dir(planted.work.join(".git")).unwrap().flatten();
+    entries.any(|entry| {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        name == "index.lock" || is_lock(&name) && entry.path().join("lock").exists()
+    })
 }
 
 /// What the page asks once Atlas is there again finds the stopped merge as it was or a finished abort, and
@@ -382,7 +391,7 @@ fn killed_at_any_moment(run: impl Fn(std::path::PathBuf) -> Command) {
         let mut atlas = another_atlas_of(run, &planted, "abort", "whole", "none");
         let atlas = atlas.stdout(std::process::Stdio::null());
         let mut atlas = atlas.stderr(std::process::Stdio::null()).spawn().unwrap();
-        while !is_locked(&planted) && atlas.try_wait().unwrap().is_none() {
+        while !is_begun(&planted) && atlas.try_wait().unwrap().is_none() {
             std::hint::spin_loop();
         }
         std::thread::sleep(std::time::Duration::from_millis(60) * at / kills);

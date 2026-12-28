@@ -59,13 +59,21 @@ fn another_atlas_of(mut atlas: Command, repo: &Planted) -> Command {
     atlas
 }
 
+/// A folder killed before it had its lock, or as it went, holds nobody off and can stay.
 fn is_locked(repo: &Planted) -> bool {
-    let mut all = fs::read_dir(repo.work.join(".git")).unwrap();
-    all.any(|it| {
-        let name = it.unwrap().file_name();
-        let name = name.to_string_lossy();
-        name == "index.lock" || name.starts_with("atlas-index-lock")
+    has_in_git(repo, |name, entry| {
+        name == "index.lock"
+            || name.starts_with("atlas-index-lock") && entry.path().join("lock").exists()
     })
+}
+
+fn is_begun(repo: &Planted) -> bool {
+    has_in_git(repo, |name, _| name.starts_with("atlas-index-lock"))
+}
+
+fn has_in_git(repo: &Planted, is_it: impl Fn(&str, &fs::DirEntry) -> bool) -> bool {
+    let mut all = fs::read_dir(repo.work.join(".git")).unwrap().flatten();
+    all.any(|entry| is_it(&entry.file_name().to_string_lossy(), &entry))
 }
 
 /// Answers whether the merge was taken back.
@@ -145,7 +153,7 @@ fn killed_at_any_moment(scene: fn() -> Planted, run: impl Fn(PathBuf) -> Command
         let repo = scene();
         let run = run(std::env::current_exe().unwrap());
         let mut atlas = another_atlas_of(run, &repo).spawn().unwrap();
-        while !is_locked(&repo) && atlas.try_wait().unwrap().is_none() {
+        while !is_begun(&repo) && atlas.try_wait().unwrap().is_none() {
             std::hint::spin_loop();
         }
         std::thread::sleep(Duration::from_millis(100) * at / kills);
