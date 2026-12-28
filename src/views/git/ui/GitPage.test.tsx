@@ -145,6 +145,22 @@ describe("the bar over both tabs", () => {
     expect(screen.getByTestId("git-branch")).toHaveTextContent("fix/walk-seams");
   });
 
+  it("says beside the branch only the agents of the open folder's own worktree", async () => {
+    const inFix = { state: "working", worktreeId: "fix" };
+    const seen = (sessions: unknown[]) => ({ work_status_set_agent_sessions_read: null, git_agents_here: { readSerial: 1, openWorktreeId: "main", sessions } });
+    answerWith(seen([inFix, { state: "open", worktreeId: "main" }]));
+    const first = await openPage();
+    expect(await screen.findByTestId("git-agent-here")).toHaveAttribute("data-agent-here", "open");
+    first.unmount();
+
+    answerWith(seen([inFix]));
+    native.invoke.mockClear();
+    await openPage();
+    await waitFor(() => expect(called("git_agents_here")).not.toHaveLength(0));
+    await act(async () => {});
+    expect(screen.queryByTestId("git-agent-here")).toBeNull();
+  });
+
   it("lets the time since the last fetch go on while no read answers", async () => {
     const start = Date.parse("2026-12-25T00:00:00Z");
     vi.useFakeTimers({ now: start, toFake: ["Date", "setInterval", "clearInterval"] });
