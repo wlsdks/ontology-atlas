@@ -168,7 +168,11 @@ stashes: Array<Stash>,
  */
 worktrees: Array<ListedWorktree>, submodules: Array<Submodule>, leftOut: LeftOut, };
 
-export type ListedWorktree = { path: string, folderName: string,
+export type ListedWorktree = {
+/**
+ * As `git_agents_here` says it; `null` where Git's own records do not admit the folder.
+ */
+id: WorktreeId | null, path: string, folderName: string,
 /**
  * `null` when its head is detached.
  */
@@ -182,7 +186,11 @@ export type LocalBranch = { name: string, hash: string, committedAt: Moment | nu
 /**
  * The folder of another worktree that has it checked out.
  */
-openIn: string | null, };
+openIn: string | null,
+/**
+ * That worktree's id, as `git_agents_here` says it; `null` where Git's own records do not admit it.
+ */
+openInWorktreeId: WorktreeId | null, };
 
 export type LookStart = { "kind": "first" } | { "kind": "kept", at: Moment, snapshot: string, base: string, } | { "kind": "gone", at: Moment, } | { "kind": "cut", at: Moment, };
 
@@ -292,3 +300,8 @@ export type Upstream = { "kind": "held", name: string,
 apart: Apart | null, } | { "kind": "gone", name: string, };
 
 export type WhichLook = "latest" | "before";
+
+/**
+ * The name of the folder Git keeps for a linked worktree, or `main`.
+ */
+export type WorktreeId = string;
