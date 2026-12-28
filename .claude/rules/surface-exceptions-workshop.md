@@ -220,14 +220,14 @@ The twentieth, `monitor-file-names`, for the page at `/work-status`
 
 | | |
 |---|---|
-| Run, read | via `runner.rs`, one at a time: `git ls-files -z` in each listed worktree with a session and in the main checkout, session or not, once and again when its stamp moves, at most once per worktree in 10 s, 64 worktrees at most, Git's output read no further than 100,000 names or 64 MiB, 10 s at most; a worktree Git gave no list for again after a minute; the uncommitted names the activity read already gets from `git status` |
-| When | only for an ask of that page while it is visible; the list leaves memory 10 s after the last ask or on a repository change |
-| Kept in Rust | the names, each one's place on the field, and each worktree's uncommitted names, all gone 10 s after the last ask; the activity read keeps up to 60 committed file names a branch for as long as its commits stand, a hide included |
-| Returned | positions; names of the folders drawn, of files that are not committed, and of the one dot asked for; per such file, the worktrees where it is not committed and when it was last written there. At most 2,000 lit files in all, newest first, drawn from uncommitted lists of up to 5,000 names a worktree; a worktree past that, past 100,000 names or past the 64th is left out, and the screen says how many; in the activity answer, at most 500 uncommitted names a worktree |
-| Never | a file opened; in the field's answers, the whole list, or a path outside the listed worktrees; a name in a log, file, storage, URL or the network |
+| Read | the uncommitted and committed names the activity read already gets from Git; it starts no process of its own |
+| When | only for an ask of that page while it is visible |
+| Kept in Rust | up to 60 committed file names a branch for as long as its commits stand, a hide included |
+| Returned | in the activity answer, at most 500 uncommitted and 60 committed names a worktree |
+| Never | a file opened; a path outside the listed worktrees; a name in a log, file, storage, URL or the network |
 | Said on screen | under What this screen reads; no switch, since it is a Git read like the worktree list |
 | Platforms | macOS and Linux; Windows reads none |
-| Kept by the page | the paths of lit files and the name asked for, gone 10 s after it hides; each listed worktree's uncommitted (500 at most) and committed (60) names while the page is open, hidden or not |
-| Gate, record | the tests under `src-tauri/crates/worktree-files/src/field/` and `src-tauri/crates/worktree-files/src/tracked_files/`, `src/views/work-status/model/use-field.test.tsx`; `d1ed501c`; the main checkout: `080ffabb` |
+| Kept by the page | each listed worktree's uncommitted (500 at most) and committed (60) names while the page is open, hidden or not |
+| Gate, record | the tests under `src-tauri/crates/worktree-files/src/activity/`; `d1ed501c`; the list of every tracked file (`git ls-files`) left with the drawing that needed it |
 
 Another command that names a file, or a file's content, needs a record.

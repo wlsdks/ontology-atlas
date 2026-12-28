@@ -103,7 +103,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `work-screen` | area | hosted-sessions | What the Work screen shows and does: which agent works in which worktree and which branches collide, with every part of the screen behind one door |
 | `workarounds` | area | connected-source | The workarounds lens: the count of a repository and its last weeks, and the fixes an agent makes in worktrees of their own |
 | `worktree-cleanup` | area | hosted-sessions | The one press that removes merged worktrees and branches, and the press that puts them back |
-| `worktree-files` | area | hosted-sessions | The files of the worktrees of a repository: what each changed and left uncommitted, the field they are drawn in, and the count of what changes now |
+| `worktree-files` | area | hosted-sessions | The files of the worktrees of a repository: what each changed and left uncommitted, and the count of what changes now |
 | `atlas-hand` | program | machine | The helper program Atlas Hand: the one that holds the permission of macOS, and looks at and presses an app when Atlas asks |
 | `mcp-server` | program | shared | The ontology-atlas-mcp program: stdio protocol loop, tool registry, answer envelope and tool handlers |
 | `ontology-atlas` | program | shell | Ontology Atlas desktop app: a Markdown map you and your AI agent keep |

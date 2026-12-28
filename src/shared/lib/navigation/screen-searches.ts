@@ -257,18 +257,21 @@ export const MONITOR_VIEWS = ["timeline", "resources", "worktrees"] as const;
 
 /** A session's key in Monitor's own registry, never a pid, a name or a session id. */
 const monitorSessionKey: SearchField<string> = (text) => (/^k\d{1,9}$/.test(text) ? text : undefined);
+/** A started task by its id, or `new` for the box of a new one. */
+const workTask: SearchField<string> = (text) => (/^[\w-]{1,64}$/.test(text) ? text : undefined);
 const epochMs: SearchField<string> = (text) => (/^\d{1,15}$/.test(text) ? text : undefined);
 
 const monitorFields = {
   view: oneOf(MONITOR_VIEWS),
   session: monitorSessionKey,
+  task: workTask,
   unit: oneOf(["memory"]),
   span: oneOf(["5", "15"]),
   at: epochMs,
 };
 
 /**
- * Monitor's query: the tab, the selected session, and for Timeline the unit (absent: CPU), the
+ * Monitor's query: the tab, the selected session, in Sessions the open task, and for Timeline the unit (absent: CPU), the
  * minutes shown and the moment the crosshair holds.
  */
 export type MonitorSearch = ScreenSearch<typeof monitorFields>;

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -54,10 +54,32 @@ function PartWords({ part, label, size, figure, roomy }: { part: BarPart; label:
   return <span className={cn('flex justify-center', size === 's' ? 'h-full items-center' : size === 'w' ? 'pt-3.5' : 'pt-2.75')}>{tile}</span>;
 }
 
+/** "CPU 7.0 / 18 cores": every language says the resource first, then what is used of the whole. */
+function UsedOfTotal({ id, used, total, isOver }: { id: 'cpu' | 'memory'; used: string; total: number; isOver: boolean }) {
+  const t = useTranslations('workStatus');
+  const ink = isOver ? 'text-[color:var(--workshop-act-text)]' : 'text-[color:var(--color-text-primary)]';
+  const [what, ...figures] = Children.toArray(t.rich(`bar.${id}`, {
+    used,
+    total,
+    figure: chunks => (
+      <>
+        <span className={cn('mx-1 text-body-lg leading-body-lg', STRONG_CLASS, ink)}>{chunks}</span>
+        {isOver ? <span className={cn('mr-1', STRONG_CLASS, ink)}>{t('computer.verdict.over')}</span> : null}
+      </>
+    ),
+    unit: chunks => chunks,
+  }));
+  return <>{what}<span className="text-body leading-body-lg font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{figures}</span></>;
+}
+
 /** What each session and everything else holds of one resource, to scale, with what is free. */
-export function ResourceBar({ id, heading, bar, size, strongEvery, unit, free, selected, dim, note, reading }: {
+export function ResourceBar({ id, name, used, total, isOver, bar, size, strongEvery, unit, free, selected, dim, note, reading }: {
   id: 'cpu' | 'memory';
-  heading: string;
+  /** The resource and its size, which stands alone until a figure is read. */
+  name: string;
+  used: string | null;
+  total: number;
+  isOver: boolean;
   bar: ResourceBarRead | null;
   size: ResourceSize;
   /** A longer mark on the ruler every this many units. */
@@ -94,9 +116,9 @@ export function ResourceBar({ id, heading, bar, size, strongEvery, unit, free, s
   const freePx = bar ? px(bar.total - bar.used) : 0;
 
   return (
-    <section data-testid={`monitor-bar-${id}`} aria-label={heading} className={cn('text-body leading-body', dim && 'opacity-55')}>
+    <section data-testid={`monitor-bar-${id}`} aria-label={name} className={cn('text-body leading-body', dim && 'opacity-55')}>
       <div className="flex items-baseline gap-4">
-        <h2 className={cn('flex-none text-body-lg leading-body-lg text-[color:var(--color-text-primary)]', STRONG_CLASS)}>{heading}</h2>
+        <h2 className={cn('flex-none text-body-lg leading-body-lg text-[color:var(--color-text-primary)]', STRONG_CLASS)}>{used === null ? name : <UsedOfTotal id={id} used={used} total={total} isOver={isOver} />}</h2>
         {note}
       </div>
       <div ref={box} className="relative mt-2 overflow-hidden rounded-card tabular-nums" style={{ height: heightPx, background: EMPTY_GROUND }}>

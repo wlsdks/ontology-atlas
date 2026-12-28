@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 
 import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
@@ -7,6 +7,7 @@ import { runningTurns } from '@/shared/lib/agent-chat/running-turns';
 import { useWaitsStage } from '@/features/work-run';
 import { seatAsker } from '@/features/workarounds-fix';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { readStoredJson, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
@@ -30,7 +31,6 @@ import { whyProcessesUnread } from '@/shared/lib/work-status/processes-refused';
 import type { WorkStatusSnapshot, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import { STARTED_TASKS_ALONE, useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
 import { useStepsReadEnabled, useStepsReadSwitch } from '@/shared/lib/work-status/use-steps-read';
-import { folderName } from '@/shared/lib/work-status/work-tracks';
 
 import { answersStillOpen } from './answers-still-open';
 import { isHeld } from './held-worktree';
@@ -76,13 +76,6 @@ export function mapOfRepository(vaultRoot: string | null, codeFolder: string | n
     : 'other';
 }
 
-/** Whether the open folder lies in the main checkout and in no other worktree: the deepest one that holds it. */
-export function isInMainCheckout(vaultRoot: string | null, worktrees: readonly Pick<WorktreeRow, 'path' | 'mainCheckout'>[]): boolean {
-  if (!vaultRoot) return false;
-  const holding = worktrees.filter(worktree => `${trimSlash(vaultRoot)}/`.startsWith(`${trimSlash(worktree.path)}/`));
-  return holding.sort((a, b) => b.path.length - a.path.length)[0]?.mainCheckout ?? false;
-}
-
 /** The system, told by what it can read: Windows lists no session, Linux has no load source. Never by a switch the person set, or by a list that was not read this once. Before the first read the computer itself tells it. */
 export function platformOf(snapshot: Pick<WorkStatusSnapshot, 'agentProcessesRead' | 'loadRead'> | null, userAgent: string): Monitor['platform'] {
   if (snapshot === null) return hostPlatformFrom(userAgent);
@@ -122,11 +115,11 @@ function keepSessions(root: string, registry: SessionRegistry) {
  * A list the system `refused` ends no session, since it does not tell which still run: each keeps its number, and only
  * those that `agents` names are given.
  */
-function useSessionRegistry(root: string, agents: readonly RunningAgent[], worktrees: readonly WorktreeRow[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
+function useSessionRegistry(root: string, agents: readonly RunningAgent[], worktrees: readonly WorktreeRow[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean, openKey: string | null): readonly MonitorSession[] {
   const [registry, setRegistry] = useState(() => (keptSessions.root === root || keptSessions.root === null ? keptSessions.registry : forgetSessions(keptSessions.registry)));
   const held = namesOn ? registry : withoutSessionNames(registry);
   const unseen = refused ? held.sessions.filter(session => session.endedAtMs === null && !agents.some(agent => agent.key === session.agent.key)).map(session => session.agent) : [];
-  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs, lastLeftOf(worktrees)) : held;
+  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs, lastLeftOf(worktrees), openKey) : held;
   if (current !== registry) setRegistry(current);
   useEffect(() => {
     keepSessions(root, current);
@@ -134,21 +127,41 @@ function useSessionRegistry(root: string, agents: readonly RunningAgent[], workt
   return useMemo(() => (refused ? current.sessions.filter(session => agents.includes(session.agent)) : current.sessions), [refused, current, agents]);
 }
 
+type KeptComputer = Pick<MonitorAddress, 'unit' | 'span'> & { tab: 'resources' | 'timeline' };
+/** How this computer opens until the person chooses another of its two views, or the chart's unit or span. */
+const PLAIN_COMPUTER: KeptComputer = { tab: 'resources', unit: 'cpu', span: null };
+
 /** Pushes on a tab change, replaces for everything within a tab. */
-function useMonitorGo(address: MonitorAddress, setFocusPort: (pressed: Monitor['focusPort']) => void): MonitorGo {
+function useMonitorGo(root: string, address: MonitorAddress): MonitorGo {
   const navigate = useNavigate({ from: '/$locale/work-status' });
+  const router = useRouter();
   const replaceSearch = useReplaceSearch<MonitorSearch>();
+  // Kept at the press, not once the address says it: a quick Escape comes before that.
+  const [computer, keepComputer] = useArrivalMemory<KeptComputer>(`work-status:computer:${root}`, PLAIN_COMPUTER);
   return useMemo(() => {
-    const replace = (next: MonitorAddress) => replaceSearch(previous => searchWith(previous, next));
-    return {
-      openTab(tab, to) {
-        setFocusPort(to?.port === undefined ? null : { port: to.port });
-        void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, to))), resetScroll: false });
-      },
-      select: session => replace({ ...address, session }),
-      setTimeline: patch => replace({ ...address, ...patch }),
+    // A choice made here takes the menu's marker with it, or it would read as another press of the menu.
+    const replace = (next: MonitorAddress) => replaceSearch(previous => withoutRouteFocus(searchWith(previous, next)));
+    const openTab: MonitorGo['openTab'] = (tab, to) => {
+      const { unit, span } = computer;
+      if (tab === 'resources' || tab === 'timeline') keepComputer({ tab, unit, span });
+      void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, tab === 'timeline' ? { unit, span, ...to } : to))), resetScroll: false });
     };
-  }, [address, navigate, replaceSearch, setFocusPort]);
+    return {
+      openTab,
+      openComputer: () => openTab(computer.tab),
+      select: session => replace({ ...address, session }),
+      nameTask(task) {
+        // Made by a render, which may be one press behind: over the entry a place has just taken it would undo that press.
+        const latest = router.latestLocation.search as MonitorSearch;
+        if (latest.view === undefined) void replaceSearch(() => ({ ...latest, task }));
+      },
+      setTimeline(patch) {
+        const next = { ...address, ...patch };
+        keepComputer({ tab: 'timeline', unit: next.unit, span: next.span });
+        replace(next);
+      },
+    };
+  }, [address, computer, keepComputer, navigate, replaceSearch, router]);
 }
 
 /** An unknown session leaves the address once the sessions are read. */
@@ -175,10 +188,12 @@ export interface MonitorRead {
   isUsable?: boolean;
   /** A session pressed elsewhere is of this repository. */
   isWhereArrived?: boolean;
+  /** The folder on whose grant this computer is read, where `root` is no repository to read. */
+  computerRoot?: string | null;
 }
 
 /** Every read, held answer and move of Monitor for one repository: what its four tabs draw from. */
-export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, isWhereArrived = true }: MonitorRead): Monitor {
+export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, isWhereArrived = true, computerRoot = null }: MonitorRead): Monitor {
   const navigate = useNavigate({ from: '/$locale' });
   const address = useMemo(() => addressOf(search), [search]);
   const visible = usePageVisible();
@@ -224,17 +239,14 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   );
   const inTasks = useTaskSessions(sessionList.inTasks, input, list && names);
   const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
-  const [held, setHeld] = useState(false);
-  // The list is what a hand holds: on another tab nothing is held, however the person left it.
-  if (held && address.tab !== 'sessions') setHeld(false);
-  const { board, fresh } = useRunningBoard(input, loadMemory.hands, held && visible, list && names);
-  const agents = useMemo(() => boardAgents(fresh), [fresh]);
+  const board = useRunningBoard(input, loadMemory.hands, list && names);
+  const agents = useMemo(() => boardAgents(board), [board]);
   const processesUnread = whyProcessesUnread(snapshot);
-  const sessions = useSessionRegistry(root, agents, worktrees, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names);
+  const sessions = useSessionRegistry(root, agents, worktrees, { read: snapshot !== null, refused: processesUnread !== null }, nowMs, list && names, address.session);
   const waits = useMemo(() => waitingSessions(sessions), [sessions]);
 
   // A request drawn in the list is answered there: the work card asking the same steps aside.
-  const shownWaitKeys = useMemo(() => boardAgents(board).flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])), [board]);
+  const shownWaitKeys = useMemo(() => agents.flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])), [agents]);
   useWaitsStage(visible && address.tab === 'sessions' ? shownWaitKeys : NO_WAIT_KEYS);
 
   const pids = useMemo(() => [...new Set(agents.flatMap(agent => (agent.pid === null ? [] : [agent.pid])))].sort((a, b) => a - b), [agents]);
@@ -243,7 +255,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const stablePids = useMemo(() => pids, [pidsKey]);
   const stepStarts = useMemo(() => stepStartsOf(sessionList.rows), [sessionList.rows]);
   const onSample = useCallback((sample: LoadSampleEvent) => setLoadMemory(memory => rememberLoad(memory, sample)), []);
-  const load = useWorktreeLoad(readyRoot, loadOn, stablePids, stepStarts, onSample);
+  const load = useWorktreeLoad(isUsable ? readyRoot : computerRoot, loadOn, stablePids, stepStarts, onSample);
 
   const [answers, setAnswers] = useState<ReadonlyMap<string, AskAnswer>>(() => new Map());
   // A press is kept while its request is open or its row still shows what came of it; then it leaves.
@@ -269,15 +281,12 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
       if (wait?.door && opensHere(wait, vaultRoot) && seatAsker(wait.door, wait.fixId ?? null)) void navigate(wait.door);
     },
     onSeen: runningSeen.mark,
-    hold: setHeld,
   }), [answers, stops, claimFocus, navigate, vaultRoot]);
 
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
-  const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);
   const platform = platformOf(snapshot, navigator.userAgent);
   const reading = (isUsable && snapshot === null) || (sessionList.status === 'pending' && processesUnread === null);
-  const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
-  const go = useMonitorGo(address, setFocusPort);
+  const go = useMonitorGo(root, address);
   useAddressCorrections(address, { reading: reading || processesUnread !== null, sessions }, go);
   useSelectArriving(arrival.notFound, isWhereArrived, sessions, address, go.select);
 
@@ -286,10 +295,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     visible,
     reading,
     root: readyRoot ?? root,
-    repository: snapshot?.repository ?? folderName(root),
     baseBranch: snapshot?.baseBranch ?? null,
     map,
-    gitOpensHere,
     platform,
     processesUnread,
     switches: { list, names, steps, pulse: pulseOn, load: loadOn },
@@ -301,7 +308,6 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     inTasks,
     address,
     selected: sessions.find(session => session.key === address.session) ?? null,
-    focusPort: address.tab === 'resources' ? focusPort : null,
     worktrees,
     activity,
     pulse: pulseRecord,

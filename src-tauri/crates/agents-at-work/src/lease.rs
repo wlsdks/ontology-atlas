@@ -16,29 +16,16 @@ const RETRY: Duration = Duration::from_millis(100);
 /// a whole `quiet`. A caller therefore renews before it takes a lock `end` takes.
 pub struct Lease {
     quiet: Duration,
-    end: End,
+    /// `false`: something else held what it ends.
+    end: fn() -> bool,
     /// `None` while no thread waits to run `end`.
     renewed_at: Mutex<Option<Instant>>,
 }
 
-enum End {
-    Runs(fn()),
-    /// `false`: something else held what it ends.
-    Tries(fn() -> bool),
-}
-
 impl Lease {
-    pub const fn new(quiet: Duration, end: fn()) -> Self {
-        Self::ending(quiet, End::Runs(end))
-    }
-
-    /// For an end that needs a lock a long read holds: `end` tries it and gives `false` when it is
-    /// held, and is tried again until it ran or a `renew` came, which it never keeps waiting.
+    /// `end` tries the lock it needs, which a long read may hold, and gives `false` when it is held;
+    /// it is tried again until it ran or a `renew` came, which it never keeps waiting.
     pub const fn trying(quiet: Duration, end: fn() -> bool) -> Self {
-        Self::ending(quiet, End::Tries(end))
-    }
-
-    const fn ending(quiet: Duration, end: End) -> Self {
         Self {
             quiet,
             end,
@@ -59,14 +46,7 @@ impl Lease {
                 quiet_left(self.quiet, at, Instant::now())
             });
             if left.is_zero() {
-                let ended = match self.end {
-                    End::Runs(end) => {
-                        end();
-                        true
-                    }
-                    End::Tries(end) => end(),
-                };
-                if ended {
+                if (self.end)() {
                     *renewed_at = None;
                     return;
                 }
