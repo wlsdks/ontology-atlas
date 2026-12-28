@@ -44,7 +44,8 @@ async function readNames(page: Page, slackPx = 0.01) {
     const map = window.__atlasMap!;
     const probe = map.dial!() as DialProbe;
     const texts = probe.texts.filter((t) => t.alpha > 0.5);
-    const domainRadius = probe.discs.find((d) => d.id.startsWith("domain:"))!.r;
+    // Close to one project no domain may be drawn, and then its project's own disc is out of the window too.
+    const domainRadius = probe.discs.find((d) => d.id.startsWith("domain:"))?.r ?? 0;
     // The probe lists a project's name but not its disc, which draws at a domain's size.
     const projects = map.nodes().filter((n) => n.kind === "project").map((n) => ({ id: n.id, x: n.x, y: n.y, r: domainRadius }));
     const met: string[] = [];

@@ -13,13 +13,15 @@ pub mod claude_calls;
 pub mod claude_run;
 mod codex;
 mod on_a_line;
+pub mod plan_use;
 mod shell_word;
 mod tool;
 
 pub use calls::{CallsOfClaudeCode, FileLeft, FilesOfACall, Over, ReadsCalls, TextOf};
 pub use claude::ClaudeCode;
 pub use codex::{
-    CallsOfCodex, Codex, address_may_be_seen, command_may_be_seen, offered as codex_models,
+    ASKED_BY as CODEX_ASKED_BY, CallsOfCodex, Codex, address_may_be_seen, command_may_be_seen,
+    offered as codex_models, plan_use as codex_plan_use,
 };
 pub use tool::Tool;
 

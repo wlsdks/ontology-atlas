@@ -28,15 +28,13 @@ describe('session rows', () => {
 describe('the kinds of a session', () => {
   const groups = [group('git', 60, 0.05, 0), group('node', 15, 1.9, 0.2), group('rust', 9, 1.2, 3), group('agent', 1, 0.3, 0.01)];
 
-  it('stand by cores, then by memory, with the small ones counted', () => {
-    const { named, others, allSmall } = programKindsOf(groups, 3);
-    expect(named.map(each => each.tool)).toEqual(['rust', 'node', 'agent']);
-    expect({ others, allSmall }).toEqual({ others: 60, allSmall: true });
+  it('stand by cores, then by memory', () => {
+    expect(programKindsOf(groups, 3).map(each => each.tool)).toEqual(['rust', 'node', 'agent']);
+    expect(programKindsOf(groups, 1).map(each => each.tool)).toEqual(['rust']);
   });
 
-  it('do not call a large kind small when there is no room for it', () => {
-    const { others, allSmall } = programKindsOf(groups, 1);
-    expect({ others, allSmall }).toEqual({ others: 76, allSmall: false });
+  it('leave out what is too small to say', () => {
+    expect(programKindsOf([groups[0]!], 3)).toEqual([]);
   });
 });
 

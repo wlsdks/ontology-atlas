@@ -27,11 +27,13 @@ function cssToken(css: string, name: string): Rgba {
 
 const css = readGlobalCss();
 
-/** The app's three base backgrounds — the floor under every control host. */
+/** The grounds under every control host: the frame's three, and what the page's sheet makes of them. */
 const BASES = {
   canvas: cssToken(css, "--color-canvas"),
   panel: cssToken(css, "--color-panel"),
   elevated: cssToken(css, "--color-elevated"),
+  sheetPanel: cssToken(css, "--sheet-panel"),
+  card: cssToken(css, "--color-frame"),
 };
 
 const ratioOn = (ink: Rgba, bg: Rgba) => contrastRatio(composite(ink, bg), bg);

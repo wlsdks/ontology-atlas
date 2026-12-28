@@ -605,7 +605,7 @@
       "untoldCodex": "この会話はターミナルでだけ見られます。CodexからAtlasに何も届きません。CodexでAtlasのフックがまだ信頼されていない可能性があります。"
     },
     "terminal": {
-      "noneYet": "メッセージを送ると開けます",
+      "coming": "ターミナルを開いています",
       "trusts": "{program}がこのフォルダを信頼するか尋ねています。信頼する場合は「Yes」を選んでEnterを押してください。最初は「No」が選ばれているので、Enterだけを押すと{program}が閉じます。",
       "trustsCodex": "Codexがこのフォルダを信頼するか尋ねています。最初は「Yes」が選ばれているので、Enterだけで信頼したことになります。信頼しない場合は「No」を選ぶと、Codexが閉じます。",
       "letsHooksRun": "CodexがAtlasのフックを信頼するか尋ねています。フックがあると、Codexの状況がAtlasに届きます。先に読むには「Review hooks」を選んでください。「Trust all」を選ぶと、このリポジトリのフックも信頼します。Atlasを更新すると、もう一度尋ねられることがあります。",
@@ -710,6 +710,11 @@
       "status": "モデル、アカウント、設定を見る",
       "usage": "使用量を見る"
     }
+  },
+  "fileList": {
+    "label": "ファイル",
+    "foot": "EnterかTabで名前を入れます。Escで一覧を閉じます。",
+    "footInFolder": "EnterかTabで選んだ名前を入れます。このフォルダだけならスペースを押します。"
   },
   "awaitedBy": "{agent}への依頼がこの回答を待っています"
 }

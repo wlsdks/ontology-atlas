@@ -22,6 +22,8 @@ export interface ReadBeside {
   land: () => void;
 }
 
+export type RepositoryChanges = ReturnType<typeof useRepositoryChanges>;
+
 /**
  * The repository's changed files: read on arrival, on `refresh`, and while the window is in front again
  * when the worktree changed (`readDue`), or on the clock of `landRead` where nothing tells of a change. One read runs at a time, with the bar's own by `readBar` beside it, and

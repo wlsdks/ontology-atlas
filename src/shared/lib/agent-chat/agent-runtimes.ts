@@ -60,10 +60,11 @@ export function signedInFirst<T extends Pick<AgentRuntimeStatus, 'state'>>(runti
  */
 export function beforeAsked<T extends Pick<AgentRuntimeStatus, 'id' | 'state' | 'cliPath'>>(runtimes: readonly T[]): T[] {
   return runtimes.map((runtime) =>
-    runtime.id === CLAUDE && runtime.state === 'login-unknown' && runtime.cliPath ? { ...runtime, state: 'ready' } : runtime);
+    runtime.id === CLAUDE_RUNTIME && runtime.state === 'login-unknown' && runtime.cliPath ? { ...runtime, state: 'ready' } : runtime);
 }
 
-const CLAUDE = AGENT_PROGRAMS.find(({ command }) => command === 'claude')!.id;
+/** The agent whose accounts stand on Agents, and which every task runs. */
+export const CLAUDE_RUNTIME = AGENT_PROGRAMS.find(({ command }) => command === 'claude')!.id;
 
 /** One `claude auth status` launch measured 88 MB; answers are reused this long. */
 const LOGIN_CHECK_REUSE_MS = 60_000;

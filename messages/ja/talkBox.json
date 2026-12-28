@@ -1,5 +1,6 @@
 {
   "label": "Claude Codeへのメッセージ",
+  "goOn": "続けて頼むことを書いてください",
   "hint": "Enterで送信 · ⇧Enterで改行",
   "hintCommand": "{key}Enterで送信 · Enterで改行",
   "send": "送信",

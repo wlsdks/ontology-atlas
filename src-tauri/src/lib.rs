@@ -15,6 +15,8 @@
 
 use ::agent_setup::{connectors, detection, install, isolation, runtime};
 #[cfg(test)]
+use ::branch_acts;
+#[cfg(test)]
 use ::confined_files::verbatim;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
@@ -285,6 +287,11 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             let app = app.clone();
             move |folder| models_of(|asked_by, at| codex_to_ask(&app, asked_by, at), folder)
         }),
+        files_named: Box::new({
+            let on = tauri::async_runtime::handle();
+            let files = worktree_files::named_files::NamedFiles::read_on(on.inner());
+            move |folder, typed, budget| files.that_fit(folder, typed, budget)
+        }),
     }
 }
 
@@ -499,6 +506,7 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         app.state::<started_work::StartedWork>().inner(),
     );
+    branch_acts::register(catalogue, &branch_acts::BranchActs);
 }
 
 #[cfg(target_os = "macos")]
@@ -896,6 +904,14 @@ pub fn run() {
                     app.manage(work_status::list_choice_in(&store));
                     app.manage(work_status::LoadChoice::inside(&store));
                     app_shell::this_mac::stands_by(app.handle());
+                    let asks = app.handle().clone();
+                    let work = app.state::<started_work::StartedWork>().inner().clone();
+                    let plans = compositions::plans_used::plans(
+                        agent_accounts::Accounts::of_the_app(),
+                        move || work.hear_usage(),
+                        Box::new(move |asked_by, folder| codex_to_ask(&asks, asked_by, folder)),
+                    );
+                    app_shell::plan_use::stands_by(app.handle(), &store, plans);
                 }
                 app.state::<app_shell::projects_folder::ProjectsFolder>()
                     .desk()
@@ -1015,6 +1031,7 @@ pub fn run() {
             app_shell::new_task_place::new_task_place_pick,
             app_shell::new_task_place::new_task_settings_show_file,
             app_shell::opens_with_mac::opens_with_mac_set,
+            app_shell::plan_use::plan_use_set_read,
             app_shell::update_offer::update_required_system_version,
             app_shell::update_install::update_install_target,
             app_shell::update_install::update_download_package,

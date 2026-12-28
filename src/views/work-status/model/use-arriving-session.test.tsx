@@ -113,3 +113,18 @@ it.each([
   expect(selected(work)).toBe(process);
   expect(arrivingSession.read()).toBeNull();
 });
+
+it('selects the one that waits in a worktree pressed on Git, and among several waits for the lists to tell it', async () => {
+  const inA = (states: Record<number, 'working' | 'waitingApproval'>) =>
+    native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: (serial += 1), rows: Object.entries(states).map(([pid, state]) => ({ worktreeId: 'a', pid: Number(pid), state })) });
+  inA({ 41: 'working', 42: 'working' });
+  const work = open('/worktree');
+  await settle(0);
+  act(() => arrivingSession.write({ worktree: 'a', repository: '/repo', isOfOpenFolder: true }));
+  await settle(2000);
+  expect(address.search).toEqual({});
+  inA({ 41: 'working', 42: 'waitingApproval' });
+  await settle(2000);
+  expect(selected(work)).toBe(42);
+  expect(arrivingSession.read()).toBeNull();
+});

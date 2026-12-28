@@ -2,6 +2,7 @@
 //! panel works out anew each minute.
 
 pub(super) mod asked;
+pub(super) mod plan_use;
 #[cfg(test)]
 mod tests;
 pub(super) mod this_mac;

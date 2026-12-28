@@ -14,7 +14,7 @@ fn run() -> RuledRun {
     RuledRun {
         program: &ClaudeCode,
         start: RuledStart::Anew(Uuid::nil()),
-        message: HOSTILE.into(),
+        message: Some(HOSTILE.into()),
         instructions: None,
         rules: Arc::new(|_| Some(serde_json::Map::new())),
         servers: Servers::default(),
@@ -42,7 +42,10 @@ fn line(run: &RuledRun) -> String {
     )
     .unwrap();
     let (name, message) = told.variable.unwrap();
-    assert_eq!((name, message), (FIRST_MESSAGE, run.message.clone().into()));
+    assert_eq!(
+        (name, message),
+        (FIRST_MESSAGE, run.message.clone().unwrap().into())
+    );
     told.line
 }
 
@@ -122,7 +125,10 @@ fn each_choice_is_one_option_and_only_where_it_was_made() {
 #[test]
 fn a_message_no_program_can_be_started_with_is_refused() {
     for message in ["a\0b".to_owned(), "x".repeat(LONGEST_FIRST_MESSAGE + 1)] {
-        let asked = RuledRun { message, ..run() };
+        let asked = RuledRun {
+            message: Some(message),
+            ..run()
+        };
         let told = ruled_line(
             Path::new("/bin/zsh"),
             &asked,

@@ -24,7 +24,7 @@ const BAR_HEIGHT: f64 = 8.0;
 const ABOVE_BARRED: f64 = 4.0;
 const BELOW_BARRED: f64 = 2.0;
 const BELOW_ROWS: f64 = 4.0;
-const VALUE_LEFT: f64 = TEXT_LEFT;
+pub(super) const VALUE_LEFT: f64 = TEXT_LEFT;
 const SQUARE: f64 = 8.0;
 const BESIDE_SQUARE: f64 = 6.0;
 const BETWEEN_NAMED: f64 = 14.0;
@@ -32,7 +32,7 @@ const BESIDE_FIGURE: f64 = 6.0;
 const BESIDE_SLASH: f64 = 4.0;
 const BESIDE_ALARM: f64 = 8.0;
 const ALARM: f64 = 11.0;
-const ALARM_LEFT: f64 = VALUE_LEFT - 6.0 - ALARM;
+pub(super) const ALARM_LEFT: f64 = VALUE_LEFT - 6.0 - ALARM;
 const BESIDE_OTHER: f64 = 8.0;
 const PROGRAM_LEFT: f64 = VALUE_LEFT + 90.0;
 /// A name cut to less says nothing.
@@ -223,7 +223,7 @@ impl Writer<'_> {
         })
     }
 
-    fn every_session(&self) -> impl Iterator<Item = &Session> + Clone {
+    pub(super) fn every_session(&self) -> impl Iterator<Item = &Session> + Clone {
         let Shown {
             waits,
             others,
@@ -266,12 +266,13 @@ impl Writer<'_> {
             texts,
             squares,
             alarm: alarm_beside(is_alarm, first),
-            bar: Some(Bar {
+            bars: vec![Bar {
                 frame: bar,
                 cells: barred.cells,
                 named: shares[0],
                 others: shares[1],
-            }),
+                is_alarm: false,
+            }],
             ..self.leads_to_resources(
                 Name::Figure(barred.figure),
                 read_aloud(&spoken),
@@ -578,16 +579,28 @@ impl Writer<'_> {
         }
     }
 
-    fn label(&self, label: &str, top: f64) -> Text {
+    pub(super) fn label(&self, label: &str, top: f64) -> Text {
         self.written(label, (LABEL_LEFT, top), Style::Figures, Ink::Second)
     }
 
-    fn written(&self, words: &str, (left, top): (f64, f64), style: Style, ink: Ink) -> Text {
+    pub(super) fn written(
+        &self,
+        words: &str,
+        (left, top): (f64, f64),
+        style: Style,
+        ink: Ink,
+    ) -> Text {
         let frame = rect(left, top, self.width(words, style), LINE);
         text(words.to_string(), frame, style, ink)
     }
 
-    fn written_up_to(&self, words: &str, (right, top): (f64, f64), style: Style, ink: Ink) -> Text {
+    pub(super) fn written_up_to(
+        &self,
+        words: &str,
+        (right, top): (f64, f64),
+        style: Style,
+        ink: Ink,
+    ) -> Text {
         let left = right - self.width(words, style);
         self.written(words, (left, top), style, ink)
     }
@@ -597,12 +610,12 @@ impl Writer<'_> {
     }
 }
 
-fn alarm_beside(is_alarm: bool, line_top: f64) -> Option<NSRect> {
+pub(super) fn alarm_beside(is_alarm: bool, line_top: f64) -> Option<NSRect> {
     let top = line_top + (LINE - ALARM) / 2.0;
     is_alarm.then_some(rect(ALARM_LEFT, top, ALARM, ALARM))
 }
 
-fn right_of(text: &Text) -> f64 {
+pub(super) fn right_of(text: &Text) -> f64 {
     text.frame.origin.x + text.frame.size.width
 }
 

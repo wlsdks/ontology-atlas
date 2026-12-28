@@ -341,6 +341,7 @@
     "usedIn": "用于 {project}",
     "usedInMany": "用于 {count} 个项目",
     "computer": "终端账户",
+    "terminal": "终端",
     "menu": "{name} 的菜单",
     "missing": "你的 shell 找不到 {command} 命令。",
     "checking": "正在检查…",
@@ -394,6 +395,7 @@
       "afterAnswer": "在“工作”中用此账户开始任务，即可看到用量",
       "none": "上次的回答没有附带用量。在“工作”中收到下一次回答时会再次查看",
       "codex": "暂时无法查看 Codex 用量",
+      "codexInMenuBar": "可在菜单栏查看用量",
       "resetsIn": {
         "days": "{days} 天{hours, plural, =0 {} other { # 小时}}后重置",
         "hours": "{hours} 小时{minutes, plural, =0 {} other { # 分钟}}后重置",

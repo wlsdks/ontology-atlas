@@ -63,3 +63,14 @@ it('says that a refused clear failed, and leaves one whose answer was lost to wh
   expect(press).toHaveBeenCalledTimes(1);
   expect(diskNow(result.current)?.lastClear).toEqual(told.lastClear);
 });
+it('goes on being read for the bar once the panel over it is closed', async () => {
+  let told: BuildOutputRead = answers.clearing;
+  native.invoke.mockImplementation(invokeOf({ build_output_read: () => told }));
+  const bar = renderHook(() => useDiskRun('/both', true, false));
+  const panel = renderHook(() => useDiskRun('/both', true));
+  await seconds(1);
+  panel.unmount();
+  told = answers.endedWithNothingMore;
+  await seconds(2);
+  expect(diskNow(bar.result.current)?.clearing).toBeNull();
+});

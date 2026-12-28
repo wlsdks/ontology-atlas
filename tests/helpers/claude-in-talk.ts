@@ -13,7 +13,7 @@ let terminals = 0;
  */
 export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuses, asksToTrust = false }: { onAsked?: (text: string) => void; onAnswered?: (isAllowed: boolean) => void; refuses?: () => string | undefined; asksToTrust?: boolean } = {}) {
   const talk = standinTalk();
-  const opening = new Map<string, string>();
+  const opening = new Map<string, string | null>();
   const ended = new Set<string>();
   let gate: (() => Promise<boolean>) | null = null;
   const asked: string[] = [];
@@ -21,10 +21,12 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
   let starting: { ends: Promise<void>; end: () => void } | null = null;
   let starts = 0;
   /** What it was started with, while it asks whether the folder is trusted: no hook runs before that. */
-  let untrusted: string | null = null;
+  let untrusted: string | null | undefined;
   let isWorking = false;
   let queued = 0;
-  const takes = (text: string) => {
+  const takes = (text: string | null) => {
+    // At its input line it tells that it is there, and of no turn.
+    if (text === null) return talk.tell({ kind: 'heard', hears: 'yes', lastHeardAt: null });
     asked.push(text);
     onAsked(text);
     if (isWorking) {
@@ -97,7 +99,7 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
   };
   return {
     /** The person says Yes to the folder in its terminal. */
-    trusted: () => { if (untrusted !== null) takes(untrusted); untrusted = null; },
+    trusted: () => { if (untrusted !== undefined) takes(untrusted); untrusted = undefined; },
     talk, wire, finish,
     /** Every message it was given, in order. */
     asked,

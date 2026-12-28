@@ -34,7 +34,7 @@ pub struct GitOpenedCommit {
     /// A shallow clone left the parent out, so what the commit changed is not known: `paths` is
     /// empty.
     parent_not_fetched: bool,
-    /// Against the first parent.
+    /// Against the first parent; of a stash its untracked files too.
     paths: Vec<GitCommitPath>,
 }
 
@@ -120,11 +120,23 @@ fn open_commit(repo_root: &Path, hash: &str) -> Result<GitOpenedCommit, String> 
     }
     let named = NamedCommit::new(&commit.hash, parents);
     let parent_not_fetched = named.first_parent.is_none() && names_a_parent(repo_root, &named)?;
-    let paths = if parent_not_fetched {
+    // Without its parent it has no change to tell.
+    let change = if parent_not_fetched {
+        GuardedChange::default()
+    } else {
+        GuardedChange::of_commit(repo_root, ".", &named)?
+    };
+    let mut paths = if parent_not_fetched {
         Vec::new()
     } else {
-        changed_paths(repo_root, &named)?
+        changed_paths(repo_root, &named, &change)?
     };
+    if let Some(untracked) = named.untracked_in_stash(repo_root)? {
+        let added = GuardedChange::of_untracked(repo_root, &untracked, &change)?;
+        let mut added = changed_paths(repo_root, &untracked, &added)?;
+        added.retain(|file| paths.iter().all(|listed| listed.path != file.path));
+        paths.append(&mut added);
+    }
     Ok(GitOpenedCommit {
         author_email: email.to_string(),
         body: message.text,
@@ -188,8 +200,11 @@ fn names_a_parent(repo_root: &Path, commit: &NamedCommit) -> Result<bool, String
     Ok(header.any(|line| line.starts_with("parent ")))
 }
 
-fn changed_paths(repo_root: &Path, commit: &NamedCommit) -> Result<Vec<GitCommitPath>, String> {
-    let change = GuardedChange::of_commit(repo_root, ".", commit)?;
+fn changed_paths(
+    repo_root: &Path,
+    commit: &NamedCommit,
+    change: &GuardedChange,
+) -> Result<Vec<GitCommitPath>, String> {
     let pairs: &[&str] = if change.is_unpaired {
         &UNPAIRED
     } else {

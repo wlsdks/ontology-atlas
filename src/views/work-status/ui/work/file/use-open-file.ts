@@ -168,6 +168,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
     openPath: path,
     lastPath: open ? null : (file?.path ?? null),
     press,
+    close,
     /** The task's row was pressed, which gives its terminal the keyboard a moment later. */
     chose: (terminal: string | null) => {
       setClosed(null);

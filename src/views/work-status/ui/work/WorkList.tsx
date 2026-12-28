@@ -3,25 +3,23 @@ import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
-import type { Monitor, MonitorTab } from '../../model/monitor-view';
+import type { Monitor } from '../../model/monitor-view';
 import type { DeskState } from '../../model/work/work-desk';
 import type { ListRow } from '../sessions/list-layout';
 import { useFrozen } from '../sessions/use-frozen';
 import { useRowGlide } from '../sessions/use-row-glide';
 import type { RowCame } from './came/what-came';
-import { Places } from './Places';
 import { TakenOffRow } from './TakenOffRow';
 import { lostPlaceOf } from './use-place-words';
 import type { TaskSpell } from './TaskState';
 import { useHandHold } from './use-hand-hold';
 import { rowsByProject } from './rows-by-project';
-import { rowClass, rowPressClass } from './work-classes';
+import { RAISED_CLASS, rowPressClass } from './work-classes';
 import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
 
@@ -35,8 +33,6 @@ export interface WorkListProps {
   /** What came of a task, for its row. */
   cameOf: (row: WorkRow) => RowCame | null;
   isNewShown: boolean;
-  /** The place at the list's foot that is shown beside it. */
-  place: MonitorTab;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
   state: Pick<DeskState, 'endedAtMs' | 'refusal' | 'stopping' | 'takenOffAtMs'>;
@@ -46,12 +42,8 @@ export interface WorkListProps {
   /** What a project is called, where several are open: each then stands over its own rows. */
   projectNameOf?: ((repository: string) => string) | null;
   changesOf: (task: StartedTask) => TaskChangesRead | null;
-  /** What opens from the foot: no worktrees where the chosen folder is no repository, and nothing where Atlas may not open it. */
-  places?: 'all' | 'computer' | 'none';
   /** What the screen says of its own reads, at the list's foot. */
   notice: ReactNode;
-  /** What is left on a disk that runs short. */
-  freeGb: number | null;
   onNew: () => void;
   onChoose: (row: WorkRow) => void;
   onContinue: (task: string) => void;
@@ -63,8 +55,8 @@ export interface WorkListProps {
 
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
-/** The tasks, who waits first; the agents started elsewhere; and at the foot what is no task: the worktrees and this computer. */
-export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, place, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, places = 'all', notice, freeGb, onNew, onChoose, onContinue, onPutBack, onGone, ref }: WorkListProps) {
+/** The tasks, who waits first; the agents started elsewhere. */
+export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
@@ -106,16 +98,16 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
     />
   );
   return (
-    <nav ref={ref} aria-label={t('screen')} data-testid="work-list" className="flex w-62 flex-none flex-col bg-[color:var(--color-elevated)] pt-2">
-      <div className={cn('flex-none', rowClass(isNewShown))}>
+    <nav ref={ref} aria-label={t('screen')} data-testid="work-list" className="flex w-70 flex-none flex-col pt-3">
+      <div className={cn('mx-2 mb-1.5 flex-none rounded-card transition-colors', RAISED_CLASS, isNewShown ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-3)]')}>
         <button
           type="button"
           data-testid="work-new"
           aria-current={isNewShown || undefined}
           onClick={onNew}
-          className={cn('flex h-10 items-center gap-2.25 text-body leading-body', isNewShown ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]', rowPressClass(isNewShown))}
+          className={cn('flex h-10 items-center gap-2.5 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', rowPressClass)}
         >
-          <Plus size={ICON_SIZE.md} aria-hidden />
+          <Plus size={14} aria-hidden className={isNewShown ? undefined : 'text-[color:var(--color-text-tertiary)]'} />
           {t('new')}
         </button>
       </div>
@@ -123,9 +115,9 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
         {(projectNameOf ? rowsByProject(rows, monitor.root) : [{ repository: '', rows }]).map((project, index) => (
           <Fragment key={project.repository}>
             {projectNameOf ? (
-              <h3 data-testid="work-project-name" title={project.repository} className={cn('truncate px-4 pb-1 pt-3 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', index > 0 && 'mt-2 border-t border-[color:var(--color-divider)]')}>{projectNameOf(project.repository)}</h3>
+              <h3 data-testid="work-project-name" title={project.repository} className={cn('truncate px-5 pb-1.5 pt-3 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', index > 0 && 'mt-2 border-t border-[color:var(--color-divider)]')}>{projectNameOf(project.repository)}</h3>
             ) : null}
-            <ul aria-label={projectNameOf ? projectNameOf(project.repository) : undefined}>
+            <ul aria-label={projectNameOf ? projectNameOf(project.repository) : undefined} className="grid gap-0.5">
               {project.rows.map((row) => state.takenOffAtMs[row.key] !== undefined ? (
                 <TakenOffRow key={row.key} atMs={state.takenOffAtMs[row.key]!} isFolderThere={row.kind === 'task' && lostPlaceOf(row.task) === null} onPutBack={() => onPutBack(row.key)} onGone={() => onGone(row.key)} />
               ) : item(row))}
@@ -133,16 +125,15 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
           </Fragment>
         ))}
         {/* Atlas's own chats stand in no terminal at all. */}
-        {inAtlas.length > 0 ? <ul>{inAtlas.map((session) => item(sessionRow(session)))}</ul> : null}
+        {inAtlas.length > 0 ? <ul className="mt-0.5 grid gap-0.5">{inAtlas.map((session) => item(sessionRow(session)))}</ul> : null}
         {outside.length > 0 ? (
           <section aria-labelledby={elsewhereId}>
-            <h3 id={elsewhereId} className="truncate px-4 pb-1.5 pt-4 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]">{t('elsewhere')}</h3>
-            <ul data-testid="work-elsewhere">{outside.map((session) => item(sessionRow(session)))}</ul>
+            <h3 id={elsewhereId} className="truncate px-5 pb-2 pt-5 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('elsewhere')}</h3>
+            <ul data-testid="work-elsewhere" className="grid gap-0.5">{outside.map((session) => item(sessionRow(session)))}</ul>
           </section>
         ) : null}
       </div>
       {notice}
-      {places === 'none' ? null : <Places monitor={monitor} place={place} freeGb={freeGb} hasTrees={places === 'all'} />}
     </nav>
   );
 }

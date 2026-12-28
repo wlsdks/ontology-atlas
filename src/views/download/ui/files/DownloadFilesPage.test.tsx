@@ -47,7 +47,7 @@ describe('DownloadFilesPage', () => {
     renderAs(agent, releaseFilesOf(LINUX_RELEASE_SOURCES));
     const own = document.querySelectorAll('[data-this-computer] a[data-testid^="download-file-"]');
     expect([...own].map((button) => button.getAttribute('data-testid'))).toEqual(filled.map((format) => `download-file-${format}`));
-    expect(screen.queryByTestId('download-no-file') === null).toBe(filled.length > 0);
+    expect(screen.queryByTestId('download-hero-none') === null).toBe(filled.length > 0);
     expect(within(screen.getByTestId('download-next')).getByText(step)).toBeInTheDocument();
   });
 

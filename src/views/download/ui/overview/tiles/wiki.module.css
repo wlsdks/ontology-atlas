@@ -1,0 +1,73 @@
+.title {
+  margin-bottom: 6px;
+  font-size: 17px;
+  font-weight: var(--font-weight-emphasis);
+  line-height: 26px;
+  letter-spacing: -0.015em;
+  color: var(--color-text-primary);
+}
+
+.next {
+  margin-top: 6px;
+  color: var(--color-text-tertiary);
+}
+
+.citation {
+  position: relative;
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--color-indigo-accent-a12);
+  box-shadow: inset 0 0 0 1px var(--color-indigo-accent-a32);
+  line-height: 21px;
+  color: var(--color-indigo-accent);
+}
+
+.held {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--color-indigo-accent);
+}
+
+/* A page of paper, lit as paper is. */
+.source {
+  position: absolute;
+  right: 38px;
+  /* Its foot is on the page: white running out into the dark reads as a smear. */
+  bottom: 44px;
+  left: 38px;
+  /* Covers the page's next line whole, and never cuts through it. */
+  top: 122px;
+  padding: 13px 18px 0;
+  border-radius: 10px;
+  background: #e9e7e0;
+  box-shadow: 0 -16px 40px -10px rgba(0, 0, 0, 0.7);
+  color: #33322d;
+}
+
+.source p {
+  line-height: 25px;
+  white-space: nowrap;
+}
+
+.sourceHead {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.marked {
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+  color: #141413;
+}
+
+.mark {
+  position: absolute;
+  z-index: -1;
+  inset: 1px -3px;
+  background: #f4cf6b;
+  transform-origin: 0 50%;
+}

@@ -6,11 +6,11 @@ use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use agent_accounts::{Account, Refusal as AccountRefusal};
 use agent_programs::codex_models::OfferedModels;
 use agent_talk::program::{Effort, Mode, ModelName};
-use agent_talk::{SessionName, TurnLimit, WrittenBy};
+use agent_talk::{TurnLimit, WrittenBy};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
-use started_work::{CheckedAccount, kept_words};
+use started_work::CheckedAccount;
 use terminal_host::{Refusal, RuledRun, RuledStart, Size};
 use uuid::Uuid;
 
@@ -57,7 +57,8 @@ pub(crate) struct TalkOpenInput {
     conversation: TalkConversation,
     /// Whose list it stands on from its first opening on.
     panel: TalkPanel,
-    pub(crate) message: Text<LONGEST_TEXT>,
+    /// `None` starts the agent at its input line, where the person or a later message goes on.
+    pub(crate) message: Option<Text<LONGEST_TEXT>>,
     /// What `message` lets the agent do. With a limit it is sent once the agent is heard, or not at all.
     pub(crate) limit: TurnLimit,
     /// What the conversation lets it do at most, whoever writes, until `talk_hold` says otherwise.
@@ -581,9 +582,13 @@ fn thinks_as_its_model_can(run: &mut RuledRun, offered: &OfferedModels) {
     }
 }
 
-fn session_of(talk: &PanelTalk) -> Result<SessionName, TalkOpenFailure> {
+/// Its program finds no conversation in which nothing was said, so that one begins again.
+fn start_of(talk: &PanelTalk) -> Result<RuledStart, TalkOpenFailure> {
+    if talk.is_blank() {
+        return Ok(RuledStart::Anew(Uuid::new_v4()));
+    }
     let session = talk.session().ok_or(TalkOpenFailure::CannotGoOn)?;
-    Ok(session.name)
+    Ok(RuledStart::GoesOn(session.name))
 }
 
 impl Reads {
@@ -609,7 +614,7 @@ impl Reads {
     }
 
     fn can_go_on(&self, talk: &PanelTalk) -> Result<(), TalkOpenFailure> {
-        let is_there = talk.session().is_some() && !self.is_gone(talk);
+        let is_there = talk.is_blank() || talk.session().is_some() && !self.is_gone(talk);
         is_there.then_some(()).ok_or(TalkOpenFailure::CannotGoOn)
     }
 
@@ -734,8 +739,12 @@ impl Reads {
     fn is_not_elsewhere(
         &self,
         talk: &PanelTalk,
+        start: &RuledStart,
         conversation: &TalkConversation,
     ) -> Result<(), TalkOpenFailure> {
+        let RuledStart::GoesOn(session) = start else {
+            return Ok(());
+        };
         let is_wanted_here = matches!(
             conversation,
             TalkConversation::GoesOn {
@@ -746,7 +755,7 @@ impl Reads {
         let is_elsewhere = !is_wanted_here
             && talk.program == ProgramOfTalk::ClaudeCode
             && !self.runs_here(talk)
-            && (self.app.runs_now)(&session_of(talk)?);
+            && (self.app.runs_now)(session);
         (!is_elsewhere)
             .then_some(())
             .ok_or(TalkOpenFailure::RunsElsewhere)
@@ -777,24 +786,26 @@ impl Reads {
         let earlier = self.earlier(asked)?;
         let start = match &earlier {
             None => RuledStart::Anew(Uuid::new_v4()),
-            Some(talk) => RuledStart::GoesOn(session_of(talk)?),
+            Some(talk) => start_of(talk)?,
         };
         if let Some(talk) = &earlier {
-            self.is_not_elsewhere(talk, &asked.conversation)?;
+            self.is_not_elsewhere(talk, &start, &asked.conversation)?;
         }
+        // What was said before, which a blank one has not.
+        let goes_on_from = earlier.as_deref().filter(|talk| !talk.is_blank());
         // All that can be refused is, before the agent that runs is ended.
         let name = earlier
             .as_ref()
             .map_or_else(name_of_atlas_server, |talk| talk.atlas_server.clone());
         let place = self.app.place(asked)?;
-        let account = match &earlier {
+        let account = match goes_on_from {
             Some(talk) => talk.line().account,
             None => self.account_of_a_new_talk(asked.program.kept(), folder)?,
         };
         let settings = account
             .as_ref()
             .map(|account| account.folder.clone().into())
-            .or_else(|| earlier.as_deref().and_then(settings_of));
+            .or_else(|| goes_on_from.and_then(settings_of));
         let Prepared { mut run, hand } = {
             let conversation = match &asked.conversation {
                 TalkConversation::GoesOn { opened, .. } => Uuid::parse_str(opened.as_str()),
@@ -818,7 +829,7 @@ impl Reads {
         // Codex may take a second or two to say, and the agent that runs is ended after that.
         let offered = self.app.models_of(asked.program, place.folder());
         let stands_in = offered.and_then(|offered| {
-            let stands_in = self.names_a_model_it_has(&mut run, &offered, earlier.as_deref());
+            let stands_in = self.names_a_model_it_has(&mut run, &offered, goes_on_from);
             thinks_as_its_model_can(&mut run, &offered);
             stands_in
         });
@@ -828,19 +839,22 @@ impl Reads {
                 return Err(TalkOpenFailure::DidNotStart);
             }
             // It may have been cleared in the meantime.
-            run.start = RuledStart::GoesOn(session_of(talk)?);
+            run.start = start_of(talk)?;
         }
-        run.mode = self.mode_on_the_line(run.mode, earlier.as_deref(), folder);
+        run.mode = self.mode_on_the_line(run.mode, goes_on_from, folder);
+        if let Some(talk) = earlier.as_ref().filter(|talk| talk.is_blank()) {
+            talk.begins_anew(account.clone());
+        }
         let talk = earlier.unwrap_or_else(|| {
             let run = kind_of(&asked.run);
-            let words = kept_words(asked.message.as_str());
-            let line = KeptTalk::new(*id, words, asked.panel.kept(), name)
+            let line = KeptTalk::new(*id, String::new(), asked.panel.kept(), name)
                 .on(asked.program.kept(), account);
             let lines = self.app.lines_of(&run, folder);
             Arc::new(PanelTalk::new(folder.to_path_buf(), run, line, lines))
         });
         talk.is_held_to(asked.limit_of_talk);
         talk.takes_message(asked.limit, true);
+        talk.opens(asked.message.as_ref().map(Text::as_str));
         talk.keeps_asking(asked.keeps_asking);
         let atlas_server = run.atlas_server.clone();
         let hears = self.what_hears(asked, &talk);

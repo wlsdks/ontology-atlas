@@ -60,6 +60,7 @@ import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
 import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
+import { StatusBarSeat } from "./StatusBarSeat";
 import { ColdStartCover } from "./ColdStartCover";
 import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
 import { FolderScreen } from "./FolderScreen";
@@ -131,6 +132,8 @@ const IS_MAP = /^\/(topology\/?)?$/;
 function ShellColumn({ children }: { children: ReactNode }) {
   const navigate = useNavigate({ from: '/$locale' });
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
+  /* A sheet needs its frame: a screen with no rail beside it (the first run) is the whole window. */
+  const railHidden = useRailHidden(pathname);
   /* The switcher's New opens the New steps here: a feature cannot import the widget that holds them. */
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const newFolderAsked = useWasEverTrue(newFolderOpen);
@@ -169,9 +172,11 @@ function ShellColumn({ children }: { children: ReactNode }) {
       busy={busy}
       placeKey={`${folderScope}:pane:${pathname}:${shownSlug ?? ''}`}
       isMap={IS_MAP.test(pathname)}
+      isSheet={!railHidden}
       footer={
         /* Owned by the shell so every screen surfaces an update and a long run. */
         <>
+          {railHidden ? null : <StatusBarSeat pathname={pathname} />}
           <FolderGoneNotice />
           <WaitingDraftNotice />
           <MeaningRunSeat />
@@ -298,8 +303,7 @@ function VaultOpeningPane({ words, reserveRail }: { words: VaultOpeningWords; re
           data-testid="vault-opening-rail-reserve"
           className="w-[var(--app-nav-rail-width)] shrink-0 flex-col bg-[color:var(--color-canvas)] flex"
         >
-          <div className="h-[var(--app-title-bar-height)] shrink-0 border-b border-[color:var(--color-divider)]" />
-          <div className="flex-1 border-r border-[color:var(--color-border-soft)]" />
+          <div className="h-[var(--app-title-bar-height)] shrink-0" />
         </div>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -312,8 +316,24 @@ function VaultOpeningPane({ words, reserveRail }: { words: VaultOpeningWords; re
   );
 }
 
+const isSourceOnlyDestination = (pathname: string): boolean => FOLDER_OPTIONAL_DESTINATIONS.has(resolveActiveNavDestination(pathname)!) || isAllProjectsRoute(pathname);
+
+/**
+ * Prerendered HTML freezes "no folder yet" and `/` is where that is not yet known, so its rail is
+ * hidden until the page hydrates: showing it for the first frame would flash it at a first run.
+ * `useHydrated()` forces a re-render because hydration does not repair a `lg:hidden` baked in
+ * prerender.
+ */
+function useRailHidden(pathname: string): boolean {
+  const { hidden } = useNavRailShellValue();
+  const vault = useLocalVault("manifest", "partialTotal");
+  const hydrated = useHydrated();
+  if (hidden || (!hydrated && isLocaleRoot(pathname))) return true;
+  return hydrated && !vault.manifest && !vault.partialTotal && !isSourceOnlyDestination(pathname);
+}
+
 function AppNavRailSlot() {
-  const { settingsSlot, hidden } = useNavRailShellValue();
+  const { settingsSlot } = useNavRailShellValue();
   const navigate = useNavigate({ from: '/$locale' });
   const address = useCommittedAddress();
   const pathname = stripLocalePrefix(address.pathname);
@@ -327,10 +347,6 @@ function AppNavRailSlot() {
    */
   const projectsDoorAddress = useProjectsDoorAddress();
 
-  // Prerendered HTML freezes "no folder yet" and `/` is where that is not yet known, so its rail is
-  // hidden until the page hydrates: showing it for the first frame would flash it at a first run.
-  // `useHydrated()` forces a re-render because hydration does not repair a `lg:hidden` baked in
-  // prerender.
   const hydrated = useHydrated();
   const desktopWithoutVault = hydrated && !vault.manifest && !vault.partialTotal;
 
@@ -387,10 +403,9 @@ function AppNavRailSlot() {
       {settingsSlot ?? <AppSettingsMenu mode={dataSourceMode} triggerVariant="rail-tile" />}
     </>
   );
-  const sourceOnlyDestination = FOLDER_OPTIONAL_DESTINATIONS.has(resolveActiveNavDestination(pathname)!) || isAllProjectsRoute(pathname);
-  const sourceOnly = desktopWithoutVault && sourceOnlyDestination;
+  const sourceOnly = desktopWithoutVault && isSourceOnlyDestination(pathname);
   const shownDestinations = useDestinationsHere(sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations);
-  const railHidden = hidden || (!hydrated && isLocaleRoot(pathname)) || (desktopWithoutVault && !sourceOnlyDestination);
+  const railHidden = useRailHidden(pathname);
 
   return (
     <>

@@ -9,13 +9,12 @@ const commit = (more: Partial<GitPastCommit> = {}): GitPastCommit => ({
 });
 const quiet = { upstream: null, otherAuthor: null, found: null };
 
-it("says the rarest fact alone: the remote's place, a tag, another person, the area", () => {
+it("says the rarest fact alone: the remote's place, a tag, another person, and never the area", () => {
   const tagged = commit({ tags: ["v1.2.0"] });
   expect(besideTitle(tagged, { ...quiet, upstream: "origin/main", otherAuthor: "Jun" })).toEqual({ text: "origin/main", isMark: true });
   expect(besideTitle(tagged, { ...quiet, otherAuthor: "Jun" })).toEqual({ text: "v1.2.0", isMark: true });
   expect(besideTitle(commit(), { ...quiet, otherAuthor: "Jun" })).toEqual({ text: "Jun", isMark: false });
-  expect(besideTitle(commit(), quiet)).toEqual({ text: "shop", isMark: false });
-  expect(besideTitle(commit({ subject: "hold the stock" }), quiet)).toBeNull();
+  expect(besideTitle(commit(), quiet)).toBeNull();
 });
 
 it.each([
@@ -29,5 +28,5 @@ it.each([
 });
 
 it("a search the title already shows leaves the row as it was", () => {
-  expect(besideTitle(commit(), { ...quiet, found: "stock" })?.text).toBe("shop");
+  expect(besideTitle(commit(), { ...quiet, found: "stock" })).toBeNull();
 });

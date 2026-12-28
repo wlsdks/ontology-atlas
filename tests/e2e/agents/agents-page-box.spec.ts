@@ -22,7 +22,7 @@ const HERE = ["claude-acp", "codex-acp", "muse-code"];
 const LAST_LISTED = LISTED.filter(({ id }) => !HERE.includes(id)).at(-1)!.id;
 
 const account = (id: string, address: string | null, more: Record<string, unknown> = {}) => ({
-  id, name: null, folder: id === "computer" ? null : `/fixture/.claude-${id}`, address, shellDecides: false, folderIsThere: true, opensNewTasks: id === "computer", usedIn: [],
+  id, name: null as string | null, folder: id === "computer" ? null : `/fixture/.claude-${id}`, address, shellDecides: false, isSignedOut: false, folderIsThere: true, opensNewTasks: id === "computer", usedIn: [],
   usage: address === null ? { is: "afterAnswer" } : { is: "figures", fiveHour: { percent: 43, resetsAt: Date.now() + 7_500_000 }, weekly: { percent: 12, resetsAt: Date.now() + 300_000_000 }, readAt: Date.now() }, ...more,
 });
 
@@ -169,6 +169,7 @@ const SHAPES = {
   "signed out": [account("computer", null)],
   "one account": [HOME],
   "one account without figures": [{ ...HOME, usage: { is: "afterAnswer" } }],
+  "a named terminal account without figures": [{ ...HOME, name: "Home", usage: { is: "afterAnswer" } }],
   "several accounts": [HOME, account("work", "sam@work.example", { name: "Work" }), account("team", "sam@team.example", { name: "Team", usedIn: ["/code/shop"] })],
 };
 
@@ -274,7 +275,7 @@ for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [
       const parts = [row.querySelector(".rounded-full"), ...row.children, ...row.children[1]!.children, ...row.querySelectorAll('[data-testid="agents-account-address"]')];
       return [...parts, ...document.querySelectorAll("[data-account], [data-agent]")].map((one) => { const { x, y, width: w, height: h } = one!.getBoundingClientRect(); return [x, y, w, h].join(" "); });
     }, id);
-    for (const id of ["work", "side"]) {
+    for (const id of ["computer", "work", "side"]) {
       const before = await places(id);
       await page.locator(`[data-account="${id}"]`).getByTestId("agents-account-menu").click();
       await page.getByTestId("agents-account-rename").click();
@@ -291,6 +292,24 @@ for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [
       expect(await places(id), `${id}, as it closes`).toEqual(before);
     }
   });
+}
+
+const LONG_NAME = "Everything the whole company does with the shop and its suppliers";
+for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [1040, 720, false], [1040, 720, true]] as const) {
+  for (const [shape, others] of Object.entries({ "beside another": [account("work", "sam@work.example", { name: "Work" })], alone: [] })) {
+    test(`a long name of the terminal's account leaves its mark, address and presses whole (${shape}, ${width}${chat ? " beside the chat" : ""})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openTheTab(page, "ko", [{ ...account("computer", "minjun.park@home.example", NO_FIGURES), name: LONG_NAME }, ...others]);
+      await standChat(page, chat);
+      const row = page.locator('[data-account="computer"]');
+      await expect(row.getByTestId("agents-account-terminal")).toHaveText("터미널");
+      await expect(row.getByTitle(LONG_NAME)).toBeVisible();
+      const cut = await row.getByTestId("agents-account-address").evaluate((one) => one.scrollWidth - one.clientWidth);
+      expect(cut, "the address is whole").toBeLessThanOrEqual(0);
+      for (const part of ["agents-account-terminal", "agents-account-menu"]) await expect(row.getByTestId(part)).toBeInViewport({ ratio: 0.99 });
+      expect(await pastThePage(page)).toEqual([]);
+    });
+  }
 }
 
 /** Every state a row can stand in: what the list and the program say of its account, and words by which its row is known. */

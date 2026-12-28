@@ -21,9 +21,9 @@ const lineCommittedAgo = (elapsedMs: number): WorktreeLine => ({
 });
 
 it.each([
-  [20 * 60_000, 'last commit 20 min ago'],
-  [26 * HOUR_MS, 'last commit 26 h ago'],
-  [3963 * HOUR_MS, 'last commit 165 days ago'],
+  [20 * 60_000, 'committed 20 min ago'],
+  [26 * HOUR_MS, 'committed 26 h ago'],
+  [3963 * HOUR_MS, 'committed 165 days ago'],
 ])('says how long ago the last commit was, in days once it is old: %i ms', (elapsedMs, words) => {
   render(
     <IntlProvider locale="en" messages={en}>

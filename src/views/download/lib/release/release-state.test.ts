@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MACOS_RELEASE } from '../../model/macos-release.generated';
 import { RELEASE_VERSION } from './release-facts';
-import { formatAssetSize, macosAssetFor } from './release-state';
+import { formatAssetSize } from './release-state';
 
 describe('release-state', () => {
   it('formats byte sizes as decimal MB with one decimal', () => {
@@ -31,8 +31,8 @@ describe('release-state', () => {
      */
     const tagVersion = MACOS_RELEASE.tag.replace(/^v/, '');
     for (const arch of ['aarch64'] as const) {
-      const asset = macosAssetFor(arch);
-      expect(asset).not.toBeNull();
+      const asset = MACOS_RELEASE.assets.find((each) => each.arch === arch);
+      expect(asset).toBeDefined();
       expect(asset!.fileName).toBe(`ontology-atlas_${tagVersion}_${arch}.dmg`);
       expect(asset!.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(asset!.sizeBytes).toBeGreaterThan(0);

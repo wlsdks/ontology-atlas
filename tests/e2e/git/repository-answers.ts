@@ -3,13 +3,15 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
+import type { ListedRefs, PastDefault, RefFork } from "@/shared/contract/git-history";
 import type { GitChangedRow, GitFileLines, GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
 import type { GitPastCommit, GitRepositoryCommit } from "@/shared/lib/git/repository/history";
 
+import { refsWith } from "../../helpers/repository-refs";
 import { fakeOperations } from "../fake-operations";
 
 /**
- * Git's answers for the Repository tab, laid over the bridge of `git-bridge.ts`. Every shape is one
+ * Git's answers for the files, the commits and the names of a repository, laid over the bridge of `git-bridge.ts`. Every shape is one
  * Rust recorded in `tests/fixtures/git-screen/`; a spec only gives a recorded row another path.
  */
 
@@ -80,6 +82,16 @@ export function commitLike(hash: string, more: Partial<GitRepositoryCommit> = {}
 }
 
 export interface RepositoryAnswers {
+  /** What the repository names; `main` alone when absent. */
+  refs?: ListedRefs;
+  /** The commits of another branch, tag or worktree, by the commit it stands on. */
+  histories?: Record<string, GitPastCommit[]>;
+  /** Commits that the default branch does not hold, by branch; no default branch when absent. */
+  past?: PastDefault;
+  /** Where the commits from one left the default branch, by its hash. */
+  forks?: Record<string, RefFork>;
+  /** How long the two reads above take. */
+  pastMs?: number;
   /** One answer a read, the last one repeated; an error's words make the read fail. */
   changes: (GitRepositoryChanges | string)[];
   /** How long the list takes to read. The count alone is quicker, as in Git. */
@@ -100,7 +112,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
   const history = answers.commits ?? (recorded("git_repository_history")[1]!.answer as { commits: GitPastCommit[] }).commits;
   const opened = answers.opened ?? [];
   await page.addInitScript(
-    ({ changes, readMs, commits, merged, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
+    ({ changes, readMs, commits, histories, merged, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
       const held = window as unknown as {
         __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
         __repository: { changes: unknown[]; commits: typeof commits; lines: typeof lines; calls: { command: string; args: unknown }[] };
@@ -126,7 +138,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
             return typeof answer === "string" ? null : answer.total;
           }
           case "git_repository_history": {
-            const { commits } = repository;
+            const commits = histories[String(args.from)] ?? repository.commits;
             const query = typeof args.query === "string" ? args.query.toLowerCase() : null;
             const found = query
               ? commits.flatMap((each) => [each, ...(merged[each.hash] ?? []).map((one) => ({ ...one, broughtBy: { hash: each.hash, subject: each.subject, brought: each.brought ?? 0 } }))]).filter((each) => `${each.subject}\n${each.pullRequestTitle ?? ""}\n${each.author}\n${each.hash}`.toLowerCase().includes(query))
@@ -163,7 +175,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
           }
           case "git_repository_commit": {
             const own = opened.find((each) => each.hash === args.commit);
-            const past = [...repository.commits, ...Object.values(merged).flat()].find((each) => each.hash === args.commit);
+            const past = [...repository.commits, ...Object.values(merged).flat(), ...Object.values(histories).flat()].find((each) => each.hash === args.commit);
             return own ?? (past ? { ...plainCommit, ...past } : null);
           }
           case "git_open_in_editor":
@@ -175,10 +187,18 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
         }
       };
     },
-    { changes: answers.changes, readMs: answers.readMs ?? 0, commits: history, merged: answers.merged ?? {}, ownName: answers.ownName ?? history[0]?.author ?? null,
+    { changes: answers.changes, readMs: answers.readMs ?? 0, commits: history, histories: answers.histories ?? {}, merged: answers.merged ?? {}, ownName: answers.ownName ?? history[0]?.author ?? null,
       lines: answers.lines ?? [], opened, recordedLines: [...linesByPath.values()], linesOfChange: LINES_OF_CHANGE, plainCommit: commitLike("") },
   );
+  const refs = answers.refs ?? refsWith();
+  const later = async <T,>(answer: T): Promise<T> => {
+    if (answers.pastMs) await new Promise((resolve) => setTimeout(resolve, answers.pastMs));
+    return answer;
+  };
   await fakeOperations(page, {
+    repository_refs: () => ({ kind: "read", refs }),
+    commits_past_default: () => later({ kind: "read", past: answers.past ?? null }),
+    fork_of_ref: ({ hash }) => later({ kind: "read", fork: answers.forks?.[hash] ?? null }),
     merged_commits: ({ merge, skip }) => {
       const brought = answers.merged?.[merge] ?? [];
       return { kind: "read", commits: brought.slice(skip, skip + 200), more: brought.length > skip + 200 };

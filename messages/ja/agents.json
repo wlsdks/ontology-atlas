@@ -341,6 +341,7 @@
     "usedIn": "{project}で使用",
     "usedInMany": "{count}件のプロジェクトで使用",
     "computer": "ターミナルのアカウント",
+    "terminal": "ターミナル",
     "menu": "{name}のメニュー",
     "missing": "シェルで{command}コマンドが見つかりませんでした。",
     "checking": "確認中…",
@@ -394,6 +395,7 @@
       "afterAnswer": "「作業」でこのアカウントを使って作業を始めると、使用量が表示されます",
       "none": "前回の回答に使用量がありませんでした。「作業」で次の回答が届くと、もう一度確認します",
       "codex": "Codexの使用量はまだ表示できません",
+      "codexInMenuBar": "使用量はメニューバーで確認できます",
       "resetsIn": {
         "days": "{days}日{hours, plural, =0 {} other {#時間}}後にリセット",
         "hours": "{hours}時間{minutes, plural, =0 {} other {#分}}後にリセット",

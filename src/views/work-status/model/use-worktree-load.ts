@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { FIRST_JUDGEMENT, nextJudgement, type ComputerJudgement } from '@/shared/lib/work-status/signals/computer-verdict';
 import { NO_PRESSURE, nextPressure, type LoadPressure } from '@/shared/lib/work-status/signals/load';
 import { closedAt, EMPTY_LOAD_HISTORY, withLoadSample, type LoadHistory } from '@/shared/lib/work-status/signals/load-history';
+import { readsLoad } from '@/shared/lib/work-status/load-readers';
+import { tellThisComputer } from '@/shared/lib/work-status/this-computer';
 import { readLoad, setLoadRead, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { createSwitchedRead } from '@/shared/lib/work-status/late-read';
@@ -48,9 +50,6 @@ const NOT_ASKED: LastSample = { root: null, status: 'pending', sample: null, beg
 const NO_PIDS: readonly number[] = [];
 /** A sample that did not arrive, said as Rust says one it could not read. */
 const FAILED_SAMPLE: LoadRead = { status: 'failed', sessions: {}, mac: null, ports: null, outsidePrograms: null };
-
-/** The screens mounted with load on. Another repository's screen takes the place of the last one in one commit, and Rust answers both from one reading. */
-let readers = 0;
 
 /** Beside the page, so the record outlives a visit elsewhere; one repository's at a time. */
 let kept: { root: string | null; history: LoadHistory } = { root: null, history: EMPTY_LOAD_HISTORY };
@@ -102,8 +101,9 @@ export function useWorktreeLoad(
   }, [enabled, root]);
 
   // A screen that takes this one's place is counted before this one leaves: React runs its layout effect first.
+  const leaves = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
-    if (enabled) readers += 1;
+    if (enabled) leaves.current = readsLoad();
   }, [enabled]);
   useEffect(() => {
     if (!enabled) return;
@@ -114,8 +114,7 @@ export function useWorktreeLoad(
     document.addEventListener('visibilitychange', tellHidden);
     return () => {
       document.removeEventListener('visibilitychange', tellHidden);
-      readers -= 1;
-      if (readers === 0) void setLoadRead(false);
+      leaves.current();
     };
   }, [enabled]);
 
@@ -163,6 +162,7 @@ export function useWorktreeLoad(
       const read = answer;
       isSampled = read.status === 'read';
       const atMs = Date.now();
+      tellThisComputer(read);
       asked.current.onSample?.({ read, pids: sentPids, atMs });
       recordHistory(root, history => withLoadSample(history, read, atMs));
       setState(current => {

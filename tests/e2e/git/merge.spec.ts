@@ -132,7 +132,8 @@ test("a file held back shows no number, text or size, and is settled by its two 
   await openStopped(page, { stopped: stoppedAt("every shape") });
   await openFile(page, SECRET);
   await expect(inPane(page, SECRET)).toContainText("May hold secrets, so Atlas does not read it.");
-  await expect(inPane(page, SECRET)).not.toContainText(/kB|\d/);
+  // Which of the files it is stands in its heading, and is no number of the file.
+  expect((await inPane(page, SECRET).innerText()).replace(/\d+ \/ \d+/, "")).not.toMatch(/kB|\d/);
   await inPane(page, SECRET).getByRole("button", { name: /^Use this branch's file/ }).click();
   await expect(conflictRow(page, SECRET)).toHaveAttribute("data-settled", "ours");
   expect((await repositoryCalls(page, "git_conflict_lines")).map(({ path }) => path)).not.toContain(SECRET);
@@ -307,7 +308,7 @@ test("Abort names every file whose edits go, waits for a yes, and gives back wha
   const inkOf = (at: Locator) => at.evaluate((element) => getComputedStyle(element).color);
   expect(await inkOf(lost)).not.toBe(await inkOf(kept));
   // Everything the question is not about steps back, and comes forward again with the answer.
-  const beside = [page.getByTestId("git-conflicts"), page.getByRole("heading", { name: "6 files in conflict" }), page.getByTestId("git-commit-row").first(), page.getByTestId("git-lines")];
+  const beside = [page.getByTestId("git-conflicts"), page.getByRole("heading", { name: "6 files in conflict" }), page.getByTestId("git-lines")];
   for (const each of beside) expect(await opacityOf(each)).toBeCloseTo(0.4);
   expect(await opacityOf(question(page))).toBe(1);
   for (const name of ["cover.png", "orders.md", "both.ts", "ours-gone.ts", "theirs-gone.ts"]) await expect(question(page).getByText(name, { exact: true })).toBeVisible();

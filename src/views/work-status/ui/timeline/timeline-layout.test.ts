@@ -12,7 +12,7 @@ const y = yOf(frame, 18);
 const moment = (atS: number, value: number, parts: number[] = []): Moment => ({ atMs: atS * 1000, value, parts });
 
 it('stands as the approved picture at 1440 by 900 does', () => {
-  expect(frame).toMatchObject({ left: 20, right: 1028, top: 104, lanesTop: frame.foot + 12, usesFoot: 768 });
+  expect(frame).toMatchObject({ left: 20, right: 1028, top: 88, lanesTop: frame.foot + 12, usesFoot: 768 });
   expect(frameOf(1088, 808, 4, 'off').foot).toBe(frameOf(1088, 808, 4, 'off').top);
   expect(timeLabelsOf({ ...window, minutes: 15, growing: false })).toEqual([0, 300_000, 600_000, 900_000]);
   expect(timeLabelsOf({ fromMs: 0, toMs: 40_000, minutes: 5, growing: true })).toEqual([0, 20_000, 40_000]);
@@ -25,6 +25,10 @@ describe('bands', () => {
     expect(placed.map(({ lane, words }) => [lane, words.side])).toEqual([[0, 'right'], [1, 'right'], [0, 'right'], [1, 'left']]);
     expect(placed[0]!.from).toBe(frame.left);
     expect(placed.at(-1)!.to).toBe(frame.right);
+  });
+  it('carry their words on the bar where neither side has room for a command', () => {
+    const [placed] = placeBands([{ band: band(-60, null), wordsWidth: 300 }], frame, window);
+    expect(placed!.words).toEqual({ left: frame.left + 12, width: 300, side: 'over' });
   });
   it('give the words only the room there is', () => {
     const [placed] = placeBands([{ band: band(100, 890), wordsWidth: 400 }], frame, window);

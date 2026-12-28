@@ -1,7 +1,8 @@
 //! `acts.log`: a line on the disk before each change, and one after it with how it ended. A line
 //! without an ending means one thing: Atlas has no record of how it ended. An act that may be made without
 //! its line, as `Performs` declares, has one line instead, written after its change, and none if that
-//! failed too. A line says of its target only what the act put in its `Record`: numbers, short names,
+//! failed too. What an act finds out in between, and a later start must know, has a line of its own
+//! between the two. A line says of its target only what the act put in its `Record`: numbers, short names,
 //! the last part of a path, and a mark of its repository that nobody can read back.
 
 use std::collections::HashMap;
@@ -155,7 +156,8 @@ impl LineFollows {
 }
 
 /// `id`, `n`, `will` and `became` mean the same in every later format, and `will` stands on the first
-/// line of a change alone, `became` on its last. A line written afterwards is both.
+/// line of a change alone, `became` on its last. A line written afterwards is both, and one with `also`
+/// stands between them.
 #[derive(Serialize)]
 struct Line<'a> {
     v: u64,
@@ -175,6 +177,9 @@ enum Says<'a> {
         by: Option<&'static str>,
         of: usize,
         will: &'a Words,
+    },
+    Also {
+        also: &'a Words,
     },
     Became {
         became: &'a str,
@@ -203,6 +208,7 @@ pub struct Unended {
     pub act: String,
     /// Milliseconds since 1970.
     pub at: i64,
+    /// With what the act found out on the way.
     pub will: Value,
     /// Its line is of a later format: this Atlas may not know all it says.
     pub is_of_a_newer_atlas: bool,
@@ -271,6 +277,12 @@ impl ActLog {
         let (by, of) = (change.by.word(), change.of);
         self.add_to(change, Says::Will { act, by, of, will }, Durable::Yes)?;
         Ok(LineStands(()))
+    }
+
+    /// What `change` found out on the way. It is on the disk when this returns.
+    pub(crate) fn also(&mut self, change: Change, found: &Record) -> io::Result<()> {
+        let also = &found.words_of(change);
+        self.add_to(change, Says::Also { also }, Durable::Yes)
     }
 
     /// The one line of a change that was made, or refused, before it. Flushed: nothing else tells of it.

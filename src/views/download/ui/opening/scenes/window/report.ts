@@ -1,7 +1,7 @@
 import { between, easeOut, mix } from '../../../../lib/scene/easing';
 import type { SceneText } from '../../../../lib/scene/scene';
-import { element } from '../element';
-import { added, code, removed, say, show } from './drawing';
+import { element, say, show } from '../element';
+import { added, code, removed } from './drawing';
 import { EDITS, FILE_LEFT_OUT, type FileEdit } from './example';
 import { ARRIVES, arrival, type Moment } from './timeline';
 import styles from './window.module.css';

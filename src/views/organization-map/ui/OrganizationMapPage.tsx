@@ -446,7 +446,7 @@ export function OrganizationMapPage() {
       data-testid="organization-map-page"
       data-organization-map-state={state}
       onKeyDown={letGoOnEscape}
-      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
+      className="on-map-ground flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
     >
       <h1 className="sr-only">{t('map.label', { count: documents?.length ?? 0 })}</h1>
       <div ref={stageRef} data-testid="organization-map-stage" className="relative flex min-h-0 flex-1 overflow-hidden">

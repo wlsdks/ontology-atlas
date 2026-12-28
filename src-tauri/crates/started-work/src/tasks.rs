@@ -437,7 +437,7 @@ impl StartedWork {
         if !self.held().is_broken_off(id) {
             self.check_folder(id).map_err(UnopenedAgent::Folder)?;
         }
-        self.open_agent(id, size)
+        self.open_agent(id, None, size)
     }
 
     /// The answer about a task, unless the person took it off meanwhile.
@@ -543,12 +543,20 @@ impl StartedWork {
     /// new one. That gets the message only where it is known that it was never sent: the person may
     /// have changed the folder Claude Code keeps its conversations in. Nothing starts where another
     /// account would open than the task's. Returns the terminal's id.
-    pub fn continue_task(&self, id: Uuid, size: Size) -> Result<String, Refusal> {
+    ///
+    /// The person's next `message`, where it is not empty, goes into the conversation the task shows. Where
+    /// Claude Code does not find that one it leaves, and the message went nowhere. A first message that is
+    /// known to be unsent goes before it.
+    pub fn continue_with(&self, id: Uuid, message: &str, size: Size) -> Result<String, Refusal> {
+        checked_message(message, ReportAsked::No)?;
+        // A program is started with no NUL in what it is given, and a person sees none.
+        let message = message.replace('\0', "");
+        let says = Some(message.as_str()).filter(|message| !message.trim().is_empty());
         self.forget_sent_messages();
         self.check_folder(id)?;
         self.check_account(id)?;
         self.claim_agent(id)?;
-        Ok(self.open_agent(id, size)?)
+        Ok(self.open_agent(id, says, size)?)
     }
 
     /// The person's own shell in the task's folder, on its account, even where the folder of that is gone:
@@ -587,7 +595,7 @@ impl StartedWork {
     /// A conversation cut off before Claude Code wrote anything of it can neither be resumed nor
     /// begun: Claude Code knows no such conversation and calls its id used. A broken settings file
     /// looks the same from here, so the spare never replaces the first one's id.
-    fn choose_way(&self, id: Uuid) -> Result<Way, UnopenedAgent> {
+    fn choose_way(&self, id: Uuid, says: bool) -> Result<Way, UnopenedAgent> {
         let mut held = self.held();
         if held.is_broken_off(id) {
             return Err(UnopenedAgent::Ended);
@@ -606,22 +614,30 @@ impl StartedWork {
         if is_stuck && !task.begun.contains(&task.session) {
             task.spare.get_or_insert_with(Uuid::new_v4);
         }
+        let sends_message = task.message.is_some() && !task.may_have_sent;
         let conversation = match task.spare {
             _ if !was_opened => Conversation::First,
+            _ if says && !sends_message => Conversation::With,
             Some(spare) => Conversation::OrSpare(spare),
             None => Conversation::Continue,
         };
         Ok(Way {
             conversation,
-            sends_message: task.message.is_some() && !task.may_have_sent,
+            sends_message,
         })
     }
 
     /// Its caller claimed the place of the task's agent.
-    fn open_agent(&self, id: Uuid, size: Size) -> Result<String, UnopenedAgent> {
+    fn open_agent(
+        &self,
+        id: Uuid,
+        says: Option<&str>,
+        size: Size,
+    ) -> Result<String, UnopenedAgent> {
         let _opening = Opening { work: self, id };
         let with = self.check_who_is_signed_in(id)?;
-        let way = self.choose_way(id)?;
+        let shown = terminals::all(&self.host).unwrap_or_default();
+        let way = self.choose_way(id, says.is_some())?;
         // Its conversations are on the disk before Claude Code begins one.
         self.keep(id);
         let (folder, account, session, message) = {
@@ -632,11 +648,15 @@ impl StartedWork {
             (
                 task.folder.clone(),
                 task.account.clone(),
-                task.session,
+                match way.conversation {
+                    Conversation::With => task.live_conversation(&shown),
+                    _ => task.session,
+                },
                 message,
             )
         };
-        let message = message.unwrap_or_default();
+        let message: Vec<&str> = message.as_deref().into_iter().chain(says).collect();
+        let message = message.join("\n\n");
         let opened_at = epoch_milliseconds(SystemTime::now());
         let at = At {
             folder: &folder,

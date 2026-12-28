@@ -17,6 +17,7 @@ import type { RowCame } from './came/what-came';
 import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { askedCommandOf, glyphOf } from './row-line';
+import { AgentMark } from './AgentMark';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
 import { FOCUS_CLASS, rowClass, rowPressClass } from './work-classes';
@@ -86,7 +87,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
       data-state={session?.agent.state}
       data-waits={waits || undefined}
       data-unread={isUnread || undefined}
-      className={cn('relative overflow-hidden', rowClass(chosen, waits))}
+      className={cn('relative overflow-hidden', rowClass(chosen))}
     >
       <button
         type="button"
@@ -94,14 +95,15 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         aria-current={chosen || undefined}
         title={repository ? `${name}, ${repository}` : name}
         onClick={onChoose}
-        className={cn('grid min-h-12 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-start items-center gap-x-2.25 py-1.25', rowPressClass(chosen))}
+        className={cn('grid min-h-14 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-2', rowPressClass)}
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
         <span className={cn('truncate text-body-lg leading-body-lg', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
-        <span className="max-w-30 truncate text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : row.kind === 'session' ? <StepAge session={row.session} nowMs={nowMs} /> : repository}</span>
+        <span className={cn('max-w-30 truncate text-label leading-label tabular-nums', waits ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]')}>{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : row.kind === 'session' ? <StepAge session={row.session} nowMs={nowMs} /> : repository}</span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
           {isAskedInFull && waits ? <Asked session={session!} /> : (
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-1.5">
+              <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />
               <span className="min-w-0 flex-1">{cameWords !== null ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
               {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>
@@ -109,7 +111,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         </span>
       </button>
       {canGoOn ? (
-        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-0.25 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', chosen ? 'right-2' : 'right-0', FOCUS_CLASS)}>{t('continue')}</button>
+        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-1.25 right-1.25 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
       ) : null}
     </li>
   );

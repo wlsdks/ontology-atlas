@@ -178,6 +178,15 @@ describe('the desk', () => {
     expect(desk.read().reopened.size).toBe(0);
   });
 
+  it('gives the agent what the person says next, and holds it as at work and not as reopened', async () => {
+    const { desk, link, listed } = deskOver([{ ...startedTask, holdsMessage: false }]);
+    await desk.refresh();
+    listed.tasks = [{ ...startedTask, holdsMessage: false, terminals: [{ ...claude, id: 't2' }] }];
+    expect(await desk.continueTask(startedTask.id, 'And the tests')).toBe('t2');
+    expect(vi.mocked(link.continueTask).mock.calls[0]!.slice(0, 2)).toEqual([startedTask.id, 'And the tests']);
+    expect(desk.read().reopened.size).toBe(0);
+  });
+
   it('takes a second press on Continue for the first until a list tells of the agent it opened', async () => {
     const answers: (() => void)[] = [];
     const stopped = { ...startedTask, terminals: [endedClaude] };
