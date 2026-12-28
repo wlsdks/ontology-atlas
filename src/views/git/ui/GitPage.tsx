@@ -46,7 +46,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   // The exported HTML knows no folder yet; saying "no folder" there would flash before the app's own.
   const hydrated = useHydrated();
   const { vaultPath, reading, documentNames, pickAnother } = useOpenFolder();
-  const { tab: addressed, selectTab, document: askedDocument, dropDocument } = useGitTab(search, vaultPath);
+  const { tab: addressed, selectTab, document: askedDocument, dropDocument, commit, nameCommit } = useGitTab(search, vaultPath);
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
   const { state, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
   const changedFiles = useKnownChangedFileCount(vaultPath);
@@ -280,7 +280,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               listSeat={listSeat}
             />
           ) : (
-            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} listSeat={listSeat} hasTabs={reading !== null} document={askedDocument} onDocumentRead={dropDocument} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
+            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} listSeat={listSeat} hasTabs={reading !== null} document={askedDocument} onDocumentRead={dropDocument} commit={commit} nameCommit={nameCommit} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (
