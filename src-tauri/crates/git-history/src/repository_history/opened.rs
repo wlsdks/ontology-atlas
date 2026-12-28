@@ -9,12 +9,12 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use super::super::commits::message::MessageBody;
 use super::super::repo::{find_repo_root, valid_hash};
 use super::super::runner::run_git;
 use super::{COMMIT_FORMAT, GitPastCommit, ReadCommit, read_records};
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
+use hardened_git::MessageBody;
 use shown_changes::named_commit::NamedCommit;
 use shown_changes::withheld::{DiffedFile, GuardedChange, RENAMES, UNPAIRED};
 

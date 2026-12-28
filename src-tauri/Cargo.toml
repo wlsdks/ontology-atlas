@@ -78,6 +78,7 @@ members = [
   "crates/turn-judge",
   "crates/hook-relay",
   "crates/terminal-host",
+  "crates/standing-reasons",
   "crates/started-work",
   "crates/task-changes",
   "crates/control-tower",
@@ -418,6 +419,8 @@ open-folder = { path = "crates/open-folder" }
 folder-answers = { path = "crates/folder-answers" }
 # The tickets agents write about their work (`src/compositions/tickets/`).
 work-tickets = { path = "crates/work-tickets" }
+# Why a part of the code is as it is (`src/compositions/wiki/`): a workspace crate over crates linked here.
+standing-reasons = { path = "crates/standing-reasons" }
 # What a picked folder holds before anything of it is opened (`src/app_shell/projects_folder.rs`): a
 # workspace crate, whose dependencies are linked here.
 folder-projects = { path = "crates/folder-projects" }

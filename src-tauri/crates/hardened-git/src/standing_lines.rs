@@ -1,0 +1,188 @@
+//! Which commit wrote each line that still stands in a file, and what those commits said.
+
+use crate::commit_message::MessageBody;
+use crate::repo_path::RepoPath;
+use crate::repository::{CommitId, GitReadError, Repository};
+
+/// A file of a commit's tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileAt {
+    pub path: String,
+    pub bytes: u64,
+}
+
+/// A run of lines of one file that a commit wrote and that still stand.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StandingLines {
+    pub commit: CommitId,
+    /// The first of them is line 1 of the file.
+    pub first: u64,
+    pub count: u64,
+}
+
+/// A commit as its author described it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WrittenCommit {
+    pub commit: CommitId,
+    /// The commit time, `%cI`.
+    pub committed_at: String,
+    pub subject: String,
+    pub body: MessageBody,
+    /// Every file it changed, by the name each had after it; none for a merge.
+    pub files: Vec<String>,
+}
+
+/// Starts a commit in the output of [`Repository::written_commits`]; its files follow.
+const RECORD_START: char = '\u{1e}';
+const FIELD: char = '\u{1f}';
+const COMMIT_FORMAT: &str = "--format=%x1e%H%x1f%cI%x1f%an%x1f%s%x1f%b";
+
+impl Repository {
+    /// The files below `places` in the tree of `at`; links and nested repositories are left out.
+    pub fn files_at(
+        &self,
+        at: &CommitId,
+        places: &[RepoPath],
+    ) -> Result<Vec<FileAt>, GitReadError> {
+        let mut args = vec![
+            "ls-tree",
+            "-r",
+            "-z",
+            "-l",
+            "--full-tree",
+            at.as_str(),
+            "--",
+        ];
+        // `ls-tree` takes the root as no path at all.
+        if !places.contains(&RepoPath::root()) {
+            args.extend(places.iter().map(RepoPath::as_str));
+        }
+        Ok(parse_tree(&self.succeeded_read(&args)?.stdout_text()))
+    }
+
+    /// Who wrote each line of `path` as it stands at `at`, a change of blanks alone not counted: every
+    /// line is in one run, and the runs are in no order.
+    pub fn standing_lines(
+        &self,
+        at: &CommitId,
+        path: &RepoPath,
+    ) -> Result<Vec<StandingLines>, GitReadError> {
+        let args = [
+            "blame",
+            "-w",
+            "--incremental",
+            at.as_str(),
+            "--",
+            path.as_str(),
+        ];
+        Ok(parse_blame(&self.succeeded_read(&args)?.stdout_text()))
+    }
+
+    /// What each of `commits` said, in their order.
+    pub fn written_commits(
+        &self,
+        commits: &[CommitId],
+    ) -> Result<Vec<WrittenCommit>, GitReadError> {
+        if commits.is_empty() {
+            return Ok(Vec::new());
+        }
+        let args = [
+            "log",
+            "--stdin",
+            "--no-walk=unsorted",
+            "-z",
+            "--name-only",
+            "--no-renames",
+            COMMIT_FORMAT,
+        ];
+        let named: String = commits
+            .iter()
+            .map(|one| format!("{}\n", one.as_str()))
+            .collect();
+        Ok(parse_commits(&self.history_read(&args, &named)?))
+    }
+
+    /// The newest `limit` commits before and at `from` that are no merge, newest first.
+    pub fn newest_commits(
+        &self,
+        from: &CommitId,
+        limit: usize,
+    ) -> Result<Vec<WrittenCommit>, GitReadError> {
+        let limit = format!("--max-count={limit}");
+        let args = [
+            "log",
+            "--stdin",
+            "--no-merges",
+            limit.as_str(),
+            "-z",
+            "--name-only",
+            "--no-renames",
+            COMMIT_FORMAT,
+        ];
+        let from = format!("{}\n", from.as_str());
+        Ok(parse_commits(&self.history_read(&args, &from)?))
+    }
+}
+
+/// `<mode> blob <id> <size>\t<path>`, each ended by a NUL.
+fn parse_tree(text: &str) -> Vec<FileAt> {
+    let files = text.split('\0').filter_map(|entry| {
+        let (about, path) = entry.split_once('\t')?;
+        let mut about = about.split_ascii_whitespace();
+        let is_file = about.next()?.starts_with("100");
+        let bytes = about.nth(2)?.parse().ok()?;
+        is_file.then(|| FileAt {
+            path: path.to_string(),
+            bytes,
+        })
+    });
+    files.collect()
+}
+
+/// `<commit> <line then> <line now> <lines>` starts each run; every other line tells of its commit.
+fn parse_blame(text: &str) -> Vec<StandingLines> {
+    let runs = text.lines().filter_map(|line| {
+        let words: Vec<&str> = line.split(' ').collect();
+        let [commit, _, first, count] = words.as_slice() else {
+            return None;
+        };
+        Some(StandingLines {
+            commit: CommitId::new(commit)?,
+            first: first.parse().ok()?,
+            count: count.parse().ok()?,
+        })
+    });
+    runs.collect()
+}
+
+/// A message holds no NUL, so a commit is one token and each of its files another.
+fn parse_commits(text: &str) -> Vec<WrittenCommit> {
+    let mut commits: Vec<WrittenCommit> = Vec::new();
+    for token in text.split('\0') {
+        if let Some(commit) = token.strip_prefix(RECORD_START).and_then(parse_commit) {
+            commits.push(commit);
+            continue;
+        }
+        let file = token.trim_start_matches('\n');
+        if let Some(commit) = commits.last_mut().filter(|_| !file.is_empty()) {
+            commit.files.push(file.to_string());
+        }
+    }
+    commits
+}
+
+fn parse_commit(record: &str) -> Option<WrittenCommit> {
+    let mut fields = record.splitn(5, FIELD);
+    let commit = CommitId::new(fields.next()?)?;
+    let committed_at = fields.next()?.to_string();
+    let author = fields.next()?;
+    let subject = fields.next()?.to_string();
+    let body = MessageBody::read(fields.next()?, author);
+    Some(WrittenCommit {
+        commit,
+        committed_at,
+        subject,
+        body,
+        files: Vec::new(),
+    })
+}
