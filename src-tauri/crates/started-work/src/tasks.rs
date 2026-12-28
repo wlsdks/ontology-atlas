@@ -1119,7 +1119,6 @@ impl Held {
         let listed = self.tasks.iter().filter(|task| task.phase == Phase::Ready);
         let occupied = listed.map(|task| Occupied {
             task: task.id,
-            branch: task.branch.clone(),
             folder: task.folder.clone(),
         });
         occupied.collect()

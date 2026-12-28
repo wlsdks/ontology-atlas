@@ -49,10 +49,9 @@ pub(crate) struct Destination {
     pub(crate) makes: Makes,
 }
 
-/// A task on the list, by what a new one may not take from it.
+/// The worktree of a task on the list, which no other task may work in.
 pub(crate) struct Occupied {
     pub(crate) task: Uuid,
-    pub(crate) branch: String,
     pub(crate) folder: PathBuf,
 }
 
