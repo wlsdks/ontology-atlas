@@ -421,7 +421,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         title={t('failed')}
         body={
           <span className="break-words" data-testid="harness-failed-reason" data-failure-code={reportState.code ?? ''} data-failure-detail={reportState.message}>
-            {t(failedReasonKey(reportState.code), { path: reportState.sourceRoot })}
+            {t(failedReasonKey(reportState.code), { path: reportState.sourceRoot || (vaultRoot ?? '') })}
           </span>
         }
         action={
