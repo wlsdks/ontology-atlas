@@ -1,8 +1,7 @@
 import type { Ref } from 'react';
-import { Eye, GitCompareArrows, ShieldAlert } from 'lucide-react';
+import { Eye, GitCompareArrows } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { permissionLocality } from '@/features/agent-talk';
 import { useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -20,7 +19,6 @@ export function PermissionHeader({
   bodyText,
   taskBound,
   ontologyWrite,
-  locality,
   changeSet,
   activeReviewItem,
   activeItemIndex,
@@ -33,7 +31,6 @@ export function PermissionHeader({
   bodyText: string;
   taskBound: boolean;
   ontologyWrite: boolean;
-  locality: ReturnType<typeof permissionLocality>;
   changeSet: OntologyChangeSet | null;
   activeReviewItem: ReviewItem | null;
   activeItemIndex?: number;
@@ -46,10 +43,10 @@ export function PermissionHeader({
   const relationName = useRelationVocabulary();
   const titleIcon = ontologyWrite ? (
     <GitCompareArrows size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-indigo-accent)]" />
-  ) : locality !== 'elsewhere' ? (
-    taskBound ? <Eye size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-text-tertiary)]" /> : null
+  ) : taskBound ? (
+    <Eye size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-text-tertiary)]" />
   ) : (
-    <ShieldAlert size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-status-warning)]" />
+    <span aria-hidden className="size-2 rounded-full bg-[color:var(--color-status-warning)]" />
   );
   return (
     <header className="grid shrink-0 gap-2">

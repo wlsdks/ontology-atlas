@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useContext, useState } from 'react';
 import type { Components } from 'react-markdown';
 import { useTranslations } from 'use-intl';
 
@@ -14,9 +14,11 @@ import {
   VAULT_MCP_SERVER_NAME,
   type TalkEvent,
 } from '@/features/agent-talk';
+import type { LineCount } from '@/shared/contract/task-asks';
 import { withoutPictureLines } from '@/shared/lib/agent-chat/chat-pictures';
 import { MessagePictures } from '@/shared/ui/agent-dock/message-pictures';
 import { useTypewriterReveal } from '@/shared/lib/agent-chat/use-typewriter-reveal';
+import { cn } from '@/shared/lib/cn';
 import { Chip, Disclosure } from '@/shared/ui';
 
 import { CitedChatMarkdown } from '../chat-markdown/CitedChatMarkdown';
@@ -27,16 +29,19 @@ import { AnswerInReader } from './AnswerInReader';
 import { PageLink } from './PageLink';
 import { FailureNotice, GuardNotice, RefusedNotice } from './RefusedNotice';
 import { SentRequest } from './SentRequest';
-import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withActInWords, withKindFallback } from '@/features/agent-talk';
+import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, spelledOut, toolLabel, withActInWords, withKindFallback } from '@/features/agent-talk';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
 import { withRequestLine } from '@/shared/lib/agent-request/request-line';
-import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
-import { ChatCommandStrip } from '@/shared/ui/agent-dock/chat-command-strip';
-import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
+import { CHAT_ANSWER_CLASS, ChatRequest, isShortRequest } from '@/shared/ui/agent-dock/chat-message';
+import { StepText } from '@/shared/ui/agent-dock/step-lines';
+import { ChatStepOpens } from '@/shared/ui/agent-dock/chat-step-opens';
+import { CHAT_STEP_CODE_CLASS, CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
 import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { TRANSCRIPT_NOTICE_CLASS, TRANSCRIPT_REASON_CLASS, TRANSCRIPT_STOP_CLASS } from './notice-class';
 import { elapsedLabel } from '../chat-panel/turn/elapsed-label';
 import { useProgramOfPanel } from '../chat-panel/talk/program-context';
+import { StepReader } from '../chat-panel/talk/step-reader';
+import { StepDetail } from './StepDetail';
 
 const STOPS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before-answer', 'turn-ended-on-refusal']);
 
@@ -45,6 +50,15 @@ function stepWords({ act, object }: FileStep) {
   if (object === 'page') return act === 'read' ? 'step.readPage' : act === 'write' ? 'step.writePage' : 'step.changePage';
   if (act === 'read') return object === 'source' ? 'tool.readSource' : 'toolKind.read';
   return 'toolKind.edit';
+}
+
+function ChangedCount({ added, removed }: LineCount) {
+  return (
+    <span className="flex shrink-0 gap-2 text-label leading-label tabular-nums">
+      {added > 0 ? <span className="text-[color:var(--color-status-success)]">{`+${added}`}</span> : null}
+      {removed > 0 ? <span className="text-[color:var(--color-text-tertiary)]">{`−${removed}`}</span> : null}
+    </span>
+  );
 }
 
 export const TranscriptEntry = memo(function TranscriptEntry({
@@ -63,6 +77,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   declined,
   stopped = false,
   step = null,
+  isJoined = false,
+  isLatestChange = false,
 }: {
   event: TalkEvent;
   knownSlugs?: ReadonlySet<string>;
@@ -93,12 +109,23 @@ export const TranscriptEntry = memo(function TranscriptEntry({
 
   repeat?: number;
 
+  /** The steps of the request follow it at once, so both are one body. */
+  isJoined?: boolean;
+
+  /** The latest change of a running turn, which stands open. */
+  isLatestChange?: boolean;
+
   fold?: AnswerFold | null;
 }) {
   const t = useTranslations('agentTalk');
   const { name: programName } = useProgramOfPanel();
   // A fix's refused shell command says what the lens says of that fix, in the same words.
   const tWorkarounds = useTranslations('topology.workarounds');
+
+  const canRead = useContext(StepReader) !== null;
+  /** None until the person presses the row; then what they chose stays. */
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const isOpen = chosen ?? isLatestChange;
 
   const revealedText = useTypewriterReveal(
     event.kind === 'agent' ? event.text : '',
@@ -110,29 +137,18 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     const parts = splitAppRequest(event.text);
     const { shown } = event;
     // A request the app wrote for a run shows its one line; what it sent opens in a dialog.
-    if (shown) {
-      return (
-        <>
-          <p
-            data-talk-entry="user"
-            data-user-request="app-written"
-            className="mt-1 max-w-[85%] self-end break-keep rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-3 py-1.5 text-body leading-body text-[color:var(--color-text-secondary)]"
-          >
-            {shown}
-          </p>
-          <SentRequest text={withRequestLine(event.text, shown)} />
-        </>
-      );
-    }
+    const words = shown ?? withoutPictureLines(parts.lead);
     return (
-      <>
-        <MessagePictures text={event.text} className="mt-1 max-w-[85%] justify-end self-end" />
-        <ChatUserBubble data-talk-entry="user" data-user-request={parts.detail ? 'app-composed' : 'typed'}>
-          {withoutPictureLines(parts.lead)}
-        </ChatUserBubble>
-
-        {parts.detail ? <SentRequest text={event.text} /> : null}
-      </>
+      <ChatRequest
+        data-talk-entry="user"
+        data-user-request={shown ? 'app-written' : parts.detail ? 'app-composed' : 'typed'}
+        isTitle={isShortRequest(words)}
+        isJoined={isJoined}
+        pictures={<MessagePictures text={event.text} />}
+      >
+        <p>{words}</p>
+        {shown ? <SentRequest text={withRequestLine(event.text, shown)} /> : parts.detail ? <SentRequest text={event.text} /> : null}
+      </ChatRequest>
     );
   }
   if (event.kind === 'agent') {
@@ -162,7 +178,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
       );
     }
     return (
-      <div data-talk-entry="agent" data-talk-streaming={streaming ? 'true' : undefined} className={CHAT_MARKDOWN}>
+      <div data-talk-entry="agent" data-talk-streaming={streaming ? 'true' : undefined} className={cn(CHAT_MARKDOWN, CHAT_ANSWER_CLASS)}>
         <CitedChatMarkdown text={revealedText} isStreaming={streaming} components={markdownComponents} />
       </div>
     );
@@ -256,21 +272,32 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     ) : (
       t(`toolOutcome.${outcome.status}`)
     );
-    if (command) {
+    const changes = step?.act !== 'read' && done && event.changed ? <ChangedCount {...event.changed} /> : null;
+    const opens = command ? { target: command.target, whole: readToolCommandArgument(event.rawInput) ?? command.target, kind: 'query' as const }
+      : canRead && step?.object === 'file' && step.act !== 'read' && path ? { target: path.slice(path.lastIndexOf('/') + 1), whole: path, kind: 'path' as const }
+        : null;
+    if (opens) {
+      const took = command && done && repeat === 1 && event.tookMs !== undefined && event.tookMs >= 1000 ? elapsedLabel(t, event.tookMs) : null;
       return (
-        <ChatCommandStrip
+        <ChatStepOpens
           {...marks}
           label={words}
-          command={command.target}
-          whole={readToolCommandArgument(event.rawInput) ?? command.target}
-          took={done && repeat === 1 && event.tookMs !== undefined && event.tookMs >= 1000 ? elapsedLabel(t, event.tookMs) : null}
+          target={opens.target}
+          title={opens.whole}
+          targetKind={opens.kind}
+          figures={took ? <span className="shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{took}</span> : changes}
           repeat={times}
           outcome={ended}
           outcomeTestId="talk-tool-outcome"
           isRunning={phase === 'running'}
           isBroken={broke}
           isQuiet={done || phase === 'running'}
-        />
+          isOpen={isOpen}
+          onOpenChange={setChosen}
+        >
+          {command && opens.whole !== opens.target ? <StepText>{spelledOut(opens.whole)}</StepText> : null}
+          {canRead && !running && phase !== 'awaiting' ? <StepDetail id={event.id} /> : null}
+        </ChatStepOpens>
       );
     }
     return (
@@ -287,16 +314,15 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         target={
           path && step?.object !== 'file' ? (
             <span data-testid="talk-tool-target" data-tool-target="path" className="flex min-w-0 flex-1">
-              <span aria-hidden className="shrink-0 whitespace-pre">{' · '}</span>
               {step?.object === 'page' && step.act !== 'read' && done
                 ? <PageLink path={path} onOpen={noticeActions?.openPage} />
-                : <span className="min-w-0 truncate" title={path}>{path}</span>}
+                : <span className={CHAT_STEP_CODE_CLASS} title={path}>{path}</span>}
             </span>
           ) : toolTargets.length > 0 ? (
             <span className={CHAT_TOOL_TARGET_CLASS}>
               {toolTargets.map((slug, i) => (
                 <span key={slug}>
-                  {i === 0 ? ' · ' : ', '}
+                  {i === 0 ? null : ', '}
                   <span
                     data-testid="talk-slug"
                     data-slug={slug}
@@ -315,12 +341,13 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               data-tool-target={fallbackTarget.kind}
               className={CHAT_TOOL_TARGET_CLASS}
             >
-              {` · ${fallbackTarget.frame ? `${fallbackTarget.frame}: ` : ''}${fallbackTarget.value}`}
+              {`${fallbackTarget.frame ? `${fallbackTarget.frame}: ` : ''}${fallbackTarget.value}`}
             </span>
           ) : path ? (
-            <span data-testid="talk-tool-target" data-tool-target="path" className={CHAT_TOOL_TARGET_CLASS}>{` · ${path}`}</span>
+            <span data-testid="talk-tool-target" data-tool-target="path" title={path} className={CHAT_STEP_CODE_CLASS}>{path}</span>
           ) : null
         }
+        figures={changes}
         outcome={ended}
       />
     );

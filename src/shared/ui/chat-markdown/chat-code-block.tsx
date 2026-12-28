@@ -22,7 +22,7 @@ export function ChatCodeBlock({ labels, children, ...rest }: { labels: ChatCodeL
     return () => timer();
   }, [copied]);
   return (
-    <div className="group/code relative my-2">
+    <div data-chat-code="" className="group/code relative my-3">
       <pre data-testid="talk-code-block" {...rest} {...edges} className="atlas-scroll-quiet w-full">
         {children}
       </pre>

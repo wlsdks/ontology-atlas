@@ -716,5 +716,16 @@
     "foot": "Enter or Tab writes the name. Esc closes the list.",
     "footInFolder": "Enter or Tab writes the marked name. Space keeps this folder."
   },
-  "awaitedBy": "A request to {agent} is waiting for this answer"
+  "awaitedBy": "A request to {agent} is waiting for this answer",
+  "stepLinesLeft": "{count, plural, one {# more line} other {# more lines}}.",
+  "stepNotKept": "What this step did is no longer kept.",
+  "stepSaidNothing": "It printed nothing.",
+  "stands": {
+    "works": "Working",
+    "waits": "Waiting for your yes",
+    "asks": "Waiting for your answer",
+    "came": "Answered",
+    "stopped": "Stopped",
+    "took": "in {elapsed}"
+  }
 }

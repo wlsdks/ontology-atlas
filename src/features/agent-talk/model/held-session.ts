@@ -1,4 +1,4 @@
-import type { WrittenBy } from '@/shared/contract/task-asks';
+import type { KeptDetail, WrittenBy } from '@/shared/contract/task-asks';
 import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 
 import type { TalkEvent, TalkSessionStatus } from './conversation/talk-events';
@@ -140,6 +140,8 @@ export interface HeldSession {
   stopTurn: () => void;
   stop: (asked?: boolean, running?: boolean | null | Promise<boolean | null>) => Promise<void>;
   leftRunning: () => Promise<boolean | null>;
+  /** What a step of the conversation was given and gave back; `null` where it cannot be read. */
+  readStep: (id: string) => Promise<KeptDetail | null>;
   commandRuns: () => Promise<boolean>;
   commands: readonly string[];
   switchSession: (sessionId: string | null, asked?: boolean) => Promise<void>;

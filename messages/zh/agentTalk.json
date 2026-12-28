@@ -716,5 +716,16 @@
     "foot": "按 Enter 或 Tab 写入名称，按 Esc 关闭列表。",
     "footInFolder": "按 Enter 或 Tab 写入所选名称。只要这个文件夹就按空格。"
   },
-  "awaitedBy": "发给 {agent} 的请求正在等待这次回答"
+  "awaitedBy": "发给 {agent} 的请求正在等待这次回答",
+  "stepLinesLeft": "还有 {count, number} 行。",
+  "stepNotKept": "此步骤的内容已不再保留。",
+  "stepSaidNothing": "没有输出。",
+  "stands": {
+    "works": "正在工作",
+    "waits": "等待你的确认",
+    "asks": "等待你的回答",
+    "came": "已回答",
+    "stopped": "已停止",
+    "took": "用时 {elapsed}"
+  }
 }

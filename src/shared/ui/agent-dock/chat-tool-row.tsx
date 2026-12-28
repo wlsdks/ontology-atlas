@@ -7,13 +7,21 @@ import { controlClass } from '../control-class';
 import { ICON_SIZE } from '../tokens/icon-size';
 import { WorkingText } from './working-text';
 
-/** One turn's tool rows, one quiet group by their size and ink. */
-export function ChatToolRun({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+/** Every step is one row of this height, set apart by a line; the body's edge hides the first one's. */
+export const CHAT_STEP_ROW_CLASS = 'flex min-h-9 w-full items-center gap-2 border-t border-[color:var(--color-border-soft)] px-3 text-left text-body leading-body';
+
+/** The act stands in one column, so that what it was done to begins in one line. */
+export const CHAT_STEP_ACT_CLASS = 'min-w-10 max-w-[45%] shrink-0 truncate text-[color:var(--color-text-tertiary)]';
+
+/** The steps of a turn in the order they ran, as one body on the code ground. `isJoined`: under the request that set them off. */
+export function ChatToolRun({ className, isJoined = false, children, ...props }: HTMLAttributes<HTMLDivElement> & { isJoined?: boolean }) {
   return (
     <div
       {...props}
-      className={cn('flex flex-col gap-0.5', className)}
-    />
+      className={cn('overflow-hidden border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]', isJoined ? '-mt-3 rounded-b-card border-t-0' : 'rounded-card', className)}
+    >
+      <div className="-mt-px flex flex-col">{children}</div>
+    </div>
   );
 }
 
@@ -31,6 +39,7 @@ export function ChatToolRow({
   label,
   repeat = null,
   target = null,
+  figures = null,
   outcome,
   outcomeTestId,
   running,
@@ -44,6 +53,8 @@ export function ChatToolRow({
   label: string;
   repeat?: ReactNode;
   target?: ReactNode;
+  /** The lines it changed. */
+  figures?: ReactNode;
   outcome: ReactNode;
   outcomeTestId: string;
   running: boolean;
@@ -54,23 +65,21 @@ export function ChatToolRow({
   isQuiet?: boolean;
 }) {
   const outcomeClass = isQuiet ? 'sr-only' : cn(
-    'ml-auto shrink-0 tabular-nums',
+    'shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]',
+    !running && 'ml-auto',
     broke && 'font-[var(--font-weight-emphasis)] text-[color:var(--color-danger-text)]',
     stopped && 'text-[color:var(--color-text-secondary)]',
   );
   return (
     <p
       {...props}
-      className={cn(
-        'flex items-center gap-1.5 text-label leading-label',
-        running && !broke ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]',
-        className,
-      )}
+      className={cn(CHAT_STEP_ROW_CLASS, className)}
     >
-      {running ? <RunningRing /> : null}
-      <WorkingText data-tool-label-text className="min-w-0 max-w-[45%] shrink truncate" working={working} words={label} />
-      {repeat}
+      <WorkingText data-tool-label-text className={CHAT_STEP_ACT_CLASS} working={working} words={label} />
       {target}
+      {repeat}
+      {figures}
+      {running ? <span className="ml-auto flex shrink-0"><RunningRing /></span> : null}
       {typeof outcome === 'string' ? (
         <WorkingText data-testid={outcomeTestId} className={outcomeClass} working={working} words={outcome} />
       ) : (
@@ -95,24 +104,28 @@ export function ChatToolFold({ open, onOpenChange, label, target, outcome, ...pr
       type="button"
       aria-expanded={open}
       onClick={() => onOpenChange(!open)}
-      className={controlClass({
-        shape: 'link',
-        size: 'md',
-        tone: 'default',
-        hoverInk: 'strong',
-        className: 'flex min-h-0 w-full items-center gap-1.5 text-left text-label leading-label',
-      })}
+      className={cn(CHAT_STEP_ROW_CLASS, CHAT_STEP_PRESS_CLASS)}
     >
-      <ChevronRight aria-hidden size={ICON_SIZE.sm} className={cn('shrink-0 transition-transform duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none', open && 'rotate-90')} />
-      <span data-tool-label-text className="min-w-0 max-w-[45%] shrink truncate">{label}</span>
+      <span data-tool-label-text className={CHAT_STEP_ACT_CLASS}>{label}</span>
       {target}
       <span className="sr-only">{outcome}</span>
+      <StepSign isOpen={open} />
     </button>
   );
 }
 
+/** A step that opens: the whole row is the press. */
+export const CHAT_STEP_PRESS_CLASS = 'cursor-pointer transition-colors duration-[var(--motion-fast)] hover:bg-[color:var(--color-overlay-1)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
+
+/** At the right end of a row that opens. */
+export function StepSign({ isOpen }: { isOpen: boolean }) {
+  return <ChevronRight aria-hidden size={ICON_SIZE.sm} className={cn('shrink-0 text-[color:var(--color-text-tertiary)] transition-transform duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none', isOpen && 'rotate-90')} />;
+}
+
 /** The target slot's class: it takes the row's spare width and truncates first. */
-export const CHAT_TOOL_TARGET_CLASS = 'min-w-0 flex-1 truncate';
+export const CHAT_TOOL_TARGET_CLASS = 'min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]';
+/** A file or a command, letter for letter. */
+export const CHAT_STEP_CODE_CLASS = 'min-w-0 flex-1 truncate font-mono text-code leading-code text-[color:var(--color-text-primary)] [font-variant-ligatures:none]';
 
 /** The file a finished row opens: a press the height of the row's own line, underlined so it reads as one. */
 export const CHAT_TOOL_FILE_LINK_CLASS = controlClass({

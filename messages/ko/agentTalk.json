@@ -716,5 +716,16 @@
     "foot": "Enter나 Tab으로 이름을 넣어요. Esc로 목록을 닫아요.",
     "footInFolder": "Enter나 Tab으로 고른 이름을 넣어요. 이 폴더만 쓰려면 스페이스를 눌러요."
   },
-  "awaitedBy": "{agent}에 보낸 요청이 이 답을 기다려요"
+  "awaitedBy": "{agent}에 보낸 요청이 이 답을 기다려요",
+  "stepLinesLeft": "{count, number}줄 더 있어요.",
+  "stepNotKept": "이 단계의 내용은 남아 있지 않아요.",
+  "stepSaidNothing": "출력이 없어요.",
+  "stands": {
+    "works": "일하는 중",
+    "waits": "확인을 기다려요",
+    "asks": "답을 기다려요",
+    "came": "답이 왔어요",
+    "stopped": "멈췄어요",
+    "took": "{elapsed} 걸림"
+  }
 }

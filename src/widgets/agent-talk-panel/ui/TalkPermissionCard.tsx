@@ -156,12 +156,7 @@ export function TalkPermissionCard({
         data-answered={settled ? answered : undefined}
         inert={settled ? true : undefined}
         className={cn(
-          'ai-row-swap flex max-h-full min-h-0 flex-col gap-3 rounded-panel border p-[var(--card-pad)]',
-          ontologyWrite
-            ? 'border-[color:var(--color-indigo-a28)] bg-[color:var(--color-indigo-a08)]'
-            : locality !== 'elsewhere'
-              ? 'border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] shadow-[var(--shadow-elevation-2)]'
-              : 'border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-elevated)] bg-[image:linear-gradient(var(--color-amber-source-a08),var(--color-amber-source-a08))] shadow-[var(--shadow-elevation-2)]',
+          'ai-row-swap flex max-h-full min-h-0 flex-col gap-3 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-frame)] px-3 pb-3 pt-3.5',
         )}
       >
         {/* Scrolls only where the header leaves the question no room; the answers stay under it either way. */}
@@ -179,7 +174,6 @@ export function TalkPermissionCard({
               bodyText={bodyText}
               taskBound={taskBound}
               ontologyWrite={ontologyWrite}
-              locality={locality}
               changeSet={changeSet}
               activeReviewItem={activeReviewItem}
               activeItemIndex={activeItemIndex}
@@ -230,7 +224,7 @@ export function TalkPermissionCard({
                 {askedSentence}
               </p>
             ) : (
-              <div className="grid gap-1 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5">
+              <div className="grid gap-1">
                 <p
                   data-testid="talk-permission-intent"
                   data-intent={intent}

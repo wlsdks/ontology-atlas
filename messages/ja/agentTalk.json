@@ -716,5 +716,16 @@
     "foot": "EnterかTabで名前を入れます。Escで一覧を閉じます。",
     "footInFolder": "EnterかTabで選んだ名前を入れます。このフォルダだけならスペースを押します。"
   },
-  "awaitedBy": "{agent}への依頼がこの回答を待っています"
+  "awaitedBy": "{agent}への依頼がこの回答を待っています",
+  "stepLinesLeft": "あと{count, number}行あります。",
+  "stepNotKept": "このステップの内容は残っていません。",
+  "stepSaidNothing": "出力はありません。",
+  "stands": {
+    "works": "作業中",
+    "waits": "確認を待っています",
+    "asks": "回答を待っています",
+    "came": "回答が届きました",
+    "stopped": "停止しました",
+    "took": "{elapsed}"
+  }
 }
