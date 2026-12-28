@@ -229,6 +229,62 @@ const FISH = {
   over: ['  iiiii  m', ' iiiiiiimm', 'ikiiiiiim ', 'iiiiiiiim ', ' .....iimm', '  ....   m'],
   down: ['mm  mm', ' mmmm ', '  ii  ', ' iii. ', ' iii. ', 'iiiii.', 'iiiii.', ' ikii ', ' iiii ', '  ii  '],
 };
+/** A small box of the ones that weigh on him or wall him in. */
+const BOX = ['.......', '.......', 'iiiiiii', 'mmmmmmm', 'mmmmmmm'];
+/** A battery with one to four parts full; the empty ones are pale. */
+const BATTERY = Object.fromEntries([0, 1, 2, 3, 4].map(full => {
+  const parts = [0, 1, 2, 3].map(part => (part < full ? 'ii' : '..')).join('.');
+  return [`full${full}`, ['............ ', `.${parts}.`, `.${parts}.m`, `.${parts}.m`, `.${parts}.`, '............ ']];
+}));
+const GEAR = {
+  first: ['   ii   ', ' iiiiii ', ' iiiiii ', 'iii..iii', 'iii..iii', ' iiiiii ', ' iiiiii ', '   ii   '],
+  second: ['ii    ii', 'iiiiiiii', ' iiiiii ', ' ii..ii ', ' ii..ii ', ' iiiiii ', 'iiiiiiii', 'ii    ii'],
+};
+/** The two halves of a gear that broke. */
+const GEAR_BROKEN = {
+  left: ['  ii', ' iii', 'ii  ', 'iii.', 'ii. ', ' iii', '  i '],
+  right: ['ii  ', ' iii', 'iiii', '.ii ', ' iii', 'iii ', ' i  '],
+};
+const ENVELOPE = ['...........', '.m.......m.', '..m.....m..', '...m.i.m...', '....iii....', '.....i.....', '...........'];
+/** A sheet that asks: two lines and a box nobody ticked. */
+const REQUEST = ['.........', '.iiiiiii.', '.........', '.iiiii...', '.........', '.mmm.....', '.m.m.....', '.mmm.....', '.........'];
+const QUESTION = ['  iiii  ', ' iiiiii ', 'iii  iii', 'ii   iii', '    iii ', '   iii  ', '   ii   ', '        ', '   ii   ', '   ii   '];
+/** Three concepts and what joins them; the last is the one to look at. */
+const LITTLE_MAP = ['iii          ...', 'iiimm      mm...', 'iii  mm  mm  ...', '       ii       ', '      iiii      ', '      iiii      ', '       ii       '];
+const LENS = ['  mmmm    ', ' m    m   ', 'm      m  ', 'm      m  ', 'm      m  ', ' m    m   ', '  mmmmm   ', '      mm  ', '       mm '];
+/** A lamp that turns under its dome: the bright spot goes from one side to the other. */
+const SIREN = {
+  left: ['   iiiii   ', '  i..iiii  ', ' i...iiiii ', ' i...iiiii ', ' ii.iiiiii ', '...........', 'mmmmmmmmmmm'],
+  right: ['   iiiii   ', '  iiii..i  ', ' iiiii...i ', ' iiiii...i ', ' iiiiii.ii ', '...........', 'mmmmmmmmmmm'],
+};
+/** The light it throws to one side. */
+const BEAM = { left: ['#     ', ' ###  ', '      ', '##### ', '      ', ' ###  ', '#     '], right: ['     #', '  ### ', '      ', ' #####', '      ', '  ### ', '     #'] };
+/** A round fan of paper on a stick, straight and leaning to the face. */
+const HAND_FAN = {
+  up: ['  .....  ', ' ...i... ', '..i.i.i..', '...iii...', '..iiiii..', ' ...i... ', '  .....  ', '    m    ', '    m    ', '    m    '],
+  over: ['  ....     ', ' ..i...    ', '...ii.i.   ', '.i.iiii.   ', '...iii...  ', ' ..i.i...  ', '  ......m  ', '         m ', '          m'],
+};
+/** A block of ice with a lumpy top, wider at its foot: how far each row stands in from the widest one. */
+const ICE_IN = [9, 5, 4, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
+const ICE_WIDE = 47;
+const isIce = (x, y) => y >= 0 && y < ICE_IN.length && x >= ICE_IN[y] && x < ICE_WIDE - ICE_IN[y] && !(y === 0 && x > 21 && x < 27);
+/** Behind whoever stands in it: indigo dots make it cold, with strokes of light and a darker foot. */
+const ICE_BACK = ICE_IN.map((_, y) => Array.from({ length: ICE_WIDE }, (_, x) => {
+  if (!isIce(x, y)) return ' ';
+  const isLight = y < 2 || [12, 13, 14, 17, 52, 53, 56].includes(x + y);
+  const isShade = y > 22 || x > ICE_WIDE - 6 ? (x + y) % 2 === 0 : x % 2 === 0 && y % 2 === 0;
+  return !isLight && isShade ? 'i' : '.';
+}).join(''));
+/** Its edge and the light on its front, over whoever stands in it. */
+const ICE_FRONT = Array.from({ length: ICE_IN.length + 2 }, (_, row) => Array.from({ length: ICE_WIDE + 2 }, (_, column) => {
+  const x = column - 1, y = row - 1;
+  if (isIce(x, y)) return (x + y === 26 && y > 14 && y < 22) || (x + y === 28 && y > 17 && y < 21) ? '.' : ' ';
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isIce(x + dx, y + dy)) ? 'k' : ' ';
+}).join(''));
+const SNOW = { small: [' # ', '###', ' # '], large: ['# # #', ' ### ', '#####', ' ### ', '# # #'] };
+const BANG = ['iiii', 'iiii', 'iiii', 'iiii', ' ii ', ' ii ', '    ', '    ', '    ', ' ii ', ' ii '];
+/** A broom that leans to one side, and to the other. */
+const BROOM = ['        m', '        m', '       m ', '       m ', '      m  ', '      m  ', '     m   ', '     m   ', '    m    ', '   iii   ', '  iiiii  ', ' iiiiii  ', ' iiiiii  '];
 const TUNE = {
   small: ['  ## ', '  # #', '  #  ', '  #  ', '###  ', '###  '],
   large: ['  #####', '  #####', '  #   #', '  #   #', '### ###', '### ###'],
@@ -348,6 +404,22 @@ function art({ pixelMap, stamp, snap, rig, INK, MUTED, INDIGO, STONE, IVORY }) {
     hit: pixelMap(HIT, { '#': INDIGO }, UNIT + 2),
     ball: maps(BALL, { '.': IVORY, i: INDIGO }, UNIT, RING),
     fish: maps(FISH, { '.': IVORY, i: INDIGO, m: MUTED, k: INK }, UNIT, RING),
+    box: pixelMap(BOX, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
+    battery: maps(BATTERY, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
+    gear: maps(GEAR, { '.': IVORY, i: INDIGO }, UNIT, RING),
+    gearBroken: maps(GEAR_BROKEN, { '.': IVORY, i: INDIGO }, UNIT, RING),
+    envelope: pixelMap(ENVELOPE, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
+    request: pixelMap(REQUEST, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
+    question: pixelMap(QUESTION, { i: INDIGO }, UNIT, RING),
+    littleMap: pixelMap(LITTLE_MAP, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
+    lens: pixelMap(LENS, { m: MUTED }, UNIT, RING),
+    siren: maps(SIREN, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
+    beam: maps(BEAM, { '#': INDIGO }, UNIT),
+    handFan: maps(HAND_FAN, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
+    ice: { back: pixelMap(ICE_BACK, { '.': IVORY, i: INDIGO }, UNIT), front: pixelMap(ICE_FRONT, { '.': IVORY, k: INK }, UNIT) },
+    snow: maps(SNOW, { '#': INDIGO }, UNIT),
+    bang: pixelMap(BANG, { i: INDIGO }, UNIT, RING),
+    broom: maps({ left: BROOM, right: BROOM.map(row => [...row].reverse().join('')) }, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
     tune: maps(TUNE, { '#': INDIGO }, UNIT),
     heart: maps(HEART, { '#': INDIGO, '.': IVORY }, UNIT, RING),
     notice: maps(NOTICE, { '#': INDIGO }, UNIT),
@@ -1604,4 +1676,570 @@ const HIDE_PEEK = {
   }],
 };
 
-export const WORK_CLIPS = { art, clips: [MONITOR_READ, DESK_TYPE, NOD_OFF, HEADS_UP, SIGH, CRATE_SEND, LEVER_PULL, MERGE_CHEER, GALUMPH, SETTLE_IN, GALUMPH_LEFT, NOTEPAD_JOT, TWO_SHEETS, PIN_NOTE, BOARD_POINT, GLIDE, PICKED_UP, CUT_OFF, CALL_OUT, PLEAD, SULK, TEARFUL, PROUD, LOOK_AT_ME, THANKS, HOP_OUT, KNOCK, ANGRY, GIGGLE, TWIRL, BALL_BOUNCE, SERENADE, FISH_MAGIC, BIG_SNEEZE, HIDE_PEEK] };
+/** A drawing placed by its middle. */
+const centred = (art, sprite, x, y, more) => placed(art, sprite, x - sprite.w / 2, y - sprite.h / 2, more);
+const STEADY = [420, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 120, 600];
+/** The pace of a clip of 24 poses, but for the poses named. */
+const paced = slower => STEADY.map((time, index) => slower[index] ?? time);
+
+/** Where the boxes lie on his head: the pose each lands at. */
+const BOX_LANDS = [3, 7, 11];
+const UNDER_LOAD = [{ tall: 0.96, wide: 1.02 }, { tall: 0.92, wide: 1.04, bulge: 0.04 }, { tall: 0.87, wide: 1.06, bulge: 0.08 }];
+const WEIGHED_DOWN = {
+  id: 'weighed-down',
+  label: 'Weighed down',
+  context: 'On the screen, over other apps: macOS says that memory runs low. Box after box lands on Moru until it is pressed flat; pose 17 is held. It never plays for memory that is only used.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 2: 90, 3: 80, 4: 150, 5: 160, 6: 90, 7: 80, 8: 150, 9: 160, 10: 90, 11: 80, 12: 170, 13: 200, 14: 160, 15: 160, 16: 420, 17: 160 }),
+  keys: [
+    { at: 1, pose: { faceY: -6, gazeY: -3, tall: 1.02 }, ease: 'out' },
+    ...BOX_LANDS.flatMap((at, i) => [
+      { at, pose: { ...UNDER_LOAD[i], faceY: 4, tail: 14 - i * 2 }, shapes: BLINK },
+      { at: at + 1, pose: { ...UNDER_LOAD[i], tall: UNDER_LOAD[i].tall + 0.02, faceY: 2 }, shapes: i ? { brows: 'sad', mouth: 'open' } : { mouth: 'open' } },
+      { at: at + 2, pose: { ...UNDER_LOAD[i], faceY: i < 2 ? -3 : 4, gazeY: i < 2 ? -3 : 0 }, shapes: i ? { brows: 'sad' } : {} },
+    ]),
+    { at: 14, pose: { ...UNDER_LOAD[2], faceY: 5, bend: -4 }, shapes: { ...EFFORT, brows: 'sad' } },
+    { at: 15, pose: { ...UNDER_LOAD[2], faceY: 5, bend: 4 }, shapes: { ...EFFORT, brows: 'sad' } },
+    { at: 16, pose: { ...UNDER_LOAD[2], faceY: 5 }, shapes: { brows: 'sad', mouth: 'sorry' } },
+    { at: 17, pose: { ...UNDER_LOAD[2], tall: 0.84, faceY: 6 }, shapes: { ...EFFORT, brows: 'sad' } },
+    { at: 18, pose: { tall: 1.06, wide: 0.97, lift: 10, faceY: -5, tail: 12 }, shapes: { mouth: 'open' }, ease: 'out' },
+    { at: 20, pose: { tall: 0.96, wide: 1.03, faceY: 2 }, shapes: BLINK },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index > 20) return [];
+    const crown = crownOf(pose, art), each = art.box.h - RING, thrown = Math.max(0, index - 17);
+    return BOX_LANDS.flatMap((lands, i) => {
+      if (index < lands - 1) return [];
+      const falls = index < lands ? 24 : 0, side = i % 2 ? 1 : -1, sway = pose.bend * (i + 1) * 0.6 + (i % 2 ? 4 : -4);
+      if (thrown === 0) return [placed(art, art.box, crown.x + sway - art.box.w / 2, Math.max(6, crown.y + 4 - each * (i + 1) - RING - falls))];
+      return thrown < 3 ? [centred(art, art.spark[thrown === 1 ? 'large' : 'small'], crown.x + side * (18 + thrown * 16) * (i ? 1 : 0.4), 60 - i * 14 - thrown * 4)] : [];
+    });
+  }, (pose, shapes, index, art) => index >= 12 && index <= 17 ? [placed(art, art.tear[index % 2 ? 'large' : 'small'], 214, 104 + (index % 3) * 8), placed(art, art.tear[index % 2 ? 'small' : 'large'], 78, 108 + ((index + 1) % 3) * 8)] : []],
+};
+
+const PANTS = { tall: 0.9, wide: 1.05, bulge: 0.06, faceX: -12, faceY: 5, slide: -10 };
+const HOT = { eyes: 'half', brows: 'sad', mouth: 'open' };
+const FANS = { ...HOT, right: 'raised', flank: 'round' };
+const OVERHEATED = {
+  id: 'overheated',
+  label: 'Overheated',
+  context: 'On the screen, over other apps: macOS slows the Mac because of the heat. Moru melts down, pants and fans itself; poses 7 to 18 loop.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 1: 140, 2: 160, 3: 180, 4: 160 }),
+  keys: [
+    { at: 1, pose: { tall: 0.98, faceY: 2 }, shapes: { eyes: 'half' }, ease: 'out' },
+    { at: 3, pose: { ...PANTS, tall: 0.94, faceX: -6, slide: -5 }, shapes: { eyes: 'half', mouth: 'open' } },
+    { at: 5, pose: PANTS, shapes: HOT },
+    ...[6, 10, 14].flatMap(at => [
+      { at, pose: { ...PANTS, rightX: 8, rightY: -34, tail: -6 }, shapes: FANS }, { at: at + 1, pose: { ...PANTS, tall: 0.92, rightX: 14, rightY: -44, tail: -4 }, shapes: FANS },
+      { at: at + 2, pose: { ...PANTS, rightX: 8, rightY: -34, tail: -6 }, shapes: { ...FANS, eyes: 'squint' } }, { at: at + 3, pose: { ...PANTS, tall: 0.92, rightX: 14, rightY: -24, tail: -8 }, shapes: FANS },
+    ]),
+    { at: 19, pose: { ...PANTS, tall: 0.95 }, shapes: HOT },
+    { at: 21, pose: { tall: 0.99 }, shapes: { eyes: 'half' } },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 4 || index > 19) return [];
+    const crown = crownOf(pose, art), age = (index + 2) % 4;
+    return [
+      ...[-1, 0, 1].map(side => centred(art, art.steam[(age + side + 4) % 4 < 2 ? 'small' : 'large'], crown.x + side * 30 + (age % 2 ? 3 : -3), crown.y - 18 - ((age + side + 4) % 4) * 12 + Math.abs(side) * 8)),
+      placed(art, art.tear.large, 74 - age, 116 + age * 9), placed(art, art.tear[age ? 'large' : 'small'], 150, 118 + age * 2, { underPaws: true }),
+    ];
+  }],
+};
+
+/** The boxes that wall him in, in the order they land: column, and how high in it. */
+const WALL = [[84, 0], [214, 0], [100, 1], [198, 1], [124, 0], [174, 0], [86, 2], [212, 2]];
+const BOXED_IN = {
+  id: 'boxed-in',
+  label: 'Boxed in',
+  context: 'On the screen, over other apps: the disk is nearly full and nothing is left that Atlas may clear. Boxes pile up round Moru until only its eyes look out; pose 17 is held.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 14: 200, 15: 180, 16: 420, 17: 180, 18: 130 }),
+  keys: [
+    { at: 1, pose: { faceX: -8, gazeX: -4 }, ease: 'out' },
+    { at: 3, pose: { faceX: -10, gazeX: -5, faceY: 2, tail: 6 } },
+    { at: 5, pose: { faceX: 6, gazeX: 5, faceY: 2, wide: 0.96, tall: 1.02 }, shapes: { mouth: 'open' } },
+    { at: 7, pose: { faceX: -10, gazeX: -5, wide: 0.94, tall: 1.04, faceY: -2 }, shapes: { brows: 'sad' } },
+    { at: 9, pose: { faceX: 4, gazeX: 5, wide: 0.92, tall: 1.05, faceY: -4 }, shapes: { brows: 'sad' } },
+    { at: 11, pose: { faceX: -4, faceY: -5, wide: 0.92, tall: 1.06 }, shapes: { brows: 'sad' } },
+    { at: 13, pose: { faceX: -4, faceY: -5, wide: 0.92, tall: 1.06 }, shapes: { ...BLINK, brows: 'sad' } },
+    { at: 14, pose: { faceX: -10, gazeX: -5, faceY: -5, wide: 0.92, tall: 1.06 }, shapes: { brows: 'sad' } },
+    { at: 15, pose: { faceX: 4, gazeX: 5, faceY: -5, wide: 0.92, tall: 1.06 }, shapes: { brows: 'sad' } },
+    { at: 16, pose: { faceX: -4, faceY: -5, wide: 0.92, tall: 1.06 }, shapes: { brows: 'sad' } },
+    { at: 18, pose: { faceX: -4, faceY: -4, tall: 0.96 }, shapes: BLINK },
+    { at: 19, pose: { tall: 1.05, wide: 0.97, lift: 8, faceY: -5, tail: 10 }, shapes: { mouth: 'open' } },
+    { at: 21, pose: { tall: 0.98 } },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => WALL.flatMap(([x, high], i) => {
+    const lands = 2 + Math.round(i * 1.4), each = art.box.h - RING;
+    if (index < lands - 1) return [];
+    if (index < 19) return [centred(art, art.box, x, art.rig.ground - RING + 2 - each * (high + 0.5) - (index < lands ? 30 : 0))];
+    return index < 21 ? [centred(art, art.spark[index === 19 ? 'large' : 'small'], x + (x > 146 ? 1 : -1) * (index - 18) * 6, 176 - high * 26)] : [];
+  })],
+};
+
+const RUNS_HARD = { lean: 8, faceX: 2, faceY: -2, slide: 8 };
+const RACING = {
+  id: 'racing',
+  label: 'Racing',
+  context: 'On the screen, over other apps: the processor has been full for minutes with no agent at work. Moru runs on the spot and gets nowhere; poses 4 to 15 loop.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 3: 70, 4: 70, 5: 70, 6: 70, 7: 70, 8: 70, 9: 70, 10: 70, 11: 70, 12: 70, 13: 70, 14: 70, 17: 200, 18: 200 }),
+  keys: [
+    { at: 1, pose: { ...CROUCH, tail: -6 }, shapes: { brows: 'cross' }, ease: 'out' },
+    ...[2, 6, 10].flatMap((at, i) => {
+      const face = i < 2 ? { brows: 'cross', ...(i ? { mouth: 'open' } : {}) } : { ...EFFORT, brows: 'sad' };
+      return [
+        { at, pose: { ...RUNS_HARD, lift: 8, tall: 1.03, leftX: 14, leftY: 2, rightX: 10, rightY: -14, tail: 10 }, shapes: { ...face, left: 'raised', right: 'raised' } },
+        { at: at + 1, pose: { ...RUNS_HARD, lift: 2, tall: 0.97, leftX: 4, rightX: 2, tail: 0 }, shapes: { ...face, left: 'raised', right: 'raised' } },
+        { at: at + 2, pose: { ...RUNS_HARD, lift: 8, tall: 1.03, leftX: -8, leftY: -14, rightX: -12, rightY: 2, tail: 10 }, shapes: { ...face, left: 'raised', right: 'raised' } },
+        { at: at + 3, pose: { ...RUNS_HARD, lift: 2, tall: 0.97, leftX: 2, rightX: 0, tail: 0 }, shapes: { ...face, left: 'raised', right: 'raised' } },
+      ];
+    }),
+    { at: 15, pose: { tall: 0.9, wide: 1.05, faceY: 5, tail: -8 }, shapes: { ...EFFORT, brows: 'sad' } },
+    { at: 17, pose: { tall: 0.94, wide: 1.03, faceY: 3, tail: -6 }, shapes: { ...EFFORT, brows: 'sad' } },
+    { at: 18, pose: { tall: 0.9, wide: 1.05, faceY: 5, tail: -8 }, shapes: { eyes: 'half', brows: 'sad', mouth: 'open' } },
+    { at: 20, pose: { tall: 0.96, faceY: 2 }, shapes: { eyes: 'half' } },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 3 || index > 14) return [];
+    const age = index % 3;
+    return [
+      centred(art, art.steam[age === 1 ? 'large' : 'small'], 62 - age * 12, 190 - age * 8), centred(art, art.puff[age ? 'small' : 'large'], 40 - age * 6, 178 - age * 10),
+      placed(art, art.tear.large, 92 - age * 12, 80 - age * 4),
+    ];
+  }],
+};
+
+/** How far each sheet is from the middle over his head, pose by pose. */
+const APART = { 3: 60, 4: 50, 5: 36, 6: 22, 7: 32, 8: 44, 9: 34, 10: 22, 11: 34, 12: 42, 13: 40, 14: 40, 15: 40, 16: 40, 17: 40, 18: 42, 19: 50 };
+const LOOKS_UP = { tall: 0.98, faceY: -8, gazeY: -3 };
+const CLASH = {
+  id: 'clash',
+  label: 'Clash',
+  context: 'On the screen, over other apps: Git stopped a merge because two sides changed the same lines. Two sheets knock together over Moru, who ducks and looks from one to the other; pose 17 is held.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 5: 80, 6: 160, 7: 90, 9: 80, 10: 180, 13: 220, 14: 200, 15: 200, 16: 420 }),
+  keys: [
+    { at: 1, pose: { faceY: -4 }, ease: 'out' },
+    { at: 3, pose: { ...LOOKS_UP, faceX: -8, gazeX: -4 } },
+    { at: 5, pose: LOOKS_UP, shapes: { mouth: 'open' } },
+    ...[6, 10].flatMap(at => [
+      { at, pose: { tall: 0.91, wide: 1.05, faceY: 4, tail: 14 }, shapes: { ...BLINK, brows: 'sad' } },
+      { at: at + 1, pose: { tall: 0.94, wide: 1.03, faceY: 2, tail: 4 }, shapes: { ...BLINK, brows: 'sad' } },
+    ]),
+    { at: 8, pose: { ...LOOKS_UP, tall: 0.96 }, shapes: { brows: 'sad' } },
+    { at: 13, pose: { ...LOOKS_UP, tall: 0.96, faceX: -10, gazeX: -5, bend: -4 }, shapes: { brows: 'sad' } },
+    { at: 15, pose: { ...LOOKS_UP, tall: 0.96, faceX: 6, gazeX: 5, bend: 4 }, shapes: { brows: 'sad' } },
+    { at: 16, pose: { tall: 0.96, faceY: -2 }, shapes: { brows: 'sad', mouth: 'sorry' } },
+    { at: 18, pose: { tall: 0.97, faceY: -2 }, shapes: { ...BLINK, brows: 'sad' } },
+    { at: 21, pose: { tall: 0.99 } },
+    { at: 22, pose: {} },
+  ].sort((a, b) => a.at - b.at),
+  props: [(pose, shapes, index, art) => {
+    const apart = APART[index];
+    if (apart === undefined) return [];
+    const hit = index === 6 || index === 10, high = 44 + (hit ? -2 : index % 2 ? 2 : 0);
+    return [
+      centred(art, art.sheets.first, 152 - apart, high), centred(art, art.sheets.second, 152 + apart, high),
+      ...(hit ? [centred(art, art.spark.large, 152, 18), centred(art, art.spark.small, 132, 14), centred(art, art.spark.small, 172, 14)] : []),
+    ];
+  }],
+};
+
+/** Where the lens is over the little map, pose by pose. */
+const LENS_AT = { 5: [108, 52], 6: [112, 46], 7: [118, 42], 8: [134, 50], 9: [148, 56], 10: [156, 54], 11: [172, 48], 12: [186, 40], 13: [192, 38], 14: [192, 38], 15: [192, 40], 16: [192, 38], 17: [192, 38], 18: [196, 44] };
+const MAP_INSPECT = {
+  id: 'map-inspect',
+  label: 'Map inspect',
+  context: 'On the screen, over other apps: a check of the map found concepts to look at again. Moru goes over a little map with a lens and stops at the last concept; pose 17 is held. It does not say that the concept is wrong.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 7: 220, 10: 220, 13: 160, 14: 200, 15: 160, 16: 420 }),
+  keys: [
+    { at: 1, pose: { ...CROUCH }, shapes: GLAD, ease: 'out' },
+    { at: 3, pose: { ...LOOKS_UP, faceX: -8 } },
+    { at: 5, pose: { ...LOOKS_UP, faceX: -14, gazeX: -5, bend: -6 } },
+    { at: 7, pose: { ...LOOKS_UP, faceX: -14, gazeX: -5, bend: -6, tail: 8 }, shapes: { eyes: 'half' } },
+    { at: 10, pose: { ...LOOKS_UP, faceX: -2, tail: 2 }, shapes: { eyes: 'half' } },
+    { at: 13, pose: { ...LOOKS_UP, faceX: 6, gazeX: 5, bend: 6 } },
+    { at: 14, pose: { ...LOOKS_UP, tall: 1.03, faceX: 6, gazeX: 5, bend: 6, tail: 14 }, shapes: { mouth: 'open' } },
+    { at: 16, pose: { ...LOOKS_UP, faceX: 0, faceY: -4, gazeY: 0, bend: 4, tail: 8 }, shapes: { mouth: 'open' } },
+    { at: 18, pose: { faceY: -3, tail: 6 }, shapes: GLAD },
+    { at: 21, pose: { tall: 0.99, tail: 2 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 3 || index > 19) return [];
+    const at = LENS_AT[index], isShown = index > 3 && index < 19;
+    return [
+      ...(isShown ? [centred(art, art.littleMap, 152, 50)] : [centred(art, art.spark.large, 120, 50), centred(art, art.spark.small, 184, 44)]),
+      ...(at ? [centred(art, art.lens, at[0] + 8, at[1] + 6)] : []),
+      ...(index >= 14 && index <= 17 ? [centred(art, art.notice[index % 2 ? 'small' : 'large'], 186, 14)] : []),
+    ];
+  }],
+};
+
+/** Both flippers up under something held over the belly, toward the viewer. */
+const HOLDS = { faceX: -18, faceY: -11, slide: -8, leftX: 0, leftY: -20, rightX: -14, rightY: -20, tall: 1.03 };
+const IN_HANDS = { left: 'raised', right: 'raised', flank: 'round' };
+const LETTER = {
+  id: 'letter',
+  label: 'Letter',
+  context: 'On the screen, over other apps: something was written that waits to be read. Moru brings a letter and holds it out; pose 13 is held.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 5: 90, 6: 90, 12: 420 }),
+  keys: [
+    { at: 1, pose: { ...CROUCH, slide: -4 }, shapes: GLAD, ease: 'out' },
+    { at: 3, pose: { ...HOLDS, tall: 0.98, faceY: -7 }, shapes: { ...GLAD, ...IN_HANDS } },
+    { at: 5, pose: { ...HOLDS, tall: 1.06, lift: 8, tail: 12 }, shapes: { ...GLAD, mouth: 'open', ...IN_HANDS } },
+    { at: 7, pose: { ...HOLDS, tall: 0.99, faceY: -8, tail: 2 }, shapes: { ...GLAD, ...IN_HANDS } },
+    { at: 9, pose: { ...HOLDS, bend: -6, cant: -3, tail: 12 }, shapes: { ...GLAD, mouth: 'open', ...IN_HANDS } },
+    { at: 11, pose: { ...HOLDS, bend: 4, cant: 2, tail: 2 }, shapes: { ...GLAD, mouth: 'open', ...IN_HANDS } },
+    { at: 12, pose: { ...HOLDS, tail: 8 }, shapes: { mouth: 'open', ...IN_HANDS } },
+    { at: 14, pose: { ...HOLDS, tail: 12 }, shapes: { ...BLINK, ...IN_HANDS } },
+    { at: 16, pose: { ...HOLDS, bend: 6, cant: 3, tail: 2 }, shapes: { ...GLAD, ...IN_HANDS } },
+    { at: 19, pose: { ...HOLDS, tall: 0.98, tail: 6 }, shapes: { ...GLAD, ...IN_HANDS } },
+    { at: 21, pose: { tall: 0.99, slide: -2 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 3 || index > 19) return [];
+    return [centred(art, art.envelope, 158 + pose.slide, 188 + pose.leftY - pose.lift)];
+  }],
+};
+
+const LOW_BATTERY = {
+  id: 'low-battery',
+  label: 'Low battery',
+  context: 'On the screen, over other apps: most of a plan is used. The battery over Moru runs down and Moru with it; pose 17 is held. It never plays for a plan that can no longer be read.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 3: 160, 5: 160, 7: 160, 9: 160, 13: 180, 14: 180, 15: 180, 16: 420 }),
+  keys: [
+    { at: 1, pose: { faceY: -4 }, ease: 'out' },
+    { at: 3, pose: LOOKS_UP },
+    { at: 6, pose: { ...LOOKS_UP, tall: 0.97 } },
+    { at: 8, pose: { tall: 0.95, wide: 1.02, faceY: -2, tail: -4 }, shapes: { eyes: 'half' } },
+    { at: 11, pose: { tall: 0.89, wide: 1.05, faceY: 4, tail: -10 }, shapes: { eyes: 'half', brows: 'sad' } },
+    { at: 13, pose: { tall: 0.86, wide: 1.06, faceY: 8, tail: -12 }, shapes: { ...BLINK, brows: 'sad' } },
+    { at: 14, pose: { tall: 0.9, wide: 1.05, faceY: 3, tail: -10 }, shapes: { eyes: 'half', brows: 'sad', mouth: 'open' } },
+    { at: 16, pose: { tall: 0.87, wide: 1.06, faceY: 6, tail: -12 }, shapes: { eyes: 'half', brows: 'sad', mouth: 'sorry' } },
+    { at: 18, pose: { tall: 0.88, wide: 1.05, faceY: 6, tail: -10 }, shapes: { ...BLINK, brows: 'sad' } },
+    { at: 21, pose: { tall: 0.97 }, shapes: { eyes: 'half' } },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 2 || index > 20) return [];
+    const full = index < 4 ? 4 : index < 6 ? 3 : index < 8 ? 2 : index < 11 || index % 2 ? 1 : 0;
+    return [centred(art, art.battery[`full${full}`], 154, 46)];
+  }],
+};
+
+const RECHARGED = {
+  id: 'recharged',
+  label: 'Recharged',
+  context: 'On the screen, over other apps: a plan that was used up starts anew. The battery over Moru fills and Moru leaps; pose 19 is held.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 2: 160, 5: 130, 7: 130, 9: 130, 18: 420 }),
+  keys: [
+    { at: 1, pose: { tall: 0.92, wide: 1.04, faceY: 5, tail: -8 }, shapes: { eyes: 'half' }, ease: 'out' },
+    { at: 3, pose: { tall: 0.92, wide: 1.04, faceY: 1, tail: -4 }, shapes: { eyes: 'half' } },
+    { at: 5, pose: { ...LOOKS_UP, tall: 0.96 } },
+    { at: 8, pose: { ...LOOKS_UP, tall: 1.01, tail: 6 }, shapes: { mouth: 'open' } },
+    { at: 10, pose: { ...CROUCH, tail: -6 }, shapes: GLAD },
+    { at: 12, pose: { tall: 1.05, wide: 0.97, lift: 16, faceY: -5, tail: 12, ...FLAP_UP }, shapes: FLAPPING },
+    { at: 14, pose: { ...CROUCH, tail: -4 }, shapes: GLAD },
+    { at: 16, pose: { tall: 1.05, wide: 0.97, lift: 12, faceY: -5, tail: 12, ...FLAP_UP }, shapes: FLAPPING },
+    { at: 18, pose: { tall: 1.02, faceY: -3, tail: 10 }, shapes: HAHA },
+    { at: 20, pose: { tall: 0.99, tail: 4 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 2 || index > 20) return [];
+    const full = index < 4 ? 0 : index < 6 ? 1 : index < 8 ? 2 : index < 10 ? 3 : 4, high = 40 - pose.lift / 3;
+    return [centred(art, art.battery[`full${full}`], 154, high), ...(index >= 10 && index < 19 ? [-1, 1].map(side => centred(art, art.spark[(index + side) % 4 < 2 ? 'small' : 'large'], 154 + side * 46, high)) : [])];
+  }],
+};
+
+const SWEEP_LEFT = { faceX: -14, gazeX: -3, faceY: 1, slide: -14, rightX: 0, rightY: -28, lean: -6, bend: -4 };
+const SWEEP_RIGHT = { ...SWEEP_LEFT, rightX: 14, rightY: -28, lean: 4, bend: 4, tail: 8 };
+const SWEEP = {
+  id: 'sweep',
+  label: 'Sweep',
+  context: 'On the screen, over other apps: Atlas cleared build output by itself. Moru sweeps, and the floor shines; pose 19 is held.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 18: 420 }),
+  keys: [
+    { at: 1, pose: { slide: -6 }, shapes: GLAD, ease: 'out' },
+    ...[3, 7, 11].flatMap((at, i) => [
+      { at, pose: SWEEP_RIGHT, shapes: { ...READY, ...(i === 1 ? GLAD : {}) } }, { at: at + 1, pose: SWEEP_LEFT, shapes: { ...READY, ...(i === 1 ? GLAD : {}) } },
+      { at: at + 2, pose: SWEEP_RIGHT, shapes: { ...READY, ...(i === 1 ? HAHA : {}) } }, { at: at + 3, pose: SWEEP_LEFT, shapes: { ...READY, ...(i === 1 ? HAHA : {}) } },
+    ]),
+    { at: 16, pose: { ...SWEEP_RIGHT, tall: 1.04, faceY: -5, tail: 12 }, shapes: { ...HAHA, ...READY } },
+    { at: 18, pose: { ...SWEEP_RIGHT, tall: 1.02, faceY: -4, tail: 8 }, shapes: { ...HAHA, ...READY } },
+    { at: 20, pose: { slide: -6, tail: 4 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 3 || index > 19) return [];
+    const isRight = pose.rightX > 7, broom = art.broom[isRight ? 'right' : 'left'], x = 198 + pose.slide + pose.rightX;
+    const dust = index < 15 ? [0, 1, 2].map(i => centred(art, art.puff[(index + i) % 2 ? 'small' : 'large'], (isRight ? 222 : 150) + (i - 1) * 12, 192 - i * 7 - (index % 3) * 4)) : [];
+    const shine = index >= 16 ? [[60, 70], [104, 48], [206, 58]].map(([left, top], i) => centred(art, art.spark[(index + i) % 2 ? 'small' : 'large'], left, top)) : [];
+    return [placed(art, broom, isRight ? x - 6 : x + 10 - broom.w, art.rig.ground - broom.h, { underPaws: true }), ...dust, ...shine];
+  }],
+};
+
+const GEAR_STUCK = {
+  id: 'gear-stuck',
+  label: 'Gear stuck',
+  context: 'On the screen, over other apps: something that runs by a schedule, or a check, stopped with an error. The gear over Moru jams and breaks; pose 17 is held.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 9: 90, 10: 180, 14: 200, 15: 200, 16: 420 }),
+  keys: [
+    { at: 1, pose: { faceY: -4 }, ease: 'out' },
+    { at: 3, pose: LOOKS_UP, shapes: GLAD },
+    { at: 7, pose: { ...LOOKS_UP, tail: 8 }, shapes: GLAD },
+    { at: 8, pose: LOOKS_UP },
+    { at: 10, pose: { tall: 0.91, wide: 1.05, faceY: 3, tail: 14 }, shapes: { ...BLINK, mouth: 'open' } },
+    { at: 12, pose: { tall: 1.03, faceY: -8, tail: 4 }, shapes: { mouth: 'open' } },
+    { at: 14, pose: { ...LOOKS_UP, faceX: -8, gazeX: -5 }, shapes: { brows: 'sad' } },
+    { at: 15, pose: { ...LOOKS_UP, faceX: 4, gazeX: 5 }, shapes: { brows: 'sad' } },
+    { at: 16, pose: { tall: 0.95, faceY: 0, tail: -6 }, shapes: { brows: 'sad', mouth: 'sorry' } },
+    { at: 18, pose: { tall: 0.95, faceY: 1, tail: -6 }, shapes: { ...BLINK, brows: 'sad' } },
+    { at: 21, pose: { tall: 0.99 } },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 2 || index > 20) return [];
+    if (index < 9) return [centred(art, art.gear[index % 2 ? 'second' : 'first'], 154, 46)];
+    if (index === 9) return [centred(art, art.gear.first, 158, 44)];
+    const apart = Math.min(28, 14 + (index - 10) * 5), falls = Math.min(8, (index - 10) * 3);
+    return [
+      centred(art, art.gearBroken.left, 154 - apart, 46 + falls), centred(art, art.gearBroken.right, 154 + apart, 46 + falls),
+      ...(index < 13 ? [centred(art, art.spark[index === 10 ? 'large' : 'small'], 154, 26), centred(art, art.steam.small, 154, 50 - (index - 10) * 8)] : []),
+    ];
+  }],
+};
+
+const PUZZLED = {
+  id: 'puzzled',
+  label: 'Puzzled',
+  context: 'On the screen, over other apps: a session asks a question. A question mark stands over Moru, who tips its head one way and the other; pose 13 is held.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 5: 200, 6: 180, 9: 200, 10: 180, 12: 420 }),
+  keys: [
+    { at: 1, pose: { ...CROUCH }, ease: 'out' },
+    { at: 3, pose: { tall: 1.03, faceY: -5, tail: 10 }, shapes: { mouth: 'open' } },
+    { at: 5, pose: { bend: -12, cant: -6, faceX: -8, faceY: -3, tail: 4 } },
+    { at: 6, pose: { bend: -12, cant: -6, faceX: -8, faceY: -3, tail: 4 }, shapes: BLINK },
+    { at: 9, pose: { bend: 12, cant: 6, faceX: 4, faceY: -3, tail: 12 } },
+    { at: 10, pose: { bend: 12, cant: 6, faceX: 4, faceY: -3, tail: 12 }, shapes: { mouth: 'open' } },
+    { at: 12, pose: { bend: 6, cant: 3, faceY: -5, tail: 8 }, shapes: { mouth: 'open' } },
+    { at: 15, pose: { bend: -6, cant: -3, faceY: -5, tail: 2 } },
+    { at: 18, pose: { faceY: -4, tail: 8 }, shapes: BLINK },
+    { at: 21, pose: { tall: 0.99, tail: 2 } },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 3 || index > 19) return [];
+    const crown = crownOf(pose, art), bounce = [0, 4, 6, 4][index % 4];
+    return [centred(art, art.question, crown.x + pose.bend * 0.8, crown.y - 30 - bounce)];
+  }],
+};
+
+const ASK_LEAVE = {
+  id: 'ask-leave',
+  label: 'Ask leave',
+  context: 'On the screen, over other apps: a session waits for an approval. Moru holds up a sheet with a box nobody ticked and shakes it; pose 17 is held. It never ticks the box.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 6: 160, 8: 90, 9: 90, 10: 90, 11: 90, 16: 420 }),
+  keys: [
+    { at: 1, pose: { ...CROUCH, slide: -4 }, ease: 'out' },
+    { at: 3, pose: { ...HOLDS, tall: 0.98, faceY: -7 }, shapes: IN_HANDS },
+    { at: 5, pose: { ...HOLDS, tall: 1.05, tail: 10 }, shapes: { mouth: 'open', ...IN_HANDS } },
+    { at: 7, pose: HOLDS, shapes: IN_HANDS },
+    ...[8, 10].flatMap(at => [{ at, pose: { ...HOLDS, tall: 1.05, leftY: -28, rightY: -28 }, shapes: { mouth: 'open', ...IN_HANDS } }, { at: at + 1, pose: { ...HOLDS, tall: 1, faceY: -8, leftY: -18, rightY: -18 }, shapes: IN_HANDS }]),
+    { at: 13, pose: { ...HOLDS, bend: -6, cant: -3, tail: 10 }, shapes: { brows: 'sad', mouth: 'open', ...IN_HANDS } },
+    { at: 16, pose: { ...HOLDS, tail: 4 }, shapes: { brows: 'sad', mouth: 'open', ...IN_HANDS } },
+    { at: 18, pose: { ...HOLDS, tail: 8 }, shapes: { ...BLINK, brows: 'sad', ...IN_HANDS } },
+    { at: 20, pose: { ...HOLDS, tall: 1, faceY: -7, slide: -5 }, shapes: IN_HANDS },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 3 || index > 20) return [];
+    return [centred(art, art.request, 158 + pose.slide, 188 + pose.leftY - pose.lift)];
+  }],
+};
+
+const PARCEL = {
+  id: 'parcel',
+  label: 'Parcel',
+  context: 'On the screen, over other apps: a new version of Atlas is installed and comes with a restart. Moru carries a parcel in on its head and sparks fly out of it; pose 17 is held.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 16: 420 }),
+  keys: [
+    { at: 1, pose: { ...CROUCH, faceY: -4 }, shapes: GLAD, ease: 'out' },
+    { at: 3, pose: { tall: 0.96, wide: 1.02, faceY: -4 }, shapes: GLAD },
+    ...[5, 7].flatMap(at => [{ at, pose: { tall: 1, bend: at === 5 ? -8 : 8, cant: at === 5 ? -3 : 3, faceY: -3, tail: 10 }, shapes: GLAD }, { at: at + 1, pose: { tall: 0.96, wide: 1.02, faceY: -1 }, shapes: GLAD }]),
+    { at: 9, pose: { tall: 0.94, wide: 1.03, faceY: -6 }, shapes: { mouth: 'open' } },
+    { at: 10, pose: { tall: 1.03, wide: 0.98, faceY: -9, tail: 14 }, shapes: { mouth: 'open' } },
+    { at: 13, pose: { tall: 1.01, faceY: -7, bend: -4, tail: 4 }, shapes: HAHA },
+    { at: 16, pose: { tall: 1.01, faceY: -6, tail: 10 }, shapes: HAHA },
+    { at: 19, pose: { tall: 0.98, faceY: -3, tail: 4 }, shapes: GLAD },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 3 || index > 19) return [];
+    const crown = crownOf(pose, art), top = crown.y + 5 - art.crate.h;
+    const out = [placed(art, art.crate, crown.x - art.crate.w / 2, top)];
+    if (index >= 10 && index <= 18) for (const [i, side] of [-1, 0, 1].entries()) { const age = (index + i) % 4; out.push(centred(art, art[i === 1 ? 'heart' : 'spark'][age % 3 ? 'large' : 'small'], crown.x + side * (22 + age * 5), Math.max(18, top - 6 - age * 5))); }
+    return out;
+  }],
+};
+
+const STARTLED = {
+  id: 'startled',
+  label: 'Startled',
+  context: 'On the screen, over other apps: something about the Mac goes too far. Moru jumps, all its flippers out, and looks about.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 1: 80, 2: 70, 3: 70, 4: 90, 5: 90, 6: 70, 7: 100, 10: 60, 11: 60, 12: 60, 13: 60, 14: 60, 15: 60 }),
+  keys: [
+    { at: 1, pose: { tall: 0.92, wide: 1.04, faceY: 2 }, ease: 'out' },
+    { at: 2, pose: { tall: 1.06, wide: 0.95, lift: 12, faceY: -7, tail: 20, leftX: -6, leftY: -8, rightX: 6, rightY: -8 }, shapes: { mouth: 'open', left: 'rest', right: 'rest' } },
+    { at: 4, pose: { tall: 1.08, wide: 0.94, lift: 20, faceY: -8, tail: 24, leftX: -8, leftY: -10, rightX: 8, rightY: -10 }, shapes: { mouth: 'open', left: 'rest', right: 'rest' } },
+    { at: 5, pose: { tall: 1.08, wide: 0.94, lift: 16, faceY: -7, tail: 20, leftX: -6, leftY: -8, rightX: 6, rightY: -8 }, shapes: { mouth: 'open', left: 'rest', right: 'rest' } },
+    { at: 7, pose: { tall: 0.9, wide: 1.06, faceY: 3, tail: -6 }, shapes: { ...BLINK, mouth: 'open' } },
+    { at: 9, pose: { tall: 1.05, wide: 0.97, faceY: -6, tail: 16 }, shapes: { mouth: 'open' } },
+    ...[10, 12, 14].flatMap(at => [{ at, pose: { tall: 1.05, wide: 0.97, slide: -4, faceX: -4, faceY: -6, tail: 16 }, shapes: { brows: 'sad', mouth: 'open' } }, { at: at + 1, pose: { tall: 1.05, wide: 0.97, slide: 4, faceX: 2, faceY: -6, tail: 14 }, shapes: { brows: 'sad', mouth: 'open' } }]),
+    { at: 16, pose: { tall: 1.03, wide: 0.98, faceX: -10, gazeX: -5, faceY: -5 }, shapes: { brows: 'sad', mouth: 'open' } },
+    { at: 18, pose: { tall: 1.03, wide: 0.98, faceX: 6, gazeX: 5, faceY: -5 }, shapes: { brows: 'sad', mouth: 'open' } },
+    { at: 21, pose: { tall: 0.98 }, shapes: { brows: 'sad' } },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 2 || index > 18) return [];
+    const crown = crownOf(pose, art), shakes = index > 9 && index < 16 ? (index % 2 ? 3 : -3) : 0;
+    const flies = index < 6 ? [[62, 96, 'large'], [212, 90, 'large'], [48, 130, 'small'], [228, 124, 'small']] : [];
+    return [centred(art, art.bang, crown.x + shakes + 2, Math.max(32, crown.y - 36)), ...flies.map(([x, y, size]) => centred(art, art.tear[size], x, y - index * 4))];
+  }],
+};
+
+const ALARMED = { ...RUNS_HARD, slide: 0, lean: 4 };
+const SIREN_RUN = {
+  id: 'siren-run',
+  label: 'Siren run',
+  context: 'On the screen, over other apps: the processor has been full for minutes. Moru runs up and down with a siren on its head; poses 4 to 15 loop.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 3: 70, 4: 70, 5: 70, 6: 70, 7: 70, 8: 70, 9: 70, 10: 70, 11: 70, 12: 70, 13: 70, 14: 70, 17: 420 }),
+  keys: [
+    { at: 1, pose: { ...CROUCH, tail: -4 }, shapes: { brows: 'sad', mouth: 'open' }, ease: 'out' },
+    ...[2, 6, 10].flatMap(at => [
+      { at, pose: { ...ALARMED, lift: 10, tall: 1.02, leftX: 14, leftY: 2, rightX: 10, rightY: -14, tail: 12 }, shapes: { brows: 'sad', mouth: 'open', left: 'raised', right: 'raised' } },
+      { at: at + 1, pose: { ...ALARMED, lift: 0, tall: 0.96, leftX: 4, rightX: 2, tail: -2 }, shapes: { brows: 'sad', mouth: 'open', left: 'raised', right: 'raised' } },
+      { at: at + 2, pose: { ...ALARMED, lift: 10, tall: 1.02, lean: -2, leftX: -8, leftY: -14, rightX: -12, rightY: 2, tail: 12 }, shapes: { brows: 'sad', mouth: 'open', left: 'raised', right: 'raised' } },
+      { at: at + 3, pose: { ...ALARMED, lift: 0, tall: 0.96, lean: -2, leftX: 2, rightX: 0, tail: -2 }, shapes: { brows: 'sad', mouth: 'open', left: 'raised', right: 'raised' } },
+    ]),
+    { at: 15, pose: { tall: 0.93, wide: 1.04, faceY: 3, tail: -6 }, shapes: { ...EFFORT, brows: 'sad' } },
+    { at: 17, pose: { tall: 0.97, wide: 1.02, faceY: 0, tail: 2 }, shapes: { brows: 'sad', mouth: 'open' } },
+    { at: 19, pose: { tall: 0.95, wide: 1.03, faceY: 2 }, shapes: { ...BLINK, brows: 'sad' } },
+    { at: 21, pose: { tall: 0.98 }, shapes: { brows: 'sad' } },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 1 || index > 21) return [];
+    const crown = crownOf(pose, art), side = index % 4 < 2 ? 'left' : 'right', sign = side === 'left' ? -1 : 1;
+    const top = crown.y + 7 - art.siren.left.h;
+    const drops = index > 2 && index < 16 ? [placed(art, art.tear.large, 60 - (index % 3) * 8, 104 - (index % 3) * 6), placed(art, art.tear.small, 222 + (index % 3) * 6, 108 - (index % 3) * 6)] : [];
+    return [placed(art, art.siren[side], crown.x - art.siren.left.w / 2, top), centred(art, art.beam[side], crown.x + sign * 46, top + 16), ...drops];
+  }],
+};
+
+const FAN_HOT = { tall: 0.94, wide: 1.03, bulge: 0.04, faceX: -14, faceY: 3, slide: -18 };
+const FAN_HELD = { ...HOT, right: 'raised', flank: 'round' };
+const HAND_FAN_CLIP = {
+  id: 'hand-fan',
+  label: 'Hand fan',
+  context: 'On the screen, over other apps: the fans of the Mac turn near their top speed. Moru sweats, steams at the top of its head and fans itself; poses 5 to 16 loop.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 5: 90, 6: 90, 7: 90, 9: 90, 10: 90, 11: 90, 13: 90, 14: 90, 15: 90, 17: 420 }),
+  keys: [
+    { at: 1, pose: { tall: 0.98, faceY: 1, slide: -6 }, shapes: { eyes: 'half' }, ease: 'out' },
+    { at: 3, pose: { ...FAN_HOT, rightX: 6, rightY: -26 }, shapes: { right: 'raised', flank: 'round', brows: 'sad' } },
+    ...[4, 8, 12].flatMap((at, i) => [
+      { at, pose: { ...FAN_HOT, rightX: 6, rightY: -30, tail: 2 }, shapes: { ...FAN_HELD, ...(i === 1 ? { eyes: 'squint' } : {}) } },
+      { at: at + 1, pose: { ...FAN_HOT, rightX: -2, rightY: -30, tail: 5 }, shapes: { ...FAN_HELD, ...(i === 1 ? { eyes: 'squint' } : {}) } },
+      { at: at + 2, pose: { ...FAN_HOT, rightX: 6, rightY: -30, tail: 2, tall: 0.95 }, shapes: FAN_HELD },
+      { at: at + 3, pose: { ...FAN_HOT, rightX: -2, rightY: -30, tail: -1, tall: 0.95 }, shapes: FAN_HELD },
+    ]),
+    { at: 16, pose: { ...FAN_HOT, rightX: 6, rightY: -30 }, shapes: FAN_HELD },
+    { at: 18, pose: { ...FAN_HOT, rightX: 6, rightY: -28, tall: 0.96 }, shapes: FAN_HELD },
+    { at: 21, pose: { tall: 0.99, slide: -6 }, shapes: { eyes: 'half' } },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 3 || index > 19) return [];
+    const crown = crownOf(pose, art), age = index % 4, isOver = pose.rightX < 2, fan = art.handFan[isOver ? 'over' : 'up'];
+    const holds = { x: 196 + pose.slide + pose.rightX, y: 178 + pose.rightY };
+    return [
+      placed(art, fan, isOver ? holds.x + 10 - fan.w : holds.x - fan.w / 2 + 6, holds.y - fan.h + 6, { underPaws: true }),
+      ...[-1, 0, 1].map(side => centred(art, art.steam[(age + side + 4) % 4 < 2 ? 'small' : 'large'], crown.x - 8 + side * 26 + (age % 2 ? 3 : -3), crown.y - 16 - ((age + side + 4) % 4) * 11)),
+      placed(art, art.tear.large, 68 - age, 116 + age * 9), placed(art, art.tear[age % 2 ? 'small' : 'large'], 132, 112 + age * 3),
+    ];
+  }],
+};
+
+const IN_ICE = { tall: 0.98, wide: 0.98, faceY: -3 };
+const ICE_LEFT = 52;
+const iceAt = (art, top) => [placed(art, art.ice.back, ICE_LEFT + UNIT, top + UNIT, { behind: true }), placed(art, art.ice.front, ICE_LEFT, top)];
+const ICE_CUBE = {
+  id: 'ice-cube',
+  label: 'Ice cube',
+  context: 'On the screen, over other apps: macOS slows the Mac because of the heat. A block of ice comes down over Moru, who cools off in it with its tail outside; pose 18 is held. The ice does not say that the Mac is cool.',
+  frames: 24,
+  airborne: true,
+  durationsMs: paced({ 2: 80, 3: 70, 4: 150, 7: 80, 8: 80, 9: 80, 10: 80, 14: 160, 15: 160, 17: 420 }),
+  keys: [
+    { at: 1, pose: { tall: 0.94, wide: 1.03, faceY: -4 }, shapes: { eyes: 'half' }, ease: 'out' },
+    { at: 3, pose: { tall: 0.94, wide: 1.03, faceY: -6 }, shapes: { mouth: 'open' } },
+    { at: 4, pose: { tall: 0.93, wide: 1, faceY: 1, tail: 20 }, shapes: { ...BLINK, mouth: 'open' } },
+    { at: 6, pose: { ...IN_ICE, faceY: -4, tail: 14 }, shapes: { mouth: 'open' } },
+    ...[7, 9].flatMap(at => [{ at, pose: { ...IN_ICE, slide: -2, tail: 16 }, shapes: { ...BLINK, brows: 'sad' } }, { at: at + 1, pose: { ...IN_ICE, slide: 2, tail: 10 }, shapes: { ...BLINK, brows: 'sad' } }]),
+    { at: 12, pose: { ...IN_ICE, tail: 0 }, shapes: { eyes: 'half' } },
+    { at: 14, pose: { ...IN_ICE, bend: -4, tail: 12 }, shapes: HAHA },
+    { at: 16, pose: { ...IN_ICE, bend: 4, tail: 0 }, shapes: HAHA },
+    { at: 17, pose: { ...IN_ICE, tail: 8 }, shapes: GLAD },
+    { at: 19, pose: { ...IN_ICE, tail: 4 }, shapes: GLAD },
+    { at: 20, pose: { tall: 1.03, wide: 0.99, lift: 6, faceY: -5, tail: 14 }, shapes: HAHA },
+    { at: 22, pose: {} },
+  ],
+  props: [(pose, shapes, index, art) => {
+    if (index < 2 || index > 21) return [];
+    const top = art.rig.ground - art.ice.front.h + 4, crown = crownOf(pose, art);
+    if (index > 19) return [[70, 100], [230, 96], [90, 160], [216, 156], [150, 66]].map(([x, y], i) => centred(art, art.snow[(index + i) % 2 ? 'small' : 'large'], x + (x > 146 ? 1 : -1) * (index - 20) * 5, y));
+    if (index < 4) return [...iceAt(art, index === 2 ? 10 : 36), centred(art, art.steam.small, crown.x, crown.y - 8)];
+    const drifts = [[84, 60, 0], [150, 48, 2], [214, 60, 1]].map(([x, y, late]) => centred(art, art.snow[(index + late) % 4 < 2 ? 'small' : 'large'], x, y - ((index + late) % 4) * 5));
+    return [...iceAt(art, top), ...(index > 5 ? drifts : [])];
+  }],
+};
+
+export const WORK_CLIPS = { art, clips: [MONITOR_READ, DESK_TYPE, NOD_OFF, HEADS_UP, SIGH, CRATE_SEND, LEVER_PULL, MERGE_CHEER, GALUMPH, SETTLE_IN, GALUMPH_LEFT, NOTEPAD_JOT, TWO_SHEETS, PIN_NOTE, BOARD_POINT, GLIDE, PICKED_UP, CUT_OFF, CALL_OUT, PLEAD, SULK, TEARFUL, PROUD, LOOK_AT_ME, THANKS, HOP_OUT, KNOCK, ANGRY, GIGGLE, TWIRL, BALL_BOUNCE, SERENADE, FISH_MAGIC, BIG_SNEEZE, HIDE_PEEK, WEIGHED_DOWN, OVERHEATED, BOXED_IN, RACING, CLASH, MAP_INSPECT, LETTER, LOW_BATTERY, RECHARGED, SWEEP, GEAR_STUCK, PUZZLED, ASK_LEAVE, PARCEL, STARTLED, SIREN_RUN, HAND_FAN_CLIP, ICE_CUBE] };

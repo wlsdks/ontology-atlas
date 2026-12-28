@@ -328,6 +328,12 @@ fn cleared_alone(app: &tauri::AppHandle) -> Option<app_shell::tray::Cleared> {
     })
 }
 
+#[cfg(target_os = "macos")]
+fn window_is_in_front(app: &tauri::AppHandle) -> bool {
+    let window = app.get_webview_window(MAIN_WINDOW_LABEL);
+    window.is_some_and(|it| it.is_focused().unwrap_or(false))
+}
+
 /// What the agents of started tasks ask, as the menu bar takes it, and the panel's own way to answer.
 #[cfg(target_os = "macos")]
 fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTasks {
@@ -956,14 +962,12 @@ pub fn run() {
                         when_opened: |app, tell| {
                             app.state::<open_vault::HeldFolders>().when_changed(tell);
                         },
-                        is_in_front: |app| {
-                            let window = app.get_webview_window(MAIN_WINDOW_LABEL);
-                            window.is_some_and(|it| it.is_focused().unwrap_or(false))
-                        },
+                        is_in_front: window_is_in_front,
                         data_folder,
                     },
                     asks_of_tasks(app.handle()),
                 );
+                app_shell::occasions::watch_from_now_on(app.handle(), window_is_in_front);
             }
 
             #[cfg(desktop)]

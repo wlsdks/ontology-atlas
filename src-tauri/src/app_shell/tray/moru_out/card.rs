@@ -5,12 +5,13 @@ use objc2::rc::Retained;
 use objc2_app_kit::NSBezierPath;
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
 
-use super::calls::{Call, Why};
+use super::calls::{Call, Matter, Why};
 use super::shows;
 use crate::app_shell::dark_panel::{
     FIRST, GROUND, IVORY, ON_IVORY, Palette, SECOND, floating_window, in_each_space, part_view,
     wash,
 };
+use crate::app_shell::occasions::News;
 use crate::app_shell::paint::{black, fill, rect, rounded, stroke, white};
 use crate::app_shell::system_calls::macos::panel::{
     KeyPanel, PartView, ReadAs, draw_words, system_font, words_size,
@@ -38,37 +39,15 @@ pub(super) struct Says {
 }
 
 impl Says {
-    pub(super) fn of(call: &Call, is_long: bool, language: Language) -> Self {
-        let session = &call.session;
-        let name = match &session.worktree {
-            Some(worktree) => format!("{} · {worktree}", session.project),
-            None => session.project.clone(),
+    pub(super) fn of(matter: &Matter, is_long: bool, language: Language) -> Self {
+        let (name, what) = match matter {
+            Matter::Of(call) => of_a_session(call, is_long, language),
+            Matter::Is(news) => of_news(news, language),
         };
-        let what = match call.why {
-            Why::Waits(wish) => {
-                // With more of them the length would have no room.
-                let what = match (wish, is_long && call.others == 0) {
-                    (Wish::Leave, false) => Phrase::WaitsForLeave { since: None },
-                    (Wish::Answer, false) => Phrase::WaitsForAnswer { since: None },
-                    (Wish::Leave, true) => Phrase::StillWaitsForLeave,
-                    (Wish::Answer, true) => Phrase::StillWaitsForAnswer,
-                };
-                let what = language.sentence(&what.say(language));
-                if call.others > 0 {
-                    let count = call.others;
-                    format!("{what} · {}", Phrase::MoreWait { count }.say(language))
-                } else {
-                    what
-                }
-            }
-            Why::Failed => Phrase::StoppedByAnError.say(language),
-            Why::Ended { minutes } => {
-                language.sentence(&Phrase::FinishedAfter { minutes }.say(language))
-            }
-        };
-        let leaves = match call.why {
-            Why::Waits(_) => Phrase::Later,
-            Why::Failed | Why::Ended { .. } => Phrase::Close,
+        let leaves = if matter.waits().is_some() {
+            Phrase::Later
+        } else {
+            Phrase::Close
         };
         Self {
             name: short(&name),
@@ -81,6 +60,66 @@ impl Says {
     pub(super) fn spoken(&self) -> String {
         format!("{}. {}", self.name, self.what)
     }
+}
+
+fn of_a_session(call: &Call, is_long: bool, language: Language) -> (String, String) {
+    let session = &call.session;
+    let name = match &session.worktree {
+        Some(worktree) => format!("{} · {worktree}", session.project),
+        None => session.project.clone(),
+    };
+    let what = match call.why {
+        Why::Waits(wish) => {
+            // With more of them the length would have no room.
+            let what = match (wish, is_long && call.others == 0) {
+                (Wish::Leave, false) => Phrase::WaitsForLeave { since: None },
+                (Wish::Answer, false) => Phrase::WaitsForAnswer { since: None },
+                (Wish::Leave, true) => Phrase::StillWaitsForLeave,
+                (Wish::Answer, true) => Phrase::StillWaitsForAnswer,
+            };
+            let what = language.sentence(&what.say(language));
+            if call.others > 0 {
+                let count = call.others;
+                format!("{what} · {}", Phrase::MoreWait { count }.say(language))
+            } else {
+                what
+            }
+        }
+        Why::Failed => Phrase::StoppedByAnError.say(language),
+        Why::Ended { minutes } => {
+            language.sentence(&Phrase::FinishedAfter { minutes }.say(language))
+        }
+    };
+    (name, what)
+}
+
+fn of_news(news: &News, language: Language) -> (String, String) {
+    let say = |phrase: Phrase<'_>| phrase.say(language);
+    let (name, what) = match news {
+        News::MemoryRunsOut => (say(Phrase::Memory), Phrase::MemoryRunsOut),
+        News::Overheats => (say(Phrase::Heat), Phrase::SlowedByHeat),
+        News::FansRace => (say(Phrase::Fans), Phrase::FansRace),
+        News::DiskRunsOut { free_gigabytes } => {
+            let gigabytes = *free_gigabytes;
+            (say(Phrase::Disk), Phrase::DiskHasLeft { gigabytes })
+        }
+        News::MergeStopped { project, .. } => (project.clone(), Phrase::MergeStopped),
+        News::PlanRunsOut { whose, percent } => {
+            let percent = *percent;
+            (whose.clone(), Phrase::PlanIsUsed { percent })
+        }
+        News::RunFailed { name } => (name.clone(), Phrase::StoppedByAnError),
+        News::ProcessorFull => ("CPU".to_owned(), Phrase::ProcessorFull),
+        News::ToCheck { name, count } => (name.clone(), Phrase::ToCheck { count: *count }),
+        News::ToRead { name, count } => (name.clone(), Phrase::ToRead { count: *count }),
+        News::PlanStartsAnew { whose } => (whose.clone(), Phrase::PlanStartsAnew),
+        News::UpdateInstalled { version } => (format!("Atlas {version}"), Phrase::Installed),
+        News::Cleared { gigabytes } => {
+            let gigabytes = *gigabytes;
+            (say(Phrase::BuildCache), Phrase::ClearedAlone { gigabytes })
+        }
+    };
+    (name, what.say(language))
 }
 
 pub(super) struct Card {
@@ -194,6 +233,7 @@ fn draw(says: &Says, palette: Palette) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app_shell::tray::moru_out::acts::tests::each_news;
     use crate::app_shell::tray::moru_out::calls::tests::session;
     use crate::app_shell::tray::rows::State;
 
@@ -212,27 +252,30 @@ mod tests {
             Why::Failed,
             Why::Ended { minutes: 754 },
         ];
+        let of_sessions = whys.into_iter().flat_map(|why| {
+            [0, 12].map(|others| {
+                let mut session = session("1", State::Idle);
+                session.worktree = Some("a-worktree-with-a-long-name-of-its-own".into());
+                Matter::Of(Call {
+                    session,
+                    why,
+                    others,
+                })
+            })
+        });
+        let matters: Vec<Matter> = of_sessions.chain(each_news().map(Matter::Is)).collect();
         for language in LANGUAGES {
-            for why in whys {
-                for (others, is_long) in [(0, true), (12, true)] {
-                    let mut session = session("1", State::Idle);
-                    session.worktree = Some("a-worktree-with-a-long-name-of-its-own".into());
-                    let call = Call {
-                        session,
-                        why,
-                        others,
-                    };
-                    let says = Says::of(&call, is_long, language);
-                    let lines = [
-                        (&says.name, NAME, true, WIDE - 2.0 * MARGIN),
-                        (&says.what, WHAT, false, WIDE - 2.0 * MARGIN),
-                        (&says.opens, PRESSED, true, BUTTON.width - 16.0),
-                        (&says.leaves, PRESSED, false, BUTTON.width - 16.0),
-                    ];
-                    for (words, size, is_strong, room) in lines {
-                        let wide = words_size(words, &system_font(size, is_strong, false)).width;
-                        assert!(wide <= room, "{language:?} {words}: {wide} in {room}");
-                    }
+            for matter in &matters {
+                let says = Says::of(matter, true, language);
+                let lines = [
+                    (&says.name, NAME, true, WIDE - 2.0 * MARGIN),
+                    (&says.what, WHAT, false, WIDE - 2.0 * MARGIN),
+                    (&says.opens, PRESSED, true, BUTTON.width - 16.0),
+                    (&says.leaves, PRESSED, false, BUTTON.width - 16.0),
+                ];
+                for (words, size, is_strong, room) in lines {
+                    let wide = words_size(words, &system_font(size, is_strong, false)).width;
+                    assert!(wide <= room, "{language:?} {words}: {wide} in {room}");
                 }
             }
         }

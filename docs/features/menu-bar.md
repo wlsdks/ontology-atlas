@@ -216,14 +216,41 @@ waits, for what, and how many more do.
   a ball on his head, a song, a fish out of his flipper. From the fifth minute on he stamps, raps hard and then sulks. For a
   session that failed he has tears; for long work that ended he is proud and does a trick. Those two ask for nothing,
   and he goes after 14 seconds.
+- **What a wait is for** he shows as well: a sheet held up for an approval, a question mark over his head for a
+  question.
 - **While he waits on** he stands, and every 9 seconds does something small, such as a rap or a glance back; after two
   minutes only every 45 seconds. He makes no sound.
 - **Long work** is what **Settings › Notifications › Finished** says, or 15 minutes where any length is chosen.
 - **What he leaves alone.** Your keyboard, the program in front, and an app in full screen. With Reduce Motion he
   appears in his place and stands still. While he stands before you, no notice says the same.
 - **His switch** is **Settings › Notifications › Moru on the screen**, on at first. Each of the three moments also
-  has to be on there.
+  has to be on there. **Moru brings other news** under it is the switch for the table below.
 - **Not told apart yet.** He takes the screen whose menu bar is in use, and one session at a time.
+
+### Other news he brings
+
+| What happened | What he does | Open goes to |
+|---|---|---|
+| macOS says memory runs short, for a minute | boxes pile up on his head and press him flat | Resources |
+| macOS slows the Mac because of the heat, for a minute | he melts, then sits in a block of ice | Resources |
+| All cores 90% busy for ten minutes with no session of Claude Code at work | he starts, and runs about with a siren on his head | Resources |
+| A fan near its top speed for three minutes | he sweats, steams and fans himself | Resources |
+| The disk gets low | boxes wall him in | Resources |
+| Build cache was cleared by your rule | he sweeps | Resources |
+| A merge has stood still on a conflict for five minutes, in a folder where a session is and none works | two sheets knock together over him | that session |
+| 95% of a plan limit is used; it starts anew | his battery runs down; it fills | Agents |
+| A schedule failed | a gear breaks | Automations |
+| A schedule found something to look at again | he goes over a little map with a lens | Automations |
+| A schedule wrote documents | he holds out a letter | Automations |
+| An update of Atlas is installed | he carries a parcel in | Atlas |
+
+- **How often.** Each once, the most pressing first, ten minutes apart at least, and none while he is out or Atlas is
+  in front. A shortage has to be gone for an hour before it is news again. A disk that was low and a merge that stood
+  still as Atlas began are none.
+- **What it reads.** Once a minute, on this Mac and into memory alone. With **Memory, CPU, GPU and ports** off
+  nothing of the Mac is read; with **Plan use in the menu bar** off no plan is. No agent is asked for its figures, so a
+  plan counts as it was last told. With his news off, none of it is read.
+- **A busy CPU alone is no fault.** While a session works, ten full minutes say nothing.
 
 ## When you log in to the Mac
 

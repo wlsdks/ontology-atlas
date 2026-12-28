@@ -4,6 +4,9 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use crate::app_shell::occasions::News;
+use crate::app_shell::tray::rows::Wish;
+
 /// How long each cell shows, from the brand catalogue.
 const TIMES: &str = include_str!("clip-times.json");
 
@@ -66,6 +69,24 @@ clips! {
     Tearful "tearful" 64.0,
     Proud "proud" 64.0,
     Thanks "thanks" 64.0,
+    AskLeave "ask-leave" 64.0,
+    Puzzled "puzzled" 64.0,
+    WeighedDown "weighed-down" 64.0,
+    Overheated "overheated" 64.0,
+    Racing "racing" 64.0,
+    BoxedIn "boxed-in" 64.0,
+    Clash "clash" 64.0,
+    LowBattery "low-battery" 64.0,
+    Recharged "recharged" 64.0,
+    GearStuck "gear-stuck" 64.0,
+    MapInspect "map-inspect" 64.0,
+    Letter "letter" 64.0,
+    Parcel "parcel" 64.0,
+    Sweep "sweep" 64.0,
+    Startled "startled" 64.0,
+    SirenRun "siren-run" 64.0,
+    HandFan "hand-fan" 64.0,
+    IceCube "ice-cube" 64.0,
     HopOut "hop-out" 64.0,
     Galumph "galumph-left" 73.0,
 }
@@ -96,10 +117,55 @@ const CROSS_FIDGETS: [(Clip, u8, u8); 3] = [
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Feeling {
-    Calls,
+    Calls(Wish),
     Sulks,
     Cries,
     IsProud,
+    Shows(Scene),
+}
+
+/// Up and down with the siren on, this far to each side and this many times.
+const PATROLS: f64 = 130.0;
+const PATROL_TURNS: f64 = 2.0;
+const PATROL_LASTS: Duration = Duration::from_millis(3_360);
+
+/// An act that shows what is the matter: its last cell, which he holds, and where it goes on from a second time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Scene {
+    clip: Clip,
+    again: u8,
+    last: u8,
+}
+
+const fn scene(clip: Clip, again: u8, last: u8) -> Scene {
+    Scene { clip, again, last }
+}
+
+const fn asks(wish: Wish) -> Scene {
+    match wish {
+        Wish::Leave => scene(Clip::AskLeave, 7, 16),
+        Wish::Answer => scene(Clip::Puzzled, 4, 12),
+    }
+}
+
+impl Scene {
+    pub(super) const fn of(news: &News) -> Self {
+        match news {
+            News::MemoryRunsOut => scene(Clip::WeighedDown, 13, 16),
+            News::Overheats => scene(Clip::IceCube, 6, 17),
+            News::FansRace => scene(Clip::HandFan, 4, 17),
+            News::ProcessorFull => scene(Clip::Racing, 3, 17),
+            News::DiskRunsOut { .. } => scene(Clip::BoxedIn, 13, 16),
+            News::MergeStopped { .. } => scene(Clip::Clash, 4, 16),
+            News::PlanRunsOut { .. } => scene(Clip::LowBattery, 12, 16),
+            News::PlanStartsAnew { .. } => scene(Clip::Recharged, 11, 18),
+            News::RunFailed { .. } => scene(Clip::GearStuck, 13, 16),
+            News::ToCheck { .. } => scene(Clip::MapInspect, 5, 16),
+            News::ToRead { .. } => scene(Clip::Letter, 7, 12),
+            News::UpdateInstalled { .. } => scene(Clip::Parcel, 10, 16),
+            News::Cleared { .. } => scene(Clip::Sweep, 3, 18),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -110,6 +176,8 @@ enum Way {
     Lands,
     Falls,
     Runs,
+    /// From where he stays to the one side and the other, and back there.
+    Patrols,
     Rises,
 }
 
@@ -235,12 +303,30 @@ impl Story {
             stays(clip, first, last)
         };
         let holds = match feeling {
-            Feeling::Calls => {
+            Feeling::Calls(wish) => {
+                let Scene { clip, last, .. } = asks(wish);
                 acts.push(stays(Clip::CallOut, 2, 18));
                 acts.push(trick(turn));
                 acts.push(stays(Clip::Knock, 2, 18));
-                acts.push(stays(Clip::Plead, 4, 17));
-                (Clip::Plead, 5)
+                acts.push(stays(clip, 1, last));
+                (clip, last)
+            }
+            Feeling::Shows(Scene { clip, again, last }) => {
+                match clip {
+                    Clip::Racing => {
+                        acts.push(stays(Clip::Startled, 1, 18));
+                        acts.push(Act {
+                            lasts: PATROL_LASTS,
+                            ..times.act(Clip::SirenRun, (3, 14), Way::Patrols)
+                        });
+                        acts.push(stays(Clip::SirenRun, 15, 20));
+                    }
+                    Clip::IceCube => acts.push(stays(Clip::Overheated, 1, 17)),
+                    _ => acts.push(stays(Clip::CallOut, 2, 18)),
+                }
+                acts.push(stays(clip, 1, last));
+                acts.push(stays(clip, again, last));
+                (clip, last)
             }
             Feeling::Sulks => {
                 acts.push(stays(Clip::Angry, 1, 28));
@@ -266,13 +352,20 @@ impl Story {
     }
 
     /// A small thing while he stands, after which he holds what he held.
-    pub(super) fn fidgets(times: &Times, is_cross: bool, turn: usize) -> Self {
+    pub(super) fn fidgets(times: &Times, wish: Wish, is_cross: bool, turn: usize) -> Self {
+        let scene = asks(wish);
         let (from, holds) = if is_cross {
             (&CROSS_FIDGETS[..], (Clip::Sulk, 12))
         } else {
-            (&FIDGETS[..], (Clip::Plead, 5))
+            (&FIDGETS[..], (scene.clip, scene.last))
         };
-        let (clip, first, last) = from[turn % from.len()];
+        // Every other time he shows again what it is.
+        let shows = !is_cross && turn % 2 == 1;
+        let (clip, first, last) = if shows {
+            (scene.clip, scene.again, scene.last)
+        } else {
+            from[(turn / 2) % from.len()]
+        };
         Self {
             acts: vec![times.act(clip, (first, last), Way::Stays)],
             holds: Some(holds),
@@ -355,6 +448,10 @@ fn shot(act: &Act, cell: u8, places: &Places, since: Duration) -> Shot {
             grown(share),
         ),
         Way::Runs => (between(lands, stays, sets_off(share)), floor, 1.0),
+        Way::Patrols => {
+            let there = (share * PATROL_TURNS * std::f64::consts::TAU).sin();
+            (PATROLS.mul_add(there, stays), floor, 1.0)
+        }
         Way::Rises => (
             between(stays, door.0, sets_off(share)),
             between(door.1, floor, (1.0 - share).powi(2)),
@@ -380,20 +477,68 @@ fn sets_off(share: f64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
+    use std::path::PathBuf;
+
+    use tower_watch::Whereabouts;
+
     use super::*;
 
     const FRAME: Duration = Duration::from_millis(16);
-    const FEELINGS: [Feeling; 4] = [
-        Feeling::Calls,
+    const FEELINGS: [Feeling; 5] = [
+        Feeling::Calls(Wish::Leave),
+        Feeling::Calls(Wish::Answer),
         Feeling::Sulks,
         Feeling::Cries,
         Feeling::IsProud,
     ];
 
+    pub(in crate::app_shell::tray::moru_out) fn each_news() -> impl Iterator<Item = News> {
+        let name = || String::from("Every night at three, the whole of the shop");
+        let whose = || String::from("Claude · my-account-for-work");
+        let lives = Whereabouts {
+            repository: PathBuf::from("/code/shop"),
+            folders: vec![],
+            process: 1,
+            started_at_ms: 0,
+        };
+        let news = [
+            News::MemoryRunsOut,
+            News::Overheats,
+            News::FansRace,
+            News::DiskRunsOut { free_gigabytes: 24 },
+            News::MergeStopped {
+                project: name(),
+                lives,
+            },
+            News::PlanRunsOut {
+                whose: whose(),
+                percent: 100,
+            },
+            News::RunFailed { name: name() },
+            News::ProcessorFull,
+            News::ToCheck {
+                name: name(),
+                count: 1_200,
+            },
+            News::ToRead {
+                name: name(),
+                count: 120,
+            },
+            News::PlanStartsAnew { whose: whose() },
+            News::UpdateInstalled {
+                version: "2.17.12".into(),
+            },
+            News::Cleared { gigabytes: 1_200 },
+        ];
+        news.into_iter()
+    }
+
     fn each_time() -> impl Iterator<Item = (Feeling, usize)> {
+        let shows = each_news().map(|news| Feeling::Shows(Scene::of(&news)));
         FEELINGS
             .into_iter()
+            .chain(shows)
             .flat_map(|feeling| (0..TRICKS.len()).map(move |turn| (feeling, turn)))
     }
 
@@ -455,8 +600,10 @@ mod tests {
             each_time().map(|(feeling, turn)| Story::of(feeling, &times, &places(), false, turn));
         let fidgets = [true, false]
             .into_iter()
-            .flat_map(|is_cross| (0..4).map(move |turn| (is_cross, turn)))
-            .map(|(is_cross, turn)| Story::fidgets(&times, is_cross, turn));
+            .flat_map(|is_cross| (0..8).map(move |turn| (is_cross, turn)))
+            .flat_map(|(is_cross, turn)| {
+                [Wish::Leave, Wish::Answer].map(|wish| Story::fidgets(&times, wish, is_cross, turn))
+            });
         let all: Vec<Story> = leaves.into_iter().chain(feels).chain(fidgets).collect();
         for act in all.iter().flat_map(|story| &story.acts) {
             let named = usize::from(act.last - act.first) + 1;

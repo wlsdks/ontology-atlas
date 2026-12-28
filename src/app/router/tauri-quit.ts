@@ -39,7 +39,7 @@ export function followQuitAsks(ask: (canEndWhenDone: boolean) => void): () => vo
 
 /** What Rust has to know with nobody looking; `src-tauri/src/app_shell/quit.rs` takes it. */
 function newsForRust(held: boolean) {
-  const { schedules, isInstalling, isHeld, installedUpdate, tellsOfWaits, tellsOfWorkOverMinutes, comesOut } = forClosedWindow();
+  const { schedules, isInstalling, isHeld, installedUpdate, tellsOfWaits, tellsOfWorkOverMinutes, comesOut, lastRun } = forClosedWindow();
   const { terminals, chats } = runningThings();
   return {
     held,
@@ -52,6 +52,7 @@ function newsForRust(held: boolean) {
       tellsOfWaits,
       tellsOfWorkOverMinutes,
       comesOut,
+      lastRun,
     },
   };
 }

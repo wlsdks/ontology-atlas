@@ -21,6 +21,8 @@ pub(crate) mod hand_control;
 pub(crate) mod hand_guide;
 pub(crate) mod new_task_place;
 #[cfg(target_os = "macos")]
+pub(crate) mod occasions;
+#[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;
 pub(crate) mod open_in_editor;
 pub(crate) mod opens_with_mac;

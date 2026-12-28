@@ -11,10 +11,10 @@ use objc2_foundation::{MainThreadMarker, NSDictionary, NSString};
 use tauri::AppHandle;
 
 use super::super::rows::{Session, Shown, State, Wish};
-use super::{MORU, Moru, follows, is_opened, is_pointed_at, is_sent_away, tells, with_moru};
+use super::{MORU, Moru, News, brings, follows, is_opened, is_pointed_at, is_sent_away, tells, with_moru};
 
 /// `wait` has a session wait for half a minute already, `long` for six, `answer` has it work again, `fail` and
-/// `done` end it, `open`, `later` and `point` press and point, and `shot:<file>` takes his picture and, with
+/// `done` end it, `news:<what>` has him bring something else, `question` waits for an answer, `open`, `later` and `point` press and point, and `shot:<file>` takes his picture and, with
 /// `-card` to its name, that of what he says. What stands there then is written to `into`.
 pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
     let (what, with) = act.split_once(':').unwrap_or((act, ""));
@@ -28,9 +28,10 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
         leaves: false,
     };
     match what {
-        "wait" | "long" => {
-            let ago = Duration::from_secs(if what == "wait" { 31 } else { 360 });
-            let waits = shown(State::Waits(Wish::Leave));
+        "wait" | "question" | "long" => {
+            let ago = Duration::from_secs(if what == "long" { 360 } else { 31 });
+            let wish = if what == "question" { Wish::Answer } else { Wish::Leave };
+            let waits = shown(State::Waits(wish));
             follows(app, &shown(State::Works));
             with_moru(|moru| {
                 moru.shown = waits.clone();
@@ -48,6 +49,11 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
             let came = tells(app, "walked", Duration::from_secs(38 * 60));
             crate::hidden_walk::note(&format!("moru came for work that ended: {came}"));
         }
+        "news" => {
+            follows(app, &shown(State::Works));
+            let came = brings(news(with));
+            crate::hidden_walk::note(&format!("moru came with {with}: {came}"));
+        }
         "open" => is_opened(),
         "later" => is_sent_away(),
         "point" => is_pointed_at(),
@@ -55,6 +61,29 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
         _ => {}
     }
     let _ = std::fs::write(into, told());
+}
+
+fn news(what: &str) -> News {
+    let name = || String::from("Nightly check");
+    let whose = || String::from("Claude · work");
+    match what {
+        "memory" => News::MemoryRunsOut,
+        "heat" => News::Overheats,
+        "fans" => News::FansRace,
+        "cpu" => News::ProcessorFull,
+        "disk" => News::DiskRunsOut { free_gigabytes: 4 },
+        "merge" => News::MergeStopped {
+            project: "shop".into(),
+            lives: tower_watch::Whereabouts { repository: "/code/shop".into(), folders: vec![], process: 1, started_at_ms: 0 },
+        },
+        "low" => News::PlanRunsOut { whose: whose(), percent: 96 },
+        "anew" => News::PlanStartsAnew { whose: whose() },
+        "failed" => News::RunFailed { name: name() },
+        "map" => News::ToCheck { name: name(), count: 3 },
+        "letter" => News::ToRead { name: name(), count: 2 },
+        "update" => News::UpdateInstalled { version: "2.17.12".into() },
+        _ => News::Cleared { gigabytes: 12 },
+    }
 }
 
 fn one(state: State) -> Session {
@@ -77,7 +106,7 @@ fn told() -> String {
         };
         let mut lines = String::new();
         let _ = writeln!(lines, "{:?}", out.drawn.borrow().shot);
-        let _ = writeln!(lines, "{:?} long: {}", out.call.why, out.is_long);
+        let _ = writeln!(lines, "{:?} long: {}", out.matter, out.is_long);
         let _ = writeln!(lines, "says: {:?}, card: {}", out.says_what(), out.card.is_some());
         let _ = writeln!(lines, "at {:?}", out.window.frame());
         let _ = writeln!(lines, "moves: {}, looks again: {}", out.frames.is_some(), moru.next.is_some());

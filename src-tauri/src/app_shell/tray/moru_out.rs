@@ -17,14 +17,15 @@ use objc2_app_kit::{NSApplication, NSGraphicsContext, NSImage, NSImageInterpolat
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
 use tauri::AppHandle;
 
-use self::acts::{CELL, Clip, Feeling, Places, Shot, Story, Times};
-use self::calls::{Call, Calls, Why};
+use self::acts::{CELL, Clip, Feeling, Places, Scene, Shot, Story, Times};
+use self::calls::{Call, Calls, Matter, Why};
 use self::card::{Card, Says};
 use super::panel::Ask;
 use super::rows::Shown;
 use super::{NATIVE_TRAY_ID, answers_to, language, place_of};
 use crate::app_shell::closed_window::comes_out;
 use crate::app_shell::dark_panel::{floating_window, image, in_each_space};
+use crate::app_shell::occasions::News;
 use crate::app_shell::paint::{black, fill, rect, wants_no_motion};
 use crate::app_shell::system_calls::macos::panel::{
     Arrangement, KeyPanel, PartView, ReadAs, Timer, Touch, announce, draw_part,
@@ -75,7 +76,7 @@ struct Moru {
 /// While he is on the screen.
 struct Out {
     mtm: MainThreadMarker,
-    call: Call,
+    matter: Matter,
     is_long: bool,
     story: Story,
     began: Instant,
@@ -129,7 +130,7 @@ pub(super) fn follows(app: &AppHandle, shown: &Shown) {
             && comes_out(app).for_failures
             && moru.may_come()
         {
-            moru.comes(failed, Feeling::Cries);
+            moru.comes(Matter::Of(failed), Feeling::Cries);
         }
         moru.looks();
     });
@@ -153,8 +154,21 @@ pub(super) fn tells(app: &AppHandle, agent: &str, took: Duration) -> bool {
             },
             others: 0,
         };
-        moru.comes(call, Feeling::IsProud);
+        moru.comes(Matter::Of(call), Feeling::IsProud);
         moru.is_seen()
+    })
+    .unwrap_or(false)
+}
+
+/// `false` where he is out for something else, or the person looks at Atlas.
+pub(super) fn brings(news: News) -> bool {
+    with_moru(|moru| {
+        let may_come = moru.may_come();
+        if may_come {
+            let shows = Feeling::Shows(Scene::of(&news));
+            moru.comes(Matter::Is(news), shows);
+        }
+        may_come && moru.out.is_some()
     })
     .unwrap_or(false)
 }
@@ -204,14 +218,10 @@ fn is_sent_away() {
 fn is_opened() {
     let opens = with_moru(|moru| {
         let out = moru.out.as_ref().filter(|out| out.leaves.is_none())?;
-        let session = &out.call.session;
-        let ask = match (&session.task, &session.lives) {
-            (Some(task), _) => Ask::Task(task.clone()),
-            (None, Some(lives)) if session.opens_in_work() => Ask::Session(lives.clone()),
-            (None, _) => Ask::Window,
-        };
+        let ask = opens_what(&out.matter);
+        let says_thanks = out.matter.waits().is_some();
         let app = moru.app.clone();
-        moru.leaves(matches!(out_why(moru), Some(Why::Waits(_))));
+        moru.leaves(says_thanks);
         Some((app, ask))
     });
     // Once he is free again: Atlas comes to the front, of which macOS tells him.
@@ -220,8 +230,31 @@ fn is_opened() {
     }
 }
 
-fn out_why(moru: &Moru) -> Option<Why> {
-    moru.out.as_ref().map(|out| out.call.why)
+fn opens_what(matter: &Matter) -> Ask {
+    let session = match matter {
+        Matter::Of(call) => &call.session,
+        Matter::Is(news) => return shown_where(news),
+    };
+    match (&session.task, &session.lives) {
+        (Some(task), _) => Ask::Task(task.clone()),
+        (None, Some(lives)) if session.opens_in_work() => Ask::Session(lives.clone()),
+        (None, _) => Ask::Window,
+    }
+}
+
+fn shown_where(news: &News) -> Ask {
+    match news {
+        News::MemoryRunsOut
+        | News::Overheats
+        | News::ProcessorFull
+        | News::FansRace
+        | News::DiskRunsOut { .. }
+        | News::Cleared { .. } => Ask::Resources,
+        News::MergeStopped { lives, .. } => Ask::Session(lives.clone()),
+        News::PlanRunsOut { .. } | News::PlanStartsAnew { .. } => Ask::Agents,
+        News::RunFailed { .. } | News::ToCheck { .. } | News::ToRead { .. } => Ask::Automations,
+        News::UpdateInstalled { .. } => Ask::Window,
+    }
 }
 
 fn is_pointed_at() {
@@ -247,9 +280,15 @@ impl Moru {
         out.is_some_and(|out| out.window.isOnActiveSpace())
     }
 
-    fn comes(&mut self, call: Call, feeling: Feeling) {
+    fn comes(&mut self, matter: Matter, feeling: Feeling) {
         self.turn += 1;
-        self.out = Out::new(self.mtm, &self.app, &self.times, call, (feeling, self.turn));
+        self.out = Out::new(
+            self.mtm,
+            &self.app,
+            &self.times,
+            matter,
+            (feeling, self.turn),
+        );
         self.moves();
     }
 
@@ -274,8 +313,9 @@ impl Moru {
         let wants = comes_out(&self.app);
         let mut again = vec![];
         if let Some(out) = self.out.as_mut().filter(|out| out.leaves.is_none()) {
-            let is_for_a_wait = matches!(out.call.why, Why::Waits(_));
-            let still = self.calls.still(&self.shown, &out.call.session.agent);
+            let waits = out.matter.waits();
+            let is_for_a_wait = waits.is_some();
+            let still = waits.and_then(|call| self.calls.still(&self.shown, &call.session.agent));
             let leaves = if is_in_front || (is_for_a_wait && !wants.for_waits) {
                 Some(false)
             } else if is_for_a_wait && still.is_none() {
@@ -303,13 +343,17 @@ impl Moru {
         }
         if self.out.is_none() && wants.for_waits {
             if let Some(call) = self.calls.call(&self.shown, now, is_in_front) {
-                self.comes(call, Feeling::Calls);
+                let feeling = match call.why {
+                    Why::Waits(wish) => Feeling::Calls(wish),
+                    Why::Failed => Feeling::Cries,
+                    Why::Ended { .. } => Feeling::IsProud,
+                };
+                self.comes(Matter::Of(call), feeling);
             }
             again.extend(self.calls.due_at());
         }
-        let is_calling = matches!(out_why(self), Some(Why::Waits(_)))
-            && self.out.as_ref().is_some_and(|out| out.leaves.is_none())
-            && self.is_seen();
+        let calls = |out: &Out| out.matter.waits().is_some() && out.leaves.is_none();
+        let is_calling = self.out.as_ref().is_some_and(calls) && self.is_seen();
         CALLS_NOW.store(is_calling, Ordering::Relaxed);
         self.next = again.into_iter().min().map(|at| {
             let after = at.saturating_duration_since(now).as_secs_f64();
@@ -337,7 +381,7 @@ impl Out {
         mtm: MainThreadMarker,
         app: &AppHandle,
         times: &Times,
-        call: Call,
+        matter: Matter,
         (feeling, turn): (Feeling, usize),
     ) -> Option<Self> {
         let (screen, places) = places(mtm, app)?;
@@ -360,7 +404,7 @@ impl Out {
         );
         view.is_read(
             ReadAs::Button,
-            &Says::of(&call, false, language()).spoken(),
+            &Says::of(&matter, false, language()).spoken(),
             None,
         );
         window.setFrame_display(whole, false);
@@ -369,7 +413,7 @@ impl Out {
         let story = in_motion(Story::of(feeling, times, &places, false, turn));
         let mut out = Self {
             mtm,
-            call,
+            matter,
             is_long: false,
             story,
             began: Instant::now(),
@@ -414,10 +458,8 @@ impl Out {
         };
         self.stands_at(shot);
         if self.leaves.is_none() && has_arrived && self.card_until.is_none() {
-            let stands = match self.call.why {
-                Why::Waits(_) => CARD_STANDS,
-                Why::Failed | Why::Ended { .. } => NEWS_STANDS,
-            };
+            let waits = self.matter.waits().is_some();
+            let stands = if waits { CARD_STANDS } else { NEWS_STANDS };
             self.card_until = Some(Instant::now() + stands);
             self.says();
             announce(self.mtm, &self.says_what().spoken());
@@ -430,7 +472,7 @@ impl Out {
             } else {
                 FIDGETS_LATER
             };
-            let waits_on = matches!(self.call.why, Why::Waits(_)) && !wants_no_motion();
+            let waits_on = self.matter.waits().is_some() && !wants_no_motion();
             self.fidget_at = waits_on.then(|| Instant::now() + after);
         }
         false
@@ -441,7 +483,10 @@ impl Out {
             return;
         }
         self.fidget_at = None;
-        self.story = Story::fidgets(times, self.is_long, self.fidgets);
+        let Some(Why::Waits(wish)) = self.matter.waits().map(|call| call.why) else {
+            return;
+        };
+        self.story = Story::fidgets(times, wish, self.is_long, self.fidgets);
         self.fidgets += 1;
         self.began = now;
         self.frames = Some(Timer::every(self.mtm, FIDGET_FRAME_S, frame_passes));
@@ -473,7 +518,7 @@ impl Out {
     }
 
     fn says_what(&self) -> Says {
-        Says::of(&self.call, self.is_long, language())
+        Says::of(&self.matter, self.is_long, language())
     }
 
     fn says(&mut self) {
@@ -508,9 +553,10 @@ impl Out {
         let Some(call) = still else {
             return;
         };
-        let is_another = call != self.call;
+        let matter = Matter::Of(call);
+        let is_another = matter != self.matter;
         let gets_long = is_long && !self.is_long;
-        self.call = call;
+        self.matter = matter;
         self.is_long = is_long;
         if gets_long {
             self.story = in_motion(Story::of(Feeling::Sulks, times, &self.places, true, 0));

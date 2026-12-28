@@ -82,6 +82,7 @@ pub(super) enum Ask {
     ReadAgain,
     Resources,
     Agents,
+    Automations,
     Window,
     SessionStatus,
     Stay,

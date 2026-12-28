@@ -27,15 +27,17 @@ it('tells Rust of the length chosen for finished work, and of none while a notic
 it('has Moru come out for each moment that is wanted, whether or not a notice is, and for long work alone', () => {
   const comesOut = () => forClosedWindow().comesOut;
   const { unmount } = render(<AgentAttentionWatcher runs={{} as never} />);
-  expect(comesOut()).toEqual({ forWaits: true, forFailures: true, afterWorkMinutes: 15 });
+  expect(comesOut()).toEqual({ forWaits: true, forFailures: true, afterWorkMinutes: 15, forNews: true });
   act(() => {
     finishedAfter.write(5);
     attention.waiting.write(false);
     attention.systemNotification.write(false);
   });
-  expect(comesOut()).toEqual({ forWaits: false, forFailures: true, afterWorkMinutes: 5 });
+  expect(comesOut()).toEqual({ forWaits: false, forFailures: true, afterWorkMinutes: 5, forNews: true });
   act(() => attention.finished.write(false));
   expect(comesOut().afterWorkMinutes).toBeNull();
+  act(() => attention.moruNews.write(false));
+  expect(comesOut().forNews).toBe(false);
   act(() => attention.moru.write(false));
   expect(comesOut()).toEqual(STAYS_IN);
   act(() => attention.moru.write(true));

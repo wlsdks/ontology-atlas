@@ -60,6 +60,8 @@ const MANE = piece(['      llp ', '    llplll', '   llplll ', '  llllll  ', ' ll
 const EAR_LEFT = piece([' sss ', 'sssss', 'sppps', 'sppps', 'sppps', 'sppps', 'sppps', 'sppps', 'sssss', 'sssss']);
 const EAR_RIGHT = piece(['    sss ', '   sssss', '  ssppps', '  sppps ', ' sppps  ', ' sppps  ', 'sppps   ', 'sppps   ', 'sssss   ', 'sssss   ']);
 const HARD_HAT = piece(['       lll        ', '     iilllii      ', '    iiilllliii    ', '   iiiillliiiii   ', '   iiiillliiiii   ', '   ............   ', 'mmiiiiiiiiiiiiiimm']);
+const SANTA_HAT = piece(['       iiii       ', '     iiiiiiii     ', '    iiliiiiimm    ', '   iiliiiiiiimm ..', '   iiiiiiiiiim ...', '  iiiiiiiiiiii ...', ' ............... .', '................. ', ' ............... ']);
+const PARTY_HAT = piece(['   ..   ', '  ....  ', '   ..   ', '   ii   ', '   ip   ', '  iiii  ', '  p.ii  ', ' iiii.i ', ' i.iiip ', 'ipiii.ii', 'iiiipiii']);
 
 /**
  * The cast. A palette swaps only the body fill and the belly tone (and a piece drawn in them); the
@@ -75,6 +77,8 @@ export const CAST = {
   dragon: { body: 'b1ddc5', belly: 'e4f8e4', pieces: [] },
   rabbit: { body: 'e8cec2', belly: 'fef0e6', pieces: [[EAR_RIGHT, 80, 26], [EAR_LEFT, 62, 26]] },
   builder: { body: 'd1ccc0', belly: 'f7edd9', pieces: [[HARD_HAT, 60, 36]] },
+  santa: { body: STONE, belly: IVORY, pieces: [[SANTA_HAT, 60, 32]] },
+  party: { body: STONE, belly: IVORY, pieces: [[PARTY_HAT, 70, 24]] },
 };
 
 const SIZE = 128, WORK = 256;

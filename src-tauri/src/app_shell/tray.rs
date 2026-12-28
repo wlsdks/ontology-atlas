@@ -29,8 +29,9 @@ pub(super) use self::words::Language;
 use super::closed_window::Kept;
 use super::control_tower::{self, Asking, Ended};
 use super::deep_link::{
-    keep_agents, keep_resources, keep_session, keep_session_setting, keep_task,
+    keep_agents, keep_automations, keep_resources, keep_session, keep_session_setting, keep_task,
 };
+use super::occasions::News;
 use super::plan_use;
 use super::quit::ask_to_quit;
 use super::quit_when_done;
@@ -111,6 +112,15 @@ pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
 /// it then. On the main thread.
 pub(super) fn moru_tells(app: &AppHandle, ended: &Ended) -> bool {
     moru_out::tells(app, &ended.agent, ended.took)
+}
+
+/// The same for what is no session. `false` where he is out already.
+pub(super) fn moru_brings(news: News) -> bool {
+    moru_out::brings(news)
+}
+
+pub(super) fn last_cleared(app: &AppHandle) -> Option<Cleared> {
+    (app.state::<ActsAlone>().0)(app)
 }
 
 /// He stands on the screen for whoever waits.
@@ -213,8 +223,7 @@ pub(crate) fn toggles(app: &AppHandle) {
 
 /// What Atlas did by itself, where the panel is to say so now.
 fn to_tell(app: &AppHandle) -> Option<Cleared> {
-    let last = (app.state::<ActsAlone>().0)(app);
-    by_itself::to_show(last, clock::Clock::now(language()).now)
+    by_itself::to_show(last_cleared(app), clock::Clock::now(language()).now)
 }
 
 fn answers_to(app: &AppHandle, ask: Ask) {
@@ -246,6 +255,12 @@ fn answers_to(app: &AppHandle, ask: Ask) {
         Ask::Agents => {
             show_main_window(app);
             if let Err(error) = keep_agents(app) {
+                log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
+            }
+        }
+        Ask::Automations => {
+            show_main_window(app);
+            if let Err(error) = keep_automations(app) {
                 log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
             }
         }

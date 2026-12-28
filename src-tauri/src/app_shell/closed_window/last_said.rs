@@ -32,6 +32,9 @@ pub(crate) struct ComesOut {
     pub(crate) for_waits: bool,
     pub(crate) for_failures: bool,
     pub(crate) after_work_minutes: Option<NonZeroU32>,
+    /// For what is no session: this Mac, a merge, a plan, a schedule.
+    #[serde(default)]
+    pub(crate) for_news: bool,
 }
 
 impl ComesOut {

@@ -68,6 +68,26 @@ pub(crate) struct Said {
     /// They want one of a session that ends work this long.
     tells_of_work_over_minutes: Option<NonZeroU32>,
     comes_out: ComesOut,
+    /// The schedule that ran last in this page and has something to say.
+    #[serde(default)]
+    last_run: Option<LastRun>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub(crate) struct LastRun {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) result: RunResult,
+    /// Of what there is to check or to read.
+    pub(crate) count: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum RunResult {
+    Failed,
+    ToCheck,
+    ToRead,
 }
 
 #[cfg(target_os = "macos")]
@@ -374,6 +394,23 @@ pub(crate) fn tells_of_work_over(app: &AppHandle) -> Option<Duration> {
 #[cfg(target_os = "macos")]
 pub(crate) fn comes_out(app: &AppHandle) -> ComesOut {
     app.state::<ClosedWindow>().standing().said.comes_out
+}
+
+/// What the page has for Moru to bring.
+#[cfg(target_os = "macos")]
+pub(crate) struct ToldByPage {
+    pub(crate) installed_update: Option<String>,
+    pub(crate) last_run: Option<LastRun>,
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn told_by_page(app: &AppHandle) -> ToldByPage {
+    let closed = app.state::<ClosedWindow>();
+    let standing = closed.standing();
+    ToldByPage {
+        installed_update: standing.said.installed_update.clone(),
+        last_run: standing.said.last_run.clone(),
+    }
 }
 
 /// Whether the file `told` is not in this folder yet. It says so once: of a folder that takes no file it says

@@ -59,6 +59,8 @@
     "systemUnavailable": "このAtlasはシステム通知を送れません。アイコンでのお知らせは使えます。",
     "moruLabel": "画面に出てくるモル",
     "moruCaption": "セッションが確認を待っているとき、失敗したとき、長い作業を終えたときに、モルがメニューバーから飛び出して知らせます。フルスクリーンでは出てきません。",
+    "moruNewsLabel": "モルが伝えるほかの知らせ",
+    "moruNewsCaption": "メモリ、ディスク、使用上限が残り少ないとき、Macが熱いとき、マージが競合で止まったとき、自動化やアップデートが終わったときにも出てきます。",
     "dockLabel": "{platform, select, windows {タスクバーの点滅} other {Dockで弾む}}",
     "dockSearchLabel": "Dockで弾む・タスクバーの点滅",
     "dockCaption": "{platform, select, windows {タスクバーのAtlasボタンが点滅します。エージェントが待っているときは戻るまで点滅します。} other {DockのAtlasアイコンが弾みます。エージェントが待っているときは戻るまで弾み続けます。}}",

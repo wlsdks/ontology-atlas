@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use atlas_contract::Moment;
 
+use crate::app_shell::occasions::News;
 use crate::app_shell::tray::rows::{Session, Shown, State, Wish};
 
 /// Whoever sits before the session has answered by then.
@@ -29,6 +30,23 @@ pub(super) struct Call {
     pub(super) why: Why,
     /// How many more wait beside it.
     pub(super) others: usize,
+}
+
+/// What he is out for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Matter {
+    Of(Call),
+    Is(News),
+}
+
+impl Matter {
+    /// Somebody waits, and he stays until they have their answer.
+    pub(super) const fn waits(&self) -> Option<&Call> {
+        match self {
+            Self::Of(call) if matches!(call.why, Why::Waits(_)) => Some(call),
+            Self::Of(_) | Self::Is(_) => None,
+        }
+    }
 }
 
 /// A session that got its answer and asks anew has another wait.
