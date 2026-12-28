@@ -59,3 +59,10 @@
   width: 100%;
   height: clamp(870px, calc(min(68vw, 102svh) + 70px), 1310px);
 }
+
+/* A tile's picture is not scaled: it is laid out from 290 to 400px wide, and the last one up to 800px. */
+.tile {
+  position: relative;
+  height: 290px;
+  overflow: hidden;
+}
