@@ -30,6 +30,9 @@ import { RecentSlotPlaceholder } from "./RecentSlotPlaceholder";
 import { StartedWorksLine } from "./StartedWorksLine";
 
 
+/** A sentence that says why a press failed may land below the foot of a short window. */
+const bringIntoView = (line: HTMLElement | null) => line?.scrollIntoView?.({ block: "nearest" });
+
 /** Below the folder records, past a divider: the actions are not records, so they do not wear a record's row. */
 const DOOR_ACTIONS = "mt-2 grid justify-items-start gap-3 border-t border-[color:var(--color-divider)] pt-3 [@container_door_(max-height:44rem)]:mt-0 [@container_door_(max-height:44rem)]:border-t-0 [@container_door_(max-height:44rem)]:pt-0";
 const BROWSE_BUTTON = "min-w-0 max-w-full";
@@ -189,7 +192,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         : null;
 
   const failureLine = failure ? (
-    <p role="alert" data-failure-detail={failure.detail ?? undefined} className="break-keep text-label text-[color:var(--color-status-danger)]">
+    <p ref={bringIntoView} role="alert" data-failure-detail={failure.detail ?? undefined} className="break-keep text-label text-[color:var(--color-status-danger)]">
       {failure.sentence}
     </p>
   ) : null;
@@ -305,7 +308,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
       <div
         data-testid="door-pane"
         className={cn(
-          "flex w-[var(--door-pane-width)] [container:door/size] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10",
+          "flex w-[var(--door-pane-width)] @container/door [container-type:size]! shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10",
           /* The app's shortest window tightens the pane's air, never its type, so three folders and the footer fit. */
           placing ? "pt-10" : "pt-16 [@media(max-height:800px)]:pt-10",
         )}

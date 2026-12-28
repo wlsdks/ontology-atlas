@@ -53,9 +53,14 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   picker) or a chosen empty folder, with Empty's Holds choice above. A code
   folder chosen for a map gets the question Code asks, for `<project>/atlas`. Back
   and Escape return focus to the card that led there. The cards carry no
-  separate Preview: the creation step's stage plays what the starter makes;
+  separate Preview: the creation step's stage plays what the starter makes. In a pane
+  narrow for its text size they lie as three rows;
 - Work, with how many tasks were handed to agents, only while there are any (`StartedWorksLine`);
 - Changes, which needs no folder, and one trust sentence.
+
+On a first run Browse is whole in the smallest window at every text size: a window short for its
+text drops the line that says where opened folders gather, and the pane's foot stands after the rest
+instead of being held over it.
 
 **The right stage** draws the active row's last map as domain islands: the
 project hexagon at the centre, each domain on a disc sized by how many concepts
