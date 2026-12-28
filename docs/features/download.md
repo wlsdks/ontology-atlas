@@ -26,23 +26,37 @@ reduced motion, shows the new page at once.
   2026-12-27 around four example tasks (below). A browser at `/{locale}/` is sent here; it is the
   canonical home and the sitemap's only page at priority 1.
 - **`/download`** (remade 2026-12-28) is where many people first meet Atlas, so
-  it says what the app is and hands over the file on one screen. Top to bottom:
-  the headline and two lines of what it is and needs; the release line (the tag,
+  its first screen shows what Atlas does and hands over the file. Top to bottom:
+  one of five moving pictures with its own headline, two lines of what the app
+  is, the visitor's own file as the one filled button and what it needs; the
+  app's window at work; every file as a button, under the release line (the tag,
   linked to the GitHub release, its day in UTC and *What changed*, which links
-  to that release's changelog entry); every file as a button; one real window of
-  the app, whose lightest part is the agent's report of what it left out; three
-  steps after the download; what differs per system; the file check, folded.
-  Every name, size, hash and date comes from the generated release facts
-  (`lib/release/release-files.ts` reads `macos-release.generated.ts`). Nothing
-  moves. It carries the `SoftwareApplication` JSON-LD. Decision:
-  `docs/records/decisions/2026-12-28-download-opens-on-the-files-and-one-window-*.md`.
+  to that release's changelog entry); three steps after the download; what
+  differs per system; the file check, folded. Every name, size, hash and date
+  comes from the generated release facts (`lib/release/release-files.ts` reads
+  `macos-release.generated.ts`). It carries the `SoftwareApplication` JSON-LD.
+- **The five openings** (`ui/opening/`, `lib/scene/openings.ts`) tell one made-up
+  job, free shipping in a small store: a map at night whose left-out part rises
+  as an eclipse, a receipt that prints the report, the word "Done." whose shadow
+  says what was not done, the app's window, and a compass whose needle turns to
+  the gap. A script in the page picks one before the first paint, never the one
+  this browser saw last (kept in its localStorage, never sent); `?scene=map`,
+  `receipt`, `word`, `window` or `compass` asks for one. Only that picture's code
+  is fetched. It plays once, rests on its last frame and then answers the
+  pointer; one button stops, goes on or replays it and another shows the next.
+  It stops out of sight and in a hidden tab. Under reduced motion it stands on
+  its last frame. With scripts off, or when it cannot be fetched, the headline
+  and the file stand alone.
+- **The app's window** (`WindowSection.tsx`) is the window opening again, played
+  when half of it is on the screen, and left out when the page opened on it.
 - **Every file is a button, in one order** (`FileButtons.tsx`): Mac, Windows,
-  Linux, whatever the guess. Only the fill and the filled label follow the
-  visitor's computer; the static page fills the Mac's. A user agent names no
-  distribution, so on Linux the `.deb`, `.rpm` and AppImage are filled together.
-  A phone, tablet (an iPad too) or Arm Linux gets one sentence above the buttons
-  and none filled. A system this release has no file for keeps its place with *No
-  {platform} file in this version* and a link to the GitHub releases.
+  Linux, whatever the guess. Only the fill follows the visitor's computer; the
+  static page fills the Mac's. A user agent names no distribution, so on Linux
+  the first screen's button leads to the `.deb`, `.rpm` and AppImage, which are
+  filled together. A phone, tablet (an iPad too) or Arm Linux gets one sentence
+  on the first screen instead of a button, and none filled. A system this release
+  has no file for keeps its place with *No {platform} file in this version* and a
+  link to the GitHub releases.
 - **What stands under a button** is only what a person must know before the press:
   the system it needs, that Apple notarized the Mac app and that it adds a login
   item, that the Windows beta is unsigned and may be stopped, that its tasks and chats are not yet tried with
@@ -53,11 +67,6 @@ reduced motion, shows the new page at once.
   says how every other system's file is installed, what works there, how a newer
   version arrives, and where to turn the login item off. The Windows step sends a
   person whom SmartScreen stops to the file check before *Run anyway*.
-- **The pictures** are the built app, from
-  `node scripts/download/capture-gateway-screens.mjs --only=download`: the
-  finished task at the smallest window with the app's own Large text, the first
-  screen's Open part, and a task typed in. Japanese and Chinese show the
-  English ones, and say so.
 - **Check your download**: a macOS/Windows/Linux control set to the visitor's
   system; under it, for each of that system's files, the checksum command, the
   full SHA-256 and the `gh attestation verify` command, each with a Copy. The

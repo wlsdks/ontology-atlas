@@ -1,12 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { LINUX_RELEASE, MACOS_RELEASE, WINDOWS_RELEASE } from "../../../src/views/download/model/macos-release.generated";
+import enDownload from "../../../messages/en/download.json" with { type: "json" };
+import { OPENINGS } from "../../../src/views/download/lib/scene/openings";
+import { waitFrames } from "../settle";
 import { ON_A_MAC, ON_LINUX_X64, ON_WINDOWS } from "../browsers-of-each-system";
 
 /**
  * `/download` as the website serves it: one release's files, their full hashes and the commands to check
- * them, under the four site tabs. The spec's height falsifier (at most 2000px at 1440×900) and its
- * recovery promise (every file a button in one order whatever the guess, all of it with scripts off) are measured.
+ * them, under the four site tabs, below a first screen that opens on one of five moving pictures.
+ * What the first screen must hold without a scroll, and what stays with scripts off (every file a
+ * button in one order whatever the guess), are measured.
  */
 
 const CELL_ORDER = ["download-cell-mac", "download-cell-windows", "download-cell-linux"];
@@ -15,25 +19,14 @@ const RELEASE_HASHES = [MACOS_RELEASE, WINDOWS_RELEASE, LINUX_RELEASE]
   .filter((release) => release.tag === MACOS_RELEASE.tag)
   .flatMap((release) => release.assets.map((asset) => asset.sha256));
 
-/** The page scrolls inside the site frame, not the document, so its height is the scroller's. */
-function pageHeight(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const main = document.getElementById("main")!;
-    const host = [...document.querySelectorAll<HTMLElement>("*")].find(
-      (el) => el.contains(main) && el.scrollHeight - el.clientHeight > 2 && ["auto", "scroll"].includes(getComputedStyle(el).overflowY),
-    );
-    return host ? host.scrollHeight + host.getBoundingClientRect().top : document.documentElement.scrollHeight;
-  });
-}
-
 const cellOrder = (page: Page) => page.locator('[data-testid^="download-cell-"]').evaluateAll((cells) => cells.map((cell) => cell.getAttribute("data-testid")));
 
-/** Every file button's top and height: one line of buttons means one pair. */
-const buttonBoxes = (page: Page) =>
-  page.locator('a[data-testid^="download-file-"]').evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const { top, height } = button.getBoundingClientRect();
-      return `${Math.round(top)} ${Math.round(height)}`;
+/** The top and height of each system's first file button: one line of buttons means one pair. */
+const firstButtons = (page: Page) =>
+  page.locator('[data-testid^="download-cell-"]').evaluateAll((cells) =>
+    cells.flatMap((cell) => {
+      const box = cell.querySelector('a[data-testid^="download-file-"]')?.getBoundingClientRect();
+      return box ? [`${Math.round(box.top)} ${Math.round(box.height)}`] : [];
     }),
   );
 
@@ -43,12 +36,8 @@ const openFileCheck = (page: Page) => page.getByTestId("download-check").locator
 test.describe("the download page", () => {
   test.use({ viewport: { width: 1440, height: 900 }, userAgent: ON_A_MAC });
 
-  test("stays within 2000px at 1440×900 and marks the Download tab as the current page", async ({ page }) => {
+  test("marks the Download tab as the current page", async ({ page }) => {
     await page.goto("/en/download/", { waitUntil: "load" });
-    await expect(page.getByTestId("download-check")).toBeVisible();
-    const height = await pageHeight(page);
-    console.log(`download page height at 1440x900: ${height}px`);
-    expect(height).toBeLessThanOrEqual(2000);
     const tabs = page.getByTestId("site-tabs-bar").getByRole("link");
     await expect(tabs).toHaveText(["Overview", "Download", "Changelog", "Guide"]);
     await expect(page.getByTestId("site-tabs-bar").locator('[aria-current="page"]')).toHaveText("Download");
@@ -58,6 +47,10 @@ test.describe("the download page", () => {
     const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.goto("/en/download/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(enDownload.openings.map.title, { useInnerText: true });
+    const opening = (await page.getByTestId("download-opening").boundingBox())!;
+    expect(opening.height, "the first screen keeps a place for a picture that never comes").toBeLessThan(600);
+    await expect(page.getByTestId("download-shown")).toBeHidden();
     expect(await cellOrder(page)).toEqual(CELL_ORDER);
     await expect(page.locator("[data-this-computer]")).toHaveAttribute("data-testid", "download-cell-mac");
     await expect(page.locator('a[data-testid^="download-file-"]')).toHaveCount(RELEASE_HASHES.length);
@@ -84,20 +77,77 @@ test.describe("the download page", () => {
     await context.close();
   });
 
-  test("keeps every file button on one line at one height at 1440px", async ({ page }) => {
+  test("starts every system's files on one line at 1440px", async ({ page }) => {
     await page.goto("/ko/download/", { waitUntil: "load" });
     await expect(page.getByTestId("download-file-dmg")).toBeVisible();
-    const boxes = await buttonBoxes(page);
+    const boxes = await firstButtons(page);
     expect(boxes.length).toBeGreaterThan(1);
-    expect(new Set(boxes).size, `file button tops and heights ${boxes.join(", ")}`).toBe(1);
+    expect(new Set(boxes).size, `first file button tops and heights ${boxes.join(", ")}`).toBe(1);
   });
 
-  test("shows what Atlas is, every file and the whole window without a scroll at 1440×900, in every language", async ({ page }) => {
+  test("shows the claim, the visitor's file and the picture's controls without a scroll at 1440×900, in every opening and language", async ({ page }) => {
     for (const locale of ["en", "ko", "ja", "zh"]) {
-      await page.goto(`/${locale}/download/`, { waitUntil: "load" });
-      const foot = await page.getByTestId("download-report").evaluate((picture) => picture.parentElement!.getBoundingClientRect().bottom);
-      expect.soft(Math.round(foot), locale).toBeLessThanOrEqual(900);
+      for (const opening of OPENINGS) {
+        await page.goto(`/${locale}/download/?scene=${opening}`, { waitUntil: "load" });
+        const claim = page.getByRole("heading", { level: 1 });
+        const lines = await claim.evaluate((h1) => Math.round(h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight)));
+        expect.soft(lines, `${opening} in ${locale}: lines of the claim`).toBe(1);
+        const file = (await page.getByTestId("download-hero-file").boundingBox())!;
+        const controls = (await page.getByTestId("download-stage-play").boundingBox())!;
+        expect.soft(file.y + file.height, `${opening} in ${locale}: the file`).toBeLessThan(450);
+        expect.soft(controls.y + controls.height, `${opening} in ${locale}: the controls`).toBeLessThanOrEqual(900);
+      }
     }
+  });
+
+  test("plays the opening it chose once, rests, and shows another on a press", async ({ page }) => {
+    await page.goto("/en/download/?scene=compass", { waitUntil: "load" });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(enDownload.openings.compass.title, { useInnerText: true });
+    const play = page.getByTestId("download-stage-play");
+    await expect(play).toHaveText(enDownload.files.opening.pause);
+    await expect(play).toHaveText(enDownload.files.opening.replay, { timeout: 20_000 });
+    await page.getByTestId("download-stage-another").click();
+    await expect(page.getByTestId("download-stage")).toHaveAttribute("data-scene", "map");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(enDownload.openings.map.title, { useInnerText: true });
+    await expect(play).toHaveText(enDownload.files.opening.pause);
+  });
+
+  // Safari leaves a style that has arrived unapplied while another is on its way, and a scene then measures an unstyled stage.
+  test("stages no picture while a style is on its way", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/assets\/window-.*\.css$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    const asked = page.waitForRequest(/\/assets\/window-.*\.css$/);
+    await page.goto("/en/download/?scene=receipt", { waitUntil: "domcontentloaded" });
+    await asked;
+    await page.waitForResponse(/\/assets\/receipt-.*\.css$/);
+    await waitFrames(page, 10);
+    await expect(page.getByTestId("download-stage").locator("canvas")).toHaveCount(0);
+    release();
+    await expect(page.getByTestId("download-stage-play")).toBeVisible();
+  });
+
+  test("never opens twice on the same picture", async ({ page }) => {
+    let last = "";
+    for (let visit = 0; visit < 6; visit += 1) {
+      await page.goto("/en/download/", { waitUntil: "domcontentloaded" });
+      const opening = (await page.locator("html").getAttribute("data-opening"))!;
+      expect(OPENINGS).toContain(opening);
+      expect(opening).not.toBe(last);
+      last = opening;
+    }
+  });
+
+  test("stands on the finished picture when the visitor asked for less motion", async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await page.goto("/en/download/?scene=receipt", { waitUntil: "load" });
+    await expect(page.getByTestId("download-stage-play")).toHaveText(enDownload.files.opening.replay);
+    await expect(page.getByTestId("download-stage")).toContainText(enDownload.openings.receipt.leftWhat);
+    await context.close();
   });
 
   test("fills the visitor's own files alone, and keeps each label clear of its size", async ({ browser }) => {

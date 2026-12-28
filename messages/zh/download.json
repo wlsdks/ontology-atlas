@@ -66,9 +66,7 @@
   "heroLinuxCta": "Linux x64",
   "files": {
     "title": "下载 Ontology Atlas",
-    "headline": "把活交给智能体，先看它漏了什么。",
-    "lead": "Atlas 是为交给 AI 智能体的工作而做的桌面应用。它会请智能体报告漏了什么。",
-    "terms": "免费开源（MIT），无需 Atlas 账户。交任务需要 Git 仓库和已登录的 Claude Code。",
+    "lead": "写下要做的事，Atlas 会在新分支上启动 Claude Code，并把遗漏和未检查的内容放在最上面。",
     "release": "{tag}，{date}",
     "changesLink": "更新内容",
     "mac": {
@@ -83,16 +81,13 @@
     "linux": {
       "note": "glibc 2.35 或更高版本（Ubuntu 22.04、Debian 12、Fedora）。AppImage 还需要 libfuse2（Ubuntu 24.04 上为 libfuse2t64）。",
       "pick": "请选择适合你的发行版的文件。",
-      "otherDistros": "其他发行版"
+      "otherDistros": "其他发行版",
+      "choose": "选择 Linux 文件"
     },
     "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。请在电脑上下载文件。",
     "linuxArm": "还没有适用于 Arm Linux 的文件。下面的文件只能在 Apple Silicon Mac 和 x64 电脑上运行。",
     "missing": "这个版本没有 {platform} 文件",
     "missingEarlier": "以前的文件在 <releases>“GitHub 发布页”</releases>。",
-    "shot": {
-      "alt": "Atlas 工作界面的示例。右侧是 Claude Code 对已完成任务的报告：它漏了订单历史页面，也没有检查真实的支付页面和今天之前付款的订单。",
-      "caption": "这是我们写的示例（界面为英文）。实际使用时由智能体撰写报告，Atlas 不检查它是否正确。"
-    },
     "next": {
       "title": "下载之后",
       "mac": {
@@ -109,13 +104,11 @@
       },
       "folder": {
         "title": "打开你的仓库",
-        "text": "点“浏览”，选择一个 Git 仓库。如果询问是否创建 atlas 文件夹，请点“按原样打开”。",
-        "alt": "Atlas 第一个界面的“打开”部分，有浏览按钮和示例地图链接。"
+        "text": "点“浏览”，选择一个 Git 仓库。如果询问是否创建 atlas 文件夹，请点“按原样打开”。"
       },
       "task": {
         "title": "在“工作”中写下任务，点“开始”",
-        "text": "Atlas 会在新的分支和文件夹里启动 Claude Code，并请它报告漏了什么。如果 Claude Code 询问是否信任该文件夹，请选 Yes。",
-        "alt": "填写新任务的输入框，有一行任务、新分支的名称和开始按钮。"
+        "text": "Atlas 会在新的分支和文件夹里启动 Claude Code，并请它报告漏了什么。如果 Claude Code 询问是否信任该文件夹，请选 Yes。"
       }
     },
     "differs": {
@@ -145,11 +138,23 @@
       "recordStep": "如果有 GitHub CLI，也请运行这条命令。它会显示构建该文件的工作流运行和提交；如果文件在构建后被改动，它会失败。",
       "recordMissing": "{tag} 发布于每个文件开始留有构建记录之前，因此只能核对校验和。"
     },
+    "otherFiles": "其他电脑的文件",
+    "free": "免费开源。Atlas 不会上传你的代码和地图。",
+    "needs": {
+      "mac": "需要 {min} 或更高版本、Git 仓库和已登录的 Claude Code。",
+      "windows": "这是未签名的测试版，SmartScreen 可能会警告。在 Windows 上还没有用真实代理试过交出任务。",
+      "linux": "需要 glibc 2.35 或更高版本、Git 仓库和已登录的 Claude Code。"
+    },
+    "filesTitle": "适合你电脑的文件",
     "opening": {
       "play": "播放",
       "pause": "暂停",
       "replay": "再看一遍",
-      "another": "换个场景"
+      "another": "换个场景",
+      "shown": {
+        "title": "一行字交出任务，先看遗漏",
+        "lead": "它在新分支和新文件夹里工作，你现在的文件保持不变。完成后，最先出现的是代理写的报告。"
+      }
     }
   },
   "leaves": {
@@ -256,7 +261,7 @@
       "read": "读取 3 个文件",
       "changedFiles": "修改 {count} 个文件",
       "edited": "修改",
-      "fileAndMore": "{file} 等 {count}1 个",
+      "fileAndMore": "{file} 及另外 {count} 个",
       "minutes": "{minutes} 分钟",
       "thisTime": "本次 3 个文件",
       "left": "遗漏",

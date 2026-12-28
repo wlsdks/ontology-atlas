@@ -66,9 +66,7 @@
   "heroLinuxCta": "Linux x64",
   "files": {
     "title": "Download Ontology Atlas",
-    "headline": "Hand your agent a task. Then read what it left out.",
-    "lead": "Atlas is a desktop app for work you hand to AI agents. It asks each one to report what it left out.",
-    "terms": "Free and open source (MIT), no Atlas account. Tasks need a Git repository and Claude Code, signed in.",
+    "lead": "Write the job. Atlas starts Claude Code on a new branch, then puts what was left out and what was not checked at the top.",
     "release": "{tag}, {date}",
     "changesLink": "What changed",
     "mac": {
@@ -83,16 +81,13 @@
     "linux": {
       "note": "glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). The AppImage also needs libfuse2 (libfuse2t64 on Ubuntu 24.04).",
       "pick": "Pick the file for your distribution.",
-      "otherDistros": "Other distros"
+      "otherDistros": "Other distros",
+      "choose": "Choose a Linux file"
     },
     "handheld": "Atlas is an app for a computer, so it does not run on this device. Get the file on your computer.",
     "linuxArm": "There is no file for Arm Linux yet. The files below run on Apple Silicon Macs and x64 computers only.",
     "missing": "No {platform} file in this version",
     "missingEarlier": "Earlier files are in <releases>GitHub Releases</releases>.",
-    "shot": {
-      "alt": "An example of the Work screen in Atlas. On the right, Claude Code reports on a finished task: it left out the order history page and did not check the real payment page or orders paid before today.",
-      "caption": "An example we wrote. In your tasks the agent writes the report, and Atlas does not check it."
-    },
     "next": {
       "title": "After the download",
       "mac": {
@@ -109,13 +104,11 @@
       },
       "folder": {
         "title": "Open your repository",
-        "text": "Press Browse and choose a Git repository. If Atlas offers to create an atlas folder, choose “Open … as it is”.",
-        "alt": "The Open part of the first screen of Atlas, with a Browse button and a link to an example map."
+        "text": "Press Browse and choose a Git repository. If Atlas offers to create an atlas folder, choose “Open … as it is”."
       },
       "task": {
         "title": "In Work, write a task and press Start",
-        "text": "Atlas starts Claude Code in a new branch and folder, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes.",
-        "alt": "The box for a new task, with one line of work, the name of the new branch and a Start button."
+        "text": "Atlas starts Claude Code in a new branch and folder, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes."
       }
     },
     "differs": {
@@ -145,11 +138,23 @@
       "recordStep": "If you have the GitHub CLI, run this as well. It names the workflow run and the commit that built the file, and fails if the file was changed after the build.",
       "recordMissing": "{tag} was published before each file got a build record, so only the checksum applies to it."
     },
+    "otherFiles": "Files for other computers",
+    "free": "Free and open source. Atlas uploads neither your code nor your map.",
+    "needs": {
+      "mac": "Needs {min} or later, a Git repository and a signed-in Claude Code.",
+      "windows": "An unsigned beta, so SmartScreen may warn. Handing over tasks has not been tried with a real agent on Windows yet.",
+      "linux": "Needs glibc 2.35 or later, a Git repository and a signed-in Claude Code."
+    },
+    "filesTitle": "Files for every computer",
     "opening": {
       "play": "Play",
       "pause": "Pause",
       "replay": "Play again",
-      "another": "Another scene"
+      "another": "Another scene",
+      "shown": {
+        "title": "One line to hand it over. What was left out to check first.",
+        "lead": "It works on a new branch in a new folder, so your files stay as they are. When it ends, the report the agent wrote comes first."
+      }
     }
   },
   "leaves": {

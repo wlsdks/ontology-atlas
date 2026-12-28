@@ -35,8 +35,9 @@ function sitePageOf(path: string): SitePage | null {
  * website it holds the four site tabs; the app offers no download of itself, so there only Guide and
  * Changelog show, beside a labelled way back to the screen the reader left. These pages draw no rail and no title bar,
  * so in the app the bar also moves the window. Below `md` the tabs take a second row of their own.
+ * `overPicture` lays it on the page's first picture, with no ground of its own, and it scrolls away with it.
  */
-export function GatewayNav() {
+export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
   const tNav = useTranslations('gatewayNav');
   const tTabs = useTranslations('download.tabs');
   const { pathname } = useCommittedAddress();
@@ -66,7 +67,8 @@ export function GatewayNav() {
       data-tauri-drag-region={inApp ? 'deep' : undefined}
       className={cn(
         PAGE_GUTTER,
-        'sticky top-0 z-30 w-full shrink-0 border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]',
+        'top-0 z-30 w-full shrink-0',
+        overPicture ? 'absolute inset-x-0' : 'sticky border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]',
         // The macOS window buttons end 69px into the window's smallest width.
         inApp && 'md:pl-[max(var(--gateway-origin),6rem)]',
       )}
