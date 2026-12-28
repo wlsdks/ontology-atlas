@@ -57,9 +57,12 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
   const settled = useDebounced(typed.trim(), TYPING_RESTS_MS);
   const query = settled === "" ? null : settled;
   const asked = useRef(0);
-  const latest = useLatestRef({ plain, onRead, typed: typed.trim() });
+  const latest = useLatestRef({ plain, onRead });
   /** Waits for the answer of a search, unless the person types on. */
   const waiting = useRef<{ query: string; tell: (found: PastCommits) => void } | null>(null);
+  useEffect(() => {
+    waiting.current = null;
+  }, [typed]);
 
   const readDownTo = useCallback(
     (wanted: number, forQuery: string | null, before: PastCommits | null) => {
@@ -77,7 +80,7 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
           } else if (waiting.current?.query === forQuery) {
             const { tell } = waiting.current;
             waiting.current = null;
-            if (latest.current.typed === forQuery) tell(next);
+            tell(next);
           }
           setFound(forQuery === null ? null : next);
         },

@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::time::Duration;
 
 use super::{BroughtBy, GitPastCommit};
 use crate::runner::run_git_while;
@@ -14,6 +15,8 @@ type Parents<'a> = HashMap<&'a str, Vec<&'a str>>;
 /// The most that is read to tell what came with which merge, about 190,000 commits. Past it, and where
 /// Git fails, that stays untold: the commits themselves are what was asked for.
 const LONGEST_WALK: usize = 16 * 1024 * 1024;
+/// The commits wait for the walk, and Git may print nothing before it has walked everything.
+const WALK_WAIT: Duration = Duration::from_secs(2);
 
 /// Counts them in one walk over what the page reaches, linear in those commits. `page` is a run of
 /// first parents, newest first.
@@ -128,14 +131,18 @@ fn history_between(repo_root: &Path, newest: &str, oldest: Option<&str>) -> Opti
         args.extend(without);
         args.push("--");
         let mut printed = Vec::new();
-        let is_read = run_git_while(repo_root, &args, |part| {
+        let is_read = run_git_while(repo_root, &args, Some(WALK_WAIT), |part| {
             printed.extend_from_slice(part);
             printed.len() <= LONGEST_WALK
         });
-        (is_read == Ok(true)).then_some(printed)
+        is_read.map(|is_read| is_read.then_some(printed)).ok()
     };
-    // The first commit has nothing before it, and Git refuses to name that.
-    let printed = read(without.as_deref()).or_else(|| without.is_some().then(|| read(None))?)?;
+    let printed = match read(without.as_deref())? {
+        Some(printed) => printed,
+        // The first commit has nothing before it, and Git refuses to name that.
+        None if without.is_some() => read(None)??,
+        None => return None,
+    };
     (printed.len() <= LONGEST_WALK).then(|| String::from_utf8_lossy(&printed).into_owned())
 }
 

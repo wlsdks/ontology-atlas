@@ -74,6 +74,8 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
   const { kind, scope, title, pullRequest } = readSubject(commit);
   const number = pullRequest ?? (commit.broughtBy ? readSubject({ subject: commit.broughtBy.subject, pullRequestTitle: "" }).pullRequest : null);
   const tag = commit.tags[0];
+  const by = author === null ? null : <span className="max-w-32 min-w-0 truncate"><Found text={author} found={found} /></span>;
+  const isFoundByAuthor = author !== null && found !== null && author.toLowerCase().includes(found.toLowerCase());
   return (
     <ListLine top={top} height={height} data-testid="git-commit-row" data-commit={commit.hash} className="-left-3 right-0">
       <div className={cn("relative h-full w-full min-w-0 rounded-card", pageRowClass(isOpen), !isOpen && cn("pr-2.5", HOVER), "py-1.5 pl-3")}>
@@ -92,17 +94,21 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
             <Subject id={`${id}-title`} text={title} found={found} room={room} className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" />
           </div>
           <div className={cn("flex h-5 items-center gap-2.5 text-body whitespace-nowrap", TERTIARY)}>
-            <span id={`${id}-facts`} className="flex min-w-0 flex-1 items-center gap-2.5">
-              <CommitKindName kind={kind} scope={scope} found={found} />
-              {number === null ? null : <span className="shrink-0 tabular-nums">#{number}</span>}
-              {upstream === null ? null : <Mark label={t("history.upstreamHere", { upstream })}><span className="truncate">{upstream}</span></Mark>}
-              {tag === undefined ? null : (
-                <Mark label={commit.tags.join(", ")}>
-                  <Tag aria-hidden size={ICON_SIZE.sm} className="shrink-0" />
-                  <span className="truncate">{tag}</span>
-                </Mark>
-              )}
-              {author === null ? null : <span className="max-w-32 min-w-0 truncate"><Found text={author} found={found} /></span>}
+            {/* The author stands on a line of their own, out of view, where the rest leaves no room. */}
+            <span id={`${id}-facts`} className="flex h-5 min-w-0 flex-1 flex-wrap items-center gap-x-2.5 overflow-hidden">
+              <span className="flex h-5 max-w-full min-w-0 items-center gap-2.5">
+                <CommitKindName kind={kind} scope={scope} found={found} />
+                {number === null ? null : <span className="shrink-0 tabular-nums">#{number}</span>}
+                {upstream === null ? null : <Mark label={t("history.upstreamHere", { upstream })}><span className="truncate">{upstream}</span></Mark>}
+                {tag === undefined ? null : (
+                  <Mark label={commit.tags.join(", ")}>
+                    <Tag aria-hidden size={ICON_SIZE.sm} className="shrink-0" />
+                    <span className="truncate">{tag}</span>
+                  </Mark>
+                )}
+                {isFoundByAuthor ? by : null}
+              </span>
+              {isFoundByAuthor ? null : by}
             </span>
             {date === null ? null : <span className="shrink-0 tabular-nums">{date}</span>}
             {canOpen(commit) ? (

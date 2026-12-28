@@ -332,6 +332,28 @@ test("while the history is scrolled, the day or the merge of the first row in vi
   await expect.poll(async () => (await page.locator("[data-row-index]:focus").boundingBox())!.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
 });
 
+test("the history comes back to a commit deep inside a large merge", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  const inner = commits(260).map((each, index) => ({ ...each, hash: `f${index}x`.padEnd(40, "0"), subject: `fix(shop): part ${index} of the refund` }));
+  const whole = merge("d", "feat(shop): refund an order", inner);
+  const past = commits(120);
+  await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: [...past.slice(0, 40), whole, ...past.slice(40)], merged: { [whole.hash]: inner } });
+  const field = page.getByTestId("git-commit-search");
+  // The second page of what the merge brought.
+  await field.fill("part 249 of the refund");
+  await field.press("Enter");
+  await expect(page.getByTestId("git-commit-heading")).toContainText("part 249 of the refund");
+  await field.fill("");
+  const own = page.locator(`[data-commit="${inner[249]!.hash}"]`);
+  await expect(own).toBeInViewport();
+  await expect(own.locator("[aria-current]")).toHaveCount(1);
+
+  // Back at the list, the scroll is the person's.
+  const column = page.getByTestId("git-column");
+  await column.evaluate((el) => el.scrollTo(0, 0));
+  await expect(page.getByTestId("git-commit-row").first()).toBeInViewport();
+});
+
 test("a large merge says on its page what it was, commit by commit", async ({ page }) => {
   const inner = commits(9);
   const whole = merge("d", "feat(shop): refund an order", inner);

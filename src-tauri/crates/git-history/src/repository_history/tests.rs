@@ -441,13 +441,26 @@ fn a_merge_that_says_only_who_helped_keeps_their_names() {
 }
 
 #[test]
+fn who_helped_is_no_title_of_a_pull_request() {
+    let subject = "Merge pull request #9 from jun/side";
+    let title = |body| super::pull_request_title(subject, body);
+    assert_eq!(title("Co-authored-by: Jun <jun@x.example>"), None);
+    let named = title("CO-AUTHORED-BY: Jun <jun@x.example>\n\nHold the stock");
+    assert_eq!(named.as_deref(), Some("Hold the stock"));
+}
+
+#[test]
 fn a_partial_clone_without_the_texts_still_counts_the_files() {
     let planted = Planted::new("history-partial");
     planted.write("old.txt", "1\n2\n3\n4\n5\n6\n7\n8\n");
     planted.commit_by(MINA, "first");
-    planted.git(&["mv", "old.txt", "new.txt"]);
+    planted.git(&["mv", "old.txt", "between.txt"]);
+    let before = planted.commit_by(MINA, "only renamed");
+    planted.git(&["mv", "between.txt", "new.txt"]);
     planted.write("new.txt", "1\n2\n3\n4\n5\n6\n7\nnine\n");
-    let renamed = planted.commit_by(MINA, "renamed and edited");
+    let edited = planted.commit_by(MINA, "renamed and edited");
+    planted.git(&["mv", "new.txt", "last.txt"]);
+    let after = planted.commit_by(MINA, "only renamed again");
     planted.git(&["config", "uploadpack.allowFilter", "true"]);
     let partial = planted.top.join("partial");
     let origin = format!("file://{}", slashed(&planted.work));
@@ -456,8 +469,11 @@ fn a_partial_clone_without_the_texts_still_counts_the_files() {
     planted.git_in(&planted.top, &[&clone[..], &ends].concat());
     let vault = GrantedVault::named_or_code(&partial.to_string_lossy()).unwrap();
     let limit = std::time::Duration::from_secs(30);
-    let counts = super::file_counts::changed_file_counts(&vault, &[&renamed], limit);
-    assert_eq!(counts.unwrap().unwrap()[&renamed], Count::of(2));
+    let counts =
+        super::file_counts::changed_file_counts(&vault, &[&after, &edited, &before], limit);
+    let counts = counts.unwrap().unwrap();
+    let each = [&after, &edited, &before].map(|commit| counts[commit]);
+    assert_eq!(each, [1, 2, 1].map(Count::of));
 }
 
 #[test]

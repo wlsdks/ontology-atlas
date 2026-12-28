@@ -1042,17 +1042,9 @@ pub fn run_git_read_lines_bounded(
 }
 
 /// A local read that gives `take` what Git prints as it comes, until `take` has enough: Git is ended
-/// there, and that is a success.
+/// there, and that is a success. `limit` is what the caller has left for its answer; a read's own
+/// deadline without one.
 pub fn run_git_while(
-    cwd: &Path,
-    args: &[&str],
-    take: impl FnMut(&[u8]) -> bool,
-) -> Result<bool, String> {
-    run_git_while_within(cwd, args, None, take)
-}
-
-/// [`run_git_while`] for a caller that has only `limit` left for its answer.
-pub fn run_git_while_within(
     cwd: &Path,
     args: &[&str],
     limit: Option<Duration>,

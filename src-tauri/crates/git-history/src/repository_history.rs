@@ -14,7 +14,7 @@ use name_match::{NameQuery, normalize_for_match};
 use serde::Serialize;
 
 use super::repo::{find_repo_root, read_head, valid_hash};
-use super::runner::run_git_while_within;
+use super::runner::run_git_while;
 use atlas_contract::coded_error::coded;
 use atlas_contract::{Count, wire};
 use granted_vault::GrantedVault;
@@ -129,7 +129,13 @@ impl GitPastCommit {
 
 fn pull_request_title(subject: &str, body: &str) -> Option<String> {
     subject.strip_prefix("Merge pull request #")?;
-    let title = body.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let is_title = |line: &&str| {
+        let names_helper = line
+            .get(.."co-authored-by:".len())
+            .is_some_and(|start| start.eq_ignore_ascii_case("co-authored-by:"));
+        !line.is_empty() && !names_helper
+    };
+    let title = body.lines().map(str::trim).find(is_title)?;
     Some(title.to_string())
 }
 
@@ -329,7 +335,7 @@ fn read_records(
 ) -> Result<(), String> {
     let mut record: Vec<String> = Vec::with_capacity(COMMIT_FIELDS);
     let mut field = Vec::new();
-    let is_read = run_git_while_within(repo_root, args, limit, |printed| {
+    let is_read = run_git_while(repo_root, args, limit, |printed| {
         for part in printed.split_inclusive(|byte| *byte == 0) {
             field.extend_from_slice(part);
             // The rest of the field comes with the next part, and after the last record a line feed.

@@ -114,19 +114,37 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ma
     onMadeShown();
   }, [made, commits, listRef, isReduced, onMadeShown]);
 
-  const returned = useEffectEvent((to: SearchReturn) => {
+  /** Goes to the commit, opening the merge that holds it and reading on until its row is there. */
+  const goBack = useEffectEvent((to: SearchReturn) => {
     const indexOf = (hash: string | null) => rows.findIndex((row) => row.kind !== "rest" && row.commit.hash === hash);
     const own = indexOf(to.hash);
     const index = own === -1 ? indexOf(to.merge) : own;
     if (index === -1) scrollRef.current?.scrollTo({ top: to.scrollTop });
     else showItem(itemOfRow[index] ?? 0, "center");
-    const merge = rows[index];
-    if (own === -1 && merge?.kind === "landed" && canOpen(merge.commit) && !merge.isOpen) toggle(merge.commit.hash, true);
+    const holder = rows[index];
+    if (own === -1 && holder?.kind === "landed" && canOpen(holder.commit) && failed !== holder.commit.hash) {
+      const { hash } = holder.commit;
+      const brought = merged.get(hash);
+      if (!holder.isOpen) return toggle(hash, true);
+      if (!brought) return;
+      if (brought.more) return readMore(hash);
+    }
     onReturned();
   });
   useLayoutEffect(() => {
-    if (returnTo && query === null) returned(returnTo);
-  }, [returnTo, query]);
+    if (returnTo && query === null) goBack(returnTo);
+  }, [returnTo, query, rows, failed]);
+  const stopGoingBack = useEffectEvent(onReturned);
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!returnTo || !scroller) return;
+    const stop = () => stopGoingBack();
+    const acts = ["wheel", "pointerdown", "keydown"] as const;
+    for (const act of acts) scroller.addEventListener(act, stop, { passive: true });
+    return () => {
+      for (const act of acts) scroller.removeEventListener(act, stop);
+    };
+  }, [returnTo, scrollRef]);
 
   const lastDrawn = drawn.findLast((line) => line.item.kind === "row")?.item;
   const isNearEnd = past.more && lastDrawn?.kind === "row" && lastDrawn.index >= rows.length - ROWS_AHEAD;

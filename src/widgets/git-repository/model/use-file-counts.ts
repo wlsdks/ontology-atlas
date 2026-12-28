@@ -11,6 +11,7 @@ const MOST_AT_ONCE = 200;
 /**
  * How many files each of `commits` changed, by its hash. It takes Git longer than the commits themselves,
  * so it is read after them, once each: a commit never changes. One not counted yet, or never, is not in the map.
+ * Those of an ask that failed are asked again on a return to the screen, so they never hold up the rest.
  */
 export function useFileCounts(vaultPath: string, commits: readonly GitPastCommit[] | null): ReadonlyMap<string, number> {
   const [counts, setCounts] = useArrivalMemory<ReadonlyMap<string, number>>(`${vaultPath}:git-file-counts`, NONE);
@@ -27,14 +28,9 @@ export function useFileCounts(vaultPath: string, commits: readonly GitPastCommit
       (answer) => {
         known.current = new Map([...known.current, ...Object.entries(answer).flatMap(([hash, count]): [string, number][] => (count === undefined ? [] : [[hash, count]]))]);
         setCounts(known.current);
-        setAnswers((before) => before + 1);
       },
-      (error: unknown) => {
-        // Asked again with the next page, or on a return to the screen.
-        for (const hash of next) asked.current.delete(hash);
-        reportWebviewError("unhandledrejection", error);
-      },
-    );
+      (error: unknown) => reportWebviewError("unhandledrejection", error),
+    ).then(() => setAnswers((before) => before + 1));
   }, [vaultPath, commits, answers, setCounts]);
   return counts;
 }

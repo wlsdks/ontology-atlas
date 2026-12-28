@@ -1,10 +1,10 @@
 //! How many files each commit of a page changed.
 
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::super::repo::{find_repo_root, valid_hash};
-use super::super::runner::run_git_while_within;
+use super::super::runner::run_git_while;
 use atlas_contract::Count;
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
@@ -23,10 +23,8 @@ pub(crate) fn changed_file_counts(
     if !commits.iter().all(|commit| valid_hash(commit)) {
         return Err(coded("git-command-failed", "not a page of commits"));
     }
-    if commits.is_empty() {
-        return Ok(Some(BTreeMap::new()));
-    }
-    let read = |pairs: &[&str]| {
+    let deadline = Instant::now() + limit;
+    let read = |pairs: &[&str], commits: &[&str]| {
         let log = [
             "-c",
             "log.showRoot=true",
@@ -38,18 +36,37 @@ pub(crate) fn changed_file_counts(
             "-z",
         ];
         let args = [&log[..], pairs, &["--end-of-options"], commits, &["--"]].concat();
+        let left = deadline.saturating_duration_since(Instant::now());
         let mut counted = Counted::default();
-        let is_read = run_git_while_within(&repo_root, &args, Some(limit), |printed| {
+        let is_read = run_git_while(&repo_root, &args, Some(left), |printed| {
             counted.take(printed);
             true
         });
-        is_read.map(|is_read| is_read.then_some(counted.files))
+        is_read.map(|is_read| (counted.files, is_read))
     };
-    // A renamed file is told by the texts, which a partial clone does not hold.
-    let files = match read(&RENAMES)? {
-        Some(files) => files,
-        None => read(&UNPAIRED)?.ok_or_else(|| coded("git-command-failed", "git log"))?,
-    };
+    let mut files = BTreeMap::new();
+    let mut rest = commits;
+    while !rest.is_empty() {
+        let (told, is_read) = read(&RENAMES, rest)?;
+        if is_read {
+            files.extend(told);
+            break;
+        }
+        // A renamed file is told by the texts, which a partial clone does not hold. Git stops at the
+        // first commit whose texts it lacks, before it names that one.
+        let named = rest.iter().rposition(|commit| told.contains_key(*commit));
+        let unnamed = rest.get(named.map_or(0, |last| last + 1)..);
+        let Some((unpaired, others)) = unnamed.and_then(<[&str]>::split_first) else {
+            return Err(coded("git-command-failed", "git log"));
+        };
+        files.extend(told);
+        let (told, is_read) = read(&UNPAIRED, &[unpaired])?;
+        if !is_read {
+            return Err(coded("git-command-failed", "git log"));
+        }
+        files.extend(told);
+        rest = others;
+    }
     let counts = files
         .into_iter()
         .map(|(hash, files)| (hash, Count::of(files)));
