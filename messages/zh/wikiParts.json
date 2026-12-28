@@ -10,6 +10,7 @@
     "all": "显示全部 {count} 处",
     "noGroup": "无领域",
     "topFolder": "顶层文件夹",
+    "otherFolders": "其他文件夹",
     "found": "{count, plural, =0 {没有找到} other {找到 # 条}}",
     "reasons": "原因",
     "parts": "部分",

@@ -10,6 +10,7 @@
     "all": "Show all {count}",
     "noGroup": "Without a domain",
     "topFolder": "Top folder",
+    "otherFolders": "Other folders",
     "found": "{count, plural, =0 {Nothing found} one {# found} other {# found}}",
     "reasons": "Reasons",
     "parts": "Parts",

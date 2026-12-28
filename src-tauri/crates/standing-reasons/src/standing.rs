@@ -106,9 +106,9 @@ pub fn standing_at(
     commits.truncate(MOST_COMMITS);
     let named: Vec<CommitId> = commits.into_iter().map(|(commit, _)| commit).collect();
     let written = repository.written_commits(&named)?;
-    let changes = written.into_iter().map(|commit| {
-        let runs = runs_by.remove(&commit.commit).unwrap_or_default();
-        Change::of(commit, read.left(runs))
+    let changes = written.into_iter().filter_map(|commit| {
+        let left = read.left(runs_by.remove(&commit.commit)?);
+        (left.lines > 0).then(|| Change::of(commit, left))
     });
     Ok(Standing {
         files: read.files.len(),
@@ -147,6 +147,16 @@ impl Change {
     }
 }
 
+fn worded_lines(text: &[u8]) -> Vec<bool> {
+    let lines = text.split(|byte| *byte == b'\n');
+    lines
+        .map(|line| {
+            line.iter()
+                .any(|byte| byte.is_ascii_alphanumeric() || !byte.is_ascii())
+        })
+        .collect()
+}
+
 fn chosen(mut files: Vec<FileAt>) -> Vec<RepoPath> {
     files.retain(|file| file.bytes <= LONGEST_FILE);
     files.sort_by_cached_key(|file| (Reverse(file.bytes), file.path.clone()));
@@ -174,6 +184,8 @@ pub(crate) struct ReadFiles {
     pub(crate) files: Vec<(RepoPath, Vec<StandingLines>)>,
     /// In the order of the files. A picture alone is made of them, so none is no failure.
     texts: Vec<Option<Vec<u8>>>,
+    /// Of each text, which of its lines have a letter or a digit.
+    worded: Vec<Option<Vec<bool>>>,
 }
 
 impl ReadFiles {
@@ -204,7 +216,22 @@ impl ReadFiles {
             })
             .collect();
         let texts = repository.blobs(&named).unwrap_or_default();
-        Ok(Self { files, texts })
+        let worded = texts.iter().map(|text| text.as_deref().map(worded_lines));
+        Ok(Self {
+            worded: worded.collect(),
+            files,
+            texts,
+        })
+    }
+
+    /// Lines that could not be read are taken to.
+    fn holds_a_word(&self, run: Run) -> bool {
+        let Some(Some(worded)) = self.worded.get(run.file) else {
+            return true;
+        };
+        let before = usize::try_from(run.first.saturating_sub(1)).unwrap_or(usize::MAX);
+        let count = usize::try_from(run.count).unwrap_or(usize::MAX);
+        worded.iter().skip(before).take(count).any(|has| *has)
     }
 
     pub(crate) fn runs(&self) -> impl Iterator<Item = (&CommitId, Run)> {
@@ -221,8 +248,11 @@ impl ReadFiles {
         })
     }
 
-    /// What `runs`, all of one commit, come to.
+    /// What `runs`, all of one commit, come to: nothing where only brackets and blank lines are left.
     pub(crate) fn left(&self, mut runs: Vec<Run>) -> Left {
+        if !runs.iter().any(|run| self.holds_a_word(*run)) {
+            return Left::default();
+        }
         runs.sort_unstable();
         let mut by_file: Vec<&[Run]> = runs.chunk_by(|one, next| one.file == next.file).collect();
         by_file.sort_by_key(|runs| Reverse(lines_in(runs)));

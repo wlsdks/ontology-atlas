@@ -22,7 +22,8 @@ const kindOf = ({ frontmatter }: VaultDoc) => (typeof frontmatter.kind === 'stri
 
 const byName = (locale: string) => {
   const { compare } = new Intl.Collator(locale, { numeric: true });
-  return (one: WikiPart, other: WikiPart) => compare(one.groupName, other.groupName) || compare(one.group, other.group) || compare(one.name, other.name);
+  return (one: WikiPart, other: WikiPart) =>
+    Number(one.group === '') - Number(other.group === '') || compare(one.groupName, other.groupName) || compare(one.group, other.group) || compare(one.name, other.name);
 };
 
 /** The capabilities of the map, by name inside their domains. */
@@ -44,12 +45,21 @@ export function conceptParts(docs: readonly VaultDoc[], locale: string, noGroup:
   return parts.sort(byName(locale));
 }
 
-/** Folders that hold code, by path: a group is the first two names, a row what follows them. */
-export function folderParts(folders: readonly string[], locale: string, topFolder: string): WikiPart[] {
+const headOf = (path: string, names: number) => path.split('/').slice(0, names).join('/');
+
+/** Folders that hold code, by path: those that share their first two names are a group, or else their first; one alone stands with the others. */
+export function folderParts(folders: readonly string[], locale: string, words: { topFolder: string; otherFolders: string }): WikiPart[] {
+  const byTwo = groupedBy(folders, (path) => headOf(path, 2));
+  const lone = folders.filter((path) => byTwo.get(headOf(path, 2))!.length === 1);
+  const byOne = groupedBy(lone, (path) => headOf(path, 1));
+  const groupOf = (path: string) => {
+    if (byTwo.get(headOf(path, 2))!.length > 1) return headOf(path, 2);
+    return byOne.get(headOf(path, 1))!.length > 1 ? headOf(path, 1) : '';
+  };
   const parts = folders.map((path): WikiPart => {
-    const names = path === '.' ? [topFolder] : path.split('/');
-    const group = names.slice(0, 2).join('/');
-    return { key: path, place: { kind: 'folder', path }, name: names.slice(2).join('/') || group, group, groupName: group, definition: null };
+    const group = groupOf(path);
+    const name = path === '.' ? words.topFolder : group === '' || path === group ? path : path.slice(group.length + 1);
+    return { key: path, place: { kind: 'folder', path }, name, group, groupName: group || words.otherFolders, definition: null };
   });
   return parts.sort(byName(locale));
 }

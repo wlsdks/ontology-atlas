@@ -10,6 +10,7 @@
     "all": "{count}곳 모두 보기",
     "noGroup": "도메인 없음",
     "topFolder": "맨 위 폴더",
+    "otherFolders": "그 밖의 폴더",
     "found": "{count, plural, =0 {찾은 것이 없어요} other {#건 찾음}}",
     "reasons": "이유",
     "parts": "부분",

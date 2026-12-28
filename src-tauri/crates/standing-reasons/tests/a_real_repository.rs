@@ -121,6 +121,21 @@ fn a_change_of_blanks_takes_no_line() {
 }
 
 #[test]
+fn a_reason_goes_with_its_last_words_though_a_bracket_stays() {
+    let folder = repository();
+    let at = folder.path();
+    commit(at, &[("src/a.ts", "{\n  let old = 1;\n};\n")], ONE_DOOR);
+    let new = commit(
+        at,
+        &[("src/a.ts", "{\n  let fresh = [2, 3];\n};\n")],
+        "feat: fresh",
+    );
+    let left = read(at, &["src"]);
+    assert_eq!(stands(&left), [(new.as_str(), 1)]);
+    assert_eq!(left.lines, 3);
+}
+
+#[test]
 fn only_written_code_below_the_places_is_read() {
     let folder = repository();
     let at = folder.path();

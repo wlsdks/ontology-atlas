@@ -10,18 +10,22 @@ const changed = (path: string): RecentChange => ({
   change: { commit: 'a'.repeat(40), committedAt: '2026-12-28T05:52:00.000Z', title: 'Count the till', lead: '', paragraphs: [], lines: 3, files: [], moreFiles: 0, shapes: [] },
 });
 
+const words = { topFolder: 'Top folder', otherFolders: 'Other folders' };
+
 describe('the list of parts', () => {
-  it('names a folder by what follows the first two names of its path', () => {
-    const parts = folderParts(['src/pay/till', 'src/pay', '.'], 'en', 'Top folder');
-    expect(parts.map(({ groupName, name }) => [groupName, name])).toEqual([['src/pay', 'src/pay'], ['src/pay', 'till'], ['Top folder', 'Top folder']]);
+  it('groups folders by the names they share, and never repeats a group as its only row', () => {
+    const parts = folderParts(['web/src', 'web/src/till', 'core/access', 'core/door', 'cmd/shop', '.'], 'en', words);
+    expect(parts.map(({ groupName, name }) => [groupName, name])).toEqual([
+      ['core', 'access'], ['core', 'door'], ['web/src', 'till'], ['web/src', 'web/src'], ['Other folders', 'cmd/shop'], ['Other folders', 'Top folder'],
+    ]);
   });
 
   it('names every part of a small map', () => {
-    expect(listItems(folderParts(folders(60), 'en', ''), [], new Set(), null).filter(({ kind }) => kind === 'part')).toHaveLength(60);
+    expect(listItems(folderParts(folders(60), 'en', words), [], new Set(), null).filter(({ kind }) => kind === 'part')).toHaveLength(60);
   });
 
   it('shows of a large one the parts that changed last, the opened one, and the press for the rest', () => {
-    const parts = folderParts([...folders(70), ...folders(3, 'src/b')], 'en', '');
+    const parts = folderParts([...folders(70), ...folders(3, 'src/b')], 'en', words);
     const recent = ['f50', 'f40', 'f30', 'f20'].map((name) => changed(`src/a/${name}`));
     const rows = (unfolded: string[]) => listItems(parts, recent, new Set(unfolded), 'src/a/f60').map((item) => (item.kind === 'part' ? item.part.name : `${item.kind} ${item.count}`));
     expect(rows([])).toEqual(['group 70', 'f20', 'f30', 'f40', 'f50', 'f60', 'all 70', 'group 3', 'f0', 'f1', 'f2']);
@@ -29,7 +33,7 @@ describe('the list of parts', () => {
   });
 
   it('finds a part by its name in any letters', () => {
-    const all = { parts: folderParts(['src/pay/till', 'src/door'], 'en', ''), pages: [], sources: [] };
+    const all = { parts: folderParts(['src/pay/till', 'src/door'], 'en', words), pages: [], sources: [] };
     expect(findInWiki(' TILL ', all)?.parts.map(({ key }) => key)).toEqual(['src/pay/till']);
     expect(findInWiki('  ', all)).toBeNull();
   });
