@@ -39,8 +39,6 @@ export interface AgentAccounts {
   lookAgain: () => void;
   /** Asks about this one alone, past its answer from before: an account's id, or `codex`. */
   askAgain: (id: string) => void;
-  /** Asks past every answer from before: only after the person signed in or out, or pressed to check. */
-  lookAfresh: () => void;
 }
 
 const CODEX = 'codex';
@@ -69,6 +67,9 @@ function vouchedOf(rows: readonly AccountRow[], holds: Holds, last: Vouched): Vo
 const signInIn = (answer: Answer | undefined) => (typeof answer === 'object' && answer.is === 'program' ? JSON.stringify(answer.signIn) : null);
 
 const isSignedOut = (answer: Answer | undefined) => typeof answer === 'object' && answer.is === 'program' && answer.signIn.is === 'signedOut';
+
+/** The person may have mended it since, so such an answer from before will not do. */
+const saysWhatIsMissing = (answer: Answer | undefined) => isSignedOut(answer) || (typeof answer === 'object' && answer.is === 'noProgram');
 
 /**
  * The accounts new tasks can open with, for a screen a person looks at: the list first, which asks nobody, then each
@@ -112,12 +113,13 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
   /** How often a fresh look was wanted, and which of them each account was last asked for: a round cut short still owes the rest. */
   const wanted = useRef(0);
   const askedFor = useRef<Record<string, number>>({});
-  const lookAfresh = useCallback(() => {
-    wanted.current += 1;
-    lookAgain();
-  }, [lookAgain]);
+  /** The row that found the change was asked past older answers itself. */
+  const isOwnNews = useRef(false);
 
-  useEffect(() => onAgentRuntimesChanged(lookAgain), [lookAgain]);
+  useEffect(() => onAgentRuntimesChanged((signedIn) => {
+    if (signedIn === null && !isOwnNews.current) wanted.current += 1;
+    lookAgain();
+  }), [lookAgain]);
 
   const note = useCallback((key: string, askedAt: number, afresh: boolean) => {
     const holdsAt = Math.max(latestHolds.current[key] ?? 0, afresh ? askedAt : askedAt - SHARED_MS);
@@ -147,7 +149,11 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     if (key !== CODEX && signInIn(before) !== signInIn(answer)) await readList();
     setAnswers((last) => ({ ...last, [key]: answer }));
     // Detection reads the same sign-in, so a chat that waited for it can open.
-    if (quiet && wasSignedOut && !isSignedOut(answer)) announceAgentRuntimesChanged();
+    if (quiet && wasSignedOut && !isSignedOut(answer)) {
+      isOwnNews.current = true;
+      announceAgentRuntimesChanged();
+      isOwnNews.current = false;
+    }
     // The same question goes on; asked again it is waited for.
     if (answer === 'late') lookAgain();
   }, [lookAgain, note, readList]);
@@ -159,13 +165,13 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     isAskingAll.current = true;
     for (const key of keys) {
       if (document.visibilityState !== 'visible') break;
-      await askOne(key, { quiet: true, afresh: afresh || isSignedOut(latest.current[key]) || Date.now() - (latestHolds.current[key] ?? 0) >= AWAY_MS });
+      await askOne(key, { quiet: true, afresh: afresh || saysWhatIsMissing(latest.current[key]) || Date.now() - (latestHolds.current[key] ?? 0) >= AWAY_MS });
     }
     isAskingAll.current = false;
   }, [askOne]);
 
   /* The person may have signed in as somebody else in a terminal; when they come back every row has looked for itself. A
-     row that says "signed out" sent them there, so it takes no answer from before. */
+     row that says "signed out" or that there is no program sent them there, so it takes no answer from before. */
   useEffect(() => {
     cameAt.current = Date.now();
     const cameBack = () => {
@@ -211,7 +217,7 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
           if (arrived.current.has(key)) return;
           arrived.current.add(key);
           const row = rows.find(({ id }) => id === key);
-          if (!afresh && (isSignedOut(answer) || (row && isNewer(row.usage, latestHolds.current[key])))) void askOne(key, { quiet: true });
+          if (!afresh && (saysWhatIsMissing(answer) || (row && isNewer(row.usage, latestHolds.current[key])))) void askOne(key, { quiet: true });
         },
       );
     };
@@ -309,6 +315,5 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
     showFolder: (id) => void run('showFolder', id, () => agentAccountsLink.showFolder(id)),
     lookAgain,
     askAgain: (id) => void askOne(id, { quiet: false }),
-    lookAfresh,
   };
 }

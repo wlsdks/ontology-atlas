@@ -63,9 +63,15 @@ export function useAccountSearch({ open, onAdded }: { open: boolean; onAdded: (i
       }
       const folders = new Map(told.value.map((folder) => [folder.id, folder]));
       setAsked({ left: folders.size });
+      const asked = new Set<string>();
       stop = askInTurn(
         [...folders.keys()],
-        (id) => agentAccountsLink.whoIsSignedIn('claude', id),
+        (id) => {
+          // The person may have signed in since the last look. A late answer is waited for, not asked for anew.
+          const afresh = !asked.has(id);
+          asked.add(id);
+          return agentAccountsLink.whoIsSignedIn('claude', id, { afresh });
+        },
         (id, answer) => {
           if (answer === 'late') return;
           setAsked((last) => ({ left: (last?.left ?? 1) - 1 }));
