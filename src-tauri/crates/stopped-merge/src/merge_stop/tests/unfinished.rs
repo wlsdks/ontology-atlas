@@ -133,12 +133,12 @@ fn is_whole_at_the_next_look(planted: &Planted, was: &Whole) -> bool {
     planted.tries(&["add", "late.txt"]);
     let begun = std::time::Instant::now();
     let open = loop {
-        let open = stopped(planted);
-        if !is_locked(planted) {
-            break open;
+        let open = git_stopped(planted.vault());
+        if let (Ok(open), false) = (&open, is_locked(planted)) {
+            break json!(open);
         }
-        // Git goes on without Atlas, and is let.
-        assert!(begun.elapsed().as_secs() < 10, "it stays locked");
+        // Git goes on without Atlas, and is let. It can take `MERGE_HEAD` away in the middle of a look.
+        assert!(begun.elapsed().as_secs() < 10, "{open:?}");
     };
     held(planted);
     assert_eq!(texts_aside(planted), Vec::<std::path::PathBuf>::new());
