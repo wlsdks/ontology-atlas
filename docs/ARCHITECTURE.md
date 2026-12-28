@@ -584,12 +584,14 @@ its body with `HARNESS_COLUMNS` (`src/views/architecture/ui/harness-frame.ts`): 
 scan and is the only place problems are decided: a missing hook script, or Codex's `AGENTS.md`
 over its default limit; `hookEventStep` in `entities/agent-files` is the one hook-event table.
 `useHarnessSetupModel` applies the tool chip, and `HarnessSectionView` draws one section tab: its
-problems block, one table grouped by kind and the selected row's detail with an 8-line excerpt
+problems block, one table grouped by kind and the selected row's detail, a Markdown file as a
+document in the app's one reader (`DocsVaultViewer`, `isPlainText`) and any other with an 8-line excerpt
 and Show all; marks, cause chain and config preview are pure modules in `lib/`.
 It reads files only, through the installed app's one read-only scan (`scan_agent_files`: the
 `agent-file-scan` crate over `src-tauri/crates/connected-code/src/harness_source/`), which reads only the allowlisted
 harness files of the connected repository, or, with no connection record, of the opened project
-around the map or the code folder opened as it is, and a refused read is named instead of drawing a shorter list.
+around the map, the code folder opened as it is, or the opened folder's own agent files where its map
+names a project (`HarnessOwnFiles` draws those), and a refused read is named instead of drawing a shorter list.
 The retired `/ontology/insights?tab=harness` address replaces itself with
 `/architecture/?view=overview`, keeping the other flags and adding no history entry, and so lands on
 Context. The measured/null availability contract, scanner, join, and write
