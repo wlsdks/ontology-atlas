@@ -22,6 +22,7 @@ import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame'
 import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
 import { useArrivingSession } from '../model/use-arriving-session';
 import { sessionListLine } from '../model/session-list-line';
+import { useKeptSession } from '../model/use-kept-session';
 import { useMonitor, type MonitorRead } from '../model/use-monitor';
 import { useWorkStatus } from '../model/use-work-status';
 import { forgetPorts } from './resources/stop-run';
@@ -180,7 +181,9 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isWhereArrived, onCh
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
-  const { address: { tab }, selected, go, switches, load: { namesGone } } = monitor;
+  const { address, selected, go, switches, load: { namesGone } } = monitor;
+  const { tab } = address;
+  useKeptSession(monitor.root, address, go.select);
   // The place first, as its own row does: a session open before it, or marked on it, is then in the pane.
   useScreenEscape(selected !== null || tab !== 'sessions', () => (tab === 'sessions' ? go.select(null) : go.openTab('sessions')));
   useEffect(() => {

@@ -77,6 +77,24 @@ test.describe("Moving about in Work", () => {
     await expect(openRow(page)).toHaveText(/^Export as CSV/);
   });
 
+  test("opens the session that was open again after another screen, and New task once that was chosen", async ({ page }) => {
+    await openMonitorFour(page);
+    const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
+    const leaveAndReturn = async () => {
+      await rail("changes").click();
+      await expect(list(page)).toHaveCount(0);
+      await rail("workStatus").click();
+    };
+    await elsewhereRowOf(page, "Export as CSV").click();
+    for (let times = 0; times < 2; times += 1) {
+      await leaveAndReturn();
+      await expect(openRow(page)).toHaveText(/^Export as CSV/);
+    }
+    await page.getByTestId("work-new").click();
+    await leaveAndReturn();
+    await expect(openRow(page)).toHaveText("New task");
+  });
+
   test("holds the list, the words in it and the name over the pane in one place whatever is opened", async ({ page }) => {
     await openMonitorFour(page);
     for (const width of [1040, 1512, 2400]) {

@@ -246,7 +246,8 @@ A press on it again lets it go; Escape goes back to the work, where that session
 marking a session, a unit or a span does not. The address holds the view, a
 key such as `k3` that the page counts itself, and on Timeline (`?view=timeline`) the unit, span and
 moment: never a process id, a name or an id of Claude Code's. A key from before a
-restart opens the view plain. The menu always opens the work.
+restart opens the view plain. The menu always opens the work, with the task or the
+session that was open when the person left.
 
 Each session has a number. A session takes the lowest free one and keeps it; one
 to five have a colour, from six on the tile is neutral, and a number is free
