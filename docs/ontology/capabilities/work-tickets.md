@@ -9,6 +9,8 @@ domain: domains/human-workbench
 elements: []
 path: src/views/tickets/ui/TicketsPage.tsx
 created_by: "agent:ontology-atlas-scripts"
+dependencies: [capabilities/agent-session-monitor]
+relation_notes: { capabilities/agent-session-monitor: "The question an open ticket shows, and the answer given there, are those of the task in Work; when that reading fails the ticket has no question." }
 ---
 
 Shows the tickets agents write for their work in a repository: what each set out to do, beside what it changed, checked and left.
