@@ -176,13 +176,15 @@ Deviation is a defect.
 
 ### Type ramp
 
-Steps: caption, label, code, terminal, body, body-lg, title, reading, display, hero, hero-lg, hero-xl (`pnpm design:tokens -- --prefix=--text-`).
+Steps: caption, label, code, terminal, body, body-lg, title, reading, question, display, hero, hero-lg, hero-xl (`pnpm design:tokens -- --prefix=--text-`).
 
 - `hero-xl` (42/50) sets the Overview's claim from 80rem, each of its two halves on one row over its piece; `hero-lg` (34/38) sets it from 68.75rem and `hero` below, where a half takes at most two rows.
 
 - `hero` at the signature weight, on the 38px line of `hero-lg`, titles every part of the Overview below the first screen (`.overview-heading`), one size for all, a step under the claim. `display` (23/28) sets a section inside a chapter and each door, `title` (16/24) a FAQ question at the strong weight.
 
 - `code` (12/18) is for `--font-terminal` alone: D2Coding stands taller than the interface face, so 12 of it reads as 13 of that.
+
+- `question` (20/28) sets the one question a screen asks of the person, a step under the title (`display`) of the document it stands in. Review uses it.
 
 - `terminal` (14/18 on `--leading-code`) is a file's lines shown over a terminal: the same face, size and row as the terminal's own, so the two read as one page.
 

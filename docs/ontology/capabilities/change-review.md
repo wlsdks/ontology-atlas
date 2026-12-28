@@ -19,6 +19,7 @@ The page opens on To review when it asks something, and on Merged only once it i
 
 ## Includes
 - Each changed file with its lines in place and the concepts that cite it by path; for a file none cites, its pane says which document names it in its text, or whose code is nearest (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). Merged names the same concepts.
+- The question about each waiting concept, asked inside its whole document, or over the code it cites then and now with the document under it (`src/views/change-briefing/ui/recheck/QuestionPane.tsx`).
 - Still true, which records that a person checked a document, with its undo.
 - Merged: pull requests and commits of the connected repository, also by date and by release, with the age of the last fetch.
 

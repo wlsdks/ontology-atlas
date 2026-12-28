@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FolderGit2, RefreshCw, Settings2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
@@ -12,6 +12,7 @@ import type { WhichLook } from '@/shared/contract/git-history';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useKeepsOwnTalk } from '@/shared/lib/agent-chat/own-talk';
+import { useFoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
@@ -24,6 +25,7 @@ import { Input } from '@/shared/ui/fields/input';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { WaitStage } from '@/shared/ui/status/wait-stage';
 import { cn } from '@/shared/lib/cn';
@@ -49,7 +51,6 @@ import { BriefingSettings } from './BriefingSettings';
 import { BriefingOverview } from './BriefingOverview';
 import { CommitInventory } from './CommitInventory';
 import { BriefingRepositoryStage } from './BriefingRepositoryStage';
-import { FOOT_BELOW } from './notice-room';
 import { RecheckSection } from './recheck/RecheckSection';
 import { LastWorkSection } from './last-work/LastWorkSection';
 import { useRecheckTabLabel } from './recheck/recheck-copy';
@@ -59,8 +60,7 @@ import { useOpeningTab } from '../model/use-opening-tab';
 import { useReviewSteps, type StepAddress } from '../model/use-review-steps';
 import { useRecheckBoard } from '../model/use-recheck-board';
 import { useReviewQueue } from '../model/use-review-queue';
-import { FOLDED_AWAY } from './recheck/folded-question';
-import { HeapsDot, ReviewHeaps } from './recheck/ReviewHeaps';
+import { asksNow } from './recheck/asks-now';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
 import { NoCommitsStage } from './NoCommitsStage';
@@ -78,8 +78,6 @@ type BriefingSection = 'prs' | 'commits' | 'files' | 'mixed';
 type Grouping = 'date' | 'release';
 
 /** In-page sticky parts stop below the toolbar row that holds the tabs as well as the title bar. */
-/** Under the scroller's own padding a bar would stand above the page's foot, and what is scrolled to stops over it. */
-const FOOT_BAR = '@max-fold/page:has-[[data-testid=review-question]]:pb-0 @max-fold/page:has-[[data-testid=review-question]]:scroll-pb-26';
 const TOOLBAR_BELOW = '[--page-header-below:var(--page-toolbar-height)]';
 
 type ReviewTab = 'recheck' | 'unverified' | 'merged';
@@ -564,20 +562,23 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     : null;
   /* The Unverified tab stands first in one fragment, so switching tabs never remounts it. */
   const withUnverified = (briefing: ReactNode) => <>{unverifiedTab}{showsUnverified ? null : briefing}</>;
+  const questionListId = useId();
+  const questionList = useFoldedList(true, '[data-review-row]');
   const reviewConcept = (id: string) => {
     queue.choose(id);
     chooseTab('recheck');
   };
-  /* A narrow page keeps the tabs and puts the kinds of question behind this button. */
-  const heapChips = showsRecheck ? <ReviewHeaps queue={queue} className={FOLDED_AWAY} /> : null;
-  const settingsButton = <IconButton label={git('briefingSettings')} data-testid="briefing-settings" className="relative" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }}>
-    <Settings2 size={16} aria-hidden />{showsRecheck ? <HeapsDot queue={queue} /> : null}
+  /* With a question, its list and its document fill the page and each scrolls on its own. */
+  const isAsking = showsRecheck && !isOpening && asksNow(recheck, board, queue);
+  const listButton = isAsking ? <PageListButton list={questionList} controls={questionListId} name="waiting" count={queue.listed.length} /> : undefined;
+  const settingsButton = <IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }}>
+    <Settings2 size={16} aria-hidden />
   </IconButton>;
   const openingPanel = <div className={cn(PAGE_STAGE_FILL, 'relative')}>
     <WaitStage mark="reading" delayed data-testid="changes-opening" className={PAGE_WAIT_LIFT} title={t('recheck.listReading')} />
   </div>;
-  const recheckPanel = isOpening ? openingPanel : <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0', FOOT_BELOW)}>
-    <RecheckSection reading={recheck} board={board} queue={queue} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
+  const recheckPanel = isOpening ? openingPanel : <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={isAsking ? 'flex min-h-0 flex-1 flex-col' : cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
+    <RecheckSection reading={recheck} board={board} queue={queue} list={questionList} listId={questionListId} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};
@@ -587,8 +588,8 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     <div className={STAGE_FRAME} />
   </main>);
   /* The example is held in memory with no repository behind it: To recheck reads its documents, and the digest has no history to read. */
-  if (vault.example) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface data-briefing-example className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} actions={showsRecheck ? <ReviewHeaps queue={queue} /> : undefined} />
+  if (vault.example) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface data-briefing-example className={cn(isAsking ? 'h-full min-h-0 overflow-hidden' : 'min-h-full', 'flex flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]')}>
+    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} list={listButton} />
     {showsRecheck || isOpening ? recheckPanel : <div {...mergedPanel} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       <section aria-labelledby="change-digest-title" className="space-y-3">
         <h2 id="change-digest-title" data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
@@ -596,12 +597,12 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
       </section>
     </div>}
   </main>);
-  if (!root && !resolving) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} actions={<>{heapChips}{settingsButton}</>} />
+  if (!root && !resolving) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className={cn(isAsking ? 'h-full min-h-0 overflow-hidden' : 'min-h-full', 'flex flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]')}>
+    <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} list={listButton} actions={settingsButton} />
     {showsRecheck || isOpening ? recheckPanel : <div {...mergedPanel} className={STAGE_FRAME}>
       <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
     </div>}
-    <BriefingSettings heaps={showsRecheck ? queue : null} showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
+    <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>);
   /* The control pressed has nowhere left to go, so the focus passes to the arrow that leads back. */
   const turnLook = (which: WhichLook) => {
@@ -636,18 +637,18 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
      with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || isUngranted(status)) && !seekingLatest;
   const ungrantedRoot = isUngranted(status) ? data?.sourceRoot || releases.list?.sourceRoot : undefined;
-  return withUnverified(<main ref={mainScroll} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', !sourceMissing && 'pb-8', FOOT_BAR, hasTabs && TOOLBAR_BELOW)}>
+  return withUnverified(<main ref={mainScroll} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', isAsking ? 'overflow-hidden' : !sourceMissing && 'pb-8', hasTabs && TOOLBAR_BELOW)}>
     <PageHeaderBar
       frame="page"
       title={pageTitle}
       tabs={tabs}
+      list={listButton}
       /* The repository continues the bar's breadcrumb, after the same quiet slash the folder's name ends in. */
       meta={sourceMissing || showsRecheck || isOpening ? undefined : <span className="flex items-baseline gap-2">
         {crumbRepository && <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>}
         <Button variant="ghost" size="sm" aria-label={repositoryName ? `${repositoryName}, ${git('changeRepository')}` : undefined} onClick={() => void chooseRepository()}>{crumbRepository ?? git(repositoryName ? 'changeRepository' : 'chooseRepository')}</Button>
       </span>}
       actions={<>
-        {heapChips}
         {sourceMissing || showsRecheck || isOpening ? null : <Button ref={originalsButtonRef} variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
         {settingsButton}
       </>}
@@ -796,6 +797,6 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
         </div>
       </div>
     </Dialog>
-    <BriefingSettings heaps={showsRecheck ? queue : null} showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
+    <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>);
 }

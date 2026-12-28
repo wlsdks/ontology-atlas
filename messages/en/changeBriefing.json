@@ -137,8 +137,6 @@
     "asks": "Is the description of “{concept}” still right for the code today?",
     "asksRaised": "“{concept}” has something left to decide",
     "asksEdited": "“{concept}” changed after it was checked. Is it right as it is now?",
-    "previous": "Previous question",
-    "next": "Next question",
     "yes": "Still right",
     "yesWithoutFile": "Right without the file",
     "yesNote": "Adds one line naming the commit you checked to the document, and commits it.",
@@ -173,7 +171,6 @@
     },
     "heaps": {
       "new": "{count} new",
-      "label": "Kinds of question",
       "decide": "To decide",
       "gone": "File gone",
       "small": "Small change",
@@ -181,8 +178,24 @@
       "large": "Large change",
       "other": "No lines cited"
     },
-    "showWhole": "Show full description",
-    "notSure": "Not sure, next question"
+    "notSure": "Not sure, next question",
+    "list": {
+      "raised": "Something left to decide",
+      "edited": "Changed after it was checked",
+      "unread": "File could not be read",
+      "label": "To review"
+    },
+    "foot": {
+      "code": "Code check",
+      "codeNone": "No code named",
+      "codeNoGit": "Git not readable",
+      "check": "Nightly check",
+      "checkNone": "None finished yet",
+      "checkReading": "Reading…",
+      "checkFailed": "Result not readable",
+      "checkNewer": "From a newer Atlas",
+      "schedule": "Schedule"
+    }
   },
   "intro": "Code changes merged into main, by day or release, and the capabilities on the map they touched.",
   "project": "Project",

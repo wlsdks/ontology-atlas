@@ -137,8 +137,6 @@
     "asks": "‘{concept}’ 설명이 지금 코드에도 맞나요?",
     "asksRaised": "‘{concept}’에 정할 것이 남아 있어요",
     "asksEdited": "확인한 뒤에 바뀐 ‘{concept}’ 문서, 지금 내용이 맞나요?",
-    "previous": "이전 질문",
-    "next": "다음 질문",
     "yes": "지금도 맞아요",
     "yesWithoutFile": "파일이 없어도 맞아요",
     "yesNote": "문서에 확인한 커밋 한 줄을 더하고 커밋해요.",
@@ -173,7 +171,6 @@
     },
     "heaps": {
       "new": "새로 {count}",
-      "label": "질문 종류",
       "decide": "정할 것",
       "gone": "파일 없어짐",
       "small": "조금 바뀜",
@@ -181,8 +178,24 @@
       "large": "많이 바뀜",
       "other": "근거 줄 안 적힘"
     },
-    "showWhole": "설명 전체 보기",
-    "notSure": "모르겠어요, 다음 질문"
+    "notSure": "모르겠어요, 다음 질문",
+    "list": {
+      "raised": "정할 것이 남아 있어요",
+      "edited": "확인한 뒤에 바뀌었어요",
+      "unread": "파일을 읽지 못했어요",
+      "label": "리뷰할 것"
+    },
+    "foot": {
+      "code": "코드 대조",
+      "codeNone": "적힌 코드가 없어요",
+      "codeNoGit": "Git을 읽지 못해요",
+      "check": "매일 밤 점검",
+      "checkNone": "끝난 점검이 없어요",
+      "checkReading": "읽는 중…",
+      "checkFailed": "결과를 읽지 못했어요",
+      "checkNewer": "더 새 Atlas가 썼어요",
+      "schedule": "예약하기"
+    }
   },
   "intro": "main에 머지된 코드 변경을 날짜·릴리스별로 모으고, 지도의 어느 기능에 닿았는지 보여줘요.",
   "project": "프로젝트",

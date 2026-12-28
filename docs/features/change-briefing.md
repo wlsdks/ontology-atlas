@@ -96,8 +96,8 @@ the newest work is shown.
 
 ## To review
 
-To review asks one question at a time: does what this document says still hold for the code today
-(`src/views/change-briefing/ui/recheck/QuestionView.tsx`)? It reads the same review queue the Documents view
+To review lists what waits on the left and, on the rest of the page, asks about the chosen one inside its own
+document (`src/views/change-briefing/ui/recheck/RecheckSection.tsx`). It reads the same review queue the Documents view
 reads, the same Git walk the map's evidence uses, and the last finished map check's file
 ([`automations.md`](automations.md)), so it makes no other request. The tab counts the questions left.
 In a clone that holds only part of the history, a document or a file last changed before that part begins has no
@@ -105,28 +105,29 @@ date. A line then says of how many concepts it cannot be told whether their code
 that `git fetch --unshallow` brings the rest. The page never says there that nothing changed, the tab shows no 0, and
 the questions that can be told are still asked.
 
-- On a page of 80rem or more (a window from about 1344px with the agent panel shut) the question, its evidence and
-  the answers stand in one column of 22 to 31rem, and the code fills the page's height beside them, so the page does
-  not scroll for its code (`ui/recheck/beside-question.ts`). The questions a press away are read ahead, so the answers
-  come to their place once. Between 840px and 80rem the answers stand right of the question and the code under both,
-  as the places below say. A line of the description never passes `--measure-prose`.
-- On a page under 840px (the agent panel beside it) all of it is one column with the answers at its foot, and
-  the kinds of question stand in the settings beside them.
-- On the left: the question, what the document says above its first section without its cites and marks, its
-  area, **Open document** and **Show on map**, then one sentence that counts how many of the lines it cites
-  changed, with the commits that did it, three and then the rest; for a file that is gone, the commit that
-  removed it.
-- On the right: the place in the heap with Previous and Next, the two answers, each with what it does, and
-  **Not sure, next question**, which writes nothing.
-- Under both: the cited lines as they were when the document was last checked beside what they are now
+- **The list** (`ui/recheck/ReviewList.tsx`) holds every question under the heap it is in, each with its area; one that
+  is there to decide says why under its name. The chosen row is marked. It is one stop for the keyboard: Up, Down, Home
+  and End choose, and Enter goes into the question. At its foot stand the two things it cannot hold yet, that no code
+  could be compared and when the nightly check last finished, each with its next step; what that check found follows the
+  questions.
+- **An open question and a changed document** stand in the document, which is drawn whole by the same reader as its own
+  page (`ui/recheck/DocumentQuestion.tsx`): a question the document leaves open under its first paragraph, and "is it
+  right as it is now?" under the title of one that changed after it was checked.
+- **A question about code** (`ui/recheck/CodeQuestion.tsx`) stands over the code: the question, one sentence that counts
+  how many of the lines the document cites changed, with the commits that did it, three and then the rest, and the two
+  answers right of them. Then the cited lines as they were when the document was last checked beside what they are now
   (`cited_code`, `src-tauri/crates/document-recheck/src/recheck/cited.rs`), the most changed place first, changed words
-  marked; the box fades at its foot while more follows. Lines that stayed the same open and close under one line that says so, and stand open when none of
-  the cited lines changed. This box keeps at least 20rem however much stands above it, the Git name's
-  fields or a long list of commits, and the page scrolls. A place that is withheld or unread says so in one line; one whose file or lines are
-  gone has nothing on the right and says why.
+  marked. The box is as high as its code up to the height the page leaves, at least 20rem; past that it scrolls and fades
+  at its foot. Lines that stayed the same open and close under one line that says so, and stand open when none of the
+  cited lines changed. A place that is withheld or unread says so in one line; one whose file or lines are gone has
+  nothing on the right and says why. The whole document follows, since it is what the person judges the code against.
+- **Not sure, next question** writes nothing and goes to the next row. The questions a press away are read ahead, so the
+  answers come to their place once.
+- The list and the question each scroll on their own and keep their place. Under 44rem of its own width, a question about
+  code is one column with the answers at its foot. On a page under 840px the list stands behind the button beside the
+  page's title, as on every page of a list and its content.
 
-Chips beside the page's settings part the questions into heaps, in the order they are asked, and are absent when
-there is one heap (`model/review-queue.ts`): **To decide**, **Small change** (at most half of the cited
+The heaps, in the order they are asked (`model/review-queue.ts`): **To decide**, **Small change** (at most half of the cited
 lines changed), **Tidy-up commits only**, **File gone**, **Large change** and **No lines cited**. In a heap the least changed is asked first.
 Answering asks the question that followed, also where the answered one stays listed because its file is gone; an Undo brings its question back. The question on screen stands
 when the person leaves and returns. The first one is chosen only once everything that sorts the questions was read.
@@ -200,7 +201,7 @@ it was checked, because nothing about the file is settled.
 
 For 0.6 seconds after the questions change no press there counts, so a second quick press never answers the
 question that has just come into the first one's place; the button keeps the keyboard's place meanwhile. The last
-answer stands under the buttons with its Undo. A settled row stays
+answer stands under the buttons with its Undo, also under an open question, which has no answer to press here. A settled row stays
 away only for the reason and the change it was settled for: a later change of its code, or a decision
 raised on it, lists the part again, and so does a branch without the mark: while a reading still names a
 settled part, Git is asked whether the mark holds. The presses are kept by the folder's path, so opening it again shows them. A mark names the
@@ -226,7 +227,7 @@ repository, so its files are compared there from the commit the code's branch st
 was written. A connected folder that cannot be read says nothing of its files: the section names it and
 offers **Connect code folder**, and no other place is searched instead.
 
-When every question is there only for a missing file, a line above it says so and names the folder the files were
+When every question is there only for a missing file, a line above the list says so and names the folder the files were
 looked for in. When more concepts miss their file than have it and no code folder is connected, the
 section first asks whether this is the right folder, with **Open another folder**: the files are looked
 for in the repository that holds the map, so opening the right folder is what changes the answer.
