@@ -213,6 +213,6 @@ export type DatedNotes = { committedAt: string, notes: Array<number>, };
 
 export type RecentConcept = { concept: number,
 /**
- * Whole days; 0 is today.
+ * When its note changed, in milliseconds since 1970. The reader's calendar says which day that is.
  */
-agoDays: number, };
+changedAtMs: number, };

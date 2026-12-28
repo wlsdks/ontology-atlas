@@ -3,6 +3,7 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { cn } from '@/shared/lib/cn';
+import { calendarDaysBetween } from '@/shared/lib/locale-text/calendar-days';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import type { GrayAreaSnapshot } from '../model/tauri-gray-area';
 import { controlClass } from '@/shared/ui';
@@ -98,11 +99,7 @@ export function useDays() {
 
 /** Whole calendar days from one moment to a later one, on this computer's clock. */
 export function daysBetween(from: string, to: string): number {
-  const dayOf = (at: string) => {
-    const date = new Date(at);
-    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  };
-  return Math.max(0, Math.round((dayOf(to) - dayOf(from)) / 86_400_000));
+  return Math.max(0, calendarDaysBetween(Date.parse(from), Date.parse(to)));
 }
 
 /** A label over its content; `side` stands at the right end of the label's line. */

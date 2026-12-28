@@ -333,7 +333,7 @@ export function ProjectDetailPage({
       domainNameById,
       locale,
     });
-    const changed = buildProjectChanged(recentChanges.reading ? [] : recentChanges.rows, insightNodes, project.slug, locale);
+    const changed = buildProjectChanged(recentChanges.reading ? [] : recentChanges.rows, insightNodes, project.slug, locale, nowMs);
     const changedAtMs = docDates.reading ? null : projectChangedAtMs(project, insightNodes, docDates.index);
     const updated = changedAtMs === null ? null : changedWords(changedAtMs, locale, nowMs, ageOf);
     const relatesGraphSlugs = findRelatesGraphProjectSlugs(insightNodes, insightEdges, project.slug);

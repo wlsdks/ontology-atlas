@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 
@@ -121,32 +122,27 @@ fn recent(
         .iter()
         .enumerate()
         .filter(|(_, concept)| ConceptKind::of(&concept.kind).is_in_index())
-        .map(|(at, concept)| {
-            let age = changed
-                .get(&*concept.source)
-                .map(|changed_at| now_ms.saturating_sub(*changed_at));
-            (position(at), age)
-        })
+        .map(|(at, concept)| (position(at), changed.get(&*concept.source).copied()))
         .collect();
-    let within = |days: u32| -> Vec<(u32, i64)> {
+    let within = |days: u32| -> Vec<RecentConcept> {
         let window = window(days);
         listed
             .iter()
-            .filter_map(|&(at, age)| Some((at, age.filter(|age| window.contains(age))?)))
+            .filter_map(|&(concept, changed_at)| {
+                let changed_at_ms = changed_at?;
+                let age = now_ms.saturating_sub(changed_at_ms);
+                window.contains(&age).then_some(RecentConcept {
+                    concept,
+                    changed_at_ms,
+                })
+            })
             .collect()
     };
-    let (window_days, recent) = match days {
+    let (window_days, mut concepts) = match days {
         Some(days) => (days, within(days)),
         None => narrowed(listed.len(), within),
     };
-    let mut concepts: Vec<RecentConcept> = recent
-        .into_iter()
-        .map(|(concept, age)| RecentConcept {
-            concept,
-            ago_days: u32::try_from(age.max(0) / DAY_MS).unwrap_or(u32::MAX),
-        })
-        .collect();
-    concepts.sort_by_key(|recent| recent.ago_days);
+    concepts.sort_by_key(|recent| Reverse(recent.changed_at_ms));
     DocDatesReply::Recent {
         window_days,
         concepts,
@@ -155,7 +151,10 @@ fn recent(
 
 /// The widest window at most half of `listed` passes, never an empty one after one that held
 /// something; the last stands even when most pass it.
-fn narrowed(listed: usize, within: impl Fn(u32) -> Vec<(u32, i64)>) -> (u32, Vec<(u32, i64)>) {
+fn narrowed(
+    listed: usize,
+    within: impl Fn(u32) -> Vec<RecentConcept>,
+) -> (u32, Vec<RecentConcept>) {
     let [widest, narrower @ ..] = WINDOW_DAYS;
     let mut held = (widest, within(widest));
     for days in narrower {

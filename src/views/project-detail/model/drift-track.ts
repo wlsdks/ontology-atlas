@@ -1,14 +1,13 @@
-const DAY_MS = 86_400_000;
+import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
 
 /** The drift axis spans this many days; an older change pins to its left edge. */
 export const DRIFT_WINDOW_DAYS = 14;
 
-/** Whole days between an ISO time and now; 0 is today, a future time counts as today, null stays null. */
+/** Calendar days between an ISO time and now; 0 is today, a future time counts as today, null stays null. */
 export function daysAgo(iso: string | null | undefined, nowMs: number): number | null {
   if (!iso) return null;
-  const at = Date.parse(iso);
-  if (Number.isNaN(at)) return null;
-  return Math.max(0, Math.floor((nowMs - at) / DAY_MS));
+  const days = calendarDaysBetween(Date.parse(iso), nowMs);
+  return Number.isNaN(days) ? null : Math.max(0, days);
 }
 
 /** Where `ago` days sits on an axis of `windowDays` running left (oldest) to right (today), in percent. */

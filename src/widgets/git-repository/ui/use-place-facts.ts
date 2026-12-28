@@ -1,9 +1,9 @@
 import { useFormatter, useTranslations } from "use-intl";
 
 import type { ListedRefs, RefFork, Stash } from "@/shared/contract/git-history";
+import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
 
 import type { AgentState } from "../lib/agents-on-branches";
-import { dayApart } from "../lib/day-apart";
 import { folderNameOf, type LookedAt } from "../lib/looked-at";
 
 /** Another worktree's folder that has the branch checked out, by its own name. */
@@ -41,7 +41,7 @@ export function useStashTime(): (stash: Stash) => string | null {
     if (madeAt === null) return null;
     const at = new Date(madeAt);
     const now = new Date();
-    const apart = dayApart(at, now);
+    const apart = calendarDaysBetween(at.getTime(), now.getTime());
     const time = format.dateTime(at, { hour: "numeric", minute: "2-digit" });
     const day =
       apart === 0 ? t("history.today") : apart === 1 ? t("history.yesterday") : format.dateTime(at, { month: "long", day: "numeric", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });

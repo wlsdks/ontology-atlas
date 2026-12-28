@@ -423,7 +423,7 @@ describe("ProjectDetailPage", () => {
     mocks.insightEdges = BASE_EDGES;
     const [first, second, third] = BASE_NODES;
     const days = [[first, 0], [second, 0], [third, 2]] as const;
-    mocks.recent = { reading: false, windowDays: 7, rows: days.map(([node, agoDays]) => ({ id: node.id, agoDays })), recentNodeIds: new Set() };
+    mocks.recent = { reading: false, windowDays: 7, rows: days.map(([node, days]) => ({ id: node.id, changedAtMs: Date.now() - days * 86_400_000 })), recentNodeIds: new Set() };
     renderPage();
 
     expect(screen.getAllByTestId("project-detail-changed-age").map((age) => age.textContent)).toEqual(["today", "today", "2d ago"]);
