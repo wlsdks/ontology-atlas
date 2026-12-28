@@ -522,7 +522,7 @@
     "left": "離れたコミット",
     "files": "ファイル{count, number}件",
     "lastCommit": "最後のコミット",
-    "lastCommitAt": "最後のコミット {when}",
+    "lastCommitAt": "最後のコミット{when}",
     "showMore": "ほか{count, number}件を表示",
     "notInYet": "まだ{branch}に入っていないブランチ",
     "allIn": "すべて{branch}に入ったブランチ"
@@ -689,8 +689,8 @@
   "tree": {
     "current": "現在のブランチ",
     "currentCommit": "現在のコミット",
-    "branch": "ブランチ {name}",
-    "branchHolds": "ブランチ {name}、コミット{count, number}件",
+    "branch": "ブランチ{name}",
+    "branchHolds": "ブランチ{name}、コミット{count, number}件",
     "commitsHere": "コミットを表示",
     "moreCommits": "コミットをさらに{count, number}件表示",
     "moreUncounted": "コミットをさらに表示",
