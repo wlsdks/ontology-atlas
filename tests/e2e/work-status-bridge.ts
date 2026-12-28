@@ -3,8 +3,9 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import type { AccountRow } from "../../src/shared/lib/agent-accounts/agent-accounts-link";
 import type {
-  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FieldLightsRead, FieldRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
+  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
   WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
@@ -47,9 +48,6 @@ const SAMPLE_NOW_MS = 1_766_400_000_000;
 /** The crate that answers each sampled read. */
 const SAMPLED_BY = {
   "step-trail": "session-reading",
-  field: "worktree-files",
-  "field-names": "worktree-files",
-  "field-lights": "worktree-files",
   "load-ports": "computer-load",
 } as const;
 
@@ -60,23 +58,14 @@ function sampleAnswer<T>(name: keyof typeof SAMPLED_BY, nowMs = Date.now()): T {
     typeof value === "number" && /(?:At|Since)Ms$/.test(key) ? value - SAMPLE_NOW_MS + nowMs : value) as T;
 }
 
-/** What the four Monitor-only commands and the stop answer from; the steps switch and a stale generation are the stub's own. */
+/** What the step trail and the stop answer from; the steps switch is the stub's own. */
 export interface MonitorAnswers {
   trail: StepTrailRead | null;
-  field: FieldRead | null;
-  /** By dot; any other dot answers `fieldNames`. */
-  namesOfDot: Record<number, string[]>;
-  fieldNames: string[];
-  lights: FieldLightsRead | null;
   stop: ServerStop;
 }
 
 const monitorAnswers = (): MonitorAnswers => ({
   trail: sampleAnswer("step-trail"),
-  field: sampleAnswer("field"),
-  namesOfDot: {},
-  fieldNames: sampleAnswer("field-names"),
-  lights: sampleAnswer("field-lights"),
   stop: { kind: "stopped", memoryBytes: 512 * 1024 ** 2 },
 });
 
@@ -193,15 +182,18 @@ export interface OpenOptions {
   over?: boolean;
   width?: number;
   height?: number;
-  /** The tab the page opens on; Work by default. */
+  /** What stands open from the start, the panel of this computer among them; Work alone by default. */
   view?: "timeline" | "resources" | "worktrees";
   /** macOS by default. Linux has the same Work and tabs, and says of Timeline and Resources that it reads neither. Figures come from `load` on both. */
   system?: "macos" | "linux";
+  /** The Claude accounts of Atlas's list, whose use of their plans the bar shows; none by default. */
+  accounts?: AccountRow[];
   /** The page's locale; English by default. */
   locale?: "en" | "ko" | "ja" | "zh";
 }
 
 interface InitArgs {
+  accounts: AccountRow[];
   readStatus: SnapshotStatus;
   initial: Row[];
   reads: Activity;
@@ -242,6 +234,7 @@ const noChanges = (tasks: readonly StartedTask[]): StartedWorkChangesOutput => (
  */
 export async function installWorkStatusBridge(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
   const args: InitArgs = {
+    accounts: options.accounts ?? [],
     readStatus: options.readStatus ?? "ready",
     initial: rows,
     reads: activity,
@@ -268,7 +261,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -570,15 +563,14 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         if (read && "sessions" in read) read.sessions = Object.fromEntries(Object.entries(read.sessions).filter(([pid]) => sent.has(pid)));
         return read;
       },
-      work_status_step_trail: (args) => (calls.stepsOn === false || monitor.trail === null ? null : sinceSerial(monitor.trail, args.since, { hands: [], gone: [] })),
-      work_status_field: () => structuredClone(monitor.field),
-      work_status_field_names: (args) => (args.generation === monitor.field?.generation ? (monitor.namesOfDot[args.dot] ?? monitor.fieldNames) : null),
-      work_status_field_lights: (args) => {
-        const { field, lights } = monitor;
-        if (field === null || lights === null) return null;
-        const current = { ...lights, generation: field.generation };
-        return args.generation === field.generation ? sinceSerial(current, args.since, { lights: [], gone: [] }) : { ...current, lights: [], gone: [] };
+      work_status_this_computer: () => {
+        const { load } = state;
+        if (system === "linux") return { kind: "unread", why: "no-source" };
+        if (!load || !("sessions" in load) || load.mac === null) return { kind: "unread", why: "failed" };
+        const { cpuCores, coreCount, memoryUsedBytes, memoryTotalBytes, pressure } = load.mac;
+        return { kind: "read", cpuCores, coreCount, memoryUsedBytes, memoryTotalBytes, isMemoryShort: pressure !== "normal", ports: load.ports && new Set(load.ports.flatMap(({ ports }) => ports)).size };
       },
+      work_status_step_trail: (args) => (calls.stepsOn === false || monitor.trail === null ? null : sinceSerial(monitor.trail, args.since, { hands: [], gone: [] })),
       work_status_activity_stamps: () => Object.fromEntries(Object.keys(state.activity).map((id) => [id, `s${state.activityVersion}`])),
       work_status_activity: ({ worktreeId }) => {
         const read = state.activity[worktreeId];
@@ -599,6 +591,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       started_work_preview: ({ branch, message }) => ({
         is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null, baseGone: null, settingsFile: "read", unreadable: [],
         reportRequest: /^\s*(\/|$)/.test(String(message)) ? null : reportRequest,
+        agentMissing: false,
         from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
       }),
       terminal_attach: ({ id, output: channel }) => {
@@ -625,6 +618,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       if (over && command.startsWith("task_ask_") && asks.length === 0) return undefined;
       if (Object.hasOwn(streams, command)) return answer(answerStream(command as keyof StreamFakes, args as unknown as Parameters<typeof answerStream>[1]));
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
+      if (command === "agent_accounts_list") return answer({ is: "done", value: { accounts, chosen: null } });
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
       if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
@@ -713,21 +707,29 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   await seedFirstRunSeen(page);
   await installWorkStatusBridge(page, rows, activity, options);
   await page.setViewportSize({ width: options.width ?? 1920, height: options.height ?? 1080 });
-  await page.goto(`/${options.locale ?? "en"}/work-status/${options.view ? `?view=${options.view}` : ""}`);
-  await page.getByTestId("work-status-choose").click();
-  // Tasks stand in a list before a folder is chosen too; only a folder's own Work says how busy the computer is.
-  if (!options.view && (options.readStatus ?? "ready") === "ready" && options.agentProcessesRead?.kind !== "unknown") await page.getByTestId("work-computer").waitFor();
+  await page.goto(`/${options.locale ?? "en"}/work-status/${options.view && options.view !== "resources" ? `?view=${options.view}` : ""}`);
+  // Where a work was started before, Work stands in its repository by itself.
+  if ((options.tasks?.length ?? 0) === 0) await page.getByTestId("work-status-choose").click();
+  // Tasks stand in a list before a folder is chosen too; only a folder's own Work tells the bar how many worktrees it has.
+  if ((!options.view || options.view === "resources") && (options.readStatus ?? "ready") === "ready" && options.agentProcessesRead?.kind !== "unknown") await expect(page.getByTestId("work-worktrees")).toHaveAttribute("title", /\d/);
+  if (options.view === "resources") await openView(page, "resources");
   // The list holds its rows still while the pointer is in it, and the button just pressed stood where it now draws.
   await page.mouse.move(0, 0);
 }
 
-/** Goes to one of the views beside Work. Work has no tabs, so its own way there is the line of this computer. */
+/** Opens what the bar at the foot of the window leads to: the worktrees, the panel of this computer, or its chart. */
 export async function openView(page: Page, view: "timeline" | "resources" | "worktrees") {
-  const tab = page.getByTestId(`monitor-tab-${view}`);
-  await tab.or(page.getByTestId("work-computer")).click();
-  await tab.click();
-  // The tab bar moves the focus to the selected tab as it draws it, so what follows waits for that.
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  if (view === "worktrees") {
+    const trees = page.getByTestId("work-worktrees");
+    // Pressed again, the place that is open gives way to the work.
+    if ((await trees.getAttribute("aria-current")) !== "page") await trees.click();
+    await expect(trees).toHaveAttribute("aria-current", "page");
+    return;
+  }
+  const computer = page.getByTestId("work-computer");
+  if ((await computer.getAttribute("aria-expanded")) !== "true") await computer.click();
+  await expect(page.getByTestId("monitor-resources")).toBeVisible();
+  if (view === "timeline") await page.getByTestId("monitor-timeline").click();
 }
 
 export const setRows = (page: Page, next: Row[]) =>
@@ -775,12 +777,6 @@ const setMonitor = (page: Page, next: Partial<MonitorAnswers>) =>
 
 /** The step trail from the next ask on, as given to a page that holds another serial; raise `serial` with each change. */
 export const setTrail = (page: Page, trail: StepTrailRead | null) => setMonitor(page, { trail });
-
-/** The field from the next ask on; `namesOfDot` are the files a dot stands for. */
-export const setField = (page: Page, field: FieldRead | null, namesOfDot: Record<number, string[]> = {}) => setMonitor(page, { field, namesOfDot });
-
-/** The lights from the next ask on, on the field's current generation; raise `serial` with each change. */
-export const setLights = (page: Page, lights: FieldLightsRead | null) => setMonitor(page, { lights });
 
 /** What every stop answers from now on; `null`: not now, nothing was sent. */
 export const setStop = (page: Page, stop: ServerStop) => setMonitor(page, { stop });
@@ -1134,7 +1130,7 @@ export function monitorFour(nowMs: number, root = REPO_ROOT): MonitorFour {
   };
 }
 
-/** Opens Work on four sessions at 1440 x 900, its trail, field, lights and stop answering the contract samples. */
+/** Opens Work on four sessions at 1440 x 900, its trail and stop answering the contract samples. */
 export async function openMonitorFour(page: Page, options: Omit<OpenOptions, "sessions" | "load" | "pulse"> & { nowMs?: number } = {}) {
   const four = monitorFour(options.nowMs ?? Date.now(), options.root);
   await openWorkStatus(page, four.rows, four.activity, { width: 1440, height: 900, ...options, sessions: four.sessions, load: four.load, pulse: four.pulse });

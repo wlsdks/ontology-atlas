@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use agent_accounts::Account;
 use agent_talk::{KeptSession, SessionName};
 use confined_files::{
     ProbeFolder, StoredError, StoredRecord, prune_set_aside, read_stored, remove_left_temporaries,
@@ -35,6 +36,9 @@ pub(crate) struct KeptTalk {
     format: u32,
     #[serde(default)]
     pub(crate) program: ProgramOfTalk,
+    /// The account of the list it began on, for good. Without one it is the terminal's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) account: Option<Account>,
     /// The program's own name of the conversation.
     session: String,
     /// Where the program said that it keeps it.
@@ -83,6 +87,7 @@ impl KeptTalk {
             id,
             format: FORMAT,
             program: ProgramOfTalk::ClaudeCode,
+            account: None,
             session: String::new(),
             file: None,
             words,
@@ -96,8 +101,23 @@ impl KeptTalk {
         }
     }
 
-    pub(crate) fn on(self, program: ProgramOfTalk) -> Self {
-        Self { program, ..self }
+    pub(crate) fn on(self, program: ProgramOfTalk, account: Option<Account>) -> Self {
+        Self {
+            program,
+            account,
+            ..self
+        }
+    }
+
+    /// Takes over what is known of its account by now. Where that has another folder, as after it was moved and
+    /// chosen again, the file of the conversation went with it.
+    pub(crate) fn follows_its_account(&mut self, now: Account) {
+        if let (Some(was), Some(file)) = (&self.account, &mut self.file)
+            && let Ok(below) = file.strip_prefix(&was.folder)
+        {
+            *file = Path::new(&now.folder).join(below);
+        }
+        self.account = Some(now);
     }
 
     /// The line of what is said in the same panel and agent after this conversation was left there.
@@ -105,6 +125,7 @@ impl KeptTalk {
         let (panel, server) = (self.panel.clone(), self.atlas_server.clone());
         Self {
             program: self.program,
+            account: self.account.clone(),
             keeps_asking: self.keeps_asking,
             plans: self.plans,
             ..Self::new(Uuid::new_v4(), String::new(), panel, server)

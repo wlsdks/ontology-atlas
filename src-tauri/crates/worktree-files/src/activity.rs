@@ -9,7 +9,7 @@
 pub(super) mod stamps;
 #[cfg(test)]
 mod tests;
-pub(super) mod uncommitted;
+mod uncommitted;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -28,15 +28,15 @@ use agents_at_work::git_read::{git_read, repeated_local_git_read, unless_late};
 use git_calls::kept_indexes::PageIndexes;
 use git_calls::worktree_places::{common_dir, main_folder, points_back, read_admin_file};
 use stamps::{activity_stamp, base_stamp, commit_stamp, common_dir_of, named_base};
-use uncommitted::{Change, Uncommitted, UncommittedFile};
+use uncommitted::{Change, UncommittedFile};
 
 /// A commit subject is text anyone with push access wrote; the page shows at most this much of it.
 pub(crate) const SUBJECT_MAX_CHARS: usize = 200;
 /// The most commits a screen lists: three in a row of rooms, up to this many in a room alone on the stage.
 const COMMITS_READ: usize = 20;
 /// A worktree with more uncommitted entries than this is counted in full, but only these are
-/// stat'd for the ones that changed last, and the field draws none of them.
-const UNCOMMITTED_HELD: usize = 5000;
+/// stat'd for the ones that changed last.
+const UNCOMMITTED_STATTED: usize = 5000;
 /// What the Git screen lists (`git/repository_files/listing.rs`), so that Monitor's count is its badge's.
 /// The badge alone also finds an edit Git was told not to look for, and takes two spellings of one name
 /// for one file: both cost reads of the whole index.
@@ -58,7 +58,7 @@ const COMMIT_FACTS_KEPT: usize = 256;
 /// less when the files took long.
 const FILES_SHARE: Duration = Duration::from_secs(10);
 const COMMITS_SHARE: Duration = Duration::from_secs(10);
-pub(super) const MAIN_ID: &str = "main";
+const MAIN_ID: &str = "main";
 const FIELD: char = '\u{1f}';
 
 /// One read at a time across the app, however many pages ask.
@@ -240,7 +240,6 @@ pub(super) fn read_activity(
     indexes: &PageIndexes,
     budget: &Budget,
 ) -> Result<Option<WorktreeActivity>, Late> {
-    uncommitted::keep();
     exclusively(|| read_worktree(root, id, base_branch, indexes, budget)).unwrap_or(Ok(None))
 }
 
@@ -251,7 +250,7 @@ fn exclusively<T>(read: impl FnOnce() -> T) -> Option<T> {
 }
 
 /// The one place for a read; dropping it, on a panic too, frees the place. It stays on the thread
-/// that took it. While it is taken the uncommitted lists stay, however long Git runs.
+/// that took it.
 struct Reading(std::marker::PhantomData<*const ()>);
 
 impl Reading {
@@ -263,7 +262,6 @@ impl Reading {
 impl Drop for Reading {
     fn drop(&mut self) {
         READING.store(false, Ordering::Release);
-        uncommitted::keep();
     }
 }
 
@@ -281,7 +279,7 @@ fn read_worktree(
         return Ok(None);
     };
     let stamp = activity_stamp(&admin, base_branch);
-    let files = uncommitted(root, id, &folder, indexes, &budget.share(FILES_SHARE));
+    let files = uncommitted(&folder, indexes, &budget.share(FILES_SHARE));
     let on_base = base_branch.is_some_and(|branch| stands_on(&admin, branch));
     let facts = commit_facts(
         &admin,
@@ -568,10 +566,7 @@ fn is_hidden_format(c: char) -> bool {
     matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
 }
 
-/// Late leaves the files held as they were: Git did not say they changed.
 fn uncommitted(
-    root: &Path,
-    id: &str,
     folder: &Path,
     indexes: &PageIndexes,
     budget: &Budget,
@@ -604,16 +599,8 @@ fn uncommitted(
         .take(FILES_LISTED)
         .map(|file| file.path.clone())
         .collect();
-    let counted = paths.as_ref().map(Vec::len);
-    uncommitted::hold(
-        root,
-        id,
-        changed
-            .zip(counted)
-            .map(|(files, counted)| Uncommitted::of(files, counted)),
-    );
     Ok(WorktreeActivity {
-        uncommitted: counted.map(|count| u32::try_from(count).unwrap_or(u32::MAX)),
+        uncommitted: paths.map(|paths| u32::try_from(paths.len()).unwrap_or(u32::MAX)),
         latest_file: files.first().map(|file| file.path.clone()),
         files,
         removed_files,
@@ -687,12 +674,12 @@ fn change_of(entry: &str) -> Change {
     }
 }
 
-/// The first `UNCOMMITTED_HELD` paths, last changed first; those without a time, such as a removed
+/// The first `UNCOMMITTED_STATTED` paths, last changed first; those without a time, such as a removed
 /// file, last. One stat per path, then a sort.
 fn last_changed_first(folder: &Path, paths: &[(Change, String)]) -> Vec<UncommittedFile> {
     let mut timed: Vec<_> = paths
         .iter()
-        .take(UNCOMMITTED_HELD)
+        .take(UNCOMMITTED_STATTED)
         .map(|(change, path)| UncommittedFile {
             path: path.clone(),
             change: *change,

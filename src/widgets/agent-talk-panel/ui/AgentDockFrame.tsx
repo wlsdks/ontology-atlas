@@ -114,17 +114,18 @@ export function AgentDockFrame({
       style={{ "--agent-dock-chat-width": `${chatWidth.width}px` } as CSSProperties}
       className={cn(
         /*
-         * Sticky at the window's height, or a page-tall frame never shows close button and
+         * Sticky at the height over the bar at the window's foot, or a page-tall frame never shows close button and
          * composer together. An equal negative margin lays it over the page: below `xl` always, from
          * there on while it is closed, so that it slides out over the page.
          */
         "sticky top-0 z-20 min-h-0 shrink-0 self-start overflow-hidden",
-        "h-[calc(100dvh-0.75rem)] lg:h-dvh",
-        "-ml-[100%] w-full xl:w-[var(--agent-dock-chat-width)]",
-        open ? "xl:ml-0" : "pointer-events-none xl:-ml-[var(--agent-dock-chat-width)]",
+        "h-[calc(100dvh-0.75rem-var(--app-status-bar-height,0px))] lg:h-[calc(100dvh-var(--page-sheet-gap)-var(--app-status-bar-height,0px))]",
+        "-ml-[100%] w-full xl:w-[calc(var(--agent-dock-chat-width)-var(--page-sheet-gap))]",
+        // Beside the sheet the frame draws the sheet's corners past its own left edge.
+        open ? "xl:ml-0 xl:overflow-visible" : "pointer-events-none xl:-ml-[calc(var(--agent-dock-chat-width)-var(--page-sheet-gap))]",
       )}
     >
-      <div ref={moverRef} data-page-dock="" className={cn("absolute inset-0 bg-[color:var(--color-canvas)] xl:bg-transparent", !open && "invisible")}>
+      <div ref={moverRef} data-page-dock="" className={cn("absolute inset-0 bg-[color:var(--color-canvas)] xl:beside-sheet", !open && "invisible")}>
       {standing ? (
         <Surface
           open={standing}
@@ -133,7 +134,7 @@ export function AgentDockFrame({
           data-testid={surfaceTestId}
           data-agent-dock-surface="inset"
           data-agent-request-kind={requestKind}
-          className={`${AGENT_DOCK_INSET_SURFACE_CLASS} left-3 flex min-h-0 w-auto shrink-0 flex-col gap-3 p-[var(--card-pad)] xl:left-auto xl:w-[calc(var(--agent-dock-chat-width)-var(--chrome-inset))]`}
+          className={`${AGENT_DOCK_INSET_SURFACE_CLASS} left-3 flex min-h-0 w-auto shrink-0 flex-col gap-3 p-[var(--card-pad)] xl:right-[calc(0.75rem-var(--page-sheet-gap))] xl:bottom-[calc(0.75rem-var(--page-sheet-gap))] xl:left-auto xl:w-[calc(var(--agent-dock-chat-width)-var(--chrome-inset))]`}
         >
           <div className="hidden xl:contents">
             <AgentTalkPanelResizeHandle

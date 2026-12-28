@@ -526,6 +526,21 @@ fn figures_wait_for_another_atlas_and_a_new_sign_in_never_shows_the_ones_before(
 }
 
 #[test]
+fn an_account_nobody_named_is_called_by_the_address_it_has_now() {
+    let desk = Desk::new();
+    let (unnamed, named) = (desk.add("one", "sam@x"), desk.add("two", "ann@x"));
+    desk.accounts.rename(named, "Work").unwrap();
+    for (id, now) in [(unnamed, "kim@x"), (named, "eve@x")] {
+        let id = AccountId::Own(id);
+        desk.accounts.told(id, &signed_in(now)).unwrap();
+        desk.accounts.accept(id, now).unwrap();
+    }
+    let rows = desk.accounts.list(None).unwrap().accounts.into_iter();
+    let called: Vec<_> = rows.skip(1).map(|row| row.name).collect();
+    assert_eq!(called, [Some("kim@x".into()), Some("Work".into())]);
+}
+
+#[test]
 fn a_new_address_is_never_kept_beside_the_figures_of_the_one_before() {
     let mut desk = Desk::new();
     let work = AccountId::Own(desk.add("work", "sam@work"));
@@ -690,4 +705,23 @@ fn a_newer_usage_file_is_kept_as_it_is() {
     desk.accounts
         .told_usage(AccountId::Terminal, AFTER, Some(told));
     assert_eq!(desk.usage(AccountId::Terminal), Usage::Figures(told));
+}
+
+#[test]
+fn an_account_is_signed_out_until_it_answers_or_says_who_is_there() {
+    let desk = Desk::new();
+    let accounts = &desk.accounts;
+    let id = AccountId::Terminal;
+    assert!(!accounts.is_signed_out(id));
+    accounts.told(id, &SignedIn::Nobody).unwrap();
+    accounts.told(id, &SignedIn::Unknown).unwrap();
+    // A terminal that still runs tells again what it heard before.
+    accounts.told_usage(id, now(), Some(figures(20.0, now() - HOUR)));
+    assert!(accounts.is_signed_out(id));
+    accounts.told_usage(id, now(), Some(figures(20.0, now() + 1)));
+    assert!(!accounts.is_signed_out(id));
+
+    accounts.told(id, &SignedIn::Nobody).unwrap();
+    accounts.told(id, &signed_in("old@x")).unwrap();
+    assert!(!accounts.is_signed_out(id));
 }

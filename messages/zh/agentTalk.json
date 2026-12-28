@@ -31,6 +31,7 @@
   "composerLabel": "消息",
   "send": "发送",
   "stop": "停止",
+  "stopKey": "停止（Esc）",
   "stoppedBeforeAnswer": "智能体回答前已停止，未写入任何内容。",
   "stoppedMidway": "已停止。你看到的就是已收到的全部内容。",
   "endedOnRefusal": "请求被拒绝后，这个智能体会停止工作。请告诉它改做什么。",
@@ -246,6 +247,7 @@
   "modeUnverifiedHint": "尚未检查。",
   "runtimePicker": "选择对话的智能体",
   "answerer": {
+    "terminalAccount": "终端账户",
     "another": "有自己的对话",
     "anotherEnds": "选择后会停止当前回答",
     "afterTurn": "回答结束后可以更改",
@@ -429,6 +431,7 @@
       "goOn": "仍在这里继续"
     },
     "talkOpen": {
+      "account": "账户：{account}",
       "title": "{program} 没有启动",
       "door": "打开智能体设置"
     },
@@ -602,6 +605,7 @@
       "untoldCodex": "这段对话只能在终端中查看。Codex 没有向 Atlas 传来任何消息，可能是 Codex 尚未信任 Atlas 的钩子。"
     },
     "terminal": {
+      "noneYet": "发送消息后即可打开",
       "trusts": "{program} 正在询问你是否信任此文件夹。如果信任，请选择“Yes”再按 Enter。一开始选中的是“No”，直接按 Enter 会关闭 {program}。",
       "trustsCodex": "Codex 正在询问你是否信任此文件夹。一开始选中的是“Yes”，直接按 Enter 就表示信任。如果不信任，请选择“No”，Codex 会关闭。",
       "letsHooksRun": "Codex 正在询问你是否信任 Atlas 的钩子。有了钩子，Codex 才会把进展告诉 Atlas。想先阅读内容，请选择“Review hooks”。选择“Trust all”也会信任此仓库的钩子。更新 Atlas 后，Codex 可能会再次询问。",

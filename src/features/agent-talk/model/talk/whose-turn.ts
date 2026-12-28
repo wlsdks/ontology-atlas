@@ -7,8 +7,8 @@ export interface Sent {
   id: string;
   text: string;
   row: string | null;
-  /** It shows in the terminal: a command that was entered, or a line that waits there for the person's Enter. */
-  isInTerminal?: boolean;
+  /** It shows in the terminal: a command that was `entered`, or a line `typed` there that waits for the person's Enter. */
+  isInTerminal?: 'entered' | 'typed';
 }
 
 /** A message the talk has a line of, whoever wrote it. */
@@ -152,11 +152,19 @@ export function isOfHeldTurn({ held }: TurnBook, view: TalkView, ask: Pick<OpenA
 
 const waitsIn = (line: TalkLine): boolean => line.body.kind === 'person' && line.turn === null;
 
+const waitingLines = ({ heard }: TurnBook, view: TalkView): { id: string; text: string }[] =>
+  view.lines.filter(waitsIn).flatMap(({ id }) => heard.get(id) ?? []).flatMap(({ line, text, sent }) => (sent?.row ? [] : { id: sent?.id ?? line, text }));
+
 /** The messages that no turn has taken up yet, first first, and have no row. */
-export function waitingIn({ unheard, heard }: TurnBook, view: TalkView): { id: string; text: string }[] {
-  const lines = view.lines.filter(waitsIn).flatMap(({ id }) => heard.get(id) ?? []);
+export function waitingIn(book: TurnBook, view: TalkView): { id: string; text: string }[] {
   return [
-    ...lines.flatMap(({ line, text, sent }) => (sent?.row ? [] : { id: sent?.id ?? line, text })),
-    ...unheard.flatMap(({ id, text, row, isInTerminal }) => (row !== null || isInTerminal ? [] : { id, text })),
+    ...waitingLines(book, view),
+    ...book.unheard.flatMap(({ id, text, row, isInTerminal }) => (row !== null || isInTerminal ? [] : { id, text })),
   ];
+}
+
+/** What nobody sends any more once the terminal ends, first first. Lines of one that ended by itself are drawn as rows. */
+export function unsentAtTheEnd(book: TurnBook, view: TalkView | null): string[] {
+  const lines = view === null || view.stands === 'ended' ? [] : waitingLines(book, view);
+  return [...lines, ...book.unheard.filter(({ row, isInTerminal }) => row === null && isInTerminal !== 'entered')].map(({ text }) => text);
 }

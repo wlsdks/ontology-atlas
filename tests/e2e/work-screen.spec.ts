@@ -68,6 +68,35 @@ test.describe("Work at 1040 x 720", () => {
     await expectInWindow(page.getByTestId("work-continue"), "the task's Continue");
   });
 
+  test("Back and Forward come to the task that was open there", async ({ page }) => {
+    const nowMs = Date.now();
+    const [works, stopped] = FIVE.slice(0, 2).map(inAtlas);
+    const world = monitorWorld(nowMs, [works!]);
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", ...WINDOW, sessions: world.sessions, tasks: [taskOf(nowMs, works!), stoppedTaskOf(nowMs, stopped!)] });
+    const chosen = page.getByTestId("work-list").locator('[aria-current="true"]');
+    await workRowOf(page, stopped!.name).getByRole("button").first().click();
+    await expect(chosen).toContainText(stopped!.name);
+    await page.getByTestId("work-worktrees").click();
+    await workRowOf(page, works!.name).getByRole("button").first().click();
+    await expect(chosen).toContainText(works!.name);
+    await page.getByTestId("work-worktrees").click();
+    await page.getByTestId("work-new").click();
+    await expect(chosen).toHaveText("New task");
+
+    const isOpen = async (name: string) => {
+      if (name === "Worktrees") await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
+      else await expect(chosen).toContainText(name);
+    };
+    for (const name of ["Worktrees", works!.name, "Worktrees", stopped!.name]) {
+      await page.goBack();
+      await isOpen(name);
+    }
+    for (const name of ["Worktrees", works!.name, "Worktrees", "New task"]) {
+      await page.goForward();
+      await isOpen(name);
+    }
+  });
+
   test("one panel stands beside the agent at a time, by its button or its key", async ({ page }) => {
     const nowMs = Date.now();
     const works = inAtlas(FIVE[0]!);

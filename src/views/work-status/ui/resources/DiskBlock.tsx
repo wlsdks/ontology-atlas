@@ -12,9 +12,10 @@ import { useCleanupPress } from '../use-cleanup-press';
 import { useCommitAge } from '../use-commit-age';
 import { diskFiguresOf, diskRowOf, offersRule, type DiskButton, type DiskFigures, type DiskLine } from './disk-row';
 import { DiskRuleRow } from './DiskRuleRow';
-import { diskNow, markSaid, pressClear, pressStop, useDiskRun, type DiskRun } from './disk-run';
-import { EMPTY_GROUND } from './resource-form';
+import { diskNow, markSaid, pressClear, pressStop, type DiskRun } from './disk-run';
+import { Meter, WholePart } from './Meter';
 import { SMALL_BUTTON_CLASS } from './small-button';
+import { usedFigure } from './used-figure';
 
 const FREE_INK: Record<DiskFigures['tone'], string> = {
   plain: 'text-[color:var(--color-text-primary)]',
@@ -62,11 +63,24 @@ function PairedLabel({ label, other }: { label: string; other: string }) {
   );
 }
 
-/** How full the disk is, what of it is build output that can go, and the press that clears it. */
-export function DiskBlock({ monitor }: { monitor: Monitor }) {
+/** How much of the disk is in use; nothing until it is read, or where Atlas offers nothing for it. */
+export function DiskMeter({ run }: { run: DiskRun }) {
   const t = useTranslations('workStatus');
-  const { root, visible, nowMs, baseBranch } = monitor;
-  const run = useDiskRun(root, visible);
+  const disk = diskNow(run);
+  if (!disk) return null;
+  const { totalGb, freeGb, tone, usedShare } = diskFiguresOf(disk);
+  return (
+    <Meter id="disk" name={t('resources.disk')} dim={false}
+      figure={t.rich('resources.usedOf', { used: totalGb - freeGb, total: totalGb, unit: t('resources.gb'), figure: usedFigure })}
+      bar={<WholePart share={usedShare} settles={run.hasFreed} />}
+      note={<span data-testid="monitor-disk-free" data-tone={tone} className={FREE_INK[tone]}>{t('resources.left', { left: `${freeGb} ${t('resources.gb')}` })}</span>} />
+  );
+}
+
+/** What of the disk is build output that can go, the press that clears it, and the rule that does so by itself. */
+export function DiskBlock({ monitor, run }: { monitor: Monitor; run: DiskRun }) {
+  const t = useTranslations('workStatus');
+  const { root, nowMs, baseBranch } = monitor;
   const merged = useMergedCount(monitor);
   const cleanUp = useCleanupPress(root, baseBranch, t('disk.cleanUp', { count: merged }));
   const disk = diskNow(run);
@@ -77,22 +91,20 @@ export function DiskBlock({ monitor }: { monitor: Monitor }) {
   const { ref, press } = useAnswerGuard(button === null ? '' : 'step' in button ? `${button.kind}:${button.step}` : button.kind);
   const note = useId();
 
-  // A focused button that goes gives the keyboard to the heading, so the next Tab reaches what takes its place.
-  const heading = useRef<HTMLHeadingElement>(null);
+  // A focused button that goes gives the keyboard to the place it stood in, so the next Tab reaches what takes its place.
+  const place = useRef<HTMLElement>(null);
   const isButtonFocused = useRef(false);
   const hasButton = button !== null;
   useLayoutEffect(() => {
     if (hasButton || !isButtonFocused.current) return;
     isButtonFocused.current = false;
-    if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) place.current?.focus({ preventScroll: true });
   }, [hasButton]);
 
   // Its room is kept until the first answer, so what stands below does not move.
-  if (!run.isAnswered) return <div aria-hidden data-testid="monitor-disk-pending" className="h-41.25" />;
+  if (!run.isAnswered) return <div aria-hidden data-testid="monitor-disk-pending" className="h-12" />;
   if (!disk || !row) return null;
 
-  const figures = diskFiguresOf(disk);
-  const title = t('disk.heading', { total: figures.totalGb });
   const act = (pressed: DiskButton) => {
     if (pressed.kind === 'stop') void pressStop();
     else if (pressed.kind === 'cleanUp') cleanUp.press();
@@ -106,30 +118,22 @@ export function DiskBlock({ monitor }: { monitor: Monitor }) {
   const isPrimary = button?.kind === 'clear' && button.isPrimary;
   const hint = button?.kind === 'cleanUp' ? cleanUp.hint : undefined;
   return (
-    <section data-testid="monitor-disk" data-line={row.line.key} aria-label={title} className="pt-3.5 text-body leading-body whitespace-nowrap tabular-nums">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 ref={heading} tabIndex={-1} className="flex-none text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">{title}</h2>
-        <span data-testid="monitor-disk-free" data-tone={figures.tone} className={cn('text-title leading-body-lg font-[var(--font-weight-emphasis)]', FREE_INK[figures.tone])}>
-          <span className="mr-2 text-body leading-body-lg font-normal text-[color:var(--color-text-secondary)]">{t('resources.free')}</span>
-          {t.rich('computer.rowMemory', { gb: figures.freeGb, value: chunks => chunks, unit: chunks => chunks })}
-        </span>
+    <section ref={place} tabIndex={-1} data-testid="monitor-disk" data-line={row.line.key} aria-label={t('resources.disk')} className="whitespace-nowrap text-body leading-body tabular-nums outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-8 gap-y-1 text-[color:var(--color-text-primary)]">
+        <div ref={ref} className="flex h-7 items-center gap-3">
+          <span data-testid="monitor-disk-line">{wordsOf(row.line)}</span>
+          {button ? (
+            <Button size="sm" variant={isPrimary ? 'primary' : 'ghost'} data-testid="monitor-disk-act" data-act={button.kind} title={hint} aria-description={hint} aria-describedby={note} busy={button.kind === 'stop' && button.isStopping}
+              className={cn('flex-none', isPrimary ? 'h-7 rounded-card px-3' : SMALL_BUTTON_CLASS)}
+              onFocus={() => { isButtonFocused.current = true; }} onBlur={() => { isButtonFocused.current = false; }}
+              {...press(() => act(button))}>
+              {labelOf(button)}
+            </Button>
+          ) : null}
+        </div>
+        {disk.rule && offersRule(disk, row) ? <DiskRuleRow rule={disk.rule} isRefused={run.isRuleRefused} /> : null}
       </div>
-      <div aria-hidden className="relative mt-2 h-7 overflow-hidden rounded-card" style={{ background: EMPTY_GROUND }}>
-        <div data-testid="monitor-disk-used" className={cn('absolute inset-0 origin-left bg-[color:var(--work-unheld-body)]', run.hasFreed && 'transition-transform duration-[var(--motion-settle)] ease-[var(--motion-ease)] motion-reduce:transition-none')} style={{ transform: `scaleX(${figures.usedShare})` }} />
-      </div>
-      <div ref={ref} className="mt-2 flex h-7 items-center justify-between gap-4 text-[color:var(--color-text-primary)]">
-        <span data-testid="monitor-disk-line">{wordsOf(row.line)}</span>
-        {button ? (
-          <Button size="sm" variant={isPrimary ? 'primary' : 'ghost'} data-testid="monitor-disk-act" data-act={button.kind} title={hint} aria-description={hint} aria-describedby={note} busy={button.kind === 'stop' && button.isStopping}
-            className={cn('flex-none', isPrimary ? 'h-7 rounded-card px-3' : SMALL_BUTTON_CLASS)}
-            onFocus={() => { isButtonFocused.current = true; }} onBlur={() => { isButtonFocused.current = false; }}
-            {...press(() => act(button))}>
-            {labelOf(button)}
-          </Button>
-        ) : null}
-      </div>
-      {row.note ? <p id={note} data-testid="monitor-disk-note" className="text-[color:var(--color-text-tertiary)]">{t(`disk.note.${row.note}`)}</p> : null}
-      {disk.rule && offersRule(disk, row) ? <DiskRuleRow rule={disk.rule} isRefused={run.isRuleRefused} /> : null}
+      <p id={note} data-testid="monitor-disk-note" className="mt-0.5 min-h-4.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{row.note ? t(`disk.note.${row.note}`) : null}</p>
       <LiveAnnouncer message={said} />
     </section>
   );

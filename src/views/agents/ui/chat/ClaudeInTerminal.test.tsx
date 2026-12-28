@@ -1,10 +1,10 @@
-/** Claude, whose chat runs the person's own Claude Code in a terminal: it goes by the account a terminal has. */
+/** Claude, whose chat runs the person's own Claude Code in a terminal: it goes by the account that is chosen. */
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
+import type { AccountRow, SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { scriptedAgentAccounts, signedInAtWork, twoAccounts } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
 import { onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
@@ -40,8 +40,8 @@ const says = (signIn: object) => ({ ...signedInAtWork, signIn }) as SignInSeen;
 const onOpenChat = vi.fn();
 
 /** `found` is what the list of agents said before; `seen` is what the program says now. */
-async function show(seen: () => SignInSeen, found: AgentRuntimeStatus['state'], cliPath: string | null = '/usr/local/bin/claude') {
-  link.now = scriptedAgentAccounts({ list: async () => ({ is: 'done', value: { accounts: [twoAccounts.accounts[0]!], chosen: null } }), whoIsSignedIn: async () => seen() });
+async function show(seen: (account?: string) => SignInSeen, found: AgentRuntimeStatus['state'], cliPath: string | null = '/usr/local/bin/claude', accounts: AccountRow[] = [twoAccounts.accounts[0]!]) {
+  link.now = scriptedAgentAccounts({ list: async () => ({ is: 'done', value: { accounts, chosen: null } }), whoIsSignedIn: async (_tool, account) => seen(account) });
   const claudeAs = (state: AgentRuntimeStatus['state'], at: string | null) => ({
     id: 'claude-acp', label: 'Claude Code', description: '', website: 'https://example.com/adapter', license: null, verified: true, icon: null, brandInk: null,
     state, cliPath: at, installable: true,
@@ -135,6 +135,24 @@ describe('the chat of Claude in a terminal', () => {
     expect(chat()).toHaveTextContent("Couldn't confirm the sign-in.");
     expect(chat(), 'there is no connection of its own to check').not.toHaveTextContent('Check connection');
     noSetUp();
+  });
+});
+
+describe('with several accounts', () => {
+  const [home, work] = twoAccounts.accounts as [AccountRow, AccountRow];
+  const showWith = (signInAtWork: object) => show((account) => says(account === work.id ? signInAtWork : { is: 'signedOut' }), 'ready', '/usr/local/bin/claude', [
+    { ...home, opensNewTasks: false }, { ...work, opensNewTasks: true },
+  ]);
+
+  it('goes by the one that is chosen, whose choice is said to be of chats too', async () => {
+    await showWith({ is: 'signedIn', address: 'sam@work.example' });
+    expect(plate()).toHaveTextContent('Account for new tasks and chats');
+    expect(opens()).toHaveAccessibleName('Open chat with Claude');
+  });
+
+  it('calls one that was added ready with its own sign-in alone', async () => {
+    await showWith({ is: 'key', name: 'ANTHROPIC_API_KEY' });
+    expect(chat()).toHaveTextContent("Couldn't confirm the sign-in.");
   });
 });
 

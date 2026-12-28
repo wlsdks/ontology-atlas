@@ -103,6 +103,8 @@ export interface AccountRow {
   address: string | null;
   /** What the last `whoIsSignedIn` of this account said. False before one. */
   shellDecides: boolean;
+  /** The tool said last that nobody is signed in, so the figures belong to nobody who is here. */
+  isSignedOut: boolean;
   folderIsThere: boolean;
   opensNewTasks: boolean;
   /** The folders of the projects that have this account for their own. */
@@ -134,7 +136,8 @@ export interface FoundFolder {
 export interface AgentAccountsLink {
   /**
    * Call it only when a person looks. An answer is shared for a minute, so calling again costs
-   * nothing, and one question runs at a time. `account` counts for Claude Code only.
+   * nothing, and one question runs at a time. `account` counts for Claude Code only; without it, it is the one new
+   * tasks and new chats open on.
    *
    * Null after 20 seconds without an answer. The tool is still asked: call again to wait for it.
    *

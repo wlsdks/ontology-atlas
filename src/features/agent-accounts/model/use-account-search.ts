@@ -67,7 +67,7 @@ export function useAccountSearch({ open, listed, onAdded }: { open: boolean; /**
     let left = false;
     let stop: (() => void) | undefined;
     let turn = 0;
-    const look = async ({ afresh }: { afresh: boolean }) => {
+    const look = async () => {
       const mine = (turn += 1);
       stop?.();
       setAsked(null);
@@ -80,9 +80,15 @@ export function useAccountSearch({ open, listed, onAdded }: { open: boolean; /**
       }
       const folders = new Map(told.value.map((folder) => [folder.id, folder]));
       setAsked({ left: folders.size });
+      const asked = new Set<string>();
       stop = askInTurn(
         [...folders.keys()],
-        (id) => agentAccountsLink.whoIsSignedIn('claude', id, { afresh }),
+        (id) => {
+          // The person may have signed in since the last look. A late answer is waited for, not asked for anew.
+          const afresh = !asked.has(id);
+          asked.add(id);
+          return agentAccountsLink.whoIsSignedIn('claude', id, { afresh });
+        },
         (id, answer) => {
           if (answer === 'late') return;
           setAsked((last) => ({ left: (last?.left ?? 1) - 1 }));
@@ -95,9 +101,8 @@ export function useAccountSearch({ open, listed, onAdded }: { open: boolean; /**
         },
       );
     };
-    void look({ afresh: false });
-    // They signed in while they were away: an answer from before would say nobody did.
-    const cameBack = () => void look({ afresh: true });
+    void look();
+    const cameBack = () => void look();
     window.addEventListener('focus', cameBack);
     return () => {
       left = true;

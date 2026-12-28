@@ -1475,12 +1475,13 @@ in a test browser that installs the faked app runtime). The bundled
                            the folder. With no folder it is Merged alone
 /work-status               Work (formerly Monitor, Workshop, Agents, Running; tile and `g w`): the
                            tasks handed to agents, each in its own terminal; the sessions at
-                           work in the repository, the files they work in, this computer's
-                           load and ports, and every worktree
-                           (docs/specs/2026-12-24-start-work.md, 2026-12-22-work-monitor.md). `?view=` opens Timeline,
-                           Resources or Worktrees, none Sessions; `session=` is the page's own
+                           work in the repository's other terminals, in one list that
+                           never leaves; the bar at the foot of every screen opens
+                           every worktree here, and the panel of this computer's load and ports
+                           (docs/specs/2026-12-24-start-work.md, 2026-12-22-work-monitor.md). `?view=` opens the chart
+                           or the worktrees beside the list, `resources` that panel, none the work; `session=` is the page's own
                            key of the chosen session, never a pid, name or id; `unit=`, `span=`
-                           and `at=` hold Timeline's picture. A key from before a restart is
+                           and `at=` hold the chart's picture. A key from before a restart is
                            dropped. The Git screen links to `?view=worktrees`
 /projects                  Domains: the project list (cards); the Map's View menu opens
                            the selected project's page, its domains as a board

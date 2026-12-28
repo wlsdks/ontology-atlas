@@ -11,8 +11,7 @@
     /*
      * One hue a session, 1 to 5, and one neutral from 6 up: marks, tiles, areas and bars, never text,
      * and always beside the session's number. `-unheld` is what runs outside every session, `-body`
-     * the same inside a bar that carries primary text. A field dot is a file nobody touched: 3.1:1 on
-     * the inner plate.
+     * the same inside a bar that carries primary text.
      */
     --work-session-1: #3394c0;
     --work-session-2: #7edac8;
@@ -22,23 +21,17 @@
     --work-session-more: #cfcdc6;
     --work-unheld: #8d8b84;
     --work-unheld-body: #65635d;
-    --work-field-dot: color-mix(in srgb, var(--color-text-secondary) 45%, transparent);
 
     /*
      * Workshop's measure forms (src/shared/ui/measure). Fine is grey;
      * amber watches and red acts, each beside a word and a figure. A count draws pips `-pip-size`
-     * square, filled in `-level-fill`. Words and figures in the act colour use `-act-text`, 8:1 on
-     * panel, where the global danger text measures 5.7:1; fills and dots keep `-act`.
+     * square, filled in `-level-fill`. Words and figures in the act colour use `-act-text`, 7:1 on
+     * a panel of the sheet, where the global danger text measures 6:1; fills and dots keep `-act`.
      */
     --workshop-level-fill: var(--color-text-tertiary);
     --workshop-pip-size: 5px;
     --workshop-watch: var(--color-status-warning);
     --workshop-act: var(--color-status-danger);
-    --workshop-act-text: #f09090;
-  }
-
-  /* Work draws concepts in teal, so a task is never that colour there. */
-  [data-work-screen] {
-    --work-session-2: #c83ab5;
+    --workshop-act-text: #f4a6a6;
   }
 }

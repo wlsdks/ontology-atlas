@@ -21,14 +21,14 @@ const TEXT = 4.5;
 const MARK = 3;
 
 const LICENSED: ReadonlyArray<{ inks: string[]; grounds: string[]; floor: number }> = [
-  { inks: ['status-success', 'status-warning', 'status-paused', 'status-danger'], grounds: ['canvas'], floor: TEXT },
+  { inks: ['status-success', 'status-warning', 'status-paused', 'status-danger', 'danger-text', 'danger-text-strong'], grounds: ['canvas', 'elevated', 'frame'], floor: TEXT },
   {
     inks: ['source-page', 'source-partial', 'source-review', 'source-checking', 'source-unreadable', 'source-none', 'source-complete'],
-    grounds: ['canvas', 'panel'],
+    grounds: ['canvas', 'panel', 'elevated', 'frame'],
     floor: MARK,
   },
   // The words a `Sheet` writes: the format on the source paper, and a page's source tab on the canvas.
-  { inks: ['text-tertiary'], grounds: ['paper-source'], floor: TEXT },
+  { inks: ['text-tertiary'], grounds: ['paper-source', 'frame'], floor: TEXT },
   { inks: ['text-secondary'], grounds: ['canvas'], floor: TEXT },
 ];
 

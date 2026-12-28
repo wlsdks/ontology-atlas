@@ -95,7 +95,7 @@ describe('useWorktreeActivity', () => {
     await settle(0);
   };
 
-  it('reads a quiet worktree again once Rust may have dropped its list, counted from the last ask and not from the hide', async () => {
+  it('reads a quiet worktree again after a pause nobody watched, counted from the last ask and not from the hide', async () => {
     const { result } = renderHook(() => useWorktreeActivity('/repo', 'main', KEYS, NONE_RUNNING));
     await settle(0);
     await show('hidden');

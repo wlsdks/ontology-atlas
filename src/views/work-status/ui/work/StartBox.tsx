@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import { ChevronDown, GitBranch } from 'lucide-react';
+import { ChevronDown, Folder, GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -8,20 +8,25 @@ import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
 import { useToldChoices } from '@/shared/lib/started-work/new-task-choices';
 import type { StartedWorkRefusal } from '@/shared/lib/started-work/started-work-link';
-import { Button, Checkbox, Textarea } from '@/shared/ui';
+import { Button, Checkbox, InfoHint, Textarea } from '@/shared/ui';
+import { focusMessageField } from '@/shared/ui/agent-dock/focus-message-field';
 import { controlClass } from '@/shared/ui/control-class';
 import { Select } from '@/shared/ui/fields/select';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { watchDroppedFiles } from '@/features/terminal';
 
 import { reportPreference } from '@/shared/lib/preferences/report-preference';
 import type { TaskProject } from '../../model/work/task-projects';
 import type { StartBox as Box } from '../../model/work/work-desk';
-import { AccountsLink } from './AccountsLink';
+import { AgentMark } from './AgentMark';
+import { AgentsLink, doorOf } from './AgentsLink';
 import { StartOptions } from './StartOptions';
 import { useKeptAtFault } from './use-kept-at-fault';
 import { useRefusalWords } from './use-refusal-words';
 import { FOCUS_CLASS } from './work-classes';
+
+const CHIP_CLASS = cn('flex h-8 min-w-0 items-center gap-1.5 rounded-card px-2 text-body leading-body text-[color:var(--color-text-secondary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS);
 
 /** A pause in typing this long asks what Start would do. */
 const PAUSE_MS = 250;
@@ -39,6 +44,8 @@ export interface StartBoxProps {
   nowMs: number;
   /** Where several projects are open: the one it starts in, which the person chooses before anything can start. */
   choice?: ProjectChoice | null;
+  /** The folder it starts in, where the person can choose another; its path is empty before the first. */
+  folder?: { path: string; onChoose: () => void } | null;
   /** What Start says. */
   word: string;
   /** How often the person pressed for this box; each press gives it the typing focus, and 0 leaves the focus alone. */
@@ -51,10 +58,11 @@ export interface StartBoxProps {
 }
 
 /** Where a person says what to do. The agent, the branch and the folder are filled in, and can be looked at. */
-export function StartBox({ box, project, nowMs, choice = null, word, presses, unusable, onEdit, onPreview, onStart }: StartBoxProps) {
+export function StartBox({ box, project, nowMs, choice = null, folder = null, word, presses, unusable, onEdit, onPreview, onStart }: StartBoxProps) {
   const t = useTranslations('workStatus.startWork');
   const kept = useTranslations('settingsGathered.kept');
   const tool = useTranslations('workStatus.tool');
+  const ofFolder = useTranslations('codeFolder');
   const wordsOf = useRefusalWords();
   const optionsId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -127,35 +135,40 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
   // An undo that did not take leaves the setting as it was kept, which is what the settings' own sentence says.
   const notKept = keepSays === null ? null : keepSays === 'notUndone' ? kept('notSaved') : keepSays === 'notKept' ? t('keep.notKept', { project: project?.name ?? '' }) : wordsOf(keepSays);
   const ofKept = would ? keptAtFault(would) : null;
-  const says = unusable ?? (refusal ? wordsOf(refusal) : null) ?? notKept ?? (hasPastedPicture ? t('picture') : null) ?? ofKept?.says;
+  const lacksAgent = refusal === null && would?.agentMissing === true;
+  const door = unusable !== undefined ? null : refusal?.is === 'account' ? doorOf(refusal.why) : lacksAgent ? 'setUp' : null;
+  const says = unusable ?? (refusal ? wordsOf(refusal) : null) ?? (lacksAgent ? t('agentMissing') : null) ?? notKept ?? (hasPastedPicture ? t('picture') : null) ?? ofKept?.says;
   return (
-    <div data-testid="work-box" className="w-full max-w-170">
+    <div data-testid="work-box" className="w-full">
       <div
         ref={card}
         aria-busy={isStarting || undefined}
-        className="rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] transition-colors data-[file-over]:border-[color:var(--color-indigo-focus-ring)]"
+        onMouseDown={focusMessageField}
+        className="rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-frame)] transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)] data-[file-over]:border-[color:var(--color-indigo-focus-ring)]"
       >
-        <Textarea
-          ref={field}
-          aria-label={t('ask')}
-          placeholder={t('ask')}
-          // An agent gets the sentence as it was typed: a quote or two dashes the system rewrote are other characters to it.
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="off"
-          data-testid="work-box-text"
-          frame="bare"
-          size="lg"
-          autoGrow
-          rows={2}
-          maxRows={12}
-          value={text}
-          readOnly={isStarting}
-          onChange={(event) => write(event.target.value)}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          className="px-4.5 pt-4.5"
-        />
+        <div data-message-box>
+          <Textarea
+            ref={field}
+            aria-label={t('ask')}
+            placeholder={t('say')}
+            // An agent gets the sentence as it was typed: a quote or two dashes the system rewrote are other characters to it.
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
+            data-testid="work-box-text"
+            frame="bare"
+            size="lg"
+            autoGrow
+            rows={3}
+            maxRows={12}
+            value={text}
+            readOnly={isStarting}
+            onChange={(event) => write(event.target.value)}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            className="px-4.5 pt-4.5"
+          />
+        </div>
         {choice ? <ChooseProject choice={choice} isStarting={isStarting} /> : null}
         {areOptionsOpen && canChoose && project ? (
           <StartOptions
@@ -173,8 +186,15 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
             onSays={setKeepSays}
           />
         ) : null}
-        <div className="flex h-12 items-center gap-1 pl-3 pr-2">
-          <span className="flex-none px-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{tool('claudeCode')}</span>
+        <div className="flex h-13 items-center gap-1 pb-1 pl-2.5 pr-2.5">
+          {folder ? (
+            <button type="button" data-testid="work-status-choose" title={folder.path || undefined} aria-label={folder.path === '' ? undefined : `${folderName(folder.path)}, ${ofFolder('chooseOther')}`} onClick={folder.onChoose} className={CHIP_CLASS}>
+              <Folder size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
+              <span className="truncate">{folder.path === '' ? ofFolder('pickerTitle') : folderName(folder.path)}</span>
+              <ChevronDown size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
+            </button>
+          ) : null}
+          <span className="flex flex-none items-center gap-1.5 px-2 text-body leading-body text-[color:var(--color-text-secondary)]"><AgentMark tool="claudeCode" />{tool('claudeCode')}</span>
           {canChoose && (goneFolder !== null || !(isEmpty && branch === null && !areOptionsOpen)) ? (
             <button
               type="button"
@@ -182,7 +202,7 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
               aria-expanded={areOptionsOpen}
               aria-controls={optionsId}
               onClick={() => onEdit({ areOptionsOpen: !areOptionsOpen })}
-              className={cn('flex h-8 min-w-0 items-center gap-1.5 rounded-card px-1.5 text-body leading-body text-[color:var(--color-text-secondary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}
+              className={CHIP_CLASS}
             >
               <GitBranch size={ICON_SIZE.sm} aria-hidden className="flex-none" />
               <span className="flex-none">{t('newBranch')}</span>
@@ -193,23 +213,27 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
           <Button size="sm" variant={isEmpty ? 'outline' : 'primary'} data-testid="work-box-start" className="ml-auto min-w-0 max-w-1/2" busy={isStarting} disabled={unusable !== undefined || lacksProject || would?.problem != null || preview?.is === 'refused'} onClick={onStart}>{!choice ? word : choice.chosen ? <span className="flex min-w-0 whitespace-pre">{t.rich('startIn', { name: choice.chosen.name, project: (name) => <span className="min-w-0 truncate" title={choice.chosen?.name}>{name}</span> })}</span> : t('pickProject')}</Button>
         </div>
       </div>
-      <p
-        role={says ? 'alert' : undefined}
-        data-testid="work-box-says"
-        className={cn('min-h-10 px-4.5 pt-2.5 text-body leading-body', says ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
-      >
-        {says ?? (choice?.chosen ? t('keepsIn', { project: choice.chosen.name }) : t('keeps'))}
-        {/* What is kept is put right in Settings. */}
-        {ofKept !== null && says === ofKept.says ? <Button variant="ghost" size="xs" data-testid="work-box-settings" className="-my-1 ml-1" onClick={() => requestSettingsOpen({ settingId: ofKept.settingId })}>{t('keep.open')}</Button> : null}
-      </p>
-      {unusable === undefined && refusal?.is === 'account' ? <div className="px-4.5 pt-1"><AccountsLink /></div> : null}
-      {request === null ? null : (
-        // It takes no height, so the box in the middle of the screen stays where it is as this comes.
-        <div className="h-0">
-          <Checkbox tone="quiet" data-testid="work-box-report" checked={asksReport} disabled={isStarting} onChange={(event) => reportPreference.write(event.target.checked ? 'ask' : 'leave')} label={t('askReport')} className="min-h-7 px-4.5 text-body leading-body text-[color:var(--color-text-secondary)]" />
-          {asksReport ? <p data-testid="work-box-report-request" lang="en" className="select-text pb-4 pl-10.5 pr-4.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{request}</p> : null}
-        </div>
-      )}
+      {/* As high with the way to Agents as without it, so the sentence stays on its line. */}
+      <div className={cn('flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1', door ? 'pt-1.5' : 'pt-2.5')}>
+        <p role={says ? 'alert' : undefined} data-testid="work-box-says" className={cn('min-w-0 text-body leading-body', says ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
+          {says ?? (choice?.chosen ? t('keepsIn', { project: choice.chosen.name }) : t('keeps'))}
+          {/* What is kept is put right in Settings. */}
+          {ofKept !== null && says === ofKept.says ? <Button variant="ghost" size="xs" data-testid="work-box-settings" className="-my-1 ml-1" onClick={() => requestSettingsOpen({ settingId: ofKept.settingId })}>{t('keep.open')}</Button> : null}
+        </p>
+        {door ? <AgentsLink door={door} /> : null}
+      </div>
+      {/* Its line is kept, so nothing under the box moves as the first letter is typed. Nothing is asked of a task that cannot start. */}
+      <div className="flex min-h-7 items-center gap-1">
+        {request === null || door ? null : (
+          <>
+            <Checkbox tone="quiet" data-testid="work-box-report" checked={asksReport} disabled={isStarting} onChange={(event) => reportPreference.write(event.target.checked ? 'ask' : 'leave')} label={t('askReport')} className="min-h-7 text-body leading-body text-[color:var(--color-text-secondary)]" />
+            <InfoHint label={t('askReportAdds')} align="left" panelClassName="w-96 max-w-[min(24rem,calc(100vw-2rem))]">
+              <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('askReportAdds')}</p>
+              <p data-testid="work-box-report-request" lang="en" className="select-text pt-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{request}</p>
+            </InfoHint>
+          </>
+        )}
+      </div>
     </div>
   );
 }

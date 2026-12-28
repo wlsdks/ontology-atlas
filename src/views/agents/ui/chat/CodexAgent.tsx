@@ -4,6 +4,8 @@ import { useTranslations } from 'use-intl';
 import { useAccountWords, type AgentAccounts } from '@/features/agent-accounts';
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { noteSignIn, useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
+import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
+import { planUsePreference } from '@/shared/lib/preferences/plan-use-preference';
 
 import type { ChatAgentEntry } from '../../model/chat-agents';
 import { useListCatchesUp } from '../../model/use-list-catches-up';
@@ -27,6 +29,7 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
 }): AgentView | null {
   const t = useTranslations('agents');
   const words = useAccountWords(accounts?.nowMs ?? 0);
+  const isInMenuBar = planUsePreference.use() && staysAfterClosing();
   const codex = accounts?.codex ?? null;
   const now = codex?.signIn.is;
   const isRefused = useIsSignInRefused(id) && now === 'signedIn';
@@ -99,7 +102,7 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
         state={<span role="status">{state}</span>}
         press={canChat ? <OpenChatPress entry={entry} onOpenChat={onOpenChat} /> : null}
         menu={menu}
-        fact={isAsking ? null : t(lane.reason === 'loginUnconfirmed' ? 'chat.next.loginUnconfirmed.body' : 'accounts.usage.codex')}
+        fact={isAsking ? null : t(lane.reason === 'loginUnconfirmed' ? 'chat.next.loginUnconfirmed.body' : isInMenuBar ? 'accounts.usage.codexInMenuBar' : 'accounts.usage.codex')}
       />
     ),
   };

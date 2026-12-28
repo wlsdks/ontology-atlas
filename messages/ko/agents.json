@@ -278,8 +278,6 @@
     },
     "terminalOnly": "터미널에서만 써요",
     "connectMcp": "MCP 연결",
-    "openAs": "터미널 계정으로 대화 열기",
-    "openAsName": "터미널 계정으로 대화 열기: {agent}",
     "unlisted": "목록에 없는 에이전트",
     "connect": {
       "titleInstall": "{agent} 설치하고 연결",
@@ -397,6 +395,7 @@
       "afterAnswer": "작업에서 이 계정으로 일을 시작하면 사용량이 보여요",
       "none": "지난 답에 사용량이 없었어요. 작업에서 다음 답을 받으면 다시 확인해요",
       "codex": "Codex 사용량은 아직 볼 수 없어요",
+      "codexInMenuBar": "사용량은 메뉴 막대에서 볼 수 있어요",
       "resetsIn": {
         "days": "{days}일{hours, plural, =0 {} other { #시간}} 뒤 초기화",
         "hours": "{hours}시간{minutes, plural, =0 {} other { #분}} 뒤 초기화",
@@ -418,7 +417,7 @@
       "account": "계정",
       "fiveHour": "5시간 사용량",
       "weekly": "주간 사용량",
-      "newTasks": "새 일에 쓸 계정"
+      "newTasks": "새 일과 대화에 쓸 계정"
     },
     "chatSentence": {
       "plain": "앱 안에서 {agent}와 대화해요."

@@ -40,12 +40,14 @@ export function glyphOf(task: StartedTask | null, session: ListRow | null, { doi
   if (task && doing !== 'rests') return 'works';
   if (!agent) return 'works';
   const { state, line } = agent;
+  if (line.kind === 'ended') return 'stopped';
   // Continue opened it for nothing yet, so whatever it finished was before.
   if (isReopened && (state === 'finished' || state === 'idle')) return 'idle';
   switch (state) {
     case 'working':
-    case 'quiet':
       return 'works';
+    case 'quiet':
+      return 'silent';
     case 'failed':
       return 'stopped';
     default:
@@ -57,7 +59,7 @@ export function glyphOf(task: StartedTask | null, session: ListRow | null, { doi
 export function cameInRow(task: StartedTask, end: TaskEnd | undefined, { session, spell, stands, waits, isStopping }: { session: ListRow | null; spell: Pick<TaskSpell, 'doing' | 'isReopened'>; stands: RowStanding | null; waits: boolean; isStopping: boolean }): RowCame | null {
   if (!end || waits || isStopping || task.phase.is !== 'ready' || lostPlaceOf(task) !== null) return null;
   const glyph = glyphOf(task, session, spell, stands);
-  if (glyph === null || glyph === 'works') return null;
+  if (glyph === null || glyph === 'works' || glyph === 'silent') return null;
   const came = rowCameOf(end, hasEnded(task));
   // Opened again and given nothing to do: what the person has read of it is told no more.
   return came?.isUnread === false && spell.isReopened ? null : came;

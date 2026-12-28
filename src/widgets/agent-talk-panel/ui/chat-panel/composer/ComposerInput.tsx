@@ -21,6 +21,8 @@ interface ComposerInputProps {
   /** Knows an Enter or Escape that was meant for the card that stood before. */
   strayKey: StrayKey;
   commands: CommandList;
+  /** The keys a program takes at its input line. */
+  takesBoxKey: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
 }
 
 export function ComposerInput({
@@ -36,13 +38,14 @@ export function ComposerInput({
   submit,
   strayKey,
   commands,
+  takesBoxKey,
 }: ComposerInputProps) {
   const takesKey = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (strayKey.takes(e)) {
       e.preventDefault();
       return true;
     }
-    return commands.takesKey(e);
+    return commands.takesKey(e) || takesBoxKey(e);
   };
   return (
     <ComposerText

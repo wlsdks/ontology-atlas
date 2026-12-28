@@ -25,6 +25,12 @@ describe('what a run without an answer says', () => {
     expect(read('claude-acp', 'talk-open:unknown').sentence).toBe('no answer');
   });
 
+  it('leads to Agents where its account keeps it from starting, and nowhere for another refusal', () => {
+    const code = 'talk-open-account-folder-gone';
+    expect(read('claude-acp', `talk-open:${code}`)).toEqual({ sentence: messages.failures[code], repair: { runtimeId: 'claude-acp' }, raw: null });
+    expect(read('claude-acp', 'talk-open:talk-open-no-room').repair).toBeNull();
+  });
+
   it('has nothing to open when the program said nothing, and hides the mark of a program that ended', () => {
     expect(read('claude-acp', '').raw).toBeNull();
     expect(read('claude-acp', 'agent-exited').raw).toBeNull();

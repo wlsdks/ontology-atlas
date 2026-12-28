@@ -64,6 +64,7 @@ fn ask_in(sign_ins: &SignIns, folder: Option<String>) -> Option<Answered> {
 /// None when the person's shell and the tool took longer than [`PATIENCE`]. The tool is still asked,
 /// and the next call waits for the same answer. With `afresh` no answer of before is given: the person
 /// may have signed in or out since. `pressed`: they asked for it themselves, so it also goes past a question that hangs.
+/// Without an `account` it is the one that new tasks and new chats open on.
 #[tauri::command]
 pub(crate) async fn agent_sign_in(
     sign_ins: State<'_, SignIns>,
@@ -74,7 +75,7 @@ pub(crate) async fn agent_sign_in(
 ) -> Result<Option<SignInTold>, String> {
     let sign_ins = sign_ins.inner().clone();
     waiting(move || {
-        let account = account.unwrap_or_default();
+        let account = account.unwrap_or_else(|| Accounts::of_the_app().opens_new_tasks());
         let ask = |account: Option<String>| {
             let question = Question {
                 tool: tool.program(),

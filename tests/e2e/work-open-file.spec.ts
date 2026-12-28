@@ -9,7 +9,7 @@ import { bridgeCalls, failOnConsoleNoise, setSessions, setTold } from "./work-st
  * and `ui/work/file/open-file.test.tsx`.
  */
 
-const WINDOWS = [{ width: 1440, height: 900, rows: 14, lines: 33, linesAsked: 21 }, { width: 1040, height: 720, rows: 15, lines: 23, linesAsked: 11 }];
+const WINDOWS = [{ width: 1440, height: 900, rows: 14, lines: 33, linesAsked: 21 }, { width: 1040, height: 720, rows: 14, lines: 23, linesAsked: 11 }];
 const text = (page: Page) => page.getByTestId("work-file-text");
 const lineOf = (page: Page, said: string) => text(page).locator("[data-change=added]").filter({ hasText: said });
 const file = (page: Page) => page.getByTestId("work-open-file");
@@ -213,7 +213,7 @@ test.describe("a changed file longer than its place", () => {
   });
 
   test("starts a wrapped line past its own indent", async ({ page }) => {
-    await openShop(page, { width: 1040, height: 720 });
+    await openShop(page, { width: 960, height: 720 });
     await rowOf(page, "src/total.mjs").click();
     const line = text(page).locator("[data-line='5']");
     await expect(line).toBeVisible();
@@ -237,14 +237,14 @@ test.describe("a changed file longer than its place", () => {
   test("lets the later word of a row give way where two do not fit", async ({ page }) => {
     const { task } = await openShop(page, { width: 1440, height: 900 });
     const [long, short] = ["src/a-name-that-takes-most-of-its-row.ts", "src/b.ts"];
-    const isNew = { how: { kind: "new" }, changedAt: null } as const;
-    await written(page, task, { changes: changesOf(task.id, [fileIn(long, TOTAL, isNew), fileIn(short, TOTAL, isNew)]), files: { [long]: textOf(TOTAL, isNew), [short]: textOf(TOTAL, isNew) } });
+    const isGone = { how: { kind: "deleted" }, changedAt: null } as const;
+    await written(page, task, { changes: changesOf(task.id, [fileIn(long, TOTAL, isGone), fileIn(short, TOTAL, isGone)]), files: { [long]: textOf(TOTAL, isGone), [short]: textOf(TOTAL, isGone) } });
     const seen = async (path: string) => {
       const row = (await rowOf(page, path).boundingBox())!;
       const words = await rowOf(page, path).getByTestId("work-file-word").evaluateAll((all) => all.map((word) => ({ says: word.textContent, y: word.getBoundingClientRect().y })));
       return words.filter(({ y }) => y < row.y + row.height - 6).map(({ says }) => says);
     };
-    for (const [path, words] of [[short, ["new file", "last opened"]], [long, ["new file"]]] as const) {
+    for (const [path, words] of [[short, ["deleted", "last opened"]], [long, ["deleted"]]] as const) {
       await rowOf(page, path).click();
       await expect(text(page)).toBeFocused();
       await page.keyboard.press("Escape");

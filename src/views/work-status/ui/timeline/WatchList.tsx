@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Monitor as ComputerMark } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -8,21 +8,14 @@ import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 
 import type { Monitor, MonitorSession } from '../../model/monitor-view';
 import { SessionTile } from '../SessionTile';
-import { Drawing, useBox } from './Drawing';
+import { Drawing } from './Drawing';
 import { hueToken, paintSpark } from './paint-plot';
-import { LIST_WIDTH, type TimelineSize } from './timeline-layout';
 import { momentsIn, recordOf, windowOf, type LoadRecord, type TimeWindow } from './timeline-series';
 import { figure } from './timeline-words';
 
-const ROW_AT_MOST: Record<TimelineSize, number> = { s: 104, m: 104, w: 120 };
-const ROW_AT_LEAST = 32;
-/** With the load switched off no row has a figure: a name line and its air. */
-const ROW_OF_NAME = 44;
-const FULL_FROM = 80;
-const FULL_ROWS_UP_TO = 5;
-const LIST_AIR = 16;
-const SPARK_HEIGHT = 33;
-const SPARK_SIDES = 116;
+/** The cards share the whole width, but a few of them do not grow past this. */
+const WIDEST_CARD_REM = 20;
+const SPARK = { width: 72, height: 20 };
 const BYTES_PER_GB = 1024 ** 3;
 
 export function ComputerTile({ className }: { className?: string }) {
@@ -40,45 +33,38 @@ interface RowProps {
   name: string;
   usage: Usage | null;
   old: boolean;
-  height: number;
-  size: TimelineSize;
   spark: { record: LoadRecord; window: TimeWindow; top: number; token: string };
 }
 
-function WatchRow({ selected, onSelect, tile, name, usage, old, height, size, spark }: RowProps) {
+function WatchCard({ selected, onSelect, tile, name, usage, old, spark: { record, window, top, token } }: RowProps) {
   const t = useTranslations('workStatus.computer');
-  const { record, window, top, token } = spark;
-  const width = LIST_WIDTH[size] - SPARK_SIDES;
-  const paint = useMemo(() => paintSpark(record, window, top, token, width, SPARK_HEIGHT), [record, window, top, token, width]);
-  const full = height >= FULL_FROM;
+  const paint = useMemo(() => paintSpark(record, window, top, token, SPARK.width, SPARK.height), [record, window, top, token]);
   const chunks = {
-    value: (words: ReactNode) => <b className={cn('text-right font-[var(--font-weight-emphasis)]', old ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-primary)]')}>{words}</b>,
-    unit: (words: ReactNode) => <span className="text-label text-[color:var(--color-text-tertiary)]">{words}</span>,
+    value: (words: ReactNode) => <b className={cn('font-[var(--font-weight-emphasis)]', old ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>{words}</b>,
+    unit: (words: ReactNode) => <span>{words}</span>,
   };
   const cores = usage?.cores ?? null;
   return (
-    <li style={{ height }} className="pb-1">
+    <li className="flex">
       <button
         type="button"
         aria-current={selected || undefined}
         data-testid="timeline-watch"
         onClick={onSelect}
         className={cn(
-          'relative block h-full w-full rounded-panel text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-          selected ? 'bg-[color:var(--color-elevated)]' : 'hover:bg-[color:var(--color-overlay-1)]',
+          'flex min-w-0 flex-1 flex-col justify-center gap-1.5 rounded-card border px-3 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
+          selected ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-2)]' : 'border-[color:var(--color-divider)] hover:bg-[color:var(--color-overlay-2)]',
         )}
       >
-        <span className={cn('absolute left-3 flex items-center gap-2', full ? 'right-3 top-3' : cn('top-1/2 -translate-y-1/2', usage ? 'right-19' : 'right-3'))}>
+        <span className="flex h-5 w-full items-center gap-2">
           {tile}
-          <span className="truncate font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" title={name}>{name}</span>
+          <span className={cn('truncate font-[var(--font-weight-emphasis)]', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')} title={name}>{name}</span>
         </span>
-        {full ? <Drawing width={width} height={SPARK_HEIGHT} paint={paint} className="left-3 top-11" /> : null}
-        {usage ? (
-          <span className={cn('absolute right-3 grid grid-cols-[auto_auto] items-baseline gap-x-1 tabular-nums', full ? 'top-9.5' : 'top-1/2 -translate-y-1/2')}>
-            {cores === null ? null : t.rich('rowCores', { cores: figure(cores), ...chunks })}
-            {full ? t.rich('rowMemory', { gb: figure(usage.memoryBytes / BYTES_PER_GB), ...chunks }) : null}
-          </span>
-        ) : null}
+        <span className="relative flex h-5 w-full items-center gap-2.5 whitespace-nowrap text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
+          {cores === null ? null : <span>{t.rich('rowCores', { cores: figure(cores), ...chunks })}</span>}
+          {usage ? <span>{t.rich('rowMemory', { gb: figure(usage.memoryBytes / BYTES_PER_GB), ...chunks })}</span> : null}
+          <Drawing {...SPARK} paint={paint} className="right-0 top-0" />
+        </span>
       </button>
     </li>
   );
@@ -90,13 +76,11 @@ function newestUsage(history: LoadHistory) {
   return moment && !('missing' in moment) ? { ...moment, old: history.moments.at(-1) !== moment } : null;
 }
 
-/** This computer first, then every session, each with its last fifteen minutes on this computer's scale. */
-export function WatchList({ monitor, size }: { monitor: Monitor; size: TimelineSize }) {
+/** What the chart can show, over it: this computer first, then every session, each with its last fifteen minutes on this computer's scale. */
+export function WatchList({ monitor }: { monitor: Monitor }) {
   const t = useTranslations('workStatus.computer');
   const { sessions, load, nowMs, selected, go } = monitor;
   const { history } = load;
-  const list = useRef<HTMLUListElement>(null);
-  const box = useBox(list);
   const sparks = useMemo(() => {
     const window = windowOf(history, nowMs, 15);
     const computer = recordOf(history, [], null, 'cpu', window);
@@ -104,34 +88,26 @@ export function WatchList({ monitor, size }: { monitor: Monitor; size: TimelineS
     return { window, top, computer, sessions: sessions.map(session => recordOf(history, sessions, session, 'cpu', window)) };
   }, [history, nowMs, sessions]);
   const newest = newestUsage(history);
-  const rows = sessions.length + 1;
-  const share = Math.floor(((box?.height ?? 0) - LIST_AIR) / rows);
-  const tallest = !monitor.switches.load ? ROW_OF_NAME : rows > FULL_ROWS_UP_TO + 1 ? share : ROW_AT_MOST[size];
-  const height = Math.max(ROW_AT_LEAST, Math.min(tallest, share));
-  const row = { height, size, old: newest?.old ?? false };
+  const old = newest?.old ?? false;
   const usageOf = ({ agent, endedAtMs }: MonitorSession) => {
     const pid = pidOfAgentKey(agent.key);
     return endedAtMs === null && pid !== null ? (newest?.sessions.get(pid) ?? null) : null;
   };
   return (
-    <ul ref={list} data-testid="timeline-watch-list" className="scrollbar-subtle flex-none overflow-y-auto py-2 pl-2 text-body leading-body" style={{ width: LIST_WIDTH[size] }}>
-      {box === null ? null : (
-        <>
-          <WatchRow {...row} selected={selected === null} onSelect={() => go.select(null)} tile={<ComputerTile />} name={t('name')} usage={newest?.mac ?? null} spark={{ record: sparks.computer, window: sparks.window, top: sparks.top, token: '--color-text-secondary' }} />
-          {sessions.map((session, index) => (
-            <WatchRow
-              key={session.key}
-              {...row}
-              selected={selected?.key === session.key}
-              onSelect={() => go.select(session.key)}
-              tile={<SessionTile number={session.number} hue={session.hue} />}
-              name={session.name}
-              usage={usageOf(session)}
-              spark={{ record: sparks.sessions[index]!, window: sparks.window, top: sparks.top, token: hueToken(session.hue) }}
-            />
-          ))}
-        </>
-      )}
+    <ul data-testid="timeline-watch-list" className="scrollbar-subtle grid max-h-39 flex-none auto-rows-[4rem] grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-2 overflow-y-auto px-5 pt-4 text-body leading-body" style={{ maxWidth: `${(sessions.length + 1) * WIDEST_CARD_REM}rem` }}>
+      <WatchCard old={old} selected={selected === null} onSelect={() => go.select(null)} tile={<ComputerTile />} name={t('name')} usage={newest?.mac ?? null} spark={{ record: sparks.computer, window: sparks.window, top: sparks.top, token: '--color-text-secondary' }} />
+      {sessions.map((session, index) => (
+        <WatchCard
+          key={session.key}
+          old={old}
+          selected={selected?.key === session.key}
+          onSelect={() => go.select(session.key)}
+          tile={<SessionTile number={session.number} hue={session.hue} />}
+          name={session.name}
+          usage={usageOf(session)}
+          spark={{ record: sparks.sessions[index]!, window: sparks.window, top: sparks.top, token: hueToken(session.hue) }}
+        />
+      ))}
     </ul>
   );
 }

@@ -26,7 +26,7 @@ import { SignInPrompt } from './SignInPrompt';
 
 /**
  * Claude, whose chat runs the person's own Claude Code: Atlas installs and signs in nothing, so the chat goes by the
- * terminal's account. What an earlier Atlas installed or signed in goes from its menu. A hook of the board, since the
+ * account a new one opens on. What an earlier Atlas installed or signed in goes from its menu. A hook of the board, since the
  * answer to a removal and an open question outlive the change from one size to another.
  */
 export function useClaudeAgent({ id, entry, accounts, addPress, naming, onName, hidden, onOpenChat }: {
@@ -45,9 +45,10 @@ export function useClaudeAgent({ id, entry, accounts, addPress, naming, onName, 
   const tSetup = useTranslations('agentSetup');
   const { rows, hasFigures } = shownAccounts(accounts);
   const isRead = accounts?.list.is === 'read';
-  /** The account a terminal has without Atlas setting one, which the chat uses too. */
-  const terminals = accounts?.list.is === 'read' ? accounts.list.accounts.find((account) => account.isComputer) ?? null : null;
-  const chat = entry && chatInTerminalOf(terminals?.signIn ?? null, entry.lane);
+  const listed = accounts?.list.is === 'read' ? accounts.list.accounts : [];
+  /** The account a terminal has without Atlas setting one. */
+  const terminals = listed.find((account) => account.isComputer) ?? null;
+  const chat = entry && chatInTerminalOf(listed.find((account) => account.opensNewTasks) ?? null, entry.lane);
   useListCatchesUp(entry, chat === 'open' ? 'in' : chat === 'signedOut' ? 'out' : null);
 
   const { plan, isRemoving, removed, error, waitsForKeychain, remove } = useAgentRemoval(id);
@@ -79,7 +80,7 @@ export function useClaudeAgent({ id, entry, accounts, addPress, naming, onName, 
   ) : null;
   const data = { ...agentData(entry), 'data-chat-state': chat };
   const press = chat === 'open' || chat === 'unconfirmed' ? (
-    <OpenChatPress entry={entry} asTerminal={rows.length > 1} disabled={isRemoving} onOpenChat={onOpenChat} />
+    <OpenChatPress entry={entry} disabled={isRemoving} onOpenChat={onOpenChat} />
   ) : chat === 'toInstall' ? (
     <InstallGuideLink href={CLAUDE_CODE_SETUP} testId="agents-install-claude" />
   ) : null;
@@ -117,7 +118,7 @@ export function useClaudeAgent({ id, entry, accounts, addPress, naming, onName, 
     const line = {
       open: null,
       asking: checking,
-      // With several accounts the terminal's own row gives the command.
+      // With several accounts the row of the account says how to sign in again.
       signedOut: rows.length > 1 ? null : t('chat.guideFirst', { agent: entry.label }),
       unconfirmed: <>{t('chat.unconfirmed')} {t('chat.next.loginUnconfirmed.body')}</>,
       toInstall: t('chat.next.installGuide.body'),

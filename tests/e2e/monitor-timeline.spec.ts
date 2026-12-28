@@ -39,14 +39,21 @@ const lineAt = (page: Page, minutes: number, agosS: readonly number[]) =>
 test.describe("Work's timeline", () => {
   failOnConsoleNoise();
 
+  test("gives a record of seconds one minute, and says that it goes on by itself", async ({ page }) => {
+    await openTimeline(page, { recordedS: 10 });
+    await expect(page.getByTestId("timeline-plot")).toContainText("A new point comes every 5 seconds.");
+    await expect(plate(page), "no peak of a few moments").toHaveCount(0);
+    expect(await lineAt(page, 1, [50, 30, 5])).toEqual([false, false, true]);
+  });
+
   test("begins the time at its first reading, and leaves the time before it empty once a longer span is chosen", async ({ page }) => {
-    await openTimeline(page, { recordedS: 50 });
+    await openTimeline(page, { recordedS: 100 });
     await expect(page.getByTestId("timeline-plot")).not.toContainText("Recorded from");
-    expect(await lineAt(page, 50 / 60, [48, 25, 2])).toEqual([true, true, true]);
+    expect(await lineAt(page, 100 / 60, [96, 50, 4])).toEqual([true, true, true]);
     await expect(page.getByTestId("timeline-span").getByRole("radio", { checked: true })).toHaveText("5 min");
     await page.getByTestId("timeline-span").getByRole("radio", { name: "15 min" }).click();
-    await expect(page.getByTestId("timeline-plot")).toContainText("Recorded from 09:32");
-    expect(await lineAt(page, 15, [280, 120, 60, 40, 20])).toEqual([false, false, false, true, true]);
+    await expect(page.getByTestId("timeline-plot")).toContainText("Recorded from 09:3");
+    expect(await lineAt(page, 15, [280, 160, 130, 80, 20])).toEqual([false, false, false, true, true]);
   });
 
   test("breaks the line at a failed sample and while the page was hidden, and says so", async ({ page }) => {
@@ -125,14 +132,14 @@ test.describe("Work's timeline", () => {
     await page.keyboard.press("Escape");
 
     await high(page).getByRole("button", { name: "A long session name" }).click();
-    await expect(page.getByTestId("timeline-chart").getByRole("heading", { level: 2 })).toContainText("A long session name");
+    await expect(page.locator("[data-testid=timeline-watch][aria-current=true]")).toContainText("A long session name");
     await expect(page.getByTestId("timeline-crosshair-time")).toHaveText(time);
     await expect(page).toHaveURL(/view=timeline&span=5&session=k2&at=\d+/);
     expect(await page.evaluate(() => window.history.length), "choosing within a tab adds no step to Back").toBe(entries);
   });
 
   test("shows a session's own steps, failures and commands beside its chart", async ({ page }) => {
-    await openTimeline(page);
+    await openTimeline(page, { width: 1512 });
     await watch(page).nth(1).click();
     await expect(page.getByTestId("timeline-steps").getByRole("listitem").first()).toContainText("pnpm messages:build");
     await expect(page.getByTestId("timeline-failure")).toHaveCount(3);
@@ -151,7 +158,7 @@ test.describe("Work's timeline", () => {
     await expect(page.getByTestId("timeline-now")).toHaveCount(0);
     await expect(plate(page)).toHaveCount(0);
     const heights = await watch(page).evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-    expect(heights).toEqual(Array(6).fill(40));
+    expect(heights).toEqual(Array(6).fill(64));
     await page.getByTestId("timeline-off").getByRole("button").click();
     await passTime(page, 5, 0);
     await expect(page.getByTestId("timeline-now")).toHaveText("14.4");
@@ -159,7 +166,7 @@ test.describe("Work's timeline", () => {
 
   test("keeps the record through a visit to Work and a hide shorter than its span", async ({ page }) => {
     await openTimeline(page, { recordedS: 200 });
-    await page.getByTestId("monitor-tab-worktrees").click();
+    await openView(page, "worktrees");
     await page.clock.runFor(10_000);
     await openView(page, "timeline");
     await expect(high(page)).toBeVisible();

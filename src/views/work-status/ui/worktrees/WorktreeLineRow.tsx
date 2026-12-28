@@ -6,9 +6,7 @@ import type { WorktreeLine } from '@/shared/lib/work-status/signals/worktree-gro
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
-import { sessionColour } from '../bar/session-colour';
 import { BranchName } from '../BranchName';
-import { SessionTile } from '../SessionTile';
 import { RunningChip } from '../sessions/StateWord';
 import { useCommitAge } from '../use-commit-age';
 import { justChanged } from './file-squares';
@@ -25,26 +23,24 @@ function useAge(nowMs: number) {
   };
 }
 
-/** Who is at work here: the first session by name, the others by their tiles. */
+/** Who is at work here, by name. */
 function SessionsHere({ line: { sessions }, selectedKey, onSelect, nowMs }: { line: WorktreeLine; selectedKey: string | null; onSelect: (key: string) => void; nowMs: number }) {
   const t = useTranslations('workStatus.trees');
   return sessions.map(({ session, home }, place) => {
     const name = home ? session.name : t('subagent', { session: session.name });
     const { line, group } = session.agent;
     return (
-      <span key={session.key} className={cn('flex items-center gap-2', place === 0 ? 'min-w-0' : 'flex-none')}>
+      <span key={session.key} className="flex min-w-0 items-center gap-2">
         <button
           type="button"
           aria-pressed={session.key === selectedKey}
-          aria-label={place === 0 ? undefined : name}
           title={name}
           onClick={() => onSelect(session.key)}
-          className="flex min-w-0 items-center gap-2 rounded-chip outline-hidden hover:text-[color:var(--color-text-primary)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+          className="truncate rounded-chip outline-hidden hover:text-[color:var(--color-text-primary)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
         >
-          <SessionTile number={session.number} hue={session.hue} />
-          {place === 0 ? <span className="truncate">{name}</span> : null}
+          {name}
         </button>
-        {place === 0 && home && group === 'working' && line.kind === 'step' && line.step.running ? <RunningChip hue={session.hue} sinceMs={line.sinceMs} nowMs={nowMs} /> : null}
+        {place === 0 && home && group === 'working' && line.kind === 'step' && line.step.running ? <RunningChip hue={null} sinceMs={line.sinceMs} nowMs={nowMs} /> : null}
       </span>
     );
   });
@@ -66,7 +62,6 @@ export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect
   const commitAge = useCommitAge();
   const { worktree, left, sessions } = line;
   const marked = selected !== null && sessions.some(({ session }) => session.key === selected.key);
-  const only = sessions.length === 1 ? sessions[0].session : null;
   const subject = activity?.commits?.[0]?.subject;
 
   const leftWords = {
@@ -78,7 +73,7 @@ export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect
   };
   const standing = [
     activity?.behind && baseBranch ? t('trees.behind', { count: activity.behind, base: baseBranch }) : null,
-    worktree.lastCommitAt === null ? null : t('trees.lastCommit', { age: t('age.ago', { age: commitAge(nowMs - worktree.lastCommitAt * 1000) }) }),
+    worktree.lastCommitAt === null ? null : t('trees.committed', { age: t('age.ago', { age: commitAge(nowMs - worktree.lastCommitAt * 1000) }) }),
   ].filter(Boolean).join(', ');
   const readAtMs = activity?.readAtMs;
 
@@ -89,34 +84,35 @@ export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect
       data-left={left.kind}
       data-marked={marked || undefined}
       className={cn(
-        'grid min-h-16 grid-cols-[352px_minmax(0,1fr)_auto] rounded-panel px-4 text-body leading-body min-[1200px]:grid-cols-[472px_minmax(0,1fr)_auto] min-[1800.02px]:grid-cols-[612px_minmax(0,1fr)_auto]',
-        left.kind === 'files' && 'bg-[color:var(--color-elevated)]',
+        'grid min-h-12 grid-cols-[minmax(0,1fr)_9rem_10rem] items-center px-4 py-2 text-body leading-body first:rounded-t-panel last:rounded-b-panel @min-[840px]:grid-cols-[minmax(0,1fr)_20rem_12rem]',
+        marked && 'ring-1 ring-inset ring-[color:var(--color-border-strong)]',
       )}
-      style={marked ? { boxShadow: `inset 0 0 0 1px ${sessionColour(selected.hue)}` } : undefined}
     >
-      <div className="min-w-0 pr-6 pt-2.75">
+      <div className="min-w-0 pr-6">
         <BranchName branch={worktree.branch ?? worktree.path} className="text-body-lg leading-body-lg text-[color:var(--color-text-primary)]" />
-        <div className="flex h-5.5 min-w-0 items-center gap-2 text-[color:var(--color-text-secondary)]">
-          {sessions.length > 0
-            ? <SessionsHere line={line} selectedKey={selected?.key ?? null} onSelect={onSelect} nowMs={nowMs} />
-            : subject ? <span className="truncate text-[color:var(--color-text-tertiary)]" title={subject}>{subject}</span> : null}
-        </div>
+        {sessions.length > 0 || subject ? (
+          <div className="flex h-5.5 min-w-0 items-center gap-2 text-[color:var(--color-text-secondary)]">
+            {sessions.length > 0
+              ? <SessionsHere line={line} selectedKey={selected?.key ?? null} onSelect={onSelect} nowMs={nowMs} />
+              : <span className="truncate text-[color:var(--color-text-tertiary)]" title={subject}>{subject}</span>}
+          </div>
+        ) : null}
       </div>
-      <div className={cn('min-w-0 self-center text-[color:var(--color-text-tertiary)]', left.kind === 'files' && 'py-6')}>
+      <div className="min-w-0 text-[color:var(--color-text-tertiary)]">
         {left.kind === 'files'
           ? (
             <div className="flex items-center gap-4">
-              <span className="w-35 flex-none whitespace-nowrap tabular-nums">
+              <span className="w-32 flex-none whitespace-nowrap tabular-nums">
                 {t.rich('trees.uncommitted', { count: left.count, figure: chunks => <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{chunks}</span> })}
               </span>
-              <div className="min-w-0 flex-1">
-                <FileSquares count={left.count} glowing={justChanged(activity?.files ?? [], nowMs)} colour={sessionColour(only?.hue ?? null)} />
+              <div className="hidden min-w-0 flex-1 @min-[840px]:block">
+                <FileSquares count={left.count} glowing={justChanged(activity?.files ?? [], nowMs)} />
               </div>
             </div>
           )
           : <span className="block truncate">{leftWords[left.kind]()}</span>}
       </div>
-      <div className="min-w-35 self-center pl-6 text-right tabular-nums text-[color:var(--color-text-tertiary)]">
+      <div className="text-balance pl-6 text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
         {standing}
         {left.kind === 'files' && readAtMs !== undefined && nowMs - readAtMs > OLD_READ_MS ? <span className="block">{t('trees.read', { age: t('age.ago', { age: ageOf(readAtMs) }) })}</span> : null}
       </div>

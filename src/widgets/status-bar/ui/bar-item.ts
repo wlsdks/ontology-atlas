@@ -1,0 +1,3 @@
+/** One press of the bar: as high as the bar less a breath, and no box until it is pointed at or open. */
+export const BAR_ITEM_CLASS =
+  'flex h-6 items-center gap-1.5 whitespace-nowrap rounded-chip px-2 text-[color:var(--color-text-tertiary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-secondary)] aria-expanded:bg-[color:var(--color-overlay-3)] aria-expanded:text-[color:var(--color-text-primary)] aria-[current=page]:bg-[color:var(--color-overlay-3)] aria-[current=page]:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';

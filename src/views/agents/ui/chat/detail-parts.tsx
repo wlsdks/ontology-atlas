@@ -10,10 +10,8 @@ import { TextPress } from '@/shared/ui/controls/text-press';
 import type { ChatAgentEntry } from '../../model/chat-agents';
 import { ExternalLink } from '../agent-actions';
 
-/** A chat goes by the terminal's account: beside a choice between accounts, `asTerminal` has the press say so. */
-export function OpenChatPress({ entry, asTerminal = false, quiet = false, disabled = false, onOpenChat }: {
+export function OpenChatPress({ entry, quiet = false, disabled = false, onOpenChat }: {
   entry: ChatAgentEntry;
-  asTerminal?: boolean;
   /** Its words alone, where the press beside it goes first. */
   quiet?: boolean;
   disabled?: boolean;
@@ -22,11 +20,11 @@ export function OpenChatPress({ entry, asTerminal = false, quiet = false, disabl
   const t = useTranslations('agents');
   const press = {
     disabled,
-    'aria-label': t(asTerminal ? 'chat.openAsName' : 'board.chatAction.chatName', { agent: entry.label }),
+    'aria-label': t('board.chatAction.chatName', { agent: entry.label }),
     'data-testid': `app-settings-runtime-chat-${entry.id}`,
     'data-primary-action': true,
     onClick: () => onOpenChat(entry.id),
-    children: t(asTerminal ? 'chat.openAs' : 'board.chatAction.chat'),
+    children: t('board.chatAction.chat'),
   };
   return quiet ? <TextPress {...press} /> : <Button variant="fill" size="sm" {...press} />;
 }

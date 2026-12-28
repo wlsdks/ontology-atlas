@@ -28,6 +28,7 @@ pub(crate) use {
 act_door::operations! {
     pub(crate) register for Reads;
     fetch talk_models::TalkModels;
+    fetch talk_account::TalkAccount;
     fetch talk_commands::TalkCommands;
     act talk_open::TalkOpen;
     act talk_hold::TalkHold;

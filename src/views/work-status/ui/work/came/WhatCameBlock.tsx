@@ -7,17 +7,19 @@ import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui';
 
 import { shortNamesOf } from '../../../model/work/file-names';
-import { FOCUS_CLASS } from '../work-classes';
+import { FOCUS_CLASS, RAISED_CLASS } from '../work-classes';
 import { listedPathOf, paragraphsOf, piecesOf, piecesOfWords, type SaidPiece } from './said-pieces';
 import { SaidText, type NamedFiles } from './SaidText';
 import { useHeadWords, useWentOnWords } from './use-came-words';
 import { useReadInSight } from './use-read-in-sight';
-import { countOf, headOf, laterEndOf, qualifiersOf, sectionsOf, type SectionName } from './what-came';
+import { countOf, headOf, laterEndOf, qualifiersOf, sectionsOf, type CameHead, type SectionName } from './what-came';
 
 const MOST_LINES = 4;
 
 export interface WhatCameBlockProps {
   end: TaskEnd;
+  /** An agent runs in the task again. */
+  isBack?: boolean;
   /** Whose words they are. */
   agentName: string;
   nowMs: number;
@@ -34,7 +36,7 @@ export function WhatCameBlock(props: WhatCameBlockProps) {
   return <OneEnd key={props.end.came.id} {...props} />;
 }
 
-function OneEnd({ end: { came, report: asked }, agentName, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
+function OneEnd({ end: { came, report: asked }, isBack = false, agentName, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
   const t = useTranslations('workStatus.startWork.came');
   const { id, told } = came;
   const [isOpen, setIsOpen] = useState(came.settled !== 'put-away');
@@ -48,14 +50,15 @@ function OneEnd({ end: { came, report: asked }, agentName, nowMs, files, titleOf
     setIsRead(true);
     if (isOpen && came.settled !== 'put-away') onSettle(id, 'put-away');
   };
-  const head = headOf(came);
+  const ended = headOf(came);
+  const head: CameHead = isBack && ended.is === 'left' ? { is: 'worked-on', atMs: ended.atMs } : ended;
   const headWords = useHeadWords(head, nowMs);
   const wentOnWords = useWentOnWords(laterEndOf(came), nowMs);
   const lines = qualifiersOf(came, asked);
   const hasMore = lines.length > 0 || told.kind !== 'nothing';
   return (
-    <section data-testid="work-came" data-how={head.is} aria-label={headWords} className="flex min-h-10 shrink flex-col border-b border-[color:var(--color-divider)]">
-      <div className="flex h-10 flex-none items-center gap-2 pl-4 pr-2 text-body leading-body">
+    <section data-testid="work-came" data-how={head.is} aria-label={headWords} className={cn('flex min-h-11 shrink flex-col rounded-panel', RAISED_CLASS)}>
+      <div className="flex h-11 flex-none items-center gap-2 pl-4 pr-2 text-body leading-body">
         <p className="flex min-w-0 flex-1 gap-2">
           <span data-testid="work-came-how" className={cn('flex-none', head.is === 'failed' ? 'text-[color:var(--workshop-act-text)]' : 'text-[color:var(--color-text-primary)]')}>{headWords}</span>
           {told.kind === 'nothing' ? null : <span className="truncate text-[color:var(--color-text-tertiary)]">{t(told.kind === 'report' ? 'report' : 'words', { agent: agentName })}</span>}

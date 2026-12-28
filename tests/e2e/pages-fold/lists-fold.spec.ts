@@ -40,7 +40,7 @@ async function expectPlaceKept(page: Page, list: Locator, scroller: Locator, top
 }
 
 const account = (id: string, name: string, address: string, opensNewTasks: boolean, five: number, week: number) => ({
-  id, name, folder: id === "computer" ? null : `/Users/sam/.claude-${name}`, address, shellDecides: false, folderIsThere: true, opensNewTasks, usedIn: [],
+  id, name, folder: id === "computer" ? null : `/Users/sam/.claude-${name}`, address, shellDecides: false, isSignedOut: false, folderIsThere: true, opensNewTasks, usedIn: [],
   usage: { is: "figures", fiveHour: { percent: five, resetsAt: Date.now() + 7_500_000 }, weekly: { percent: week, resetsAt: Date.now() + 300_000_000 }, readAt: Date.now() },
 });
 /** Two Claude accounts with their figures, as Rust answers them. */

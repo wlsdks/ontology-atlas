@@ -6,12 +6,12 @@ import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import type { ServerStop } from '@/shared/lib/work-status/tauri-work-status';
 import { Button, buttonVariants, LiveAnnouncer } from '@/shared/ui';
 
-import type { Monitor, MonitorSession } from '../../model/monitor-view';
+import type { MonitorSession } from '../../model/monitor-view';
 import { useFrozen } from '../sessions/use-frozen';
-import { AppCells } from './AppCells';
-import { JOINED_BLOCK_CLASS, PART_FOCUS_CLASS } from './joined-block';
+import { AppRows } from './AppRows';
+import { PART_FOCUS_CLASS } from './port-row';
 import { appPortsOf, isServer, portsText, withKeptLines, type PortLine } from './port-lines';
-import { EMPTY_GROUND, memoryText, RESOURCE_FORM, type ResourceSize } from './resource-form';
+import { memoryText } from './units';
 import { runningCommandOf } from './running-command';
 import { ServerBar, type SaidOfServer } from './ServerBar';
 import { SMALL_BUTTON_CLASS } from './small-button';
@@ -45,20 +45,15 @@ const saidOf = ({ outcome: { kind }, words }: Outcome): SaidOfServer => ({
   hidesPorts: kind !== 'not-stopped',
 });
 
-/** The ground of a bar whose session is picked among the programs. */
-const MARKED_GROUND = 'linear-gradient(var(--color-overlay-3), var(--color-overlay-3)), var(--color-elevated)';
-
 /** Which programs listen on ports, a session's first; the one place of Monitor that ends something. */
-export function PortList({ root, lines, begunAfterMs, notRead, size, selected, focusPort, offersStand, dim, nowMs }: {
+export function PortList({ root, lines, begunAfterMs, notRead, selected, offersStand, dim, nowMs }: {
   root: string;
   /** `null`: no list in this sample, which `notRead` says. */
   lines: readonly PortLine[] | null;
   /** The sample `lines` are from began no earlier. */
   begunAfterMs: number | null;
   notRead: string;
-  size: ResourceSize;
   selected: MonitorSession | null;
-  focusPort: Monitor['focusPort'];
   /** The offers in `lines` can still be taken up. */
   offersStand: boolean;
   /** The rows are from an earlier sample; a stop still answers for the server as it is now. */
@@ -111,19 +106,6 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
     if (personMovedOn || button || offersStand) returnTo.current = null;
   });
 
-  const arrivedAt = useRef<Monitor['focusPort']>(null);
-  const arrives = [...servers, ...apps].find(({ ports }) => focusPort !== null && ports.includes(focusPort.port))?.key ?? null;
-  useLayoutEffect(() => {
-    if (arrives === null || arrivedAt.current === focusPort) return;
-    arrivedAt.current = focusPort;
-    const row = rowOf(arrives);
-    if (!row) return;
-    row.scrollIntoView({ block: 'nearest' });
-    row.focus({ preventScroll: true });
-    row.dataset.arrived = '';
-    row.addEventListener('blur', () => delete row.dataset.arrived, { once: true });
-  });
-
   // The pressed button is gone while the server stops, so its row keeps the keyboard; what the answer
   // was decides where it goes next, unless the person has moved on.
   const stoppingKey = run.stopping?.line.key ?? null;
@@ -139,7 +121,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
     const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-port-line]') ?? [])];
     const place = row ? rows.indexOf(row) : -1;
     const next = rows.slice(place + 1).concat(rows.slice(0, Math.max(0, place)).reverse()).find(each => !each.querySelector(ENDED_ROW));
-    (next ?? list.current?.querySelector<HTMLElement>('h2'))?.focus({ preventScroll: true });
+    (next ?? list.current?.querySelector<HTMLElement>('h3'))?.focus({ preventScroll: true });
   });
   const takesFocus = useCallback(() => {
     const active = document.activeElement;
@@ -148,14 +130,14 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
 
   const stopLabel = t('act.devServer.button');
   return (
-    <section ref={list} data-testid="monitor-ports" aria-label={t('resources.ports')} className="flex-none self-start text-body leading-body peer-empty:pt-3.5" style={{ width: RESOURCE_FORM[size].ports }}>
-      <h2 tabIndex={-1} className="mb-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
+    <section ref={list} data-testid="monitor-ports" aria-label={t('resources.ports')} className={"min-w-0 text-body leading-body"}>
+      <h3 tabIndex={-1} className="mb-1 flex h-7 items-center text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
         {t('resources.ports')}
         {shown ? <span className="ml-2 text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{portCount}</span> : null}
-      </h2>
+      </h3>
       {shown === null || shown.length === 0 ? <p className="text-[color:var(--color-text-tertiary)]">{shown === null ? notRead : t('resources.noPorts')}</p> : null}
       {servers.length > 0 ? (
-        <ul className={cn(JOINED_BLOCK_CLASS, 'grid-cols-1')}>
+        <ul>
           {servers.map(line => {
             const { session } = line;
             const outcome = standing.get(line.key) ?? null;
@@ -166,9 +148,8 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
             const marked = session !== null && session.key === selected?.key;
             return (
               <li key={line.key} tabIndex={-1} data-testid="monitor-port" data-port-line={line.key} data-port={line.ports[0]} data-marked={marked || undefined}
-                className={cn(PART_FOCUS_CLASS, 'text-[color:var(--color-text-secondary)]')}
-                style={{ background: marked ? MARKED_GROUND : EMPTY_GROUND }}>
-                <ServerBar line={line} said={stopping ? { words: t('act.devServer.stopping'), hidesPorts: false } : outcome && saidOf(outcome)} size={size} dim={dim} nowMs={nowMs} action={
+                className={cn(PART_FOCUS_CLASS, 'text-[color:var(--color-text-secondary)]', marked && '-mx-2 rounded-card bg-[color:var(--color-overlay-3)] px-2')}>
+                <ServerBar line={line} said={stopping ? { words: t('act.devServer.stopping'), hidesPorts: false } : outcome && saidOf(outcome)} dim={dim} nowMs={nowMs} action={
                   asked ? <span aria-hidden className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), SMALL_BUTTON_CLASS, 'invisible')}>{stopLabel}</span>
                   : session && (server || stopping) ? (
                     <Button size="sm" variant="ghost" data-testid="monitor-stop-server" aria-label={`${stopLabel} :${portsText(line)}`} disabled={run.stopping !== null || !offersStand} className={SMALL_BUTTON_CLASS}
@@ -178,13 +159,13 @@ export function PortList({ root, lines, begunAfterMs, notRead, size, selected, f
                       {stopLabel}
                     </Button>
                   ) : null} />
-                {asked ? <StopQuestion question={asked} narrow={size === 's'} takesFocus={takesFocus} /> : null}
+                {asked ? <StopQuestion question={asked} takesFocus={takesFocus} /> : null}
               </li>
             );
           })}
         </ul>
       ) : null}
-      {apps.length > 0 ? <AppCells apps={apps} size={size} dim={dim} underServers={servers.length > 0} nowMs={nowMs} /> : null}
+      {apps.length > 0 ? <AppRows apps={apps} dim={dim} underServers={servers.length > 0} nowMs={nowMs} /> : null}
       <LiveAnnouncer message={said ? standing.get(said.question.line.key)!.words : ''} />
     </section>
   );

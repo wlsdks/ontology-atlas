@@ -60,21 +60,21 @@
     "turnOn": "켜기",
     "files": {
       "label": "파일 이름",
-      "caption": "이 저장소의 파일마다 점 하나를 그려요.",
-      "status": "작업 화면이 열려 있는 동안 Atlas가 Git에 이 저장소에서 추적하는 파일 이름을 물어요. 파일은 열지 않고, 이름은 메모리에만 두며, 아무것도 보내지 않아요."
+      "caption": "워크트리마다 바뀐 파일의 이름을 보여 줘요.",
+      "status": "작업 화면이 열려 있는 동안 Atlas가 바뀐 파일을 셀 때 Git이 알려 준 이름을 써요. 워크트리마다 커밋 안 한 파일 500개, 커밋한 파일 60개까지예요. 파일은 열지 않고, 이름은 메모리에만 두며, 아무것도 보내지 않아요."
     }
   },
   "names": {
     "status": "{tool}가 세션마다 붙인 이름을 보여 줘요. 그래서 그 세션이 열린 터미널이나 창을 찾을 수 있어요. 이름은 {tool}가 대화 내용으로 지은 제목일 수도 있어요. Atlas는 마지막으로 읽은 이름을 이름 표시나 세션 목록을 끄거나 앱을 종료할 때까지 메모리에 두고, 파일이나 로그에 쓰거나 어디로 보내거나 에이전트에게 넘기지 않아요.",
     "off": "Atlas가 세션 이름을 읽지 않아요. 세션을 {example}처럼 도구와 번호로 불러요.",
-    "needsList": "세션 이름은 세션 목록에서 읽는데, 세션 목록이 꺼져 있어요."
+    "needsList": "‘세션 상태’가 꺼져 있어서 볼 수 없어요."
   },
   "pulse": {
     "status": "작업 화면이 열려 있는 동안 이 저장소의 워크트리에서 파일이 바뀔 때마다 macOS가 Atlas에 알려 주고, Atlas는 바뀐 횟수를 세요. Git 화면이 앞에 있는 동안에는 열린 폴더의 워크트리만 그렇게 해요. 파일을 열지 않고 파일 이름도 남기지 않아요. .git 안의 변경과 Git이 무시하는 파일의 변경은 세지 않아요. 센 횟수는 1시간 동안 메모리에만 있어요.",
     "off": "Atlas가 파일 변경을 지켜보지 않아요. 워크트리의 변경은 Atlas가 다음에 Git을 읽을 때 보여요."
   },
   "load": {
-    "status": "작업 화면이나 메뉴 막대의 창이 열려 있는 동안 5초마다 Atlas가 각 에이전트와 그 에이전트가 시작한 명령, 그리고 이 Mac에서 도는 내 다른 프로그램이 메모리와 CPU를 얼마나 쓰는지, 어느 포트를 열었는지, 이 Mac의 메모리, CPU, GPU가 얼마나 바쁜지 읽어요. 포트를 연 프로그램은 실행 중인 폴더도 읽어 폴더 이름을 보여 줘요. Node.js나 Python 프로그램이면 macOS가 명령줄 전체와 환경 변수를 함께 넘겨줘요. Atlas는 스크립트 파일 이름만 남기고 나머지는 바로 지워요. 메뉴 막대의 창은 디스크 여유 공간, 온도, 팬 속도도 읽어요. 프로그램의 파일은 열지 않아요. 읽은 내용은 저장하거나 밖으로 보내지 않아요. 서버를 멈추면 시각, 포트, 서버 종류, 결과를 이 Mac의 기록 파일에 한 줄로 남겨요.",
+    "status": "작업 화면, 이 컴퓨터 패널, 메뉴 막대의 창 가운데 하나가 열려 있는 동안 5초마다 Atlas가 각 에이전트와 그 에이전트가 시작한 명령, 그리고 이 Mac에서 도는 내 다른 프로그램이 메모리와 CPU를 얼마나 쓰는지, 어느 포트를 열었는지, 이 Mac의 메모리, CPU, GPU가 얼마나 바쁜지 읽어요. 포트를 연 프로그램은 실행 중인 폴더도 읽어 폴더 이름을 보여 줘요. Node.js나 Python 프로그램이면 macOS가 명령줄 전체와 환경 변수를 함께 넘겨줘요. Atlas는 스크립트 파일 이름만 남기고 나머지는 바로 지워요. 메뉴 막대의 창은 디스크 여유 공간, 온도, 팬 속도도 읽어요. 창 맨 아래 막대의 숫자를 위해 다른 화면에서도 창이 보이는 동안 15초마다 메모리, CPU, 열린 포트 수를 읽어요. 프로그램의 파일은 열지 않아요. 읽은 내용은 저장하거나 밖으로 보내지 않아요. 서버를 멈추면 시각, 포트, 서버 종류, 결과를 이 Mac의 기록 파일에 한 줄로 남겨요.",
     "off": "Atlas가 메모리, CPU, GPU, 포트를 읽지 않아요.",
     "tool": {
       "agent": "에이전트 프로그램",
@@ -87,13 +87,9 @@
       "other": "그 밖의 프로그램"
     }
   },
-  "unreadable": "{repo}를 읽지 못했어요",
+  "unreadable": "{repo} 폴더를 읽지 못했어요",
   "unreadableBody": "이 Mac에서 Atlas가 읽을 수 있게 저장소 폴더를 다시 골라 주세요.",
   "lateBody": "Git이 30초 안에 다 읽지 못했어요. Atlas가 계속 다시 읽어요.",
-  "noAgentHere": {
-    "title": "이 컴퓨터에 아직 코딩 에이전트가 없어요",
-    "action": "에이전트 준비하기"
-  },
   "notRepository": "{folder} 폴더는 Git 저장소가 아니에요",
   "notRepositoryBody": "프로젝트의 .git이 있는 폴더를 고르세요.",
   "gitRefused": "Git이 {repo} 저장소를 읽지 못했어요",
@@ -101,9 +97,6 @@
   "readAgain": "다시 읽기",
   "header": {
     "conflicts": "충돌 {count}건"
-  },
-  "panel": {
-    "commitsTitle": "커밋"
   },
   "tower": {
     "failed": "지금 이 컴퓨터의 부하를 읽지 못했어요. 5초 뒤에 다시 읽어요."
@@ -123,7 +116,7 @@
       "unread": "읽지 못함"
     },
     "cause": {
-      "queue": "지난 1분 평균으로 코어보다 일이 {times}배 많았어요",
+      "queue": "지난 1분 평균 일이 코어의 {times}배였어요",
       "cores": "코어 {total}개 중 {used}개를 쓰고 있어요",
       "pressureHigh": "메모리 여유가 적어요",
       "pressureCritical": "메모리가 부족해요",
@@ -136,7 +129,6 @@
   "group": {
     "working": "작업 중",
     "needsYou": "내 차례",
-    "trouble": "실패했거나 멈춤",
     "finished": "끝남, 아직 안 봄",
     "idle": "쉬는 중"
   },
@@ -151,7 +143,7 @@
     "programs": "{programs} 실행 중",
     "stepFailed": "실패",
     "waitsForSubagents": "서브에이전트 {count}개를 기다려요",
-    "shares": "{who}와 폴더를 함께 써요",
+    "shares": "{who}도 이 폴더를 함께 써요",
     "running": "실행 {age}째",
     "justStarted": "방금 시작",
     "uncommitted": "커밋 안 한 파일 {count}",
@@ -217,8 +209,8 @@
     "fetch": {
       "running": "origin에서 {base}에 들어간 것을 확인하는 중…",
       "done": "{time} 기준 {base}",
-      "failed": "origin에 연결하지 못해서 {time}에 마지막으로 가져온 {base}로 판단했어요. 그 뒤에 머지된 작업은 남겨 뒀어요.",
-      "noRemote": "이 저장소에는 origin이 없어서 로컬 {base}로 판단했어요."
+      "failed": "origin에 연결하지 못해서 {time}에 마지막으로 가져온 {base} 기준으로 판단했어요. 그 뒤에 머지된 작업은 남겨 뒀어요.",
+      "noRemote": "이 저장소에는 origin이 없어서 로컬 {base} 기준으로 판단했어요."
     },
     "progress": "{total}개 중 {done}개 지움",
     "remaining": "약 {minutes}분 남음",
@@ -287,9 +279,6 @@
     "cancel": "취소",
     "failed": "이 저장소의 워크트리를 읽지 못했어요. 다시 정리해 주세요."
   },
-  "head": {
-    "subagents": "서브에이전트 {count}"
-  },
   "ask": {
     "push": "커밋 {count}개를 {remote}에 올릴까요?",
     "files": "이 폴더의 파일 {count}개를 바꾸려고 해요",
@@ -305,6 +294,7 @@
     "changeFile": "{file} 파일을 바꾸려고 해요"
   },
   "terminal": {
+    "atlas": "Atlas",
     "terminal": "터미널",
     "iterm": "iTerm",
     "ghostty": "Ghostty",
@@ -328,47 +318,19 @@
     "failed": "실패했어요"
   },
   "tab": {
-    "label": "작업 보기",
-    "sessions": "세션",
-    "timeline": "차트",
-    "resources": "리소스",
     "worktrees": "워크트리"
   },
   "bar": {
-    "cpu": "CPU <figure>{used}</figure> / {total}<unit>코어</unit>",
-    "memory": "메모리 <figure>{used}</figure> / {total} GB",
-    "ports": "포트",
-    "portCount": "포트 {count}",
-    "more": "+{count}",
-    "open": "리소스 열기",
-    "wait": "{session} · 내 차례 · {age}째",
     "off": "{what} 꺼짐",
     "unread": "{what} 읽지 않음"
   },
   "list": {
-    "calm": "내 차례인 세션 없음",
     "newSteps": "새 단계 {count}개"
   },
   "field": {
-    "label": "파일 {files}개, 에이전트가 일하는 곳에서 커밋 안 한 파일 {changed}개",
-    "oneFile": "점 하나가 파일 하나",
-    "manyFiles": "점 하나가 파일 {count}개",
     "knownFrom": "{time}부터 읽은 단계",
     "changed": "커밋 안 함",
-    "other": "그 밖",
-    "moreFiles": "외 {count}개",
-    "newFile": "새 파일, 아직 Git에 없음",
-    "reading": "파일 이름을 읽는 중",
-    "failed": "Git에서 파일 이름을 읽지 못했어요. 파일이 바뀌거나 1분이 지나면 다시 읽어요.",
-    "heading": "세션이 일하는 파일",
-    "number": "세션 번호",
-    "twice": "두 워크트리에서 바뀜",
-    "seeTwice": "파일 {count}개 보기",
-    "twiceShort": "두 워크트리 파일 {count}개",
-    "headingOne": "세션 {number}번이 일하는 파일",
-    "leftOut": "워크트리 {count}개는 파일이 너무 많아 다 그리지 못했어요.",
-    "leftOutShort": "워크트리 {count}개는 일부만 그렸어요",
-    "changedAgo": "{age} 전 바뀜"
+    "moreFiles": "외 {count}개"
   },
   "timeline": {
     "cpu": "CPU",
@@ -382,6 +344,7 @@
     "uses": "{count}번",
     "wait": "내 차례",
     "recordedFrom": "{time}부터 기록",
+    "grows": "5초마다 이어서 그려요.",
     "first": "약 5초 뒤에 첫 수치가 나와요.",
     "running": "실행 중",
     "peak": "최고 {value}",
@@ -393,9 +356,8 @@
     "command": "그때 실행한 것"
   },
   "resources": {
-    "cpu": "CPU {total}코어",
-    "memory": "메모리 {total} GB",
-    "free": "남음",
+    "cpu": "CPU",
+    "memory": "메모리",
     "ports": "포트",
     "programs": "프로그램",
     "cores": "코어",
@@ -405,22 +367,23 @@
     "system": "macOS와 그 밖의 모든 것",
     "noPorts": "보여 줄 포트가 없어요",
     "rest": "그 밖 {count}개",
-    "small": "작은 프로그램 {count}개",
     "elsewhere": "다른 폴더에서 일하는 에이전트",
     "unnamedFolder": "이름을 보여 줄 수 없는 폴더",
     "outsidePrograms": "세션 밖 프로그램",
     "under": "{value} 미만",
     "outsideAgent": "이 저장소 밖 에이전트",
-    "outsideAgentShort": "이 저장소 밖",
     "macos": "macOS",
     "openFor": "{age}째",
-    "openForShort": "{age}째",
     "openDays": "{days, plural, =1 {하루} other {#일}} 넘게",
     "morePorts": "외 {count}개",
-    "apps": "앱과 macOS"
+    "apps": "앱과 macOS",
+    "disk": "디스크",
+    "usedOf": "<figure>{used}</figure> / {total} {unit}",
+    "left": "{left} 남음",
+    "chart": "CPU·메모리 차트",
+    "needsFolder": "코드 폴더를 고르면 무엇이 CPU와 메모리, 포트를 쓰는지 여기서 볼 수 있어요."
   },
   "disk": {
-    "heading": "디스크 {total} GB",
     "line": "비울 수 있는 빌드 캐시 약 {size} GB",
     "measuring": "빌드 캐시 재는 중",
     "clear": "비우기",
@@ -458,16 +421,19 @@
     }
   },
   "trees": {
-    "unfinished": "끝나지 않은 일",
+    "unfinished": "변경 남음",
     "unchanged": "변경 없음",
     "merged": "머지됨",
     "uncommitted": "<figure>{count}</figure> 커밋 안 한 파일",
     "ahead": "커밋 {count}개, 머지 전",
     "behind": "{base}보다 {count} 뒤",
-    "lastCommit": "마지막 커밋 {age}",
+    "committed": "{age} 커밋",
     "subagent": "{session}, 서브에이전트",
     "read": "{age} 읽음",
-    "onlyMain": "지금은 메인 체크아웃만 있어요"
+    "onlyMain": "지금은 메인 체크아웃만 있어요",
+    "countUnfinished": "변경 남음 {count}",
+    "countMerged": "머지됨 {count}",
+    "join": "{first}, {second}"
   },
   "platform": {
     "windows": "Windows에서는 워크트리만 읽어요. 실행 중인 프로그램은 읽지 않아요.",
@@ -478,33 +444,9 @@
     "loadBack": "이 컴퓨터의 부하를 다시 읽고 있어요."
   },
   "idle": {
-    "title": "지금 이 폴더에서 일하는 에이전트가 없어요",
-    "titleOfRead": "지금 이 폴더에서 일하는 Claude Code나 Codex가 없어요",
-    "body": "에이전트를 시작하면 하는 일이 여기에 보여요.",
-    "bodyOfRead": "둘 중 하나를 시작하면 하는 일이 여기에 보여요. 터미널에서 실행한 다른 에이전트는 읽지 않아요.",
-    "noAgentBody": "Claude Code나 Codex를 준비하면 하는 일이 여기에 보여요.",
-    "offTitle": "어느 에이전트가 일하는지 읽지 않고 있어요",
-    "offBody": "켜면 Atlas가 이 컴퓨터의 Claude Code 세션 목록을 읽어요. 쓰거나 보내는 것은 없어요.",
-    "offAction": "세션 상태 켜기",
-    "unreadTitle": "어느 에이전트가 일하는지 읽지 못했어요",
     "unreadBody": "읽을 수 있을 때까지는 어느 세션이 내 답을 기다리는지 알 수 없어요. 1분쯤 안에 다시 읽어 봐요.",
     "stoppedBody": "읽는 일이 멈춰서 어느 세션이 내 답을 기다리는지 알 수 없어요. Atlas를 종료하고 다시 열어 주세요.",
-    "copy": "명령 복사",
-    "copied": "복사했어요",
-    "copyFailed": "복사하지 못했어요",
-    "lastCommit": "마지막 커밋 {age}",
-    "days": "{days}일",
-    "files": "커밋 안 한 파일",
-    "inGit": "Git에서 보기",
-    "changed": "고침",
-    "removed": "지움",
-    "added": "새 파일",
-    "more": "외 {count}개",
-    "elsewhere": "{branch} {count}개",
-    "servers": "켜져 있는 개발 서버",
-    "inResources": "리소스에서 보기",
-    "nothing": "커밋 안 한 파일도, 켜져 있는 Node.js·Python·Java 서버도 없어요.",
-    "noFiles": "커밋 안 한 파일이 없어요."
+    "days": "{days}일"
   },
   "taskAccount": {
     "label": "에이전트",
@@ -521,13 +463,14 @@
     "notChecked": "계정을 확인하지 못해서 시작하지 않았어요.",
     "otherAccount": "{listed, select, none {이 계정} other {{listed}}} 대신 {now, select, none {다른 계정} other {{now}}}에 로그인되어 있어서 시작하지 않았어요.",
     "keyUsed": "Claude Code가 이 로그인보다 {name, select, none {다른 키} apiKeyHelper {설정의 apiKeyHelper} other {{name}}}를 먼저 써서 시작하지 않았어요.",
-    "noProgram": "claude 프로그램을 찾지 못해서 시작하지 않았어요.",
+    "noProgram": "Claude Code를 찾지 못해서 시작하지 않았어요.",
     "tooOld": "Claude Code가 2.1.317보다 오래되어 계정을 확인할 수 없어서 시작하지 않았어요. 업데이트한 뒤 다시 시도해 주세요.",
     "scriptDecides": "claude가 다른 폴더를 여는 스크립트라서 시작하지 않았어요.",
     "removed": "이 대화가 Claude Code에 더는 없어요. 이어가면 새 대화를 시작해요.",
     "tryAgain": "다시 시도",
     "goneKept": "이 일의 폴더와 브랜치는 그대로 있어요.",
     "manage": "계정 관리",
+    "setUp": "에이전트 준비하기",
     "usageFiveHour": "5시간 {percent, number}%",
     "usageWeekly": "주간 {percent, number}%",
     "folderGone": "계정의 폴더가 없어서 시작하지 않았어요.",
@@ -598,6 +541,7 @@
     "new": "새 일",
     "ask": "무엇을 할까요?",
     "start": "시작",
+    "say": "할 일을 적으세요",
     "startIn": "<project>{name}</project>에서 시작",
     "whichProject": "어느 프로젝트에서 할까요?",
     "pickProject": "프로젝트를 골라 주세요",
@@ -608,6 +552,7 @@
     "local": "이 컴퓨터의 {base}",
     "folder": "폴더",
     "keeps": "새 폴더에서 일해요. 지금 폴더의 파일은 그대로 있어요.",
+    "agentMissing": "터미널에서 Claude Code를 찾지 못했어요.",
     "keepsIn": "{project}의 새 폴더에서 일해요. 지금 폴더의 파일은 그대로 있어요.",
     "workingCopy": "작업 폴더 {name}",
     "missing": "빠지는 것",
@@ -620,7 +565,7 @@
     "agentEnded": "Claude Code가 끝났어요. 이어서를 누르면 대화를 계속해요.",
     "terminal": "터미널",
     "closeTerminal": "이 터미널 닫기",
-    "elsewhere": "다른 터미널",
+    "elsewhere": "Atlas 밖 터미널",
     "computer": "이 컴퓨터",
     "end": "폴더와 브랜치는 두고 끝내기",
     "endAsk": "아직 실행 중인 것이 있어요. 세션을 끝낼까요? 폴더와 브랜치, 저장한 파일은 남아요.",
@@ -639,6 +584,8 @@
       "more": "{count}개 더",
       "moreDeleted": "{count}개 더, 삭제 {deleted}개 포함",
       "noText": "이름을 보면 비밀 정보가 든 파일일 수 있어서 Atlas가 내용을 읽지 않아요.",
+      "hide": "변경 내용 닫기",
+      "see": "변경 내용 보기",
       "now": "방금",
       "deleted": "삭제",
       "none": "아직 바뀐 파일이 없어요",
@@ -782,10 +729,6 @@
     "readThere": "{count}자, 터미널에서 읽어요",
     "readInChat": "{count}자, 대화에서 읽어요",
     "answerThere": "터미널에서 답해 주세요",
-    "vitals": {
-      "unread": "CPU, 메모리 읽지 않음",
-      "off": "CPU, 메모리 꺼짐"
-    },
     "result": "바뀐 파일과 터미널",
     "stopped": "멈춤",
     "file": {
@@ -882,7 +825,8 @@
         "not-heard": "Atlas가 꺼져 끝을 듣지 못함"
       }
     },
-    "askReport": "끝나면 빼놓은 일과 확인 안 한 것을 보고해 달라고 덧붙이기",
+    "askReport": "빼놓은 일과 확인 안 한 것도 보고받기",
+    "askReportAdds": "메시지 끝에 덧붙이는 말",
     "keep": {
       "prefix": "<project>{name}</project>에 <prefix>{text}</prefix> 계속 쓰기",
       "notKept": "{project}에 저장하지 못했어요. 이번 일은 여기 적힌 대로 시작해요.",
@@ -891,7 +835,10 @@
       "undo": "되돌리기",
       "open": "설정에서 보기",
       "otherBranch": "다른 브랜치"
-    }
+    },
+    "openElsewhere": "Atlas 밖 터미널에서 열림",
+    "changedByOthers": "다른 작업에서 바꾼 파일",
+    "closePlace": "닫고 작업으로 돌아가기"
   },
   "conversation": {
     "view": {

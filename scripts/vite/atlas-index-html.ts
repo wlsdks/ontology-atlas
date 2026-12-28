@@ -14,14 +14,14 @@ const BOOT_FRAME_MARK = '<!--atlas:boot-frame-->';
 type LocaleCode = keyof typeof LOCALE_META;
 
 /**
- * What the installed app paints before its script runs: the map's ground and nothing on it, the
- * surface a remembered folder opens onto, so the launch lifts onto the map with no change of tint.
+ * What the installed app paints before its script runs: the frame's ground and nothing on it,
+ * which every screen stands on and a resize uncovers, so the launch lifts with the window's edge as it was.
  * Before the restore no one knows whether the door or a folder comes, so any word would be one about
  * to be wrong; the shell's launch cover takes over from it (`src/app/providers/ColdStartCover.tsx`).
  * Busy like the route stand-ins, so focus a person puts on its `#main` moves to the screen's.
  */
 export const BOOT_FRAME = [
-  '<div id="boot" aria-busy="true" class="fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--color-map-ground)]">',
+  '<div id="boot" aria-busy="true" class="fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--frame-canvas)]">',
   '<main id="main" tabindex="-1" data-route-loading="true" class="h-full"></main>',
   '</div>',
 ].join('');

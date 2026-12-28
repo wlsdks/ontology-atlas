@@ -42,7 +42,7 @@ const settled = () => act(async () => { await vi.dynamicImportSettled(); });
 async function open(...tasks: StartedTask[]) {
   listed = tasks;
   await workDesk.refresh();
-  render(<IntlProvider locale="en" messages={en} timeZone="UTC"><WorkScreen isWhereArrived monitor={monitorOf({})} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} /></IntlProvider>);
+  render(<IntlProvider locale="en" messages={en} timeZone="UTC"><WorkScreen isWhereArrived monitor={monitorOf({})} notice={null} onChooseFolder={vi.fn()} /></IntlProvider>);
   press(tasks[0]!);
   await screen.findByTestId('work-task');
 }
@@ -82,14 +82,35 @@ afterEach(() => {
 it('shows a task opened again what was said in it, that it is not running, and Continue', async () => {
   await open(resting);
   expect(await screen.findByTestId('work-earlier-talk')).toHaveTextContent('The refunds are rounded down.');
-  const row = screen.getByTestId('work-resting-row');
-  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(words.rests);
-  expect(row).toContainElement(screen.getByTestId('work-continue'));
-  expect(row).toHaveTextContent('/sample/refund-notes');
-  expect(row).toHaveTextContent('refund-notes');
+  const box = screen.getByTestId('talk-box');
+  expect(screen.getByTestId('talk-box-rests')).toHaveTextContent(words.rests);
+  expect(box).toContainElement(screen.getByTestId('work-continue'));
+  const branch = screen.getByTestId('work-branch');
+  expect([branch.textContent, branch.title]).toEqual(['refund-notes', '/sample/refund-notes']);
   expect(screen.queryByTestId('work-resting')).toBeNull();
-  expect(screen.getByTestId('work-task').querySelector('textarea'), 'it is only read').toBeNull();
   expect(screen.queryByTestId('talk-seat')).toBeNull();
+});
+
+it('goes on with what is written, once, and has the words back where nothing opened', async () => {
+  let refuse!: () => void;
+  const goOn = vi.spyOn(workDesk, 'continueTask').mockImplementation(() => new Promise((end) => { refuse = () => end(null); }));
+  await open(resting);
+  const field = await screen.findByTestId('talk-box-text');
+  fireEvent.change(field, { target: { value: 'And the tests' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(goOn.mock.calls).toEqual([['refunds', 'And the tests']]);
+  expect(screen.getByTestId('talk-under-way')).toHaveTextContent('And the tests');
+  expect(screen.getByTestId('work-continue')).toBeDisabled();
+  await act(async () => refuse());
+  expect(field).toHaveValue('And the tests');
+  expect(screen.queryByTestId('talk-under-way')).toBeNull();
+  goOn.mockClear();
+  fireEvent.change(field, { target: { value: '' } });
+  fireEvent.click(screen.getByTestId('work-continue'));
+  expect(goOn.mock.calls, 'without a word it only opens').toEqual([['refunds', '']]);
+  await act(async () => refuse());
+  goOn.mockRestore();
 });
 
 it('sends nobody to a terminal for the part that is missing', async () => {

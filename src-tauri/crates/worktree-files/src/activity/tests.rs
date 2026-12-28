@@ -11,8 +11,8 @@ use atlas_contract::{Budget, Halt};
 
 use super::{BASE_READS, stamps::activity_stamps};
 use super::{
-    COMMIT_READS, Change, Reading, SUBJECT_MAX_CHARS, Uncommitted, clean_subject, exclusively,
-    join_git_path, last_changed_first, parse_log, parse_status, uncommitted,
+    COMMIT_READS, Change, SUBJECT_MAX_CHARS, clean_subject, exclusively, join_git_path,
+    last_changed_first, parse_log, parse_status,
 };
 use git_calls::kept_indexes::PageIndexes;
 
@@ -122,18 +122,17 @@ fn a_git_path_joins_by_component_and_never_climbs_out() {
 }
 
 #[test]
-fn a_worktree_with_more_than_five_thousand_uncommitted_files_holds_none_of_them() {
+fn at_most_five_thousand_uncommitted_files_are_looked_at_for_when_they_changed() {
     let folder = tempfile::tempdir().expect("a temporary folder");
     fs::write(folder.path().join("file-3.ts"), "x").unwrap();
-    for (counted, is_held) in [(5000, true), (5001, false)] {
+    for (counted, statted) in [(4999, 4999), (5000, 5000), (5001, 5000)] {
         let paths: Vec<_> = (0..counted)
             .map(|index| (Change::Edited, format!("file-{index}.ts")))
             .collect();
         let files = last_changed_first(folder.path(), &paths);
         assert_eq!(files[0].path, "file-3.ts", "a deleted file comes last");
         assert_eq!(files[1].changed_at_ms, None);
-        let list = Uncommitted::of(files, counted);
-        assert_eq!(matches!(list, Uncommitted::Files(_)), is_held, "{counted}");
+        assert_eq!(files.len(), statted, "{counted}");
     }
 }
 
@@ -488,23 +487,6 @@ fn a_push_a_moved_base_and_packed_refs_move_the_stamp_and_an_empty_fetch_does_no
     assert_eq!((read().unpushed, read().behind), (Some(0), Some(1)));
 }
 
-/// Git may run longer than the lists stay after the last ask.
-#[test]
-fn uncommitted_lists_outlast_a_read_under_way_and_leave_after_it() {
-    let _turn = READS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let root = Path::new("/repo");
-    uncommitted::hold(root, "main", Some(Uncommitted::Files(vec![])));
-    let is_held = || uncommitted::current(root).by_worktree.contains_key("main");
-    let reading = Reading::take().expect("no other read runs");
-    uncommitted::forget_unless_reading();
-    assert!(is_held(), "the read under way is an ask");
-    drop(reading);
-    uncommitted::forget_unless_reading();
-    assert!(!is_held());
-}
-
 /// A read that stopped on a panic leaves nothing behind that turns the next read away.
 #[test]
 fn a_read_that_panics_frees_the_next_read() {
@@ -573,12 +555,6 @@ impl Pair {
         let _installed = crate::test_git::stand_in::install(&self.stand_ins, limit);
         self.read_within(limit)
     }
-
-    fn lights_files(&self) -> bool {
-        uncommitted::current(&self.main)
-            .by_worktree
-            .contains_key("feat")
-    }
 }
 
 #[cfg(unix)]
@@ -597,7 +573,6 @@ fn a_base_git_cannot_read_hides_no_uncommitted_file() {
     assert_eq!(read.uncommitted, Some(1));
     assert_eq!((read.commits, read.behind), (None, None));
     assert_eq!(read.unpushed, Some(2), "it needs no base");
-    assert!(pair.lights_files());
 
     pipe.lift();
     let read = pair.read_within(Duration::from_secs(30)).expect("in time");
@@ -646,24 +621,21 @@ fn a_question_git_was_late_for_is_the_only_one_asked_again() {
     assert!(without_log.commits.is_some(), "the log was asked for again");
 }
 
-/// A push question counts the commits, so they are read though the files are late. The files read
-/// before stay lit, since Git was not heard on them.
+/// A push question counts the commits, so they are read though the files are late.
 #[cfg(unix)]
 #[test]
-fn late_files_hide_no_new_commit_and_stay_lit() {
+fn late_files_hide_no_new_commit() {
     let _turn = READS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let pair = Pair::new();
     assert!(pair.read_within(Duration::from_secs(30)).is_ok());
-    assert!(pair.lights_files());
     commit(&pair.main.with_file_name("feat"), "two.md", "feat: two");
     let read = pair
         .read_hung_on("status", Duration::from_secs(8))
         .expect("the commits are answered");
     assert_eq!((read.uncommitted, read.unpushed), (None, Some(3)));
     assert!(!read.whole);
-    assert!(pair.lights_files());
 }
 
 /// The config is read before Git runs, within limits of its own: a stall there says nothing of the
@@ -680,7 +652,6 @@ fn a_config_that_stalls_is_a_late_read_that_heals() {
     confined_files::directory_handles::make_fifo(&pair.main.join(".git/stalls"));
     git(&pair.main, &["config", "include.path", "stalls"]);
     assert_eq!(pair.read_within(Duration::from_secs(8)), Err(Late));
-    assert!(pair.lights_files());
 
     fs::remove_file(pair.main.join(".git/stalls")).unwrap();
     let read = pair.read_within(Duration::from_secs(30)).expect("in time");

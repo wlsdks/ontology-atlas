@@ -8,18 +8,19 @@ import { ErrorCard } from './ErrorCard';
 import { ProgramOfPanel } from './talk/program-context';
 
 vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children, to, params: _params, search, ...rest }: { children: React.ReactNode; to: string; params?: unknown; search?: { mcp?: string } }) => <a href={`${to}${search?.mcp ?? ''}`} {...rest}>{children}</a> }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => ({ account: { kind: 'of-the-list', name: 'Work' } }) }));
 vi.mock('use-intl', () => ({ useTranslations: () => Object.assign((key: string) => key, { has: () => false }) }));
 
 afterEach(cleanup);
 
-const t = ((key: string) => key) as unknown as ChatT;
+const t = ((key: string, { account }: { account?: string } = {}) => (account ? `${key} ${account}` : key)) as unknown as ChatT;
 const AUTH_ERROR = 'Internal error: Failed to authenticate: OAuth session expired (authentication_failed)';
 const did = { onNewChat: vi.fn(), onHereToo: vi.fn(), onOpenTerminal: vi.fn(), onRetry: vi.fn(), onChooseModel: vi.fn() };
 
 function renderCard(error: string, program: 'claude-code' | 'codex' = 'claude-code', models: { id: string; name: string }[] = []) {
   render(
     <ProgramOfPanel.Provider value={program}>
-      <ErrorCard t={t} error={error} trouble={readTalkTrouble(error)} canChooseAnotherTool={false} failedAgain={false} begun={false} areWordsBack={false} retryDisabled={false} models={models} {...did} />
+      <ErrorCard t={t} error={error} trouble={readTalkTrouble(error)} folder="/vault" fix={null} opened="talk-1" canChooseAnotherTool={false} failedAgain={false} begun={false} areWordsBack={false} retryDisabled={false} models={models} {...did} />
     </ProgramOfPanel.Provider>,
   );
   return screen.getByTestId('talk-error');
@@ -41,6 +42,7 @@ it('offers a new chat in place of a retry where the program cannot go on', () =>
 
 it.each([
   ['not-begun-no-program', '/$locale/agents/'],
+  ['talk-open-account-folder-gone', '/$locale/agents/'],
   ['talk-open-connector-changed', '/$locale/agents/connectors'],
   ['talk-open-connector-secret-missing', '/$locale/agents/connectors'],
 ])('links to where Agents mends %s', (why, href) => {
@@ -51,6 +53,11 @@ it.each([
 it('has no link for a failure that Agents cannot mend', () => {
   renderCard('talk-open:talk-open-too-long');
   expect(screen.queryByTestId('talk-error-agents')).toBeNull();
+});
+
+it('names the account on which nothing was started', async () => {
+  renderCard('talk-open:talk-open-account-is-another');
+  expect(await screen.findByText(/trouble\.talkOpen\.account Work/)).toBeInTheDocument();
 });
 
 const NO_SUCH_MODEL = "The 'gpt-6-astra' model is not supported when using Codex with a ChatGPT account.";

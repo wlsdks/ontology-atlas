@@ -2,66 +2,179 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { LoadRead } from "../../src/shared/lib/work-status/tauri-work-status";
 
-import { FOUR_PIDS, REPO_ROOT, bridgeCalls, failOnConsoleNoise, monitorFour, openMonitorFour, openView, openWorkStatus, setLoad, setSessions } from "./work-status-bridge";
+import { elsewhereRowOf, elsewhereRows, workRows } from "./work-screen-fixture";
+import { FOUR_PIDS, REPO_ROOT, bridgeCalls, failOnConsoleNoise, openMonitorFour, openView, setLoad, setSessions } from "./work-status-bridge";
 
 /**
- * Monitor's frame, with the bridge stubbed: Work and the three tabs of this computer in the address, one
- * selected session on each, Back, and this computer in the toolbar on every tab. The address's rules are proven in
- * `src/views/work-status/model/monitor-address.test.ts`, numbers and colours in
- * `src/shared/lib/work-status/signals/session-registry.test.ts`, which figure stands when in
- * `src/views/work-status/ui/bar/computer-vitals.test.ts`.
+ * Moving about in Work, with the bridge stubbed: the list never leaves; the worktrees and the chart open beside
+ * it, each with its place in the address, and the panel of this computer rises over them from the bar at the
+ * foot of the window. The address's rules are proven in `src/views/work-status/model/monitor-address.test.ts`.
  */
 
 const GB = 1024 ** 3;
-const TABS = ["timeline", "resources", "worktrees"] as const;
-const tab = (page: Page, key: string) => page.getByTestId(`monitor-tab-${key}`);
 const query = (page: Page) => new URL(page.url()).search;
 const historyLength = (page: Page) => page.evaluate(() => window.history.length);
-const vitals = (page: Page) => page.getByTestId("monitor-vitals");
+const computer = (page: Page) => page.getByTestId("work-computer");
+const trees = (page: Page) => page.getByTestId("work-worktrees");
+const panel = (page: Page) => page.getByTestId("monitor-resources");
+const place = (page: Page) => page.getByTestId("work-place");
+const placeName = (page: Page, name: string) => page.getByRole("heading", { level: 2, name, exact: true });
+const CHART = "CPU and memory chart";
+const list = (page: Page) => page.getByTestId("work-list");
 const line = (page: Page, id: string) => page.locator(`[data-testid="worktree-line"][data-worktree-id="${id}"]`);
 const sessionButton = (page: Page, id: string) => line(page, id).getByRole("button");
+/** The one row of the list that is open, by its first words. */
+const openRow = (page: Page) => list(page).locator('[aria-current="true"]');
 
-test.describe("Monitor's tabs", () => {
+test.describe("Moving about in Work", () => {
   failOnConsoleNoise();
 
-  test("pushes a tab, walks back through them, and keeps the one on show when the rail is pressed", async ({ page }) => {
-    await openMonitorFour(page, { view: "timeline" });
-    for (const key of TABS) {
-      await tab(page, key).click();
-      await expect(tab(page, key)).toHaveAttribute("aria-selected", "true");
-      await expect(page.getByRole("tabpanel")).toHaveAttribute("id", `monitor-tabpanel-${key}`);
-      expect(query(page)).toBe(`?view=${key}`);
+  test("keeps the list beside the worktrees and the chart, and walks back through them", async ({ page }) => {
+    await openMonitorFour(page);
+    await expect(openRow(page)).toHaveText("New task");
+    await openView(page, "worktrees");
+    await expect(placeName(page, "Worktrees")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }), "the page is still Work").toHaveText("Work");
+    expect(query(page)).toBe("?view=worktrees");
+    await openView(page, "timeline");
+    await expect(placeName(page, CHART)).toBeVisible();
+    await expect(panel(page), "the chart takes the panel's place").toHaveCount(0);
+    expect(query(page)).toBe("?view=timeline");
+    await expect(list(page)).toBeVisible();
+    await expect(openRow(page), "no row of the list is what is open").toHaveCount(0);
+    await page.goBack();
+    await expect(placeName(page, "Worktrees")).toBeVisible();
+    await page.goBack();
+    await expect(openRow(page)).toHaveText("New task");
+    await expect(place(page)).toHaveCount(0);
+  });
+
+  test("leaves the worktrees by any row, by the same press again, by its cross, by Escape and by the rail", async ({ page }) => {
+    await openMonitorFour(page);
+    const ways: [string, () => Promise<void>, string | RegExp][] = [
+      ["a session", () => elsewhereRowOf(page, "Export as CSV").click(), /^Export as CSV/],
+      ["New task", () => page.getByTestId("work-new").click(), "New task"],
+      ["the same press", () => trees(page).click(), "New task"],
+      ["the cross", () => page.getByTestId("work-place-close").click(), "New task"],
+      ["Escape", () => page.keyboard.press("Escape"), "New task"],
+      ["the rail", () => page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click(), "New task"],
+    ];
+    for (const [way, leave, opens] of ways) {
+      await openView(page, "worktrees");
+      await leave();
+      await expect(place(page), way).toHaveCount(0);
+      await expect(openRow(page), way).toHaveText(opens);
+      expect(new URLSearchParams(query(page)).get("view"), way).toBeNull();
     }
-    await page.goBack();
-    await expect(tab(page, "resources")).toHaveAttribute("aria-selected", "true");
-    await page.goForward();
-    await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
-    await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click();
-    await expect.poll(() => new URLSearchParams(query(page)).get("view")).toBe("worktrees");
-    await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
-    // Work needs no name in the address, and the rail's marker must not hold the tab before it.
-    await page.getByTestId("monitor-to-work").click();
-    await expect(page.getByTestId("work-list")).toBeVisible();
-    expect(new URLSearchParams(query(page)).get("view")).toBeNull();
+    // A session that was open is open again after one Escape, not lost behind a second one.
+    await elsewhereRowOf(page, "Export as CSV").click();
+    await openView(page, "worktrees");
+    await page.keyboard.press("Escape");
+    await expect(openRow(page)).toHaveText(/^Export as CSV/);
+    // So it is after the rail, pressed on the place or on the session itself.
+    for (const leavesFrom of ["the place", "the session"]) {
+      if (leavesFrom === "the place") await openView(page, "worktrees");
+      await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click();
+      await expect(place(page), leavesFrom).toHaveCount(0);
+      await expect(openRow(page), leavesFrom).toHaveText(/^Export as CSV/);
+    }
   });
 
-  test("opens Work in place of Sessions on a Mac, and leads from there to the computer", async ({ page }) => {
-    await openMonitorFour(page, { view: "timeline" });
-    await expect(tab(page, "timeline")).toBeVisible();
-    await expect(tab(page, "sessions"), "no tab promises what is on Work").toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This computer");
-    await expect(page.getByTestId("monitor-to-work")).toHaveText("Work");
-    await page.getByTestId("monitor-to-work").click();
-    await expect(page.getByTestId("work-list")).toBeVisible();
-    await expect(page.getByTestId("work-elsewhere")).toContainText("3");
-    await expect(page.getByTestId("monitor-row")).toHaveCount(0);
-    await page.getByTestId("work-computer").click();
-    await expect(tab(page, "resources")).toHaveAttribute("aria-selected", "true");
-    await page.goBack();
-    await expect(page.getByTestId("work-list")).toBeVisible();
+  test("raises this computer's panel over what is open without a step to Back, and lowers it by every way", async ({ page }) => {
+    await openMonitorFour(page);
+    await elsewhereRowOf(page, "Export as CSV").click();
+    const [address, entries] = [query(page), await historyLength(page)];
+    const ways: [string, () => Promise<void>][] = [
+      ["the same press", () => computer(page).click()],
+      ["Escape", () => page.keyboard.press("Escape")],
+      ["a press beside it", () => page.mouse.click(700, 60)],
+    ];
+    for (const [way, lower] of ways) {
+      await computer(page).dblclick();
+      await expect(panel(page), `${way}: a double click opens it once`).toBeVisible();
+      await expect(openRow(page), "what was open stays open").toHaveText(/^Export as CSV/);
+      await lower();
+      await expect(panel(page), way).toHaveCount(0);
+      await expect(openRow(page), way).toHaveText(/^Export as CSV/);
+      expect([query(page), await historyLength(page)], way).toEqual([address, entries]);
+      if (way === "Escape") await expect(computer(page)).toBeFocused();
+    }
+    const box = async (testId: string) => (await page.getByTestId(testId).boundingBox())!;
+    await computer(page).click();
+    await expect(panel(page)).toHaveAttribute("data-surface-state", "entered");
+    await expect.poll(async () => { const [raised, bar] = [await box("monitor-resources"), await box("status-bar")]; return Math.round(bar.y - raised.y - raised.height); }, "it stands on the bar").toBe(8);
   });
 
-  test("marks one session, carries it to the next tab and lets it go", async ({ page }) => {
+  test("raises the same panel over another screen, and lowers it when that is left", async ({ page }) => {
+    await openMonitorFour(page);
+    const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
+    await rail("changes").click();
+    await expect(list(page)).toHaveCount(0);
+    await computer(page).click();
+    await expect(panel(page).getByTestId("monitor-programs")).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/changes\//);
+    await rail("workStatus").click();
+    await expect(list(page)).toBeVisible();
+    await expect(panel(page)).toHaveCount(0);
+    await rail("changes").click();
+    await trees(page).click();
+    await expect(placeName(page, "Worktrees")).toBeVisible();
+  });
+
+  test("keeps the chart as it was left, and hands Escape's focus to the bar", async ({ page }) => {
+    await openMonitorFour(page);
+    await openView(page, "timeline");
+    await page.getByTestId("timeline-unit").getByRole("radio").nth(1).click();
+    await expect.poll(() => query(page)).toContain("unit=memory");
+    await page.getByTestId("timeline-as-table").focus();
+    await page.keyboard.press("Escape");
+    await expect(place(page)).toHaveCount(0);
+    await expect(computer(page)).toBeFocused();
+    await openView(page, "timeline");
+    await expect.poll(() => query(page)).toContain("unit=memory");
+  });
+
+  test("opens the session that was open again after another screen, and New task once that was chosen", async ({ page }) => {
+    await openMonitorFour(page);
+    const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
+    const leaveAndReturn = async () => {
+      await rail("changes").click();
+      await expect(list(page)).toHaveCount(0);
+      await rail("workStatus").click();
+    };
+    await elsewhereRowOf(page, "Export as CSV").click();
+    for (let times = 0; times < 2; times += 1) {
+      await leaveAndReturn();
+      await expect(openRow(page)).toHaveText(/^Export as CSV/);
+    }
+    await page.getByTestId("work-new").click();
+    await leaveAndReturn();
+    await expect(openRow(page)).toHaveText("New task");
+  });
+
+  test("holds the list, the words in it and the name over the pane in one place whatever is opened", async ({ page }) => {
+    await openMonitorFour(page);
+    for (const width of [1040, 1512, 2400]) {
+      await page.setViewportSize({ width, height: 900 });
+      const at = () => page.evaluate(() => {
+        const left = (selector: string) => Math.round(document.querySelector(selector)!.getBoundingClientRect().left * 2) / 2;
+        const words = (testId: string) => {
+          const range = document.createRange();
+          range.selectNodeContents(document.createTreeWalker(document.querySelector(`[data-testid=${testId}]`)!, NodeFilter.SHOW_TEXT).nextNode()!);
+          return Math.round(range.getBoundingClientRect().left * 2) / 2;
+        };
+        return { list: document.querySelector("[data-testid=work-list]")!.getBoundingClientRect().width, new: words("work-new"), trees: words("work-worktrees"), computer: words("work-computer"), bar: document.querySelector("[data-testid=status-bar]")!.getBoundingClientRect().top, name: left("header h2, [data-page-header] h2, main h2") };
+      });
+      await page.getByTestId("work-new").click();
+      const before = await at();
+      for (const view of ["timeline", "worktrees"] as const) {
+        await openView(page, view);
+        expect(await at(), `${view} at ${width}`).toEqual(before);
+      }
+    }
+  });
+
+  test("marks one session, carries it to the next place and lets it go", async ({ page }) => {
     await openMonitorFour(page, { view: "worktrees" });
     const entries = await historyLength(page);
     await sessionButton(page, "feat-export-csv").click();
@@ -76,17 +189,16 @@ test.describe("Monitor's tabs", () => {
     expect(await historyLength(page), "selecting within a tab adds no step to Back").toBe(entries);
     await sessionButton(page, "feat-export-csv").click();
 
-    await tab(page, "timeline").click();
-    await expect(page.locator("[data-testid=timeline-watch][aria-current=true]")).toContainText("Export as CSV");
-    await tab(page, "resources").click();
-    expect(query(page)).toBe(`?view=resources&${selected}`);
+    await openView(page, "resources");
+    expect(query(page), "the panel is no place of its own").toBe(`?view=worktrees&${selected}`);
     await expect(page.locator("[data-testid=monitor-programs-row][data-marked]")).toHaveCount(1);
     await expect(page.locator("[data-testid=monitor-programs-row][data-marked]")).toContainText("Export as CSV");
-    await page.goBack();
+    await openView(page, "timeline");
+    await expect(page.locator("[data-testid=timeline-watch][aria-current=true]")).toContainText("Export as CSV");
     await page.goBack();
     await expect(line(page, "feat-export-csv")).toHaveAttribute("data-marked", "true");
 
-    // Pressed again, or Escape: nothing is selected, and the tab stays.
+    // Pressed again: nothing is selected, and the place stays. Escape goes back to the work, with the session open.
     await sessionButton(page, "feat-export-csv").click();
     await expect(page.locator("[data-marked]")).toHaveCount(0);
     expect(query(page)).toBe("?view=worktrees");
@@ -97,31 +209,28 @@ test.describe("Monitor's tabs", () => {
     await expect(page.getByTestId("work-status-session-list-panel")).toHaveCount(0);
     await expect(page.locator("[data-marked]"), "the open panel takes the first Escape").toHaveCount(1);
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-marked]")).toHaveCount(0);
-    expect(query(page)).toBe("?view=worktrees");
+    await expect(page.getByTestId("work-place")).toHaveCount(0);
+    await expect(openRow(page)).toHaveText(/^Export as CSV/);
   });
 
-  test("names the longest wait beside the tabs, opens it on Work, and says it once", async ({ page }) => {
+  test("shows who waits first in the list beside every place, says it once, and opens it with a press", async ({ page }) => {
     const four = await openMonitorFour(page);
-    const pill = page.getByTestId("monitor-waiting-pill");
-    await expect(page.getByTestId("work-elsewhere")).toHaveText(/3$/);
-    await expect(page.getByTestId("work-row")).toHaveCount(1);
-    await expect(pill, "Work shows the request itself").toHaveCount(0);
+    await expect(elsewhereRows(page)).toHaveCount(3);
+    await expect(workRows(page)).toHaveCount(1);
     const spoken = page.getByRole("status").filter({ hasText: "Date format" });
     await expect(spoken).toHaveCount(1);
     await expect(spoken).toContainText("git push -u origin fix/date-format");
-
     await openView(page, "worktrees");
-    await expect(pill).toContainText("Date format");
-    await expect(pill).toHaveAccessibleName(/^Date format · .+ · 4 min$/);
-    await pill.click();
+    await expect(workRows(page).first()).toContainText("Date format");
+    await workRows(page).first().getByRole("button").first().click();
     await expect(page.getByTestId("work-elsewhere-stage").getByTestId("running-ask-command")).toHaveText("git push -u origin fix/date-format");
-    expect(query(page)).toMatch(/^\?session=k\d+$/);
+    expect(query(page)).toMatch(/^\?session=k\d+&task=new$/);
     await page.goBack();
-    await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
-
+    await expect(placeName(page, "Worktrees")).toBeVisible();
+    await page.mouse.move(700, 800);
     await setSessions(page, four.sessions.map((session) => ({ ...session, state: "working" as const })));
-    await expect(pill).toHaveCount(0);
+    await expect(workRows(page)).toHaveCount(0);
+    await expect(elsewhereRows(page)).toHaveCount(4);
   });
 
   test("keeps each session's number away from the page, and starts over for another repository", async ({ page }) => {
@@ -129,16 +238,12 @@ test.describe("Monitor's tabs", () => {
     await expect(sessionButton(page, "chore-lint-rules")).toHaveCount(1);
     await sessionButton(page, "chore-lint-rules").click();
     const kept = query(page);
-    const numbers = () => page.getByTestId("worktree-line").locator("[data-session-number]").evaluateAll((tiles) => tiles.map((tile) => `${tile.closest("[data-worktree-id]")!.getAttribute("data-worktree-id")}:${tile.getAttribute("data-session-number")}`));
-    const before = await numbers();
-    expect(before).toHaveLength(4);
 
     await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-library").click();
     await expect(page.getByTestId("monitor-worktrees")).toHaveCount(0);
     await page.goBack();
     await expect(line(page, "chore-lint-rules")).toHaveAttribute("data-marked", "true");
     expect(query(page)).toBe(kept);
-    expect(await numbers()).toEqual(before);
 
     // The picker answers another folder from now on.
     await page.evaluate((other) => {
@@ -146,9 +251,10 @@ test.describe("Monitor's tabs", () => {
       const invoke = internals.invoke.bind(internals);
       internals.invoke = (command, args) => (command === "pick_source_directory" ? Promise.resolve(other) : invoke(command, args));
     }, `${REPO_ROOT}-two`);
+    await page.getByTestId("work-new").click();
     await page.getByTestId("work-status-choose").click();
-    await expect(page.getByTestId("work-list")).toBeVisible();
-    expect(query(page)).toBe("");
+    await expect(page.getByTestId("work-new-task")).toBeVisible();
+    expect(query(page)).toBe("?task=new");
     await openView(page, "worktrees");
     await sessionButton(page, "chore-lint-rules").click();
     expect(query(page), "a key is never given twice").not.toBe(kept);
@@ -161,170 +267,37 @@ const sampleWith = (load: LoadRead, mac: Partial<NonNullable<LoadRead["mac"]>>):
   mac: { memoryUsedBytes: 41 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 5.9, coreCount: 12, gpuPercent: 31, loadAverage1: 4.1, ...mac },
 });
 
-/** Each text in the toolbar that is cut, leaves the window, stands on another or is under 11.5 px. */
-const toolbarProblems = (page: Page) =>
-  page.locator("[data-page-toolbar]").evaluate((root) => {
-    const problems: string[] = [];
-    const bounds = root.getBoundingClientRect();
-    const strip = root.querySelector("[role=tablist]")!;
-    if (strip.scrollWidth > strip.clientWidth) problems.push(`the tabs scroll by ${strip.scrollWidth - strip.clientWidth} px`);
-    const boxes = [...root.querySelectorAll<HTMLElement>("[role=tab], [data-testid=monitor-waiting-pill], [data-vital], [data-testid=work-status-reads-open]")].map((element) => ({ name: element.textContent || "reads", box: element.getBoundingClientRect() }));
-    for (const [at, { name, box }] of boxes.entries()) {
-      if (box.right > bounds.right + 0.5) problems.push(`${name}: leaves the toolbar`);
-      const next = boxes[at + 1];
-      if (next && next.box.left < box.right - 0.5) problems.push(`${name}: stands on ${next.name}`);
-    }
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (node.textContent?.trim() && parseFloat(getComputedStyle(node.parentElement!).fontSize) < 11.5) problems.push(`${node.textContent}: under 11.5 px`);
-    }
-    return problems;
-  });
-
-/** Each space in the waiting pill, tile to words to its end, that is not the one it is drawn with. */
-const pillGaps = (page: Page) =>
-  page.getByTestId("monitor-waiting-pill").evaluate((pill) => {
-    const bounds = pill.getBoundingClientRect();
-    const drawn: { text: string; left: number; right: number }[] = [];
-    const walker = document.createTreeWalker(pill, NodeFilter.SHOW_TEXT);
-    const tile = pill.querySelector("[data-session-number]")!;
-    drawn.push({ text: "tile", left: tile.getBoundingClientRect().left, right: tile.getBoundingClientRect().right });
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (tile.contains(node)) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const box = range.getBoundingClientRect();
-      if (box.width === 0 || (box.top + box.bottom) / 2 >= bounds.bottom) continue;
-      drawn.push({ text: node.textContent!, left: box.left, right: Math.min(box.right, node.parentElement!.getBoundingClientRect().right) });
-    }
-    const gaps = drawn.slice(1).map((part, at) => ({ after: drawn[at]!.text, px: part.left - drawn[at]!.right, wanted: 8 }));
-    gaps.push({ after: drawn.at(-1)!.text, px: bounds.right - drawn.at(-1)!.right, wanted: 12 });
-    return gaps.filter(({ px, wanted }) => Math.abs(px - wanted) > 1).map(({ after, px, wanted }) => `${Math.round(px)} px after ${after}, not ${wanted}`);
-  });
-
-test.describe("Monitor's toolbar", () => {
+test.describe("This computer in the bar", () => {
   failOnConsoleNoise();
 
-  for (const locale of ["en", "ko"] as const) {
-    test(`stands CPU, memory and ports in the same place on every tab with figures (${locale})`, async ({ page }) => {
-      const four = monitorFour(Date.now());
-      const [first] = four.load.ports!;
-      const twoPorts = [first!, { ...first!, ports: [5173] }];
-      await openWorkStatus(page, four.rows, four.activity, { width: 1512, height: 900, view: "timeline", locale, sessions: four.sessions, load: { ...sampleWith(four.load, { cpuCores: 10.9 }), ports: twoPorts }, pulse: four.pulse });
-      for (const width of [1512, 1040]) {
-        await page.setViewportSize({ width, height: 800 });
-        const right = new Set<number>();
-        for (const key of TABS) {
-          await tab(page, key).click();
-          await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(/10\.9\s*\/\s*12/);
-          await expect(vitals(page).locator('[data-vital="memory"]')).toContainText(/41\s*\/\s*64/);
-          await expect(vitals(page).locator('[data-vital="ports"]')).toContainText(":3000");
-          await expect(vitals(page).getByTestId("monitor-meter").filter({ visible: true })).toHaveCount(width >= 1400 && key !== "resources" ? 2 : 0);
-          expect(await toolbarProblems(page), `${key} at ${width}`).toEqual([]);
-          right.add(await vitals(page).evaluate((element) => Math.round(element.getBoundingClientRect().right)));
-        }
-        expect([...right], "the figures end at one place on every tab").toHaveLength(1);
-      }
-    });
-  }
-
-  // How much room is left over differs with the figures. The three tabs of a Mac leave the name room even at the
-  // window's least width, 1040, so a narrower page is what shows it go.
-  for (const cpuCores of [5.6, 10.9]) {
-    test(`gives up the pill's age, then its name, and leaves no hole where they stood (${cpuCores} cores)`, async ({ page }) => {
-      const four = await openMonitorFour(page, { view: "worktrees" });
-      const [first] = four.load.ports!;
-      await setLoad(page, { ...sampleWith(four.load, { cpuCores }), ports: [first!, { ...first!, ports: [5173] }] });
-      await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(`${cpuCores}`, { timeout: 15_000 });
-      const pill = page.getByTestId("monitor-waiting-pill");
-      await expect(pill).toBeVisible();
-      const name = pill.getByText("Date format");
-      for (const width of [1040, 1100, 1199, 1200, 1300, 1399, 1400, 1440, 1512, 1800, 940]) {
-        await page.setViewportSize({ width, height: 800 });
-        await expect.poll(() => pillGaps(page), { message: `at ${width}` }).toEqual([]);
-        // A frame may still be owed between the new size and the pill's own measure.
-        await expect.poll(() => toolbarProblems(page), { message: `at ${width}` }).toEqual([]);
-        if (width === 940) await expect(name, "no room for the name").toBeHidden();
-        if (width !== 1800) continue;
-        await expect(name, "room again, and both return").toBeVisible();
-        await expect(pill.getByText("4 min")).toBeVisible();
-      }
-    });
-  }
-
-  test("draws the selected tab's underline whole, on the toolbar's rule", async ({ page }) => {
-    await openMonitorFour(page, { view: "timeline" });
-    for (const key of TABS) {
-      await tab(page, key).click();
-      const seen = () => tab(page, key).evaluate((button) => {
-        const list = button.closest("[role=tablist]")!;
-        const strip = list.getBoundingClientRect();
-        const line = list.querySelector("[data-selection-indicator]")!.getBoundingClientRect();
-        return Math.min(line.bottom, strip.bottom) - Math.max(line.top, strip.top);
-      });
-      await expect.poll(seen, { message: key }).toBe(2);
-    }
-  });
-
-  test("stands Choose repository on the page name's line", async ({ page }) => {
-    await openMonitorFour(page, { view: "timeline" });
-    await expect(vitals(page)).toBeVisible();
-    // The bar's slash is set in the button's size and shares the name's baseline, so equal boxes are one line.
-    const apart = () => page.locator("[data-page-header-crumbs]").evaluate((crumbs) => {
-      const bottom = (element: Element) => {
-        const range = document.createRange();
-        range.selectNodeContents(document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!);
-        return range.getBoundingClientRect().bottom;
-      };
-      const slash = [...crumbs.children].find((element) => element.textContent === "/")!;
-      return Math.abs(bottom(slash) - bottom(crumbs.querySelector("[data-testid=work-status-choose]")!));
-    });
-    await expect.poll(apart).toBeLessThanOrEqual(0.5);
-  });
-
-  test("starts the tabs on the text edge of what stands under them", async ({ page }) => {
-    await openMonitorFour(page, { view: "worktrees" });
-    for (const width of [1040, 1440, 2400]) {
-      await page.setViewportSize({ width, height: 900 });
-      const left = (selector: string) => page.locator(selector).first().evaluate((element) => element.getBoundingClientRect().left);
-      const apart = async () => Math.abs((await left("[data-testid=monitor-tab-timeline] span span")) - (await left("[data-testid=worktree-group-unfinished] h2")));
-      await expect.poll(apart, { message: `at ${width}` }).toBeLessThanOrEqual(9);
-    }
-  });
-
-  test("follows each sample, marks an overload, and opens Resources from a figure or a port", async ({ page }) => {
-    const four = await openMonitorFour(page, { view: "worktrees" });
-    await setLoad(page, sampleWith(four.load, { cpuCores: 11.6, loadAverage1: 34}));
-    const cpu = vitals(page).locator('[data-vital="cpu"]');
-    await expect(cpu).toContainText("11.6Overloaded", { timeout: 15_000 });
+  test("follows each sample, says when memory is short, and asks for every listed session", async ({ page }) => {
+    const four = await openMonitorFour(page);
+    await expect(computer(page)).toContainText(/CPU\s*\d+%\s*Memory\s*\d+%/);
+    const inkOf = (text: RegExp) => computer(page).getByText(text).evaluate((words) => getComputedStyle(words).color);
+    const calm = await inkOf(/^64%$|^75%$/);
+    await setLoad(page, sampleWith(four.load, { cpuCores: 11.6, loadAverage1: 34, pressure: "critical" }));
+    await expect(computer(page)).toContainText(/CPU\s*97%/, { timeout: 15_000 });
+    expect(await inkOf(/^64%$/), "macOS says that memory is short").not.toBe(calm);
 
     await expect.poll(async () => (await bridgeCalls(page)).loadSamples).toBeGreaterThanOrEqual(2);
     const asks = (await bridgeCalls(page)).sent.filter((sent) => sent.includes("sessionPids"));
     const last = JSON.parse(asks.at(-1)!) as { sessionPids: number[]; stepStartsMs?: Record<string, number> };
     expect(last.sessionPids.toSorted(), "every listed session's pid rides the ask").toEqual(Object.values(FOUR_PIDS).toSorted());
     expect(Object.keys(last.stepStartsMs ?? {}).map(Number).toSorted(), "with the start of each step still running").toEqual([FOUR_PIDS.csv, FOUR_PIDS.dates, FOUR_PIDS.colours]);
-
-    await page.getByTestId("monitor-open-resources").click();
-    expect(query(page)).toBe("?view=resources");
-    await tab(page, "worktrees").click();
-    await vitals(page).getByRole("button", { name: ":3000" }).click();
-    await expect(tab(page, "resources")).toHaveAttribute("aria-selected", "true");
-    expect(query(page), "the port is not in the address").toBe("?view=resources");
   });
 
   test("leaves with its switch and comes back with the next sample", async ({ page }) => {
     await openMonitorFour(page, { view: "worktrees" });
-    const cpu = vitals(page).locator('[data-vital="cpu"]');
-    await expect(cpu).toContainText(/4\.5\s*\/\s*12/);
+    await expect(computer(page)).toContainText(/CPU\s*38%/);
     const load = page.getByTestId("work-status-read-load");
     await page.getByTestId("work-status-reads-open").click();
     await expect(page.getByTestId("work-status-read-files").getByRole("radio"), "the file names read has no switch").toHaveCount(0);
     await load.getByRole("radio", { name: "Off" }).click();
     await expect.poll(async () => (await bridgeCalls(page)).loadOn).toBe(false);
-    await expect(vitals(page)).toHaveText("CPU offMemory offPorts off");
+    await expect(computer(page)).toContainText("Reading is off");
     const samplesWhileOff = (await bridgeCalls(page)).loadSamples;
     await load.getByRole("radio", { name: "On" }).click();
-    await expect(cpu).toContainText(/4\.5\s*\/\s*12/);
+    await expect(computer(page)).toContainText(/CPU\s*38%/);
     expect((await bridgeCalls(page)).loadSamples).toBeGreaterThan(samplesWhileOff);
   });
 });

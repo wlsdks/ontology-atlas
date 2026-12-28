@@ -241,7 +241,7 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
       inert={!isOnShow}
       aria-hidden={isOnShow ? undefined : true}
       style={{ "--agent-panel-width": `${chatWidth.width}px` } as CSSProperties}
-      className={`absolute inset-y-0 right-0 flex ${isOnShow ? "" : "invisible opacity-0"}`}
+      className={`absolute inset-y-0 right-0 z-20 flex ${isOnShow ? "" : "invisible opacity-0"}`}
     >
     <ErrorBoundary
       fallback={({ error, reset }) => (

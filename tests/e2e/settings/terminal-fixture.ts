@@ -58,14 +58,13 @@ export async function openTerminals(page: Page, { count = 1, locale = 'en', widt
     }, { once: true });
   }, output);
   await page.setViewportSize({ width, height });
-  await page.goto(`/${locale}/work-status/`);
-  await arrive(page);
+  await arrive(page, locale);
 }
 
 /** From the first screen to the first task's terminals, also after the app started again. */
-export async function arrive(page: Page): Promise<void> {
+export async function arrive(page: Page, locale = 'en'): Promise<void> {
+  await page.goto(`/${locale}/work-status/`);
   await page.getByTestId('work-status-choose').click();
-  // The tasks stand there before the folder's own Work replaces that list.
   await page.getByTestId('work-computer').waitFor();
   await openTask(page, 0);
 }

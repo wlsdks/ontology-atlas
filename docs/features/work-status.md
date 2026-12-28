@@ -15,7 +15,7 @@ hands a task to Claude Code.
 
 It has been Work since 2026-12-25 on a codebase folder's rail (`g w`), and was
 Monitor, Running, Agents and Workshop before; the route and the code keep the
-name Work status, and this document calls its other tabs Monitor. A contract test
+name Work status, and test ids and older specs say Monitor. A contract test
 (`tests/contract/copy/rail-name-in-docs.contract.test.ts`) holds the name in the
 README and the guide in four languages. The waits of every screen gather in
 [Needs you](./for-you.md), and agent setup is the [Agents](./agents.md) tile.
@@ -34,7 +34,11 @@ terminals on the right, under
 
 - **Start.** One sentence and Enter: Atlas makes a branch and a worktree at
   `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
-  Code with the sentence. It copies and installs nothing.
+  Code with the sentence. It copies and installs nothing. Where the person's
+  shell finds no `claude`, nothing is made: the box says so with **Set up an agent**,
+  the way to Agents, already before the press if the shell was asked before, and each
+  press asks it anew. An alias or a function counts, and a shell that says nothing for
+  five seconds holds no start back.
 - **For this task, or for good.** In the box's options the branch can be typed, and another starting point or
   folder picked, for this task alone. Beside a changed value stands one offer: keep it for the project. A typed
   `fix/cart-total` offers `fix/`. Nothing is kept without that press; after it the same place says so, with Undo
@@ -53,7 +57,7 @@ terminals on the right, under
   open map is connected to. A session that ended meanwhile leaves Work as it opens by itself.
 - **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
-  buttons in the title bar. In a window under 1288 px one of them stands at a
+  buttons in the title bar. In a window under 1316 px one of them stands at a
   time, and with large text neither stands by itself where it would leave the middle too narrow to read. Folded, the title bar still names who waits longest and what ended in a
   terminal. A panel never opens by itself.
 - **Text size.** `⌘+` and `⌘−` (`Ctrl` on Linux) change the terminal that has the keyboard, and `⌘0` puts it back. The title
@@ -67,10 +71,10 @@ terminals on the right, under
   While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
 - **The conversation.** The middle shows what was said to the agent and what it
-  said, as Markdown. The steps between two texts fold to one row of each kind
-  (files changed, commands, files read, other tools), which names only what was
-  not usual, such as `1 failed`, or `1 failed, then passed` where the same command
-  went through later. A press opens the steps, a command to its whole text and
+  said, as Markdown. The steps between two texts fold to one chip of each kind
+  (files changed, commands, files read, other tools), which names the first files or the
+  command, how many more there are, and what was not usual, such as `1 failed`, or
+  `1 failed, then passed` where the same command went through later. A press opens the steps under the chips, a command to its whole text and
   what it gave back, a changed file to its change, as far as those are kept. A
   line leaves out a `cd` into the task's own folder that a command begins with. At the foot stands what the agent does now: the
   command that runs with its age, **Working**, since when nothing was heard after
@@ -79,7 +83,7 @@ terminals on the right, under
   its card there. **Open the terminal** stands there after a failure or that
   silence. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
-  list tells. **Conversation | Terminal** after the task's name, or `⌘J`
+  list tells. **Conversation | Terminal** at the right of the title bar, or `⌘J`
   (`Ctrl+Shift+J` on Linux), turns to the agent's terminal and back; it sends and
   ends nothing, and each terminal keeps its choice until it is closed. Earlier
   parts load on the way up. A part Atlas did not hear is said to be missing, and
@@ -136,6 +140,7 @@ terminals on the right, under
   with the rest adds up to the total. A file or place another task also changed says so,
   with that task's name under it.
   Where Git has the task's commits in the main branch, all or some of them, a line says so.
+  **See the changes** opens the file read last, or the first; while one is open the same button closes it.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.
@@ -159,10 +164,13 @@ terminals on the right, under
   End. End stops the task's programs and asks while one runs; the
   folder and the branch stay. Quitting with terminals open asks first.
 - **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
-  what was said in the task, to read, at its end; under it stand that the task is
-  not running, **Continue**, which opens Claude Code again in its folder, and the
-  folder and branch. Where nothing was said or its file is gone, the stage says so
-  beside Continue. A folder that is not at its place
+  what was said in the task, to read, at its end; the message box under it says that the task is
+  not running. What is written there and sent, by Enter or **Continue**, opens Claude Code again in its folder with
+  those words as the next message of that conversation; without words it only opens. No new conversation ever gets
+  them: where Claude Code does not go on with this one the words come back to the box, or stand under the terminal to
+  copy. The title bar names the branch, and the folder is in its hint. Where nothing was said or its file is gone, the stage says so
+  beside Continue. Continue on the task's row opens the task too, whatever stood
+  beside the list. A folder that is not at its place
   may have been moved or deleted, which Git cannot tell apart: the path is shown
   to put it back at, and the branch that holds the commits. A task Atlas could not
   keep says on its stage that the next start will not list it, and a note it cannot
@@ -187,19 +195,18 @@ terminals on the right, under
   after a restart.
 - **A task's name** is the first sentence of its message, without its period and
   at most 80 characters, the same after a restart.
-- **A disk that runs short** is told at the list's foot, and in the title bar
-  while the list is folded; a press opens Resources.
+- **A disk that runs short** is told in the bar at the foot of the window; a press opens
+  the panel of this computer.
 
 Between runs Atlas keeps one file per task in `started-work/` in its own data
 folder ([what the line holds](../../.claude/rules/surface-exceptions-workshop.md)).
 That file also holds what came of the task when its agent last came to rest: how it
 ended, and its report, or else what it said last.
 [How a task's end is read](../specs/2026-12-24-start-work.md#what-came-of-a-task) says by what rule.
-Sessions started elsewhere are folded at the list's foot, to look at, and one that
-waits stands among the tasks and says where to answer. A Claude Code that stands
-in a task's folder is that task's; one that stands elsewhere and only ran a
-command there changes neither the task's row nor its Continue. The line at the
-list's foot opens Resources, with Timeline and Worktrees beside it.
+The chat panel's agent is no session of another terminal: it is in the list only while it asks,
+once, and by the chat's own row where that one can answer.
+A Claude Code that stands in a task's folder is that task's; one that stands elsewhere and
+only ran a command there changes neither the task's row nor its Continue.
 
 On Linux the terminals are the same, with the keys of a Linux terminal: Control
 with a letter goes to the program, and Atlas's own keys have Shift beside it
@@ -223,35 +230,53 @@ Korean letters. Not there yet: Claude Code's list of sessions, more than one
 Claude account, plan use, and a run that needs a sandbox, which Claude Code has
 not on Windows.
 
-## Four tabs, one computer
+## One list, and what opens beside it
 
-| Tab | Its question |
+The list on the left never leaves, whatever is open beside it, so the way back is any row of
+it. From the top:
+
+| Row | What opens beside the list |
 |---|---|
-| **Sessions** (the tasks above) | who needs me, what is each agent doing, and in which files |
-| **Timeline** | when did this computer get busy, and what ran then |
-| **Resources** | what holds the cores, the memory, the disk and the ports now, and **Clear** for build cache |
-| **Worktrees** | what is unfinished, and what is merged and can go |
+| **New task** | the box for a task, the repository it starts in, and what sessions in other terminals left not committed, newest first |
+| Each task, and each conversation in Atlas's own chat | its conversation or terminal, and its result |
+| **Terminals outside Atlas**: each agent the person started in a terminal of their own | [what it does now](#an-agent-in-another-terminal), to look at |
 
-The sessions are on [Work](#tasks-handed-to-an-agent), under **Other
-terminals** with their count, so the row holds the other three tabs, headed
-**Work / This computer**: a press on **Work** goes back.
+One row is open at a time, and its name stands in the title bar. An agent that waits stands first among
+the tasks, whatever is open.
 
-CPU, memory and the ports sessions hold stand at the right of the tabs on every
-tab. A figure that was not read, or whose read is off, is a word, never a zero;
-after a hide the last figures stay dim with their age until the next read. A
-press on CPU or memory opens Resources, and one on a port opens its row there and rings it until the person moves on.
-Red means the computer is overloaded, by the rule under Load. On the other three
-tabs an amber button names the session that has waited longest and opens it.
+## The bar at the foot of the window
 
-One session can be chosen, and all four tabs mark it: its row opened and its
-files alone on the field, its own chart, its programs and ports, its worktrees.
-A press on it again, or Escape, lets it go. Changing tab adds a step to Back;
-choosing a session, a unit or a span does not. The address holds the view, a
-key such as `k3` that the page counts itself, and on Timeline the unit, span and
+It stands 32 px high under every screen of the app, so it moves nothing when the screen changes. The
+website has none.
+
+| Part | What it says | A press |
+|---|---|---|
+| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1** | opens the accounts in Agents |
+| **Worktrees** | how many there are, and what is left in them, on hover | opens the worktrees in Work, in the place of the task |
+| **This computer** | CPU and memory as shares, and how many ports are open | raises the panel of this computer |
+| **61 GB left on disk**, only while the disk runs short | the space that is left | raises the same panel |
+
+**This computer** is a panel, not a screen: it rises from the bar over whatever is open and is as high as
+what it says. The address does not change. The same press, Escape, a press beside it or another screen
+lowers it. It shows what holds the cores, the memory, the disk and the ports now, with **Clear** for build
+cache; **CPU and memory chart** opens [the chart](#the-chart) in Work.
+
+The worktrees and the chart stand where a task would. The cross beside their name, Escape, any row of the
+list or Work in the menu goes back to the work; so does a second press on Worktrees.
+
+The bar reads this computer every 15 seconds while the window is seen; Work reads it every 5 seconds and
+tells the bar, so the two never say different figures. A figure that was not read, or whose read is off, is
+a word, never a zero. Memory turns amber when macOS says that it is short, a plan from 85 % on. On Linux
+there is no **This computer**, since neither load nor ports are read there.
+
+In the worktrees, the panel of this computer and the chart one session can be marked: its worktrees, its programs and ports,
+its own chart. The mark stays from one of them to the next.
+A press on it again lets it go; Escape goes back to the work, where that session is then open. Opening a place or leaving it adds a step to Back,
+and Back and Forward find the task that was open at each step. Marking a session, a unit or a span does not. The address holds the view, a
+key such as `k3` that the page counts itself, beside no place the open task (`task`), and on the chart (`?view=timeline`) the unit, span and
 moment: never a process id, a name or an id of Claude Code's. A key from before a
-restart opens the tab plain. The menu opens the tab the folder was left on, and
-pressed on Work itself keeps the one on show; a
-door that means the waiting sessions, as on Needs you, opens Sessions.
+restart opens the view plain. The menu always opens the work, with the task or the
+session that was open, also when it is pressed on Work itself. The chart opens as it was left, with its unit, its span and the chart or its table. A task's agent has the task's name in all of them.
 
 Each session has a number. A session takes the lowest free one and keeps it; one
 to five have a colour, from six on the tile is neutral, and a number is free
@@ -262,10 +287,11 @@ start over for another repository.
 
 Work reads the code folder connected to the open folder's project, the one
 the map, Harness and Review read (`useBoundCodeFolder`); with none connected it
-reads the repository the open folder lives in. When the connected folder is not
+reads the repository the open folder lives in. With no folder open it reads the
+one the last work was started in, so a restart asks for no folder again. When the connected folder is not
 on the disk any more, that repository is offered instead of read
-([the rule](map/node-datasheet.md)). **Choose another code folder** in the
-header (**Choose the code folder** while none is chosen) grants a read of
+([the rule](map/node-datasheet.md)). **Choose another folder**, beside the
+repository's name in the pane of a new task, grants a read of
 another repository for this launch and records nothing. Each open folder keeps its
 own choice, so the folder opened next is read by its own code. With no ontology folder
 open, **Open an ontology folder** stands before the page name on every screen
@@ -345,13 +371,14 @@ stalls or panics holds no place against the worktree reads that follow:
   says "Atlas could not read which agents work", that it tries again within about
   a minute, as each miss in a row doubles the wait from two seconds up to sixty,
   and draws only the conversations Atlas runs itself. `stopped` says that nothing
-  reads them until Atlas is opened again, and so does the page, under the toolbar
+  reads them until Atlas is opened again, and so does the page, in the list
   where a board is still shown. The board, the
   session list and the watch for changes share one listing a second.
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - An agent of a panel or of a task runs in one of Atlas's own terminals, so it
-  is found as any agent program is. The built-in agent has no program: its turn,
+  is found as any agent program is, and Atlas knows it for its own by the app's own
+  process above it. The built-in agent has no program: its turn,
   and any request that waits, stands as **Agent in Atlas** on the worktree of
   its folder.
 
@@ -412,9 +439,8 @@ session list, and on macOS Work reads it:
 | a background session failed | **failed**, under the waits |
 | anything else, an unknown field, no list | its last line, as before |
 
-The session that has waited longest heads the list as a card: its question, the
-command as written, and the answer. Other waits are amber rows with their
-question. An Atlas conversation's request is answered there with **Allow once**
+The session that has waited longest heads the list, each wait an amber row with its command or
+its question; a press opens the whole of it beside the list. An Atlas conversation's request is answered there with **Allow once**
 and **Deny**, the two options its own card offers, sent through that card; a
 request that needs its card (a change to review) offers **Open there**, and so
 does a command or path the card cannot show to its end, so Allow never approves
@@ -427,19 +453,27 @@ held key, for 500 ms after it appeared, moved or changed its request. A plain
 `git push` of the worktree's own commits asks **Push 2 commits to origin?**
 with what a yes does (**Only the 2 commits go up. 3 uncommitted files stay.**),
 for an Atlas conversation and an agent started elsewhere alike; **See 2 commits**
-opens the row at them and answers nothing. While Work shows a conversation's
+shows them and answers nothing. While Work shows a conversation's
 request, that request's work card steps aside. An agent started outside Atlas is
 never answered here: its card says where to answer, **Answer in Claude Code in
 iTerm**, and the folder, with no button.
 
-## Sessions
+## An agent in another terminal
 
-The list stands in the order needs you, failed, quiet, working, finished and not
-looked at, idle, with no headings: each row says its own state, and a screen
-reader hears the group. A row is one agent: number, name (the session's, else its
-branch), the command it runs now as written, its branch, its files not committed,
-and its running subagents, three at most (five over 1800 px) and the rest as a
-count. Past five sessions a row is two lines with a count.
+Every agent the person started outside Atlas is a row under **Terminals outside Atlas**, always in
+sight, by its session number, so no row changes place as they work. The row holds its name (the
+session's, else its branch), its state as a shape that turns only while it works and stands still once it is quiet, the command it runs now, and for how long, or since when that uses no CPU. Where no list tells what its session
+does, the row says **Running**, as its program is, and never Working; one closed at rest stays as it was
+while its program ends. One that waits
+stands among the tasks instead, and its request says where to answer.
+
+A press opens it beside the list: its state and branch, what it does **now** in full (a long command on two
+lines at most), its running subagents, its last steps with how long each took, and its background jobs. Its
+files not committed, the map concepts that cite them and its commits stand at the right where the window
+has room for both, else over its last steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
+
+One that ends while it is open stays, in its row and beside the list, and says when it ended until the person
+opens something else. Whatever empties the pane by itself, the box for a new task takes no typing focus.
 
 - **failed**: the session ended failed, or the newest step of it and its subagents
   failed and nothing followed for 60 seconds.
@@ -453,49 +487,20 @@ count. Past five sessions a row is two lines with a count.
   while another page was open, and goes once it is opened or nothing is left to
   commit. A list that was late or refused ends nobody. Atlas remembers who left in
   memory, the last 64, since it started.
-- **finished**: it lists the files it left; opening the row makes it idle.
+- **finished**: opening the row makes it idle.
 
 No row moves, enters or grows while the pointer or focus is in the list, and for
-one second after; a new wait then shows as a button on the list's first line.
-While the list is scrolled, new steps wait behind **2 new steps**. An opened row
-holds the newest steps, opening to the last 15 minutes, the files not committed,
-its commits, its subagents and background jobs, and the map concepts that cite
-its files by path.
+one second after; its words change at once, so a new wait is told where the row stands.
+While its steps are scrolled, new ones wait behind **2 new steps**.
 
-**With no session on the page** the list and the field give way to what the last
-agents left behind; a finished session still listed counts as one. **No agent is
-working in this folder now** stands over the command that starts one there
-(`cd ~/dev/shop && claude`, else `codex`), with **Copy command**, and the last commit
-of the main checkout. Then two lists: the main checkout's uncommitted files, each
-changed, deleted or new, with the other worktrees' counts in a line under them; and
-the servers a script, or a Node.js, Python or Java program with a folder of its own, still
-holds open, never macOS or an app. Eight rows each, and the rest is a count. **See in Git** stands only
-while the open folder lies in the main checkout, since that is what Git opens.
-Files, commit and servers come from the reads every tab shares; the one look of its
-own is which coding agents are installed. The headline claims only what is read: with
-an agent here that Atlas does not read in a terminal it names Claude Code and Codex,
-and with the session list off or unreadable it says that instead, with the press that
-turns it on or reads it again.
+## The chart
 
-**The field**, at the right, is one dot for each file of the repository, all of
-one size, grouped by folder; in a large repository a dot is 2, 4 or 8 files, and the heading says
-so. The dot of a file not committed is lit as a square in the colour of the session
-that works in its worktree, with a glow for the first minute, and
-a ring when it is not committed in two worktrees, with **See 7 files** to list
-them. The words name worktrees, never who edited: Git does not say who. A
-worktree with no session, or shared by two, has grey squares.
-
-Pointing at a row leaves its session's lights alone. A lit dot names its file
-and where it is not committed; a press opens the session with that
-file marked. A grey dot's name is asked for only under the pointer. A worktree too
-large to draw is counted in the heading. Nothing is painted
-while nothing changes.
-
-## Timeline
+In a row over it stand this computer and every session, each with its cores, its memory and its last
+fifteen minutes; the one pressed is charted.
 
 Cores or memory over 5 or 15 minutes, for the whole computer split by session, or
 for the one chosen. Until a span is chosen the time begins at the first reading and
-grows to fifteen minutes; a chosen span is shown whole, with **Recorded from** and
+grows to fifteen minutes, never shorter than one; a chosen span is shown whole, with **Recorded from** and
 no line before the record. The record starts when Work first reads the load, lives in
 memory only and stays while the page is left; a failed read, a hide, or a stretch
 of more than 12 seconds without a sample breaks the line, and the time the screen
@@ -508,10 +513,10 @@ crosshair there, and a session in it opens that session's chart at the same mome
 and span. The plot is one stop for the keyboard: arrows move the moment, Home and
 End jump, Escape lets go. **Show as table** gives the same values a minute a row.
 
-## Resources
+## This computer
 
-Two bars, cores and memory, each session's part by number and what is free; each
-adds up to the computer's own figure. When the computer is busy or overloaded the
+A bar each for the cores, the memory and the disk, in each session's colour for the first two, with what is
+in use of the whole and what is left; each adds up to the computer's own figure. When the computer is busy or overloaded the
 bar it concerns says why (**16.6 of 18 cores in use**, **Memory is running low**). The work waiting
 for the cores is named as the last minute's average, since cores can be free now beside it.
 
@@ -524,13 +529,13 @@ folders, the button names that amount (**Clear 45 GB more**) and the note says t
 next build starts over. A finished program that loads a library from the build folder, which is
 rare, does not start after that until the next build, so the note then promises only the code. **Stop** ends a clear after the folder that goes now, and stays,
 busy, until it is gone; pressed while Atlas still looks for what may go, it is kept and ends
-the clear at its first folder. A clear goes on while another tab is open; the line then says when it
+the clear at its first folder. A clear goes on while something else is open; the line then says when it
 ended and how much free space grew, once to a screen reader. A second press while one goes on, or within half a
 second, does nothing. With nothing left to clear the button is **Clean up merged**, below,
 when Git knows of a merged worktree. The amount is rounded down, to 5 GB above 20. Sizes of the disk count
 1 GB as 1,000,000,000 bytes, as macOS does. The free
 figure is read each second while an amount is measured or a clear goes on, else each minute;
-nothing is read while the page is hidden, and the amount is measured again each time the tab comes into view. Spec:
+nothing is read while the page is hidden, and the amount is measured again each time it comes into view. Spec:
 [build output](../specs/2026-12-25-build-output.md).
 
 **Auto-clear build cache when space is low**, the row under the note, is off until the person picks an
@@ -542,15 +547,15 @@ next build needs least first, and ends once the amount is free. There is no **Cl
 checked, or that a clear failed or freed nothing. Another amount, or **Off**, ends a clear of its own before the next folder.
 Whole folders go only in a look that finds nothing left for the first step, so at the earliest a minute after it
 cleared something, when the disk has had time to show the space.
-When Atlas can clear no more and less than half the amount is free, the free figure is amber, **Disk 61 GB
-left** stands in the toolbar on every tab in place of the ports, and one system notice goes out; the next only after
+When Atlas can clear no more and less than half the amount is free, the free figure is amber, **61 GB left
+on disk** stands in the bar at the foot of the window, and one system notice goes out; the next only after
 the amount was free again. The notice follows **Show in Notification Center** in Settings. The app says the same in a
 message with **Show**, once the person looks at the window, since macOS shows no banner over the app in front.
 Switching the rule on where none was on sends a notice too (**Build cache auto-clear is on**): macOS keeps back the first
 notice an app ever sends and asks whether to allow them, and that question must not cost the one about the disk.
 A clear of its own is told in a message on whatever screen is open (**Build cache auto-cleared: 4 GB more free**, with
-**Show**), once the person looks at the window and at most every 10 minutes for all of them; not on Resources, whose line says it. Without the rule that
-toolbar figure stands under a tenth of the disk.
+**Show**), once the person looks at the window and at most every 10 minutes for all of them; not while the panel of this computer is open, whose line says it. Without the rule that
+line stands under a tenth of the disk.
 
 Then the ports: listening TCP only, of this account only. Servers come first, in one block, each a bar: a
 grey plate with every port it listens on, then what it is, how long it has run and for whom. A
@@ -585,7 +590,8 @@ stopped, and the largest come first. Last come the largest programs outside sess
 with what no name covers as **macOS and everything else**. That row comes first of them
 once it holds more cores or more memory than all the named ones together. At most 20 rows; what
 is past them, and an agent this page does not list whose folder lies in a worktree Git
-lists, counts in that last row. An agent whose worktree was removed under it has a row. Why: the decisions on [where and whose](../records/decisions/2026-12-22-port-rows-say-where-and-whose-05d8f261-26c0-49ca-923d-1d5a82cedc63.md)
+lists, counts in that last row. An agent whose worktree was removed under it has a row. Beside a folder that is no repository,
+every agent of another folder has one. Why: the decisions on [where and whose](../records/decisions/2026-12-22-port-rows-say-where-and-whose-05d8f261-26c0-49ca-923d-1d5a82cedc63.md)
 on [agents in other folders](../records/decisions/2026-12-25-monitor-names-agents-of-other-folders-c7fa3bb3-9136-44a6-b195-3661d60adb1d.md)
 and on [the script's name](../records/decisions/2026-12-22-monitor-names-a-servers-script-f3b4bb8a-7185-4d25-bdf8-9e7413c0339d.md).
 
@@ -623,15 +629,14 @@ and its last commit, and how old the read is.
 can find more, a branch without a worktree among them; the question counts what goes. The Git screen's Ontology tab leads here when a
 worktree is merged. A pair of branches that collides shows as **1 conflict**, a
 link that opens Harness › Conflicts, while the repository is the one Harness reads.
-Until it is opened, a dot on the Worktrees tab says so from every other tab.
-Work itself has no tabs and says nothing of it, so branches are not compared there.
+Branches are compared only while Worktrees is open, since comparing runs Git in every changed worktree.
 
 ## What this screen reads
 
-The sliders button at the end of the toolbar opens **What this screen reads**: one
+The sliders button at the end of the title bar, while the worktrees or the chart is open, and at the top of the panel of this computer in Work, opens **What this screen reads**: one
 row each for session status, session names, what each agent is doing, file
 changes, and memory, CPU, GPU and ports, each with a switch, all on by default,
-and one for the file names, which has none since it is a Git read like the
+and one for the names of changed files, which has none since it is a Git read like the
 worktree list. **How each one is read**, folded beneath, holds the full account.
 The choices are kept in the app's storage, the app holds each one too and reads
 nothing a switch covers until the page has sent it, and
@@ -641,9 +646,9 @@ Settings › Work has the same switches.
 |---|---|
 | Session status | agents by worktree, with no wait, name, step or tool use; the list says **Session status off** with **Turn on**. The app starts no `claude` and drops the last list |
 | Session names | each agent's branch in place of its name |
-| What each agent is doing | rows name running programs; the field shows only files not committed and says so; Timeline keeps its line and tool uses |
+| What each agent is doing | rows name running programs; the chart keeps its line and tool uses |
 | File changes | when a worktree last changed comes from Git alone |
-| Memory, CPU, GPU, ports | the toolbar says **CPU off**; Resources says so with **Turn on**; Timeline keeps its tool uses |
+| Memory, CPU, GPU, ports | the bar says **Reading is off**; the panel says so with **Turn on**; the chart keeps its tool uses |
 
 A session list that could not be read says why there: Claude Code was not found
 in the three folders, did not answer within five seconds, ended with an error, or
@@ -658,7 +663,7 @@ While Work is visible and steps are on, the app reads every five seconds the
 last 15 minutes of each session's and running subagent's steps from Claude Code's
 own files, at most 200 for one and 5,000 in all. A session is read back at 2 MiB a
 read and 8 MiB in all until 15 minutes are covered, and again after a hide longer
-than 10 seconds. One that ended keeps its steps in its opened row until they are 15
+than 10 seconds. One that ended keeps its steps where it is open until they are 15
 minutes old. The steps are in memory only, in the app and the page, and leave
 both when the switch goes off, the repository changes or the page has been hidden
 for 10 seconds.
@@ -669,14 +674,8 @@ form stays readable, and
 [the exception](../../.claude/rules/surface-exceptions-workshop.md) names the ones
 known to.
 
-For the field Git lists the tracked names of the main checkout and of each
-worktree with a session (`git ls-files`), again only when something Git records
-moved and at most every 10 seconds, or a minute after a failure. A worktree with
-over 100,000 names or 5,000 files not committed, and any past the 64th, is left
-out and counted. A file keeps its place while its folder stands; a new file gets a
-dot when the next Git read names it. The page receives the names of folders, of
-lit files and of the dot under the pointer. No file is opened, and the names leave
-memory 10 seconds after the last ask. Windows reads none.
+The page receives the names of at most 500 files not committed and 60 committed ones of each listed
+worktree, from the Git read that counts them. No file is opened, and Windows reads none.
 
 ## Load
 
@@ -782,7 +781,7 @@ figure is.
 
 ## Clean up merged
 
-When the repository has a worktree besides the main checkout, the Worktrees tab offers
+When the repository has a worktree besides the main checkout, Worktrees offers
 **Clean up merged**, at Merged (macOS app; not on Windows, which reads no process's working
 folder). One press runs `git fetch --prune origin` (the `git-remote` outbound
 row), then Rust lists every worktree and local branch whose head
@@ -838,27 +837,23 @@ took 1.6 s on this Mac. Spec:
 
 | State | What shows |
 |---|---|
-| No repository, or the open folder is in none and no code folder is connected | the preview stage with the Connect code folder offer; no toolbar |
+| No repository, or the open folder is in none and no code folder is connected | the preview stage with the Connect code folder offer; no list. Where tasks were started before, their list. The panel of this computer offers the choice of a folder until one may be read |
 | Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose another folder; only for a folder a person picked or connected |
 | Git refuses the repository (damaged, or owned by another user) | the shared failure stage: `workStatus.gitRefused` naming the repository, `workStatus.gitRefusedBody`, which names `git status`, and Read again |
 | A first read that Git did not finish in 30 seconds | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.lateBody`, and Read again; Atlas asks again a minute after each late read |
 | Git missing | `atlasGit.install.*` |
 | Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose another folder; no native error text |
-| Reading | the tabs and labels without a figure, rows without words, and **Listing file names** on the field |
-| No coding agent on this computer (no chat agent is found and Claude Code answered no list) | `workStatus.noAgentHere.title` across the tab and Set up an agent, which opens Agents; never a failed read |
-| No agent at work | `workStatus.idle.title`, how to start one and what is left behind, across the whole tab; this computer alone on Timeline and Resources |
-| No agent at work, session list off or unreadable | `workStatus.idle.offTitle` or `workStatus.idle.unreadTitle` with its press; the same lists |
-| One session | its row stands open |
-| A load sample failed, or none came for 15 seconds | **CPU not read** in the toolbar, or the age of the last figure when none came; Resources keeps the last figures dim, with no Stop on an old port; Timeline breaks its line; the return is spoken |
-| Git listed no file names | `workStatus.field.failed`; the list stays |
+| Reading | the bar says **Reading**, without a figure, until this computer is read once |
+| No agent at work | **New task**; this computer alone in its panel and the chart |
+| A load sample failed, or none came for 15 seconds | **Not read** in the bar once its own reading fails too; the panel keeps the last figures dim, with no Stop on an old port; the chart breaks its line; the return is spoken |
 | Build output: no amount yet · clearing · nothing left · none at all | **Measuring build cache** · **Clearing build cache** · **No build cache to clear** · **No Cargo build cache**, without a note |
 | A clear failed, or free space did not grow | `workStatus.disk.failed`, `workStatus.disk.partly` (something in a folder could not be deleted) or `workStatus.disk.noGain`, with **Clear**; when free space did not grow and only whole folders are left, their amount on the button and the note that the next build starts over |
 | Auto-clear is on: nothing to do yet or cleared · could not look for 10 minutes · the last try did not help · the choice was not kept | `workStatus.disk.rule.checked` or `workStatus.disk.rule.result` · `workStatus.disk.rule.missed` with how long · `workStatus.disk.failed` or `workStatus.disk.noGain` · `workStatus.disk.rule.refused` in the row, and what stood before stands |
 | The disk was not read, or clearing is not offered there | no disk block |
-| No port | **Ports 0**, and **No port to show** |
+| No port | **No port to show** |
 | Only the main checkout | **Only the main checkout is here** |
-| Windows | the tasks and their terminals, and Worktrees; Timeline and Resources say `workStatus.platform.windows` |
-| Linux | the tasks and their terminals, and agents by worktree; Timeline and Resources say `workStatus.platform.linux` |
+| Windows | the tasks and their terminals, and Worktrees; the panel says `workStatus.platform.windows` and offers no chart |
+| Linux | the tasks and their terminals, agents by worktree, and Worktrees; no **This computer** in the bar |
 
 `tests/e2e/monitor-states.spec.ts` walks them.
 

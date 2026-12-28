@@ -345,21 +345,23 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     return told.is === 'done' ? told.value : null;
   }
 
-  async function continueTask(id: string) {
-    if (continuing.has(id)) return;
+  /** With what the person says next, where they say something. The terminal its agent opened in, `null` where none did. */
+  async function continueTask(id: string, message = ''): Promise<string | null> {
+    if (continuing.has(id)) return null;
     continuing.set(id, Infinity);
-    const ask: typeof link.continueTask = async (...parts) => {
+    const ask = async (task: string, size: TerminalSize) => {
       try {
-        return await link.continueTask(...parts);
+        return await link.continueTask(task, message, size);
       } finally {
         continuing.set(id, asked);
       }
     };
     const task = taskOf(id);
     // One that still holds the first message goes to work on it by itself, and one never begun is not opened again.
-    const isReopened = task?.holdsMessage === false && task.fromEarlierRun !== 'noAgentOpened';
+    const isReopened = message.trim() === '' && task?.holdsMessage === false && task.fromEarlierRun !== 'noAgentOpened';
     const terminal = await openAnother(id, task && agentTerminalOf(task), ask);
     if (terminal !== null && isReopened) set({ reopened: new Set(state.reopened).add(terminal) });
+    return terminal;
   }
 
   const without = (from: ReadonlySet<string>, gone: string): ReadonlySet<string> => (from.has(gone) ? new Set([...from].filter((id) => id !== gone)) : from);
