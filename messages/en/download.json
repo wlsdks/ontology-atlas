@@ -8,7 +8,7 @@
   },
   "files": {
     "title": "Download Ontology Atlas",
-    "lead": "Atlas is a desktop app. Write a task and it starts Claude Code in a new worktree.\nWhat the agent says it left out or did not check comes first.",
+    "lead": "Atlas is a desktop app for handing work to AI agents, each task in a new worktree.\nWhat the agent says it left out or did not check comes first.",
     "release": "{tag}, {date}",
     "changesLink": "What changed",
     "mac": {
@@ -83,9 +83,9 @@
     "otherFiles": "Downloads for other platforms",
     "free": "Free and open source. Atlas has no server that receives your code or your map. Your agent talks to its own provider.",
     "needs": {
-      "mac": "Needs {min} or later, a Git repository, and Claude Code, signed in.",
-      "windows": "Needs {min} or later, a Git repository, and Claude Code, signed in. This beta is unsigned, so SmartScreen may warn you. Handing tasks to a real agent has not been tried on Windows yet.",
-      "linux": "Needs glibc 2.35 or later, a Git repository, and Claude Code, signed in."
+      "mac": "Needs {min} or later and a Git repository. Today tasks run with Claude Code, signed in; chat works with Codex too.",
+      "windows": "Needs {min} or later and a Git repository. Today tasks run with Claude Code, signed in; chat works with Codex too. This beta is unsigned, so SmartScreen may warn you. Tasks and chats have not been tried with a real agent on Windows yet.",
+      "linux": "Needs glibc 2.35 or later and a Git repository. Today tasks run with Claude Code, signed in; chat works with Codex too."
     },
     "filesTitle": "Pick the file for your computer",
     "opening": {

@@ -34,8 +34,9 @@ pub fn changed_and_said<Now>(
     now: impl FnOnce() -> Now,
 ) -> (Changed<Now>, String) {
     let run = run_own_change(turn, cwd, args);
-    let said = run.as_ref().map(hardened_git::GitOutput::stderr_text);
-    let said = said.map(|said| said.to_string()).unwrap_or_default();
+    let said = run
+        .as_ref()
+        .map_or_default(hardened_git::GitOutput::stderr_text);
     let ended = match run {
         Ok(output) if output.success() => Changed::Done,
         Ok(output) if output.code.is_some() => Changed::NotDone,
