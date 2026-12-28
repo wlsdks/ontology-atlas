@@ -1,11 +1,12 @@
-//! Whether the person has the session list read, as the page last said it. The page keeps the choice; it
-//! stands here too so that Atlas knows it with no page open.
+//! Whether the person lets Atlas read something, as the page last said it. The page keeps the choice; it
+//! stands in a file too so that Atlas knows it with no page open.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
 use serde::{Deserialize, Serialize};
+
+use crate::{StoredError, StoredRecord, read_stored, replace_stored};
 
 const FORMAT: u32 = 1;
 
@@ -16,17 +17,35 @@ struct Choice {
     is_read: bool,
 }
 
+/// What a choice is of. Each has a file of its own.
+#[derive(Debug, Clone, Copy)]
+pub enum ReadChoice {
+    /// The list of the person's agent sessions.
+    SessionList,
+    /// What this computer spends.
+    Load,
+}
+
+impl ReadChoice {
+    const fn file_name(self) -> &'static str {
+        match self {
+            Self::SessionList => "session-list.json",
+            Self::Load => "load-read.json",
+        }
+    }
+}
+
 /// The file it is kept in.
 #[derive(Debug)]
-pub struct ListChoice {
+pub struct KeptChoice {
     file: PathBuf,
     turn: Mutex<()>,
 }
 
-impl ListChoice {
-    pub(crate) fn inside(app_data: &Path) -> Self {
+impl KeptChoice {
+    pub fn inside(app_data: &Path, of: ReadChoice) -> Self {
         Self {
-            file: app_data.join("session-list.json"),
+            file: app_data.join(of.file_name()),
             turn: Mutex::new(()),
         }
     }
@@ -40,18 +59,19 @@ impl ListChoice {
 
     /// `None` where no page ever said it, and where the file says nothing this build can read: then
     /// nothing is read before a page says it anew.
-    pub(super) fn kept(&self) -> Option<bool> {
+    pub fn kept(&self) -> Option<bool> {
         let choice = self.read().ok()?.own()?;
         Some(choice.is_read)
     }
 
-    /// Keeps how the read stands. Of two words told at once, whoever comes last writes the one that holds.
-    pub fn follow(&self) {
+    /// Keeps how the read stands `now`. Of two words told at once, whoever comes last writes the one that
+    /// holds.
+    pub fn follow(&self, now: impl FnOnce() -> bool) {
         let Ok(_turn) = self.turn.lock() else {
             return;
         };
-        if let Err(error) = self.keep(super::list_is_on()) {
-            log::warn!("session list: the choice to read it could not be kept: {error}");
+        if let Err(error) = self.keep(now()) {
+            log::warn!("a choice of what Atlas reads could not be kept: {error}");
         }
     }
 
@@ -77,19 +97,19 @@ impl ListChoice {
 
 #[cfg(test)]
 mod tests {
-    use confined_files::fault_points::{Fault, FaultRun};
-
     use super::*;
-    use crate::test_folder::TestFolder;
+    use crate::fault_points::{Fault, FaultRun};
+
+    const OF: ReadChoice = ReadChoice::Load;
 
     #[test]
     fn what_the_page_said_last_is_known_to_the_next_start() {
-        let app_data = TestFolder::canonical("list-choice");
-        let choice = ListChoice::inside(&app_data);
+        let app_data = tempfile::tempdir().unwrap();
+        let choice = KeptChoice::inside(app_data.path(), OF);
         assert_eq!(choice.kept(), None, "no page said anything yet");
         for said in [true, false, false, true] {
             choice.keep(said).unwrap();
-            assert_eq!(ListChoice::inside(&app_data).kept(), Some(said));
+            assert_eq!(KeptChoice::inside(app_data.path(), OF).kept(), Some(said));
         }
     }
 
@@ -97,10 +117,10 @@ mod tests {
     #[test]
     fn a_no_that_cannot_be_written_leaves_no_yes_behind() {
         for number in 0.. {
-            let app_data = TestFolder::canonical("list-choice-fault");
-            let choice = ListChoice::inside(&app_data);
+            let app_data = tempfile::tempdir().unwrap();
+            let choice = KeptChoice::inside(app_data.path(), OF);
             choice.keep(true).unwrap();
-            let run = FaultRun::under(&app_data, number, Fault::Fails);
+            let run = FaultRun::under(app_data.path(), number, Fault::Fails);
             let written = choice.keep(false);
             let was_reached = run.reached().is_some();
             drop(run);
@@ -113,9 +133,9 @@ mod tests {
     }
 
     #[test]
-    fn a_newer_session_list_choice_is_kept_as_it_is() {
-        let app_data = TestFolder::canonical("list-choice-newer");
-        let choice = ListChoice::inside(&app_data);
+    fn a_newer_yes_or_no_is_kept_as_it_is() {
+        let app_data = tempfile::tempdir().unwrap();
+        let choice = KeptChoice::inside(app_data.path(), OF);
         let newer = r#"{"format":2,"isRead":true}"#;
         std::fs::write(&choice.file, newer).unwrap();
         assert_eq!(choice.kept(), None);
@@ -125,8 +145,8 @@ mod tests {
 
     #[test]
     fn a_damaged_file_says_nothing_and_the_next_word_replaces_it() {
-        let app_data = TestFolder::canonical("list-choice-damaged");
-        let choice = ListChoice::inside(&app_data);
+        let app_data = tempfile::tempdir().unwrap();
+        let choice = KeptChoice::inside(app_data.path(), OF);
         std::fs::write(&choice.file, "{").unwrap();
         assert_eq!(choice.kept(), None);
         choice.keep(false).unwrap();

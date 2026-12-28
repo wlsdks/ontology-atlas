@@ -24,8 +24,6 @@ mod for_tower;
 mod held_list;
 #[cfg(unix)]
 mod homes;
-#[cfg(target_os = "macos")]
-mod list_choice;
 mod of_one;
 mod pace;
 pub(super) mod parse;
@@ -52,6 +50,8 @@ use agents_at_work::lease::Lease;
 use agents_at_work::plain_text::SessionName;
 use agents_at_work::switch::Switch;
 pub use begun::begun_among;
+#[cfg(target_os = "macos")]
+use confined_files::{KeptChoice, ReadChoice};
 pub use for_git::AgentsHere;
 #[cfg(target_os = "macos")]
 pub use for_tower::{every_home, may_ask};
@@ -63,8 +63,6 @@ use held_list::{HeldList, ListRead};
 pub use homes::{
     config_homes, conversation_file, conversations_in, holds_conversation, keeps_conversation,
 };
-#[cfg(target_os = "macos")]
-pub use list_choice::ListChoice;
 use machine_facts::AgentTool;
 pub use of_one::runs_now;
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
@@ -641,15 +639,28 @@ fn switch_is_told() -> bool {
     LIST_IS_TOLD.load(Ordering::SeqCst)
 }
 
+/// Whether the person has the session list read, known with no page open.
+#[cfg(target_os = "macos")]
+#[derive(Debug)]
+pub struct ListChoice(KeptChoice);
+
+#[cfg(target_os = "macos")]
+impl ListChoice {
+    /// Keeps how the read stands.
+    pub fn follow(&self) {
+        self.0.follow(list_is_on);
+    }
+}
+
 /// Takes the choice from the last run, so that the menu bar need not wait for a page to say it. The
 /// answer keeps it in `app_data` from now on.
 #[cfg(target_os = "macos")]
 pub fn list_choice_in(app_data: &Path) -> ListChoice {
-    let choice = ListChoice::inside(app_data);
+    let choice = KeptChoice::inside(app_data, ReadChoice::SessionList);
     if let Some(on) = choice.kept() {
         set_reading(on);
     }
-    choice
+    ListChoice(choice)
 }
 
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,

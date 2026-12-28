@@ -487,7 +487,7 @@ End jump, Escape lets go. **Show as table** gives the same values a minute a row
 
 Two bars, cores and memory, each session's part by number and what is free; each
 adds up to the computer's own figure. When the computer is busy or overloaded the
-bar it concerns says why (**16.6 of 18 cores in use**, **Memory pressure is high**). The work waiting
+bar it concerns says why (**16.6 of 18 cores in use**, **Memory is running low**). The work waiting
 for the cores is named as the last minute's average, since cores can be free now beside it.
 
 Then the disk: its size, what is free, a bar of what is used, and how much of it is
@@ -649,7 +649,8 @@ worktree, from the Git read that counts them. No file is opened, and Windows rea
 
 ## Load
 
-On macOS, every five seconds while Work is visible and load is on, the app
+On macOS, every five seconds while Work is visible and load is on, and under the same switch while the panel of
+[the menu bar](menu-bar.md#this-mac) is open, the app
 reads memory, CPU time, name and listening TCP ports of each of the person's own
 processes; the working folder of one that listens on a port and of the agent it runs
 for, once while samples follow one another, and again before a stop is sent; the program path of one outside every agent or listening, of which only a

@@ -43,7 +43,7 @@
     },
     "load": {
       "label": "Memory, CPU, GPU, ports",
-      "caption": "Shows use per agent and for every other program on this computer.",
+      "caption": "Shows use per agent and for every other program on this computer, in Work and, on a Mac, in the menu bar's panel.",
       "keywords": "memory cpu gpu load usage workshop read"
     },
     "steps": {

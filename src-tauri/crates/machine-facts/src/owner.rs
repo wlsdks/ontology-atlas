@@ -30,14 +30,41 @@ pub struct MachineFacts {
     script_name: ScriptName,
 }
 
-/// Load is measured only while a person has it switched on: until then there is no lane to ask.
+/// Who looks at load. Each switches it on and off for itself, and all share one reading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoadReader {
+    Work,
+    MenuBarPanel,
+}
+
+/// Which of them look now.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Looking {
+    work: bool,
+    menu_bar_panel: bool,
+}
+
+impl Looking {
+    const fn of(&mut self, reader: LoadReader) -> &mut bool {
+        match reader {
+            LoadReader::Work => &mut self.work,
+            LoadReader::MenuBarPanel => &mut self.menu_bar_panel,
+        }
+    }
+
+    const fn is_anybody(self) -> bool {
+        self.work || self.menu_bar_panel
+    }
+}
+
+/// Load is measured only while somebody has it switched on: until then there is no lane to ask.
 struct LoadSwitch {
     measuring: watch::Sender<Measuring>,
     start: Box<dyn Fn() -> (Lane<Load>, watch::Receiver<()>) + Send + Sync>,
 }
 
 struct Measuring {
-    is_on: bool,
+    looking: Looking,
     /// Started by an ask while on, and not before the last one is gone: a read that hangs keeps its
     /// thread through off and on, and another lane's would take one more.
     lane: Option<Arc<Lane<Load>>>,
@@ -90,7 +117,7 @@ impl MachineFacts {
             script_name,
             load: Arc::new(LoadSwitch {
                 measuring: watch::Sender::new(Measuring {
-                    is_on: false,
+                    looking: Looking::default(),
                     lane: None,
                     gone: watch::channel(()).1,
                 }),
@@ -122,24 +149,34 @@ impl MachineFacts {
         program.name == "git" && tells(&mut |block| self.arguments.arguments(program.pid, block))
     }
 
-    /// What this computer spends, waited for no longer than `limit`; `None` until load is switched
-    /// on and while it is off. Late while a read from before it was off still hangs.
-    pub async fn load(&self, limit: Duration) -> Option<Known<HeldLoad>> {
-        let Ok(lane) = self.load.lane()? else {
+    /// What this computer spends, waited for no longer than `limit`; `None` until `reader` switched
+    /// load on and while it has it off. Late while a read from before it was off still hangs.
+    pub async fn load(&self, reader: LoadReader, limit: Duration) -> Option<Known<HeldLoad>> {
+        let Ok(lane) = self.load.lane(reader)? else {
             return Some(Known::Unknown(Why::Late));
         };
         let load = lane.ask(limit).await;
         Some(load.map(|load| HeldLoad { load, _lane: lane }))
     }
 
-    /// "On" again changes nothing. Off ends once a reading in flight did and each one told was let
+    /// The same by a reading that began after this ask, for whoever cannot wait until the last one
+    /// is too old to share.
+    pub async fn load_anew(&self, reader: LoadReader, limit: Duration) -> Option<Known<HeldLoad>> {
+        let Ok(lane) = self.load.lane(reader)? else {
+            return Some(Known::Unknown(Why::Late));
+        };
+        let load = lane.ask_anew(limit).await;
+        Some(load.map(|load| HeldLoad { load, _lane: lane }))
+    }
+
+    /// "On" again changes nothing, nor does "off" while another reader looks. The last off ends once a reading in flight did and each one told was let
     /// go. It does not wait for a reading that hangs, which nobody is told and which goes when it
     /// returns.
-    pub async fn switch_load(&self, on: bool) {
+    pub async fn switch_load(&self, reader: LoadReader, on: bool) {
         let mut ended = None;
         self.load.measuring.send_modify(|measuring| {
-            measuring.is_on = on;
-            if !on {
+            *measuring.looking.of(reader) = on;
+            if !measuring.looking.is_anybody() {
                 ended = measuring.lane.take().zip(Some(measuring.gone.clone()));
             }
         });
@@ -152,11 +189,11 @@ impl MachineFacts {
 }
 
 impl LoadSwitch {
-    /// The lane to ask, `None` while load is off.
-    fn lane(&self) -> Option<Result<Arc<Lane<Load>>, Late>> {
+    /// The lane to ask, `None` while `reader` has load off.
+    fn lane(&self, reader: LoadReader) -> Option<Result<Arc<Lane<Load>>, Late>> {
         let mut lane = None;
         self.measuring.send_modify(|measuring| {
-            if !measuring.is_on {
+            if !*measuring.looking.of(reader) {
                 return;
             }
             if measuring.lane.is_none() && measuring.is_last_gone() {

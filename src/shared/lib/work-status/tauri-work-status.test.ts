@@ -54,7 +54,7 @@ describe('Work status bridge', () => {
       ['work_status_pause_file_pulse'],
       ['work_status_set_file_pulse', { on: false }],
       ['work_status_load', { repositoryPath: '/repo', sessionPids: pids.slice(0, 64) }],
-      ['work_status_set_load', { on: false }],
+      ['work_status_set_load', { of: 'work', on: false }],
       ['work_status_set_session_names', { on: false }],
     ]);
   });

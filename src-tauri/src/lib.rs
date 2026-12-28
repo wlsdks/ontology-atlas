@@ -886,7 +886,11 @@ pub fn run() {
                     );
                 }
                 #[cfg(target_os = "macos")]
-                app.manage(work_status::list_choice_in(&store));
+                {
+                    app.manage(work_status::list_choice_in(&store));
+                    app.manage(work_status::LoadChoice::inside(&store));
+                    app_shell::this_mac::stands_by(app.handle());
+                }
                 app.state::<app_shell::projects_folder::ProjectsFolder>()
                     .desk()
                     .keep_in(&store);

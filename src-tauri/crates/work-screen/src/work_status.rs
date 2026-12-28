@@ -22,6 +22,9 @@ use worktree_files::file_pulse;
 
 pub use agents_at_work::running;
 pub use build_output_clearing::build_output;
+pub use computer_load::load::overview;
+#[cfg(target_os = "macos")]
+pub use computer_load::load_choice::LoadChoice;
 #[cfg(feature = "test-hooks")]
 pub use computer_load::process_signal::{SignalSender, Stops};
 pub use owners::{Owners, register};
@@ -97,9 +100,31 @@ pub fn work_status_set_file_pulse(on: bool) {
     });
 }
 
-/// Load is read now (switched on and the screen visible) or not. Off holds in Rust and drops every
-/// reading and offer held, so the first figures after it have no CPU rate.
+/// Whom a switch of load is for.
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LoadSwitch {
+    /// The person switched it on and the screen is visible.
+    Work,
+    /// The person switched it on, whatever is visible: what the panel under the menu-bar item obeys.
+    MenuBarPanel,
+}
+
+/// Load may be read now or not. Off holds in Rust and drops every reading and offer held, so the first
+/// figures after it have no CPU rate. The panel reads only while it stands open, so "on" starts nothing
+/// for it.
 #[tauri::command]
-pub async fn work_status_set_load<R: Runtime>(app: AppHandle<R>, on: bool) {
-    running::switch_load(&app, on).await;
+pub async fn work_status_set_load<R: Runtime>(app: AppHandle<R>, of: LoadSwitch, on: bool) {
+    match of {
+        LoadSwitch::Work => running::switch_load(&app, running::LoadReader::Work, on).await,
+        LoadSwitch::MenuBarPanel => {
+            #[cfg(target_os = "macos")]
+            if let Some(choice) = tauri::Manager::try_state::<LoadChoice>(&app) {
+                actor_kit::blocking::in_place(|| choice.follow(on));
+            }
+            if !on {
+                running::switch_load(&app, running::LoadReader::MenuBarPanel, false).await;
+            }
+        }
+    }
 }

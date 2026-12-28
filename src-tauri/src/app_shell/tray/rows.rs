@@ -2,7 +2,7 @@
 //! and nothing here is a time that passes: how long a session waits is worked out as it is drawn.
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use atlas_contract::Moment;
@@ -16,6 +16,7 @@ use super::Notice;
 use super::spelled_out::on_one_line;
 use super::words::{Language, Phrase};
 use crate::app_shell::control_tower::{Asking, Ended};
+use crate::app_shell::this_mac::Listed;
 
 mod of_tasks;
 #[cfg(test)]
@@ -44,6 +45,22 @@ pub(super) struct Shown {
     pub(super) sessions: BTreeMap<String, String>,
     /// Atlas ends once no agent works.
     pub(super) leaves: bool,
+}
+
+impl Shown {
+    /// What a reading of this Mac has to know of them.
+    pub(super) fn listed(&self) -> Listed {
+        let every = [&self.waits, &self.others, &self.works, &self.idle];
+        let lives = every
+            .into_iter()
+            .flatten()
+            .filter_map(|one| one.lives.as_ref());
+        let repositories: BTreeSet<_> = lives.clone().map(|it| it.repository.clone()).collect();
+        Listed {
+            repositories: repositories.into_iter().collect(),
+            processes: lives.map(|it| it.process).collect(),
+        }
+    }
 }
 
 impl Session {
@@ -337,7 +354,7 @@ impl Shown {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Named<'a> {
     Projects(Vec<&'a str>),
-    /// Of one project alone, which a row above names already.
+    /// Of one project alone, which stands before them.
     Worktrees {
         names: Vec<&'a str>,
         /// Sessions in the project's own folder.
@@ -345,30 +362,24 @@ pub(super) enum Named<'a> {
     },
 }
 
-pub(super) fn named<'a>(group: &'a [Session], waits: &[Session]) -> Named<'a> {
+pub(super) fn named(group: &[Session]) -> Named<'_> {
     let mut projects: Vec<&str> = vec![];
     for one in group {
         if !projects.contains(&one.project.as_str()) {
             projects.push(&one.project);
         }
     }
-    let [only] = projects.as_slice() else {
+    let worktrees: Vec<&str> = group
+        .iter()
+        .filter_map(|one| one.worktree.as_deref())
+        .collect();
+    if projects.len() > 1 || worktrees.is_empty() {
         return Named::Projects(projects);
-    };
-    if waits.iter().any(|one| one.project == *only) {
-        let worktrees: Vec<&str> = group
-            .iter()
-            .filter_map(|one| one.worktree.as_deref())
-            .collect();
-        if !worktrees.is_empty() {
-            let unnamed = group.len() - worktrees.len();
-            return Named::Worktrees {
-                names: worktrees,
-                unnamed,
-            };
-        }
     }
-    Named::Projects(projects)
+    Named::Worktrees {
+        unnamed: group.len() - worktrees.len(),
+        names: worktrees,
+    }
 }
 
 /// What a notice says of a project in which sessions wait, and where to answer. None where nothing
