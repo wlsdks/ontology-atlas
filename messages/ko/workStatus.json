@@ -557,7 +557,6 @@
     "workingCopy": "작업 폴더 {name}",
     "missing": "빠지는 것",
     "missingWhat": ".env, node_modules처럼 Git이 무시하는 파일",
-    "picture": "그림은 시작한 뒤 Claude에 붙여 넣어 주세요. 여기에는 파일을 끌어다 놓을 수 있어요.",
     "tooLong": "첫 메시지에는 {max}자까지 들어가는데 지금 {count}자예요. 파일로 저장해서 여기에 끌어다 놓아 주세요.",
     "offMap": "지도에 없는 곳을 바꾸는 일 {count}개",
     "making": "폴더 만드는 중… {seconds}초",

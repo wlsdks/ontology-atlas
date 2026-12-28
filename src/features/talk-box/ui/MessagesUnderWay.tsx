@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { withoutPictureLines } from '@/shared/lib/agent-chat/chat-pictures';
 import { nameOfProgram, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { TalkView, WhyNotEntered } from '@/shared/contract/task-asks';
 import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
@@ -70,7 +71,7 @@ export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE, prog
     <div key={id} data-testid="talk-under-way" data-is={is.kind} className="flex flex-col gap-3">
       {id === rowOf ? null : (
         <ChatUserBubble className={cn(is.kind !== 'not-told' && 'opacity-60')}>
-          <span className="line-clamp-12 wrap-anywhere">{spelledOutInProse(text)}</span>
+          <span className="line-clamp-12 wrap-anywhere">{spelledOutInProse(withoutPictureLines(text))}</span>
         </ChatUserBubble>
       )}
       {is.kind === 'going' && isQueued ? <QueuedMark /> : null}

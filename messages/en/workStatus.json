@@ -557,7 +557,6 @@
     "workingCopy": "working copy {name}",
     "missing": "Left out",
     "missingWhat": "Files Git ignores, such as .env and node_modules",
-    "picture": "Paste a picture into Claude once it has started. A file can be dropped here.",
     "tooLong": "The first message can hold {max} characters, and this has {count}. Save it as a file and drop the file here.",
     "offMap": "{count, plural, one {# running task changes} other {# running tasks change}} places that are not on the map",
     "making": "Making the folder… {seconds}s",

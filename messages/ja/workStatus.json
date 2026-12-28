@@ -557,7 +557,6 @@
     "workingCopy": "作業フォルダ{name}",
     "missing": "含まないもの",
     "missingWhat": ".envやnode_modulesなど、Gitが無視するファイル",
-    "picture": "画像は開始したあとClaudeに貼り付けてください。ここにはファイルをドロップできます。",
     "tooLong": "最初のメッセージは{max}文字までで、今は{count}文字です。ファイルに保存してここにドロップしてください。",
     "offMap": "地図にない場所を変更中の仕事{count}件",
     "making": "フォルダを作成中… {seconds}秒",
