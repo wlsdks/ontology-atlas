@@ -113,19 +113,11 @@ impl StartedWork {
             account: Some(OsString::from(&account.folder)),
             folder: Some(folder),
         };
-        // Never one from before: somebody may have signed in since.
-        self.sign_ins.forget_answered(&question);
-        let until = Instant::now() + LONGEST_CHECK;
-        let answer = loop {
-            if self.held().is_broken_off(id) {
-                return Err(UnopenedAgent::Ended);
-            }
-            self.sign_ins.go_past_a_held_one(&question);
-            let answer = self.sign_ins.ask(&question, LOOKS_FOR_AN_END);
-            if answer.is_some() || Instant::now() >= until {
-                break answer;
-            }
-        };
+        let is_broken_off = || self.held().is_broken_off(id);
+        let answer = self.ask_anew(&question, LONGEST_CHECK, is_broken_off);
+        if is_broken_off() {
+            return Err(UnopenedAgent::Ended);
+        }
         let own = AccountId::Own(account.id);
         let signed_in = signed_in(answer.as_ref());
         // What a script opens in this one folder says nothing of the account everywhere else.
@@ -135,6 +127,26 @@ impl StartedWork {
         }
         may_start(account.address.as_ref(), answer.as_ref())
             .map_err(|why| UnopenedAgent::Account { why })
+    }
+
+    /// For a press that waits. `None` once `patience` is over or `is_over` says so.
+    pub(super) fn ask_anew(
+        &self,
+        question: &Question,
+        patience: Duration,
+        is_over: impl Fn() -> bool,
+    ) -> Option<Answered> {
+        // Never one from before: somebody may have signed in since, or set the program up.
+        self.sign_ins.forget_answered(question);
+        let until = Instant::now() + patience;
+        while !is_over() {
+            self.sign_ins.go_past_a_held_one(question);
+            let answer = self.sign_ins.ask(question, LOOKS_FOR_AN_END);
+            if answer.is_some() || Instant::now() >= until {
+                return answer;
+            }
+        }
+        None
     }
 }
 

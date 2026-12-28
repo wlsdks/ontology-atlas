@@ -34,7 +34,11 @@ terminals on the right, under
 
 - **Start.** One sentence and Enter: Atlas makes a branch and a worktree at
   `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
-  Code with the sentence. It copies and installs nothing.
+  Code with the sentence. It copies and installs nothing. Where the person's
+  shell finds no `claude`, nothing is made: the box says so with **Set up an agent**,
+  the way to Agents, already before the press if the shell was asked before, and each
+  press asks it anew. An alias or a function counts, and a shell that says nothing for
+  five seconds holds no start back.
 - **For this task, or for good.** In the box's options the branch can be typed, and another starting point or
   folder picked, for this task alone. Beside a changed value stands one offer: keep it for the project. A typed
   `fix/cart-total` offers `fix/`. Nothing is kept without that press; after it the same place says so, with Undo

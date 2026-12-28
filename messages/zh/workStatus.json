@@ -608,6 +608,7 @@
     "local": "这台电脑上的 {base}",
     "folder": "文件夹",
     "keeps": "在新文件夹中工作。当前文件夹中的文件保持不变。",
+    "agentMissing": "在终端里没有找到 Claude Code。请先准备好，再从这里开始。",
     "keepsIn": "将在 {project} 的新文件夹中工作，当前文件夹的文件保持不变。",
     "workingCopy": "工作文件夹 {name}",
     "missing": "不包含",

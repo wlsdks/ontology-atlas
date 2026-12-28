@@ -33,10 +33,12 @@ mod folders;
 mod for_a_panel;
 mod new_tasks;
 mod on_an_account;
+mod program_is_there;
 mod who_is_signed_in;
 use coming_back::Looked;
 use ends::OfTask;
 pub use ends::{EndedTask, NotSettled, TaskEnd};
+use program_is_there::LONGEST_LOOK;
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
 
@@ -128,6 +130,7 @@ pub struct StartedWork {
     accounts: Accounts,
     sign_ins: SignIns,
     most_time: Duration,
+    longest_look: Duration,
     held: Arc<Shared>,
     /// Who holds what the agents say; nobody until the app listens.
     talks: Arc<OnceLock<Arc<dyn Talks>>>,
@@ -262,6 +265,7 @@ impl StartedWork {
             accounts,
             sign_ins,
             most_time: MOST_TIME,
+            longest_look: LONGEST_LOOK,
             held: Arc::default(),
             talks: Arc::default(),
         }
@@ -337,6 +341,7 @@ impl StartedWork {
             unreadable: settled.unreadable,
             left_out: *left_out,
             report_request: request_behind(message),
+            agent_missing: self.is_program_missing(&project.top),
             problem: checked_message(message, report)
                 .err()
                 .or_else(|| named.err()),
@@ -456,13 +461,14 @@ impl StartedWork {
         let project = Project::read(&ask.repository, &self.settings, |shared| {
             self.wanted(shared, &ask.own)
         })?;
+        self.check_program(account.as_ref(), &project.top)?;
         // A program is started with no NUL in what it is given, and a person sees none.
         let message = ask.message.replace('\0', "");
         let mut held = self.held();
         if held.is_over {
             return Err(Refusal::Quitting.into());
         }
-        // Another press in the same box may have come first while the project was read.
+        // Another press in the same box may have come first meanwhile.
         held.check_box(ask.id)?;
         let is_this_ask = |task: &&Task| {
             task.phase == Phase::Making
