@@ -6,6 +6,7 @@ import { heldFolderOf, useLocalVaultState } from '@/entities/vault-session';
 import type { KeepsBeingLeft, RowRead, TicketRow, TicketsListOutput, TicketsUnread } from '@/shared/contract/tickets';
 import type { TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { FOLDED_AWAY, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
@@ -122,17 +123,22 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Rea
     setLast({ ...to, ticket: to.ticket ?? kept });
     void replaceSearch((previous) => ({ ...previous, ticket: undefined, view: undefined, about: undefined, ...to }));
   };
-  const backToTicket = () => open({ ticket: kept });
+  const focus = useFocusIntent();
+  /** For a press whose own place goes away with what it did. */
+  const openAndLand = (to: TicketsSearch) => {
+    open(to);
+    focus.focus(() => document.querySelector<HTMLElement>(to.ticket ? `[data-testid="ticket-row-${to.ticket}"]` : '[data-testid="tickets-new"]'));
+  };
 
   if (list.rows.length === 0 && list.older === 0 && !view) {
     return <Stage isWide><FirstScreen root={root} withoutTicket={list.withoutTicket.length} onWrite={() => open({ view: 'new' })} onWithoutTicket={() => open({ view: 'without-ticket' })} /></Stage>;
   }
   const page =
-    view === 'new' ? <NewTicket root={root} draft={draft} onDraft={setDraft} onCancel={backToTicket} words={words} onMade={(number) => { setDraft(''); open({ ticket: number }); }} />
+    view === 'new' ? <NewTicket root={root} draft={draft} onDraft={setDraft} onCancel={() => openAndLand({ ticket: kept })} words={words} onMade={(number) => { setDraft(''); openAndLand({ ticket: number }); }} />
     : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} />
     : view === 'left-again' ? <LeftAgain keeps={list.keeps} about={about} root={root} onChoose={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} />
     : opened === null ? null
-    : <OpenedPane key={opened} root={root} number={opened} map={map} keeps={list.keeps} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onAgain={(words) => { setDraft(words); open({ view: 'new' }); }} onRemoved={() => open({ ticket: firstTicketOf(groups, opened) ?? undefined })} />;
+    : <OpenedPane key={opened} root={root} number={opened} map={map} keeps={list.keeps} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => openAndLand({ ticket: firstTicketOf(groups, opened) ?? undefined })} />;
   const row = rowOf(list.rows.find((read) => numberOfRead(read) === opened));
   return (
     <TwoPanes
@@ -204,11 +210,12 @@ interface OpenedPaneProps {
   asks: readonly TaskAsk[];
   words: TicketWords;
   onSeeAll: (about: string) => void;
+  onOpen: (number: string) => void;
   onAgain: (asked: string) => void;
   onRemoved: () => void;
 }
 
-function OpenedPane({ root, number, map, keeps, asks, words, onSeeAll, onAgain, onRemoved }: OpenedPaneProps) {
+function OpenedPane({ root, number, map, keeps, asks, words, onSeeAll, onOpen, onAgain, onRemoved }: OpenedPaneProps) {
   const t = useTranslations('tickets.opened');
   const [attempt, setAttempt] = useState(0);
   const { value, hasFailed } = useOpenTicket(root, number, map, attempt);
@@ -223,7 +230,7 @@ function OpenedPane({ root, number, map, keeps, asks, words, onSeeAll, onAgain, 
       {state === 'not-taken' ? <NotTaken {...alone} />
       : state === 'gone' ? <Gone {...alone} onAgain={onAgain} />
       : <OpenedTicket ticket={ticket} question={state === 'waits-for-you' ? questionOf(asks, task) : null} words={words} />}
-      <BelowTicket ticket={ticket} keeps={keeps} root={root} words={words} onSeeAll={onSeeAll} />
+      <BelowTicket ticket={ticket} keeps={keeps} root={root} words={words} onSeeAll={onSeeAll} onOpen={onOpen} />
     </div>
   );
 }

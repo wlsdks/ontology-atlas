@@ -204,32 +204,6 @@
     background: var(--color-elevated);
     box-shadow: none;
   }
-  .ticket-slip[data-slip='gone']::before {
-    position: absolute;
-    inset-block: 0;
-    left: 0;
-    z-index: -1;
-    width: var(--ticket-slip-stub-w);
-    border-radius: var(--radius-card) 0 0 var(--radius-card);
-    background: var(--color-overlay-3);
-    content: '';
-  }
-  .ticket-slip[data-slip='gone']::after {
-    position: absolute;
-    inset: 0 0 0 calc(var(--ticket-slip-stub-w) + 4px);
-    z-index: -1;
-    border: 1px dashed var(--color-border-strong);
-    border-radius: 0 var(--radius-card) var(--radius-card) 0;
-    content: '';
-  }
-  .ticket-slip[data-slip='gone'][aria-current='true']::before {
-    background: var(--color-elevated);
-  }
-  .ticket-slip[data-slip='gone'][aria-current='true']::after {
-    border-right: 0;
-    border-radius: 0;
-    background: var(--color-elevated);
-  }
   .ticket-slip-stub {
     width: calc(var(--ticket-slip-stub-w) - 8px);
     border-radius: var(--radius-chip) 0 0 var(--radius-chip);

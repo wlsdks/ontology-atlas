@@ -21,13 +21,13 @@ const isCut = (trigger: HTMLElement) => {
   return title !== null && title.scrollWidth > title.clientWidth;
 };
 
-function Pressed({ number, title, isOpened, className, slip, onOpen, children }: { number: string; title: string; isOpened: boolean; className: string; slip?: 'whole' | 'gone' | 'stub'; onOpen: (number: string) => void; children: ReactNode }) {
+function Pressed({ number, title, isOpened, className, isWhole = false, onOpen, children }: { number: string; title: string; isOpened: boolean; className: string; isWhole?: boolean; onOpen: (number: string) => void; children: ReactNode }) {
   return (
     <Tooltip content={title} side="right" description={null} opensFor={isCut}>
       <button
         type="button"
         data-row
-        data-slip={slip}
+        data-slip={isWhole ? 'whole' : undefined}
         data-testid={`ticket-row-${number}`}
         aria-current={isOpened ? 'true' : undefined}
         onClick={() => onOpen(number)}
@@ -55,13 +55,13 @@ export function TicketRow({ read, isOpened, question, words, onOpen }: TicketRow
   const t = useTranslations('tickets');
   const number = numberOfRead(read);
   if (read.kind !== 'ticket') {
-    return <WholeRow number={number} title={t(read.kind === 'newer' ? 'row.newer' : 'row.unreadable')} isOpened={isOpened} onOpen={onOpen} facts={read.kind === 'damaged' ? t('row.notInForm') : null} />;
+    return <StubRow number={number} title={t(read.kind === 'newer' ? 'row.newer' : 'row.unreadable')} why={read.kind === 'damaged' ? t('row.notInForm') : null} isOpened={isOpened} onOpen={onOpen} />;
   }
   const { row } = read;
   if (row.state === 'merged') return <MergedRow row={row} isOpened={isOpened} onOpen={onOpen} />;
-  if (row.state === 'not-taken') return <StubRow row={row} isOpened={isOpened} onOpen={onOpen} />;
+  if (row.state === 'not-taken') return <StubRow number={number} title={row.title} isOpened={isOpened} onOpen={onOpen} />;
   if (row.state === 'gone' || row.state === 'not-known') {
-    return <WholeRow number={number} title={row.title} isOpened={isOpened} onOpen={onOpen} isGone={row.state === 'gone'} time={words.ago(row.lastWordAt)} facts={t(row.state === 'gone' ? 'row.gone' : 'row.notKnown')} />;
+    return <StubRow number={number} title={row.title} why={t(row.state === 'gone' ? 'row.gone' : 'row.notKnown')} isOpened={isOpened} onOpen={onOpen} />;
   }
   return <OpenRow row={row} isOpened={isOpened} question={question} words={words} onOpen={onOpen} />;
 }
@@ -96,10 +96,10 @@ function OpenRow({ row, isOpened, question, words, onOpen }: { row: Row } & Omit
   );
 }
 
-function WholeRow({ number, title, isOpened, onOpen, isGone = false, time = null, timeLead = null, isTimeLoud = false, facts, aside = null }: { number: string; title: string; isOpened: boolean; onOpen: (number: string) => void; isGone?: boolean; time?: string | null; timeLead?: ReactNode; isTimeLoud?: boolean; facts: ReactNode; aside?: string | null }) {
+function WholeRow({ number, title, isOpened, onOpen, time = null, timeLead = null, isTimeLoud = false, facts, aside = null }: { number: string; title: string; isOpened: boolean; onOpen: (number: string) => void; time?: string | null; timeLead?: ReactNode; isTimeLoud?: boolean; facts: ReactNode; aside?: string | null }) {
   const end = isOpened ? 'pr-5.75' : 'pr-3.25';
   return (
-    <Pressed number={number} title={title} isOpened={isOpened} slip={isGone ? 'gone' : 'whole'} onOpen={onOpen} className={cn('h-15 content-center rounded-card grid-rows-[var(--leading-body-lg)_var(--leading-body)]', isOpened ? 'w-[calc(100%-0.5rem)] rounded-r-none' : 'w-[calc(100%-1.125rem)]')}>
+    <Pressed number={number} title={title} isOpened={isOpened} isWhole onOpen={onOpen} className={cn('h-15 content-center rounded-card grid-rows-[var(--leading-body-lg)_var(--leading-body)]', isOpened ? 'w-[calc(100%-0.5rem)] rounded-r-none' : 'w-[calc(100%-1.125rem)]')}>
       <RowNumber className="leading-body-lg text-[color:var(--color-text-secondary)]">{number}</RowNumber>
       <span data-row-title className={cn(TITLE, 'pl-3.5 text-[color:var(--color-text-primary)]', end, isOpened && 'font-[var(--font-weight-emphasis)]')}>{title}</span>
       <span className={cn('flex min-w-0 items-center gap-1.25 whitespace-nowrap pl-3.25 tabular-nums', isTimeLoud ? 'text-[color:var(--color-status-warning)]' : TERTIARY)}>
@@ -119,11 +119,13 @@ const FLAT = 'items-center rounded-card transition-colors hover:bg-[color:var(--
 /** A row without paper: it lies on the list's ground, and the open one on the page's. */
 const flatClass = (isOpened: boolean) => (isOpened ? cn(pageRowClass(true, 'pr-5.5'), 'w-[calc(100%-0.5rem)] pr-5.75 text-[color:var(--color-text-primary)]') : cn(FLAT, 'w-[calc(100%-1.125rem)] pr-3.25'));
 
-function StubRow({ row, isOpened, onOpen }: { row: Row; isOpened: boolean; onOpen: (number: string) => void }) {
+/** `why`: what is wrong with a ticket whose state cannot be told. */
+function StubRow({ number, title, why = null, isOpened, onOpen }: { number: string; title: string; why?: string | null; isOpened: boolean; onOpen: (number: string) => void }) {
   return (
-    <Pressed number={row.number} title={row.title} isOpened={isOpened} onOpen={onOpen} className={cn('h-9 items-center', flatClass(isOpened))}>
-      <RowNumber className="ticket-slip-stub flex h-7 items-center text-[color:var(--color-text-secondary)]">{row.number}</RowNumber>
-      <span data-row-title className={cn(TITLE, 'pl-3.5', isOpened ? 'font-[var(--font-weight-emphasis)]' : 'text-[color:var(--color-text-secondary)]')}>{row.title}</span>
+    <Pressed number={number} title={title} isOpened={isOpened} onOpen={onOpen} className={cn('h-9 items-center grid-cols-[var(--ticket-slip-stub-w)_minmax(0,1fr)_auto]', flatClass(isOpened))}>
+      <RowNumber className="ticket-slip-stub flex h-7 items-center text-[color:var(--color-text-secondary)]">{number}</RowNumber>
+      <span data-row-title className={cn(TITLE, 'pl-3.5 pr-2.5', isOpened ? 'font-[var(--font-weight-emphasis)]' : 'text-[color:var(--color-text-secondary)]')}>{title}</span>
+      <span className={cn('whitespace-nowrap', TERTIARY)}>{why}</span>
     </Pressed>
   );
 }

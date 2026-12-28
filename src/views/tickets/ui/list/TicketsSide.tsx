@@ -4,8 +4,10 @@ import { useTranslations } from 'use-intl';
 
 import type { RowRead, TicketsListOutput } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
+import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { useTicketSearch } from '@/shared/lib/tickets/use-ticket-search';
 import { CloseButton, IconButton } from '@/shared/ui';
 import { TextPress } from '@/shared/ui/controls/text-press';
@@ -35,10 +37,16 @@ interface TicketsSideProps {
 export function TicketsSide({ root, list, groups, opened, view, isStale, nowMs, questionOf, words, onOpen }: TicketsSideProps) {
   const t = useTranslations('tickets');
   const [text, setText] = useState<string | null>(null);
+  const focus = useFocusIntent();
+  const closeSearch = () => {
+    setText(null);
+    focus.focus('find');
+  };
   const search = useTicketSearch(root, text ?? '');
   const isSearching = text !== null && text.trim() !== '';
   const found = useMemo(() => (search.rows ? ticketGroups(search.rows, nowMs) : null), [search.rows, nowMs]);
   const listRef = useRef<HTMLDivElement>(null);
+  const edges = useScrollEdges(listRef);
   // The opened row is brought to where it is seen once, not each time the list is read again.
   useEffect(() => {
     listRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest' });
@@ -57,7 +65,7 @@ export function TicketsSide({ root, list, groups, opened, view, isStale, nowMs, 
               <Plus aria-hidden size={16} />
               <span className="truncate">{t('new')}</span>
             </button>
-            {view === 'new' ? null : <IconButton size="lg" label={t('find')} title={t('find')} data-testid="tickets-find" onClick={() => setText('')} className="size-10"><Search aria-hidden size={16} /></IconButton>}
+            {view === 'new' ? null : <IconButton ref={focus.target('find')} size="lg" label={t('find')} title={t('find')} data-testid="tickets-find" onClick={() => setText('')} className="size-10"><Search aria-hidden size={16} /></IconButton>}
           </>
         ) : (
           <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] pl-3 pr-1 focus-within:border-[color:var(--color-indigo-focus-ring)]">
@@ -75,14 +83,14 @@ export function TicketsSide({ root, list, groups, opened, view, isStale, nowMs, 
                 if (event.key !== 'Escape' || isImeComposing(event)) return;
                 event.preventDefault();
                 event.stopPropagation();
-                setText(null);
+                closeSearch();
               }}
             />
-            <CloseButton label={t('findClose')} onClick={() => setText(null)} />
+            <CloseButton label={t('findClose')} onClick={closeSearch} />
           </div>
         )}
       </div>
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-7 pb-5 [mask-image:linear-gradient(#000_calc(100%-20px),transparent)] [scrollbar-width:none]">
+      <div ref={listRef} data-testid="tickets-rows" style={scrollEdgeMask(edges)} className="min-h-0 flex-1 scroll-py-9 overflow-y-auto overscroll-contain pb-5 [scrollbar-width:none]">
         {isStale ? <p role="status" data-testid="tickets-stale" className={cn(SAYS, 'pt-3')}>{t('stale')}</p> : null}
         {!isSearching ? <LiveTicketList groups={groups} {...rows} /> : found ? <TicketList groups={found} {...rows} /> : null}
         {isSearching ? (

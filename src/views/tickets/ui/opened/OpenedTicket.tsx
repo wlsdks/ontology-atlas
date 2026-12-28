@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { OpenedTicket as Ticket, TicketState } from '@/shared/contract/tickets';
+import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 
@@ -27,7 +28,8 @@ export function OpenedTicket({ ticket, question, words }: { ticket: Ticket; ques
   const t = useTranslations('tickets');
   const { row, asked, askedIs, commits } = ticket;
   const isTearing = useTears(row.state);
-  const link = buttonVariants({ variant: 'outline', size: 'sm' });
+  // Merged: the bare classes hold the transparent edge of every button too, and that one wins.
+  const link = cn(buttonVariants({ variant: 'outline', size: 'sm' }));
   const action =
     row.state === 'merged' && commits.landed ? <Link to="/$locale/git/" search={{ commit: commits.landed }} data-testid="ticket-see-changes" className={link}>{t('seeChanges')}</Link>
     : row.task ? <Link to="/$locale/work-status/" search={{ task: row.task }} data-testid="ticket-open-in-work" className={link}>{t('openInWork')}</Link>

@@ -22,7 +22,7 @@ describe('ticketGroups', () => {
       ),
       { kind: 'damaged', number: 'T-9' } as const,
     ];
-    expect(drawn(ticketGroups(rows, NOW_MS))).toEqual(['open: T-6', 'not-known: T-9 T-1', 'not-taken: T-5', 'merged-today: T-4', 'merged-yesterday: T-3', 'merged-on 2026-12-20: T-2']);
+    expect(drawn(ticketGroups(rows, NOW_MS))).toEqual(['open: T-6', 'not-taken: T-5', 'not-known: T-9 T-1', 'merged-today: T-4', 'merged-yesterday: T-3', 'merged-on 2026-12-20: T-2']);
     expect(ticketGroups([], NOW_MS)).toEqual([]);
   });
 

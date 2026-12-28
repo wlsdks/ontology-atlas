@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, Ref } from 'react';
 
 import { controlClass } from '@/shared/ui/control-class';
 
@@ -19,6 +19,7 @@ export function textPressClass({ lead = false, className = '' }: { lead?: boolea
 }
 
 export interface TextPressProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  ref?: Ref<HTMLButtonElement>;
   lead?: boolean;
   /** Doing what it was asked, as `Button`'s: it keeps the focus, which WebKit takes from a disabled button, and ignores presses. */
   busy?: boolean;

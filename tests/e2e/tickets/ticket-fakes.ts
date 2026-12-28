@@ -19,6 +19,7 @@ const numberOf = (read: RowRead) => (read.kind === "ticket" ? read.row.number : 
  */
 export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; planted: PlantedTickets; changed: () => void } {
   let changes = 0;
+  const removed: RowRead[] = [];
   const changed = () => {
     changes += 1;
   };
@@ -94,7 +95,10 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
     },
     ticket_remove: {
       offer: offer(({ number, how }) => {
-        if (how === "remove" && planted.list.kind === "read") planted.list.rows = planted.list.rows.filter((read) => numberOf(read) !== number);
+        if (planted.list.kind !== "read") return null;
+        const { rows } = planted.list;
+        if (how === "remove") removed.push(...rows.splice(rows.findIndex((read) => numberOf(read) === number), 1));
+        else rows.push(...removed.splice(removed.findIndex((read) => numberOf(read) === number), 1));
         changed();
         return null;
       }),

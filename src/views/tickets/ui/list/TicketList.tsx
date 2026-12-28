@@ -33,7 +33,7 @@ export function TicketList({ groups, opened, questionOf, words, onOpen }: Ticket
     const key = groupKey(group);
     const name = words.group(group);
     const reads = readsOf(group);
-    const isWhole = group.kind === 'open' || group.kind === 'not-known';
+    const isWhole = group.kind === 'open';
     return (
       <section key={key} data-ticket-group={group.kind}>
         <GroupHead glide={key} name={name}>{reads.length}</GroupHead>

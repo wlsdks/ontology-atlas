@@ -61,8 +61,8 @@ export function ticketGroups(rows: readonly RowRead[], nowMs: number): TicketGro
   const lost: RowRead[] = [...of('not-known').map((row) => ({ kind: 'ticket' as const, row })), ...rows.filter((read) => read.kind !== 'ticket')];
   const groups: TicketGroup[] = [
     { kind: 'open', tickets: of('open').toSorted(mostPressingFirst) },
-    { kind: 'not-known', rows: lost.toSorted((a, b) => newestFirst({ number: numberOfRead(a) }, { number: numberOfRead(b) })) },
     { kind: 'not-taken', tickets: of('not-taken').toSorted(newestFirst) },
+    { kind: 'not-known', rows: lost.toSorted((a, b) => newestFirst({ number: numberOfRead(a) }, { number: numberOfRead(b) })) },
     ...mergedGroups(of('merged'), nowMs),
   ];
   return groups.filter((group) => readsOf(group).length > 0);

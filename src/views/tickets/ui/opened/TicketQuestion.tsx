@@ -15,15 +15,20 @@ import type { TicketWords } from '../use-ticket-words';
 export function TicketQuestion({ row, question, words }: { row: TicketRow; question: Question; words: TicketWords }) {
   const t = useTranslations('tickets.question');
   const titleId = useId();
-  const [isWriting, setWriting] = useState(false);
   const [draft, setDraft] = useArrivalMemory<string>(`tickets:answer:${question.ask}`, '', (value) => value.trim() !== '');
+  const [isAsked, setAsked] = useState(false);
+  // Words from before stand there again; only a press takes the focus into them.
+  const isWriting = isAsked || draft.trim() !== '';
   const [sending, setSending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const send = async (answer: string) => {
     setSending(answer);
     const went = await answerQuestion(question.ask, answer);
     setFailed(went === 'failed');
-    if (went !== 'failed') setDraft('');
+    if (went !== 'failed') {
+      setDraft('');
+      setAsked(false);
+    }
     // The question leaves with the next word of the stream; until then its buttons stay busy.
     if (went === 'failed') setSending(null);
   };
@@ -39,7 +44,7 @@ export function TicketQuestion({ row, question, words }: { row: TicketRow; quest
           {question.text ? <AuthoredText text={question.text} codeClassName="font-mono text-title" /> : t(`wants.${question.kind === 'choice' ? 'choice' : question.wants}`)}
         </h3>
         {row.waitingSinceAt ? <span className="flex-none text-body-lg leading-body-lg tabular-nums text-[color:var(--color-text-tertiary)]">{t('waiting', { time: words.span(row.waitingSinceAt) })}</span> : null}
-        {question.kind === 'choice' && !isWriting ? <Button size="sm" variant="ghost" className="ml-auto text-[color:var(--color-text-secondary)]" onClick={() => setWriting(true)}>{t('inWords')}</Button> : null}
+        {question.kind === 'choice' && !isWriting ? <Button size="sm" variant="ghost" className="ml-auto text-[color:var(--color-text-secondary)]" onClick={() => setAsked(true)}>{t('inWords')}</Button> : null}
       </div>
       {question.kind === 'in-work' ? (
         <p className="mt-3.5 pl-8 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
@@ -63,9 +68,9 @@ export function TicketQuestion({ row, question, words }: { row: TicketRow; quest
             if (draft.trim()) void send(draft.trim());
           }}
         >
-          <Textarea aria-label={t('inWords')} autoFocus autoGrow maxRows={6} rows={2} value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <Textarea aria-label={t('inWords')} autoFocus={isAsked} autoGrow maxRows={6} rows={2} value={draft} onChange={(event) => setDraft(event.target.value)} />
           <div className="mt-2 flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setWriting(false)}>{t('cancel')}</Button>
+            <Button variant="ghost" size="sm" onClick={() => { setAsked(false); setDraft(''); }}>{t('cancel')}</Button>
             <Button type="submit" size="sm" disabled={!draft.trim()} busy={sending !== null && sending === draft.trim()} busyLabel={t('sending')}>{t('send')}</Button>
           </div>
         </form>

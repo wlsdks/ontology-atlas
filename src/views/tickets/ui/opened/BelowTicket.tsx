@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import type { KeepsBeingLeft, LeftInTicket, OpenedTicket } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { settleLines, writeTicket } from '@/shared/lib/tickets/ticket-acts';
 import { Button } from '@/shared/ui';
 import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
@@ -28,8 +29,11 @@ function Part({ id, title, count, children }: { id: string; title: string; count
 }
 
 /** What the ticket left, each line with what the person can make of it, and why its work was done as it was. */
-export function BelowTicket({ ticket, keeps, root, words, onSeeAll }: { ticket: OpenedTicket; keeps: KeepsBeingLeft; root: string; words: TicketWords; onSeeAll: (about: string) => void }) {
+export function BelowTicket({ ticket, keeps, root, words, onSeeAll, onOpen }: { ticket: OpenedTicket; keeps: KeepsBeingLeft; root: string; words: TicketWords; onSeeAll: (about: string) => void; onOpen: (number: string) => void }) {
   const t = useTranslations('tickets');
+  const focus = useFocusIntent();
+  // Its line stands elsewhere once it is settled or taken back, and the focus goes along.
+  const follow = (key: string) => focus.focus(key);
   const { open, settled } = leftLines(ticket.row.number, ticket.left, keeps.groups);
   const hasLeft = open.length + settled.length > 0;
   const hasWhy = ticket.decided.length + ticket.found.length > 0;
@@ -39,8 +43,8 @@ export function BelowTicket({ ticket, keeps, root, words, onSeeAll }: { ticket: 
       {hasLeft ? (
         <Part id="ticket-left" title={t('left')} count={open.length}>
           <ul data-testid="ticket-left">
-            {open.map((line) => <OpenLine key={line.line} ticket={ticket.row.number} line={line} root={root} onSeeAll={onSeeAll} />)}
-            {settled.map((line) => <SettledLine key={line.line} ticket={ticket.row.number} line={line} root={root} />)}
+            {open.map((line) => <OpenLine key={line.line} ticket={ticket.row.number} line={line} root={root} onSeeAll={onSeeAll} pressRef={focus.target(`open ${line.line}`)} onSettled={() => follow(`settled ${line.line}`)} />)}
+            {settled.map((line) => <SettledLine key={line.line} ticket={ticket.row.number} line={line} root={root} onOpen={onOpen} pressRef={focus.target(`settled ${line.line}`)} onTakenBack={() => follow(`open ${line.line}`)} />)}
           </ul>
         </Part>
       ) : null}
@@ -49,7 +53,9 @@ export function BelowTicket({ ticket, keeps, root, words, onSeeAll }: { ticket: 
   );
 }
 
-function OpenLine({ ticket, line, root, onSeeAll }: { ticket: string; line: OpenLeft; root: string; onSeeAll: (about: string) => void }) {
+type PressRef = (element: HTMLElement | null) => void;
+
+function OpenLine({ ticket, line, root, onSeeAll, pressRef, onSettled }: { ticket: string; line: OpenLeft; root: string; onSeeAll: (about: string) => void; pressRef: PressRef; onSettled: () => void }) {
   const t = useTranslations('tickets');
   const [doing, setDoing] = useState<'settle' | 'write' | null>(null);
   const [hasFailed, setFailed] = useState(false);
@@ -57,11 +63,14 @@ function OpenLine({ ticket, line, root, onSeeAll }: { ticket: string; line: Open
   const press = async (act: 'settle' | 'write') => {
     setDoing(act);
     setFailed(false);
-    const went = act === 'settle' ? await settleLines(root, at, 'not-needed') : (await writeTicket(root, line.text, at)) !== null;
-    // Done, the line leaves with the ticket's next read, and stays busy until then.
-    if (went) return;
-    setDoing(null);
-    setFailed(true);
+    const isSettled = act === 'settle' ? await settleLines(root, at, 'not-needed') : (await writeTicket(root, line.text, at))?.notSettled.length === 0;
+    if (!isSettled) {
+      setDoing(null);
+      setFailed(true);
+      return;
+    }
+    // The line leaves with the ticket's next read, and stays busy until then.
+    onSettled();
   };
   return (
     <li data-testid={`ticket-left-${line.line}`} className={cn('flex min-h-11.5 flex-wrap items-center gap-x-3.5 gap-y-1 py-1.75 text-body-lg leading-body-lg', RULE)}>
@@ -76,7 +85,7 @@ function OpenLine({ ticket, line, root, onSeeAll }: { ticket: string; line: Open
           <Button size="xs" variant="fill" data-testid={`ticket-left-see-all-${line.line}`} onClick={() => onSeeAll(line.again!.about)}>{t('seeAll', { count: line.again.tickets })}</Button>
         ) : (
           <>
-            <Button size="xs" variant="ghost" busy={doing === 'settle'} busyLabel={t('removing')} disabled={doing === 'write'} onClick={() => void press('settle')} className="text-[color:var(--color-text-secondary)]">{t('notNeeded')}</Button>
+            <Button ref={pressRef} size="xs" variant="ghost" busy={doing === 'settle'} busyLabel={t('removing')} disabled={doing === 'write'} onClick={() => void press('settle')} className="text-[color:var(--color-text-secondary)]">{t('notNeeded')}</Button>
             <Button size="xs" variant="fill" busy={doing === 'write'} busyLabel={t('making')} disabled={doing === 'settle'} onClick={() => void press('write')}>{t('make')}</Button>
           </>
         )}
@@ -85,19 +94,20 @@ function OpenLine({ ticket, line, root, onSeeAll }: { ticket: string; line: Open
   );
 }
 
-function SettledLine({ ticket, line, root }: { ticket: string; line: LeftInTicket; root: string }) {
+function SettledLine({ ticket, line, root, onOpen, pressRef, onTakenBack }: { ticket: string; line: LeftInTicket; root: string; onOpen: (number: string) => void; pressRef: PressRef; onTakenBack: () => void }) {
   const t = useTranslations('tickets');
   const [isUndoing, setUndoing] = useState(false);
   const { settled } = line;
   const undo = async () => {
     setUndoing(true);
-    if (!(await settleLines(root, [{ ticket, line: line.line }], 'undo'))) setUndoing(false);
+    if (await settleLines(root, [{ ticket, line: line.line }], 'undo')) onTakenBack();
+    else setUndoing(false);
   };
   return (
     <li data-testid={`ticket-settled-${line.line}`} className={cn('flex items-baseline gap-3.5 py-2.5 text-body leading-body', TERTIARY, RULE)}>
-      <span className="flex-none">{settled?.kind === 'by-ticket' ? t('became', { ticket: settled.ticket }) : t('saidNotNeeded')}</span>
+      {settled?.kind === 'by-ticket' ? <TextPress ref={pressRef} onClick={() => onOpen(settled.ticket)}>{t('became', { ticket: settled.ticket })}</TextPress> : <span className="flex-none">{t('saidNotNeeded')}</span>}
       <span className="min-w-0 flex-1 break-words"><Authored text={line.text} /></span>
-      {settled?.kind === 'not-needed' ? <TextPress busy={isUndoing} onClick={() => void undo()}>{t('undo')}</TextPress> : null}
+      {settled?.kind === 'not-needed' ? <TextPress ref={pressRef} busy={isUndoing} onClick={() => void undo()}>{t('undo')}</TextPress> : null}
     </li>
   );
 }
