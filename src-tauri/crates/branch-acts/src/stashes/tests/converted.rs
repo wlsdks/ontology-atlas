@@ -6,7 +6,7 @@ use std::process::Command;
 
 use super::*;
 use crate::switching::{ChangesGo, Goal};
-use crate::test_repository::stashed_on_the_way;
+use crate::test_support::stashed_on_the_way;
 
 const FEATURE: &str = "기능/결제";
 const TEXT: &str = "새 글 a.txt";
