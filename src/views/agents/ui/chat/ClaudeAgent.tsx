@@ -23,14 +23,13 @@ import { Asking, InstallGuideLink, OpenChatPress } from './detail-parts';
 import { RowMenu } from './RowMenu';
 import { SignInPrompt } from './SignInPrompt';
 
-export const CLAUDE = 'claude-acp';
-
 /**
  * Claude, whose chat runs the person's own Claude Code: Atlas installs and signs in nothing, so the chat goes by the
  * terminal's account. What an earlier Atlas installed or signed in goes from its menu. A hook of the board, since the
  * answer to a removal and an open question outlive the change from one size to another.
  */
-export function useClaudeAgent({ entry, accounts, addPress, hidden, onOpenChat }: {
+export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenChat }: {
+  id: string;
   entry: ChatAgentEntry | null;
   accounts: AgentAccounts | null;
   /** Null where no account may be added. */
@@ -47,7 +46,7 @@ export function useClaudeAgent({ entry, accounts, addPress, hidden, onOpenChat }
   const chat = entry && chatInTerminalOf(terminals?.signIn ?? null, entry.lane);
   useListCatchesUp(entry, chat === 'open' ? 'in' : chat === 'signedOut' ? 'out' : null);
 
-  const { plan, isRemoving, removed, error, waitsForKeychain, remove } = useAgentRemoval(CLAUDE);
+  const { plan, isRemoving, removed, error, waitsForKeychain, remove } = useAgentRemoval(id);
   const [asking, setAsking] = useState<'setup' | 'signIn' | null>(null);
   if (entry === null || chat === null) return null;
 

@@ -12,15 +12,14 @@ import { Asking, InstallGuideLink, OpenChatPress } from './detail-parts';
 import { RowMenu } from './RowMenu';
 import { SignInPrompt } from './SignInPrompt';
 
-export const CODEX = 'codex-acp';
-
 const command = AGENT_PROGRAMS.find(({ command: program }) => program === 'codex')!.signInCommand!;
 
 /**
  * Codex, which installs and signs in by its own guide or a terminal: its chats use the sign-in its program has. What that
  * program just said goes before what the list of agents found, and a chat refused with a sign-in before both.
  */
-export function useCodexAgent({ entry, accounts, hidden, onOpenChat }: {
+export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
+  id: string;
   entry: ChatAgentEntry | null;
   accounts: AgentAccounts | null;
   hidden: boolean;
@@ -30,10 +29,10 @@ export function useCodexAgent({ entry, accounts, hidden, onOpenChat }: {
   const words = useAccountWords(accounts?.nowMs ?? 0);
   const codex = accounts?.codex ?? null;
   const now = codex?.signIn.is;
-  const isRefused = useIsSignInRefused(CODEX) && now === 'signedIn';
+  const isRefused = useIsSignInRefused(id) && now === 'signedIn';
   useEffect(() => {
-    if (now === 'signedOut') noteSignIn(CODEX, 'holds');
-  }, [now]);
+    if (now === 'signedOut') noteSignIn(id, 'holds');
+  }, [id, now]);
   useListCatchesUp(entry, now === 'signedOut' ? 'out' : now === 'signedIn' || now === 'key' ? 'in' : null);
   if (entry === null) return null;
 

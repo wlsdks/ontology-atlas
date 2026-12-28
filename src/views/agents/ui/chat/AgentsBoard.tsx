@@ -16,11 +16,14 @@ import { homeRelative } from '../agent-actions';
 import { AddAccountDialog } from './AddAccountDialog';
 import { PART, SMALL_AGENTS, SmallAgent } from './agent-parts';
 import { AgentWall } from './AgentWall';
-import { CLAUDE, useClaudeAgent } from './ClaudeAgent';
-import { CODEX, useCodexAgent } from './CodexAgent';
+import { useClaudeAgent } from './ClaudeAgent';
+import { useCodexAgent } from './CodexAgent';
 import type { FolderEntry } from './ConnectSheet';
 import { Asking } from './detail-parts';
 import { useConnectSheet } from './use-connect-sheet';
+
+const CLAUDE = 'claude-acp';
+const CODEX = 'codex-acp';
 
 /** As wide as every page's column, and at least as high as the window, so that the wall reaches its foot. */
 const BOARD = 'mx-auto flex min-h-full w-full max-w-[var(--page-max)] flex-col gap-8 px-4 py-6' as const;
@@ -57,6 +60,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   // Adding one makes the new list, and for a list Atlas may not touch there is nothing to press.
   const canAdd = accounts?.list.is === 'read' || (lost?.is === 'listLost' && lost.why === 'damaged');
   const claude = useClaudeAgent({
+    id: CLAUDE,
     entry: chatOf(CLAUDE),
     accounts,
     addPress: canAdd ? (
@@ -68,7 +72,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
     hidden: isHidden(chatOf(CLAUDE)),
     onOpenChat,
   });
-  const codex = useCodexAgent({ entry: codexEntry, accounts, hidden: isHidden(codexEntry), onOpenChat });
+  const codex = useCodexAgent({ id: CODEX, entry: codexEntry, accounts, hidden: isHidden(codexEntry), onOpenChat });
 
   /* Another screen named the agent this visit is for; it may stand below the fold. */
   const board = useRef<HTMLDivElement>(null);
