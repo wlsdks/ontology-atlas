@@ -52,7 +52,7 @@ export function OtherAgents({ agents, noMatchFor, installs, finding, onOpen }: {
         {agents.map((entry) => (
           <li key={entry.id} className="min-w-0">
             <OtherAgent id={entry.id} name={entry.label} title={titleOf(entry)} state={stateOf(entry.id)} onOpen={onOpen}>
-              <MakerMark src={markOf(entry.runtime, entry.client).icon} size="line" ink="tertiary" />
+              <MakerMark src={markOf(entry.runtime, entry.client).icon} size="cell" ink="tertiary" />
             </OtherAgent>
           </li>
         ))}
