@@ -148,9 +148,18 @@ crossed, the name keeps the first free side and draws on a backing: a
 rounded veil of the canvas ground just around its glyphs, translucent enough
 that the domain light beneath dims rather than being cut out, and opaque
 enough that no line reads through the glyphs;
-a lit domain name a line crosses is backed the same way. Placement is checked
-against each lit line's drawn curve over the whole zoom step, so the result
-holds at any zoom inside the step, and costs O(lit names × lit lines).
+a lit domain name a line crosses is backed the same way, and so is the one of
+the chosen concept's own domain over a dot. A lit name already drawn keeps the
+side it stands on while the camera zooms, also past the zoom element names
+begin at, until another name, a title, a leader, a disc's own place, a panel
+or the edge of the map takes it: over a lit line or an element's dot it draws
+on its backing instead of moving, since a name that changes side is all but
+gone for a moment. Another capability's disc steps aside for the chosen
+concept's name, so it takes that name's place only once its centre comes under
+it. So the sides a zoom shows follow from the zoom before it, and settle after
+one zoom in and back. Placement is checked against each lit line's drawn curve
+over the whole zoom step, so the result holds at any zoom inside the step, and
+costs O(lit names × lit lines).
 
 Decision `9cc79e76-48db-4606-9376-c050cb690221` and the branch records it
 built on are overturned by decision `38e33f2e-dd02-4874-bd5f-2b1b5891072e`. Scoped
@@ -439,8 +448,9 @@ free sides first: each takes a side clear of every other name, every disc not
 its own and every dot the star has grown, inside the free map by the frame
 margin. The sides are beside the disc, half a row up or down, and below or
 above it, where the name may also end at the disc's right edge or start at its
-left. A member with no clear side takes one that crosses only the star's dots
-and draws on a backing; a member with neither goes unnamed and the detail panel
+left. A member keeps the side it stands on by the rule of every lit name. A
+member with no clear side takes one that crosses only the star's dots and
+draws on a backing; a member with neither goes unnamed and the detail panel
 still lists it. At least four members in five are named at rest; which one goes
 unnamed can differ between loads, because a zoom step's resting names are
 seeded from the steps the camera passed. A domain's caption rows rank lowest

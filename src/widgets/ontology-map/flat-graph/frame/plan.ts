@@ -21,7 +21,7 @@ import { clearAgentPlan, hideAgentRings, planAgentMarks, readAgentOuts, tintAgen
 import { clearArrivalPlan, planArrivals, restingFlowShare, tintArrivedNames } from "../arrival/arrival-plan";
 import { planFanPushes } from "./fan-push";
 import { LineBows } from "./line-bows";
-import { handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
+import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
 import { arrangeExitTags, endGone, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadGlowShare, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
@@ -463,7 +463,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const end = nameBlockEnd(admission.names, nIndex);
     const id = admission.names[nIndex]!.id;
     const under = attention.named.has(id) && !endGone(id) ? chrome : input.lensTails?.has(id) === true ? edgeTagged : tagged;
-    const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under) : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId);
+    const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under)
+      : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId) && !(end === nIndex + 1 && standsOnFallback(admission.names[nIndex]!, admission.fallbacks.get(id), tagged));
     for (let i = nIndex; i < end; i += 1) {
       planned[i] = admission.names[i]!;
       shows[i] = show;
@@ -477,9 +478,12 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const end = nameBlockEnd(admission.names, nIndex);
     const id = planned[nIndex]!.id;
     const alternates = shows[nIndex] || end !== nIndex + 1 ? undefined : admission.alternates.get(id);
-    for (let k = 0; alternates !== undefined && k < alternates.length && !shows[nIndex]; k += 1) {
-      if (memberBlockShows(alternates, k, k + 1, tagged) && sideClearOfNames(alternates[k]!, planned, shows)) {
-        planned[nIndex] = alternates[k]!;
+    // The side it stands on comes first, so a name at the rim does not hop between two that both fit.
+    const stands = alternates === undefined ? -1 : alternateHeld(id, alternates);
+    for (let k = stands < 0 ? 0 : -1; alternates !== undefined && k < alternates.length && !shows[nIndex]; k += 1) {
+      const side = k < 0 ? stands : k;
+      if (memberBlockShows(alternates, side, side + 1, tagged) && sideClearOfNames(alternates[side]!, planned, shows)) {
+        planned[nIndex] = alternates[side]!;
         shows[nIndex] = true;
       }
     }

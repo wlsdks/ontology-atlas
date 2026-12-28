@@ -7,7 +7,7 @@ import { chooseSide, elementDotRadius, farNames, isStarMember, openDomainStar } 
 import { CELL_PX, grown, Occupancy, StepOccupancy, stepScale, sweptBox, worldBox } from "./zoom-step";
 import { blockAbove, domainBlock, domainReachLine, hubBlocksOf, hubCaptionBox, orphanCaption, projectBlock, titleMayRise } from "./titles";
 import { standTitlesApart } from "./titles-apart";
-import type { NameAdmission, NameInput, PlacedName } from "./placed-name";
+import { sideOf, type NameAdmission, type NameInput, type PlacedName } from "./placed-name";
 
 
 /** Air, px, the selection's name keeps from every disc not its own. */
@@ -35,11 +35,13 @@ export function admit(
   step: number,
   seed: NameAdmission | null,
   ceiling: ReadonlySet<string> | null,
-  held: ReadonlyMap<string, number> | null = seed?.sides ?? null,
+  /** Where names stand now, or at the step beside this one: a name keeps its side there while it can. */
+  beside: NameAdmission | null = seed,
   /** Of several projects, the names the titles here follow: what they show stands first, on the side it had. */
   titlesBefore: NameAdmission | null = seed,
 ): NameAdmission {
   const { model, layout, tokens } = input;
+  const held = beside?.sides ?? null;
   const floor = input.zoomFloorScale ?? 0;
   const scale = Math.max(floor, stepScale(step, tokens.zoomStepsPerOctave));
   // Names are held apart at both ends of the step and its centre, so two a step admits apart stay apart
@@ -99,6 +101,7 @@ export function admit(
     const offset = fan?.offsets.get(id);
     return offset ? { x: fanCentre!.x + offset.x / scale, y: fanCentre!.y + offset.y / scale } : layout.positions.get(id)!;
   };
+  const fanDots = new Occupancy(CELL_PX / scale);
   if (fan) {
     // A fanned dot is a mark a name keeps off while any side is clear of it; a forced name with none may still stand.
     for (const id of fan.offsets.keys()) {
@@ -107,6 +110,7 @@ export function admit(
       const box = { minX: at.x - r, maxX: at.x + r, minY: at.y - r, maxY: at.y + r };
       marks.add(box);
       litMarks.add(box);
+      fanDots.add(box);
     }
   }
   // A resting element dot never crowds a name, so the overview names over dots. An open domain star
@@ -170,15 +174,18 @@ export function admit(
    * Whether the glyphs of a group's names at `at` keep clear of every disc not their own at both ends
    * and the centre of the step: `discAirPx` at the step's scales never below zero, read only from the
    * discs filed under the glyphs' swept box, each at the size it draws at there. O(discs near the
-   * group × scales).
+   * group × scales). A disc that `stepsAside` takes the place only with its centre under the glyphs.
    */
-  const offDiscsInStep = (at: Point, group: readonly PlacedName[], air = 0) => !group.some((n) => {
+  const offDiscsInStep = (at: Point, group: readonly PlacedName[], air = 0, stepsAside: ((id: string) => boolean) | null = null) => !group.some((n) => {
     const glyphs = grown(n.box, -tokens.namePadPx);
     return stepDiscs.some(span(at, glyphs), (d) => d.id !== n.id && stepScales.some((s, i) => {
       const b = worldBox(at, glyphs, s);
-      return Math.hypot(Math.max(b.minX - d.at.x, 0, d.at.x - b.maxX), Math.max(b.minY - d.at.y, 0, d.at.y - b.maxY)) * s < d.r * growthIn[i]! + air;
+      const apart = Math.hypot(Math.max(b.minX - d.at.x, 0, d.at.x - b.maxX), Math.max(b.minY - d.at.y, 0, d.at.y - b.maxY)) * s;
+      return stepsAside?.(d.id) ? apart === 0 : apart < d.r * growthIn[i]! + air;
     }));
   });
+  /** Whether the frame draws `id`'s disc aside from the selection's name (`planNameSteps`), so the name may stay beside it. */
+  const givesWay = (id: string) => model.capabilityById.has(id) && id !== model.capabilityOf.get(selectedId!);
   // A caption ranks lowest and gives way to every disc anywhere in the step, at rest and in the overview.
   const captionOnDisc = (n: PlacedName) => discAirPx(layout.positions.get(n.id)!, [n], stepScales) < 0;
   // Title rows by where their glyphs stand, so a small window's names never print over one another.
@@ -360,6 +367,16 @@ export function admit(
     return glyphs.some((b) => segmentCrossesBox(at.x + s.x0 / scale, at.y + s.y0 / scale, at.x + s.x1 / scale, at.y + s.y1 / scale, b));
   });
   /**
+   * Which of `all` a concept's name stands on now, -1 for none. An element's sides are others once the
+   * fan has taken or left it, so there its name is known by its place: O(names), for the fan's own only.
+   */
+  const heldTry = (id: string, all: readonly PlacedName[][]): number => {
+    if (beside === null) return -1;
+    if (beside.anchors.has(id) === (fan?.offsets.has(id) === true)) return beside.sides.get(id) ?? -1;
+    const was = beside.names.find((n) => n.id === id && n.role === "element");
+    return was === undefined ? -1 : all.findIndex(([n]) => sideOf(n!) === sideOf(was));
+  };
+  /**
    * Places `cand`'s name on one of `which` of its sides, in their order: a resting capability's row
    * sides, the sides past them that slide it half a row, or all. A side `keepsOff` accepts is not free.
    */
@@ -368,9 +385,10 @@ export function admit(
     const all = cand.tries();
     const from = which === "slid" ? cand.rowSides : 0;
     const own = which === "row" ? all.slice(0, cand.rowSides) : all.slice(from);
-    const kept = held?.get(cand.id);
+    const kept = heldTry(cand.id, all);
+    const heldSide = kept >= from && kept < from + own.length ? all[kept] : undefined;
     // A name the step below placed tries that side first, so names do not trade sides and crowd one another out.
-    const tries = kept !== undefined && kept > from && kept < from + own.length ? [all[kept]!, ...own.filter((group) => group !== all[kept])] : own;
+    const tries = heldSide !== undefined && heldSide !== own[0] ? [heldSide, ...own.filter((group) => group !== heldSide)] : own;
     const lit = polylines.length > 0 && input.lit!.has(cand.id);
     const yields = input.lit !== null && cand.id !== input.focusId;
     const keepsOffTitles = cand.id === selectedId || (cand.element && input.lit !== null);
@@ -405,8 +423,17 @@ export function admit(
       && !above.some((n) => discs.hits(worldBox(at, n.box, scale))) && offDiscsInStep(at, above, SELECTED_NAME_AIR_PX)
       ? { side: above, backed: false }
       : null;
+    // A lit name stays where it stands while the camera zooms until a name, a title, a leader or a disc
+    // takes the place: changing side all but takes it off the map for a moment. Over a lit line or an
+    // element's dot it draws on its backing.
+    const overDot = (group: readonly PlacedName[]) => group.some((n) => starDots.hits(worldBox(at, n.box, scale)) || fanDots.hits(worldBox(at, n.box, scale)));
+    const stays = input.lit !== null && heldSide !== undefined && (beside!.step <= step || within(heldSide)) && !onWords(heldSide)
+      && (!keepsOffTitles || offTitles(at, heldSide, 0)) && offRing(heldSide) && leaderClear(heldSide) && !(keepsOff?.(at, heldSide) ?? false)
+      && (cand.element ? !heldSide.some((n) => discs.hits(worldBox(at, n.box, scale))) : offDiscsInStep(at, heldSide, 0, cand.id === selectedId ? givesWay : null))
+      ? { side: heldSide, backed: litCrossed(heldSide) || overDot(heldSide) }
+      : null;
     // Only a forced name may stand on an element dot of an open star; a forced name across a lit line draws on its backing.
-    let chosen = steady ?? chooseSide(tries, offStarDots, litCrossed) ?? (force ? chooseSide(tries, free, litCrossed) : null);
+    let chosen = stays ?? steady ?? chooseSide(tries, offStarDots, litCrossed) ?? (force ? chooseSide(tries, free, litCrossed) : null);
     // A forced name with no side clear across the whole step takes one clear at the step's own scale.
     if (!chosen && force) {
       const clearNow = (group: readonly PlacedName[]) => within(group) && !group.some((n) => grid.hits(worldBox(at, n.box, scale)))
@@ -564,8 +591,8 @@ export function admit(
   };
   /**
    * Names a member on its cheapest side, backed over dots or a line it crosses; its other sides go off
-   * every line first. The side it held at the step beside this one comes before the cheapest while it
-   * is clear and gains no leader. Among cheapest sides that gain no leader it takes the one that leaves the most
+   * every line first. The side it stands on comes before the cheapest while it is open.
+   * Among cheapest sides that gain no leader it takes the one that leaves the most
    * other members a side toward the hub on each axis, the last a free map cutting the star still
    * holds. The first side ignores spokes: off one it can take a neighbour's last side inside the free
    * map. A placed member's alternates the new name covers are dropped, so the frame never swaps one in
@@ -583,10 +610,10 @@ export function admit(
     let best = cheapest;
     const lined = (i: number) => crossed(at, all[i]!) || onSpoke(at, all[i]!);
     const backs = (i: number) => costs[i]! > CLEAR_SIDE || lined(i);
-    // A member keeps the side it held at the step beside this one while that side stays clear and
-    // gains no leader: costs that cross back and forth as the camera zooms would swing its name.
+    // A member keeps the side it stands on while no name, disc or leader takes it, on its backing over
+    // dots or a line: costs that cross back and forth as the camera zooms would swing its name.
     const keptSide = held?.get(id);
-    if (keptSide !== undefined && keptSide < all.length && costs[keptSide]! >= 0 && !backs(keptSide) && (!leads(keptSide) || leads(cheapest))) {
+    if (keptSide !== undefined && keptSide < all.length && costs[keptSide]! >= 0) {
       best = keptSide;
     } else if (ties.length > 1) {
       const needs = towardSidesOfOthers(member, unplaced);
