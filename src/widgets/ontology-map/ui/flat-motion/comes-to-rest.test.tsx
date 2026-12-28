@@ -33,3 +33,44 @@ it.each([32, -32, 0])("comes to rest with any concept chosen and once it is let 
   ]);
   expect(restless).toEqual([]);
 });
+
+/** The disc of the second choice may stand aside for the name of the first, and its lines' edge tags are still in place from the first. */
+it("comes to rest with one concept chosen straight after another, none let go between", async () => {
+  map = await openSimulatedMap({ room: "1410x840" });
+  const home = map.dial().discs.filter((d) => d.id?.startsWith("capability:") === true);
+  const restless: string[] = [];
+  let pairs = 0;
+  for (const a of home) {
+    const apart = (d: (typeof home)[number]) => Math.hypot(d.x - a.x, d.y - a.y);
+    for (const b of home.filter((d) => d !== a).sort((p, q) => apart(p) - apart(q)).slice(0, 3)) {
+      map.press(a.id!);
+      map.settle();
+      if (map.dial().discs.some((d) => d.id === b.id)) {
+        pairs += 1;
+        if (!rests(() => map.press(b.id!))) restless.push(`${a.id} then ${b.id}`);
+      }
+      map.deselect();
+      map.settle();
+    }
+  }
+  expect(pairs).toBeGreaterThan(80);
+  expect(restless).toEqual([]);
+});
+
+it("takes the same camera for a concept chosen, let go and chosen again", async () => {
+  map = await openSimulatedMap({ room: "1410x840" });
+  const camera = (id: string) => {
+    map.press(id);
+    map.settle();
+    const { x, y, scale } = map.probe().camera()!;
+    map.deselect();
+    map.settle();
+    return [x, y, scale].map((n) => n.toFixed(3)).join(" ");
+  };
+  const ids = map.dial().clusters.flatMap((c) => c.capabilityIds);
+  expect(ids.length).toBeGreaterThan(30);
+  expect(ids.flatMap((id) => {
+    const [first, again] = [camera(id), camera(id)];
+    return first === again ? [] : [`${id}: ${first}, then ${again}`];
+  })).toEqual([]);
+});
