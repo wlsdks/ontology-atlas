@@ -95,7 +95,20 @@ describe('the small scenes of the website', () => {
     vi.advanceTimersByTime(100);
     expect(at(1)).toBeLessThan(200);
     vi.advanceTimersByTime(1000);
-    expect([at(0), at(1), at(2)]).toEqual([0, 200, 200]);
+    expect(drawn.some(({ tile }) => tile === 0)).toBe(false);
+    expect([at(1), at(2)]).toEqual([200, 200]);
+  });
+
+  it('leave one out of sight at its end when the others play again', () => {
+    const { player, drawn, states, see, at } = start(3);
+    see(true, 0, 1, 2);
+    vi.advanceTimersByTime(1000);
+    see(false, 0);
+    drawn.length = 0;
+    player.press();
+    vi.advanceTimersByTime(1000);
+    expect(drawn.some(({ tile }) => tile === 0)).toBe(false);
+    expect([at(1), at(2), states.at(-1)]).toEqual([200, 200, 'resting']);
   });
 
   it('show only their last frames under reduced motion', () => {

@@ -46,10 +46,12 @@ use super::rows::{OfTask, Session, Shown};
 use super::words::Language;
 use crate::app_shell::asks_of_tasks::{Answer, Became, Words};
 use crate::app_shell::paint::wants_no_motion;
+use crate::app_shell::plan_use;
 use crate::app_shell::system_calls::macos::panel::{
     Key, KeyPanel, LooksAway, PartView, Scrolled, Timer, Touch, announce,
 };
 use crate::app_shell::this_mac::{ThisMac, Watching};
+use agent_programs::plan_use::Plan;
 
 const BELOW_MENU_BAR: f64 = 6.0;
 const FROM_SCREEN_EDGE: f64 = 8.0;
@@ -58,6 +60,9 @@ const FREE_HEIGHT: f64 = 24.0;
 const FRAME_S: f64 = 1.0 / 120.0;
 /// Half of the shortest time a cell of Moru shows.
 const MORU_FRAME_S: f64 = 0.03;
+/// So many presses on him within this fetch the others for a show.
+const POKES: usize = 5;
+const POKED_WITHIN: Duration = Duration::from_secs(3);
 /// How often it is seen whether an answer arrived, or a button takes a press yet.
 const LOOKS_S: f64 = 0.05;
 /// A minute that began shows within this.
@@ -79,7 +84,11 @@ pub(super) enum Ask {
     },
     ReadAgain,
     Resources,
+    Agents,
+    Automations,
     Window,
+    /// Moru was poked until he fetched the others.
+    Show,
     SessionStatus,
     Stay,
     Quit,
@@ -101,6 +110,8 @@ pub(super) struct Host {
     /// What this Mac spends as far as it is known, and the reading that goes on until the panel closes.
     /// `None` where the person switched it off.
     pub(super) measures: Option<(ThisMac, Watching)>,
+    /// The same of the agents' plans.
+    pub(super) plans: Option<(Vec<Plan>, plan_use::Watching)>,
 }
 
 thread_local! {
@@ -128,6 +139,14 @@ pub(super) fn follows(shown: Shown) {
 pub(super) fn measures(mac: Option<ThisMac>) {
     with_open(|panel| {
         panel.figures = mac.map(|mac| Figures::after(mac, panel.figures.as_ref()));
+        panel.is_laid_out_anew();
+    });
+}
+
+/// What the agents have used of their plans by now, or none any more.
+pub(super) fn plans_are(plans: Option<Vec<Plan>>) {
+    with_open(|panel| {
+        panel.plans = plans.unwrap_or_default();
         panel.is_laid_out_anew();
     });
 }
@@ -246,6 +265,7 @@ fn time_passes() {
 
 fn touched(name: &Name, touch: Touch) {
     let mut pressed = None;
+    let mut is_poked = false;
     with_open(|panel| {
         if let Some(placed) = panel.placed.get(name) {
             match touch {
@@ -258,6 +278,8 @@ fn touched(name: &Name, touch: Touch) {
                 }
                 Touch::Over { .. } | Touch::Held { .. } => {}
                 Touch::Pressed => {
+                    let is_moru = placed.look.borrow().part.moru.is_some();
+                    is_poked = is_moru && panel.moru.is_poked();
                     pressed.clone_from(&placed.look.borrow().part.press);
                     let counts = panel.guard.ends(name);
                     pressed.take_if(|press| matches!(press, Press::Answer { .. }) && !counts);
@@ -265,7 +287,9 @@ fn touched(name: &Name, touch: Touch) {
             }
         }
     });
-    if let Some(press) = pressed {
+    if is_poked {
+        presses(Press::Show);
+    } else if let Some(press) = pressed {
         presses(press);
     }
 }
@@ -306,6 +330,17 @@ struct Moru {
     began: Instant,
     times: Times,
     frames: Option<Timer>,
+    pokes: Vec<Instant>,
+}
+
+impl Moru {
+    /// Once more, and now often enough within a short time.
+    fn is_poked(&mut self) -> bool {
+        let now = Instant::now();
+        self.pokes.retain(|at| now - *at < POKED_WITHIN);
+        self.pokes.push(now);
+        self.pokes.len() >= POKES
+    }
 }
 
 struct Panel {
@@ -322,6 +357,7 @@ struct Panel {
     cards: Cards,
     cleared: Option<Cleared>,
     figures: Option<Figures>,
+    plans: Vec<Plan>,
     guard: Guard,
     /// While an answer is under way, or a button takes no press yet.
     looks: Option<Timer>,
@@ -349,11 +385,14 @@ impl Panel {
         let cleared = (host.cleared)();
         let figures = host.measures.as_ref();
         let figures = figures.map(|(mac, _)| Figures::after(mac.clone(), None));
+        let plans = host.plans.as_ref();
+        let plans = plans.map_or_default(|(plans, _)| plans.clone());
         let knows = Knows {
             shown: &shown,
             cards: &cards,
             cleared,
             figures: figures.as_ref(),
+            plans: &plans,
         };
         let layout = lay_out(knows, language, &OPENS_WITH, room);
         let size = NSSize::new(WIDTH, layout.height);
@@ -407,6 +446,7 @@ impl Panel {
             cards,
             cleared,
             figures,
+            plans,
             guard: Guard::default(),
             looks: None,
             _scrolled: scrolled,
@@ -417,6 +457,7 @@ impl Panel {
                 began: Instant::now(),
                 times: Times::read(),
                 frames: None,
+                pokes: vec![],
             },
             open_groups: OPENS_WITH.to_vec(),
             focus: None,
@@ -547,6 +588,7 @@ impl Panel {
             cards: &self.cards,
             cleared: self.cleared,
             figures: self.figures.as_ref(),
+            plans: &self.plans,
         };
         let next = lay_out(knows, self.language, &self.open_groups, self.room);
         let from = std::mem::replace(&mut self.layout, next);
@@ -599,6 +641,7 @@ impl Panel {
             began,
             times,
             frames,
+            ..
         } = &mut self.moru;
         let is_moving = frames.is_some();
         let pose = pose.filter(|_| is_moving);
@@ -883,6 +926,7 @@ impl Panel {
                 }
             }
             Press::ReadAgain if self.asked_to_read_at.is_some() => return None,
+            Press::Show => Ask::Show,
             Press::ReadAgain => {
                 self.asked_to_read_at = Some(Instant::now());
                 self.stands();
@@ -902,6 +946,7 @@ impl Panel {
                 }
             }
             Press::Resources => Ask::Resources,
+            Press::Agents => Ask::Agents,
             Press::Window => Ask::Window,
             Press::SessionStatus => Ask::SessionStatus,
             Press::Stay => Ask::Stay,
@@ -978,6 +1023,7 @@ struct Knows<'a> {
     cards: &'a Cards,
     cleared: Option<Cleared>,
     figures: Option<&'a Figures>,
+    plans: &'a [Plan],
 }
 
 fn lay_out(
@@ -986,6 +1032,7 @@ fn lay_out(
         cards,
         cleared,
         figures,
+        plans,
     }: Knows<'_>,
     language: Language,
     unfolded: &[Group],
@@ -998,10 +1045,12 @@ fn lay_out(
             language,
             now: clock.now,
             clock: &|at| clock.write(at),
+            ahead: &|at| clock.write_ahead(at),
             width: &drawing::width,
             unfolded,
             cards,
             cleared,
+            plans,
             figures,
             room,
         },

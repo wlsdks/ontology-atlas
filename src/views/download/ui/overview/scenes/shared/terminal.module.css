@@ -1,0 +1,116 @@
+.terminal {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--scene-terminal);
+  box-shadow:
+    0 0 0 1px var(--scene-ring),
+    0 40px 70px -20px #000;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+  padding: 0 24px;
+  background: var(--scene-panel);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.head > b {
+  font-size: 19px;
+  letter-spacing: -0.012em;
+}
+
+.head > :nth-child(3) {
+  color: var(--color-text-tertiary);
+}
+
+.mark {
+  position: relative;
+  width: 20px;
+  height: 20px;
+}
+
+.mark > * {
+  position: absolute;
+  inset: 0;
+}
+
+.mark > :first-child {
+  inset: 6px;
+}
+
+.mark svg {
+  width: 20px;
+  height: 20px;
+  color: var(--color-text-primary);
+}
+
+.state {
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+}
+
+.waits {
+  box-shadow:
+    0 0 0 1.5px var(--color-status-warning),
+    0 40px 70px -20px #000;
+}
+
+.waits .head {
+  background: #33270c;
+}
+
+.waits .state {
+  color: #ffd36b;
+}
+
+.row {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-variant-ligatures: none;
+  line-height: 30px;
+  letter-spacing: 0;
+  color: var(--color-text-secondary);
+}
+
+.asked {
+  font-weight: var(--font-weight-emphasis);
+  color: var(--color-text-primary);
+}
+
+.asked::before {
+  content: '> ';
+  font-weight: 400;
+  color: var(--color-text-tertiary);
+}
+
+.ran {
+  color: var(--color-text-primary);
+}
+
+.ran::before {
+  content: '$ ';
+  color: var(--color-text-tertiary);
+}
+
+.passed {
+  color: #8fc48a;
+}
+
+.wrote > * {
+  margin-left: 12px;
+}
+
+.cursor {
+  display: inline-block;
+  width: 0.5em;
+  height: 1.05em;
+  margin-left: 2px;
+  background: var(--color-text-secondary);
+  vertical-align: -0.18em;
+}

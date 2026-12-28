@@ -391,6 +391,11 @@
    */
   @media (prefers-contrast: more) {
     :root {
+      --color-text-tertiary: #c6c4bc;
+      --color-text-quaternary: #b6b4ac;
+    }
+
+    :root:not([data-shell="desktop"]) {
       --color-text-tertiary: #b0b5be;
       --color-text-quaternary: #8f95a0;
     }

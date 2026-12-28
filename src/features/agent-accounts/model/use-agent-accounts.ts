@@ -9,6 +9,7 @@ import { holdFor } from '@/shared/lib/scheduling/delays';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 
 import { accountsOf, programOf, signInOf, type AccountSignIn, type AccountState, type Answer, type TerminalProgram } from './account-state';
+import { announceAccountsChanged } from './accounts-changed';
 import { askInTurn } from './ask-in-turn';
 
 export type AccountAct = 'choose' | 'accept' | 'rename' | 'takeOff' | 'putBack' | 'repick' | 'showFolder';
@@ -301,7 +302,9 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
         await askOne(id);
         return;
       }
-      if (act !== 'showFolder') lookAgain();
+      if (act === 'showFolder') return;
+      lookAgain();
+      announceAccountsChanged();
     },
     [lookAgain, askOne],
   );

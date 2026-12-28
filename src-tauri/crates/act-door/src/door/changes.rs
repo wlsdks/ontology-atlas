@@ -20,6 +20,17 @@ pub struct Cleared<'now, Target, Seen, Line = LineStands> {
     press: OfferId,
     turn: &'now Turn,
     line: Line,
+    door: &'now Door,
+    change: Change,
+}
+
+impl<Target, Seen> Cleared<'_, Target, Seen> {
+    /// Adds what the act found out on the way to its line, before it goes on: a later start that finds
+    /// the change without an ending tells it with the rest. It is on the disk when this answers `Ok`.
+    pub fn also_recorded(&self, found: &Record) -> Result<(), DoorCode> {
+        let written = self.door.with_log(|log| log.also(self.change, found));
+        written.map_err(|NoRecord { code, .. }| code)
+    }
 }
 
 impl<'now, Target, Seen, Line> Cleared<'now, Target, Seen, Line> {
@@ -285,6 +296,8 @@ fn look_and_perform<A: Act, P: Performs<A>, Line>(
                     press: change.offer,
                     turn,
                     line,
+                    door,
+                    change,
                 },
             ),
         },

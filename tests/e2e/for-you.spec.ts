@@ -12,6 +12,7 @@ import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
 import { TOAST_SHIFT_VAR } from '../../src/shared/ui/toast/toast-clearance';
 import { MAP_CHAT_DOOR } from './map-chat-door';
+import { SHEET_GAP } from './page-fit';
 
 /**
  * For you behind the desktop bridge. The documents' rows are what Rust's `for_you_rows` answers
@@ -482,19 +483,20 @@ const overflowing = (page: Page) =>
     return wide;
   });
 
-test.describe('the two panes fill the window', () => {
+test.describe('the two panes fill the page', () => {
   test.use({ colorScheme: 'dark' });
 
   for (const size of WINDOWS) {
     test(`at ${size.width}: both reach the foot, every headline stands in one place, and nothing runs wide`, async ({ page }) => {
       await page.setViewportSize(size);
       await openScene(page, 'question', 'en');
+      const bar = (await page.getByTestId('status-bar').boundingBox())!;
       for (const pane of ['for-you-queue', 'for-you-stage']) {
         const box = (await page.getByTestId(pane).boundingBox())!;
-        expect(Math.abs(box.y + box.height - size.height), pane).toBeLessThanOrEqual(1);
+        expect(Math.abs(box.y + box.height - (bar.y - SHEET_GAP)), pane).toBeLessThanOrEqual(1);
       }
       const stageBox = (await page.getByTestId('for-you-stage').boundingBox())!;
-      expect(Math.abs(stageBox.x + stageBox.width - size.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(stageBox.x + stageBox.width - (size.width - SHEET_GAP))).toBeLessThanOrEqual(1);
       const headline = (await page.getByTestId('for-you-quote').boundingBox())!;
       await expect(page.getByTestId('for-you-sheet')).toBeVisible();
       await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });

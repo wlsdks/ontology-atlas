@@ -4,6 +4,7 @@
 mod answering;
 mod by_itself;
 mod clock;
+mod moru_out;
 mod one_line;
 mod panel;
 mod rows;
@@ -15,7 +16,7 @@ use std::rc::Rc;
 
 use objc2::rc::Retained;
 use objc2_app_kit::NSAccessibility as _;
-use objc2_foundation::{MainThreadMarker, NSLocale, NSString};
+use objc2_foundation::{MainThreadMarker, NSLocale, NSRect, NSString};
 use tauri::tray::{MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Runtime};
 use tower_watch::Standing;
@@ -27,7 +28,11 @@ pub(super) use self::spelled_out::on_one_line;
 pub(super) use self::words::Language;
 use super::closed_window::Kept;
 use super::control_tower::{self, Asking, Ended};
-use super::deep_link::{keep_resources, keep_session, keep_session_setting, keep_task};
+use super::deep_link::{
+    keep_agents, keep_automations, keep_resources, keep_session, keep_session_setting, keep_task,
+};
+use super::occasions::News;
+use super::plan_use;
 use super::quit::ask_to_quit;
 use super::quit_when_done;
 use super::system_calls::macos::panel::{PressTarget, when_pressed};
@@ -103,6 +108,26 @@ pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
     rows::notice(standing, project, language, &|at| clock.write(at))
 }
 
+/// Has Moru come out with it. `false` where he does not, or the person would not see him: a notice is to say
+/// it then. On the main thread.
+pub(super) fn moru_tells(app: &AppHandle, ended: &Ended) -> bool {
+    moru_out::tells(app, &ended.agent, ended.took)
+}
+
+/// The same for what is no session. `false` where he is out already.
+pub(super) fn moru_brings(news: News) -> bool {
+    moru_out::brings(news)
+}
+
+pub(super) fn last_cleared(app: &AppHandle) -> Option<Cleared> {
+    (app.state::<ActsAlone>().0)(app)
+}
+
+/// He stands on the screen for whoever waits.
+pub(super) fn moru_calls() -> bool {
+    moru_out::calls_now()
+}
+
 pub(super) fn notice_of_end(standing: &Standing, ended: &Ended) -> Option<Notice> {
     rows::notice_of_end(standing, ended, language())
 }
@@ -147,6 +172,15 @@ fn is_lit(tray: &TrayIcon, is_lit: bool) {
     }
 }
 
+/// Of the item, on the screen as AppKit measures.
+fn place_of(tray: &TrayIcon) -> Option<NSRect> {
+    let place = tray.with_inner_tray_icon(|tray| {
+        let button = tray.ns_status_item()?.button(MainThreadMarker::new()?)?;
+        Some(button.window()?.frame())
+    });
+    place.ok().flatten()
+}
+
 /// Opens the panel under the item, or closes the one that stands there.
 pub(crate) fn toggles(app: &AppHandle) {
     if panel::is_open() {
@@ -156,11 +190,7 @@ pub(crate) fn toggles(app: &AppHandle) {
     let (Some(mtm), Some(tray)) = (MainThreadMarker::new(), app.tray_by_id(NATIVE_TRAY_ID)) else {
         return;
     };
-    let place = tray.with_inner_tray_icon(|tray| {
-        let button = tray.ns_status_item()?.button(MainThreadMarker::new()?)?;
-        Some(button.window()?.frame())
-    });
-    let Ok(Some(item)) = place else {
+    let Some(item) = place_of(&tray) else {
         log::warn!("menu bar: the item stands nowhere, so its panel has no place");
         return;
     };
@@ -173,6 +203,10 @@ pub(crate) fn toggles(app: &AppHandle) {
         // Only once Atlas ends does the main thread take nothing more.
         let _ = of_the_panel.run_on_main_thread(move || panel::measures(mac));
     });
+    let tells = app.clone();
+    let plans = plan_use::watches(app, move |plans| {
+        let _ = tells.run_on_main_thread(move || panel::plans_are(plans));
+    });
     let (answers, reads, cleared) = (app.clone(), app.clone(), app.clone());
     let host = Host {
         item,
@@ -182,14 +216,14 @@ pub(crate) fn toggles(app: &AppHandle) {
         words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
         cleared: Box::new(move || to_tell(&cleared)),
         measures,
+        plans,
     };
     panel::opens(mtm, now.shown, language(), host);
 }
 
 /// What Atlas did by itself, where the panel is to say so now.
 fn to_tell(app: &AppHandle) -> Option<Cleared> {
-    let last = (app.state::<ActsAlone>().0)(app);
-    by_itself::to_show(last, clock::Clock::now(language()).now)
+    by_itself::to_show(last_cleared(app), clock::Clock::now(language()).now)
 }
 
 fn answers_to(app: &AppHandle, ask: Ask) {
@@ -215,6 +249,19 @@ fn answers_to(app: &AppHandle, ask: Ask) {
         Ask::Resources => {
             show_main_window(app);
             if let Err(error) = keep_resources(app) {
+                log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
+            }
+        }
+        Ask::Agents => {
+            show_main_window(app);
+            if let Err(error) = keep_agents(app) {
+                log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
+            }
+        }
+        Ask::Show => moru_out::shows_now(),
+        Ask::Automations => {
+            show_main_window(app);
+            if let Err(error) = keep_automations(app) {
                 log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
             }
         }
@@ -281,6 +328,7 @@ pub(super) fn show(app: &AppHandle, now: &Appearance) {
     if before.is_none_or(|before| before.shown != now.shown) {
         panel::follows(now.shown.clone());
     }
+    moru_out::follows(app, &now.shown);
 }
 
 fn draw(app: &AppHandle, now: &Appearance, before: Option<&Appearance>) -> tauri::Result<()> {

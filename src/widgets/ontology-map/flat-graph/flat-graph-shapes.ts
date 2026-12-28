@@ -60,6 +60,10 @@ export interface FlatGraphPaintTokens {
   restBudget: number;
   restLineAlpha: number;
   sinkInk: number;
+  /** Ink a name keeps outside the lit set: none on the map page, where the selection leads alone. */
+  nameSinkInk: number;
+  /** Ink a domain's title keeps while a concept of its own is selected or lit. */
+  ownerTitleInk: number;
   dotSpacingFromPx: number;
   dotSpacingFullPx: number;
   elementNameSpacingPx: number;

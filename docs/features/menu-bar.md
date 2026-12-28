@@ -40,6 +40,7 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 | Those to look at | sessions that waited when their list was last read, that may wait, or that failed |
 | Working, Idle | one line each with the number and the projects, or, where all of them share one project, that project and their worktrees; a press unfolds the sessions in place of the names, and keeps that project's name. **Idle** is unfolded at each opening, the last to stop on top, each with how long it has been idle. One session alone stands in the line itself. Atlas cannot tell a finished session from an idle one |
 | What Atlas did by itself | build cache it cleared under [the amount you set](work-status.md): how many GB more are free, and how long ago. A press opens Resources in Work. Nothing stands here otherwise |
+| Plan use | on a darker ground: how much of their plans Claude Code and Codex have used, and when each limit starts anew. See [Plan use](#plan-use) |
 | This Mac | on a darker ground: how much of the processor and the memory is used and who takes the most, how much of the disk is left, how hot it is, how fast its fans turn, and which programs listen on a port. See [This Mac](#this-mac) |
 | The foot | **Open Atlas** and **Quit**; above them, once Atlas is to quit when agents finish, that sentence and **Cancel** |
 
@@ -96,6 +97,30 @@ a second. A press on a row opens Resources in Work, which says more.
 
 [The decision](../records/decisions/2026-12-28-this-mac-in-the-menu-bar-panel-89b8db28-c9ed-4e17-86f6-4ebdf6feb19f.md)
 holds the reasons.
+
+## Plan use
+
+A row for each account of an agent, with a bar for each limit of its plan: 5 hours and the week for Claude, and for
+Codex the limits its plan has. Beside each stand the share used and when it starts anew. A press on a row opens
+[Agents](agents.md), where the accounts are.
+
+| Agent | Where the figures come from |
+|---|---|
+| **Claude** | Claude Code tells them to Atlas in a task's terminal, with each answer. An account that told none has no row, nor has one that is signed out or whose folder is gone. Where none told any and a session is listed, one line says that they show once a task in Atlas answers |
+| **Codex** | Atlas runs `codex app-server` in your own shell as the panel opens and asks it, once a minute at most while the panel stays open. Codex asks OpenAI with its own sign-in; no message is sent to a model, and Atlas reads no sign-in. Where it is not installed, or not signed in with ChatGPT, there is no row |
+
+- **Amber from 85%**, as in Agents, with a triangle beside the name.
+- **A figure says its age** once it is five minutes old. Where Codex cannot reach OpenAI, its last figures stay, with
+  their age. A limit that started anew since is left out, as its figure is of the one before.
+- **Only as the panel is open.** No question begins once it closed; one that began ends by itself, after 8 seconds at
+  most, and its answer stands there at the next opening. Codex's figures are kept in memory alone.
+- **Settings › General › Plan use in the menu bar** turns it off. Then Codex is not asked and no row shows. Before
+  Atlas's window was opened once after this came, neither.
+- **Other agents** do not show. Atlas lists no figure that an agent's maker gives no way to ask for, and three that
+  do, Antigravity, opencode and Copilot, were not tried yet
+  ([what each one tells](../research/2026-12-28-how-agents-tell-plan-use.md)).
+
+[The decision](../records/decisions/2026-12-28-plan-use-in-the-menu-bar-panel-106f36e6-6bef-4b63-9dbf-c702495dcbae.md) holds the reasons.
 
 ## Answer a task
 
@@ -178,6 +203,68 @@ brings the old way back: there closing quits Atlas.
   release to 60 MB, 0.1% of a core and one wakeup a second, the icon's 3.4 MB aside
   ([the budget](../specs/2026-12-25-atlas-at-rest.md)).
 
+## Moru on the screen
+
+A session that has waited for you for 30 seconds while another program is in front has Moru come out. He
+falls from the compass, runs to a place above the Dock and calls you; a card over his head says which project
+waits, for what, and how many more do.
+
+- **What you can do.** Press him or **Open** to go to the session. **Later** sends him away, and he does not come
+  for that wait again. He leaves by himself, with thanks, once the session has its answer, and without them once
+  you open Atlas. The card folds after 20 seconds; pointing at him brings it back.
+- **His feelings.** He waves, does a trick, raps on the glass and pleads. The trick is another one each time: a dance,
+  a ball on his head, a song, a fish out of his flipper. From the fifth minute on he stamps, raps hard and then sulks. For a
+  session that failed he has tears; for long work that ended he is proud and does a trick. Those two ask for nothing,
+  and he goes after 14 seconds.
+- **What a wait is for** he shows as well: a sheet held up for an approval, a question mark over his head for a
+  question.
+- **While he waits on** he stands, and every 9 seconds does something small, such as a rap or a glance back; after two
+  minutes only every 45 seconds. He makes no sound.
+- **Long work** is what **Settings › Notifications › Finished** says, or 15 minutes where any length is chosen.
+- **What he leaves alone.** Your keyboard, the program in front, and an app in full screen. With Reduce Motion he
+  appears in his place and stands still. While he stands before you, no notice says the same.
+- **His switch** is **Settings › Notifications › Moru on the screen**, on at first. Each of the three moments also
+  has to be on there. **Moru brings other news** under it is the switch for the table below.
+- **Not told apart yet.** He takes the screen whose menu bar is in use, and one session at a time.
+
+### Other news he brings
+
+| What happened | What he does | Open goes to |
+|---|---|---|
+| macOS says memory runs short, for a minute | boxes pile up on his head and press him flat | Resources |
+| macOS slows the Mac because of the heat, for a minute | he melts, then sits in a block of ice | Resources |
+| All cores 90% busy for ten minutes with no session of Claude Code at work | he starts, and runs about with a siren on his head | Resources |
+| A fan near its top speed for three minutes | he sweats, steams and fans himself | Resources |
+| The disk gets low | boxes wall him in | Resources |
+| Build cache was cleared by your rule | he sweeps | Resources |
+| A merge has stood still on a conflict for five minutes, in a folder where a session is and none works | two sheets knock together over him | that session |
+| 95% of a plan limit is used; it starts anew | his battery runs down; it fills | Agents |
+| A schedule failed | a gear breaks | Automations |
+| A schedule found something to look at again | he goes over a little map with a lens | Automations |
+| A schedule wrote documents | he holds out a letter | Automations |
+| An update of Atlas is installed | he carries a parcel in | Atlas |
+
+- **How often.** Each once, the most pressing first, ten minutes apart at least, and none while he is out or Atlas is
+  in front. A shortage has to be gone for an hour before it is news again. A disk that was low and a merge that stood
+  still as Atlas began are none.
+- **What it reads.** Once a minute, on this Mac and into memory alone. With **Memory, CPU, GPU and ports** off
+  nothing of the Mac is read; with **Plan use in the menu bar** off no plan is. No agent is asked for its figures, so a
+  plan counts as it was last told. With his news off, none of it is read.
+- **A busy CPU alone is no fault.** While a session works, ten full minutes say nothing.
+
+### Shows and small surprises
+
+- **A show.** Once long work is done, Moru has told of it and no session works or waits, he comes again with others: a
+  large Moru, small ones, and friends with horns, ears or a hard hat. They fall out of the item one by one, dance and go
+  back within about half a minute. There are five: a family in line, a concert, a tower that comes down, a large one with
+  small ones behind it, and the friends' own turn. At most one a day, none while Atlas is in front, with **Reduce
+  motion**, or where the screen has no room for them. A session that waits ends it at once. **Moru's shows** turns it off.
+- **Fetch one yourself.** Press Moru in the panel five times within three seconds, with a folder open and while nobody waits.
+- **Press a dancer** and it laughs.
+- **Stroke him.** Move the pointer to and fro over Moru where he stands, and he laughs.
+- **At night**, from midnight to five, he nods off in place of a trick.
+- **On 24 and 25 December** he wears a Santa hat in a show, on 31 December and 1 January a party hat.
+
 ## When you log in to the Mac
 
 Atlas opens in the menu bar with no window, so a session that waits shows before you open anything.
@@ -202,5 +289,6 @@ Atlas opens in the menu bar with no window, so a session that waits shows before
 - A card names the task's folder by its last part alone, and does not say when a command starts in a subfolder of it.
 - Where the screen leaves the panel little height, the head of a tall card, with its task and folder, may be scrolled
   out of sight as Allow once is pressed.
+- Codex's figures stand here and not on Agents, whose row says only whether it is signed in.
 - Windows and Linux have no such item, and closing the window quits Atlas there. Quitting has no third answer
   there.

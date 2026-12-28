@@ -341,6 +341,7 @@
     "usedIn": "{project}에서 써요",
     "usedInMany": "프로젝트 {count}개에서 써요",
     "computer": "터미널 계정",
+    "terminal": "터미널",
     "menu": "{name} 메뉴",
     "missing": "내 셸에서 {command} 명령을 찾지 못했어요.",
     "checking": "확인하는 중…",
@@ -394,6 +395,7 @@
       "afterAnswer": "작업에서 이 계정으로 일을 시작하면 사용량이 보여요",
       "none": "지난 답에 사용량이 없었어요. 작업에서 다음 답을 받으면 다시 확인해요",
       "codex": "Codex 사용량은 아직 볼 수 없어요",
+      "codexInMenuBar": "사용량은 메뉴 막대에서 볼 수 있어요",
       "resetsIn": {
         "days": "{days}일{hours, plural, =0 {} other { #시간}} 뒤 초기화",
         "hours": "{hours}시간{minutes, plural, =0 {} other { #분}} 뒤 초기화",
@@ -415,12 +417,12 @@
       "account": "계정",
       "fiveHour": "5시간 사용량",
       "weekly": "주간 사용량",
-      "newTasks": "새 일과 대화에 쓸 계정"
+      "newTasks": "새 작업과 대화에 쓸 계정"
     },
     "chatSentence": {
       "plain": "앱 안에서 {agent}와 대화해요."
     },
-    "signInEnded": "이 계정으로 새 일을 시작해 <command></command>을 입력하면 다시 로그인할 수 있어요",
+    "signInEnded": "이 계정으로 새 작업을 시작해 <command></command>을 입력하면 다시 로그인할 수 있어요",
     "askAgain": "다시 확인",
     "checkSignIn": "로그인 다시 확인",
     "signInChanged": "이 계정의 로그인이 바뀌었어요",

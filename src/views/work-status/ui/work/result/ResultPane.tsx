@@ -12,9 +12,9 @@ export function ResultPane({ ref, came, read, taskName, titleOf, nowMs, arranged
   const t = useTranslations('workStatus.startWork');
   const isOverTerminal = plainTerminalsOf(terminals.task).length > 0;
   return (
-    <aside ref={ref} aria-label={t('result')} data-testid="work-result" className="flex min-h-0 w-[clamp(23.75rem,28vw,40rem)] flex-none flex-col border-l border-[color:var(--color-divider)] bg-[color:var(--color-elevated)]">
+    <aside ref={ref} aria-label={t('result')} data-testid="work-result" className="flex min-h-0 w-[var(--work-pane)] flex-none flex-col gap-3 py-4 pr-4">
       {/* A terminal below keeps its head and twelve rows. */}
-      <div className={cn('flex flex-none flex-col', isOverTerminal ? 'max-h-[calc(100%-16.75rem)]' : 'max-h-[calc(100%-2rem)]')}>
+      <div className={cn('flex flex-none flex-col gap-3', isOverTerminal ? 'max-h-[calc(100%-17.5rem)]' : 'max-h-[calc(100%-3.25rem)]')}>
         {came}
         <ChangedFiles read={read} taskName={taskName} titleOf={titleOf} nowMs={nowMs} arranged={arranged} file={file} isOverTerminal={isOverTerminal} />
       </div>

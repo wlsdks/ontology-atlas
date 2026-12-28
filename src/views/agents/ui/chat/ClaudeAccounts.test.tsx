@@ -207,42 +207,80 @@ it('offers nothing over a list a newer Atlas wrote', async () => {
   expect(screen.queryByTestId('agents-add-account')).not.toBeInTheDocument();
 });
 
-it('adds an account already signed in, and closes once none is left', async () => {
-  const found = { id: 'found', folder: '/Users/sam/.claude-side' };
+it.each([
+  ['Enter over a typed name', 'Side work', 'Enter', ['found', 'Side work']],
+  ['Escape', 'Side work', 'Escape', null],
+  ['Enter over the default', null, 'Enter', null],
+])('adds an account and has its name typed at once: %s', async (_how, typed, key, renamed) => {
+  const folders = ['found', 'other'].map((id) => ({ id, folder: `/Users/sam/.claude-${id}` }));
+  const added = { ...work, id: 'found', name: 'found@x.example', address: 'found@x.example', usedIn: [] };
   let isAdded = false;
-  let lists = 0;
   await show({
-    list: async () => { lists += 1; return listOf(home)(); },
-    find: async () => ({ is: 'done', value: isAdded ? [] : [found] }) as never,
-    add: async (id: string) => { isAdded = true; return { is: 'done', value: id }; },
-    whoIsSignedIn: who({ computer: atHome, found: says({ is: 'signedIn', address: 'sam@side.example' }) }),
-  });
-  await press(screen.getByTestId('agents-add-account'));
-  expect(screen.getByTestId('agents-found-account')).toHaveTextContent('sam@side.example');
-  const before = lists;
-  await press(screen.getByTestId('agents-add-found'));
-  expect(lists).toBeGreaterThan(before);
-  // The dialog leaves with its last picture still in it.
-  await waitFor(() => expect(screen.queryByTestId('agents-found-account')).not.toBeInTheDocument());
-});
-
-it('goes on to the next account to add, or the one before it, with the keyboard', async () => {
-  const folders = ['one', 'two', 'three'].map((id) => ({ id, folder: `/Users/sam/.claude-${id}` }));
-  await show({
-    list: listOf(home),
+    list: async () => (isAdded ? listOf(home, added) : listOf(home))(),
     find: async () => ({ is: 'done', value: folders }) as never,
-    add: async (id: string) => ({ is: 'done', value: id }),
+    add: async (id: string) => { isAdded = true; return { is: 'done', value: id }; },
     whoIsSignedIn: async (_tool: string, id?: string) => (folders.some((folder) => folder.id === id) ? says({ is: 'signedIn', address: `${id}@x.example` }) : atHome),
   });
   await press(screen.getByTestId('agents-add-account'));
-  const add = async (address: string) => {
-    const button = screen.getByRole('button', { name: words.add.useName.replace('{address}', address) });
-    button.focus();
-    await press(button);
-    return document.activeElement?.getAttribute('aria-label');
-  };
-  expect(await add('two@x.example')).toContain('three@x.example');
-  expect(await add('three@x.example')).toContain('one@x.example');
+  await press(screen.getByRole('button', { name: words.add.useName.replace('{address}', 'found@x.example') }));
+  await waitFor(() => expect(screen.queryByRole('dialog'), 'the name is typed on the list, also while another could be added').not.toBeInTheDocument());
+
+  const field = within(row('found')).getByTestId<HTMLInputElement>('agents-account-name');
+  expect(document.activeElement).toBe(field);
+  expect(field.value.slice(field.selectionStart!, field.selectionEnd!)).toBe('found@x.example');
+  if (typed !== null) fireEvent.change(field, { target: { value: typed } });
+  fireEvent.keyDown(field, { key });
+  await settle();
+  expect(vi.mocked(link.now.rename).mock.calls).toEqual(renamed === null ? [] : [renamed]);
+  expect(row('found')).toHaveTextContent('found@x.example');
+  expect(document.activeElement).toBe(within(row('found')).getByTestId('agents-account-menu'));
+});
+
+const named = (name: string | null) => ({ ...home, name });
+const typeName = async (name: string, key = 'Enter') => {
+  await fromMenu('computer', 'agents-account-rename');
+  fireEvent.change(screen.getByTestId('agents-account-name'), { target: { value: name } });
+  fireEvent.keyDown(screen.getByTestId('agents-account-name'), { key });
+  await settle();
+};
+
+it.each([
+  ['beside another account', [work]],
+  ['as the only one', []],
+])("names the terminal's own account %s, still told apart, and takes the name back", async (_shape, others) => {
+  let name: string | null = null;
+  await show({
+    list: async () => listOf(named(name), ...others)(),
+    rename: async (_id, next) => { name = next === '' ? null : next; return { is: 'done', value: null }; },
+  });
+  const mark = () => within(row('computer')).queryByTestId('agents-account-terminal');
+  expect(mark(), 'its plain name says it').not.toBeInTheDocument();
+
+  await typeName('Home', 'Escape');
+  expect(row('computer')).not.toHaveTextContent('Home');
+  await typeName('Home');
+  expect(row('computer')).toHaveTextContent('Home');
+  expect(row('computer')).toHaveTextContent('sam@home.example');
+  expect(mark()).toHaveTextContent(words.terminal);
+  expect(document.activeElement).toBe(within(row('computer')).getByTestId('agents-account-menu'));
+
+  await typeName('  ');
+  expect(name).toBeNull();
+  expect(row('computer')).not.toHaveTextContent('Home');
+  expect(mark()).not.toBeInTheDocument();
+});
+
+it("takes the terminal's plain name for no name of its own", async () => {
+  await show({ list: listOf(named('Home'), work) });
+  await typeName(words.computer);
+  expect(link.now.rename).toHaveBeenCalledWith('computer', '');
+});
+
+it('says a long name whole where the row has no room for it, and in the choice between accounts', async () => {
+  const long = 'The account of the whole company for everything that has to do with the shop';
+  await show({ list: listOf(named(long), work) });
+  expect(within(row('computer')).getByTitle(long)).toHaveClass('truncate');
+  expect(within(row('computer')).getByRole('radio')).toHaveAccessibleName(expect.stringMatching(new RegExp(`^${long}.*${words.terminal}$`)));
 });
 
 it('says how to sign in to Codex first, whatever the list of agents lacks', async () => {

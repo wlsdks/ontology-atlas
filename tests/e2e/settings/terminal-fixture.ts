@@ -63,9 +63,7 @@ export async function openTerminals(page: Page, { count = 1, locale = 'en', widt
 
 /** From the first screen to the first task's terminals, also after the app started again. */
 export async function arrive(page: Page, locale = 'en'): Promise<void> {
-  // With tasks in the list only a view of the computer asks for the folder in the pane.
-  await page.goto(`/${locale}/work-status/?view=resources`);
-  await page.getByTestId('work-status-choose').click();
+  await page.goto(`/${locale}/work-status/`);
   await page.getByTestId('work-computer').waitFor();
   await openTask(page, 0);
 }

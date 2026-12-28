@@ -48,6 +48,8 @@ export interface AtlasGitPanelProps {
   /** What stands here when the folder's changes cannot be read. */
   unreadable: (reason: string | null, retry: () => void) => ReactNode;
   /** In the title bar: where the press that brings the timeline stands on a narrow page. */
+  /** Over the list of steps. */
+  head?: ReactNode;
   listSeat?: HTMLElement | null;
   className?: string;
 }
@@ -63,6 +65,7 @@ export function AtlasGitPanel({
   standing = "",
   onWritten,
   unreadable,
+  head = null,
   listSeat = null,
   className,
 }: AtlasGitPanelProps) {
@@ -233,7 +236,7 @@ export function AtlasGitPanel({
         "relative flex w-full min-h-0 flex-col",
         stage === "workbench"
           ? "overflow-hidden"
-          : cn("mt-(--page-toolbar-height) overflow-y-auto", PAGE_HEADER_FRAMES.panes, PAGE_STAGE_FILL),
+          : cn("overflow-y-auto", PAGE_HEADER_FRAMES.panes, PAGE_STAGE_FILL),
         className,
       )}
     >
@@ -292,6 +295,7 @@ export function AtlasGitPanel({
           kindLabel={kindLabel}
           focusedConceptId={focusedConceptId}
           setFocusedConceptId={setFocusedConceptId}
+          head={head}
           listSeat={listSeat}
         />
       )}

@@ -771,7 +771,6 @@
   "sizeLargest": "largest in {group}",
   "skillReadOnUse": "Read when used · {size}",
   "skillFolderSize": "Folder {size}, scripts included",
-  "fileRaw": "Show the file as written",
   "copyDiffers": {
     "title": "{count, plural, one {# line differs from the {other} copy.} other {# lines differ from the {other} copy.}}",
     "invisible": "Only invisible characters differ from the {other} copy.",
@@ -790,5 +789,21 @@
     "package-scripts": "Atlas reads only the scripts entry in this file. It does not read the rest, so the rest is not shown here."
   },
   "noProjectBody": "A code folder is connected to a project, and this folder has no project yet. Create one, then come back here to choose the code folder.",
-  "noProjectAction": "Create the first project"
+  "noProjectAction": "Create the first project",
+  "ownFiles": {
+    "title": "What an agent reads in this folder",
+    "readEverySession": "Read at the start of every session",
+    "sendsToAgentsMd": "Sends Claude Code to AGENTS.md",
+    "connectsClaude": "Connects this map to Claude Code",
+    "connectsCodex": "Connects this map to Codex",
+    "repository": "Code repository",
+    "repositoryBody": "No code folder is connected yet. Connect one and its guides, rules, hooks and checks join this list.",
+    "readers": "Agents that read it",
+    "readsDirectly": "Reads it directly",
+    "readsThroughClaudeMd": "Reads it through CLAUDE.md",
+    "readsWithoutClaudeMd": "Reads it, as there is no CLAUDE.md",
+    "readFirst": "What it reads to decide whether to use it",
+    "answer": "What this folder answers when asked that way",
+    "census": "{domains, plural, one {# domain} other {# domains}}, {capabilities, plural, one {# capability} other {# capabilities}}, {elements, plural, one {# component} other {# components}}"
+  }
 }

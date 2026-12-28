@@ -773,6 +773,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "branch-acts"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "git-calls",
+ "git-review",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "serde_json",
+ "shown-changes",
+ "test-acts",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "vault-document",
+ "vault-index",
+]
+
+[[package]]
 name = "brotli"
 version = "9.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2940,6 +2965,7 @@ dependencies = [
  "tokio",
  "ts-rs",
  "turn-judge",
+ "vault-document",
  "vault-index",
  "vault-records",
  "windows-sys 0.101.0",
@@ -4838,7 +4864,9 @@ dependencies = [
  "answer-format",
  "atlas-contract",
  "automations",
+ "base64 0.23.1",
  "block2",
+ "branch-acts",
  "changed-file",
  "command-pool",
  "confined-files",
@@ -4928,6 +4956,7 @@ dependencies = [
  "vault-search",
  "work-screen",
  "workarounds",
+ "worktree-files",
  "zip",
 ]
 
@@ -9347,6 +9376,7 @@ dependencies = [
  "tempfile",
  "test-folder",
  "test-git-settings",
+ "tokio",
  "ts-rs",
  "vault-index",
 ]

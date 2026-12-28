@@ -21,12 +21,15 @@ pub(crate) mod hand_control;
 pub(crate) mod hand_guide;
 pub(crate) mod new_task_place;
 #[cfg(target_os = "macos")]
+pub(crate) mod occasions;
+#[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;
 pub(crate) mod open_in_editor;
 pub(crate) mod opens_with_mac;
 pub(crate) mod own_pages;
 #[cfg(target_os = "macos")]
 mod paint;
+pub(crate) mod plan_use;
 pub(crate) mod projects_folder;
 pub(crate) mod quit;
 #[cfg(target_os = "macos")]

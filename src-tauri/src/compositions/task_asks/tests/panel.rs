@@ -59,6 +59,8 @@ my $answers = 0;
 my $place = getcwd(); $place =~ s/[^A-Za-z0-9]/-/g;
 my $kept = $ENV{CLAUDE_CONFIG_DIR} // "$home/.claude";
 for my $part ("", "/projects", "/$place") { $kept .= $part; mkdir $kept }
+# It keeps no conversation in which nothing was said.
+exit 1 if $after{"--resume"} && !-e "$kept/$session.jsonl";
 sub keep {
   my ($kind, $text) = @_;
   my $file = "$kept/$session.jsonl";
@@ -81,8 +83,11 @@ sub hook {
   note("answer-" . $answers++, $said) if length $said;
 }
 hook(hook_event_name => "SessionStart", source => $after{"--resume"} ? "resume" : "startup");
-hook(hook_event_name => "UserPromptSubmit", prompt => $ARGV[-1]);
-hook(hook_event_name => "Stop", last_assistant_message => "answer $n", background_tasks => []) unless -e "$home/works-on";
+# It tells nothing of a command of its own, nor where it was given nothing. What a limit holds is typed later.
+if (exists $after{"--"} ? $ARGV[-1] !~ m{^/} : -e "$folder/limit") {
+  hook(hook_event_name => "UserPromptSubmit", prompt => $ARGV[-1]);
+  hook(hook_event_name => "Stop", last_assistant_message => "answer $n", background_tasks => []) unless -e "$home/works-on";
+}
 # A call as Claude Code sends it to a server, here through the socket that the server would join it to.
 sub calls {
   my ($server, $params) = @_;
@@ -126,6 +131,7 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         hand: Arc::new(|| None),
         file_naming: Box::new(|_, _, _| None),
         codex_models: Box::new(|_| None),
+        files_named: Box::new(|_, _, _| Ok(Vec::new())),
     }
 }
 
@@ -264,6 +270,9 @@ impl PanelDesk {
                     answers.take(&fs::read(&told).ok()?);
                     answers.offered()
                 }
+            }),
+            files_named: Box::new(|folder, typed, _| {
+                Ok(vec![folder.join(typed).to_string_lossy().into_owned()])
             }),
         };
         let mut reads = Reads::of(work, app);

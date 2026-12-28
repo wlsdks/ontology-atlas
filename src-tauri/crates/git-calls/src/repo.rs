@@ -9,7 +9,7 @@ use super::classify::first_nonempty_line;
 use super::runner::{GitRun, hardened_repository, run_git};
 use super::worktree_places::{common_dir, main_folder};
 use atlas_contract::coded_error::coded;
-use granted_vault::{BoundSource, GrantedVault};
+use granted_vault::{BoundSource, GrantedSource, GrantedVault};
 
 #[cfg(test)]
 mod tests;
@@ -104,6 +104,26 @@ fn printed_root(vault_dir: &Path, out: &GitRun) -> Option<RepositoryTop> {
     (out.success && !printed.is_empty())
         .then(|| trusted_root(vault_dir, PathBuf::from(printed)))
         .flatten()
+}
+
+/// The top of the repository of a code folder the person connected, where they granted that top itself
+/// and the repository knows it. What a `.git` there may name besides is nothing they connected.
+pub fn repository_of_code(folder: &GrantedSource) -> Result<Option<PathBuf>, String> {
+    let Some(top) = find_repo_root(folder)? else {
+        return Ok(None);
+    };
+    let one_line = |asked: &[&str]| -> Result<Option<String>, String> {
+        let out = run_git(&top, asked)?;
+        Ok(out.success.then(|| out.stdout.trim().to_string()))
+    };
+    let absolute = |what| one_line(&["rev-parse", "--path-format=absolute", what]);
+    let (Some(own), Some(shared)) = (absolute("--git-dir")?, absolute("--git-common-dir")?) else {
+        return Ok(None);
+    };
+    let named = one_line(&["config", "--get", "core.worktree"])?;
+    let is_its_own = granted_vault::is_source_granted(&top)
+        && confined_files::is_checkout_of(&top, own.as_ref(), shared.as_ref(), named.as_deref());
+    Ok(is_its_own.then_some(top))
 }
 
 /// What stands around a folder, for a caller that stops the search and reads why it failed.

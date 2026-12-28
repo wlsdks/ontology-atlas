@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, StartPreview, StartRequest, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
-import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, programStateOf, shownPlainOf, stageContinues, type AgentDoing } from './work-desk';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, programStateOf, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf, type AgentDoing } from './work-desk';
 
 const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
@@ -70,6 +70,30 @@ describe('the desk', () => {
     expect(link.openTerminal).toHaveBeenCalledWith(startedTask.id, { cols: 90, rows: 29 });
     expect(shownPlainOf(desk.read().tasks![0]!, desk.read().shown)?.id).toBe('t2');
     expect(opened.get('t2')!.focus).toHaveBeenCalledOnce();
+  });
+
+  it('goes on with a branch that is there, whatever name was typed for a new one', async () => {
+    const { desk, link } = deskOver([]);
+    desk.editBox(NEW_TASK, { text: 'go on', branch: 'mine', goesOnWith: 'refs/remotes/origin/login' });
+    await desk.startBox(NEW_TASK, '/shop');
+    const [, request] = vi.mocked(link.start).mock.calls[0]!;
+    expect(request).toMatchObject({ message: 'go on', branch: null, goesOnWith: 'refs/remotes/origin/login', asksReport: true });
+    expect(boxOf(desk.read().boxes, NEW_TASK).goesOnWith).toBeNull();
+  });
+
+  it('asks a terminal alone for no report, and words that come back stay with no agent', async () => {
+    let refuse = (_: Awaited<ReturnType<StartedWorkLink['start']>>) => {};
+    const { desk, link } = deskOver([], { start: vi.fn(() => new Promise<Awaited<ReturnType<StartedWorkLink['start']>>>((answer) => { refuse = answer; })) });
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'look at login', opensTerminalOnly: true });
+    const starting = desk.startBox(NEW_TASK, '/shop');
+    await vi.waitFor(() => expect(link.start).toHaveBeenCalled());
+    expect(vi.mocked(link.start).mock.calls[0]![1]).toMatchObject({ opensTerminalOnly: true, asksReport: false });
+    desk.openTask(NEW_TASK);
+    expect(boxOf(desk.read().boxes, NEW_TASK).opensTerminalOnly).toBe(false);
+    refuse({ is: 'refused', why: { is: 'busy' } });
+    await starting;
+    expect(boxOf(desk.read().boxes, NEW_TASK)).toMatchObject({ text: 'look at login', opensTerminalOnly: true });
   });
 
   it('does not take the focus for a terminal whose task was left meanwhile', async () => {
@@ -175,6 +199,15 @@ describe('the desk', () => {
       expect(desk.read().enterAtMs).toEqual({ t2: 7000 });
       expect(desk.read().answered.has('t2')).toBe(true);
     }
+    expect(desk.read().reopened.size).toBe(0);
+  });
+
+  it('gives the agent what the person says next, and holds it as at work and not as reopened', async () => {
+    const { desk, link, listed } = deskOver([{ ...startedTask, holdsMessage: false }]);
+    await desk.refresh();
+    listed.tasks = [{ ...startedTask, holdsMessage: false, terminals: [{ ...claude, id: 't2' }] }];
+    expect(await desk.continueTask(startedTask.id, 'And the tests')).toBe('t2');
+    expect(vi.mocked(link.continueTask).mock.calls[0]!.slice(0, 2)).toEqual([startedTask.id, 'And the tests']);
     expect(desk.read().reopened.size).toBe(0);
   });
 
@@ -298,6 +331,24 @@ describe('starting from the box', () => {
     expect(boxOf(desk.read().boxes, 'box-1', failedTask).text).toBe('fix login');
     await desk.startBox('box-1', '/code/shop');
     expect(vi.mocked(link.start).mock.calls.map(([id, { message }]) => [id, message])).toEqual([['box-1', 'fix login'], ['box-1', 'fix login']]);
+  });
+
+  it('asks for the same branch and a terminal alone again after a failed start', async () => {
+    const { desk, link, listed } = deskOver([], { start: vi.fn(async () => ({ is: 'failed', task: { ...failedTask, unsent: null } }) as const) });
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'look', goesOnWith: 'refs/heads/login', opensTerminalOnly: true });
+    listed.tasks = [failedTask];
+    await desk.startBox(NEW_TASK, '/code/shop');
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ text: '', goesOnWith: null, opensTerminalOnly: false });
+    await desk.startBox('box-1', '/code/shop');
+    const [first, again] = vi.mocked(link.start).mock.calls;
+    expect(again).toEqual(first);
+    await desk.takeOff('box-1');
+    await desk.putBack('box-1');
+    expect(desk.read().boxes['box-1']).toMatchObject({ text: 'look', opensTerminalOnly: true });
+    await desk.takeOff('box-1');
+    await desk.forget('box-1');
+    expect(desk.read().boxes['box-1']).toBeUndefined();
   });
 
   it('moves no view when the person went to another task before the start answered', async () => {
@@ -478,9 +529,21 @@ describe('ending and taking off', () => {
 
 it('leaves Continue to the stage where the agent ended, whatever plain terminal stands beside it', () => {
   const ended: StartedTask = { ...startedTask, canContinue: true, terminals: [{ ...claude, isRunning: false, agent: null }, shell] };
-  expect(stageContinues(ended)).toBe(true);
-  expect(stageContinues({ ...ended, terminals: [] })).toBe(true);
-  expect(stageContinues({ ...ended, canContinue: false })).toBe(false);
+  expect(canGoOn(ended)).toBe(true);
+  expect(canGoOn({ ...ended, terminals: [] })).toBe(true);
+  expect(canGoOn({ ...ended, canContinue: false })).toBe(false);
+});
+
+it('stands the first terminal large where the person asked for a terminal alone, and goes on with no agent there', () => {
+  const second: TaskTerminal = { ...shell, id: 's2' };
+  const alone = { ...startedTask, isWithoutAgent: true, canContinue: true, terminals: [shell, second] };
+  expect(stageTerminalOf(alone)).toBe(shell);
+  expect(plainTerminalsOf(alone)).toEqual([second]);
+  expect(canGoOn(alone)).toBe(false);
+  expect(stageTerminalOf({ ...alone, isWithoutAgent: false })).toBeNull();
+  expect(stageTerminalOf({ ...alone, terminals: [] })).toBeNull();
+  // An agent opened there since has the place.
+  expect(stageTerminalOf({ ...alone, terminals: [shell, claude] })).toBe(claude);
 });
 
 it('claims of a plain terminal only what is known: that it ended, never that a program runs in it', () => {

@@ -17,6 +17,7 @@ pub(super) mod attribute;
 pub(super) mod fake_mac;
 mod folders;
 pub(super) mod holder;
+pub(super) mod in_a_line;
 pub mod overview;
 pub(super) mod ports;
 pub(super) mod programs;

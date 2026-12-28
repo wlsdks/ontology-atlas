@@ -605,7 +605,7 @@
       "untoldCodex": "이 대화는 터미널에서만 볼 수 있어요. Codex가 Atlas에 아무것도 알려 주지 않아요. Codex에서 Atlas의 훅을 아직 믿지 않았을 수 있어요."
     },
     "terminal": {
-      "noneYet": "메시지를 보내면 열 수 있어요",
+      "coming": "터미널을 여는 중이에요",
       "trusts": "{program}가 이 폴더를 믿는지 묻고 있어요. 믿는다면 “Yes”를 고르고 Enter를 누르세요. 처음에는 “No”가 골라져 있어서, Enter만 누르면 {program}가 닫혀요.",
       "trustsCodex": "Codex가 이 폴더를 믿는지 묻고 있어요. 처음에는 “Yes”가 골라져 있어서, Enter만 눌러도 믿는 것이 돼요. 믿지 않는다면 “No”를 고르세요. 그러면 Codex가 닫혀요.",
       "letsHooksRun": "Codex가 Atlas의 훅을 믿을지 묻고 있어요. 훅이 있어야 Codex가 Atlas에 진행 상황을 알려 줘요. 먼저 읽어 보려면 “Review hooks”를 고르세요. “Trust all”을 고르면 이 저장소의 훅까지 믿게 돼요. Atlas를 업데이트하면 다시 물을 수 있어요.",
@@ -710,6 +710,11 @@
       "status": "모델과 계정, 설정 보기",
       "usage": "사용량 보기"
     }
+  },
+  "fileList": {
+    "label": "파일",
+    "foot": "Enter나 Tab으로 이름을 넣어요. Esc로 목록을 닫아요.",
+    "footInFolder": "Enter나 Tab으로 고른 이름을 넣어요. 이 폴더만 쓰려면 스페이스를 눌러요."
   },
   "awaitedBy": "{agent}에 보낸 요청이 이 답을 기다려요"
 }

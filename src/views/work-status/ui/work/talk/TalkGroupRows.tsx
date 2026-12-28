@@ -5,6 +5,8 @@ import { useTranslations } from 'use-intl';
 
 import { spelledOut, spelledOutInProse } from '@/features/agent-talk';
 import { QueuedMark } from '@/features/talk-box';
+import { withoutPictureLines } from '@/shared/lib/agent-chat/chat-pictures';
+import { MessagePictures } from '@/shared/ui/agent-dock/message-pictures';
 import { cn } from '@/shared/lib/cn';
 import { isExternalHttpUrl } from '@/shared/lib/desktop-shell/tauri-external-link';
 import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
@@ -23,9 +25,6 @@ import { useMissingKeys } from './past-talk';
 import { CODE_CLASS, STEP_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
 import { useShownCommand } from './use-shown-command';
-
-/** Tables and code have the whole column; what is read as text keeps the measure. */
-const WORDS_CLASS = '[&>:is(p,ul,ol,h1,h2,h3,h4,h5,h6,blockquote)]:max-w-(--measure-prose)';
 
 /** A link to the web leads there; a picture and any other address are there to be read, and nothing is loaded. */
 const ADDRESSES: Components = {
@@ -53,11 +52,14 @@ const Said = memo(function Said({ text, added }: { text: string; added: string |
     return () => observer.disconnect();
   }, [isWhole, text]);
   return (
+    <>
+    <MessagePictures text={text} className="max-w-[85%] justify-end self-end" />
     <ChatUserBubble data-testid="talk-person">
-      <span ref={words} className={cn('block wrap-anywhere', !isWhole && 'line-clamp-12')}>{spelledOutInProse(text)}</span>
+      <span ref={words} className={cn('block wrap-anywhere', !isWhole && 'line-clamp-12')}>{spelledOutInProse(withoutPictureLines(text))}</span>
       {isCut && !isWhole ? <Button size="xs" variant="outline" data-testid="talk-all-words" className="mt-2" onClick={() => setIsWhole(true)}>{t('allWords')}</Button> : null}
       {added === null ? null : <Added text={added} />}
     </ChatUserBubble>
+    </>
   );
 });
 
@@ -152,7 +154,7 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isQueued, 
       {group.rows.map((row) => {
         switch (row.kind) {
           case 'person': return <Fragment key={row.id}><Said text={row.text} added={row.added} />{isQueued && row.id === group.id ? <QueuedMark /> : null}</Fragment>;
-          case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS)}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
+          case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, 'text-pretty')}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
           case 'steps': return <StepRows key={row.id} of={of} kinds={row.kinds} onPress={onPress} />;
           case 'picks': return <Picks key={row.id} picks={row.picks} />;
           case 'plan': return <PlanRecord key={row.id} became={row.became} about={row.about} plan={row.plan} isBackInTerminal={row.isBackInTerminal} onPress={onPress} />;

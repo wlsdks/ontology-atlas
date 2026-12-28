@@ -3,14 +3,27 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** The branches a new worktree can start on, with what else the repository of a code folder names. */
+    code_folder_refs: { kind: 'fetch'; input: CodeFolderRefsInput; output: RepositoryRefsRead; code: never };
+    /** How many commits each local branch holds that the default branch does not. */
+    commits_past_default: { kind: 'fetch'; input: CommitsPastDefaultInput; output: CommitsPastDefaultRead; code: never };
+    /** Where a ref left the default branch, and how far the two are apart since. */
+    fork_of_ref: { kind: 'fetch'; input: ForkOfRefInput; output: ForkOfRefRead; code: never };
     /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
     last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
     /** The commits that a merge brought onto the branch, newest first, 200 at a time and without the merges among them. */
     merged_commits: { kind: 'fetch'; input: MergedCommitsInput; output: MergedCommitsRead; code: never };
     /** Where the list of changes merged since the person last looked starts, and when the remote was last asked. */
     merged_since: { kind: 'fetch'; input: MergedSinceInput; output: MergedSinceRead; code: never };
+    /** Where the open folder's repository stands, with its branches, remote branches, tags, stashes, worktrees and submodules. */
+    repository_refs: { kind: 'fetch'; input: RepositoryRefsInput; output: RepositoryRefsRead; code: never };
   }
 }
+
+/**
+ * The commits that only one of the two has.
+ */
+export type Apart = { ahead: Count, behind: Count, };
 
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
@@ -32,6 +45,27 @@ export type ChangedCode = { path: string,
 lines: ChangedLines | null, };
 
 export type ChangedLines = { added: number, removed: number, };
+
+export type CodeFolderRefsInput = { repositoryPath: string, };
+
+export type CommitTag = { name: string,
+/**
+ * Of the commit, also where the tag is an object of its own.
+ */
+hash: string,
+/**
+ * When the tag was made, where it says so, else when the commit was.
+ */
+madeAt: Moment | null, };
+
+export type CommitsPastDefaultInput = { vaultPath: AskedVault, };
+
+export type CommitsPastDefaultRead = { "kind": "read",
+/**
+ * `null` in a repository without a default branch: the one `origin/HEAD` names, else `main`,
+ * else `master`.
+ */
+past: PastDefault | null, } | { "kind": "unread", why: UnreadWork, };
 
 /**
  * How many.
@@ -71,6 +105,15 @@ filesLeftOut: Count,
  */
 passedOver: Count, };
 
+export type ForkOfRefInput = { vaultPath: AskedVault, hash: string, };
+
+export type ForkOfRefRead = { "kind": "read",
+/**
+ * `null` in a repository without a default branch: the one `origin/HEAD` names, else `main`,
+ * else `master`.
+ */
+fork: RefFork | null, } | { "kind": "unread", why: UnreadWork, };
+
 export type GitPastCommit = { hash: string, shortHash: string, subject: string, author: string, isoTime: string, merge: boolean,
 /**
  * How many commits, merges aside, a merge brought onto the branch. `None` for any other commit,
@@ -86,9 +129,67 @@ broughtBy: BroughtBy | null,
  */
 pullRequestTitle: string | null, tags: Array<string>, };
 
+export type HeadPlace = { "kind": "branch", name: string,
+/**
+ * `null` before the first commit, when `branches` does not hold it.
+ */
+hash: string | null, } | { "kind": "detached", hash: string, };
+
 export type LastWorkInput = { vaultPath: AskedVault, };
 
 export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": "no-code", passedOver: Count, } | { "kind": "unread", why: UnreadWork, };
+
+/**
+ * How many of each are past the most that are listed, with the branches and tags whose object this
+ * computer lacks.
+ */
+export type LeftOut = { branches: Count, remotes: Count, tags: Count, stashes: Count, worktrees: Count, submodules: Count, };
+
+export type ListedRefs = { head: HeadPlace,
+/**
+ * The checked-out one first, then the newest commit first.
+ */
+branches: Array<LocalBranch>, remotes: Array<RemoteBranches>,
+/**
+ * Newest first. A tag that names no commit is left out.
+ */
+tags: Array<CommitTag>,
+/**
+ * Newest first.
+ */
+stashes: Array<Stash>,
+/**
+ * This one first, then as Git lists them. A bare repository is none.
+ */
+worktrees: Array<ListedWorktree>, submodules: Array<Submodule>, leftOut: LeftOut, };
+
+export type ListedWorktree = {
+/**
+ * As `git_agents_here` says it; `null` where Git's own records do not admit the folder.
+ */
+id: WorktreeId | null, path: string, folderName: string,
+/**
+ * `null` when its head is detached.
+ */
+branch: string | null,
+/**
+ * `null` before the first commit.
+ */
+hash: string | null, isThis: boolean, isMissing: boolean, };
+
+export type LocalBranch = { name: string, hash: string,
+/**
+ * The first line of its newest commit's message.
+ */
+subject: string, committedAt: Moment | null, upstream: Upstream | null, isCurrent: boolean,
+/**
+ * The folder of another worktree that has it checked out.
+ */
+openIn: string | null,
+/**
+ * That worktree's id, as `git_agents_here` says it; `null` where Git's own records do not admit it.
+ */
+openInWorktreeId: WorktreeId | null, };
 
 export type LookStart = { "kind": "first" } | { "kind": "kept", at: Moment, snapshot: string, base: string, } | { "kind": "gone", at: Moment, } | { "kind": "cut", at: Moment, };
 
@@ -124,6 +225,98 @@ export type MergedSinceRead = { "kind": "read", since: MergedSinceLook, } | { "k
  */
 export type Moment = string;
 
+export type PastDefault = { defaultBranch: string,
+/**
+ * What its numbers are measured against: `origin/main`, or `main` for the local one.
+ */
+against: string,
+/**
+ * By the name of each local branch that `repository_refs` lists, but the default one: every commit
+ * it holds that the default branch does not, as `git rev-list --count` tells it. `null` where that
+ * took too long, and for one branch where a shallow clone ends before the default branch.
+ */
+commits: { [key in string]: Count | null } | null, };
+
+/**
+ * Every number is `null` where Git took too long to count, and where a shallow clone lacks commits it
+ * would have to count.
+ */
+export type RefFork = { defaultBranch: string,
+/**
+ * As in `PastDefault`.
+ */
+against: string,
+/**
+ * The first commit along first parents that the default branch holds, where a list of the ref's
+ * history leaves its own commits. `null` where it holds all of them, where the two share none and
+ * where that is not known.
+ */
+hash: string | null,
+/**
+ * Every commit that the ref holds and the default branch does not, those its merges brought too:
+ * not the rows before `hash`.
+ */
+commits: Count | null,
+/**
+ * The commits of the default branch that the ref does not have.
+ */
+behind: Count | null,
+/**
+ * The files that differ from the newest commit both have, so that merging the default branch in
+ * adds none. `null` also where the two share no commit, and where a partial clone lacks their lists.
+ */
+changedFiles: Count | null, };
+
+export type RemoteBranch = {
+/**
+ * Without the remote's.
+ */
+name: string, hash: string, subject: string, committedAt: Moment | null, };
+
+export type RemoteBranches = { name: string,
+/**
+ * Newest first.
+ */
+branches: Array<RemoteBranch>,
+/**
+ * Past the most that are listed, and those whose commit this computer lacks.
+ */
+leftOut: Count, };
+
+export type RepositoryRefsInput = { vaultPath: AskedVault, };
+
+export type RepositoryRefsRead = { "kind": "read", refs: ListedRefs, } | { "kind": "unread", why: UnreadWork, };
+
+export type Stash = { hash: string,
+/**
+ * What the person called it, else the subject of the commit it was made on.
+ */
+message: string, isNamed: boolean,
+/**
+ * `null` where it was made on a detached head.
+ */
+branch: string | null, madeAt: Moment | null, };
+
+export type Submodule = { path: string,
+/**
+ * The commit it is set to, whatever is checked out in it.
+ */
+hash: string, };
+
 export type UnreadWork = "no-history" | "history-cut" | "code-unreached" | "unreadable";
 
+/**
+ * The branch this one follows, as of the last fetch: `origin/main`, or a bare name for a local one.
+ */
+export type Upstream = { "kind": "held", name: string,
+/**
+ * `null` where Git took too long to count, and where a shallow clone lacks some of them.
+ */
+apart: Apart | null, } | { "kind": "gone", name: string, };
+
 export type WhichLook = "latest" | "before";
+
+/**
+ * `main` for the main checkout, else one of a linked worktree.
+ */
+export type WorktreeId = string;

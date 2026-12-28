@@ -18,6 +18,8 @@ use shown_changes::held_files::{HeldFiles, bytes_of, readable};
 use shown_changes::second_names::SecondNames;
 use shown_changes::unseen_edits::unseen_edits;
 
+pub mod arriving;
+
 /// What stands on disk where merging `heads` into `HEAD` would write a file, and is ignored or
 /// untracked: each file, or the folder (ending in `/`) in which Git holds nothing. An edit Git was
 /// told not to show is named too, where the merge would undo it. In order of name. Left out is an
@@ -193,16 +195,20 @@ type Changes = BTreeMap<Vec<u8>, Change>;
 /// What `git diff` finds between two commits, or a commit and the disk. `--no-renames` lists where a
 /// rename lands as a new name.
 fn changes(repo_root: &Path, between: &[&str]) -> Result<Changes, String> {
-    let mut args = vec![
-        "--raw",
-        "--no-abbrev",
-        "-z",
-        "--no-renames",
-        "--ignore-submodules=none",
-    ];
-    args.extend(between);
-    args.push("--");
-    let out = ask_with_network(repo_root, NetworkQuestion::Diff, &args)?;
+    let args = [&RAW[..], between, &["--"]].concat();
+    changes_in(ask_with_network(repo_root, NetworkQuestion::Diff, &args)?)
+}
+
+const RAW: [&str; 5] = [
+    "--raw",
+    "--no-abbrev",
+    "-z",
+    "--no-renames",
+    "--ignore-submodules=none",
+];
+
+/// The changes that a `git diff` of [`RAW`] printed.
+fn changes_in(out: GitOutput) -> Result<Changes, String> {
     if !out.success() {
         return Err(refusal(out));
     }
@@ -293,6 +299,15 @@ fn merged_by_name(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Ch
 /// Leaves out what a sparse checkout keeps off the disk: the merge changes that in the index alone,
 /// unless it is a conflict. A Git before 2.41 does not tell the patterns, and all of it stays in.
 fn keep_what_is_laid_out(repo_root: &Path, coming: &mut Changes) -> Result<(), String> {
+    keep_laid_out_or(repo_root, coming, |_| false)
+}
+
+/// [`keep_what_is_laid_out`] that leaves what `is_kept` in as well.
+fn keep_laid_out_or(
+    repo_root: &Path,
+    coming: &mut Changes,
+    is_kept: impl Fn(&[u8]) -> bool,
+) -> Result<(), String> {
     let sparse = ["config", "--type=bool", "--get", "core.sparseCheckout"];
     if run_git(repo_root, &sparse)?.stdout.trim() != "true" {
         return Ok(());
@@ -304,7 +319,9 @@ fn keep_what_is_laid_out(repo_root: &Path, coming: &mut Changes) -> Result<(), S
         && out.success()
     {
         let laid_out: BTreeSet<_> = out.stdout.split(|byte| *byte == 0).collect();
-        coming.retain(|name, change| change.is_conflict || laid_out.contains(&name[..]));
+        coming.retain(|name, change| {
+            change.is_conflict || laid_out.contains(&name[..]) || is_kept(name)
+        });
     }
     Ok(())
 }

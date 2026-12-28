@@ -1,6 +1,7 @@
 [
   {
     "answer": {
+      "openWorktreeId": "main",
       "readSerial": 2,
       "sessions": [
         {
@@ -16,6 +17,7 @@
   },
   {
     "answer": {
+      "openWorktreeId": "main",
       "readSerial": 3,
       "sessions": [
         {
@@ -31,6 +33,7 @@
   },
   {
     "answer": {
+      "openWorktreeId": "main",
       "readSerial": 4,
       "sessions": [
         {
@@ -46,6 +49,7 @@
   },
   {
     "answer": {
+      "openWorktreeId": "main",
       "readSerial": 5,
       "sessions": [
         {
@@ -61,6 +65,7 @@
   },
   {
     "answer": {
+      "openWorktreeId": "main",
       "readSerial": 6,
       "sessions": [
         {
@@ -76,6 +81,7 @@
   },
   {
     "answer": {
+      "openWorktreeId": "main",
       "readSerial": 8,
       "sessions": [
         {
@@ -99,6 +105,7 @@
   },
   {
     "answer": {
+      "openWorktreeId": "main",
       "readSerial": 10,
       "sessions": []
     },
@@ -109,12 +116,37 @@
   },
   {
     "answer": {
+      "openWorktreeId": "main",
       "readSerial": 10
     },
     "args": {
       "readSerial": 10
     },
     "case": "unchanged"
+  },
+  {
+    "answer": {
+      "openWorktreeId": "main",
+      "readSerial": 12,
+      "sessions": [
+        {
+          "state": "open",
+          "worktreeId": "main"
+        },
+        {
+          "state": "waiting",
+          "worktreeId": "fix"
+        },
+        {
+          "state": "working",
+          "worktreeId": "fix"
+        }
+      ]
+    },
+    "args": {
+      "readSerial": null
+    },
+    "case": "in another worktree too"
   },
   {
     "answer": null,

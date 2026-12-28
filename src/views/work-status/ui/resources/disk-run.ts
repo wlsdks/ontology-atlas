@@ -78,9 +78,10 @@ const subscribe = (listener: () => void) => {
 };
 const current = () => run;
 
-let isWatched = false;
-/** Only the screen that shows the figure has every build read for it. */
-let readsFigures = false;
+/** Who shows the disk now, the bar and the panel over it at once among them: whether each shows what could be cleared, for which alone every build is read. */
+const watchers = new Set<{ withFigure: boolean }>();
+const isWatched = () => watchers.size > 0;
+const readsFigures = () => [...watchers].some(({ withFigure }) => withFigure);
 /** Only the last ask is taken: one that began before a press or its end would tell of the time before. */
 let lastAsk = 0;
 let cancelNext: CancelDelay | null = null;
@@ -92,16 +93,18 @@ async function ask(readsFigure: boolean): Promise<void> {
   if (mine !== lastAsk) return;
   const wasClearing = diskNow(run)?.clearing != null;
   set(withAnswer(run, reply.kind === 'ok' && reply.value !== null ? reply.value : 'failed'));
-  cancelNext = pollAgain(() => void ask(readsFigures && needsFigure(run)), isBusy(run, wasClearing) ? BUSY_ASK_MS : REST_ASK_MS);
+  cancelNext = pollAgain(() => void ask(readsFigures() && needsFigure(run)), isBusy(run, wasClearing) ? BUSY_ASK_MS : REST_ASK_MS);
 }
 
 function watch(root: string, withFigure: boolean) {
   if (run.root !== root) set(idleDisk(root));
-  isWatched = true;
-  readsFigures = withFigure;
+  const watcher = { withFigure };
+  watchers.add(watcher);
   void ask(withFigure);
   return () => {
-    isWatched = false;
+    watchers.delete(watcher);
+    // Whoever still shows it goes on from what is true now.
+    if (isWatched()) return void ask(false);
     lastAsk += 1;
     cancelNext?.();
   };
@@ -125,7 +128,7 @@ export async function pressClear(step: BuildOutputStep): Promise<void> {
   // lost, folders may have gone: what the read tells of the clear stands.
   const isRefused = reply.kind === 'failed' && reply.failure.code !== 'build-output-nothing-to-clear' && reply.failure.code !== 'build-output-stopped';
   set({ ...run, press: { ...run.press, state: 'settled', isRefused } });
-  if (isWatched) void ask(reply.kind === 'failed');
+  if (isWatched()) void ask(reply.kind === 'failed');
 }
 
 /** Ends the clear after the folder that goes now. */
@@ -136,7 +139,7 @@ export async function pressStop(): Promise<void> {
     if (run.press !== null) set({ ...run, press: { ...run.press, isStopWanted: true } });
     await stopOnceHeard(clear);
   }
-  if (isWatched) void ask(false);
+  if (isWatched()) void ask(false);
 }
 
 /**
@@ -159,7 +162,7 @@ export async function pressRule(amount: Amount | null): Promise<void> {
   if (run.root !== root) return;
   const isKept = reply.kind === 'ok' && reply.value.every(({ kind }) => kind === 'done');
   set({ ...run, isRuleRefused: !isKept });
-  if (isWatched) await ask(false);
+  if (isWatched()) await ask(false);
 }
 
 /** The endings up to this one were told: none is told again when the tab is opened later. */
@@ -168,7 +171,7 @@ export function markSaid(endings: number): void {
 }
 
 /**
- * The disk of `root`, asked for while `isWatching`: by one screen at a time. `withFigure` reads what could
+ * The disk of `root`, asked for while `isWatching`, by one ask at a time whoever shows it. `withFigure` reads what could
  * be cleared again each time the screen comes into view.
  */
 export function useDiskRun(root: string, isWatching: boolean, withFigure = true): DiskRun {

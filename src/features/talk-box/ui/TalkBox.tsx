@@ -1,15 +1,18 @@
-import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { nameOfProgram, wordsAbout, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { TalkView } from '@/shared/contract/task-asks';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
+import { cn } from '@/shared/lib/cn';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { StrayKey } from '@/shared/lib/keyboard/stray-key';
 import { chatSendKey } from '@/shared/lib/preferences/agent-default-preferences';
+import { Button } from '@/shared/ui';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
+import { focusMessageField } from '@/shared/ui/agent-dock/focus-message-field';
 import { ComposerSend, ComposerStop, ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
 import type { BoxNotice } from '../model/talk-boxes';
@@ -39,6 +42,16 @@ export function useNoticeWords(program: TalkProgramId = 'claude-code'): (notice:
   };
 }
 
+export interface BoxRests {
+  /** That nothing runs, or why it could not go on. */
+  says: string;
+  /** What the button says. */
+  word: string;
+  isStarting: boolean;
+  /** Beside the button. */
+  more?: ReactNode;
+}
+
 export interface TalkBoxProps {
   box: TalkBoxHandle;
   view: Pick<TalkView, 'stands' | 'stopping'>;
@@ -47,12 +60,14 @@ export interface TalkBoxProps {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** The box grows to a share of its height. */
   panelRef: RefObject<HTMLElement | null>;
+  /** Set while no agent runs, so the box goes on with the work. */
+  rests?: BoxRests | null;
   /** Knows an Enter or Escape that was meant for what had the keyboard before the box. */
   strayKey: StrayKey;
 }
 
 /** Where the person writes to the agent of a terminal, and stops it. */
-export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, panelRef, strayKey }: TalkBoxProps) {
+export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, panelRef, rests = null, strayKey }: TalkBoxProps) {
   const t = useTranslations('talkBox');
   const wordsOf = useNoticeWords();
   const mirrorRef = useRef<HTMLTextAreaElement>(null);
@@ -69,7 +84,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   const notice: BoxNotice | null = isEnterRefused ? ANSWER_FIRST : ownNotice ?? (stopping === 'not-told' ? { is: 'stop-not-told' } : null);
 
   const send = () => {
-    if (isEmpty) return;
+    if (rests ? rests.isStarting : isEmpty) return;
     if (isHeld) return setIsEnterRefused(true);
     box.send();
     inputRef.current?.focus({ preventScroll: true });
@@ -95,14 +110,14 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   };
 
   return (
-    <div data-testid="talk-box" className={CHAT_COMPOSER_CARD_CLASS}>
+    <div data-testid="talk-box" data-toast-wall="bottom" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'bg-[color:var(--color-frame)]')}>
       <ComposerText
         inputRef={inputRef}
         mirrorRef={mirrorRef}
         mirrorTestId="talk-box-mirror"
         testId="talk-box-text"
-        label={t('label')}
-        placeholder={t('label')}
+        label={t(rests ? 'goOn' : 'label')}
+        placeholder={t(rests ? 'goOn' : 'label')}
         text={draft}
         onWrite={box.write}
         takesKey={takesKey}
@@ -110,13 +125,15 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
       />
       <div className="mt-2 flex min-w-0 items-center justify-end gap-2">
         <div role="status" className="flex min-w-0 flex-1 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+          {rests && !notice ? <p data-testid="talk-box-rests" className="min-w-0 break-keep">{rests.says}</p> : null}
           {notice ? <p data-testid="talk-box-notice" className="min-w-0 break-keep">{wordsOf(notice)}</p> : null}
           {notice && needsTerminal(notice) ? <OpenTerminal onPress={box.openTerminal} /> : null}
         </div>
         <span className="flex flex-none items-center gap-1">
           {isWorking ? <ComposerStop label={t(isStopping ? 'stopping' : 'stop')} testId="talk-box-stop" isDisabled={isStopping || isHeld} onStop={stop} /> : null}
+          {rests ? <>{rests.more}<Button size="xs" variant="primary" data-testid="work-continue" disabled={rests.isStarting} onClick={({ detail }) => { if (detail <= 1) send(); }}>{rests.word}</Button></> : null}
           {/* It stands also while there is nothing to send, so a second click after sending is never on Stop. */}
-          <ComposerSend label={t('send')} hint={isHeld ? t('sendWhenAnswered') : sendKey === 'enter' ? t('hint') : t('hintCommand', { key: commandKey() })} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />
+          {rests ? null : <ComposerSend label={t('send')} hint={isHeld ? t('sendWhenAnswered') : sendKey === 'enter' ? t('hint') : t('hintCommand', { key: commandKey() })} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />}
         </span>
       </div>
     </div>

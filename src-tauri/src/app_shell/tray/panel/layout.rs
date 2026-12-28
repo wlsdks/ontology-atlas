@@ -2,6 +2,7 @@
 //! The numbers are points from the top left corner of what holds them.
 
 mod card;
+mod plan_use;
 #[cfg(test)]
 pub(super) mod tests;
 mod this_mac;
@@ -20,6 +21,7 @@ use super::moru::{self, Pose};
 use super::words::asked::Status;
 use super::words::{Length, Said, Waited, listed};
 use crate::app_shell::asks_of_tasks::Answer;
+use agent_programs::plan_use::Plan;
 
 pub(super) use self::card::RING_AROUND;
 pub(super) use crate::app_shell::paint::rect;
@@ -82,6 +84,9 @@ pub(super) enum Name {
     ByItself,
     /// What the figures of this Mac stand on.
     Well,
+    /// By its place among them.
+    Plan(usize),
+    PlansWell,
     Figure(Figure),
     Hairline,
     Leaves,
@@ -153,7 +158,10 @@ pub(super) enum Press {
         answer: Answer,
     },
     ReadAgain,
+    /// Moru was poked often enough.
+    Show,
     Resources,
+    Agents,
     Window,
     SessionStatus,
     Stay,
@@ -204,6 +212,8 @@ pub(super) struct Bar {
     /// Each from 0 to 1.
     pub(super) named: f64,
     pub(super) others: f64,
+    /// What is used is more than it should be.
+    pub(super) is_alarm: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -249,7 +259,7 @@ pub(super) struct Part {
     pub(super) texts: Vec<Text>,
     /// Beside a word, the colour that stands for it in the bar.
     pub(super) squares: Vec<(NSRect, Ground)>,
-    pub(super) bar: Option<Bar>,
+    pub(super) bars: Vec<Bar>,
     /// Where the sign stands that tells apart what is wrong.
     pub(super) alarm: Option<NSRect>,
     pub(super) button: Option<Text>,
@@ -304,7 +314,7 @@ impl Part {
             moru: None,
             texts: vec![],
             squares: vec![],
-            bar: None,
+            bars: vec![],
             alarm: None,
             button: None,
             unfolds: None,
@@ -396,11 +406,15 @@ pub(super) struct Setting<'a> {
     pub(super) language: Language,
     pub(super) now: Moment,
     pub(super) clock: &'a dyn Fn(Moment) -> String,
+    /// The same of a moment to come.
+    pub(super) ahead: &'a dyn Fn(Moment) -> String,
     /// How wide words are, drawn on one line.
     pub(super) width: &'a dyn Fn(&str, Style) -> f64,
     pub(super) unfolded: &'a [Group],
     pub(super) cards: &'a Cards,
     pub(super) cleared: Option<Cleared>,
+    /// What the agents have used of their plans, and nothing where the person switched that off.
+    pub(super) plans: &'a [Plan],
     /// None where the person switched load off.
     pub(super) figures: Option<&'a Figures>,
     /// How high the panel may be.
@@ -451,14 +465,22 @@ pub(super) fn layout(shown: &Shown, setting: &Setting<'_>) -> Layout {
     }
     let mut foot = writer.foot();
     let mut above_foot = BETWEEN_KINDS;
+    if let Some(plans) = writer.plans(setting.plans, below + BETWEEN_KINDS) {
+        below += BETWEEN_KINDS + plans.height;
+        parts.extend(plans.parts);
+        above_foot = BELOW_WELL;
+    }
     if let Some(figures) = setting.figures {
         below += BETWEEN_KINDS;
         let well = writer.well(figures, below);
         below += well.height;
         parts.extend(well.parts);
         unfolded.extend(well.ports.map(|area| (Group::Ports, area)));
-        foot.parts.retain(|part| part.name != Name::Hairline);
         above_foot = BELOW_WELL;
+    }
+    let ends_on_a_well = parts.last().is_some_and(|part| part.shape == Shape::Sunk);
+    if ends_on_a_well {
+        foot.parts.retain(|part| part.name != Name::Hairline);
     }
     let below_rows = above_foot + foot.content + PADDING;
     let height = (below + below_rows).min(setting.room);

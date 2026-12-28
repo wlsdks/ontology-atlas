@@ -97,6 +97,8 @@ pub(super) struct Runner {
     /// Calls that no one said the end of before their turn's, as of a command in the background. Kept for a
     /// program that does not say itself what it left running.
     run_on: Vec<LeftRunning>,
+    /// What the program itself said last of what it left running. A turn that fails says nothing of it.
+    said_to_run_on: RunsOn,
     /// Calls that are over. The hook and the program's file both say it, and the later one may come after the turn.
     ended: VecDeque<ItemKey>,
     asks: Vec<OpenAsk>,
@@ -123,6 +125,7 @@ impl Runner {
             step_ended: None,
             steps: Vec::new(),
             run_on: Vec::new(),
+            said_to_run_on: RunsOn::Nothing,
             ended: VecDeque::new(),
             asks: Vec::new(),
             withdrawn: Vec::new(),
@@ -465,6 +468,9 @@ impl Runner {
     }
 
     fn prompt(&mut self, at: SaidAt, text: String, named: Option<String>) {
+        if self.run.program.is_its_own_prompt(&text) {
+            return self.goes_on_by_itself(at, named);
+        }
         let is_late = self.turns.back().is_some_and(|last| last.began > at);
         if let Some(named) = named.filter(|_| !is_late) {
             let turn = self.turn_by_its_name(at, named);
@@ -504,6 +510,22 @@ impl Runner {
             _ => self.begin(at, None),
         };
         self.person(at, of, Some(turn), text);
+    }
+
+    /// The program told itself something, such as the end of what ran in the background: a turn may begin
+    /// with it, and nobody wrote a message.
+    fn goes_on_by_itself(&mut self, at: SaidAt, named: Option<String>) {
+        if let Some(begun) = self.turns.iter_mut().find(|turn| turn.began >= at) {
+            begun.unheard = None;
+            return;
+        }
+        let is_at_rest = |last: &OwnTurn| last.over.as_ref().is_some_and(|over| over.at <= at);
+        if self.turns.back().is_none_or(is_at_rest) {
+            match named {
+                Some(named) => self.turn_by_its_name(at, named),
+                None => self.begin(at, None),
+            };
+        }
     }
 
     /// A message that is typed while a turn runs may be of that turn, and its name says so.
@@ -679,7 +701,15 @@ impl Runner {
         reads: Option<String>,
         left_running: Option<RunsOn>,
     ) {
-        let left_running = left_running.unwrap_or_else(|| self.left_running());
+        let left_running = if let Some(said) = left_running {
+            self.said_to_run_on = said;
+            said
+        } else {
+            match self.left_running() {
+                RunsOn::Nothing => self.said_to_run_on,
+                RunsOn::MayBe => RunsOn::MayBe,
+            }
+        };
         let is_known = self.turn_at(at).is_some_and(|turn| match &turn.over {
             None => true,
             Some(over) => at <= over.at,

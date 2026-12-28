@@ -149,6 +149,7 @@ const reviewFields = {
   line: anyText,
   commit: anyText,
   files: oneOf(["commit", "prs"]),
+  read: anyText,
 };
 
 /**
@@ -157,7 +158,8 @@ const reviewFields = {
  * you question row). The Unverified tab reads `line` once and drops it; a line the folder does not
  * hold is ignored and the arrival rule selects as before. `commit`, a full hash, opens that commit's
  * original on Merged, and `files` the files step over it: those of the commit, or with `prs` those of
- * every commit of the period. Each is a step Back leaves; a commit the period does not hold is dropped.
+ * every commit of the period. Each is a step Back leaves; a commit the period does not hold is dropped. `read` is
+ * the slug of a document read in place of the asked one in To review, a step Back leaves too.
  */
 export type ReviewSearch = ScreenSearch<typeof reviewFields>;
 
@@ -280,17 +282,22 @@ export const monitorSearch = screenSearch(monitorFields);
 
 const commitHash = (text: string) => (/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(text) ? text : undefined);
 
+/** What of the repository Git has open, by its kind and name: `branch:feat/x`, `stash:<hash>`. */
+const gitAt = (text: string) => (/^(branch|remote|tag|stash|left|worktree):./.test(text) ? text : undefined);
+
 const gitFields = {
-  tab: oneOf(["ontology"]),
+  tab: oneOf(["changes", "history", "ontology"]),
+  at: gitAt,
   document: anyText,
   commit: commitHash,
 };
 
 /**
- * Git's query. No `tab` is the repository; `ontology` is the reading tab, whatever its name on screen.
- * `document` is the slug of a document of the open folder to open among the changed files on arrival;
- * Repository reads it once and drops it, and one with nothing to commit opens the files as they are.
- * `commit` is the past commit open in Repository, by its whole hash.
+ * Git's query. `tab` is a place of its sidebar and `at` a branch, tag, stash, left commit or worktree there, which goes
+ * before `tab`; with neither, the page decides. `ontology` is the reading of the folder's documents, whatever
+ * its name on screen. `document` is the slug of a document of the open folder to open among the changed files
+ * on arrival; Changes reads it once and drops it, and one with nothing to commit opens the files as they are.
+ * `commit` is the past commit open beside the list, by its whole hash; with neither `tab` nor `at`, in History.
  */
 export type GitSearch = ScreenSearch<typeof gitFields>;
 

@@ -9,18 +9,25 @@ use objc2::{class, msg_send};
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSPoint, NSRect, NSSize, NSString};
 use tauri::AppHandle;
 
+use super::super::super::plan_use;
+use agent_programs::plan_use::{Lasts, Plan, PlanWindow, Used};
 use super::super::super::this_mac;
 use super::super::words::Language;
 use super::super::{DRAWN, answers_to, control_tower, language, to_tell};
 use super::layout::Part;
-use super::{Host, Key, OPEN, Touch, closes, hears, is_open, measures, opens, touched};
+use super::{
+    Host, Key, OPEN, Touch, closes, hears, is_open, measures, opens, plans_are, touched,
+};
 
 /// `open` opens or closes it, `key:down` is a key, `press:<words>` presses the first part that is read
 /// so, `shot:<file>` takes a picture, `look:light` or `look:dark` changes the look, `say:ja` the
 /// language, and `trouble` has this
-/// Mac low on memory and disk and too hot until the next reading. What stands there then is written to `into`.
+/// Mac low on memory and disk and too hot, and one of three plans used up, until the next reading. What stands there then is written to `into`.
 pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
     let (what, with) = act.split_once(':').unwrap_or((act, ""));
+    if what == "moru" {
+        return super::super::moru_out::walk_moru::walks(app, with, into);
+    }
     match what {
         "open" if is_open() => closes(),
         "open" => stands(app),
@@ -55,6 +62,18 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
             touched(&pressed, Touch::Began);
             touched(&pressed, Touch::Pressed);
         }
+        "poke" => {
+            let moru = OPEN.with_borrow(|open| {
+                let stops = &open.as_ref()?.placed;
+                stops.iter().find(|(_, placed)| placed.look.borrow().part.moru.is_some()).map(|(name, _)| name.clone())
+            });
+            for _ in 0..with.parse().unwrap_or(5) {
+                if let Some(name) = &moru {
+                    touched(name, Touch::Began);
+                    touched(name, Touch::Pressed);
+                }
+            }
+        }
         "shot" => shoots(with),
         "look" => OPEN.with_borrow_mut(|open| {
             if let Some(panel) = open {
@@ -71,6 +90,7 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
         "trouble" => {
             let now = OPEN.with_borrow(|open| Some(open.as_ref()?.figures.as_ref()?.mac.clone()));
             measures(now.map(troubled));
+            plans_are(Some(used_up()));
         }
         _ => {}
     }
@@ -92,6 +112,26 @@ fn troubled(mut mac: this_mac::ThisMac) -> this_mac::ThisMac {
     mac
 }
 
+/// Two accounts of one agent, and one that runs out.
+fn used_up() -> Vec<Plan> {
+    let now = confined_files::epoch_milliseconds(std::time::SystemTime::now());
+    let at = |minutes: i64| atlas_contract::Moment::at_epoch_ms(now + minutes * 60_000);
+    let window = |lasts, percent, minutes| PlanWindow { percent, lasts, resets_at: at(minutes) };
+    let plan = |agent, account: Option<&str>, windows, ago: i64| Plan {
+        agent,
+        account: account.map(Into::into),
+        used: at(-ago).map(|read_at| Used { windows, read_at }),
+    };
+    let of_claude = |first, second| {
+        vec![window(Lasts::Hours(5), first, 100), window(Lasts::Week, second, 3 * 24 * 60)]
+    };
+    vec![
+        plan("Claude", None, of_claude(91, 74), 12),
+        plan("Claude", Some("Second account"), of_claude(8, 100), 200),
+        plan("Codex", None, vec![window(Lasts::Days(30), 18, 27 * 24 * 60)], 0),
+    ]
+}
+
 fn stands(app: &AppHandle) {
     let (Some(mtm), Some(now)) = (MainThreadMarker::new(), DRAWN.with_borrow(Clone::clone)) else {
         return;
@@ -100,6 +140,10 @@ fn stands(app: &AppHandle) {
     let measured = app.clone();
     let watching = this_mac::watches(app, now.shown.listed(), move |mac| {
         let _ = measured.run_on_main_thread(move || measures(mac));
+    });
+    let told = app.clone();
+    let plans = plan_use::watches(app, move |plans| {
+        let _ = told.run_on_main_thread(move || plans_are(plans));
     });
     let host = Host {
         item: NSRect::new(NSPoint::new(900.0, 876.0), NSSize::new(30.0, 24.0)),
@@ -112,6 +156,7 @@ fn stands(app: &AppHandle) {
         words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
         cleared: Box::new(move || to_tell(&cleared)),
         measures: watching,
+        plans,
     };
     opens(mtm, now.shown, language(), host);
 }

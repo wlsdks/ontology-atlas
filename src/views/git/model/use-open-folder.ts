@@ -6,11 +6,11 @@ import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-displa
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 
-/** The second tab's name, or `null` for a folder that holds nothing Atlas reads. */
+/** The name of the sidebar's last place, or `null` for a folder that holds nothing Atlas reads. */
 export type ReadingTab = "ontology" | "documents" | null;
 
 /**
- * The open folder as the Git screen needs it: its path (`null` outside the app), what its second tab
+ * The open folder as the Git screen needs it: its path (`null` outside the app), what the sidebar's last place
  * reads, what its reader calls each document, by path in the folder, and the system's window to open another one.
  */
 export function useOpenFolder(): { vaultPath: string | null; reading: ReadingTab; documentNames: ReadonlyMap<string, string>; pickAnother: () => void } {

@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -6,10 +6,10 @@ import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { LeftBehind, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
 import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
+import { talkBoxes } from '@/features/talk-box';
 import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
-import { agentTerminalOf, hasEnded, isLeftOut, isOpen, type DeskState, type WorkDesk } from '../../model/work/work-desk';
-import { WholePath } from '../ask/FolderPath';
+import { agentTerminalOf, hasEnded, isLeftOut, isOpen, stageTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { AgentsLink } from './AgentsLink';
 import { pageAsks } from './answer/page-asks';
 import { TaskAnswer, useTaskAnswer } from './answer/TaskAnswer';
@@ -18,15 +18,20 @@ import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';
 import { StageStrip } from './StageStrip';
 import { HooksOffStrip } from './talk/HooksOffStrip';
+import type { TaskRests } from './talk/task-rests';
 import type { AgentTalk } from './talk/use-agent-talk';
 import { useEarlierTalk } from './talk/use-earlier-talk';
-import { TaskBox } from './TaskBox';
+import { DeskForm } from './new-worktree/DeskForm';
+import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
+import { namesOf } from './left-behind';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
 
 const TaskConversation = lazy(() => import('./talk/TaskConversation'));
 const EarlierConversation = lazy(() => import('./talk/EarlierConversation'));
+
+const NOBODY: ReadonlySet<string> = new Set();
 
 export interface TaskStageProps {
   task: StartedTask;
@@ -62,16 +67,16 @@ export interface TaskStageProps {
 }
 
 /** Whether its stage is a terminal, and not words about it. */
-export const holdsTerminal = (task: StartedTask): boolean => task.phase.is === 'ready' && agentTerminalOf(task) !== null;
+export const holdsTerminal = (task: StartedTask): boolean => task.phase.is === 'ready' && stageTerminalOf(task) !== null;
 
 /** One task's agent: its terminal and nothing over it but what the screen has to say about it. */
 export function TaskStage({ name, task, ...rest }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
   return (
-    <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)]">
+    <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
       {isLeftOut(task) ? <StageStrip testId="work-not-kept" text={t('notKept')} /> : null}
       {holdsTerminal(task) ? null : rest.file?.(false)}
-      <StageBody key={agentTerminalOf(task)?.id ?? 'none'} task={task} name={name} {...rest} />
+      <StageBody key={stageTerminalOf(task)?.id ?? 'none'} task={task} name={name} {...rest} />
     </section>
   );
 }
@@ -92,8 +97,17 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const refused = refusal === null || isSaid ? null : wordsOf(refusal);
   const mayHaveTalk = agent === null && task.phase.is === 'ready' && lost === null && !isElsewhere && !task.holdsMessage && task.fromEarlierRun !== 'noAgentOpened';
   const earlier = useEarlierTalk(mayHaveTalk ? task.id : null);
-  if (task.phase.is === 'failed') return <Failed task={task} phase={task.phase} refused={refused} desk={desk} state={state} nowMs={nowMs} />;
+  const { outgoing } = useSyncExternalStore(talkBoxes.subscribe, () => talkBoxes.read(task.id));
+  const [isStarting, setIsStarting] = useState(false);
+  const onStart = useCallback(async (message: string) => {
+    setIsStarting(true);
+    const terminal = await desk.continueTask(task.id, message);
+    setIsStarting(false);
+    return terminal;
+  }, [desk, task.id]);
+  if (task.phase.is === 'failed') return <Failed task={task} refused={refused} onChooseTask={desk.openTask} nowMs={nowMs} />;
   if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
+  if (task.isWithoutAgent && lost === null) return <OwnTerminal task={task} name={name} refused={refused} desk={desk} onLeave={onLeave} file={file} />;
   const isAnswered = isListed || (agent !== null && state.answered.has(agent.id));
   const ended = hasEnded(task);
   // Claude Code asks about a folder once. Whether a task of an earlier run ever got that far is not kept, so
@@ -123,6 +137,15 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
     // While a terminal of it is open, End comes first.
     : offersTakeOff(place) && !isOpen(task) ? <Button size="xs" variant={place.next === 'takeOff' ? 'primary' : 'outline'} data-testid="work-take-off-lost" className="flex-none" onClick={() => void desk.takeOff(task.id)}>{t('takeOff')}</Button> : null;
 
+  // Atlas offers no Continue while it opens the agent, and the box stays through that.
+  const rests: TaskRests | null = !ended || copy || place || isElsewhere || !(task.canContinue || isStarting) ? null : {
+    says: refused ?? account?.text ?? t('rests'),
+    word: account?.door ? ofAccount('tryAgain') : t('continue'),
+    more: account?.door ? <AgentsLink door={account.door} /> : undefined,
+    isStarting,
+    onStart,
+  };
+
   // Once the work rests a person may look for the other conversation; while the agent works it is only in the way.
   const other = ended && !place ? task.otherConversation : null;
   const otherCommand = other && `claude --resume ${other.session}`;
@@ -136,8 +159,8 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
           {leftBefore}
           {earlier.is === 'reads' ? <div data-testid="work-earlier-reads" aria-busy className="flex-1" /> : (
             <SilentSuspense>
-              <EarlierConversation of={earlier.of} folder={task.folder} talk={earlier.talk} name={`${name}, ${tool('claudeCode')}`} nowMs={nowMs}>
-                <RestingRow task={task} text={refused ?? account?.text ?? (isWordsLeft ? endedWords : t('rests'))} lines={words}>{goesOn}</RestingRow>
+              <EarlierConversation of={earlier.of} folder={task.folder} talk={earlier.talk} name={`${name}, ${tool('claudeCode')}`} rests={rests} nowMs={nowMs}>
+                <RestingRow text={refused ?? account?.text ?? (isWordsLeft ? endedWords : t('rests'))} lines={words}>{goesOn}</RestingRow>
               </EarlierConversation>
             </SilentSuspense>
           )}
@@ -160,6 +183,10 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       </>
     );
   }
+  /** What the agent was started with to go on, and left before its conversation told of it. */
+  const notHeard = outgoing?.is === 'starts' ? [{ text: outgoing.text }] : undefined;
+  /** Its conversation stands there, and the box under it says how to go on. */
+  const isRestSaid = rests !== null && agentTalk.offer === 'both' && agentTalk.place === 'talk';
   // Beside another Claude Code terminal of the task each says which it is.
   const number = task.terminals.filter(({ kind }) => kind === 'claude').length > 1 ? desk.numberOf(agent.id) : 1;
   return (
@@ -169,13 +196,42 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
       {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust && agentTalk.offer !== 'both' ? <StageStrip testId="work-trust" text={agentTalk.offer === 'first' ? ofTalk('first') : t('trust')} /> : null}
       {agentTalk.offer === 'off' ? <HooksOffStrip task={task} /> : null}
-      <AgentTerminal task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} nowMs={nowMs} />
-      {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
+      <AgentTerminal task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} rests={rests} nowMs={nowMs} />
+      {isRestSaid ? null : refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
-      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
-        <StageStrip testId="work-agent-ended" text={endedWords} lines={words} action={<>{copy}{again(t('continue'))}</>} />
+      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
+        <StageStrip testId="work-agent-ended" text={endedWords} lines={words ?? notHeard} action={<>{copy ?? (notHeard && <CopyWords text={outgoing!.text} />)}{again(t('continue'))}</>} />
       ) : null}
+    </>
+  );
+}
+
+/** A worktree the person asked a terminal alone for: that terminal, or the way to a new one once it was closed. */
+function OwnTerminal({ task, name, refused, desk, onLeave, file }: Pick<TaskStageProps, 'task' | 'name' | 'desk' | 'onLeave' | 'file'> & { refused: string | null }) {
+  const t = useTranslations('workStatus.startWork');
+  const terminal = stageTerminalOf(task);
+  const setUp = task.setUp ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null;
+  if (!terminal) {
+    return (
+      <>
+        {setUp}
+        <RestingStage text={refused ?? t('noTerminalOpen')} what={[{ label: t('folder'), text: task.folder }, { label: t('branch'), text: task.branch }]}>
+          <Button size="xs" variant="primary" data-testid="work-open-terminal" onClick={() => void desk.openTerminal(task.id)}>{t('openTerminal')}</Button>
+        </RestingStage>
+      </>
+    );
+  }
+  return (
+    <>
+      {setUp}
+      <div data-testid="work-own-terminal" data-terminal={terminal.id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="isolate flex min-h-0 flex-1 flex-col group-data-[result-beside]/stage:mr-4">
+          <TerminalPane terminal={desk.terminal(terminal.id)} name={`${name}, ${t('terminal')}`} onLeave={onLeave} />
+        </div>
+        <div className="pointer-events-none absolute inset-0 z-1">{file?.(false)}</div>
+      </div>
+      {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
     </>
   );
 }
@@ -187,10 +243,11 @@ interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsRe
   terminal: OpenTerminal;
   name: string;
   isEndSaid: boolean;
+  rests: TaskRests | null;
 }
 
 /** The agent's terminal, and over it its conversation, or over its top what the agent asks or the changed file that is open. */
-function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, nowMs }: AgentTerminalProps) {
+function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, rests, nowMs }: AgentTerminalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [shift, setShift] = useState(0);
   const isTalkShown = agentTalk.place === 'talk';
@@ -220,7 +277,8 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
   return (
     <div data-testid="work-agent" data-terminal={id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* The library stacks its own layers; none may reach above the file. Under its conversation it stays as large as it is, so the program draws nothing anew. */}
-      <div inert={isTalkShown && offer === 'both'} className="isolate flex min-h-0 flex-1 flex-col" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
+      {/* Beside the result its ground ends 16 px before the cards, as they do before the page's edge. */}
+      <div inert={isTalkShown && offer === 'both'} className="isolate flex min-h-0 flex-1 flex-col group-data-[result-beside]/stage:mr-4" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
         <TerminalPane terminal={terminal} name={name} isEndSaid={isEndSaid} onLeave={() => (titleRef.current ? titleRef.current.focus({ preventScroll: true }) : onLeave())} />
       </div>
       {isTalkShown ? null : (
@@ -233,9 +291,9 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
       {wasTalkShown && of && talk ? (
         <>
           {/* The conversation's own ground, so the terminal never shows for the moment it loads in. */}
-          {isTalkShown ? <div aria-hidden className="absolute inset-0 bg-[color:var(--color-canvas)]" /> : null}
+          {isTalkShown ? <div aria-hidden className="absolute inset-0 bg-[color:var(--color-elevated)]" /> : null}
           <SilentSuspense>
-            <TaskConversation of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} nowMs={nowMs} />
+            <TaskConversation of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
           </SilentSuspense>
         </>
       ) : null}
@@ -244,29 +302,18 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
 }
 
 /** Each folder and branch once: two tries of one sentence can leave the same one. */
-const namesOf = (left: readonly LeftBehind[]) => [...new Set(left.flatMap(({ folder, branch }) => [folder, branch]).filter((part) => part !== null))];
-
 const linesOf = (left: readonly LeftBehind[], labels: { folder: string; branch: string }): StageLine[] => {
   const folders = new Set(left.map(({ folder }) => folder));
   return namesOf(left).map((text) => ({ label: folders.has(text) ? labels.folder : labels.branch, text }));
 };
 
-const WHY_NO_FOLDER = { failed: 'fail.folder', timedOut: 'fail.timedOut', stopped: 'fail.stopped', busy: 'fail.repositoryBusy' } as const;
-
-/** A start that made nothing: why, what Git said and what is left, over the box with the sentence in it. */
-function Failed({ task, phase, refused, desk, state, nowMs }: { task: StartedTask; phase: Extract<StartedTask['phase'], { is: 'failed' }>; refused: string | null; desk: TaskStageProps['desk']; state: DeskState; nowMs: number }) {
-  const t = useTranslations('workStatus.startWork');
-  const left = namesOf([phase.left, ...task.leftBefore]);
-  const why = left.length > 0 ? 'fail.leftover' : WHY_NO_FOLDER[phase.ended];
+/** A start that made nothing: the form again, with why over its foot and the sentence in it. */
+function Failed({ task, refused, onChooseTask, nowMs }: { task: StartedTask; refused: string | null; onChooseTask: (id: string) => void; nowMs: number }) {
   return (
-    <div data-testid="work-failed" className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 py-10">
-      <div className="my-auto grid w-full max-w-170 gap-3 pb-5 text-body leading-body text-[color:var(--color-text-primary)]">
-        <p role="alert" className="px-4.5">{refused ?? t(why)}</p>
-        {left.length > 0 ? <p className="px-4.5 text-[color:var(--color-text-secondary)]">{left.map((part) => <span key={part} className="block"><WholePath path={part} /></span>)}</p> : null}
-        {phase.said.length > 0 ? <pre data-testid="work-failed-said" className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-panel bg-[color:var(--color-panel)] px-4.5 py-3 font-mono text-label leading-label text-[color:var(--color-text-secondary)]">{phase.said.join('\n')}</pre> : null}
-        <TaskBox boxKey={task.id} task={task} repositoryPath={task.repository} word={t('again')} presses={0} desk={desk} state={state} nowMs={nowMs} />
-      </div>
-    </div>
+    <NewWorktreeStage testId="work-failed">
+      {refused === null ? null : <p role="alert" className="px-7 pt-7 text-body leading-body text-[color:var(--color-text-primary)]">{refused}</p>}
+      <DeskForm task={task} repository={task.repository} projects={null} waiting={NOBODY} presses={0} onTask={onChooseTask} onOutside={() => {}} nowMs={nowMs} />
+    </NewWorktreeStage>
   );
 }
 

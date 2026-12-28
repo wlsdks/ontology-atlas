@@ -1,16 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FolderGit2, RefreshCw } from 'lucide-react';
 
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
-import { useLocalVaultState } from '@/entities/vault-session';
-import { useBoundCodeFolder } from '@/features/harness-report';
+import { standsIn } from '@/features/projects-folder';
 import { cn } from '@/shared/lib/cn';
-import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
-import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
-import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { computerPanel, useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
 import { isUngranted, isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { Button, PageHeaderBar, RouteLoadingFallback } from '@/shared/ui';
@@ -23,7 +20,9 @@ import { useArrivingSession } from '../model/use-arriving-session';
 import { sessionListLine } from '../model/session-list-line';
 import { useKeptSession } from '../model/use-kept-session';
 import { useMonitor, type MonitorRead } from '../model/use-monitor';
+import { useWorkRepository } from '../model/use-work-repository';
 import { useWorkStatus } from '../model/use-work-status';
+import { ComputerPanel } from './resources/ComputerPanel';
 import { forgetPorts } from './resources/stop-run';
 import { useAge } from './sessions/use-age';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
@@ -42,26 +41,17 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const git = useTranslations('atlasGit');
   const connect = useTranslations('codeFolder');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
-  const vault = useLocalVaultState('handle', 'restoreAttempted');
-  const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  const [chosen, setChosen] = useArrivalMemory<string | null>(`work-status:repository:${vaultRoot ?? ''}`, null);
-  const [readAttempt, setReadAttempt] = useState(0);
-  // A folder picked here, then the project's connected code folder, then the open folder's own
-  // repository; that one is offered, never read, in place of a connected folder that is gone.
-  const bound = useBoundCodeFolder(native, readAttempt);
-  const settled = chosen !== null || bound.settled;
-  // A session pressed in the menu bar names its repository, which may not be the one connected here.
+  const { root, isRootKnown: rootKnown, vaultRoot, bound, chosen, setChosen, readAttempt, readAgain, choose } = useWorkRepository(native);
+  // A session pressed in the menu bar names its repository, which may not be the one connected here; Git names a folder of it.
   const arriving = useArrivingSession();
   const { root: boundRoot, goneProject, settled: isBoundKnown } = bound;
-  const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository);
+  const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository || ('worktree' in arriving && standsIn(arriving.repository, boundRoot)));
   useEffect(() => {
     if (arriving !== null && isBoundKnown) setChosen(isReadUnasked ? null : arriving.repository);
   }, [arriving, isBoundKnown, isReadUnasked, setChosen]);
-  const root = native && settled ? chosen ?? bound.root ?? (bound.goneProject === null ? vaultRoot : null) : null;
   const { snapshot, failure, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read
   // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
-  const rootKnown = root !== null || (vault.restoreAttempted && settled);
   const readPending = root !== null && snapshot === null && failure === null;
   // Until then the Work of the last repository, or one whose folder is not read yet, stands here and is replaced.
   const arrivesIn = arriving === null || !isBoundKnown ? null : isReadUnasked ? boundRoot ?? vaultRoot : arriving.repository;
@@ -74,6 +64,13 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
 
   // Another repository starts from the plain address: its sessions, moment and unit were the last one's.
   const replaceSearch = useReplaceSearch<MonitorSearch>();
+  // A notice of the disk or a link names this computer: its panel opens over Work, and the address is Work's own again.
+  const asksComputer = search.view === 'resources';
+  useEffect(() => {
+    if (!asksComputer) return;
+    computerPanel.open();
+    replaceSearch(previous => ({ ...previous, view: undefined }));
+  }, [asksComputer, replaceSearch]);
   const shownRoot = useRef(root);
   useEffect(() => {
     if (root === null || root === shownRoot.current) return;
@@ -81,18 +78,11 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
     shownRoot.current = root;
   }, [root, replaceSearch]);
 
-  /** Choosing the folder already read grants it on this Mac, and the screen reads it again at once. */
-  async function chooseRepository() {
-    const picked = await pickTauriSourceDirectory(connect('pickerTitle'));
-    if (!picked) return;
-    if (picked === root) setReadAttempt(attempt => attempt + 1);
-    else setChosen(picked);
-  }
   // Beside the shell's own way to open an ontology folder: each names the folder it opens.
   const chooseButton = (
     // One line of text with the icon in it: a flex row would stand the icon, not the words, on the page name's
     // baseline. The margin keeps the button from moving the name off the line it has on other pages.
-    <Button size="sm" variant="ghost" data-testid="work-status-choose" className="-my-1" onClick={() => void chooseRepository()}>
+    <Button size="sm" variant="ghost" data-testid="work-status-choose" className="-my-1" onClick={() => void choose()}>
       <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{connect(root ? 'chooseOtherCode' : 'pickerTitle')}</span>
     </Button>
   );
@@ -109,16 +99,14 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
 
   /** A folder that cannot be read takes the place of a new task alone: the tasks started before stay in reach. */
   const beside = (page: ReactNode, says: string, isGranted = true) =>
-    search.view === undefined || (isGranted && search.view !== 'worktrees') ? <StartedTasks isWhereArrived={isWhereArrived} isGranted={isGranted} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void chooseRepository()} unusable={{ says, withoutTasks: page, unknown: stagePage(null) }} /> : page;
+    <StartedTasks showsWork={search.view === undefined || asksComputer || (isGranted && search.view !== 'worktrees')} isWhereArrived={isWhereArrived} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void choose()} unusable={{ says, isGranted, withoutTasks: page, unknown: stagePage(null) }} />;
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
-  const choose = () => void chooseRepository();
-  const readAgain = () => setReadAttempt(attempt => attempt + 1);
   const status = failure === 'late' && snapshot === null ? 'late' : failure === 'failed' ? 'unreadable' : snapshot?.status;
   if (!root || isUngranted(status) || (readPending && previewHeld)) {
     return beside(
-      stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />),
+      stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={() => void choose()} onChooseOther={() => void choose()} onConnected={readAgain} />),
       root ? t('startWork.cannot.ungranted', { folder: folderName(snapshot?.root || root) }) : t('startWork.cannot.none'),
       false,
     );
@@ -126,7 +114,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const folder = folderName(snapshot?.root || root);
   if (status === 'git-missing') return beside(stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />), t('startWork.cannot.gitMissing'));
   // A read that failed and a folder that is not a repository both end in choosing the folder again.
-  const chooseAgain = { label: connect('chooseOther'), onClick: choose, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-choose' };
+  const chooseAgain = { label: connect('chooseOther'), onClick: () => void choose(), icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-choose' };
   if (status === 'unreadable') {
     return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />), t('startWork.cannot.unread', { folder }));
   }
@@ -139,7 +127,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   }
   // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
   if (status === 'not-repository' && chosen === null && bound.root === null) {
-    return beside(stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />), t('startWork.cannot.none'));
+    return beside(stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={() => void choose()} onChooseOther={() => void choose()} onConnected={readAgain} />), t('startWork.cannot.none'));
   }
   if (status === 'not-repository') {
     return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />), t('startWork.cannot.notRepository', { folder }));
@@ -158,18 +146,20 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
       heldSinceMs={failure === 'late' || failure === 'stopped' ? readAtMs : null}
       isStopped={failure === 'stopped'}
       isWhereArrived={isWhereArrived}
-      onChooseFolder={choose}
+      onChooseFolder={() => void choose()}
     />
   );
 }
 
-/** The tasks Atlas started, where no repository can be read, and beside them this computer where the folder itself is granted. None of the folder's name is said of them. */
-function StartedTasks({ unusable, isWhereArrived, isGranted, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; isWhereArrived: boolean; isGranted: boolean; onChooseFolder: () => void }) {
-  // Nothing is sampled for a list that does not stand.
-  const [isListed, setIsListed] = useState(false);
-  const computer = useMemo(() => (isGranted ? { onListed: setIsListed } : undefined), [isGranted]);
-  const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false, computerRoot: isGranted && isListed ? read.root : null });
-  return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} onChooseFolder={onChooseFolder} unusable={{ ...unusable, computer }} isWhereArrived={isWhereArrived} /></Suspense>;
+/** The tasks Atlas started, where no repository can be read, and over them this computer where the folder itself is granted. None of the folder's name is said of them. */
+function StartedTasks({ unusable, showsWork, isWhereArrived, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; /** Otherwise what was asked for cannot be shown here, and why is said in its place. */ showsWork: boolean; isWhereArrived: boolean; onChooseFolder: () => void }) {
+  const { isGranted } = unusable;
+  const isComputerOpen = useIsComputerPanelOpen();
+  // Nothing is sampled for what does not stand.
+  const isComputerShown = isGranted && (isComputerOpen || read.search.view === 'timeline');
+  const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false, computerRoot: isComputerShown ? read.root : null });
+  if (!showsWork) return <>{unusable.withoutTasks}<ComputerPanel monitor={monitor} onTimeline={() => monitor.go.openTab('timeline')} onChooseFolder={isGranted ? undefined : onChooseFolder} /></>;
+  return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} onChooseFolder={onChooseFolder} unusable={unusable} isWhereArrived={isWhereArrived} /></Suspense>;
 }
 
 /** How old the board is, said while later reads of it are late or come without the processes. */
@@ -183,7 +173,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 function MonitorScreen({ comparedRoot, readAtMs, isStopped, isWhereArrived, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
-  const monitor = useMonitor({ ...read, search: useKeptSession(read.search, read.root) });
+  const monitor = useMonitor({ ...read, isWhereArrived, search: useKeptSession(read.search, read.root) });
   const { address: { tab }, switches, load: { namesGone } } = monitor;
   useEffect(() => {
     if (namesGone || !switches.list || !switches.names || !switches.steps) forgetPorts();

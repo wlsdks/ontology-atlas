@@ -13,7 +13,7 @@ import { installStandInFocusHandoff } from "@/shared/ui/routing/stand-in-focus-h
 installStandInFocusHandoff();
 
 /**
- * The frame owns viewport height: an `h-dvh overflow-hidden` column where only the body slot
+ * The frame owns viewport height: an `h-dvh overflow-clip` column where only the body slot
  * scrolls. A page root fills the slot with `h-full` / `min-h-full`; `h-screen` or `min-h-screen`
  * pushes whatever the shell puts below the body off screen.
  */
@@ -25,6 +25,7 @@ export function ShellFrame({
   busy = false,
   placeKey = null,
   isMap = false,
+  isSheet = false,
   children,
 }: {
   rail?: ReactNode;
@@ -38,6 +39,8 @@ export function ShellFrame({
   placeKey?: string | null;
   /** The map keeps the whole width under what stands beside it, and places its own cards by the window. */
   isMap?: boolean;
+  /** The page lies on the window as a rounded sheet (`app/styles/grounds.css`); the website's fills it. */
+  isSheet?: boolean;
   children: ReactNode;
 }) {
   const slotScroll = useKeptScroll(placeKey);
@@ -48,8 +51,8 @@ export function ShellFrame({
       {/* `relative` makes the frame the containing block for `absolute` descendants such as
           `sr-only`; otherwise they position against the viewport and extend the document scroll
           range (gate: document-scroll-lock.spec.ts). */}
-      {/* `group/shell`: the rail's title cell draws its hairline only beside a page's title bar. */}
-      <div className="group/shell relative flex h-dvh w-full flex-col overflow-hidden">
+      {/* `overflow-clip`, not `hidden`: a focus in the talk while it still slides in would scroll the whole window sideways. */}
+      <div className="relative flex h-dvh w-full flex-col overflow-clip">
         <div className="flex min-h-0 flex-1">
           {rail}
           {/* The body slot is a scroll container and must not shrink its child: a page root's
@@ -63,7 +66,16 @@ export function ShellFrame({
             taking presses.
           */}
           {/* What stands beside the pane takes its room from the page (`PAGE_RIGHT_ROOM_VAR`), and the page asks its own width. */}
-          <div data-app-shell-pane-frame="" className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !isMap && "mr-[var(--app-page-right-room,0px)]")}>
+          <div
+            data-app-shell-pane-frame=""
+            data-page-sheet={isSheet ? "" : undefined}
+            className={cn(
+              "flex min-h-0 min-w-0 flex-1 flex-col",
+              !isMap && "mr-[var(--app-page-right-room,0px)]",
+              isSheet && "relative mb-[var(--page-sheet-gap)] overflow-clip rounded-page",
+              isSheet && (isMap ? "mr-[var(--page-sheet-gap)]" : "mr-[max(var(--page-sheet-gap),var(--app-page-right-room,0px))]"),
+            )}
+          >
             <div
               ref={slotScroll}
               data-testid="app-shell-body-slot"
@@ -76,6 +88,8 @@ export function ShellFrame({
               {children}
             </div>
           </div>
+          {/* The frame right of the sheet: its top moves the window as the title bar beside it does, and a toast centres left of it. */}
+          {isSheet ? <div data-toast-wall="right" data-tauri-drag-region="" className="absolute right-0 top-0 h-[var(--app-title-bar-height)] w-[var(--page-sheet-gap)]" /> : null}
           {beside}
           {overlay}
         </div>

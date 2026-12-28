@@ -68,21 +68,6 @@ async function fakeNewTasks(page: Page, world: NewTaskWorld): Promise<void> {
     return own;
   };
   await fakeOperations(page, {
-    new_task_settings: ({ repositoryPath: path }) => {
-      const own = of(path);
-      const settings: NewTaskChoices = {
-        file,
-        unreadable,
-        startingPoint: {
-          kept: own.startingPoint ? { branch: reference(own.startingPoint), isThere: !isGone('starting-point') } : null,
-          automatic: 'origin/main',
-          branches: ['origin/main', 'develop', 'release/2.18'].map(reference),
-        },
-        prefix: own.prefix ?? null,
-        place: { kept: own.place ? { folder: own.place, stands: isGone('place') ? 'gone' : 'usable' } : null, beside: beside(path) },
-      };
-      return { kind: 'read', settings };
-    },
     new_task_settings_projects: ({ repositoryPaths }) => {
       told.holderAsks += 1;
       return { repositoryPaths: file === 'read' ? repositoryPaths.filter((path) => Object.values(told.kept[path] ?? {}).some((value) => value !== undefined)) : [] };
@@ -125,7 +110,7 @@ async function fakeNewTasks(page: Page, world: NewTaskWorld): Promise<void> {
     const isBaseGone = !start && own.startingPoint !== undefined && isGone('starting-point');
     const name = start ? (start.kind === 'automatic' ? 'origin/main' : nameOf(start.reference)) : isBaseGone ? 'origin/main' : (own.startingPoint ?? 'origin/main');
     return {
-      is: 'would', branch, folder: `${folder}/${branch.replaceAll('/', '-')}`, leftOut: 'ignoredFiles', settingsFile: file, unreadable,
+      is: 'would', branch, folder: `${folder}/${branch.replaceAll('/', '-')}`, makes: 'branchAndWorktree', uncommitted: null, leftOut: 'ignoredFiles', settingsFile: file, unreadable,
       baseGone: isBaseGone ? { branch: own.startingPoint, base: 'origin/main' } : null,
       problem: /\s|\.\.|~/.test(branch) ? { is: 'nameInvalid' } : null,
       reportRequest: words === '' ? null : 'When the work is over, end your last message with these four headings.',
@@ -135,6 +120,21 @@ async function fakeNewTasks(page: Page, world: NewTaskWorld): Promise<void> {
   };
   const answers = {
     started_work_preview: preview,
+    new_task_settings: ({ repositoryPath: path }: { repositoryPath: string }) => {
+      const own = of(path);
+      const settings: NewTaskChoices = {
+        file,
+        unreadable,
+        startingPoint: {
+          kept: own.startingPoint ? { branch: reference(own.startingPoint), isThere: !isGone('starting-point') } : null,
+          automatic: 'origin/main',
+          branches: ['origin/main', 'develop', 'release/2.18'].map(reference),
+        },
+        prefix: own.prefix ?? null,
+        place: { kept: own.place ? { folder: own.place, stands: isGone('place') ? 'gone' : 'usable' } : null, beside: beside(path) },
+      };
+      return { kind: 'read', settings };
+    },
     new_task_settings_show_file: () => true,
     new_task_place_pick: () => {
       const folder = picks.shift() ?? null;
@@ -147,7 +147,7 @@ async function fakeNewTasks(page: Page, world: NewTaskWorld): Promise<void> {
   await page.addInitScript((names) => {
     type Invoke = (command: string, input?: unknown, options?: unknown) => Promise<unknown>;
     const shell = window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke }; __newTaskAnswer: Invoke };
-    // Work's own stand-in answers a preview too. This one goes over it: after every script of the test, before the app's.
+    // Work's own stand-in answers a preview and the settings too. This one goes over it: after every script of the test, before the app's.
     document.addEventListener('readystatechange', () => {
       const below = shell.__TAURI_INTERNALS__.invoke.bind(shell.__TAURI_INTERNALS__);
       shell.__TAURI_INTERNALS__.invoke = (command, input = {}, options) => (names.includes(command) ? shell.__newTaskAnswer(command, input) : below(command, input, options));
@@ -172,9 +172,11 @@ export async function openNewTask(page: Page, world: NewTaskWorld = {}, { locale
   if (!isWithProjects) return;
   await page.getByTestId('first-run-open').click();
   await page.getByTestId('app-nav-rail').locator('a[href*="/work-status"]').click();
-  const shop = page.getByTestId('work-box-projects').getByRole('button', { name: chosen.split('/').at(-1)! });
-  await shop.click();
-  await expect(shop).toHaveAttribute('aria-pressed', 'true');
+  const name = chosen.split('/').at(-1)!;
+  const choice = page.getByTestId('work-box-project');
+  await choice.click();
+  await page.getByRole('option', { name }).click();
+  await expect(choice).toContainText(name);
 }
 
 export async function openNewTaskSettings(page: Page): Promise<void> {

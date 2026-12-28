@@ -63,6 +63,10 @@ export const pageTalkWire: TalkWire = {
     const reply = await call('talk_commands', of);
     return reply.kind === 'ok' ? reply.value.commands : [];
   },
+  files: async (of, typed) => {
+    const reply = await call('talk_files', { of, typed });
+    return reply.kind === 'ok' ? reply.value.names : [];
+  },
   account: async (of, opened) => {
     const reply = await call('talk_account', { of, opened });
     return reply.kind === 'ok' ? reply.value.account : null;

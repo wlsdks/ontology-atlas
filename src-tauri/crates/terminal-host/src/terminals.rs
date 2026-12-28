@@ -6,6 +6,7 @@ mod ends_on_windows;
 mod on_hold;
 
 use std::ffi::OsString;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
@@ -34,6 +35,7 @@ use crate::carrier::{After, Carried, carry};
 use crate::flow::Life;
 use crate::hand_over::{HandedOver, clear_left};
 use crate::launch::Launch;
+use crate::pictures::{KeptPicture, Pictures};
 use crate::pseudo_terminal::AtlasSide;
 use crate::ruled_run::RuledRun;
 use crate::sending::{HeldFrom, NotTyped, OwnMessage, Sent};
@@ -49,6 +51,8 @@ const MOST_ENDED: usize = MOST_TERMINALS;
 /// How long an end waits for the programs it signalled.
 const END_LIMIT: Duration = Duration::from_secs(2);
 const LOOK_GAP: Duration = Duration::from_millis(20);
+/// The input line of an agent that did nothing yet is waited for so long.
+const LINE_COMES_WITHIN: Duration = Duration::from_secs(5);
 
 /// How long a program must be there to be more than a helper of the prompt.
 const PROMPT_LIMIT: Duration = Duration::from_millis(300);
@@ -76,6 +80,8 @@ struct Held {
     starting: Vec<Option<&'static str>>,
     /// The agents that are being removed, by their commands.
     on_hold: Vec<String>,
+    /// From the first one on that a person pasted.
+    pictures: Option<Pictures>,
     /// The app is ending: nothing starts any more.
     is_over: bool,
 }
@@ -426,11 +432,21 @@ impl Terminals {
     }
 
     /// Types `message` into the input line of the terminal's agent and enters it once it is seen to
-    /// stand there. Waits up to two seconds for that, so not for a thread that draws.
+    /// stand there. Waits up to two seconds for that, and longer for an agent that has just started, so not for
+    /// a thread that draws.
     pub fn send(&self, id: &str, message: &OwnMessage) -> Result<Sent, NotTyped> {
         let terminal = self.find(id).map_err(|_| NotTyped::Gone)?;
         let hooks = terminal.hooks().ok_or(NotTyped::NotHeard)?;
-        terminal.send(hooks, message)
+        let until = Instant::now() + LINE_COMES_WITHIN;
+        loop {
+            let sent = terminal.send(hooks, message);
+            // One that was started with no message may be heard before it draws its line.
+            let is_beginning = matches!(sent, Err(NotTyped::LineNotFound)) && !hooks.has_worked();
+            if !is_beginning || Instant::now() >= until {
+                return sent;
+            }
+            thread::sleep(LOOK_GAP);
+        }
     }
 
     /// Holds the terminal's agent to `limit`, for all it does from here on. `None` where nothing does.
@@ -645,6 +661,19 @@ impl Terminals {
         silent
     }
 
+    /// Keeps a picture where an agent in a terminal can read it, until Atlas ends.
+    pub fn keep_picture(&self, picture: &[u8]) -> io::Result<KeptPicture> {
+        let mut held = self.held();
+        if held.is_over {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
+        let pictures = match &mut held.pictures {
+            Some(pictures) => pictures,
+            none => none.insert(Pictures::new()?),
+        };
+        pictures.keep(picture)
+    }
+
     /// Removes what a run of Atlas that was cut off left in the temporary folder.
     pub fn clear_what_a_crash_left() {
         clear_left(&std::env::temp_dir());
@@ -663,6 +692,7 @@ impl Terminals {
         let terminals = {
             let mut held = self.held();
             held.is_over = true;
+            held.pictures = None;
             self.may_start.notify_all();
             std::mem::take(&mut held.terminals)
         };
@@ -676,16 +706,17 @@ impl Terminals {
 }
 
 fn first_message(run: &RuledRun) -> Result<Option<First>, Refusal> {
-    let told_as = if run.is_typed_later() {
-        First::TypedLater
-    } else if run.begins_on_a_command() {
-        First::CommandOfTheCall
-    } else {
-        return Ok(None);
-    };
     let message = run.first_message();
-    let message = message.map_err(|_| Refusal::MessageNotCarried)?;
-    Ok(Some(told_as(message)))
+    let Some(message) = message.map_err(|_| Refusal::MessageNotCarried)? else {
+        return Ok(Some(First::Nothing));
+    };
+    Ok(if run.is_typed_later() {
+        Some(First::TypedLater(message))
+    } else if run.begins_on_a_command() {
+        Some(First::CommandOfTheCall(message))
+    } else {
+        None
+    })
 }
 
 impl Held {

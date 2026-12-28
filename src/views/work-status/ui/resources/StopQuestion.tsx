@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui';
 
 import { useAnswerGuard } from '../ask/use-answer-guard';
 import { portsText } from './port-lines';
-import { memoryText } from './resource-form';
+import { memoryText } from './units';
 import { SMALL_BUTTON_CLASS } from './small-button';
 import { confirmStop, leaveQuestion, type StopQuestion as Question } from './stop-run';
 
@@ -16,10 +16,8 @@ import { confirmStop, leaveQuestion, type StopQuestion as Question } from './sto
  * What a server's bar asks under its first line before a stop. The yes goes through the answer guard:
  * a second click of the hand that pressed Stop server is no answer.
  */
-export function StopQuestion({ question, narrow, takesFocus }: {
+export function StopQuestion({ question, takesFocus }: {
   question: Question;
-  /** No room beside the buttons for the session's running step. */
-  narrow: boolean;
   takesFocus: () => boolean;
 }) {
   const t = useTranslations('workStatus.act');
@@ -42,17 +40,19 @@ export function StopQuestion({ question, narrow, takesFocus }: {
   const memory = memoryText(line.memoryBytes);
   const does = [t('devServer.body', { port, number: sessionNumber }), memory && t('devServer.memory', { memory })].filter(Boolean).join(' ');
   return (
-    <div className="px-3 pb-3 pt-2.5">
-      <div role="group" aria-labelledby={`${words}-ask`} aria-describedby={`${words}-does`} data-testid="monitor-stop-question">
-        <p id={`${words}-ask`} role={refused ? 'status' : undefined} className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(refused ? 'devServer.notStopped' : 'devServer.ask', { port })}</p>
-        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-          <div id={`${words}-does`} className="contents text-label leading-label text-[color:var(--color-text-secondary)]">
-            <p className="w-full break-keep">{why ?? does}</p>
-            {step && !refused && !narrow ? <p className="min-w-0 flex-1 truncate" title={step}>{t.rich('devServer.step', { number: sessionNumber, command: step, code: command => <span className="font-mono text-[color:var(--color-text-primary)]">{command}</span> })}</p> : null}
-          </div>
-          <div ref={ref} className="flex flex-none gap-1.5">
-            <Button ref={cancel} size="sm" variant="ghost" data-testid="monitor-stop-cancel" className={cn(SMALL_BUTTON_CLASS, 'focus:ring-2 focus:ring-inset focus:ring-[color:var(--color-indigo-focus-ring)] focus:ring-offset-0')} {...press(leaveQuestion)}>{t('cancel')}</Button>
-            <Button size="sm" variant="danger" data-confirm-step data-testid="monitor-stop-confirm" className="h-7 rounded-card px-3 font-normal" {...press(() => void confirmStop(question))}>{t('devServer.button')}</Button>
+    <div className="pb-2">
+      <div className="rounded-card bg-[color:var(--color-overlay-2)] px-3 pb-3 pt-2.5">
+        <div role="group" aria-labelledby={`${words}-ask`} aria-describedby={`${words}-does`} data-testid="monitor-stop-question">
+          <p id={`${words}-ask`} role={refused ? 'status' : undefined} className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(refused ? 'devServer.notStopped' : 'devServer.ask', { port })}</p>
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+            <div id={`${words}-does`} className="contents text-label leading-label text-[color:var(--color-text-secondary)]">
+              <p className="w-full break-keep">{why ?? does}</p>
+              {step && !refused ? <p className="min-w-0 flex-1 truncate" title={step}>{t.rich('devServer.step', { number: sessionNumber, command: step, code: command => <span className="font-mono text-[color:var(--color-text-primary)]">{command}</span> })}</p> : null}
+            </div>
+            <div ref={ref} className="flex flex-none gap-1.5">
+              <Button ref={cancel} size="sm" variant="ghost" data-testid="monitor-stop-cancel" className={cn(SMALL_BUTTON_CLASS, 'focus:ring-2 focus:ring-inset focus:ring-[color:var(--color-indigo-focus-ring)] focus:ring-offset-0')} {...press(leaveQuestion)}>{t('cancel')}</Button>
+              <Button size="sm" variant="danger" data-confirm-step data-testid="monitor-stop-confirm" className="h-7 rounded-card px-3 font-normal" {...press(() => void confirmStop(question))}>{t('devServer.button')}</Button>
+            </div>
           </div>
         </div>
       </div>

@@ -17,6 +17,7 @@ export const TYPE_RAMP_STEPS = [
   // Authored document body: 16px paired with `leading-prose`, the size `--measure-doc-column` is
   // derived at.
   'reading',
+  'question',
   'display',
   'hero',
   'hero-lg',
@@ -36,6 +37,7 @@ export const LEADING_RAMP_STEPS = [
   'body',
   'body-lg',
   'title',
+  'question',
   'display',
   'hero',
   'hero-lg',
@@ -49,7 +51,7 @@ export const LEADING_RAMP_STEPS = [
  * Same failure as the leading ramp; `control-class.ts` compounds a size radius over a shape's
  * base radius. Keep in sync with `--radius-*` in `app/styles/tokens.css` (`cn.test.ts`).
  */
-export const RADIUS_RAMP_STEPS = ['micro', 'chip', 'card', 'panel', 'sheet'] as const;
+export const RADIUS_RAMP_STEPS = ['micro', 'chip', 'card', 'panel', 'page', 'sheet'] as const;
 
 const twMerge = extendTailwindMerge({
   extend: {

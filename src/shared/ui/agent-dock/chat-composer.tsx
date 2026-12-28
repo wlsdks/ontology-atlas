@@ -13,6 +13,7 @@ import { Textarea } from '../fields/input';
 import { Tooltip } from '../hints/tooltip';
 import { ICON_SIZE } from '../tokens/icon-size';
 import { CHAT_SEND_BUTTON_CLASS } from './chat-composer-card';
+import { PicturesOfBox, usePicturePaste } from './message-pictures';
 
 export interface ComposerTextProps {
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -24,6 +25,8 @@ export interface ComposerTextProps {
   placeholder: string;
   text: string;
   onWrite: (text: string) => void;
+  /** Where the caret stands in `text`; `null` while some of it is selected. */
+  onCaret?: (text: string, at: number | null) => void;
   isDisabled?: boolean;
   onFocusChange?: (isFocused: boolean) => void;
   /** A key for something other than the text; `true` when it was taken. No Enter of a composition comes here. */
@@ -34,11 +37,13 @@ export interface ComposerTextProps {
 }
 
 /** The text of a message: the key a person chose sends it, and Enter breaks the line where it does not. */
-export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, isDisabled = false, onFocusChange, takesKey, onSubmit, list }: ComposerTextProps) {
+export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, onCaret, isDisabled = false, onFocusChange, takesKey, onSubmit, list }: ComposerTextProps) {
   useCaretAfterText(inputRef);
   const textSize = chatTextSize.use();
+  const { isLost, onPaste } = usePicturePaste(onWrite);
   return (
     <div className="relative" data-message-box data-chat-text={textSize}>
+      <PicturesOfBox text={text} isLost={isLost} onWrite={onWrite} />
       <Textarea
         {...list}
         ref={inputRef}
@@ -56,9 +61,14 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
           transitionDuration: 'var(--motion-base)',
           transitionTimingFunction: 'var(--motion-ease)',
         }}
+        onPaste={onPaste}
         onFocus={() => onFocusChange?.(true)}
         onBlur={() => onFocusChange?.(false)}
-        onChange={(event) => onWrite(event.target.value)}
+        onChange={({ target }) => {
+          onWrite(target.value);
+          onCaret?.(target.value, target.selectionStart);
+        }}
+        onSelect={({ currentTarget: { value, selectionStart, selectionEnd } }) => onCaret?.(value, selectionStart === selectionEnd ? selectionStart : null)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && isImeComposing(event)) return;
           if (takesKey?.(event)) return;

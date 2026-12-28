@@ -9,6 +9,8 @@ import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-
 import type { LostLine, StartedTask, TaskAccount } from '@/shared/lib/started-work/started-work-link';
 import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
+import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window';
+import { useWorkInTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import type { WorktreeActivity, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
@@ -62,6 +64,7 @@ vi.mock('./desk', async () => {
 
 afterEach(() => {
   cleanup();
+  newWorktreeWindow.close();
   localStorage.clear();
   unreadLines = BESIDE;
   disk.read = null;
@@ -94,7 +97,7 @@ function elsewhereIn(pid: number, agent: Partial<RunningAgent> = {}, patch: Part
   const session = sessionOf(pid, agent);
   const id = session.agent.worktreeId!;
   const activity = { uncommitted: 0, files: [], commits: [{ hash: '0a1b2c3d4e', subject: 'fix: pay' }], onBase: false } as unknown as WorktreeActivity;
-  return monitorOf({ sessions: [session], selected: session, activity: new Map([[id, activity]]), worktrees: [{ id, path: `/sample/${pid}`, branch: 'fix/pay' } as WorktreeRow], board: { groups: [{ key: agent.ask ? 'needsYou' : 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } }, ...patch });
+  return monitorOf({ sessions: [session], selected: session, activity: new Map([[id, activity]]), worktrees: [{ id, path: `/sample/${pid}`, branch: 'fix/pay', lastCommitAt: null, agentProcesses: [] as WorktreeRow['agentProcesses'] } as WorktreeRow], board: { groups: [{ key: agent.ask ? 'needsYou' : 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } }, ...patch });
 }
 
 it.each(['finished', 'endedWithWork'] as const)('marks what ended in another terminal as seen while it is open (%s)', async (state) => {
@@ -251,7 +254,7 @@ it('keeps the box a person opened before the first look was done', async () => {
   const { rerender } = render(at(monitorOf({ reading: true })));
   fireEvent.click(screen.getByTestId('work-new'));
   rerender(at(monitorOf({ reading: false })));
-  expect(screen.getByTestId('work-new-task')).toBeInTheDocument();
+  expect(within(screen.getByRole('dialog')).getByTestId('work-box')).toBeInTheDocument();
 });
 
 it.each(['failed', 'ready'] as const)('names what earlier tries left, each once, where the last one is %s', async (is) => {
@@ -295,7 +298,7 @@ const screenOf = (monitor: Monitor = monitorOf({}), unusable?: Parameters<typeof
 const words = en.workStatus.startWork;
 
 it('keeps the tasks and the one in front beside a folder that cannot be used', async () => {
-  const unusable = { says: 'plain is not a Git repository', withoutTasks: <p>whole stage</p>, unknown: null };
+  const unusable = { says: 'plain is not a Git repository', withoutTasks: <p>whole stage</p>, unknown: null, isGranted: true };
   listed = [first];
   await workDesk.refresh();
   const { unmount } = render(screenOf(monitorOf({ sessions: [] }), unusable));
@@ -348,7 +351,7 @@ it('numbers Claude Code only beside another of its own', async () => {
   fireEvent.click(rowOf('first'));
   await waitFor(() => expect(inFront()).toBe('first, Claude Code 2'));
   fireEvent.click(screen.getByTestId('work-panel-result'));
-  expect(beside(), 'what it left stands beside it').toEqual(['Claude Code']);
+  expect(beside(), 'what it left stands beside it and says that it ended, in sight too').toEqual([`Claude Code${words.programFinished}`]);
   listed = [{ ...first, terminals: [live] }];
   await workDesk.refresh();
   await waitFor(() => expect(inFront()).toBe('first, Claude Code'));
@@ -619,21 +622,19 @@ it('names who waits above a folded list, and opens it with one press', async () 
   expect(screen.queryByTestId('work-waiting')).toBeNull();
 });
 
-it('says that the disk runs short at the foot of the list, and above it once that is folded', async () => {
+it('tells the bar at the foot of the window how many worktrees there are and that the disk runs short, for as long as Work stands', async () => {
   disk.read = buildOutputAnswers().ruleRunsOut;
-  const openTab = vi.fn();
-  const monitor = monitorOf();
-  render(
+  const Bar = () => <output data-testid="bar">{JSON.stringify(useWorkInTheBar())}</output>;
+  const tree = (isOnWork: boolean) => (
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen isWhereArrived monitor={{ ...monitor, go: { ...monitor.go, openTab } }} notice={null} onChooseFolder={vi.fn()} />
-    </IntlProvider>,
+      <Bar />
+      {isOnWork ? <WorkScreen isWhereArrived monitor={monitorOf()} notice={null} onChooseFolder={vi.fn()} /> : null}
+    </IntlProvider>
   );
-  const said = await screen.findByTestId('work-disk');
-  expect(said).toHaveTextContent(/^Disk \d+ GB left$/);
-  expect(screen.getByTestId('work-list')).toContainElement(said);
-  fireEvent.click(screen.getByTestId('work-panel-list'));
-  fireEvent.click(screen.getByTestId('work-disk'));
-  expect(openTab).toHaveBeenCalledExactlyOnceWith('resources');
+  const { rerender } = render(tree(true));
+  await waitFor(() => expect(screen.getByTestId('bar')).toHaveTextContent(/"trees":\{"count":\d+.*"freeGb":\d+/));
+  rerender(tree(false));
+  expect(screen.getByTestId('bar')).toHaveTextContent('null');
 });
 
 const live = { ...ended, id: 't-live', agent: { is: 'running' } } as const;
@@ -803,12 +804,13 @@ it('puts each task under its project, and the project over its terminal', async 
 
 it('means the project the person came from, and none where they came from all of them', async () => {
   await overThree(false);
-  expect(screen.getByTestId('work-box-start')).toHaveTextContent('Start in shop');
-  // A project whose folder is gone can take no task.
-  expect(screen.getAllByTestId('work-box-project').map(({ textContent }) => textContent)).toEqual(['shop', 'blog']);
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('shop');
   cleanup();
   await overThree(true);
   expect(screen.getByTestId('work-box-start')).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'blog' }));
-  expect(screen.getByTestId('work-box-start')).toHaveTextContent('Start in blog');
+  // A project whose folder is gone can take no worktree.
+  const offered = screen.getAllByTestId('work-box-project');
+  expect(offered.map(({ title }) => title)).toEqual(['/dev/shop', '/dev/blog']);
+  fireEvent.click(offered[1]!);
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
 });

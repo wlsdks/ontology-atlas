@@ -8,7 +8,7 @@ import { namespaceFiles, pageEntries, translationReads } from '@/tests/helpers/t
 import { SETTINGS_CATALOG } from '@/widgets/app-settings-menu/model/catalog';
 
 import { FEATURE_NAMESPACES } from '@/i18n/workbench-catalog';
-import { LAYOUT_NAMESPACES, SCREEN_NAMESPACES, TALK_NAMESPACES, workbenchNamespacesFor } from '@/i18n/workbench-namespaces';
+import { COMPUTER_NAMESPACES, LAYOUT_NAMESPACES, NEW_WORKTREE_NAMESPACES, SCREEN_NAMESPACES, TALK_NAMESPACES, workbenchNamespacesFor } from '@/i18n/workbench-namespaces';
 
 /**
  * A screen renders inside the layout's messages plus its own, so a module that reads a namespace neither
@@ -47,6 +47,12 @@ const MAP_PANELS = new Set(globSync('src/features/*/feature.ts', { cwd: ROOT }).
 /** The app's talk, which its frame fetches after the first screen together with its own words. */
 const TALK_PIECE = path.join(ROOT, 'src', 'app', 'talk', 'TalkPiece.tsx');
 
+/** The panel of this computer, which the bar fetches at its first press together with its own words. */
+const COMPUTER_PIECE = path.join(ROOT, 'src', 'app', 'providers', 'ComputerPanelPiece.tsx');
+
+/** The window for a new worktree, fetched at its first press on a screen that is not Work together with its own words. */
+const NEW_WORKTREE_PIECE = path.join(ROOT, 'src', 'app', 'providers', 'NewWorktreePiece.tsx');
+
 function readsOf(entry: string, drawnElsewhere = new Set<string>()) {
   const { namespaces, unreadable, modules } = translationReads([entry], { headNamespaces: true, drawnElsewhere });
   const unexplained = [...unreadable].filter((issue) => !Object.keys(NAMED_ELSEWHERE).some((file) => issue.startsWith(`${file}:`)));
@@ -68,7 +74,7 @@ function screenRoutes(): Map<string, string> {
 }
 
 describe('workbench message namespaces', () => {
-  const layout = readsOf(LAYOUT, new Set([...MAP_PANELS, TALK_PIECE]));
+  const layout = readsOf(LAYOUT, new Set([...MAP_PANELS, TALK_PIECE, COMPUTER_PIECE, NEW_WORKTREE_PIECE]));
   const screens = screenRoutes();
 
   it('probe: the walks reach the layout and every screen', () => {
@@ -90,6 +96,20 @@ describe('workbench message namespaces', () => {
     expect(talk.unexplained).toEqual([]);
     const own = talk.files.filter((namespace) => ![...LAYOUT_NAMESPACES, ...FEATURE_NAMESPACES].includes(namespace));
     expect([...TALK_NAMESPACES].sort(), 'Edit TALK_NAMESPACES in src/i18n/workbench-namespaces.ts to this list.').toEqual(own);
+  });
+
+  it('the panel of this computer brings exactly what it reads beyond the layout', () => {
+    const computer = readsOf(COMPUTER_PIECE);
+    expect(computer.unexplained).toEqual([]);
+    const own = computer.files.filter((namespace) => ![...LAYOUT_NAMESPACES, ...FEATURE_NAMESPACES].includes(namespace));
+    expect([...COMPUTER_NAMESPACES].sort(), 'Edit COMPUTER_NAMESPACES in src/i18n/workbench-namespaces.ts to this list.').toEqual(own);
+  });
+
+  it('the window for a new worktree brings exactly what it reads beyond the layout', () => {
+    const window = readsOf(NEW_WORKTREE_PIECE);
+    expect(window.unexplained).toEqual([]);
+    const own = window.files.filter((namespace) => ![...LAYOUT_NAMESPACES, ...FEATURE_NAMESPACES].includes(namespace));
+    expect([...NEW_WORKTREE_NAMESPACES].sort(), 'Edit NEW_WORKTREE_NAMESPACES in src/i18n/workbench-namespaces.ts to this list.').toEqual(own);
   });
 
   it('each screen loads exactly what it reads beyond the layout', () => {

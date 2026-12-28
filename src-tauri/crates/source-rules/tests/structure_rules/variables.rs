@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 61] = [
+pub const LISTED: [(&str, &str); 63] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -97,6 +97,14 @@ pub const LISTED: [(&str, &str); 61] = [
         "the folder of the run a hook reports to",
     ),
     // Measurements and comparisons, in no build that ships.
+    (
+        "ATLAS_TEST_GIT_SETTINGS",
+        "the Git settings of a test that starts itself again with a person's own",
+    ),
+    (
+        "GIT_",
+        "the start of each name of Git's own, all taken away before a test runs",
+    ),
     ("ATLAS_DIFF_CLOCK_MS", "the clock of a differential run"),
     ("ATLAS_DIFF_UID_SEED", "the ids of a differential run"),
     (

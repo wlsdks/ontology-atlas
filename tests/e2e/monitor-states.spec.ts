@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { ON_A_MAC } from "./browsers-of-each-system";
+import { ON_A_MAC, ON_LINUX_X64 } from "./browsers-of-each-system";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { CALM, LOADED, TWELVE_LOADED, openResources } from "./monitor-resources-fixture";
 import { FIVE, TWELVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { failedLoad, loadAt, openTimeline, passTime } from "./monitor-timeline-fixture";
 import { elsewhereRowOf, elsewhereRows, inAtlas, openElsewhere, stoppedTaskOf, workRows } from "./work-screen-fixture";
-import { REPO_ROOT, bridgeCalls, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openView, openWorkStatus, setHidden, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
+import { REPO_ROOT, bridgeCalls, chooseOtherFolder, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openView, openWorkStatus, setHidden, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
 
 /**
  * Every state of Work (`docs/specs/2026-12-22-work-monitor.md`, States), with the bridge
@@ -15,10 +15,9 @@ import { REPO_ROOT, bridgeCalls, failOnConsoleNoise, installWorkStatusBridge, ma
  */
 
 const NO_SOURCE = { kind: "unknown", why: "no-source" } as const;
-/** The two shares of this computer at the foot of Work's list, and what stands in their place. */
+/** This computer in the bar at the foot of the window, and what stands in place of its figures. */
 const computer = (page: Page) => page.getByTestId("work-computer");
 const stage = (page: Page) => page.getByTestId("work-status-stage");
-const tab = (page: Page, key: string) => page.getByTestId(`monitor-tab-${key}`);
 /** Any figure at all, such as `0 / 12` or a port. */
 const A_FIGURE = /\d/;
 
@@ -74,17 +73,16 @@ test.describe("Monitor's states", () => {
     const works = inAtlas(FIVE[0]!);
     const world = monitorWorld(nowMs, [works]);
     await openWorkStatus(page, world.rows, world.activity, { readStatus: "not-repository", sessions: world.sessions, load: monitorFour(nowMs).load, tasks: [stoppedTaskOf(nowMs, works)] });
-    await expect(page.getByTestId("work-worktrees")).toHaveCount(0);
-    await expect(page.getByTestId("work-computer")).toContainText(/CPU \d+%/);
+    await expect(page.getByTestId("work-computer")).toContainText(/CPU\s*\d+%/);
     await openView(page, "resources");
     await expect(page.getByTestId("monitor-resources")).toContainText("Memory");
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("work-place")).toHaveCount(0);
+    await expect(page.getByTestId("monitor-resources")).toHaveCount(0);
     await openView(page, "timeline");
-    await expect(page.getByRole("tabpanel")).toHaveAttribute("id", "monitor-tabpanel-timeline");
+    await expect(page.getByTestId("timeline-plot")).toBeVisible();
   });
 
-  test("reading: this computer says so without a figure", async ({ page }) => {
+  test("reading another folder: this computer goes on being told, and the worktrees say they are read", async ({ page }) => {
     await openFour(page);
     await expect(computer(page)).toContainText(A_FIGURE);
     // Another folder is chosen and its first read has not answered.
@@ -96,24 +94,24 @@ test.describe("Monitor's states", () => {
         return /^work_status_(read|load)$/.test(command) ? new Promise(() => {}) : invoke(command, args);
       };
     }, `${REPO_ROOT}-two`);
-    await page.getByTestId("work-status-choose").click();
+    await chooseOtherFolder(page);
     await expect(page.locator("main#main")).toHaveAttribute("aria-busy", "true");
-    expect(await computer(page).textContent()).not.toMatch(A_FIGURE);
+    await expect(computer(page)).toContainText(A_FIGURE);
     await openView(page, "worktrees");
     await expect(page.getByTestId("monitor-worktrees")).toHaveText("Reading");
   });
 
   test("a failed read: words, and the figures return with the next sample", async ({ page }) => {
     const four = await openFour(page, { load: failedLoad });
-    await expect(computer(page)).toHaveText("This computerCPU, memory not read");
+    await expect(computer(page)).toHaveText("This computerNot read");
     await setLoad(page, four.load);
-    await expect(computer(page)).toContainText("CPU 38%", { timeout: 15_000 });
+    await expect(computer(page)).toContainText(/CPU\s*38%/, { timeout: 15_000 });
   });
 
   test("a sample without ports: only the ports say so", async ({ page }) => {
     const { load } = monitorFour(Date.now());
     await openFour(page, { view: "resources", load: { ...load, ports: null } });
-    await expect(computer(page)).toContainText("Memory 75%");
+    await expect(computer(page)).toContainText(/Memory\s*75%/);
     await expect(page.getByTestId("monitor-resources")).toContainText("Ports not read");
   });
 
@@ -123,13 +121,12 @@ test.describe("Monitor's states", () => {
     await page.getByTestId("work-status-read-session-list").getByRole("radio", { name: "Off" }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("work-status-session-list")).toHaveText("Session status off");
-    await expect(computer(page)).toContainText("CPU 38%");
+    await expect(computer(page)).toContainText(/CPU\s*38%/);
   });
 
-  test("hidden, then back: the last figures stay with their age", async ({ page }) => {
+  test("hidden, then back: the last figures stay until the next", async ({ page }) => {
     const four = await openFour(page, { view: "worktrees" });
-    await expect(computer(page)).toContainText("CPU 38%");
-    await expect(page.getByTestId("work-computer-age")).toHaveCount(0);
+    await expect(computer(page)).toContainText(/CPU\s*38%/);
     await setHidden(page, true);
     await page.evaluate(() => {
       const now = Date.now.bind(Date);
@@ -138,10 +135,9 @@ test.describe("Monitor's states", () => {
     // Rust answers nothing while it starts its first sample again.
     await setLoad(page, null);
     await setHidden(page, false);
-    await expect(page.getByTestId("work-computer-age")).toHaveText("3 min ago");
-    await expect(computer(page)).toContainText("CPU 38%");
-    await setLoad(page, four.load);
-    await expect(page.getByTestId("work-computer-age")).toHaveCount(0, { timeout: 15_000 });
+    await expect(computer(page)).toContainText(/CPU\s*38%/);
+    await setLoad(page, { ...four.load, mac: { ...four.load.mac!, cpuCores: 6 } });
+    await expect(computer(page)).toContainText(/CPU\s*50%/, { timeout: 20_000 });
   });
 
   test("worktrees: what is left in each, and what Git did not answer is not called unchanged", async ({ page }) => {
@@ -151,7 +147,7 @@ test.describe("Monitor's states", () => {
     const line = (id: string) => page.locator(`[data-testid="worktree-line"][data-worktree-id="${id}"]`);
     await expect(line("feat-export-csv")).toHaveAttribute("data-left", "files");
     await expect(line("feat-export-csv")).toContainText("2 not committed");
-    await expect(line("feat-export-csv"), "files left do not hide the last commit").toContainText("last commit 15 min ago");
+    await expect(line("feat-export-csv"), "files left do not hide the last commit").toContainText("committed 15 min ago");
     await expect(line("feat-export-csv"), "the same time as on Work").toContainText(/running (\d+ s|1 min)/);
     await expect(line("feat-export-csv").getByTestId("worktree-files")).toHaveAttribute("data-shown", "2");
     await expect(line("chore-lint-rules")).toContainText("2 commits, not merged");
@@ -168,22 +164,24 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("work-status-cleanup")).toHaveCount(0);
   });
 
-  test("Windows: opens on the tasks, Worktrees is whole, and Timeline and Resources say what is not read", async ({ page }) => {
+  test("Windows: opens on the tasks, Worktrees is whole, and this computer says what is not read", async ({ page }) => {
     const { rows } = monitorFour(Date.now());
     await openFour(page, { agentProcessesRead: NO_SOURCE, load: NO_SOURCE, pulse: null });
     await expect(page.getByTestId("work-new-task").getByTestId("work-box-text")).toBeVisible();
     await openView(page, "worktrees");
     await expect(page.getByTestId("worktree-line")).toHaveCount(rows.length);
-    await expect(computer(page)).toHaveText("This computerCPU, memory not read");
-    for (const key of ["resources", "timeline"] as const) {
-      await openView(page, key);
-      await expect(page.getByTestId("monitor-platform")).toContainText("On Windows, Atlas reads worktrees only");
-    }
+    await expect(computer(page)).toHaveText("This computerNot read");
+    await openView(page, "resources");
+    await expect(page.getByTestId("monitor-platform")).toContainText("On Windows, Atlas reads worktrees only");
+    await expect(page.getByTestId("monitor-timeline"), "no chart of a computer that is not read").toHaveCount(0);
   });
 
   for (const loadRead of ["on", "off"] as const) {
-    test(`Linux with load switched ${loadRead}: no row leads to a computer that is not read, and Worktrees is whole`, async ({ page }) => {
-      if (loadRead === "off") await page.addInitScript(() => localStorage.setItem("atlas.workStatus.loadRead", "off"));
+    test(`Linux with load switched ${loadRead}: nothing leads to a computer that is not read, and Worktrees is whole`, async ({ page }) => {
+      if (loadRead === "off") await page.addInitScript((userAgent) => {
+        localStorage.setItem("atlas.workStatus.loadRead", "off");
+        Object.defineProperty(navigator, "userAgent", { get: () => userAgent });
+      }, ON_LINUX_X64);
       const { rows } = monitorFour(Date.now());
       await openFour(page, { system: "linux", load: NO_SOURCE, pulse: null });
       await expect(page.getByTestId("work-worktrees")).toBeVisible();
@@ -228,12 +226,12 @@ test.describe("Monitor's states", () => {
     await openWorkStatus(page, [main], {}, { view: "timeline", width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
     await expect(computer(page)).toContainText(A_FIGURE);
     await expect(page.getByTestId("timeline-watch")).toHaveCount(1);
-    await tab(page, "resources").click();
+    await openView(page, "resources");
     await expect(page.locator("[data-testid=monitor-programs-row][data-session]")).toHaveCount(0);
     await expect(page.getByTestId("monitor-programs")).toContainText("Programs outside sessions");
   });
 
-  test("twelve sessions: Work lists each in a list that scrolls over its foot, and opens one with every subagent", async ({ page }) => {
+  test("twelve sessions: Work lists each in a list that scrolls over the bar, and opens one with every subagent", async ({ page }) => {
     await openSamples(page, TWELVE, { load: TWELVE_LOADED });
     await expect(elsewhereRows(page)).toHaveCount(12);
     const foot = () => computer(page).evaluate((row) => Math.round(row.getBoundingClientRect().bottom));
@@ -241,7 +239,7 @@ test.describe("Monitor's states", () => {
     await elsewhereRows(page).last().scrollIntoViewIfNeeded();
     await expect(elsewhereRows(page).last()).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId("work-new")).toBeInViewport({ ratio: 1 });
-    expect(await foot(), "the foot stays where it is").toBe(before);
+    expect(await foot(), "the bar stays where it is").toBe(before);
     await openElsewhere(page, "Move the layout to Rust");
     await expect(opened(page).getByTestId("monitor-subagent")).toHaveCount(8);
   });
@@ -283,24 +281,22 @@ test.describe("Monitor's states", () => {
     // A change of verdict waits for six samples in a row, five seconds apart.
     test.slow();
     await openResources(page, { ...LOADED, mac: { ...LOADED.mac!, cpuCores: 16.6 } });
-    const share = (percent: number) => computer(page).getByText(`CPU ${percent}%`);
+    const share = (percent: number) => computer(page).getByText(`${percent}%`, { exact: true });
     const inkOf = (words: Locator) => words.evaluate((element) => getComputedStyle(element).color);
     await expect(share(92)).toBeVisible();
-    const rowInk = await inkOf(share(92));
     await expect(page.getByTestId("monitor-cause")).toHaveText("16.6 of 18 cores in use");
     const calm = await inkOf(page.getByTestId("monitor-cause"));
     await setLoad(page, { ...LOADED, mac: { ...LOADED.mac!, cpuCores: 17.8, loadAverage1: 58} });
     await expect(share(99)).toBeVisible({ timeout: 40_000 });
     await expect(page.getByTestId("monitor-cause")).toHaveText("Work for 3.2 times its cores over the last minute", { timeout: 40_000 });
     await expect.poll(() => inkOf(page.getByTestId("monitor-cause")), { timeout: 40_000 }).not.toBe(calm);
-    await expect.poll(() => inkOf(share(99)), { timeout: 40_000 }).not.toBe(rowInk);
   });
 
   test("load off, then failed: the tool uses stay, nothing reads as zero, and the return is spoken", async ({ page }) => {
     await openTimeline(page, { recordedS: 60 });
     const spoken = page.getByRole("status").filter({ hasText: "Atlas reads this computer's load again." });
     await passTime(page, 5, 0, () => failedLoad);
-    await expect(computer(page)).toContainText("CPU, memory not read");
+    await expect(page.getByTestId("timeline-chart")).toContainText("Atlas could not read this computer's load just now and tries again in 5 seconds.");
     await expect(spoken).toHaveCount(0);
     await passTime(page, 5, 0, () => loadAt(0));
     await expect(spoken).toHaveCount(1);
@@ -308,10 +304,10 @@ test.describe("Monitor's states", () => {
     await page.getByTestId("work-status-reads-open").click();
     await page.getByTestId("work-status-read-load").getByRole("radio", { name: "Off" }).click();
     await page.keyboard.press("Escape");
-    await expect(computer(page)).toContainText("CPU, memory off");
+    await expect(computer(page)).toContainText("Reading is off");
     await expect(page.getByTestId("timeline-chart")).toContainText("Tool uses");
     await expect(page.getByTestId("timeline-off")).toContainText("Atlas does not read memory, CPU, GPU or ports.");
-    await tab(page, "resources").click();
+    await openView(page, "resources");
     await expect(page.getByTestId("monitor-resources")).toContainText("Atlas does not read memory, CPU, GPU or ports.");
     await expect(page.getByTestId("monitor-load-turn-on")).toBeVisible();
   });

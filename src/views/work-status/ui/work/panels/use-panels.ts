@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
+import { readRailWidth, subscribeRailNames } from '@/shared/lib/preferences/rail-names';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 import { USUAL_CELL_WIDTH } from '@/features/terminal';
 
 import { keepChoice, narrowed, openPanels, pressed, readChoice, roomIn, type OpenPanels, type Panel, type PanelChoice, type Room } from './panels';
 
-const roomNow = () => roomIn(window.innerWidth, { cell: USUAL_CELL_WIDTH, rem: rootFontPx() });
+const roomNow = () => roomIn(window.innerWidth, { cell: USUAL_CELL_WIDTH, rem: rootFontPx(), rail: readRailWidth() });
 
 export interface Panels {
   room: Room;
@@ -48,7 +49,11 @@ export function usePanels(hasResult: boolean | 'both'): Panels {
   useEffect(() => {
     const resized = () => crossed.current();
     window.addEventListener('resize', resized);
-    return () => window.removeEventListener('resize', resized);
+    const forgetRail = subscribeRailNames(resized);
+    return () => {
+      window.removeEventListener('resize', resized);
+      forgetRail();
+    };
   }, [crossed]);
 
   const foldKey = isApplePlatform() ? { key: 'b', meta: true, withoutShift: true, withoutControl: true } : { key: 'b', meta: true, shift: true };

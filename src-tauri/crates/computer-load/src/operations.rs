@@ -6,6 +6,7 @@ act_door::operations! {
     pub register_typed for ThisComputer;
     act server_stop::ServerStop;
     fetch work_status_load::WorkStatusLoad;
+    fetch work_status_this_computer::WorkStatusThisComputer;
 }
 
 atlas_contract::spelled_before_the_rules!(

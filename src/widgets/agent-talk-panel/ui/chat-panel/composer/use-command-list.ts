@@ -3,7 +3,8 @@ import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { beginsAKnownCommand, commandsFor, EVERYDAY_COMMANDS, firstBegunBy, firstToRun, slashQuery, toWriteWhole, useOwnCommands, type ListedCommand } from '@/features/agent-talk';
 import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
-import { commandRowId, type CommandSheetProps } from '@/shared/ui/agent-dock/command-sheet';
+import type { CommandSheetProps } from '@/shared/ui/agent-dock/command-sheet';
+import { typedRowId } from '@/shared/ui/agent-dock/typed-sheet';
 
 import type { ChatT } from '../chat-panel-props';
 
@@ -107,6 +108,6 @@ export function useCommandList({ t, program, agent, runtimeId, folder, fixId, dr
     isKnown: typed !== null && beginsAKnownCommand(program, all, typed),
     enter,
     takesKey,
-    box: { 'aria-autocomplete': 'list', ...(open ? { 'aria-controls': id } : {}), ...(open && active !== null ? { 'aria-activedescendant': commandRowId(id, active) } : {}) },
+    box: { 'aria-autocomplete': 'list', ...(open ? { 'aria-controls': id } : {}), ...(open && active !== null ? { 'aria-activedescendant': typedRowId(id, active) } : {}) },
   };
 }
