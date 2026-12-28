@@ -7,7 +7,6 @@ import {
   BRAND_NAME,
   MASCOT_PALETTE,
   readMascotMasters,
-  readMascotPresentationMaster,
   readMascotPortraits,
   readCompassMaster,
 } from './build-brand-assets.mjs';
@@ -91,7 +90,6 @@ export const RASTER_OUTPUT_NAMES = Object.freeze({
     ...LOCKUP_RASTER_PLAN.map(([name]) => name),
     'icon-light',
     'icon-dark',
-    'og-image',
   ]),
 });
 
@@ -157,7 +155,7 @@ export function createBrandRasterServer({
           // No picture carries a tagline; the page still reads the field.
           tagline: '',
           palette: MASCOT_PALETTE,
-          masters: { ...readMascotMasters(), presentation: readMascotPresentationMaster(), ...readMascotPortraits(), compass: readCompassMaster() },
+          masters: { ...readMascotMasters(), ...readMascotPortraits(), compass: readCompassMaster() },
           iconPlan: ICON_RASTER_PLAN,
           markPlan: MARK_RASTER_PLAN,
           lockupPlan: LOCKUP_RASTER_PLAN,

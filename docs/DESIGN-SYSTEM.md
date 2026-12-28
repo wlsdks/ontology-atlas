@@ -44,7 +44,7 @@ area: design-system
 
 - Atlas is a compact graph workbench, not a documentation portal with a graph attached: dark neutral surfaces, an achromatic frame with one calm blue for links and focus, indigo kept for the map's marks, dense readable controls. Dark only: no light switch, no `data-theme`.
 - In the app, every mark, colour or effect carries a typed fact or a state; as gloss it is a regression. Motion may also be atmosphere (ambient light, breathing, drift) that loses to the data beside it. Gradients, glass, glow, scale hover, overshoot and further hues are allowed ("The expression bans are lifted", `docs/DECISIONS.md`) through a named token, with contrast floors and a reduced-motion equivalent held; every motion meets "Smoothness first" under "Motion".
-- The website is the exception. Its pages (`/overview`, `/download`, `/guide`, `/changelog` and the gateway chrome) are a promotion and may carry motion built from the app's real UI and its states: a tab swaps, a captured screen moves from one real state to the next. They use no abstract glow, gradient light or ambient light, and no ornament that stands for nothing in the app. A loop that runs by itself keeps a visible pause control, a reduced-motion still and the smoothness rule; motion stays calm enough that it never dizzies. The Overview draws no motion graphic: its one motion is a loop row's capture swap, started by a press (decision d2d85604).
+- The website is the exception. Its pages (`/overview`, `/download`, `/guide`, `/changelog` and the gateway chrome) are a promotion and carry motion that shows what Atlas does, by the app's real UI or by a picture that says it is an example (decision 4dce1f77). Light may carry the claim, as on `/download`'s openings, where it falls on what was left out; no ornament stands for nothing in the app. Each picture keeps a visible stop, a reduced-motion still and the smoothness rule, and stays calm enough that it never dizzies.
 - A control names the ontology handle it acts on (kind, slug, relation type, proof target, path) and what happens next. A screen that changes the graph exposes a copyable MCP packet or direct handoff so an agent can verify the change; query-like surfaces show result contracts, limits and partial evidence.
 - The selected concept survives navigation: one canonical graph handle across map focus, detail, Workshop deep link and source-document handoff.
 - A design change names the rule it serves or argues why it diverges. Lineage: [`docs/FOUNDATIONS.md` section 4](./FOUNDATIONS.md#4-design-lineage--restraint-as-craft-cited).
@@ -175,11 +175,13 @@ Deviation is a defect.
 
 ### Type ramp
 
-Steps: caption, label, code, terminal, body, body-lg, title, reading, display, hero, hero-lg, hero-xl (`pnpm design:tokens -- --prefix=--text-`).
+Steps: caption, label, code, terminal, body, body-lg, title, reading, display, hero, hero-lg, hero-xl, site-claim, site-heading (`pnpm design:tokens -- --prefix=--text-`).
 
 - `hero-xl` (42/50) sets the Overview's claim from 80rem, each of its two halves on one row over its piece; `hero-lg` (34/38) sets it from 68.75rem and `hero` below, where a half takes at most two rows.
 
 - `hero` at the signature weight, on the 38px line of `hero-lg`, titles every part of the Overview below the first screen (`.overview-heading`), one size for all, a step under the claim. `display` (23/28) sets a section inside a chapter and each door, `title` (16/24) a FAQ question at the strong weight.
+
+- `site-claim` (34 to 52, line 1.16) and `site-heading` (30 to 42, line 1.22) are the website's own and grow with the window: the claim over the moving picture of `/download`, and the heading of each part below it.
 
 - `code` (12/18) is for `--font-terminal` alone: D2Coding stands taller than the interface face, so 12 of it reads as 13 of that.
 

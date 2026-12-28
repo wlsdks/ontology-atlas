@@ -12,7 +12,7 @@
  *
  *   pnpm build
  *   node scripts/web/serve-built-folder.mjs --port=3198 --dir=src-tauri/target/desktop-frontend --fallback=index.html &
- *   pnpm gateway:capture -- [--only=work,download,store] [--locales=ko,en] [--base-url=http://127.0.0.1:3198] [--out=<scratch folder>]
+ *   pnpm gateway:capture -- [--only=work,store] [--locales=ko,en] [--base-url=http://127.0.0.1:3198] [--out=<scratch folder>]
  *
  * Without `--only` it makes the pictures the website and the READMEs share per language:
  *
@@ -20,8 +20,6 @@
  *   stand-ins the browser specs keep. Each piece is cut here, so the page loads only what it shows, into
  *   `public/gateway/`; the places a visitor presses go to `src/views/download/model/work-pieces/`. Also
  *   the README's two whole windows, into `docs/assets/readme/`.
- * - `download`: the same store on `/download`: the finished task in the app's smallest window with its
- *   Large text, the first screen's ways to start and a first task typed, into `public/gateway/`.
  * - `store`: that kind of store as a map with one part selected, `public/gateway/store-map*.<locale>.webp`,
  *   from a real repository in a temporary folder (`gateway-capture/store-screens.mjs`).
  * - `git`: the Git screen on the same repository, a few commits later (`gateway-capture/git-store.mjs`).
@@ -29,7 +27,7 @@
  * `map` (this repository's own `docs/ontology`) and the `fde-*` screens (`map-screen.mjs`) are the
  * README's English pictures, made only when named.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
@@ -215,24 +213,6 @@ async function shootWork(browser, locale) {
   console.log(`wrote ${path.relative(REPO, file)}`);
 }
 
-/** The three pictures of `/download` (`work/download-shots.ts`). They are drawn at a third of their pixels or less, so they compress harder. */
-async function shootDownload(browser, locale) {
-  const { captureDownload } = await loadCaptureScenes();
-  const { pictures } = await captureDownload(browser, { baseUrl: BASE_URL, locale });
-  for (const [name, png] of Object.entries(pictures)) {
-    const file = path.join(OUT_DIR, `${name}.${locale}.webp`);
-    await writeWebp(browser, png, file, 0.84);
-    console.log(`captured ${path.relative(REPO, file)}`);
-  }
-}
-
-/** The app's own icon, which the installed file shows, at twice the 80px `/download` draws it. */
-async function writeAppIcon(browser) {
-  const file = path.join(OUT_DIR, "download-app-icon.webp");
-  await writeWebp(browser, readFileSync(path.join(REPO, "src-tauri/icons/icon.png")), file, 0.9, 160);
-  console.log(`captured ${path.relative(REPO, file)}`);
-}
-
 async function main() {
   for (const folder of [OUT_DIR, README_DIR, PIECES_DIR]) mkdirSync(folder, { recursive: true });
   const unstubbed = new Set();
@@ -245,7 +225,6 @@ async function main() {
   const wanted = [...SCREENS, MAP_SCREEN, ...FDE_SCREENS].filter((screen) => (ONLY ? ONLY.has(screen.name) : !screen.explicit));
 
   if (!ONLY || ONLY.has("work")) await Promise.all(LOCALES.map((locale) => shootWork(browser, locale)));
-  if (!ONLY || ONLY.has("download")) await Promise.all([writeAppIcon(browser), ...LOCALES.map((locale) => shootDownload(browser, locale))]);
   if (!ONLY || ONLY.has("store")) await Promise.all(LOCALES.map((locale) => shootStoreMap(browser, locale, unstubbed)));
   for (const locale of LOCALES) {
     for (const folder of new Set(wanted.map((screen) => screen.folder ?? "code"))) {

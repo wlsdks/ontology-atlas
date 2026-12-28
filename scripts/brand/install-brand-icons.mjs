@@ -64,7 +64,6 @@ const COPY_PLAN = [
   // Google Search recommends a square favicon larger than 48px. Keep the browser
   // icon on the canonical full-size brand output; browsers downsample it as needed.
   ['public/icon.png', 'icon-512'],
-  ['public/og-image.png', 'og-image'],
   ['public/brand-icon-512.png', 'icon-512'],
   ['public/brand/icon-light.png', 'icon-light'],
   ['public/brand/icon-dark.png', 'icon-dark'],
