@@ -57,6 +57,19 @@ fn a_message_is_not_confirmed_only_while_the_agent_has_not_said_it_back() {
 }
 
 #[test]
+fn a_command_waits_for_no_word_of_the_agent_and_takes_one_that_comes() {
+    let mut scene = scene();
+    scene.hear(sending("1", types("/model")));
+    scene.hear(sending("1", Sending::CommandEntered));
+    assert_eq!(state(&scene), Some(SentState::CommandEntered));
+    assert_eq!(scene.talk.waits_until(), None);
+    passes(&mut scene, SAID_BACK_WITHIN);
+    assert_eq!(state(&scene), Some(SentState::CommandEntered));
+    scene.hear(sending("1", said_back()));
+    assert_eq!(state(&scene), Some(SentState::Sent));
+}
+
+#[test]
 fn a_message_that_was_said_back_stays_sent_whatever_comes_late() {
     let mut scene = scene();
     scene.hear(sending("1", types("hello")));

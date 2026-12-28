@@ -20,7 +20,7 @@ const ROW_AT_LEAST = 32;
 const ROW_OF_NAME = 44;
 const FULL_FROM = 80;
 const FULL_ROWS_UP_TO = 5;
-const LIST_AIR = 16;
+const LIST_AIR = 24;
 const SPARK_HEIGHT = 33;
 const SPARK_SIDES = 116;
 const BYTES_PER_GB = 1024 ** 3;
@@ -114,7 +114,7 @@ export function WatchList({ monitor, size }: { monitor: Monitor; size: TimelineS
     return endedAtMs === null && pid !== null ? (newest?.sessions.get(pid) ?? null) : null;
   };
   return (
-    <ul ref={list} data-testid="timeline-watch-list" className="scrollbar-subtle flex-none overflow-y-auto py-2 pl-2 text-body leading-body" style={{ width: LIST_WIDTH[size] }}>
+    <ul ref={list} data-testid="timeline-watch-list" className="scrollbar-subtle flex-none overflow-y-auto pb-2 pl-2 pt-4 text-body leading-body" style={{ width: LIST_WIDTH[size] }}>
       {box === null ? null : (
         <>
           <WatchRow {...row} selected={selected === null} onSelect={() => go.select(null)} tile={<ComputerTile />} name={t('name')} usage={newest?.mac ?? null} spark={{ record: sparks.computer, window: sparks.window, top: sparks.top, token: '--color-text-secondary' }} />

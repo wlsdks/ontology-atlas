@@ -1,7 +1,7 @@
 //! What is said of the requests of started tasks.
 
 use super::super::super::words::Language;
-use super::Waited;
+use super::{Waited, said_in};
 
 /// What a task's agent asks for where the panel does not show it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,13 +65,7 @@ fn same(words: [&str; 4]) -> [String; 4] {
 
 impl Asked<'_> {
     pub(in super::super) fn in_(self, language: Language) -> String {
-        let [english, korean, japanese, chinese] = self.words();
-        match language {
-            Language::English => english,
-            Language::Korean => korean,
-            Language::Japanese => japanese,
-            Language::Chinese => chinese,
-        }
+        said_in(language, self.words())
     }
 
     fn words(self) -> [String; 4] {

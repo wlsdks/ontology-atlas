@@ -25,5 +25,7 @@ routes: [/topology]
 - **The concept list and the chat** → opening or folding either fits the whole map again only
   while the person has not moved it. The air beside the panels is at most 23 % of the free width,
   so the map fills a small window beside the chat as it fills a wide one.
+  A map that comes with the chat open stands beside it from its first frame, before the chat itself
+  is drawn; the chat's arrival moves nothing (2026-12-28).
 - With no concept chosen the map draws its keyboard focus outline inside the clipped canvas; with one chosen, that concept's own ring is the focus mark and nothing frames the whole map. Picking a search result hands focus to the map after the palette closes; cancellation returns to the opener. Activating a related concept transfers keyboard focus to the replacement inspector's close control. INDEX, detail and realm controls use the shared 44px touch floor.
 - The old "map controls" panel (search · "Hubs only" · overlays · depth/force sliders · in-panel shortcuts help) was a dead control board — the v2 canvas engine never read those focus/overlay/force fields — and was demolished (2026-07-21). Physics (force) tuning may return later as a real, wired feature.

@@ -5,6 +5,7 @@ import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closin
 import { CLOSING_CHOICES, closingPreference, type ClosingChoice } from '@/shared/lib/preferences/closing-preference';
 import { LAUNCH_FOLDER_CHOICES, launchFolderPreference, type LaunchFolderChoice } from '@/shared/lib/preferences/launch-folder-preference';
 import { useAudiencePlain } from '@/shared/lib/preferences/audience-preference';
+import { RAIL_NAME_CHOICES, useRailNames, writeRailNames } from '@/shared/lib/preferences/rail-names';
 import { TEXT_SIZES, useTextSize, writeTextSize } from '@/shared/lib/preferences/text-size';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -24,6 +25,7 @@ export function ScreenPane({
   const t = useTranslations('settingsScreen');
   const [audiencePlain, setAudiencePlain] = useAudiencePlain();
   const textSize = useTextSize();
+  const railNames = useRailNames();
   const reducedMotion = usePrefersReducedMotion();
   const launchFolder = launchFolderPreference.use();
   const closing = closingPreference.use();
@@ -110,6 +112,25 @@ export function ScreenPane({
               value: size,
               label: t(`textSize.${size}`),
               testId: `app-settings-text-size-${size}`,
+            }))}
+          />
+        }
+      />
+      <SettingsRow
+        settingId="rail-names"
+        testId="app-settings-rail-names"
+        label={t('railNamesLabel')}
+        caption={t('railNamesCaption')}
+        control={
+          <SegmentedControl
+            ariaLabel={t('railNamesLabel')}
+            testId="app-settings-rail-names-switch"
+            value={railNames}
+            onChange={writeRailNames}
+            options={RAIL_NAME_CHOICES.map((choice) => ({
+              value: choice,
+              label: t(`railNames.${choice}`),
+              testId: `app-settings-rail-names-${choice}`,
             }))}
           />
         }

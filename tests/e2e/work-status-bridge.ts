@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import type {
-  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FieldLightsRead, FieldRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
+  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
   WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
@@ -47,9 +47,6 @@ const SAMPLE_NOW_MS = 1_766_400_000_000;
 /** The crate that answers each sampled read. */
 const SAMPLED_BY = {
   "step-trail": "session-reading",
-  field: "worktree-files",
-  "field-names": "worktree-files",
-  "field-lights": "worktree-files",
   "load-ports": "computer-load",
 } as const;
 
@@ -60,23 +57,14 @@ function sampleAnswer<T>(name: keyof typeof SAMPLED_BY, nowMs = Date.now()): T {
     typeof value === "number" && /(?:At|Since)Ms$/.test(key) ? value - SAMPLE_NOW_MS + nowMs : value) as T;
 }
 
-/** What the four Monitor-only commands and the stop answer from; the steps switch and a stale generation are the stub's own. */
+/** What the step trail and the stop answer from; the steps switch is the stub's own. */
 export interface MonitorAnswers {
   trail: StepTrailRead | null;
-  field: FieldRead | null;
-  /** By dot; any other dot answers `fieldNames`. */
-  namesOfDot: Record<number, string[]>;
-  fieldNames: string[];
-  lights: FieldLightsRead | null;
   stop: ServerStop;
 }
 
 const monitorAnswers = (): MonitorAnswers => ({
   trail: sampleAnswer("step-trail"),
-  field: sampleAnswer("field"),
-  namesOfDot: {},
-  fieldNames: sampleAnswer("field-names"),
-  lights: sampleAnswer("field-lights"),
   stop: { kind: "stopped", memoryBytes: 512 * 1024 ** 2 },
 });
 
@@ -571,14 +559,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return read;
       },
       work_status_step_trail: (args) => (calls.stepsOn === false || monitor.trail === null ? null : sinceSerial(monitor.trail, args.since, { hands: [], gone: [] })),
-      work_status_field: () => structuredClone(monitor.field),
-      work_status_field_names: (args) => (args.generation === monitor.field?.generation ? (monitor.namesOfDot[args.dot] ?? monitor.fieldNames) : null),
-      work_status_field_lights: (args) => {
-        const { field, lights } = monitor;
-        if (field === null || lights === null) return null;
-        const current = { ...lights, generation: field.generation };
-        return args.generation === field.generation ? sinceSerial(current, args.since, { lights: [], gone: [] }) : { ...current, lights: [], gone: [] };
-      },
       work_status_activity_stamps: () => Object.fromEntries(Object.keys(state.activity).map((id) => [id, `s${state.activityVersion}`])),
       work_status_activity: ({ worktreeId }) => {
         const read = state.activity[worktreeId];
@@ -651,7 +631,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return answer(null);
       }
       if (command === "work_status_set_load") {
-        calls.loadOn = Boolean(args.on);
+        if (args.of === "work") calls.loadOn = Boolean(args.on);
         return answer(null);
       }
       return Promise.reject(new Error(`unstubbed native command: ${command}`));
@@ -713,18 +693,25 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   await seedFirstRunSeen(page);
   await installWorkStatusBridge(page, rows, activity, options);
   await page.setViewportSize({ width: options.width ?? 1920, height: options.height ?? 1080 });
-  await page.goto(`/${options.locale ?? "en"}/work-status/${options.view ? `?view=${options.view}` : ""}`);
+  // Beside a task the folder is picked in the pane of a new one, which would then stay open; a view of the computer has only the folder to ask for.
+  const throughView = !options.view && (options.tasks?.length ?? 0) > 0;
+  await page.goto(`/${options.locale ?? "en"}/work-status/${options.view || throughView ? `?view=${options.view ?? "resources"}` : ""}`);
   await page.getByTestId("work-status-choose").click();
-  // Tasks stand in a list before a folder is chosen too; only a folder's own Work says how busy the computer is.
-  if (!options.view && (options.readStatus ?? "ready") === "ready" && options.agentProcessesRead?.kind !== "unknown") await page.getByTestId("work-computer").waitFor();
+  // Tasks stand in a list before a folder is chosen too; only a folder's own Work has its worktrees.
+  if (!options.view && (options.readStatus ?? "ready") === "ready" && options.agentProcessesRead?.kind !== "unknown") await page.getByTestId("work-worktrees").waitFor();
+  if (throughView && (options.readStatus ?? "ready") === "ready") await page.getByTestId("work-computer").click();
   // The list holds its rows still while the pointer is in it, and the button just pressed stood where it now draws.
   await page.mouse.move(0, 0);
 }
 
-/** Goes to one of the views beside Work. Work has no tabs, so its own way there is the line of this computer. */
+/** Goes to a place at the list's foot: the worktrees, or a view of this computer. */
 export async function openView(page: Page, view: "timeline" | "resources" | "worktrees") {
   const tab = page.getByTestId(`monitor-tab-${view}`);
-  await tab.or(page.getByTestId("work-computer")).click();
+  const row = page.getByTestId(view === "worktrees" ? "work-worktrees" : "work-computer");
+  // Pressed again, a row that is open gives way to the work.
+  if ((await row.getAttribute("aria-current")) !== "true") await row.click();
+  await expect(row).toHaveAttribute("aria-current", "true");
+  if (view === "worktrees") return;
   await tab.click();
   // The tab bar moves the focus to the selected tab as it draws it, so what follows waits for that.
   await expect(tab).toHaveAttribute("aria-selected", "true");
@@ -775,12 +762,6 @@ const setMonitor = (page: Page, next: Partial<MonitorAnswers>) =>
 
 /** The step trail from the next ask on, as given to a page that holds another serial; raise `serial` with each change. */
 export const setTrail = (page: Page, trail: StepTrailRead | null) => setMonitor(page, { trail });
-
-/** The field from the next ask on; `namesOfDot` are the files a dot stands for. */
-export const setField = (page: Page, field: FieldRead | null, namesOfDot: Record<number, string[]> = {}) => setMonitor(page, { field, namesOfDot });
-
-/** The lights from the next ask on, on the field's current generation; raise `serial` with each change. */
-export const setLights = (page: Page, lights: FieldLightsRead | null) => setMonitor(page, { lights });
 
 /** What every stop answers from now on; `null`: not now, nothing was sent. */
 export const setStop = (page: Page, stop: ServerStop) => setMonitor(page, { stop });
@@ -1134,7 +1115,7 @@ export function monitorFour(nowMs: number, root = REPO_ROOT): MonitorFour {
   };
 }
 
-/** Opens Work on four sessions at 1440 x 900, its trail, field, lights and stop answering the contract samples. */
+/** Opens Work on four sessions at 1440 x 900, its trail and stop answering the contract samples. */
 export async function openMonitorFour(page: Page, options: Omit<OpenOptions, "sessions" | "load" | "pulse"> & { nowMs?: number } = {}) {
   const four = monitorFour(options.nowMs ?? Date.now(), options.root);
   await openWorkStatus(page, four.rows, four.activity, { width: 1440, height: 900, ...options, sessions: four.sessions, load: four.load, pulse: four.pulse });

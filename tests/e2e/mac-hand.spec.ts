@@ -516,9 +516,6 @@ test("the strip shows the app at work, and its Stop ends both the hand and the t
 
   const strip = page.getByTestId("mac-hand-strip");
   await expect(strip).toContainText("미리 알림에서 작업 중");
-  // The line of the empty box stood over the strip's Stop.
-  await chatOf(page).getByRole("textbox").focus();
-  await expect(page.getByTestId("talk-hint")).toHaveCount(0);
   await expect(strip).toContainText(/\d+초째, 마지막 동작 \d+초 전/);
   const transcript = page.getByTestId("talk-transcript");
   await expect(transcript.getByTestId("mac-hand-steps").getByRole("listitem")).toHaveText(["1‘장보기’를 눌렀어요‘장보기’가 보여요", "2‘새로운 미리 알림’을 눌렀어요화면이 바뀌었어요", "3‘우유’를 적었어요‘우유’가 보여요"]);

@@ -91,7 +91,8 @@ function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, isFirst
 function afterSending(sent: { id: string; text: string; sentAtMs: number }, became: SendBecame, isLineGone: boolean): Partial<TalkBoxState> {
   switch (became.kind) {
     case 'refused': return { notice: { is: 'refused', what: 'send', code: became.code } };
-    case 'typed-only': return {};
+    case 'typed-only':
+    case 'command-entered': return {};
     case 'not-entered': return { left: { ...sent, why: became.why, isSeen: false, isGone: isLineGone } };
     case 'entered':
     case 'known': return { outgoing: isLineGone ? null : { ...sent, is: 'taken' } };
@@ -126,7 +127,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
     looked(key: string) {
       if (read(key).notice) set(key, { notice: null });
     },
-    /** `null` where nothing was written. `typed-only`: it stands in the terminal, for the person to enter. */
+    /** `null` where nothing was written. `typed-only`: it stands in the terminal, for the person to enter. `command-entered`: what came of it shows there. */
     async send(key: string, terminal: string): Promise<SendBecame['kind'] | null> {
       const { draft: text, outgoing, left } = read(key);
       if (text.trim() === '') return null;
@@ -178,6 +179,8 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
     },
     /** Follows the conversation the box writes to, in `terminal`, until what it returns is called. */
     follow(key: string, terminal: string, talk: { subscribe: (listener: () => void) => () => void; read: () => { talk: Heard | null } }) {
+      // What the last terminal's agent refused says nothing of the one that runs now.
+      if (heardIn.has(key) && heardIn.get(key) !== terminal && read(key).notice?.is === 'refused') set(key, { notice: null });
       heardIn.set(key, terminal);
       let before: Heard | null = null;
       const hear = () => {
@@ -185,7 +188,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
         if (!now || (before && now.sending === before.sending && now.stands === before.stands && now.lines === before.lines)) return;
         const state = read(key);
         const next = heardOf(state, now, before === null, clock());
-        if (before && now.stands !== before.stands && isOfTheMoment(next.notice)) next.notice = null;
+        if (before && now.stands !== before.stands && (isOfTheMoment(next.notice) || (before.stands === 'ended' && next.notice?.is === 'refused'))) next.notice = null;
         before = now;
         if ((Object.keys(next) as (keyof TalkBoxState)[]).some((part) => next[part] !== state[part])) set(key, next);
       };

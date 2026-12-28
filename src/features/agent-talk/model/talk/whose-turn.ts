@@ -7,8 +7,8 @@ export interface Sent {
   id: string;
   text: string;
   row: string | null;
-  /** It stands in the terminal, for the person to enter there. */
-  isLeftToEnter?: boolean;
+  /** It shows in the terminal: a command that was entered, or a line that waits there for the person's Enter. */
+  isInTerminal?: boolean;
 }
 
 /** A message the talk has a line of, whoever wrote it. */
@@ -114,6 +114,15 @@ export function openingNotEntered({ held, unheard }: TurnBook, { hears, sending 
   return isIt ? { kind: 'not-entered' } : null;
 }
 
+/**
+ * Whether the message of the turn that is begun was a command, whose menu or result shows in the terminal. One that
+ * begins a turn after all is heard of as if it was typed there. `isFirst`: its terminal was opened with it, and names it.
+ */
+export function commandEntered({ held }: TurnBook, { sending }: TalkView, isFirst: boolean): { kind: 'over'; stopReason: 'command' } | null {
+  if (held === null || held.turn !== null || sending?.state.kind !== 'command-entered') return null;
+  return isFirst || sending.id === held.sent?.id ? { kind: 'over', stopReason: 'command' } : null;
+}
+
 /** Takes in what the talk tells. `isBusy`: the page has begun a turn whose message it has not sent yet. */
 export function heardInTalk(before: TurnBook, view: TalkView, change: TalkChange | null, isBusy: boolean): { book: TurnBook; step: TurnStep } {
   if (change !== null && TELLS_NO_TURN.has(change.kind)) return { book: before, step: { is: 'nothing' } };
@@ -148,6 +157,6 @@ export function waitingIn({ unheard, heard }: TurnBook, view: TalkView): { id: s
   const lines = view.lines.filter(waitsIn).flatMap(({ id }) => heard.get(id) ?? []);
   return [
     ...lines.flatMap(({ line, text, sent }) => (sent?.row ? [] : { id: sent?.id ?? line, text })),
-    ...unheard.flatMap(({ id, text, row, isLeftToEnter }) => (row !== null || isLeftToEnter ? [] : { id, text })),
+    ...unheard.flatMap(({ id, text, row, isInTerminal }) => (row !== null || isInTerminal ? [] : { id, text })),
   ];
 }

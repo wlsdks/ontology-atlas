@@ -27,7 +27,7 @@ pub use drawn::{DrawnCell, DrawnRow, Escape, InputLine, Look, in_one_line};
 pub use record::{FollowsRecord, Record};
 pub use report::{By, Named, NamedSession, OfferMade, Report, Request, ToolCall, Wrote, WroteOver};
 pub use run::{
-    Attaches, FilesOfRun, HOOK_PROGRAM, Handed, HoldsBy, HookLine, HookWay, IsJudged, Mode,
+    Attaches, Effort, FilesOfRun, HOOK_PROGRAM, Handed, HoldsBy, HookLine, HookWay, IsJudged, Mode,
     ModelName, RULED_FOLDER, ReportsBy, RuledCall, RuledWords, Settings, StatusLineOf, TextOfWord,
     ToHandOver, Tools, Word,
 };
@@ -59,6 +59,14 @@ pub struct LastModel {
     pub model: String,
     /// Not of the program's own maker, whose list of models says nothing of it.
     pub is_of_another_maker: bool,
+}
+
+/// One the person or a plugin added to the program, typed as `/<name>`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnCommand {
+    pub name: String,
+    /// What it is for, in its writer's words, cut short. Empty where nothing is said.
+    pub what: String,
 }
 
 /// A program whose conversation is heard and answered beside its terminal.
@@ -98,6 +106,12 @@ pub trait TalkProgram: AgentProgram {
     /// How long its input line may stand before its first report, where its hooks are heard at all.
     fn is_heard_within(&self) -> Duration;
 
+    /// Whether it tells that a conversation is open before the first message is worked on.
+    fn is_heard_before_a_message(&self) -> bool;
+
+    /// Whether a command that stands in its call runs, and is not handed to its model as words.
+    fn runs_a_command_of_its_call(&self) -> bool;
+
     /// Which of its events are reported, how long it waits for each, and what it does with one that fails.
     fn hooks(&self, line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map<String, Value>;
 
@@ -124,6 +138,10 @@ pub trait TalkProgram: AgentProgram {
 
     /// What the person said first and when, from how a conversation's file begins.
     fn began(&self, beginning: &[u8], session: &SessionName) -> Option<(String, SaidAt)>;
+
+    /// The person's own commands, as the program wrote them down where a conversation's file begins. Empty where it
+    /// does not tell them.
+    fn own_commands(&self, beginning: &[u8]) -> Vec<OwnCommand>;
 
     /// The version that wrote last, from how a conversation's file ends. `None` where it does not say.
     fn ran_last(&self, end: &[u8]) -> Option<String>;

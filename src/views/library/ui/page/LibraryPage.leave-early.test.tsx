@@ -89,10 +89,8 @@ async function typeRequest(words?: string) {
 }
 
 async function pick(agent: string) {
-  const picker = screen.getByTestId('talk-runtime');
-  press(picker);
-  fireEvent.keyDown(picker, { key: 'ArrowDown' });
-  press(await screen.findByRole('option', { name: new RegExp(agent) }));
+  press(screen.getByTestId('talk-runtime'));
+  press(within(await screen.findByRole('group', { name: new RegExp(agent) })).getAllByRole('option')[0]!);
 }
 
 /** The conversation opened again after its agent did not start: a terminal opens with the next message only, so why it did not still stands there. */

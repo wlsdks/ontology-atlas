@@ -7,6 +7,7 @@ import {
   defaultChatWidth,
   maxChatWidth,
 } from '../model/panel-width';
+import { useRailWidth } from '@/shared/lib/preferences/rail-names';
 
 /**
  * The panel's left edge: a `separator` (window splitter), not a button, so assistive technology gets
@@ -74,6 +75,7 @@ export function AgentTalkPanelResizeHandle({
     [onCommit, width],
   );
 
+  const railWidth = useRailWidth();
   const viewport = typeof window === 'undefined' ? 0 : window.innerWidth;
 
   return (
@@ -83,7 +85,7 @@ export function AgentTalkPanelResizeHandle({
       aria-label={t('resize')}
       aria-valuenow={Math.round(width)}
       aria-valuemin={CHAT_WIDTH_MIN}
-      aria-valuemax={Math.round(maxChatWidth(viewport))}
+      aria-valuemax={Math.round(maxChatWidth(viewport, railWidth))}
       tabIndex={0}
       data-testid="talk-resize"
       data-dragging={dragging ? 'true' : 'false'}
@@ -94,7 +96,7 @@ export function AgentTalkPanelResizeHandle({
       onPointerCancel={endDrag}
       onKeyDown={onKeyDown}
   /* Double-click returns to this screen's default width, not the constant: the two differ at 1040px. */
-      onDoubleClick={() => onCommit(defaultChatWidth(viewport))}
+      onDoubleClick={() => onCommit(defaultChatWidth(viewport, railWidth))}
       /*
        * The grab area lies inside the left edge: `overflow-hidden` on the panel would clip an outer half.
        * The focus mark is the inset outline (`outline-offset: -2px`), which cannot be clipped.

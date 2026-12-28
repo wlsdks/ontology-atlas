@@ -19,12 +19,6 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
     /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
     work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead; code: never };
-    /** Every tracked file of the asked worktrees as one dot, laid out by folder, with the names of the folders drawn. */
-    work_status_field: { kind: 'fetch'; input: WorkStatusFieldInput; output: FieldRead | null; code: never };
-    /** The files of one field that a session opened or left uncommitted, each on its dot, as far as they changed since the answer the page holds. */
-    work_status_field_lights: { kind: 'fetch'; input: WorkStatusFieldLightsInput; output: FieldLightsRead | null; code: never };
-    /** The names of the files one dot of a field stands for, eight at most. */
-    work_status_field_names: { kind: 'fetch'; input: WorkStatusFieldNamesInput; output: Array<string> | null; code: never };
     /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
     work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
     /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
@@ -239,6 +233,10 @@ hasOutput: boolean, readAt: Moment, };
  */
 export type BuildOutputRead = { "kind": "not-offered", why: WhyNotOffered, } | { "kind": "offered", diskBytes: ByteSize, freeBytes: ByteSize,
 /**
+ * Little is left, and no rule can help.
+ */
+isLow: boolean,
+/**
  * The last one read, with its time; `null` before the first and from the end of a clear until
  * the next is read.
  */
@@ -429,97 +427,6 @@ subject: string,
 at: number | null, };
 
 export type FetchState = "fetched" | "failed" | "no-remote";
-
-export type FieldFolder = {
-/**
- * From the repository's top; empty for a pooled plate.
- */
-path: string,
-/**
- * What is drawn on the plate; empty for a pooled plate.
- */
-name: string, kind: FieldFolderKind,
-/**
- * 1: a root plate. 2: a plate inside one.
- */
-level: number,
-/**
- * px in the asked size.
- */
-x: number, y: number, w: number, h: number, files: number,
-/**
- * Its dots are `firstDot` to `firstDot + dots - 1`; a level 1 run holds its level 2 runs.
- */
-firstDot: number, dots: number, };
-
-export type FieldFolderKind = "folder" | "other" | "loose";
-
-/**
- * One leaf grid, for the size of a dot and a light.
- */
-export type FieldLeaf = { firstDot: number, dots: number, pitch: number, };
-
-/**
- * One lit file. Two or more `uncommitted` draw the ring.
- */
-export type FieldLight = { dot: number, path: string,
-/**
- * Newest change first, one entry a worktree.
- */
-uncommitted: Array<FieldUncommitted>,
-/**
- * Not in Git yet.
- */
-isNew: boolean,
-/**
- * A new folder that is a repository of its own, drawn as one dot.
- */
-isFolder: boolean, };
-
-export type FieldLightsRead = {
-/**
- * The field's current generation. When it is not the page's, `lights` is empty and the page
- * asks the field again.
- */
-generation: number, serial: number, whole: boolean,
-/**
- * Changed since `since`, newest act first; at most 2,000 are lit in all.
- */
-lights: Array<FieldLight>,
-/**
- * Paths no longer lit.
- */
-gone: Array<string>,
-/**
- * Lit files past 2,000.
- */
-more: number,
-/**
- * Worktrees with over 5,000 uncommitted files, left out of the rings.
- */
-leftOut: Array<string>, };
-
-export type FieldRead = { status: FieldStatus,
-/**
- * Rises when a dot's index means another file; a resize that keeps `filesPerDot` keeps it.
- */
-generation: number, files: number,
-/**
- * 1, 2, 4 or 8.
- */
-filesPerDot: number, folders: Array<FieldFolder>, leaves: Array<FieldLeaf>,
-/**
- * Base64 of little-endian u16 pairs x, y in 1/16 px, by dot. 65535, 65535: a hole.
- */
-positions: string,
-/**
- * Worktrees whose names could not be read, passed a limit, or came past the 64 listed.
- */
-leftOut: Array<string>, };
-
-export type FieldStatus = "read" | "failed";
-
-export type FieldUncommitted = { worktreeId: string, changedAtMs: number | null, };
 
 export type FilePulseRead = {
 /**
@@ -909,24 +816,6 @@ export type WorkStatusCleanupPutBackInput = {
 removal: string, };
 
 export type WorkStatusCommandLineInput = { command: string, };
-
-export type WorkStatusFieldInput = { repositoryPath: AskedRepository, worktreeIds: Array<string>,
-/**
- * px, held to 64 to 4,095, as `height` is.
- */
-width: number, height: number, };
-
-export type WorkStatusFieldLightsInput = { repositoryPath: AskedRepository,
-/**
- * The field the page draws.
- */
-generation: number,
-/**
- * The serial of the answer the page holds.
- */
-since?: number | null, };
-
-export type WorkStatusFieldNamesInput = { repositoryPath: AskedRepository, generation: number, dot: number, };
 
 export type WorkStatusFilePulseInput = { repositoryPath: AskedRepository, worktreeIds: Array<string>, };
 

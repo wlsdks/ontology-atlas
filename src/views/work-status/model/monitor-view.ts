@@ -36,6 +36,8 @@ export interface MonitorSession {
 export interface MonitorAddress {
   tab: MonitorTab;
   session: string | null;
+  /** The open task, or `new`; only beside no place, and `null` until Work has said it. */
+  task: string | null;
   unit: 'cpu' | 'memory';
   span: 5 | 15 | null;
   at: number | null;
@@ -43,9 +45,13 @@ export interface MonitorAddress {
 
 export interface MonitorGo {
   /** Pushes one history entry. */
-  openTab(tab: MonitorTab, to?: { session?: string | null; at?: number | null; port?: number }): void;
+  openTab(tab: MonitorTab, to?: { session?: string | null; at?: number | null }): void;
+  /** This computer, on the view it was left on. */
+  openComputer(): void;
   /** Replaces the entry. */
   select(session: string | null): void;
+  /** Says which task is open, for Back and Forward to find; replaces the entry. */
+  nameTask(task: string): void;
   /** Replaces the entry; what `patch` leaves out stays. */
   setTimeline(patch: Partial<Omit<MonitorAddress, 'tab'>>): void;
 }
@@ -60,8 +66,6 @@ export interface MonitorActions {
   /** Whether this request may take focus: only the first time it appears, with focus on nothing. */
   claimFocus(waitKey: string): boolean;
   onSeen(seenKey: string): void;
-  /** The pointer or focus is in the list, so no row moves. */
-  hold(held: boolean): void;
 }
 
 export interface HeldHand extends HandKey {
@@ -84,11 +88,8 @@ export interface Monitor {
   visible: boolean;
   reading: boolean;
   root: string;
-  repository: string;
   baseBranch: string | null;
   map: MapOfRepository;
-  /** The Git screen, which reads the open folder's repository, opens the main checkout of this one. */
-  gitOpensHere: boolean;
   platform: 'macos' | 'linux' | 'windows';
   /** Why the processes were not read, so the page cannot say who works, nor that nobody does. */
   processesUnread: ProcessesUnread | null;
@@ -96,17 +97,14 @@ export interface Monitor {
   sessionList: SessionListStatus;
   /** When the sessions shown were answered; 0 before any. */
   sessionsReadAtMs: number;
-  /** Held while the pointer or focus is in the list. */
   board: RunningBoard;
-  /** Never held, longest first. */
+  /** Longest first. */
   waits: readonly MonitorSession[];
   /** By number. */
   sessions: readonly MonitorSession[];
   inTasks: TaskSessions;
   address: MonitorAddress;
   selected: MonitorSession | null;
-  /** The port pressed in the toolbar; each press is an object of its own, so the same port can be asked for again. */
-  focusPort: { port: number } | null;
   worktrees: readonly WorktreeRow[];
   activity: ReadonlyMap<string, WorktreeActivity>;
   pulse: Readonly<Record<string, WorktreePulse>> | null;

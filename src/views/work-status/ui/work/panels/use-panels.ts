@@ -11,6 +11,7 @@ import { keepChoice, narrowed, openPanels, pressed, readChoice, roomIn, type Ope
 const roomNow = () => roomIn(window.innerWidth, { cell: USUAL_CELL_WIDTH, rem: rootFontPx() });
 
 export interface Panels {
+  room: Room;
   open: OpenPanels;
   press: (panel: Panel) => void;
   /** On each panel's own element and on its button, so the typing focus can go from a panel that folds to its button. */
@@ -20,8 +21,8 @@ export interface Panels {
   resultButtonRef: RefObject<HTMLButtonElement | null>;
 }
 
-/** Which of the two panels beside the agent stand, with Command+B and Option+Command+B, or Control+Shift+B and Control+Shift+Alt+B. */
-export function usePanels(hasResult: boolean): Panels {
+/** `hasResult` is `both` for a result that stands only where both panels do. Which of the two panels beside the agent stand, with Command+B and Option+Command+B, or Control+Shift+B and Control+Shift+Alt+B. */
+export function usePanels(hasResult: boolean | 'both'): Panels {
   const [{ choice, room, over }, setState] = useState<{ choice: PanelChoice; room: Room; over: Panel | 'none' }>(() => ({ choice: readChoice(), room: roomNow(), over: 'none' }));
   const open = openPanels(choice, room, over);
   const listRef = useRef<HTMLElement>(null);
@@ -53,7 +54,7 @@ export function usePanels(hasResult: boolean): Panels {
   const foldKey = isApplePlatform() ? { key: 'b', meta: true, withoutShift: true, withoutControl: true } : { key: 'b', meta: true, shift: true };
   useTypingShortcuts([
     { combo: { ...foldKey, alt: false }, inFields: true, onFire: () => press('list') },
-    { combo: { ...foldKey, alt: true }, inFields: true, disabled: !hasResult, onFire: () => press('result') },
+    { combo: { ...foldKey, alt: true }, inFields: true, disabled: hasResult === 'both' ? room !== 'both' : !hasResult, onFire: () => press('result') },
   ]);
-  return { open, press, listRef, resultRef, listButtonRef, resultButtonRef };
+  return { room, open, press, listRef, resultRef, listButtonRef, resultButtonRef };
 }

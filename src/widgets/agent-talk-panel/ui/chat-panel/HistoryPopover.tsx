@@ -1,19 +1,25 @@
 import type { RefObject } from 'react';
 
 import { titleWithoutRequest } from '@/shared/lib/agent-request/request-line';
+import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
+import { cn } from '@/shared/lib/cn';
 import { formatDate } from '@/shared/lib/locale-text/format-date';
 import { RowButton, Surface } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 
 import type { HistoryRow } from '../../model/mapping-run-history';
 import type { ChatT } from './chat-panel-props';
+import { ChatAgentMark, type AgentMarks } from './folder-talk/ChatAgentMark';
 import { useProgramOfPanel } from './talk/program-context';
 
 interface HistoryPopoverProps {
   t: ChatT;
   open: boolean;
+  /** Its button stands in the head, so the list hangs from there. */
+  isUnderHead: boolean;
   /** Past conversations, a run's requests as one row. */
   rows: readonly HistoryRow[];
+  marks: AgentMarks;
   /** The agent's list could not be read: said in the popover, so an empty history is not taken for "no past chats". */
   unreadable: boolean;
   listRef: RefObject<HTMLUListElement | null>;
@@ -27,7 +33,9 @@ interface HistoryPopoverProps {
 export function HistoryPopover({
   t,
   open,
+  isUnderHead,
   rows,
+  marks,
   unreadable,
   listRef,
   edge,
@@ -38,10 +46,10 @@ export function HistoryPopover({
 }: HistoryPopoverProps) {
   const { name: programName } = useProgramOfPanel();
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-2 flex justify-end px-[var(--card-pad)]">
+    <div className={cn('pointer-events-none absolute inset-x-0 z-20 flex justify-end', isUnderHead ? '-top-1' : 'bottom-full mb-2 px-[var(--card-pad)]')}>
       <Surface
         open={open && (rows.length > 0 || unreadable)}
-        origin="bottom right"
+        origin={isUnderHead ? 'top right' : 'bottom right'}
         motion="overlay"
         className="pointer-events-auto w-[min(320px,100%)]"
       >
@@ -97,13 +105,14 @@ export function HistoryPopover({
                     hoverInk="strong"
                     className="w-full"
                   >
+                    <ChatAgentMark marks={marks} program={(run ? row.sessions[0] : row.session)?.program} />
                     <span className="grid min-w-0 flex-1 gap-0.5 text-left">
                       <span className="truncate text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
                         {run ? t('mapRun.historyRow', { count: row.sessions.length }) : row.session.title ? titleWithoutRequest(row.session.title) : t('untitled')}
                       </span>
 
                       <span className="truncate text-label leading-label text-[color:var(--color-text-quaternary)]">
-                        {[updatedAt ? formatDate(updatedAt) : null, !run && row.session.cannotGoOn ? t(`historyCannotGoOn.${row.session.cannotGoOn}`, { program: programName }) : null].filter(Boolean).join(' · ') || '\u00A0'}
+                        {[updatedAt ? formatDate(updatedAt) : null, !run && row.session.cannotGoOn ? t(`historyCannotGoOn.${row.session.cannotGoOn}`, { program: row.session.program ? nameOfProgram(row.session.program) : programName }) : null].filter(Boolean).join(' · ') || '\u00A0'}
                       </span>
                     </span>
                   </RowButton>
