@@ -9273,6 +9273,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "work-tickets"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "confined-files",
+ "hardened-git",
+ "iso-time",
+ "masked-words",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "test-git-settings",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "workaround-count"
 version = "0.1.0"
 dependencies = [

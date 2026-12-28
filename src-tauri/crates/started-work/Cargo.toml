@@ -18,6 +18,7 @@ stands_on = [
   "confined-files",
   "hardened-git",
   "machine-calls",
+  "masked-words",
   "terminal-host",
   "uuid",
 ]

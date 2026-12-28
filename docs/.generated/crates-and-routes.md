@@ -37,6 +37,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `vault-index` | foundation | vault | Rebuildable full-text index of a vault's Markdown files, kept in the OS cache directory |
 | `whole-characters` | foundation | shared | JSON a JavaScript program wrote, with half of a UTF-16 pair read as U+FFFD |
 | `wire-shape` | foundation | shared | The attributes that spell a type for the wire, refuse a shape the page could misread, and list the codes of a failure |
+| `work-tickets` | foundation | hosted-sessions | The tickets agents write about their work, one Markdown file each in the Git folder all worktrees share, and what Git says of them |
 | `agent-file-scan` | rule | harness | Which of a repository's agent files Atlas may read, the part of each it keeps, and what one pass over them finds |
 | `agent-programs` | rule | agent-setup | What each agent program does its own way: one file a program and one list |
 | `analysis-archive-format` | rule | connected-source | The analysis records of a vault: where they are kept, what a record file is called and the one reader of their format |

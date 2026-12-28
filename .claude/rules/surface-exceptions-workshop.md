@@ -12,6 +12,8 @@ paths:
   - "src-tauri/crates/agent-programs/src/codex/plan_use.rs"
   - "src-tauri/src/compositions/plans_used.rs"
   - "src-tauri/crates/task-changes/**"
+  - "src-tauri/crates/work-tickets/**"
+  - "src-tauri/crates/mcp-server/src/tools/tickets/**"
   - "src-tauri/crates/changed-file/**"
   - "src-tauri/src/compositions/work_changes/**"
   - "src-tauri/crates/hardened-git/src/persons_worktree.rs"
@@ -34,7 +36,7 @@ paths:
 
 # Workshop's written exceptions to local-first reads
 
-Seven of Workshop's sections of `surface-exceptions.md`, which owns the order,
+Eight of Workshop's sections of `surface-exceptions.md`, which owns the order,
 the other exceptions and the rule for adding one; numbering and meaning are its.
 
 ## Reading the person's own processes and the agents among them
@@ -235,3 +237,20 @@ The twentieth, `monitor-file-names`, for the page at `/work-status`
 | Gate, record | the tests under `src-tauri/crates/worktree-files/src/activity/`; `d1ed501c`; the list of every tracked file (`git ls-files`) left with the drawing that needed it |
 
 Another command that names a file, or a file's content, needs a record.
+
+## Tickets: what agents write down about their work
+
+The thirtieth, `work-tickets` (`docs/specs/2026-12-28-tickets-agents-write.md`;
+`src-tauri/crates/work-tickets/`):
+
+| | |
+|---|---|
+| Where | `ontology-atlas/tickets/` in the Git folder all worktrees of a repository share, folders 0700 and files 0600: one Markdown file for each ticket, the highest number ever given (`.last`) and a lock. Not in the vault, of which each worktree has a copy; not in the app's data, which a server of another agent does not know. A folder without Git has none |
+| Write | on `start_ticket` and `update_ticket` of Atlas's own MCP server, which any agent connected to it may call, and never ask first. A line is added and never rewritten; the box of a `done_when` point, what Git said and where the work stands are kept up to date. Over the version that was read alone, one program at a time, 2 s of waiting at most |
+| Kept | what was asked (300 characters), where it may and must not change, when it is done, what was found, did, decided, left out and not checked, each line at most 300 characters with secrets masked as a started task's words are; the agent's name, branch, folder and commits. 100 findings and 64 KiB a ticket. Until a person removes it, or the repository goes |
+| Git | asked and never written: `rev-parse`, `worktree list`, `for-each-ref`, the reflog of the worktree or its branch, `rev-list`, `log`, `cat-file --batch-check`, `merge-base`, `diff --name-only` and `merge-tree --write-tree`, which leaves objects nothing names; for the files changed so far, what the fourteenth runs. Only in the repository the server was started in or for |
+| Returned | to the calling agent, its own ticket, and of others that may change the same places the number, branch, title and those places, told as another agent's data, and the concepts of either whose files the vault that server already reads does not tell; to the page, nothing yet |
+| Never | a file of the project, the map, the index or a ref; a state, which is worked out; a newer or damaged file written, moved or removed; a place that is a link, or below one; a folder Git does not list as a worktree of that repository; a word in a log, or sent anywhere |
+| Gate, record | `src-tauri/crates/work-tickets/tests/`, `src-tauri/crates/mcp-server/tests/writes_tickets.rs`; `4c537888` |
+
+Another place, field with a person's words, reader or Git command needs a record.

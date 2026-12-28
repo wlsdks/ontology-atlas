@@ -7,6 +7,8 @@ const MOST_MOVES: usize = 1000;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeadMove {
     pub commit: String,
+    /// Seconds since 1970.
+    pub at: i64,
     /// What moved it, in Git's words. Empty where Git gives none, as in the first row of a worktree.
     pub why: String,
 }
@@ -41,13 +43,27 @@ pub fn head_moves<E>(
     ask: impl FnOnce(&[&str]) -> Result<Option<Vec<u8>>, E>,
 ) -> Result<Vec<HeadMove>, E> {
     let most = format!("--max-count={MOST_MOVES}");
-    let printed = ask(&["log", "-g", &most, "--format=%H %gs", name, "--"])?;
+    let args = [
+        "log",
+        "-g",
+        &most,
+        "--date=unix",
+        "--format=%H %gd %gs",
+        name,
+        "--",
+    ];
+    let printed = ask(&args)?;
     let rows = String::from_utf8_lossy(printed.as_deref().unwrap_or_default()).into_owned();
-    let rows = rows.lines().filter_map(|row| row.split_once(' '));
-    Ok(rows
-        .map(|(commit, why)| HeadMove {
-            commit: commit.to_string(),
-            why: why.to_string(),
-        })
-        .collect())
+    Ok(rows.lines().filter_map(head_move).collect())
+}
+
+/// `<commit> HEAD@{<seconds>} <why>`.
+fn head_move(row: &str) -> Option<HeadMove> {
+    let (commit, rest) = row.split_once(' ')?;
+    let (at, why) = rest.split_once("@{")?.1.split_once('}')?;
+    Some(HeadMove {
+        commit: commit.to_string(),
+        at: at.parse().ok()?,
+        why: why.strip_prefix(' ').unwrap_or(why).to_string(),
+    })
 }
