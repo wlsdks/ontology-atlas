@@ -114,6 +114,14 @@ export const ATLAS_GLYPHS = {
     ],
     points: [],
   },
+  ticket: {
+    metaphor: "a ticket with a stub to tear off",
+    strokes: [
+      { d: "M4.75 4.75h10.5a2 2 0 0 1 2 2v1.5a1.75 1.75 0 0 0 0 3.5v1.5a2 2 0 0 1-2 2H4.75a2 2 0 0 1-2-2v-1.5a1.75 1.75 0 0 0 0-3.5v-1.5a2 2 0 0 1 2-2z" },
+      { d: "M8 7v6", dash: "1.25 3.5" },
+    ],
+    points: [],
+  },
   settings: {
     metaphor: "a gear: a round body with eight short, broad teeth",
     strokes: [

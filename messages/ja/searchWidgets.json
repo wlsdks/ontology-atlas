@@ -106,6 +106,7 @@
         "changes": "再確認|変更|マージ|履歴",
         "git": "コミット|ブランチ|プッシュ|プル",
         "workStatus": "セッション|実行中|モニター|開発サーバー|ワークツリー",
+        "tickets": "タスク|範囲|残った作業|未確認",
         "conflicts": "マージ|重複|ワークツリー|競合",
         "unverified": "未確認|不確か",
         "workarounds": "一時的なコード|技術的負債"
@@ -203,6 +204,7 @@
       "tagFilter": "タグチップをクリックしてツリーを絞り込み",
       "goTo_changes": "レビューへ移動",
       "goTo_workStatus": "作業画面へ移動",
+      "goTo_tickets": "チケットへ移動",
       "goTo_forYou": "確認待ちへ移動",
       "goTo_atlasHand": "Atlas Handへ",
       "goTo_teach": "AIに教えるへ移動",

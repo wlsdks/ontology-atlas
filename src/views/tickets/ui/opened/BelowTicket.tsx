@@ -1,0 +1,132 @@
+import { useState, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { KeepsBeingLeft, LeftInTicket, OpenedTicket } from '@/shared/contract/tickets';
+import { cn } from '@/shared/lib/cn';
+import { settleLines, writeTicket } from '@/shared/lib/tickets/ticket-acts';
+import { Button } from '@/shared/ui';
+import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
+import { TextPress } from '@/shared/ui/controls/text-press';
+
+import { leftLines, type OpenLeft } from '../../model/left-lines';
+import type { TicketWords } from '../use-ticket-words';
+
+const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
+const RULE = 'border-t border-[color:var(--color-border-soft)]';
+const Authored = ({ text }: { text: string }) => <AuthoredText text={text} codeClassName="font-mono text-body" />;
+
+function Part({ id, title, count, children }: { id: string; title: string; count?: number; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="min-w-0">
+      <h3 id={id} className="mb-2 text-title leading-title font-[var(--font-weight-emphasis)]">
+        {title}
+        {count ? <span className={cn('ml-1.5 font-normal tabular-nums', TERTIARY)}>{count}</span> : null}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** What the ticket left, each line with what the person can make of it, and why its work was done as it was. */
+export function BelowTicket({ ticket, keeps, root, words, onSeeAll }: { ticket: OpenedTicket; keeps: KeepsBeingLeft; root: string; words: TicketWords; onSeeAll: (about: string) => void }) {
+  const t = useTranslations('tickets');
+  const { open, settled } = leftLines(ticket.row.number, ticket.left, keeps.groups);
+  const hasLeft = open.length + settled.length > 0;
+  const hasWhy = ticket.decided.length + ticket.found.length > 0;
+  if (!hasLeft && !hasWhy) return null;
+  return (
+    <div className={cn('mt-6 grid gap-x-14 gap-y-6', hasLeft && hasWhy && '@min-[1120px]/ticket:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)]')}>
+      {hasLeft ? (
+        <Part id="ticket-left" title={t('left')} count={open.length}>
+          <ul data-testid="ticket-left">
+            {open.map((line) => <OpenLine key={line.line} ticket={ticket.row.number} line={line} root={root} onSeeAll={onSeeAll} />)}
+            {settled.map((line) => <SettledLine key={line.line} ticket={ticket.row.number} line={line} root={root} />)}
+          </ul>
+        </Part>
+      ) : null}
+      {hasWhy ? <Why ticket={ticket} words={words} /> : null}
+    </div>
+  );
+}
+
+function OpenLine({ ticket, line, root, onSeeAll }: { ticket: string; line: OpenLeft; root: string; onSeeAll: (about: string) => void }) {
+  const t = useTranslations('tickets');
+  const [doing, setDoing] = useState<'settle' | 'write' | null>(null);
+  const [hasFailed, setFailed] = useState(false);
+  const at = [{ ticket, line: line.line }];
+  const press = async (act: 'settle' | 'write') => {
+    setDoing(act);
+    setFailed(false);
+    const went = act === 'settle' ? await settleLines(root, at, 'not-needed') : (await writeTicket(root, line.text, at)) !== null;
+    // Done, the line leaves with the ticket's next read, and stays busy until then.
+    if (went) return;
+    setDoing(null);
+    setFailed(true);
+  };
+  return (
+    <li data-testid={`ticket-left-${line.line}`} className={cn('flex min-h-11.5 flex-wrap items-center gap-x-3.5 gap-y-1 py-1.75 text-body-lg leading-body-lg', RULE)}>
+      <div className="min-w-0 flex-1 basis-60 break-words">
+        <Authored text={line.text} />
+        {line.alsoLeftBy > 0 ? <span className={cn('block text-body leading-body', TERTIARY)}>{t('alsoLeftBy', { count: line.alsoLeftBy })}</span> : null}
+        {hasFailed ? <span role="alert" className="block text-body leading-body text-[color:var(--color-danger-text)]">{t('leftFailed')}</span> : null}
+      </div>
+      {line.settledBy ? <span className={cn('flex-none text-body leading-body', TERTIARY)}>{t(`settledBy.${line.settledBy}`)}</span> : null}
+      <div className="flex min-w-44 items-center justify-end gap-1">
+        {line.again ? (
+          <Button size="xs" variant="fill" data-testid={`ticket-left-see-all-${line.line}`} onClick={() => onSeeAll(line.again!.about)}>{t('seeAll', { count: line.again.tickets })}</Button>
+        ) : (
+          <>
+            <Button size="xs" variant="ghost" busy={doing === 'settle'} busyLabel={t('removing')} disabled={doing === 'write'} onClick={() => void press('settle')} className="text-[color:var(--color-text-secondary)]">{t('notNeeded')}</Button>
+            <Button size="xs" variant="fill" busy={doing === 'write'} busyLabel={t('making')} disabled={doing === 'settle'} onClick={() => void press('write')}>{t('make')}</Button>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function SettledLine({ ticket, line, root }: { ticket: string; line: LeftInTicket; root: string }) {
+  const t = useTranslations('tickets');
+  const [isUndoing, setUndoing] = useState(false);
+  const { settled } = line;
+  const undo = async () => {
+    setUndoing(true);
+    if (!(await settleLines(root, [{ ticket, line: line.line }], 'undo'))) setUndoing(false);
+  };
+  return (
+    <li data-testid={`ticket-settled-${line.line}`} className={cn('flex items-baseline gap-3.5 py-2.5 text-body leading-body', TERTIARY, RULE)}>
+      <span className="flex-none">{settled?.kind === 'by-ticket' ? t('became', { ticket: settled.ticket }) : t('saidNotNeeded')}</span>
+      <span className="min-w-0 flex-1 break-words"><Authored text={line.text} /></span>
+      {settled?.kind === 'not-needed' ? <TextPress busy={isUndoing} onClick={() => void undo()}>{t('undo')}</TextPress> : null}
+    </li>
+  );
+}
+
+/** Past this many the rest wait for a press. */
+const WHY_AT_FIRST = 4;
+
+function Why({ ticket: { row, decided, found }, words }: { ticket: OpenedTicket; words: TicketWords }) {
+  const t = useTranslations('tickets');
+  const [shownOf, setShownOf] = useState<string | null>(null);
+  const isWhole = shownOf === row.number;
+  const lines = [...decided.map((text) => ({ kind: 'decided' as const, text, at: null })), ...found.map(({ text, foundAt }) => ({ kind: 'found' as const, text, at: foundAt }))];
+  const hidden = lines.length - WHY_AT_FIRST;
+  return (
+    <Part id="ticket-why" title={t('why')}>
+      <ul data-testid="ticket-why">
+        {(isWhole ? lines : lines.slice(0, WHY_AT_FIRST)).map(({ kind, text, at }, index) => (
+          <li key={`${index} ${text}`} className={cn('grid grid-cols-[3.75rem_minmax(0,1fr)_auto] gap-x-1 pb-3 pt-2.75 text-body-lg leading-body-lg', RULE)}>
+            <span className={cn('text-body', TERTIARY)}>{t(kind)}</span>
+            <span className="break-words"><Authored text={text} /></span>
+            <span className={cn('pl-3 text-body tabular-nums', TERTIARY)}>{at ? words.clock(at) : null}</span>
+          </li>
+        ))}
+      </ul>
+      {hidden > 0 ? (
+        <div className={cn('pt-2.5', RULE)}>
+          <TextPress aria-expanded={isWhole} aria-controls="ticket-why" onClick={() => setShownOf(isWhole ? null : row.number)}>{isWhole ? t('whyLess') : t('whyMore', { count: hidden })}</TextPress>
+        </div>
+      ) : null}
+    </Part>
+  );
+}
