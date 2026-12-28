@@ -70,7 +70,6 @@ async function askEverySurface(folder: FolderThroughRust, same: (question: strin
   const unknowns = conceptDomains(folder.mirror.ontology);
   const concepts = nodes.filter(isMapConcept);
   const label = new Map(graph.nodes.map((node) => [node.id, node.label]));
-  const drawn = new Set(concepts.map((concept) => concept.id));
   const listed = holdersInList(index.rows);
 
   same('how many concepts', 'folder', { map: graph.nodes.length, index: index.conceptCount });
@@ -148,7 +147,7 @@ async function askEverySurface(folder: FolderThroughRust, same: (question: strin
 
   function fullDetailEnds(id: string): string[] {
     const { dependsOn, usedBy, related } = buildFullDetailGroups(id, nodes, edges);
-    return [...dependsOn.rows, ...usedBy.rows, ...related.rows].map((row) => row.id).filter((far) => drawn.has(far));
+    return [...dependsOn.rows, ...usedBy.rows, ...related.rows].map((row) => row.id);
   }
 }
 

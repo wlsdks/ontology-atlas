@@ -62,7 +62,8 @@ routes: [/topology]
 - A document selection's footer is **More** and **Open document**, its one filled control.
 - **Details** opens the concept in a centred sheet over the map. Its body stands
   at the left; at the right are its code locations, then its relations by group
-  (what holds it, **Used by**, **Depends on**, contains, related: the panel's own words), a group longer than six rows
+  (what holds it, **Used by**, **Depends on**, contains, related: the panel's own words, and the relations the map
+  counts, so neither a document about the concept nor one that only lists it has a row), a group longer than six rows
   showing five and **Show all (N)**, and **Edit relations on the map**. A narrow
   sheet puts them in one column, code locations first. Below stand the reach,
   which also counts the outgoing and incoming relations, the prompt for an agent

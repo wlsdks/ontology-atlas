@@ -1,5 +1,6 @@
 /** Direct connections of one node, shared by the datasheet and full detail (FSD forbids widget → widget imports). */
 
+import { isMapConcept } from "./drawn-kinds";
 import { isContainmentRelation, isDirectionalRelation } from "./relations";
 
 export interface DatasheetConnection {
@@ -105,7 +106,7 @@ export interface ConnectionSourceEdge {
 /**
  * Outgoing then incoming, deduped by (neighbor id, relationType, direction) so parallel copies of
  * one edge do not duplicate rows or React keys. The edges the map counts: none that only lists a
- * concept.
+ * concept, and none between a concept and a note the map does not draw, which is about it.
  */
 export function buildConnections(
   nodeId: string,
@@ -113,6 +114,9 @@ export function buildConnections(
   edges: readonly ConnectionSourceEdge[],
 ): DatasheetConnection[] {
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const node = nodeById.get(nodeId);
+  const isOnMap = node !== undefined && isMapConcept(node);
+  const isOnlyAbout = (other: ConnectionSourceNode, type: string) => isOnMap && !isMapConcept(other) && !isContainmentRelation(type);
   const outgoing: DatasheetConnection[] = [];
   const incoming: DatasheetConnection[] = [];
   const seen = new Set<string>();
@@ -120,7 +124,7 @@ export function buildConnections(
     if (edge.listedOnly || edge.from === edge.to) continue;
     if (edge.from === nodeId) {
       const other = nodeById.get(edge.to);
-      if (!other) continue;
+      if (!other || isOnlyAbout(other, edge.type)) continue;
       const key = `${other.id}|${edge.type}|outgoing`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -134,7 +138,7 @@ export function buildConnections(
       });
     } else if (edge.to === nodeId) {
       const other = nodeById.get(edge.from);
-      if (!other) continue;
+      if (!other || isOnlyAbout(other, edge.type)) continue;
       const key = `${other.id}|${edge.type}|incoming`;
       if (seen.has(key)) continue;
       seen.add(key);
