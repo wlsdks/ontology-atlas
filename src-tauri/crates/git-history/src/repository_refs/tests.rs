@@ -256,6 +256,35 @@ fn an_opened_stash_that_took_a_secret_name_away_counts_no_untracked_file() {
 }
 
 #[test]
+fn an_opened_stash_counts_no_text_that_was_only_staged_under_a_secret_name() {
+    let planted = Planted::new("refs-stash-staged");
+    write(&planted, "a.txt", "one\n");
+    write(&planted, "b.txt", "one\n");
+    commit(&planted, "first");
+    write(&planted, "credentials.json", "planted\ntext\n");
+    planted.git(&["add", "credentials.json"]);
+    fs::remove_file(planted.work.join("credentials.json")).unwrap();
+    for (path, text) in [
+        ("a.txt", "two\n"),
+        ("b.txt", "planted\ntext\n"),
+        ("notes.txt", "planted\n"),
+    ] {
+        write(&planted, path, text);
+    }
+    by_mina(&planted, &planted.work, &["stash", "push", "-q", "-u"]);
+    let stash = planted.git(&["rev-parse", "stash@{0}"]);
+    assert_eq!(
+        opened(&planted, &json!(stash)),
+        [
+            json!(["a.txt", "modified", 1, false]),
+            json!(["b.txt", "modified", null, true]),
+            json!(["credentials.json", "added", null, true]),
+            json!(["notes.txt", "added", null, true]),
+        ]
+    );
+}
+
+#[test]
 fn a_worktree_and_a_submodule_know_themselves() {
     let planted = with_every_kind("refs-this");
     let beside = refs(&planted.top.join("beside"));

@@ -120,8 +120,51 @@ pub struct GuardedChange {
     /// in from outside as new, and would not see the name it came from.
     pub files: Vec<DiffedFile>,
     withheld: BTreeSet<String>,
+    /// Empty but of a stash.
+    stashed: StashedSecrets,
     /// Git could not pair the renames, so a renamed file is two of `files`.
     pub is_unpaired: bool,
+}
+
+/// What a stash tells of the secret files that were committed or staged when it was made.
+#[derive(Debug, Default)]
+struct StashedSecrets {
+    /// The ids of the texts that no longer stand under their secret name, or may not.
+    texts_left: BTreeSet<String>,
+    /// One such name went or may have gone, so any other file could hold its text, edited too.
+    is_one_gone: bool,
+}
+
+impl StashedSecrets {
+    /// `files` is the stash's own change, `since_staged` how it differs from its index. Git keeps a file
+    /// that was staged as new in the stash even where it was gone from the folder, so such a one tells
+    /// nothing of where its text is.
+    fn of(files: &[DiffedFile], since_staged: &[DiffedFile]) -> Self {
+        let left = |file: &&DiffedFile| file.name_left().is_some_and(is_secret_name);
+        let left: Vec<_> = files.iter().chain(since_staged).filter(left).collect();
+        let is_new = |file: &&DiffedFile| {
+            let name = file.names.last().filter(|name| is_secret_name(name));
+            let was_rewritten = |name| since_staged.iter().any(|file| file.names.contains(name));
+            file.code.starts_with(['A', 'R']) && name.is_some_and(|name| !was_rewritten(name))
+        };
+        let new: Vec<_> = files.iter().filter(is_new).collect();
+        let stands = |file: &&DiffedFile| file.code.starts_with(['M', 'T']);
+        let texts = left.iter().map(|file| &file.old_id);
+        Self {
+            is_one_gone: !new.is_empty() || !left.iter().all(stands),
+            texts_left: texts
+                .chain(new.iter().map(|file| &file.new_id))
+                .cloned()
+                .collect(),
+        }
+    }
+
+    /// The names in `files` over exactly one of the texts.
+    fn held_in(&self, files: &[DiffedFile]) -> BTreeSet<String> {
+        let holds_one = |file: &&DiffedFile| self.texts_left.contains(&file.new_id);
+        let holding = files.iter().filter(holds_one);
+        holding.flat_map(|file| file.names.clone()).collect()
+    }
 }
 
 impl GuardedChange {
@@ -134,6 +177,7 @@ impl GuardedChange {
         Self {
             files,
             withheld,
+            stashed: StashedSecrets::default(),
             is_unpaired: false,
         }
     }
@@ -208,7 +252,8 @@ impl GuardedChange {
         self.files.iter().find_map(|file| file.old_name_of(path))
     }
 
-    /// `commit` against its first parent.
+    /// `commit` against its first parent. Of a stash, what was staged under a secret name counts as
+    /// what was committed under it does.
     pub fn of_commit(
         repo_root: &Path,
         vault_spec: &str,
@@ -220,7 +265,30 @@ impl GuardedChange {
             let moved = moved_by_commits(repo_root, vault_spec, std::slice::from_ref(commit));
             change.withhold(moved.into_iter().next().flatten());
         }
+        if let Some(stash) = commit.stash_parts(repo_root)? {
+            change.withhold_staged(repo_root, commit, &stash.index)?;
+        }
         Ok(change)
+    }
+
+    fn withhold_staged(
+        &mut self,
+        repo_root: &Path,
+        stash: &NamedCommit,
+        index: &str,
+    ) -> Result<(), String> {
+        let since = [index, &stash.hash];
+        let since_staged = Self::read(repo_root, &["diff"], &since)?.files;
+        self.stashed = StashedSecrets::of(&self.files, &since_staged);
+        if self.stashed.texts_left.is_empty() {
+            return Ok(());
+        }
+        let base = stash.first_parent.as_deref().unwrap_or(index);
+        for ends in [[base, index], since] {
+            self.withhold(moved_in_diff(repo_root, &["diff"], &ends, &[]));
+        }
+        self.withhold(Some(self.stashed.held_in(&self.files)));
+        Ok(())
     }
 
     /// The files `untracked` holds of a stash whose own change is `stashed`. Git pairs no file of the
@@ -232,17 +300,11 @@ impl GuardedChange {
         stashed: &Self,
     ) -> Result<Self, String> {
         let mut change = Self::of_commit(repo_root, ".", untracked)?;
-        let left = |file: &&DiffedFile| file.name_left().is_some_and(is_secret_name);
-        let (stand, gone): (Vec<_>, Vec<_>) =
-            (stashed.files.iter().filter(left)).partition(|file| file.code.starts_with(['M', 'T']));
-        if !gone.is_empty() {
+        if stashed.stashed.is_one_gone {
             change.withhold(None);
         }
-        let old_texts: BTreeSet<&str> = stand.iter().map(|file| file.old_id.as_str()).collect();
-        let holds_one = |file: &&DiffedFile| old_texts.contains(file.new_id.as_str());
-        let moved = change.files.iter().filter(holds_one);
-        let moved = moved.flat_map(|file| file.names.clone()).collect();
-        change.withhold(Some(moved));
+        let held = stashed.stashed.held_in(&change.files);
+        change.withhold(Some(held));
         Ok(change)
     }
 

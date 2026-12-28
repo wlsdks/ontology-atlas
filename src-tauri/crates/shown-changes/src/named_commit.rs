@@ -16,6 +16,13 @@ pub struct NamedCommit {
     pub is_merge: bool,
 }
 
+/// What `git stash` keeps beside the change itself.
+pub(crate) struct StashParts {
+    /// The commit that holds what was staged.
+    pub(crate) index: String,
+    untracked: Option<NamedCommit>,
+}
+
 impl NamedCommit {
     /// `parents` as `%P` gives them.
     pub fn new(hash: &str, parents: &str) -> Self {
@@ -30,6 +37,13 @@ impl NamedCommit {
     /// Of a stash made with its untracked files, the commit that holds those alone: `git stash` keeps
     /// them beside its change, as a third parent without a parent. `None` for any other commit.
     pub fn untracked_in_stash(&self, repo_root: &Path) -> Result<Option<Self>, String> {
+        let parts = self.stash_parts(repo_root)?;
+        Ok(parts.and_then(|parts| parts.untracked))
+    }
+
+    /// `None` for a commit that no stash is shaped like: its second parent stands on the first alone.
+    /// A merge of one commit is such a one too, and its second parent holds what it does.
+    pub(crate) fn stash_parts(&self, repo_root: &Path) -> Result<Option<StashParts>, String> {
         if !self.is_merge {
             return Ok(None);
         }
@@ -47,18 +61,27 @@ impl NamedCommit {
             .lines()
             .map(|row| row.split('\0').collect())
             .collect();
-        let [_, index, untracked] = rows.as_slice() else {
+        let (index, untracked) = match rows.as_slice() {
+            [_, index] => (index, None),
+            [_, index, untracked] => (index, Some(untracked)),
+            _ => return Ok(None),
+        };
+        let [index, base, _] = index.as_slice() else {
             return Ok(None);
         };
-        Ok(match (index.as_slice(), untracked.as_slice()) {
-            ([_, base, _], [hash, "", said])
-                if Some(*base) == self.first_parent.as_deref()
-                    && said.starts_with("untracked files on ") =>
-            {
+        if Some(*base) != self.first_parent.as_deref() {
+            return Ok(None);
+        }
+        let untracked = untracked.and_then(|untracked| match untracked.as_slice() {
+            [hash, "", said] if said.starts_with("untracked files on ") => {
                 Some(Self::new(hash, ""))
             }
             _ => None,
-        })
+        });
+        Ok(Some(StashParts {
+            index: (*index).to_string(),
+            untracked,
+        }))
     }
 
     /// `name` is hexadecimal or `HEAD`: the caller checked it.
