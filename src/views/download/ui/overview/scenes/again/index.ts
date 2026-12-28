@@ -23,8 +23,8 @@ const REPLY_LOWER = (28 - 38 * REPLY_SIZE) / 2;
 export const mount: MountScene = (stage, { text }) => {
   const words = text('taken');
   // The sentence begins with the words that travel, in every language.
-  const line = text('leftOutWhat', { taken: words }).replace(words, '');
-  const request = text('request', { taken: words }).replace(words, '');
+  const line = text('leftOutWhat').replace(words, '');
+  const request = text('request').replace(words, '');
 
   const taken = element('span', undefined, words);
   const went = element('span', styles.went, text('went'));

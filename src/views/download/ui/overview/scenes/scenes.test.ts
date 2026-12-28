@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 import { createTranslator } from 'use-intl/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../../messages/en/overview.json';
 import ja from '../../../../../../messages/ja/overview.json';
 import ko from '../../../../../../messages/ko/overview.json';
 import zh from '../../../../../../messages/zh/overview.json';
 import type { MountScene, SceneText } from '../../../lib/scene/scene';
 import { tiles } from '../tiles';
+import { mount as again } from './again';
 import { aroundBlank } from './blank';
+import { mount as overlap } from './overlap';
 import { mount as review } from './review';
+import { mount as start } from './start';
 import { mount as teach } from './teach';
+import { mount as wait } from './wait';
 
 const MESSAGES = { en, ja, ko, zh };
 type Locale = keyof typeof MESSAGES;
@@ -40,9 +44,16 @@ function seen(stage: HTMLElement): string {
   return copy.textContent ?? '';
 }
 
-afterEach(() => document.body.replaceChildren());
+// jsdom lays nothing out, and the first scene's camera divides by what it measures.
+beforeEach(() => {
+  for (const size of ['offsetWidth', 'offsetHeight'] as const) vi.spyOn(HTMLElement.prototype, size, 'get').mockReturnValue(800);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
 
-const SCENES = [{ name: 'review', mount: review, part: 'scenes.review' }, { name: 'teach', mount: teach, part: 'scenes.teach' }, ...tiles.map(({ name, mount }) => ({ name, mount, part: `tiles.${name}` }))];
+const SCENES = [...Object.entries({ start, wait, again, overlap, review, teach }).map(([name, mount]) => ({ name, mount, part: `scenes.${name}` })), ...tiles.map(({ name, mount }) => ({ name, mount, part: `tiles.${name}` }))];
 
 describe.each(SCENES)('the $name scene', ({ mount, part }) => {
   it('has every word it asks for in every language', () => {
@@ -89,4 +100,9 @@ describe('the answers of the review scene', () => {
 it('parts a sentence at its blank in the order of each language', () => {
   expect(aroundBlank(textOf('ko', 'tiles.account'), 'opens', 'account')).toEqual(['다음 새 일은 ', ' 계정으로 열려요']);
   expect(aroundBlank(textOf('en', 'tiles.account'), 'opens', 'account')).toEqual(['The next task opens with ', '']);
+});
+
+it.each(Object.entries(MESSAGES))('begins both sentences with the words that travel between them, in %s', (_, { scenes: { again: words } }) => {
+  expect(words.leftOutWhat.startsWith(words.taken)).toBe(true);
+  expect(words.request.startsWith(words.taken)).toBe(true);
 });
