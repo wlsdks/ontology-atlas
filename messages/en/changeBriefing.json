@@ -212,8 +212,8 @@
         "written": "The document is corrected",
         "partly": "The document changed, but your correction was not found in it. Check the document.",
         "cut": "{agent} did not finish, but your correction is in the document. Read it.",
-        "notWritten": "The document was not corrected.",
-        "unchanged": "{agent} did not finish. The document is as it was.",
+        "notWritten": "Your correction was not found in the document.",
+        "unchanged": "{agent} did not finish, and your correction is not in the document.",
         "unread": "{agent} finished, but the document could not be read. Check the document.",
         "undone": "Undone. The document is as it was."
       },

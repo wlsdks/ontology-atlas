@@ -70,7 +70,8 @@ Needs input), and the waiting count stays on its tile.
   words in as typed, with the same dated mark, and nothing leaves this Mac: Markdown marks and line breaks in
   them are written so that the document shows what was typed. A document that changed after it was shown takes
   nothing, and the words stay in the field. The document is read again: only then does the card say it is in the
-  document. Until Atlas quits, Undo gives the file back as it was, unless it changed since, and puts the words back
+  document. Until the person goes on to its next question or Atlas quits,
+  Undo gives the file back as it was, unless it changed since, and puts the words back
   in the field; a `uid` the save gave a file without one stays. Taking back Mark as decided brings the answer back with
   its Undo, and so does coming back from another folder; the newest twenty answers keep theirs. A save goes on when the page is left. The document stays kept until the person presses
   **Mark as decided**, which no agent can. Decision

@@ -59,9 +59,9 @@
     "nothing": "The document does not say what to decide",
     "unread": "Atlas could not read the document. Open it to see why.",
     "lineDone": "Recording the answer ticks this question off",
-    "writes": "Atlas writes your words into the document as they are. You can undo it until you quit Atlas, and nothing leaves this Mac.",
+    "writes": "Atlas writes your words into the document as they are. You can undo it until you answer its next question or quit Atlas, and nothing leaves this Mac.",
     "decided": "Mark as decided",
-    "decidedDoes": "{open, select, yes {Marking it leaves the questions still open in it on this list, for an agent to write your answers.} other {Marking it takes the document off this list, and agents may write in it again.}} Until then it stays kept for you.",
+    "decidedDoes": "{open, select, yes {Marking it lets agents write in the document. Its open questions stay on this list, and an agent writes your answers to them.} other {Marking it takes the document off this list, and agents may write in it again.}} Until then it stays kept for you.",
     "nextQuestion": "Answer the next question",
     "unsure": "Saved, but the document could not be read back. Check it.",
     "refused": {
