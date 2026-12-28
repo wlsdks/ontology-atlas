@@ -9,12 +9,17 @@ import { folderOf } from "../../lib/file-names";
 import type { AskedFile } from "../../model/branch-acts";
 import { LineCounts } from "../files/LineCounts";
 
+/** A longer name is cut in its middle, before its last 17 letters; `LOOK.name` holds the same figures. */
+const WHOLE_NAME = 44;
+const KEPT_NAME_END = 17;
+
 const LOOK = {
   /** Eight and a half rows, so a list that goes on is seen to. */
   list: "-mx-2 mt-1 max-h-[238px] overflow-y-auto overscroll-contain rounded-chip focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-accent)]",
   row: "flex h-7 w-full items-center gap-3 px-2 py-0 font-mono text-code leading-code font-normal",
   press: "min-h-0 rounded-chip hover:bg-[color:var(--color-overlay-2)]",
-  name: "max-w-[44ch] shrink-0 text-[color:var(--color-text-primary)]",
+  /** The cut half ends on a whole character, or a blank stands between its ellipsis and the kept end. */
+  name: "max-w-[calc(44ch+0.5px)] shrink-0 [&>span:first-child:not(:last-child)]:max-w-[calc(27ch+0.5px)] text-[color:var(--color-text-primary)]",
   /** Right to left, so that it is cut at its front. */
   folder: "min-w-0 flex-1 truncate text-left text-[color:var(--color-text-tertiary)]",
   more: "flex h-7 items-center px-2 text-body text-[color:var(--color-text-tertiary)]",
@@ -45,7 +50,7 @@ export function QuestionFiles({ labelledBy, files, unlisted, onSee }: {
       {files.map(({ path, added = null, removed = null }) => {
         const words = (
           <>
-            <MiddleCutName path={path} keepEnd={17} wholeUpTo={44} isSaidAround={onSee !== undefined} testId="git-question-file" className={LOOK.name} />
+            <MiddleCutName path={path} keepEnd={KEPT_NAME_END} wholeUpTo={WHOLE_NAME} isSaidAround={onSee !== undefined} testId="git-question-file" className={LOOK.name} />
             <span dir="rtl" className={LOOK.folder}>
               <bdi dir="ltr">{folderOf(path)}</bdi>
             </span>
