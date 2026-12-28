@@ -64,7 +64,7 @@ export function WikiParts({ read, search, documents }: { read: WikiPartsRead; se
             <div className="mx-auto w-full max-w-[1172px] px-10 pb-10 pt-5.5 @max-[900px]/wiki:pr-6 @max-[900px]/wiki:[--wiki-code-w:88px] @max-[900px]/wiki:[--wiki-join-w:32px]">
               {opened !== null && repository.root !== null ? (
                 part ? <OpenedPart key={part.key} part={part} root={repository.root} map={map} attempt={repository.attempt} change={search.change} scrollKey={scrollKey ?? ''} words={words} />
-                : recent === undefined ? <Reading /> : <Unknown />
+                : <Reading />
               ) : recent?.kind === 'read' ? <RecentPage recent={changes} isCut={recent.isCut} parts={byKey} nowMs={nowMs} words={words} /> : <Reading />}
             </div>
           )}
@@ -87,10 +87,6 @@ function OpenedPart({ part, root, map, attempt, change, scrollKey, words }: { pa
 
 function Reading() {
   return <p role="status" data-testid="wiki-reading" className="route-loading-in text-body leading-body text-[color:var(--color-text-tertiary)]">{useTranslations('wikiParts.part')('reading')}</p>;
-}
-
-function Unknown() {
-  return <p data-testid="wiki-part-unknown" className="text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{useTranslations('wikiParts.part')('unknown')}</p>;
 }
 
 type TroubleKind = 'folder-gone' | 'not-granted' | 'no-repository' | 'no-commit' | 'unreadable' | 'bare';

@@ -41,7 +41,8 @@ const NO_FILES: never[] = [];
 
 /** The Wiki: the reasons behind the code of the open folder, and behind them its written pages and its sources. */
 export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
-  const { handle, manifest } = useLocalVaultState('handle', 'manifest');
+  const { handle, manifest, partialTotal, status } = useLocalVaultState('handle', 'manifest', 'partialTotal', 'status');
+  const isWhole = status === 'loaded' && manifest !== null && partialTotal === 0;
   const root = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
   const [last, keepLast] = useArrivalMemory<Pick<LibrarySearch, 'part' | 'change'> | 'documents' | null>(root && `wiki:last:${root}`, null);
   const asked = placeOf(search);
@@ -66,18 +67,16 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const { part, change } = search;
   const replaceSearch = useReplaceSearch<LibrarySearch>();
   const back = asked === null && place === 'parts' && arrival.last !== 'documents' ? arrival.last : null;
-  const shownRoot = useRef<string | null>(null);
+  // The folder was changed with a part open, or the part has left the folder: its first screen has what there is.
+  const isGone = asked === 'parts' && part !== undefined && isWhole && read.recent !== undefined && read.parts.length > 0 && !read.parts.some(({ key }) => key === part);
   useEffect(() => {
-    const before = shownRoot.current;
-    if (root !== null) shownRoot.current = root;
-    // A part is of one folder: the address of the folder before says nothing of this one.
-    if (root !== null && before !== null && before !== root && asked === 'parts') void replaceSearch(({ tab: _tab, part: _part, change: _change, ...rest }) => rest);
+    if (isGone) void replaceSearch(({ tab: _tab, part: _part, change: _change, ...rest }) => rest);
     else if (asked === 'documents') keepLast('documents');
     else if (asked === 'parts') keepLast({ part, change });
     // The rail names no place, so the address takes the one that was open.
     else if (back?.part) void replaceSearch((previous) => ({ ...previous, ...back }));
     else if (place === 'parts') keepLast(null);
-  }, [root, asked, part, change, back, place, keepLast, replaceSearch]);
+  }, [isGone, asked, part, change, back, place, keepLast, replaceSearch]);
 
   if (place === 'parts') return <WikiParts read={read} search={back ? { ...search, ...back } : search} documents={documents} />;
   return <Documents search={search} canGoBack={root !== null} />;

@@ -158,13 +158,9 @@ describe('the Wiki that work writes', () => {
     expect(await say()).toContain('git fetch --unshallow');
   });
 
-  it('opens another folder on its own first screen, not on the part of the one before', async () => {
-    git(() => TWO);
-    const at = folder();
-    const { router, rerender } = await show('/en/library/?part=src%2Fpay', at);
-    await screen.findByTestId('wiki-part');
-    at.handle = { name: 'cafe', rootPath: '/cafe' } as unknown as FileSystemDirectoryHandle;
-    await rerender();
+  it('opens another folder on its first screen, though the address names a part of the one before', async () => {
+    git(() => ({ ...TWO, folders: ['src/door'] }));
+    const { router } = await show('/en/library/?part=src%2Fpay');
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await screen.findByTestId('wiki-recent');
   });
