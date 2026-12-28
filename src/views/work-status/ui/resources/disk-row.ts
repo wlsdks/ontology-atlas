@@ -1,6 +1,6 @@
 import type { AmountKept, BuildOutputRead, BuildOutputStep, LastBuildOutputClear } from '@/shared/contract/work-status';
 
-import { diskGigabytes } from './resource-form';
+import { diskGigabytes } from './units';
 
 export type OfferedDisk = Extract<BuildOutputRead, { kind: 'offered' }>;
 

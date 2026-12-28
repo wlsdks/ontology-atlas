@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 
+import { computerPanel } from '@/shared/lib/work-status/computer-panel';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 
 import en from '../../../../../messages/en.json';
@@ -9,7 +10,7 @@ import en from '../../../../../messages/en.json';
 import { monitorOf, sessionOf } from '../../model/monitor.fixture';
 import type { Monitor } from '../../model/monitor-view';
 import { LOAD_PENDING, type WorktreeLoadState } from '../../model/use-worktree-load';
-import { ResourcesTab } from './ResourcesTab';
+import { ComputerPanel } from './ComputerPanel';
 
 const GB = 1024 ** 3;
 const SAMPLE: LoadRead = {
@@ -19,9 +20,10 @@ const SAMPLE: LoadRead = {
 };
 const tab = (load: Partial<WorktreeLoadState>, more: Partial<Monitor> = {}) => (
   <IntlProvider locale="en" messages={en}>
-    <ResourcesTab monitor={monitorOf({ load: { ...LOAD_PENDING, ...load }, ...more })} listWidth={0} />
+    <ComputerPanel monitor={monitorOf({ load: { ...LOAD_PENDING, ...load }, ...more })} onTimeline={() => undefined} />
   </IntlProvider>
 );
+beforeEach(() => computerPanel.open());
 afterEach(cleanup);
 
 it('keeps the last good ports through a failed read, and drops them with every other name once the page was hidden', () => {
@@ -61,14 +63,14 @@ it('names each agent of another folder with what it runs, offers nothing on it, 
   expect(screen.queryByTestId('monitor-programs-elsewhere')).toBeNull();
 });
 
-it('says in each bar\'s heading what is used of the whole, the word where it is too much, and the size alone until a figure is read', () => {
+it('says over each bar what is used of the whole, and that it is being read until a figure is known', () => {
   const pressed: LoadRead = { ...SAMPLE, mac: { ...SAMPLE.mac!, memoryUsedBytes: 61 * GB, cpuCores: null } };
   const judgement = { ...LOAD_PENDING.judgement, verdict: 'over' as const, cause: 'pressureCritical' as const };
   const { rerender } = render(tab({ status: 'read', sample: pressed, judgement }));
-  const heading = (id: string) => screen.getByTestId(`monitor-bar-${id}`).querySelector('h2')!;
-  expect(heading('memory')).toHaveTextContent(/^Memory 61\s?Over.*\/ 64 GB$/);
-  expect(heading('cpu')).toHaveTextContent(/^CPU 18 cores$/);
+  const heading = (id: string) => screen.getByTestId(`monitor-bar-${id}`);
+  expect(heading('memory')).toHaveTextContent(/^Memory61 \/ 64 GB/);
+  expect(heading('cpu')).toHaveTextContent(/^CPUReading$/);
   rerender(tab({ status: 'read', sample: SAMPLE }));
-  expect(heading('memory')).toHaveTextContent(/^Memory 31 \/ 64 GB$/);
-  expect(heading('cpu')).toHaveTextContent(/^CPU 9.0 \/ 18 cores$/);
+  expect(heading('memory')).toHaveTextContent(/^Memory31 \/ 64 GB33 GB free$/);
+  expect(heading('cpu')).toHaveTextContent(/^CPU9.0 \/ 18 Cores9.0 Cores free$/);
 });

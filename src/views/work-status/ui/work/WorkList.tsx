@@ -8,13 +8,12 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
-import type { Monitor, MonitorTab } from '../../model/monitor-view';
+import type { Monitor } from '../../model/monitor-view';
 import type { DeskState } from '../../model/work/work-desk';
 import type { ListRow } from '../sessions/list-layout';
 import { useFrozen } from '../sessions/use-frozen';
 import { useRowGlide } from '../sessions/use-row-glide';
 import type { RowCame } from './came/what-came';
-import { Places } from './Places';
 import { TakenOffRow } from './TakenOffRow';
 import { lostPlaceOf } from './use-place-words';
 import type { TaskSpell } from './TaskState';
@@ -34,8 +33,6 @@ export interface WorkListProps {
   /** What came of a task, for its row. */
   cameOf: (row: WorkRow) => RowCame | null;
   isNewShown: boolean;
-  /** The place at the list's foot that is shown beside it. */
-  place: MonitorTab;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
   state: Pick<DeskState, 'endedAtMs' | 'refusal' | 'stopping' | 'takenOffAtMs'>;
@@ -45,12 +42,8 @@ export interface WorkListProps {
   /** What a project is called, where several are open: each then stands over its own rows. */
   projectNameOf?: ((repository: string) => string) | null;
   changesOf: (task: StartedTask) => TaskChangesRead | null;
-  /** What opens from the foot: no worktrees where the chosen folder is no repository, and nothing where Atlas may not open it. */
-  places?: 'all' | 'computer' | 'none';
   /** What the screen says of its own reads, at the list's foot. */
   notice: ReactNode;
-  /** What is left on a disk that runs short. */
-  freeGb: number | null;
   onNew: () => void;
   onChoose: (row: WorkRow) => void;
   onContinue: (task: string) => void;
@@ -62,8 +55,8 @@ export interface WorkListProps {
 
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
-/** The tasks, who waits first; the agents started elsewhere; and at the foot what is no task: the worktrees and this computer. */
-export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, place, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, places = 'all', notice, freeGb, onNew, onChoose, onContinue, onPutBack, onGone, ref }: WorkListProps) {
+/** The tasks, who waits first; the agents started elsewhere. */
+export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
@@ -141,7 +134,6 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
         ) : null}
       </div>
       {notice}
-      {places === 'none' ? null : <Places monitor={monitor} place={place} freeGb={freeGb} hasTrees={places === 'all'} />}
     </nav>
   );
 }

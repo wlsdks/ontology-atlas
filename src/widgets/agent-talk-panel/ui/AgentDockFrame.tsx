@@ -114,12 +114,12 @@ export function AgentDockFrame({
       style={{ "--agent-dock-chat-width": `${chatWidth.width}px` } as CSSProperties}
       className={cn(
         /*
-         * Sticky at the window's height, or a page-tall frame never shows close button and
+         * Sticky at the height over the bar at the window's foot, or a page-tall frame never shows close button and
          * composer together. An equal negative margin lays it over the page: below `xl` always, from
          * there on while it is closed, so that it slides out over the page.
          */
         "sticky top-0 z-20 min-h-0 shrink-0 self-start overflow-hidden",
-        "h-[calc(100dvh-0.75rem)] lg:h-dvh",
+        "h-[calc(100dvh-0.75rem-var(--app-status-bar-height,0px))] lg:h-[calc(100dvh-var(--app-status-bar-height,0px))]",
         "-ml-[100%] w-full xl:w-[var(--agent-dock-chat-width)]",
         open ? "xl:ml-0" : "pointer-events-none xl:-ml-[var(--agent-dock-chat-width)]",
       )}

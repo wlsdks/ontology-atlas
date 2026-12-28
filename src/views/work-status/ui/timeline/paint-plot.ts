@@ -8,13 +8,18 @@ import { USE_STEP_MS, type UseBin } from './timeline-work';
 
 const HATCH_PITCH = 9;
 const HATCH_ALPHA = 0.05;
-const OUTSIDE_ALPHA = 0.3;
-const SESSION_ALPHA = 0.34;
+const OUTSIDE_ALPHA = 0.16;
+const SESSION_ALPHA = 0.3;
+/** Areas and bars are washes of a session's colour; its full colour is kept for the edge over an area. */
+const AREA_ALPHA = 0.34;
+const USES_ALPHA = 0.7;
+const EDGE_FROM = 0.05;
 const WAIT_ALPHA = 0.14;
 const NOW_ALPHA = 0.55;
 const BIN_GAP = 1.5;
-export const BAR_HEIGHT = 10;
-export const BAR_INSET = 13;
+const BIN_WIDE_AT_MOST = 22;
+export const BAR_HEIGHT = 6;
+export const BAR_INSET = 15;
 
 /** The token of a session's colour. */
 export const hueToken = (hue: SessionHue): string => `--work-session-${hue ?? 'more'}`;
@@ -97,16 +102,22 @@ export const paintPlot = ({ frame, window, load, hues, single, waitSinceMs, band
         const held = upTo(hues.length);
         area(run, held, moment => Math.max(moment.value, held(moment)), ink('--work-unheld'), OUTSIDE_ALPHA);
         hues.forEach((hue, index) => {
-          area(run, upTo(index), upTo(index + 1), ink(hueToken(hue)), 1);
-          g.strokeStyle = ink('--color-canvas');
-          g.lineWidth = 1;
+          area(run, upTo(index), upTo(index + 1), ink(hueToken(hue)), AREA_ALPHA);
+          g.strokeStyle = ink(hueToken(hue));
+          g.lineWidth = 1.25;
           g.beginPath();
-          trace(run, upTo(index + 1));
+          // A session that used nothing has no edge: it would lie over that of the one below.
+          run.forEach((moment, at) => {
+            const [before, up] = [run[at - 1], upTo(index + 1)];
+            if (!before || Math.max(before.parts[index]!, moment.parts[index]!) < EDGE_FROM) return;
+            g.moveTo(x(before.atMs), y(up(before)));
+            g.lineTo(x(moment.atMs), y(up(moment)));
+          });
           g.stroke();
         });
       }
       g.strokeStyle = lineInk;
-      g.lineWidth = 2;
+      g.lineWidth = 1.75;
       g.beginPath();
       trace(run, moment => moment.value);
       g.stroke();
@@ -135,7 +146,7 @@ export const paintPlot = ({ frame, window, load, hues, single, waitSinceMs, band
   for (const { band, lane, from, to } of bands) {
     g.fillStyle = ink(hueToken(band.session.hue));
     g.beginPath();
-    g.roundRect(from, frame.lanesTop + lane * LANE + BAR_INSET, to - from, BAR_HEIGHT, 3);
+    g.roundRect(from, frame.lanesTop + lane * LANE + BAR_INSET, to - from, BAR_HEIGHT, BAR_HEIGHT / 2);
     g.fill();
   }
 
@@ -148,9 +159,11 @@ export const paintPlot = ({ frame, window, load, hues, single, waitSinceMs, band
   g.beginPath();
   g.rect(left, frame.usesTop - 1, width, high + 1);
   g.clip();
+  g.globalAlpha = USES_ALPHA;
   for (const { atMs, counts } of bins) {
-    const from = x(atMs) + BIN_GAP;
-    const wide = x(atMs + USE_STEP_MS) - x(atMs) - 2 * BIN_GAP;
+    const room = x(atMs + USE_STEP_MS) - x(atMs);
+    const wide = Math.min(BIN_WIDE_AT_MOST, room - 2 * BIN_GAP);
+    const from = x(atMs) + (room - wide) / 2;
     let at = frame.usesFoot;
     counts.forEach((count, index) => {
       if (count === 0) return;

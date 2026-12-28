@@ -60,6 +60,7 @@ import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
 import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
+import { StatusBarSeat } from "./StatusBarSeat";
 import { ColdStartCover } from "./ColdStartCover";
 import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
 import { FolderScreen } from "./FolderScreen";
@@ -172,6 +173,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
       footer={
         /* Owned by the shell so every screen surfaces an update and a long run. */
         <>
+          <StatusBarSeat pathname={pathname} />
           <FolderGoneNotice />
           <WaitingDraftNotice />
           <MeaningRunSeat />

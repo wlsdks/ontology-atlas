@@ -127,9 +127,9 @@ function useSessionRegistry(root: string, agents: readonly RunningAgent[], workt
   return useMemo(() => (refused ? current.sessions.filter(session => agents.includes(session.agent)) : current.sessions), [refused, current, agents]);
 }
 
-type KeptComputer = Pick<MonitorAddress, 'unit' | 'span'> & { tab: 'resources' | 'timeline' };
-/** How this computer opens until the person chooses another of its two views, or the chart's unit or span. */
-const PLAIN_COMPUTER: KeptComputer = { tab: 'resources', unit: 'cpu', span: null };
+type KeptChart = Pick<MonitorAddress, 'unit' | 'span'>;
+/** How the chart opens until the person chooses another unit or span. */
+const PLAIN_CHART: KeptChart = { unit: 'cpu', span: null };
 
 /** Pushes on a tab change, replaces for everything within a tab. */
 function useMonitorGo(root: string, address: MonitorAddress): MonitorGo {
@@ -137,18 +137,15 @@ function useMonitorGo(root: string, address: MonitorAddress): MonitorGo {
   const router = useRouter();
   const replaceSearch = useReplaceSearch<MonitorSearch>();
   // Kept at the press, not once the address says it: a quick Escape comes before that.
-  const [computer, keepComputer] = useArrivalMemory<KeptComputer>(`work-status:computer:${root}`, PLAIN_COMPUTER);
+  const [chart, keepChart] = useArrivalMemory<KeptChart>(`work-status:chart:${root}`, PLAIN_CHART);
   return useMemo(() => {
     // A choice made here takes the menu's marker with it, or it would read as another press of the menu.
     const replace = (next: MonitorAddress) => replaceSearch(previous => withoutRouteFocus(searchWith(previous, next)));
     const openTab: MonitorGo['openTab'] = (tab, to) => {
-      const { unit, span } = computer;
-      if (tab === 'resources' || tab === 'timeline') keepComputer({ tab, unit, span });
-      void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, tab === 'timeline' ? { unit, span, ...to } : to))), resetScroll: false });
+      void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, tab === 'timeline' ? { ...chart, ...to } : to))), resetScroll: false });
     };
     return {
       openTab,
-      openComputer: () => openTab(computer.tab),
       select: session => replace({ ...address, session }),
       nameTask(task) {
         // Made by a render, which may be one press behind: over the entry a place has just taken it would undo that press.
@@ -157,11 +154,11 @@ function useMonitorGo(root: string, address: MonitorAddress): MonitorGo {
       },
       setTimeline(patch) {
         const next = { ...address, ...patch };
-        keepComputer({ tab: 'timeline', unit: next.unit, span: next.span });
+        keepChart({ unit: next.unit, span: next.span });
         replace(next);
       },
     };
-  }, [address, computer, keepComputer, navigate, replaceSearch, router]);
+  }, [address, chart, keepChart, navigate, replaceSearch, router]);
 }
 
 /** An unknown session leaves the address once the sessions are read. */
@@ -188,10 +185,14 @@ export interface MonitorRead {
   isUsable?: boolean;
   /** The folder on whose grant this computer is read, where `root` is no repository to read. */
   computerRoot?: string | null;
+  /** The list stands on the screen, with every request that waits in it. */
+  hasList?: boolean;
+  /** Where its presses lead, on a screen that is not Work. */
+  go?: MonitorGo;
 }
 
 /** Every read, held answer and move of Monitor for one repository: what its four tabs draw from. */
-export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, computerRoot = null }: MonitorRead): Monitor {
+export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, computerRoot = null, hasList = true, go: givenGo }: MonitorRead): Monitor {
   const navigate = useNavigate({ from: '/$locale' });
   const address = useMemo(() => addressOf(search), [search]);
   const visible = usePageVisible();
@@ -245,7 +246,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
 
   // A request drawn in the list is answered there: the work card asking the same steps aside.
   const shownWaitKeys = useMemo(() => agents.flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])), [agents]);
-  useWaitsStage(visible && address.tab === 'sessions' ? shownWaitKeys : NO_WAIT_KEYS);
+  useWaitsStage(hasList && visible && address.tab === 'sessions' ? shownWaitKeys : NO_WAIT_KEYS);
 
   const pids = useMemo(() => [...new Set(agents.flatMap(agent => (agent.pid === null ? [] : [agent.pid])))].sort((a, b) => a - b), [agents]);
   const pidsKey = pids.join(',');
@@ -284,7 +285,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const platform = platformOf(snapshot, navigator.userAgent);
   const reading = (isUsable && snapshot === null) || (sessionList.status === 'pending' && processesUnread === null);
-  const go = useMonitorGo(root, address);
+  const ownGo = useMonitorGo(root, address);
+  const go = givenGo ?? ownGo;
   useAddressCorrections(address, { reading: reading || processesUnread !== null, sessions }, go);
   useSelectArriving(arrival.notFound, sessions, address, go.select);
 

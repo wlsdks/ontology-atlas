@@ -26,7 +26,7 @@ describe("Monitor's address", () => {
   );
 
   it('keeps unit, span and moment to Timeline', () => {
-    expect(read('?view=resources&session=k2&unit=memory&span=5&at=1')).toEqual({ ...PLAIN_ADDRESS, tab: 'resources', session: 'k2' });
+    expect(read('?view=worktrees&session=k2&unit=memory&span=5&at=1')).toEqual({ ...PLAIN_ADDRESS, tab: 'worktrees', session: 'k2' });
     expect(written('', { tab: 'worktrees', session: 'k2', task: null, unit: 'memory', span: 15, at: 9 })).toBe('?view=worktrees&session=k2');
   });
 
@@ -35,7 +35,11 @@ describe("Monitor's address", () => {
     expect(read('?view=worktrees&task=a-1').task).toBeNull();
     expect(read('?task=../a').task).toBeNull();
     expect(written('?task=a-1', { ...PLAIN_ADDRESS, session: 'k3', task: 'old' })).toBe('?task=a-1&session=k3');
-    expect(written('?task=a-1', { ...PLAIN_ADDRESS, tab: 'resources' })).toBe('?view=resources');
+    expect(written('?task=a-1', { ...PLAIN_ADDRESS, tab: 'worktrees' })).toBe('?view=worktrees');
+  });
+
+  it('takes the address of this computer for the tasks its panel stands over', () => {
+    expect(read('?view=resources&task=a-1')).toEqual({ ...PLAIN_ADDRESS, task: 'a-1' });
   });
 
   it('leaves a key of another screen where it is', () => {
@@ -44,7 +48,7 @@ describe("Monitor's address", () => {
 
   it('carries the session to the next tab, and the moment only when asked', () => {
     const timeline = read('?view=timeline&session=k2&unit=memory&at=7');
-    expect(addressOnTab(timeline, 'resources')).toEqual({ ...PLAIN_ADDRESS, tab: 'resources', session: 'k2' });
+    expect(addressOnTab(timeline, 'worktrees')).toEqual({ ...PLAIN_ADDRESS, tab: 'worktrees', session: 'k2' });
     expect(addressOnTab(timeline, 'sessions', { session: null })).toEqual(PLAIN_ADDRESS);
     expect(addressOnTab(PLAIN_ADDRESS, 'timeline', { session: 'k1', at: 9 })).toEqual({ ...PLAIN_ADDRESS, tab: 'timeline', session: 'k1', at: 9 });
   });
