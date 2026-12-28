@@ -298,7 +298,7 @@ test.describe("a changed file with no lines to show", () => {
     await page.getByTestId("work-file-again").click();
     await expect(text(page).locator("[data-change=added]")).toHaveCount(2);
     await written(page, task, { changes: { kind: "read", map: "not-asked", tasks: [{ task: task.id, read: { kind: "not-read", why: "gone" } }] } });
-    await expect(page.getByTestId("work-file-since")).toHaveText("The folder of this task is gone");
+    await expect(page.getByTestId("work-file-since")).toHaveText("The worktree of this task is gone");
     await expect(text(page).locator("[data-change=added]")).toHaveCount(2);
     await expect(page.getByTestId("work-file-keys")).toHaveCount(0);
   });

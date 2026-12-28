@@ -11,6 +11,11 @@
   margin-inline: auto;
 }
 
+.start {
+  --scene-width: 820px;
+  --scene-height: 364px;
+}
+
 .wait {
   --scene-width: 800px;
   --scene-height: 536px;
