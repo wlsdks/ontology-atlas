@@ -47,7 +47,7 @@ export function CodeBesideWords({ pieces, pointed, onPoint, children }: { pieces
       const { top } = box.getBoundingClientRect();
       const rows = new Map<string, readonly [number, number]>();
       let grown = 0;
-      for (const row of box.querySelectorAll<HTMLElement>('[data-beside]')) {
+      for (const row of told.querySelectorAll<HTMLElement>('[data-beside]')) {
         const key = row.dataset.beside!;
         const at = row.getBoundingClientRect();
         rows.set(key, [at.top - top, at.bottom - top]);
@@ -60,7 +60,7 @@ export function CodeBesideWords({ pieces, pointed, onPoint, children }: { pieces
     const watch = new ResizeObserver(measure);
     watch.observe(box);
     watch.observe(told);
-    for (const row of box.querySelectorAll('[data-beside]')) watch.observe(row);
+    for (const row of told.querySelectorAll('[data-beside]')) watch.observe(row);
     return () => watch.disconnect();
   }, [pieces]);
 

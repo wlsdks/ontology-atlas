@@ -1,4 +1,4 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { useCallback, useId, useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState } from '@/entities/vault-session';
@@ -9,7 +9,7 @@ import type { AskedMap } from '@/shared/contract/wiki';
 import { cn } from '@/shared/lib/cn';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { FOLDED_AWAY, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
-import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
+import { hasKeptScroll, useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { Button, PageHeaderBar } from '@/shared/ui';
@@ -44,7 +44,7 @@ export function WikiParts({ read, search, documents }: { read: WikiPartsRead; se
   const opened = search.part ?? null;
   const part = opened === null ? undefined : byKey.get(opened);
   const changes = recent?.kind === 'read' ? recent.recent : [];
-  const scrollKey = repository.root && `wiki:${repository.root}:${opened ?? ''}`;
+  const scrollKey = repository.root && `wiki:${repository.root}:${opened ?? ''}:${search.change ?? ''}`;
   const keptScroll = useKeptScroll(scrollKey);
   const trouble = troubleOf(read);
   return (
@@ -63,7 +63,7 @@ export function WikiParts({ read, search, documents }: { read: WikiPartsRead; se
           {trouble ? <Trouble trouble={trouble} repository={repository} /> : (
             <div className="mx-auto w-full max-w-[1172px] px-10 pb-10 pt-5.5 @max-[900px]/wiki:pr-6 @max-[900px]/wiki:[--wiki-code-w:88px] @max-[900px]/wiki:[--wiki-join-w:32px]">
               {opened !== null && repository.root !== null ? (
-                part ? <OpenedPart key={part.key} part={part} root={repository.root} map={map} attempt={repository.attempt} change={search.change} words={words} />
+                part ? <OpenedPart key={part.key} part={part} root={repository.root} map={map} attempt={repository.attempt} change={search.change} scrollKey={scrollKey ?? ''} words={words} />
                 : recent === undefined ? <Reading /> : <Unknown />
               ) : recent?.kind === 'read' ? <RecentPage recent={changes} parts={byKey} nowMs={nowMs} words={words} /> : <Reading />}
             </div>
@@ -74,11 +74,12 @@ export function WikiParts({ read, search, documents }: { read: WikiPartsRead; se
   );
 }
 
-function OpenedPart({ part, root, map, attempt, change, words }: { part: WikiPart; root: string; map: AskedMap | null; attempt: number; change: string | undefined; words: WikiWords }) {
+function OpenedPart({ part, root, map, attempt, change, scrollKey, words }: { part: WikiPart; root: string; map: AskedMap | null; attempt: number; change: string | undefined; scrollKey: string; words: WikiWords }) {
   const { value, hasFailed } = useWikiPart(root, map, part.place, attempt);
+  const isReturn = useCallback(() => hasKeptScroll(scrollKey), [scrollKey]);
   return (
     <>
-      <PartPage key={change} part={part} read={value?.kind === 'read' ? value : undefined} hasFailed={value ? value.kind === 'unread' : hasFailed} openedAt={change} words={words} />
+      <PartPage key={change} part={part} read={value?.kind === 'read' ? value : undefined} hasFailed={value ? value.kind === 'unread' : hasFailed} openedAt={change} isReturn={isReturn} words={words} />
       <FromTickets root={root} map={map} place={part.place} />
     </>
   );

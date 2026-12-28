@@ -90,6 +90,18 @@ describe('the Wiki that work writes', () => {
     expect(row.getAttribute('href')).toContain(hash('e'));
   });
 
+  it('opens a change that no reason names before the others like it, and brings it to where it is seen', async () => {
+    const seen = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) { seen(this.getAttribute('data-commit')); };
+    const rest = ['c', 'e', 'f'].map((letter) => change(letter, `Tidy ${letter}`, { lead: '', paragraphs: [] }));
+    git(() => TWO, () => ({ ...PART, rest, restCount: 3 }));
+    await show(`/en/library/?part=src%2Fpay&change=${hash('f')}`);
+    await screen.findByTestId('wiki-part');
+    const told = await waitFor(() => screen.getAllByTestId('wiki-change').map((row) => row.dataset.commit));
+    expect(told).toEqual([hash('a'), hash('b'), hash('f')]);
+    expect(seen).toHaveBeenCalledWith(hash('f'));
+  });
+
   it('says of commits with a title alone that no reason was written', async () => {
     git(() => TWO, () => ({ ...PART, reasons: [change('a', 'Count the till', { lead: '', paragraphs: [] })], repairs: [] }));
     await show('/en/library/?part=src%2Fpay');

@@ -6,6 +6,7 @@ import { useWikiParts, WikiParts } from '@/views/wiki-parts';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { countWikiPages, isListedWikiPage } from '@/entities/docs-vault';
 import { useNavigate } from '@tanstack/react-router';
+import { useKeepsOwnTalk } from '@/shared/lib/agent-chat/own-talk';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
@@ -61,6 +62,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
 
 /** The written pages and the sources of the open folder. */
 function Documents({ search, canGoBack }: { search: LibrarySearch; canGoBack: boolean }) {
+  useKeepsOwnTalk(true);
   const t = useTranslations('library');
   const navigate = useNavigate({ from: '/$locale' });
   const replaceSearch = useReplaceSearch<LibrarySearch>();

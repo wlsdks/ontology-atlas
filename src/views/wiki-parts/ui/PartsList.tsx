@@ -161,9 +161,9 @@ function FoundRows({ name, rows }: { name: string; rows: readonly { key: string;
       <GroupHead name={name} count={rows.length} />
       {rows.map((row) => (
         <li key={row.key}>
-          <Link to="/$locale/library/" search={row.search} data-row data-testid="wiki-found-row" title={row.detail ? `${row.name} · ${row.detail}` : row.name} className={cn(ROW, pageRowClass(false))}>
-            <span className="min-w-0 flex-1 truncate">{row.name}</span>
-            {row.detail ? <span className="max-w-24 flex-none truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{row.detail}</span> : null}
+          <Link to="/$locale/library/" search={row.search} data-row data-testid="wiki-found-row" title={row.detail ? `${row.name} · ${row.detail}` : row.name} className={cn(ROW, pageRowClass(false), row.detail && 'h-auto flex-col items-start gap-0 py-1.5')}>
+            <span className="line-clamp-2 min-w-0 max-w-full [overflow-wrap:anywhere]">{row.name}</span>
+            {row.detail ? <span className="min-w-0 max-w-full truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{row.detail}</span> : null}
           </Link>
         </li>
       ))}

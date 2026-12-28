@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { topologyFocusAddress } from '@/entities/project';
@@ -23,7 +23,7 @@ const ROWS_A_PRESS = 20;
 type Read = Extract<WikiPartRead, { kind: 'read' }>;
 
 /** A part of the code: what it is, and why it is as it is, each reason beside the code it wrote. */
-export function PartPage({ part, read, hasFailed, openedAt, words }: { part: WikiPart; read: Read | undefined; hasFailed: boolean; openedAt: string | undefined; words: WikiWords }) {
+export function PartPage({ part, read, hasFailed, openedAt, isReturn, words }: { part: WikiPart; read: Read | undefined; hasFailed: boolean; openedAt: string | undefined; isReturn: () => boolean; words: WikiWords }) {
   const t = useTranslations('wikiParts.part');
   const failed = useTranslations('wikiParts.failed');
   return (
@@ -36,7 +36,7 @@ export function PartPage({ part, read, hasFailed, openedAt, words }: { part: Wik
       ) : read.lines === 0 ? (
         <p data-testid="wiki-part-gone" className="mt-7 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t('gone')}</p>
       ) : (
-        <Reasons read={read} openedAt={openedAt} words={words} />
+        <Reasons read={read} openedAt={openedAt} isReturn={isReturn} words={words} />
       )}
     </article>
   );
@@ -65,16 +65,19 @@ function PartHead({ part }: { part: WikiPart }) {
 
 const linesOf = (changes: readonly WikiChange[]) => changes.reduce((sum, { lines }) => sum + lines, 0);
 
-function Reasons({ read, openedAt, words }: { read: Read; openedAt: string | undefined; words: WikiWords }) {
+function Reasons({ read, openedAt, isReturn, words }: { read: Read; openedAt: string | undefined; isReturn: () => boolean; words: WikiWords }) {
   const t = useTranslations('wikiParts.part');
   const focus = useFocusIntent();
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(openedAt ? [openedAt] : []));
   const [pointed, setPointed] = useState<string | null>(null);
   const [asked, setAsked] = useState(0);
-  const { reasons, repairs, rest, restCount, lines } = read;
-  // A change that was asked for by its commit and stands among the others is told with them.
-  const askedAt = rest.findIndex(({ commit }) => commit === openedAt);
-  const more = rest.slice(0, Math.max(asked, askedAt + 1));
+  const { reasons, repairs, restCount, lines } = read;
+  // A change that was asked for by its commit is told before the others that no reason names.
+  const rest = useMemo(() => {
+    const wanted = read.rest.find(({ commit }) => commit === openedAt);
+    return wanted ? [wanted, ...read.rest.filter((one) => one !== wanted)] : read.rest;
+  }, [read.rest, openedAt]);
+  const more = rest.slice(0, Math.max(asked, rest[0] !== undefined && rest[0].commit === openedAt ? 1 : 0));
   const left = restCount - more.length;
   const pieces = useMemo((): CodePiece[] => {
     const told = [...reasons, ...repairs, ...more];
@@ -84,6 +87,12 @@ function Reasons({ read, openedAt, words }: { read: Read; openedAt: string | und
     // `more` follows from `rest` and its length.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reasons, repairs, rest, more.length, lines]);
+
+  const rowsBox = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (openedAt === undefined || isReturn()) return;
+    rowsBox.current?.querySelector(`[data-commit="${openedAt}"]`)?.scrollIntoView?.({ block: 'center' });
+  }, [openedAt, isReturn]);
 
   const turn = (commit: string) => setOpened((before) => {
     const after = new Set(before);
@@ -119,7 +128,7 @@ function Reasons({ read, openedAt, words }: { read: Read; openedAt: string | und
         <span className={cn('flex-none pl-4', QUIET)}>{t('order')}</span>
       </div>
       <CodeBesideWords pieces={pieces} pointed={pointed} onPoint={setPointed}>
-        <div className="flex flex-col gap-2">
+        <div ref={rowsBox} className="flex flex-col gap-2">
           {isTitlesOnly ? <p data-testid="wiki-titles-only" className={cn('pb-1', QUIET)}>{t('titlesNote')}</p> : null}
           {rows(reasons)}
           {repairs.length > 0 && reasons.length > 0 ? <h2 className={cn('mt-4.5 pb-0.5', HEADING)}>{t('wrong')}</h2> : null}
