@@ -361,4 +361,5 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   words are in the person's language.
 - 2026-12-28: after a first use with real tickets. The time in a row is the last work of its agent (a line, a commit, its session), for a
   person's press had made an old ticket look new. The rule also goes into a `CLAUDE.md` that does not import `AGENTS.md`: where a
-  project has that file, Claude Code reads `AGENTS.md` only through an import.
+  project has that file, Claude Code reads `AGENTS.md` only through an import. Where only `CLAUDE.md` is there, `AGENTS.md` is made for
+  Codex and Cursor, which read no other.

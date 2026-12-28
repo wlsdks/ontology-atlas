@@ -294,6 +294,16 @@ mod tests {
     }
 
     #[test]
+    fn every_field_of_start_ticket_says_what_goes_into_it() {
+        let tools: serde_json::Value = serde_json::from_str(TOOLS_JSON).unwrap();
+        let mut tools = tools.as_array().unwrap().iter();
+        let tool = tools.find(|tool| tool["name"] == "start_ticket").unwrap();
+        for (field, schema) in tool["inputSchema"]["properties"].as_object().unwrap() {
+            assert!(schema["description"].is_string(), "{field}");
+        }
+    }
+
+    #[test]
     fn read_only_mode_shows_read_tools_only_and_the_construction_profile_fifteen() {
         let read_only = Modes {
             read_only: true,

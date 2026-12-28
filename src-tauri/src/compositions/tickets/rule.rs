@@ -4,8 +4,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use confined_files::{
-    AbsorbRepository, AbsorbedFile, ApplyOptions, PlanEntry, Reservations, StoredError,
-    StoredRecord, WriteError, apply_all_or_nothing, replace_stored, sha256_hex,
+    AbsorbRepository, AbsorbedFile, ApplyOptions, PlanEntry, Reservations, WriteError,
+    apply_all_or_nothing, sha256_hex, writable_at_top,
 };
 
 use crate::harness_improve::memory::instructions::imports_agents_md;
@@ -21,12 +21,13 @@ must not, and how to tell that it is done. A question or a review needs none.
 ";
 /// A file that names this tool has the rule, also in words of its own.
 const TOLD_BY: &str = "start_ticket";
-/// Codex, Cursor and others read the first. Claude Code reads the second where it is there, and the first
-/// only where the second imports it or is not there.
+/// Codex, Cursor and others read the first alone. Claude Code reads the second where it is there, and the
+/// first only where the second imports it or is not there.
 const FILES: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
 
 struct RuleFile {
-    name: &'static str,
+    /// From the top of the repository, where the text is: of a link, the file it leads to.
+    name: String,
     /// `None` where there is no such file yet.
     read: Option<AbsorbedFile>,
 }
@@ -34,8 +35,8 @@ struct RuleFile {
 /// The files of a repository that have to have the rule, so that each agent that works there meets it.
 pub(super) struct RuleFiles {
     top: PathBuf,
-    /// Those that are there, without one whose text an agent reads through the other; and else the one to
-    /// be made.
+    /// `AGENTS.md`, also where it is still to be made, and `CLAUDE.md` where it is there and does not lead
+    /// to the first.
     files: Vec<RuleFile>,
 }
 
@@ -63,27 +64,27 @@ impl RuleFiles {
             let path = top.join(name);
             let there = path.symlink_metadata();
             if there.is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
+                if name == FILES[0] {
+                    files.push(RuleFile {
+                        name: name.to_string(),
+                        read: None,
+                    });
+                }
                 continue;
             }
             let read = AbsorbedFile::open(&path.to_string_lossy(), AbsorbRepository::Grounded(top));
             let read = read.ok().filter(|file| !file.is_outside_repository());
             let read = read.ok_or(name)?;
-            let reads_the_other = files.iter().filter_map(|one| one.read.as_ref()).any(|one| {
-                // One may be a link to the other.
-                one.path() == read.path() || imports_agents_md(read.text())
+            let reads_the_other = files.iter().any(|other| {
+                let is_one_file = |other: &AbsorbedFile| other.path() == read.path();
+                other.read.as_ref().is_some_and(is_one_file) || imports_agents_md(read.text())
             });
             if !reads_the_other {
                 files.push(RuleFile {
-                    name,
+                    name: read.reference_from(top),
                     read: Some(read),
                 });
             }
-        }
-        if files.is_empty() {
-            files.push(RuleFile {
-                name: FILES[0],
-                read: None,
-            });
         }
         Ok(Self {
             top: top.to_path_buf(),
@@ -97,55 +98,56 @@ impl RuleFiles {
 
     /// The names of those the rule is still to be added to.
     pub(super) fn to_write(&self) -> Vec<String> {
-        self.missing().map(|file| file.name.to_string()).collect()
+        self.missing().map(|file| file.name.clone()).collect()
     }
 
     pub(super) fn having_it(&self) -> Vec<String> {
         let having = self.files.iter().filter(|file| file.has_it());
-        having.map(|file| file.name.to_string()).collect()
+        having.map(|file| file.name.clone()).collect()
     }
 
-    /// There is none yet, so the one the rule goes to is made.
+    /// The rule goes only to a file that is still to be made.
     pub(super) fn is_new(&self) -> bool {
-        self.files.iter().all(|file| file.read.is_none())
+        let mut missing = self.missing().peekable();
+        missing.peek().is_some() && missing.all(|file| file.read.is_none())
     }
 
     /// Another word once one of the files is another, or its text is.
     pub(super) fn seen(&self) -> String {
         let one = |file: &RuleFile| {
             let is_there = if file.read.is_some() { "there" } else { "new" };
-            sha256_hex([file.name, is_there, file.text()].join("\0").as_bytes())
+            sha256_hex(
+                [file.name.as_str(), is_there, file.text()]
+                    .join("\0")
+                    .as_bytes(),
+            )
         };
         let each: Vec<String> = self.files.iter().map(one).collect();
         sha256_hex(each.join("\0").as_bytes())
     }
 
     /// Adds the rule at the end of each that does not have it, over the texts that were read alone. Each file
-    /// is replaced whole: a program that ends between two leaves the second as it was, still to be written.
+    /// is written whole: a program that ends between two leaves the second as it was, still to be written.
     pub(super) fn add_it(&self) -> Result<(), NotAdded> {
-        if self.is_new() {
-            let absent = StoredRecord::<()>::Absent.with(());
-            let mut absent = absent.map_err(|_| NotAdded::NotSaved)?;
-            let path = self.top.join(FILES[0]);
-            let made = replace_stored(&path, &mut absent, RULE.as_bytes());
-            return match made {
-                Ok(_) => Ok(()),
-                Err(StoredError::Changed) => Err(NotAdded::Changed),
-                Err(error) => Err(not_saved(&error)),
+        let entry = |file: &RuleFile| -> Result<PlanEntry, NotAdded> {
+            let Some(read) = &file.read else {
+                let new = writable_at_top(&self.top, &file.name);
+                let new = new.map_err(|error| not_saved(&error))?;
+                return Ok(PlanEntry::write(new, RULE.to_string()).expecting_absent());
             };
-        }
-        let there = self.missing().filter_map(|file| file.read.as_ref());
-        let plan = there.map(|file| {
-            let text = file.text();
+            let text = read.text();
             let content = format!("{text}{}", added_to(text));
-            PlanEntry::write(file.writable_source(), content)
+            Ok(PlanEntry::write(read.writable_source(), content)
                 .expecting_text(text.to_string())
-                .expecting_identity(file.identity())
-        });
+                .expecting_identity(read.identity()))
+        };
+        let plan = self.missing().map(entry).collect::<Result<_, NotAdded>>()?;
         let options = ApplyOptions::new(Reservations::AllowReserved);
-        match apply_all_or_nothing(plan.collect(), &options) {
+        match apply_all_or_nothing(plan, &options) {
             Ok(_) => Ok(()),
-            Err(WriteError::ChangedOnDisk(_) | WriteError::Conflict(_)) => Err(NotAdded::Changed),
+            Err(
+                WriteError::ChangedOnDisk(_) | WriteError::Appeared(_) | WriteError::Conflict(_),
+            ) => Err(NotAdded::Changed),
             Err(error) => Err(not_saved(&error)),
         }
     }

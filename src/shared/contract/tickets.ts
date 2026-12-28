@@ -483,9 +483,9 @@ repositoryPath: string, };
 
 export type TicketsRuleOutput = { "kind": "read",
 /**
- * The files adding the rule writes, from the top of the repository: `AGENTS.md`, `CLAUDE.md` or
- * both, for Claude Code reads the first only where the second imports it or is not there. Empty
- * where every agent meets the rule already.
+ * The files adding the rule writes, from the top of the repository: `AGENTS.md`, also where it is
+ * still to be made, and a `CLAUDE.md` that does not import it, for Claude Code reads that one
+ * instead. A link is named by the file it leads to. Empty where every agent meets the rule already.
  */
 files: Array<string>,
 /**
@@ -493,7 +493,7 @@ files: Array<string>,
  */
 havingIt: Array<string>,
 /**
- * There is no such file yet, and adding the rule makes the one in `files`.
+ * `files` is one file that is not there yet. Where it is two, `AGENTS.md` may still have to be made.
  */
 isNew: boolean,
 /**

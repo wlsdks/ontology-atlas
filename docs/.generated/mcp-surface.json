@@ -334,10 +334,7 @@
           "take",
           "title"
         ],
-        "required": [
-          "done_when",
-          "may_change"
-        ]
+        "required": []
       },
       {
         "name": "update_ticket",
