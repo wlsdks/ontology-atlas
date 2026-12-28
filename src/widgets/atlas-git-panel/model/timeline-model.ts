@@ -70,7 +70,8 @@ export function buildTimeline(input: TimelineInput): TimelineItem[] {
     const rows = rowsOf(input, stretch);
     const named = stretch === "unpushed" ? outside : 0;
     if (rows.length === 0 && named === 0) continue;
-    items.push({ type: "section", section: stretch });
+    // With nothing above them the days alone head the commits.
+    if (stretch !== "commits" || items.length > 0) items.push({ type: "section", section: stretch });
     // Commits only here, with an upstream to compare, are few and recent: no day labels.
     pushCommits(items, input, rows, stretch, stretch !== "unpushed" || !tracking);
     if (named > 0) items.push({ type: "outside-row", count: named });

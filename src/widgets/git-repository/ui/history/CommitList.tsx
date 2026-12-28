@@ -23,14 +23,16 @@ import { LandedCommitRow, MergedCommitRow, RestRow } from "./CommitRow";
 const ROWS_AHEAD = 40;
 const LET_GO: KeyframeAnimationOptions = { duration: MOTION.settle.duration * 1_000, easing: `cubic-bezier(${MOTION.settle.ease.join(", ")})` };
 
-/** Where the history is shown again once a search is over. */
+/** Where the history is shown again, once a search is over or by a step back to a commit. */
 export interface SearchReturn {
   /** The commit opened from the search. */
   hash: string | null;
   /** The merge that brought it, which stands for it where it is not opened. */
   merge: string | null;
-  /** Where the history stood before the search. */
+  /** Where the history stood before. */
   scrollTop: number;
+  /** `auto` leaves a row where it is in view. */
+  align: "center" | "auto";
 }
 
 /** The commits of the branch that are read, a heading for each day; a search's answer says the date on each row. */
@@ -120,7 +122,7 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ma
     const own = indexOf(to.hash);
     const index = own === -1 ? indexOf(to.merge) : own;
     if (index === -1) scrollRef.current?.scrollTo({ top: to.scrollTop });
-    else showItem(itemOfRow[index] ?? 0, "center");
+    else showItem(itemOfRow[index] ?? 0, to.align);
     const holder = rows[index];
     if (own === -1 && holder?.kind === "landed" && canOpen(holder.commit) && failed !== holder.commit.hash) {
       const { hash } = holder.commit;

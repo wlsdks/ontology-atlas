@@ -4,6 +4,7 @@
 pub(super) mod asked;
 #[cfg(test)]
 mod tests;
+pub(super) mod this_mac;
 
 use super::super::rows::Wish;
 use super::super::words::Language;
@@ -117,13 +118,7 @@ pub(super) enum Said<'a> {
 
 impl Said<'_> {
     pub(super) fn in_(self, language: Language) -> String {
-        let [english, korean, japanese, chinese] = self.words();
-        match language {
-            Language::English => english,
-            Language::Korean => korean,
-            Language::Japanese => japanese,
-            Language::Chinese => chinese,
-        }
+        said_in(language, self.words())
     }
 
     #[expect(
@@ -409,6 +404,15 @@ pub(super) fn listed(names: &[&str], language: Language) -> String {
         Language::English | Language::Korean => ", ",
         Language::Japanese | Language::Chinese => "、",
     })
+}
+
+fn said_in(language: Language, [english, korean, japanese, chinese]: [String; 4]) -> String {
+    match language {
+        Language::English => english,
+        Language::Korean => korean,
+        Language::Japanese => japanese,
+        Language::Chinese => chinese,
+    }
 }
 
 fn same(words: [&str; 4]) -> [String; 4] {

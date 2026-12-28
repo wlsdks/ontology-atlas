@@ -332,9 +332,43 @@ test("while the history is scrolled, the day or the merge of the first row in vi
   await expect.poll(async () => (await page.locator("[data-row-index]:focus").boundingBox())!.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
 });
 
+test("Back returns through the commits a person opened, and then to where they came from", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: commits(120) });
+  const heading = page.getByTestId("git-commit-heading");
+  const row = (words: string) => page.getByTestId("git-commit-row").filter({ hasText: words }).first();
+  await expect(heading).toBeVisible();
+  const newest = await heading.getByRole("heading").first().innerText();
+  await row("change 117").getByRole("button").first().click();
+  await expect(heading).toContainText("change 117");
+  const column = page.getByTestId("git-column");
+  await column.evaluate((el) => el.scrollTo(0, 3_000));
+  await row("change 60").getByRole("button").first().click();
+  await expect(heading).toContainText("change 60");
+
+  // The commit before, with its row in view again.
+  await page.goBack();
+  await expect(heading).toContainText("change 117");
+  await expect(row("change 117")).toBeInViewport();
+  await page.goForward();
+  await expect(heading).toContainText("change 60");
+  await expect(row("change 60")).toBeInViewport();
+
+  // A visit elsewhere is one step more, and the commit is still open after it.
+  await page.getByRole("link", { name: /^(Review|리뷰)/ }).first().click();
+  await expect(heading).toHaveCount(0);
+  await page.goBack();
+  await expect(heading).toContainText("change 60");
+  await page.goBack();
+  await expect(heading).toContainText("change 117");
+  await page.goBack();
+  await expect(heading.getByRole("heading").first()).toHaveText(newest);
+  expect(new URL(page.url()).searchParams.get("commit")).toBeNull();
+});
+
 test("the history comes back to a commit deep inside a large merge", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
-  const inner = commits(260).map((each, index) => ({ ...each, hash: `f${index}x`.padEnd(40, "0"), subject: `fix(shop): part ${index} of the refund` }));
+  const inner = commits(260).map((each, index) => ({ ...each, hash: String(index).padStart(40, "f"), subject: `fix(shop): part ${index} of the refund` }));
   const whole = merge("d", "feat(shop): refund an order", inner);
   const past = commits(120);
   await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: [...past.slice(0, 40), whole, ...past.slice(40)], merged: { [whole.hash]: inner } });

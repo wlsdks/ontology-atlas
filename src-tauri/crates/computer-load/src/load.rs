@@ -17,6 +17,7 @@ pub(super) mod attribute;
 pub(super) mod fake_mac;
 mod folders;
 pub(super) mod holder;
+pub mod overview;
 pub(super) mod ports;
 pub(super) mod programs;
 #[cfg(all(test, target_os = "macos"))]

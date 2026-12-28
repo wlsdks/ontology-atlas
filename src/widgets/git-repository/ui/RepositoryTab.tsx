@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from "use-intl";
 
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
+import { GIT_EDGE, GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
 import { gitOpenInEditor, type GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
@@ -29,6 +30,7 @@ import { useIsRemoteAhead } from "../model/push-branch";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
 import { useCommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
+import { NONE_MEANWHILE, useOpenedCommit, type NameCommit } from "../model/use-opened-commit";
 import { hasLeft, usePastCommits } from "../model/use-past-commits";
 import { canTakeBack } from "../model/take-back";
 import { useRepositoryChanges, type ReadBeside } from "../model/use-repository-changes";
@@ -65,20 +67,13 @@ const STEPS_BACK = "opacity-(--opacity-stepped-back)";
 /** The room at the right of what stands over the list; on a narrow page the column has the page's edge. */
 const PLACE_FOLDED = "@fold/page:@max-[1036px]/git:pr-5 @max-fold/page:pr-0";
 
-/** The commit beside the list. `changedMeanwhile` is said of one opened from *See the lines*. */
-interface OpenedCommit {
-  hash: string;
-  changedMeanwhile: readonly string[];
-}
-const NONE_MEANWHILE: readonly string[] = [];
-
 export interface RepositoryTabHandle {
   /** Reads the files and the bar and shows both at once. `isAfterAct`: the bar did an act. */
   readAll: (isAfterAct: boolean) => Promise<void>;
 }
 
 /** The whole repository: every changed file with its lines, the next commit, and all past ones. */
-export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status, document: askedDocument, onDocumentRead, readBar, onActed, onPull, listSeat, hasTabs }: {
+export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status, document: askedDocument, onDocumentRead, commit: named, nameCommit, readBar, onActed, onPull, listSeat, hasTabs }: {
   ref?: Ref<RepositoryTabHandle>;
   vaultPath: string;
   /** What the reader calls the folder's documents, by path below the folder. */
@@ -88,6 +83,9 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   /** The slug of a document of the open folder to open among the changed files, once they are read. */
   document?: string;
   onDocumentRead: () => void;
+  /** The past commit the address names. */
+  commit: string | null;
+  nameCommit: NameCommit;
   /** Reads the repository for the bar, which shows it when the files are shown. */
   readBar: () => Promise<ReadBeside>;
   /** An act of this tab was done. */
@@ -160,10 +158,14 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
 
   const [search, setSearch] = useState("");
   const [acts, setActs] = useState(0);
-  const [opened, setOpened] = useArrivalMemory<OpenedCommit | null>(`${vaultPath}:git-opened-commit`, null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [returnTo, setReturnTo] = useState<SearchReturn | null>(null);
+  const [opened, setOpened] = useOpenedCommit(vaultPath, named, nameCommit, (hash) => {
+    if (hash !== null && search.trim() === "") setReturnTo({ hash, merge: null, scrollTop: scrollRef.current?.scrollTop ?? 0, align: "auto" });
+  });
   const past = usePastCommits(vaultPath, shown === null ? undefined : shown.head, search, acts, (before, now) => {
     // On no branch, as in a bisect, a commit missing here may well stand on the one left behind.
-    if (opened && shown?.branch && hasLeft(opened.hash, before, now)) setOpened(null);
+    if (opened && shown?.branch && hasLeft(opened.hash, before, now)) setOpened(null, { replace: true });
   });
   const name = useCommitName(vaultPath, shown?.head);
 
@@ -183,7 +185,6 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     return readAll(true);
   };
 
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const keptScroll = useKeptScroll(`${vaultPath}:git-repository`, scrollRef);
   const commitsRef = useRef<HTMLDivElement | null>(null);
   const [room, setRoom] = useState(0);
@@ -234,8 +235,8 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     [setInView],
   );
   const openFile = useCallback(
-    (path: string) => {
-      setOpened(null);
+    (path: string, options?: { replace: boolean }) => {
+      setOpened(null, options);
       setInView(path);
       // Not there while a commit is open: it is then drawn with this file at its top.
       if (!linesRef.current) readingPlace(vaultPath, null).forget();
@@ -245,8 +246,8 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   );
   const intent = useFocusIntent();
   const readFile = useCallback(
-    (path: string) => {
-      openFile(path);
+    (path: string, options?: { replace: boolean }) => {
+      openFile(path, options);
       intent.step(() => {
         linesRef.current?.focusHeading(path);
         return linesRef.current !== null;
@@ -264,7 +265,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
         setNarrowing(NOT_NARROWED);
         setLeftOutOnly(null);
       }
-      readFile(path);
+      readFile(path, { replace: true });
     }
     onDocumentRead();
   });
@@ -395,7 +396,6 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
   const { showList, showContent } = list;
   /** Where the history stood when a search began, and the commit then open. */
   const beforeSearch = useRef({ scrollTop: 0, opened: commitShown });
-  const [returnTo, setReturnTo] = useState<SearchReturn | null>(null);
   const onSearch = (text: string) => {
     showList();
     const [wasOn, isOn] = [search.trim() !== "", text.trim() !== ""];
@@ -406,7 +406,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
     } else if (wasOn && !isOn) {
       const hash = commitShown === beforeSearch.current.opened ? null : commitShown;
       const merge = past.shown?.commits.find((commit) => commit.hash === hash)?.broughtBy?.hash ?? null;
-      setReturnTo({ hash, merge, scrollTop: beforeSearch.current.scrollTop });
+      setReturnTo({ hash, merge, scrollTop: beforeSearch.current.scrollTop, align: "center" });
     }
     setSearch(text);
   };
@@ -475,7 +475,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
         event.stopPropagation();
         cancel();
       }}
-      className="flex min-h-0 flex-1 @max-fold/page:flex-col @fold/page:@max-[1036px]/git:[--git-code-gutter:var(--git-code-gutter-narrow)] @max-fold/page:[--git-code-gutter:--spacing(17)] [--git-edge:max(2.5rem,min(4.5rem,calc((100cqw-var(--page-max))/2+2.5rem)))]"
+      className={cn("flex min-h-0 flex-1 @max-fold/page:flex-col @fold/page:@max-[1036px]/git:[--git-code-gutter:var(--git-code-gutter-narrow)] @max-fold/page:[--git-code-gutter:--spacing(17)]", GIT_EDGE)}
     >
       {listSeat ? createPortal(
         <PageListButton list={list} controls={listId} name={commitShown !== null || isClean ? "commits" : "files"} count={commitShown !== null || isClean ? pastCount : (shown?.total ?? null)} />,
@@ -485,8 +485,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
         id={listId}
         onClickCapture={list.onClickCapture}
         className={cn(
-          "flex w-[calc(var(--git-edge)+var(--git-list-w))] shrink-0 flex-col pl-(--git-edge) @max-[1036px]/git:w-[calc(var(--git-edge)+var(--git-list-w-narrow))] @min-[1636px]/git:w-[calc(var(--git-edge)+var(--git-list-w-wide))]",
-          "@max-fold/page:w-full",
+          GIT_LIST_COLUMN,
           list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0",
           (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
@@ -695,7 +694,7 @@ export function RepositoryTab({ ref, vaultPath, documentNames = NO_NAMES, status
               showList();
               commitListRef.current?.focus(commitShown);
             }}
-            onGone={() => setOpened(null)}
+            onGone={() => setOpened(null, { replace: true })}
           />
         ) : files.length > 0 ? (
           <LinesPane

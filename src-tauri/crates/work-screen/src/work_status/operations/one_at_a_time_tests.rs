@@ -20,7 +20,7 @@ use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
 use crate::work_status::{
-    Owners, register, work_status_set_file_pulse, work_status_set_load,
+    LoadSwitch, Owners, register, work_status_set_file_pulse, work_status_set_load,
     work_status_set_session_names, work_status_set_steps_read,
 };
 use agents_at_work::atlas_in_tests::{MINT, app};
@@ -78,7 +78,8 @@ impl Reads {
 
     fn switch_load(&self, on: bool) {
         let app = self.app.handle().clone();
-        self.pool.block_on(work_status_set_load(app, on));
+        self.pool
+            .block_on(work_status_set_load(app, LoadSwitch::Work, on));
     }
 
     fn with_no_switch_sent(mut pool: Builder, app: tauri::App<MockRuntime>) -> Self {

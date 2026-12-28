@@ -66,12 +66,10 @@ describe('the line, the note and the button', () => {
     expect(diskRowOf(answers.ruleChecked, false, nineMinutes).line.key).toBe('ruleChecked');
   });
 
-  it('are amber by the rule where one is on, and by a tenth of the disk where none is', () => {
+  it('are amber where Rust says that little is left, whatever the figure', () => {
     const tone = (disk: Parameters<typeof diskFiguresOf>[0]) => diskFiguresOf(disk).tone;
     expect(tone(answers.ruleRunsOut)).toBe('low');
     expect(tone({ ...answers.ruleChecked, freeBytes: 90 * GB })).toBe('plain');
-    expect(tone({ ...answers.ruleGainedNothing, freeBytes: 90 * GB })).toBe('low');
-    expect(tone({ ...answers.somethingToClear, freeBytes: 90 * GB })).toBe('low');
   });
 
   it('leave the rule out where there is nothing it could clear, unless it is on', () => {
@@ -112,13 +110,12 @@ it('counts the disk as macOS does, with the digits System Settings shows before 
   expect(diskFiguresOf(disk)).toMatchObject({ totalGb: 994, freeGb: 306 });
 });
 
-describe('under a tenth of the disk free', () => {
-  const low = (state: State) => ({ ...answers[state], figure: state === 'freeSpaceDidNotGrow' ? answers.somethingToClear.figure : answers[state].figure, diskBytes: 926 * GB, freeBytes: 61 * GB });
+describe('with little left', () => {
+  const low = (state: State) => ({ ...answers[state], figure: state === 'freeSpaceDidNotGrow' ? answers.somethingToClear.figure : answers[state].figure, diskBytes: 926 * GB, freeBytes: 61 * GB, isLow: true });
 
   it('the figure is amber, and red under 5 GB', () => {
     expect(diskFiguresOf(low('somethingToClear'))).toMatchObject({ totalGb: 926, freeGb: 61, tone: 'low' });
     expect(diskFiguresOf({ ...low('somethingToClear'), freeBytes: 4.9 * GB }).tone).toBe('full');
-    expect(diskFiguresOf({ ...low('somethingToClear'), freeBytes: 93 * GB }).tone).toBe('plain');
   });
 
   it('Clear is the primary button, but not after a clear that freed nothing', () => {

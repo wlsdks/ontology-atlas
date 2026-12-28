@@ -2297,7 +2297,8 @@ describe("AtlasGitPanel — merges, Pull and what is only here", () => {
     // The mark lives on the section heading, never on the row.
     expect(row.querySelector("[data-state-mark]")).toBeNull();
     const heading = screen.getAllByTestId("atlas-git-section").find((section) => section.getAttribute("data-section") === "commits");
-    expect(heading?.querySelector("[data-state-mark]")).toHaveAttribute("data-state-mark", "dot");
+    expect(heading).toBeDefined();
+    expect(heading?.querySelector("[data-state-mark]"), "commits that may stand anywhere claim no state").toBeNull();
   });
 
   it("labels a merge that brought no concepts as brought in", async () => {

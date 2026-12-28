@@ -25,6 +25,9 @@ const EACH: Duration = Duration::from_mins(1);
 /// After a clear that could do no more: no folder in use now is unused for its step's time much sooner.
 const AFTER_NO_MORE: Duration = Duration::from_mins(10);
 
+/// After this long without an answer the rule is missed, as Work's line of it says too.
+const MISSED_AFTER_MS: i64 = 10 * 60_000;
+
 /// What the watch knows of one repository with a rule.
 #[derive(Clone, Copy)]
 pub(super) struct Watched {
@@ -46,6 +49,11 @@ impl Watched {
             has_failed: false,
             looks_again_at: None,
         }
+    }
+
+    /// As that of a folder the person took off Atlas's list.
+    pub(super) fn is_missed(&self) -> bool {
+        this_moment().epoch_ms() - self.checked_at.epoch_ms() > MISSED_AFTER_MS
     }
 }
 

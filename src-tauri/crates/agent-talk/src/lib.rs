@@ -10,6 +10,7 @@
 mod judged;
 mod order;
 pub mod program;
+pub mod report_request;
 mod said;
 mod sending;
 mod step;

@@ -7,7 +7,7 @@ import { createTalkBoxes, type SendBecame, type StopBecame } from './talk-boxes'
 type Heard = Pick<TalkView, 'sending' | 'stands' | 'lines'>;
 const sentAs = (kind: SentState, id = '1', text = 'Fix it'): SentMessage => ({ id, text: kind.kind === 'sent' ? '' : text, state: kind });
 const SENT_AT = Date.parse('2026-12-26T10:00:00.000Z');
-const personLine = (text: string, afterMs: number): TalkLine => ({ id: `line ${text} ${afterMs}`, turn: null, saidAt: new Date(SENT_AT + afterMs).toISOString(), body: { kind: 'person', text, written: 'elsewhere' } });
+const personLine = (text: string, afterMs: number): TalkLine => ({ id: `line ${text} ${afterMs}`, turn: null, saidAt: new Date(SENT_AT + afterMs).toISOString(), body: { kind: 'person', text, added: null, written: 'elsewhere' } });
 const LEFT: SentState = { kind: 'not-entered', why: 'person-typed' };
 
 /** A conversation the test tells, and acts whose ends it gives. */

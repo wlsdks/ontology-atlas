@@ -4,6 +4,7 @@
 mod card;
 #[cfg(test)]
 pub(super) mod tests;
+mod this_mac;
 
 use atlas_contract::Moment;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
@@ -14,6 +15,7 @@ use super::super::rows::{Named, Session, Shown, State, Statement, named};
 use super::super::words::Language;
 use super::asked::Cards;
 use super::keys::Stop;
+use super::leaders::Figures;
 use super::moru::{self, Pose};
 use super::words::asked::Status;
 use super::words::{Length, Said, Waited, listed};
@@ -30,11 +32,11 @@ const ONE_LINE: f64 = 28.0;
 const UNFOLDED: f64 = 24.0;
 /// More scroll in their own place, so that one group never pushes the other out of sight.
 const UNFOLDED_AT_ONCE: usize = 8;
-/// Further in than the line they belong to.
-const UNFOLDED_LEFT: f64 = TEXT_LEFT + 14.0;
 const BELOW_UNFOLDED: f64 = 6.0;
 const BETWEEN_RAISED: f64 = 6.0;
 const BETWEEN_KINDS: f64 = 8.0;
+/// Between the sunken ground, which ends the rows by itself, and the foot.
+const BELOW_WELL: f64 = 4.0;
 const HAIRLINE: f64 = 1.0;
 const FOOT: f64 = 33.0;
 const FOOT_BELOW_LEAVES: f64 = 30.0;
@@ -48,6 +50,8 @@ const MORU_LEFT: f64 = 5.0;
 const COMPASS_LEFT: f64 = 26.0;
 const COMPASS: f64 = 30.0;
 const TEXT_LEFT: f64 = 78.0;
+/// Where what a line is about begins, at the left of the panel.
+const LABEL_LEFT: f64 = FOOT_LEFT - PADDING;
 const TEXT_RIGHT: f64 = RIGHT - PADDING;
 const BESIDE_BUTTON: f64 = 11.0;
 const BUTTON_HEIGHT: f64 = 28.0;
@@ -76,6 +80,9 @@ pub(super) enum Name {
     Unfolded(Group, String),
     /// What Atlas did with nobody pressing.
     ByItself,
+    /// What the figures of this Mac stand on.
+    Well,
+    Figure(Figure),
     Hairline,
     Leaves,
     Cancel,
@@ -124,6 +131,16 @@ impl Name {
 pub(super) enum Group {
     Works,
     Idle,
+    Ports,
+}
+
+/// What this Mac spends, but for its ports, which unfold as a group does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Figure {
+    Cpu,
+    Memory,
+    Disk,
+    Heat,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,6 +185,25 @@ pub(super) enum Ink {
     First,
     Second,
     Third,
+    /// Something the person should know of now.
+    Alarm,
+}
+
+/// A colour without a word of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Ground {
+    Named,
+    Others,
+}
+
+/// How much of a whole is used, in cells: by the one that is named, then by all others.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Bar {
+    pub(super) frame: NSRect,
+    pub(super) cells: u32,
+    /// Each from 0 to 1.
+    pub(super) named: f64,
+    pub(super) others: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -186,6 +222,9 @@ pub(super) enum Shape {
     Plain,
     /// Something of one line, which takes a ground under the pointer.
     Flat,
+    /// The same within the ground of this Mac's figures.
+    Sunk,
+    Well,
     Hairline,
     /// It holds other parts and draws nothing.
     Card,
@@ -208,6 +247,11 @@ pub(super) struct Part {
     /// In place of the compass, in the first row alone.
     pub(super) moru: Option<(Pose, NSRect)>,
     pub(super) texts: Vec<Text>,
+    /// Beside a word, the colour that stands for it in the bar.
+    pub(super) squares: Vec<(NSRect, Ground)>,
+    pub(super) bar: Option<Bar>,
+    /// Where the sign stands that tells apart what is wrong.
+    pub(super) alarm: Option<NSRect>,
     pub(super) button: Option<Text>,
     /// Whether what it holds is unfolded, where it holds something.
     pub(super) unfolds: Option<bool>,
@@ -259,6 +303,9 @@ impl Part {
             compass: None,
             moru: None,
             texts: vec![],
+            squares: vec![],
+            bar: None,
+            alarm: None,
             button: None,
             unfolds: None,
             press: None,
@@ -354,6 +401,8 @@ pub(super) struct Setting<'a> {
     pub(super) unfolded: &'a [Group],
     pub(super) cards: &'a Cards,
     pub(super) cleared: Option<Cleared>,
+    /// None where the person switched load off.
+    pub(super) figures: Option<&'a Figures>,
     /// How high the panel may be.
     pub(super) room: f64,
 }
@@ -376,13 +425,13 @@ pub(super) fn layout(shown: &Shown, setting: &Setting<'_>) -> Layout {
     }
     let mut unfolded = vec![];
     let mut is_first = true;
-    let label_width = writer.label_width();
-    for (group, sessions) in writer.groups() {
+    let names_left = writer.names_left();
+    for (group, label, sessions) in writer.groups() {
         if is_first {
             below += BETWEEN_KINDS;
             is_first = false;
         }
-        let mut line = writer.group(group, sessions, label_width);
+        let mut line = writer.group(group, label, sessions, names_left);
         line.frame.origin.y = below;
         below += ONE_LINE;
         let is_unfolded = line.unfolds == Some(true);
@@ -400,8 +449,18 @@ pub(super) fn layout(shown: &Shown, setting: &Setting<'_>) -> Layout {
         below += ONE_LINE;
         parts.push(line);
     }
-    let foot = writer.foot();
-    let below_rows = BETWEEN_KINDS + foot.content + PADDING;
+    let mut foot = writer.foot();
+    let mut above_foot = BETWEEN_KINDS;
+    if let Some(figures) = setting.figures {
+        below += BETWEEN_KINDS;
+        let well = writer.well(figures, below);
+        below += well.height;
+        parts.extend(well.parts);
+        unfolded.extend(well.ports.map(|area| (Group::Ports, area)));
+        foot.parts.retain(|part| part.name != Name::Hairline);
+        above_foot = BELOW_WELL;
+    }
+    let below_rows = above_foot + foot.content + PADDING;
     let height = (below + below_rows).min(setting.room);
     let rows = Area {
         frame: rect(0.0, 0.0, WIDTH, height - below_rows),
@@ -642,33 +701,30 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn groups(&self) -> impl Iterator<Item = (Group, &'a [Session])> + use<'a> {
+    /// Each with its label.
+    fn groups(&self) -> impl Iterator<Item = (Group, String, &'a [Session])> {
+        let works = self.shown.works.as_slice();
+        let idle = self.shown.idle.as_slice();
         let groups = [
-            (Group::Works, self.shown.works.as_slice()),
-            (Group::Idle, self.shown.idle.as_slice()),
+            (Group::Works, Said::Works(works.len()), works),
+            (Group::Idle, Said::Idle(idle.len()), idle),
         ];
+        let groups = groups.into_iter();
         groups
-            .into_iter()
-            .filter(|(_, sessions)| !sessions.is_empty())
+            .filter(|(_, _, sessions)| !sessions.is_empty())
+            .map(|(group, label, sessions)| (group, self.say(label), sessions))
     }
 
-    fn label(&self, group: Group, count: usize) -> String {
-        self.say(match group {
-            Group::Works => Said::Works(count),
-            Group::Idle => Said::Idle(count),
-        })
+    /// Where the names of the groups begin: in the line of every other text, unless a label is wider.
+    fn names_left(&self) -> f64 {
+        let labels = self
+            .groups()
+            .map(|(_, label, _)| self.width(&label, Style::Figures));
+        let widest = labels.fold(0.0, f64::max);
+        TEXT_LEFT.max(LABEL_LEFT + widest + BESIDE_LABEL)
     }
 
-    fn label_width(&self) -> f64 {
-        let widths = self.groups().map(|(group, sessions)| {
-            self.width(&self.label(group, sessions.len()), Style::Figures)
-        });
-        widths.fold(0.0, f64::max)
-    }
-
-    fn group(&self, group: Group, sessions: &[Session], label_width: f64) -> Part {
-        let label = self.label(group, sessions.len());
-        let left = TEXT_LEFT + label_width + BESIDE_LABEL;
+    fn group(&self, group: Group, label: String, sessions: &[Session], left: f64) -> Part {
         let top = (ONE_LINE - LINE) / 2.0;
         let line = Part::at(
             Name::Group(group),
@@ -680,7 +736,7 @@ impl<'a> Writer<'a> {
             _ => self.several(group, sessions, line, (left, top)),
         };
         let spoken = read_aloud(&[&label, &line.spoken]);
-        let frame = rect(TEXT_LEFT, top, label_width, LINE);
+        let frame = rect(LABEL_LEFT, top, left - BESIDE_LABEL - LABEL_LEFT, LINE);
         let label = text(label, frame, Style::Figures, Ink::Second);
         Part {
             spoken,
@@ -719,21 +775,30 @@ impl<'a> Writer<'a> {
         line: Part,
         (left, top): (f64, f64),
     ) -> Part {
-        let told = named(sessions, &self.shown.waits);
+        let told = named(sessions);
         let (Named::Projects(names) | Named::Worktrees { names, .. }) = &told;
-        let room = RIGHT - PADDING - 7.0 - BESIDE_LABEL - left;
+        let shared = only_project(sessions).filter(|_| matches!(told, Named::Worktrees { .. }));
+        let right = TEXT_RIGHT - 7.0 - BESIDE_LABEL;
         let is_unfolded = self.setting.unfolded.contains(&group);
-        // Unfolded, the names stand below, but for that of a project all of them share.
-        let words = if is_unfolded {
-            let shared = only_project(sessions).unwrap_or_default();
-            self.cut(shared, Style::Line, room)
-        } else {
-            self.as_many_as_fit(&told, room)
-        };
-        let frame = rect(left, top, room, LINE);
+        let mut texts = vec![];
+        let mut left = left;
+        if let Some(project) = shared {
+            let least = if is_unfolded { 0.0 } else { WORKTREE_AT_LEAST };
+            let words = self.cut(project, Style::Line, right - left - least);
+            let frame = rect(left, top, self.width(&words, Style::Line), LINE);
+            texts.push(text(words, frame, Style::Line, Ink::Second));
+            left += frame.size.width + BESIDE_PROJECT;
+        }
+        // Unfolded, the names stand below.
+        if !is_unfolded {
+            let words = self.as_many_as_fit(&told, right - left);
+            let frame = rect(left, top, right - left, LINE);
+            texts.push(text(words, frame, Style::Line, Ink::Third));
+        }
+        let names = listed(names, self.setting.language);
         Part {
-            spoken: listed(names, self.setting.language),
-            texts: vec![text(words, frame, Style::Line, Ink::Third)],
+            spoken: read_aloud(&[shared.unwrap_or_default(), &names]),
+            texts,
             unfolds: Some(is_unfolded),
             press: Some(Press::Fold(group)),
             ..line
@@ -753,7 +818,7 @@ impl<'a> Writer<'a> {
             let mut texts = self.names(
                 (first, Style::Line, Ink::Second),
                 (beside, Style::Line),
-                (UNFOLDED_LEFT, right),
+                (TEXT_LEFT, right),
                 (line, LINE),
                 false,
             );
@@ -770,17 +835,7 @@ impl<'a> Writer<'a> {
                 ..Part::at(name, frame, Shape::Flat)
             }
         });
-        let parts: Vec<Part> = parts.collect();
-        let high = |count: usize| parts.iter().take(count).map(|one| one.frame.size.height);
-        let content = high(parts.len()).sum();
-        let more = parts.len() > UNFOLDED_AT_ONCE;
-        // Half a row more says that there are others.
-        let height = high(UNFOLDED_AT_ONCE).sum::<f64>() + if more { UNFOLDED / 2.0 } else { 0.0 };
-        Area {
-            frame: rect(0.0, top, WIDTH, height),
-            content,
-            parts,
-        }
+        scrolled(parts.collect(), top)
     }
 
     fn by_itself(&self, cleared: Cleared) -> Part {
@@ -999,6 +1054,20 @@ impl<'a> Writer<'a> {
 
     fn say(&self, said: Said<'_>) -> String {
         said.in_(self.setting.language)
+    }
+}
+
+/// Unfolded rows in a place of their own.
+fn scrolled(parts: Vec<Part>, top: f64) -> Area {
+    let high = |count: usize| parts.iter().take(count).map(|one| one.frame.size.height);
+    let content = high(parts.len()).sum();
+    let more = parts.len() > UNFOLDED_AT_ONCE;
+    // Half a row more says that there are others.
+    let height = high(UNFOLDED_AT_ONCE).sum::<f64>() + if more { UNFOLDED / 2.0 } else { 0.0 };
+    Area {
+        frame: rect(0.0, top, WIDTH, height),
+        content,
+        parts,
     }
 }
 

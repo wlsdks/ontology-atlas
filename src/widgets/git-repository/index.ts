@@ -1,4 +1,5 @@
 export { RepositoryTab, type RepositoryTabHandle } from "./ui/RepositoryTab";
+export type { NameCommit } from "./model/use-opened-commit";
 export { CommitNameFields } from "./ui/form/CommitNameFields";
 export { useCommitName } from "./model/use-commit-name";
 export { forgetRefusedPush, pushBranch, useIsRemoteAhead } from "./model/push-branch";

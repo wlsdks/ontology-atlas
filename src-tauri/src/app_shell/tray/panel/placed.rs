@@ -30,7 +30,7 @@ impl Placed {
     pub(super) fn new(
         mtm: MainThreadMarker,
         part: Part,
-        palette: Palette,
+        palette: &Palette,
         feels: fn(&Name, Touch),
     ) -> Self {
         let name = part.name.clone();
@@ -38,16 +38,16 @@ impl Placed {
         let look = Rc::new(RefCell::new(Look {
             part,
             touched: Touched::default(),
-            palette,
+            palette: *palette,
             cell: None,
         }));
         let drawn = Rc::clone(&look);
         let view = PartView::new(
             mtm,
             frame,
-            move |_| {
+            move |view| {
                 let look = drawn.borrow();
-                drawing::draw(&look.part, look.touched, &look.palette, look.cell);
+                drawing::draw(&look.part, view, look.touched, &look.palette, look.cell);
             },
             move |touch| feels(&name, touch),
         );
@@ -80,7 +80,7 @@ impl Placed {
             (None, _) if part.is_held => ReadAs::Button,
             (None, _) => ReadAs::Text,
         };
-        if part.name == Name::Hairline || (part.spoken.is_empty() && is_of_card(&part.name)) {
+        if part.spoken.is_empty() {
             return;
         }
         self.view
@@ -97,10 +97,6 @@ impl Placed {
         self.view
             .setToolTip(tip.map(|tip| NSString::from_str(tip)).as_deref());
     }
-}
-
-const fn is_of_card(name: &Name) -> bool {
-    matches!(name, Name::Of(..))
 }
 
 /// A view that scrolls, and what it holds.
