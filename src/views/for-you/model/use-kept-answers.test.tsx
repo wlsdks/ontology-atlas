@@ -12,7 +12,7 @@ import { heldVaultThroughRust, type HeldVaultThroughRust } from '@/tests/helpers
 import { askTextCommand, TEXT_COMMANDS } from '@/tests/helpers/text-commands';
 
 import type { ForYouKeptRow } from './for-you-row';
-import { keptAnswers } from './kept-answers-store';
+import { heldOf, keptAnswers } from './kept-answers-store';
 import { landedPassage, useKeptAnswers } from './use-kept-answers';
 
 const api = vi.hoisted(() => ({ invoke: vi.fn(), show: vi.fn(), dismiss: vi.fn(), read: vi.fn() }));
@@ -211,7 +211,7 @@ describe('an answer to a document kept for the person', () => {
       for (const slug of Object.keys(saves)) delete saves[slug];
       const both = await heldVaultThroughRust({ 'a.md': NOTE, 'b.md': NOTE });
       api.invoke.mockImplementation((command: string, args: Record<string, unknown>) => (TEXT_COMMANDS.includes(command) ? askTextCommand(command, args) : both.invoke(command, args)));
-      api.read.mockImplementation(async (_root: string, slug: string) => (files[slug] === NOTE ? { questions: row.questions, passages: [] } : { questions: [], passages: [passage(slug)] }));
+      api.read.mockImplementation(async (_root: string, slug: string) => (files[slug] === NOTE ? { questions: row.questions, passages: [] } : { questions: [], passages: [passage(slug === 'a' ? 'one' : 'two')] }));
       vault = { ...both.vault(), shownHandle: handleOf('/v'), saveDoc: (async (slug: string, text: string) => {
         await new Promise<void>((resolve) => { saves[slug] = resolve; });
         files[slug] = text;
@@ -249,18 +249,29 @@ describe('an answer to a document kept for the person', () => {
       act(() => hook.result.current.onWrite(a));
       expect(api.read.mock.calls.length).toBe(began);
       await end(hook, a);
-      expect(hook.result.current.landedOf(a)).toMatchObject({ typed: 'one', passage: { text: 'a' } });
+      expect(hook.result.current.landedOf(a)).toMatchObject({ typed: 'one', passage: { text: 'one' } });
     });
   });
 });
 
 it('finds the passage a save brought, beside an equal one of the same day', () => {
   const same = passage('Yes.');
-  expect(landedPassage({ questions: [], passages: [same] }, { questions: [], passages: [same] }, null)).toBeNull();
-  expect(landedPassage({ questions: [], passages: [same] }, { questions: [], passages: [same, { ...same, line: 12 }] }, null)).toEqual({ ...same, line: 12 });
-  expect(landedPassage({ questions: [{ line: 1, statement: 'Q?' }], passages: [] }, { questions: [{ line: 1, statement: 'Q?' }], passages: [same] }, 'Q?')).toBeNull();
+  expect(landedPassage({ questions: [], passages: [same] }, { questions: [], passages: [same] }, null, 'Yes.')).toBeNull();
+  expect(landedPassage({ questions: [], passages: [same] }, { questions: [], passages: [same, { ...same, line: 12 }] }, null, 'Yes.')).toEqual({ ...same, line: 12 });
+  expect(landedPassage({ questions: [{ line: 1, statement: 'Q?' }], passages: [] }, { questions: [{ line: 1, statement: 'Q?' }], passages: [same] }, 'Q?', 'Yes.')).toBeNull();
   const twice = [1, 2].map((line) => ({ line, statement: 'Q?' }));
-  expect(landedPassage({ questions: twice, passages: [] }, { questions: twice.slice(1), passages: [same] }, 'Q?'), 'one of two copies answered').toEqual(same);
+  expect(landedPassage({ questions: twice, passages: [] }, { questions: twice.slice(1), passages: [same] }, 'Q?', 'Yes.'), 'one of two copies answered').toEqual(same);
+  const older = { ...same, text: 'Maybe.', stamp: "(a person's answer, 2026-12-20)" };
+  const joined = { ...older, text: 'Q? Maybe.' };
+  const asked = { questions: [{ line: 1, statement: 'Q?' }], passages: [older] };
+  expect(landedPassage(asked, { questions: [], passages: [joined, same] }, 'Q?', 'Yes.'), 'an older answer beneath the question').toEqual(same);
+  expect(landedPassage(asked, { questions: [], passages: [joined] }, 'Q?', 'Yes.'), 'the words typed are not there').toBeNull();
+});
+
+it('holds nothing for a document whose name every object answers to', () => {
+  clearArrivalMemory();
+  const { landed, refused } = keptAnswers.read('/v');
+  for (const slug of ['constructor', 'toString', '__proto__']) expect([heldOf(landed, slug), heldOf(refused, slug)]).toEqual([undefined, undefined]);
 });
 
 it('holds the texts of a bounded number of answers over all folders, the newest ones', () => {

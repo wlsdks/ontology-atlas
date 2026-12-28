@@ -63,7 +63,7 @@
     "decided": "Mark as decided",
     "decidedDoes": "{open, select, yes {Marking it lets agents write in the document. Its open questions stay on this list, and an agent writes your answers to them.} other {Marking it takes the document off this list, and agents may write in it again.}} Until then it stays kept for you.",
     "nextQuestion": "Answer the next question",
-    "unsure": "Saved, but the document could not be read back. Check it.",
+    "unsure": "Saved, but your answer could not be found in the document again. Check it.",
     "refused": {
       "gone": "The document no longer asks this, so nothing was written. Your answer is kept.",
       "changed": "The document changed meanwhile, so nothing was written. Look at it and press again.",

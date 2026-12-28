@@ -43,6 +43,9 @@ interface Kept {
 const EMPTY: Kept = { folders: {}, order: [] };
 const held = () => readArrivalMemory<Kept>(MEMORY) ?? EMPTY;
 
+/** What `from` holds for `slug` itself: a document may be called `constructor`. */
+export const heldOf = <Value,>(from: Readonly<Record<string, Value>>, slug: string): Value | undefined => (Object.hasOwn(from, slug) ? from[slug] : undefined);
+
 export const without = <Value,>(from: Readonly<Record<string, Value>>, slug: string) => Object.fromEntries(Object.entries(from).filter(([key]) => key !== slug)) as Record<string, Value>;
 
 function hold(next: Kept): void {
@@ -64,7 +67,7 @@ export const keptAnswers = {
   land(folder: string, slug: string, answer: LandedAnswer): void {
     const now = keptAnswers.read(folder);
     const folders = { ...held().folders, [folder]: { ...now, landed: { ...now.landed, [slug]: answer } } };
-    const order = [...held().order.filter((each) => (each.folder !== folder || each.slug !== slug) && folders[each.folder]?.landed[each.slug]), { folder, slug }];
+    const order = [...held().order.filter((each) => (each.folder !== folder || each.slug !== slug) && heldOf(folders[each.folder]?.landed ?? {}, each.slug)), { folder, slug }];
     for (const old of order.splice(0, order.length - LANDED_MAX)) {
       const state = folders[old.folder]!;
       folders[old.folder] = { ...state, landed: without(state.landed, old.slug) };

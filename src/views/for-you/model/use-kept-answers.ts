@@ -2,16 +2,16 @@ import { useCallback, useEffect } from 'react';
 
 import { useLocalVaultActions, useLocalVaultState, useReviewMark, VaultConflictError } from '@/entities/vault-session';
 import { ownDraftKey, useAnswerDrafts, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
+import { useIsFolderShown } from '@/features/vault-ontology';
 import { call } from '@/shared/lib/atlas-client/call';
 import { CodedFailure } from '@/shared/lib/failures/failure-code';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { versionOf } from '@/shared/lib/vault-folder/checked-save';
-import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { readDocumentAnswers } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 
 import type { ForYouKeptRow } from './for-you-row';
-import { keptAnswers, useKeptState, without, type KeptRefusal, type LandedAnswer } from './kept-answers-store';
+import { heldOf, keptAnswers, useKeptState, without, type KeptRefusal, type LandedAnswer } from './kept-answers-store';
 
 export interface KeptAnswers {
   draftOf: (row: ForYouKeptRow) => string;
@@ -30,8 +30,11 @@ export interface KeptAnswers {
 /** What is decided in the document: its reason for waiting, or without one its first question. */
 export const keptQuestionOf = (row: Pick<ForYouKeptRow, 'note' | 'questions'>): string | null => (row.note ? null : (row.questions[0]?.statement ?? null));
 
-/** The passage the save brought, or `null` when the document still asks or holds no more answers than before. */
-export function landedPassage(before: DocumentAnswers, after: DocumentAnswers, question: string | null): AnswerPassage | null {
+/** The letters and digits alone: what a passage keeps of the words typed, whatever marks stand around them. */
+const lettersOf = (text: string) => text.replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+
+/** The passage the save brought, or `null` when the document still asks or holds the words typed no more often than before. */
+export function landedPassage(before: DocumentAnswers, after: DocumentAnswers, question: string | null, typed: string): AnswerPassage | null {
   const timesAsked = ({ questions }: DocumentAnswers) => questions.filter(({ statement }) => statement === question).length;
   // A document may ask the same twice: one answer settles one of them.
   if (question !== null && timesAsked(after) >= timesAsked(before)) return null;
@@ -41,7 +44,9 @@ export function landedPassage(before: DocumentAnswers, after: DocumentAnswers, q
     if (at >= 0) left.splice(at, 1);
     return at < 0;
   });
-  return fresh[0] ?? null;
+  // Ticking the question joins an older answer beneath it to its words, which makes that one new too.
+  const words = lettersOf(typed);
+  return fresh.findLast(({ text }) => lettersOf(text).endsWith(words)) ?? null;
 }
 
 /**
@@ -50,14 +55,13 @@ export function landedPassage(before: DocumentAnswers, after: DocumentAnswers, q
  * The document is read again before it is called written, and stays kept until the person marks it decided.
  */
 export function useKeptAnswers(rootPath: string | null): KeptAnswers {
-  const { fileHandles, manifest, shownHandle } = useLocalVaultState('fileHandles', 'manifest', 'shownHandle');
+  const { fileHandles, manifest } = useLocalVaultState('fileHandles', 'manifest');
   const { saveDoc } = useLocalVaultActions();
   const reviews = useReviewMark();
   const [drafts, changeDrafts] = useAnswerDrafts();
   const folder = rootPath ?? '';
   const { landed, busy, refused } = useKeptState(folder);
-  /** False while another folder opens: the path is already the new one's, the documents and files still the old one's. */
-  const isFolderShown = shownHandle != null && getTauriVaultRootPath(shownHandle) === rootPath;
+  const isFolderShown = useIsFolderShown(rootPath);
   const isReserved = useCallback((slug: string) => manifest?.docs.find((doc) => doc.slug === slug)?.frontmatter.review_state === 'human_decides', [manifest]);
 
   const keyOf = (row: ForYouKeptRow) => ownDraftKey('kept', rootPath, row.slug, keptQuestionOf(row));
@@ -80,7 +84,7 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
       void readOf(slug).then(({ text, mtime }) => {
         // A file newer than the list is judged once the list has it.
         if (isOver || mtime !== listed || withoutByteOrderMark(text) === withoutByteOrderMark(after)) return;
-        keptAnswers.change(folder, (now) => (now.landed[slug]?.after === after ? { landed: without(now.landed, slug) } : {}));
+        keptAnswers.change(folder, (now) => (heldOf(now.landed, slug)?.after === after ? { landed: without(now.landed, slug) } : {}));
       }).catch((error: unknown) => console.error('[kept-answer] read failed', error));
     }
     return () => { isOver = true; };
@@ -119,14 +123,14 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
     const after = await saveDoc(slug, before.slice(0, before.length - text.length) + edited.value, { expectedText: text, expectedMtime: shown.mtime });
     // eslint-disable-next-line no-restricted-syntax -- an unread document has no passage, which the card says in words
     const now = await readDocumentAnswers(rootPath, slug).catch(() => null);
-    const passage = now === null ? null : landedPassage(asked, now, question);
+    const passage = now === null ? null : landedPassage(asked, now, question, typed);
     keptAnswers.land(folder, slug, { before, after, typed, question, passage });
     if (passage !== null) changeDrafts((held) => ({ ...held, [key]: held[key] === typed ? '' : (held[key] ?? '') }));
     return null;
   };
 
   const undo = async ({ slug }: ForYouKeptRow): Promise<KeptRefusal | null> => {
-    const answer = keptAnswers.read(folder).landed[slug];
+    const answer = heldOf(keptAnswers.read(folder).landed, slug);
     if (!answer) return null;
     await saveDoc(slug, answer.before, { expectedText: answer.after });
     keptAnswers.change(folder, (now) => ({ landed: without(now.landed, slug) }));
@@ -138,12 +142,12 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
   return {
     draftOf: (row) => drafts[keyOf(row)] ?? '',
     onDraft: (row, text) => {
-      if (refused[row.slug]) keptAnswers.change(folder, (now) => ({ refused: without(now.refused, row.slug) }));
+      if (heldOf(refused, row.slug)) keptAnswers.change(folder, (now) => ({ refused: without(now.refused, row.slug) }));
       changeDrafts((held) => ({ ...held, [keyOf(row)]: text }));
     },
-    landedOf: ({ slug }) => landed[slug] ?? null,
+    landedOf: ({ slug }) => heldOf(landed, slug) ?? null,
     busyOf: ({ slug }) => !isFolderShown || busy.has(slug) || reviews.busy,
-    refusedOf: ({ slug }) => refused[slug] ?? null,
+    refusedOf: ({ slug }) => heldOf(refused, slug) ?? null,
     onWrite: (row) => void pressing(row.slug, () => write(row)),
     onUndo: (row) => void pressing(row.slug, () => undo(row), true),
     onDecided: (row) => {

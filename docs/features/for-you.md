@@ -68,7 +68,8 @@ Needs input), and the waiting count stays on its tile.
   its questions stand under it. A document that says neither says so.
 - Answer a kept document in the same field, with the same keys. No agent writes in one, so Atlas puts the
   words in as typed, with the same dated mark, and nothing leaves this Mac: Markdown marks and line breaks in
-  them are written so that the document shows what was typed. A document that changed after it was shown takes
+  them are written so that the document shows what was typed; only a tag typed right against a web address
+  (`https://a.b/c<i>`) is left as the document's own. A document that changed after it was shown takes
   nothing, and the words stay in the field. The document is read again: only then does the card say it is in the
   document. Until the person goes on to its next question or Atlas quits,
   Undo gives the file back as it was, unless it changed since, and puts the words back
