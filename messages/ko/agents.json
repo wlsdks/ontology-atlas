@@ -353,6 +353,7 @@
     "notRead": "계정을 확인하지 못했어요",
     "shellDecides": "셸 설정이 계정을 정해요",
     "key": "API key",
+    "endsSoon": "로그인이 {date}에 끝나요",
     "keyUsed": "이 키가 {whose, select, all {모든 계정} computer {터미널 계정} other {{name} 계정}}보다 먼저 쓰여요",
     "before": "전에는 {before}",
     "accept": "바뀐 계정으로 쓰기",
@@ -361,9 +362,18 @@
     "otherAccount": "다른 계정의 폴더예요: {now}",
     "rename": "이름 바꾸기",
     "showFolder": "Finder에서 보기",
+    "signIn": "로그인",
     "takeOff": "목록에서 빼기",
     "takenOff": "목록에서 뺐어요. 폴더와 로그인은 그대로예요.",
     "putBack": "되돌리기",
+    "signOut": {
+      "action": "로그아웃…",
+      "ask": "이 계정에서 로그아웃할까요? {name}",
+      "body": "이 컴퓨터에서 로그아웃하고 목록에서 빼요. 이 계정으로 나눈 대화는 폴더에 남아요.",
+      "confirm": "로그아웃",
+      "cancel": "그대로 두기",
+      "failed": "로그아웃하지 못했어요. 계정은 목록에 그대로 있어요. 다시 눌러 주세요."
+    },
     "inUse": "이 계정으로 실행 중인 일이 {count}개 있어요. 끝낸 뒤 다시 눌러 주세요.",
     "add": {
       "action": "계정 추가",
