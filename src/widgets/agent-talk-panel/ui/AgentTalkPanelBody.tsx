@@ -77,6 +77,7 @@ import { usePermissionReview } from './chat-panel/permission/use-permission-revi
 import { panelNameOf } from '../model/panel-name';
 import { usePanelTalk } from '../model/use-panel-talk';
 import { CommandSheet } from '@/shared/ui/agent-dock/command-sheet';
+import { useBoxKeys } from './chat-panel/composer/use-box-keys';
 import { useCommandList } from './chat-panel/composer/use-command-list';
 import { CommandsNotice, NeedsTerminalNotice, TalkNotice, ToolsLeftOutNotice, WholeWordsNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
@@ -441,6 +442,10 @@ export function AgentTalkPanelBody({
     dropPending,
   } = usePermissionReview({ pending, inputRef, setDraft, t });
 
+  const leaveTerminal = useCallback(() => {
+    hideTerminal();
+    moveToComposer();
+  }, [hideTerminal, moveToComposer]);
   /* A terminal that goes by itself, once the program goes on, takes the keyboard with it. */
   const stoodTerminal = useRef(shownTerminal);
   useEffect(() => {
@@ -640,6 +645,7 @@ export function AgentTalkPanelBody({
   const chatActions = (className?: string) => (
     <ChatActions
       t={t}
+      terminal={{ isShown: shownTerminal !== null, onTurn: talk.terminal === null ? null : shownTerminal === null ? showTerminal : leaveTerminal }}
       hasHistory={sessions.length > 0 || sessionsUnreadable}
       historyOpen={historyOpen}
       onToggleHistory={() => setHistoryOpen((open) => !open)}
@@ -879,6 +885,18 @@ export function AgentTalkPanelBody({
     // Any Stop ends the whole run, the composer's included.
     stop: () => macHand.stopFirst(() => (mapping.driving ? mapping.stop() : stopRequestTurn())),
     onTurnWorkChange, onTurnStopChange, onBusyChange,
+  });
+  const { modes, currentModeId } = choices;
+  const takesBoxKey = useBoxKeys({
+    events, draft, setDraft,
+    isWorking: busy && !waitsForPerson,
+    isStopping: turnStopping,
+    stop: () => {
+      stopTurn();
+      // A second tap of the same press would hide the panel once the turn has ended.
+      moveToComposer();
+    },
+    nextMode: busy || modes.length < 2 ? null : () => void chooseMode(modes[(modes.findIndex(({ id }) => id === currentModeId) + 1) % modes.length]!.id),
   });
 
   const newChat = () => {
@@ -1190,7 +1208,7 @@ export function AgentTalkPanelBody({
           onEscapeSuggestions={() => inputRef.current?.focus()}
         />
       </ChatTranscriptPane>
-      {shownTerminal !== null ? <TalkTerminal t={t} terminal={shownTerminal} needs={talk.needs} isCommand={talk.command !== null} isTurnedTo={isTurnedTo} onBack={() => { hideTerminal(); moveToComposer(); }} /> : null}
+      {shownTerminal !== null ? <TalkTerminal t={t} terminal={shownTerminal} needs={talk.needs} isCommand={talk.command !== null} isTurnedTo={isTurnedTo} onBack={leaveTerminal} /> : null}
       </div>
 
       {isStartFailed ? (
@@ -1312,6 +1330,7 @@ export function AgentTalkPanelBody({
           submit={submit}
           strayKey={strayKey}
           commands={commandList}
+          takesBoxKey={takesBoxKey}
         />
         <CommandSheet {...commandList.sheet} />
 
