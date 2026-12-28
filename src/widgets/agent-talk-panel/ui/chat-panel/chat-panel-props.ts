@@ -247,6 +247,8 @@ export interface AgentTalkPanelProps {
    * offers that one's Stop until it lets go. What the person sends here waits until then.
    */
   folderBusy?: FolderBusy | null;
+  /** The name of another agent whose request goes out once this conversation is done. */
+  awaitedBy?: string | null;
   captureTaskBaseline?: (turn: TalkTurnStart) => Promise<TaskBaselineCaptureResult>;
   meaningTransitionContext?: MeaningTransitionContext;
   /**

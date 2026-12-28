@@ -1,17 +1,16 @@
-import { useEffect, useId, type ComponentProps, type KeyboardEvent } from 'react';
+import { useEffect, useId, type KeyboardEvent } from 'react';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
-import { useScrollEdgeFade } from '@/shared/lib/use-scroll-edge-fade';
 
 import { controlClass } from '../control-class';
 import { SegmentedControl } from '../fields/segmented-control';
 import { MakerMark } from '../marks/service-marks/vendor-mark';
-import { menuRow, menuRule, menuSurface } from '../surfaces/menu-surface';
-import { Surface } from '../surfaces/surface';
+import { menuRow, menuRule } from '../surfaces/menu-surface';
 import { ICON_SIZE } from '../tokens/icon-size';
+import { SheetOptions, SheetOverBox } from './sheet-over-box';
 
 export interface AnswererRow<Pick> {
   key: string;
@@ -75,24 +74,6 @@ function moveBetweenOptions(event: KeyboardEvent<HTMLElement>): void {
   options[to]?.focus();
 }
 
-/** Fades at its foot while more rows stand below; at its head each agent's name stays in place. */
-function OptionList({ children, ...list }: Omit<ComponentProps<'div'>, 'role' | 'className' | 'style'>) {
-  const { scrollRef, contentRef, measure, mask } = useScrollEdgeFade({ isTopHeld: true });
-  return (
-    <div
-      {...list}
-      ref={scrollRef}
-      role="listbox"
-      onScroll={measure}
-      onKeyDown={moveBetweenOptions}
-      style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-      className="atlas-scroll-quiet min-h-0 scroll-pt-8 overflow-y-auto overscroll-contain"
-    >
-      <div ref={contentRef}>{children}</div>
-    </div>
-  );
-}
-
 /**
  * Who answers, chosen beside Send: every agent with its models in one list, and how long the chosen model
  * thinks under it. The sheet stands over the message box, whose card it is placed by. A pick moves nothing in it.
@@ -143,74 +124,68 @@ export function AnswererPicker<Pick>({ testId, label, shown, groups, value, onPi
         <Chevron size={ICON_SIZE.sm} aria-hidden className="shrink-0" />
       </button>
       <span id={`${id}-note`} hidden>{note}</span>
-      {/* The card of the message box is what this is placed by. */}
-      <div className="pointer-events-none absolute -inset-x-px bottom-full z-20 mb-2">
-        <Surface open={open} origin="bottom right" motion="overlay" className="pointer-events-auto" data-testid={`${testId}-sheet`}>
-          {/* A press on the sheet's ground is no press on the card, which would write in its box. */}
-          <div className={cn(menuSurface('raised'), 'flex max-h-[min(440px,calc(100dvh-15rem))] flex-col')} onMouseDown={(event) => event.stopPropagation()}>
-            <OptionList id={`${id}-list`} aria-label={label}>
-              {groups.map((group, index) => (
-                <div key={group.key} role="group" aria-labelledby={`${id}-${group.key}`} data-answerer-group={group.key}>
-                  {index === 0 ? null : <div aria-hidden className={menuRule('app')} />}
-                  <div className="sticky top-0 z-10 flex h-8 items-center gap-2.5 bg-[color:var(--color-frame)] px-2.5">
-                    <MakerMark src={group.icon} size="cell" />
-                    <span id={`${id}-${group.key}`} className="shrink-0 text-body font-[var(--font-weight-emphasis)] leading-body text-[color:var(--color-text-primary)]">{group.name}</span>
-                    {group.note ? <span id={`${id}-${group.key}-note`} title={group.note} className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-secondary)]">{group.note}</span> : null}
-                  </div>
-                  {group.rows.map((row) => {
-                    const isChosen = row.key === value;
-                    return (
-                      <button
-                        key={row.key}
-                        type="button"
-                        role="option"
-                        aria-selected={isChosen}
-                        aria-disabled={group.isHeld && !isChosen ? true : undefined}
-                        aria-describedby={group.note ? `${id}-${group.key}-note` : undefined}
-                        tabIndex={row.key === reachable ? 0 : -1}
-                        data-answerer={row.key}
-                        onClick={() => {
-                          if (isChosen || group.isHeld) return;
-                          if (!onPick(row.pick)) setOpen(false);
-                        }}
-                        className={menuRow('app', {
-                          active: isChosen,
-                          className: cn('text-body text-[color:var(--color-text-secondary)]', isChosen && 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', group.isHeld && !isChosen && 'cursor-default text-[color:var(--color-text-quaternary)] hover:bg-transparent hover:text-[color:var(--color-text-quaternary)]'),
-                        })}
-                      >
-                        <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
-                          {isChosen ? <Check size={ICON_SIZE.lg} /> : null}
-                        </span>
-                        <span title={row.name} className="min-w-0 truncate">{row.name}</span>
-                        {row.note ? <span className="shrink-0 text-label font-normal leading-label text-[color:var(--color-text-tertiary)]">{row.note}</span> : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </OptionList>
-            <div aria-hidden className={menuRule('app')} />
-            {effort ? (
-              <div className="flex shrink-0 flex-col gap-1.5 px-2.5 py-1.5">
-                <div className="flex justify-between gap-3 text-label leading-label text-[color:var(--color-text-tertiary)]">
-                  <span id={`${id}-effort`} className="min-w-0 truncate">{effort.label}</span>
-                  {effort.hint ? <span className="hidden shrink-0 @min-[368px]/composer:inline">{effort.hint}</span> : null}
-                </div>
-                {effort.steps.length === 0 ? <p className="flex h-8 items-center text-body leading-body text-[color:var(--color-text-tertiary)]">{effort.none}</p> : <SegmentedControl
-                  labelledBy={`${id}-effort`}
-                  value={effort.value}
-                  options={effort.steps}
-                  onChange={effort.onChoose}
-                  disabled={effort.isHeld}
-                  fill
-                  testId={`${testId}-effort`}
-                  className="[&>button]:whitespace-nowrap [&>button]:px-1 @max-[420px]/composer:[&>button]:px-0 @max-[420px]/composer:[&>button]:text-label"
-                />}
+      <SheetOverBox open={open} testId={`${testId}-sheet`}>
+        <SheetOptions id={`${id}-list`} aria-label={label} onKeyDown={moveBetweenOptions}>
+          {groups.map((group, index) => (
+            <div key={group.key} role="group" aria-labelledby={`${id}-${group.key}`} data-answerer-group={group.key}>
+              {index === 0 ? null : <div aria-hidden className={menuRule('app')} />}
+              <div className="sticky top-0 z-10 flex h-8 items-center gap-2.5 bg-[color:var(--color-frame)] px-2.5">
+                <MakerMark src={group.icon} size="cell" />
+                <span id={`${id}-${group.key}`} className="shrink-0 text-body font-[var(--font-weight-emphasis)] leading-body text-[color:var(--color-text-primary)]">{group.name}</span>
+                {group.note ? <span id={`${id}-${group.key}-note`} title={group.note} className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-secondary)]">{group.note}</span> : null}
               </div>
-            ) : null}
+              {group.rows.map((row) => {
+                const isChosen = row.key === value;
+                return (
+                  <button
+                    key={row.key}
+                    type="button"
+                    role="option"
+                    aria-selected={isChosen}
+                    aria-disabled={group.isHeld && !isChosen ? true : undefined}
+                    aria-describedby={group.note ? `${id}-${group.key}-note` : undefined}
+                    tabIndex={row.key === reachable ? 0 : -1}
+                    data-answerer={row.key}
+                    onClick={() => {
+                      if (isChosen || group.isHeld) return;
+                      if (!onPick(row.pick)) setOpen(false);
+                    }}
+                    className={menuRow('app', {
+                      active: isChosen,
+                      className: cn('text-body text-[color:var(--color-text-secondary)]', isChosen && 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', group.isHeld && !isChosen && 'cursor-default text-[color:var(--color-text-quaternary)] hover:bg-transparent hover:text-[color:var(--color-text-quaternary)]'),
+                    })}
+                  >
+                    <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
+                      {isChosen ? <Check size={ICON_SIZE.lg} /> : null}
+                    </span>
+                    <span title={row.name} className="min-w-0 truncate">{row.name}</span>
+                    {row.note ? <span className="shrink-0 text-label font-normal leading-label text-[color:var(--color-text-tertiary)]">{row.note}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </SheetOptions>
+        <div aria-hidden className={menuRule('app')} />
+        {effort ? (
+          <div className="flex shrink-0 flex-col gap-1.5 px-2.5 py-1.5">
+            <div className="flex justify-between gap-3 text-label leading-label text-[color:var(--color-text-tertiary)]">
+              <span id={`${id}-effort`} className="min-w-0 truncate">{effort.label}</span>
+              {effort.hint ? <span className="hidden shrink-0 @min-[368px]/composer:inline">{effort.hint}</span> : null}
+            </div>
+            {effort.steps.length === 0 ? <p className="flex h-8 items-center text-body leading-body text-[color:var(--color-text-tertiary)]">{effort.none}</p> : <SegmentedControl
+              labelledBy={`${id}-effort`}
+              value={effort.value}
+              options={effort.steps}
+              onChange={effort.onChoose}
+              disabled={effort.isHeld}
+              fill
+              testId={`${testId}-effort`}
+              className="[&>button]:whitespace-nowrap [&>button]:px-1 @max-[420px]/composer:[&>button]:px-0 @max-[420px]/composer:[&>button]:text-label"
+            />}
           </div>
-        </Surface>
-      </div>
+        ) : null}
+      </SheetOverBox>
     </div>
   );
 }

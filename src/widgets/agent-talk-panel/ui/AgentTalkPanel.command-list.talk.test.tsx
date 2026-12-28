@@ -1,0 +1,79 @@
+/** While a command is typed, the list over the box says which there are, and the keyboard never leaves the box. */
+import { act, fireEvent, screen } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+
+import { box, newClaude, openPanel, resetPanel, waitFor, write } from '@/tests/helpers/panel-over-talk';
+
+afterEach(resetPanel);
+
+async function typing(text: string, claude = newClaude()) {
+  await openPanel({}, claude);
+  act(() => box().focus());
+  write(text);
+  return claude;
+}
+const nameOf = (row: HTMLElement) => row.firstElementChild!.textContent;
+const rows = () => screen.queryAllByRole('option').map(nameOf);
+const active = () => screen.queryAllByRole('option', { selected: true }).map(nameOf);
+const key = (name: string) => fireEvent.keyDown(box(), { key: name });
+const isOpen = () => screen.queryByTestId('talk-commands')?.getAttribute('data-surface-state') === 'entered';
+
+it('runs the one that stands first, or the one the arrows moved to', async () => {
+  const claude = await typing('/comp');
+  expect(rows()).toEqual(['/compact']);
+  key('Enter');
+  await waitFor(() => expect(claude.asked).toEqual(['/compact']));
+  expect(box().value).toBe('');
+  expect(isOpen()).toBe(false);
+});
+
+it('moves with the arrows and tells whoever hears the box which row that is', async () => {
+  await typing('/');
+  expect(active()).toEqual(['/context']);
+  key('ArrowDown');
+  expect(active()).toEqual(['/usage']);
+  expect(document.getElementById(box().getAttribute('aria-activedescendant')!)).toHaveTextContent('/usage');
+  key('ArrowUp');
+  key('ArrowUp');
+  expect(active()).toEqual(['/context']);
+  expect(box()).toHaveFocus();
+});
+
+it('writes only the name for Tab, so that words can follow', async () => {
+  const claude = await typing('/comp');
+  key('Tab');
+  expect(box().value).toBe('/compact ');
+  expect(isOpen()).toBe(false);
+  expect(claude.asked).toEqual([]);
+});
+
+it('closes for Escape, keeps what was typed, and opens for the next command', async () => {
+  await typing('/comp');
+  key('Escape');
+  expect(isOpen()).toBe(false);
+  expect(box().value).toBe('/comp');
+  write('/compa');
+  expect(isOpen()).toBe(false);
+  write('');
+  write('/c');
+  expect(isOpen()).toBe(true);
+});
+
+it('sends a command that it does not list as it was typed', async () => {
+  const claude = await typing('/cost');
+  expect(isOpen()).toBe(false);
+  expect(screen.getByTestId('talk-commands-in-terminal')).toBeVisible();
+  key('Enter');
+  await waitFor(() => expect(claude.asked).toEqual(['/cost']));
+});
+
+it("lists the person's own after the everyday ones, and a press runs one", async () => {
+  const claude = newClaude();
+  claude.talk.next.commands = [{ name: 'merge', what: 'Land a branch.' }];
+  await typing('/me', claude);
+  await waitFor(() => expect(rows()).toEqual(['/memory', '/merge']));
+  const merge = screen.getByRole('option', { name: /merge/u });
+  expect(merge).toHaveTextContent('Land a branch.');
+  fireEvent.click(merge);
+  await waitFor(() => expect(claude.asked).toEqual(['/merge']));
+});

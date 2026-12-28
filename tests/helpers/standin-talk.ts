@@ -1,5 +1,5 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/agent-talk/model/talk/talk-contract';
-import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkModelsOffered, TalkView, TurnLimit, TurnUndo, Wanted, Written, WrittenBy } from '@/shared/contract/task-asks';
+import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkCommand, TalkModelsOffered, TalkView, TurnLimit, TurnUndo, Wanted, Written, WrittenBy } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 const listedAs = (id: string, words: string): ListedTalk =>
@@ -22,6 +22,8 @@ export function standinTalk() {
     open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isListWhole: true, before: new Map<string, EarlierLines>(), isHeld: { kind: 'now' } as TalkHeld | 'not-held' | Promise<TalkHeld | 'not-held'>, limit: 'follows' as TurnLimit, send: { kind: 'entered' } as SendBecame | Promise<SendBecame>, step: new Map<string, KeptDetail>(),
     leftRunning: { kind: 'nothing' } as LeftRunning,
     models: 'not-told' as TalkModelsOffered | 'not-told',
+    /** The person's own, as Claude Code wrote them down. */
+    commands: [] as TalkCommand[],
     /** Holds back what a conversation of before says until it is let go. */
     show: null as Promise<void> | null,
     /** What the next terminal begins with. */
@@ -71,6 +73,7 @@ export function standinTalk() {
       return next.answer;
     },
     models: async () => next.models,
+    commands: async () => next.commands,
     leftRunning: async () => next.leftRunning,
     step: async (_terminal, step) => next.step.get(step) ?? 'unread',
     end: async (terminal) => {

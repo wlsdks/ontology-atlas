@@ -7,6 +7,8 @@ declare module '@/shared/lib/atlas-client/call' {
     panel_talk: { kind: 'fetch'; input: PanelTalkInput; output: PanelTalkOutput; code: 'panel-talk-not-kept' };
     /** The conversations of a folder's panels, also those of before Atlas was closed. */
     panel_talks: { kind: 'fetch'; input: TalksOf; output: PanelTalksOutput; code: never };
+    /** The person's own commands of Claude Code, as it wrote them down in the newest conversation of the folder that tells them. */
+    talk_commands: { kind: 'fetch'; input: TalksOf; output: TalkCommandsOutput; code: never };
     /** Which commands the agent of a panel started that still run and would end with its terminal. */
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** Which models the program of a conversation offers the account it is signed in with. */
@@ -454,6 +456,18 @@ export type StillRuns = "nothing" | "maybe";
 export type StopState = "asked" | "not-told";
 
 export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "step-judged", id: ItemKey, heldBack: WhyHeldBack | null, notes: Array<WriteNote>, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "asks-first", asks: FirstQuestion | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
+
+export type TalkCommand = {
+/**
+ * Typed after a `/`.
+ */
+name: string,
+/**
+ * What it is for, in its writer's words. Empty where nothing is said.
+ */
+what: string, };
+
+export type TalkCommandsOutput = { commands: Array<TalkCommand>, };
 
 export type TalkConversation = { "kind": "new", } | { "kind": "goes-on",
 /**

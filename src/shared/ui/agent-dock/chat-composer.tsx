@@ -1,5 +1,5 @@
 import { ArrowUp, Square } from 'lucide-react';
-import type { KeyboardEvent, MouseEventHandler, RefObject } from 'react';
+import type { AriaAttributes, KeyboardEvent, MouseEventHandler, RefObject } from 'react';
 
 import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
 import { firstPress } from '@/shared/lib/first-press';
@@ -29,15 +29,18 @@ export interface ComposerTextProps {
   /** A key for something other than the text; `true` when it was taken. No Enter of a composition comes here. */
   takesKey?: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
   onSubmit: () => void;
+  /** Of a list that this box moves in without giving up the keyboard. */
+  list?: AriaAttributes;
 }
 
 /** The text of a message: the key a person chose sends it, and Enter breaks the line where it does not. */
-export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, isDisabled = false, onFocusChange, takesKey, onSubmit }: ComposerTextProps) {
+export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, isDisabled = false, onFocusChange, takesKey, onSubmit, list }: ComposerTextProps) {
   useCaretAfterText(inputRef);
   const textSize = chatTextSize.use();
   return (
     <div className="relative" data-message-box data-chat-text={textSize}>
       <Textarea
+        {...list}
         ref={inputRef}
         aria-label={label}
         data-testid={testId}

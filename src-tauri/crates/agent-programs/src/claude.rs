@@ -7,6 +7,7 @@ mod composed_folder;
 mod drawn_line;
 mod handed;
 mod offers;
+mod own_commands;
 mod record;
 mod report;
 mod sign_in;
@@ -19,7 +20,7 @@ use std::time::Duration;
 
 use agent_talk::program::{
     AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HoldsBy,
-    HookLine, HookWay, InputLine, IsJudged, LastModel, Named, OnAccount, Record, Report, RuledCall,
+    HookLine, HookWay, InputLine, IsJudged, LastModel, Named, OnAccount, OwnCommand, Record, Report, RuledCall,
     RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, TextOfWord,
     ToHandOver, ToolCall, ToolGiven, Word,
 };
@@ -175,6 +176,10 @@ impl TalkProgram for ClaudeCode {
 
     fn began(&self, beginning: &[u8], session: &SessionName) -> Option<(String, SaidAt)> {
         record::began(beginning, session)
+    }
+
+    fn own_commands(&self, beginning: &[u8]) -> Vec<OwnCommand> {
+        own_commands::told(beginning)
     }
 
     fn ran_last(&self, end: &[u8]) -> Option<String> {

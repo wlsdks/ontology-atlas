@@ -62,6 +62,8 @@ export interface AgentTalksOptions {
   hearsStop?: () => boolean;
   /** What Codex tells of the models of its account; it says nothing where this is left out. */
   models?: TalkModelsOffered;
+  /** The person's own commands, as Claude Code wrote them down. */
+  commands?: { name: string; what: string }[];
   leftRunning?: () => LeftRunning;
   /** Conversations of before, the newest first. */
   past?: readonly PastTalk[];
@@ -425,6 +427,7 @@ export class AgentTalks {
         },
       },
       talk_models: () => this.options.models ?? { refused: refused("talk-models-not-told") as never },
+      talk_commands: () => ({ commands: this.options.commands ?? [] }),
       panel_talks: (of) => ({ talks: this.list(of), unreadable: 0 }),
       panel_talk: async ({ id }) => {
         await this.options.reads?.();
