@@ -42,9 +42,14 @@ it('spells out a character that would turn a name or a command round, wherever o
     { kind: 'answer', step: null, helper: null, asked: { kind: 'leave', step: { tool: 'Bash', isAtlas: false, does: 'run', files: [], command: `rm ${hidden}`, description: null, changed: null, helper: null, isCut: false } }, answer: { kind: 'refused', reason: hidden } },
     { kind: 'answer', step: null, helper: null, asked: { kind: 'choice', questions: [{ text: hidden, takesSeveral: false, options: [] }] }, answer: { kind: 'chose', picked: [[hidden]] } },
   );
-  for (const row of screen.getAllByTestId('talk-steps')) fireEvent.click(row.querySelector('button')!);
+  // One kind stands open at a time.
+  for (const row of screen.getAllByTestId('talk-steps')) {
+    fireEvent.click(row);
+    expect(screen.getByTestId('talk-step').textContent, row.dataset.act).toContain(SPELLED);
+    expect(document.body.innerHTML).not.toContain(TURNED);
+  }
   render(<IntlProvider locale="en" messages={en}><TalkSeat talk={seatTalk(`open ${hidden}`)} nowMs={0} onOpenTerminal={() => {}} /></IntlProvider>);
-  expect(container.textContent!.split(SPELLED).length, 'each place shows the character').toBeGreaterThan(10);
+  expect(container.textContent!.split(SPELLED).length, 'each place shows the character').toBeGreaterThan(8);
   expect(screen.getByTestId('talk-running').textContent).toBe(`open photo${SPELLED}gpj.exe`);
   expect(document.body.innerHTML).not.toContain(TURNED);
 });
@@ -67,7 +72,7 @@ const holds = (detail: KeptDetail) => vi.stubGlobal('__TAURI_INTERNALS__', { inv
 /** Rust holds nothing of the step any more. */
 const holdsNothing = () => vi.stubGlobal('__TAURI_INTERNALS__', { invoke: () => Promise.reject(new Error('gone')) });
 const withReturned = (body: LineBody, is: 'kept' | 'let-go') => ({ ...(body as Extract<LineBody, { kind: 'step' }>), returned: is });
-const openRow = () => fireEvent.click(screen.getByTestId('talk-steps').querySelector('button')!);
+const openRow = () => fireEvent.click(screen.getByTestId('talk-steps'));
 
 it('opens a step whose command is cut to the whole of it, though it gave nothing back', async () => {
   const whole = `echo ${TURNED}one two three`;
@@ -123,9 +128,11 @@ it('leaves the step into the folder of the task out of a line, and nothing out o
     </IntlProvider>,
   );
   const [own, other] = screen.getAllByTestId('talk-steps');
-  fireEvent.click(own!.querySelector('button')!);
+  fireEvent.click(own!);
   expect((await screen.findByTestId('talk-given')).textContent).toBe(command);
-  expect([...own!.querySelectorAll('[title]')].map((each) => [each.textContent, each.getAttribute('title')])).toEqual([['pnpm test', command], ['pnpm test', command]]);
+  expect([own!.textContent, own!.title]).toEqual(['pnpm test', `Ran 1 command: ${command}`]);
+  const step = screen.getByTestId('talk-step').querySelector('[title]')!;
+  expect([step.textContent, step.getAttribute('title')]).toEqual(['pnpm test', command]);
   expect(other!.textContent).toContain('cd /w/other && ls');
   const running = screen.getByTestId('talk-running');
   expect([running.textContent, running.title]).toEqual(['pnpm test', command]);

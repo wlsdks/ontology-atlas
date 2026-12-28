@@ -10,7 +10,7 @@ export interface PanelChoice {
 }
 
 const RAIL = 64;
-export const LIST_WIDTH = 248;
+export const LIST_WIDTH = 280;
 const RESULT_LEAST = 380;
 const AGENT_COLUMNS = 80;
 const AGENT_INSETS = 36;
@@ -19,7 +19,7 @@ const AGENT_INSETS = 36;
 export const bothStandFrom = (cell: number): number => RAIL + LIST_WIDTH + RESULT_LEAST + AGENT_COLUMNS * cell + AGENT_INSETS;
 
 /** In root letters, as each panel is drawn: the list, the result between its least and most, and the least that is read as a middle. */
-const LIST_REM = 15.5;
+const LIST_REM = 17.5;
 const RESULT_REM = [23.75, 40] as const;
 const RESULT_SHARE = 0.28;
 const MIDDLE_REM = 36;

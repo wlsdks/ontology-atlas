@@ -9,7 +9,7 @@ import { TimelineTab } from '../../timeline/TimelineTab';
 import { WorktreesTab } from '../../worktrees/WorktreesTab';
 
 const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHide: hideCleanup, onPutBack: putBackRemoved, onClose: closeCleanupDialog };
-const STAGE_CLASS = 'motion-swap-in motion-reduce:[animation:none] flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)]';
+const STAGE_CLASS = 'motion-swap-in motion-reduce:[animation:none] flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]';
 
 /** A place from the list's foot, where a task would stand. `listWidth` is what the list takes of the window: these views choose their form by the room that is left. */
 export function PlaceStage({ monitor, place, conflicts, listWidth, notice }: { monitor: Monitor; place: Exclude<MonitorTab, 'sessions'>; conflicts: number; listWidth: number; notice: ReactNode }) {

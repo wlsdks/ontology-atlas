@@ -43,7 +43,7 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
   const card = shownInTalk(answer);
   const isAsked = answer.asks.length > 0;
   return (
-    <div ref={panelRef} data-testid="work-talk" data-work-talk hidden={!isShown} className={cn('absolute inset-0 z-1 min-h-0 flex-col bg-[color:var(--color-canvas)]', isShown && 'flex')}>
+    <div ref={panelRef} data-testid="work-talk" data-work-talk hidden={!isShown} className={cn('absolute inset-0 z-1 min-h-0 flex-col bg-[color:var(--color-elevated)]', isShown && 'flex')}>
       <TalkWords of={of} folder={folder} talk={store} name={name} isShown={isShown} file={file} nowMs={nowMs} goesOut={box.state.outgoing?.id}>
         {talk ? <MessagesUnderWay box={box} view={talk} /> : null}
       </TalkWords>

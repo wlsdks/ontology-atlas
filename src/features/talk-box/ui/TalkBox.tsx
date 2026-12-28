@@ -4,12 +4,14 @@ import { useTranslations } from 'use-intl';
 import { nameOfProgram, wordsAbout, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { TalkView } from '@/shared/contract/task-asks';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
+import { cn } from '@/shared/lib/cn';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { StrayKey } from '@/shared/lib/keyboard/stray-key';
 import { chatSendKey } from '@/shared/lib/preferences/agent-default-preferences';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
+import { focusMessageField } from '@/shared/ui/agent-dock/focus-message-field';
 import { ComposerSend, ComposerStop, ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
 import type { BoxNotice } from '../model/talk-boxes';
@@ -95,7 +97,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   };
 
   return (
-    <div data-testid="talk-box" className={CHAT_COMPOSER_CARD_CLASS}>
+    <div data-testid="talk-box" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'bg-[color:var(--color-frame)]')}>
       <ComposerText
         inputRef={inputRef}
         mirrorRef={mirrorRef}

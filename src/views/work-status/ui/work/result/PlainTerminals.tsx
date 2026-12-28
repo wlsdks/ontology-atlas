@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import type { StartedTask, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
 import { IconButton, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -10,6 +11,7 @@ import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 import { plainTerminalsOf, programStateOf, shownPlainOf, type DeskState, type ProgramState, type WorkDesk } from '../../../model/work/work-desk';
 import { HeadQuestion } from '../head/HeadQuestion';
 import { StateGlyph } from '../StateGlyph';
+import { RAISED_CLASS } from '../work-classes';
 import { lostPlaceOf } from '../use-place-words';
 
 export interface PlainTerminalsProps {
@@ -53,8 +55,8 @@ export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTermin
   };
   const isAsking = asking !== null && terminals.some(({ id, isRunning }) => id === asking && isRunning);
   return (
-    <div data-testid="work-terminals" className="flex min-h-0 flex-1 flex-col">
-      <div className="relative flex h-8.25 flex-none items-stretch border-y border-[color:var(--color-divider)] pl-1.5 pr-2.5">
+    <div data-testid="work-terminals" className={cn('flex min-h-0 flex-col rounded-panel', RAISED_CLASS, shown && 'flex-1')}>
+      <div className="relative flex h-10 flex-none items-stretch pl-1.5 pr-2">
         {terminals.length === 0 ? <span className="flex items-center px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('terminal')}</span> : (
           // A press goes on into the terminal; the arrow keys only look through the tabs.
           <div
@@ -101,7 +103,7 @@ export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTermin
         ) : null}
       </div>
       {shown ? (
-        <div key={shown.id} role="tabpanel" data-terminal={shown.id} id={`${idPrefix}-tabpanel-${shown.id}`} aria-labelledby={`${idPrefix}-tab-${shown.id}`} className="flex min-h-0 flex-1 flex-col [--terminal-inset:16px]">
+        <div key={shown.id} role="tabpanel" data-terminal={shown.id} id={`${idPrefix}-tabpanel-${shown.id}`} aria-labelledby={`${idPrefix}-tab-${shown.id}`} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-panel [--terminal-inset:16px]">
           <TerminalPane terminal={desk.terminal(shown.id)} name={`${name}, ${nameOf(shown)}`} onLeave={onLeave} />
         </div>
       ) : null}

@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type ReactNode } from 'react';
+import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -67,8 +68,8 @@ const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift
 const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).replaceAll('-', ' ');
 
 /** From the page's left edge, 64px right of the window's: the list's button over the list's right end, then the name. */
-const LIST_BUTTON_X = 212;
-const HEAD_X = 259;
+const LIST_BUTTON_X = 244;
+const HEAD_X = 291;
 
 /** `names` is a list of session keys, each with its task's name. */
 function withTaskNames(monitor: Monitor, names: string): Monitor {
@@ -357,10 +358,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
               if (agent) desk.terminal(agent.id).focus();
             }}
           />
-        ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : place || isShown ? <h2 className={cn(NAME_CLASS, 'flex flex-none items-center')}>{place === null ? t('new') : place === 'worktrees' ? tab('worktrees') : t('computer')}</h2> : null}
+        ) : null}
+        {task ? <span title={task.folder} data-testid="work-branch" className="-ml-2 flex min-w-0 max-w-80 shrink-9 items-center gap-1.5 text-[color:var(--color-text-tertiary)]"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span> : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : place || isShown ? <h2 className={cn(NAME_CLASS, 'flex flex-none items-center')}>{place === null ? t('new') : place === 'worktrees' ? tab('worktrees') : t('computer')}</h2> : null}
         {elsewhere ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{elsewhere.agent.tool === 'atlas' ? tool('atlas') : t('openElsewhere')}</span> : null}
         {place === 'resources' || place === 'timeline' ? <ComputerSwitch tab={place} onChoose={(next) => go.openTab(next)} /> : null}
-        {canChoosePlace || agentTalk.offer === 'first' ? <TalkSwitch place={agentTalk.place} isLocked={!canChoosePlace} onChoose={agentTalk.choose} /> : null}
         {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
         {stands.list || freeGb === null ? null : <DiskShortLine freeGb={freeGb} onOpen={() => go.openTab('resources')} />}
@@ -368,7 +369,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
         {/* Beside the worktrees too: on Linux this computer has no row, and nowhere else are the sessions switched on again. */}
         {place && readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} /> : null}
         {/* Over the open result, so that what is said of a terminal stands over the terminal; it gives way before anything is cut. */}
-        {hasResultBeside && stands.result ? <span className="-ml-4 min-w-0 shrink-999 basis-[calc(clamp(23.75rem,28vw,40rem)-34px)]" /> : null}
+        {hasResultBeside && stands.result ? <span className="-ml-4 min-w-0 shrink-999 basis-[calc(var(--work-pane)-34px)]" /> : null}
+        {canChoosePlace || agentTalk.offer === 'first' ? <TalkSwitch place={agentTalk.place} isLocked={!canChoosePlace} onChoose={agentTalk.choose} /> : null}
         {hasResultBeside ? (
           <PanelButton
             ref={resultButtonRef}
@@ -384,7 +386,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   );
 
   return (
-    <main id="main" onFocus={onFocus} onBlur={onBlur} onKeyDownCapture={file.stopHeldKey} data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+    <main id="main" onFocus={onFocus} onBlur={onBlur} onKeyDownCapture={file.stopHeldKey} data-work-status-surface data-work-screen aria-busy={!isKnown} style={{ '--work-pane': plainInSight ? 'clamp(23.75rem,28vw,40rem)' : 'clamp(20rem,22vw,26rem)' } as CSSProperties} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
       <PageHeaderBar frame="panes" title={t('screen')} columns={{ from: LIST_BUTTON_X - 8, content: columns }} />
       <div className="flex min-h-0 flex-1">
         {stands.list ? (
@@ -422,7 +424,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             onGone={(id) => void desk.forget(id)}
           />
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
           {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
           <div className="flex min-h-0 flex-1">
             {place ? (
@@ -442,11 +444,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
               <TaskStage key={task.id} task={task} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={fileView && ((isAskedAbove) => <OpenFile isInTalk={isInTalk} view={isAskedAbove ? { ...fileView, onAnswer: null } : fileView} />)} focusFile={focusFile} agentTalk={agentTalk} filePath={file.openPath} goesOn={agent?.goesOn === true} sessionsReadAtMs={monitor.sessionsReadAtMs} />
             ) : isShown ? (
               <NewTaskStage
-                root={monitor.root}
-                hasSeveralProjects={projects !== null}
-                onChooseFolder={onChooseFolder}
                 // With no task the box has the typing focus on arrival, as from a press; the first press on New then counts as another.
-                box={<TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} projects={projects} unusable={unusable?.says} word={t('start')} presses={presses === null ? Number(work.rows.length === 0) : presses && presses + 1} desk={desk} state={state} nowMs={nowMs} />}
+                box={<TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} onChooseFolder={onChooseFolder} projects={projects} unusable={unusable?.says} word={t('start')} presses={presses === null ? Number(work.rows.length === 0) : presses && presses + 1} desk={desk} state={state} nowMs={nowMs} />}
                 changed={unusable ? null : <ChangedElsewhere monitor={monitor} taskIn={taskIn} onOpenTask={desk.openTask} />}
               />
             ) : null}

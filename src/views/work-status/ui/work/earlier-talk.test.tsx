@@ -85,8 +85,8 @@ it('shows a task opened again what was said in it, that it is not running, and C
   const row = screen.getByTestId('work-resting-row');
   expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(words.rests);
   expect(row).toContainElement(screen.getByTestId('work-continue'));
-  expect(row).toHaveTextContent('/sample/refund-notes');
-  expect(row).toHaveTextContent('refund-notes');
+  const branch = screen.getByTestId('work-branch');
+  expect([branch.textContent, branch.title]).toEqual(['refund-notes', '/sample/refund-notes']);
   expect(screen.queryByTestId('work-resting')).toBeNull();
   expect(screen.getByTestId('work-task').querySelector('textarea'), 'it is only read').toBeNull();
   expect(screen.queryByTestId('talk-seat')).toBeNull();

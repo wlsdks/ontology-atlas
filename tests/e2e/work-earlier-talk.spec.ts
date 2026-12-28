@@ -41,6 +41,6 @@ for (const width of [1385, 1040]) {
     const [words, row] = [(await scroller.boundingBox())!, (await page.getByTestId("work-resting-row").boundingBox())!];
     expect(row.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
     await expect(page.getByTestId("work-continue")).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId("work-resting-place")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("work-branch")).toBeInViewport({ ratio: 1 });
   });
 }
