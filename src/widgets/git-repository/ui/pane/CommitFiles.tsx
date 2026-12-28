@@ -11,7 +11,7 @@ import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { fileTree, filesInOrder, foldersOver, treeRows, type TreeFolder, type TreeRow } from "../../lib/file-tree";
-import { ROW_HEIGHT, type ListItem } from "../../lib/list-items";
+import type { ListItem } from "../../lib/list-items";
 import { LineCounts } from "../files/LineCounts";
 import { ListLine } from "../ListLine";
 import { useListWindow } from "../use-list-window";
@@ -21,6 +21,7 @@ const ALL_OPEN_UP_TO = 40;
 /** More files than this are looked for by name. */
 const SEEN_AT_A_LOOK = 12;
 const STEP_IN_REM = 0.875;
+const ROW_HEIGHT = 28;
 
 const keyOf = (row: TreeRow) => (row.kind === "folder" ? `${row.folder.path}/` : row.file.path);
 

@@ -555,6 +555,27 @@ pub fn run_git_on_index(
     run_local_with(cwd, LocalRun::Read, args, Some(stdin), Some(index_file))
 }
 
+/// A local change made with the index in `index_file` in place of the repository's own, and with these
+/// `variables`, as [`run_local_with_variables`] takes them. It may keep objects; the index of the
+/// repository stays as it is.
+pub fn run_git_write_on_index(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+    index_file: &Path,
+    stdin: &[u8],
+    variables: &[(&str, Option<OsString>)],
+) -> Result<GitOutput, String> {
+    let kind = LocalRun::Write(turn);
+    let terms = RunTerms {
+        stdin: Some(stdin),
+        index_file: Some(index_file),
+        variables,
+        ..kind.terms()
+    };
+    run_own(cwd, kind, args, terms)
+}
+
 /// How a run the person may stop ended.
 #[derive(Debug)]
 pub enum StoppableRun {

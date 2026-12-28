@@ -27,6 +27,40 @@ impl NamedCommit {
         }
     }
 
+    /// Of a stash made with its untracked files, the commit that holds those alone: `git stash` keeps
+    /// them beside its change, as a third parent without a parent. `None` for any other commit.
+    pub fn untracked_in_stash(&self, repo_root: &Path) -> Result<Option<Self>, String> {
+        if !self.is_merge {
+            return Ok(None);
+        }
+        let parents = format!("{}^@", self.hash);
+        let args = ["log", "--no-walk=unsorted", "--format=%H%x00%P%x00%s"];
+        let out = run_git(
+            repo_root,
+            &[&args[..], &["--end-of-options", &parents, "--"]].concat(),
+        )?;
+        if !out.success {
+            return Err(coded("git-command-failed", out.stderr));
+        }
+        let rows: Vec<Vec<&str>> = out
+            .stdout
+            .lines()
+            .map(|row| row.split('\0').collect())
+            .collect();
+        let [_, index, untracked] = rows.as_slice() else {
+            return Ok(None);
+        };
+        Ok(match (index.as_slice(), untracked.as_slice()) {
+            ([_, base, _], [hash, "", said])
+                if Some(*base) == self.first_parent.as_deref()
+                    && said.starts_with("untracked files on ") =>
+            {
+                Some(Self::new(hash, ""))
+            }
+            _ => None,
+        })
+    }
+
     /// `name` is hexadecimal or `HEAD`: the caller checked it.
     pub fn read(repo_root: &Path, name: &str) -> Result<Self, String> {
         let commit = format!("{name}^{{commit}}");

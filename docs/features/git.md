@@ -8,12 +8,14 @@ routes: [/git]
 
 # Git
 
-`/git` answers two questions, a tab for each. **Repository** is plain source
-control for the whole repository around the open folder: what changed, line by
-line, which files go into the next commit, and the commits before it. It works
-the same in a repository without any ontology. **Ontology** reads the open
-folder's changes by concept and document. The page keeps nothing of its own:
-Git holds the history, and Atlas runs the Git installed on this computer.
+`/git` is plain source control for the whole repository around the open folder,
+and works the same without any ontology. Three columns, each holding what the
+open row of the one before it names: a **sidebar** of everything the repository
+names, the **list** of what is open there, and the **page** of what is open in
+the list. **Changes** is what is not committed and the form that commits it,
+**History** the commits of the checked-out branch. **Ontology** reads the open
+folder's changes by concept and document. The page keeps nothing of its own: Git
+holds the history, and Atlas runs the Git installed on this computer.
 
 The rail tile, the title bar and every language call the screen Git. Its badge
 is the number of changed files in the repository, the same number the page uses.
@@ -31,16 +33,17 @@ repository's settings cannot send it to another folder.
 
 ## The title bar
 
-It is the same over both tabs: the folder, the branch, what stands between this
-computer and the remote, and Fetch, Pull and Push.
+It is the same over every place: the folder, the branch, what stands between this
+computer and the remote, then New branch and Stash, then Fetch, Pull and Push.
 
-- **Where the branch is.** Its remote branch is in the hint, with how to
-  switch: an agent or `git switch` does it, Atlas does not. With no branch
-  checked out, a short commit hash and "No branch" stand there.
-- **What to do next.** Commits to pull, unpushed commits, the last fetch, an
-  unfinished merge or rebase, or that commits stay on this computer. The counts
-  are from the last fetch, so the remote may have moved since; how long ago it
-  was goes on while the page is open.
+- **The branch.** Its remote branch is in the hint, and a press on it opens the
+  list of branches ([below](#branches-and-stashes)). With no branch checked out, a
+  short commit hash and "No branch" stand there.
+- **What to do next.** Pull and Push hold the number of commits they would bring
+  or send, in the first ink where there is something to do. The numbers are from
+  the last fetch, so the remote may have moved since; how long ago it was goes on
+  while the page is open. An unfinished merge or rebase stands here too, and that
+  commits stay on this computer.
 - **Presses.** One runs at a time. A press that cannot act stays in place and
   says why. It runs on when the person leaves the page, and they find it
   running, or its result, when they are back.
@@ -97,23 +100,108 @@ look runs no merge driver. A file with one counts as written, and the merge
 itself runs the person's driver once. The rules are in
 `src-tauri/crates/git-review/src/remote/in_way.rs` and `merge_terms.rs`.
 
-## Repository
+## The sidebar
 
-The left column holds the commit form, the uncommitted changes and the commit
-history. The right one reads every changed file in one scroll, in the order of
+- **Places** come first: Changes with its number of files, History, and Ontology,
+  called *Documents* in a folder without concepts and left out for one without
+  documents. A plain arrival opens Changes when a file is uncommitted, else
+  History; the next one opens what was left. The address names every place:
+  `?tab=changes`, `history` or `ontology`, and `?at=branch:<name>`, `remote:`,
+  `tag:`, `stash:<commit>` or `worktree:<folder>`. `?commit=<hash>` alone opens
+  History, and an address that names something gone falls back to a plain arrival.
+- **Sections** fold: Branches, open at first, Remotes, Tags, Stashes, Worktrees
+  and Submodules, each with its number while it is folded. Stashes always stands;
+  the others are left out at none, and Worktrees when this folder is the only one.
+- **Branches.** The checked-out one is first, ticked, under its whole name. Then
+  `main` or `master`, the others without a `/`, and folders by the part before the
+  first `/`, closed until a branch in them is looked at, and last those that share
+  that part with no other. At the right of each stands
+  how many of its commits the default branch does not have (the one `origin/HEAD`
+  names, else `main` or `master`); the names come first and keep their place when
+  the numbers do. `5↓` after a name counts what the branch it follows has over it, as
+  of the last fetch. The hover text of a branch open in another folder names it.
+  On no branch, the commit that is checked out stands ticked over them.
+- **Agents.** A branch says when a Claude Code session Atlas can see works, waits for
+  the person or is open in the folder that has the branch, of several the most
+  pressing, and so does the folded folder over it. A branch that says nothing may
+  still have one: Atlas sees Claude Code alone, on macOS, with the list of sessions
+  switched on.
+- **A field** finds a branch, a tag or a worktree by name, once there are more than
+  eight branches and tags. Enter opens the first one found and Escape clears it.
+- At most 1,000 branches and tags are read, and 200 of each other kind; a line
+  under them says how many more there are.
+- It is one stop of the keyboard: Up and Down move, Right and Left unfold and
+  fold, Enter opens.
+- A press beside the field folds it. In a window under 1360 it starts folded, and a
+  press in the title bar brings it over the list until something is chosen, Escape
+  is pressed or the page beside it is.
+
+**A press on a name reads and changes nothing on disk.** A branch, a remote's
+branch, a tag or a worktree opens its commits under a head that names it and says
+how many of its commits the default branch does not have, whether an agent waits or
+works there, and in which folder the branch is open. A stash opens its files, new ones included, with when and on which
+branch it was made. A submodule opens nothing: its path and the commit it is set
+to stand in the row.
+
+## Branches and stashes
+
+- **The list under the branch's name** holds a field, the checked-out branch, the
+  others with those used last first, and under *Branches used in other folders*
+  those another worktree has open. Typing narrows it; Enter switches to the marked
+  one, or opens to read one that is open elsewhere, and Escape returns to the name.
+- **Switch** stands in the head over a branch's commits. With nothing uncommitted
+  it goes at once. Otherwise it asks once, over the list of those files:
+  *Bring them* leaves them as they are, uncommitted, and *Stash* puts them aside
+  first, and *Go back* takes them out again. A remote's branch is made in this folder under its own name.
+- **A file in the way.** Where the other branch would write over uncommitted files
+  they are named and only Stash is offered. Where no stash would keep them as they
+  are, because Git ignores them for example, nothing is offered and nothing changes.
+  Where only a stash would change them, only bringing them is offered. Files that
+  another program saves during the press stop it: they are named, with *See the
+  files* and *Switch again*, which asks anew.
+- **New branch** starts from the checked-out commit and takes the uncommitted files
+  along; over a tag it starts from the tag's commit. Why a name cannot be had stands
+  beside the field.
+- **Stash** puts every uncommitted file aside, new ones included and ignored ones
+  not, under the branch's name. **Pop** brings them back. **Delete** asks first; a
+  deleted stash stays in its section, in a quieter ink, and can be put back until
+  Atlas closes.
+- **What it came to** stands in the head of what the act opened, with the way back:
+  *Go back* returns to the branch before and to its files, *Stash again* undoes a Pop.
+  A Pop is told in the row over the files. The answer stands until Git does
+  something else, also after another place or another screen was open. Whenever a
+  stash was made, it is opened with Pop, also when the switch after it did not
+  happen, with the reason, or when nobody can tell whether it did: then only what
+  was read again is said.
+- **A commit left on no branch** by a switch keeps a row under the checked-out
+  branch, with *New branch*, until a branch is made at it or Atlas closes.
+- **An agent in this folder.** While a Claude Code session works or waits for an
+  answer in the open folder's own worktree, Switch, New branch, Stash and Pop change
+  nothing and say why. One that is open and idle is named in the question. A session
+  in another worktree holds nothing back; its branch's head leads to it in Work.
+- A `post-checkout` hook is not run, and the head says so.
+- Each refusal says in its own words what stands against the act and names the files,
+  the branch or the folder; nothing has changed then. The acts and their refusals are
+  in `src-tauri/crates/branch-acts/`.
+
+## Changes
+
+The list holds the commit form and the uncommitted files. The page reads every
+changed file in one scroll, in the order of
 the list: what was changed first, then what is new, so an agent's new files do
 not bury an edit. In both, conflicts, the open folder's documents, then the
-other files by folder. The list and the reading follow each other. Up and Down
+other files by folder. A row says the last part of its folder beside its name, and
+one row over them ticks them all, with their number and their lines. The list and the reading follow each other. Up and Down
 move through the list, Enter goes to a file's lines, Escape comes back. Another
 screen and back finds the same line being read, also in an open past commit.
 
 On a page under 840px (the agent panel beside it) the lines and the commit
 row stay, and the title bar's **Files** or **Commits** button brings the list
 in their place; a press on a row brings the lines back. The branch is cut in
-its middle, never away. Where Fetch, Pull and Push do not fit beside it, one
-**Remote** button holds the three and keeps the two counts, commits to pull and
+its middle, never away. Where the presses of the title bar do not fit beside it, one
+**Remote** button holds them all and keeps the two counts, commits to pull and
 unpushed commits; its menu says what each press does or waits for, and an answer
-stands on the line under the tabs. The Ontology tab folds the same way.
+stands on the line under the title bar. Every place folds the same way.
 
 A document's row leads with its name on the map, in the reader's language, and
 its file name stands beside it.
@@ -201,7 +289,8 @@ branch afterwards.
   was made, the page names it. *Commit and push* then does not push until the
   person has looked and pressed Push, and Push in the bar waits until the page
   has named it.
-- What a commit came to stands first, over whatever changed since.
+- What a commit came to stands first, over whatever changed since, and *View
+  commit* opens it in History.
 - A refused commit shows the last lines the hook, the signing program or Git
   printed. The words in the form stay.
 
@@ -252,17 +341,22 @@ only this repository names and a second name Git holds for one file have no
 Discard: the last would put the file itself in the Trash. The Trash works on
 macOS; elsewhere the page shows the file in its folder.
 
-### Commit history
+## History
 
-What landed on the current branch, newest first, 200 commits at a time: its own
+What landed on the checked-out branch, newest first, 200 commits at a time: its own
 commits and the merges into it, a heading for each day. A row is one
 line: what the commit did, and one thing beside it. That is where the remote's
 branch stood at the last fetch while newer commits are only here, else a tag,
-else the author where it is another person, else the scope. Its type, pull
+else the author where it is another person. Its type, scope, pull
 request, author, time and files stand on the opened commit. A merge that brought
 more than one commit has a chevron, shown on hover, on focus and while it is
 open, and opens in place to them, by a press or with Right and Left. A merge GitHub
 names after its branch is called by its pull request's title.
+
+Where the branch left the default one, a line in the list says that everything from
+there on is in that branch too. Above it stand the branch's own commits, beside
+a thin line that ends there, with a dot for each one that is no merge. A search, a branch that never left and one that shares nothing have no such
+line. When Git takes long to find the place, the line waits until it moves no row in view.
 
 While the list is scrolled, one line at its top keeps saying which day the first
 row in view is of, or which merge brought it.
@@ -275,17 +369,20 @@ found is listed once. Enter opens the first one found and Down goes on to the
 list. When the search is cleared, the list shows the commit opened from it, or where it
 stood before.
 
-Each commit opened is a step Back returns from, to the one before and then to
-the files or the newest commit; its row comes into view again, and it is read on
+Each commit opened is a step Back returns from, to the one before, and so is each
+place of the sidebar; its row comes into view again, and it is read on
 from where it was left. The address names it (`?commit=<hash>`). Coming to the
-screen from the rail gives back the commit that was open last.
+screen from the rail gives back the place and the commit that were open last.
+The commits of another branch, a tag or a worktree are read the same way.
 
 An opened commit is a page of its own beside the list: what it did, the facts of
 it, its reason, and its files against its first parent. A merge without words of
 its own shows those of the one commit it brought; one that brought more says
-how many and lists them, five at first, each a press away. The short hash copies the whole one. From two files on, the files
-stand in their folders beside the lines, with their counts and a field that finds
-one by name; each file's heading steps to the one before or after. Where the page
+how many and lists them on a press, each a press away. A long reason shows its
+beginning, and the rest on a press. The short hash copies the whole one. From two files on, the files
+stand in their folders beside the lines, or on a page under 1160 behind one row over them, with their counts and a field that finds
+one by name; the heading pinned at the top says which file of how many it is and steps
+to the one before or after, in Changes and in a stash too. Where the page
 is too narrow for both they are one line that opens over the lines. Code is inked
 by its syntax, more quietly than the change itself.
 
@@ -294,10 +391,10 @@ terminal, but not while no branch is checked out, as during a bisect.
 The newest one, once a person opens it, also says how to take it back and keep its
 changes, unless it is a merge, the first commit, or not known to be unpushed.
 
-### An unfinished merge
+## An unfinished merge
 
 A merge can stop halfway, after a Pull or in a terminal. The title bar names it,
-and in the form's place the tab says what goes into which branch and how many
+and in the form's place Changes says what goes into which branch and how many
 files are left to resolve.
 
 - **A text** shows both sides of each conflict with their line numbers. The
@@ -321,11 +418,10 @@ commands that go on or stop, to copy; those run in a terminal.
 
 ## Ontology
 
-The tab reads the same repository through the open folder's documents. It is
-called *Documents* in a folder without concepts, and a folder without documents
-has no tabs. `/git/?tab=ontology` opens it. It commits nothing.
+It reads the same repository through the open folder's documents.
+`/git/?tab=ontology` opens it. It commits nothing.
 
-`/git/?document=<slug>` opens Repository with that document of the open folder
+`/git/?document=<slug>` opens Changes with that document of the open folder
 chosen among the changed files, then drops the name from the address. A document
 with nothing to commit opens the files as they are.
 
@@ -345,8 +441,8 @@ with nothing to commit opens the files as they are.
 read. The result is an uncommitted change, unless it is the last committed text:
 then the page says that there is nothing to commit. When the document already
 has that text, the page says so. Both times the commit stays open. *Discard* puts one document back as
-the last commit has it. Both hold the text they replace as Discard in the
-Repository tab does: *Put back* stands beside the result, and the text is listed
+the last commit has it. Both hold the text they replace as Discard in
+Changes does: *Put back* stands beside the result, and the text is listed
 under the files that can be put back. With no room for it, nothing is replaced
 until the person agrees that it goes to the Trash, or is lost where there is
 none. The same question comes where the Git folder lies on another disk than
@@ -371,7 +467,7 @@ person's global settings runs as in a terminal. So, for the first kind:
   anything changes, with the file's name;
 - a hook that compares such a file can stop a commit in Atlas; a terminal
   commits it;
-- when Git cannot tell whether such a document changed, the Ontology tab says it
+- when Git cannot tell whether such a document changed, Ontology says it
   was not compared instead of calling it changed.
 
 A scheduled recheck, a workaround fix and Work's worktree cleanup follow the

@@ -33,7 +33,7 @@ export function DownloadPage() {
     visitorPlatform,
   });
   /** No file of this release is for this computer, so the trust line states no installer facts for it. */
-  const noFileHere = visitorPlatform === 'handheld' || ((visitorPlatform === 'linux' || visitorPlatform === 'linux-arm') && !linuxPrimary);
+  const noFileHere = visitorPlatform === 'handheld' || visitorPlatform === 'unknown' || ((visitorPlatform === 'linux' || visitorPlatform === 'linux-arm') && !linuxPrimary);
   const download = { primaryAsset, windowsInstaller, windowsPrimary, linuxPrimary, linuxAvailable, fileWins };
 
   return (

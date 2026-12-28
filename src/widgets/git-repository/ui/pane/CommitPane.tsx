@@ -9,11 +9,10 @@ import { useFileLines } from "../../model/use-file-lines";
 import { NO_WORDS, type RowWords } from "../files/use-row-words";
 import { ListNotice } from "../files/ListNotice";
 import { fileTree, filesInOrder } from "../../lib/file-tree";
+import { EMPTY_PAGE } from "../section-class";
 import { CommitFiles } from "./CommitFiles";
 import { CommitHeading } from "./CommitHeading";
 import { LinesPane, type PaneHandle } from "./LinesPane";
-
-const NOTHING_READ = "min-w-0 flex-1 rounded-tl-card bg-[color:var(--color-elevated)] @max-fold/page:rounded-none";
 
 /** One past commit: its words, its files and their lines. The one before stays until this one is read. */
 export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, onOpen, onEscape, onGone }: {
@@ -56,14 +55,14 @@ export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, 
 
   if (failedOn === hash) {
     return (
-      <div className={NOTHING_READ}>
+      <div className={EMPTY_PAGE}>
         <ListNotice live onAgain={() => setTries(tries + 1)}>
           {t("stale.commits")}
         </ListNotice>
       </div>
     );
   }
-  if (!commit) return <div className={NOTHING_READ} />;
+  if (!commit) return <div className={EMPTY_PAGE} />;
   // While the next commit is read the one before stands here, and what is known of `hash` is not true of it.
   return <CommitRead key={commit.hash} ref={ref} vaultPath={vaultPath} commit={commit} changedMeanwhile={changedMeanwhile} takesBack={takesBack && commit.hash === hash} onOpen={onOpen} onEscape={onEscape} />;
 }

@@ -7,9 +7,9 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::{MAIN_ID, is_admin_id, join_git_path, resolve};
+use super::{MAIN_ID, join_git_path, resolve};
 use agents_at_work::worktrees_listed::is_plain_ref_name;
-use git_calls::worktree_places::{common_dir, main_folder, read_admin_file};
+use git_calls::worktree_places::{common_dir, linked_id, main_folder, read_admin_file};
 
 /// The files that move when a worktree commits, switches branch or stages a change.
 const CHECKOUT_FILES: &[&str] = &["HEAD", "index", "logs/HEAD"];
@@ -47,10 +47,8 @@ pub(crate) fn activity_stamps(
     }
     let entries = std::fs::read_dir(common.join("worktrees")).ok();
     for entry in entries.into_iter().flatten().flatten() {
-        let id = entry.file_name().to_string_lossy().into_owned();
-        if is_admin_id(&id) {
-            stamps.insert(id, activity_stamp(&entry.path(), base_branch));
-        }
+        let id = linked_id(entry.file_name().to_string_lossy().into_owned());
+        stamps.insert(id, activity_stamp(&entry.path(), base_branch));
     }
     Some(stamps)
 }

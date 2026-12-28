@@ -95,7 +95,7 @@ ${["samePart", "quiet", "teach", "closing"].map((part) => `  <h2>${koDownloadCop
 
 const alignedFiles = `<!doctype html>
 <main>
-  <h1>${koDownloadCopy.files.headline}</h1>
+  <h1>${koDownloadCopy.openings.map.title}</h1>
   <p><a href="https://github.com/wlsdks/ontology-atlas/releases/tag/v1.3.0">v1.3.0</a></p>
   <p>${koDownloadCopy.files.lead}</p>
 </main>`;
@@ -174,7 +174,7 @@ test("hosted download surface check rejects a files page without the GitHub Rele
 test("hosted download surface check rejects a files page without the files headline", async () => {
   await assert.rejects(
     evaluateWith({
-      "/ko/download/": { body: alignedFiles.replace(`<h1>${koDownloadCopy.files.headline}</h1>`, "<h1></h1>") },
+      "/ko/download/": { body: alignedFiles.replace(`<h1>${koDownloadCopy.openings.map.title}</h1>`, "<h1></h1>") },
     }),
     /\/ko\/download\/ is missing expected text/,
   );

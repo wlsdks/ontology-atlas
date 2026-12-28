@@ -223,6 +223,29 @@ impl GuardedChange {
         Ok(change)
     }
 
+    /// The files `untracked` holds of a stash whose own change is `stashed`. Git pairs no file of the
+    /// one with a file of the other, so where a secret name went, any of these could hold its text and
+    /// every one is withheld; where it stands over another text, those that hold the old one are.
+    pub fn of_untracked(
+        repo_root: &Path,
+        untracked: &NamedCommit,
+        stashed: &Self,
+    ) -> Result<Self, String> {
+        let mut change = Self::of_commit(repo_root, ".", untracked)?;
+        let left = |file: &&DiffedFile| file.name_left().is_some_and(is_secret_name);
+        let (stand, gone): (Vec<_>, Vec<_>) =
+            (stashed.files.iter().filter(left)).partition(|file| file.code.starts_with(['M', 'T']));
+        if !gone.is_empty() {
+            change.withhold(None);
+        }
+        let old_texts: BTreeSet<&str> = stand.iter().map(|file| file.old_id.as_str()).collect();
+        let holds_one = |file: &&DiffedFile| old_texts.contains(file.new_id.as_str());
+        let moved = change.files.iter().filter(holds_one);
+        let moved = moved.flat_map(|file| file.names.clone()).collect();
+        change.withhold(Some(moved));
+        Ok(change)
+    }
+
     /// From the commit or tree `from` to `to`, as one change. What any commit of `range` took from
     /// a secret name counts, whatever was written since.
     pub fn between(repo_root: &Path, from: &str, to: &str, range: &str) -> Result<Self, String> {

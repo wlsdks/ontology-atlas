@@ -254,7 +254,17 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
         .map(|line| line.subject)
         .collect();
     assert_eq!(base_subjects, vec!["base"]);
-    assert_eq!(read_activity(&main, "../main", Some("main")), None);
+    let called_main = fixture.dir.join("other").join("main");
+    let to = git_arg(&called_main);
+    git(&main, &["worktree", "add", "-q", "-b", "topic", &to]);
+    let other = read_activity(&main, "main/", Some("main")).expect("the other `main` reads");
+    assert!(!other.on_base);
+    let stamps = activity_stamps(&main, Some("main")).expect("stamps read");
+    assert_eq!(stamps.get("main/"), Some(&other.stamp));
+    assert_ne!(stamps.get("main"), stamps.get("main/"));
+    for outside in ["../main", "/", "main//", "feat-lines/"] {
+        assert_eq!(read_activity(&main, outside, Some("main")), None);
+    }
     assert_eq!(read_activity(&main, "absent", Some("main")), None);
     let refused = read_activity(&main, "feat-lines", Some("--output=/tmp/x")).expect("reads");
     assert_eq!(refused.commits, None, "an option is never a base branch");

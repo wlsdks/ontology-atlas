@@ -10,7 +10,7 @@ import { cn } from "@/shared/lib/cn";
 import { RowDisclosure } from "@/shared/ui/controls/row-disclosure";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-import { nameOf } from "../../lib/file-names";
+import { folderOf, nameOf } from "../../lib/file-names";
 import { partsThatDiffer } from "../../lib/folder-forms";
 import type { FileSaid } from "../../model/file-acts";
 import { SentencePress } from "../form/FormSentence";
@@ -22,7 +22,6 @@ const AT = { discard: "held.discardedAt", restore: "held.restoredAt", abort: "he
 export const HELD_LINE = 36;
 /** Between the last line of a sentence and what covers the rest. */
 const CLEAR = 8;
-const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
 
 /** Discards of one minute, one after the other, were one clearing up; every other act is told apart. */
 function underOneHeading(acts: readonly GitHeldAct[]) {
@@ -117,7 +116,7 @@ export function HeldFiles({ vaultPath, acts, isOpen, onOpen, said, room, presses
       files.filter((other) => other.path !== file.path && nameOf(other.path) === nameOf(file.path)).map((other) => folderOf(other.path)),
     );
   const list = (
-    <RowDisclosure open={isOpen} id={id} className="pl-7 @max-[1036px]/git:pl-6.5">
+    <RowDisclosure open={isOpen} id={id} className="pl-6.5">
       <p className="text-body text-[color:var(--color-text-tertiary)]">{t("held.kept")}</p>
       {underOneHeading(acts).map(({ first, files: taken }) => (
         <section key={first.putBack} aria-labelledby={`${id}-${first.putBack}`}>
@@ -159,14 +158,14 @@ export function HeldFiles({ vaultPath, acts, isOpen, onOpen, said, room, presses
         data-testid="git-held-line"
         data-closes-up=""
         style={column ? { bottom: column.foot } : undefined}
-        className={cn("flex shrink-0 items-end", column ? "sticky z-1 mt-5 h-9 border-t border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]" : "mt-3")}
+        className={cn("flex shrink-0 items-end", column ? "sticky z-1 mt-5 h-9 border-t border-[color:var(--color-border-soft)] bg-[color:var(--git-list-ground)]" : "mt-3")}
       >
         <button
           type="button"
           aria-expanded={isOpen}
           aria-controls={id}
           onClick={onPress}
-          className="flex h-7 w-full items-center gap-3 rounded-chip text-left text-body text-[color:var(--color-text-secondary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] @max-[1036px]/git:gap-2.5"
+          className="flex h-7 w-full items-center gap-2.5 rounded-chip text-left text-body text-[color:var(--color-text-secondary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
         >
           <span aria-hidden className="flex w-4 shrink-0 justify-center">
             <Chevron size={ICON_SIZE.sm} />

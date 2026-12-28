@@ -29,13 +29,11 @@ const isStagedApart = (row: GitChangedRow) => row.staged === "partly" && row.old
 
 /**
  * Discard, its question and what came of it, in the pane where the file stands, and the files that can
- * still be put back. `listed` are the files the tab shows.
+ * still be put back. `listed` are the files the list shows.
  */
-export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf, chosenOf, readAgain, linesRef, sectionRef, onOpen, onActed, onRenew, onShowInFolder, onBack }: {
+export function useDiscards({ vaultPath, listed, canPress, stampOf, chosenOf, readAgain, linesRef, sectionRef, onOpen, onActed, onRenew, onShowInFolder, onBack }: {
   vaultPath: string;
   listed: readonly PaneFile[];
-  /** A commit the person opened stands in the pane. */
-  isCommitOpen: boolean;
   /** Not while a commit runs: it holds the files as they were shown. */
   canPress: boolean;
   stampOf: (row: GitChangedRow) => string;
@@ -60,7 +58,7 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
   const aborted = abortDone(mergeActs.use(vaultPath)[0])?.putBack ?? null;
   const [isHeldOpen, setHeldOpen] = useArrivalMemory(`${vaultPath}:git-held-open`, false);
   const isListed = (path: string) => listed.some((row) => row.path === path);
-  const asked = !isCommitOpen && question && isListed(question.file.path) ? question : null;
+  const asked = question && isListed(question.file.path) ? question : null;
   const inPane = said?.from === null ? said : null;
   /** Said of a file the list no longer has: it stands where the file stood. */
   const alone = inPane && standsAlone(inPane) && !isListed(inPane.path) ? inPane : null;
@@ -192,6 +190,6 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
         ) : null,
       saysStale: (file: PaneFile) => inPane?.path === file.path && inPane.kind === "notDiscarded" && inPane.why.state === "changed",
     },
-    held: { isOpen: isHeldOpen, onOpen: setHeldOpen, vaultPath, acts: heldBeside(held, isCommitOpen ? null : inPane, aborted), said, presses, onPutBack: (act: GitHeldAct, file: GitHeldFile) => void onPutBackHeld(act, file) },
+    held: { isOpen: isHeldOpen, onOpen: setHeldOpen, vaultPath, acts: heldBeside(held, inPane, aborted), said, presses, onPutBack: (act: GitHeldAct, file: GitHeldFile) => void onPutBackHeld(act, file) },
   };
 }
