@@ -20,20 +20,20 @@ type Other = (&'static str, &'static str, fn(&Path));
 const OTHERS: [Other; 6] = [
     ("a new file", "", |work| write_in(work, "나중 것.md", LATER)),
     ("an edit of a committed file", "edited\n", |work| {
-        write_in(work, "b.md", LATER)
+        write_in(work, "b.md", LATER);
     }),
     ("an edit of a new file", "new\n", |work| {
-        write_in(work, "새 폴더/새 것.md", LATER)
+        write_in(work, "새 폴더/새 것.md", LATER);
     }),
     ("an edit of a staged file", "staged and edited\n", |work| {
-        write_in(work, NOTE, LATER)
+        write_in(work, NOTE, LATER);
     }),
     ("a whole new text by a rename", "edited\n", |work| {
         write_in(work, "../apart", LATER);
         fs::rename(work.join("../apart"), work.join("b.md")).unwrap();
     }),
     ("a file where one was deleted", "", |work| {
-        write_in(work, "지울 것.md", LATER)
+        write_in(work, "지울 것.md", LATER);
     }),
 ];
 
@@ -212,7 +212,7 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
             assert_eq!(status(&repo), was, "at {at}: {said}");
         }
         // And one that begins again ends well.
-        if repo.git(&["status", "--porcelain"]) != "" {
+        if !repo.git(&["status", "--porcelain"]).is_empty() {
             repo.stash();
             assert!(!repo.work.join(ASIDE).exists(), "at {at}: {said}");
         }
@@ -250,10 +250,11 @@ fn how_long_a_stash_takes() {
     let begun = std::time::Instant::now();
     let stash = repo.stash();
     let put_aside = begun.elapsed();
+    let begun = std::time::Instant::now();
     assert_eq!(repo.give_back(&stash), returned());
     eprintln!(
         "{files} files of {bytes} bytes: {put_aside:?}, back after {:?}",
-        begun.elapsed() - put_aside
+        begun.elapsed()
     );
     repo.git(&["add", "."]);
     let begun = std::time::Instant::now();
