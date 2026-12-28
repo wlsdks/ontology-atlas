@@ -32,8 +32,10 @@ pub(crate) struct TalkAccountTold {
 #[wire(output)]
 #[derive(Debug)]
 pub(crate) enum AnsweringAccount {
-    /// Whichever a terminal opens.
-    TheTerminals {},
+    /// Whichever a terminal opens. `None` until the person names it.
+    TheTerminals {
+        name: Option<String>,
+    },
     OfTheList {
         name: String,
     },
@@ -86,7 +88,9 @@ impl Reads {
             None => self
                 .work
                 .has_several_accounts()
-                .then_some(AnsweringAccount::TheTerminals {}),
+                .then(|| AnsweringAccount::TheTerminals {
+                    name: self.work.name_of_the_terminals_account(),
+                }),
         }
     }
 }

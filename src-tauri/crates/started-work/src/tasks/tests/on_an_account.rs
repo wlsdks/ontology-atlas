@@ -168,7 +168,10 @@ fn a_task_follows_its_account_when_the_list_names_the_folder_again() {
     let account = desk.account("first");
     let task = desk.started_on(AccountId::Own(account));
     desk.wait_for_began_in("first", task.session);
-    desk.work.accounts.rename(account, "Work").unwrap();
+    desk.work
+        .accounts
+        .rename(AccountId::Own(account), "Work")
+        .unwrap();
     let moved = desk.move_folder("first", "moved");
     let accounts = &desk.work.accounts;
     let nobody = SignedIn::Nobody;
@@ -697,7 +700,10 @@ fn a_task_put_back_has_its_account_and_still_knows_that_its_conversation_began()
 
     // A name given on the list meanwhile is the one it comes back with.
     desk.work.set_aside(id).unwrap();
-    desk.work.accounts.rename(account, "Work").unwrap();
+    desk.work
+        .accounts
+        .rename(AccountId::Own(account), "Work")
+        .unwrap();
     desk.work.list().unwrap();
     assert!(!file.exists());
     desk.work.put_back(id).unwrap();

@@ -51,8 +51,9 @@ pub struct FoundFolder {
 #[serde(rename_all = "camelCase")]
 pub struct AccountRow {
     pub id: AccountId,
-    /// None for the terminal's own account, as is its folder.
+    /// None for the terminal's own account until the person names it.
     pub name: Option<String>,
+    /// None for the terminal's own account.
     pub folder: Option<String>,
     /// The address last accepted.
     pub address: Option<String>,
@@ -314,7 +315,10 @@ impl Accounts {
             id,
             shell_decides: of_the_shell.contains(&id),
             is_signed_out: self.is_signed_out(id),
-            name: account.map(|account| account.name.clone()),
+            name: account.map_or_else(
+                || list.terminal_name.clone(),
+                |account| Some(account.name.clone()),
+            ),
             folder: account.map(|account| account.folder.clone()),
             address: account
                 .map_or_else(
@@ -485,6 +489,11 @@ impl Accounts {
     /// Whether there is another account than the terminal's own.
     pub fn has_several(&self) -> bool {
         self.load().is_ok_and(|list| !list.accounts.is_empty())
+    }
+
+    /// None until the person names the terminal's own account.
+    pub fn name_of_the_terminals(&self) -> Option<String> {
+        self.load().ok()?.terminal_name
     }
 
     /// The account a task is to open on: None for the terminal's own.
@@ -726,11 +735,17 @@ impl Accounts {
         })
     }
 
-    pub fn rename(&self, id: Uuid, name: &str) -> Result<(), Refusal> {
-        let name = name_of(name).ok_or(Refusal::NameEmpty)?;
+    /// An empty name takes the terminal's own account back to having none.
+    pub fn rename(&self, id: AccountId, name: &str) -> Result<(), Refusal> {
+        let name = name_of(name);
         self.change(false, |list| {
-            let account = list.find(id).ok_or(Refusal::NotListed)?;
-            account.name.clone_from(&name);
+            match id {
+                AccountId::Terminal => list.terminal_name.clone_from(&name),
+                AccountId::Own(id) => {
+                    let name = name.clone().ok_or(Refusal::NameEmpty)?;
+                    list.find(id).ok_or(Refusal::NotListed)?.name = name;
+                }
+            }
             Ok(())
         })
     }

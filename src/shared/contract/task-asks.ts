@@ -73,7 +73,7 @@ export type Answerable = "here" | "elsewhere";
 /**
  * The account of Claude Code that answers.
  */
-export type AnsweringAccount = { "kind": "the-terminals", } | { "kind": "of-the-list", name: string, };
+export type AnsweringAccount = { "kind": "the-terminals", name: string | null, } | { "kind": "of-the-list", name: string, };
 
 export type AskedOption = { label: string, description: string, };
 

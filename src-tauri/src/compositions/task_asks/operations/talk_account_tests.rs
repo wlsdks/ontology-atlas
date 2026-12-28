@@ -71,7 +71,13 @@ fn a_new_conversation_opens_on_the_account_of_a_new_task_of_its_project() {
     let (first, second) = (desk.account("first"), desk.account("second"));
     desk.opens(&desk.new_talk()).unwrap();
     assert_eq!(desk.ran_on(0), Value::Null);
-    assert_eq!(desk.answers(None), json!({ "kind": "the-terminals" }));
+    let of_the_terminal = |name: Option<&str>| json!({ "kind": "the-terminals", "name": name });
+    assert_eq!(desk.answers(None), of_the_terminal(None));
+    let terminal = AccountId::Terminal;
+    desk.accounts.rename(terminal, "Home").unwrap();
+    assert_eq!(desk.answers(None), of_the_terminal(Some("Home")));
+    desk.accounts.rename(terminal, "").unwrap();
+    assert_eq!(desk.answers(None), of_the_terminal(None));
 
     desk.opens_new_on(first);
     desk.opens(&desk.new_talk()).unwrap();

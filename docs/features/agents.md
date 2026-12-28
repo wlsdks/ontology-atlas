@@ -56,7 +56,7 @@ that file and Atlas cannot read it back, so the sheet says both and never says c
 page is left; its line in the list says Installing, or that it stopped, until the next Find agents again (`use-agent-installs.ts`).
 
 **Accounts** are the ones Claude Code uses in a terminal, on macOS and Linux (`src/features/agent-accounts/`). The first is the
-terminal's own. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
+terminal's own, called Terminal account until the person names it; with a name of its own a Terminal mark stands by its address, or under it where the column has no room for both, and an empty name takes it back. The chat's sheet of who answers, the status bar and the menu bar's panel call it by that name too. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
 percentage with a bar and the time left until it starts anew; amber from 85 %. Figures from an earlier read are dimmed and say when
 they were read. The two heads show only while a row has a figure. No figure shows where another account, a key of one account, or nobody is signed in now, nor where the shell decides the
 terminal's account (an exported `CLAUDE_CONFIG_DIR`, an alias, a function or a script); that row then names no address, and the
@@ -65,11 +65,11 @@ and new chats open with; a task or a chat that began keeps its own. What needs a
 another account than before (**Use the new account**), a folder that is gone (**Choose the folder again**). A key that is used
 before every account is said once under Claude's name. Every account is asked again by itself when the person comes back to
 the window, and before figures newer than its last answer show, so nobody's figures stand under another's name. Adding an
-account or taking a changed one records the address the row showed, which is also its name until the person renames it; when it changed since, the row shows the new one first. A pressed check of a sign-in says so in the row for at least 400 ms, moves nothing and keeps the address and the figures; the page's own checks say nothing. A row's menu has that check and, on an account that was added, Rename, Show folder and Take off the list, which
+account or taking a changed one records the address the row showed, which is also an added account's name until the person renames it; when it changed since, the row shows the new one first. A pressed check of a sign-in says so in the row for at least 400 ms, moves nothing and keeps the address and the figures; the page's own checks say nothing. A row's menu has that check and Rename and, on an account that was added, Show folder and Take off the list, which
 the row can undo in place. A page opened again starts with what its last visit showed, kept in memory, and then asks anew.
 
 **Add account** opens a dialog with the accounts already signed in on this computer (`~/.claude-*` and terminal profiles) and
-lets the person choose another folder. An account is used where it is: Atlas neither reads nor copies the sign-in. Under them stands the
+lets the person choose another folder. An account is used where it is: Atlas neither reads nor copies the sign-in. A press on Add closes the dialog and opens the new account's name on the list, its address selected: Enter keeps what is typed, Escape the address. Under them stands the
 command that signs in to one more, `CLAUDE_CONFIG_DIR=~/.claude-work claude` with the first folder name no listed account uses; the dialog looks again when the
 person comes back to the window. Signing in to a new account inside Atlas is not built. Codex has one block, which says whether it is signed in (and, once a chat was refused with that
 sign-in, to sign in again until a chat is answered, since `codex login status` calls an expired one signed in), and how to sign in where nobody

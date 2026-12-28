@@ -341,6 +341,7 @@
     "usedIn": "{project}で使用",
     "usedInMany": "{count}件のプロジェクトで使用",
     "computer": "ターミナルのアカウント",
+    "terminal": "ターミナル",
     "menu": "{name}のメニュー",
     "missing": "シェルで{command}コマンドが見つかりませんでした。",
     "checking": "確認中…",

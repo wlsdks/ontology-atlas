@@ -50,6 +50,9 @@ export function useAccountWords(nowMs: number) {
   };
   const nameOf = (account: Pick<AccountState, 'isComputer' | 'name'>) => account.name ?? t('computer');
 
+  /** Beside the address of the terminal's own account once its name no longer says which it is. */
+  const markOf = (account: Pick<AccountState, 'isComputer' | 'name'>) => (account.isComputer && account.name !== null ? t('terminal') : null);
+
   /** `account` is null for Codex, which has the terminal's own and is on no list. */
   const signIn = (state: AccountSignIn, account: Pick<AccountState, 'isComputer' | 'name'> | null, command: string): SignInWords => {
     const known = (address: string | null, note: string | null): SignInWords => ({ text: address, note });
@@ -128,5 +131,5 @@ export function useAccountWords(nowMs: number) {
   });
   const noFigures = (shown: Exclude<ShownUsage, { is: 'figures' }>): string => t(shown.is === 'afterAnswer' ? 'usage.afterAnswer' : 'usage.none');
 
-  return { nameOf, signIn, refusal, figures, noFigures };
+  return { nameOf, markOf, signIn, refusal, figures, noFigures };
 }
