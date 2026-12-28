@@ -291,7 +291,8 @@ fn is_held_at(repo_root: &Path, commit: &str, path: &str) -> Result<bool, String
     Ok(!listed.is_empty() && !listed.starts_with(b"040000 "))
 }
 
-/// The lines of the files `paths` that `commit` changed against its first parent.
+/// The lines of the files `paths` that `commit` changed against its first parent, or that it holds
+/// untracked, where it is a stash.
 pub(super) fn of_commit(
     repo_root: &Path,
     commit: &str,
@@ -308,7 +309,18 @@ pub(super) fn of_commit(
         return Ok(paths.iter().map(unread).collect());
     }
     let guard = GuardedChange::of_commit(repo_root, ".", &commit)?;
+    let untracked = match commit.untracked_in_stash(repo_root)? {
+        Some(untracked) => Some((
+            GuardedChange::of_commit(repo_root, ".", &untracked)?,
+            untracked,
+        )),
+        None => None,
+    };
     side_by_side(paths, |path| {
+        let (guard, commit) = match &untracked {
+            Some((added, untracked)) if !guard.holds(path) => (added, untracked),
+            _ => (&guard, &commit),
+        };
         if !guard.holds(path) {
             return GitFileLines::without(path, None, Why::Unreadable);
         }

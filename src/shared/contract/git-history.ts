@@ -9,8 +9,15 @@ declare module '@/shared/lib/atlas-client/call' {
     merged_commits: { kind: 'fetch'; input: MergedCommitsInput; output: MergedCommitsRead; code: never };
     /** Where the list of changes merged since the person last looked starts, and when the remote was last asked. */
     merged_since: { kind: 'fetch'; input: MergedSinceInput; output: MergedSinceRead; code: never };
+    /** Where the open folder's repository stands, with its branches, remote branches, tags, stashes, worktrees and submodules. */
+    repository_refs: { kind: 'fetch'; input: RepositoryRefsInput; output: RepositoryRefsRead; code: never };
   }
 }
+
+/**
+ * The commits that only one of the two has.
+ */
+export type Apart = { ahead: Count, behind: Count, };
 
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
@@ -32,6 +39,16 @@ export type ChangedCode = { path: string,
 lines: ChangedLines | null, };
 
 export type ChangedLines = { added: number, removed: number, };
+
+export type CommitTag = { name: string,
+/**
+ * Of the commit, also where the tag is an object of its own.
+ */
+hash: string,
+/**
+ * When the tag was made, where it says so, else when the commit was.
+ */
+madeAt: Moment | null, };
 
 /**
  * How many.
@@ -86,9 +103,54 @@ broughtBy: BroughtBy | null,
  */
 pullRequestTitle: string | null, tags: Array<string>, };
 
+export type HeadPlace = { "kind": "branch", name: string,
+/**
+ * `null` before the first commit, when `branches` does not hold it.
+ */
+hash: string | null, } | { "kind": "detached", hash: string, };
+
 export type LastWorkInput = { vaultPath: AskedVault, };
 
 export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": "no-code", passedOver: Count, } | { "kind": "unread", why: UnreadWork, };
+
+/**
+ * How many of each are past the most that are listed.
+ */
+export type LeftOut = { branches: Count, remotes: Count, tags: Count, stashes: Count, worktrees: Count, submodules: Count, };
+
+export type ListedRefs = { head: HeadPlace,
+/**
+ * The checked-out one first, then the newest commit first.
+ */
+branches: Array<LocalBranch>, remotes: Array<RemoteBranches>,
+/**
+ * Newest first. A tag that names no commit is left out.
+ */
+tags: Array<CommitTag>,
+/**
+ * Newest first.
+ */
+stashes: Array<Stash>,
+/**
+ * This one first, then as Git lists them. A bare repository is none.
+ */
+worktrees: Array<ListedWorktree>, submodules: Array<Submodule>, leftOut: LeftOut, };
+
+export type ListedWorktree = { path: string, folderName: string,
+/**
+ * `null` when its head is detached.
+ */
+branch: string | null,
+/**
+ * `null` before the first commit.
+ */
+hash: string | null, isThis: boolean, isMissing: boolean, };
+
+export type LocalBranch = { name: string, hash: string, committedAt: Moment | null, upstream: Upstream | null, isCurrent: boolean,
+/**
+ * The folder of another worktree that has it checked out.
+ */
+openIn: string | null, };
 
 export type LookStart = { "kind": "first" } | { "kind": "kept", at: Moment, snapshot: string, base: string, } | { "kind": "gone", at: Moment, } | { "kind": "cut", at: Moment, };
 
@@ -124,6 +186,47 @@ export type MergedSinceRead = { "kind": "read", since: MergedSinceLook, } | { "k
  */
 export type Moment = string;
 
+export type RemoteBranch = {
+/**
+ * Without the remote's.
+ */
+name: string, hash: string, committedAt: Moment | null, };
+
+export type RemoteBranches = { name: string,
+/**
+ * Newest first.
+ */
+branches: Array<RemoteBranch>, leftOut: Count, };
+
+export type RepositoryRefsInput = { vaultPath: AskedVault, };
+
+export type RepositoryRefsRead = { "kind": "read", refs: ListedRefs, } | { "kind": "unread", why: UnreadWork, };
+
+export type Stash = { hash: string,
+/**
+ * What the person called it, else the subject of the commit it was made on.
+ */
+message: string, isNamed: boolean,
+/**
+ * `null` where it was made on a detached head.
+ */
+branch: string | null, madeAt: Moment | null, };
+
+export type Submodule = { path: string,
+/**
+ * The commit it is set to, whatever is checked out in it.
+ */
+hash: string, };
+
 export type UnreadWork = "no-history" | "history-cut" | "code-unreached" | "unreadable";
+
+/**
+ * The branch this one follows, as of the last fetch: `origin/main`, or a bare name for a local one.
+ */
+export type Upstream = { "kind": "held", name: string,
+/**
+ * `null` where Git took too long to count.
+ */
+apart: Apart | null, } | { "kind": "gone", name: string, };
 
 export type WhichLook = "latest" | "before";

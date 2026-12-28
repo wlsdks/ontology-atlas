@@ -1,0 +1,285 @@
+//! What a repository names: where `HEAD` stands, its branches, remote branches, tags and stashes, and
+//! the worktrees and submodules beside them.
+
+use std::cmp::Reverse;
+use std::path::Path;
+use std::time::Duration;
+
+use atlas_contract::coded_error::coded;
+use atlas_contract::{Budget, Count, Moment, wire};
+use granted_vault::GrantedVault;
+
+use super::repo::{checked_out_ref, find_repo_root, read_head};
+use super::runner::run_git_while;
+
+mod named;
+mod stashes;
+mod submodules;
+#[cfg(test)]
+mod tests;
+mod worktrees;
+
+/// Of the branches, of each remote's branches and of the tags.
+const MOST_NAMED: usize = 1_000;
+/// Of the remotes, stashes, worktrees and submodules.
+const MOST_BESIDE: usize = 200;
+
+#[wire(output)]
+#[derive(Debug)]
+pub(crate) struct ListedRefs {
+    head: HeadPlace,
+    /// The checked-out one first, then the newest commit first.
+    branches: Vec<LocalBranch>,
+    remotes: Vec<RemoteBranches>,
+    /// Newest first. A tag that names no commit is left out.
+    tags: Vec<CommitTag>,
+    /// Newest first.
+    stashes: Vec<Stash>,
+    /// This one first, then as Git lists them. A bare repository is none.
+    worktrees: Vec<ListedWorktree>,
+    submodules: Vec<Submodule>,
+    left_out: LeftOut,
+}
+
+#[wire(output)]
+#[derive(Debug)]
+pub(crate) enum HeadPlace {
+    Branch {
+        name: String,
+        /// `null` before the first commit, when `branches` does not hold it.
+        hash: Option<String>,
+    },
+    Detached {
+        hash: String,
+    },
+}
+
+#[wire(output)]
+#[derive(Debug)]
+pub(crate) struct LocalBranch {
+    name: String,
+    hash: String,
+    committed_at: Option<Moment>,
+    upstream: Option<Upstream>,
+    is_current: bool,
+    /// The folder of another worktree that has it checked out.
+    open_in: Option<String>,
+}
+
+/// The branch this one follows, as of the last fetch: `origin/main`, or a bare name for a local one.
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Upstream {
+    Held {
+        name: String,
+        /// `null` where Git took too long to count.
+        apart: Option<Apart>,
+    },
+    Gone {
+        name: String,
+    },
+}
+
+/// The commits that only one of the two has.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Apart {
+    ahead: Count,
+    behind: Count,
+}
+
+#[wire(output)]
+#[derive(Debug)]
+pub(crate) struct RemoteBranches {
+    name: String,
+    /// Newest first.
+    branches: Vec<RemoteBranch>,
+    left_out: Count,
+}
+
+#[wire(output)]
+#[derive(Debug)]
+pub(crate) struct RemoteBranch {
+    /// Without the remote's.
+    name: String,
+    hash: String,
+    committed_at: Option<Moment>,
+}
+
+#[wire(output)]
+#[derive(Debug)]
+pub(crate) struct CommitTag {
+    name: String,
+    /// Of the commit, also where the tag is an object of its own.
+    hash: String,
+    /// When the tag was made, where it says so, else when the commit was.
+    made_at: Option<Moment>,
+}
+
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Stash {
+    hash: String,
+    /// What the person called it, else the subject of the commit it was made on.
+    message: String,
+    is_named: bool,
+    /// `null` where it was made on a detached head.
+    branch: Option<String>,
+    made_at: Option<Moment>,
+}
+
+#[wire(output)]
+#[derive(Debug)]
+pub(crate) struct ListedWorktree {
+    path: String,
+    folder_name: String,
+    /// `null` when its head is detached.
+    branch: Option<String>,
+    /// `null` before the first commit.
+    hash: Option<String>,
+    is_this: bool,
+    is_missing: bool,
+}
+
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Submodule {
+    path: String,
+    /// The commit it is set to, whatever is checked out in it.
+    hash: String,
+}
+
+/// How many of each are past the most that are listed.
+#[wire(output)]
+#[derive(Debug)]
+pub(crate) struct LeftOut {
+    branches: Count,
+    remotes: Count,
+    tags: Count,
+    stashes: Count,
+    worktrees: Count,
+    submodules: Count,
+}
+
+/// Counting grows with the followed branches times the commits between, so a long history would hold
+/// the names back with it: 500 old branches behind 30,000 commits took 1.1 s.
+const COUNTING_LIMIT: Duration = Duration::from_secs(2);
+
+/// `None` outside a repository.
+pub(crate) fn repository_refs(
+    vault: &GrantedVault,
+    budget: &Budget,
+) -> Result<Option<ListedRefs>, String> {
+    let Some(repo_root) = find_repo_root(vault)? else {
+        return Ok(None);
+    };
+    let git = Asked {
+        repo_root: &repo_root,
+        budget,
+    };
+    let mut worktrees = worktrees::listed(&git)?;
+    let named::Named {
+        mut branches,
+        mut remotes,
+        mut tags,
+        has_stash,
+    } = named::read(&git, &worktrees, COUNTING_LIMIT)?;
+    let mut stashes = if has_stash {
+        stashes::listed(&git)?
+    } else {
+        Vec::new()
+    };
+    let mut submodules = submodules::listed(&git)?;
+    Ok(Some(ListedRefs {
+        head: head_place(&repo_root, &branches)?,
+        left_out: LeftOut {
+            branches: cut_to(&mut branches, MOST_NAMED),
+            remotes: cut_to(&mut remotes, MOST_BESIDE),
+            tags: cut_to(&mut tags, MOST_NAMED),
+            stashes: cut_to(&mut stashes, MOST_BESIDE),
+            worktrees: cut_to(&mut worktrees, MOST_BESIDE),
+            submodules: cut_to(&mut submodules, MOST_BESIDE),
+        },
+        branches,
+        remotes,
+        tags,
+        stashes,
+        worktrees,
+        submodules,
+    }))
+}
+
+fn head_place(repo_root: &Path, branches: &[LocalBranch]) -> Result<HeadPlace, String> {
+    if let Some(current) = branches.iter().find(|branch| branch.is_current) {
+        return Ok(HeadPlace::Branch {
+            name: current.name.clone(),
+            hash: Some(current.hash.clone()),
+        });
+    }
+    let hash = read_head(repo_root)?;
+    let branch = checked_out_ref(repo_root)?;
+    match (branch, hash) {
+        (Some(full), hash) => Ok(HeadPlace::Branch {
+            name: full.strip_prefix("refs/heads/").unwrap_or(&full).into(),
+            hash,
+        }),
+        (None, Some(hash)) => Ok(HeadPlace::Detached { hash }),
+        (None, None) => Err(coded("git-command-failed", "HEAD")),
+    }
+}
+
+fn cut_to<T>(rows: &mut Vec<T>, most: usize) -> Count {
+    let left_out = rows.len().saturating_sub(most);
+    rows.truncate(most);
+    Count::of(left_out as u64)
+}
+
+/// As `%(…date:unix)` and `%ct` print it.
+fn moment_of(unix_seconds: &str) -> Option<Moment> {
+    let seconds: i64 = unix_seconds.parse().ok()?;
+    Moment::at_epoch_ms(seconds.checked_mul(1_000)?)
+}
+
+/// Newest first; what has no time comes last.
+fn newest_first<T>(rows: &mut [T], at: impl Fn(&T) -> Option<Moment>) {
+    rows.sort_by_key(|row| Reverse(at(row)));
+}
+
+/// The repository as this answer's questions reach it, all within its time.
+struct Asked<'a> {
+    repo_root: &'a Path,
+    budget: &'a Budget,
+}
+
+impl Asked<'_> {
+    /// What Git prints comes to `take` in parts; `false` where Git refused.
+    fn stream(
+        &self,
+        args: &[&str],
+        limit: Option<Duration>,
+        mut take: impl FnMut(&[u8]),
+    ) -> Result<bool, String> {
+        let left = self.budget.left();
+        let left = left.map_err(|_| coded("git-read-timeout", ""))?;
+        let limit = limit.map_or(left, |limit| limit.min(left));
+        run_git_while(self.repo_root, args, Some(limit), |printed| {
+            take(printed);
+            true
+        })
+    }
+
+    /// `None` where Git refused.
+    fn answer(&self, args: &[&str], limit: Option<Duration>) -> Result<Option<String>, String> {
+        let mut printed = Vec::new();
+        let is_answered = self.stream(args, limit, |part| printed.extend_from_slice(part))?;
+        Ok(is_answered.then(|| String::from_utf8_lossy(&printed).into_owned()))
+    }
+
+    fn printed(&self, args: &[&str]) -> Result<String, String> {
+        self.answer(args, None)?.ok_or_else(|| refused(args))
+    }
+}
+
+fn refused(args: &[&str]) -> String {
+    coded("git-command-failed", args.first().unwrap_or(&""))
+}

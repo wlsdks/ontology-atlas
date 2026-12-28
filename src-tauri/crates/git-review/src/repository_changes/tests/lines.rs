@@ -443,6 +443,22 @@ fn a_past_commit_is_read_against_its_first_parent() {
     assert_eq!(signed(&of_merge[0]), ["+side"]);
 }
 
+#[test]
+fn a_stash_has_the_lines_of_its_untracked_files_too() {
+    let planted = Planted::unborn("lines-stash");
+    planted.write("a.txt", "1\n");
+    planted.commit_all("root");
+    planted.write("a.txt", "2\n");
+    planted.write("new.txt", "new\n");
+    planted.write(".env", "TOKEN=1\n");
+    planted.git(&["stash", "push", "-q", "-u"]);
+    let stash = planted.git(&["rev-parse", "stash@{0}"]);
+    let answer = planted.lines(Some(&stash), &["a.txt", "new.txt", ".env"], &[]);
+    assert_eq!(signed(&answer[0]), ["-1", "+2"]);
+    assert_eq!(signed(&answer[1]), ["+new"]);
+    assert_eq!(answer[2]["content"]["why"], "secret");
+}
+
 /// Everything the commit holds would read as added by it.
 #[test]
 fn a_commit_whose_parent_is_not_here_has_no_lines() {
