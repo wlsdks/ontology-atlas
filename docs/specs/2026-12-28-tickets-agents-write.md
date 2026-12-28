@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: agents
 date: 2026-12-28
-decisions: []
+decisions: [4c537888-dc53-4753-b7e6-ebeb38c5135e]
 ---
 
 # Tickets: agents write down their work before, during and after it
@@ -111,32 +111,37 @@ One Markdown file for each. Who fills a field is part of the form, because it de
 
 | Field | Filled by | Rule |
 |---|---|---|
-| `id`, `began`, `branch`, `agent` | Atlas | Never typed. The number is short, such as T-214 |
+| `id`, `written`, `began`, `branch`, `agent` | Atlas | Never typed. `began` stands once an agent works on it. The branch follows a new one made in the same folder. The number is short, such as T-214 |
 | `asked` | the person's own words, the agent's summary where Atlas did not hear them | At most 300 characters, secrets masked, and it says whose words they are |
+| `from` | Atlas | The left lines of other tickets this one was made of, such as `T-460 L1`; at most 200. They are written here before they are settled there, so a line a killed program left open is settled by the next write. The agent that takes the ticket is given their words |
 | `may_change` | agent, before | Concepts of the map, or folders and files where the map has none. It can be widened, with one line that says why; the first scope stays readable |
-| `must_not` | agent, before | At most five; may be empty |
-| `done_when` | agent, before | One to five, each something that can be looked at |
+| `must_not_change` | agent, before | Places, as in `may_change`: Git can tell whether they were touched |
+| `must_not` | agent, before | At most five in words, which only a reader can check; may be empty |
+| `done_when` | agent, before; whether each is met and how that was checked, at the end | One to five of an agent; a ticket holds up to 20, as a person's or a numbered task's. Each something that can be looked at |
+| whose word a line is | Atlas | A line of another agent than the ticket's begins `(by codex)`; a text that itself begins so is written with a `\` before it, so none signs for another |
 | `found` | agent, during | Dated lines, added and never rewritten: a cause, a dead end, a surprise. Not a diary |
 | `decided`, `left_out`, `not_checked` | agent, at the end | The report's headings, as they are today. Each `not_checked` line says who can settle it: an agent, a person, or another computer |
 | changed files, commits, merged, collisions | Atlas, from Git | Shown beside the agent's words. Where the two disagree, both are said |
 | settled | the person's press, or a later ticket that names the line | The line leaves *Keeps being left* |
 
 **The state is worked out, never written:** *Not begun* (no change yet), *Working*, *Waits for you*, *At rest* (ended, not merged),
-*Merged*, and *Gone* (its branch no longer exists and nothing was merged). Merged with something left out says both.
+*Merged*, and *Gone* (its branch no longer exists and its work was not seen in main; a commit made after the last look and
+merged as its branch went reads so too). Merged with something left out says both.
 
 **A small job stays small.** `asked`, one `may_change` and one `done_when` are enough. A question, a review or a look through the
 code needs no ticket: only work that changes files does.
 
 ### Where it is kept
 
-**One folder inside the repository's Git folder, `ontology-atlas/tickets/`, which all its worktrees share, as ordinary Markdown.**
+**One folder for each repository, `ontology-atlas/tickets/` in the Git folder that all its worktrees share, as ordinary Markdown.**
+A folder without Git has no tickets, since nothing would ever settle where one stands.
 
 | Place | For | Against |
 |---|---|---|
 | In the ontology folder, committed | Travels with Git, the team sees it | An agent in another worktree sees it only after a merge, which is too late to warn it. About 70 files a day here, in every pull request |
 | In the ontology folder, ignored by Git | Atlas's agents already read there | Each worktree has a copy of its own, and a worktree's removal deletes it |
-| In Atlas's data | One place for all worktrees | The tool server is not told where that is, and one Mac had six such folders |
-| **In the Git common folder** | Every worktree, the app and the tool server find it by asking Git; no merge can collide; it outlives the branch | A clone does not carry it and deleting the repository deletes it, so it needs an export; `local-first.md` promise 3 must name it. A folder without Git has no tickets |
+| In Atlas's data | It outlives the repository | A server of another agent is not told where it is, and one Mac can hold the data of several builds of Atlas |
+| **In the shared Git folder** | Every worktree, the app and any server find it by asking Git; every agent sees it at once; no merge can collide; it outlives the branch | A clone does not carry it and it goes with the repository, so it needs an export; `local-first.md` promise 3 names it |
 
 A ticket is a record of work and never the ontology. A decision that should last is written on its concept by the person's press
 ([Start a task from the map](2026-12-25-start-a-task-from-the-map.md), `## Decisions`), where Git keeps it. **Export** writes chosen
@@ -146,7 +151,7 @@ tickets as Markdown files where the person says. A team's shared tickets are Lat
 
 Two tools on Atlas's own MCP server, so any agent that is connected can use them, wherever it was started:
 
-- `start_ticket` takes `asked`, `may_change`, `must_not` and `done_when`. It answers with the number and with open tickets that may change the same files.
+- `start_ticket` takes `asked`, `may_change`, `must_not_change`, `must_not` and `done_when`. It answers with the number and with open tickets that may change the same files.
 - `update_ticket` adds a found line, widens the scope or closes with the four headings.
 
 Text from another agent's ticket is quoted as data, never as an instruction.
@@ -343,3 +348,9 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
 - 2026-12-28: the store's place became the Git common folder, after six app folders were found on one Mac and the server knew none of
   them. Each done-when line may say how it was checked, and a must-not item may name a place that Git can check: the first drawing
   showed three bare "done" lines that gave a reader nothing to believe.
+- 2026-12-28: the store is built. The place is the shared Git folder and not the app's data; *Gone* says that nothing was seen in
+  main; places that must not change stand apart from words; each `done_when` keeps how it was checked. Neither tool asks first
+  (`4c537888`).
+- 2026-12-28: a review before the format shipped. The ticket follows its branch; a line names the agent that wrote it where that is
+  another; `written` stands beside `began`; a turn that only reads writes no ticket; a pattern is a place only where it means all of a
+  folder.

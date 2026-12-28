@@ -61,6 +61,7 @@ impl Shop {
             Ok(Worktree {
                 folder: folder.clone(),
                 began_at: Some(began_at),
+                counted_from: None,
             }),
         );
         folder

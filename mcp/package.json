@@ -1,7 +1,7 @@
 {
   "name": "ontology-atlas-mcp",
   "version": "2.18.0",
-  "description": "Gives your AI agent 24 tools (13 read + 11 write) to read and update the Markdown map Ontology Atlas keeps of your code: what it builds, why, and what a change affects. The server makes no network request; your agent sends what it reads to its own provider.",
+  "description": "Gives your AI agent 26 tools (13 read + 13 write) to read and update the Markdown map Ontology Atlas keeps of your code: what it builds, why, and what a change affects. The server makes no network request; your agent sends what it reads to its own provider.",
   "keywords": [
     "mcp",
     "model-context-protocol",

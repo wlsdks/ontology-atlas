@@ -5,7 +5,7 @@ use icu_properties::CodePointMapData;
 use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
 use secret_text::MASK;
 
-use crate::masked_words::without_secrets;
+use masked_words::without_secrets;
 
 /// A longer name is cut to whole words.
 const LONGEST: usize = 24;

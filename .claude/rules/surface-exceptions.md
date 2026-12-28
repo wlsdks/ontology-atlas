@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -20,8 +20,8 @@ outside the vault, in decision order: what it may read, run, send or write, its
 gate and its record (`surfaces.md` owns the bridge roster). Another exception
 needs a decision record and a section here.
 
-Seven of Workshop's (the third, fifth, sixth, ninth, thirteenth, fourteenth
-and twentieth) live in `surface-exceptions-workshop.md`, in the same order and
+Eight of Workshop's (the third, fifth, sixth, ninth, thirteenth, fourteenth,
+twentieth and thirtieth) live in `surface-exceptions-workshop.md`, in the same order and
 numbering; a folder a Workshop slice creates adds its path to that file in the
 same commit. The fifteenth, a terminal profile's Claude login, is gone
 (`cbd5ffbb`): no code reads a Claude sign-in.

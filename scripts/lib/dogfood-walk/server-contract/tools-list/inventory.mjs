@@ -26,6 +26,8 @@ const EXPECTED_WRITE_TOOLS = [
   'finalize_project_meaning',
   'connect_project_source',
   'disconnect_project_source',
+  'start_ticket',
+  'update_ticket',
 ];
 
 export const EXPECTED_TOOLS = [...EXPECTED_READ_TOOLS, ...EXPECTED_WRITE_TOOLS];

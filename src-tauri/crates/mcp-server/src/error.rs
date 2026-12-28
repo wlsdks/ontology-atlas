@@ -44,6 +44,21 @@ pub enum ErrorCode {
     ArchitectureProfileNotFound,
     ArchitectureProfileMissing,
     ArchitectureProfileRequired,
+    /// Of a ticket: the server stands for no Git repository.
+    NoRepository,
+    /// The named folder is no worktree of the repository the server stands for.
+    NotThisRepository,
+    NoSuchTicket,
+    /// A newer Atlas wrote the ticket.
+    WrittenByNewer,
+    /// The ticket's file cannot be read as one.
+    Damaged,
+    /// Another program was writing a ticket all the while.
+    Busy,
+    /// The ticket has no room left.
+    Full,
+    /// The disk or Git refused the ticket.
+    NotWritten,
     ToolError,
     /// Only a test build has tools that are not ported yet.
     #[cfg(feature = "test-hooks")]
@@ -96,6 +111,13 @@ impl ToolError {
     /// An argument the call got wrong.
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::new(ErrorCode::InvalidArguments, message)
+    }
+
+    /// This failure with `words` at the end of its message.
+    #[must_use]
+    pub fn ending_in(mut self, words: &str) -> Self {
+        self.message = format!("{} {words}", self.message);
+        self
     }
 
     /// The failure of one row of a batch: the row's name leads its words unless they already name it.

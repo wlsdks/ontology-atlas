@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 61] = [
+pub const NO_APP_FILE: [(&str, &str); 62] = [
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -337,6 +337,10 @@ pub const NO_APP_FILE: [(&str, &str); 61] = [
     (
         "workarounds::fix_worktree::repository::renamed",
         "Git's record of where a fix's worktree is, as Atlas renames it to delete it",
+    ),
+    (
+        "ontology_atlas::compositions::tickets::rule::RuleFile::add_it",
+        "the instruction file of the person's repository, `AGENTS.md` or `CLAUDE.md`",
     ),
 ];
 

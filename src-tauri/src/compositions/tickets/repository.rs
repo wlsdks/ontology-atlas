@@ -1,0 +1,596 @@
+//! One repository's tickets as they are known now. Fetches read what is held and ask Git a few questions;
+//! what takes longer, and all that is written down of what Git said, is one look in the background.
+
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use crate::agent_sessions::for_tickets::AgentStands;
+use atlas_contract::Moment;
+use hardened_git::ending_by;
+use task_changes::Kept;
+use work_tickets::{
+    Addition, GitFacts, GitNow, GitSays, NEWEST, Removed, Ticket, TicketNumber, TicketStore,
+    WorkPlace,
+};
+
+use super::agents::{AgentsSeen, AtWork, TalkNow};
+use super::git_reads::{self, Changed};
+use super::held::{Held, Read};
+use super::keeps_left::DAY_MS;
+use super::marks::{TicketMarks, git_mark};
+use super::reads::{Needs, Tops, now_ms};
+use super::row::{AgentNow, TicketState, TicketsStamp};
+
+/// How long one look may ask Git; the tickets it did not come to are first in the next one.
+const LONGEST_LOOK: Duration = Duration::from_mins(1);
+/// Agents come and go with no trace in Git.
+const LOOKS_AGAIN: Duration = Duration::from_secs(5);
+/// How long the sessions last seen stand for those of now, where another reader has the list.
+const SESSIONS_HOLD: Duration = Duration::from_secs(20);
+/// Work whose branch is gone is looked for in main as long as this after its last word.
+const LOOKED_FOR: i64 = 30 * DAY_MS;
+/// The ended tickets that are listed.
+pub(super) const ENDED_LISTED: i64 = 3 * DAY_MS;
+
+type Between = (String, String);
+type Says = Arc<HashMap<TicketNumber, GitSays>>;
+
+#[derive(Default)]
+pub(super) struct Repository {
+    held: Mutex<Held>,
+    git: Mutex<Option<Arc<GitRead>>>,
+    /// While the files of the tickets and of Git stand so.
+    says: Mutex<Option<(u64, Says)>>,
+    /// What each work changed, by its two commits.
+    committed: Mutex<HashMap<Between, Arc<Vec<Changed>>>>,
+    seen: Mutex<Seen>,
+    is_looking: AtomicBool,
+    /// Those a person removed since Atlas opened.
+    pub(super) removed: Mutex<HashMap<TicketNumber, Removed>>,
+    /// What the last questions about files that wait for a commit found.
+    pub(super) uncommitted: Mutex<Kept>,
+}
+
+/// What Git said while its files stood at `mark`.
+pub(super) struct GitRead {
+    mark: u64,
+    pub(super) now: GitNow,
+    /// With the newest commit and its time.
+    pub(super) not_in_main: Vec<(String, String, Moment)>,
+}
+
+#[derive(Default)]
+struct Seen {
+    agents: Arc<AgentsSeen>,
+    sessions_at: Option<Instant>,
+    /// Moves with each answer of a look that is another than before.
+    answers: u64,
+    last: Option<(Instant, u64)>,
+    looked: HashMap<TicketNumber, Looked>,
+}
+
+/// What was asked of one ticket already, so that it is asked once.
+#[derive(Default, Clone)]
+struct Looked {
+    tip: Option<String>,
+    main_tips: Vec<String>,
+    commit: Option<String>,
+}
+
+/// A poisoned lock holds what the reader that panicked had finished.
+pub(super) fn locked<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
+    held.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The tickets and Git at one moment.
+pub(super) struct Present {
+    pub(super) numbers: Vec<TicketNumber>,
+    /// The highest number first.
+    pub(super) read: Vec<(TicketNumber, Read)>,
+    pub(super) git: Option<Arc<GitRead>>,
+    pub(super) agents: Arc<AgentsSeen>,
+    pub(super) stamp: TicketsStamp,
+    /// The part of it that says whether a look finds something new.
+    pub(super) of_files: u64,
+    pub(super) is_still_reading: bool,
+    says: Says,
+}
+
+/// Where one ticket stands.
+pub(super) struct Stands {
+    pub(super) state: TicketState,
+    pub(super) at_work: AtWork,
+}
+
+impl Stands {
+    pub(super) const fn not_known() -> Self {
+        Self {
+            state: TicketState::NotKnown,
+            at_work: AtWork {
+                now: AgentNow::NotKnown,
+                waiting_since: None,
+                task: None,
+            },
+        }
+    }
+}
+
+impl TicketState {
+    pub(super) const fn is_open(self) -> bool {
+        !matches!(self, Self::Merged | Self::Gone)
+    }
+}
+
+impl Present {
+    pub(super) fn tickets(&self) -> Vec<&Ticket> {
+        let tickets = self.read.iter().filter_map(|(_, read)| read.ticket());
+        tickets.map(AsRef::as_ref).collect()
+    }
+
+    pub(super) fn tops(&self, store: &TicketStore) -> Tops {
+        let worktrees = self.git.iter().flat_map(|git| git.now.worktrees());
+        Tops::of(store.top(), worktrees.map(|place| place.folder.clone()))
+    }
+
+    pub(super) fn git_says(&self, ticket: &Ticket) -> GitSays {
+        let says = self.says.get(&ticket.number);
+        says.copied().unwrap_or(GitSays::NotKnown)
+    }
+
+    /// The worktree the work stands in now.
+    pub(super) fn worktree_of(&self, ticket: &Ticket) -> Option<&WorkPlace> {
+        worktree_of(&self.git.as_ref()?.now, ticket)
+    }
+
+    /// [`Self::worktree_of`], unless another ticket has it by now, and its agent.
+    pub(super) fn own_worktree_of(&self, ticket: &Ticket) -> Option<&WorkPlace> {
+        let is_followed = matches!(
+            self.git_says(ticket),
+            GitSays::Known {
+                is_followed: true,
+                ..
+            }
+        );
+        self.worktree_of(ticket).filter(|_| is_followed)
+    }
+
+    /// The worktree whose files are the ticket's: the work is open, or goes on in the main branch itself,
+    /// which has each of its commits at once.
+    pub(super) fn goes_on_in(&self, ticket: &Ticket, stands: &Stands) -> Option<&WorkPlace> {
+        if stands.state.is_open() {
+            return self.worktree_of(ticket);
+        }
+        let place = self.own_worktree_of(ticket)?;
+        let is_at_its_commit = ticket.commit.is_some() && place.start == ticket.commit;
+        (ticket.closed.is_none() && is_at_its_commit).then_some(place)
+    }
+
+    pub(super) fn stands(&self, ticket: &Ticket, talks: &[TalkNow]) -> Stands {
+        let says = self.git_says(ticket);
+        let folder = self.own_worktree_of(ticket);
+        let folder = folder.map(|place| place.folder.as_path());
+        let mut at_work = self.agents.at_work(folder, talks);
+        if self.git.is_none() {
+            at_work.now = AgentNow::NotKnown;
+        }
+        let state = work_tickets::state(ticket, says, at_work.now.into());
+        Stands {
+            state: state.into(),
+            at_work,
+        }
+    }
+}
+
+fn worktree_of<'a>(now: &'a GitNow, ticket: &Ticket) -> Option<&'a WorkPlace> {
+    let folder = ticket.folder.as_deref()?;
+    let is_its_own = |place: &&WorkPlace| {
+        place.branch == ticket.branch
+            && (ticket.branch.is_some() || confined_files::is_same_folder(&place.folder, folder))
+    };
+    now.worktrees().iter().find(is_its_own)
+}
+
+/// Every ticket without a landing on record, and the newest one of each of their branches, which says whether
+/// the branch still follows them.
+fn asked_of_git<'a>(tickets: &[&'a Ticket]) -> Vec<&'a Ticket> {
+    let mut newest: HashMap<&str, &Ticket> = HashMap::new();
+    for ticket in tickets {
+        if let Some(branch) = ticket.branch.as_deref() {
+            let one = newest.entry(branch).or_insert(ticket);
+            if (ticket.began, ticket.number) > (one.began, one.number) {
+                *one = ticket;
+            }
+        }
+    }
+    let is_asked = |ticket: &&Ticket| {
+        let follows = ticket.branch.as_deref().and_then(|name| newest.get(name));
+        ticket.landed.is_none() || follows.is_some_and(|one| one.number == ticket.number)
+    };
+    let taken = tickets.iter().copied().filter(|ticket| ticket.is_taken());
+    taken.filter(is_asked).collect()
+}
+
+impl Repository {
+    pub(super) fn stamp(
+        &self,
+        store: &TicketStore,
+        talks: &[TalkNow],
+    ) -> std::io::Result<(TicketsStamp, u64)> {
+        let marks = locked(&self.held).marks(store)?;
+        Ok(self.stamp_of(&marks, git_mark(store.shared()), talks))
+    }
+
+    /// The stamp, and the part of it that says whether a look finds something new.
+    fn stamp_of(&self, marks: &TicketMarks, git: u64, talks: &[TalkNow]) -> (TicketsStamp, u64) {
+        let mut hasher = DefaultHasher::new();
+        marks.add_to(&mut hasher);
+        git.hash(&mut hasher);
+        let of_files = hasher.finish();
+        locked(&self.seen).answers.hash(&mut hasher);
+        talks.hash(&mut hasher);
+        (TicketsStamp(format!("{:016x}", hasher.finish())), of_files)
+    }
+
+    pub(super) fn present(
+        &self,
+        store: &TicketStore,
+        talks: &[TalkNow],
+    ) -> std::io::Result<Present> {
+        // Before the reads: what changes during them gives another stamp.
+        let git_mark = git_mark(store.shared());
+        let (marks, (stamp, of_files), read, is_still_reading) = {
+            let mut held = locked(&self.held);
+            let marks = held.marks(store)?;
+            let stamp = self.stamp_of(&marks, git_mark, talks);
+            held.follow(store, &marks);
+            let is_still_reading = held.is_still_reading(&marks.numbers);
+            (marks, stamp, held.all(), is_still_reading)
+        };
+        let git = self.git_at(store, git_mark);
+        let mut present = Present {
+            numbers: marks.numbers,
+            read,
+            git,
+            agents: Arc::clone(&locked(&self.seen).agents),
+            stamp,
+            of_files,
+            is_still_reading,
+            says: Says::default(),
+        };
+        if let Some(git) = &present.git {
+            present.says = self.says_of(&git.now, &present.tickets(), of_files);
+        }
+        Ok(present)
+    }
+
+    fn says_of(&self, now: &GitNow, tickets: &[&Ticket], of_files: u64) -> Says {
+        let mut held = locked(&self.says);
+        if let Some((_, says)) = held.as_ref().filter(|(at, _)| *at == of_files) {
+            return Arc::clone(says);
+        }
+        let asked = asked_of_git(tickets);
+        let says = now.says(&asked);
+        let is_whole = !says.contains(&GitSays::NotKnown);
+        let says = asked.iter().map(|ticket| ticket.number).zip(says);
+        let says: Says = Arc::new(says.collect());
+        // Git that gave no answer in time is asked again.
+        *held = is_whole.then(|| (of_files, Arc::clone(&says)));
+        says
+    }
+
+    /// What Git said while its files stood as they do. Held for the read, so that two questions make one.
+    fn git_at(&self, store: &TicketStore, mark: u64) -> Option<Arc<GitRead>> {
+        let mut held = locked(&self.git);
+        if let Some(read) = held.as_ref().filter(|read| read.mark == mark) {
+            return Some(Arc::clone(read));
+        }
+        *held = None;
+        let now = GitNow::of(store).ok()?;
+        let read = Arc::new(GitRead {
+            mark,
+            not_in_main: git_reads::not_in_main(store.top(), now.main_tips()),
+            now,
+        });
+        *held = Some(Arc::clone(&read));
+        Some(read)
+    }
+
+    /// What the work changed as far as that was read. It asks nothing of Git.
+    pub(super) fn committed_of(&self, ticket: &Ticket) -> Option<Arc<Vec<Changed>>> {
+        let between = (ticket.base.clone()?, ticket.commit.clone()?);
+        locked(&self.committed).get(&between).map(Arc::clone)
+    }
+
+    pub(super) fn committed_between(
+        &self,
+        top: &Path,
+        base: &str,
+        commit: &str,
+    ) -> Option<Arc<Vec<Changed>>> {
+        let between = (base.to_string(), commit.to_string());
+        if let Some(known) = locked(&self.committed).get(&between) {
+            return Some(Arc::clone(known));
+        }
+        let read = Arc::new(git_reads::committed(top, base, commit)?);
+        locked(&self.committed).insert(between, Arc::clone(&read));
+        Some(read)
+    }
+
+    /// Whether a look is due: something moved since the last one, or its agents may have.
+    pub(super) fn is_due(&self, of_files: u64) -> bool {
+        let last = locked(&self.seen).last;
+        last.is_none_or(|(at, before)| before != of_files || at.elapsed() >= LOOKS_AGAIN)
+    }
+
+    /// `None` while another look goes on.
+    pub(super) fn begins_to_look(self: &Arc<Self>) -> Option<Looking> {
+        let is_first = !self.is_looking.swap(true, Ordering::SeqCst);
+        is_first.then(|| Looking(Arc::clone(self)))
+    }
+}
+
+/// One look goes on, and it is over when this is dropped.
+pub(super) struct Looking(Arc<Repository>);
+
+impl Drop for Looking {
+    fn drop(&mut self) {
+        self.0.is_looking.store(false, Ordering::SeqCst);
+    }
+}
+
+impl Looking {
+    /// Asks Git and the computer what is not known yet, writes into each ticket what Git said of it, and
+    /// reads what each work changed.
+    pub(super) fn look(&self, store: &TicketStore, needs: &Needs) {
+        let repository = &*self.0;
+        let until = Instant::now() + LONGEST_LOOK;
+        ending_by(Some(until), || {
+            let Ok((_, of_files)) = repository.stamp(store, &[]) else {
+                return;
+            };
+            let is_moved = {
+                let mut seen = locked(&repository.seen);
+                let before = seen.last.replace((Instant::now(), of_files));
+                before.is_none_or(|(_, before)| before != of_files)
+            };
+            if is_moved && let Ok(present) = repository.present(store, &[]) {
+                self.see_work(store, &present, until);
+                self.read_older(store, &present);
+            }
+            self.see_agents(store, needs, is_moved);
+            if Instant::now() >= until {
+                locked(&repository.seen).last = None;
+            }
+        });
+    }
+
+    fn answered(&self) {
+        locked(&self.0.seen).answers += 1;
+    }
+
+    fn read_older(&self, store: &TicketStore, present: &Present) {
+        if !present.is_still_reading {
+            return;
+        }
+        let older = present.numbers.iter().skip(NEWEST);
+        let read = older.filter_map(|number| Some((*number, Read::of(store, *number)?)));
+        let read = read.collect();
+        locked(&self.0.held).read_older(&present.numbers, read);
+        self.answered();
+    }
+
+    fn see_agents(&self, store: &TicketStore, needs: &Needs, is_moved: bool) {
+        let sessions = (needs.sessions)(store.top());
+        let tasks = is_moved.then(|| (needs.tasks)(store.top()));
+        let mut seen = locked(&self.0.seen);
+        let mut now = AgentsSeen::clone(&seen.agents);
+        if let Some(tasks) = tasks {
+            now.tasks = tasks;
+        }
+        if sessions.is_some() {
+            seen.sessions_at = Some(Instant::now());
+            now.sessions = sessions.map(in_one_order);
+        } else if seen
+            .sessions_at
+            .is_none_or(|at| at.elapsed() >= SESSIONS_HOLD)
+        {
+            now.sessions = None;
+        }
+        if now != *seen.agents {
+            seen.agents = Arc::new(now);
+            seen.answers += 1;
+        }
+    }
+
+    fn see_work(&self, store: &TicketStore, present: &Present, until: Instant) {
+        let Some(git) = &present.git else {
+            return;
+        };
+        let now_ms = now_ms();
+        let mut tickets: Vec<&Ticket> = present.tickets();
+        tickets.retain(|ticket| ticket.is_taken());
+        let mut looked = std::mem::take(&mut locked(&self.0.seen).looked);
+        looked.retain(|number, _| tickets.iter().any(|ticket| ticket.number == *number));
+        // Those never come to are first.
+        tickets.sort_by_key(|ticket| looked.contains_key(&ticket.number));
+        let mut between: Vec<Between> = Vec::new();
+        for ticket in tickets {
+            // The next look follows the branch it went to.
+            if Instant::now() < until
+                && let Some(place) = store.moved_to(&git.now, ticket)
+            {
+                write(store, ticket, Addition::Place(place));
+                looked.remove(&ticket.number);
+                continue;
+            }
+            let mut known = ticket.clone();
+            // On a branch main has already, the main branch too, the work may go on.
+            let may_go_on = ticket.landed.is_none() || present.own_worktree_of(ticket).is_some();
+            if may_go_on && Instant::now() < until {
+                let before = looked.remove(&ticket.number).unwrap_or_default();
+                let (facts, now) = work_of(store, present, &git.now, ticket, before, now_ms);
+                if facts != GitFacts::default() {
+                    known.base = facts.base.clone().or(known.base);
+                    if facts.commit.is_some() {
+                        known.commit.clone_from(&facts.commit);
+                        known.landed = None;
+                    }
+                    known.landed = facts.landed.clone().or(known.landed);
+                    write(store, ticket, Addition::Git(facts));
+                }
+                looked.insert(ticket.number, now);
+            }
+            let landed_at = known.landed.as_ref().and_then(|landed| landed.at);
+            let ended_long_ago = landed_at.is_some_and(|at| at.epoch_ms() < now_ms - ENDED_LISTED);
+            if let (Some(base), Some(commit), false) = (known.base, known.commit, ended_long_ago) {
+                between.push((base, commit));
+            }
+        }
+        locked(&self.0.seen).looked = looked;
+        locked(&self.0.committed).retain(|one, _| between.contains(one));
+        for (base, commit) in between {
+            let is_known = locked(&self.0.committed).contains_key(&(base.clone(), commit.clone()));
+            if !is_known
+                && self
+                    .0
+                    .committed_between(store.top(), &base, &commit)
+                    .is_some()
+            {
+                self.answered();
+            }
+        }
+    }
+}
+
+fn write(store: &TicketStore, ticket: &Ticket, seen: Addition) {
+    if let Err(error) = store.add(ticket.number, &[seen]) {
+        log::warn!("what Git said of a ticket was not written: {error}");
+    }
+}
+
+/// The list of sessions has no order of its own, and another one is no change.
+fn in_one_order(
+    mut sessions: Vec<(std::path::PathBuf, AgentStands)>,
+) -> Vec<(std::path::PathBuf, AgentStands)> {
+    sessions.sort_by(|one, other| {
+        let how = |stands: AgentStands| match stands {
+            AgentStands::WaitsForThePerson => 0,
+            AgentStands::Works => 1,
+            AgentStands::Rests => 2,
+            AgentStands::NotTold => 3,
+        };
+        (&one.0, how(one.1)).cmp(&(&other.0, how(other.1)))
+    });
+    sessions
+}
+
+/// What Git says of one ticket that is not written in it yet, and what was asked for that.
+fn work_of(
+    store: &TicketStore,
+    present: &Present,
+    now: &GitNow,
+    ticket: &Ticket,
+    before: Looked,
+    now_ms: i64,
+) -> (GitFacts, Looked) {
+    let mut facts = GitFacts::default();
+    let mut known = ticket.clone();
+    let says = present.git_says(ticket);
+    let is_its_own = matches!(
+        says,
+        GitSays::Known {
+            is_followed: true,
+            ..
+        }
+    );
+    let tip = worktree_of(now, ticket).and_then(|place| place.start.clone());
+    // On a branch another ticket follows, the newest commits are that one's.
+    if is_its_own && (tip.is_none() || tip != before.tip) {
+        let made = now.newest_made(ticket).ok().flatten();
+        if made.is_some() && made != ticket.commit {
+            facts.commit.clone_from(&made);
+            known.commit = made;
+        }
+    }
+    let is_as_written = ticket.landed.is_some() && facts.commit.is_none();
+    let Some(commit) = known.commit.clone().filter(|_| !is_as_written) else {
+        let looked = Looked { tip, ..before };
+        return (facts, looked);
+    };
+    let is_new = before.commit.as_ref() != Some(&commit);
+    let is_there = matches!(says, GitSays::Known { is_there: true, .. });
+    let is_looked_for = is_there || ticket.last_word().epoch_ms() >= now_ms - LOOKED_FOR;
+    if is_looked_for && (is_new || before.main_tips != now.main_tips()) {
+        // Another commit was not looked for in the tips of before.
+        let seen = if is_new {
+            &[][..]
+        } else {
+            &before.main_tips[..]
+        };
+        match now.landed(&known, seen) {
+            Ok(landed) => facts.landed = landed,
+            // Asked again.
+            Err(_) => return (facts, before),
+        }
+    }
+    if ticket.base.is_none() || facts.commit.is_some() {
+        facts.base = base_of(store.top(), &known, facts.landed.as_ref(), now);
+        if facts.base == ticket.base {
+            facts.base = None;
+        }
+    }
+    let looked = Looked {
+        tip,
+        main_tips: now.main_tips().to_vec(),
+        commit: Some(commit),
+    };
+    (facts, looked)
+}
+
+pub(super) fn base_of(
+    top: &Path,
+    ticket: &Ticket,
+    landed: Option<&work_tickets::Landed>,
+    now: &GitNow,
+) -> Option<String> {
+    match landed {
+        Some(landed) => git_reads::base_before(top, ticket, landed),
+        None => base_at(top, ticket, ticket.commit.as_deref()?, now),
+    }
+}
+
+/// Where what the work of `ticket` changed up to `commit` is counted from, as long as main has it not.
+pub(super) fn base_at(top: &Path, ticket: &Ticket, commit: &str, now: &GitNow) -> Option<String> {
+    git_reads::base_of(top, ticket.start.as_deref(), commit, now.main_tips())
+}
+
+impl From<AgentNow> for work_tickets::AgentNow {
+    fn from(now: AgentNow) -> Self {
+        match now {
+            AgentNow::Works => Self::Works,
+            AgentNow::WaitsForYou => Self::WaitsForYou,
+            AgentNow::NobodySeen => Self::NobodySeen,
+            AgentNow::NotKnown => Self::NotKnown,
+        }
+    }
+}
+
+impl From<work_tickets::TicketState> for TicketState {
+    fn from(state: work_tickets::TicketState) -> Self {
+        use work_tickets::TicketState as Of;
+        match state {
+            Of::NotTaken => Self::NotTaken,
+            Of::NotBegun => Self::NotBegun,
+            Of::Working => Self::Working,
+            Of::WaitsForYou => Self::WaitsForYou,
+            Of::AtRest => Self::AtRest,
+            Of::Merged => Self::Merged,
+            Of::Gone => Self::Gone,
+            Of::NotKnown => Self::NotKnown,
+        }
+    }
+}

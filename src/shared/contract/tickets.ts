@@ -1,0 +1,587 @@
+// Generated from the Rust types; do not edit. Regenerate with
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
+
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** Opens the file of a ticket as text, or shows it in its folder, also one that is damaged. */
+    ticket_file_show: { kind: 'cue'; input: TicketFileShowInput; output: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    /** One ticket whole: what was set at its start beside the files that changed, and what was left. */
+    ticket_open: { kind: 'fetch'; input: TicketOpenInput; output: TicketOpenOutput; code: never };
+    /** The open tickets of a repository and the last finished ones, where each stands, and what keeps being left. */
+    tickets_list: { kind: 'fetch'; input: TicketsListInput; output: TicketsListOutput; code: never };
+    /** The rule that asks agents to write tickets, and the instruction file of the repository it would join. */
+    tickets_rule: { kind: 'fetch'; input: TicketsRuleInput; output: TicketsRuleOutput; code: never };
+    /** The tickets of a repository that hold the words asked for, finished ones included. */
+    tickets_search: { kind: 'fetch'; input: TicketsSearchInput; output: TicketsSearchOutput; code: never };
+    /** Whether the tickets of a repository, or where they stand, changed since they were listed. */
+    tickets_stamp: { kind: 'fetch'; input: TicketsStampInput; output: TicketsStampOutput; code: never };
+    /** The files that each worktree changed whose branch has commits and no ticket. */
+    work_without_ticket: { kind: 'fetch'; input: WorkWithoutTicketInput; output: WorkWithoutTicketOutput; code: never };
+  }
+  interface Acts {
+    /** Takes a ticket's file away, or puts back one that was removed since Atlas opened. */
+    ticket_remove: { kind: 'act'; input: TicketRemoveInput; shown: null; did: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    /** Marks lines that tickets left as not needed, or opens them again. */
+    ticket_settle: { kind: 'act'; input: TicketSettleInput; shown: null; did: TicketSettled; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    /** Writes a ticket in the person's own words, for an agent to take, and settles by it what others left. */
+    ticket_write: { kind: 'act'; input: TicketWriteInput; shown: null; did: TicketWritten; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    /** Adds the rule that asks agents to write tickets at the end of the repository's instruction file. */
+    tickets_rule_add: { kind: 'act'; input: TicketsRuleAddInput; shown: null; did: null; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' };
+  }
+}
+
+/**
+ * What is seen of an agent where the ticket's work is done.
+ */
+export type AgentNow = "works" | "waits-for-you" | "nobody-seen" | "not-known";
+
+/**
+ * Whose words `asked` holds.
+ */
+export type AskedIs = "their-words" | "my-summary";
+
+/**
+ * A line that was left in a ticket, named by the page.
+ */
+export type AskedLine = {
+/**
+ * `T-214`.
+ */
+ticket: string,
+/**
+ * `L1`.
+ */
+line: string, };
+
+/**
+ * The folder the window holds, as the page knows it.
+ */
+export type AskedMap = { openId: number, revision: number,
+/**
+ * The page's count of the times it had Git read again.
+ */
+look: number, };
+
+/**
+ * A worktree whose branch has commits that main does not have, and no ticket.
+ */
+export type BranchWithoutTicket = { branch: string, folder: string, task: TaskId | null, lastCommitAt: Moment, };
+
+export type ChangedIn = { "kind": "scope", place: TicketPlace, } | { "kind": "outside", place: PlaceOf, };
+
+export type ChangesNotRead = "needs-map" | "gone" | "unreadable";
+
+/**
+ * How many.
+ */
+export type Count = number;
+
+export type DoneWhen = { text: string,
+/**
+ * The agent's word. While `checkedAt` is `null` nothing was said of it yet.
+ */
+met: PointStands,
+/**
+ * How that was seen, in the agent's words.
+ */
+how: string | null,
+/**
+ * Another agent than the ticket's, where one said it.
+ */
+by: string | null, checkedAt: Moment | null, };
+
+export type FoundLine = {
+/**
+ * `null` of a line written by hand without its time.
+ */
+foundAt: Moment | null,
+/**
+ * Another agent than the ticket's, where one wrote it.
+ */
+by: string | null, text: string, };
+
+/**
+ * What tickets of the last 30 days left under the same label, and nothing settled.
+ */
+export type KeepsBeingLeft = {
+/**
+ * At most five, each of three tickets or more; the one with the most tickets first.
+ */
+groups: Array<LeftGroup>, };
+
+export type LeftGroup = {
+/**
+ * The label, as the newest of the tickets writes it.
+ */
+about: string, tickets: Count,
+/**
+ * The one left last first, at most 200.
+ */
+lines: Array<LeftLine>, };
+
+export type LeftHeading = "left-out" | "not-checked";
+
+export type LeftInTicket = {
+/**
+ * `L1`: names the line to `ticket_settle` and `ticket_write`.
+ */
+line: string, heading: LeftHeading,
+/**
+ * Another agent than the ticket's, where one left it.
+ */
+by: string | null, about: string, text: string, settledBy: WhoSettles | null,
+/**
+ * `null` while it is open.
+ */
+settled: Settled | null,
+/**
+ * The other tickets of the last 30 days that left the same label open.
+ */
+alsoLeftBy: Count, };
+
+export type LeftLine = { ticket: string, line: string, text: string, };
+
+export type LinesChanged = { added: Count, removed: Count, };
+
+export type MapRead = "read" | "not-asked" | "unread";
+
+/**
+ * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
+ * in `At`.
+ */
+export type Moment = string;
+
+export type MustNot = { "kind": "place", place: TicketPlace,
+/**
+ * The changed files that lie in it; `null` where it is a concept the map did not tell of, or the
+ * changes were not read.
+ */
+changed: Count | null, } | { "kind": "words", words: string, };
+
+/**
+ * A line that stands as it did.
+ */
+export type NotSettledLine = { ticket: string, line: string, why: WhyNotSettled, };
+
+export type OpenedTicket = { row: TicketRow, writtenBy: WrittenBy, asked: string, askedIs: AskedIs,
+/**
+ * The left lines of other tickets that it was written from.
+ */
+from: Array<WrittenFrom>,
+/**
+ * The worktree it is done in; `null` until it is taken.
+ */
+folder: string | null,
+/**
+ * As it was set at the start; `row.places` has what was added too.
+ */
+mayChange: Array<TicketPlace>, widened: Array<PlacesAdded>, mustNot: Array<MustNot>, doneWhen: Array<DoneWhen>, found: Array<FoundLine>, did: Array<Said>, decided: Array<Said>,
+/**
+ * First what was left out, then what was not checked.
+ */
+left: Array<LeftInTicket>, commits: TicketCommits, changes: TicketChanges, map: MapRead,
+/**
+ * The whole file, up to 256 KiB, to copy or to save elsewhere.
+ */
+markdown: string,
+/**
+ * The ticket's file on this computer.
+ */
+path: string, };
+
+export type PlaceChanged = { of: ChangedIn,
+/**
+ * The one with the most changed lines first.
+ */
+files: Array<TicketFile>, };
+
+export type PlaceOf = { "kind": "concept", concept: string, note: string, } | { "kind": "module-of", concept: string, note: string, folder: string, } | { "kind": "folder", folder: string, };
+
+export type PlaceOfWork = {
+/**
+ * The concept that has the files, or else their folder.
+ */
+place: PlaceOf,
+/**
+ * The one with the most changed lines first.
+ */
+files: Array<TicketFile>, };
+
+export type PlacesAdded = { widenedAt: Moment,
+/**
+ * Another agent than the ticket's, where one did.
+ */
+by: string | null, places: Array<TicketPlace>, why: string, };
+
+export type PointStands = "met" | "not-met" | "not-checked";
+
+export type RemoveHow = "remove" | "put-back";
+
+export type Report = { "kind": "not-given" } | { "kind": "closed",
+/**
+ * When the agent last wrote its results.
+ */
+closedAt: Moment,
+/**
+ * The lines that were left and that nothing settled since.
+ */
+left: Count, };
+
+export type RowRead = { "kind": "ticket", row: TicketRow, } | { "kind": "newer", number: string, } | { "kind": "damaged", number: string, };
+
+export type Said = {
+/**
+ * Another agent than the ticket's, where one said it.
+ */
+by: string | null, text: string, };
+
+export type SettleHow = "not-needed" | "undo";
+
+export type Settled = { "kind": "by-ticket", settledAt: Moment, ticket: string, } | { "kind": "not-needed", settledAt: Moment, };
+
+export type ShowFile = "as-text" | "in-folder";
+
+/**
+ * The id the task has in the list of started work.
+ */
+export type TaskId = string;
+
+export type TicketChanges = { "kind": "read", total: Count,
+/**
+ * `null` where that cannot be told: the ticket names no place, or a concept the map does not have.
+ */
+outside: Count | null,
+/**
+ * First each place of the ticket in its own order, also one without a file, and then what lies
+ * in none of them. A file stands in one, and at most 2,000 are told.
+ */
+places: Array<PlaceChanged>, } | { "kind": "not-taken" } | { "kind": "not-read", why: ChangesNotRead, };
+
+/**
+ * Full hashes, `null` while nothing was seen.
+ */
+export type TicketCommits = {
+/**
+ * What its changes are counted from.
+ */
+base: string | null,
+/**
+ * The newest commit seen in the work, also once its branch is gone.
+ */
+newest: string | null,
+/**
+ * When that was made; `null` also where Git has cleared the commit away.
+ */
+newestAt: Moment | null,
+/**
+ * The commit of main that has it.
+ */
+landed: string | null, };
+
+export type TicketFile = {
+/**
+ * From the top of the repository.
+ */
+path: string,
+/**
+ * `null` where they are not counted, as of a picture.
+ */
+lines: LinesChanged | null,
+/**
+ * Whether a commit of the work changes it. One that is `false` waits for its first commit.
+ */
+isCommitted: boolean, };
+
+export type TicketFileShowInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * `T-214`. The file is found by it, and no path is taken from the page.
+ */
+number: string, how: ShowFile, };
+
+export type TicketOpenInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * `T-214`.
+ */
+number: string,
+/**
+ * The open folder that says what each file belongs to; without one there are folders alone.
+ */
+map?: AskedMap | null, };
+
+export type TicketOpenOutput = { "kind": "open", ticket: OpenedTicket, } | { "kind": "newer",
+/**
+ * Its file on this computer.
+ */
+path: string, } | { "kind": "damaged", path: string,
+/**
+ * The file as it stands, up to 64 KiB.
+ */
+text: string,
+/**
+ * The file is longer than `text`.
+ */
+isCut: boolean, } | { "kind": "gone" } | { "kind": "unread", why: TicketsUnread, };
+
+/**
+ * A place a ticket names itself.
+ */
+export type TicketPlace = { "kind": "concept", concept: string, } | { "kind": "path", path: string, };
+
+export type TicketRemoveInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * `T-214`.
+ */
+number: string, how: RemoveHow, };
+
+export type TicketRow = {
+/**
+ * `T-214`.
+ */
+number: string, title: string, state: TicketState, agentNow: AgentNow, report: Report,
+/**
+ * The program that took it, as the ticket names it: `claude-code`.
+ */
+agent: string | null,
+/**
+ * The task Atlas started whose folder the work stands in; `null` for work Atlas did not start. What
+ * it asks the person is in `task_asks`.
+ */
+task: TaskId | null,
+/**
+ * `null` until it is taken, and of a worktree with no branch checked out.
+ */
+branch: string | null, writtenAt: Moment,
+/**
+ * When its work began; `null` until it is taken or started.
+ */
+beganAt: Moment | null,
+/**
+ * When an agent or a person last wrote in it.
+ */
+lastWordAt: Moment,
+/**
+ * Since when its agent waits for the person; `null` also where only the waiting itself is known.
+ */
+waitingSinceAt: Moment | null,
+/**
+ * When main took its work.
+ */
+landedAt: Moment | null,
+/**
+ * All it may change by now, what was added later included.
+ */
+places: Array<TicketPlace>,
+/**
+ * The committed files outside `places`, and of an opened ticket those that wait for a commit too.
+ * `null` where that is not known: not read yet, no place is named, or a concept the map does not have.
+ */
+outside: Count | null,
+/**
+ * The other open tickets that may change the same place, or did change the same file.
+ */
+sharesWith: Array<string>, };
+
+export type TicketSettleInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string, lines: Array<AskedLine>, how: SettleHow, };
+
+export type TicketSettled = {
+/**
+ * Those that stand as they did.
+ */
+notSettled: Array<NotSettledLine>, };
+
+/**
+ * Worked out from Git and from what runs, and never written.
+ */
+export type TicketState = "not-taken" | "not-begun" | "working" | "waits-for-you" | "at-rest" | "merged" | "gone" | "not-known";
+
+export type TicketWriteInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * The title is made of its first line.
+ */
+asked: string,
+/**
+ * The lines this ticket takes up. They are settled by it.
+ */
+from: Array<AskedLine>, };
+
+export type TicketWritten = {
+/**
+ * `T-214`.
+ */
+number: string,
+/**
+ * Those of `from` that stay open or were settled before. The ticket stands either way.
+ */
+notSettled: Array<NotSettledLine>, };
+
+export type TicketsListInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * The open folder that says which files a concept has; without one a ticket that names concepts has
+ * no `outside`.
+ */
+map?: AskedMap | null, };
+
+export type TicketsListOutput = { "kind": "read",
+/**
+ * Every open ticket, and those that ended in the last three days. The highest number first.
+ */
+rows: Array<RowRead>, keeps: KeepsBeingLeft, withoutTicket: Array<BranchWithoutTicket>,
+/**
+ * The finished tickets that are in no row. The search finds them.
+ */
+older: Count,
+/**
+ * Tickets past the newest 1,000 are read in the background, and an open one among them is not in
+ * `rows` yet. `stamp` changes once they are read.
+ */
+isStillReading: boolean,
+/**
+ * `not-asked` also where no ticket names a concept.
+ */
+map: MapRead, stamp: TicketsStamp, } | { "kind": "unread", why: TicketsUnread, };
+
+export type TicketsRuleAddInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * As `tickets_rule` gave it with the text the person was shown.
+ */
+seen: string, };
+
+export type TicketsRuleInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string, };
+
+export type TicketsRuleOutput = { "kind": "read",
+/**
+ * From the top of the repository: `AGENTS.md`, or `CLAUDE.md` where that is the only one.
+ */
+file: string,
+/**
+ * There is no such file yet, and adding the rule makes it.
+ */
+isNew: boolean,
+/**
+ * The lines that are added at its end, word for word.
+ */
+text: string,
+/**
+ * The file has the rule already, so there is nothing to add.
+ */
+already: boolean,
+/**
+ * Given back to `tickets_rule_add`, which refuses once the file is another.
+ */
+seen: string, } | { "kind": "file-unread", file: string, } | { "kind": "unread", why: TicketsUnread, };
+
+export type TicketsSearchInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * Every word of it stands in a found ticket: in its number, words, branch or places.
+ */
+text: string,
+/**
+ * How many rows the page has already.
+ */
+skip: number, };
+
+export type TicketsSearchOutput = { "kind": "read",
+/**
+ * The highest number first, at most 50. None of them says `outside` or `sharesWith`.
+ */
+rows: Array<RowRead>, hasMore: boolean,
+/**
+ * Not every old ticket was read in time, so there may be more.
+ */
+isStillReading: boolean, } | { "kind": "unread", why: TicketsUnread, };
+
+/**
+ * Changes whenever something the list shows may have changed. The page only compares it.
+ */
+export type TicketsStamp = string;
+
+export type TicketsStampInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string, };
+
+export type TicketsStampOutput = {
+/**
+ * `null` where `tickets_list` would answer `unread`.
+ */
+stamp: TicketsStamp | null, };
+
+/**
+ * Why no ticket is told of. The files are as they were.
+ */
+export type TicketsUnread = "not-granted" | "no-repository" | "unreadable";
+
+/**
+ * Who can settle it, by the agent's word.
+ */
+export type WhoSettles = "agent" | "person" | "another-computer";
+
+export type WhyNotSettled = "gone" | "already-settled" | "newer" | "damaged" | "not-saved";
+
+export type WorkOfBranch = { of: BranchWithoutTicket,
+/**
+ * At most 2,000 of its committed files, by where they stand, the place with the most first; `null` where Git did
+ * not tell in time.
+ */
+places: Array<PlaceOfWork> | null, };
+
+export type WorkWithoutTicketInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * The open folder that says what each file belongs to; without one there are folders alone.
+ */
+map?: AskedMap | null, };
+
+export type WorkWithoutTicketOutput = { "kind": "read",
+/**
+ * The one with the newest commit first, as in `tickets_list`.
+ */
+work: Array<WorkOfBranch>, map: MapRead, } | { "kind": "unread", why: TicketsUnread, };
+
+export type WrittenBy = "agent" | "person" | "start";
+
+export type WrittenFrom = { ticket: string, line: string,
+/**
+ * `null` where that ticket is gone, damaged or of a newer Atlas, or has no such line any more.
+ */
+text: string | null, };

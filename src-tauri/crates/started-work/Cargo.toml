@@ -18,6 +18,7 @@ stands_on = [
   "confined-files",
   "hardened-git",
   "machine-calls",
+  "masked-words",
   "terminal-host",
   "uuid",
 ]
@@ -38,6 +39,8 @@ confined-files = { path = "../confined-files" }
 hardened-git = { path = "../hardened-git" }
 # Which characters are letters, digits and marks, for the branch's name; already in the graph.
 icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# What may be a secret in the words that are kept goes.
+masked-words = { path = "../masked-words" }
 secret-text = { path = "../secret-text" }
 # The answers as the page reads them; already in the graph.
 serde = { version = "1", features = ["derive"] }
@@ -48,6 +51,7 @@ terminal-host = { path = "../terminal-host" }
 uuid = { version = "1", features = ["serde", "v4"] }
 
 [dev-dependencies]
+masked-words = { path = "../masked-words", features = ["test-hooks"] }
 # A program to start. The tests alone know which.
 agent-programs = { path = "../agent-programs" }
 proptest = "1"

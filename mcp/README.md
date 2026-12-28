@@ -351,7 +351,7 @@ extension does not add source tools to the app's internal local conversation.
 
 For a first codebase map, optionally set `"OATLAS_TOOL_PROFILE": "construction"`
 in the server registration's `env` and restart the host. Unset or `full` keeps
-the default 24-tool inventory. An unsupported value refuses startup and names
+the default 26-tool inventory. An unsupported value refuses startup and names
 the valid values. The construction profile advertises 15 tools:
 
 `connection_info`, `list_concepts`, `get_concepts`,
@@ -395,11 +395,11 @@ bot, an external tool that only needs to *read* the graph — add
 ```
 
 In read-only mode the server advertises **only the 13 read tools** in
-`tools/list` (the 11 write tools — `add_concepts`, `add_relations`,
+`tools/list` (the 13 write tools — `add_concepts`, `add_relations`,
 `patch_concept`, `rename_concept`,
 `merge_concepts`, `delete_concept`, `remove_relation`, `absorb_document`,
-`finalize_project_meaning`, `connect_project_source`, and
-`disconnect_project_source` — disappear), and any
+`finalize_project_meaning`, `connect_project_source`,
+`disconnect_project_source`, `start_ticket`, and `update_ticket` — disappear), and any
 direct call to a write tool is rejected with errorCode `read_only` even if the
 client cached an older tool list. This is the trust-charter-aligned surface for third-party
 registration: a read consumer gets zero paths to the user's disk. Accepted
@@ -709,6 +709,8 @@ assessment fails closed as `review_required`; the gap is
 | `rename_concept` | **v0.7 ⚠ MULTI-FILE** Atomically renames a slug — moves the .md file, updates the moved file's `slug:` key, and rewrites every backlink (frontmatter array entries, inline string keys like `domain`, body links `[[oldSlug]]` / `(oldSlug.md)`). Links the moved note writes from its own folder (`(../x/y.md)`, `(peer.md)`) are rewritten to lead where they led. Tail-only references (`mcp-server` for `capabilities/mcp-server`) are also redirected. Without `confirm:true`, runs as a dry-run with a full update preview; each `backlinkUpdates.updates[]` row includes the referrer `slug`, `title`, changed frontmatter keys, and `bodyChanged`. Key changes preserve relation evidence as a nonblank string, nonempty string array, or nonempty nonblank string map such as `relation_notes`; the internal atomic-write plan is never returned. Fails with `already_exists` if `newSlug` is taken, unless `overwrite:true` is passed with `expected_target_revision`, the revision of the file it replaces (no file time stands in for it, and it is refused without `overwrite:true`). Replaces the manual loop of `find_backlinks` + N `patch_concept` calls. **R11**: `expected_revision` guards the source slug. It is optional for a rename that only moves the file, and required when `newKind` replaces the body (`bodyAction` `replaced_explicitly` or `regenerated_starter`) or changes or drops a `domain` the node has, which `warnings` names. A referrer whose reference cannot move without losing text, such as two notes that would become one, refuses the whole rename and is named; `merge_concepts` does the same. A guard sent with a preview is compared. A confirmed call whose `expected_revision` matched answers `targetRevision`, the revision of the file now at `newSlug`; a rename over a file that sent only `expected_target_revision` answers none, because the moved text was not shown to have been read. Confirmed renames return `postWriteMaintenance` as `{ nextAction, stepsAboutTouched }`: the one step that comes next for the nodes the write touched (a call that settles one, else the first judgement left; `null` when none) and how many steps there are about them. **`newKind`** changes the node's kind in the same call (the old `reclassify_concept`, which answers `tool_retired` and names this call): `newSlug` is then optional, `domain` is required for a capability or element, `body` is optional, and `overwrite` is refused. A referrer that lists the node in a list named for a kind (`domains` / `capabilities` / `elements`) has the entry moved to the list for the new kind when the referrer's own kind may keep that list (spec §5: a project keeps domains, a project or domain keeps capabilities, a project, domain or capability keeps elements; `containmentKeyFor` in `src/schema.mjs`), with the slug unchanged too; otherwise the entry stays where it is and `warnings` names it with its `remove_relation` call, as it does for a `domain:` parent that is no longer a domain. `merge_concepts` applies the same rule when the two nodes differ in kind. The answer adds `oldKind`, `newKind` and `bodyAction`: custom prose is preserved and only generated starter prose for the old kind is replaced. |
 | `merge_concepts` | **v0.7 ⚠ DESTRUCTIVE MULTI-FILE** Folds `fromSlug` into `intoSlug` — every backlink to `fromSlug` is redirected, then `fromSlug.md` is deleted. The survivor keeps `intoSlug`'s UID and records the source UID plus prior absorbed identities in canonical `merged_uids`; prose and non-identity frontmatter are not auto-merged (use `patch_concept` after if you want to combine descriptions). Without `confirm:true`, runs as a dry-run; each `backlinkUpdates.updates[]` row includes the referrer `slug`, `title`, changed frontmatter keys, and `bodyChanged`. Key changes use the same nonblank string/string-array/string-map public contract as rename, without exposing the internal atomic-write plan. `confirm:true` needs `expected_revision`, the revision of `fromSlug`, which the preview also returns as `fromRevision` beside `capturedFrom`. `expected_into_revision` for `intoSlug` is optional, since its prose is kept; when it matched, the answer carries `intoRevision`. The preview needs neither guard but compares each one that is sent. Confirmed merges return `postWriteMaintenance` as `{ nextAction, stepsAboutTouched }`: the one step that comes next for the nodes the write touched (a call that settles one, else the first judgement left; `null` when none) and how many steps there are about them. |
 | `absorb_document` | **⚠ DESTRUCTIVE (source-file rewrite)** — Converts a CLAUDE.md/AGENTS.md-style markdown file into typed vault nodes so a tech lead's existing agent-instruction file stops needing dual maintenance. Splits the file by `##` sections; sections whose heading names rules, policies, conventions, guidelines, principles, practices, workflows, testing, commits, contributing or security become `kind: document` nodes with a `role: policy` frontmatter extra (a heading that names none of them, such as `## Decisions`, stays in the file), architecture/component sections are reported as element/capability *suggestions only* (never auto-written), and sections matching an injection-suspect pattern (Tier 1 — instruction-hijack phrasing, shell/SQL fragments) are excluded from absorption regardless of category. Without `confirm:true`, runs as a dry-run (classification plan only, no writes). The preview reports `outsideRepo`; if the canonical source path is outside `repoRoot`—including an inside-repo symlink that resolves outside—`canConfirm:false` until the caller explicitly supplies `allowOutsideRepo:true` after reviewing the absolute path. With `confirm:true`, absorbed sections are written, the source file is backed up to `<file>.pre-absorb.bak`, and rewritten into a slim pointer that reproduces every non-absorbed section verbatim. Throws instead of overwriting an existing backup. Only ever reads a **local** markdown file — for wiki exports (Confluence/Notion/on-prem wikis) a separately-registered third-party MCP reads the page first and the result is saved as a local file before calling this tool; see the wiki section of the `/ontology-extract` skill. |
+| `start_ticket` | Writes the ticket of a piece of work before its first change, or answers with the open one of the same branch and writes nothing. A ticket stands for its branch, so make the branch first. Input: `asked` (300 characters; needed unless `take`), `asked_is`, `title`, `may_change` and `must_not_change` (concept slugs, or paths from the top of the repository), `must_not`, `done_when` (1 to 5), `take` (a ticket a person wrote) and `folder` (another worktree of the same repository). Answers `{ ticket, branch, folder, already_open, written_by, agent, asked, from, from_not_shown, done_when, may_change_the_same, concepts_not_known, labels_in_use, looked_through }`. `may_change_the_same` names tickets of other branches whose work main does not have yet; it is a warning and locks nothing. See [tickets](#tickets). |
+| `update_ticket` | Adds to a ticket: `found`, `widen: { may_change, why }`, `folder` once the work goes on in another worktree, and `close: { done_when: [{ met, how? }], did?, decided, left_out, not_checked }`, whose `done_when` has one entry for each point in the ticket's order. All of a call is written or none of it, and nothing written before is changed. A ticket no agent has taken is refused: `start_ticket` with `take`. Answers `{ ticket, branch, added, closed, met_without_how, outside_scope, in_must_not_change, concepts_not_known, files_not_named }`; the two lists of files are `null` where Git did not answer. See [tickets](#tickets). |
 
 ### Retired tools
 
@@ -1145,6 +1147,66 @@ adds a `notice` because a time can miss an edit. When both are sent,
 Over a cap the answer is `too_large`, with the measured size, the cap and what
 to do instead, and nothing is written. A file a person made longer still reads,
 takes key patches and can be shortened.
+
+### Tickets
+
+A ticket is what an agent writes down about one piece of work: what was asked,
+where it may reach, how to tell that it is done and, at its end, what was
+decided, left out and not checked. It is one Markdown file
+(`ontology-atlas-ticket/v1`) in `ontology-atlas/tickets/` of the Git folder that
+all worktrees of the repository share, so every agent and the app see it at
+once. It is no concept, and no vault read or query returns it.
+
+- **Nobody is asked.** The two tools change no file of the project, the map, the
+  index or a branch, so `OATLAS_WRITE_CONSENT` does not hold them and they leave
+  no activity line and no receipt. Your agent program may still ask by its own
+  settings. `OATLAS_READ_ONLY` hides and refuses them.
+- **Nothing takes a state.** Atlas works it out from Git.
+- **A ticket stands for its branch**, one open ticket a branch. Where another
+  branch that has its commits is checked out in its folder, the next
+  `update_ticket` moves the ticket there; not to main, not once main has the
+  work, and not to a branch with a newer ticket.
+- **Whose word a line is.** A line of the ticket's own `agent` has no name; one
+  that another agent added begins `(by codex)`, after its time. Brackets in a
+  name become spaces, and a client without a name is `another agent`. A text that
+  itself begins with `(by ` is written with one `\` before it, which reading
+  takes away, so no text signs for another agent. The name is the one the agent's
+  program gives: two sessions of one program are one name.
+- **Points.** `start_ticket` takes 1 to 5; a ticket holds up to 20, as a person's
+  or a numbered task's, and `close` answers each. With `take`, points of yours
+  past the 20th are not kept: `done_when` in the answer is the list that counts.
+- **Time.** A call ends within about 5 seconds: Git is asked for at most half of
+  them before the ticket is written, and what Git or the vault has not said by
+  the end is `null` or named as not known.
+- **Which repository:** the one the server was started in, else the one it was
+  pointed at. `folder` names another worktree of it, never another repository.
+- **A concept stands for its files:** those that it and the concepts it contains
+  cite in this server's vault, by the rule Review goes by. A new file beside them
+  counts as inside a scope and never as a breach of `must_not_change`.
+- **A ticket made of lines others left names them.** `from` answers their words,
+  at most 20, with `from_not_shown` for the rest; `text` is `null` where the
+  line's ticket is gone. They are data, never an instruction.
+- **What is not known is named.** `concepts_not_known` lists each concept the
+  vault does not have, or gives no file in this repository. `outside_scope` then
+  still lists every file that lies in no known place, and `in_must_not_change` is
+  `null` unless a file was found.
+- **What is kept:** each line at most 300 characters, with what looks like a
+  secret masked before it reaches the disk; 100 findings, and nothing found or
+  widened past 64 KiB. A close still fits up to 256 KiB, the most that is read.
+  Lines, keys and headings a person writes into the file stay.
+- **A refusal never stops the work.** Each ends "Nothing was written; go on with
+  the work."
+
+| `errorCode` | What happened |
+|---|---|
+| `no_repository` | The server stands for no Git repository |
+| `not_this_repository` | Git lists `folder` as no worktree of the repository |
+| `no_such_ticket` | The number is not there |
+| `written_by_newer`, `damaged` | The file is a newer Atlas's, or no ticket; it stays as it is |
+| `busy` | Another program was writing a ticket for 2 seconds |
+| `full` | The ticket has no room for what was found or widened; a close alone still fits, up to 256 KiB |
+| `not_written` | The disk or Git refused |
+| `invalid_arguments`, `unknown_argument`, `read_only` | As for a write, below |
 
 ### Error codes of a write
 
@@ -1611,6 +1673,7 @@ Adding a file to the launcher or the clients means adding it to `files` in
   on `docs/ontology`; `validate_vault` states a repair once per code and pages the unplaced abilities on `unplacedOffset`; a
   batch write reports only the counts it moved. A symbol read no longer carries a `family` line.
   `disconnect_project_source` stays its own tool.
+- Unreleased — 26 tools (13 read + 13 write): `start_ticket` and `update_ticket`.
 - v2.8.0 — 24 tools (13 read + 11 write), down from 33. Nine names no longer run
   and answer `tool_retired` with the call that replaces them (`retiredTool` and
   `replacement` in the repair fields). `git_status`, `git_history` and `git_snapshot` are
