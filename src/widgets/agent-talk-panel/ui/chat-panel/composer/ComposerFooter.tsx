@@ -188,17 +188,17 @@ export function ComposerFooter({
           <span
             data-talk-status-badge={footerStatus}
             className={cn(
-              // At rest nothing needs saying to somebody who sees the box; it is announced as a turn ends.
-              footerStatus === 'ready' ? 'sr-only' : 'flex min-w-0 items-center gap-1 text-label leading-label',
+              // At rest nothing needs saying to somebody who sees the box, and a trouble has its card; both are announced.
+              footerStatus === 'ready' || footerStatus === 'error' ? 'sr-only' : 'flex min-w-0 items-center gap-1 text-label leading-label',
               busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
             )}
           >
             <span data-testid="talk-status-words" className="min-w-0 truncate">
               {/* Only the state is announced; the time beside it ticks every second. */}
-              <span aria-live="polite">
+              <span aria-live="polite" className={turnElapsedLabel ? 'sr-only @min-[400px]/composer:not-sr-only' : undefined}>
                 {t(`status.${footerStatus}`)}
               </span>
-              {turnElapsedLabel ? <> <span data-testid="talk-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
+              {turnElapsedLabel ? <> <span data-testid="talk-turn-elapsed" className="tabular-nums"><span aria-hidden className="hidden @min-[400px]/composer:inline">· </span>{turnElapsedLabel}</span></> : null}
             </span>
           </span>
         ) : null}

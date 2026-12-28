@@ -604,7 +604,15 @@ export function AgentTalkPanelBody({
   useEffect(() => {
     if (lacksModel) readModels();
   }, [lacksModel, readModels]);
-  const otherModels = lacksModel ? choices.models.filter(({ id }) => id !== NO_MODEL_NAMED && id !== choices.currentModelId) : [];
+  /** The one the account refused is none to offer again, also where the program took it by itself. */
+  const refusedModel = choices.currentModelId === NO_MODEL_NAMED ? choices.answers?.id : choices.currentModelId;
+  const otherModels = lacksModel ? choices.models.filter(({ id }) => id !== NO_MODEL_NAMED && id !== refusedModel) : [];
+  /** Another model mends the refusal wherever it is picked, on the card or beside Send. */
+  const pickModel = (id: string) => {
+    void chooseModel(id).then(() => {
+      if (lacksModel) tryAgain();
+    });
+  };
   const writesUnseen = talk.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;
   useTellsOfSignIn({ runtimeId, isRefused: trouble?.kind === 'auth', busy, isAnswered: error === null && events.at(-1)?.kind === 'agent' });
   const isUnderHead = headSlot !== undefined;
@@ -960,7 +968,7 @@ export function AgentTalkPanelBody({
       testId="talk-runtime"
       folder={vaultRoot}
       runtimes={onRuntimeChange ? runtimes : []}
-      talk={{ runtimeId, label: adapterLabel, choices, chooseModel: (id) => void chooseModel(id), chooseEffort: (effort) => void chooseEffort(effort) }}
+      talk={{ runtimeId, label: adapterLabel, choices, chooseModel: pickModel, chooseEffort: (effort) => void chooseEffort(effort) }}
       isBusy={busy}
       leaving={answerableAway ? 'goes-on' : 'ends'}
       direct={onChooseDirect ? directAnswerers : []}
@@ -1159,7 +1167,10 @@ export function AgentTalkPanelBody({
           onHereToo={talk.goOnHereToo}
           onOpenTerminal={talk.terminal === null ? null : showTerminal}
           models={otherModels}
-          onChooseModel={(id) => void chooseModel(id).then(tryAgain)}
+          onChooseModel={(id) => {
+            pickModel(id);
+            requestComposerFocus();
+          }}
           retryDisabled={displayStatus === 'starting'}
           onRetry={() => {
             tryAgain();

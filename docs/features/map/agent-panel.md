@@ -47,8 +47,12 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 - A press anywhere in the message card that is not a button puts the cursor in its field.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
+  They stand at the foot, over the box they fill.
+- Where the agent has chats of before and none is open, the five latest stand in place of those words
+  (`PastTalks.tsx`), one line each with when it was last used; the rest are under past conversations in the head.
 - Before anything starts, a line at the box's foot says that a press on the box starts the one named beside Send.
-  Opening or changing the choice there starts nothing, and the line names it.
+  Opening the choice there starts nothing. Picking another agent goes on to its box, and its program still
+  starts at the first message only.
 - With nobody ready to answer, the ways to get somebody come when the person goes into the box.
 - A request another screen hands over for any agent (Review's **Ask an agent**, **Ask an agent for a branch**, a
   harness fix, a map check's link, a first map from code) opens the panel with nobody ready too: it stands whole in
@@ -63,6 +67,13 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   Unknowns and organization docks wear the same head, named by what they are about.
 - No line parts a conversation: turns, the next steps and the tool rows are told apart by space. A stop is one quiet
   line, live and kept alike; a failure keeps its box.
+- A command is one strip (`chat-command-strip.tsx`) with its own text, whether it runs, failed or never finished, and
+  how long it took from one second on. What it printed is in the terminal.
+- A trouble the person can mend (a sign-in, a limit, a model the account lacks, a chat open elsewhere) is a quiet card
+  with a warning mark; only one they cannot is red. For a model the account lacks the card offers those it has, without
+  the one refused. A pick there, or beside Send, gives the words back in the box for Enter to send.
+- While an answer runs the box says that words written now go out after it. The state is in words only while a turn
+  runs, in a narrow panel as its time alone; at rest and beside a trouble's card it is read out and not shown.
 
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
