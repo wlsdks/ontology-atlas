@@ -6,8 +6,8 @@
     "start": {
       "head1": "Hand off several tasks at once.",
       "head2": "See what was left out and what overlaps.",
-      "lead": "Atlas is a desktop app that shows your Claude Code tasks in one window.\nThe agent reports what it left out. Atlas compares changed files to find overlaps.",
-      "caption": "A made-up example shop."
+      "lead": "Atlas is a desktop app that shows the work you hand to AI agents in one window.\nThe agent reports what it left out. Atlas compares changed files to find overlaps.",
+      "caption": "A made-up example shop. Today tasks run with Claude Code, and chat with Claude Code or Codex. Any agent that speaks MCP can use the map."
     },
     "wait": {
       "head": "A task that needs you moves to the top.",
