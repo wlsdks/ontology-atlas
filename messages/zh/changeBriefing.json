@@ -86,7 +86,7 @@
     "openAutomations": "打开“自动化”",
     "rowLine": "{area} · {when} 变更 · {file}",
     "rowLinePlain": "{when} 变更 · {file}",
-    "stillTrueLabel": "将 {concept} 标记为依然正确",
+    "stillTrueLabel": "{concept}：{answer}",
     "settled": "已将 {count} 项标记为依然正确并提交。",
     "undo": "撤销",
     "allSettled": "全部确认完毕。没有文档比它引用的代码更旧。",

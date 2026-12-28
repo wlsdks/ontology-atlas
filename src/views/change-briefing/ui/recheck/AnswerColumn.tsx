@@ -106,12 +106,13 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
     if (isMark) board.settle(scope, [row], place);
     else board.check(row, isGone ? recheck('checkedGone') : undefined);
   };
+  const says = t(isGone ? 'yesWithoutFile' : 'yes');
   const press = () => (wantsName ? setNaming(rowKey(row)) : answer());
   const tidied = heap.name === 'tidy' && board.hold === null ? heap.questions.map((question) => question.row).filter((tidy) => canMarkStillTrue(tidy) && !board.uncommitted.has(tidy.docSlug!)) : [];
   return <div className="min-w-0">
     <Button variant="outline" size="md" data-testid="review-still-right" className={WIDE} busy={isMark ? board.busy.has(scope) : board.checking} busyLabel={saving} waiting={waits && !isHeld && !wantsName} disabled={isHeld}
-      aria-expanded={wantsName ? isNaming : undefined} aria-label={recheck('stillTrueLabel', { concept: row.name })} onClick={press}>
-      <Check size={ICON_SIZE.md} aria-hidden />{t(isGone ? 'yesWithoutFile' : 'yes')}
+      aria-expanded={wantsName ? isNaming : undefined} aria-label={recheck('stillTrueLabel', { concept: row.name, answer: says })} onClick={press}>
+      <Check size={ICON_SIZE.md} aria-hidden />{says}
     </Button>
     {isNaming ? <NameForAnswer key={scope} vaultPath={vaultPath!} onNamed={answer} onCancel={() => setNaming(null)} /> : isHeld ? <HoldNote hold={board.hold!} /> : null}
     <p className={cn(NOTE, (isNaming || isHeld) && FOLDED_ONLY)}>{isMark ? t('yesNote') : recheck(isGone ? 'goneNote' : 'checkNote')}</p>

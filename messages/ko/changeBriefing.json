@@ -86,7 +86,7 @@
     "openAutomations": "자동화 열기",
     "rowLine": "{area} · {when} 바뀜 · {file}",
     "rowLinePlain": "{when} 바뀜 · {file}",
-    "stillTrueLabel": "{concept}: 그대로 맞음으로 표시",
+    "stillTrueLabel": "{concept}: {answer}",
     "settled": "{count}개를 그대로 맞음으로 표시하고 커밋했어요.",
     "undo": "되돌리기",
     "allSettled": "모두 확인했어요. 인용한 코드보다 오래된 문서가 없어요.",

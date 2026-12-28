@@ -86,7 +86,7 @@
     "openAutomations": "「自動化」を開く",
     "rowLine": "{area} · {when}に変更 · {file}",
     "rowLinePlain": "{when}に変更 · {file}",
-    "stillTrueLabel": "{concept}をそのまま正しいと記録",
+    "stillTrueLabel": "{concept}：{answer}",
     "settled": "{count}件をそのまま正しいと記録し、コミットしました。",
     "undo": "元に戻す",
     "allSettled": "すべて確認しました。引用するコードより古いドキュメントはありません。",

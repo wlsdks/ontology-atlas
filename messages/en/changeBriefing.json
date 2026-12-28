@@ -86,7 +86,7 @@
     "openAutomations": "Open Automations",
     "rowLine": "{area} · changed {when} · {file}",
     "rowLinePlain": "changed {when} · {file}",
-    "stillTrueLabel": "Mark {concept} as still right",
+    "stillTrueLabel": "{concept}: {answer}",
     "settled": "{count, plural, one {Marked # as still right and committed it.} other {Marked # as still right and committed them.}}",
     "undo": "Undo",
     "allSettled": "All settled. No document is older than the code it cites.",
