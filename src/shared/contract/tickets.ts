@@ -9,7 +9,7 @@ declare module '@/shared/lib/atlas-client/call' {
     ticket_open: { kind: 'fetch'; input: TicketOpenInput; output: TicketOpenOutput; code: never };
     /** The open tickets of a repository and the last finished ones, where each stands, and what keeps being left. */
     tickets_list: { kind: 'fetch'; input: TicketsListInput; output: TicketsListOutput; code: never };
-    /** The rule that asks agents to write tickets, and the instruction file of the repository it would join. */
+    /** The rule that asks agents to write tickets, and the instruction files of the repository it would join. */
     tickets_rule: { kind: 'fetch'; input: TicketsRuleInput; output: TicketsRuleOutput; code: never };
     /** The tickets of a repository that hold the words asked for, finished ones included. */
     tickets_search: { kind: 'fetch'; input: TicketsSearchInput; output: TicketsSearchOutput; code: never };
@@ -25,7 +25,7 @@ declare module '@/shared/lib/atlas-client/call' {
     ticket_settle: { kind: 'act'; input: TicketSettleInput; shown: null; did: TicketSettled; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Writes a ticket in the person's own words, for an agent to take, and settles by it what others left. */
     ticket_write: { kind: 'act'; input: TicketWriteInput; shown: null; did: TicketWritten; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
-    /** Adds the rule that asks agents to write tickets at the end of the repository's instruction file. */
+    /** Adds the rule that asks agents to write tickets at the end of each instruction file of the repository that agents read. */
     tickets_rule_add: { kind: 'act'; input: TicketsRuleAddInput; shown: null; did: null; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' };
   }
 }
@@ -482,23 +482,25 @@ repositoryPath: string, };
 
 export type TicketsRuleOutput = { "kind": "read",
 /**
- * From the top of the repository: `AGENTS.md`, or `CLAUDE.md` where that is the only one.
+ * The files adding the rule writes, from the top of the repository: `AGENTS.md`, `CLAUDE.md` or
+ * both, for Claude Code reads the first only where the second imports it or is not there. Empty
+ * where every agent meets the rule already.
  */
-file: string,
+files: Array<string>,
 /**
- * There is no such file yet, and adding the rule makes it.
+ * Those that have the rule already.
+ */
+havingIt: Array<string>,
+/**
+ * There is no such file yet, and adding the rule makes the one in `files`.
  */
 isNew: boolean,
 /**
- * The lines that are added at its end, word for word.
+ * The lines that are added at the end of each, word for word.
  */
 text: string,
 /**
- * The file has the rule already, so there is nothing to add.
- */
-already: boolean,
-/**
- * Given back to `tickets_rule_add`, which refuses once the file is another.
+ * Given back to `tickets_rule_add`, which refuses once one of the files is another.
  */
 seen: string, } | { "kind": "file-unread", file: string, } | { "kind": "unread", why: TicketsUnread, };
 

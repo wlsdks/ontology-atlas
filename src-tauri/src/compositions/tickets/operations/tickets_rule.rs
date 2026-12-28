@@ -5,7 +5,7 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wir
 
 use crate::compositions::tickets::reads::Reads;
 use crate::compositions::tickets::row::{LONGEST_PATH, TicketsUnread};
-use crate::compositions::tickets::rule::{RULE, RuleFile};
+use crate::compositions::tickets::rule::{RULE, RuleFiles};
 
 pub(crate) struct TicketsRule;
 
@@ -18,15 +18,17 @@ pub(crate) struct TicketsRuleInput {
 #[wire(output)]
 pub(crate) enum TicketsRuleOutput {
     Read {
-        /// From the top of the repository: `AGENTS.md`, or `CLAUDE.md` where that is the only one.
-        file: String,
-        /// There is no such file yet, and adding the rule makes it.
+        /// The files adding the rule writes, from the top of the repository: `AGENTS.md`, `CLAUDE.md` or
+        /// both, for Claude Code reads the first only where the second imports it or is not there. Empty
+        /// where every agent meets the rule already.
+        files: Vec<String>,
+        /// Those that have the rule already.
+        having_it: Vec<String>,
+        /// There is no such file yet, and adding the rule makes the one in `files`.
         is_new: bool,
-        /// The lines that are added at its end, word for word.
+        /// The lines that are added at the end of each, word for word.
         text: String,
-        /// The file has the rule already, so there is nothing to add.
-        already: bool,
-        /// Given back to `tickets_rule_add`, which refuses once the file is another.
+        /// Given back to `tickets_rule_add`, which refuses once one of the files is another.
         seen: String,
     },
     /// The file is a link that leads out of the repository, is no text, or cannot be read.
@@ -40,7 +42,7 @@ pub(crate) enum TicketsRuleOutput {
 
 impl Operation for TicketsRule {
     const NAME: &'static str = "tickets_rule";
-    const SUMMARY: &'static str = "The rule that asks agents to write tickets, and the instruction file of the repository it would join.";
+    const SUMMARY: &'static str = "The rule that asks agents to write tickets, and the instruction files of the repository it would join.";
 }
 
 impl Fetch for TicketsRule {
@@ -64,13 +66,13 @@ impl Fetches<TicketsRule> for Reads {
             Ok(asked) => asked,
             Err(why) => return Ok(TicketsRuleOutput::Unread { why }),
         };
-        Ok(match RuleFile::of(asked.store.top()) {
-            Ok(file) => TicketsRuleOutput::Read {
-                is_new: file.read.is_none(),
+        Ok(match RuleFiles::of(asked.store.top()) {
+            Ok(files) => TicketsRuleOutput::Read {
+                files: files.to_write(),
+                having_it: files.having_it(),
+                is_new: files.is_new(),
                 text: RULE.to_string(),
-                already: file.has_it(),
-                seen: file.seen(),
-                file: file.name.to_string(),
+                seen: files.seen(),
             },
             Err(name) => TicketsRuleOutput::FileUnread {
                 file: name.to_string(),

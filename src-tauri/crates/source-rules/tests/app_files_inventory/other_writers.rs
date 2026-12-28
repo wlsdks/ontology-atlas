@@ -339,8 +339,8 @@ pub const NO_APP_FILE: [(&str, &str); 62] = [
         "Git's record of where a fix's worktree is, as Atlas renames it to delete it",
     ),
     (
-        "ontology_atlas::compositions::tickets::rule::RuleFile::add_it",
-        "the instruction file of the person's repository, `AGENTS.md` or `CLAUDE.md`",
+        "ontology_atlas::compositions::tickets::rule::RuleFiles::add_it",
+        "the instruction files of the person's repository, `AGENTS.md` and `CLAUDE.md`",
     ),
 ];
 

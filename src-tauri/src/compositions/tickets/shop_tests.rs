@@ -322,7 +322,7 @@ pub(crate) mod crash {
         let file = shop.store().file_of(number);
         let line = json!({ "ticket": "T-1", "line": "L1" });
         let seen = || {
-            let rule = super::super::rule::RuleFile::of(&shop.at("shop"));
+            let rule = super::super::rule::RuleFiles::of(&shop.at("shop"));
             rule.unwrap_or_else(|name| panic!("{name}")).seen()
         };
         let (mut input, flips) = match act {
