@@ -19,7 +19,7 @@ use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
 use crate::git_answers::{commit_of, is_made, require_unlocked};
 use crate::here::{Here, Uncommitted, names, top_of};
-use crate::operations::{Merge, MergeInput};
+use crate::operations::{BranchMerge, BranchMergeInput};
 use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen, unless_empty};
 use crate::stashes::is_stored_as;
 use crate::stashes::putting_aside::between_steps;
@@ -104,7 +104,7 @@ pub(crate) struct ToMerge {
 type Ended = Became<BranchMerged, BranchActFailure>;
 
 impl ToMerge {
-    fn of(input: MergeInput) -> Self {
+    fn of(input: BranchMergeInput) -> Self {
         Self {
             vault: input.vault_path,
             from: input.from,
@@ -365,11 +365,11 @@ fn last_lines(run: &GitRun) -> Vec<String> {
         .collect()
 }
 
-impl Performs<Merge> for BranchActs {
+impl Performs<BranchMerge> for BranchActs {
     type Target = ToMerge;
     type Seen = Seen<Plan>;
 
-    fn offer(&self, input: MergeInput, _: &Budget) -> OfferOf<Merge, Self> {
+    fn offer(&self, input: BranchMergeInput, _: &Budget) -> OfferOf<BranchMerge, Self> {
         let merge = ToMerge::of(input);
         let looked = merge.look().map_err(Halt::Refused)?;
         Ok(offered(merge, looked))

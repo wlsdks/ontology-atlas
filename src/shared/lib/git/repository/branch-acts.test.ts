@@ -71,7 +71,7 @@ describe("one press of an act on branches", () => {
 
 it.each([
   ["branch_create", { name: "새것", start: { kind: "here" }, seen }, () => createBranch("/repo", { name: "새것", start: { kind: "here" }, seen })],
-  ["merge", { from, commit: stash, atConflict: "refuse", seen }, () => mergeBranch("/repo", { from, commit: stash, atConflict: "refuse", seen })],
+  ["branch_merge", { from, commit: stash, atConflict: "refuse", seen }, () => mergeBranch("/repo", { from, commit: stash, atConflict: "refuse", seen })],
   ["merge_undo", merged, () => undoMerge("/repo", merged)],
   ["merge_undo", merged, () => mergeUndoIsOffered("/repo", merged)],
   ["stash_make", { message: null }, () => makeStash("/repo", null)],

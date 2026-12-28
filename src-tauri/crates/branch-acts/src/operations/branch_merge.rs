@@ -10,10 +10,10 @@ use crate::merging::{AtConflict, BranchMerged};
 use crate::refusal::BranchActOffer;
 
 /// `crate::merging` performs it.
-pub(crate) struct Merge;
+pub(crate) struct BranchMerge;
 
 #[wire(input)]
-pub(crate) struct MergeInput {
+pub(crate) struct BranchMergeInput {
     pub(crate) vault_path: AskedVault,
     pub(crate) from: MergeFrom,
     /// Where the person saw that branch.
@@ -22,16 +22,16 @@ pub(crate) struct MergeInput {
     pub(crate) at_conflict: AtConflict,
 }
 
-impl Operation for Merge {
-    const NAME: &'static str = "merge";
+impl Operation for BranchMerge {
+    const NAME: &'static str = "branch_merge";
     const SUMMARY: &'static str =
         "Merges a branch into the checked-out one, as `git merge` does under the person's settings.";
 }
 
-impl Act for Merge {
+impl Act for BranchMerge {
     /// Of the look. No clock ends the merge itself: its hooks and its signing last as long as they do.
     const DEADLINE: Duration = Duration::from_mins(2);
-    type Input = MergeInput;
+    type Input = BranchMergeInput;
     type Shown = BranchActOffer;
     type Did = BranchMerged;
     type Failure = BranchActFailure;

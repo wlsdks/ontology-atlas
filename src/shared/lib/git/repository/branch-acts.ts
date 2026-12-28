@@ -53,7 +53,7 @@ export const lookAtMerge = (vaultPath: string, from: MergeFrom) => call("merge_l
  * the look; `atConflict` is `stop-there` only where the person saw the files it stops at.
  */
 export const mergeBranch = (vaultPath: string, asked: { from: MergeFrom; commit: string; atConflict: AtConflict; seen: Here }): Promise<BranchAnswer<BranchMerged>> =>
-  act(vaultPath, () => offer("merge", { vaultPath, ...asked }));
+  act(vaultPath, () => offer("branch_merge", { vaultPath, ...asked }));
 
 type Merged = Sent<Omit<MergeUndoInput, "vaultPath">>;
 

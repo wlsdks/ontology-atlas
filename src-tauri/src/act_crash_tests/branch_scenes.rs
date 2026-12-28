@@ -46,7 +46,7 @@ pub(super) fn branch_scene(act: &str, door: Door) -> Scene {
             let more = json!({ "to": to, "changes": "bring", "seen": seen });
             (more, theirs)
         }
-        "merge" => {
+        "branch_merge" => {
             let from = json!({ "kind": "local", "branch": "기능" });
             let commit = git(&work, &["rev-parse", "기능"]);
             let more =
