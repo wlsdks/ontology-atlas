@@ -52,7 +52,6 @@ export function ProjectAgentDock({
       rightDock="project-agent"
       requestKind={openingRequest?.kind}
       about={projectName}
-      agent={runtime.label}
     >
       {(sessionEnabled) => (
         <AgentTalkPanel

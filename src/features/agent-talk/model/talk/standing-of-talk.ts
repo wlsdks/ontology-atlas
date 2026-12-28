@@ -24,8 +24,8 @@ export const openFailure = (why: string): string => `${OPEN_FAILED}${why}`;
 /** The error of a terminal in which no agent came to run. */
 export const notBegunFailure = (why: WhyNotBegun): string => openFailure(why === 'did-not-go-on' ? CANNOT_GO_ON : `${NOT_BEGUN}${why}`);
 
-/** `not-begun`: no agent ran, so what it was to be told went to nobody. */
-export type TurnBecame = { kind: 'goes-on' } | { kind: 'not-begun'; error: string } | { kind: 'over'; stopReason: 'end_turn' | 'cancelled' | 'not_told' } | { kind: 'failed'; error: string };
+/** `not-begun`: no agent ran, so what it was to be told went to nobody. `command`: it was a command, which need begin no turn. */
+export type TurnBecame = { kind: 'goes-on' } | { kind: 'not-begun'; error: string } | { kind: 'over'; stopReason: 'end_turn' | 'cancelled' | 'not_told' | 'command' } | { kind: 'failed'; error: string };
 
 const AT_WORK: ReadonlySet<TalkView['stands']> = new Set(['works', 'asks', 'asks-elsewhere']);
 

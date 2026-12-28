@@ -19,6 +19,8 @@ export interface TalkOpening {
   mode: 'the-persons' | 'plan';
   /** For this conversation alone. `null`: what the person's own settings say, or what it ran with before. */
   model: string | null;
+  /** How long the model thinks, by the program's own word. `null` as for the model. */
+  effort: string | null;
   run: TalkRun;
   /** What `message` lets Claude Code do. */
   limit: TurnLimit;

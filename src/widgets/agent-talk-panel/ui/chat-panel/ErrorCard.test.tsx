@@ -14,12 +14,12 @@ afterEach(cleanup);
 
 const t = ((key: string) => key) as unknown as ChatT;
 const AUTH_ERROR = 'Internal error: Failed to authenticate: OAuth session expired (authentication_failed)';
-const did = { onNewChat: vi.fn(), onHereToo: vi.fn(), onOpenTerminal: vi.fn(), onRetry: vi.fn() };
+const did = { onNewChat: vi.fn(), onHereToo: vi.fn(), onOpenTerminal: vi.fn(), onRetry: vi.fn(), onChooseModel: vi.fn() };
 
-function renderCard(error: string, program: 'claude-code' | 'codex' = 'claude-code') {
+function renderCard(error: string, program: 'claude-code' | 'codex' = 'claude-code', models: { id: string; name: string }[] = []) {
   render(
     <ProgramOfPanel.Provider value={program}>
-      <ErrorCard t={t} error={error} trouble={readTalkTrouble(error)} canChooseAnotherTool={false} failedAgain={false} begun={false} areWordsBack={false} retryDisabled={false} {...did} />
+      <ErrorCard t={t} error={error} trouble={readTalkTrouble(error)} canChooseAnotherTool={false} failedAgain={false} begun={false} areWordsBack={false} retryDisabled={false} models={models} {...did} />
     </ProgramOfPanel.Provider>,
   );
   return screen.getByTestId('talk-error');
@@ -51,4 +51,19 @@ it.each([
 it('has no link for a failure that Agents cannot mend', () => {
   renderCard('talk-open:talk-open-too-long');
   expect(screen.queryByTestId('talk-error-agents')).toBeNull();
+});
+
+const NO_SUCH_MODEL = "The 'gpt-6-astra' model is not supported when using Codex with a ChatGPT account.";
+
+it('offers the models of the account in place of a retry where the model is not one of them', () => {
+  expect(readTalkTrouble(NO_SUCH_MODEL).kind).toBe('model');
+  expect(renderCard(NO_SUCH_MODEL, 'codex', [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }])).toHaveTextContent('trouble.model.pick');
+  expect(screen.queryByTestId('talk-error-retry')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'GPT-6-Luna' }));
+  expect(did.onChooseModel).toHaveBeenCalledWith('gpt-6-luna');
+});
+
+it('says where to pick a model while the account told none', () => {
+  expect(renderCard(NO_SUCH_MODEL, 'codex')).toHaveTextContent('trouble.model.hint');
+  expect(screen.getByTestId('talk-error-retry')).toBeInTheDocument();
 });

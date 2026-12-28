@@ -8,6 +8,8 @@ pub enum Sending {
     Types { text: String },
     /// It stood there alone, and Return was pressed.
     Entered,
+    /// A command stood there alone, and Return was pressed. An agent need not say one back.
+    CommandEntered,
     /// The agent said it back, as the line `line`.
     SaidBack { line: ItemKey },
     /// It was typed and Return was not pressed, so it may stand in the input line still.

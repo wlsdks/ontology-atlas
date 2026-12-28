@@ -10,6 +10,7 @@ import {
 import { buildOntologyChangeSet, useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 
 import { cn } from '@/shared/lib/cn';
+import { useScrollEdgeFade } from '@/shared/lib/use-scroll-edge-fade';
 import { PlanText } from '@/shared/ui/chat-markdown/plan-text';
 import type { PendingPermission } from '@/features/agent-talk';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
@@ -28,7 +29,6 @@ import { summarizeProposal } from './chat-panel/permission/task-review/meaning-u
 import { TaskReview } from './chat-panel/permission/task-review/TaskReview';
 import { useTaskReviewState } from './chat-panel/permission/task-review/use-task-review-state';
 import { usePermissionAnswer } from './chat-panel/permission/use-permission-answer';
-import { useScrollEdgeFade } from './chat-panel/permission/use-scroll-edge-fade';
 
 export function TalkPermissionCard({
   pending,
@@ -234,7 +234,8 @@ export function TalkPermissionCard({
                 <p
                   data-testid="talk-permission-intent"
                   data-intent={intent}
-                  className="text-label leading-label text-[color:var(--color-text-primary)]"
+                  // The title over a command says it already.
+                  className={intent === 'execute' && commandShown ? 'sr-only' : 'text-label leading-label text-[color:var(--color-text-primary)]'}
                 >
                   {t(`intent.${intent}`)}
                 </p>

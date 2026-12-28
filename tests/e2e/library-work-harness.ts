@@ -9,6 +9,7 @@ import { answerNameSearchCommands } from "./fake-name-search-commands";
 import { expect, type Page } from "@playwright/test";
 
 import { buildCodexConfigToml } from "../../src/entities/vault-session/lib/agent-mcp-config";
+import type { TalkModelsOffered } from "../../src/shared/contract/task-asks";
 import { bundledServerLaunch } from "../../src/shared/config/mcp/mcp-server-launch";
 import {
   OFF_VECTOR_STATUS,
@@ -296,6 +297,8 @@ export async function installLibraryWorkHarness(
     refuses?: () => string | undefined;
     /** Whether a command that the agent started runs on after its turn. */
     /** Whether a command is left running, or its own words. */
+    /** What Codex tells of the models of its account. */
+    models?: TalkModelsOffered;
     leftRunning?: boolean | (() => string | boolean);
     /** Whether a Stop reaches the agent. */
     hearsStop?: () => boolean;
@@ -508,6 +511,7 @@ export async function installLibraryWorkHarness(
   const runsOn = () => (typeof options.leftRunning === "function" ? options.leftRunning() : options.leftRunning ?? false);
   const agents = await installAgentTalks(page, {
     refuses: options.refuses,
+    models: options.models,
     hearsStop: options.hearsStop,
     undo: options.undo,
     leftRunning: () => {

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use agent_programs::codex_models::OfferedModels;
+use agent_programs::codex_models::{OfferedModel, OfferedModels};
 use atlas_contract::{
     Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Subject, lists_codes, wire,
 };
@@ -24,6 +24,8 @@ pub(crate) struct TalkModelsInput {
 pub(crate) struct TalkModel {
     id: ModelId,
     name: String,
+    /// How long it can think, by the program's own words, the shortest first. Empty where it told none.
+    efforts: Vec<String>,
 }
 
 #[wire(output)]
@@ -96,9 +98,10 @@ impl Fetches<TalkModels> for Reads {
 
 impl TalkModelsOffered {
     fn of(offered: &OfferedModels) -> Self {
-        let told = |id: &str, name: &str| TalkModel {
-            id: ModelId(id.to_owned()),
-            name: name.to_owned(),
+        let told = |model: &OfferedModel| TalkModel {
+            id: ModelId(model.id.clone()),
+            name: model.name.clone(),
+            efforts: model.efforts.clone(),
         };
         let listed = offered.models.iter().filter(|model| !model.is_unlisted);
         let named = offered.named.as_deref();
@@ -111,8 +114,8 @@ impl TalkModelsOffered {
                 _ => model.is_default,
             });
         Self {
-            models: listed.map(|model| told(&model.id, &model.name)).collect(),
-            answers: answers.map(|model| told(&model.id, &model.name)),
+            models: listed.map(told).collect(),
+            answers: answers.map(told),
             stands_in,
         }
     }

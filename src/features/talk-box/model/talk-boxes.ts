@@ -91,7 +91,8 @@ function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, isFirst
 function afterSending(sent: { id: string; text: string; sentAtMs: number }, became: SendBecame, isLineGone: boolean): Partial<TalkBoxState> {
   switch (became.kind) {
     case 'refused': return { notice: { is: 'refused', what: 'send', code: became.code } };
-    case 'typed-only': return {};
+    case 'typed-only':
+    case 'command-entered': return {};
     case 'not-entered': return { left: { ...sent, why: became.why, isSeen: false, isGone: isLineGone } };
     case 'entered':
     case 'known': return { outgoing: isLineGone ? null : { ...sent, is: 'taken' } };
@@ -126,7 +127,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
     looked(key: string) {
       if (read(key).notice) set(key, { notice: null });
     },
-    /** `null` where nothing was written. `typed-only`: it stands in the terminal, for the person to enter. */
+    /** `null` where nothing was written. `typed-only`: it stands in the terminal, for the person to enter. `command-entered`: what came of it shows there. */
     async send(key: string, terminal: string): Promise<SendBecame['kind'] | null> {
       const { draft: text, outgoing, left } = read(key);
       if (text.trim() === '') return null;

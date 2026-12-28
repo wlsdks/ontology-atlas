@@ -12,6 +12,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use begins_ruled::First;
+
 use agent_talk::program::{Look, TalkProgram};
 use agent_talk::{Order, TurnLimit};
 use machine_calls::process_key::ProcessKey;
@@ -672,14 +674,17 @@ impl Terminals {
     }
 }
 
-/// The first message of a run where that is typed once its hooks are heard.
-fn first_message(run: &RuledRun) -> Result<Option<OwnMessage>, Refusal> {
-    if !run.waits_to_be_heard() {
+fn first_message(run: &RuledRun) -> Result<Option<First>, Refusal> {
+    let told_as = if run.is_typed_later() {
+        First::TypedLater
+    } else if run.begins_on_a_command() {
+        First::CommandOfTheCall
+    } else {
         return Ok(None);
-    }
-    let message = OwnMessage::new(run.message_id, &run.message);
+    };
+    let message = run.first_message();
     let message = message.map_err(|_| Refusal::MessageNotCarried)?;
-    Ok(Some(message.held_to(run.limit).written_by(run.written_by)))
+    Ok(Some(told_as(message)))
 }
 
 impl Held {

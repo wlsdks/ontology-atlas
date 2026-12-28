@@ -87,7 +87,6 @@ export function UnknownsAgentDock({
       rightDock="unknowns-agent"
       requestKind={openingRequest?.kind}
       about={t('title')}
-      agent={runtime.label}
     >
       {(sessionEnabled) => (
         <div data-unknowns-batch={batchKeys.join(' ')} className="contents">

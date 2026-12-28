@@ -15,16 +15,16 @@ export interface TaskConversationProps extends Omit<TalkWordsProps, 'goesOut' | 
   titleRef: RefObject<HTMLHeadingElement | null>;
   focusFile: () => boolean;
   onOpenTerminal: () => void;
-  onLeftToEnter: () => void;
+  onSentToTerminal: () => void;
 }
 
 /** What was said to one agent and what it said and did, over its terminal, with what it does now at the foot. */
-export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, onOpenTerminal, onLeftToEnter, nowMs }: TaskConversationProps) {
+export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, onOpenTerminal, onSentToTerminal, nowMs }: TaskConversationProps) {
   const { talk } = useSyncExternalStore(store.subscribe, store.read);
   const isHere = talk !== null;
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const box = useTalkBox({ boxKey: of.task, terminal: of.terminal, talk: store, onOpenTerminal, onLeftToEnter });
+  const box = useTalkBox({ boxKey: of.task, terminal: of.terminal, talk: store, onOpenTerminal, onSentToTerminal });
   useEffect(() => {
     if (!isShown) talkBoxes.looked(of.task);
   }, [isShown, of]);

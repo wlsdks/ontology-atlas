@@ -357,7 +357,7 @@ export function LibraryAgentDock({
               onCommit={chatWidth.commitWidth}
             />
           </div>
-          <TalkUnderHead title={tChat("dockTitle")} name={tLibrary("title")} agent={runtime.label} isMoruHere={host !== null} closeLabel={host?.foldLabel ?? tChat("close")} onClose={host?.onFold ?? onClose} closeTestId="talk-dock-close">
+          <TalkUnderHead title={tChat("dockTitle")} name={tLibrary("title")} isMoruHere={host !== null} closeLabel={host?.foldLabel ?? tChat("close")} onClose={host?.onFold ?? onClose} closeTestId="talk-dock-close">
           {panelMounted ? <AgentTalkPanel
             key={runtime.id}
             keepKey={keepKey}

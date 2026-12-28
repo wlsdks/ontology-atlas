@@ -20,7 +20,7 @@ interface UnderWay {
 /** The messages that no line of the conversation has yet, the one sent first first. */
 export function underWayOf({ outgoing, left, returned }: Pick<TalkBoxState, 'outgoing' | 'left' | 'returned'>, sending: TalkView['sending']): UnderWay[] {
   const shown: UnderWay[] = [];
-  if (sending && sending.state.kind !== 'sent' && sending.id !== returned) {
+  if (sending && sending.state.kind !== 'sent' && sending.state.kind !== 'command-entered' && sending.id !== returned) {
     const { state } = sending;
     shown.push({ id: sending.id, text: sending.text, is: state.kind === 'not-entered' || state.kind === 'not-told' ? state : { kind: 'going' } });
   }

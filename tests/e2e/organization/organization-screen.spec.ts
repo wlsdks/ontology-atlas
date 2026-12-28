@@ -115,22 +115,22 @@ test.describe("organization read-the-sources turn", () => {
     await expect(card).toHaveCount(0);
   });
 
-  test("a read cut off by picking another agent is read by that one, and the sentence follows it", async ({ page }) => {
+  test("a read goes on to its end when another agent is picked meanwhile, and the sentence follows it", async ({ page }) => {
     const before = { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] };
     const harness = await openWithAgent(page, before, {}, undefined, { runtimeIds: ["claude-acp", "codex-acp"] });
     await page.getByTestId("organization-read-sources").click();
     await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
     const asked = await lastPrompt(page, harness);
     await page.getByTestId("talk-runtime").click();
-    await page.getByRole("option", { name: "Codex", exact: true }).click();
-    await expect.poll(() => prompts(page, harness), { timeout: 30_000 }).toEqual([asked, asked]);
+    await page.getByRole("group", { name: "Codex", exact: true }).getByRole("option").first().click();
+    await expect(page.getByTestId("talk-folder-busy").filter({ visible: true })).toContainText("Claude Code");
     await expect(page.getByTestId("organization-after-turn")).toHaveCount(0);
     await setOverview(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [] });
     await harness.answer(page, "Done.");
     await expect(page.getByTestId("organization-after-turn")).toHaveText(
       "0 claims added, 0 new where answers differ, 0 things no longer unknown",
     );
-    expect(await prompts(page, harness)).toHaveLength(2);
+    expect(await prompts(page, harness), "the other agent is not asked for it again").toEqual([asked]);
   });
 
   for (const [name, screen, press, atWork, after] of [
@@ -141,7 +141,7 @@ test.describe("organization read-the-sources turn", () => {
       await page.getByTestId("deliverables-write-kind").first().click();
     }, '[data-testid="deliverable-row-writing"]', null],
   ] as const) {
-    test(`a request of ${name} cut off by picking another agent is followed there to its end`, async ({ page }) => {
+    test(`a request of ${name} goes on when another agent is picked meanwhile, and is followed to its end`, async ({ page }) => {
       const works = (FIXTURE_FLOW as unknown as { processes: Array<{ slug: string; title: string }> }).processes
         .filter(({ slug }) => !FIXTURE_OVERVIEW.documents.some((document) => document.slug === slug))
         .map(({ slug, title }) => ({ ...FIXTURE_OVERVIEW.documents[0]!, slug, type: "work", title, relations: [] }));
@@ -151,13 +151,13 @@ test.describe("organization read-the-sources turn", () => {
       await expect.poll(async () => (await prompts(page, harness)).length).toBe(1);
       const asked = await lastPrompt(page, harness);
       await page.getByTestId("talk-runtime").click();
-      await page.getByRole("option", { name: "Codex", exact: true }).click();
-      await expect.poll(() => prompts(page, harness)).toEqual([asked, asked]);
+      await page.getByRole("group", { name: "Codex", exact: true }).getByRole("option").first().click();
+      await expect(page.getByTestId("talk-folder-busy").filter({ visible: true })).toContainText("Claude Code");
       await expect(page.locator(atWork)).toBeVisible();
       await harness.answer(page, "Done.");
       await expect(page.locator(atWork)).toHaveCount(0);
       if (after) await expect(page.getByTestId(after)).toBeVisible();
-      expect(await prompts(page, harness)).toHaveLength(2);
+      expect(await prompts(page, harness), "the other agent is not asked for it again").toEqual([asked]);
     });
   }
 

@@ -25,22 +25,22 @@ fn models_in(desk: &PanelDesk, program: &str, folder: &Value) -> Result<Value, S
 #[test]
 fn an_account_is_told_what_it_has_and_what_answers_in_the_place_of_what_it_lacks() {
     let (desk, _) = PanelDesk::of_codex("look");
-    let listed = json!([{ "id": "luna", "name": "LUNA" }, { "id": "small", "name": "SMALL" }]);
+    let listed = json!([{ "id": "luna", "name": "LUNA", "efforts": ["low", "high"] }, { "id": "small", "name": "SMALL", "efforts": ["low", "high"] }]);
     for (named, answers, stands_in) in [
         (
             "small",
-            json!({ "id": "small", "name": "SMALL" }),
+            json!({ "id": "small", "name": "SMALL", "efforts": ["low", "high"] }),
             Value::Null,
         ),
         // It is on no list and answers by its name.
         (
             "review",
-            json!({ "id": "review", "name": "REVIEW" }),
+            json!({ "id": "review", "name": "REVIEW", "efforts": ["low", "high"] }),
             Value::Null,
         ),
         (
             "astra",
-            json!({ "id": "luna", "name": "LUNA" }),
+            json!({ "id": "luna", "name": "LUNA", "efforts": ["low", "high"] }),
             json!({ "wanted": "astra", "id": "luna", "name": "LUNA" }),
         ),
     ] {
