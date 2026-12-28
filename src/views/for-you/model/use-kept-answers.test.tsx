@@ -19,6 +19,12 @@ const api = vi.hoisted(() => ({ invoke: vi.fn(), show: vi.fn(), dismiss: vi.fn()
 vi.mock('@tauri-apps/api/core', async (actual) => ({ ...(await actual<object>()), isTauri: () => true, invoke: api.invoke }));
 vi.mock('@/shared/ui', () => ({ useToast: () => ({ show: api.show, dismiss: api.dismiss }) }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-document-answers', () => ({ readDocumentAnswers: api.read }));
+/** Every read of a document so far, so a test can wait for them to end instead of for the clock. */
+const reads = vi.hoisted(() => ({ files: [] as Promise<unknown>[], versions: [] as Promise<unknown>[] }));
+vi.mock('@/shared/lib/vault-folder/checked-save', async (actual) => {
+  const real = await actual<typeof import('@/shared/lib/vault-folder/checked-save')>();
+  return { ...real, versionOf: (file: File) => { const seen = real.versionOf(file); reads.versions.push(seen); return seen; } };
+});
 
 const SLUG = 'capabilities/refund';
 const PATH = `${SLUG}.md`;
@@ -131,15 +137,26 @@ describe('an answer to a document kept for the person', () => {
   });
 
   describe('after an answer landed', () => {
+    /** The folder as it stands now, with each opening of a file noted. */
+    const showFolder = () => {
+      const held = folder.vault();
+      const noted = [...held.fileHandles!].map(([slug, handle]) => {
+        const getFile = () => { const file = handle.getFile(); reads.files.push(file); return file; };
+        return [slug, { getFile } as FileSystemFileHandle] as const;
+      });
+      Object.assign(vault, { ...held, fileHandles: new Map(noted) });
+    };
+    const readsEnd = () => act(async () => { await Promise.all(reads.files); await Promise.all(reads.versions); });
+
     const landed = async () => {
       const hook = open();
       act(() => hook.result.current.onDraft(row, 'The lead.'));
       await press(hook, 'onWrite');
       const show = async (text: string) => {
         await folder.save({ [PATH]: text });
-        Object.assign(vault, { ...folder.vault() });
+        showFolder();
         hook.rerender('/v');
-        await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 30); }); });
+        await readsEnd();
       };
       await show(disk);
       expect(hook.result.current.landedOf(row)).not.toBeNull();
@@ -164,16 +181,15 @@ describe('an answer to a document kept for the person', () => {
 
     it('neither judges nor writes while another folder opens over the documents of the one before', async () => {
       const { hook, written } = await landed();
-      const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 30); }); });
       vault.shownHandle = handleOf('/worktree');
       await folder.save({ [PATH]: `${NOTE}\nThe same document in a worktree.\n` });
-      Object.assign(vault, { ...folder.vault() });
+      showFolder();
       hook.rerender('/v');
-      await settle();
+      await readsEnd();
       expect(hook.result.current.landedOf(row)?.typed).toBe('The lead.');
       expect(hook.result.current.busyOf(row)).toBe(true);
       act(() => hook.result.current.onUndo(row));
-      await settle();
+      await readsEnd();
       expect(disk).toBe(written);
       expect(hook.result.current.refusedOf(row)).toBeNull();
     });
