@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { playScene, type PlayState } from './scene-player';
+
+type Watch = (entries: { isIntersecting: boolean; intersectionRatio: number }[]) => void;
+let show: Watch;
+const disconnect = vi.fn();
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(watch: Watch) {
+        show = watch;
+      }
+      observe() {}
+      disconnect = disconnect;
+    },
+  );
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const IN_VIEW = [{ isIntersecting: true, intersectionRatio: 1 }];
+const OUT_OF_VIEW = [{ isIntersecting: false, intersectionRatio: 0 }];
+
+function start(options: { still?: boolean; share?: number } = {}) {
+  const drawn: number[] = [];
+  const states: PlayState[] = [];
+  const destroy = vi.fn();
+  const player = playScene({ total: 1000, draw: (ms) => drawn.push(ms), destroy }, { view: document.body, onState: (state) => states.push(state), still: false, ...options });
+  return { player, drawn, states, destroy };
+}
+
+describe('a website scene', () => {
+  it('stands on its first frame until it is seen, plays once and rests on the last', () => {
+    const { drawn, states } = start();
+    vi.advanceTimersByTime(500);
+    expect(drawn).toEqual([0]);
+    show(IN_VIEW);
+    vi.advanceTimersByTime(3000);
+    expect(drawn.at(-1)).toBe(1000);
+    expect(states).toEqual(['ready', 'playing', 'resting']);
+    const frames = drawn.length;
+    show(OUT_OF_VIEW);
+    show(IN_VIEW);
+    vi.advanceTimersByTime(3000);
+    expect(drawn).toHaveLength(frames);
+  });
+
+  it('waits for the asked share of itself, and then goes on with less of it in view', () => {
+    const { drawn } = start({ share: 0.5 });
+    show([{ isIntersecting: true, intersectionRatio: 0.2 }]);
+    vi.advanceTimersByTime(200);
+    expect(drawn).toEqual([0]);
+    show(IN_VIEW);
+    vi.advanceTimersByTime(200);
+    show([{ isIntersecting: true, intersectionRatio: 0.2 }]);
+    vi.advanceTimersByTime(3000);
+    expect(drawn.at(-1)).toBe(1000);
+  });
+
+  it('stops out of sight and goes on where it was, unless a hand stopped it', () => {
+    const { player, drawn, states } = start();
+    show(IN_VIEW);
+    vi.advanceTimersByTime(300);
+    show(OUT_OF_VIEW);
+    const stoppedAt = drawn.at(-1)!;
+    vi.advanceTimersByTime(3000);
+    expect(drawn.at(-1)).toBe(stoppedAt);
+    show(IN_VIEW);
+    vi.advanceTimersByTime(48);
+    expect(drawn.at(-1)).toBeGreaterThan(stoppedAt);
+    expect(drawn.at(-1)).toBeLessThan(stoppedAt + 100);
+    player.press();
+    show(OUT_OF_VIEW);
+    show(IN_VIEW);
+    vi.advanceTimersByTime(3000);
+    expect(states.at(-1)).toBe('ready');
+    expect(drawn.at(-1)).toBeLessThan(1000);
+  });
+
+  it('plays again from the start when pressed at rest', () => {
+    const { player, drawn } = start();
+    show(IN_VIEW);
+    vi.advanceTimersByTime(3000);
+    drawn.length = 0;
+    player.press();
+    vi.advanceTimersByTime(3000);
+    expect(drawn[0]).toBe(0);
+    expect(drawn.at(-1)).toBe(1000);
+  });
+
+  it('shows only the last frame under reduced motion, and plays when asked', () => {
+    const { player, drawn, states } = start({ still: true });
+    show(IN_VIEW);
+    vi.advanceTimersByTime(3000);
+    expect(drawn).toEqual([1000]);
+    expect(states).toEqual(['resting']);
+    player.press();
+    vi.advanceTimersByTime(48);
+    expect(states.at(-1)).toBe('playing');
+  });
+
+  it('holds one instant, and frees everything', () => {
+    const { player, drawn, destroy } = start();
+    show(IN_VIEW);
+    player.hold(420);
+    vi.advanceTimersByTime(500);
+    expect(drawn.at(-1)).toBe(420);
+    player.press();
+    player.destroy();
+    const frames = drawn.length;
+    vi.advanceTimersByTime(500);
+    expect(drawn).toHaveLength(frames);
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalled();
+  });
+});
