@@ -440,3 +440,37 @@ fn a_worktree_in_a_folder_called_main_is_not_taken_for_the_main_checkout() {
     );
     assert_eq!(refs["branches"][1]["openInWorktreeId"], "main/");
 }
+
+#[test]
+fn a_partial_clone_says_where_a_branch_left_and_counts_a_moved_file_as_two() {
+    let planted = Planted::new("refs-partial");
+    let text: String = (0..200).map(|line| format!("{line}\n")).collect();
+    write(&planted, "old.txt", &text);
+    let first = commit(&planted, "first");
+    planted.git(&["switch", "-q", "-c", "side"]);
+    fs::remove_file(planted.work.join("old.txt")).unwrap();
+    write(&planted, "new.txt", &format!("{text}more\n"));
+    let side = commit(&planted, "move");
+    planted.git(&["switch", "-q", "main"]);
+    commit(&planted, "later");
+    assert_eq!(
+        apart(&planted.work, &side),
+        [json!(first), json!(1), json!(1), json!(1)]
+    );
+    planted.git(&["config", "uploadpack.allowFilter", "true"]);
+    let from = format!("file://{}", planted.work.display());
+    let clone = |filter: &str, name: &str| {
+        let to = planted.top.join(name);
+        let args = ["clone", "-q", "--no-checkout", filter, &from];
+        planted.git(&[&args[..], &[&to.to_string_lossy()]].concat());
+        to
+    };
+    assert_eq!(
+        apart(&clone("--filter=blob:none", "no-texts"), &side),
+        [json!(first), json!(1), json!(1), json!(2)]
+    );
+    assert_eq!(
+        apart(&clone("--filter=tree:0", "no-lists"), &side),
+        [json!(first), json!(1), json!(1), Value::Null]
+    );
+}

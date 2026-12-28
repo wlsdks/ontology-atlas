@@ -242,7 +242,7 @@ commits: Count | null,
 behind: Count | null,
 /**
  * The files that differ from the newest commit both have, so that merging the default branch in
- * adds none. `null` also where the two share no commit.
+ * adds none. `null` also where the two share no commit, and where a partial clone lacks their lists.
  */
 changedFiles: Count | null, };
 

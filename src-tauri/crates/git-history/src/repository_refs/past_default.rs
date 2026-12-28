@@ -36,7 +36,7 @@ pub(crate) struct RefFork {
     /// The commits of the default branch that the ref does not have.
     behind: Option<Count>,
     /// The files that differ from the newest commit both have, so that merging the default branch in
-    /// adds none. `null` also where the two share no commit.
+    /// adds none. `null` also where the two share no commit, and where a partial clone lacks their lists.
     changed_files: Option<Count>,
 }
 
@@ -117,7 +117,7 @@ pub(crate) fn ref_fork(
     Ok(Measured::FromDefault(RefFork {
         hash: parents.as_ref().and_then(|parents| end_of(hash, parents)),
         commits: parents.map(|parents| Count::of(parents.len() as u64)),
-        changed_files: changed_files(&git, hash, &default, left)?,
+        changed_files: changed_files(&git, hash, &default, left),
         behind: match git.in_time(&behind, left())? {
             Some(count) => Some(Count::of(
                 count.trim().parse().map_err(|_| refused(&behind))?,
@@ -198,21 +198,17 @@ fn changed_files(
     hash: &str,
     default: &BaseLine,
     left: impl Fn() -> Duration,
-) -> Result<Option<Count>, String> {
+) -> Option<Count> {
     let shared = ["merge-base", "--end-of-options", &default.reference, hash];
     // Git refuses where there is none.
-    let Ok(Some(shared)) = git.in_time(&shared, left()) else {
-        return Ok(None);
-    };
+    let shared = git.in_time(&shared, left()).ok()??;
     let ends = [shared.trim(), hash, "--"];
-    let files = [
-        "diff-tree",
-        "-r",
-        "-M",
-        "-z",
-        "--name-only",
-        "--end-of-options",
-    ];
-    let files = git.in_time(&[&files[..], &ends].concat(), left())?;
-    Ok(files.map(|files| Count::of(files.matches('\0').count() as u64)))
+    let count = |renames: &str| {
+        let files = ["diff-tree", "-r", renames, "-z", "--name-only"];
+        let args = [&files[..], &["--end-of-options"], &ends].concat();
+        git.in_time(&args, left())
+    };
+    // Git reads two texts to pair a rename, and a partial clone may lack them: a moved file is two then.
+    let files = count("-M").or_else(|_| count("--no-renames")).ok()?;
+    files.map(|files| Count::of(files.matches('\0').count() as u64))
 }
