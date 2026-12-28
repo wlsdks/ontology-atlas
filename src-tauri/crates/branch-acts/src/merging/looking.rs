@@ -83,7 +83,7 @@ pub(crate) struct MergeLooked {
     pub(crate) commits: Option<Count>,
     pub(crate) brings: MergeBrings,
     /// Why the press would change nothing now. `null`: Git would merge.
-    pub(crate) refused: Option<BranchRefusal>,
+    pub(crate) against: Option<BranchRefusal>,
 }
 
 #[wire(output)]
@@ -92,7 +92,9 @@ pub(crate) enum MergeBrings {
     /// The checked-out branch has every commit of it.
     AlreadyIn,
     /// The checked-out branch only moves on: no merge commit, and no conflict.
-    Forward { files: Count },
+    Forward {
+        files: Count,
+    },
     /// A merge commit.
     Merge {
         files: Count,
@@ -101,7 +103,9 @@ pub(crate) enum MergeBrings {
         /// A merge program of the person's own settings decides these, and no look starts one.
         undecided: FilesNamed,
     },
-    NotKnown { because: NotForeseen },
+    NotKnown {
+        because: NotForeseen,
+    },
 }
 
 /// The first 200 names, and how many there are.
@@ -301,7 +305,7 @@ pub(crate) fn look(vault: &AskedVault, from: &MergeFrom) -> Result<MergeLooked, 
         let commits = commits.and_then(|run| run.stdout.trim().parse().ok());
         let tried = Tried::new(&top, here.clone(), commit.clone(), LONGEST_TRIAL)?;
         let brings = tried.brings();
-        let refused = match tried.plan(&top, &from.name()) {
+        let against = match tried.plan(&top, &from.name()) {
             Ok(_) => None,
             Err(Halted::Refused(why)) => Some(why),
             Err(failed) => return Err(failed),
@@ -311,7 +315,7 @@ pub(crate) fn look(vault: &AskedVault, from: &MergeFrom) -> Result<MergeLooked, 
             commit,
             commits: commits.map(Count::of),
             brings,
-            refused,
+            against,
         })
     };
     looked().map_err(|halted| match halted {

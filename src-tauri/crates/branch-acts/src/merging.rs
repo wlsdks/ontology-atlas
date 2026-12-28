@@ -2,7 +2,7 @@
 //! hooks and their signing included. What it would write over is looked for first and refused; where it
 //! stops at a conflict it stays as Git left it, for the page of a stopped merge.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use act_door::{Became, Claim, Cleared, OfferOf, Performs, Record, Turn};
 use atlas_contract::{Budget, Count, Halt, wire};
@@ -23,12 +23,14 @@ use crate::operations::{Merge, MergeInput};
 use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen, unless_empty};
 use crate::stashes::is_stored_as;
 use crate::stashes::putting_aside::between_steps;
+use crate::stashes::set_aside::Alone;
 use crate::switching::{claims_of, not_written};
 use looking::{AT_THE_PRESS, MergeFrom, Plan, Tried};
 
 pub(crate) mod looking;
 #[cfg(test)]
 mod tests;
+pub(crate) mod undoing;
 
 /// What the press is for, where both sides changed the same lines.
 #[wire(input)]
@@ -117,7 +119,10 @@ impl ToMerge {
     }
 
     fn plan(&self) -> Result<Plan, Halted> {
-        let top = top_of(&self.vault)?;
+        self.plan_at(top_of(&self.vault)?)
+    }
+
+    fn plan_at(&self, top: PathBuf) -> Result<Plan, Halted> {
         self.require_unmoved(&top)?;
         let tried = Tried::new(&top, self.shown.clone(), self.commit.clone(), AT_THE_PRESS)?;
         let plan = tried.plan(&top, &self.from.name())?;
@@ -147,6 +152,10 @@ impl ToMerge {
         let refused = |why| match why {
             Halted::Refused(why) => Became::Done(BranchMerged::Refused { why }),
             Halted::Failed(failure) => Became::NotDone(failure),
+        };
+        let _alone = match Alone::for_press(top) {
+            Ok(alone) => alone,
+            Err(failure) => return Became::NotDone(failure),
         };
         let ready = || -> Result<_, Halted> {
             require_unlocked(top)?;
@@ -187,7 +196,7 @@ impl ToMerge {
             return ended;
         }
         // Nothing came of it: a second look tells why.
-        let why = require_unlocked(top).and_then(|()| self.plan().map(drop));
+        let why = require_unlocked(top).and_then(|()| self.plan_at(top.to_path_buf()).map(drop));
         refused(why.err().unwrap_or_else(|| {
             let failure = match run {
                 Err(error) => BranchActFailure::of(&error),

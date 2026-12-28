@@ -80,6 +80,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("hand_turn_off", |door| hand_scene("hand_turn_off", door)),
     ("hand_turn_on", |door| hand_scene("hand_turn_on", door)),
     ("hand_unpick", |door| hand_scene("hand_unpick", door)),
+    ("merge", |door| branch_scene("merge", door)),
+    ("merge_undo", |door| branch_scene("merge_undo", door)),
     ("new_task_setting_keep", keep_scene),
     ("new_task_settings_start_over", start_over_scene),
     ("projects_folder_change", change_scene),

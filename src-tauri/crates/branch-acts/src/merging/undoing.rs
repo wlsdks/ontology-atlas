@@ -1,0 +1,262 @@
+//! The way back from a merge that ended well, while it is the last thing that happened to the branch.
+//!
+//! The files go back as on the way to another branch: Git goes to the commit alone, which writes over
+//! no uncommitted text, an ignored file's neither, also where one was written since the look. Only then
+//! the branch moves, from the very commit the merge made, and is checked out again without a file
+//! moving. `reset --keep` would write over an ignored file. Where Atlas ends in between, a commit is
+//! checked out alone and no text is lost.
+
+use std::path::{Path, PathBuf};
+
+use act_door::{Became, Claim, Cleared, OfferOf, Performs, Record, Turn};
+use atlas_contract::{Budget, Halt, wire};
+use git_calls::repo::valid_hash;
+use git_calls::runner::run_git;
+use git_review::arriving::{ArrivesBy, Arriving};
+use granted_vault::AskedVault;
+
+use super::looking::require_clear;
+use crate::BranchActs;
+use crate::act_failure::BranchActFailure;
+use crate::branch_names::require_allowed;
+use crate::git_answers::{commit_of, is_made, require_unlocked};
+use crate::here::{
+    Here, Uncommitted, require_fetched, require_nothing_unfinished, require_unfiltered, top_of,
+};
+use crate::operations::{MergeUndo, MergeUndoInput};
+use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen};
+use crate::stashes::set_aside::Alone;
+use crate::switching::claims_of;
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum MergeUndone {
+    /// The branch and the files are as before the merge.
+    Undone { here: Here },
+    /// The files are as before the merge, and the branch could not follow: `here` is what is checked
+    /// out, and the merge is still on the branch.
+    OnlyFiles { here: Here },
+    /// Nothing is changed.
+    Refused { why: BranchRefusal },
+}
+
+pub(crate) struct ToUndo {
+    pub(crate) vault: AskedVault,
+    pub(crate) branch: String,
+    pub(crate) before: String,
+    pub(crate) commit: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Undoable {
+    top: PathBuf,
+    here: Here,
+}
+
+type Ended = Became<MergeUndone, BranchActFailure>;
+
+impl ToUndo {
+    fn of(input: MergeUndoInput) -> Self {
+        Self {
+            vault: input.vault_path,
+            branch: input.branch.as_str().to_string(),
+            before: input.before.as_str().to_string(),
+            commit: input.commit.as_str().to_string(),
+        }
+    }
+
+    pub(crate) fn look(&self) -> Result<Seen<Undoable>, BranchActFailure> {
+        seen(self.undoable())
+    }
+
+    fn undoable(&self) -> Result<Undoable, Halted> {
+        self.undoable_at(top_of(&self.vault)?)
+    }
+
+    fn undoable_at(&self, top: PathBuf) -> Result<Undoable, Halted> {
+        let here = Here::read(&top)?;
+        let merged = Here {
+            branch: Some(self.branch.clone()),
+            head: Some(self.commit.clone()),
+        };
+        if here != merged {
+            return Err(BranchRefusal::Moved { now: here }.into());
+        }
+        require_nothing_unfinished(&top)?;
+        require_allowed(&self.branch)?;
+        self.require_last(&top)?;
+        self.require_unknown_to_remotes(&top)?;
+        require_unfiltered(&top, &["HEAD", &self.before], &[])?;
+        let arriving = Arriving::between(&top, "HEAD", &self.before, ArrivesBy::Switch)?;
+        require_fetched(&top, &arriving)?;
+        require_clear(&top, &arriving)?;
+        Ok(Undoable { top, here })
+    }
+
+    fn full_name(&self) -> String {
+        format!("refs/heads/{}", self.branch)
+    }
+
+    /// Refuses unless the last move of the branch, by Git's own log of it, was a merge from `before`.
+    fn require_last(&self, top: &Path) -> Result<(), Halted> {
+        let log = [
+            "log",
+            "-g",
+            "-2",
+            "--format=%H%x00%gs",
+            &self.full_name(),
+            "--",
+        ];
+        let log = run_git(top, &log)?;
+        let moves: Vec<_> = log.stdout.lines().collect();
+        let is_last = match moves.as_slice() {
+            [last, earlier] => {
+                last.strip_prefix(self.commit.as_str())
+                    .is_some_and(|how| how.starts_with("\0merge "))
+                    && earlier.split('\0').next() == Some(&self.before)
+            }
+            _ => false,
+        };
+        let is_known = valid_hash(&self.before) && commit_of(top, &self.before)?.is_some();
+        if log.success && is_last && is_known {
+            return Ok(());
+        }
+        Err(BranchRefusal::NotTheLast.into())
+    }
+
+    /// Refuses where a remote has what the merge did, as far as this computer knows. A merge commit is
+    /// new, so whichever branch of a remote holds it had it sent. A branch that only moved on got a
+    /// commit others may hold: it counts where the remote's branch of the same name has it, or the one
+    /// this follows.
+    fn require_unknown_to_remotes(&self, top: &Path) -> Result<(), Halted> {
+        let printed = |args: &[&str]| {
+            let out = run_git(top, args)?;
+            match out.success {
+                true => Ok(out.stdout),
+                false => Err("git-command-failed: ".to_string() + out.stderr.trim()),
+            }
+        };
+        let having = ["for-each-ref", "--format=%(refname)", "--contains"];
+        let holding = printed(&[&having[..], &[&self.commit, "refs/remotes"]].concat())?;
+        let parents = printed(&["log", "-1", "--no-walk", "--format=%P", &self.commit])?;
+        let is_new = parents.split_whitespace().next() == Some(&self.before)
+            && parents.split_whitespace().count() > 1;
+        let follows = [
+            "for-each-ref",
+            "--format=%(upstream)%00%(push)",
+            &self.full_name(),
+        ];
+        let follows = printed(&follows)?;
+        let own: Vec<&str> = follows.trim_end().split('\0').collect();
+        let same_name = format!("/{}", self.branch);
+        let holds_it = holding.lines().find_map(|name| {
+            let short = name.strip_prefix("refs/remotes/")?;
+            let counts = is_new || own.contains(&name) || short.ends_with(&same_name);
+            counts.then(|| short.to_string())
+        });
+        match holds_it {
+            Some(on) => Err(BranchRefusal::KnownOnRemote { on }.into()),
+            None => Ok(()),
+        }
+    }
+
+    pub(crate) fn undo(&self, turn: &Turn, undoable: &Undoable) -> Ended {
+        let Undoable { top, here } = undoable;
+        let refused = |why| match why {
+            Halted::Refused(why) => Became::Done(MergeUndone::Refused { why }),
+            Halted::Failed(failure) => Became::NotDone(failure),
+        };
+        let _alone = match Alone::for_press(top) {
+            Ok(alone) => alone,
+            Err(failure) => return Became::NotDone(failure),
+        };
+        if let Err(why) = require_unlocked(top) {
+            return refused(why);
+        }
+        let before = Uncommitted::read(top);
+        let go = ["switch", "--quiet", "--detach", "--no-overwrite-ignore"];
+        let went = is_made(turn, top, &[&go[..], &[&self.before]].concat());
+        let there = Here {
+            branch: None,
+            head: Some(self.before.clone()),
+        };
+        let now = Here::read(top).ok();
+        if now.as_ref() == Some(here) && went != Some(true) {
+            let is_untouched = before.is_ok() && before == Uncommitted::read(top);
+            if !is_untouched {
+                return Became::Unknown;
+            }
+            let why = require_unlocked(top).and_then(|()| self.undoable_at(top.clone()).map(drop));
+            return refused(
+                why.err()
+                    .unwrap_or_else(|| BranchActFailure::GitStopped.into()),
+            );
+        }
+        if now != Some(there) {
+            return Became::Unknown;
+        }
+        // From the commit of the merge, and from no other.
+        let full = self.full_name();
+        let says = "reset: a merge taken back";
+        let move_back = ["update-ref", "-m", says, &full, &self.before, &self.commit];
+        let _ = is_made(turn, top, &move_back);
+        if commit_of(top, &full) == Ok(Some(self.before.clone())) {
+            let _ = is_made(turn, top, &["symbolic-ref", "-m", says, "HEAD", &full]);
+        }
+        match Here::read(top) {
+            Ok(here) if here.branch.as_ref() == Some(&self.branch) => {
+                Became::Done(MergeUndone::Undone { here })
+            }
+            Ok(here) => Became::Done(MergeUndone::OnlyFiles { here }),
+            Err(_) => Became::Unknown,
+        }
+    }
+}
+
+impl Performs<MergeUndo> for BranchActs {
+    type Target = ToUndo;
+    type Seen = Seen<Undoable>;
+
+    fn offer(&self, input: MergeUndoInput, _: &Budget) -> OfferOf<MergeUndo, Self> {
+        let undo = ToUndo::of(input);
+        let looked = undo.look().map_err(Halt::Refused)?;
+        Ok(offered(undo, looked))
+    }
+
+    fn look(&self, undo: &ToUndo) -> Result<Seen<Undoable>, BranchActFailure> {
+        undo.look()
+    }
+
+    fn recorded(undo: &ToUndo, undoable: &Seen<Undoable>) -> Record {
+        let record = Record::default()
+            .name("branch", &undo.branch)
+            .name("commit", &undo.commit)
+            .name("before", &undo.before);
+        match undoable {
+            Ok(undoable) => record.in_repository(&undoable.top),
+            Err(_) => record,
+        }
+    }
+
+    fn perform(&self, cleared: Cleared<'_, ToUndo, Seen<Undoable>>) -> Ended {
+        match cleared.seen() {
+            Ok(undoable) => cleared.target().undo(cleared.turn(), undoable),
+            Err(why) => Became::Done(MergeUndone::Refused { why: why.clone() }),
+        }
+    }
+
+    fn word(did: &MergeUndone) -> &'static str {
+        match did {
+            MergeUndone::Undone { .. } => "done",
+            MergeUndone::OnlyFiles { .. } => "only-files",
+            MergeUndone::Refused { .. } => "refused",
+        }
+    }
+
+    fn claims(targets: &[(ToUndo, Seen<Undoable>)]) -> Vec<Claim> {
+        let undoable = targets
+            .first()
+            .and_then(|(_, undoable)| undoable.as_ref().ok());
+        claims_of(undoable.map(|undoable| undoable.top.as_path()))
+    }
+}

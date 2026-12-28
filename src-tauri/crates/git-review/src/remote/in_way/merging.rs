@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::arriving::{Arriving, ArrivesBy, local_changes};
+use super::arriving::{ArrivesBy, Arriving, local_changes};
 use super::{MergeTerms, readable, refusal, run_git, run_git_with_input, tree_and_conflicts};
 use crate::runner::{LocalRun, file_names, run_local};
 

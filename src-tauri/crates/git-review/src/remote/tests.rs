@@ -95,6 +95,43 @@ fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
     assert!(scratch.work.join("three.md").exists());
 }
 
+/// Only a merge the person pressed for starts what the repository names.
+#[cfg(unix)]
+#[test]
+fn a_pull_that_merges_or_moves_on_starts_no_hook() {
+    use std::os::unix::fs::PermissionsExt;
+    for diverged in [true, false] {
+        let scratch = Scratch::new("pull-hooks");
+        scratch.add_origin();
+        scratch.git(&["push", "-q", "-u", "origin", "main"]);
+        push_from_another_computer(&scratch, "two.md", "two");
+        if diverged {
+            scratch.commit("three.md", "three");
+        }
+        let mark = scratch.work.with_file_name("hook-ran");
+        let folder = scratch.work.join(".git").join("hooks");
+        std::fs::create_dir_all(&folder).unwrap();
+        for name in [
+            "commit-msg",
+            "post-checkout",
+            "post-commit",
+            "post-index-change",
+            "post-merge",
+            "pre-commit",
+            "pre-merge-commit",
+            "prepare-commit-msg",
+            "reference-transaction",
+        ] {
+            let hook = folder.join(name);
+            std::fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\n", mark.display())).unwrap();
+            std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        git_pull(scratch.vault()).expect("it pulls");
+        assert!(!mark.exists(), "diverged {diverged}");
+        assert!(scratch.work.join("two.md").exists());
+    }
+}
+
 /// Everything the bare remote holds outside its objects, byte for byte: refs, `HEAD`, config.
 fn remote_state(scratch: &Scratch) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
     fn read(

@@ -46,6 +46,20 @@ pub(super) fn branch_scene(act: &str, door: Door) -> Scene {
             let more = json!({ "to": to, "changes": "bring", "seen": seen });
             (more, theirs)
         }
+        "merge" => {
+            let from = json!({ "kind": "local", "branch": "기능" });
+            let commit = git(&work, &["rev-parse", "기능"]);
+            let more =
+                json!({ "from": from, "commit": commit, "seen": seen, "atConflict": "refuse" });
+            (more, theirs)
+        }
+        "merge_undo" => {
+            let before = git(&work, &["rev-parse", "HEAD"]);
+            git(&work, &["merge", "-q", "기능"]);
+            let commit = git(&work, &["rev-parse", "HEAD"]);
+            let more = json!({ "branch": "main", "before": before, "commit": commit });
+            (more, theirs)
+        }
         "stash_make" => (json!({ "message": "급한 일" }), new),
         "stash_return" => (stashed(), new),
         "stash_drop" => (stashed(), list),

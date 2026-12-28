@@ -106,9 +106,7 @@ impl ContentUse {
     pub(crate) fn asks_who_looks(&self) -> bool {
         matches!(
             self,
-            Self::Changes(
-                Stores::None | Stores::Below(_) | Stores::NoneButOverwritesAndHooks
-            )
+            Self::Changes(Stores::None | Stores::Below(_) | Stores::NoneButOverwritesAndHooks)
         )
     }
 
@@ -236,7 +234,9 @@ const ANSWER: &str = "if held; then pass; elif looked; then tell; else exit 1; f
 /// file, and there may be thousands.
 fn answer(stores: &Stores) -> String {
     match stores {
-        Stores::Any | Stores::NoneButOverwrites | Stores::NoneButOverwritesAndHooks => ANSWER.to_string(),
+        Stores::Any | Stores::NoneButOverwrites | Stores::NoneButOverwritesAndHooks => {
+            ANSWER.to_string()
+        }
         Stores::None | Stores::Below(_) => format!("if looked; then tell; el{ANSWER}"),
     }
 }

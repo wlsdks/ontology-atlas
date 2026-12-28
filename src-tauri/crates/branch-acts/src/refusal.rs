@@ -126,6 +126,14 @@ pub(crate) enum BranchRefusal {
     },
     /// No name or no email is set, and Git would make one up.
     NoIdentity,
+    /// The last move of the branch was not that merge.
+    NotTheLast,
+    /// A branch of a remote has it, as this computer last saw the remote. That none does is no proof:
+    /// nobody asked the remote.
+    KnownOnRemote {
+        /// `<remote>/<branch>`.
+        on: String,
+    },
     CommitGone {
         commit: String,
     },

@@ -3,6 +3,8 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** What merging a branch into the checked-out one would bring, and where it would stop. */
+    merge_look: { kind: 'fetch'; input: MergeLookInput; output: MergeLooked; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Puts back what a stash press that was cut off had set aside, and tells where it is. */
     set_aside_found: { kind: 'fetch'; input: SetAsideFoundInput; output: FoundAside; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   }
@@ -11,6 +13,10 @@ declare module '@/shared/lib/atlas-client/call' {
     branch_create: { kind: 'act'; input: BranchCreateInput; shown: BranchActOffer; did: BranchSwitched; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Goes to a local branch, or to one of a remote, made here under the same name. */
     branch_switch: { kind: 'act'; input: BranchSwitchInput; shown: BranchActOffer; did: BranchSwitched; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Merges a branch into the checked-out one, as `git merge` does under the person's settings. */
+    merge: { kind: 'act'; input: MergeInput; shown: BranchActOffer; did: BranchMerged; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Takes the checked-out branch back to where the merge that was its last move found it. */
+    merge_undo: { kind: 'act'; input: MergeUndoInput; shown: BranchActOffer; did: MergeUndone; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Takes one stash off the list; its commit can be stored again. */
     stash_drop: { kind: 'act'; input: StashDropInput; shown: BranchActOffer; did: StashDropped; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Puts changed and new files aside in a stash, ignored ones not. */
@@ -30,11 +36,35 @@ declare module '@/shared/lib/atlas-client/call' {
 export type AskedVault = string;
 
 /**
+ * What the press is for, where both sides changed the same lines.
+ */
+export type AtConflict = "refuse" | "stop-there";
+
+/**
  * What a person is told before the press. Refused, there is nothing to press.
  */
 export type BranchActOffer = { "kind": "ready" } | { "kind": "refused", why: BranchRefusal, };
 
 export type BranchCreateInput = { vaultPath: AskedVault, name: string, start: BranchStart, seen: HereAsShown, };
+
+export type BranchMerged = { "kind": "merged", how: MergeWay,
+/**
+ * Where the checked-out branch was, and where it is.
+ */
+before: string, commit: string,
+/**
+ * How many files that changed. `null` where nobody could count them.
+ */
+files: Count | null,
+/**
+ * Files Git could not write, as in a folder it may not change. `null` where the files could
+ * not be looked at.
+ */
+notWritten: Array<string> | null, } | { "kind": "stopped", because: MergeStopped, } | { "kind": "taken-back" } | { "kind": "only-stashed", stash: string,
+/**
+ * What is uncommitted in the folder.
+ */
+left: Array<string>, } | { "kind": "refused", why: BranchRefusal, };
 
 /**
  * Files are named from the top of the repository, all of them; one that ends in `/` is a folder.
@@ -56,7 +86,11 @@ new: Array<string>,
  * Files Git ignores, or of a repository of their own: no stash holds them, and Git may write
  * over them unasked.
  */
-ignored: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "converted", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "marked", files: Array<string>, } | { "kind": "unmovable", files: Array<string>, } | { "kind": "found-aside", found: FoundAside, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
+ignored: Array<string>, } | { "kind": "clash", files: Array<string>, } | { "kind": "name-taken", branch: string, } | { "kind": "name-not-allowed", name: string, } | { "kind": "unfinished", operation: UnfinishedAct, } | { "kind": "unsettled", files: Array<string>, } | { "kind": "filtered", files: Array<string>, } | { "kind": "not-stashable", files: Array<string>, because: NotStashable, } | { "kind": "converted", files: Array<string>, } | { "kind": "being-written", files: Array<string>, } | { "kind": "marked", files: Array<string>, } | { "kind": "unmovable", files: Array<string>, } | { "kind": "found-aside", found: FoundAside, } | { "kind": "staged-here", files: Array<string>, } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "branch-gone", branch: string, } | { "kind": "other-moved", branch: string, commit: string, } | { "kind": "already-in", branch: string, } | { "kind": "on-no-branch" } | { "kind": "conflicts", files: Array<string>, } | { "kind": "not-foreseen", because: NotForeseen, } | { "kind": "only-forward" } | { "kind": "unrelated" } | { "kind": "own-merge", files: Array<string>, } | { "kind": "no-identity" } | { "kind": "not-the-last" } | { "kind": "known-on-remote",
+/**
+ * `<remote>/<branch>`.
+ */
+on: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
 
 export type BranchStart = { "kind": "here", } | { "kind": "at",
 /**
@@ -98,6 +132,16 @@ here: Here | null, } | { "kind": "refused", why: BranchRefusal, };
  * What becomes of uncommitted changes on the way to another commit.
  */
 export type ChangesGo = "bring" | "stash";
+
+/**
+ * How many.
+ */
+export type Count = number;
+
+/**
+ * The first 200 names, and how many there are.
+ */
+export type FilesNamed = { total: Count, names: Array<string>, };
 
 /**
  * What a press that was cut off had set aside, and where it is now. All files are named from the top
@@ -148,6 +192,67 @@ branch?: string | null,
  * `null` before the first commit.
  */
 head?: string | null, };
+
+export type MergeBrings = { "kind": "already-in" } | { "kind": "forward", files: Count, } | { "kind": "merge", files: Count,
+/**
+ * Where it would stop.
+ */
+conflicts: FilesNamed,
+/**
+ * A merge program of the person's own settings decides these, and no look starts one.
+ */
+undecided: FilesNamed, } | { "kind": "not-known", because: NotForeseen, };
+
+/**
+ * The branch to merge in. Nothing is fetched for it.
+ */
+export type MergeFrom = { "kind": "local", branch: string, } | { "kind": "remote", remote: string, branch: string, };
+
+export type MergeInput = { vaultPath: AskedVault, from: MergeFrom,
+/**
+ * Where the person saw that branch.
+ */
+commit: string, seen: HereAsShown, atConflict: AtConflict, };
+
+export type MergeLookInput = { vaultPath: AskedVault, from: MergeFrom, };
+
+/**
+ * Files are named from the top of the repository, a secret's too, and no text of any is here.
+ */
+export type MergeLooked = {
+/**
+ * The press gives back this and `commit`, and is refused once either is another one.
+ */
+here: Here, commit: string,
+/**
+ * The commits of the branch that the checked-out one lacks. `null` where Git took too long.
+ */
+commits: Count | null, brings: MergeBrings,
+/**
+ * Why the press would change nothing now. `null`: Git would merge.
+ */
+against: BranchRefusal | null, };
+
+export type MergeStopped = { "kind": "conflicts", files: Array<string>, } | { "kind": "no-commit", said: Array<string>, } | { "kind": "by-person" };
+
+export type MergeUndoInput = { vaultPath: AskedVault,
+/**
+ * The branch that was merged into.
+ */
+branch: string,
+/**
+ * Where the merge found it, and where it left it.
+ */
+before: string, commit: string, };
+
+export type MergeUndone = { "kind": "undone", here: Here, } | { "kind": "only-files", here: Here, } | { "kind": "refused", why: BranchRefusal, };
+
+export type MergeWay = "forward" | "merge";
+
+/**
+ * Why nobody can say what a merge would do.
+ */
+export type NotForeseen = { "kind": "setting", setting: string, } | { "kind": "git-too-old" } | { "kind": "too-long" } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "only-forward" } | { "kind": "unrelated" } | { "kind": "no-commit" };
 
 export type NotStashable = "hidden-edit" | "only-announced" | "in-place-of-committed";
 
