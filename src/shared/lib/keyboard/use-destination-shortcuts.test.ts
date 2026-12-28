@@ -67,10 +67,10 @@ describe("useDestinationShortcuts", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("the leader then i does nothing, since Analysis is no longer a destination", () => {
+  it("the leader then a letter no destination has does nothing", () => {
     renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     press("g");
-    press("i");
+    press("x");
     expect(navigate).not.toHaveBeenCalled();
   });
 
