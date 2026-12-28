@@ -38,7 +38,7 @@ async function open(page: Page, answers: Partial<RepositoryAnswers> = {}): Promi
   await answerRepository(page, {
     changes: [{ ...recordedChanges("nothing changed"), head: at(1) }], commits: past(1, "here"), ownName: "Me", refs: REFS,
     histories: { [at(100)]: past(100, "over there"), [at(300)]: past(300, "held"), [at(400)]: past(400, "tagged"), [at(2)]: past(2, "main") },
-    past: { defaultBranch: "main", commits: { "fix/one": 2, [LONG]: 119, "docs/held": 0, "feat/part-1": 4 } },
+    past: { defaultBranch: "main", against: "main", commits: { "fix/one": 2, [LONG]: 119, "docs/held": 0, "feat/part-1": 4 } },
     forks: { [at(1)]: forkLike({ commits: 2, hash: at(3) }), [at(100)]: forkLike({ commits: 19, changedFiles: 7, hash: at(102) }), [at(400)]: forkLike({ commits: 0, hash: null }), [at(300)]: forkLike({ commits: 3, hash: null }) },
     opened: [commitLike(at(900), { subject: "WIP", paths: manyRows(2).map((row) => ({ path: row.path, oldPath: null, change: "modified", added: 1, removed: 0, secret: false })) } as never)],
     ...answers,

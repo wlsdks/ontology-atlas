@@ -37,7 +37,7 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   ref?: Ref<Pick<ListHandle, "focus">>;
   vaultPath: string;
   /** Where these commits left the default branch, by its name; `null` where there is no such place among them. */
-  fork: { hash: string; defaultBranch: string } | null;
+  fork: { hash: string; against: string } | null;
   /** Where the remote's branch stood at the last fetch. */
   upstream: { name: string; hash: string } | null;
   past: PastCommits;
@@ -187,7 +187,7 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
         // The first in view is said by the heading that stays, which stands over it.
         if (item.kind === "heading") return item === items[first] ? null : <DayHeading key={key} top={top} height={item.height} text={item.text} beside={item.beside ?? null} />;
         if (item.kind === "gap") return null;
-        if (item.kind === "cut") return <CutLine key={key} top={top} height={item.height} text={t("history.sharedFromHere", { branch: cut.fork?.defaultBranch ?? "" })} />;
+        if (item.kind === "cut") return <CutLine key={key} top={top} height={item.height} text={t("history.sharedFromHere", { branch: cut.fork?.against ?? "" })} />;
         const { index, height } = item;
         const row = rows[index]!;
         const line = { index, top, height, tabIndex: tabIndexOf(index), onFocus };
