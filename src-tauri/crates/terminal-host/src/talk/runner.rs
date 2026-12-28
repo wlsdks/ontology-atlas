@@ -465,6 +465,9 @@ impl Runner {
     }
 
     fn prompt(&mut self, at: SaidAt, text: String, named: Option<String>) {
+        if self.run.program.is_its_own_prompt(&text) {
+            return self.goes_on_by_itself(at, named);
+        }
         let is_late = self.turns.back().is_some_and(|last| last.began > at);
         if let Some(named) = named.filter(|_| !is_late) {
             let turn = self.turn_by_its_name(at, named);
@@ -504,6 +507,22 @@ impl Runner {
             _ => self.begin(at, None),
         };
         self.person(at, of, Some(turn), text);
+    }
+
+    /// The program told itself something, such as the end of what ran in the background: a turn may begin
+    /// with it, and nobody wrote a message.
+    fn goes_on_by_itself(&mut self, at: SaidAt, named: Option<String>) {
+        if let Some(begun) = self.turns.iter_mut().find(|turn| turn.began >= at) {
+            begun.unheard = None;
+            return;
+        }
+        let is_at_rest = |last: &OwnTurn| last.over.as_ref().is_some_and(|over| over.at <= at);
+        if self.turns.back().is_none_or(is_at_rest) {
+            match named {
+                Some(named) => self.turn_by_its_name(at, named),
+                None => self.begin(at, None),
+            };
+        }
     }
 
     /// A message that is typed while a turn runs may be of that turn, and its name says so.

@@ -899,3 +899,31 @@ fn a_turn_counts_from_when_the_person_sent_what_it_answers() {
     scene.happens(15, &Hook(prompt("Say hi")));
     assert_eq!(since(&scene, 0), at(15).moment(), "it came late");
 }
+
+#[test]
+fn what_claude_code_tells_itself_begins_a_turn_and_is_nobodys_message() {
+    let its_own = "<task-notification>\n<status>completed</status>\n</task-notification>";
+    let mut scene = Scene::new();
+    let mut second = 0;
+    let mut happens = |scene: &mut Scene, report: Value| {
+        second += 1;
+        scene.happens(second, &Hook(report));
+    };
+    happens(&mut scene, prompt("one"));
+    // While the turn runs it changes nothing.
+    happens(&mut scene, prompt(its_own));
+    happens(&mut scene, words("t1", "m1", 0, true, "It goes on."));
+    happens(&mut scene, stop("It goes on."));
+    happens(&mut scene, prompt(its_own));
+    happens(&mut scene, words("t2", "m2", 0, true, "It is over."));
+    happens(&mut scene, stop("It is over."));
+    let read = [
+        "person: one",
+        "agent: It goes on.",
+        "agent: It is over.",
+        "stands: Answered",
+    ];
+    assert_eq!(scene.rows(), read);
+    let lines = &scene.talk.view().lines;
+    assert!(lines[1].turn != lines[2].turn);
+}
