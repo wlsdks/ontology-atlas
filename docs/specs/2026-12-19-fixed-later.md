@@ -504,3 +504,6 @@ folder. The reasons and the dissent are in decision `25fbd2c5-1ad4-4808-ae26-ab8
   trial of the request as it ships, whose limits were written before it ran.
 - 2026-12-29: that trial passed, 12 of 12 finds real, and the first version is built. The path names the number of kinds on After merge,
   because Checks opens on Push and nobody would have known that the list exists.
+- 2026-12-29, after two reads of the built screen: the detail opens with what comes back, the list says whose order it is and shows
+  five. The request now says that the kind was repaired "before", not "more than once", because a page may hold one repair. The trial
+  ran the older sentence; no model has run this one.
