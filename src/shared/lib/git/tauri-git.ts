@@ -205,27 +205,7 @@ export interface GitDiffResult {
 }
 
 /** Rust `GitPullResult`. */
-export type GitPullResult = GitPullEnded & {
-  /**
-   * Texts of the person's that are not at their place `name` but in `heldBy`, a file in Git's folder,
-   * whichever way this pull ended. Every pull names them until somebody takes them away. `name` is empty
-   * where the list of names was lost.
-   */
-  kept?: { name: string; heldBy: string }[];
-  /**
-   * Stashes new since this press, with edits of the person's that are not in the folder: a merge that
-   * failed took them, or they did not fit what came, also where `ok` is true.
-   */
-  stashes?: string[];
-  /** Commits that hold such edits, where they could not be put on that list. */
-  commits?: string[];
-  /** Stashes with the edits of an earlier press that was cut off. This one found them, and says so once. */
-  earlierStashes?: string[];
-  /** Commits that hold those, where they could not be put on that list. */
-  earlierCommits?: string[];
-};
-
-type GitPullEnded =
+export type GitPullResult = (
   | {
       ok: true;
       upstream: string;
@@ -245,7 +225,26 @@ type GitPullEnded =
   /** Nothing was merged over `changed`, files with changes in no commit. All of them, from the same top. */
   | { ok: false; inWay?: undefined; changed: string[]; failed?: undefined }
   /** The error it failed with, given this way only where one of the lists has something to tell. */
-  | { ok: false; inWay?: undefined; changed?: undefined; failed: string };
+  | { ok: false; inWay?: undefined; changed?: undefined; failed: string }
+) & {
+  /**
+   * Texts of the person's that are not at their place `name` but in `heldBy`, a file in Git's folder,
+   * whichever way this pull ended. Every pull names them until somebody takes them away. `name` is empty
+   * where the list of names was lost.
+   */
+  kept?: { name: string; heldBy: string }[];
+  /**
+   * Stashes new since this press, with edits of the person's that are not in the folder: a merge that
+   * failed took them, or they did not fit what came, also where `ok` is true.
+   */
+  stashes?: string[];
+  /** Commits that hold such edits, where they could not be put on that list. */
+  commits?: string[];
+  /** Stashes with the edits of an earlier press that was cut off. This one found them, and says so once. */
+  earlierStashes?: string[];
+  /** Commits that hold those, where they could not be put on that list. */
+  earlierCommits?: string[];
+};
 
 /** Rust `GitInitResult`. */
 export interface GitInitResult {
