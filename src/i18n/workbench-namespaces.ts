@@ -26,6 +26,7 @@ export const LAYOUT_NAMESPACES = [
   'macHandRecord',
   'macHandTalk',
   'mapEntry',
+  'messagePictures',
   'nav',
   'navRail',
   'ontologyBlocks',

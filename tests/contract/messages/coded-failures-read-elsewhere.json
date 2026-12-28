@@ -519,6 +519,26 @@
     ],
     "why": "No panel holds one yet. The agent has left, and the next one is held as it opens."
   },
+  "talk-picture-keep-no-picture": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/shared/ui/agent-dock/message-pictures.tsx",
+        "sentence": "messagePictures.notKept"
+      }
+    ],
+    "why": "The line over the message box says the picture was not taken, and names the kinds and the size that are."
+  },
+  "talk-picture-keep-not-kept": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/shared/ui/agent-dock/message-pictures.tsx",
+        "sentence": "messagePictures.notKept"
+      }
+    ],
+    "why": "The temporary folder took no file: the line says the picture was not taken, and pasting again is all a person can do."
+  },
   "panel-talk-not-kept": {
     "reader": "background",
     "read": [
