@@ -8,7 +8,7 @@
   },
   "files": {
     "title": "下载 Ontology Atlas",
-    "lead": "写下任务，这款桌面应用就在新工作树中启动 Claude Code，\n并把智能体报告的没做和没检查的事放在最上面。",
+    "lead": "写下任务，这款桌面应用就在新工作树中启动 AI 智能体，\n并把智能体报告的没做和没检查的事放在最上面。",
     "release": "{tag}，{date}",
     "changesLink": "更新内容",
     "mac": {
@@ -83,9 +83,9 @@
     "otherFiles": "其他平台的文件",
     "free": "免费开源。Atlas 没有接收你的代码或地图的服务器。智能体照常与它自己的服务商通信。",
     "needs": {
-      "mac": "需要 {min} 或更高版本、Git 仓库和已登录的 Claude Code。",
-      "windows": "需要 {min} 或更高版本、Git 仓库和已登录的 Claude Code。这是未签名的测试版，SmartScreen 可能会发出警告。在 Windows 上，还没有试过把任务交给真实的智能体。",
-      "linux": "需要 glibc 2.35 或更高版本、Git 仓库和已登录的 Claude Code。"
+      "mac": "需要 {min} 或更高版本和 Git 仓库。目前任务需要已登录的 Claude Code，对话也可用 Codex。",
+      "windows": "需要 {min} 或更高版本和 Git 仓库。目前任务需要已登录的 Claude Code，对话也可用 Codex。这是未签名的测试版，SmartScreen 可能会发出警告。在 Windows 上，任务和对话都还没用真实的智能体试过。",
+      "linux": "需要 glibc 2.35 或更高版本和 Git 仓库。目前任务需要已登录的 Claude Code，对话也可用 Codex。"
     },
     "filesTitle": "适合你电脑的文件",
     "opening": {
