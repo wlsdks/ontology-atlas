@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use crate::hand_over::files_of;
 use crate::judging::JudgesCalls;
+use crate::sending::{NoMessage, OwnMessage};
 
 /// What a run leaves with where the word is no plain call of the program.
 pub(crate) const WRAPPED: u8 = 122;
@@ -78,10 +79,22 @@ impl RuledRun {
         }
     }
 
-    /// Whether the message is handed over only once the hooks are heard, where these alone hold a limit: a run
-    /// whose hooks are switched off would start on it with nothing to hold it.
-    pub(crate) fn waits_to_be_heard(&self) -> bool {
-        self.held_to() > TurnLimit::Follows && self.program.holds_a_limit_by() == HoldsBy::ItsHooks
+    /// Whether the message is typed into the input line and stands in no call. A limit that the hooks alone hold
+    /// waits for them: a run whose hooks are switched off would start on it with nothing to hold it.
+    pub(crate) fn is_typed_later(&self) -> bool {
+        let is_held_by_hooks = self.held_to() > TurnLimit::Follows
+            && self.program.holds_a_limit_by() == HoldsBy::ItsHooks;
+        is_held_by_hooks || self.begins_on_a_command() && !self.program.runs_a_command_of_its_call()
+    }
+
+    pub(crate) fn begins_on_a_command(&self) -> bool {
+        self.first_message()
+            .is_ok_and(|message| message.is_a_command())
+    }
+
+    pub(crate) fn first_message(&self) -> Result<OwnMessage, NoMessage> {
+        let message = OwnMessage::new(self.message_id, &self.message)?;
+        Ok(message.held_to(self.limit).written_by(self.written_by))
     }
 
     fn held_to(&self) -> TurnLimit {

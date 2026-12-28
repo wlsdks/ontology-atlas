@@ -4,7 +4,7 @@ use agent_talk::program::TalkProgram;
 use agent_talk::{RunsOn, TurnLimit, WrittenBy};
 use uuid::Uuid;
 
-use crate::sending::{HeldFrom, OwnMessage, squeezed};
+use crate::sending::{HeldFrom, OwnMessage, is_the_command, squeezed};
 use crate::talk::drawn_line::reads_as;
 
 pub(super) struct Limits {
@@ -49,8 +49,10 @@ enum IsGiven {
     ATurnAgo,
     /// It may stand in the input line, where the person can enter it.
     LeftStanding,
-    /// The person enters it, and it is said back in other words.
+    /// It may be said back in other words, or never.
     Command,
+    /// The same, and it waits in the input line for the person to enter it.
+    CommandLeft,
 }
 
 impl Limits {
@@ -90,6 +92,8 @@ impl Limits {
     pub(super) fn give(&mut self, message: &OwnMessage) {
         let how = if message.is_a_command() {
             IsGiven::Command
+        } else if message.is_for_the_shell() {
+            IsGiven::CommandLeft
         } else {
             IsGiven::Now
         };
@@ -143,14 +147,35 @@ impl Limits {
         self.works
     }
 
-    /// Of two that read the same, the stricter one.
+    /// Of two that read the same, the stricter one. The commands before it are over, as the agent takes what it is
+    /// given in turn. Where none reads the same it may be a command in other words, whose limit holds then and
+    /// whose writer is not known.
     fn taken(&mut self, text: &str) -> Option<Given> {
-        let text = squeezed(text);
-        let fits =
-            |one: &Given| one.how == IsGiven::Command || reads_as(self.program, &text, &one.text);
-        let fitting = self.given.iter().enumerate().filter(|(_, one)| fits(one));
-        let (place, _) = fitting.max_by_key(|(_, one)| (one.limit, one.by.is_none()))?;
-        Some(self.given.remove(place))
+        let words = squeezed(text);
+        let reads = |one: &Given| {
+            reads_as(self.program, &words, &one.text) || is_the_command(text, &one.text)
+        };
+        let is_a_command = |one: &Given| matches!(one.how, IsGiven::Command | IsGiven::CommandLeft);
+        let strictest = |fits: &dyn Fn(&Given) -> bool| {
+            let fitting = self.given.iter().enumerate().filter(|(_, one)| fits(one));
+            let strictest = fitting.max_by_key(|(_, one)| (one.limit, one.by.is_none()));
+            strictest.map(|(place, _)| place)
+        };
+        if let Some(place) = strictest(&reads) {
+            let taken = self.given.remove(place);
+            let mut at = 0;
+            self.given.retain(|one| {
+                at += 1;
+                at > place || !is_a_command(one)
+            });
+            return Some(taken);
+        }
+        let place = strictest(&is_a_command)?;
+        let by = None;
+        Some(Given {
+            by,
+            ..self.given.remove(place)
+        })
     }
 
     /// The agent takes what waits as a call of the conversation ends.
@@ -176,7 +201,8 @@ impl Limits {
     /// What a call that comes now is held to.
     pub(super) fn now(&self) -> TurnLimit {
         let entered = self.given.iter();
-        let entered = entered.filter(|one| matches!(one.how, IsGiven::Now | IsGiven::ATurnAgo));
+        let entered =
+            entered.filter(|one| !matches!(one.how, IsGiven::LeftStanding | IsGiven::CommandLeft));
         let entered = entered.map(|one| one.limit).max().unwrap_or_default();
         let called_with = self.called_with.unwrap_or_default();
         let of_the_talk = self.of_the_talk.max(called_with);
@@ -284,9 +310,28 @@ mod tests {
     fn a_command_holds_the_next_prompt_whatever_that_reads() {
         let mut limits = Limits::default();
         limits.give(&message("/look here", ReadsOnly));
-        assert_eq!(limits.now(), Follows);
+        assert_eq!(limits.now(), ReadsOnly, "it was entered");
         limits.prompt("Look at what stands here.");
         assert_eq!(limits.now(), ReadsOnly);
+        limits.rests(RunsOn::Nothing);
+        limits.give(&message("!ls", ReadsOnly));
+        assert_eq!((limits.now(), limits.may_hold()), (Follows, true));
+    }
+
+    #[test]
+    fn a_command_of_which_nothing_came_leaves_nothing_to_the_message_behind_it() {
+        let mut limits = Limits::default();
+        let writer = Some(WrittenBy::Person);
+        limits.give(&message("/model", AsksEachWrite).written_by(writer));
+        limits.give(&message("write it", Follows));
+        assert_eq!(limits.prompt("write it"), Took::Message(None));
+        assert_eq!((limits.now(), limits.may_hold()), (Follows, false));
+        limits.rests(RunsOn::Nothing);
+        limits.give(&message("/model", Follows).written_by(writer));
+        assert_eq!(limits.prompt("by hand"), Took::Message(None));
+        assert_eq!(limits.prompt("again"), Took::Words);
+        limits.give(&message("/rev", Follows).written_by(writer));
+        assert_eq!(limits.prompt("/review"), Took::Message(writer));
     }
 
     #[test]

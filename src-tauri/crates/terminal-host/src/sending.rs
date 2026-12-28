@@ -60,9 +60,9 @@ impl OwnMessage {
         Self { limit, ..self }
     }
 
-    /// Whether the agent would run it and not hand it to its model: a command, or a line for the shell.
+    /// Whether the agent runs it itself: it hands it to no model, and may tell nothing of it.
     pub(crate) fn is_a_command(&self) -> bool {
-        self.text.starts_with('/') || self.is_for_the_shell()
+        is_for_the_program(&self.text)
     }
 
     /// The agent asks nothing before it runs one, so the person enters it where they see it stand.
@@ -113,6 +113,20 @@ fn is_drawn_as_nothing(one: char) -> bool {
 
 const fn joins(one: char) -> bool {
     matches!(one, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}')
+}
+
+/// Whether `text` is a command of the program's, as it would be where the person types it.
+fn is_for_the_program(text: &str) -> bool {
+    text.starts_with('/')
+}
+
+/// Whether the program said the command `sent` back as `said`. It completes the name of one that was cut short.
+pub(crate) fn is_the_command(said: &str, sent: &str) -> bool {
+    let name = |text: &str| text.split_whitespace().next().map(str::to_owned);
+    is_for_the_program(sent)
+        && name(said)
+            .zip(name(sent))
+            .is_some_and(|(said, sent)| said.starts_with(&sent))
 }
 
 /// `text` as it reads however its lines are broken, so that what is drawn can be held against it.
@@ -232,24 +246,29 @@ mod tests {
 
     #[test]
     fn a_command_is_known_by_its_first_letter_after_what_is_not_drawn() {
-        for command in [
-            "/model",
-            " \u{200b}/model",
-            "\x1b!rm x",
-            "\u{ad}/model",
-            "\u{61c}\u{180e}!rm x",
-            "\u{3164} \u{200d}/model",
+        let runs = |text: &str| {
+            let message = OwnMessage::new(Uuid::nil(), text).unwrap();
+            (message.is_a_command(), message.is_for_the_shell())
+        };
+        for hidden in [
+            "",
+            " \u{200b}",
+            "\x1b",
+            "\u{ad}",
+            "\u{61c}\u{180e}",
+            "\u{3164} \u{200d}",
         ] {
-            assert!(
-                OwnMessage::new(Uuid::nil(), command)
-                    .unwrap()
-                    .is_a_command()
-            );
+            assert_eq!(runs(&format!("{hidden}/model")), (true, false));
+            assert_eq!(runs(&format!("{hidden}!rm x")), (false, true));
         }
-        assert!(
-            !OwnMessage::new(Uuid::nil(), "see /model")
-                .unwrap()
-                .is_a_command()
-        );
+        assert_eq!(runs("see /model"), (false, false));
+    }
+
+    #[test]
+    fn a_command_is_said_back_by_its_whole_name() {
+        assert!(is_the_command("/review now", "/rev"));
+        assert!(!is_the_command("/init", "/model"));
+        assert!(!is_the_command("model", "/model"));
+        assert!(!is_the_command("words that go on", "words"));
     }
 }
