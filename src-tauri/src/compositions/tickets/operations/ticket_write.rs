@@ -1,11 +1,14 @@
-use std::convert::Infallible;
+use std::path::PathBuf;
 
-use act_door::{Became, Cleared, OfferOf, Performs, Record};
+use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, List, Operation, Text, wire};
+use work_tickets::{
+    AskedIs, LeftLine, LineId, NewTicket, NotSettled, Plan, TicketNumber, TicketStore, WrittenBy,
+};
 
 use crate::compositions::tickets::act_failure::TicketActFailure;
 use crate::compositions::tickets::reads::Reads;
-use crate::compositions::tickets::row::{AskedLine, LONGEST_PATH, NotSettledLine};
+use crate::compositions::tickets::row::{AskedLine, LONGEST_PATH, NotSettledLine, WhyNotSettled};
 
 /// The person writes it, and no agent has it yet.
 pub(crate) struct TicketWrite;
@@ -44,26 +47,107 @@ impl Act for TicketWrite {
     type Failure = TicketActFailure;
 }
 
+pub(crate) struct Writing {
+    store: TicketStore,
+    asked: String,
+    from: Vec<LeftLine>,
+}
+
+/// The Git folder it is written into, since the folder that was asked about may be another repository by now.
+#[derive(PartialEq)]
+pub(crate) struct Within(PathBuf);
+
+/// `Err` for a line whose name is none.
+pub(super) fn lines_of(lines: &[AskedLine]) -> Result<Vec<LeftLine>, TicketActFailure> {
+    let read = lines.iter().map(|line| {
+        Some(LeftLine {
+            ticket: TicketNumber::parse(line.ticket.as_str())?,
+            line: LineId::parse(line.line.as_str())?,
+        })
+    });
+    read.collect::<Option<_>>().ok_or(TicketActFailure::Empty)
+}
+
+impl From<NotSettled> for NotSettledLine {
+    fn from(not: NotSettled) -> Self {
+        use work_tickets::WhyNotSettled as Why;
+        Self {
+            ticket: not.line.ticket.to_string(),
+            line: not.line.line.to_string(),
+            why: match not.why {
+                Why::Gone => WhyNotSettled::Gone,
+                Why::AlreadySettled => WhyNotSettled::AlreadySettled,
+                Why::Newer => WhyNotSettled::Newer,
+                Why::Damaged => WhyNotSettled::Damaged,
+                Why::TooMany | Why::NotSaved => WhyNotSettled::NotSaved,
+            },
+        }
+    }
+}
+
 impl Performs<TicketWrite> for Reads {
-    type Target = Infallible;
-    type Seen = bool;
+    type Target = Writing;
+    type Seen = Within;
 
-    fn offer(&self, _: TicketWriteInput, _: &Budget) -> OfferOf<TicketWrite, Self> {
-        Err(Halt::Refused(TicketActFailure::NoRepository))
+    fn offer(&self, input: TicketWriteInput, _: &Budget) -> OfferOf<TicketWrite, Self> {
+        let asked = self.asked(input.repository_path.as_str());
+        let store = asked.map_err(|why| Halt::Refused(why.into()))?.store;
+        let words = input.asked.as_str().trim();
+        if words.is_empty() {
+            return Err(Halt::Refused(TicketActFailure::Empty));
+        }
+        let from = lines_of(input.from.as_slice()).map_err(Halt::Refused)?;
+        let seen = Within(store.shared().to_path_buf());
+        let writing = Writing {
+            store,
+            asked: words.to_string(),
+            from,
+        };
+        Ok(Offered {
+            shown: (),
+            targets: vec![(writing, seen)],
+        })
     }
 
-    fn look(&self, target: &Infallible) -> Result<bool, TicketActFailure> {
-        match *target {}
+    fn look(&self, writing: &Writing) -> Result<Within, TicketActFailure> {
+        let now = TicketStore::of(writing.store.top())?;
+        Ok(Within(now.shared().to_path_buf()))
     }
 
-    fn recorded(target: &Infallible, _: &bool) -> Record {
-        match *target {}
+    fn recorded(writing: &Writing, _: &Within) -> Record {
+        Record::default()
+            .in_repository(writing.store.top())
+            .place("folder", writing.store.top())
+            .number("takes-up", writing.from.len() as u64)
     }
 
     fn perform(
         &self,
-        cleared: Cleared<'_, Infallible, bool>,
+        cleared: Cleared<'_, Writing, Within>,
     ) -> Became<TicketWritten, TicketActFailure> {
-        match *cleared.target() {}
+        let writing = cleared.target();
+        let new = NewTicket {
+            written_by: WrittenBy::Person,
+            asked: writing.asked.clone(),
+            asked_is: AskedIs::TheirWords,
+            title: None,
+            plan: Plan::default(),
+            taker: None,
+        };
+        match writing.store.begin_from(&new, &writing.from) {
+            Ok((begun, not_settled)) => Became::Done(TicketWritten {
+                number: begun.ticket().number.to_string(),
+                not_settled: not_settled.into_iter().map(Into::into).collect(),
+            }),
+            Err(why) => Became::NotDone(why.into()),
+        }
+    }
+
+    fn recorded_after(did: &TicketWritten) -> Record {
+        Record::default().name("ticket", &did.number)
     }
 }
+
+#[cfg(test)]
+#[path = "ticket_write_tests.rs"]
+mod tests;

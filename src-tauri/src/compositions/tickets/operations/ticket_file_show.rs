@@ -1,4 +1,5 @@
 use atlas_contract::{Cue, Gives, Operation, Text, wire};
+use work_tickets::TicketNumber;
 
 use crate::compositions::tickets::act_failure::TicketActFailure;
 use crate::compositions::tickets::reads::Reads;
@@ -37,7 +38,24 @@ impl Cue for TicketFileShow {
 }
 
 impl Gives<TicketFileShow> for Reads {
-    fn give(&self, _: TicketFileShowInput) -> Result<(), TicketActFailure> {
-        Err(TicketActFailure::NoRepository)
+    fn give(&self, input: TicketFileShowInput) -> Result<(), TicketActFailure> {
+        let number = TicketNumber::parse(input.number.as_str());
+        let number = number.ok_or(TicketActFailure::NotThere)?;
+        let reads = self.clone();
+        (self.needs.later)(Box::new(move || {
+            let Ok(asked) = reads.asked(input.repository_path.as_str()) else {
+                log::warn!("the file of a ticket was not shown: its folder was not read");
+                return;
+            };
+            let file = asked.store.file_of(number);
+            let shown = match input.how {
+                ShowFile::AsText => granted_vault::open_as_text(&file),
+                ShowFile::InFolder => granted_vault::select_in_file_manager(&file),
+            };
+            if let Err(error) = shown {
+                log::warn!("the file of a ticket was not shown: {error}");
+            }
+        }));
+        Ok(())
     }
 }

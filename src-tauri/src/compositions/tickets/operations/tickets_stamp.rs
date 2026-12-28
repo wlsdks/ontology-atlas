@@ -40,9 +40,18 @@ impl Fetch for TicketsStampAsked {
 impl Fetches<TicketsStampAsked> for Reads {
     fn fetch(
         &self,
-        _: TicketsStampInput,
+        input: TicketsStampInput,
         _: &Budget,
     ) -> Result<TicketsStampOutput, Halt<Infallible>> {
-        Ok(TicketsStampOutput { stamp: None })
+        let Ok(asked) = self.asked(input.repository_path.as_str()) else {
+            return Ok(TicketsStampOutput { stamp: None });
+        };
+        let talks = (self.needs.talks)();
+        let stamp = asked.repository.stamp(&asked.store, &talks);
+        let stamp = stamp.ok().map(|(stamp, of_files)| {
+            self.look_later(&asked, of_files);
+            stamp
+        });
+        Ok(TicketsStampOutput { stamp })
     }
 }

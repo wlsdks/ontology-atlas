@@ -84,13 +84,21 @@ met: Met,
 /**
  * How that was seen, in the agent's words.
  */
-how: string | null, checkedAt: Moment | null, };
+how: string | null,
+/**
+ * Another agent than the ticket's, where one said it.
+ */
+by: string | null, checkedAt: Moment | null, };
 
 export type FoundLine = {
 /**
  * `null` of a line written by hand without its time.
  */
-foundAt: Moment | null, text: string, };
+foundAt: Moment | null,
+/**
+ * Another agent than the ticket's, where one wrote it.
+ */
+by: string | null, text: string, };
 
 /**
  * What tickets of the last 30 days left under the same label, and nothing settled.
@@ -99,11 +107,7 @@ export type KeepsBeingLeft = {
 /**
  * At most five, each of three tickets or more; the one with the most tickets first.
  */
-groups: Array<LeftGroup>,
-/**
- * The numbers of the last 80 tickets that were closed, the first closed first.
- */
-lastClosed: Array<string>, };
+groups: Array<LeftGroup>, };
 
 export type LeftGroup = {
 /**
@@ -113,11 +117,7 @@ about: string, tickets: Count,
 /**
  * The one left last first, at most 200.
  */
-lines: Array<LeftLine>,
-/**
- * For each of `lastClosed`, in the same order: whether it left this, settled since or not.
- */
-leftBy: Array<boolean>, };
+lines: Array<LeftLine>, };
 
 export type LeftHeading = "left-out" | "not-checked";
 
@@ -125,7 +125,11 @@ export type LeftInTicket = {
 /**
  * `L1`: names the line to `ticket_settle` and `ticket_write`.
  */
-line: string, heading: LeftHeading, about: string, text: string, settledBy: WhoSettles | null,
+line: string, heading: LeftHeading,
+/**
+ * Another agent than the ticket's, where one left it.
+ */
+by: string | null, about: string, text: string, settledBy: WhoSettles | null,
 /**
  * `null` while it is open.
  */
@@ -151,8 +155,8 @@ export type Moment = string;
 
 export type MustNot = { "kind": "place", place: TicketPlace,
 /**
- * The changed files that lie in it; `null` where it is a concept and the map was not read, or
- * the changes were not.
+ * The changed files that lie in it; `null` where it is a concept the map did not tell of, or the
+ * changes were not read.
  */
 changed: Count | null, } | { "kind": "words", words: string, };
 
@@ -163,19 +167,23 @@ export type NotSettledLine = { ticket: string, line: string, why: WhyNotSettled,
 
 export type OpenedTicket = { row: TicketRow, writtenBy: WrittenBy, asked: string, askedIs: AskedIs,
 /**
+ * The left lines of other tickets that it was written from.
+ */
+from: Array<WrittenFrom>,
+/**
  * The worktree it is done in; `null` until it is taken.
  */
 folder: string | null,
 /**
  * As it was set at the start; `row.places` has what was added too.
  */
-mayChange: Array<TicketPlace>, widened: Array<Widened>, mustNot: Array<MustNot>, doneWhen: Array<DoneWhen>, found: Array<FoundLine>, did: Array<string>, decided: Array<string>,
+mayChange: Array<TicketPlace>, widened: Array<Widened>, mustNot: Array<MustNot>, doneWhen: Array<DoneWhen>, found: Array<FoundLine>, did: Array<Said>, decided: Array<Said>,
 /**
  * First what was left out, then what was not checked.
  */
 left: Array<LeftInTicket>, commits: TicketCommits, changes: TicketChanges, map: MapRead,
 /**
- * The whole file, to copy or to save elsewhere.
+ * The whole file, up to 256 KiB, to copy or to save elsewhere.
  */
 markdown: string,
 /**
@@ -215,6 +223,12 @@ left: Count, };
 
 export type RowRead = { "kind": "ticket", row: TicketRow, } | { "kind": "newer", number: string, } | { "kind": "damaged", number: string, };
 
+export type Said = {
+/**
+ * Another agent than the ticket's, where one said it.
+ */
+by: string | null, text: string, };
+
 export type SettleHow = "not-needed" | "undo";
 
 export type Settled = { "kind": "by-ticket", settledAt: Moment, ticket: string, } | { "kind": "not-needed", settledAt: Moment, };
@@ -226,10 +240,14 @@ export type ShowFile = "as-text" | "in-folder";
  */
 export type TaskId = string;
 
-export type TicketChanges = { "kind": "read", total: Count, outside: Count,
+export type TicketChanges = { "kind": "read", total: Count,
+/**
+ * `null` where that cannot be told: the ticket names no place, or a concept the map does not have.
+ */
+outside: Count | null,
 /**
  * First each place of the ticket in its own order, also one without a file, and then what lies
- * outside. A file stands in one of them.
+ * in none of them. A file stands in one, and at most 2,000 are told.
  */
 places: Array<PlaceChanged>, } | { "kind": "not-taken" } | { "kind": "not-read", why: ChangesNotRead, };
 
@@ -338,11 +356,11 @@ task: TaskId | null,
 /**
  * `null` until it is taken, and of a worktree with no branch checked out.
  */
-branch: string | null,
+branch: string | null, writtenAt: Moment,
 /**
- * When its work began: with the ticket, or once an agent took it.
+ * When its work began; `null` until it is taken or started.
  */
-beganAt: Moment,
+beganAt: Moment | null,
 /**
  * When an agent or a person last wrote in it.
  */
@@ -360,7 +378,8 @@ landedAt: Moment | null,
  */
 places: Array<TicketPlace>,
 /**
- * The committed files outside `places`; `null` where that is not known yet.
+ * The committed files outside `places`, and of an opened ticket those that wait for a commit too.
+ * `null` where that is not known: not read yet, no place is named, or a concept the map does not have.
  */
 outside: Count | null,
 /**
@@ -433,7 +452,11 @@ older: Count,
  * Tickets past the newest 1,000 are read in the background, and an open one among them is not in
  * `rows` yet. `stamp` changes once they are read.
  */
-isStillReading: boolean, map: MapRead, stamp: TicketsStamp, } | { "kind": "unread", why: TicketsUnread, };
+isStillReading: boolean,
+/**
+ * `not-asked` also where no file of theirs needs it.
+ */
+map: MapRead, stamp: TicketsStamp, } | { "kind": "unread", why: TicketsUnread, };
 
 export type TicketsRuleAddInput = {
 /**
@@ -493,7 +516,7 @@ export type TicketsSearchOutput = { "kind": "read",
  */
 rows: Array<RowRead>, hasMore: boolean,
 /**
- * Old tickets are still being read, so there may be more. Asked again it goes on.
+ * Not every old ticket was read in time, so there may be more.
  */
 isStillReading: boolean, } | { "kind": "unread", why: TicketsUnread, };
 
@@ -526,11 +549,15 @@ export type WhoSettles = "agent" | "person" | "another-computer";
 
 export type WhyNotSettled = "gone" | "already-settled" | "newer" | "damaged" | "not-saved";
 
-export type Widened = { widenedAt: Moment, places: Array<TicketPlace>, why: string, };
+export type Widened = { widenedAt: Moment,
+/**
+ * Another agent than the ticket's, where one did.
+ */
+by: string | null, places: Array<TicketPlace>, why: string, };
 
 export type WorkOfBranch = { of: BranchWithoutTicket,
 /**
- * Its committed files by where they stand, the place with the most files first; `null` where Git did
+ * At most 2,000 of its committed files, by where they stand, the place with the most first; `null` where Git did
  * not tell in time.
  */
 places: Array<PlaceOfWork> | null, };
@@ -552,3 +579,9 @@ export type WorkWithoutTicketOutput = { "kind": "read",
 work: Array<WorkOfBranch>, map: MapRead, } | { "kind": "unread", why: TicketsUnread, };
 
 export type WrittenBy = "agent" | "person" | "start";
+
+export type WrittenFrom = { ticket: string, line: string,
+/**
+ * `null` where that ticket is gone, damaged or of a newer Atlas, or has no such line any more.
+ */
+text: string | null, };

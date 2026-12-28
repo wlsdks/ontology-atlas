@@ -506,7 +506,64 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<started_work::StartedWork>().inner(),
     );
     branch_acts::register(catalogue, &branch_acts::BranchActs);
-    compositions::tickets::operations::register(catalogue, &compositions::tickets::reads::Reads);
+    compositions::tickets::operations::register(
+        catalogue,
+        &compositions::tickets::reads::Reads::of(what_tickets_ask_of(app)),
+    );
+}
+
+/// What the tickets ask of the rest of the app.
+fn what_tickets_ask_of<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> compositions::tickets::reads::Needs {
+    use compositions::tickets::agents::TalkNow;
+    use task_changes::TaskId;
+
+    compositions::tickets::reads::Needs {
+        is_granted: STARTED_WORK.is_granted,
+        belongings: Box::new({
+            let app = app.clone();
+            move |map, files, concepts| {
+                let map = map.into();
+                open_vault::belongings_of_files(&app, MAIN_WINDOW_LABEL, map, files, concepts)
+            }
+        }),
+        sessions: Box::new({
+            let app = app.clone();
+            move |top| {
+                let running = work_status::running::Running::of(&app);
+                session_reading::agent_sessions::for_tickets::agents_in_worktrees(&running, top)
+            }
+        }),
+        tasks: Box::new({
+            let work = app.state::<started_work::StartedWork>().inner().clone();
+            move |top| {
+                let tasks = work.task_folders(top).map_or_default(|found| found.tasks);
+                let there = tasks.into_iter().filter_map(|task| match task.stands {
+                    started_work::Standing::At { folder, .. } => {
+                        Some((TaskId(task.id.to_string()), folder))
+                    }
+                    _ => None,
+                });
+                there.collect()
+            }
+        }),
+        talks: Box::new({
+            let talks = talks_of(app).talks;
+            move || {
+                let now = talks.of_tasks_now().into_iter();
+                now.map(|(task, stands, asked_at)| {
+                    TalkNow::of(TaskId(task.to_string()), stands, asked_at)
+                })
+                .collect()
+            }
+        }),
+        holds_secret: WHAT_IS_SECRET.of_the_list,
+        environment: STARTED_WORK.environment,
+        later: Box::new(|work| {
+            actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), work);
+        }),
+    }
 }
 
 #[cfg(target_os = "macos")]

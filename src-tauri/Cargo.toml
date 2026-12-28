@@ -414,6 +414,8 @@ open-folder = { path = "crates/open-folder" }
 # Where a file or a concept stands on a map (`src/compositions/work_changes/`): a workspace crate over
 # crates linked here, no new third-party crate.
 folder-answers = { path = "crates/folder-answers" }
+# The tickets agents write about their work (`src/compositions/tickets/`).
+work-tickets = { path = "crates/work-tickets" }
 # What a picked folder holds before anything of it is opened (`src/app_shell/projects_folder.rs`): a
 # workspace crate, whose dependencies are linked here.
 folder-projects = { path = "crates/folder-projects" }
