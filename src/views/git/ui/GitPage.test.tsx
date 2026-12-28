@@ -9,6 +9,7 @@ import type { Doing } from "@/shared/contract/git";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
 import { invokeOf, type OperationFakes } from "@/tests/helpers/fake-operations";
+import { treeWith } from "@/tests/helpers/branch-tree";
 import { branchLike, forkLike, refsWith } from "@/tests/helpers/repository-refs";
 
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
@@ -71,7 +72,7 @@ function answerWith(answers: Record<string, Answer> = {}, fakes: OperationFakes 
     git_history: [],
     ...answers,
   };
-  native.invoke.mockImplementation(invokeOf({ repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), branch_tree: () => ({ kind: "unread", why: "no-history" }), ...fakes }, async (command, input) => {
+  native.invoke.mockImplementation(invokeOf({ repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), branch_tree: () => ({ kind: "read", tree: treeWith({}) }), ...fakes }, async (command, input) => {
     if (!(command in all)) return null;
     const answer = all[command];
     return typeof answer === "function" ? answer(input as Record<string, unknown>) : answer;
@@ -93,7 +94,10 @@ const READS = [
   // How far each branch, and the open one, is from the default branch.
   "commits_past_default",
   "fork_of_ref",
+  // The open branches as History draws them.
   "branch_tree",
+  // One commit as it was made, for the page beside the list.
+  "git_repository_commit",
   "git_agents_here",
   // Lists the texts that can be put back, and returns a file that an act cut short had left aside.
   "git_held_texts",
@@ -820,8 +824,7 @@ describe("the places of the sidebar", () => {
   it("reads another branch from a press on it, and asks Git to change nothing", async () => {
     answerWith(NOTHING, { fork_of_ref: () => ({ kind: "read", fork: forkLike({ commits: 19, changedFiles: 4 }) }) });
     const { router } = await arrive();
-    await waitFor(() => expect(document.querySelector('[data-side="branches/feat"]')).not.toBeNull());
-    fireEvent.click(place("branches/feat"));
+    await waitFor(() => expect(document.querySelector('[data-side="branch:feat/other"]')).not.toBeNull());
     fireEvent.click(place("branch:feat/other"));
     await waitFor(() => expect(addressOf(router)).toBe("/ko/git/?at=branch%3Afeat%2Fother"));
     expect(await screen.findByTestId("git-place-head")).toHaveTextContent("feat/other");

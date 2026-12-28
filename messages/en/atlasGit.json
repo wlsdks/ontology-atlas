@@ -517,10 +517,15 @@
     "noStashes": "Stashed changes are kept here",
     "noMatch": "No match",
     "more": "{count, number} more",
-    "notInDefault": "Not in {branch}",
     "dropped": "Put back",
     "openIn": "Open in the worktree {folder}",
-    "left": "Commit you left"
+    "left": "Commit you left",
+    "files": "{count, plural, one {# file} other {# files}}",
+    "lastCommit": "Last commit",
+    "lastCommitAt": "Last commit {when}",
+    "showMore": "Show {count, number} more",
+    "notInYet": "Not in {branch} yet",
+    "allIn": "All in {branch}"
   },
   "place": {
     "notHeld": "{count, plural, =0 {All its commits are in {branch}} one {# commit is not in {branch}} other {# commits are not in {branch}}}",

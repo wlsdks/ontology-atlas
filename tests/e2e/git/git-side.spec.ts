@@ -34,7 +34,7 @@ const REFS = refsWith({
 });
 
 async function open(page: Page, answers: Partial<RepositoryAnswers> = {}): Promise<void> {
-  await installGitBridge(page, { status: { branch: "fix/one", ahead: 1, behind: 0 } });
+  await installGitBridge(page, { status: { branch: answers.refs?.head.kind === "branch" ? answers.refs.head.name : "fix/one", ahead: 1, behind: 0 } });
   await answerRepository(page, {
     changes: [{ ...recordedChanges("nothing changed"), head: at(1) }], commits: past(1, "here"), ownName: "Me", refs: REFS,
     histories: { [at(100)]: past(100, "over there"), [at(300)]: past(300, "held"), [at(400)]: past(400, "tagged"), [at(2)]: past(2, "main") },
@@ -49,6 +49,9 @@ async function open(page: Page, answers: Partial<RepositoryAnswers> = {}): Promi
 }
 
 const head = (page: Page) => page.getByTestId("git-place-head");
+const band = (page: Page) => page.getByTestId("git-band");
+/** As it is drawn; the panel holds the same words once more for a screen reader. */
+const hint = (page: Page) => page.locator('.atlas-tooltip > [data-testid="git-side-hint"]');
 const commitRow = (page: Page) => page.getByTestId("git-commit-row");
 
 test.afterEach(async ({ page }) => {
@@ -59,16 +62,16 @@ test("a press on another branch reads its commits, and Git is asked to change no
   await page.setViewportSize({ width: 1512, height: 945 });
   await open(page);
   // On arrival the checked-out branch, Changes and History are in sight.
-  for (const key of ["changes", "history", "branch:fix/one"]) await expect(sideRow(page, key)).toBeInViewport({ ratio: 1 });
+  await expect(band(page)).toContainText("fix/one");
+  for (const key of ["changes", "history"]) await expect(sideRow(page, key)).toBeInViewport({ ratio: 1 });
   await expect(sideRow(page, "history")).toHaveAttribute("aria-current", "true");
-  await sideRow(page, "branches/feat").click();
   await sideRow(page, `branch:${LONG}`).click();
   await expect(head(page)).toContainText("19 commits are not in main");
   await expect(commitRow(page)).toHaveCount(3);
   await commitRow(page).nth(1).getByRole("button").click();
   await expect(page.getByTestId("git-commit-heading")).toContainText("over there 2");
 
-  // The map and back: the branch, its folder and its commit are as they were.
+  // The map and back: the branch and its commit are as they were.
   await page.getByTestId("app-nav-rail-item-map").click();
   await page.getByTestId("app-nav-rail-item-git").click();
   await expect(sideRow(page, `branch:${LONG}`)).toHaveAttribute("aria-current", "true");
@@ -84,12 +87,14 @@ test("a press on another branch reads its commits, and Git is asked to change no
 test("a branch another folder has open, a tag, a stash, a worktree and a submodule each say what they are", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 945 });
   await open(page);
+  await sideRow(page, "branches/in-default").click();
   await sideRow(page, "branch:docs/held").click();
   await expect(head(page)).toContainText("Can't switch: open in another worktree");
   await expect(head(page)).toContainText("3 commits with no link to main");
-  await expect(sideRow(page, "branch:docs/held").locator("[title]"), "the hover text names the worktree").toHaveAttribute("title", /^docs\/held\nOpen in the worktree held/);
+  await page.mouse.move(1_200, 500);
+  await sideRow(page, "branch:docs/held").hover();
+  await expect(hint(page), "the hint names the worktree").toHaveText("docs/heldOpen in the worktree held");
 
-  await sideRow(page, "branches").click();
   await sideRow(page, "tags").click();
   await sideRow(page, "tag:v2.0.0").click();
   await expect(head(page)).toContainText("All its commits are in main");
@@ -124,8 +129,7 @@ test("the sidebar is one stop: arrows move, Right and Left unfold and fold, Ente
   await page.keyboard.press("ArrowRight");
   await expect(sideRow(page, "branches")).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("ArrowRight");
-  await expect(sideRow(page, "branch:fix/one")).toBeFocused();
-  await page.keyboard.press("ArrowDown");
+  await expect(sideRow(page, "branch:main")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(head(page)).toContainText("main");
   await expect(sideRow(page, "branch:main")).toBeFocused();
@@ -133,7 +137,6 @@ test("the sidebar is one stop: arrows move, Right and Left unfold and fold, Ente
   const find = page.getByTestId("git-side-find");
   await find.fill("PART-1");
   await expect(page.locator('[data-side^="branch:feat/part-1"]')).toHaveCount(3);
-  await expect(sideRow(page, "tags"), "a section of no match is away").toHaveCount(0);
   await find.press("Enter");
   await expect(head(page)).toContainText("feat/part-1");
   await find.fill("no such name");
@@ -163,29 +166,174 @@ test("in a small window the sidebar comes over the list on a press and goes with
   await expect(head(page)).toContainText("main");
 });
 
-test("the names stand before their numbers, and none moves when they arrive", async ({ page }) => {
+/** Where every line of the sidebar and the list beside it stands. */
+const placesOf = (page: Page) =>
+  page.locator('[data-testid="git-side"] [data-side], [data-testid="git-commit-row"]').evaluateAll((rows) => rows.map((row) => `${row.getAttribute("data-side") ?? row.getAttribute("data-commit")} ${row.getBoundingClientRect().x} ${row.getBoundingClientRect().y}`));
+const branchesIn = (page: Page) => page.locator('[data-side-list="branches"] [data-side^="branch:"]').evaluateAll((rows) => rows.map((row) => row.getAttribute("data-side")!.slice(7)));
+
+test("the branches stand in one group until they are counted, then settle into two, once and without a slide", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 945 });
   await open(page, { pastMs: 1_500 });
-  const current = sideRow(page, "branch:fix/one");
-  await sideRow(page, "branches/feat").click();
-  await expect(sideRow(page, "branch:feat/part-1")).toBeVisible();
-  const places = () => page.locator('[data-testid="git-side"] [data-side], [data-testid="git-commit-row"]').evaluateAll((rows) => rows.map((row) => {
-    const name = row.querySelector("[title]") ?? row;
-    const { x, y, width } = name.getBoundingClientRect();
-    return `${row.getAttribute("data-side") ?? row.getAttribute("data-commit")} ${x} ${y} ${width}`;
-  }));
   await expect(page.getByTestId("git-commit-row").first()).toBeVisible();
-  await expect(current.locator("[data-side-count]")).toHaveText("");
-  const before = await places();
-  await expect(current.locator("[data-side-count]")).toContainText("2");
-  await expect(page.getByTestId("git-place-head")).toHaveCount(0);
-  expect(await places()).toEqual(before);
-  // Only what follows another branch says how far behind it is, right after its name.
-  await expect(current.locator("[data-side-behind]")).toHaveText("1204↓");
-  await expect(sideRow(page, "branch:main").locator("[data-side-count]")).toHaveText("");
-  await expect(sideRow(page, "branches")).toContainText("Not in main");
-  await expect(sideRow(page, "branch:feat/part-1").locator("[data-side-count]")).toContainText("4");
-  await expect(sideRow(page, "branch:feat/part-1").locator("[data-side-behind]")).toHaveCount(0);
+  const heading = page.getByTestId("git-side-heading");
+  const held = sideRow(page, "branches/in-default");
+  await expect(sideRow(page, "branch:feat/part-1")).toBeVisible();
+  await expect(heading).toHaveCount(0);
+  await expect(held).toHaveCount(0);
+  await expect(page.getByTestId("git-band-facts")).toHaveText("");
+  const first = await placesOf(page);
+  // Every place a line is drawn at, from here on.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __drawn: string[] }).__drawn = seen;
+    const look = () => {
+      const now = [...document.querySelectorAll('[data-testid="git-side"] [data-side]')].map((row) => `${row.getAttribute("data-side")} ${row.getBoundingClientRect().y}`).join("|");
+      if (seen.at(-1) !== now) seen.push(now);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await expect(heading).toHaveText("Not in main yet13");
+  await expect(held).toHaveText("All in main1");
+  await expect(page.getByTestId("git-band-facts")).toHaveText("2 commits are not in main");
+  const last = await placesOf(page);
+  expect(last).not.toEqual(first);
+  expect(await page.evaluate(() => (window as unknown as { __drawn: string[] }).__drawn.length), "before and after, nothing between").toBe(2);
+  await sideRow(page, "branch:feat/part-1").hover();
+  await expect(hint(page), "a name that stands whole has nothing more to say").toHaveCount(0);
+});
+
+const day = (name: string, n: number, more: Parameters<typeof branchLike>[2] = {}) => branchLike(name, at(n + 1_000), { committedAt: new Date(Date.UTC(2026, 11, 1) - n * 3_600_000).toISOString(), ...more });
+/** Sixty branches: the checked-out one, `trunk`, 55 that it does not hold and three that it does. */
+const MANY = refsWith({
+  ...REFS,
+  branches: [day("feat/here", 30, { isCurrent: true }), day("trunk", 40), ...Array.from({ length: 55 }, (_, i) => day(`feat/open-${i}`, i)), ...Array.from({ length: 3 }, (_, i) => day(`fix/done-${i}`, i))],
+  head: { kind: "branch", name: "feat/here", hash: at(1_030) },
+});
+const MANY_PAST = { defaultBranch: "trunk", against: "origin/trunk", commits: Object.fromEntries(MANY.branches.filter(({ name }) => name !== "trunk").map(({ name }) => [name, name.startsWith("fix/") ? 0 : 3])) };
+
+for (const [width, height] of [[1728, 1085], [1040, 720]] as const)
+  test(`band, places, branches and foot stand in that order, and the foot stays in view whatever is unfolded (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, { refs: MANY, past: MANY_PAST });
+    if (width === 1040) await page.getByTestId("git-side-open").click();
+    await expect(page.getByTestId("git-side-heading")).toHaveText("Not in origin/trunk yet55");
+    const foot = ["remotes", "tags", "stashes", "worktrees", "submodules"];
+    const parts = () =>
+      page.evaluate(() => ["git-band", "git-side-well", "git-side-foot"].map((id) => document.querySelector(`[data-testid="${id}"]`)!).toSpliced(1, 0, document.querySelector('[data-side-list="places"]')!).map((part) => [part.getBoundingClientRect().top, part.getBoundingClientRect().bottom]));
+    const areApart = async () => {
+      const edges = (await parts()).flat();
+      expect(edges, "one part ends before the next begins").toEqual([...edges].sort((a, b) => a - b));
+      for (const key of foot) await expect(sideRow(page, key), key).toBeInViewport({ ratio: 1 });
+    };
+    await areApart();
+    expect(await branchesIn(page)).toEqual(["trunk", ...Array.from({ length: 10 }, (_, i) => `feat/open-${i}`)].slice(0, (await branchesIn(page)).length));
+    await sideRow(page, "branches/more").click();
+    await areApart();
+    for (const key of ["tags", "stashes", "worktrees"]) await sideRow(page, key).click();
+    await areApart();
+    const tags = page.locator('[data-side-list="tags"]');
+    await tags.evaluate((list) => list.scrollTo({ top: list.scrollHeight }));
+    await expect(sideRow(page, "tag:v2.128.0")).toBeInViewport();
+    await areApart();
+  });
+
+test("the checked-out branch stands in the band and in no row, and the picker opens from one place at every width", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  const made = new Date(Date.now() - 20_000).toISOString();
+  await open(page, { refs: { ...MANY, branches: MANY.branches.map((branch) => (branch.name === "feat/open-0" ? { ...branch, committedAt: made } : branch)) }, past: MANY_PAST });
+  const press = page.getByTestId("git-branch-press");
+  await expect(sideRow(page, "branches/more")).toBeVisible();
+  await expect(sideRow(page, "branch:feat/here")).toHaveCount(0);
+  await expect(press).toHaveCount(1);
+  await expect(band(page).getByTestId("git-branch-press")).toBeVisible();
+  await press.click();
+  await expect(page.getByTestId("git-branch-list")).toBeVisible();
+  await expect(sideRow(page, "branch:feat/open-0")).toContainText("now");
+  await expect(page.locator('[data-branch="feat/open-0"]'), "in the words of the list").toContainText(/now$/);
+  // The ticked one opens its own commits, which History holds.
+  await page.getByRole("option", { name: "feat/here" }).click();
+  await expect(head(page)).toContainText("feat/here");
+  await expect(sideRow(page, "history")).toHaveAttribute("aria-current", "true");
+
+  await page.getByTestId("git-side-fold").click();
+  await expect(press).toHaveCount(1);
+  await expect(page.locator("[data-page-header-bar]").getByTestId("git-branch-press")).toContainText("feat/here");
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await expect(press).toHaveCount(1);
+  await page.getByTestId("git-side-open").click();
+  await expect(band(page)).toContainText("feat/here");
+  await expect(press, "over the list the band only says it").toHaveCount(1);
+  await expect(band(page).getByTestId("git-branch-press")).toHaveCount(0);
+});
+
+test("a search lists what it finds flat, out of every fold, and the arrows walk every part from top to bottom", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  await open(page, { refs: MANY, past: MANY_PAST });
+  const find = page.getByTestId("git-side-find");
+  await find.fill("e-2");
+  await expect(page.getByTestId("git-side-heading")).toHaveCount(0);
+  await expect(page.locator('[data-side-list="branches"] [data-side]')).toHaveCount(1);
+  await expect(sideRow(page, "branch:fix/done-2")).toBeVisible();
+  await find.fill("open-5");
+  // One of them stands among the first ten and four in the fold.
+  expect(await branchesIn(page)).toEqual(["feat/open-5", "feat/open-50", "feat/open-51", "feat/open-52", "feat/open-53", "feat/open-54"]);
+  await find.press("Escape");
+
+  await sideRow(page, "changes").focus();
+  const walked: string[] = [];
+  for (let step = 0; step < 40; step += 1) {
+    const key = await page.evaluate(() => document.activeElement?.closest("[data-side]")?.getAttribute("data-side") ?? "");
+    if (walked.at(-1) === key) break;
+    walked.push(key);
+    await page.keyboard.press("ArrowDown");
+  }
+  expect(walked).toEqual(["changes", "history", "ontology", "branches", "branch:trunk", ...Array.from({ length: 10 }, (_, i) => `branch:feat/open-${i}`), "branches/more", "branches/in-default", "remotes", "tags", "stashes", "worktrees", "submodules"]);
+  await page.keyboard.press("Home");
+  await expect(sideRow(page, "changes")).toBeFocused();
+});
+
+test("no branch leaves from under a moving pointer, and a name that is cut is whole in its hint", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  const held = branchLike(LONG, at(100));
+  await open(page, { pastMs: 1_500, refs: { ...REFS, branches: [REFS.branches[0]!, branchLike("main", at(2)), held, ...REFS.branches.filter(({ name }) => name.startsWith("feat/part"))] } });
+  const row = sideRow(page, "branch:feat/part-3");
+  await expect(row).toBeVisible();
+  const stood = (await row.boundingBox())!;
+  let step = 0;
+  const factsWhileMoving = async () => {
+    await page.mouse.move(stood.x + 80 + ((step += 1) % 40), stood.y + 10);
+    return page.getByTestId("git-band-facts").textContent();
+  };
+  await expect.poll(factsWhileMoving, { intervals: [50] }).toContain("not in main");
+  await factsWhileMoving();
+  expect([await page.getByTestId("git-side-heading").count(), await row.boundingBox()]).toEqual([0, stood]);
+  await page.mouse.move(1_200, 500);
+  await expect(page.getByTestId("git-side-heading")).toHaveCount(1);
+
+  const long = sideRow(page, `branch:${LONG}`);
+  const gap = await long.locator("[data-name-start]").evaluate((start) => {
+    const { right } = start.getBoundingClientRect();
+    return { cut: start.scrollWidth > start.clientWidth, after: start.nextElementSibling!.getBoundingClientRect().left - right, spare: start.parentElement!.getBoundingClientRect().right - start.nextElementSibling!.getBoundingClientRect().right };
+  });
+  expect(gap.cut).toBe(true);
+  expect(gap.after).toBeLessThan(0.5);
+  expect(gap.spare, "no more than a character of the room is left").toBeLessThan(16);
+  await page.keyboard.press("Tab");
+  await sideRow(page, "branch:main").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(long).toBeFocused();
+  await expect(hint(page)).toContainText(LONG);
+});
+
+test("on no branch the band names the commit and says so", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  await installGitBridge(page, { status: { branch: "HEAD", detached: true, upstream: null, ahead: null, behind: null, headShortHash: "f3e793f" } });
+  await answerRepository(page, { changes: [recordedChanges("nothing changed")], refs: { ...MANY, head: { kind: "detached", hash: at(7) }, branches: MANY.branches.map((branch) => ({ ...branch, isCurrent: false })) }, past: MANY_PAST });
+  await mountDesktopVault(page);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(band(page)).toContainText("f3e793fOn one commit, not on a branch");
+  await expect(sideRow(page, "branches")).toContainText("60");
 });
 
 test("a line parts the branch's own commits from those main holds too, and a search has none", async ({ page }) => {
@@ -206,9 +354,9 @@ for (const [width, height] of [[1040, 720], [1512, 945], [1728, 1085], [1920, 10
     await page.setViewportSize({ width, height });
     await open(page, { changes: [changesWith(manyRows(1_204))] });
     if (width === 1040) await page.getByTestId("git-side-open").click();
-    await sideRow(page, "branches/feat").click();
+    await expect(sideRow(page, "branches/more")).toBeVisible();
     const read = await page.evaluate(() => {
-      const over = [...document.querySelectorAll("[data-side-beside], [data-side-count]")].filter((beside) => beside.previousElementSibling!.getBoundingClientRect().right > beside.getBoundingClientRect().left + 0.5);
+      const over = [...document.querySelectorAll("[data-side-beside]")].filter((beside) => beside.previousElementSibling!.getBoundingClientRect().right > beside.getBoundingClientRect().left + 0.5);
       const cut = [...document.querySelectorAll('[data-page-header-bar] button')].filter((press) => press.getClientRects().length > 0 && (press.scrollWidth > press.clientWidth + 1 || press.getBoundingClientRect().right > innerWidth));
       return { over: over.map((each) => each.parentElement!.textContent), cut: cut.map((each) => each.textContent), wide: document.documentElement.scrollWidth - innerWidth };
     });

@@ -74,6 +74,8 @@ export interface TooltipProps {
    * already says; `null` for nothing beyond that name. Left out, it hears the panel.
    */
   description?: string | null;
+  /** Asked as the hint is about to open: `false` keeps away one that would only repeat what the trigger shows whole. */
+  showsWhen?: (trigger: HTMLElement) => boolean;
 }
 
 export function Tooltip({
@@ -86,13 +88,16 @@ export function Tooltip({
   panelClassName,
   toggleOnPress = false,
   description,
+  showsWhen,
 }: TooltipProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // No hint while the trigger's own surface is open, nor on the focus it hands back while closing:
   // an open hint would take the next Escape, which belongs to the map.
   const openUnlessExpanded = (next: boolean) => {
-    if (next && triggerRef.current?.getAttribute("aria-expanded") === "true") return;
+    const trigger = triggerRef.current;
+    if (next && trigger?.getAttribute("aria-expanded") === "true") return;
+    if (next && trigger && showsWhen?.(trigger) === false) return;
     setOpen(next);
   };
   // A hint whose trigger stops being drawn (a breakpoint hides it) points at nothing: Radix would
