@@ -104,3 +104,31 @@ test("an old link to a removed section lands on the section that holds it now", 
     await expect(page.getByTestId(section)).toBeInViewport();
   }
 });
+
+test("a scene that cannot come takes its place away and leaves its words", async ({ page }) => {
+  // The page's own file is let through; every scene is a file the page asks for later.
+  await page.route(/\/assets\/overlap-.*\.js$/, (route) => route.abort());
+  await open(page, "/en/overview/");
+  await comeTo(page, "overview-overlap");
+  await expect(page.getByTestId("overview-stage-overlap")).toBeHidden();
+  await expect(page.getByTestId("overview-overlap").locator("h2")).toBeVisible();
+  await expect(page.getByTestId("overview-play-overlap")).toHaveCount(0);
+});
+
+test("shows no Windows visitor the Mac's file before the page's code comes", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36" });
+  const page = await context.newPage();
+  let letCodeCome = () => {};
+  const held = new Promise<void>((resolve) => { letCodeCome = resolve; });
+  await page.route(/\/assets\/.*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/en/overview/", { waitUntil: "commit" });
+  await expect(page.locator("h1")).toBeVisible();
+  await expect(page.getByTestId("overview-hero-file")).toBeHidden();
+  await expect(page.getByTestId("overview-closing-file")).toBeHidden();
+  letCodeCome();
+  await expect(page.getByTestId("overview-hero-file")).toContainText("Windows");
+  await context.close();
+});

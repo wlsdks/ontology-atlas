@@ -324,7 +324,7 @@
     }
   },
   "end": {
-    "honest": "Atlas uploads neither your code nor your map. What the agent reads goes to its provider. Only the update check runs by itself, and you can turn it off.",
+    "honest": "Atlas has no server that receives your code or your map. What the agent reads goes to its provider. Only the update check runs by itself, and you can turn it off.",
     "more": "Read more in the Guide",
     "head": "Start in a repository you already have."
   }

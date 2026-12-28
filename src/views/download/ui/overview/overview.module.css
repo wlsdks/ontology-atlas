@@ -171,6 +171,14 @@
   background: none;
 }
 
+.part[data-failed] .grid {
+  margin-top: 56px;
+}
+
+.part[data-failed] .tile {
+  padding-top: 26px;
+}
+
 /* Without scripts nothing would ever stand on a stage, so none keeps a place for one. */
 @media (scripting: none) {
   .stage,
@@ -180,6 +188,14 @@
 
   .part .head {
     margin-bottom: 0;
+  }
+
+  .part .grid {
+    margin-top: 56px;
+  }
+
+  .tile {
+    padding-top: 26px;
   }
 
   .map {
