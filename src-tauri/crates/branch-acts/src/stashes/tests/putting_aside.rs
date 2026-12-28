@@ -299,7 +299,7 @@ fn an_atlas_that_dies_at_any_step_loses_nothing() {
         let is_clean = |repo: &Planted| status(repo).is_empty();
         let was_cleared = is_clean(&repo);
         let made = repo.work.join(ASIDE).join("1");
-        let is_begun = ["list", "cleared"]
+        let is_begun = ["list", "cleared", "held", "next", "over"]
             .iter()
             .any(|name| made.join(name).exists());
         let is_listed = !repo.stashes().is_empty();

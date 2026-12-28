@@ -42,8 +42,11 @@ pub(crate) fn recover(top: &Path) -> Result<Option<FoundAside>, BranchActFailure
     let failed = |error: String| BranchActFailure::of(&error);
     let mut found = FoundAside::default();
     let mut is_any_left = false;
-    for press in alone.presses() {
+    for mut press in alone.presses() {
         let is_on_list = listed(top).map_err(failed)?.contains(&press.stash);
+        if !is_on_list {
+            press.without_stash();
+        }
         if !press.has_something_left() {
             // It was cut off before the first file moved, or once all of them were deleted.
             press.close();

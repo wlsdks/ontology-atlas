@@ -31,7 +31,9 @@ pub(crate) enum StashReturned {
         /// Why the stash is still on the list; `null` once it is off, with all of it staged as it was.
         kept: Option<StashKept>,
         /// Files that may have other bytes than were put aside, as other line ends: the rules for them
-        /// are others here. `null` where nobody can tell, as with a Git before 2.40.
+        /// are others here. `null` where nobody can tell, as with a Git before 2.40. It sees changed
+        /// attributes and no changed settings: with `core.autocrlf` or `core.eol` set in between, a file
+        /// may have other bytes and not be named. An empty list is no proof that all is as it was.
         rewritten: Option<Vec<String>>,
     },
     Refused {

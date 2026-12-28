@@ -9,7 +9,8 @@
 //!   and for a file Atlas laid down that very file. Any other is somebody's and keeps a place, one that
 //!   cannot be read above all: it is never taken for one that is gone.
 //! - The list is on the disk before the first file moves, and is renamed once the folder is cleared: from
-//!   then on no file of the folder moves. It goes before anything else does.
+//!   then on no file of the folder moves, as long as Git's list has the stash. It goes last of what lies
+//!   in the press's folder, so that a press that ends before that is still told.
 //!
 //! The folder lies at the top of the worktree, so a rename never crosses to another disk, and also where
 //! Git's own folder does. Git ignores it by a rule of its own, and the map passes over it by its name.
@@ -40,6 +41,9 @@ const RULE: &str = ".gitignore";
 const HELD: &str = "held";
 /// Files of the last commit that take their places.
 const NEXT: &str = "next";
+/// [`NEXT`] once the press has ended and only its folder is left to take away. A file that is missing
+/// there says nothing any more of what Atlas laid down.
+const OVER: &str = "over";
 /// Files of the person's that have no place in the folder, under their own names.
 const KEPT: &str = "kept";
 /// The first word of a list.
@@ -285,9 +289,6 @@ impl SetAside {
         places: Vec<Place>,
     ) -> io::Result<Self> {
         let top = &alone.top;
-        for press in alone.presses() {
-            press.close();
-        }
         for made in folders(top) {
             clear_unlisted(top, &made);
         }
@@ -523,7 +524,11 @@ impl Press {
             })
         });
         let listed: Vec<Listed> = listed.collect::<Option<_>>()?;
-        let is_ours = [HELD, NEXT].iter().all(|kind| is_folder(&made.join(kind)))
+        // A press that ended as it took its folder away left the list without them.
+        let is_ours = [HELD, NEXT, OVER]
+            .iter()
+            .map(|kind| made.join(kind))
+            .all(|kind| is_folder(&kind) || !stands(&kind))
             && listed.iter().all(|one| is_plain(&one.name));
         if !is_ours {
             log::warn!("a list of set-aside files is none that Atlas wrote");
@@ -581,7 +586,7 @@ impl Press {
 
     /// Whether Atlas laid its file at the place `at`, and has not taken it away again.
     fn is_laid(&self, at: usize, one: &Listed) -> bool {
-        one.next.is_some() && !stands(&self.next(at))
+        one.next.is_some() && is_folder(&self.made.join(NEXT)) && !stands(&self.next(at))
     }
 
     /// Whether a file of a person's lies here that is not known to be in the stash.
@@ -596,6 +601,13 @@ impl Press {
             found == Found::CannotTell || found.is_file(one.next.as_ref())
         };
         !self.is_cleared && one.mine.is_none() && self.is_laid(at, one) && may_be_ours()
+    }
+
+    /// Has the copies that are left here go back like any other file: no list names their stash.
+    pub(super) fn without_stash(&mut self) {
+        if (0..self.listed.len()).any(|at| stands(&self.held(at))) {
+            self.is_cleared = false;
+        }
     }
 
     /// Whether a place is not yet as the person had it.
@@ -805,6 +817,7 @@ impl Press {
         if self.is_cleared {
             self.forget();
         }
+        clear_files(&self.made);
         for name in [LIST, CLEARED] {
             let list = self.made.join(name);
             match perform(Operation::Remove, &list, || fs::remove_file(&list)) {
@@ -812,7 +825,7 @@ impl Press {
                 _ => {}
             }
         }
-        clear_unlisted(&self.top, &self.made);
+        clear_folder(&self.top, &self.made);
     }
 }
 
@@ -893,19 +906,32 @@ fn clear_unlisted(top: &Path, made: &Path) {
     if [LIST, CLEARED].iter().any(|name| stands(&made.join(name))) {
         return;
     }
-    let next = made.join(NEXT);
+    clear_files(made);
+    clear_folder(top, made);
+}
+
+/// Takes away all that Atlas made in a press's folder but the list.
+fn clear_files(made: &Path) {
+    let (next, over) = (made.join(NEXT), made.join(OVER));
     if is_folder(&next) {
-        for entry in fs::read_dir(&next).into_iter().flatten().flatten() {
+        let _ = perform(Operation::Rename, &over, || fs::rename(&next, &over));
+    }
+    if is_folder(&over) {
+        for entry in fs::read_dir(&over).into_iter().flatten().flatten() {
             if is_number(&entry) {
                 let path = entry.path();
                 let _ = perform(Operation::Remove, &path, || fs::remove_file(&path));
             }
         }
-        let _ = perform(Operation::Remove, &next, || fs::remove_dir(&next));
+        let _ = perform(Operation::Remove, &over, || fs::remove_dir(&over));
     }
     let (held, unnamed) = (made.join(HELD), made.join(UNNAMED));
     let _ = perform(Operation::Remove, &held, || fs::remove_dir(&held));
     let _ = perform(Operation::Remove, &unnamed, || fs::remove_file(&unnamed));
+}
+
+/// Takes a press's empty folder away, and Atlas's own with the last of them.
+fn clear_folder(top: &Path, made: &Path) {
     let _ = perform(Operation::Remove, made, || fs::remove_dir(made));
     // The rule goes last, or Git would list what stays.
     let all = top.join(FOLDER);

@@ -28,6 +28,13 @@ pub(super) fn plant_press(repo: &Planted, stash: &str, held: &[(&str, &str)]) {
     fs::write(repo.work.join(ASIDE).join(".gitignore"), "*\n").unwrap();
 }
 
+/// As a press leaves it that ends while it deletes.
+fn plant_cleared(repo: &Planted, stash: &str, held: &[(&str, &str)]) {
+    plant_press(repo, stash, held);
+    let made = repo.work.join(ASIDE).join("1");
+    fs::rename(made.join("list"), made.join("cleared")).unwrap();
+}
+
 pub(super) fn found(repo: &Planted) -> FoundAside {
     let Became::Done(StashMade::Refused { why }) = repo.stash_as(None) else {
         panic!("it was not refused");
@@ -110,6 +117,61 @@ fn on_another_branch_a_stash_that_holds_all_of_it_is_named_and_no_copy_stays() {
     assert_eq!(found(&repo), as_told);
     assert!(!repo.work.join(ASIDE).exists());
     assert_eq!(repo.stashes(), [stash]);
+}
+
+/// The copies are all there is then, wherever a crash left them.
+#[test]
+fn copies_whose_stash_was_dropped_go_back_and_are_named() {
+    for moves_on in [false, true] {
+        let repo = Planted::new("aside-dropped-later", &[("a.md", "a\n")]);
+        repo.write("a.md", "mine\n");
+        let stash = repo.stash();
+        plant_cleared(
+            &repo,
+            &stash,
+            &[("a.md", "mine\n"), ("문서/새 것.md", "new\n")],
+        );
+        fs::remove_file(repo.work.join("a.md")).unwrap();
+        repo.git(&["stash", "drop", "-q"]);
+        if moves_on {
+            repo.git(&["switch", "-q", "-c", "다른-가지"]);
+        }
+        let all = ["a.md", "문서/새 것.md"];
+        let mut found = found(&repo);
+        found.kept.sort_unstable();
+        if moves_on {
+            let kept = all.map(|name| format!("{ASIDE}/1/kept/{name}"));
+            assert_eq!((found.back, &found.kept[..]), (Vec::new(), &kept[..]));
+            assert_eq!(repo.text(&kept[0]), "mine\n");
+        } else {
+            assert_eq!((found.back, found.kept), (names(&all), Vec::new()));
+            assert_eq!(repo.text("a.md"), "mine\n");
+            assert_eq!(repo.text("문서/새 것.md"), "new\n");
+        }
+    }
+}
+
+/// Another Atlas ended between the look and the press, and its stash was dropped.
+#[test]
+fn a_press_deletes_no_copy_that_another_one_left() {
+    let repo = Planted::new("aside-beside-another", &[("a.md", "a\n")]);
+    repo.write("a.md", "mine\n");
+    let asked = ToStash {
+        vault: repo.work.as_path().into(),
+        message: None,
+    };
+    let _scope = granted_vault::EnforcedScope::as_the_app(&repo.work, &[]);
+    let Ok(stashable) = asked.read() else {
+        panic!("nothing stands against it");
+    };
+    plant_cleared(&repo, &"0".repeat(40), &[("b.md", "b\n")]);
+    let went = asked.make(&a_turn(), &stashable, &|_| true);
+    assert!(
+        matches!(went, Became::Done(StashMade::Made { .. })),
+        "{went:?}"
+    );
+    assert_eq!(found(&repo).back, names(&["b.md"]));
+    assert_eq!(repo.text("b.md"), "b\n");
 }
 
 /// The Finder leaves files of its own in every folder it shows.
