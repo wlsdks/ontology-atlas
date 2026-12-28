@@ -65,7 +65,7 @@ mod work_folder;
 #[cfg(windows)]
 use windows::{account, agent_marks, beside_shell, carrier, launch, pseudo_terminal};
 
-pub use agent_talk::program::{Attaches, Mode, ModelName, Settings, SignIn, Tools};
+pub use agent_talk::program::{Attaches, Effort, Mode, ModelName, Settings, SignIn, Tools};
 pub use judging::{
     CallEnd, CallLetGo, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves,
     LeftText, MayWrite, OfATurn, Stands, StoodUntilThen,

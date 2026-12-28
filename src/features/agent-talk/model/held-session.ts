@@ -46,6 +46,8 @@ export interface UseTalkSessionOptions {
   job?: string | null;
   /** No screen shows it, or its dock is closed: its agent ends after ten minutes at rest, never while a command it started runs. */
   putAway?: boolean;
+  /** With `putAway`: the person sent words here before they left, so what they picked for them is taken too. */
+  sendsLeftWords?: boolean;
   /** With `putAway`: it was at rest when its screen was left, so the agent need not wait the ten minutes. */
   leftAtRest?: boolean;
   /** On show, while another conversation is about to work in its folder: what it left running is told, and it stays. */
@@ -99,6 +101,8 @@ export interface HeldSession {
   isUp: boolean;
   talk: SessionTalk;
   staysFor: StaysFor | null;
+  /** At rest on show it was looked at, and no command or message of it goes on. */
+  leftNothing: boolean;
   lastTurnUpdateAt: number | null;
   events: TalkEvent[];
   activeTurnReadOnly: boolean;
@@ -120,10 +124,14 @@ export interface HeldSession {
    */
   writesWithoutCard: boolean | null;
   chooseModel: (modelId: string) => Promise<void>;
+  /** `null`: what the person's own settings say. */
+  chooseEffort: (effort: string | null) => Promise<void>;
   chooseMode: (modeId: string) => Promise<void>;
   start: () => Promise<void>;
   /** What `start` would show of before. Absent where a start needs the agent. */
   readKeptTalk?: () => Promise<KeptTalk>;
+  /** Draws the talk it would go on with while another conversation holds the folder; starts and ends nothing. */
+  showKeptTalk?: () => void;
   send: SendRequest;
   sendInvestigation: (text: string, guard: InvestigationSendGuard, shown?: string) => Promise<boolean>;
   cancel: () => void;

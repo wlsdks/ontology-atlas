@@ -235,7 +235,7 @@ test('Stop beside a command left running ends it and keeps the conversation', as
   expect(harness.agents.now.opening.conversation, 'the next message goes on with the same conversation').toMatchObject({ kind: 'goes-on' });
 });
 
-test('a double click on Stop does not open a new chat', async ({ page }) => {
+test('a double click on Stop presses nothing that takes its place', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });
   await seedFirstRunSeen(page);
   const harness = await installLibraryWorkHarness(page, { leftRunning: false });
@@ -248,7 +248,7 @@ test('a double click on Stop does not open a new chat', async ({ page }) => {
   await page.getByTestId('talk-send').click();
   await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
   const stop = (await page.getByTestId('talk-stop').boundingBox())!;
-  // Right of the middle, where New chat stands in every language once Stop has gone.
+  // Right of the middle, where the choice of who answers stands once Stop has gone.
   const at = { x: stop.x + stop.width * 0.7, y: stop.y + stop.height / 2 };
   const press = async (clickCount: number) => {
     await page.mouse.move(at.x, at.y);
@@ -259,9 +259,10 @@ test('a double click on Stop does not open a new chat', async ({ page }) => {
   await harness.answer(page, 'Two pages');
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('data-testid'), at);
-  expect(under, 'another button has come under the pointer').toBe('talk-new');
+  expect(under, 'another button has come under the pointer').toBe('talk-runtime');
   await press(2);
   await waitForAnimationsDone(page.locator('body'));
+  await expect(page.getByTestId('talk-runtime')).toHaveAttribute('aria-expanded', 'false');
   await expect(chat).toContainText('Which pages went stale?');
   expect(await sessionStarts(page), 'the same conversation').toBe(1);
 });

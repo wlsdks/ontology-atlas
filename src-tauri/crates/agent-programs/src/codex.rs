@@ -150,6 +150,14 @@ impl TalkProgram for Codex {
         Duration::from_secs(10)
     }
 
+    fn is_heard_before_a_message(&self) -> bool {
+        false
+    }
+
+    fn runs_a_command_of_its_call(&self) -> bool {
+        false
+    }
+
     fn hooks(&self, line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map<String, Value> {
         handed::hooks(line, judged)
     }

@@ -66,7 +66,7 @@ describe('a request of an organization screen', () => {
   it('goes on, and is given back again, only once the agent picked next has it to send', () => {
     const screen = pressed();
     const { openingRequest, goesOn } = screen.result.current;
-    const props = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/acme', resumeLatest: false, openingRequest };
+    const props = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/acme', resumeLatest: false, openingRequest, parksTurns: 'chosen' as const };
     keptPanels.seat(KEY, props);
     keptPanels.turnReporter(KEY)({ text: openingRequest!.text } as TalkTurnStart);
     keptPanels.sentReporter(KEY)(screen.nonce);

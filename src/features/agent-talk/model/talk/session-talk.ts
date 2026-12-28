@@ -16,6 +16,8 @@ export interface SessionTalk {
   /** Its start found no conversation to go on with, or the person asked for a new one: no rows are on their way. */
   beginsBlank: boolean;
   needs: NeedsTerminal;
+  /** The last message, where that was a command: its menu or result shows in the terminal. */
+  command: string | null;
   view: Pick<TalkView, 'stands' | 'sending' | 'stopping'> | null;
   /** The message that began the last turn; its row already stands in the conversation. */
   turnMessage: string | null;

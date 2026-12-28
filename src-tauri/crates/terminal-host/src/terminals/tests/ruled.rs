@@ -85,6 +85,7 @@ pub(super) fn run(message: &str) -> RuledRun {
         attaches: Attaches::WhatIsNamed,
         mode: Mode::Asks,
         model: None,
+        effort: None,
         atlas_server: None,
         limit: TurnLimit::Follows,
         message_id: Uuid::nil(),
@@ -345,6 +346,27 @@ fn a_run_goes_on_under_the_name_of_what_was_said_last_and_under_none_once_it_was
         assert_eq!(session.as_ref().map(|kept| kept.name.as_str()), name);
         assert_eq!(panel.not_begun(), None);
     }
+}
+
+#[test]
+fn a_command_that_opens_claude_code_stands_in_its_call_and_is_told_as_entered() {
+    let panel = Panel::new("/bin/zsh");
+    let source = json!({ "source": "startup" });
+    panel.reports(&[report("SessionStart", "s1", &source)]);
+    panel.open(run("/usage"));
+    let state = || {
+        let talk = panel.heard.talk.lock().unwrap();
+        let sending = talk.view().sending.clone();
+        sending.map(|sent| (sent.text, sent.state))
+    };
+    let entered = ("/usage".to_owned(), turn_engine::SentState::CommandEntered);
+    until(
+        "a command",
+        || state().as_ref() == Some(&entered),
+        || format!("{:?}", state()),
+    );
+    let args = &panel.seen()["args"];
+    assert_eq!(args.as_array().unwrap().last(), Some(&json!("/usage")));
 }
 
 #[test]

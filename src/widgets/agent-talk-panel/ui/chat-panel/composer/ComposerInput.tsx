@@ -11,9 +11,10 @@ interface ComposerInputProps {
   mirrorRef: RefObject<HTMLTextAreaElement | null>;
   draft: string;
   setDraft: Dispatch<SetStateAction<string>>;
-  composerFocused: boolean;
   setComposerFocused: (focused: boolean) => void;
   composerSubject: string | null;
+  /** What is sent now goes out after the turn that runs. */
+  queues: boolean;
   canType: boolean;
   submit: () => void;
   /** Knows an Enter or Escape that was meant for the card that stood before. */
@@ -26,9 +27,9 @@ export function ComposerInput({
   mirrorRef,
   draft,
   setDraft,
-  composerFocused,
   setComposerFocused,
   composerSubject,
+  queues,
   canType,
   submit,
   strayKey,
@@ -46,11 +47,10 @@ export function ComposerInput({
       mirrorRef={mirrorRef}
       mirrorTestId="talk-composer-mirror"
       label={t('composerLabel')}
-      placeholder={composerSubject ? t('composerPlaceholderSubject', { subject: composerSubject }) : t('composerPlaceholder')}
+      placeholder={queues ? t('composerPlaceholderQueues') : composerSubject ? t('composerPlaceholderSubject', { subject: composerSubject }) : t('composerPlaceholder')}
       text={draft}
       onWrite={setDraft}
       isDisabled={!canType}
-      isFocused={composerFocused}
       onFocusChange={setComposerFocused}
       takesKey={takesKey}
       onSubmit={submit}

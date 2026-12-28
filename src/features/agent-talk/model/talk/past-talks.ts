@@ -28,6 +28,11 @@ export const forPanelOf = (program: TalkProgramId, job: string | null, { talks, 
   talks: talks.filter((talk) => talk.program === program && (jobOf(talk) === null || jobOf(talk) === job)), isWhole,
 });
 
+/** Those a person can pick from this panel: its own, and of every other agent those that belong to no job. */
+export const listedIn = (program: TalkProgramId, job: string | null, { talks, isWhole }: TalksHere): TalksHere => ({
+  talks: talks.filter((talk) => jobOf(talk) === null || (talk.program === program && jobOf(talk) === job)), isWhole,
+});
+
 /** Those whose agent runs in the folder while no panel of this page has them open: nobody hears or ends them. */
 export const unseenOf = ({ talks }: TalksHere, taken: string | null, isOpen: (idOrTerminal: string) => boolean): (ListedTalk & { terminal: string })[] =>
   talks.filter((talk): talk is ListedTalk & { terminal: string } => talk.runs && talk.terminal !== null && talk.id !== taken && !isOpen(talk.id) && !isOpen(talk.terminal));
@@ -42,4 +47,4 @@ export function latestOf({ talks }: TalksHere, job: string | null, isOpen: (id: 
 }
 
 export const summariesOf = ({ talks }: TalksHere, folder: string): TalkSessionSummary[] =>
-  talks.map(({ id, words, lastAt, goesOn }) => ({ sessionId: id, cwd: folder, title: words || null, updatedAt: lastAt, ...(goesOn === 'may-go-on' ? {} : { cannotGoOn: goesOn }) }));
+  talks.map(({ id, program, words, lastAt, goesOn }) => ({ sessionId: id, program, cwd: folder, title: words || null, updatedAt: lastAt, ...(goesOn === 'may-go-on' ? {} : { cannotGoOn: goesOn }) }));
