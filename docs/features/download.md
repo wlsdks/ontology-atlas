@@ -45,8 +45,9 @@ reduced motion, shows the new page at once.
   is fetched. It plays once, rests on its last frame and then answers the
   pointer; one button stops, goes on or replays it and another shows the next.
   It stops out of sight and in a hidden tab. Under reduced motion it stands on
-  its last frame. With scripts off, or when it cannot be fetched, the headline
-  and the file stand alone.
+  its last frame. With scripts off the headline and the file stand
+  alone; a picture that cannot be fetched leaves them and the way to another. The
+  same page in another language keeps the picture.
 - **The app's window** (`WindowSection.tsx`) is the window opening again, played
   when half of it is on the screen, and left out when the page opened on it.
 - **Every file is a button, in one order** (`FileButtons.tsx`): Mac, Windows,

@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { RELEASE_MIN_MACOS } from '../../lib/release/release-facts';
+import { RELEASE_MIN_MACOS, RELEASE_MIN_WINDOWS } from '../../lib/release/release-facts';
 import { filesFor, type ReleaseFiles, type SitePlatform } from '../../lib/release/release-files';
 import { formatAssetSize } from '../../lib/release/release-state';
 import { NOTE_CLASS } from './text-class';
@@ -51,9 +51,9 @@ export function HeroDownload({ release, thisComputer, noFile }: HeroDownloadProp
           {t('otherFiles')}
         </a>
       </div>
-      <p id="download-needs" className={cn(NOTE_CLASS, 'mx-auto mt-3 max-w-[38.75rem] [text-wrap:balance]')}>
+      <p id="download-needs" className={cn(NOTE_CLASS, 'mx-auto mt-3 max-w-[38.75rem] [text-wrap:balance] [&:lang(ja)]:[word-break:auto-phrase]')}>
         {release.published ? t('free') : t.rich('missingEarlier', SENTENCE_LINKS)}
-        {file ? <span className="block">{t(`needs.${file.platform}`, { min: RELEASE_MIN_MACOS })}</span> : null}
+        {file ? <span className="block">{t(`needs.${file.platform}`, { min: file.platform === 'windows' ? RELEASE_MIN_WINDOWS : RELEASE_MIN_MACOS })}</span> : null}
       </p>
     </>
   );

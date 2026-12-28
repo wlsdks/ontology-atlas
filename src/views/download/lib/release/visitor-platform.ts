@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-/** `linux-arm` has no file yet; it is told apart so no x64 file is offered to it as its own. */
-export type VisitorDesktopPlatform = 'mac' | 'windows' | 'linux' | 'linux-arm' | 'handheld';
+/** `linux-arm` and `unknown` (ChromeOS, a BSD) have no file, so none is offered to them as their own. */
+export type VisitorDesktopPlatform = 'mac' | 'windows' | 'linux' | 'linux-arm' | 'handheld' | 'unknown';
 
 /**
  * A handheld cannot install a file, so it gets the browser map first; an Android tablet omits `Mobile`
@@ -13,7 +13,7 @@ export function detectVisitorDesktopPlatform(userAgent: string, touchPoints = 0)
   if (/Macintosh/i.test(userAgent) && touchPoints > 1) return 'handheld';
   if (/Windows/i.test(userAgent)) return 'windows';
   if (/Linux/i.test(userAgent)) return /aarch64|arm/i.test(userAgent) ? 'linux-arm' : 'linux';
-  return 'mac';
+  return !userAgent || /Macintosh/i.test(userAgent) ? 'mac' : 'unknown';
 }
 
 const subscribeNever = () => () => {};

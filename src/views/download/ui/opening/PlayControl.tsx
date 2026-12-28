@@ -11,11 +11,11 @@ const CONTROL = {
 } as const satisfies Record<PlayState, unknown>;
 
 /** The one control of a moving picture: it stops it, goes on, or plays it again. */
-export function PlayControl({ state, onPress, testId }: { state: PlayState; onPress: () => void; testId: string }) {
+export function PlayControl({ state, onPress, testId, disabled }: { state: PlayState; onPress: () => void; testId: string; disabled?: boolean }) {
   const t = useTranslations('download.files.opening');
   const { icon: Icon, label } = CONTROL[state];
   return (
-    <Button variant="ghost" size="sm" data-testid={testId} onClick={onPress}>
+    <Button variant="ghost" size="sm" data-testid={testId} disabled={disabled} onClick={onPress}>
       <Icon size={ICON_SIZE.sm} aria-hidden />
       {t(label)}
     </Button>

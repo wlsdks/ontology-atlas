@@ -31,6 +31,15 @@ describe('the opening of /download', () => {
     expect(OPENINGS).toContain(visit());
   });
 
+  it('keeps the scene when the same page is asked for in another language', () => {
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue(`${location.origin}/en/download/?scene=word`);
+    history.replaceState(null, '', '/ko/download/');
+    localStorage.setItem('atlas.site.opening', 'word');
+    expect(Array.from({ length: 20 }, visit)).toEqual(Array(20).fill('word'));
+    history.replaceState(null, '', '/en/download/');
+    expect(visit()).not.toBe('word');
+  });
+
   it('still shows a scene where the browser keeps nothing', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('denied');
