@@ -14,7 +14,7 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | General, Map, Work, New task and Terminal (the app), Wiki, Notifications, Agents, Privacy · data |
+  | This computer | General, Map, Work, New worktree and Terminal (the app), Wiki, Notifications, Agents, Privacy · data |
   | This folder | Ontology folder |
   | App | About, Advanced |
 
@@ -35,7 +35,7 @@ routes: []
   (background, drag and zoom speed, INDEX default only where the map injects it, and The path you
   walked On · Off, on by default, kept on this computer as `ontology-atlas:walked-path:v1`);
   Work (first, **Open Work** with its `g w` key; then a switch for each read it runs: session status, session names, what each agent is doing, file changes, and memory, CPU, GPU and ports);
-  New task and Terminal (see below);
+  New worktree and Terminal (see below);
   Agents (Chat text size, one of three steps over the app's own; the key that sends a message, Enter or Command with Enter; Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, Atlas Hand with how it stands, where the build has it, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
@@ -53,15 +53,15 @@ routes: []
   are told of whatever their length. On a Mac its line says that a length adds Claude Code in terminals, or, while
   Session status is off in Work, that it cannot ([the notice](../menu-bar.md)). Sound and quiet hours are left to
   the system.
-- **New task** holds what the new tasks of one project start with, chosen at the top and at first the one
+- **New worktree** holds what the new worktrees of one project start with, chosen at the top and at first the one
   open in Work: starting point (automatic), branch prefix (none) and worktree location (beside the
   repository). A dot in that choice marks a project that holds a kept value. Each value shows the branch or
   folder Start would make of a fixed example, as Rust answers it, also while a prefix is typed. A prefix is
   kept with Return or on leaving the field, and Escape takes it back. **Changed**, its count, the dot in the
-  left list and every reset look at the project shown alone, and the Changed list names it (`New task · shop`).
+  left list and every reset look at the project shown alone, and the Changed list names it (`New worktree · shop`).
   A kept branch or folder that is gone, or a value that cannot be read, stays named under its step. Where the
   file cannot be read, the three controls are off and the pane's head says why; a damaged one waits for
-  **Reset all projects**. One a newer Atlas saved waits for an update. The report switch holds for all projects and is the tick under Work's box. The pane is not listed
+  **Reset all projects**. One a newer Atlas saved waits for an update. The report switch holds for all projects and stands here alone. The pane is not listed
   on the website, where no task can start.
 - **Terminal** holds how every terminal looks and what selecting in one does, on this computer: one of five color themes,
   one of three fonts (D2Coding, JetBrains Mono, Menlo), a text size from 9 to 28, and **Copy on select**, off by default.
@@ -69,7 +69,7 @@ routes: []
   reaches every open terminal at once, also one that no screen shows, and sends its program nothing but the new number of
   rows and columns. Where a font is not on this computer the row says so and terminals use D2Coding. A value that cannot be
   read counts as its default, alone. A press that could not be saved says so under its row, and the old value stays. The
-  pane's code comes with the terminal's library when it is first opened. It is listed where New task is.
+  pane's code comes with the terminal's library when it is first opened. It is listed where New worktree is.
   **More**, folded each time the pane opens unless a search led into it, holds the line spacing, the cursor's shape and
   blinking, and the scrollback (1,000, 5,000 or 20,000 lines). An open terminal is never cut shorter: fewer lines hold from
   the next one, and the row says so. Where a font's letters fill the row already, *Tight* says that it changes nothing.
@@ -93,7 +93,7 @@ routes: []
    file under `.ontology-atlas/` through an entity store that calls `ensureSidecarIgnore`. A
    secret goes in Keychain through a `tauri-*` bridge. Never IndexedDB, which holds the folder
    handle only.
-   A value Rust obeys with no page open, such as those of New task, stays in Rust's own file: the page
+   A value Rust obeys with no page open, such as those of New worktree, stays in Rust's own file: the page
    caches the answer and announces it with `notifyPreferenceChange`.
 2. Register the key in `tests/contract/routes/scope-registry.contract.test.ts`.
 3. Render the row with `settingId` (it becomes `data-setting-id`) in its pane under `ui/panes/`,

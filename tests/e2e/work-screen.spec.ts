@@ -44,11 +44,8 @@ test.describe("Work at 1040 x 720", () => {
     await openWorkStatus(page, world.rows, world.activity, { system: "macos", ...WINDOW, sessions: world.sessions, tasks: [taskOf(nowMs, works!), taskOf(nowMs, asks!), stoppedTaskOf(nowMs, stopped!)] });
     await expect(workRows(page)).toHaveCount(3);
 
-    await page.getByTestId("work-new").click();
+    await workRowOf(page, works!.name).getByRole("button").first().click();
     await expect(workRows(page).first().getByTestId("work-asked")).toHaveText(QUESTION);
-    const box = page.getByTestId("work-box");
-    await expectSideBySide(page, page.getByTestId("work-new-task"));
-    await expectInWindow(box, "the box");
 
     const resting = workRowOf(page, stopped!.name);
     const goOn = resting.getByTestId("work-row-continue");
@@ -79,19 +76,16 @@ test.describe("Work at 1040 x 720", () => {
     await page.getByTestId("work-worktrees").click();
     await workRowOf(page, works!.name).getByRole("button").first().click();
     await expect(chosen).toContainText(works!.name);
-    await page.getByTestId("work-worktrees").click();
-    await page.getByTestId("work-new").click();
-    await expect(chosen).toHaveText("New worktree");
 
     const isOpen = async (name: string) => {
       if (name === "Worktrees") await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
       else await expect(chosen).toContainText(name);
     };
-    for (const name of ["Worktrees", works!.name, "Worktrees", stopped!.name]) {
+    for (const name of ["Worktrees", stopped!.name]) {
       await page.goBack();
       await isOpen(name);
     }
-    for (const name of ["Worktrees", works!.name, "Worktrees", "New worktree"]) {
+    for (const name of ["Worktrees", works!.name]) {
       await page.goForward();
       await isOpen(name);
     }

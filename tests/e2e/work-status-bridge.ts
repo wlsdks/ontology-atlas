@@ -730,6 +730,13 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
   await pickedFolderOpens(page);
 }
 
+/** Chooses another folder for Work, from the list of places over the form or from the one button where no form stands. */
+export async function chooseOtherFolder(page: Page): Promise<void> {
+  const choose = page.getByTestId("work-status-choose");
+  await choose.click();
+  if ((await choose.getAttribute("aria-haspopup")) === "listbox") await page.getByRole("option").last().click();
+}
+
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
   await seedFirstRunSeen(page);
   await installWorkStatusBridge(page, rows, activity, options);
@@ -747,7 +754,8 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
 /** Opens what the bar at the foot of the window leads to: the worktrees, the panel of this computer, or its chart. */
 export async function openView(page: Page, view: "timeline" | "resources" | "worktrees") {
   if (view === "worktrees") {
-    if ((await page.getByTestId("work-computer").getAttribute("aria-expanded")) === "true") await page.keyboard.press("Escape");
+    // Where this computer is not read, nothing leads to it.
+    if ((await page.locator('[data-testid="work-computer"][aria-expanded="true"]').count()) > 0) await page.keyboard.press("Escape");
     const trees = page.getByTestId("work-worktrees");
     // Pressed again, the place that is open gives way to the work.
     if ((await trees.getAttribute("aria-current")) !== "page") await trees.click();

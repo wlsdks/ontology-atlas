@@ -30,7 +30,6 @@ async function open(page: Page, size: { width: number; height: number }, hasTask
   await openWorkStatus(page, world.rows, world.activity, { system: "macos", ...size, sessions: world.sessions, tasks: hasTask ? [taskOf(nowMs, works!)] : [], refs: REFS });
 }
 
-const form = (page: Page) => page.getByTestId("work-box");
 const dialog = (page: Page) => page.getByTestId("new-worktree");
 
 test.describe("A new worktree", () => {
@@ -61,6 +60,7 @@ test.describe("A new worktree", () => {
   test("offers who works in it over the window's edge, and keeps the words of a window that was closed", async ({ page }) => {
     await open(page, { width: 1040, height: 720 });
     await page.getByTestId("work-new").click();
+    await expect(page.getByTestId("work-box-text")).toBeFocused();
     await page.keyboard.type("Fix the coupon");
     await page.getByTestId("new-worktree-agent").getByRole("button").or(page.locator("button[data-testid=new-worktree-agent]")).first().click();
     const terminalOnly = page.getByRole("option", { name: "Terminal only" });
@@ -74,12 +74,12 @@ test.describe("A new worktree", () => {
 
   test("opens over another screen too, where the key leaves the person on that screen", async ({ page }) => {
     await open(page, { width: 1440, height: 900 });
-    await page.locator('nav a[href*="/for-you/"]').first().click();
-    await expect(page).toHaveURL(/\/en\/for-you\//);
+    await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-changes").click();
+    await expect(page).toHaveURL(/\/en\/changes\//);
     await expect(page.getByTestId("work-list")).toBeHidden();
     await page.keyboard.press(NEW_WORKTREE);
     await expect(page.getByTestId("work-box-text")).toBeFocused();
-    await expect(page).toHaveURL(/\/en\/for-you\//);
+    await expect(page).toHaveURL(/\/en\/changes\//);
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
   });

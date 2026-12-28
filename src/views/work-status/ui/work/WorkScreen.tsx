@@ -340,6 +340,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     setPresses((before) => (before ?? 0) + 1);
   });
   useEffect(() => newWorktreeWindow.subscribe(() => takeTheKey()), []);
+  // Another folder chosen in the window can leave the page with nothing but the form.
+  useEffect(() => {
+    if (isFormShown) newWorktreeWindow.close();
+  }, [isFormShown]);
   const newWorktree: DeskFormProps = {
     repository: monitor.root,
     projects,
