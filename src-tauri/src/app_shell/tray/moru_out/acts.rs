@@ -57,11 +57,10 @@ clips! {
     Somersault "somersault" 64.0,
     Sing "sing" 64.0,
     MagicFish "magic-fish" 64.0,
-    HatTip "hat-tip" 64.0,
     StarSneeze "star-sneeze" 64.0,
-    BubbleChase "bubble-chase" 64.0,
     PupPeek "pup-peek" 64.0,
     NoseBalance "nose-balance" 64.0,
+    Laugh "laugh" 64.0,
     Plead "plead" 64.0,
     Sulk "sulk" 64.0,
     Tearful "tearful" 64.0,
@@ -72,16 +71,15 @@ clips! {
 }
 
 /// To be looked at he does one of these, another each time. The cells leave out the still pose at both ends.
-const TRICKS: [(Clip, u8, u8); 9] = [
+const TRICKS: [(Clip, u8, u8); 8] = [
     (Clip::LookAtMe, 1, 19),
     (Clip::Somersault, 1, 22),
     (Clip::MagicFish, 1, 30),
     (Clip::Sing, 1, 22),
-    (Clip::HatTip, 1, 30),
-    (Clip::BubbleChase, 1, 30),
     (Clip::StarSneeze, 1, 30),
     (Clip::PupPeek, 1, 30),
     (Clip::NoseBalance, 1, 30),
+    (Clip::Laugh, 1, 22),
 ];
 /// Small things he does while he stands and waits on.
 const FIDGETS: [(Clip, u8, u8); 4] = [
