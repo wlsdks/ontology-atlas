@@ -16,7 +16,7 @@ use crate::runner::{NetworkQuestion, ask_with_network, run_git, run_git_with_inp
 use atlas_contract::coded_error::coded;
 use shown_changes::held_files::{HeldFiles, bytes_of, readable};
 use shown_changes::second_names::SecondNames;
-use shown_changes::unseen_edits::{unseen_edits, unseen_texts};
+use shown_changes::unseen_edits::unseen_texts;
 
 pub mod arriving;
 pub mod merging;

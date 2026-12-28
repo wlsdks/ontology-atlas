@@ -10,12 +10,27 @@ use std::time::Duration;
 /// does: the app does not compile in release, and does not start in debug, with it.
 pub const GIT_STANDS_IN: bool = cfg!(any(test, feature = "test-hooks"));
 
-struct Installed {
+#[derive(Clone)]
+pub(crate) struct Installed {
     folder: PathBuf,
     deadline: Duration,
 }
 
 thread_local! { static INSTALLED: RefCell<Option<Installed>> = const { RefCell::new(None) }; }
+
+impl Installed {
+    /// For a thread that one with this Git asks to read beside it.
+    pub(crate) fn also_here(self) -> Guard {
+        install(&self.folder, self.deadline)
+    }
+}
+
+pub(crate) fn installed() -> Option<Installed> {
+    if !GIT_STANDS_IN {
+        return None;
+    }
+    INSTALLED.with_borrow(Clone::clone)
+}
 
 pub struct Guard;
 

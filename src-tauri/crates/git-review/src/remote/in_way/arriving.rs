@@ -4,11 +4,11 @@
 use super::{
     BTreeSet, Changes, HeldFiles, Kind, Path, RAW, REPOSITORY, changes_in, keep_laid_out_or,
     look_above, look_at, not_held_in, readable, refusal, run_git, run_git_with_input, stands_at,
-    unseen_edits,
 };
 use crate::runner::{LocalRun, run_local};
+use git_calls::side_by_side::side_by_side;
 use shown_changes::held_files::alike;
-use shown_changes::unseen_edits::marked_names;
+use shown_changes::unseen_edits::{marked_names, unseen_among};
 
 /// What stands where a file would be written.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -53,8 +53,12 @@ impl Arriving {
     /// The files with uncommitted changes that would be written over, an edit Git was told not to show
     /// among them.
     pub fn over_changes(&self, repo_root: &Path) -> Result<Vec<String>, String> {
-        let staged = local_changes(repo_root, &["--cached", "HEAD"])?;
-        let on_disk = local_changes(repo_root, &["--ignore-submodules=all", "HEAD"])?;
+        // The marks are read last: Git shows no edit of a file marked by then.
+        let (staged, on_disk) = side_by_side(
+            || local_changes(repo_root, &["--cached", "HEAD"]),
+            || local_changes(repo_root, &["--ignore-submodules=all", "HEAD"]),
+        );
+        let (staged, on_disk) = (staged?, on_disk?);
         let is_there_already = |name: &Vec<u8>| {
             let (Some(comes), Some(has)) = (self.files.get(name), staged.get(name)) else {
                 return false;
@@ -65,8 +69,7 @@ impl Arriving {
         let edited = on_disk.iter().filter(|(_, it)| it.kind != Kind::Gone);
         let mut found: BTreeSet<Vec<u8>> = staged.keys().cloned().collect();
         found.extend(edited.map(|(name, _)| name.clone()));
-        found.extend(unseen_edits(repo_root, ".")?);
-        found.extend(self.left_out_and_there(repo_root)?);
+        found.extend(self.hidden(repo_root)?);
         // Only a file that is staged away has nothing to lose to a neighbour.
         let is_kept = |name: &Vec<u8>| staged.get(name).is_none_or(|it| it.kind != Kind::Gone);
         let coming: BTreeSet<Vec<u8>> = self.files.keys().map(|name| alike(name)).collect();
@@ -84,18 +87,29 @@ impl Arriving {
 
     /// The files with an edit Git was told not to show that would be written over: no stash has it.
     pub fn over_hidden_edits(&self, repo_root: &Path) -> Result<Vec<String>, String> {
-        let mut found: BTreeSet<_> = unseen_edits(repo_root, ".")?.into_iter().collect();
-        found.extend(self.left_out_and_there(repo_root)?);
+        let mut found = self.hidden(repo_root)?;
         found.retain(|name| self.files.contains_key(name));
         Ok(named(&found))
     }
 
+    /// The edits that Git was told not to show.
+    fn hidden(&self, repo_root: &Path) -> Result<BTreeSet<Vec<u8>>, String> {
+        let names = marked_names(repo_root, ".")?;
+        let mut found = unseen_among(repo_root, ".", &names)?;
+        found.extend(self.left_out_and_there(repo_root, &names)?);
+        Ok(found.into_iter().collect())
+    }
+
     /// The files Git was told to leave out of the checkout (`--skip-worktree`) that stand on disk with
     /// another text than the index has: Git shows no change of them.
-    fn left_out_and_there(&self, repo_root: &Path) -> Result<Vec<Vec<u8>>, String> {
+    fn left_out_and_there(
+        &self,
+        repo_root: &Path,
+        names: &[Vec<u8>],
+    ) -> Result<Vec<Vec<u8>>, String> {
         let held = HeldFiles::of(repo_root);
         let mut found = Vec::new();
-        for name in self.marked(repo_root, |mark| mark.eq_ignore_ascii_case(&b'S'))? {
+        for name in self.marked(names, |mark| mark.eq_ignore_ascii_case(&b'S')) {
             let is_file = stands_at(&held, &name)?.is_some_and(|stands| !stands.is_dir());
             if is_file && !has_text_of_index(repo_root, &name)? {
                 found.push(name);
@@ -106,18 +120,14 @@ impl Arriving {
 
     /// The files Git was told to pass over (`--assume-unchanged`, `--skip-worktree`).
     pub fn passed_over(&self, repo_root: &Path) -> Result<Vec<String>, String> {
-        let marked = self.marked(repo_root, is_passed_over)?;
+        let marked = self.marked(&marked_names(repo_root, ".")?, is_passed_over);
         Ok(marked.iter().map(|name| readable(name)).collect())
     }
 
-    fn marked(
-        &self,
-        repo_root: &Path,
-        is_meant: impl Fn(u8) -> bool,
-    ) -> Result<Vec<Vec<u8>>, String> {
-        let mut found = marked(repo_root, is_meant)?;
+    fn marked(&self, names: &[Vec<u8>], is_meant: impl Fn(u8) -> bool) -> Vec<Vec<u8>> {
+        let mut found = marked(names, is_meant);
         found.retain(|name| self.files.contains_key(name));
-        Ok(found)
+        found
     }
 
     /// What Git does not hold and would be written over, ignored or not.
@@ -169,7 +179,7 @@ impl Arriving {
 
 /// The files of the index that Git was told to pass over.
 pub fn passed_over(repo_root: &Path) -> Result<BTreeSet<String>, String> {
-    let marked = marked(repo_root, is_passed_over)?;
+    let marked = marked(&marked_names(repo_root, ".")?, is_passed_over);
     Ok(marked.iter().map(|name| readable(name)).collect())
 }
 
@@ -178,13 +188,12 @@ fn is_passed_over(mark: u8) -> bool {
     mark.is_ascii_lowercase() || mark == b'S'
 }
 
-fn marked(repo_root: &Path, is_meant: impl Fn(u8) -> bool) -> Result<Vec<Vec<u8>>, String> {
-    let names = marked_names(repo_root, ".")?;
+fn marked(names: &[Vec<u8>], is_meant: impl Fn(u8) -> bool) -> Vec<Vec<u8>> {
     let parted = names
         .iter()
         .filter_map(|line| line.split_first_chunk::<2>());
     let meant = parted.filter(|([mark, _], _)| is_meant(*mark));
-    Ok(meant.map(|(_, name)| name.to_vec()).collect())
+    meant.map(|(_, name)| name.to_vec()).collect()
 }
 
 /// Whether the file on disk is what the index has of it.

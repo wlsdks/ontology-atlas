@@ -10,6 +10,7 @@ use crate::test_repository::{
     Ended, Planted, git_in, go_way, names, run_in, stashed_on_the_way, switched, write_in,
 };
 
+mod asked_at_once;
 mod left_behind;
 mod names_of_others;
 mod no_room;

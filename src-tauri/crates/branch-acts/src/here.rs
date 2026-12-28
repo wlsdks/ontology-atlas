@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use atlas_contract::{Text, wire};
 use git_calls::repo::{checked_out_ref, find_repo_root_or_refusal, read_head, unfinished};
 use git_calls::runner::{file_names, filtered_files, replaces_a_filter};
+use git_calls::side_by_side::side_by_side;
 use git_review::arriving::{Arriving, changed_on_disk, in_place_of_committed, passed_over, staged};
 use granted_vault::AskedVault;
 use hardened_git::Filtered;
@@ -93,9 +94,17 @@ pub(crate) fn require_nothing_unfinished(top: &Path) -> Result<(), Halted> {
         let operation = operation.into();
         return Err(BranchRefusal::Unfinished { operation }.into());
     }
-    let unmerged = ["diff", "--name-only", "-z", "--diff-filter=U", "--"];
-    let files = names(top, &unmerged)?;
-    unless_empty(files, |files| BranchRefusal::Unsettled { files })
+    unless_empty(unmerged(top)?, |files| BranchRefusal::Unsettled { files })
+}
+
+/// The files left in conflict. The index alone says so: `git diff` would look at every file on disk.
+fn unmerged(top: &Path) -> Result<Vec<String>, String> {
+    // One line for each side: `<mode> <id> <side>\t<name>`.
+    let sides = file_names(top, &["ls-files", "--unmerged", "-z"])?;
+    let name = |side: &Vec<u8>| side.splitn(2, |byte| *byte == b'\t').nth(1).map(readable);
+    let mut files: Vec<String> = sides.iter().filter_map(name).collect();
+    files.dedup();
+    Ok(files)
 }
 
 /// Refuses for files of `commits`, of the index and of `new` that pass through a program Atlas
@@ -136,12 +145,24 @@ pub(crate) struct Uncommitted {
 
 impl Uncommitted {
     pub(crate) fn read(top: &Path) -> Result<Self, String> {
-        let mut new = names(top, &["ls-files", "--others", "--exclude-standard", "-z"])?;
-        new.retain(|name| !name.ends_with('/'));
         Ok(Self {
-            new,
+            new: new_files(top)?,
             staged: staged(top)?,
             changed: changed_on_disk(top)?,
+        })
+    }
+
+    /// [`Self::read`] to hold beside a later one. The new files are listed beside the others, which are
+    /// asked no earlier than before: a file staged in that moment may be in neither, and then the two
+    /// are not alike. What an act decides by what is there goes by [`Self::read`].
+    pub(crate) fn to_compare(top: &Path) -> Result<Self, String> {
+        let others = || Ok::<_, String>((staged(top)?, changed_on_disk(top)?));
+        let (others, new) = side_by_side(others, || new_files(top));
+        let (new, (staged, changed)) = (new?, others?);
+        Ok(Self {
+            new,
+            staged,
+            changed,
         })
     }
 
@@ -174,6 +195,12 @@ impl Uncommitted {
     pub(crate) fn is_any(&self) -> bool {
         !(self.new.is_empty() && self.staged.is_empty() && self.changed.is_empty())
     }
+}
+
+fn new_files(top: &Path) -> Result<Vec<String>, String> {
+    let mut new = names(top, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    new.retain(|name| !name.ends_with('/'));
+    Ok(new)
 }
 
 /// Refuses for what a stash would lose or could never return.
