@@ -34,12 +34,13 @@
 .source {
   position: absolute;
   right: 38px;
-  bottom: 0;
+  /* Its foot is on the page: white running out into the dark reads as a smear. */
+  bottom: 44px;
   left: 38px;
   /* Covers the page's next line whole, and never cuts through it. */
   top: 122px;
-  padding: 13px 18px;
-  border-radius: 10px 10px 0 0;
+  padding: 13px 18px 0;
+  border-radius: 10px;
   background: #e9e7e0;
   box-shadow: 0 -16px 40px -10px rgba(0, 0, 0, 0.7);
   color: #33322d;
