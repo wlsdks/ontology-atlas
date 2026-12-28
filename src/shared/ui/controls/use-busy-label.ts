@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import { holdFor } from '@/shared/lib/scheduling/delays';
 
@@ -15,7 +15,8 @@ export const BUSY_LABEL_HOLD_MS = 400;
 export function useBusyLabel(busy: boolean, label: RefObject<HTMLElement | null>): boolean {
   const [shown, setShown] = useState(busy);
   const shownAt = useRef<number | null>(null);
-  useEffect(() => {
+  // Withdrawn in the commit that ends the work: a word that came after it would swallow the next press.
+  useLayoutEffect(() => {
     if (shown) shownAt.current ??= performance.now();
     else shownAt.current = null;
     if (busy === shown) return;
