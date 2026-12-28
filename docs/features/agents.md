@@ -56,7 +56,7 @@ that file and Atlas cannot read it back, so the sheet says both and never says c
 page is left; its line in the list says Installing, or that it stopped, until the next Find agents again (`use-agent-installs.ts`).
 
 **Accounts** are the ones Claude Code uses in a terminal, on macOS and Linux (`src/features/agent-accounts/`). The first is the
-terminal's own, called Terminal account until the person names it; with a name of its own a Terminal mark stands by its address, and an empty name takes it back. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
+terminal's own, called Terminal account until the person names it; with a name of its own a Terminal mark stands by its address, or under it where the column has no room for both, and an empty name takes it back. A row says the name, the address, and how much of the five-hour and the weekly limit is used, each as a
 percentage with a bar and the time left until it starts anew; amber from 85 %. Figures from an earlier read are dimmed and say when
 they were read. The two heads show only while a row has a figure. No figure shows where another account, a key of one account, or nobody is signed in now, nor where the shell decides the
 terminal's account (an exported `CLAUDE_CONFIG_DIR`, an alias, a function or a script); that row then names no address, and the

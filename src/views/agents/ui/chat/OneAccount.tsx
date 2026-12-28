@@ -46,8 +46,8 @@ export function OneAccount({ entry, accounts, account, line, press, removals, is
       line={
         <div className="relative flex min-h-5 items-center gap-2">
           {account && naming === account.id ? (
-            <div className="h-5 w-60 min-w-0"><NameField accounts={accounts} account={account} onDone={() => onName(null)} /></div>
-          ) : account?.name ? <span title={account.name} className="max-w-60 truncate text-[color:var(--color-text-primary)]">{account.name}</span> : null}
+            <div className="relative top-0.5 h-5 w-60 min-w-24 shrink-[9999]"><NameField accounts={accounts} account={account} onDone={() => onName(null)} /></div>
+          ) : account?.name ? <span title={account.name} className="max-w-60 shrink-[9999] truncate text-[color:var(--color-text-primary)]">{account.name}</span> : null}
           {facts === null ? <Asking>{t('board.chat.checking')}</Asking> : facts.address === null ? null : <span title={facts.address} data-testid="agents-account-address" className="truncate">{facts.address}</span>}
           {facts?.mark ? <TerminalMark>{facts.mark}</TerminalMark> : null}
           <CheckingWord>{facts?.checking ?? null}</CheckingWord>

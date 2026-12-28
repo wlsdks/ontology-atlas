@@ -299,7 +299,7 @@ for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [
   for (const [shape, others] of Object.entries({ "beside another": [account("work", "sam@work.example", { name: "Work" })], alone: [] })) {
     test(`a long name of the terminal's account leaves its mark, address and presses whole (${shape}, ${width}${chat ? " beside the chat" : ""})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await openTheTab(page, "ko", [{ ...HOME, ...NO_FIGURES, name: LONG_NAME }, ...others]);
+      await openTheTab(page, "ko", [{ ...account("computer", "minjun.park@home.example", NO_FIGURES), name: LONG_NAME }, ...others]);
       await standChat(page, chat);
       const row = page.locator('[data-account="computer"]');
       await expect(row.getByTestId("agents-account-terminal")).toHaveText("터미널");

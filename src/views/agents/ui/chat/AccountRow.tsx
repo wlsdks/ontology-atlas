@@ -138,8 +138,8 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
       {name === null ? null : typeof name !== 'string' ? name : <span title={name} className={leading}>{name}</span>}
       {/* An account is named by its address until someone renames it. */}
       {shownAddress === null && mark === null ? null : (
-        <span className="flex min-w-0 items-center gap-2">
-          {shownAddress === null ? null : <span title={shownAddress} data-testid="agents-account-address" className={name === null ? leading : 'truncate text-body leading-body text-[color:var(--color-text-tertiary)]'}>{shownAddress}</span>}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+          {shownAddress === null ? null : <span title={shownAddress} data-testid="agents-account-address" className={name === null ? leading : 'max-w-full truncate text-body leading-body text-[color:var(--color-text-tertiary)]'}>{shownAddress}</span>}
           {mark === null ? null : <TerminalMark>{mark}</TerminalMark>}
         </span>
       )}
