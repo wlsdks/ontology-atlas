@@ -423,7 +423,7 @@ describe('adding', () => {
   ];
   const added = vi.fn();
   async function search() {
-    const view = renderHook(({ open }) => useAccountSearch({ open, onAdded: added }), { initialProps: { open: false } });
+    const view = renderHook(({ open }) => useAccountSearch({ open, listed: [null, '/Users/sam/.claude-work'], onAdded: added }), { initialProps: { open: false } });
     await settle();
     return view;
   }
@@ -446,6 +446,25 @@ describe('adding', () => {
     expect(view.result.current.found.map(({ id, isAnotherApps }) => [id, isAnotherApps])).toEqual([['one', false], ['two', true]]);
     view.rerender({ open: false });
     expect(view.result.current.found).toEqual([]);
+  });
+
+  it('looks again as the person comes back, keeps what it found, and names a folder nobody uses', async () => {
+    let there = folders.slice(0, 1);
+    link.now = scriptedAgentAccounts({ find: vi.fn(async () => ({ is: 'done' as const, value: there })) });
+    const view = await search();
+    await press(() => { window.dispatchEvent(new Event('focus')); });
+    expect(link.now.find, 'closed').not.toHaveBeenCalled();
+    view.rerender({ open: true });
+    await settle();
+    expect(view.result.current.nextFolder).toBe('.claude-work-2');
+    there = [...there, { id: 'new', folder: '/Users/sam/.claude-work-2' }, { id: 'same', folder: '/Users/sam/.claude-work-3' }];
+    vi.mocked(link.now.whoIsSignedIn).mockImplementation(async (_tool, id) => ({ ...signedInAtWork, sameAs: id === 'same' ? workAccount : null }) as SignInSeen);
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    expect(view.result.current.found.map(({ id }) => id), 'while it looks').toEqual(['one']);
+    await settle();
+    expect(view.result.current.found.map(({ id }) => id)).toEqual(['one', 'new']);
+    expect(view.result.current.nextFolder).toBe('.claude-work-4');
+    expect(vi.mocked(link.now.whoIsSignedIn).mock.calls.at(-1)![2], 'not the answer from before they left').toEqual({ afresh: true });
   });
 
   it('adds a found folder and one from the picker, and says why one was refused', async () => {

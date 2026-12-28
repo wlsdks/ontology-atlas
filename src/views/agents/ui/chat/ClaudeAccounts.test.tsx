@@ -139,6 +139,14 @@ it('says that it checks in the prompt of a signed-out terminal too', async () =>
   await waitFor(() => expect(plate).toHaveTextContent(words.signedOut));
 });
 
+it('gives the command that signs in to another account, when none is found', async () => {
+  await show();
+  await press(screen.getByTestId('agents-add-account'));
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent(words.add.none);
+  expect(within(dialog).getByTestId('agents-chat-command')).toHaveAccessibleName('Copy command: CLAUDE_CONFIG_DIR=~/.claude-work-2 claude');
+});
+
 it('says one key once for all, and offers no choice between them', async () => {
   const key = says({ is: 'key', name: 'ANTHROPIC_API_KEY' });
   await show({ whoIsSignedIn: who({ computer: key, [workAccount]: key }) });
