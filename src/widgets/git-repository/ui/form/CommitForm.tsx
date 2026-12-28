@@ -161,7 +161,7 @@ export function CommitForm({
         if (!event.repeat) press();
       }}
       className={cn(
-        "shrink-0 pb-3",
+        "shrink-0 pb-2",
         isRow && "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 border-b border-[color:var(--color-divider)] px-(--git-edge) py-2 [&>*]:col-span-2",
       )}
     >
@@ -204,7 +204,7 @@ export function CommitForm({
       {offersBody && !isRow ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{addBody}</div> : null}
       {/* Under 1100 the three do not fit beside each other, so the words take the row *Add description* leaves. */}
       {showsRun && (description === null || isRow) ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{running}</div> : null}
-      <div className={cn("flex items-center", isRow ? "col-start-2 row-start-1 h-10 gap-2 [&&]:col-span-1" : "mt-3 h-8 gap-3.5")}>
+      <div className={cn("flex items-center", isRow ? "col-start-2 row-start-1 h-10 gap-2 [&&]:col-span-1" : "mt-2.5 h-8 gap-3")}>
         <Button size="sm" waiting={waits !== null && !(waits === "run" && !showsRun)} data-testid="git-commit" onClick={press} className={cn("shrink-0", isRow && "h-10")}>
           {ticked === 0 ? t("confirmButton") : t(isRow && next.pushesToo && canPush ? "files.commitAndPush" : "files.commit", { count: ticked })}
         </Button>

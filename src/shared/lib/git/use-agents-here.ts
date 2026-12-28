@@ -45,16 +45,16 @@ const NOBODY_SEEN: AgentsSeen = { here: [], everywhere: [] };
  * failed: it never means that no agent works here. The names switch is Monitor's and Needs you's to
  * tell; this one leaves it alone.
  */
-export function useAgentsHere(vaultPath: string): AgentsSeen {
+export function useAgentsHere(vaultPath: string | null): AgentsSeen {
   const isOn = useSessionListReadEnabled();
-  const [seen, setSeen] = useState({ vaultPath, agents: NOBODY_SEEN });
+  const [seen, setSeen] = useState<{ vaultPath: string | null; agents: AgentsSeen }>({ vaultPath, agents: NOBODY_SEEN });
 
   useEffect(() => {
     if (!isOn) void setAgentSessionsRead(false);
   }, [isOn]);
 
   useEffect(() => {
-    if (!isOn) return undefined;
+    if (!isOn || vaultPath === null) return undefined;
     let isOver = false;
     /** Rust answers no ask before it hears "on", so one that was lost is sent again. */
     const list = createSwitchedRead(() => setAgentSessionsRead(true), AGENTS_ASK_MS);

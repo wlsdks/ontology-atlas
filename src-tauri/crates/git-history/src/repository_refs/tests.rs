@@ -348,6 +348,18 @@ fn a_branch_says_where_it_left_the_default_branch_and_what_it_holds_since() {
         [json!(left_at), json!(3), json!(0), json!(2)],
         "what it merged of main is not its own"
     );
+    let vault = planted.work.to_string_lossy().into_owned();
+    let rows = git_repository_history(vault, Some(side.clone()), 0, None).unwrap();
+    let rows = serde_json::to_value(rows).unwrap();
+    let rows = rows["commits"].as_array().unwrap().iter();
+    let rows: Vec<&str> = rows.map(|row| row["hash"].as_str().unwrap()).collect();
+    let cut = rows.iter().position(|hash| *hash == left_at);
+    assert_eq!(cut, Some(3), "the rows over the cut are as many as both say");
+    for own in &rows[..3] {
+        let held = format!("origin/main..{own}");
+        let outside = planted.git(&["rev-list", "--max-count=1", &held]);
+        assert_eq!(&outside, own, "the mark of the default branch reaches no row over the cut");
+    }
     let two_ahead = planted.git(&["rev-parse", "part"]);
     assert_eq!(
         apart(&planted.work, &two_ahead),

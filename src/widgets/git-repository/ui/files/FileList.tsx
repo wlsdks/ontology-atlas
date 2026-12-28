@@ -3,16 +3,14 @@ import { useMemo, type Ref, type RefObject } from "react";
 import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
 
 import { documentNameOf } from "../../lib/document-name";
-import { nameOf } from "../../lib/file-names";
-import { folderBesideName, groupByFolder } from "../../lib/folder-groups";
+import { foldersBeside, nameOf } from "../../lib/file-names";
 import { fileItems } from "../../lib/list-items";
 import { isLate, isTicked, type Ticks } from "../../model/ticks";
-import { ListHeading, ListLine } from "../ListLine";
 import { FileRow } from "./FileRow";
 import { useFileRows, type ListHandle } from "./use-file-rows";
 import { useLeavingRows } from "./use-leaving-rows";
 
-/** Every changed file under its folder; only those near the screen are drawn. */
+/** Every changed file, its folder beside its name; only those near the screen are drawn. */
 export function FileList({ ref, label, rows, names, ticks, stalePaths, inView, isActing, room, floor, scrollRef, goesIn, onTick, onOpen, onRead }: {
   ref?: Ref<ListHandle>;
   label: string;
@@ -36,13 +34,6 @@ export function FileList({ ref, label, rows, names, ticks, stalePaths, inView, i
   /** Enter: the reading goes on from the file's own heading. */
   onRead: (path: string) => void;
 }) {
-  const { items, headingOfRow } = useMemo(() => {
-    const groups = groupByFolder(rows);
-    const lines = fileItems(groups, (index) => rows[index]!.path);
-    const headings: (string | null)[] = [];
-    for (const { heading, start, end } of groups) for (let index = start; index < end; index += 1) headings[index] = heading;
-    return { items: lines, headingOfRow: headings };
-  }, [rows]);
   const timesNamed = useMemo(() => {
     const times = new Map<string, number>();
     for (const row of rows) times.set(nameOf(row.path), (times.get(nameOf(row.path)) ?? 0) + 1);
@@ -50,11 +41,13 @@ export function FileList({ ref, label, rows, names, ticks, stalePaths, inView, i
   }, [rows]);
 
   const paths = useMemo(() => rows.map((row) => row.path), [rows]);
+  const items = useMemo(() => fileItems(paths), [paths]);
+  const folders = useMemo(() => foldersBeside(paths), [paths]);
   const { listRef, height, drawn, onKey, onFocus, onBlur, tabIndexOf, open, read } = useFileRows({ ref, paths, items, scrollRef, floor, onOpen, onRead });
   const lines = drawn.map((line) => {
     if (line.item.kind !== "row") return { ...line, row: null, folder: "" };
     const row = rows[line.item.index]!;
-    return { ...line, row, folder: folderBesideName(row.path, headingOfRow[line.item.index] ?? null) };
+    return { ...line, row, folder: folders.get(row.path) ?? "" };
   });
   const leaving = useLeavingRows({ listRef, scrollRef, drawn: lines, keys: paths, isActing });
 
@@ -69,10 +62,7 @@ export function FileList({ ref, label, rows, names, ticks, stalePaths, inView, i
       style={{ height }}
     >
       {lines.map(({ item, key, top, row, folder }) => {
-        if (item.kind === "heading") {
-          return <ListHeading key={key} data-line={key} top={top} height={item.height} text={item.text} className="pl-7 font-mono @max-[1036px]/git:pl-6.5" />;
-        }
-        if (item.kind === "gap" || !row) return <ListLine key={key} aria-hidden top={top} height={item.height} />;
+        if (item.kind !== "row" || !row) return null;
         return (
           <FileRow
             key={key}

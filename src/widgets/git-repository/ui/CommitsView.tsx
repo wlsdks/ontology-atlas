@@ -1,0 +1,187 @@
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useTranslations } from "use-intl";
+
+import { cn } from "@/shared/lib/cn";
+import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
+import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-list";
+import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
+import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
+import { PageListButton } from "@/shared/ui/layout/page-list-button";
+import { GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
+
+import { canTakeBack } from "../model/take-back";
+import { NONE_MEANWHILE, useOpenedCommit, type NameCommit } from "../model/use-opened-commit";
+import type { ForkRead } from "../model/use-fork";
+import { hasLeft, usePastCommits, type CommitsOf } from "../model/use-past-commits";
+import type { ListHandle } from "./files/use-file-rows";
+import { ListNotice } from "./files/ListNotice";
+import { CommitList, type SearchReturn } from "./history/CommitList";
+import { CommitSearch } from "./history/CommitSearch";
+import { CommitPane } from "./pane/CommitPane";
+import { readingPlace } from "./pane/reading-place";
+import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
+import { useWidth } from "./use-width";
+
+/** Git answers where a branch left the default one in a few milliseconds; a slow answer keeps no commit from the screen. */
+const FORK_WAITED_FOR_MS = 300;
+
+/** The commits of what is checked out, or of a branch, tag or worktree beside it, and the one that is open. */
+export function CommitsView({ vaultPath, of, fork, isBranch, status, upstream, ownName, uncommitted, acts, head, commit: named, nameCommit, listSeat }: {
+  vaultPath: string;
+  of: CommitsOf;
+  /** Where they left the default branch; the list waits a moment for it, so that no line of it moves later. */
+  fork: { read: ForkRead | null; isAnswered: boolean };
+  /** A branch holds them. On no branch, as in a bisect, a commit missing here may well stand on the one left behind. */
+  isBranch: boolean;
+  status: GitStatusResult;
+  /** Where the branch it follows stood at the last fetch. */
+  upstream: { name: string; hash: string } | null;
+  /** The name this repository commits with. */
+  ownName: string | null;
+  /** Changed files, for a repository without a commit. */
+  uncommitted: number;
+  /** What a person did since they arrived: each reads the commits again. */
+  acts: number;
+  /** What these are the commits of, over them. */
+  head: ReactNode;
+  /** The past commit the address names. */
+  commit: string | null;
+  nameCommit: NameCommit;
+  listSeat: HTMLElement | null;
+}) {
+  const t = useTranslations("atlasGit");
+  const isOfBranch = of.id !== null && isBranch;
+  const [search, setSearch] = useState("");
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [returnTo, setReturnTo] = useState<SearchReturn | null>(null);
+  const [opened, setOpened] = useOpenedCommit(vaultPath, of.id, named, nameCommit, (hash) => {
+    if (hash !== null && search.trim() === "") setReturnTo({ hash, merge: null, scrollTop: scrollRef.current?.scrollTop ?? 0, align: "auto" });
+  });
+  const past = usePastCommits(vaultPath, of, search, acts, (before, now) => {
+    if (opened && isBranch && hasLeft(opened.hash, before, now)) setOpened(null, { replace: true });
+  });
+  const openCommit = useCallback(
+    (hash: string) => {
+      readingPlace(vaultPath, hash).forget();
+      setOpened({ hash, changedMeanwhile: NONE_MEANWHILE });
+    },
+    [vaultPath, setOpened],
+  );
+  /** The newest, until the person opens another. */
+  const commitShown = opened?.hash ?? past.newest;
+
+  const keptScroll = useKeptScroll(`${vaultPath}:git-commits-list${of.id === null ? "" : `:${of.id}`}`, scrollRef);
+  const room = useWidth(scrollRef);
+  const commitListRef = useRef<Pick<ListHandle, "focus"> | null>(null);
+
+  const list = useFoldedList(commitShown !== null, "[data-row-index]");
+  const listId = useId();
+  const { showList, showContent } = list;
+  const away = list.isShown ? null : FOLDED_AWAY;
+  /** Where the history stood when a search began, and the commit then open. */
+  const beforeSearch = useRef({ scrollTop: 0, opened: commitShown });
+  const onSearch = (text: string) => {
+    showList();
+    const [wasOn, isOn] = [search.trim() !== "", text.trim() !== ""];
+    if (!wasOn && isOn) {
+      beforeSearch.current = { scrollTop: scrollRef.current?.scrollTop ?? 0, opened: commitShown };
+      setReturnTo(null);
+      scrollRef.current?.scrollTo({ top: 0 });
+    } else if (wasOn && !isOn) {
+      const hash = commitShown === beforeSearch.current.opened ? null : commitShown;
+      const merge = past.shown?.commits.find((commit) => commit.hash === hash)?.broughtBy?.hash ?? null;
+      setReturnTo({ hash, merge, scrollTop: beforeSearch.current.scrollTop, align: "center" });
+    }
+    setSearch(text);
+  };
+  const onOpenFirst = () =>
+    past.whenFound((found) => {
+      const first = found.commits[0];
+      if (!first) return;
+      openCommit(first.hash);
+      showContent();
+    });
+  const isForkLate = useDelayedVisible(!fork.isAnswered, FORK_WAITED_FOR_MS);
+  const [isListed, setListed] = useState(false);
+  if (!isListed && past.shown !== null && (fork.isAnswered || isForkLate)) setListed(true);
+  const forkAt = fork.read?.fork ?? null;
+  const isReading = useDelayedVisible(past.shown === null && !past.failed);
+  const count = past.shown ? (past.shown.more ? `${past.shown.commits.length}+` : past.shown.commits.length) : null;
+
+  return (
+    <section data-testid="git-repository" data-folder={vaultPath} className={LIST_AND_PAGE}>
+      {listSeat ? createPortal(<PageListButton list={list} controls={listId} name="commits" count={count} />, listSeat) : null}
+      <div
+        id={listId}
+        onClickCapture={list.onClickCapture}
+        className={cn(GIT_LIST_COLUMN, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0")}
+      >
+        {head === null ? null : <div className={cn("shrink-0", away)}>{head}</div>}
+        <div className={cn("flex shrink-0", head === null ? "h-(--page-toolbar-height) items-center" : "h-10 items-start", LIST_END, !list.isShown && "@max-fold/page:px-(--git-edge)")}>
+          {of.head === null ? null : (
+            <CommitSearch
+              search={search}
+              hint={t(isOfBranch ? "history.findInBranch" : "history.find")}
+              onSearch={onSearch}
+              onOpenFirst={onOpenFirst}
+              onEnterList={() => {
+                const first = past.shown?.commits[0];
+                if (first) commitListRef.current?.focus(first.hash);
+              }}
+              className="w-full"
+            />
+          )}
+        </div>
+        <div ref={keptScroll} data-testid="git-column" className={cn("relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3.5 [scrollbar-width:none]", away)}>
+          <div className={LIST_END}>
+            {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}
+            {past.failed ? <ListNotice live onAgain={past.retry}>{t("stale.commits")}</ListNotice> : null}
+            {past.shown && past.shown.commits.length === 0 ? (
+              <p role="status" className="pt-3 pr-3 text-body text-[color:var(--color-text-secondary)]">
+                {past.shown.query !== null ? t("history.noMatch", { query: past.shown.query }) : t("history.noCommits", { count: uncommitted })}
+              </p>
+            ) : null}
+          </div>
+          <div data-closes-up="" className="pb-4">
+            {isListed && past.shown && past.shown.commits.length > 0 ? (
+              <CommitList
+                ref={commitListRef}
+                vaultPath={vaultPath}
+                fork={forkAt?.hash ? { hash: forkAt.hash, defaultBranch: forkAt.defaultBranch } : null}
+                upstream={upstream}
+                past={past.shown}
+                ownName={ownName}
+                opened={commitShown}
+                room={room}
+                scrollRef={scrollRef}
+                returnTo={returnTo}
+                onReturned={() => setReturnTo(null)}
+                onOpen={openCommit}
+                onNearEnd={past.readMore}
+              />
+            ) : null}
+          </div>
+        </div>
+      </div>
+      <div className={cn("flex min-w-0 flex-1 @max-fold/page:min-h-0", list.isShown && FOLDED_AWAY)}>
+        {commitShown === null ? (
+          <div className={EMPTY_PAGE} />
+        ) : (
+          <CommitPane
+            vaultPath={vaultPath}
+            hash={commitShown}
+            changedMeanwhile={opened?.changedMeanwhile ?? NONE_MEANWHILE}
+            takesBack={of.id === null && canTakeBack(opened?.hash ?? null, status, past.plain)}
+            onOpen={openCommit}
+            onEscape={() => {
+              showList();
+              commitListRef.current?.focus(commitShown);
+            }}
+            onGone={() => setOpened(null, { replace: true })}
+          />
+        )}
+      </div>
+    </section>
+  );
+}

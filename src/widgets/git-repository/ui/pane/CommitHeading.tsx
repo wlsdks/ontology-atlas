@@ -7,6 +7,7 @@ import { controlClass } from "@/shared/ui";
 import { asParagraphs } from "../../lib/commit-body";
 import { readSubject } from "../../lib/read-subject";
 import { BroughtCommits } from "./BroughtCommits";
+import { CommitBody } from "./CommitBody";
 
 /** `--soft` keeps what was staged but is not on the disk; a reset without it would lose that. */
 const TAKE_BACK = "git reset --soft HEAD~1";
@@ -31,7 +32,7 @@ export function CommitHeading({ vaultPath, commit, takesBack, onOpen }: {
     ...(at.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
   });
   return (
-    <header data-testid="git-commit-heading" className="px-5 pt-3.5 pb-4 @max-fold/page:px-(--git-edge)">
+    <header data-testid="git-commit-heading" className="px-5 pt-3.5 pb-2 @max-fold/page:px-(--git-edge)">
       <h2 className="max-w-(--git-measure) text-title font-[var(--font-weight-strong)] break-words text-[color:var(--color-text-primary)]">{title}</h2>
       <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3.5 text-body text-[color:var(--color-text-tertiary)]">
         {kind === null ? null : (
@@ -54,12 +55,7 @@ export function CommitHeading({ vaultPath, commit, takesBack, onOpen }: {
         </button>
         <span role="status">{state === "copied" ? t("copied") : state === "failed" ? t("copyFailed") : null}</span>
       </p>
-      {commit.body ? (
-        <p className="mt-2.5 max-w-(--git-measure) text-body-lg text-pretty break-words whitespace-pre-wrap text-[color:var(--color-text-secondary)]">
-          {asParagraphs(commit.body)}
-          {commit.bodyCut ? " …" : null}
-        </p>
-      ) : null}
+      {commit.body ? <CommitBody text={`${asParagraphs(commit.body)}${commit.bodyCut ? " …" : ""}`} /> : null}
       {commit.merge ? <BroughtCommits vaultPath={vaultPath} merge={commit.hash} onOpen={onOpen} /> : null}
       {takesBack ? <p className="mt-2.5 max-w-(--git-measure) text-body text-[color:var(--color-text-tertiary)]">{t("history.takeBack", { command: TAKE_BACK })}</p> : null}
       {commit.parentNotFetched ? <p className="mt-2.5 max-w-(--git-measure) text-body text-[color:var(--color-text-secondary)]">{t("history.parentNotFetched")}</p> : null}

@@ -11,7 +11,7 @@ export interface BesideTitle {
 
 /**
  * A search shows what it found where the title does not. Otherwise the rarest fact goes first: where the
- * remote stands, a tag, another person's name, and what of the project the commit touched.
+ * remote stands, a tag, another person's name. What of the project it touched stands on the opened commit.
  */
 export function besideTitle(commit: GitPastCommit, { upstream, otherAuthor, found }: {
   upstream: string | null;
@@ -30,6 +30,5 @@ export function besideTitle(commit: GitPastCommit, { upstream, otherAuthor, foun
   }
   const mark = upstream ?? tag;
   if (mark !== null) return { text: mark, isMark: true };
-  const text = otherAuthor ?? scope;
-  return text === null ? null : { text, isMark: false };
+  return otherAuthor === null ? null : { text: otherAuthor, isMark: false };
 }

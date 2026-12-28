@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { FIXTURE_VAULT } from "../fixture-vault";
-import { openOntologyTab } from "./git-bridge";
+import { openOntology } from "./git-bridge";
 
 /**
  * A commit of the folder opened from the documents' tab: the concept it changed first, its changed
@@ -56,7 +56,7 @@ test("the default lens reads what the step changed, between the card and the oth
     documentDiffs: { "capabilities/checkout.md": CHECKOUT_DIFF },
   });
   await mountDesktopVault(page);
-  await openOntologyTab(page);
+  await openOntology(page);
   await page.getByTestId("atlas-git-history-item").click();
   const concepts = page.getByTestId("atlas-git-lens-concepts");
   await expect(concepts).toHaveAttribute("aria-selected", "true");
