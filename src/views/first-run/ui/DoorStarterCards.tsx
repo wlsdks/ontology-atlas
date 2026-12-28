@@ -22,7 +22,8 @@ const STARTER = {
 /**
  * New, as three starter cards of one height (Don'ts, content-decided card height), each with the
  * key that presses it; pressing one opens its creation step, whose stage plays what the starter
- * becomes. The three share one border: none reads as already chosen.
+ * becomes. The three share one border: none reads as already chosen. Where the text is too large for
+ * three columns they lie as three rows, or their lines of a word or two push Browse off the window.
  */
 export function DoorStarterCards({
   busy,
@@ -39,7 +40,7 @@ export function DoorStarterCards({
 }) {
   const t = useTranslations('vaultSwitch.new');
   return (
-    <div className="grid grid-cols-3 auto-rows-fr gap-2" aria-busy={busy} data-testid="door-starters">
+    <div className="grid grid-cols-3 auto-rows-fr gap-2 @max-[22rem]/door:grid-cols-1" aria-busy={busy} data-testid="door-starters">
       {DOOR_STARTERS.map((starter, index) => {
         const copy = STARTER[starter];
         return (
@@ -56,18 +57,16 @@ export function DoorStarterCards({
             className={controlClass({
               shape: 'card',
               className:
-                'h-full flex-col items-stretch justify-start gap-0 border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] p-3.5 text-left hover:border-[color:var(--color-border-strong)]',
+                'grid h-full grid-cols-[1fr_auto] content-start items-start justify-stretch gap-0 border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] p-3.5 text-left hover:border-[color:var(--color-border-strong)] @max-[22rem]/door:grid-cols-[auto_1fr_auto] @max-[22rem]/door:gap-x-3 @max-[22rem]/door:content-center @max-[22rem]/door:py-2',
             })}
           >
-            <span className="flex items-start justify-between text-[color:var(--color-text-secondary)]">
-              <AtlasIcon name={copy.icon} size={22} />
-              <DoorKey>{index + 1}</DoorKey>
-            </span>
-            <span className="mt-2.5 text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+            <span className="text-[color:var(--color-text-secondary)]"><AtlasIcon name={copy.icon} size={22} /></span>
+            <span className="@max-[22rem]/door:col-start-3"><DoorKey>{index + 1}</DoorKey></span>
+            <span className="col-span-2 mt-2.5 @max-[22rem]/door:col-span-1 @max-[22rem]/door:col-start-2 @max-[22rem]/door:row-start-1 @max-[22rem]/door:mt-0 text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
               {starter === 'code' && codeChoosing ? t('busy') : t(copy.title)}
               {starter === 'organization' ? <>{' '}<span className="inline-block break-keep text-label font-normal text-[color:var(--color-text-tertiary)]">{t('organizationMeaning')}</span></> : null}
             </span>
-            <span className="mt-0.5 break-keep text-label text-[color:var(--color-text-tertiary)]">{t(copy.body)}</span>
+            <span className="col-span-2 mt-0.5 break-keep text-label text-[color:var(--color-text-tertiary)] @max-[22rem]/door:col-start-2">{t(copy.body)}</span>
           </button>
         );
       })}

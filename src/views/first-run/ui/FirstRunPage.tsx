@@ -31,7 +31,7 @@ import { StartedWorksLine } from "./StartedWorksLine";
 
 
 /** Below the folder records, past a divider: the actions are not records, so they do not wear a record's row. */
-const DOOR_ACTIONS = "mt-2 grid justify-items-start gap-3 border-t border-[color:var(--color-divider)] pt-3";
+const DOOR_ACTIONS = "mt-2 grid justify-items-start gap-3 border-t border-[color:var(--color-divider)] pt-3 [@container_door_(max-height:44rem)]:mt-0 [@container_door_(max-height:44rem)]:border-t-0 [@container_door_(max-height:44rem)]:pt-0";
 const BROWSE_BUTTON = "min-w-0 max-w-full";
 const SECTION_HEADING = "text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]";
 
@@ -305,7 +305,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
       <div
         data-testid="door-pane"
         className={cn(
-          "flex w-[var(--door-pane-width)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10",
+          "flex w-[var(--door-pane-width)] [container:door/size] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10",
           /* The app's shortest window tightens the pane's air, never its type, so three folders and the footer fit. */
           placing ? "pt-10" : "pt-16 [@media(max-height:800px)]:pt-10",
         )}
@@ -348,8 +348,8 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
           {failureLine}
         </div>
 
-        {/* Held at the pane's foot, so a list that scrolls passes under it and never cuts its last line. */}
-        <footer className="sticky bottom-0 mt-auto shrink-0 bg-[color:var(--door-pane-surface)] pt-8 pb-6 [@media(max-height:800px)]:pt-4">
+        {/* Held at the pane's foot, so a list that scrolls passes under it and never cuts its last line. A first run has no list, and there it would cover Browse. */}
+        <footer className={cn("mt-auto shrink-0 bg-[color:var(--door-pane-surface)] pt-8 pb-6 [@media(max-height:800px)]:pt-4", firstRun && !placing ? null : "sticky bottom-0")}>
           <div className="grid gap-3 border-t border-[color:var(--color-divider)] pt-4">
             {placing ? null : <StartedWorksLine />}
             {placing ? null : merged}
