@@ -42,7 +42,7 @@ Every line can fail. A number marked *chosen* is the lead's choice and not a mea
 |---|---|---|
 | P1 | The person gets no new chore: nothing to type, sort, tag or approve | Walk one rule's whole life and count the presses it needs: 0 |
 | P2 | It is quiet | In a replay of 100 past changes, at most 5 would stop the person, and at least half of what the agent is told is right (*chosen*) |
-| P3 | It grows stronger | Replay the repairs by date at a third, two thirds and all of them: the next repair's file is found more often each time, and more often than by the script that names the files of earlier repairs (22, 28 and 31 %), while the rules an agent reads for one change stay at 10 or fewer (*chosen*) |
+| P3 | It grows stronger | Replay the repairs by date at a third, two thirds and all of them: the next repair is placed better each time, read as the distance from the same replay with shuffled kinds, which rises by itself as cases pile up, while the rules an agent reads for one change stay at 10 or fewer (*chosen*) |
 | P4 | It keeps garbage out | A rule begins only from words a person settled or from the second repair of a kind. One repair, a summary or an agent's guess makes none |
 | P5 | It never claims more than it knows | Only a person's proven words bind. No text says that nothing was crossed. A false alarm is kept and narrows the rule |
 | P6 | Empty and large projects take one path | Empty: no setup, no empty page, no question. Large: nothing is imported and no model reads the whole folder. With 10,000 rules the first lookup takes at most 500 ms and later ones 50 ms (*chosen*) |
@@ -75,12 +75,13 @@ Every line can fail. A number marked *chosen* is the lead's choice and not a mea
    at most ten files where the fault still is or will come back. It does so once with the kind's record and once without.
    - The record is written for the trial from the first two repairs alone, its title included, by an agent that has seen no later commit.
      Today's pages were written after nearly all the repairs and would give the answer away.
-   - Only a file counts that neither of the first two repairs touched, in a repair more than a day later. That leaves 21 kinds; in 18 of
-     them such a file already stood there at the second repair.
-   - Pass: with the record at least 8 kinds are hit, at least 3 more than without it, and at least 3 more than by the best script, which
-     names the files repaired most often in the last 30 days and hits 4 (*chosen*; the script's figure is measured).
+   - Both runs are given the diffs of the first two repairs. Only the record differs, so it cannot win merely by saying where to look.
+   - Only a file counts that neither of the first two repairs touched, that stood there already, and that a repair more than a day later
+     changed. 18 kinds can score.
+   - Pass: with the record at least 9 kinds are hit, at least 3 more than without it, and at least 3 more than by the best script, which
+     names the files most often changed together with those of the first two repairs and hits 6 (*chosen*; the script is measured).
    - Fail: nothing is built, and the result is published all the same. P2 and P3 are measured in the same replay.
-   - The run starts only when the owner has approved its cost.
+   - The run may use at most 40 dollars of the owner's allowance.
 3. **First version.** Work starts after pull request #5478 is on `main` and the wiring has been compared with it again. It is one slice that
    removes the job above, tried in the app on an empty folder, on this repository and on a permissively licensed one it was not designed on.
 
@@ -107,3 +108,6 @@ Every line can fail. A number marked *chosen* is the lead's choice and not a mea
   files of the first two repairs), that today's pages would leak the answer, and that the figure on tests said nothing, since 256 of 262
   comparable changes touch a test. The lead reran all three, and found that 101 of 206 repeats came within a day, so the job is stated with
   59 comebacks and not 124. S3 no longer asks that a person's words reach a second computer without a press and also never leave unseen.
+- 2026-12-29: still before any trial. The engineer found a stronger script, 6 of 18 kinds, so the mark rises from 8 to 9, and both runs now
+  see the same diffs. P3 is read against shuffled kinds. The owner asked to go on to the merge if the bar is met and not to work long; the
+  lead takes that as leave for the trial within the 40 dollars named before.
