@@ -63,6 +63,7 @@ members = [
   "crates/rfc3339-time",
   "crates/command-pool",
   "crates/secret-text",
+  "crates/masked-words",
   "crates/whole-characters",
   "crates/machine-calls",
   "crates/machine-facts",

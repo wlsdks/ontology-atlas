@@ -22,6 +22,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `hook-relay` | foundation | hosted-sessions | Carries what one hook of an agent reports to the running app, and prints what the app answers |
 | `iso-time` | foundation | shared | A moment as JavaScript writes and reads it: toISOString and Date.parse |
 | `machine-calls` | foundation | machine | The only code that lists, signals or measures the processes of this computer, where its programs are found, what room its disks have, and where the person's home folder is |
+| `masked-words` | foundation | shared | What a person or an agent wrote, with what may be a secret masked, for the lines Atlas keeps of a work |
 | `rfc3339-time` | foundation | shared | A moment as RFC 3339 text, read and printed byte for byte as the app's stored records hold it |
 | `secret-text` | foundation | shared | Which names, words and addresses hold a secret, and a text with them masked |
 | `session-signals` | foundation | hosted-sessions | When to ask Claude Code for its session list: as soon as a session's state changes, and hardly ever while none does |

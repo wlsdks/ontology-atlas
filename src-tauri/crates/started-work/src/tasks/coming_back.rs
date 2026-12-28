@@ -7,10 +7,10 @@ use super::{
 use crate::answers::{InTheAccount, LostLine, OtherConversation, Place, Refusal};
 use crate::branch_name::{MOST_KEPT, in_one_line, short_line};
 use crate::kept_lines::{KeptLine, KeptLines, Saved, WithoutALine};
-use crate::masked_words::without_secrets;
 use crate::place::{Glance, Look};
 use crate::terminals;
 use crate::what_came::{AsKept, KeptEnd, KeptTurn, OfATurn, ReportAsked};
+use masked_words::without_secrets;
 
 /// Whether the disk has a work as it is now, or is to have nothing of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
