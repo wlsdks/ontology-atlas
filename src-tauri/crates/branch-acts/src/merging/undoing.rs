@@ -14,6 +14,7 @@ use git_calls::repo::valid_hash;
 use git_calls::runner::run_git;
 use git_review::arriving::{ArrivesBy, Arriving};
 use granted_vault::AskedVault;
+use shown_changes::second_names::SecondNames;
 
 use super::landing::not_written;
 use super::looking::require_clear;
@@ -266,6 +267,14 @@ impl ToUndo {
             Ok(before) => before,
             Err(error) => return Became::NotDone(BranchActFailure::of(&error)),
         };
+        // For what Git cannot take away: the next look tells it from the person's work by it.
+        let Ok(Ok(mut note)) = SecondNames::of(top, Vec::new(), false) else {
+            return Became::NotDone(BranchActFailure::GitStopped);
+        };
+        if let Err(error) = note.note_brought(&[&self.commit]) {
+            note.close();
+            return Became::NotDone(BranchActFailure::of(&error));
+        }
         let go = ["switch", "--quiet", "--detach", "--no-overwrite-ignore"];
         let went = is_made(turn, top, &[&go[..], &[&self.before]].concat());
         let there = Here {
@@ -278,6 +287,7 @@ impl ToUndo {
             if !is_untouched {
                 return Became::Unknown;
             }
+            note.close();
             let why = require_unlocked(top).and_then(|()| self.undoable_at(top.clone()).map(drop));
             return refused(
                 why.err()
@@ -300,6 +310,11 @@ impl ToUndo {
             let _ = is_made(turn, top, &["symbolic-ref", "-m", says, "HEAD", &full]);
         }
         let not_written = not_written(top, &before.uncommitted, &self.commit, &self.before);
+        if not_written.as_ref().is_some_and(Vec::is_empty) {
+            note.close();
+        } else {
+            note.close_but_brought();
+        }
         match Here::read(top) {
             Ok(here) if here.branch.as_ref() == Some(&self.branch) => {
                 Became::Done(MergeUndone::Undone { here, not_written })

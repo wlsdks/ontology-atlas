@@ -358,7 +358,7 @@ const OF_A_STOP: [&str; 3] = ["git_stopped", "git_conflict_lines", "git_conflict
 
 /// Registered `git::` commands with no line above: they write, or send names, times,
 /// subjects and states and no text of a file, or pass on a model's answer to what the page sent.
-const NOT_READ_HERE: [&str; 48] = [
+const NOT_READ_HERE: [&str; 49] = [
     "git_conflict_settle",
     "git_merge_abort",
     "git_merge_abort_ask",
@@ -382,6 +382,9 @@ const NOT_READ_HERE: [&str; 48] = [
     "git_commit_stop",
     "git_enclosing_repository",
     "git_fetch",
+    // Whether something came. What the remote says when nothing did is dropped, and its other failures
+    // are Atlas's own words and the system's.
+    "git_fetch_code_folder",
     // These three answer the two settings of a commit's author and the files they stand in.
     "git_identity",
     "git_identity_set",

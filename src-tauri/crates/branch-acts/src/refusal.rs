@@ -40,8 +40,8 @@ pub(crate) enum BranchRefusal {
         files: Vec<String>,
     },
     /// Only a look tells it: a Pull or a merge that was cut off left edits that are not in the folder and
-    /// in these commits alone. The press itself then changes nothing but that they go on the list of
-    /// stashes, and answers `found-aside`.
+    /// in these commits alone. The act is offered all the same: its press merges nothing, puts them on the
+    /// list of stashes and answers `found-aside`.
     EditsAside {
         commits: Vec<String>,
     },

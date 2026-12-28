@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use act_door::{Became, Claim, Cleared, OfferOf, Performs, Record, Turn};
+use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turn};
 use atlas_contract::{Budget, Count, Halt, wire};
 use git_calls::classify::git_error_text;
 use git_calls::runner::{
@@ -24,14 +24,14 @@ use crate::act_failure::BranchActFailure;
 use crate::git_answers::{commit_of, require_unlocked};
 use crate::here::{Here, Uncommitted, names, repository_around, top_of};
 use crate::operations::{BranchMerge, BranchMergeInput};
-use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen, unless_empty};
+use crate::refusal::{BranchActOffer, BranchRefusal, Halted, Seen, offered, seen, unless_empty};
 use crate::stashes::is_noted;
 use crate::stashes::putting_aside::{Notes, between_steps};
 use crate::stashes::recovering::FoundAside;
 use crate::stashes::set_aside::Alone;
 use crate::switching::claims_of;
 use landing::{Landing, Moves, not_written};
-use looking::{AT_THE_PRESS, MergeFrom, Plan, Tried};
+use looking::{AT_THE_PRESS, MergeFrom, Plan, Tried, require_no_edits_aside};
 use taking_back::{AsBefore, InIndex, note_open, parted, take_back};
 
 pub(crate) mod counting;
@@ -178,12 +178,14 @@ impl ToMerge {
         }
     }
 
+    /// First what an earlier press left: a file in the way would hide it.
     pub(crate) fn look(&self) -> Result<Seen<Plan>, BranchActFailure> {
-        seen(self.plan())
-    }
-
-    fn plan(&self) -> Result<Plan, Halted> {
-        self.plan_at(&top_of(&self.vault)?)
+        let looked = || -> Result<_, Halted> {
+            let top = top_of(&self.vault)?;
+            require_no_edits_aside(&top)?;
+            self.plan_at(&top)
+        };
+        seen(looked())
     }
 
     fn plan_at(&self, top: &Path) -> Result<Plan, Halted> {
@@ -312,19 +314,20 @@ impl ToMerge {
         }
     }
 
-    /// The answer to a press that `why` stands against. What an earlier one left is seen to first, or a file
-    /// that is in the way would hide it.
-    pub(crate) fn refused(&self, turn: &Turn, why: BranchRefusal) -> Ended {
-        let found = || {
-            let top = repository_around(&self.vault).ok()?;
-            let _alone = Alone::for_press(&top).ok()?;
-            match what_is_left(turn, &top) {
-                Err(Halted::Refused(found)) => Some(found),
-                _ => None,
-            }
+    /// The whole press where a look found [`BranchRefusal::EditsAside`]: they go on the list of stashes,
+    /// and nothing is merged.
+    pub(crate) fn list_edits_aside(&self, turn: &Turn) -> Ended {
+        let listed = || -> Result<_, Halted> {
+            let top = repository_around(&self.vault)?;
+            let _alone = Alone::for_press(&top)?;
+            what_is_left(turn, &top)
         };
-        let why = found().unwrap_or(why);
-        Became::Done(BranchMerged::Refused { why })
+        match listed() {
+            Err(Halted::Refused(why)) => Became::Done(BranchMerged::Refused { why }),
+            Err(Halted::Failed(failure)) => Became::NotDone(failure),
+            // Somebody saw to them since.
+            Ok(_) => Became::NotDone(BranchActFailure::Changed),
+        }
     }
 
     /// The words Git itself would give a merge of this branch. The merge is of the commit that was seen,
@@ -614,6 +617,12 @@ impl Performs<BranchMerge> for BranchActs {
     fn offer(&self, input: BranchMergeInput, _: &Budget) -> OfferOf<BranchMerge, Self> {
         let merge = ToMerge::of(input);
         let looked = merge.look().map_err(Halt::Refused)?;
+        if matches!(looked, Err(BranchRefusal::EditsAside { .. })) {
+            return Ok(Offered {
+                shown: BranchActOffer::Ready,
+                targets: vec![(merge, looked)],
+            });
+        }
         Ok(offered(merge, looked))
     }
 
@@ -641,7 +650,10 @@ impl Performs<BranchMerge> for BranchActs {
                 let notes = |copy: &str| is_noted(&cleared, copy);
                 cleared.target().merge(cleared.turn(), plan, &notes)
             }
-            Err(why) => cleared.target().refused(cleared.turn(), why.clone()),
+            Err(BranchRefusal::EditsAside { .. }) => {
+                cleared.target().list_edits_aside(cleared.turn())
+            }
+            Err(why) => Became::Done(BranchMerged::Refused { why: why.clone() }),
         }
     }
 
@@ -665,7 +677,10 @@ impl Performs<BranchMerge> for BranchActs {
     }
 
     fn claims(targets: &[(ToMerge, Seen<Plan>)]) -> Vec<Claim> {
-        let plan = targets.first().and_then(|(_, plan)| plan.as_ref().ok());
-        claims_of(plan.map(|plan| plan.top.as_path()))
+        let top = targets.first().and_then(|(merge, plan)| match plan {
+            Ok(plan) => Some(plan.top.clone()),
+            Err(_) => repository_around(&merge.vault).ok(),
+        });
+        claims_of(top.as_deref())
     }
 }

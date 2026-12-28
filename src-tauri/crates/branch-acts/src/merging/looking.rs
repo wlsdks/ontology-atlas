@@ -307,6 +307,13 @@ pub(super) fn require_clear(
     .into())
 }
 
+/// Refuses where a press that was cut off left edits which only a commit nobody names has.
+pub(super) fn require_no_edits_aside(top: &Path) -> Result<(), Halted> {
+    unless_empty(noted_aside(top)?, |commits| BranchRefusal::EditsAside {
+        commits,
+    })
+}
+
 fn require_identity(top: &Path) -> Result<(), Halted> {
     for name in ["GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"] {
         let ask = ["-c", "user.useConfigOnly=true", "var", name];
@@ -345,9 +352,7 @@ pub(crate) fn look(vault: &AskedVault, from: &MergeFrom) -> Result<MergeLooked, 
         let tried = Tried::new(&top, here.clone(), commit.clone(), LONGEST_TRIAL)?;
         let brings = tried.brings();
         // First what the press would do first.
-        let planned = unless_empty(noted_aside(&top)?, |commits| BranchRefusal::EditsAside {
-            commits,
-        });
+        let planned = require_no_edits_aside(&top);
         let planned = planned.and_then(|()| tried.plan(&top, &from.name()));
         let against = match planned {
             Ok(_) => None,

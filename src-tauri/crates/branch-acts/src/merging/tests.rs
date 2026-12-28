@@ -89,7 +89,8 @@ fn to_merge(repo: &Planted, from: MergeFrom, at_conflict: AtConflict) -> ToMerge
 fn pressed(asked: &ToMerge) -> Ended {
     match asked.look() {
         Ok(Ok(plan)) => asked.merge(&a_turn(), &plan, &|_| true),
-        Ok(Err(why)) => asked.refused(&a_turn(), why),
+        Ok(Err(BranchRefusal::EditsAside { .. })) => asked.list_edits_aside(&a_turn()),
+        Ok(Err(why)) => Became::Done(BranchMerged::Refused { why }),
         Err(failure) => Became::NotDone(failure),
     }
 }
