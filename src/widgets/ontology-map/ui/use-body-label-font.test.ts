@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const font = vi.hoisted(() => ({ settled: false, adopted: false, resolve: (_: boolean) => {} }));
 
-vi.mock("@/widgets/ontology-map", () => ({
+vi.mock("../render/labels", () => ({
   bodyLabelFontSettled: () => font.settled,
   bodyLabelFontAdopted: () => font.adopted,
   adoptBodyLabelFont: () =>

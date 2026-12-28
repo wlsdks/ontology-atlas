@@ -6,6 +6,7 @@ import { BodyImage } from './BodyImage';
 import { CalloutBlock } from './CalloutBlock';
 import type { MatchHighlighter } from './create-match-highlighter';
 import { HeadingAnchor } from './HeadingAnchor';
+import { InsetSeat } from './InsetSeat';
 import { renderMarkdownLink, type MarkdownLinkContext } from './render-markdown-link';
 import { RemoteImage } from './RemoteImage';
 import { VaultImage } from './VaultImage';
@@ -91,6 +92,7 @@ export function createMarkdownComponents({
     markSourceLines ? (props as { node?: { position?: { start?: { line?: number } } } }).node?.position?.start?.line : undefined;
 
   const components: Components = {
+    aside: InsetSeat,
     a(props) {
       return renderMarkdownLink(link, props);
     },

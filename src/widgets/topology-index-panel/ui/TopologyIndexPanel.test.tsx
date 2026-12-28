@@ -137,7 +137,7 @@ function buildFixtureTree() {
 describe("TopologyIndexPanel", () => {
   /*
    * One badge column, one meaning: the row's number is the map node's mark, counted from the same
-   * domain census for every kind (`views/home/lib/map-canvas/map-adapter.ts`).
+   * domain census for every kind (`widgets/ontology-map/model/folder-graph/map-adapter.ts`).
    */
   it("a project row counts the concepts inside it by the rule a domain's row follows, alone or among others", () => {
     const census = new Map([

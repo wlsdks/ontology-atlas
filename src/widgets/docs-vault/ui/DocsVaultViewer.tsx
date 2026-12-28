@@ -1,6 +1,6 @@
 import { remarkSectionHeadings } from '@/shared/lib/vault-document/concept-sections';
 import { useSectionHeading } from '@/shared/lib/vault-document/use-section-heading';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useTranslations } from 'use-intl';
@@ -23,11 +23,13 @@ import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-
 import { readerTree, type WikiSectionWords } from '../lib/viewer/reader-tree';
 import { wikiSectionLabels } from '@/shared/lib/library/wiki-sections';
 import { remarkHeadingAnchors, remarkWithoutTitle } from '../lib/viewer/remark-heading-anchors';
+import { remarkInset, type InsetPlace } from '../lib/viewer/remark-inset';
 import { isRetainedAnswerPath } from '@/features/library';
 import { topologyProjectAddress } from '@/entities/project';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { createMatchHighlighter } from './viewer/create-match-highlighter';
 import { createMarkdownComponents } from './viewer/create-markdown-components';
+import { InsetContext } from './viewer/InsetSeat';
 import type { ViewerCitation } from './viewer/render-markdown-link';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
@@ -72,6 +74,8 @@ interface Props {
    * stay as written, and links, pictures, code words and tables are text alone, with nothing to press.
    */
   isPlainText?: boolean;
+  /** A block of the page itself that stands in the text, and over the notice when the text cannot be read. */
+  inset?: { place: InsetPlace; block: ReactNode };
 }
 
 export function DocsVaultViewer({
@@ -94,6 +98,7 @@ export function DocsVaultViewer({
   onCitationPress,
   markSourceLines = false,
   isPlainText = false,
+  inset,
 }: Props) {
   const t = useTranslations('vaultWidgets.viewer');
   const libraryT = useTranslations('library');
@@ -225,6 +230,7 @@ export function DocsVaultViewer({
   const isLibraryReader = linkTargets !== undefined;
   const sectionHeading = useSectionHeading(raw);
   /* Only the Library reader names sections and joins page links; every surface words its citations. */
+  const insetPlace = inset?.place;
   const remarkPlugins = useMemo(
     () => [
       remarkGfm,
@@ -233,9 +239,10 @@ export function DocsVaultViewer({
       ...(isPlainText ? [] : [() => remarkSectionHeadings(sectionHeading)]),
       // The anchors are counted before the title goes, so the other headings keep theirs.
       ...(titleDrawnAbove ? [[remarkWithoutTitle, isLibraryReader ? doc.title : undefined] as [typeof remarkWithoutTitle, string | undefined]] : []),
+      ...(insetPlace ? [() => remarkInset(insetPlace)] : []),
       () => sourceCitations({ ownSource, keepsWithWord: !highlightQuery, t: libraryT }),
     ],
-    [doc.title, highlightQuery, isLibraryReader, isPlainText, libraryT, ownSource, sectionHeading, sectionWords, titleDrawnAbove],
+    [doc.title, highlightQuery, insetPlace, isLibraryReader, isPlainText, libraryT, ownSource, sectionHeading, sectionWords, titleDrawnAbove],
   );
   const rendered = useMemo(
     () => (raw === null ? null : (
@@ -252,13 +259,14 @@ export function DocsVaultViewer({
 
   if (error) {
     const read = failureSentence(error.thrown, t('loadFailed'));
-    return (
+    const failed = (
       <div data-testid="docs-viewer-failed" className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
         <p className="text-body text-[color:var(--color-text-secondary)]">{t('loadFailed')}</p>
         {read.code !== null ? <p className="max-w-prose text-balance break-keep text-body text-[color:var(--color-text-tertiary)]">{read.sentence}</p> : null}
         <FailureDetails label={tFailure('details')} raw={toErrorMessage(error.thrown)} className="max-w-prose" />
       </div>
     );
+    return inset ? <div className={columnClass}>{inset.block}{failed}</div> : failed;
   }
   if (raw === null) {
     if (!showSkeleton) return <div className={columnClass} aria-hidden />;
@@ -275,7 +283,7 @@ export function DocsVaultViewer({
       data-docs-viewer
       className={columnClass}
     >
-      {rendered}
+      <InsetContext value={inset?.block ?? null}>{rendered}</InsetContext>
     </article>
   );
 }

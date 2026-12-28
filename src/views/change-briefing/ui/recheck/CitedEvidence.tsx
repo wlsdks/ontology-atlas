@@ -11,7 +11,6 @@ import type { RecheckRow } from '../../model/recheck';
 import type { RowChanges } from '../../model/recheck-changes';
 import { citedCount } from '../../model/review-queue';
 import type { RecheckBoard } from '../../model/use-recheck-board';
-import { BESIDE_QUESTION } from './beside-question';
 import { ChangedFiles } from './ChangedFiles';
 import { FOLDED_QUESTION } from './folded-question';
 import { shortDate } from './recheck-copy';
@@ -43,7 +42,7 @@ export function WhatChanged({ row, board, code, isRead, isUnread }: { row: Reche
     if (count.changed > 0) return t(count.changed === count.total ? 'evidence.all' : 'evidence.some', count);
     return count.added > 0 ? t('evidence.added', count) : t('evidence.same', count);
   };
-  return <div className={cn('mt-6 grid grid-cols-[fit-content(14rem)_minmax(0,1fr)] gap-x-6 @wide/page:grid-cols-[fit-content(28rem)_minmax(0,1fr)] @wide/page:gap-x-8 text-body', BESIDE_QUESTION.changed, FOLDED_QUESTION.changed)}>
+  return <div className={cn('mt-5 grid grid-cols-[fit-content(14rem)_minmax(0,1fr)] gap-x-6 @min-[64rem]/code:grid-cols-[fit-content(28rem)_minmax(0,1fr)] @min-[64rem]/code:gap-x-8 text-body', FOLDED_QUESTION.changed)}>
     <p data-testid="review-evidence" className="text-[color:var(--color-text-secondary)] [word-break:keep-all]">{isRead ? said() : recheck('linesReading')}</p>
     <ul className="min-w-0 space-y-1">
       {shown.map(({ commit, subject, committedAt }) => <li key={commit} data-testid="recheck-commit" className="grid grid-cols-[5rem_minmax(0,1fr)]">
@@ -77,11 +76,14 @@ export function CitedEvidence({ row, code, isRead, changes }: { row: RecheckRow;
   return <CodeBox label={t('codeLabel')}>{body()}</CodeBox>;
 }
 
-/** The frame keeps its edges while the code in it scrolls and fades where more follows. The top never fades: a file's heading stays there. */
+/**
+ * As high as its code, up to the room the pane leaves under the question; past that the code scrolls in the
+ * frame and fades where more follows. The top never fades: a file's heading stays there.
+ */
 function CodeBox({ label, children }: { label: string; children: ReactNode }) {
   const scroller = useRef<HTMLElement>(null);
   const edges = useScrollEdges(scroller);
-  return <div data-testid="review-code" className={cn('flex min-h-80 flex-1 basis-0 flex-col overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]', BESIDE_QUESTION.code, FOLDED_QUESTION.code)}>
+  return <div data-testid="review-code" className={cn('flex max-h-[max(20rem,calc(100cqh_-_var(--review-question-room)))] flex-none flex-col overflow-hidden [--review-question-room:15rem] @min-[64rem]/code:[--review-question-room:11.5rem] @max-[44rem]/code:[--review-question-room:14rem] rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]', FOLDED_QUESTION.code)}>
     <section ref={scroller} aria-label={label} tabIndex={0} style={scrollEdgeMask(edges === 'top' ? null : edges && 'bottom')} className="min-h-0 flex-1 overflow-y-auto rounded-panel outline-offset-[-2px]">{children}</section>
   </div>;
 }

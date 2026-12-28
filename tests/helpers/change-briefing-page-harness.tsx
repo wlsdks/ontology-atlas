@@ -96,8 +96,8 @@ export interface ChangesOptions {
 
 /** The page as its route draws it, from the address. */
 function AddressedPage({ unverified }: { unverified: UnverifiedTab }) {
-  const { view, commit, files } = reviewSearch(useSearch({ strict: false }));
-  return <ChangeBriefingPage runner={null} addressedTab={view} addressedStep={{ commit, files }} unverified={unverified} />;
+  const { view, commit, files, read } = reviewSearch(useSearch({ strict: false }));
+  return <ChangeBriefingPage runner={null} addressedTab={view} addressedStep={{ commit, files }} addressedRead={read} unverified={unverified} />;
 }
 
 export async function openChanges({ mode = 'ready', vault = {}, notes = NOTES, wrap, operations = {}, unverified = NO_UNVERIFIED, address = '/en/changes/' }: ChangesOptions = {}): Promise<ChangesPage> {
