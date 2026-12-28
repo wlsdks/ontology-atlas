@@ -7,7 +7,7 @@ use atlas_contract::coded_error::coded;
 use atlas_contract::{Budget, Count, wire};
 use granted_vault::GrantedVault;
 
-use super::{Asked, MOST_NAMED, refused};
+use super::{Asked, ListedNames, MOST_NAMED, excluding, refused};
 use crate::base_line::{BaseLine, base_line};
 use crate::repo::{find_repo_root, valid_hash};
 
@@ -80,15 +80,26 @@ pub(crate) fn commits_past_default(
         return Ok(Measured::NoDefaultBranch);
     };
     let names = [
-        "for-each-ref",
         "--sort=-creatordate",
         "--format=%(HEAD)%(objectname) %(refname)",
-        "refs/heads",
     ];
-    let names = git.printed(&names)?;
+    let ListedNames {
+        rows: names,
+        broken,
+    } = git.names(&names, &["refs/heads"])?;
+    // `--branches` names them without their folder.
+    let broken = broken
+        .iter()
+        .filter_map(|name| name.strip_prefix("refs/heads/"));
+    let left_out = excluding(broken);
+    let tips: Vec<&str> = left_out
+        .iter()
+        .map(String::as_str)
+        .chain(["--branches"])
+        .collect();
     let is_shallow = git.is_shallow()?;
     let counting = Budget::of(limit);
-    let past = Past::read(&git, &["--branches"], &default, limit)?;
+    let past = Past::read(&git, &tips, &default, limit)?;
     Ok(Measured::FromDefault(PastDefault {
         commits: past.and_then(|past| {
             let mut rows: Vec<&str> = names.lines().collect();

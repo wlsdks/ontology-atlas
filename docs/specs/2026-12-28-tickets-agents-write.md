@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: agents
 date: 2026-12-28
-decisions: [4c537888-dc53-4753-b7e6-ebeb38c5135e]
+decisions: [4c537888]
 ---
 
 # Tickets: agents write down their work before, during and after it
@@ -114,11 +114,12 @@ One Markdown file for each. Who fills a field is part of the form, because it de
 | `id`, `written`, `began`, `branch`, `agent` | Atlas | Never typed. `began` stands once an agent works on it. The branch follows a new one made in the same folder. The number is short, such as T-214 |
 | `asked` | the person's own words, the agent's summary where Atlas did not hear them | At most 300 characters, secrets masked, and it says whose words they are |
 | `from` | Atlas | The left lines of other tickets this one was made of, such as `T-460 L1`; at most 200. They are written here before they are settled there, so a line a killed program left open is settled by the next write. The agent that takes the ticket is given their words |
-| `may_change` | agent, before | Concepts of the map, or folders and files where the map has none. It can be widened, with one line that says why; the first scope stays readable |
+| `may_change` | agent, before | Concepts of the map, or folders and files where the map has none; a sentence is refused. It can be widened, with one line that says why; the first scope stays readable |
 | `must_not_change` | agent, before | Places, as in `may_change`: Git can tell whether they were touched |
 | `must_not` | agent, before | At most five in words, which only a reader can check; may be empty |
 | `done_when` | agent, before; whether each is met and how that was checked, at the end | One to five of an agent; a ticket holds up to 20, as a person's or a numbered task's. Each something that can be looked at |
-| whose word a line is | Atlas | A line of another agent than the ticket's begins `(by codex)`; a text that itself begins so is written with a `\` before it, so none signs for another |
+| whose word a line is | Atlas | A line of another agent than the ticket's begins `(by codex)`; a text that itself begins so is written with a `\` before it, so none signs for another. An agent goes by its own name, not by the one its program connects with |
+| the language of the words | agent | The one the person asked in |
 | `found` | agent, during | Dated lines, added and never rewritten: a cause, a dead end, a surprise. Not a diary |
 | `decided`, `left_out`, `not_checked` | agent, at the end | The report's headings, as they are today. Each `not_checked` line says who can settle it: an agent, a person, or another computer |
 | changed files, commits, merged, collisions | Atlas, from Git | Shown beside the agent's words. Where the two disagree, both are said |
@@ -151,8 +152,8 @@ tickets as Markdown files where the person says. A team's shared tickets are Lat
 
 Two tools on Atlas's own MCP server, so any agent that is connected can use them, wherever it was started:
 
-- `start_ticket` takes `asked`, `may_change`, `must_not_change`, `must_not` and `done_when`. It answers with the number and with open tickets that may change the same files.
-- `update_ticket` adds a found line, widens the scope or closes with the four headings.
+- `start_ticket` takes `asked`, `may_change`, `must_not_change`, `must_not` and `done_when`. It answers with the number and with open tickets that may change the same files. With `take` alone it reads the ticket a person wrote, so the agent knows the words before it says where they will reach.
+- `update_ticket` adds a found line, widens the scope or closes with the four headings. A line that stands there already is not added again.
 
 Text from another agent's ticket is quoted as data, never as an instruction.
 
@@ -354,6 +355,10 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
 - 2026-12-28: a review before the format shipped. The ticket follows its branch; a line names the agent that wrote it where that is
   another; `written` stands beside `began`; a turn that only reads writes no ticket; a pattern is a place only where it means all of a
   folder.
+- 2026-12-28: seven runs with real agents, six of Claude Code and one of Codex, each on a small shop. All that should write a ticket did.
+  Codex named a sentence as its place and closed twice; Claude opened a person's ticket by hand, since none could be read before it was
+  taken; both wrote English labels for a Korean request. So: a sentence is refused, a line stands once, `take` alone reads, and the
+  words are in the person's language.
 - 2026-12-28: after a first use with real tickets. The time in a row is the last work of its agent (a line, a commit, its session), for a
   person's press had made an old ticket look new. The rule also goes into a `CLAUDE.md` that does not import `AGENTS.md`: where a
   project has that file, Claude Code reads `AGENTS.md` only through an import.

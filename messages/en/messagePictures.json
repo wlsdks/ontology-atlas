@@ -1,0 +1,5 @@
+{
+  "name": "Image {number}",
+  "remove": "Remove image {number}",
+  "notKept": "The picture was not pasted. PNG, JPEG, GIF and WebP pictures of up to 10 MB work."
+}

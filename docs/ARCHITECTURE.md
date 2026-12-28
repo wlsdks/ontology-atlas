@@ -75,6 +75,8 @@ stays in this file.
 │ ├─ /work-status            Work: tasks · sessions ·    │
 │ │                          timeline · resources ·      │
 │ │                          worktrees                   │
+│ ├─ /tickets                Tickets: what each agent    │
+│ │                          set out to do and left      │
 │ ├─ /agents                 Agent setup: chat · MCP ·   │
 │ │                          models tabs                 │
 │ ├─ /atlas-hand             the apps of this Mac an     │
@@ -185,7 +187,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src-tauri/src/lib.rs` | The root. The app crate holds four named places and none names another (`docs/architecture/layers.md` 4.4, held by T20 and R11), so what one needs of another, or a crate of the app, is passed in here: the grants' repository lookup, the folder watcher's listener, the Improve history to forget, and the folder and tools of a model's turn (`vault-agent/src/llm/folder_side.rs`, filled by its `vault_agent_tools/agent_folder.rs`) |
 | `src-tauri/crates/confined-files/src/directory_handles.rs` + `src-tauri/src/app_shell/system_calls/` | The app's own file access and system calls; processes are `src-tauri/crates/machine-calls`'s. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`) holds every `unsafe` block in the app crate, and `src-tauri/crates/model-calls/src/system_calls/` every one in the crate that asks models, and `src-tauri/crates/vault-search/src/system_calls/` every one in the crate that searches an opened folder, and `src-tauri/crates/gray-area/src/system_calls.rs` the one that hands the bundled server a descriptor: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in each `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file of them all whatever its `cfg`, so neither an `allow` nor a platform hides one. |
 | `src-tauri/crates/work-screen/` and the crates cut from it | Running's facts. Five parts stand side by side, none on another: `session-reading` (the session list and the steps), `computer-load` (load, ports and the stop of a dev server), `worktree-files` (activity, field and pulse), `worktree-cleanup` (removal and Put back) and `build-output-clearing` (the clear and its rule). All stand on `agents-at-work`, which holds the owner of the running processes and the repository a caller names; `work-screen` stands on all, reads the worktrees and registers every part behind one door (`work_status/owners.rs`). In each, `operations.rs` declares its operations for the catalogue and `operations/<command>.rs` holds each one's input, answer and `Fetch`; they reach the app only through `Running` (`agents-at-work/src/running.rs`: the data folder and the pids of Atlas's own agent sessions), so an operation names no Tauri type. The repository a caller names is an `AskedRepository`, whose folder is reached only through its grant, asked while the read runs; `unread.rs` says why one was not read. The switches, the server stop and the cleanup are still plain Tauri commands. |
-| `src-tauri/crates/vault-records/` + `src-tauri/crates/granted-vault/src/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`), `agent-activity.json` (`vault_agent_heartbeat`) and `connectors.json` (`vault_connectors`) are read so. `connectors.rs` also holds the one change of its file, which keeps every byte it is not about. The page asks for it by name with the version it was told (a hash of the bytes), and the command `vault_connectors_change` (`connectors_change.rs`) reads, compares and writes through the vault's checked save; the page never holds that file's text. |
+| `src-tauri/crates/vault-records/` + `src-tauri/crates/granted-vault/src/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`), `agent-activity.json` (`vault_agent_heartbeat`) and `connectors.json` (`vault_connectors`) are read so. `vault_open_lines` stands beside them and reads the documents instead: what they say they do not know, by domain (`vault-document/src/open_lines.rs`). `connectors.rs` also holds the one change of its file, which keeps every byte it is not about. The page asks for it by name with the version it was told (a hash of the bytes), and the command `vault_connectors_change` (`connectors_change.rs`) reads, compares and writes through the vault's checked save; the page never holds that file's text. |
 | `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/crates/automations/src/commands.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
@@ -584,12 +586,14 @@ its body with `HARNESS_COLUMNS` (`src/views/architecture/ui/harness-frame.ts`): 
 scan and is the only place problems are decided: a missing hook script, or Codex's `AGENTS.md`
 over its default limit; `hookEventStep` in `entities/agent-files` is the one hook-event table.
 `useHarnessSetupModel` applies the tool chip, and `HarnessSectionView` draws one section tab: its
-problems block, one table grouped by kind and the selected row's detail with an 8-line excerpt
+problems block, one table grouped by kind and the selected row's detail, a Markdown file as a
+document in the app's one reader (`DocsVaultViewer`, `isPlainText`) and any other with an 8-line excerpt
 and Show all; marks, cause chain and config preview are pure modules in `lib/`.
 It reads files only, through the installed app's one read-only scan (`scan_agent_files`: the
 `agent-file-scan` crate over `src-tauri/crates/connected-code/src/harness_source/`), which reads only the allowlisted
 harness files of the connected repository, or, with no connection record, of the opened project
-around the map or the code folder opened as it is, and a refused read is named instead of drawing a shorter list.
+around the map, the code folder opened as it is, or the opened folder's own agent files where its map
+names a project (`HarnessOwnFiles` draws those), and a refused read is named instead of drawing a shorter list.
 The retired `/ontology/insights?tab=harness` address replaces itself with
 `/architecture/?view=overview`, keeping the other flags and adding no history entry, and so lands on
 Context. The measured/null availability contract, scanner, join, and write
@@ -1107,7 +1111,8 @@ graph. The separation is a property of the **walk**, not a filter applied later.
 - With nothing selected, Sources draws the source progress band
   (`src/views/library/ui/progress/`) over the Sources overview
   (`LibraryPage` mounts `src/widgets/library-sources-overview/` directly) when the
-  folder has a source, and the empty folder's start stage when it has none; Wiki
+  folder has a source; with neither a source nor a page the whole screen is
+  `LibraryEmptyFolderStage`, whose arrangement `emptyFolderView` picks; Wiki
   draws the question desk. Opening a document replaces either and
   gives it back on close. The band derives from the library model alone
   (`deriveSourceProgress`), sends nothing, and its press starts the bounded
@@ -1483,6 +1488,12 @@ in a test browser that installs the faked app runtime). The bundled
                            key of the chosen session, never a pid, name or id; `unit=`, `span=`
                            and `at=` hold the chart's picture. A key from before a restart is
                            dropped. The Git screen links to `?view=worktrees`
+/tickets                   Tickets (tile and `g k`, a codebase folder's): the tickets agents write
+                           in the repository, and beside the list the opened one
+                           (docs/specs/2026-12-28-tickets-agents-write.md). `ticket=` is its number, such as
+                           `T-214`; `view=` is `new`, `without-ticket` or `left-again` in its
+                           place, and `about=` the name of what keeps being left. An address
+                           with none opens what was open before, else the first of the list
 /projects                  Domains: the project list (cards); the Map's View menu opens
                            the selected project's page, its domains as a board
 /project/new               new project form
@@ -1560,7 +1571,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
-Domains and Wiki, then after a gap Needs you (`/for-you`), Work (`/work-status`), Review and Git, then
+Domains and Wiki, then after a gap Needs you (`/for-you`), Work (`/work-status`), Tickets (`/tickets`), Review and Git, then
 after another gap Agents (`/agents`, agent setup) and, where the build has it, Atlas Hand (`/atlas-hand`) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile shows one label on hover and focus: its job, or its own name where the rail draws icons alone
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom

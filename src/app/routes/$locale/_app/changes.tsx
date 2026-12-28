@@ -16,7 +16,7 @@ const head: ScreenHead = {
 export const Route = createFileRoute('/$locale/_app/changes')({ staticData: { head }, validateSearch: reviewSearch, component: ChangesRoute });
 
 function ChangesRoute() {
-  const { view, line, commit, files } = Route.useSearch();
+  const { view, line, commit, files, read } = Route.useSearch();
   const unverifiedCount = useUnverifiedCount();
   return (
     <>
@@ -25,6 +25,7 @@ function ChangesRoute() {
         runner={useLibraryRounds()}
         addressedTab={view}
         addressedStep={{ commit, files }}
+        addressedRead={read}
         unverified={{ count: unverifiedCount, render: (frame) => <UnknownsPage frame={frame} search={{ line }} /> }}
       />
     </>

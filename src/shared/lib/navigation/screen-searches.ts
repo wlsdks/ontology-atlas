@@ -149,6 +149,7 @@ const reviewFields = {
   line: anyText,
   commit: anyText,
   files: oneOf(["commit", "prs"]),
+  read: anyText,
 };
 
 /**
@@ -157,7 +158,8 @@ const reviewFields = {
  * you question row). The Unverified tab reads `line` once and drops it; a line the folder does not
  * hold is ignored and the arrival rule selects as before. `commit`, a full hash, opens that commit's
  * original on Merged, and `files` the files step over it: those of the commit, or with `prs` those of
- * every commit of the period. Each is a step Back leaves; a commit the period does not hold is dropped.
+ * every commit of the period. Each is a step Back leaves; a commit the period does not hold is dropped. `read` is
+ * the slug of a document read in place of the asked one in To review, a step Back leaves too.
  */
 export type ReviewSearch = ScreenSearch<typeof reviewFields>;
 
@@ -300,3 +302,21 @@ const gitFields = {
 export type GitSearch = ScreenSearch<typeof gitFields>;
 
 export const gitSearch = screenSearch(gitFields);
+
+/** A ticket by its number, as it is written: `T-214`. */
+const ticketNumber: SearchField<string> = (text) => (/^T-[1-9]\d{0,8}$/.test(text) ? text : undefined);
+
+const ticketsFields = {
+  ticket: ticketNumber,
+  view: oneOf(["new", "without-ticket", "left-again"]),
+  about: anyText,
+};
+
+/**
+ * Tickets' query. `ticket` is the opened one and `view` a page that is no ticket, which goes before it; with
+ * neither, the page opens what was last open here, else the first ticket of its list. `about` is the label of
+ * the group chosen on `left-again`.
+ */
+export type TicketsSearch = ScreenSearch<typeof ticketsFields>;
+
+export const ticketsSearch = screenSearch(ticketsFields);

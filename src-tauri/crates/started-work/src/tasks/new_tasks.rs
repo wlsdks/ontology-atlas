@@ -49,6 +49,18 @@ pub enum ChosenPlace {
 pub struct ForThisTask {
     pub starts_from: Option<ChosenStart>,
     pub place: Option<ChosenPlace>,
+    /// The full name of a branch that is there, here or of a remote, to go on with in place of a new one.
+    pub goes_on_with: Option<Text<1024>>,
+    pub opens: Opens,
+}
+
+/// What stands in the task's first terminal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Opens {
+    #[default]
+    Agent,
+    /// The person's own shell. What they typed goes to no agent.
+    Shell,
 }
 
 /// One setting of a project to keep, or to put back to Atlas's own way.

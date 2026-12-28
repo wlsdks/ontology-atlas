@@ -20,11 +20,12 @@ use objc2_app_kit::{
     NSAccessibilityPriorityLevel, NSAccessibilityStaticTextRole, NSAccessibilitySwitchSubrole,
     NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSApplication, NSApplicationDidChangeScreenParametersNotification, NSBackingStoreType,
-    NSButton, NSColor, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSFont,
-    NSFontAttributeName, NSFontWeightRegular, NSFontWeightSemibold, NSForegroundColorAttributeName,
-    NSPanel, NSScrollView, NSStringDrawing as _, NSTrackingArea, NSTrackingAreaOptions, NSView,
-    NSViewBoundsDidChangeNotification, NSWindow, NSWindowDidChangeOcclusionStateNotification,
-    NSWindowStyleMask, NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+    NSButton, NSColor, NSCompositingOperation, NSEvent, NSEventMask, NSEventModifierFlags,
+    NSEventType, NSFont, NSFontAttributeName, NSFontWeightRegular, NSFontWeightSemibold,
+    NSForegroundColorAttributeName, NSImage, NSPanel, NSScrollView, NSStringDrawing as _,
+    NSTrackingArea, NSTrackingAreaOptions, NSView, NSViewBoundsDidChangeNotification, NSWindow,
+    NSWindowDidChangeOcclusionStateNotification, NSWindowStyleMask, NSWorkspace,
+    NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
     NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceDidActivateApplicationNotification,
     NSWorkspaceWillSleepNotification,
 };
@@ -484,6 +485,21 @@ pub(crate) fn draw_words(words: &str, frame: NSRect, font: &NSFont, colour: &NSC
     let attributes = attributes(font, colour);
     // SAFETY: each key stands beside a value of the type AppKit asks for it.
     unsafe { NSString::from_str(words).drawInRect_withAttributes(line, Some(&attributes)) };
+}
+
+/// `part` of an image, measured from its lower left corner, into the view that draws itself now.
+pub(crate) fn draw_part(image: &NSImage, frame: NSRect, part: NSRect) {
+    // SAFETY: AppKit's own method with arguments of its types, and no hint is given.
+    unsafe {
+        image.drawInRect_fromRect_operation_fraction_respectFlipped_hints(
+            frame,
+            part,
+            NSCompositingOperation::SourceOver,
+            1.0,
+            true,
+            None,
+        );
+    }
 }
 
 /// Read aloud once what is said now has ended.

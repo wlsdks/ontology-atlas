@@ -419,21 +419,50 @@ fn an_agent_takes_the_ticket_a_person_wrote_once() {
     let shop = Shop::new();
     let mut agent = shop.agent_in("heat");
     agent.gets("start_ticket", &heat());
-    let by_a_person = "---\nformat: ontology-atlas-ticket/v1\nnumber: 2\nid: a\nwritten_by: person\nbegan: 2026-12-28T09:12:44Z\nasked_is: their_words\n---\n\n# Say when it is hot\n\n## Asked\n\nsay when it is hot\n";
+    let by_a_person = "---\nformat: ontology-atlas-ticket/v1\nnumber: 2\nid: a\nwritten_by: person\nbegan: 2026-12-28T09:12:44Z\nasked_is: their_words\n---\n\n# Say when it is hot\n\n## Asked\n\nsay when it is hot\n\n## Must not\n\n- no sound\n\n## Done when\n\n- [ ] it says so in Korean too\n";
     std::fs::write(shop.tickets().join("T-2.md"), by_a_person).expect("planted");
     let untaken = json!({ "ticket": "T-2", "folder": shop.at("menu-bar") });
     let said = agent.is_refused("update_ticket", &untaken, "invalid_arguments");
     assert!(said.contains("take"), "{said}");
+    let mut other = shop.agent_in("menu-bar");
+    let read = other.gets("start_ticket", &json!({ "take": "T-2" }));
+    assert_eq!(read["taken"], false);
+    assert_eq!(read["asked"], "say when it is hot");
+    assert_eq!(read["done_when"], json!(["it says so in Korean too"]));
+    assert_eq!(read["must_not"], json!(["no sound"]));
+    assert_eq!(
+        (&read["folder"], &read["branch"], &read["agent"]),
+        (&Value::Null, &Value::Null, &Value::Null)
+    );
+    let next = read["next"].as_str().expect("what to call next");
+    assert!(
+        next.contains("take \"T-2\", may_change and done_when"),
+        "{next}"
+    );
+    assert_eq!(shop.ticket(2), by_a_person, "only read");
+    let half = json!({ "take": "T-2", "may_change": ["docs/"] });
+    let said = other.is_refused("start_ticket", &half, "invalid_arguments");
+    assert!(said.contains("done_when must name at least one"), "{said}");
+    other.is_refused("start_ticket", &json!({ "take": "T-9" }), "no_such_ticket");
     let take = json!({
         "take": "T-2",
         "may_change": [shop.at("menu-bar").join("src/hot.ts"), "docs/"],
         "done_when": ["it says so"],
     });
-    let taken = shop.agent_in("menu-bar").gets("start_ticket", &take);
+    let taken = other.gets("start_ticket", &take);
     assert_eq!(
         (&taken["ticket"], &taken["already_open"]),
         (&json!("T-2"), &json!(false))
     );
+    assert_eq!(
+        (&taken["taken"], &taken["next"]),
+        (&json!(true), &Value::Null)
+    );
+    assert_eq!(
+        taken["done_when"],
+        json!(["it says so in Korean too", "it says so"])
+    );
+    assert_eq!(taken["may_change"], json!(["src/hot.ts", "docs/"]));
     assert_eq!(taken["asked"], "say when it is hot");
     assert_eq!(taken["written_by"], "person");
     assert_eq!(taken["branch"], "menu-bar");
@@ -659,4 +688,96 @@ fn a_concept_the_vault_does_not_have_is_named_and_never_read_as_nothing_outside(
     let told = shop.agent_in("menu-bar").gets("start_ticket", &heat());
     assert_eq!(told["may_change_the_same"], json!([]));
     assert_eq!(told["concepts_not_known"], json!([gone]));
+}
+
+/// The calls of a real Codex, which introduced itself as `codex-mcp-client`.
+#[test]
+fn a_sentence_is_no_place_and_the_refusal_shows_how_one_is_named() {
+    let shop = Shop::new();
+    with_a_map(&shop, "heat");
+    shop.commit("heat", "src/cart.js");
+    shop.commit("heat", "docs/Release notes/2026 spring.md");
+    shop.commit("heat", "capabilities/gift card.md");
+    let mut agent = shop.agent_in("heat");
+    for words in [
+        "cart, checkout, or coupon total calculation and its relevant tests",
+        "src/cart.js and its tests",
+        "src/cart.js, src/order.js",
+        "src/cart, src/order",
+        "src/ and test/",
+        "tests of the cart",
+        "tests/of the cart",
+        "capabilities/cart and coupon",
+    ] {
+        for field in ["may_change", "must_not_change"] {
+            let arguments = with(heat(), field, json!([words]));
+            let said = agent.is_refused("start_ticket", &arguments, "invalid_arguments");
+            assert!(
+                said.contains("is words and leads to nothing here"),
+                "{said}"
+            );
+            assert!(said.contains("`src/cart.js`"), "{said}");
+        }
+    }
+    assert!(!shop.tickets().exists());
+    let places = json!([
+        "docs/Release notes/",
+        "docs/Release notes/2026 spring.md",
+        "docs/Release notes/2026 summer.md",
+        "src/new file.js",
+        "capabilities/gift card",
+        "not/there/yet.js",
+    ]);
+    let begun = agent.gets("start_ticket", &with(heat(), "may_change", places.clone()));
+    assert_eq!(begun["may_change"], places);
+    let widen = json!({
+        "ticket": "T-1",
+        "widen": { "may_change": ["the cart and its tests"], "why": "it is there" },
+    });
+    let said = agent.is_refused("update_ticket", &widen, "invalid_arguments");
+    assert!(said.contains("widen.may_change"), "{said}");
+}
+
+#[test]
+fn an_agent_that_closes_again_to_widen_leaves_each_line_once() {
+    let shop = Shop::new();
+    let mut codex = Agent::start_as("codex-mcp-client", &shop.at("heat"), &[]);
+    let begun = codex.gets(
+        "start_ticket",
+        &with(heat(), "may_change", json!(["docs/"])),
+    );
+    assert_eq!(begun["agent"], "codex");
+    shop.commit("heat", "src/coupon.js");
+    let report = json!({
+        "decided": ["Coupon-applied cart totals are clamped to a minimum of 0 in withCoupon."],
+        "did": ["Changed src/coupon.js.", "Committed as ffb38ca (Prevent coupon totals from going below zero)."],
+        "done_when": [
+            { "met": "met", "how": "Reviewed src/coupon.js and confirmed the result uses Math.max(0, total(items) - coupon.amount)." },
+            { "met": "not_checked", "how": "The test suite was not run." },
+        ],
+        "left_out": [{ "about": "Regression test", "text": "No additional regression test was added." }],
+        "not_checked": [{ "about": "Automated tests", "text": "Automated test execution was not checked." }],
+    });
+    let first = codex.gets(
+        "update_ticket",
+        &json!({ "ticket": "T-1", "close": report }),
+    );
+    assert_eq!(first["outside_scope"], json!(["src/coupon.js"]));
+    let before = shop.ticket(1);
+    let why = "The inspected coupon calculation in this source file is the direct cause.";
+    let again = codex.gets(
+        "update_ticket",
+        &json!({
+            "ticket": "T-1",
+            "widen": { "may_change": ["src/coupon.js"], "why": why },
+            "close": report,
+        }),
+    );
+    assert_eq!(again["outside_scope"], json!([]));
+    let after = shop.ticket(1);
+    let is_new =
+        |line: &&str| !before.lines().any(|it| it == *line) && !line.starts_with("closed:");
+    let new: Vec<&str> = after.lines().filter(is_new).collect();
+    assert_eq!(new.len(), 2, "the heading and its line: {new:?}");
+    assert_eq!(after.matches("- L").count(), 2, "{after}");
 }

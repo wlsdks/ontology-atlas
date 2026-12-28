@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { dropOnApp, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { dropOnApp, emitNativeEvent, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { seedFirstRunSeen } from "../first-run-seed";
 
 /**
- * The empty Library in the app: documents already in the folder lead with one Copy all, files and
+ * The empty Library in the app: documents already in the folder are ticked in a list with one press, files and
  * folders dropped on the window are copied into the sources folder in the background, and what a
  * drop skipped is counted by reason and listed by name.
  */
@@ -47,16 +47,16 @@ async function openFolder(page: Page, files: Record<string, string>, options: { 
 }
 
 test.describe("the empty Library brings documents in", () => {
-  test("documents already in the folder lead, and Copy all lands them under their folders", async ({ page }) => {
+  test("documents already in the folder are ticked in a list, and one press lands them under their folders", async ({ page }) => {
     await openFolder(page, fortyFiles());
     const stage = page.getByTestId("library-start-stage");
-    const found = stage.getByTestId("library-found-in-folder");
-    await expect(found).toHaveAttribute("data-found-count", String(IN_FOLDER_DOCUMENTS));
-    await expect(found.getByTestId("library-found-folder")).toHaveCount(FOLDERS.length);
-    await expect(found.getByTestId("library-found-folder").filter({ hasText: "research" })).toHaveText("research 6");
-    await expect(stage.getByTestId("library-found-suggestion")).toHaveCount(0);
+    const documents = stage.getByTestId("library-found-documents");
+    await expect(documents.getByRole("listitem")).toHaveCount(IN_FOLDER_DOCUMENTS);
+    await expect(documents.getByRole("checkbox", { checked: true })).toHaveCount(IN_FOLDER_DOCUMENTS);
+    await expect(documents.locator('[data-row$="/research/minutes.md"]')).toHaveCount(0);
+    await expect(stage.getByTestId("library-found-code-folder")).toHaveCount(0);
 
-    await found.getByTestId("library-found-copy-all").click();
+    await stage.getByTestId("library-found-copy-all").click();
     await expect(page.getByTestId("library-page")).not.toHaveAttribute("data-library-state", "empty-folder", { timeout: 20_000 });
     const rows = page.getByTestId("sources-row");
     await expect(rows).toHaveCount(FOLDERS.length);
@@ -67,6 +67,9 @@ test.describe("the empty Library brings documents in", () => {
 
   test("two dropped files are copied whatever their format and the stage hands over to the home", async ({ page }) => {
     await openFolder(page, { "project.md": fortyFiles()["project.md"]! });
+    await emitNativeEvent(page, "source-drop", { phase: "over" });
+    await expect(page.getByTestId("library-drop-edge")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Drop to copy into the sources folder" })).toBeVisible();
     await dropOnApp(page, {
       files: [
         { name: "Requirements.pdf", body: "%PDF-1.7 requirements" },
@@ -124,7 +127,7 @@ test.describe("the empty Library brings documents in", () => {
   test("a refused write says how many files were not copied and why", async ({ page }) => {
     await openFolder(page, { "project.md": fortyFiles()["project.md"]! }, { refuseWritesNamed: "refused" });
     await dropOnApp(page, { files: [{ name: "refused.txt", body: "refused by the disk" }] });
-    const failed = page.getByTestId("library-start-drop").getByTestId("library-copy-failed");
+    const failed = page.getByTestId("library-start-stage").getByTestId("library-copy-failed");
     await expect(failed).toContainText("1 file could not be copied: the sources folder could not be written");
     await expect(failed).toContainText("refused.txt");
     // The refused file leaves nothing behind, so the folder still has no sources.

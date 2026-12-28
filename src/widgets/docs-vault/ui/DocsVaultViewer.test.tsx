@@ -26,6 +26,9 @@ const doc: VaultDoc = {
   linksOut: [],
 };
 
+const VAULT_SLUGS = new Set([doc.slug]);
+const noop = () => {};
+
 beforeEach(() => {
   motion.reduced = false;
 });
@@ -61,12 +64,46 @@ describe("DocsVaultViewer", () => {
     expect(await within(failed).findByText(raw)).toBeVisible();
   });
 
+  it("stands a page's own block under the first paragraph, and draws the text no new when it changes", async () => {
+    const markdown = "# Closure\n\nThe lead.\n\n## Includes\n\nThe rest.";
+    const getDocContent = () => Promise.resolve(markdown);
+    const shown = (asks: string) => <IntlProvider locale="en" messages={enMessages}>
+      <DocsVaultViewer doc={doc} vaultSlugs={VAULT_SLUGS} onNavigate={noop} getDocContent={getDocContent} inset={{ place: "lead", block: <button type="button">{asks}</button> }} />
+    </IntlProvider>;
+    const { container, rerender } = render(shown("Decide"));
+    await screen.findByText("The lead.");
+    expect(container.querySelector("article")).toHaveTextContent(/The lead\.\s*Decide\s*Includes/);
+    const lead = screen.getByText("The lead.");
+    const button = screen.getByRole("button", { name: "Decide" });
+    rerender(shown("Decided"));
+    expect(button).toHaveTextContent("Decided");
+    expect(screen.getByText("The lead.")).toBe(lead);
+  });
+
+  it("keeps a page's own block when the text cannot be read", async () => {
+    renderViewer("", { getDocContent: () => Promise.reject("gone"), inset: { place: "title", block: <button type="button">Decide</button> } });
+    expect(await screen.findByTestId("docs-viewer-failed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Decide" })).toBeInTheDocument();
+  });
+
   it("opens a direct https link in a new tab without handing it the opener", async () => {
     renderViewer("Read [the site](https://example.com) first.");
     const link = await screen.findByRole("link", { name: /the site/ });
     expect(link).toHaveProperty("href", "https://example.com/");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noreferrer noopener");
+  });
+
+  it("reads an agent's file as text alone: its own headings, and nothing to press", async () => {
+    const { container } = renderViewer(
+      "# Guide\n\n## Definition\n\nCall `list_concepts` as [the site](https://example.com) says.\n\n| Want | Call |\n| --- | --- |\n| all | `list` |\n",
+      { isPlainText: true },
+    );
+    expect(await screen.findByRole("heading", { name: "Guide" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Definition" })).toBeVisible();
+    expect(container).toHaveTextContent("Call list_concepts as the site says.");
+    expect(screen.getByRole("cell", { name: "list" })).toBeVisible();
+    expect(container.querySelector("a, button")).toBeNull();
   });
 
   it("renders a vault-external link as non-routing text, not a dead 404", async () => {

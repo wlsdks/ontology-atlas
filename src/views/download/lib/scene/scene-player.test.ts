@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { playScene, type PlayState } from './scene-player';
 
-type Watch = (entries: { isIntersecting: boolean; intersectionRatio: number }[]) => void;
+type Sight = { isIntersecting: boolean; intersectionRatio: number; intersectionRect: { height: number }; rootBounds: { height: number } };
+type Watch = (entries: Sight[]) => void;
 let show: Watch;
 const disconnect = vi.fn();
 
@@ -25,8 +26,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const IN_VIEW = [{ isIntersecting: true, intersectionRatio: 1 }];
-const OUT_OF_VIEW = [{ isIntersecting: false, intersectionRatio: 0 }];
+/** So much of a view 1000px tall stands in a window of 1000px, or of the height given. */
+const sight = (share: number, window = 1000): Sight[] => [{ isIntersecting: share > 0, intersectionRatio: share, intersectionRect: { height: share * 1000 }, rootBounds: { height: window } }];
+const IN_VIEW = sight(1);
+const OUT_OF_VIEW = sight(0);
 
 function start(options: { still?: boolean; share?: number } = {}) {
   const drawn: number[] = [];
@@ -54,12 +57,22 @@ describe('a website scene', () => {
 
   it('waits for the asked share of itself, and then goes on with less of it in view', () => {
     const { drawn } = start({ share: 0.5 });
-    show([{ isIntersecting: true, intersectionRatio: 0.2 }]);
+    show(sight(0.2));
     vi.advanceTimersByTime(200);
     expect(drawn).toEqual([0]);
     show(IN_VIEW);
     vi.advanceTimersByTime(200);
-    show([{ isIntersecting: true, intersectionRatio: 0.2 }]);
+    show(sight(0.2));
+    vi.advanceTimersByTime(3000);
+    expect(drawn.at(-1)).toBe(1000);
+  });
+
+  it('plays in a window too low for the asked share, once it fills most of that window', () => {
+    const { drawn } = start({ share: 0.5 });
+    show(sight(0.3, 450));
+    vi.advanceTimersByTime(200);
+    expect(drawn).toEqual([0]);
+    show(sight(0.4, 450));
     vi.advanceTimersByTime(3000);
     expect(drawn.at(-1)).toBe(1000);
   });

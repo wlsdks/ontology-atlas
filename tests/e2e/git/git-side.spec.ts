@@ -23,7 +23,7 @@ const REFS = refsWith({
     ...Array.from({ length: 12 }, (_, i) => branchLike(`feat/part-${i}`, at(200 + i))),
     branchLike("docs/held", at(300), { openIn: "/work/held", openInWorktreeId: "held" }),
   ],
-  remotes: [{ name: "origin", branches: [{ name: "main", hash: at(2), committedAt: null }], leftOut: 0 }],
+  remotes: [{ name: "origin", branches: [{ name: "main", hash: at(2), subject: "a change", committedAt: null }], leftOut: 0 }],
   tags: Array.from({ length: 129 }, (_, i) => ({ name: `v2.${i}.0`, hash: at(400 + i), madeAt: null })),
   stashes: [{ hash: at(900), message: "keep the draft", isNamed: true, branch: "fix/one", madeAt: "2026-12-20T09:00:00.000Z" }],
   worktrees: [
@@ -237,4 +237,16 @@ test("in a small window the search lies folded in its icon, opens over the name,
   await goToPlace(page, "changes");
   await expect(line).toContainText("Changes");
   await expect(icon).toHaveCount(0);
+});
+
+test("the divider before Fetch goes where New branch goes, and stands alone in no window", async ({ page }) => {
+  const divider = page.getByTestId("git-sync").locator("[data-chrome-divider]");
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await open(page);
+  await expect(page.getByTestId("git-sync").getByRole("button", { name: /^Fetch/ })).toBeVisible();
+  await expect(page.getByTestId("git-new-branch")).toBeHidden();
+  await expect(divider).toBeHidden();
+  await page.setViewportSize({ width: 1512, height: 945 });
+  await expect(page.getByTestId("git-new-branch")).toBeVisible();
+  await expect(divider).toBeVisible();
 });

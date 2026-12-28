@@ -95,10 +95,10 @@ describe('Library import from a service', () => {
     await waitFor(() => expect(door).toHaveFocus());
   });
 
-  it('offers three doors on the empty stage and names services, asking for the token in the app', async () => {
+  it('offers its doors on the empty stage and names services, asking for the token in the app', async () => {
     await openLibrary({ files: { 'project.md': PROJECT }, address: '/ko/library/', locale: 'ko' });
     await screen.findByTestId('library-start-add-files');
-    expect(screen.getByTestId('library-start-find-documents')).toBeInTheDocument();
+    expect(screen.getByTestId('library-guide-open')).toBeInTheDocument();
     press(screen.getByTestId('library-start-import'));
     const dialog = await screen.findByTestId('library-import-dialog');
     const tiles = within(dialog).getAllByTestId('library-import-service');

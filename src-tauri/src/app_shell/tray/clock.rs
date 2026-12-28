@@ -72,6 +72,19 @@ impl Clock {
     }
 }
 
+/// Here and now: the month with its day, and the hour of twenty-four.
+pub(super) fn day_and_hour() -> Option<((u32, u32), u32)> {
+    let formatter = NSDateFormatter::new();
+    formatter.setLocale(Some(&NSLocale::localeWithLocaleIdentifier(
+        &NSString::from_str("en_US_POSIX"),
+    )));
+    formatter.setDateFormat(Some(&NSString::from_str("MM dd HH")));
+    let written = formatter.stringFromDate(&NSDate::now()).to_string();
+    let mut parts = written.split(' ').map(|part| part.parse().ok());
+    let mut next = || parts.next().flatten();
+    Some(((next()?, next()?), next()?))
+}
+
 /// The Mac's own locale where it speaks this language, since it knows more than the two names it.
 fn spoken_in_the_region_of(persons: &Retained<NSLocale>, language: Language) -> Retained<NSLocale> {
     let tag = language.tag();

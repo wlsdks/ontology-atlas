@@ -7,6 +7,7 @@ use confined_files::{FormatStanding, tag_standing};
 use hardened_git::CommitId;
 
 use crate::additions::{Addition, Close, GitFacts, WorkPlace};
+use crate::agent_name;
 use crate::kept_text::{kept_line, moment_text};
 use crate::page::{Bullet, Page};
 use crate::scope::Scope;
@@ -78,6 +79,8 @@ const BY: &str = "(by ";
 const UNNAMED: &str = "another agent";
 
 const DONE_WHEN: &str = "Done when";
+const LEFT_OUT: &str = "Left out";
+const NOT_CHECKED: &str = "Not checked";
 const NOT_NEEDED: &str = "not needed";
 const OPEN_AGAIN: &str = "open again";
 
@@ -160,8 +163,8 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         found: texts("Found").map(|it| finding_of(&it)).collect(),
         did: texts("Did").map(|it| said_of(&it)).collect(),
         decided: texts("Decided").map(|it| said_of(&it)).collect(),
-        left_out: texts("Left out").filter_map(|it| left_of(&it)).collect(),
-        not_checked: texts("Not checked").filter_map(|it| left_of(&it)).collect(),
+        left_out: texts(LEFT_OUT).filter_map(|it| left_of(&it)).collect(),
+        not_checked: texts(NOT_CHECKED).filter_map(|it| left_of(&it)).collect(),
         settled: texts("Settled").filter_map(|it| settled_of(&it)).collect(),
     })
 }
@@ -203,7 +206,7 @@ fn said_of(line: &str) -> Said {
 
 /// A name as it can stand between the brackets.
 fn name_in_line(name: &str) -> Option<String> {
-    let name = kept_line(name, LONGEST_LABEL).replace(['(', ')'], " ");
+    let name = kept_line(agent_name::of_client(name), LONGEST_LABEL).replace(['(', ')'], " ");
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
     (!name.is_empty()).then_some(name)
 }
@@ -395,7 +398,10 @@ pub(crate) fn add_plan(page: &mut Page, plan: &Plan) {
 pub(crate) fn take(page: &mut Page, taker: &Taker, now: Moment) {
     page.set("began", &moment_text(now));
     if let Some(agent) = &taker.agent {
-        page.set("agent", &kept_line(agent, LONGEST_LABEL));
+        page.set(
+            "agent",
+            &kept_line(agent_name::of_client(agent), LONGEST_LABEL),
+        );
     }
     if let Some(start) = &taker.place.start {
         page.set("start", start);
@@ -417,6 +423,34 @@ fn stand_at(page: &mut Page, place: &WorkPlace) {
     }
 }
 
+/// What counts of a line of `heading` when another is held against it: not its time, its number or who can
+/// settle it, nor how it is spaced.
+fn said_in(heading: &str, line: &str) -> String {
+    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    match heading {
+        "Found" | "Widened" => words(dated(line).map_or(line, |(_, rest)| rest)),
+        LEFT_OUT | NOT_CHECKED => left_of(line).map_or_else(
+            || words(line),
+            |left| {
+                let text = signed(left.by.as_deref(), &left.text);
+                words(&format!("({}): {text}", left.about))
+            },
+        ),
+        _ => words(line),
+    }
+}
+
+/// Adds `line` unless the section says it already, as when an agent closes a second time. Whether it did.
+fn add_new(page: &mut Page, heading: &str, line: &str) -> bool {
+    let said = said_in(heading, line);
+    let standing = page.bullets(heading);
+    let is_new = !standing.iter().any(|it| said_in(heading, &it.text) == said);
+    if is_new {
+        page.add(heading, &format!("- {line}"));
+    }
+    is_new
+}
+
 pub(crate) fn add(
     page: &mut Page,
     ticket: &Ticket,
@@ -433,14 +467,14 @@ pub(crate) fn add(
                 .map(|text| line(text))
                 .filter(|it| !it.is_empty())
             {
-                page.add("Found", &format!("- {at} {}", signed(by, &text)));
+                add_new(page, "Found", &format!("{at} {}", signed(by, &text)));
             }
         }
         Addition::Widen { may_change, why } => {
             let places = may_change.iter().map(|place| format!("`{}`", place.text()));
             let places = places.collect::<Vec<_>>().join(", ");
             let widened = signed(by, &format!("{places}: {}", line(why)));
-            page.add("Widened", &format!("- {at} {widened}"));
+            add_new(page, "Widened", &format!("{at} {widened}"));
         }
         Addition::Place(place) => stand_at(page, place),
         Addition::Git(facts) => add_git(page, facts),
@@ -501,6 +535,12 @@ fn add_close(
         let how = how.filter(|how| !how.is_empty());
         let is_checked = checked.met != Met::NotChecked;
         let is_news = checked.met != point.met || point.check.is_none();
+        let is_said = point.check.as_ref().is_some_and(|last| {
+            checked.met == point.met && last.by.as_deref() == by && last.how == how
+        });
+        if is_said {
+            continue;
+        }
         let is_told = how.is_some() || (is_news && (is_checked || point.check.is_some()));
         // Looked for anew: a line added below one point moves those behind it.
         let Some(bullet) = page.bullets(DONE_WHEN).into_iter().nth(at) else {
@@ -517,7 +557,7 @@ fn add_close(
     for (heading, lines) in [("Did", &close.did), ("Decided", &close.decided)] {
         for text in lines.iter().map(|it| kept_line(it, LONGEST_LINE)) {
             if !text.is_empty() {
-                page.add(heading, &format!("- {}", signed(by, &text)));
+                add_new(page, heading, &signed(by, &text));
             }
         }
     }
@@ -525,21 +565,26 @@ fn add_close(
     let used = used.chain(ticket.settled.iter().map(|one| one.line));
     let mut last = used.map(LineId::get).max().unwrap_or(0);
     for (heading, lines) in [
-        ("Left out", &close.left_out),
-        ("Not checked", &close.not_checked),
+        (LEFT_OUT, &close.left_out),
+        (NOT_CHECKED, &close.not_checked),
     ] {
         for left in lines {
             let Some(id) = last.checked_add(1).and_then(LineId::new) else {
                 break;
             };
-            last = id.get();
             let about = left.about.replace(['(', ')', ';'], " ");
             let mut label = kept_line(&about, LONGEST_LABEL);
             if let Some(settler) = left.settled_by {
                 label = format!("{label}; {}", word_of_settler(settler));
             }
             let text = kept_line(&left.text, LONGEST_LINE);
-            page.add(heading, &format!("- {id} ({label}): {}", signed(by, &text)));
+            if add_new(
+                page,
+                heading,
+                &format!("{id} ({label}): {}", signed(by, &text)),
+            ) {
+                last = id.get();
+            }
         }
     }
     Ok(())

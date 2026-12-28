@@ -1,13 +1,13 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 /**
- * Which screen answers Cmd-K and `?` itself. The shell answers both by default; a screen whose own
+ * Which screen answers Cmd-K, `?` and Cmd-N itself. The shell answers both by default; a screen whose own
  * dialog must answer claims the key while mounted. A claim, not a route list: the shell keeps no
  * table from route to key, so a screen that gains a dialog needs no edit here.
  */
-export type ShellKey = 'search' | 'shortcuts';
+export type ShellKey = 'search' | 'shortcuts' | 'newWorktree';
 
-const claims: Record<ShellKey, number> = { search: 0, shortcuts: 0 };
+const claims: Record<ShellKey, number> = { search: 0, shortcuts: 0, newWorktree: 0 };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 const subscribe = (listener: () => void) => {

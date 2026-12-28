@@ -6,7 +6,7 @@ import { manifestToFreshnessIndex } from '@/features/vault-ontology/model/use-va
 import type { ChangeBaseline } from '@/shared/lib/open-vault/graph-protocol';
 import { changesThroughRust } from '../../../../tests/helpers/graph-answers-through-rust';
 import { followVaultEdits, VAULT_EDIT_OPERATIONS, type VaultEditStep } from '../../../../tests/helpers/vault-edit-sequence';
-import { buildOntologyMapGraph } from '../lib/map-canvas/map-adapter';
+import { buildOntologyMapGraph } from '@/widgets/ontology-map';
 import { deriveDustySlugs } from '../lib/map-canvas/topology-dusty';
 
 const FILES = 60;

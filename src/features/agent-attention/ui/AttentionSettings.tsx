@@ -63,6 +63,7 @@ export function AttentionSettings() {
   const tAttention = useTranslations('agentAttention.settings');
   const changed = useChangedSettingIds(CHOICES).length > 0;
   const finished = attention.finished.use();
+  const moru = attention.moru.use();
   const readiness = useAttentionReadiness();
   const tFailure = useTranslations('agentAttention.failures');
   const tNotice = useTranslations('agentAttention.notice');
@@ -119,6 +120,15 @@ export function AttentionSettings() {
         captionTone={systemKey === 'systemUnavailable' ? 'warning' : 'neutral'}
         onOff={attention.systemNotification}
       />
+      {platform === 'macos' ? (
+        <OnOffSettingsRow settingId="agentAttention.moru" label={tAttention('moruLabel')} caption={tAttention('moruCaption')} onOff={attention.moru} />
+      ) : null}
+      {platform === 'macos' && moru ? (
+        <>
+          <OnOffSettingsRow settingId="agentAttention.moruNews" label={tAttention('moruNewsLabel')} caption={tAttention('moruNewsCaption')} onOff={attention.moruNews} />
+          <OnOffSettingsRow settingId="agentAttention.moruShows" label={tAttention('moruShowsLabel')} caption={tAttention('moruShowsCaption')} onOff={attention.moruShows} />
+        </>
+      ) : null}
       <OnOffSettingsRow settingId="agentAttention.dock" label={dockLabel} caption={tAttention('dockCaption', { platform })} onOff={attention.dock} />
       <SettingsRow
         settingId="agentAttention.test"

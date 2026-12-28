@@ -2,10 +2,9 @@ import type { DomainCensusRow, KnowledgeProjectInsight } from "@/entities/knowle
 import type { Project } from "@/entities/project";
 import { useLayoutEffect, useMemo, useState } from "react";
 import { createKeeper, sharesItem } from "@/shared/lib/identity/keep-if-equal";
-import { buildOntologyMapGraph, keepOntologyMapGraph, type OntologyMapGraph } from "../../lib/map-canvas/map-adapter";
+import { buildOntologyMapGraph, keepOntologyMapGraph, useMapModel, type OntologyMapGraph } from "@/widgets/ontology-map";
 import { resolveCanvasSelectedSlug } from "../../lib/selection/resolve-canvas-selection";
 import { holdMapGraph, mapGraphsNamed, type HeldMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
-import { useMapModel } from "@/widgets/ontology-map";
 import { resolveRealmNodeId } from "../route-state/url-state";
 
 interface Projected {

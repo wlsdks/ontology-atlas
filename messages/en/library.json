@@ -241,20 +241,12 @@
   },
   "start": {
     "title": "Add the documents you already have",
-    "body": "{agent} reads them and writes the wiki, naming the source of each sentence.",
-    "agentFallback": "Your coding agent",
     "bodyWikiOnly": "This folder has wiki pages but no sources yet. Add the documents they came from, so every claim can cite one.",
-    "where": "The Wiki lists only files in the sources folder inside {folder}. You can also put files there in {fileManagerName}.",
     "copyNote": "Files outside the sources folder are copied in. The original files are not moved or deleted.",
     "reveal": "{fileManager, select, finder {Show in Finder} explorer {Show in File Explorer} other {Show in file manager}}",
     "fileManagerName": "{fileManager, select, finder {Finder} explorer {File Explorer} other {the file manager}}",
-    "privacy": "Atlas sends your sources nowhere; work you give an agent goes through that agent's service.",
-    "noAgent": "No coding agent is connected yet. You can add sources now and connect one later.",
     "noAgentLink": "Connect an agent",
     "drop": {
-      "title": "Drop files or folders to copy them into the sources folder",
-      "or": "or",
-      "formats": "Any format, copied unchanged.",
       "over": "Drop to copy into the sources folder",
       "copying": "Copying into the sources folder · {done, number} of {total, number}",
       "failed": "{count, plural, one {# file could not be copied: {reason}. Drop it again, or press Add files.} other {# files could not be copied: {reason}. Drop them again, or press Add files.}}",
@@ -264,10 +256,12 @@
     "found": {
       "title": "{count, plural, one {# file} other {# files}} already in {folders}",
       "basis": "Chosen by file name, format and size. File contents were not opened.",
-      "more": "See all {count, number}",
-      "hide": "Hide this suggestion",
-      "hidden": "Hidden. Find documents in the folder shows these files again."
-    }
+      "more": "See all {count, number}"
+    },
+    "reads": "An agent reads them and writes the wiki, naming the source of each sentence.",
+    "agentLater": "Add sources now; you can connect an agent later.",
+    "importFrom": "Bring from Notion or Obsidian",
+    "dropHere": "You can also drop them on this window. Any format is copied unchanged."
   },
   "found": {
     "title": "{count, plural, one {# document in this folder could be a source} other {# documents in this folder could be sources}}",
@@ -276,7 +270,36 @@
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, one {Copy it in as a source} other {Copy all # in as sources}}",
     "choose": "Choose which to copy",
-    "copying": "Copying…"
+    "copying": "Copying…",
+    "pick": {
+      "title": "Choose the documents to add as sources",
+      "body": "These were found in this folder.",
+      "group": "Documents found",
+      "leaveAll": "Clear all",
+      "takeAll": "Select all",
+      "ask": "{count, plural, one {Add this document as a source?} other {Add these # documents as sources?}}",
+      "askNone": "No document is selected",
+      "where": "Copied into {folder}/sources; the originals stay put.",
+      "otherFiles": "Add other files",
+      "tick": "Select {name}",
+      "taken": "selected",
+      "left": "not selected",
+      "format": "Format",
+      "size": "Size",
+      "folder": "Folder"
+    }
+  },
+  "openLines": {
+    "title": "No sources yet",
+    "body": "Add sources, and an agent reads them and writes the wiki.",
+    "group": "What this folder does not know",
+    "noDomain": "No domain",
+    "count": "{count, plural, one {# thing not known} other {# things not known}}",
+    "onMap": "View on the map",
+    "ask": "Have a document with the answer? Add it",
+    "note": "You can also drop files on this window. They are copied; the originals stay put.",
+    "heading": "What the {domain} documents say they do not know yet",
+    "headingNone": "What documents without a domain say they do not know yet"
   },
   "drop": {
     "confirmLarge": "{count, plural, one {Copy # file ({size}) into the sources folder?} other {Copy # files ({size}) into the sources folder?}} The original files stay where they are.",

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button, buttonVariants } from './button';
 import { BUSY_LABEL_DELAY_MS, BUSY_LABEL_HOLD_MS } from './use-busy-label';
@@ -131,6 +131,23 @@ describe('Button busy', () => {
     wait(1);
     expect(button).toHaveAccessibleName('Save');
     expect(button.disabled).toBe(true);
+  });
+
+  it('says no busy word once the work has ended, though its delay runs out in that same moment', () => {
+    const press = vi.fn();
+    function Ending({ busy }: { busy: boolean }) {
+      // Between the commit that ends the work and whatever React runs later.
+      useLayoutEffect(() => {
+        if (!busy) vi.advanceTimersByTime(1);
+      }, [busy]);
+      return <Button busy={busy} busyLabel="Saving…" onClick={press}>Save</Button>;
+    }
+    const { rerender } = render(<Ending busy={false} />);
+    rerender(<Ending busy />);
+    wait(BUSY_LABEL_DELAY_MS - 1);
+    rerender(<Ending busy={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(press).toHaveBeenCalledOnce();
   });
 
   it('holds the width of the wider word from the start, and reads as the one it shows', () => {

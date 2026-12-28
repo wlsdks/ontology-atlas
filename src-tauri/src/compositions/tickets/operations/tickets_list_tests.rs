@@ -211,7 +211,7 @@ fn a_closed_ticket_that_main_does_not_have_is_told_from_one_at_rest() {
     for (number, row) in numbers.iter().zip([closed, at_rest]) {
         let asked = json!({ "number": number.to_string(), "map": null });
         let opened = shop.told::<TicketOpen>(asked);
-        assert_eq!(opened["row"]["report"], row["report"]);
+        assert_eq!(opened["ticket"]["row"]["report"], row["report"]);
     }
 }
 

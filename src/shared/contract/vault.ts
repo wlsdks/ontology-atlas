@@ -17,6 +17,8 @@ declare module '@/shared/lib/atlas-client/call' {
     vault_connectors: { kind: 'fetch'; input: VaultRecordAsked; output: ConnectorsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** The last finished map check of a vault. */
     vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** What the documents of a vault say they do not know, by domain. */
+    vault_open_lines: { kind: 'fetch'; input: VaultOpenLinesInput; output: OpenLines; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** What taking folders off the folder list takes with it: which maps lose their code. */
     vault_removals_told: { kind: 'fetch'; input: VaultRemovalsToldInput; output: RemovalsTold; code: 'folder-list-not-read' | 'folder-list-unreadable' };
     /** What ran in a vault, from its rounds ledger. */
@@ -290,6 +292,15 @@ purpose: string | null, createdAt: Moment, updatedAt: Moment, };
 export type Count = number;
 
 /**
+ * The lines of one domain's documents.
+ */
+export type DomainOpenLines = {
+/**
+ * `null`: the documents name no domain of the vault.
+ */
+domain: OpenLinesDomain | null, lines: Array<OpenLine>, };
+
+/**
  * What a setup last saw of its server.
  */
 export type ExpectedRow = {
@@ -439,6 +450,46 @@ export type Millis = number;
  * in `At`.
  */
 export type Moment = string;
+
+/**
+ * One paragraph or open question of a document's uncertainty section.
+ */
+export type OpenLine = {
+/**
+ * The document it stands in, by its path without `.md`.
+ */
+slug: string,
+/**
+ * What the map calls that document.
+ */
+concept: string,
+/**
+ * The line of the file it starts on.
+ */
+line: Count,
+/**
+ * The document's own words, on one line.
+ */
+statement: string,
+/**
+ * The heading it stands under, as written.
+ */
+section: string, };
+
+/**
+ * What the documents say they do not know: the domain with the most lines first, those without a
+ * domain last.
+ */
+export type OpenLines = { domains: Array<DomainOpenLines>, documentsRead: Count,
+/**
+ * Damaged or refused, and left out.
+ */
+documentsUnreadable: Count, };
+
+/**
+ * A domain document.
+ */
+export type OpenLinesDomain = { slug: string, name: string, };
 
 /**
  * What another build wrote in a record beside the fields this one knows. The page gives it back as it
@@ -740,6 +791,12 @@ hasSecret: boolean, };
  * has under a credential's name, since the page is not told it.
  */
 export type VariableAsked = { name: string, secretRef?: string | null, value?: string | null, };
+
+export type VaultOpenLinesInput = { vaultPath: AskedVault,
+/**
+ * `en`, `ko`, ...: the language documents are named in.
+ */
+locale: string, };
 
 export type VaultRecordAsked = { vaultPath: AskedVault, };
 

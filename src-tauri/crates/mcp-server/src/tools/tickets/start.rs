@@ -1,16 +1,18 @@
-//! `start_ticket`: writes the ticket of a piece of work, or answers with the one its branch has.
+//! `start_ticket`: writes the ticket of a piece of work, or answers with the one its branch has. With `take`
+//! alone it reads one, so that an agent knows what a person asked before it says where that will reach.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::time::Instant;
 
 use serde::Serialize;
 use work_tickets::{
-    Begun, Found, GitNow, GitSays, LeftLine, NewTicket, Plan, Scope, Taker, Ticket, TicketNumber,
-    TicketStore, WrittenBy, may_change_the_same,
+    Begun, Found, GitNow, GitSays, LeftLine, NewTicket, NotWritten, Plan, Scope, Taker, Ticket,
+    TicketNumber, TicketStore, WrittenBy, may_change_the_same,
 };
 
-use super::asked::Start;
+use super::asked::{Start, StartCall};
 use super::concept_places::ConceptPlaces;
 use super::{newest, places, standing};
 use crate::answer::ToolOutput;
@@ -28,13 +30,23 @@ struct Answer<'a> {
     ticket: String,
     /// `null` of a worktree with no branch checked out.
     branch: Option<&'a str>,
-    folder: String,
+    /// `null` until an agent took it.
+    folder: Option<String>,
     already_open: bool,
+    /// Whether an agent works on it, this one or another.
+    taken: bool,
+    /// The call that takes a ticket this one only read.
+    next: Option<String>,
     /// Whose words `asked` and `done_when` are.
     written_by: &'static str,
     /// The agent that works on it, by the name its program gives.
     agent: Option<&'a str>,
+    title: &'a str,
     asked: &'a str,
+    /// All it may change by now.
+    may_change: Vec<String>,
+    must_not_change: Vec<&'a str>,
+    must_not: &'a [String],
     /// The lines left by others that this ticket was made of.
     from: Vec<LineOfAnother>,
     /// Lines past the first 20.
@@ -71,12 +83,43 @@ pub(super) fn call(
     context: &CallContext<'_>,
     arguments: &Arguments,
 ) -> Result<ToolOutput, ToolError> {
-    let asked = Start::read(arguments)?;
+    let asked = match StartCall::read(arguments)? {
+        StartCall::Read { number, folder } => {
+            return shown(context, number, folder.as_deref());
+        }
+        StartCall::Write(asked) => asked,
+    };
+    write(context, asked)
+}
+
+/// The ticket as it stands, to be read before it is taken.
+fn shown(
+    context: &CallContext<'_>,
+    number: TicketNumber,
+    folder: Option<&Path>,
+) -> Result<ToolOutput, ToolError> {
+    let here = standing(context.config(), folder)?;
+    let ticket = match here.store.read(number)? {
+        Found::Ticket(ticket) => ticket,
+        Found::Newer => return Err(NotWritten::Newer.into()),
+        Found::Damaged => return Err(NotWritten::Damaged.into()),
+    };
+    let is_open = ticket.is_taken() && ticket.closed.is_none();
+    let ends = here.ends;
+    answered(context, &here.afterwards(), ends, &ticket, is_open)
+}
+
+fn write(context: &CallContext<'_>, asked: Start) -> Result<ToolOutput, ToolError> {
     let here = standing(context.config(), asked.folder.as_deref())?;
     let top = here.place.folder.clone();
     let plan = Plan {
-        may_change: places(&asked.may_change, "may_change", &top)?,
-        must_not_change: places(&asked.must_not_change, "must_not_change", &top)?,
+        may_change: places(&asked.may_change, "may_change", &top, context.config())?,
+        must_not_change: places(
+            &asked.must_not_change,
+            "must_not_change",
+            &top,
+            context.config(),
+        )?,
         must_not: asked.must_not,
         done_when: asked.done_when,
     };
@@ -97,16 +140,17 @@ pub(super) fn call(
         })?,
     };
     let ends = here.ends;
-    answered(context, &here.afterwards(), ends, &begun)
+    let was_there = matches!(begun, Begun::AlreadyOpen(_));
+    answered(context, &here.afterwards(), ends, begun.ticket(), was_there)
 }
 
 fn answered(
     context: &CallContext<'_>,
     store: &TicketStore,
     ends: Instant,
-    begun: &Begun,
+    ticket: &Ticket,
+    already_open: bool,
 ) -> Result<ToolOutput, ToolError> {
-    let ticket = begun.ticket();
     let all = newest(store)?;
     let others: Vec<&Ticket> = all.iter().collect();
     let mine = ticket.scope();
@@ -133,19 +177,31 @@ fn answered(
         title: &one.ticket.title,
         same: one.places.into_iter().take(MOST_SAME).collect(),
     });
-    let folder = ticket.folder.as_deref().unwrap_or_else(|| store.top());
+    let folder = ticket.folder.as_deref();
+    let number = ticket.number;
+    let how_to_take = || {
+        format!(
+            "Nothing was written. To take it, call start_ticket with take \"{number}\", may_change and done_when; its own points come first."
+        )
+    };
     ToolOutput::json(&Answer {
         ticket: ticket.number.to_string(),
         branch: ticket.branch.as_deref(),
-        folder: folder.display().to_string(),
-        already_open: matches!(begun, Begun::AlreadyOpen(_)),
+        folder: folder.map(|folder| folder.display().to_string()),
+        already_open,
+        taken: ticket.is_taken(),
+        next: (!ticket.is_taken()).then(how_to_take),
         written_by: match ticket.written_by {
             WrittenBy::Agent => "agent",
             WrittenBy::Person => "person",
             WrittenBy::Start => "start",
         },
         agent: ticket.agent.as_deref(),
+        title: &ticket.title,
         asked: &ticket.asked,
+        may_change: mine.iter().map(|it| it.text().to_string()).collect(),
+        must_not_change: ticket.must_not_change.iter().map(Scope::text).collect(),
+        must_not: &ticket.must_not,
         from: quoted(store, &ticket.from),
         from_not_shown: ticket.from.len().saturating_sub(MOST_LINES_QUOTED),
         done_when: ticket.done_when.iter().map(|it| it.text.as_str()).collect(),

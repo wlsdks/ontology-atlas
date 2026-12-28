@@ -1650,6 +1650,10 @@ describe('a change without an ending', () => {
     expect(cutOffAddress({ kind: 'cutOff', cutOff: { ...removal, act, inOpenFolder: true } })).toMatchObject({ search });
   });
 
+  it.each(['ticket_write', 'ticket_settle', 'ticket_remove', 'tickets_rule_add'])('leads a cut-off %s to Tickets', (act) => {
+    expect(cutOffAddress({ kind: 'cutOff', cutOff: { ...removal, act, inCodeFolder: true } })).toMatchObject({ to: '/$locale/tickets/' });
+  });
+
   it.each(['en', 'ko', 'ja', 'zh'])('names the buttons as they read there (%s)', async (locale) => {
     const catalogue = async (name: string) => (await import(`../../../../messages/${locale}/${name}.json`)).default;
     const { act } = (await catalogue('forYou')).cutOff;

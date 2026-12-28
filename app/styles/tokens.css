@@ -625,6 +625,7 @@
 
   /* Drop shadow alphas snap to an 8-step canon scale, siblings of a22/a42/a46. */
   --color-shadow-a12: rgba(0, 0, 0, 0.12);
+  --color-shadow-a18: rgba(0, 0, 0, 0.18);
   --color-shadow-a35: rgba(0, 0, 0, 0.35);
 
   /* overlay-recessed (darkening inset surface) alpha extension — existing
@@ -664,6 +665,7 @@
    * `--leading-prose` (1.7), and `--measure-doc-column` is derived at this size.
    */
   --text-reading: 1rem; /* authored document body (pair: leading-prose) */
+  --text-question: 1.25rem; /* the question a screen asks of the person, under a document's own title (pair: tracking-title) */
   --text-display: 1.4375rem; /* page headlines (pair: tracking-display) */
   --text-hero: 1.875rem; /* hero headlines */
   /* gateway headline — one step above the top of the ramp. On surfaces where maps cover the full view, 30px competes with the background, while 34px falls within the reference hero band (2.5–3.0) at 2.72x relative to lead (12.5px).
@@ -714,6 +716,7 @@
   --leading-body: 1.25rem; /* Pair: text-body 13px — default body · list row */
   --leading-body-lg: 1.375rem; /* Pair: text-body-lg 14.5px — emphasized body · subtitle */
   --leading-title: 1.5rem; /* Pair: text-title 16px — panel/card title */
+  --leading-question: 1.75rem; /* Pair: text-question 20px */
   --leading-display: 1.75rem; /* Pair: text-display 23px — page headline */
   --leading-hero: 2.125rem; /* Pair: text-hero 30px — hero headline */
   /* Pair: text-hero-lg 34px — gateway headline. Continues the trend of tightening ratios as you go up the ramp (28/23=1.217 → 34/30=1.133 → 38/34=1.118). 2px grid. */
@@ -739,6 +742,7 @@
   --text-body-lg--line-height: var(--leading-body-lg);
   --text-title--line-height: var(--leading-title);
   --text-reading--line-height: var(--leading-prose);
+  --text-question--line-height: var(--leading-question);
   --text-display--line-height: var(--leading-display);
   /* --leading-hero creates no 1px today — both text-hero call sites in the repo have explicit leading attached. The reason to keep it is this line:
      If hero is used without leading in the future, it receives 34px instead of inheritance 1.5 (45px).

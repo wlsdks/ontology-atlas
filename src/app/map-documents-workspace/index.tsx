@@ -26,6 +26,7 @@ const ROOMY = '(min-width: 1024px)';
 const RETURN = {
   review: { label: 'backToReview', icon: DESTINATION_ICON.changes },
   needsYou: { label: 'backToNeedsYou', icon: DESTINATION_ICON.forYou },
+  wiki: { label: 'backToWiki', icon: DESTINATION_ICON.library },
   domains: { label: 'backToDomains', icon: DESTINATION_ICON.projects },
   map: { label: 'backToMap', icon: DESTINATION_ICON.map },
 } as const;
@@ -33,7 +34,7 @@ const RETURN = {
 /**
  * The map's Documents view: the concept documents as a list and text, or the saved concept sets.
  * The way back names the screen a document was opened from: the map, with its concept selected,
- * Review, Needs you or Domains.
+ * Review, Needs you, the Wiki or Domains.
  */
 export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
   const t = useTranslations('docsVault.workspace');

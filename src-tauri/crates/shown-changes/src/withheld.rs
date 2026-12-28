@@ -3,7 +3,8 @@
 //!
 //! The limit is what Git does not pair with the file the text came from, whatever its size: a small
 //! or mostly new text once it is committed, an edited one Git was not told of until it is staged,
-//! the second of two edited copies, and a rename made by the merge commit itself. The one diff that
+//! the second of two edited copies, a rename made by the merge commit itself, and in a stash a
+//! tracked file with an edited copy of what was staged as new under a secret name. The one diff that
 //! leaves the computer has no such limit: it is searched for the secret files' own lines.
 
 use std::collections::{BTreeSet, HashMap};

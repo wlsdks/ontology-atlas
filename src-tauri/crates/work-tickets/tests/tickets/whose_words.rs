@@ -1,8 +1,8 @@
 //! Which agent wrote a line, and that no text can say it was another.
 
-use work_tickets::{Addition, Close, Met, Said, Scope, Ticket};
+use work_tickets::{Addition, Close, Met, Said, Scope, Taker, Ticket};
 
-use crate::shop::{Shop, checked, closed, left, number, scopes, ticket};
+use crate::shop::{Shop, asked, checked, closed, left, number, scopes, ticket};
 
 /// Ticket 1 is one of `claude-code`.
 fn written(shop: &Shop, by: Option<&str>, more: &[Addition]) -> Ticket {
@@ -156,4 +156,91 @@ fn a_reason_that_names_a_place_widens_nothing() {
     assert_eq!(places, ["src/a.ts", ":odd"]);
     let why = &read.widened[0].why;
     assert_eq!(why, "its caller `src/b.ts`: needs the same type");
+}
+
+#[test]
+fn an_agent_goes_by_its_name_and_not_by_that_of_its_program_as_a_client() {
+    let shop = Shop::new();
+    let store = shop.store();
+    let mut new = asked("show the heat", &["src/"]);
+    for (client, agent) in [
+        ("codex-mcp-client", "codex"),
+        ("Claude-MCP-Client", "claude-code"),
+        ("claude-code", "claude-code"),
+        ("some-new-agent", "some-new-agent"),
+    ] {
+        new.taker = Some(Taker {
+            agent: Some(client.into()),
+            place: store.place_of(&shop.till()).expect("a worktree"),
+        });
+        let begun = store.begin(&new).expect("begun").ticket().clone();
+        assert_eq!(begun.agent.as_deref(), Some(agent));
+        let own = store.add_as(begun.number, Some(client), &[found("a cause")]);
+        assert_eq!(own.expect("written").found[0].by, None, "{client}");
+        store.remove(begun.number).expect("removed");
+    }
+}
+
+#[test]
+fn a_report_given_twice_stands_once() {
+    let shop = begun();
+    let mut close = Close {
+        did: vec!["Changed src/coupon.js.".into()],
+        decided: vec!["Clamped to a minimum of 0.".into()],
+        left_out: vec![left("No regression test was added.", "Regression test")],
+        not_checked: vec![left("The tests were not run.", "Automated tests")],
+        ..closed()
+    };
+    close.done_when[0] = checked(Met::Met, Some("Reviewed src/coupon.js."));
+    close.done_when[1] = checked(Met::NotChecked, Some("The suite was not run."));
+    let widen = Addition::Widen {
+        may_change: scopes(&["src/coupon.js"]),
+        why: "It is the direct cause.".into(),
+    };
+    let own = Some("claude-code");
+    let first = written(
+        &shop,
+        own,
+        &[
+            found("a cause"),
+            widen.clone(),
+            Addition::Close(close.clone()),
+        ],
+    );
+    let lines = || {
+        let text = shop.text(1);
+        let lines = text.lines().filter(|line| !line.starts_with("closed:"));
+        lines.map(str::to_string).collect::<Vec<_>>()
+    };
+    let before = lines();
+    let mut spaced = close.clone();
+    spaced.did = vec!["Changed   src/coupon.js.\n".into()];
+    for again in [close.clone(), spaced] {
+        let twice = written(
+            &shop,
+            own,
+            &[found("a cause"), widen.clone(), Addition::Close(again)],
+        );
+        assert_eq!(lines(), before);
+        assert_eq!(twice.left_out, first.left_out);
+    }
+
+    // Another word, another agent and another label are lines of their own, and no number is left out.
+    let mut other = close.clone();
+    other.done_when[1] = checked(Met::Met, Some("Ran the suite."));
+    other.not_checked = vec![left("The tests were not run.", "Windows")];
+    let changed = written(&shop, own, &[Addition::Close(other)]);
+    let labels = changed.left().map(|it| (it.line.get(), it.about.as_str()));
+    assert_eq!(
+        labels.collect::<Vec<_>>(),
+        [
+            (1, "Regression test"),
+            (2, "Automated tests"),
+            (3, "Windows")
+        ]
+    );
+    assert_eq!(changed.done_when[1].met, Met::Met);
+    let theirs = written(&shop, Some("codex"), &[Addition::Close(close)]);
+    assert_eq!(theirs.did.len(), 2);
+    assert_eq!(theirs.did[1].by.as_deref(), Some("codex"));
 }

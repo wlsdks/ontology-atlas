@@ -30,8 +30,8 @@ describe('the app scan of a connected repository', () => {
     await scanAgentFiles('/repo/docs/ontology', 'projects/storefront', (step) => steps.push(step));
     const [command, args] = native.invoke.mock.calls[0]!;
     expect(command).toBe('scan_agent_files');
-    expect(Object.keys(args as object).sort()).toEqual(['progress', 'projectSlug', 'vaultPath']);
-    expect(args).toMatchObject({ vaultPath: '/repo/docs/ontology', projectSlug: 'projects/storefront' });
+    expect(Object.keys(args as object).sort()).toEqual(['ownFolder', 'progress', 'projectSlug', 'vaultPath']);
+    expect(args).toMatchObject({ vaultPath: '/repo/docs/ontology', projectSlug: 'projects/storefront', ownFolder: false });
     expect(steps).toEqual([{ stage: 'roots', done: 1, total: 13 }]);
   });
 

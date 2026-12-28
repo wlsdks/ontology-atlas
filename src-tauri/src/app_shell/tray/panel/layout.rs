@@ -158,6 +158,8 @@ pub(super) enum Press {
         answer: Answer,
     },
     ReadAgain,
+    /// Moru was poked often enough.
+    Show,
     Resources,
     Agents,
     Window,

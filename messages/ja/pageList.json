@@ -9,6 +9,8 @@
   "kept": "適用済み",
   "conflicts": "コンフリクト",
   "experiments": "実験記録",
+  "tickets": "開いているチケット",
+  "unknowns": "分かっていないこと",
   "show": "会話はそのままで一覧を表示",
   "hide": "一覧を閉じる"
 }

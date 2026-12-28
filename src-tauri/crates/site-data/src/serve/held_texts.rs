@@ -1,5 +1,5 @@
 //! The faked runtime's answers about texts and folders no window holds: `granted-vault/src/note_texts.rs`,
-//! `vault-screens/src/open_vault/recorded_unknowns.rs`, `vault-screens/src/open_vault/for_you.rs`, `vault-screens/src/open_vault/document_answers.rs`,
+//! `granted-vault/src/operations/vault_open_lines.rs`, `vault-screens/src/open_vault/recorded_unknowns.rs`, `vault-screens/src/open_vault/for_you.rs`, `vault-screens/src/open_vault/document_answers.rs`,
 //! `library/round_texts.rs` and `vault-screens/src/open_vault/listed_folder.rs`, by the code those commands call.
 
 use std::convert::Infallible;
@@ -10,8 +10,8 @@ use folder_answers::picked_folder::{PickedFolder, read_picked_folder};
 use folder_answers::project_outline::{OutlineOf, ProjectOutline, read_project_outline};
 use open_folder::{SentFile, SentFolder};
 use vault_document::{
-    DocumentAnswers, ForYouRows, RecordedUnknowns, document_answers_in, for_you_rows_in,
-    recorded_unknowns_in,
+    DocumentAnswers, ForYouRows, OpenLines, RecordedUnknowns, document_answers_in, for_you_rows_in,
+    open_lines_in, recorded_unknowns_in,
 };
 use wiki_pages::{RoundText, round_text};
 
@@ -29,6 +29,14 @@ pub(super) fn note_texts(texts: &[String]) -> Result<Vec<NoteText>, Infallible> 
 )]
 pub(super) fn unknowns(notes: Vec<(String, String)>) -> Result<RecordedUnknowns, Infallible> {
     Ok(recorded_unknowns_in(notes))
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
+pub(super) fn open(notes: Vec<(String, String)>, locale: &str) -> Result<OpenLines, Infallible> {
+    Ok(open_lines_in(notes, locale))
 }
 
 #[expect(

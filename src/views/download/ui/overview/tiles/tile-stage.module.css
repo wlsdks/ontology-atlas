@@ -13,7 +13,6 @@
   --drawn-width: min(var(--scene-width), 100cqw);
   /* The stage's height keeps, however small the board is drawn. */
   --scene-height: calc(290px / tan(atan2(var(--drawn-width), var(--scene-width))));
-  --tile-panel: #171715;
 
   right: auto;
   left: calc(50cqw - var(--drawn-width) / 2);
@@ -26,10 +25,9 @@
   inset: 28px 28px -20px;
   padding: 14px 16px;
   border-radius: 11px;
-  background: var(--tile-panel);
+  background: var(--scene-terminal);
   box-shadow:
-    0 0 0 1px var(--color-border-strong),
-    inset 0 1px 0 var(--scene-sheen),
+    0 0 0 1px var(--scene-ring),
     0 24px 50px -20px #000;
 }
 
@@ -52,9 +50,7 @@
   padding: 0 11px;
   border-radius: 7px;
   background: #2a2a27;
-  box-shadow:
-    inset 0 0 0 1px var(--color-border-strong),
-    inset 0 1px 0 var(--scene-sheen);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
   font-size: 15px;
   font-weight: var(--font-weight-signature);
   line-height: 22px;

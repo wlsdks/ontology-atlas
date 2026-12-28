@@ -68,7 +68,14 @@ commands can read. A pressed tab writes `?view=`, and an address that names a vi
 Without a reading, the page is one centred stage (`HarnessUnreadStage` over the shared `PreviewStage`,
 `specimen="harness"`): a plate labelled Sample lists a sample folder's harness files as a directory
 walk returns them, then sorts them into the three sections (Context, Guardrails, Checks), then
-the reason in one sentence and the one way forward. A folder with no connected
+the reason in one sentence and the one way forward. A map with a project and no
+connection record, whose own folder holds a file an agent reads (every code folder Atlas makes does),
+is read for those files alone (`HarnessOwnFiles`): a list of two-line rows, each with what the file
+does, the chosen file as a document to the window's foot, and beside it (under it while the sheet is
+narrower than 960px) which agents read it and, for an `AGENTS.md` whose folder connects this map, the
+count of concepts `list_concepts` answers. The list's last group, Code repository, connects a code
+folder by the offer below. Only the tabs that hold a file are drawn, and no tab row beside Context
+alone. Any other folder with no connected
 repository gets the stage, which connects it in place (`HarnessConnectSource`): it
 shows the shared offer (`useCodeFolderOffer` in `src/features/project-source-binding`, also on Review's
 Merged and Running), which names the Git repository that holds the opened folder and connects it with

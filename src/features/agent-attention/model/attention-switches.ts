@@ -13,6 +13,9 @@ export const attention = {
   failed: onOffPreference('atlas.feature.agentAttention.failed', true),
   systemNotification: onOffPreference('atlas.feature.agentAttention.systemNotification', true),
   dock: onOffPreference('atlas.feature.agentAttention.dock', true),
+  moru: onOffPreference('atlas.feature.agentAttention.moru', true),
+  moruNews: onOffPreference('atlas.feature.agentAttention.moruNews', true),
+  moruShows: onOffPreference('atlas.feature.agentAttention.moruShows', true),
 } as const;
 
 /** In minutes; 0 is any length. */

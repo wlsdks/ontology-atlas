@@ -6,6 +6,7 @@ import { BodyImage } from './BodyImage';
 import { CalloutBlock } from './CalloutBlock';
 import type { MatchHighlighter } from './create-match-highlighter';
 import { HeadingAnchor } from './HeadingAnchor';
+import { InsetSeat } from './InsetSeat';
 import { renderMarkdownLink, type MarkdownLinkContext } from './render-markdown-link';
 import { RemoteImage } from './RemoteImage';
 import { VaultImage } from './VaultImage';
@@ -26,11 +27,35 @@ const HEADING_CLASS = {
  */
 const PROSE_MEASURE = 'max-w-[var(--measure-prose)]';
 
+const PLAIN_TEXT_COMPONENTS: Components = {
+  img: ({ alt }) => <>{alt}</>,
+  a: ({ children }) => <>{children}</>,
+  code: ({ className, children }) => (
+    <code className={cn('font-terminal text-terminal', isCodeBlock(className, children) ? className : 'text-[color:var(--color-text-primary)]')}>
+      {children}
+    </code>
+  ),
+  pre: ({ children }) => (
+    <pre className="my-4 overflow-x-auto rounded-chip bg-[color:var(--color-overlay-1)] p-3 text-[color:var(--color-text-secondary)]">{children}</pre>
+  ),
+  table: ({ children }) => (
+    <div className="my-4 overflow-x-auto">
+      <table className="w-full border-collapse text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{children}</table>
+    </div>
+  ),
+  th: ({ children }) => (
+    <th className="py-1.25 pr-6 text-left align-top text-body font-normal text-[color:var(--color-text-tertiary)] last:pr-0">{children}</th>
+  ),
+  td: ({ children }) => <td className="py-1.25 pr-6 align-top last:pr-0">{children}</td>,
+};
+
 interface MarkdownComponentsInput {
   link: MarkdownLinkContext;
   highlightChildren: MatchHighlighter;
   markSourceLines: boolean;
   resolveImage: ((path: string) => Promise<string | null>) | undefined;
+  /** Links, pictures, code words and tables as text alone, and headings with nothing to press. */
+  isPlainText?: boolean;
 }
 
 /**
@@ -43,6 +68,7 @@ export function createMarkdownComponents({
   highlightChildren,
   markSourceLines,
   resolveImage,
+  isPlainText = false,
 }: MarkdownComponentsInput): Components {
   const docSlug = link.docSlug;
 
@@ -57,7 +83,7 @@ export function createMarkdownComponents({
     return (
       <Tag className={className} data-line={lineOf(rest)} {...rest}>
         {highlightChildren(children, highlightKey)}
-        {rest.id ? <HeadingAnchor anchor={rest.id} docSlug={docSlug} /> : null}
+        {rest.id && !isPlainText ? <HeadingAnchor anchor={rest.id} docSlug={docSlug} /> : null}
       </Tag>
     );
   };
@@ -65,7 +91,8 @@ export function createMarkdownComponents({
   const lineOf = (props: object): number | undefined =>
     markSourceLines ? (props as { node?: { position?: { start?: { line?: number } } } }).node?.position?.start?.line : undefined;
 
-  return {
+  const components: Components = {
+    aside: InsetSeat,
     a(props) {
       return renderMarkdownLink(link, props);
     },
@@ -198,4 +225,5 @@ export function createMarkdownComponents({
       );
     },
   };
+  return isPlainText ? { ...components, ...PLAIN_TEXT_COMPONENTS } : components;
 }

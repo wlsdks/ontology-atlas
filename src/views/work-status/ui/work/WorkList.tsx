@@ -3,7 +3,10 @@ import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
+import { newWorktreeKeyWords } from '@/shared/lib/keyboard/new-worktree-key';
 
+import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
@@ -12,7 +15,6 @@ import type { Monitor } from '../../model/monitor-view';
 import type { DeskState } from '../../model/work/work-desk';
 import type { ListRow } from '../sessions/list-layout';
 import { useFrozen } from '../sessions/use-frozen';
-import { useRowGlide } from '../sessions/use-row-glide';
 import type { RowCame } from './came/what-came';
 import { TakenOffRow } from './TakenOffRow';
 import { lostPlaceOf } from './use-place-words';
@@ -103,12 +105,15 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
         <button
           type="button"
           data-testid="work-new"
+          data-new-worktree
           aria-current={isNewShown || undefined}
+          aria-keyshortcuts={isApplePlatform() ? 'Meta+N' : 'Control+Shift+N'}
           onClick={onNew}
           className={cn('flex h-10 items-center gap-2.5 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', rowPressClass)}
         >
           <Plus size={14} aria-hidden className={isNewShown ? undefined : 'text-[color:var(--color-text-tertiary)]'} />
           {t('new')}
+          <span aria-hidden className="ml-auto text-label leading-label font-normal text-[color:var(--color-text-tertiary)]">{newWorktreeKeyWords()}</span>
         </button>
       </div>
       <div ref={pane} data-testid="work-rows" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 pt-1 [scrollbar-width:none]">

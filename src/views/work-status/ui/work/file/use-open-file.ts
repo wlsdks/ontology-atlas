@@ -10,7 +10,7 @@ import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { sinceRead } from '../../../model/work/file-answer';
 import { type LineRange, type TopLine } from '../../../model/work/file-lines';
 import { asks, fileAfter, fileKeyAct, keyboardAfterClosing, neighbourOf, rests, type FileMoment } from '../../../model/work/open-file';
-import { agentTerminalOf, type WorkDesk } from '../../../model/work/work-desk';
+import { stageTerminalOf, type WorkDesk } from '../../../model/work/work-desk';
 import { holdsTerminal } from '../TaskStage';
 import { rowsKept } from './cover';
 import { keptFiles } from './kept-files';
@@ -40,7 +40,7 @@ const NO_FOLDS: readonly LineRange[] = [];
 export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRef, nameRef, isInTalk }: OpenFileParts) {
   const kept = useSyncExternalStore(keptFiles.subscribe, keptFiles.read, keptFiles.read);
   const id = task?.id ?? '';
-  const terminalId = task && holdsTerminal(task) ? agentTerminalOf(task)!.id : null;
+  const terminalId = task && holdsTerminal(task) ? stageTerminalOf(task)!.id : null;
   /** `file`, a terminal's id, or neither; and whether what is typed in that terminal shows. */
   const [at, setAt] = useState<{ place: string | null; isTypingInSight: boolean }>(() => ({ place: desk.focused(), isTypingInSight: true }));
   const [closed, setClosed] = useState<string | null>(null);

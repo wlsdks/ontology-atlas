@@ -31,6 +31,14 @@ export interface ScenePlayerOptions {
 /** A frame that comes late moves the play no further than two frames of a 60 Hz screen. */
 const LONGEST_STEP_MS = 34;
 
+/** A view taller than the window never shows its share, so this much of the window filled by it is enough. */
+const WINDOW_FILLED = 0.8;
+/** How often a view is looked at on its way to its share. */
+const STEPS = [0.2, 0.4, 0.6, 0.7, 0.8, 0.9, 1];
+
+const isEnough = ({ intersectionRatio, intersectionRect, rootBounds }: IntersectionObserverEntry, share: number) =>
+  intersectionRatio >= share || (rootBounds !== null && intersectionRect.height >= rootBounds.height * WINDOW_FILLED);
+
 /**
  * Plays a scene once when it is on the screen and rests on its last frame. Out of sight or in a hidden
  * tab it stops, and goes on by itself only if it had not been stopped by hand.
@@ -95,10 +103,10 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
     ([entry]) => {
       if (!entry) return;
       // Once it has begun, any part of it on the screen keeps it going.
-      seen = entry.isIntersecting && (at > 0 || entry.intersectionRatio >= share);
+      seen = entry.isIntersecting && (at > 0 || isEnough(entry, share));
       follow();
     },
-    { threshold: share > 0 ? [0, share] : 0 },
+    { threshold: share > 0 ? [0, ...STEPS.map((step) => step * share)] : 0 },
   );
   watch.observe(view);
   document.addEventListener('visibilitychange', follow);

@@ -106,6 +106,7 @@
         "changes": "다시 볼 곳|변경|머지|이력|검토",
         "git": "커밋|브랜치|푸시|풀|페치|commit|branch|push|pull|fetch",
         "workStatus": "세션|실행 중|모니터|개발 서버|워크트리",
+        "tickets": "할 일|범위|남은 일|확인 안 함",
         "conflicts": "충돌 예측|머지|겹침|워크트리",
         "unverified": "확인 안 됨|불확실",
         "workarounds": "임시 코드|땜질|기술 부채"
@@ -203,6 +204,7 @@
       "tagFilter": "태그 칩 클릭 → 트리 필터",
       "goTo_changes": "리뷰로",
       "goTo_workStatus": "작업 화면으로",
+      "goTo_tickets": "티켓 화면으로",
       "goTo_forYou": "내 차례로",
       "goTo_atlasHand": "Atlas Hand로",
       "goTo_teach": "AI 가르치기로",
@@ -213,6 +215,7 @@
       "goTo_measures": "지표로",
       "goTo_deliverables": "산출물로",
       "switchFolder": "다른 폴더 열기",
+      "newWorktree": "새 워크트리",
       "toggleTaskList": "작업 목록 접기 또는 펼치기",
       "toggleTaskResult": "바뀐 파일과 터미널 접기 또는 펼치기",
       "stepChangedFiles": "바뀐 파일을 읽는 동안 앞이나 뒤 파일 열기",

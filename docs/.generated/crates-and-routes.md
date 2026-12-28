@@ -148,6 +148,7 @@ From `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
 | `/teach` | `_app` | yes | `src/app/routes/$locale/_app/teach.tsx` |
+| `/tickets` | `_app` | yes | `src/app/routes/$locale/_app/tickets.tsx` |
 | `/today` | `_app` | yes | `src/app/routes/$locale/_app/today.tsx` |
 | `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
 | `/unknowns` | `_app` | yes | `src/app/routes/$locale/_app/unknowns.tsx` |

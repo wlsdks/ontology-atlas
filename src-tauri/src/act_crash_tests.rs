@@ -23,7 +23,7 @@ use crate::compositions::task_asks::tests::{
     ask_answer_scene,
     ends::end_settle_scene,
     panel::{talk_hold_scene, talk_open_scene},
-    talk_send_scene, talk_stop_scene,
+    talk_picture_scene, talk_send_scene, talk_stop_scene,
 };
 use crate::compositions::tickets::shop_tests::crash::ticket_scene;
 use crate::mac_hand::planted::to_crash;
@@ -94,6 +94,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
     #[cfg(target_os = "macos")]
     ("talk_open", talk_open_scene),
     #[cfg(target_os = "macos")]
+    ("talk_picture_keep", talk_picture_scene),
+    #[cfg(target_os = "macos")]
     ("talk_send", talk_send_scene),
     #[cfg(target_os = "macos")]
     ("talk_stop", talk_stop_scene),
@@ -141,9 +143,10 @@ fn deletion_scene(door: Door) -> Scene {
 /// folder of the person's.
 const OF_THE_DISK: [&str; 2] = ["build_output_clear", "build_output_rule_set"];
 /// Tried on a Mac alone. Their lines say nothing of what was asked or sent.
-const OF_A_TERMINAL: [&str; 6] = [
+const OF_A_TERMINAL: [&str; 7] = [
     "talk_hold",
     "talk_open",
+    "talk_picture_keep",
     "talk_send",
     "talk_stop",
     "task_ask_answer",

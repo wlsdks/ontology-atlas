@@ -32,9 +32,11 @@ import {
 } from '../lib/harness-view-state';
 import { heldList, useHarnessExperiments, useHarnessReport } from '@/features/harness-report';
 import { projectSlugsOfDocs } from '@/features/project-source-binding';
+import { useOntologyInsight } from '@/features/vault-ontology';
 import {
   contextFilesNamed,
   HARNESS_PANES_HOST,
+  HarnessOwnFiles,
   subjectsNamingFile,
   HarnessScanProgressPanel,
   HarnessSectionView,
@@ -42,6 +44,7 @@ import {
   sectionProblemCount,
   useHarnessSetupModel,
   type HarnessSectionTab,
+  type MapAnswer,
   type ToolFilter,
 } from '@/widgets/harness-setup';
 import {
@@ -55,6 +58,8 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { NEWER_GRANTS } from '@/shared/lib/vault-folder/newer-grants';
 import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
 import { HarnessAnotherFolder, type HarnessConnection } from './HarnessAnotherFolder';
+import { AgentFileDocument } from './AgentFileDocument';
+import { HarnessCodeRepository } from './HarnessCodeRepository';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
 import { HarnessRebindSource } from './HarnessRebindSource';
@@ -128,6 +133,14 @@ function nothingToShow(state: HarnessImproveState): boolean {
   );
 }
 
+const renderAgentFile = (file: { path: string; text: string }) => <AgentFileDocument {...file} />;
+
+/** What `list_concepts` counts of a map, by kind. O(nodes). */
+function answerOfMap(nodes: readonly { kind: string }[]): MapAnswer {
+  const count = (kind: string) => nodes.filter((node) => node.kind === kind).length;
+  return { domains: count('domain'), capabilities: count('capability'), elements: count('element') };
+}
+
 function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const t = useTranslations('harness');
   const connect = useTranslations('codeFolder');
@@ -197,11 +210,18 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
   const address = useScreenSearch(search, harnessSearch);
   // The menu opens Harness by its plain address: it lands on the tab this folder was left on.
+  /* The opened folder's own files are read: only the tabs that hold one of them are drawn, and none beside Context alone. */
+  const isOwnFolder = reportState.status === 'ready' && reportState.isOwnFolder;
+  const [wasOwnFolder, setWasOwnFolder] = useArrivalMemory(vaultRoot && `${vaultRoot}:harness-own-folder`, false);
+  if (reportState.status !== 'loading' && wasOwnFolder !== isOwnFolder) setWasOwnFolder(isOwnFolder);
   const [leftOn, setLeftOn] = useArrivalMemory<HarnessView | undefined>(vaultRoot && `${vaultRoot}:harness-view`, undefined);
-  const view = resolveAddressView(address, {
+  const askedView = resolveAddressView(address, {
     drawn: improveRoot !== null,
     empty: arrival !== null && arrival.root === improveRoot && arrival.empty,
   }, leftOn);
+  const holdsOwn = (id: HarnessView) =>
+    id === 'context' || ((id === 'guardrails' || id === 'checks') && model !== null && (sectionArea(model, id)?.categories ?? []).concat(sectionArea(model, id)?.aside ?? []).some((group) => !group.absent));
+  const view = isOwnFolder && !holdsOwn(askedView) ? 'context' : askedView;
   useEffect(() => {
     if (address.view !== undefined && address.view === view) setLeftOn(view);
   }, [address.view, setLeftOn, view]);
@@ -260,7 +280,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     (reportState.status === 'failed' &&
       (leavesNoReadableRoot(reportState.code) || reportState.code === 'harness-unsupported-platform'));
   const views = HARNESS_VIEWS.filter((id) =>
-    id === 'improve' ? improveRoot !== null : id === 'conflicts' ? conflicts.drawn : id !== 'experiments' || experiments.drawn,
+    isOwnFolder ? holdsOwn(id) : id === 'improve' ? improveRoot !== null : id === 'conflicts' ? conflicts.drawn : id !== 'experiments' || experiments.drawn,
   );
   /*
    * A tab counts what there is to act on, only above zero: Improve its proposals waiting, in the
@@ -288,7 +308,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     const problems = sectionProblemCount(model, id);
     return problems > 0 ? { key: id, label, count: problems, warning: true, ariaLabel: t('tabs.problemsAria', { label, problems }) } : { key: id, label };
   };
-  const switcher = door ? null : (
+  const switcher = door || (isOwnFolder ? views.length === 1 : wasOwnFolder && loading) ? null : (
     /* A tab set, not a radiogroup: the labels swap whole panels (APG), and specs assert no `radio` role on this route. */
     <TabBar
       ariaLabel={t('viewsAria')}
@@ -308,7 +328,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
 
   const tools = model?.tools ?? [];
   const chip =
-    door || tools.length < 2 || section === null ? null : (
+    door || isOwnFolder || tools.length < 2 || section === null ? null : (
       <span data-testid="harness-tool-chip" className="inline-flex items-center gap-1 text-label text-[color:var(--color-text-tertiary)]">
         <span aria-hidden className="@max-[40rem]/page:hidden">
           {t('chip.label')}
@@ -339,17 +359,32 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   /* The project whose panel on the map says why the record could not be read; every project's does. */
   const recordProject = (reportState.status === 'failed' && reportState.projectSlug) || projectSlugs[0];
   /* What Harness is, once: on Context, the first tab. A door's stage says what to do instead. */
-  const lead = door || view !== 'context' ? null : (
+  const lead = door || view !== 'context' || isOwnFolder || wasOwnFolder ? null : (
     <p data-testid="harness-lead" className="break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
       {t('explainer')}
     </p>
   );
+  const { insight } = useOntologyInsight();
+  const mapAnswer = useMemo(() => (insight ? answerOfMap(insight.nodes) : null), [insight]);
   const sectionBody = (tab: HarnessSectionTab) =>
-    reportState.status === 'ready' && model ? (
+    reportState.status === 'ready' && model && isOwnFolder && tab === 'context' && localVault.handle ? (
+      <HarnessOwnFiles
+        model={model}
+        report={reportState.report}
+        mapAnswer={mapAnswer}
+        renderDocument={renderAgentFile}
+        codeRepository={<HarnessCodeRepository vaultHandle={localVault.handle} projectSlugs={projectSlugs} docs={docs} onConnected={connected} />}
+        prelude={<HarnessSkippedLine skipped={reportState.report.skipped} />}
+        scrollScope={vaultRoot}
+        listSeat={listSeat}
+        onAskAgent={askAgent}
+      />
+    ) : reportState.status === 'ready' && model ? (
       <div className="architecture-result-arrive flex min-h-0 flex-1 flex-col">
         <HarnessSectionView
           tab={tab}
           scrollScope={vaultRoot}
+          renderDocument={renderAgentFile}
           listSeat={listSeat}
           model={model}
           report={reportState.report}
@@ -386,7 +421,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         title={t('failed')}
         body={
           <span className="break-words" data-testid="harness-failed-reason" data-failure-code={reportState.code ?? ''} data-failure-detail={reportState.message}>
-            {t(failedReasonKey(reportState.code), { path: reportState.sourceRoot })}
+            {t(failedReasonKey(reportState.code), { path: reportState.sourceRoot || (vaultRoot ?? '') })}
           </span>
         }
         action={
@@ -459,8 +494,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
               {chip}
               {view === 'conflicts' ? <ConflictsHeaderActions conflicts={conflicts} /> : null}
               {view === 'improve' && improveRoot !== null ? <ImproveHeaderActions improve={improve} /> : null}
-              {section !== null ? <WhereSettingsButton onClick={() => setWhereRequest({})} /> : null}
-              {(section !== null && reportState.status === 'ready') || view === 'experiments' ? (
+              {section !== null && !isOwnFolder && !(wasOwnFolder && loading) ? <WhereSettingsButton onClick={() => setWhereRequest({})} /> : null}
+              {(section !== null && reportState.status === 'ready' && !isOwnFolder) || view === 'experiments' ? (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -488,9 +523,9 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         {/* With two panes the list carries the lead, so the inspector meets the toolbar. */}
         {lead && reportState.status !== 'ready' ? <div className={cn('shrink-0 pt-4', HARNESS_GUTTER_X)}>{lead}</div> : null}
         <div
-          role={door ? undefined : 'tabpanel'}
-          id={door ? undefined : `harness-tabpanel-${view}`}
-          aria-labelledby={door || tabless ? undefined : `harness-tab-${view}`}
+          role={switcher ? 'tabpanel' : undefined}
+          id={switcher ? `harness-tabpanel-${view}` : undefined}
+          aria-labelledby={!switcher || tabless ? undefined : `harness-tab-${view}`}
           aria-label={tabless && !door ? t(`views.${view === 'experiments' ? 'experiments' : 'conflicts'}`) : undefined}
           tabIndex={-1}
           ref={scrollerRef}

@@ -1,462 +1,148 @@
-.root {
-  --left-out-ground: rgba(244, 183, 49, 0.13);
-  --left-out-edge: rgba(244, 183, 49, 0.46);
-  --shared-ground: rgba(154, 162, 255, 0.14);
-  --shared-edge: rgba(154, 162, 255, 0.5);
-  --bar-height: 44px;
-  --list-width: 300px;
-  --pane-width: 460px;
-
-  z-index: 1;
-}
-
-/* What the camera leaves above the stage would cover the page's own words. */
-.lens {
+.card {
   position: absolute;
-  inset: 0;
-  clip-path: inset(-1px -3000px -2000px);
-}
-
-.camera {
-  position: absolute;
-  inset: 0;
-  transform-origin: 0 0;
-}
-
-.amber {
-  top: -250px;
-  right: -330px;
-  width: 1150px;
-  height: 760px;
-}
-
-.lilac {
-  right: -330px;
-  bottom: -36px;
-  width: 1000px;
-  height: 560px;
-}
-
-.veil {
-  position: absolute;
-  z-index: 3;
-  top: -1px;
-  left: 50%;
-  width: 100vw;
-  height: 110px;
-  margin-left: -50vw;
-  background: linear-gradient(var(--color-canvas), transparent);
-  pointer-events: none;
-}
-
-/* The near window ends softly under the stage: the section cuts it off just below, and its caption stands there. */
-.foot {
-  position: absolute;
-  z-index: 3;
-  top: 100%;
-  left: 50%;
-  width: 100vw;
-  height: 200px;
-  margin-left: -50vw;
-  background: linear-gradient(transparent, var(--color-canvas) 34px);
-  pointer-events: none;
-}
-
-/* The two classes hold whichever stylesheet arrives last: this ground replaces the shared one's. */
-.root .window {
-  position: absolute;
-  inset: 0;
   overflow: hidden;
-  background: var(--scene-ground);
-}
-
-.bar {
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--bar-height);
-  border-bottom: 1px solid var(--color-divider);
-}
-
-.bar > * {
-  position: absolute;
-  top: 0;
-  line-height: var(--bar-height);
-  white-space: nowrap;
-}
-
-.bar .lamps {
-  top: 16px;
-  left: 20px;
-  display: flex;
-  gap: 8px;
-}
-
-.lamps i {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #363532;
-}
-
-.where {
-  left: 100px;
-  color: var(--color-text-tertiary);
-}
-
-.where b {
-  margin-left: 8px;
-}
-
-.title {
-  left: calc(var(--list-width) + 28px);
-  font-weight: var(--font-weight-emphasis);
-  color: var(--color-text-primary);
-}
-
-.list {
-  --row-height: 66px;
-  --row-top: 10px;
-  --new-height: 52px;
-
-  top: var(--bar-height);
-  width: var(--list-width);
-}
-
-.finished > span:nth-of-type(1) {
-  color: var(--color-text-primary);
-}
-
-.finished > span:nth-of-type(2) {
-  color: var(--color-text-secondary);
-}
-
-/* The box a new task is written in. */
-.box {
-  position: absolute;
-  top: 64px;
-  left: 484px;
-  width: 540px;
-  height: 140px;
-  padding: 20px 24px;
-  border-radius: 13px;
-  background: var(--scene-raised);
+  border-radius: 16px;
   box-shadow:
-    inset 0 0 0 1px var(--color-border-strong),
-    0 24px 50px -20px #000;
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 -12px 32px -12px rgba(0, 0, 0, 0.7);
 }
 
-.typed,
-.sentence {
-  font-size: 20px;
-  line-height: 30px;
-  letter-spacing: -0.015em;
+/* Each card stands a step nearer than the one behind it: wider, lower and lighter. */
+.phone {
+  inset: 0 48px auto;
+  height: 80px;
+  background: #121211;
 }
 
-.typed {
-  display: inline-block;
-  min-width: 1px;
-  height: 30px;
-  vertical-align: top;
-  white-space: nowrap;
-  color: var(--color-text-primary);
+.stock {
+  inset: 48px 32px auto;
+  height: 80px;
+  background: #171715;
 }
 
-.box .caret {
-  height: 24px;
-  margin-top: 3px;
-  vertical-align: top;
+.refund {
+  inset: 96px 16px auto;
+  height: 80px;
+  background: #1e1e1b;
 }
 
-.with {
-  position: absolute;
-  bottom: 19px;
-  left: 24px;
-  display: flex;
-  gap: 20px;
+.free {
+  inset: 146px 0 0;
+  background: var(--scene-terminal);
 }
 
-.with span {
+.head {
   display: flex;
   align-items: center;
-  gap: 7px;
-}
-
-.with svg {
-  width: 16px;
-  height: 16px;
-}
-
-.go {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  height: 36px;
-  padding: 0 17px;
-  border-radius: 8px;
-  font-size: 15px;
-  line-height: 36px;
-}
-
-/* The conversation of the task that is open. */
-.talk {
-  position: absolute;
-  top: var(--bar-height);
-  right: var(--pane-width);
-  bottom: 0;
-  left: var(--list-width);
-  display: flex;
-  flex-direction: column;
-  padding: 20px 28px;
-}
-
-.asked {
-  align-self: flex-end;
-  padding: 9px 15px;
-  border-radius: 11px;
-  background: var(--scene-raised);
-  box-shadow: inset 0 0 0 1px var(--color-border-strong);
-  color: var(--color-text-primary);
-}
-
-.steps {
-  display: grid;
-  gap: 2px;
-  margin-top: 16px;
-}
-
-.step {
-  display: flex;
   gap: 14px;
+  height: 50px;
+  padding: 0 24px;
+  font-size: 17px;
+  white-space: nowrap;
 }
 
-.step > :nth-child(2):not(:last-child) {
-  flex: 1;
+.mark {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.mark > * {
+  position: absolute;
+  inset: 0;
+}
+
+.mark > :first-child:not(svg) {
+  inset: 6px;
+  background: var(--color-text-tertiary);
+}
+
+.mark svg {
+  width: 20px;
+  height: 20px;
+}
+
+.state {
+  margin-left: auto;
+  font-size: 16px;
   color: var(--color-text-tertiary);
 }
 
-.edit {
-  padding-left: 16px;
-}
-
-.ran > :last-child {
-  color: var(--color-text-tertiary);
-}
-
-.edit > :first-child {
-  flex: 1;
-  color: var(--color-text-tertiary);
-}
-
-.said {
-  margin-top: 16px;
-  font-size: 18px;
-  font-weight: var(--font-weight-signature);
-  line-height: 28px;
-  letter-spacing: -0.012em;
-  text-wrap: balance;
+.waits .head {
   color: var(--color-text-primary);
 }
 
-.ended {
-  margin-top: 10px;
-  color: var(--color-text-tertiary);
+.waits .state {
+  color: var(--color-status-warning);
 }
 
-.ended b {
-  margin-right: 8px;
-  font-weight: var(--font-weight-signature);
-  color: var(--color-text-secondary);
+.free > .head,
+.report > .head {
+  height: 58px;
+  font-size: 19px;
+  font-weight: var(--font-weight-emphasis);
+  letter-spacing: -0.012em;
+  color: var(--color-text-primary);
 }
 
-.reply {
-  margin-top: auto;
-  padding: 12px 16px 24px;
-  border-radius: 11px;
-  background: var(--scene-panel);
-  box-shadow: inset 0 0 0 1px var(--color-divider);
-  color: var(--color-text-quaternary);
-}
-
-.working {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  margin-top: 16px;
-}
-
-/* The report, and under it the files the task changed. */
-.pane {
-  position: absolute;
-  top: var(--bar-height);
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  width: var(--pane-width);
-  padding: 14px 32px 0;
-  border-left: 1px solid var(--color-divider);
-  background: var(--scene-pane);
-}
-
-.none {
-  position: absolute;
-  top: 20px;
-  left: 32px;
-  color: var(--color-text-tertiary);
-}
-
-.how {
-  color: var(--color-text-tertiary);
-}
-
-.how b,
-.pane h4 b {
-  margin-right: 9px;
-}
-
-.pane h4 {
-  font-size: 15px;
+.free > .head .state,
+.report > .head .state {
   font-weight: 400;
-  line-height: 23px;
-  color: var(--color-text-secondary);
+  letter-spacing: 0;
 }
 
-/* `--lit` is how far the light of a finding is up. */
-.finding {
-  --lit: 0;
-
-  position: relative;
-  isolation: isolate;
+.rows {
+  padding: 8px 24px 0 58px;
 }
 
-.finding::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -12px -17px;
-  border-radius: 11px;
-  opacity: var(--lit);
+/* The agent speaks here, so it is the one light surface. */
+.report {
+  --paper-ink: #141413;
+
+  inset: 0;
+  border-radius: 0;
+  background: #e9e7e0;
+  box-shadow: none;
+}
+
+.report > .head {
+  color: var(--paper-ink);
+}
+
+.report > .head .state {
+  color: #66645d;
+}
+
+.told {
+  padding: 8px 24px 0 58px;
 }
 
 .leftOut {
-  margin-top: 25px;
-}
-
-.leftOut::before {
-  background: var(--left-out-ground);
-  box-shadow: inset 0 0 0 1px var(--left-out-edge);
-}
-
-.leftOut b {
-  color: color-mix(in srgb, var(--color-status-warning) calc(var(--lit) * 100%), var(--color-text-primary));
-}
-
-.leftOut p {
-  margin-top: 2px;
-  font-size: 17.5px;
+  font-size: 17px;
   line-height: 26px;
-  letter-spacing: -0.014em;
-  color: var(--color-text-primary);
+  color: #8a5a00;
+}
+
+.line {
+  font-size: 30px;
+  font-weight: var(--font-weight-emphasis);
+  line-height: 44px;
+  letter-spacing: -0.026em;
+  white-space: nowrap;
+  color: var(--paper-ink);
 }
 
 .unchecked {
-  margin-top: 26px;
-  line-height: 22px;
-}
-
-.changed {
-  margin: 13px -32px 0;
-  padding: 12px 32px 0;
-  border-top: 1px solid var(--color-divider);
-}
-
-.changed > :nth-child(1) {
-  margin-left: 14px;
-}
-
-.shared {
-  margin-top: 21px;
-  padding-left: 36px;
-}
-
-.shared::before {
-  inset: -11px -17px;
-  background: var(--shared-ground);
-  box-shadow: inset 0 0 0 1px var(--shared-edge);
-}
-
-.shared svg {
-  position: absolute;
-  top: 4px;
-  left: 0;
-}
-
-.shared p {
-  font-size: 17px;
-  line-height: 25px;
-  letter-spacing: -0.012em;
-  color: var(--color-text-primary);
-}
-
-.shared p b {
-  color: color-mix(in srgb, var(--lilac-ink) calc(var(--lit) * 100%), var(--color-text-primary));
-}
-
-.shared > span {
-  display: block;
-  line-height: 22px;
-}
-
-.part {
-  margin-top: 21px;
-}
-
-.file {
   display: flex;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 26px;
+  white-space: nowrap;
+  color: #4b4a44;
 }
 
-.file > :first-child {
-  flex: 1;
-}
-
-.pointer {
-  transform-origin: 0 0;
-}
-
-@media (width <= 67.5rem) {
-  .veil {
-    height: 220px;
-    background: linear-gradient(var(--color-canvas) 66%, transparent);
-  }
-
-  .root {
-    --list-width: 278px;
-    --pane-width: 388px;
-  }
-
-  .list {
-    --row-left: 40px;
-    --row-right: 9px;
-  }
-
-  .box {
-    left: var(--list-width);
-  }
-
-  .talk {
-    padding-inline: 20px;
-  }
-
-  .pane {
-    padding-inline: 28px;
-  }
-
-  .changed {
-    margin-inline: -28px;
-    padding-inline: 28px;
-  }
-
-  .finding::before {
-    inset-inline: -14px;
-  }
+.unchecked > :first-child {
+  color: #66645d;
 }

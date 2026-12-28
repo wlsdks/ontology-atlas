@@ -1,7 +1,7 @@
 //! What a work keeps on the disk, and how it is found again after a restart.
 
 use super::{
-    FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Path, PathBuf, Phase, PoisonError, Shared,
+    FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Opens, Path, PathBuf, Phase, PoisonError, Shared,
     StartedWork, Task, Uuid, title_of,
 };
 use crate::answers::{InTheAccount, LostLine, OtherConversation, Place, Refusal};
@@ -440,6 +440,11 @@ impl Task {
             } else {
                 ReportAsked::No
             },
+            opens: if line.without_agent {
+                Opens::Shell
+            } else {
+                Opens::Agent
+            },
             last_turn,
             came,
             branch: line.branch,
@@ -483,6 +488,7 @@ impl Task {
         line.started_at = self.started_at;
         line.has_begun = self.has_begun;
         line.report_asked = self.report_asked == ReportAsked::Yes;
+        line.without_agent = self.is_without_agent();
         line.last_turn = self.last_turn.clone().map(AsKept::Known);
         line.what_came = self.came.clone().map(AsKept::Known);
         line

@@ -3,6 +3,8 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** The branches a new worktree can start on, with what else the repository of a code folder names. */
+    code_folder_refs: { kind: 'fetch'; input: CodeFolderRefsInput; output: RepositoryRefsRead; code: never };
     /** How many commits each local branch holds that the default branch does not. */
     commits_past_default: { kind: 'fetch'; input: CommitsPastDefaultInput; output: CommitsPastDefaultRead; code: never };
     /** Where a ref left the default branch, and how far the two are apart since. */
@@ -43,6 +45,8 @@ export type ChangedCode = { path: string,
 lines: ChangedLines | null, };
 
 export type ChangedLines = { added: number, removed: number, };
+
+export type CodeFolderRefsInput = { repositoryPath: string, };
 
 export type CommitTag = { name: string,
 /**
@@ -136,7 +140,8 @@ export type LastWorkInput = { vaultPath: AskedVault, };
 export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": "no-code", passedOver: Count, } | { "kind": "unread", why: UnreadWork, };
 
 /**
- * How many of each are past the most that are listed.
+ * How many of each are past the most that are listed, with the branches and tags whose object this
+ * computer lacks.
  */
 export type LeftOut = { branches: Count, remotes: Count, tags: Count, stashes: Count, worktrees: Count, submodules: Count, };
 
@@ -172,7 +177,11 @@ branch: string | null,
  */
 hash: string | null, isThis: boolean, isMissing: boolean, };
 
-export type LocalBranch = { name: string, hash: string, committedAt: Moment | null, upstream: Upstream | null, isCurrent: boolean,
+export type LocalBranch = { name: string, hash: string,
+/**
+ * The first line of its newest commit's message.
+ */
+subject: string, committedAt: Moment | null, upstream: Upstream | null, isCurrent: boolean,
 /**
  * The folder of another worktree that has it checked out.
  */
@@ -262,13 +271,17 @@ export type RemoteBranch = {
 /**
  * Without the remote's.
  */
-name: string, hash: string, committedAt: Moment | null, };
+name: string, hash: string, subject: string, committedAt: Moment | null, };
 
 export type RemoteBranches = { name: string,
 /**
  * Newest first.
  */
-branches: Array<RemoteBranch>, leftOut: Count, };
+branches: Array<RemoteBranch>,
+/**
+ * Past the most that are listed, and those whose commit this computer lacks.
+ */
+leftOut: Count, };
 
 export type RepositoryRefsInput = { vaultPath: AskedVault, };
 

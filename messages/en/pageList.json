@@ -9,6 +9,8 @@
   "kept": "Kept",
   "conflicts": "Conflicts",
   "experiments": "Experiments",
+  "tickets": "Open tickets",
+  "unknowns": "Not known",
   "show": "Show the list and keep the chat open",
   "hide": "Hide the list"
 }

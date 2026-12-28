@@ -80,6 +80,8 @@ interface Dependencies {
   focusedSlugRef: RefObject<string | null>;
   selectedEdgeRef: RefObject<{ sourceId: string; targetId: string; relationType?: string; } | null>;
   domeFocusPendingRef: RefObject<{ slug: string | null; } | null>;
+  /** Beside a document the whole of the map is framed, whatever is chosen on it. */
+  isAside?: boolean;
   reframeViewportRef: RefObject<((motion: ViewportReframeMotion) => boolean) | null>;
   selectionCameraRef: RefObject<SelectionCamera | null>;
   talkReachRef: RefObject<number>;
@@ -106,6 +108,7 @@ function lensFitBand(tokens: OntologyMapTokens, canvas: HTMLCanvasElement | null
 /** Own overview, spotlight, constellation, and viewport camera navigation. */
 export function useTopologyCameraNavigation({
   focusLeashPxRef,
+  isAside = false,
   worldRef,
   viewportRef,
   hasInitializedRef,
@@ -289,7 +292,7 @@ export function useTopologyCameraNavigation({
 
     const realmPhase = realmTransitionRef.current.phase;
     const realmActive = realmPhase === "entering" || realmPhase === "active";
-    const focused = focusedSlugRef.current;
+    const focused = isAside ? null : focusedSlugRef.current;
     const dome = domeRuntimeRef.current;
     const mode = resolveViewportReframeMode({
       userDriven: userDrivenCameraRef.current,

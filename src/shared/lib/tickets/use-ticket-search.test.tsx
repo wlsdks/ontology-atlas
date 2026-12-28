@@ -1,0 +1,44 @@
+import { renderHook, waitFor, act } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import type { RowRead } from '@/shared/contract/tickets';
+
+import { invokeOf } from '@/tests/helpers/fake-operations';
+
+import { useTicketSearch } from './use-ticket-search';
+
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), invoke, isTauri: () => true }));
+afterEach(() => invoke.mockReset());
+
+const found = (...numbers: string[]): RowRead[] => numbers.map((number) => ({ kind: 'newer', number }));
+
+it('asks once the words settle, goes on while old tickets are read, and adds the next rows', async () => {
+  let asked = 0;
+  invoke.mockImplementation(invokeOf({
+    tickets_search: ({ text, skip }) => {
+      asked += 1;
+      if (skip > 0) return { kind: 'read', rows: found(`${text}-later`), hasMore: false, isStillReading: false };
+      return { kind: 'read', rows: found(`${text}-first`), hasMore: true, isStillReading: asked === 1 };
+    },
+  }));
+  const { result, rerender } = renderHook(({ text }) => useTicketSearch('/repo', text), { initialProps: { text: '' } });
+  expect(result.current.rows).toBeNull();
+  expect(asked).toBe(0);
+
+  rerender({ text: ' menu ' });
+  await waitFor(() => expect(result.current.rows).toEqual(found('menu-first')));
+  await waitFor(() => expect(result.current.isStillReading).toBe(false));
+  expect(asked).toBe(2);
+
+  act(() => result.current.readMore());
+  await waitFor(() => expect(result.current.rows).toEqual(found('menu-first', 'menu-later')));
+  rerender({ text: '' });
+  await waitFor(() => expect(result.current.rows).toBeNull());
+});
+
+it('keeps what it found beside a failure', async () => {
+  invoke.mockRejectedValue({ code: 'worker-failed', class: 'outside', retry: { kind: 'never' } });
+  const { result } = renderHook(() => useTicketSearch('/repo', 'menu'));
+  await waitFor(() => expect(result.current).toMatchObject({ rows: null, hasFailed: true }));
+});

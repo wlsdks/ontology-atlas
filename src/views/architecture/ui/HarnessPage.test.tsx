@@ -3,7 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
-import type { HarnessReport } from '@/entities/agent-files';
+import { harnessReportOf, type HarnessReport } from '@/entities/agent-files';
 import type { useHarnessExperiments } from '@/features/harness-report';
 import type { HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 import type { ExperimentRecord, ExperimentRecords, ExperimentText } from '@/shared/lib/project-source/tauri-harness-experiments';
@@ -26,6 +26,7 @@ const state = {
   report: null as null | {
     status: string;
     sourceRoot?: string;
+    isOwnFolder?: boolean;
     report?: HarnessReport;
     progress?: { stage: string; done: number; total: number | null } | null;
     projectSlug?: string;
@@ -54,11 +55,12 @@ const noticeShown = vi.fn(() => Promise.resolve());
 const pickSourceDirectory = vi.fn<(title?: string) => Promise<string | null>>();
 const measureSource = vi.fn<(question: { projectSlug: string; rootPath: string | null }) => Promise<{ kind: string }>>();
 
-vi.mock('@/entities/vault-session', () => {
+vi.mock('@/entities/vault-session', async (importOriginal) => {
   // One handle for the page's life, as an open folder has: the reads are keyed by it.
   const handle = {};
   const readVault = () => ({ status: 'loaded', handle, manifest: { docs: state.docs } });
   return {
+    ...(await importOriginal<typeof import('@/entities/vault-session')>()),
     useDataSourceMode: () => state.mode,
     useLocalVault: readVault,
     useLocalVaultState: readVault,
@@ -497,6 +499,62 @@ describe('the segmented control', () => {
   });
 });
 
+describe('a map with no code folder connected, by its own agent files', () => {
+  const ownReport = (files: Record<string, string>) =>
+    harnessReportOf({
+      files: Object.entries(files).map(([path, text]) => ({ path, text, bytes: text.length })),
+      hookGroups: [], checkScripts: [], declarations: [], gitHooks: [], workflows: [], checkPrograms: null, topLevelFolders: [], skipped: [],
+    });
+  const GUIDES = { 'AGENTS.md': '# The guide\n', 'CLAUDE.md': '@AGENTS.md\n', '.mcp.json': '{"mcpServers":{"ontology-atlas":{}}}' };
+  const own = (files: Record<string, string>) => ({ status: 'ready', sourceRoot: '', projectSlug: '', isOwnFolder: true, report: ownReport(files) });
+  const option = (name: RegExp) => screen.getByRole('option', { name });
+
+  beforeEach(() => {
+    state.docs = [{ slug: 'shop', title: 'Shop', excerpt: '', frontmatter: { kind: 'project', title: 'Shop' } }];
+    state.vaultPath = '/shop/atlas';
+    state.app = true;
+  });
+
+  it('lists the files with what each does, reads the first, and ends the list with the way to a code folder', async () => {
+    state.report = own(GUIDES);
+    await mount();
+    expect(screen.queryByTestId('harness-unread-stage')).toBeNull();
+    expect(screen.queryByRole('tablist'), 'Context alone holds files').toBeNull();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
+    expect(option(/^AGENTS\.md/)).toHaveAttribute('aria-selected', 'true');
+    expect(option(/^AGENTS\.md/)).toHaveTextContent('세션을 시작할 때마다 읽어요');
+    expect(option(/^CLAUDE\.md/)).toHaveTextContent('Claude Code를 AGENTS.md로 보내요');
+    expect(option(/^\.mcp\.json/)).toHaveTextContent('Claude Code에 이 지도를 연결해요');
+    expect(within(screen.getByTestId('harness-item-detail')).getByRole('heading', { level: 2 })).toHaveTextContent('AGENTS.md');
+    const facts = document.querySelector('[data-harness-facts]')!;
+    expect(within(facts as HTMLElement).getAllByRole('listitem')[0]).toHaveTextContent('Claude CodeCLAUDE.md를 거쳐 읽어요');
+    const repository = screen.getByTestId('harness-code-repository');
+    expect(repository).toHaveTextContent('아직 연결한 코드 폴더가 없어요.');
+    expect(option(/^\.mcp\.json/).compareDocumentPosition(repository) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(state.improveRoot, 'nothing is checked in a folder that is no repository').toBeNull();
+    expect(state.conflictsRoot).toBeNull();
+  });
+
+  it('moves along the files with the arrow keys, and holds the chosen one for a return', async () => {
+    state.report = own(GUIDES);
+    const page = await mount();
+    fireEvent.keyDown(option(/^AGENTS\.md/), { key: 'ArrowDown' });
+    expect(option(/^CLAUDE\.md/)).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('option').filter((row) => row.tabIndex === 0)).toHaveLength(1);
+    page.unmount();
+    await mount();
+    expect(option(/^CLAUDE\.md/)).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('draws the tabs that hold a file, and lands an address of one that holds none on Context', async () => {
+    state.report = own({ ...GUIDES, '.claude/settings.json': '{"permissions":{"deny":["a"]}}' });
+    window.history.replaceState(null, '', '/ko/architecture/?view=checks');
+    await mount();
+    expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual(['harness-tab-context', 'harness-tab-guardrails']);
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-context');
+  });
+});
+
 describe('honest degradation', () => {
   it('says no repository is connected rather than guessing which one was meant', async () => {
     window.history.replaceState(null, '', '/ko/architecture/?view=context');
@@ -513,6 +571,13 @@ describe('honest degradation', () => {
     expect(reason.textContent).not.toMatch(/harness-source-missing/);
     expect(reason).toHaveAttribute('data-failure-code', 'harness-source-missing');
     expect(screen.getByTestId('harness-retry')).toBeInTheDocument();
+  });
+
+  it('names the opened folder where its own files could not be read', async () => {
+    state.vaultPath = '/Users/probe/shop';
+    state.report = { status: 'failed', sourceRoot: '', projectSlug: '', code: 'harness-read-failed', message: 'read' };
+    await mount();
+    expect(screen.getByTestId('harness-failed-reason').textContent).toMatch(/^\/.+ 안의 일부/);
   });
 
   it('offers choosing the bound code folder, not a retry, when the app may not read it', async () => {
