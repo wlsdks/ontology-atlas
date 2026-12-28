@@ -55,8 +55,8 @@ describe('the map of the example shop', () => {
   });
 
   it('has a name for every named place in every language, and no other', () => {
-    const ids = shop.places.flatMap(({ id }) => id || []).sort();
-    for (const { scenes } of [en, ja, ko, zh]) expect(Object.keys(scenes.map.names).sort()).toEqual(ids);
+    const keys = shop.places.flatMap(({ id }) => (id ? `place-${id}` : [])).sort();
+    for (const { scenes } of [en, ja, ko, zh]) expect(Object.keys(scenes.map).filter((key) => key.startsWith('place-')).sort()).toEqual(keys);
   });
 });
 
@@ -64,10 +64,14 @@ describe('names without room', () => {
   const name = (place: number, left: number): NameBox => ({ place, left, right: left + 10, top: 0, bottom: 10 });
 
   it('gives way to the name before it, and not to one that itself gave way', () => {
-    expect([...crowdedOut([name(1, 0), name(2, 5), name(3, 12)], [])]).toEqual([2]);
+    expect([...crowdedOut([name(1, 0), name(2, 5), name(3, 12)], [], 100)]).toEqual([2]);
+  });
+
+  it('gives way to the side of the stage', () => {
+    expect([...crowdedOut([name(1, -1), name(2, 40), name(3, 91)], [], 100)]).toEqual([1, 3]);
   });
 
   it('gives way to a mark, but not to its own', () => {
-    expect([...crowdedOut([name(1, 0), name(2, 40)], [name(1, 5), name(7, 42)])]).toEqual([2]);
+    expect([...crowdedOut([name(1, 0), name(2, 40)], [name(1, 5), name(7, 42)], 100)]).toEqual([2]);
   });
 });
