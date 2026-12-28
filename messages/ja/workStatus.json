@@ -329,7 +329,6 @@
   },
   "field": {
     "knownFrom": "{time}からのステップ",
-    "changed": "未コミット",
     "moreFiles": "ほか{count}件"
   },
   "timeline": {
@@ -874,7 +873,7 @@
     "terminalUnused": "入力した文は使いません",
     "openTerminal": "ターミナルを開く",
     "project": "プロジェクト",
-    "makingFor": "作成中 {seconds}秒",
+    "makingFor": "作成中{seconds}秒",
     "keepsMaking": "閉じても作成を続けます",
     "noCommitYet": "最初のコミットのあとに作成できます",
     "noCommitName": "コミットなし",

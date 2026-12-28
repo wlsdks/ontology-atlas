@@ -329,7 +329,6 @@
   },
   "field": {
     "knownFrom": "{time} 起的步骤",
-    "changed": "未提交",
     "moreFiles": "另有 {count} 个"
   },
   "timeline": {

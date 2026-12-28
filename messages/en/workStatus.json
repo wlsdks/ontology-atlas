@@ -329,7 +329,6 @@
   },
   "field": {
     "knownFrom": "steps known from {time}",
-    "changed": "Not committed",
     "moreFiles": "and {count} more"
   },
   "timeline": {

@@ -329,7 +329,6 @@
   },
   "field": {
     "knownFrom": "{time}부터 읽은 단계",
-    "changed": "커밋 안 함",
     "moreFiles": "외 {count}개"
   },
   "timeline": {
@@ -857,7 +856,7 @@
       "running": "에이전트 실행 중",
       "waiting": "답 기다리는 중",
       "resting": "쉬는 중",
-      "outside": "Atlas 밖에서 에이전트 실행 중",
+      "outside": "다른 터미널에서 에이전트 실행 중",
       "missing": "워크트리가 제자리에 없음",
       "behind": "{remote}에 새 커밋 {count, number}개",
       "diverged": "{remote}보다 {ahead, number}개 앞서고 {behind, number}개 뒤처짐"
