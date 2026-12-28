@@ -64,7 +64,7 @@ function Wire({ lit, delayMs, fromColumn, toColumn }: { lit: boolean; delayMs: n
  * right, each with its name and count. The selected stage wears one sliding surface; the trail up
  * to it is lit. A tab set: arrows, Home and End move the selection along the path.
  */
-export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: readonly PathStage[]; selected: PathStageId; onSelect: (id: PathStageId) => void; say: Say }) {
+export function ChecksPathBand({ stages, missedCount, selected, onSelect, say }: { stages: readonly PathStage[]; /** Kinds of problem the checks missed, named on After merge; 0 names none. */ missedCount: number; selected: PathStageId; onSelect: (id: PathStageId) => void; say: Say }) {
   const selectedIndex = Math.max(0, stages.findIndex((stage) => stage.id === selected));
   const previous = usePreviousIndex(selectedIndex);
   const reduced = usePrefersReducedMotion();
@@ -188,6 +188,11 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
                     <span data-checks-only-ci className="flex items-center gap-1.5 whitespace-nowrap text-[color:var(--color-text-secondary)]">
                       <HarnessMark shape={CI_ONLY_SHAPE} />
                       <span>{say('checks.path.onlyCi', { count: stage.onlyCiCount })}</span>
+                    </span>
+                  ) : null}
+                  {stage.id === 'merged' && missedCount > 0 ? (
+                    <span data-checks-missed-count className="min-w-0 break-keep text-[color:var(--color-text-secondary)]">
+                      {say('checks.missed.today.band', { count: missedCount })}
                     </span>
                   ) : null}
                 </span>
