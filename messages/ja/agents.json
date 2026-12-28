@@ -399,10 +399,11 @@
       "account": "アカウント",
       "fiveHour": "5時間の使用量",
       "weekly": "週間の使用量",
-      "newTasks": "新しい作業を開くアカウント"
+      "newTasks": "新しい作業とチャット用"
     },
     "chatSentence": {
       "same": "アプリの中で{agent}とチャットします。上の{agent}のサインインをそのまま使います。",
+      "picked": "アプリの中で{agent}とチャットします。新しいチャットは上で選んだアカウントで開きます。",
       "plain": "アプリの中で{agent}とチャットします。"
     },
     "signInByTerminal": "ターミナルで<command></command>を開いてサインインすると、ここに表示されます",

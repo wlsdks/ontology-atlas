@@ -1033,7 +1033,7 @@ export function AgentTalkPanelBody({
       testId="talk-runtime"
       folder={vaultRoot}
       runtimes={onRuntimeChange ? runtimes : []}
-      talk={{ runtimeId, label: adapterLabel, choices, chooseModel: pickModel, chooseEffort: (effort) => void chooseEffort(effort) }}
+      talk={{ runtimeId, label: adapterLabel, opened: talk.shows, choices, chooseModel: pickModel, chooseEffort: (effort) => void chooseEffort(effort) }}
       isBusy={busy}
       leaving={answerableAway ? 'goes-on' : 'ends'}
       direct={onChooseDirect ? directAnswerers : []}
@@ -1224,6 +1224,9 @@ export function AgentTalkPanelBody({
           t={t}
           error={error}
           trouble={trouble}
+          folder={vaultRoot}
+          fix={fixId ?? null}
+          opened={talk.shows}
           canChooseAnotherTool={canChooseAnotherTool}
           failedAgain={failedAgain}
           begun={failed?.begun === true}

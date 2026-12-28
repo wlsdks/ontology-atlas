@@ -80,8 +80,8 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   const lost = accounts?.list.is === 'lost' ? accounts.list.why : null;
   // Adding one makes the new list, and for a list Atlas may not touch there is nothing to press.
   const canAdd = accounts?.list.is === 'read' || (lost?.is === 'listLost' && lost.why === 'damaged');
-  /** The account a terminal has without Atlas setting one, which the chat uses too. */
-  const terminals = accounts?.list.is === 'read' ? accounts.list.accounts.find((account) => account.isComputer) : null;
+  /** The account that new tasks and new chats open on. */
+  const picked = accounts?.list.is === 'read' ? accounts.list.accounts.find((account) => account.opensNewTasks) : null;
   const plateOf = (entry: ChatAgentEntry) => {
     if (entry.id !== CLAUDE) {
       const codex = entry.id === CODEX ? accounts?.codex : null;
@@ -101,7 +101,8 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
     return (
       <ClaudeInTerminalPlate
         entry={entry}
-        signIn={terminals?.signIn ?? null}
+        account={picked ?? null}
+        hasSeveral={shown !== null && shown.rows.length > 1}
         under={canAdd ? (
           <TextPress data-testid="agents-add-account" className="gap-1.5" onClick={() => setAdding(true)}>
             <Plus size={14} aria-hidden />

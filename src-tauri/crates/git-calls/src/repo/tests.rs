@@ -163,6 +163,32 @@ fn a_question_for_the_commit_that_fails_is_an_error() {
     assert_eq!(read_head(&scratch.work), Err(expected));
 }
 
+#[test]
+fn a_project_is_the_main_checkout_and_a_folder_without_a_repository_is_its_own() {
+    let scratch = Scratch::new("project-around");
+    let work = confined_files::verbatim::canonicalize(&scratch.work).unwrap();
+    let beside = work.with_file_name("beside");
+    scratch.git(&["worktree", "add", "-q", beside.to_str().unwrap()]);
+    let within = beside.join("notes");
+    fs::create_dir(&within).unwrap();
+    assert_eq!(project_around(&within), Ok(work));
+    let plain = crate::test_folder::TestFolder::plain("project-of-none");
+    assert_eq!(project_around(&plain), Ok(plain.to_path_buf()));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_question_for_the_project_that_fails_is_an_error_and_not_the_folder() {
+    let scratch = Scratch::new("project-fails");
+    let programs = scratch.work.with_file_name("programs");
+    fs::create_dir_all(&programs).unwrap();
+    let fails = "echo 'error: no process' >&2; exit 128";
+    test_git_settings::write_stand_in(&programs.join("git"), fails);
+    let wait = std::time::Duration::from_secs(60);
+    let _failing = crate::test_git::stand_in::install(&programs, wait);
+    assert!(project_around(&scratch.work).is_err());
+}
+
 /// A pipe answers only once somebody writes to it, so the read is given a thread and a limit.
 #[cfg(unix)]
 #[test]

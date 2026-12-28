@@ -58,12 +58,12 @@ terminal's own. A row says the name, the address, and how much of the five-hour 
 percentage with a bar and the time it starts anew; brighter from 70 %, amber from 85 %. The two heads show only while a row has a
 figure. No figure shows where another account, a key of one account, or nobody is signed in now, nor where the shell decides the
 terminal's account (an exported `CLAUDE_CONFIG_DIR`, an alias, a function or a script); that row then names no address, and the
-other accounts can still be chosen. Without a figure the row says that none came yet. With two accounts or more, a radio picks the one new tasks open
-with; a task that runs keeps its own. What needs a person stands in the figures' place with at most one press: signed out,
+other accounts can still be chosen. Without a figure the row says that none came yet. With two accounts or more, a radio picks the one that new tasks
+and new chats open with; a task or a chat that began keeps its own. What needs a person stands in the figures' place with at most one press: signed out,
 another account than before (**Use the new account**), a folder that is gone (**Choose the folder again**). A key that is used
 before every account is said once above the rows. Every account is asked again by itself when the person comes back to
 the window, and before figures newer than its last answer show, so nobody's figures stand under another's name. Adding an
-account or taking a changed one records the address the row showed; when it changed since, the row shows the new one first. A row's menu has the check of its sign-in and, on an account that was added, Rename, Show folder and Take off the list, which
+account or taking a changed one records the address the row showed, which is also its name until the person renames it; when it changed since, the row shows the new one first. A row's menu has the check of its sign-in and, on an account that was added, Rename, Show folder and Take off the list, which
 the row can undo in place.
 
 **Add account** opens a dialog with the accounts already signed in on this computer (`~/.claude-*` and terminal profiles) and
@@ -73,8 +73,9 @@ sign-in, to sign in again until a chat is answered, since `codex login status` c
 is, also while its chat lacks Node.js; its usage is not shown yet.
 
 **The chat's row** gives the one press that moves the chat forward. A chat runs the person's own Claude Code or Codex with the
-settings and sign-in it has in a terminal, so Atlas signs in nothing and the row goes by the account above it
-(`ClaudeInTerminalPlate.tsx` with `chatInTerminalOf`; `GuidePlate.tsx` for Codex). Signed in opens the chat; signed out says to
+settings and sign-in it has in a terminal, so Atlas signs in nothing and the row goes by the account above it that new chats
+open with, which the row says where there are several. An account that was added opens with its own sign-in alone, so with
+another sign-in or a key there the row does not call it ready (`ClaudeInTerminalPlate.tsx` with `chatInTerminalOf`; `GuidePlate.tsx` for Codex). Signed in opens the chat; signed out says to
 sign in in a terminal, for Codex with `codex login` to copy; a missing program links to its maker's install page.
 
 **What an earlier Atlas left** goes from the menu of Claude's row (`src/features/agent-setup/`), which stands only while there is

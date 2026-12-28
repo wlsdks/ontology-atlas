@@ -24,12 +24,13 @@ import { AgentPlate, Asking, ChatRow, StateRow, type PlateHeight } from './plate
 import { RowMenu } from './RowMenu';
 
 /**
- * Claude where the chat runs the person's own Claude Code: Atlas installs and signs in nothing, so the chat goes by the
- * terminal's account, which `signIn` tells and `rows` draw. What an earlier Atlas installed or signed in goes from its menu.
+ * Claude where the chat runs the person's own Claude Code: Atlas installs and signs in nothing, so the chat goes by
+ * `account`, the one of the `rows` that a new one opens on. What an earlier Atlas installed or signed in goes from its menu.
  */
-export function ClaudeInTerminalPlate({ entry, signIn, under, height, below, rows, onOpenChat }: {
+export function ClaudeInTerminalPlate({ entry, account, hasSeveral, under, height, below, rows, onOpenChat }: {
   entry: ChatAgentEntry;
-  signIn: AccountState['signIn'] | null;
+  account: Pick<AccountState, 'signIn' | 'isComputer'> | null;
+  hasSeveral: boolean;
   under: ReactNode;
   height: PlateHeight;
   below: boolean;
@@ -39,7 +40,7 @@ export function ClaudeInTerminalPlate({ entry, signIn, under, height, below, row
   const t = useTranslations('agents');
   const tSetup = useTranslations('agentSetup');
   const { runtime, lane } = entry;
-  const chat = chatInTerminalOf(signIn, lane);
+  const chat = chatInTerminalOf(account, lane);
 
   useListCatchesUp(entry, chat === 'open' ? 'in' : chat === 'signedOut' ? 'out' : null);
 
@@ -71,7 +72,7 @@ export function ClaudeInTerminalPlate({ entry, signIn, under, height, below, row
 
   const says = {
     asking: <Asking>{t('board.chat.checking')}</Asking>,
-    open: t(rows === null ? 'accounts.chatSentence.plain' : 'accounts.chatSentence.same', { agent: entry.label }),
+    open: t(rows === null ? 'accounts.chatSentence.plain' : hasSeveral ? 'accounts.chatSentence.picked' : 'accounts.chatSentence.same', { agent: entry.label }),
     signedOut: t('chat.guideFirst', { agent: entry.label }),
     unconfirmed: <><span className="text-[color:var(--color-text-primary)]">{t('chat.unconfirmed')}</span> {t('chat.next.loginUnconfirmed.body')}</>,
     toInstall: t('chat.next.installGuide.body', { agent: entry.label }),

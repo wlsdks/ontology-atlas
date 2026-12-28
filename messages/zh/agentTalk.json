@@ -247,6 +247,7 @@
   "modeUnverifiedHint": "尚未检查。",
   "runtimePicker": "选择对话的智能体",
   "answerer": {
+    "terminalAccount": "终端账户",
     "another": "有自己的对话",
     "anotherEnds": "选择后会停止当前回答",
     "afterTurn": "回答结束后可以更改",
@@ -430,6 +431,7 @@
       "goOn": "仍在这里继续"
     },
     "talkOpen": {
+      "account": "账户：{account}",
       "title": "{program} 没有启动",
       "door": "打开智能体设置"
     },

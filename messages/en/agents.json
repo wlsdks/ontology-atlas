@@ -399,10 +399,11 @@
       "account": "Account",
       "fiveHour": "5-hour usage",
       "weekly": "Weekly usage",
-      "newTasks": "New tasks open with"
+      "newTasks": "New tasks and chats use"
     },
     "chatSentence": {
       "same": "Chat with {agent} in this app. It uses the {agent} sign-in above.",
+      "picked": "Chat with {agent} in this app. A new chat opens with the account chosen above.",
       "plain": "Chat with {agent} in this app."
     },
     "signInByTerminal": "Open <command></command> in a terminal and sign in to see the account here",

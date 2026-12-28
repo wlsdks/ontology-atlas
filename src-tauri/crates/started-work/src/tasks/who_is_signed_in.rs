@@ -1,5 +1,5 @@
 //! Asked before each start on an account of the list: whose account opens. The program that is about to
-//! start says it itself, called the same way and in the task's folder, as a script on the search path may
+//! start says it itself, called the same way and in the folder it is to work in, as a script on the search path may
 //! go by the folder. Only a yes starts it; what cannot be told is never taken for one.
 //!
 //! The tool does not name a key that a project's own settings give it, so a yes says which sign-in it
@@ -43,7 +43,7 @@ pub(super) enum OpensWith {
     ASignInToCome,
 }
 
-/// Whether what the tool said lets a task on the account with the address `listed` start.
+/// Whether what the tool said lets an agent on the account with the address `listed` start.
 fn may_start(
     listed: Option<&String>,
     answer: Option<&Answered>,
@@ -90,7 +90,11 @@ impl StartedWork {
         let Some((account, folder)) = asked else {
             return Ok(OpensWith::TheAccount);
         };
-        let checked = self.is_on_its_account(id, &account, folder);
+        let is_broken_off = || self.held().is_broken_off(id);
+        let checked = self.is_on_its_account(&account, folder, is_broken_off);
+        let checked = checked
+            .ok_or(UnopenedAgent::Ended)
+            .and_then(|checked| checked.map_err(|why| UnopenedAgent::Account { why }));
         if let Some(task) = self.held().find(id) {
             task.account_check = match &checked {
                 Err(UnopenedAgent::Account { why }) => {
@@ -102,21 +106,21 @@ impl StartedWork {
         checked
     }
 
-    fn is_on_its_account(
+    /// `None` where the wait was broken off.
+    pub(super) fn is_on_its_account(
         &self,
-        id: Uuid,
         account: &Account,
         folder: PathBuf,
-    ) -> Result<OpensWith, UnopenedAgent> {
+        is_broken_off: impl Fn() -> bool,
+    ) -> Option<Result<OpensWith, AccountRefusal>> {
         let question = Question {
             tool: self.settings.program,
             account: Some(OsString::from(&account.folder)),
             folder: Some(folder),
         };
-        let is_broken_off = || self.held().is_broken_off(id);
-        let answer = self.ask_anew(&question, LONGEST_CHECK, is_broken_off);
+        let answer = self.ask_anew(&question, LONGEST_CHECK, &is_broken_off);
         if is_broken_off() {
-            return Err(UnopenedAgent::Ended);
+            return None;
         }
         let own = AccountId::Own(account.id);
         let signed_in = signed_in(answer.as_ref());
@@ -125,8 +129,7 @@ impl StartedWork {
             // A list that cannot be written says so where it is listed.
             let _ = self.accounts.told(own, &signed_in);
         }
-        may_start(account.address.as_ref(), answer.as_ref())
-            .map_err(|why| UnopenedAgent::Account { why })
+        Some(may_start(account.address.as_ref(), answer.as_ref()))
     }
 
     /// For a press that waits. `None` once `patience` is over or `is_over` says so.

@@ -101,10 +101,7 @@ impl StartedWork {
                 .collect()
         };
         for (id, was, worktree, conversations) in known {
-            let account = self
-                .accounts
-                .as_listed(was.id)
-                .unwrap_or_else(|| was.clone());
+            let account = self.accounts.as_it_is_now(&was);
             let is_there = account.folder_is_there();
             let holds = self.settings.holds_conversation;
             let holds_it = is_there && holds(account.folder.as_ref(), &worktree, &conversations);
