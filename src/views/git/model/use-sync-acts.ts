@@ -99,6 +99,7 @@ export function useSyncActs({
         if (!answer) return null;
         forgetRefusedPush(vaultPath);
         if (answer.ok) return said(answer.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: answer.changedFiles }));
+        if (answer.failed !== undefined) throw answer.failed;
         const files = answer.changed ?? answer.inWay;
         const named = files.slice(0, FILES_NAMED);
         return failed(t(answer.changed ? "bar.pullChanged" : "bar.pullInWay", { count: files.length, name: named.join(", "), more: files.length - named.length }));
