@@ -1,0 +1,122 @@
+.desk {
+  background: radial-gradient(120% 90% at 70% 0, #23242c, #141519 55%, #0e0e0d);
+}
+
+/* Reaches past the board, since the bar of a wide stage is as wide as the stage. */
+.bar {
+  position: absolute;
+  top: 0;
+  right: -400px;
+  left: -400px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  height: 32px;
+  padding-right: 416px;
+  background: #26262a;
+  font-size: 14px;
+  white-space: pre;
+  color: #fff;
+}
+
+.bar svg {
+  width: 16px;
+  height: 16px;
+}
+
+.bar svg + svg {
+  width: 24px;
+}
+
+.item {
+  position: relative;
+  width: 32px;
+  height: 24px;
+}
+
+.held {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* The app's own menu bar images, painted white as a dark menu bar paints them. */
+.mark {
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  width: 18px;
+  height: 18px;
+  background: #fff;
+  mask-size: 100% 100%;
+}
+
+.calm {
+  mask-image: url(../../../../../../src-tauri/icons/menu-bar/quiet.png);
+}
+
+.needsYou {
+  mask-image: url(../../../../../../src-tauri/icons/menu-bar/needs-you.png);
+}
+
+.drop {
+  position: absolute;
+  top: 42px;
+  right: 26px;
+  left: 26px;
+  padding: 16px;
+  border-radius: 11px;
+  background: #232327;
+  box-shadow:
+    0 0 0 1px var(--color-border-strong),
+    0 24px 50px -12px #000;
+}
+
+.asks {
+  position: relative;
+  min-height: 72px;
+  padding-left: 74px;
+}
+
+.asks p > * {
+  display: block;
+  white-space: nowrap;
+}
+
+.asks p > * + * {
+  margin-top: 3px;
+}
+
+.figure {
+  position: absolute;
+  top: 4px;
+  left: -2px;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+}
+
+/* 24 pictures of 64 px side by side. */
+.sheet {
+  display: block;
+  width: 1536px;
+  height: 64px;
+  background: url(/brand/moru-figure/await-permission-64.png);
+  image-rendering: pixelated;
+}
+
+.open {
+  position: absolute;
+  top: -5px;
+  right: 0;
+}
+
+.others {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid var(--color-divider);
+}

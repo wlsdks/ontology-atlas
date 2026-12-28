@@ -59,10 +59,8 @@ if (!(globalThis as { ResizeObserver?: unknown }).ResizeObserver) {
  *
    * ## Why put it in the common setup
    *
-   * Failure modes **trigger in unexpected places.** When the demo section of `/download` was enabled,
-   * two **unrelated tests** in `DownloadPage.test.tsx` («Delete download node» ·
-   * «Delete go back to map») turned red — because that section renders a child reading
-   * `prefers-reduced-motion`. Duplicating stubs per test means the next person hits the same
+   * Failure modes **trigger in unexpected places**: a section added to a page renders a child reading
+   * `prefers-reduced-motion`, and unrelated tests of that page turn red. Duplicating stubs per test means the next person hits the same
    * wall again, and the cause looks like their own change.
    *
    * **No risk to the product.** The consumer passes `() => false` as the server snapshot for

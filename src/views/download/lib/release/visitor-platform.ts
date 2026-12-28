@@ -36,3 +36,10 @@ export function useVisitorDesktopPlatform(): VisitorDesktopPlatform {
 export function visitorCardPlatform(platform: VisitorDesktopPlatform): 'mac' | 'windows' | 'linux' | null {
   return platform === 'mac' || platform === 'windows' || platform === 'linux' ? platform : null;
 }
+
+/** Why a visitor's device gets no file of its own; the page says it in these words. */
+export type NoFileReason = 'handheld' | 'linuxArm' | 'unknown';
+
+const NO_FILE: Partial<Record<VisitorDesktopPlatform, NoFileReason>> = { handheld: 'handheld', 'linux-arm': 'linuxArm', unknown: 'unknown' };
+
+export const noFileReason = (platform: VisitorDesktopPlatform): NoFileReason | null => NO_FILE[platform] ?? null;

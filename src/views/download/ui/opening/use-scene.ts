@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
+import type { StageScene } from '../../lib/scene/fetch-scene';
+import { watchPixelDensity } from '../../lib/scene/pixel-density';
 import { playScene, type PlayState, type ScenePlayer } from '../../lib/scene/scene-player';
-import type { StageScene } from './scenes';
 
 export interface PlayedScene {
   /** Null while there is nothing to control: no scene has come yet, or the last one asked for could not. */
@@ -13,21 +14,6 @@ export interface PlayedScene {
   press(): void;
   /** The pointer's place in the window, or null when it left. */
   point(place: { clientX: number; clientY: number } | null): void;
-}
-
-/** Tells when the window has moved to a screen of another pixel density, which changes no element's size. */
-function watchPixelDensity(changed: () => void): () => void {
-  let query: MediaQueryList;
-  const moved = () => {
-    watch();
-    changed();
-  };
-  const watch = () => {
-    query = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
-    query.addEventListener('change', moved, { once: true });
-  };
-  watch();
-  return () => query.removeEventListener('change', moved);
 }
 
 /**
@@ -46,10 +32,16 @@ export function useScene(stage: RefObject<HTMLElement | null>, fetchScene: (() =
     let left = false;
     const say = (state: PlayState | null) => setPlayed({ of: fetchScene, state });
     const resized = new ResizeObserver(() => player.current?.redraw());
+    // The controls inside a scene are its own markup, so their presses are heard on the stage.
+    const pressed = ({ target }: MouseEvent) => {
+      const act = target instanceof Element ? target.closest<HTMLElement>('[data-act]')?.dataset.act : undefined;
+      if (act) player.current?.act(act);
+    };
     const stopWatchingDensity = watchPixelDensity(() => player.current?.redraw());
     void fetchScene()
       .then((stageScene) => {
         if (left) return;
+        host.addEventListener('click', pressed);
         player.current = playScene(stageScene(host), { view: host, onState: say, still, share });
         resized.observe(host);
       })
@@ -62,6 +54,7 @@ export function useScene(stage: RefObject<HTMLElement | null>, fetchScene: (() =
     return () => {
       left = true;
       resized.disconnect();
+      host.removeEventListener('click', pressed);
       stopWatchingDensity();
       player.current?.destroy();
       player.current = null;

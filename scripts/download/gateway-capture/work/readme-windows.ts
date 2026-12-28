@@ -3,7 +3,7 @@ import type { Browser, Page } from "@playwright/test";
 import { installMapCheckBridge, installWorkStatusBridge, navigateInApp, openFolderFromFirstRun, PAY, VAULT_ROOT, workRows } from "./app-fixtures";
 import { appPage, CAPTURED_AT, settle, shoot } from "./app-page";
 import { SHOP_ROOT, shopWork } from "./shop-work";
-import type { CaptureLocale, CaptureWords } from "./words";
+import { wordsOf, type CaptureLocale, type CaptureWords } from "./words";
 
 const WINDOW = { width: 1336, height: 860 };
 const WHOLE = { x: 0, y: 0, ...WINDOW };
@@ -68,10 +68,10 @@ async function shopFolder(browser: Browser, { baseUrl, locale, words }: Shot): P
 }
 
 /** The whole window on the finished task: the list, the conversation, the report and the changed files. */
-export async function shootReportWindow(browser: Browser, shot: Shot): Promise<Buffer> {
+async function shootReportWindow(browser: Browser, shot: Shot): Promise<Buffer> {
   const page = await shopFolder(browser, shot);
   const words = shot.words.shop;
-  const work = shopWork(shot.locale, words, "waits", CAPTURED_AT);
+  const work = shopWork(shot.locale, words, CAPTURED_AT);
   await installWorkStatusBridge(page, work.rows, work.activity, { ...work.options, over: true });
   await openFolderFromFirstRun(page, shot.locale);
   await navigateInApp(page, `/${shot.locale}/work-status/`);
@@ -83,7 +83,7 @@ export async function shootReportWindow(browser: Browser, shot: Shot): Promise<B
 }
 
 /** The whole window on a description whose code has changed, over the lines that changed. */
-export async function shootReviewWindow(browser: Browser, shot: Shot): Promise<Buffer> {
+async function shootReviewWindow(browser: Browser, shot: Shot): Promise<Buffer> {
   const page = await shopFolder(browser, shot);
   await openFolderFromFirstRun(page, shot.locale);
   await navigateInApp(page, `/${shot.locale}/changes/`);
@@ -92,4 +92,11 @@ export async function shootReviewWindow(browser: Browser, shot: Shot): Promise<B
   const picture = await shoot(page, `review.${shot.locale}`, WHOLE, [shot.words.review.says, shot.words.review.title, SUBJECT, PRICES, "shop"]);
   await page.context().close();
   return picture;
+}
+
+/** The README's two whole windows by file name, as the built app at `baseUrl` shows them. */
+export async function shootReadmeWindows(browser: Browser, { baseUrl, locale }: { baseUrl: string; locale: CaptureLocale }): Promise<Record<"work-report" | "review", Buffer>> {
+  const shot = { baseUrl, locale, words: wordsOf(locale) };
+  const [report, review] = await Promise.all([shootReportWindow(browser, shot), shootReviewWindow(browser, shot)]);
+  return { "work-report": report, review };
 }

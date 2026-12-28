@@ -1,8 +1,9 @@
 import { useMemo, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
+import type { StageScene } from '../../lib/scene/fetch-scene';
 import type { Opening } from '../../lib/scene/openings';
 import type { SceneText } from '../../lib/scene/scene';
-import { fetchScene, type StageScene } from './scenes';
+import { fetchScene } from './scenes';
 
 /** What fetches one opening in the page's language; the same function until either changes. */
 export function useStagedOpening(opening: Opening | null, text?: RefObject<HTMLElement | null>): (() => Promise<StageScene>) | null {
