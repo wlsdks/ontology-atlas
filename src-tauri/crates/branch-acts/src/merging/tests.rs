@@ -16,6 +16,7 @@ use super::*;
 use crate::refusal::NotForeseen;
 use crate::test_repository::{Planted, git_in, names, run_in};
 
+mod as_plain_git;
 #[cfg(unix)]
 mod cut_off;
 #[cfg(unix)]
@@ -28,6 +29,9 @@ mod told_early;
 
 const NOTE: &str = "문서/새 노트.md";
 const FEATURE: &str = "기능/결제";
+/// Only the merge itself has this word: the look asks for the attribute `merge` before it.
+#[cfg(unix)]
+const AT_THE_MERGE: &str = "--no-overwrite-ignore";
 const REMOTE: &str = "refs/remotes/origin/기능/결제";
 
 fn local(branch: &str) -> MergeFrom {

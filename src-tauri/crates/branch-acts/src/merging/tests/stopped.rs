@@ -33,8 +33,13 @@ const MINE: [&str; 3] = ["mine\n", "new\n", "SECRET"];
 fn a_git_that_never_began_changed_nothing() {
     let repo = with_edits("merge-refuses");
     let before = repo.everything();
-    let went = repo.beside("merge", "exit 1", || merge(&repo, AtConflict::Refuse));
-    assert_eq!(went, Became::NotDone(BranchActFailure::GitStopped));
+    let went = repo.beside(AT_THE_MERGE, "exit 1", || merge(&repo, AtConflict::Refuse));
+    let nothing = BranchMerged::GivenUp {
+        left: Vec::new(),
+        kept: Vec::new(),
+        said: Vec::new(),
+    };
+    assert_eq!(went, Became::Done(nothing));
     assert_eq!(repo.everything(), before);
 }
 
@@ -88,11 +93,14 @@ fn a_folder_that_takes_no_file_costs_no_text() {
     mode(0o755);
     assert_eq!(lost(&before, &repo), Vec::<String>::new(), "{went:?}");
     assert_eq!(mine(&repo), MINE, "{went:?}");
-    let given_up = BranchMerged::GivenUp {
-        left: names(&["c.md"]),
-        kept: Vec::new(),
+    let Became::Done(BranchMerged::GivenUp { left, kept, said }) = &went else {
+        panic!("{went:?}");
     };
-    assert_eq!(went, Became::Done(given_up));
+    assert_eq!((left, kept), (&names(&["c.md"]), &Vec::new()));
+    assert!(
+        said.iter().any(|it| it.contains("Permission denied")),
+        "{said:?}"
+    );
     assert_eq!(repo.here().branch.as_deref(), Some("main"));
     assert_eq!(repo.text("d.md"), "hidden\n");
     let marks = repo.git(&["ls-files", "-v", "d.md"]);
@@ -112,7 +120,7 @@ fn a_file_written_since_the_look_is_not_written_over() {
     for name in ["그쪽 것.md", NOTE] {
         let repo = with_edits("merge-meanwhile");
         let body = format!("printf later > '{}/{name}'", repo.work.display());
-        let went = repo.beside("merge", &body, || merge(&repo, AtConflict::Refuse));
+        let went = repo.beside(AT_THE_MERGE, &body, || merge(&repo, AtConflict::Refuse));
         assert_eq!(repo.text(name), "later", "{went:?}");
         assert_eq!(mine(&repo), MINE, "{went:?}");
         assert!(
@@ -166,7 +174,7 @@ fn edits_that_git_itself_does_not_bring_back_are_on_the_list_of_stashes() {
         }
         let press = || merge(&repo, AtConflict::Refuse);
         let went = if is_locked {
-            repo.beside("merge", &other, press)
+            repo.beside(AT_THE_MERGE, &other, press)
         } else {
             press()
         };
