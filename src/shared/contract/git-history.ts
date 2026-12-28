@@ -218,18 +218,28 @@ export type Moment = string;
 
 export type PastDefault = { defaultBranch: string,
 /**
- * By the local branch's name: its commits along first parents that the default branch does not
- * hold, merges included. `null` where Git took too long to count.
+ * What its numbers are measured against: `origin/main`, or `main` for the local one.
  */
-commits: { [key in string]: Count } | null, };
+against: string,
+/**
+ * By the name of each local branch that `repository_refs` lists, but the default one: its commits
+ * along first parents that the default branch does not hold, merges included. `null` where Git took
+ * too long to count, and for one branch where a shallow clone ends before the default branch.
+ */
+commits: { [key in string]: Count | null } | null, };
 
 /**
- * Every number is `null` where Git took too long to count.
+ * Every number is `null` where Git took too long to count, and where a shallow clone lacks commits it
+ * would have to count.
  */
 export type RefFork = { defaultBranch: string,
 /**
+ * As in `PastDefault`.
+ */
+against: string,
+/**
  * The first commit along first parents that the default branch holds. `null` where it holds all of
- * them or the two share none; `commits` is `null` too where Git took too long to look.
+ * them or the two share none; `commits` is `null` too where that is not known.
  */
 hash: string | null,
 /**
@@ -285,7 +295,7 @@ export type UnreadWork = "no-history" | "history-cut" | "code-unreached" | "unre
  */
 export type Upstream = { "kind": "held", name: string,
 /**
- * `null` where Git took too long to count.
+ * `null` where Git took too long to count, and where a shallow clone lacks some of them.
  */
 apart: Apart | null, } | { "kind": "gone", name: string, };
 

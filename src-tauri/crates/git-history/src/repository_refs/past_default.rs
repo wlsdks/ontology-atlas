@@ -7,7 +7,7 @@ use atlas_contract::coded_error::coded;
 use atlas_contract::{Budget, Count, wire};
 use granted_vault::GrantedVault;
 
-use super::{Asked, refused};
+use super::{Asked, MOST_NAMED, refused};
 use crate::base_line::{BaseLine, base_line};
 use crate::repo::{find_repo_root, valid_hash};
 
@@ -18,18 +18,24 @@ type FirstParents = HashMap<String, Option<String>>;
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct PastDefault {
     default_branch: String,
-    /// By the local branch's name: its commits along first parents that the default branch does not
-    /// hold, merges included. `null` where Git took too long to count.
-    commits: Option<BTreeMap<String, Count>>,
+    /// What its numbers are measured against: `origin/main`, or `main` for the local one.
+    against: String,
+    /// By the name of each local branch that `repository_refs` lists, but the default one: its commits
+    /// along first parents that the default branch does not hold, merges included. `null` where Git took
+    /// too long to count, and for one branch where a shallow clone ends before the default branch.
+    commits: Option<BTreeMap<String, Option<Count>>>,
 }
 
-/// Every number is `null` where Git took too long to count.
+/// Every number is `null` where Git took too long to count, and where a shallow clone lacks commits it
+/// would have to count.
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct RefFork {
     default_branch: String,
+    /// As in `PastDefault`.
+    against: String,
     /// The first commit along first parents that the default branch holds. `null` where it holds all of
-    /// them or the two share none; `commits` is `null` too where Git took too long to look.
+    /// them or the two share none; `commits` is `null` too where that is not known.
     hash: Option<String>,
     /// The commits before it, merges included.
     commits: Option<Count>,
@@ -64,21 +70,31 @@ pub(crate) fn commits_past_default(
     };
     let names = [
         "for-each-ref",
-        "--format=%(objectname) %(refname)",
+        "--sort=-creatordate",
+        "--format=%(HEAD)%(objectname) %(refname)",
         "refs/heads",
     ];
     let names = git.printed(&names)?;
+    let is_shallow = git.is_shallow()?;
     let parents = first_parents_past(&git, &["--branches"], &default, limit)?;
     Ok(Measured::FromDefault(PastDefault {
         commits: parents.map(|parents| {
             let mut counted = HashMap::new();
-            let tips = names.lines().filter_map(|row| {
-                let (tip, name) = row.split_once(' ')?;
+            let mut rows: Vec<&str> = names.lines().collect();
+            rows.sort_by_key(|row| !row.starts_with('*'));
+            let tips = rows.into_iter().take(MOST_NAMED).filter_map(|row| {
+                let (tip, name) = row.get(1..)?.split_once(' ')?;
                 Some((tip, name.strip_prefix("refs/heads/")?))
             });
-            tips.map(|(tip, name)| (name.to_string(), chain_length(tip, &parents, &mut counted)))
+            tips.filter(|(_, name)| *name != default.branch)
+                .map(|(tip, name)| {
+                    let chain = chain_of(tip, &parents, &mut counted);
+                    let is_known = !(is_shallow && chain.is_to_its_end);
+                    (name.to_string(), is_known.then(|| Count::of(chain.length)))
+                })
                 .collect()
         }),
+        against: read_name(&default.reference),
         default_branch: default.branch,
     }))
 }
@@ -105,7 +121,10 @@ pub(crate) fn ref_fork(
     let commit = format!("{hash}^{{commit}}");
     let counting = Budget::of(limit);
     let left = || counting.left().unwrap_or(Duration::ZERO);
+    let is_shallow = git.is_shallow()?;
+    let is_cut = is_shallow && git.is_cut_between(&default.reference, hash, left());
     let parents = first_parents_past(&git, &["--end-of-options", &commit], &default, left())?;
+    let parents = parents.filter(|parents| !(is_shallow && parents.values().any(Option::is_none)));
     let behind = [
         "rev-list",
         "--count",
@@ -117,13 +136,18 @@ pub(crate) fn ref_fork(
     Ok(Measured::FromDefault(RefFork {
         hash: parents.as_ref().and_then(|parents| end_of(hash, parents)),
         commits: parents.map(|parents| Count::of(parents.len() as u64)),
-        changed_files: changed_files(&git, hash, &default, left),
+        changed_files: if is_cut {
+            None
+        } else {
+            changed_files(&git, hash, &default, left)
+        },
         behind: match git.in_time(&behind, left())? {
-            Some(count) => Some(Count::of(
+            Some(count) if !is_cut => Some(Count::of(
                 count.trim().parse().map_err(|_| refused(&behind))?,
             )),
-            None => None,
+            _ => None,
         },
+        against: read_name(&default.reference),
         default_branch: default.branch,
     }))
 }
@@ -153,19 +177,34 @@ fn first_parents_past(
     }))
 }
 
-/// How many commits lie on the way from `tip` until none of `parents` is left. `counted` keeps what was
-/// walked, so that all tips together take a time linear in `parents`.
-fn chain_length<'a>(
+/// As a person reads the ref.
+fn read_name(full_name: &str) -> String {
+    let short = full_name
+        .strip_prefix("refs/remotes/")
+        .or_else(|| full_name.strip_prefix("refs/heads/"));
+    short.unwrap_or(full_name).to_string()
+}
+
+#[derive(Clone, Copy, Default)]
+struct Chain {
+    length: u64,
+    /// Its last commit has no parent, and in a shallow clone none that is there.
+    is_to_its_end: bool,
+}
+
+/// The commits on the way from `tip` until none of `parents` is left. `counted` keeps what was walked,
+/// so that all tips together take a time linear in `parents`.
+fn chain_of<'a>(
     tip: &'a str,
     parents: &'a FirstParents,
-    counted: &mut HashMap<&'a str, u64>,
-) -> Count {
+    counted: &mut HashMap<&'a str, Chain>,
+) -> Chain {
     let mut walked = Vec::new();
     let mut next = Some(tip);
-    let mut length = 0;
+    let mut chain = Chain::default();
     while let Some(hash) = next {
         if let Some(known) = counted.get(hash) {
-            length = *known;
+            chain = *known;
             break;
         }
         let Some(parent) = parents.get(hash) else {
@@ -173,12 +212,13 @@ fn chain_length<'a>(
         };
         walked.push(hash);
         next = parent.as_deref();
+        chain.is_to_its_end = next.is_none();
     }
     for hash in walked.into_iter().rev() {
-        length += 1;
-        counted.insert(hash, length);
+        chain.length += 1;
+        counted.insert(hash, chain);
     }
-    Count::of(length)
+    chain
 }
 
 /// The first commit past those of `parents`, on the way from `tip`.
