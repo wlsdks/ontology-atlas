@@ -21,10 +21,11 @@ nobody can lift out is an effect nobody can remove.
 | Screen | Drawn | Why |
 |---|---|---|
 | Library, no folder open | the constellation, the stage's subject | The shape of the thing a person is about to make, drawn whole above the ask, with its two marks named beneath it. The object is anonymous and deterministic — never a claim about files they have. |
-| Library, folder open, no sources yet | the same anonymous object, heading the start column | The same promise, before the first file lands. It stands at the column's top, so the found-files block that arrives later moves nothing above it. |
+| Library, folder open that holds nothing to go by | the same anonymous object, alone over the one act | The same promise, before the first file lands. |
+| Library, folder with documents or open lines, no source yet | nothing, and three.js is not loaded | The folder's own text says more about what to do than an object that is about no folder. |
 | Library, folder with sources | nothing | Tried three ways and cut. A working folder's object is small — the frame that settled it had six documents and four write-ups — and ten marks across half a pane read as debris drifting into the cards, not as a ground. |
 
-The third row protects what `docs/DESIGN-SYSTEM.md` states as *a mark carries a fact or it
+The last row protects what `docs/DESIGN-SYSTEM.md` states as *a mark carries a fact or it
 goes*: once the folder has files, the object's marks would be facts, so they may only be
 drawn where they can be read as facts.
 
@@ -38,13 +39,15 @@ whose only consumers were the shelf's coloured rims. An unused token is misinfor
 Ink comes from the existing ramps and is read at mount:
 `--color-text-secondary` (sources), `--color-text-primary` (pages),
 `--color-indigo-accent` (page emission), `--color-indigo-brand`
-(citation lines).
+(citation lines). `--sheet-canvas` is the fog, so a far mark fades into the sheet it stands on.
 
 ## Contracts the object keeps
 
 - **Reduced motion stops it dead.** The host registers no loop; it draws one still frame
   of a deterministic object: **0 rAF callbacks per second** under
   `prefers-reduced-motion: reduce`.
+- **It is never blank.** Mounting ends in a drawn frame, also when the viewport observer reports
+  late or not at all, or the canvas is resized at rest.
 - **It sleeps.** It uses `ambientSleepFactor` from the map — full speed until 30s after
   the last input, a 2s deceleration to a complete stop, and any input restores it on the
   next frame. It releases its frame callbacks while asleep, hidden or outside the
@@ -61,6 +64,6 @@ Ink comes from the existing ramps and is read at mount:
 - **It is deterministic.** Same folder, same object. A screenshot gate can compare two
   frames, and a reduced-motion viewer gets a considered still rather than whatever
   `Math.random` produced that second.
-- **It degrades to nothing.** No WebGL context, and the host keeps the screen without it.
+- **It degrades to nothing.** No WebGL context, and the host leaves out the square and its names.
 
 Decision: `docs/DECISIONS.md`, 2026-09-09 "The Library gets a ground".
