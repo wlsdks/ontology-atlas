@@ -1,0 +1,100 @@
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* What the slip is printed in: the scene reads it from here. */
+  font-family: var(--font-mono);
+}
+
+/* The machine the slip comes out of: the task as it was given, with the button that starts it. */
+.machine {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 60px;
+  width: 474px;
+  height: 88px;
+  margin-left: -237px;
+  padding: 15px 20px 0 22px;
+  overflow: hidden;
+  border-radius: 3px 3px 13px 13px;
+  background: linear-gradient(180deg, #242422 0, #1a1a18 36%, #151514 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 40px 70px -10px rgba(0, 0, 0, 0.85);
+}
+
+/* What the burning line throws on it. */
+.machine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: var(--receipt-burn, 0);
+  background: radial-gradient(ellipse 300px 74px at 50% 0, rgba(255, 190, 84, 0.34), rgba(214, 126, 38, 0.12) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 210, 124, 0.75);
+  pointer-events: none;
+}
+
+.task {
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.setup {
+  position: absolute;
+  left: 22px;
+  bottom: 13px;
+  display: flex;
+  gap: 14px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-text-tertiary);
+}
+
+.setup b {
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.start {
+  position: absolute;
+  right: 12px;
+  bottom: 11px;
+  height: 32px;
+  padding: 0 15px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  font-weight: 560;
+  line-height: 33px;
+  color: var(--color-text-on-accent);
+  background: var(--color-indigo-brand);
+}
+
+.elapsed {
+  position: absolute;
+  right: 20px;
+  bottom: 13px;
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+@media (max-height: 860px) {
+  .machine {
+    bottom: 54px;
+    height: 80px;
+    padding-top: 12px;
+  }
+
+  .setup,
+  .elapsed {
+    bottom: 10px;
+  }
+}
