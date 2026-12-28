@@ -228,6 +228,7 @@
       }
     },
     "copyCommandName": "Copy command: {command}",
+    "copyFailed": "Not copied",
     "details": "Details",
     "facts": {
       "license": "License",
@@ -246,19 +247,19 @@
     "here": "On this computer",
     "notYet": "Not here yet",
     "needs": "What it needs",
-    "installsItself": "You install it",
     "guideFirst": "Sign in in a terminal and you can chat with {agent} in the app too.",
-    "signInByCommand": "Sign in with <command></command> in a terminal to see it here",
-    "signInAgainByCommand": "The last chat was refused with this sign-in. Sign in again with <command></command> in a terminal, then go on with the chat",
+    "signInThenBack": "Sign in from a terminal; Atlas checks when you come back",
+    "refusedThenBack": "The last chat was refused with this sign-in. Sign in again, then go on with the chat",
     "unconfirmed": "Couldn't confirm the sign-in.",
-    "othersNote": "Not found on this computer. Install one to connect it to this folder.",
+    "pickFirst": "Pick one to see how it installs first",
     "cell": {
-      "install": "Install",
       "installing": "Installing…",
       "failed": "Install failed"
     },
     "terminalOnly": "Terminal only",
     "connectMcp": "Connect MCP",
+    "openAs": "Open chat with terminal account",
+    "openAsName": "Open chat with terminal account: {agent}",
     "unlisted": "An agent not listed",
     "connect": {
       "titleInstall": "Install and connect {agent}",
@@ -323,7 +324,6 @@
     "usedInMany": "Used in {count, plural, one {# project} other {# projects}}",
     "computer": "Terminal account",
     "menu": "More for {name}",
-    "chatRow": "Atlas chat",
     "missing": "Your shell does not find the command {command}.",
     "checking": "Checking…",
     "noAnswer": "Your shell did not answer in {seconds} seconds. A slow shell set-up file can cause this.",
@@ -382,7 +382,12 @@
       "weekly": "Weekly",
       "afterAnswer": "No usage received yet",
       "none": "No usage came for this account",
-      "codex": "Codex usage can't be shown yet"
+      "codex": "Codex usage can't be shown yet",
+      "resetsIn": {
+        "days": "resets in {days} d{hours, plural, =0 {} other { # h}}",
+        "hours": "resets in {hours} h{minutes, plural, =0 {} other { # min}}",
+        "minutes": "resets in {minutes} min"
+      }
     },
     "refused": {
       "otherAccount": "This folder belongs to another account.",
@@ -399,10 +404,9 @@
       "account": "Account",
       "fiveHour": "5-hour usage",
       "weekly": "Weekly usage",
-      "newTasks": "New tasks open with"
+      "newTasks": "Account for new tasks"
     },
     "chatSentence": {
-      "same": "Chat with {agent} in this app. It uses the {agent} sign-in above.",
       "plain": "Chat with {agent} in this app."
     },
     "signInByTerminal": "Open <command></command> in a terminal and sign in to see the account here",

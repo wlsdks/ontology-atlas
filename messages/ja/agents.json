@@ -228,6 +228,7 @@
       }
     },
     "copyCommandName": "コマンドをコピー：{command}",
+    "copyFailed": "コピーできません",
     "details": "詳細",
     "facts": {
       "license": "ライセンス",
@@ -246,19 +247,19 @@
     "here": "このコンピュータにあります",
     "notYet": "まだありません",
     "needs": "必要なもの",
-    "installsItself": "自分でインストールします",
     "guideFirst": "ターミナルでサインインすると、アプリの中でも{agent}とチャットできます。",
-    "signInByCommand": "ターミナルで<command></command>を使ってサインインすると、ここに表示されます",
-    "signInAgainByCommand": "前回のチャットでサインインが拒否されました。ターミナルで<command></command>を使ってもう一度サインインし、チャットを続けてください",
+    "signInThenBack": "ターミナルでサインインして戻ると、自動で確認します",
+    "refusedThenBack": "前回のチャットでサインインが拒否されました。もう一度サインインして、チャットを続けてください",
     "unconfirmed": "サインインを確認できませんでした。",
-    "othersNote": "このコンピュータに見つかりません。インストールすると、このフォルダに接続できます。",
+    "pickFirst": "選ぶと、まずインストール方法を表示します",
     "cell": {
-      "install": "インストール",
       "installing": "インストール中…",
       "failed": "未完了"
     },
     "terminalOnly": "ターミナルでのみ使えます",
     "connectMcp": "MCP接続",
+    "openAs": "ターミナルのアカウントでチャットを開く",
+    "openAsName": "ターミナルのアカウントでチャットを開く（{agent}）",
     "unlisted": "一覧にないエージェント",
     "connect": {
       "titleInstall": "{agent}をインストールして接続",
@@ -323,7 +324,6 @@
     "usedInMany": "{count}件のプロジェクトで使用",
     "computer": "ターミナルのアカウント",
     "menu": "{name}のメニュー",
-    "chatRow": "Atlasチャット",
     "missing": "シェルで{command}コマンドが見つかりませんでした。",
     "checking": "確認中…",
     "noAnswer": "シェルが{seconds}秒以内に応答しませんでした。シェルの設定ファイルに時間がかかると起こります。",
@@ -382,7 +382,12 @@
       "weekly": "週間",
       "afterAnswer": "受け取った使用量はまだありません",
       "none": "このアカウントの使用量は届きませんでした",
-      "codex": "Codexの使用量はまだ表示できません"
+      "codex": "Codexの使用量はまだ表示できません",
+      "resetsIn": {
+        "days": "{days}日{hours, plural, =0 {} other {#時間}}後にリセット",
+        "hours": "{hours}時間{minutes, plural, =0 {} other {#分}}後にリセット",
+        "minutes": "{minutes}分後にリセット"
+      }
     },
     "refused": {
       "otherAccount": "別のアカウントのフォルダーです。",
@@ -399,10 +404,9 @@
       "account": "アカウント",
       "fiveHour": "5時間の使用量",
       "weekly": "週間の使用量",
-      "newTasks": "新しい作業を開くアカウント"
+      "newTasks": "新しい作業に使うアカウント"
     },
     "chatSentence": {
-      "same": "アプリの中で{agent}とチャットします。上の{agent}のサインインをそのまま使います。",
       "plain": "アプリの中で{agent}とチャットします。"
     },
     "signInByTerminal": "ターミナルで<command></command>を開いてサインインすると、ここに表示されます",

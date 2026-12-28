@@ -1,33 +1,37 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { useAccountWords, useAgentAccounts } from '@/features/agent-accounts';
+import { useAgentAccounts } from '@/features/agent-accounts';
 import { forgetAgentsPageSelection, selectedOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
-import { noteSignIn, useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
-import { announceAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
+import { useKeptRowFocus } from '../../lib/use-kept-row-focus';
 import { matchingAgents } from '../../model/agent-paths';
 import type { ChatAgentEntry, ChatAgentList } from '../../model/chat-agents';
+import { useConnectTitle } from '../../model/use-connect-title';
+import { homeRelative } from '../agent-actions';
 import { AddAccountDialog } from './AddAccountDialog';
-import { ClaudeInTerminalPlate } from './ClaudeInTerminalPlate';
-import { ClaudeAccounts, shownAccounts } from './ClaudeAccounts';
+import { PART, SMALL_AGENTS, SmallAgent } from './agent-parts';
+import { AgentWall } from './AgentWall';
+import { CLAUDE, useClaudeAgent } from './ClaudeAgent';
+import { CODEX, useCodexAgent } from './CodexAgent';
 import type { FolderEntry } from './ConnectSheet';
-import { GuidePlate } from './GuidePlate';
-import { OtherAgents } from './OtherAgents';
-import { Asking, ColumnHeads } from './plate';
+import { Asking } from './detail-parts';
+import { useConnectSheet } from './use-connect-sheet';
 
-const CLAUDE = 'claude-acp';
-const CODEX = 'codex-acp';
-
-/** As wide as every page's column, so that the words in a block start under the page's title. */
-const BOARD = 'mx-auto grid w-full max-w-[var(--page-max)] px-4 pt-4 pb-5 @wide/page:pt-6' as const;
+/** As wide as every page's column, and at least as high as the window, so that the wall reaches its foot. */
+const BOARD = 'mx-auto flex min-h-full w-full max-w-[var(--page-max)] flex-col gap-8 px-4 py-6' as const;
+/** Its outer corners are its first and last part's own: a panel that clips would cut the menus that open over its edge. */
+const PANEL =
+  'grid gap-0.5 [&>:nth-child(1_of_:not([hidden]))]:rounded-t-panel [&>:nth-last-child(1_of_:not([hidden]))]:rounded-b-panel' as const;
+const NONE: readonly ChatAgentEntry[] = [];
 
 /**
- * Every agent on one page: a plate for each one a chat opens for, with the accounts its terminals use, how much of each is used,
- * and its chat; then every other agent, the ones on this computer first. `list` is null until this computer first answered.
+ * Every agent on one page: a panel of the ones on this computer and the ones a chat opens for, those with accounts to show or
+ * a command to run first and largest; then a wall of every other agent. `list` is null until this computer first answered.
  */
 export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, onRuntimesChanged }: {
   list: ChatAgentList | null;
@@ -40,18 +44,33 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   onRuntimesChanged: () => void;
 }) {
   const t = useTranslations('agents');
-  const chats = list?.chats ?? [];
-  const accounts = useAgentAccounts({ codex: chats.some((entry) => entry.id === CODEX && entry.runtime.cliPath !== null) });
-  const codexNow = accounts?.codex?.signIn.is;
-  const isCodexRefused = useIsSignInRefused(CODEX);
-  useEffect(() => {
-    if (codexNow === 'signedOut') noteSignIn(CODEX, 'holds');
-  }, [codexNow]);
-  const words = useAccountWords(accounts?.nowMs ?? 0);
-  const headsId = useId();
+  const titleOf = useConnectTitle();
+  const { chats, here, others } = list ?? { chats: NONE, here: NONE, others: NONE };
+  const chatOf = (id: string) => chats.find((entry) => entry.id === id) ?? null;
+  const codexEntry = chatOf(CODEX);
+  const accounts = useAgentAccounts({ codex: codexEntry !== null && codexEntry.runtime.cliPath !== null });
   const [adding, setAdding] = useState(false);
+  const matching = new Set(matchingAgents([...chats, ...here, ...others], query));
+  const isHidden = (entry: ChatAgentEntry | null) => entry !== null && !matching.has(entry);
 
-  /* Another screen named the agent this visit is for; its plate may stand below the fold. */
+  const lost = accounts?.list.is === 'lost' ? accounts.list.why : null;
+  // Adding one makes the new list, and for a list Atlas may not touch there is nothing to press.
+  const canAdd = accounts?.list.is === 'read' || (lost?.is === 'listLost' && lost.why === 'damaged');
+  const claude = useClaudeAgent({
+    entry: chatOf(CLAUDE),
+    accounts,
+    addPress: canAdd ? (
+      <TextPress data-testid="agents-add-account" className="gap-2" onClick={() => setAdding(true)}>
+        <Plus size={14} aria-hidden />
+        {t('accounts.add.action')}
+      </TextPress>
+    ) : null,
+    hidden: isHidden(chatOf(CLAUDE)),
+    onOpenChat,
+  });
+  const codex = useCodexAgent({ entry: codexEntry, accounts, hidden: isHidden(codexEntry), onOpenChat });
+
+  /* Another screen named the agent this visit is for; it may stand below the fold. */
   const board = useRef<HTMLDivElement>(null);
   const isThere = list !== null;
   useEffect(() => {
@@ -60,78 +79,59 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
     forgetAgentsPageSelection();
     board.current?.querySelector(`[data-testid="agents-plate-${CSS.escape(named)}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [isThere]);
+  const { installs, open, sheet } = useConnectSheet({ here, others, finding, folder, page: board, onRuntimesChanged });
+  // An agent that changes its size is drawn anew, and the press that did it may go with the old one.
+  const keptFocus = useKeptRowFocus<HTMLDivElement>('data-agent', 'first');
 
   if (list === null) {
     return (
-      <div className={cn(BOARD, 'gap-4')}>
+      <div className={BOARD}>
         {above}
-        <p data-testid="agents-detecting" className="px-6 text-body leading-body"><Asking>{t('chat.detecting')}</Asking></p>
+        <p data-testid="agents-detecting" className="px-6 text-body leading-body text-[color:var(--color-text-tertiary)]"><Asking>{t('chat.detecting')}</Asking></p>
       </div>
     );
   }
-  const matching = new Set(matchingAgents([...chats, ...list.here, ...list.others], query));
-  const matches = (entry: ChatAgentEntry) => matching.has(entry);
+  const views = [claude, codex].filter((view) => view !== null);
+  const small = views.filter((view) => !view.isLarge);
+  const smallEntries = [...chats.filter((entry) => small.some((view) => view.id === entry.id)), ...here];
   const noChatHere = chats.every((entry) => entry.lane.reason === 'install');
-  /* The heads name the plates' columns, so they leave when a search leaves no plate. */
-  const hasHead = chats.length === 0 || chats.some(matches);
-  const noMatch = query.trim() !== '' && matching.size === 0;
-  const shown = accounts ? shownAccounts(accounts) : null;
-  const keyOfAll = accounts?.list.is === 'read' ? accounts.list.keyOfAll : null;
-  const lost = accounts?.list.is === 'lost' ? accounts.list.why : null;
-  // Adding one makes the new list, and for a list Atlas may not touch there is nothing to press.
-  const canAdd = accounts?.list.is === 'read' || (lost?.is === 'listLost' && lost.why === 'damaged');
-  /** The account a terminal has without Atlas setting one, which the chat uses too. */
-  const terminals = accounts?.list.is === 'read' ? accounts.list.accounts.find((account) => account.isComputer) : null;
-  const plateOf = (entry: ChatAgentEntry) => {
-    if (entry.id !== CLAUDE) {
-      const codex = entry.id === CODEX ? accounts?.codex : null;
-      return (
-        <GuidePlate
-          entry={entry}
-          signIn={codex ? words.signIn(codex.signIn, null, 'codex') : null}
-          account={codex?.signIn.is === 'signedOut' ? 'out' : codex?.signIn.is === 'signedIn' || codex?.signIn.is === 'key' ? 'in' : null}
-          isRefused={isCodexRefused && codex?.signIn.is === 'signedIn'}
-          onAskAgain={codex ? () => accounts?.askAgain('codex') : null}
-          onOpenChat={onOpenChat}
-        />
-      );
-    }
-    // An account added by hand stays to be seen when the program went.
-    const hasRows = accounts !== null && shown !== null && (entry.runtime.cliPath !== null || shown.rows.length > 1);
-    return (
-      <ClaudeInTerminalPlate
-        entry={entry}
-        signIn={terminals?.signIn ?? null}
-        under={canAdd ? (
-          <TextPress data-testid="agents-add-account" className="gap-1.5" onClick={() => setAdding(true)}>
-            <Plus size={14} aria-hidden />
-            {t('accounts.add.action')}
-          </TextPress>
-        ) : null}
-        height={shown?.height ?? 'short'}
-        below={hasRows && keyOfAll !== null}
-        rows={hasRows ? <ClaudeAccounts accounts={accounts} headsId={headsId} /> : null}
-        onOpenChat={onOpenChat}
-      />
-    );
-  };
+  const isEmptySaid = noChatHere && (chats.length === 0 || chats.some((entry) => matching.has(entry)));
+  const isNoneHere = here.length === 0;
   return (
-    <div ref={board} className={cn(BOARD, 'gap-3 @wide/page:gap-4')}>
+    <div ref={board} className={BOARD}>
       {above}
-      {!hasHead ? null : noChatHere ? (
-        <header data-testid="agents-chat-empty" className="px-6 py-2 @wide/page:pt-4 @wide/page:pb-3">
-          <h2 className="text-display leading-display font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t(list.here.length === 0 ? 'chat.empty.noneTitle' : 'chat.empty.title')}</h2>
-          <p className="mt-1 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">{t(list.here.length === 0 ? 'chat.empty.noneBody' : 'chat.empty.body')}</p>
-        </header>
-      ) : shown ? (
-        <ColumnHeads id={headsId} choosing={shown.rows.length > 1} figures={shown.figures} />
-      ) : null}
-      {chats.map((entry) => (
-        // Out of view, not gone: a plate keeps what it was asked.
-        <div key={entry.id} hidden={!matches(entry)}>{plateOf(entry)}</div>
-      ))}
-      {noMatch ? <p role="status" className="px-6 py-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('board.shelf.none', { query: query.trim() })}</p> : null}
-      <OtherAgents here={list.here} others={list.others} matches={matches} finding={finding} folder={folder} onFindAgain={() => announceAgentRuntimesChanged()} onRuntimesChanged={onRuntimesChanged} />
+      <div {...keptFocus} hidden={!isEmptySaid && [...chats, ...here].every(isHidden)} className={PANEL}>
+        {isEmptySaid ? (
+          <header data-testid="agents-chat-empty" className={cn(PART, 'py-6 break-keep')}>
+            <h2 className="text-display leading-display tracking-display font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t(isNoneHere ? 'chat.empty.noneTitle' : 'chat.empty.title')}</h2>
+            <p className="mt-1 text-body leading-body text-[color:var(--color-text-secondary)]">{t(isNoneHere ? 'chat.empty.noneBody' : 'chat.empty.body')}</p>
+          </header>
+        ) : null}
+        {views.map((agent) => (agent.isLarge ? agent.view : null))}
+        {/* Out of view, not gone: an agent keeps what it was asked. */}
+        <div hidden={smallEntries.every(isHidden)} className={PART}>
+          <ul data-testid="agents-here" className={SMALL_AGENTS}>
+            {small.map((agent) => agent.view)}
+            {here.map((entry) => {
+              const program = homeRelative(entry.runtime.cliPath ?? '');
+              return (
+                <SmallAgent
+                  key={entry.id}
+                  data-agent={entry.id}
+                  entry={entry}
+                  hidden={isHidden(entry)}
+                  state={t('chat.terminalOnly')}
+                  press={<Button variant="fill" size="sm" aria-haspopup="dialog" aria-label={titleOf(entry)} data-testid={`agents-chat-row-${entry.id}`} onClick={() => open(entry.id)}>{t('chat.connectMcp')}</Button>}
+                  fact={<span title={program} className="block truncate font-mono text-label leading-label">{program}</span>}
+                />
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+      <AgentWall agents={others.filter((entry) => matching.has(entry))} noMatchFor={query.trim() !== '' && matching.size === 0 ? query.trim() : null} installs={installs} finding={finding} onOpen={open} />
+      {views.map((agent) => <Fragment key={agent.id}>{agent.questions}</Fragment>)}
+      {sheet}
       {accounts ? (
         <AddAccountDialog open={adding} accounts={accounts.list.is === 'read' ? accounts.list.accounts : []} nowMs={accounts.nowMs} onAdded={accounts.lookAgain} onClose={() => setAdding(false)} />
       ) : null}

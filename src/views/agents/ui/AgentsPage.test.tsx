@@ -149,7 +149,7 @@ it('opens the tab the plain address means while the rail press is still in the a
 });
 
 describe('chat agents tab', () => {
-  it('gives each agent a chat opens for a plate, the ones on this computer first, and lists every other one without a press', async () => {
+  it('gives each agent a chat opens for a place of its own, and lists every other one without a press', async () => {
     await renderPage();
     await plateOf('claude-acp');
     const plates = () => screen.getAllByTestId(/^agents-plate-/).map((plate) => plate.getAttribute('data-testid'));
@@ -166,7 +166,7 @@ describe('chat agents tab', () => {
     expect(await screen.findByTestId('agents-chat-empty')).toHaveTextContent(ko.agents.chat.empty.title);
     expect(screen.getByTestId('agents-install-claude')).toBeInTheDocument();
     expect(screen.queryByTestId('agents-chat-state'), 'a chat comes with the program').toBeNull();
-    expect(within(screen.getByTestId('agents-here')).getByText(ko.agents.chat.here)).toBeInTheDocument();
+    expect(within(screen.getByTestId('agents-here')).getByText(ko.agents.chat.terminalOnly)).toBeInTheDocument();
   });
 
   it('narrows every agent to a name typed, and says when none has it', async () => {

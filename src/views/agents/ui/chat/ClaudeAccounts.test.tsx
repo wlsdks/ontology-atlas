@@ -100,8 +100,8 @@ it('takes the new account of a folder only at the press', async () => {
 it('sends a signed-out terminal to `claude`, and asks again by itself when the person comes back', async () => {
   let isIn = false;
   await show({ list: listOf(home), whoIsSignedIn: async () => (isIn ? atHome : says({ is: 'signedOut' })) });
-  expect(row('computer')).toHaveTextContent('claude');
-  expect(row('computer')).not.toHaveTextContent('sam@home.example');
+  expect(screen.getByTestId('agents-chat-command')).toHaveAccessibleName('Copy command: claude');
+  expect(row('computer')).toBeNull();
   isIn = true;
   await act(async () => { window.dispatchEvent(new Event('focus')); });
   await settle();
@@ -209,7 +209,7 @@ it('says how to sign in to Codex first, whatever the list of agents lacks', asyn
   const codex = screen.getByTestId('agents-plate-codex-acp');
   expect(within(codex).getByTestId('agents-account')).toHaveTextContent('codex login');
   expect(within(codex).getByTestId('agents-chat-command')).toBeInTheDocument();
-  expect(within(codex).getByTestId('agents-chat-state')).toHaveTextContent('Sign in in a terminal and you can chat with Codex in the app too.');
+  expect(within(codex).getByTestId('agents-chat-state')).toHaveTextContent('Sign in from a terminal; Atlas checks when you come back');
 });
 
 it('says to sign in to Codex again once a chat was refused, though Codex calls itself signed in, until a chat is answered', async () => {

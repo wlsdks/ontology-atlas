@@ -1,113 +1,114 @@
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { LIMIT_WINDOWS, type LimitLevel } from '@/entities/agent-usage';
-import type { LimitWords, ShownUsage, SignInWords, UsageWords, UsedLimit } from '@/features/agent-accounts';
+import type { LimitWords, ShownUsage, UsageWords, UsedLimit } from '@/features/agent-accounts';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Input } from '@/shared/ui/fields/input';
 import { RadioDot } from '@/shared/ui/fields/radio-row';
 
-import { PlateRow, RowSays, type PlateHeight } from './plate';
+import { COLUMNS } from './agent-parts';
 
-const FIGURE_INK: Record<LimitLevel, string> = {
-  calm: 'text-[color:var(--color-text-primary)]',
-  notice: 'text-[color:var(--color-text-primary)]',
-  warning: 'text-[color:var(--color-status-warning)]',
+/** Only the last part of a limit is told apart: under that the number says it. */
+const INK: Record<LimitLevel, { figure: string; bar: string }> = {
+  calm: { figure: 'text-[color:var(--color-text-primary)]', bar: 'bg-[color:var(--color-text-tertiary)]' },
+  notice: { figure: 'text-[color:var(--color-text-primary)]', bar: 'bg-[color:var(--color-text-tertiary)]' },
+  warning: { figure: 'text-[color:var(--color-status-warning)]', bar: 'bg-[color:var(--color-status-warning)]' },
 };
-const BAR_FILL: Record<LimitLevel, string> = {
-  calm: 'bg-[color:var(--color-text-secondary)]',
-  notice: 'bg-[color:var(--color-text-primary)]',
-  warning: 'bg-[color:var(--color-status-warning)]',
-};
+const OLD_INK = { figure: 'text-[color:var(--color-text-tertiary)]', bar: 'bg-[color:var(--color-text-quaternary)]' };
 
-/** How much of one limit is used, and when it starts anew; drawn back with the time it was read once that is long ago (`asOf`). */
+/** How much of one limit is used, and how long until it starts anew; drawn back with the time it was read once that is long ago (`asOf`). */
 function Gauge({ limit, words, asOf }: { limit: UsedLimit; words: LimitWords; asOf: string | null }) {
+  const ink = asOf ? OLD_INK : INK[limit.level];
   return (
-    <div data-testid="agents-account-limit" data-limit-window={limit.window} data-level={limit.level} className="grid min-w-0 gap-2">
-      <div className="flex min-w-0 items-baseline justify-between gap-3 @max-fold/page:flex-wrap">
-        <span className={cn('text-hero leading-hero font-[var(--font-weight-signature)]', asOf ? 'text-[color:var(--color-text-tertiary)]' : FIGURE_INK[limit.level])}>
-          <span className="sr-only">{words.name} </span>
-          {limit.percent}
-          <span className="ml-px text-body-lg leading-body-lg">%</span>
-        </span>
-        <span title={asOf ? words.resets : undefined} className="truncate text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)] @max-fold/page:whitespace-normal">{asOf ?? words.resets}</span>
-      </div>
-      <span aria-hidden className="block h-2 overflow-hidden rounded-micro bg-[color:var(--color-overlay-3)]">
+    <div
+      data-testid="agents-account-limit"
+      data-limit-window={limit.window}
+      data-level={limit.level}
+      className="relative grid min-h-11 min-w-0 grid-cols-[3.25rem_4.25rem_minmax(0,1fr)_10rem] items-center text-body leading-body whitespace-nowrap @wide/page:min-h-0 @wide/page:grid-cols-[5.5rem_minmax(0,1fr)_10rem]"
+    >
+      {/* The heads name the limits of a wide page. */}
+      <span className="text-[color:var(--color-text-tertiary)] @wide/page:sr-only">{words.name} </span>
+      <span className={cn('text-display leading-display font-[var(--font-weight-signature)] tabular-nums @wide/page:text-hero @wide/page:leading-hero', ink.figure)}>
+        {limit.percent}
+        <span className="ml-px text-body-lg leading-display @wide/page:leading-hero">%</span>
+      </span>
+      <span aria-hidden className="h-5 overflow-hidden rounded-micro bg-[color:var(--color-overlay-3)]">
         <span
-          className={cn('block h-full origin-left transition-transform duration-[var(--motion-slow)] ease-[var(--motion-ease)]', asOf ? 'bg-[color:var(--color-text-quaternary)]' : BAR_FILL[limit.level])}
+          className={cn('block h-full origin-left transition-transform duration-[var(--motion-slow)] ease-[var(--motion-ease)]', ink.bar)}
           style={{ transform: `scaleX(${Math.min(1, limit.percent / 100)})` }}
         />
       </span>
+      <span title={words.resets} className={cn('truncate pl-3 tabular-nums', asOf ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>{asOf ?? words.resetsIn}</span>
     </div>
   );
 }
 
-const TONE: Record<SignInWords['tone'], string> = {
-  sure: 'text-[color:var(--color-text-secondary)]',
-  known: 'text-[color:var(--color-text-tertiary)]',
-  state: 'text-[color:var(--color-text-secondary)]',
-  changed: 'text-[color:var(--color-status-warning)]',
-};
+/** What stands in the place of the figures, and the press that answers it on the weekly limit's edge. */
+export interface RowSays {
+  /** The state, where the row waits for the person; what to do then stands under it. */
+  needs?: string;
+  text: ReactNode;
+  press?: ReactNode;
+}
+
+function Says({ needs, text, press }: RowSays) {
+  return (
+    <>
+      <div className={cn('min-w-0 text-body leading-body break-keep', press === undefined && '@wide/page:col-span-2', needs === undefined ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>
+        {needs === undefined ? null : (
+          <p className="flex items-center gap-2 font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+            <span aria-hidden className="h-3.5 w-1.5 shrink-0 bg-[color:var(--color-status-warning)]" />
+            {needs}
+          </p>
+        )}
+        <p>{text}</p>
+      </div>
+      {press === undefined ? null : <div className="justify-self-start">{press}</div>}
+    </>
+  );
+}
 
 /** One account: who it is, how much of each limit is used, and what can be done with it. */
-export function AccountRow({ id, chosen = false, radio, height, name, text = null, tone = 'state', note = null, figures = null, says, press, menu, first, refused }: {
+export function AccountRow({ id, chosen = false, radio, isDense, name, address = null, note = null, figures = null, says = null, menu, refused }: {
   id: string;
   chosen?: boolean;
-  /** Opens new tasks on it; `off` where it cannot be chosen now, `still` while its name is typed, none where there is nothing to choose. */
-  radio?: ComponentProps<'button'> | 'off' | 'still';
-  height: PlateHeight;
+  /** Opens new tasks on it; `off` where it cannot be chosen now, `still` while its name is typed, `gone` once it left the list, none where there is nothing to choose. */
+  radio?: ComponentProps<'button'> | 'off' | 'still' | 'gone';
+  isDense: boolean;
   /** Null while it is the only one: the address alone then says which it is. */
   name: ReactNode;
-  /** The address, or the state in its place. */
-  text?: string | null;
-  tone?: SignInWords['tone'];
+  /** Or a word in its place, where nobody knows one. */
+  address?: string | null;
   note?: string | null;
   figures?: { shown: Extract<ShownUsage, { is: 'figures' }>; words: UsageWords } | null;
-  /** In the place of the figures, with its press. */
-  says: ReactNode;
-  press?: ReactNode;
+  /** Where there are no figures. */
+  says?: RowSays | null;
   menu?: ReactNode;
-  first: boolean;
   /** Why the last press on this row changed nothing. */
   refused: string | null;
 }) {
+  const leading = cn('truncate text-body-lg leading-body-lg font-[var(--font-weight-signature)]', chosen || name === null ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]');
   const who = (
     <>
-      {name === null ? null : typeof name !== 'string' ? name : (
-        <span
-          title={name}
-          className={cn(
-            'truncate text-body-lg leading-body-lg',
-            chosen ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
-          )}
-        >
-          {name}
-        </span>
-      )}
+      {name === null ? null : typeof name !== 'string' ? name : <span title={name} className={leading}>{name}</span>}
       {/* An account is named by its address until someone renames it. */}
-      {text === null || text === name ? null : (
-        <span
-          title={text}
-          data-testid="agents-account-address"
-          className={cn('truncate text-body leading-body', name === null && 'font-[var(--font-weight-signature)]', name === null && (tone === 'sure' || tone === 'state') ? 'text-[color:var(--color-text-primary)]' : TONE[tone])}
-        >
-          {text}
-        </span>
+      {address === null || address === name ? null : (
+        <span title={address} data-testid="agents-account-address" className={name === null ? leading : 'truncate text-body leading-body text-[color:var(--color-text-tertiary)]'}>{address}</span>
       )}
       {note ? <span title={note} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{note}</span> : null}
     </>
   );
-  const ring = (
-    <span className={cn('absolute left-0', name === null ? 'top-0.5' : 'top-0.75', radio === 'off' && 'opacity-55')}>
+  const ring = radio === 'gone' ? null : (
+    <span className={cn('absolute top-0.75 left-0', radio === 'off' && 'opacity-55')}>
       <RadioDot checked={chosen} />
     </span>
   );
-  // The ring hangs before the text, so every row's words keep the column's edge.
-  const withRing = 'relative -ml-7 grid min-w-0 gap-0.5 pl-7';
+  const withRing = 'relative grid min-w-0 pl-8';
   return (
-    <PlateRow first={first} height={height} more={refused !== null} data-testid="agents-account" data-account={id}>
+    <div data-testid="agents-account" data-account={id} className={cn(COLUMNS, 'items-center not-first:mt-2 @max-[54rem]/page:gap-y-1 @max-[54rem]/page:not-first:mt-4 @wide/page:not-first:mt-0', isDense ? 'min-h-22 @wide/page:min-h-16' : 'min-h-24 @wide/page:min-h-19')}>
       {radio === undefined ? (
-        <div className="grid min-w-0 gap-0.5">{who}</div>
+        <div className="grid min-w-0">{who}</div>
       ) : typeof radio === 'string' ? (
         <div className={withRing}>{ring}{who}</div>
       ) : (
@@ -121,19 +122,19 @@ export function AccountRow({ id, chosen = false, radio, height, name, text = nul
           {who}
         </button>
       )}
-      {figures ? (
-        LIMIT_WINDOWS.map((window) => {
-          const at = figures.shown.limits.findIndex((limit) => limit.window === window);
-          return at < 0 ? <span key={window} /> : <Gauge key={window} limit={figures.shown.limits[at]!} words={figures.words.limits[at]!} asOf={figures.words.asOf} />;
-        })
-      ) : (
-        <RowSays press={press}>{says}</RowSays>
-      )}
-      <div className="justify-self-end">{menu}</div>
+      <div className={cn('grid min-w-0 @max-[54rem]/page:col-span-2 @max-[54rem]/page:row-start-2 @wide/page:contents', figures ? 'auto-rows-fr self-stretch' : 'gap-1')}>
+        {figures
+          ? LIMIT_WINDOWS.map((window) => {
+              const at = figures.shown.limits.findIndex((limit) => limit.window === window);
+              return at < 0 ? <span key={window} className="min-h-11 @wide/page:min-h-0" /> : <Gauge key={window} limit={figures.shown.limits[at]!} words={figures.words.limits[at]!} asOf={figures.words.asOf} />;
+            })
+          : says ? <Says {...says} /> : null}
+      </div>
+      <div className="col-start-3 @max-[54rem]/page:col-start-2 @wide/page:col-start-4">{menu}</div>
       {refused === null ? null : (
-        <p role="alert" data-testid="agents-account-refused" className="col-span-3 -mt-2 break-keep pb-4 text-body leading-body text-[color:var(--color-status-warning)]">{refused}</p>
+        <p role="alert" data-testid="agents-account-refused" className="col-start-2 pb-4 @max-[54rem]/page:col-span-2 @max-[54rem]/page:col-start-1 text-body leading-body break-keep text-[color:var(--color-status-warning)] @wide/page:col-span-2">{refused}</p>
       )}
-    </PlateRow>
+    </div>
   );
 }
 
@@ -166,7 +167,7 @@ export function RenameField({ label, name, onDone }: { label: string; name: stri
         event.preventDefault();
         event.stopPropagation();
       }}
-      className="-ml-2 w-[calc(100%+0.5rem)]"
+      className="-ml-2.75 w-[calc(100%+0.6875rem)]"
     />
   );
 }

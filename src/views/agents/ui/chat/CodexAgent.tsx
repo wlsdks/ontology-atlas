@@ -1,0 +1,106 @@
+import { useEffect } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { useAccountWords, type AgentAccounts } from '@/features/agent-accounts';
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
+import { noteSignIn, useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
+
+import type { ChatAgentEntry } from '../../model/chat-agents';
+import { useListCatchesUp } from '../../model/use-list-catches-up';
+import { agentData, SmallAgent, type AgentView } from './agent-parts';
+import { Asking, InstallGuideLink, OpenChatPress } from './detail-parts';
+import { RowMenu } from './RowMenu';
+import { SignInPrompt } from './SignInPrompt';
+
+export const CODEX = 'codex-acp';
+
+const command = AGENT_PROGRAMS.find(({ command: program }) => program === 'codex')!.signInCommand!;
+
+/**
+ * Codex, which installs and signs in by its own guide or a terminal: its chats use the sign-in its program has. What that
+ * program just said goes before what the list of agents found, and a chat refused with a sign-in before both.
+ */
+export function useCodexAgent({ entry, accounts, hidden, onOpenChat }: {
+  entry: ChatAgentEntry | null;
+  accounts: AgentAccounts | null;
+  hidden: boolean;
+  onOpenChat: (runtimeId: string) => void;
+}): AgentView | null {
+  const t = useTranslations('agents');
+  const words = useAccountWords(accounts?.nowMs ?? 0);
+  const codex = accounts?.codex ?? null;
+  const now = codex?.signIn.is;
+  const isRefused = useIsSignInRefused(CODEX) && now === 'signedIn';
+  useEffect(() => {
+    if (now === 'signedOut') noteSignIn(CODEX, 'holds');
+  }, [now]);
+  useListCatchesUp(entry, now === 'signedOut' ? 'out' : now === 'signedIn' || now === 'key' ? 'in' : null);
+  if (entry === null) return null;
+
+  const { runtime, lane } = entry;
+  const place = { ...agentData(entry), key: entry.id, entry, hidden, block: 'agents-account' };
+  if (lane.action === 'installGuide') {
+    const isMissing = lane.reason === 'install';
+    return {
+      id: entry.id,
+      isLarge: false,
+      view: (
+        <SmallAgent
+          {...place}
+          key={place.key}
+          state={t(isMissing ? 'board.chat.install' : 'board.chat.cantDetect')}
+          press={runtime.website ? <InstallGuideLink href={runtime.website} testId="app-settings-runtime-install" /> : null}
+          fact={t(isMissing ? 'chat.next.installGuide.body' : 'chat.next.cantDetect.body', { agent: entry.label })}
+        />
+      ),
+    };
+  }
+
+  const isAsking = lane.reason === 'checking' || lane.reason === 'detecting';
+  const signedOut = lane.reason === 'signIn' || now === 'signedOut';
+  const menu = accounts && codex ? (
+    <RowMenu label={t('accounts.menu', { name: entry.label })} testId="agents-account-menu" items={[{ label: t('accounts.checkSignIn'), testId: 'agents-account-check', onChoose: () => accounts.askAgain('codex') }]} />
+  ) : null;
+  const canChat = lane.action === 'chat' && !signedOut;
+  if (signedOut || isRefused) {
+    return {
+      id: entry.id,
+      isLarge: true,
+      view: (
+        <SignInPrompt
+          {...place}
+          key={place.key}
+          chatReason={lane.reason}
+          state={t(signedOut ? 'accounts.signedOut' : 'accounts.signInAgain')}
+          command={command}
+          // Only where Atlas asks Codex does it look again by itself.
+          says={signedOut ? (codex === null ? t('chat.guideFirst', { agent: entry.label }) : t('chat.signInThenBack')) : t('chat.refusedThenBack')}
+          // The refusal ends only once a chat is answered.
+          press={canChat ? <OpenChatPress quiet entry={entry} onOpenChat={onOpenChat} /> : null}
+          menu={menu}
+        />
+      ),
+    };
+  }
+  const said = codex ? words.signIn(codex.signIn, null, 'codex') : null;
+  const state = said
+    ? said.text ?? said.note
+    : isAsking
+      ? <Asking>{t(`board.chat.${lane.reason}`)}</Asking>
+      : lane.reason === 'ready' ? t('chat.signedIn') : t(`board.chat.${lane.reason}`);
+  return {
+    id: entry.id,
+    isLarge: false,
+    view: (
+      <SmallAgent
+        {...place}
+        key={place.key}
+        chat={{ 'data-testid': 'agents-chat-state', 'data-chat-reason': lane.reason }}
+        state={state}
+        press={canChat ? <OpenChatPress entry={entry} onOpenChat={onOpenChat} /> : null}
+        menu={menu}
+        fact={isAsking ? null : t(lane.reason === 'loginUnconfirmed' ? 'chat.next.loginUnconfirmed.body' : 'accounts.usage.codex')}
+      />
+    ),
+  };
+}

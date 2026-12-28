@@ -228,6 +228,7 @@
       }
     },
     "copyCommandName": "复制命令：{command}",
+    "copyFailed": "未能复制",
     "details": "详细信息",
     "facts": {
       "license": "许可证",
@@ -246,19 +247,19 @@
     "here": "在这台电脑上",
     "notYet": "尚未安装",
     "needs": "所需内容",
-    "installsItself": "自行安装",
     "guideFirst": "在终端中登录后，也可以在应用中与 {agent} 对话。",
-    "signInByCommand": "在终端中用 <command></command> 登录后，会显示在这里",
-    "signInAgainByCommand": "上次对话中登录被拒绝。请在终端中用 <command></command> 重新登录，然后继续对话",
+    "signInThenBack": "在终端中登录后回到这里，会自动确认",
+    "refusedThenBack": "上次对话中登录被拒绝。请重新登录，然后继续对话",
     "unconfirmed": "无法确认登录。",
-    "othersNote": "在这台电脑上没有找到。安装后即可连接这个文件夹。",
+    "pickFirst": "选择后会先显示安装方法",
     "cell": {
-      "install": "安装",
       "installing": "正在安装…",
       "failed": "未装成"
     },
     "terminalOnly": "仅在终端中使用",
     "connectMcp": "连接 MCP",
+    "openAs": "用终端账户打开对话",
+    "openAsName": "用终端账户打开对话（{agent}）",
     "unlisted": "列表中没有的智能体",
     "connect": {
       "titleInstall": "安装并连接 {agent}",
@@ -323,7 +324,6 @@
     "usedInMany": "用于 {count} 个项目",
     "computer": "终端账户",
     "menu": "{name} 的菜单",
-    "chatRow": "Atlas 对话",
     "missing": "你的 shell 找不到 {command} 命令。",
     "checking": "正在检查…",
     "noAnswer": "你的 shell 在 {seconds} 秒内没有响应。shell 配置文件耗时较长时会出现这种情况。",
@@ -382,7 +382,12 @@
       "weekly": "每周",
       "afterAnswer": "尚未收到用量",
       "none": "未收到此账户的用量",
-      "codex": "暂时无法查看 Codex 用量"
+      "codex": "暂时无法查看 Codex 用量",
+      "resetsIn": {
+        "days": "{days} 天{hours, plural, =0 {} other { # 小时}}后重置",
+        "hours": "{hours} 小时{minutes, plural, =0 {} other { # 分钟}}后重置",
+        "minutes": "{minutes} 分钟后重置"
+      }
     },
     "refused": {
       "otherAccount": "这个文件夹属于另一个账户。",
@@ -399,10 +404,9 @@
       "account": "账户",
       "fiveHour": "5 小时用量",
       "weekly": "每周用量",
-      "newTasks": "打开新任务的账户"
+      "newTasks": "用于新任务的账户"
     },
     "chatSentence": {
-      "same": "在应用中与 {agent} 对话。直接使用上面的 {agent} 登录。",
       "plain": "在应用中与 {agent} 对话。"
     },
     "signInByTerminal": "在终端中打开 <command></command> 并登录后，会显示在这里",
