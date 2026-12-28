@@ -932,6 +932,7 @@
     "keptEnd": "마지막 {count, number}줄만 남아 있어요.",
     "keptEndCut": "마지막 부분만 남아 있어요.",
     "allWords": "모두 보기",
+    "addedReport": "Atlas가 보고해 달라고 덧붙였어요",
     "past": {
       "earlier": "이 대화의 일부가 여기에 없어요.",
       "gap": "{from}부터 {to}까지의 대화는 여기에 없어요.",

@@ -7,18 +7,12 @@
 //! in the last one a paragraph behind a list, which is the agent's farewell. What is left out so, or cut to
 //! fit, makes the report [`Whole::No`].
 
+use agent_talk::report_request::{BEFORE_REQUEST, REPORT_REQUEST};
 use atlas_contract::wire;
 
 use crate::branch_name::in_one_line;
 use crate::masked_words::masked;
 use crate::what_came::ReportAsked;
-
-/// What Atlas adds to the first message of a task, as the box shows it.
-pub(crate) const REPORT_REQUEST: &str = "When the work is over, end your last message with these four \
-headings, in English exactly as here: `Did:`, `Decided:`, `Left out:`, `Not checked:`. Under each write a \
-short list in the language of this message: what you did, what you decided for me, what I asked for that \
-you left out and why, and what you did not check. Write `- None` where there is nothing. Put the name of a \
-file in backticks.";
 
 /// What Start adds to this message, if anything: nothing to an empty one, which begins no turn.
 pub(crate) fn request_behind(message: &str) -> Option<&'static str> {
@@ -29,7 +23,7 @@ pub(crate) fn request_behind(message: &str) -> Option<&'static str> {
 /// The message as the agent gets it.
 pub(crate) fn with_request(message: &str, asked: ReportAsked) -> String {
     match request_behind(message).filter(|_| asked == ReportAsked::Yes) {
-        Some(request) => format!("{message}{BETWEEN}{request}"),
+        Some(request) => format!("{message}{BEFORE_REQUEST}{request}"),
         None => message.to_owned(),
     }
 }
@@ -46,7 +40,6 @@ const LONGEST_LINE: usize = 300;
 const READ_BYTES: usize = 32 * 1024;
 /// A command of Claude Code, such as `/review`, would take what stands behind it for its own.
 const COMMAND: char = '/';
-const BETWEEN: &str = "\n\n";
 const CUT: char = '…';
 
 #[wire(output)]

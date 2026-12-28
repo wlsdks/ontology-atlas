@@ -171,7 +171,7 @@ describe('a conversation over the talk', () => {
     expect(now().events).toHaveLength(1);
     talk.next.begins = {
       hasUnheardPast: true, stands: 'answered', turns: [turnOf('turn-1', { ended: { kind: 'whole' } })],
-      lines: [lineOf('person-1', { kind: 'person', text: 'Write it down', written: 'at-the-start' }), lineOf('w1', saidOf('Done'))],
+      lines: [lineOf('person-1', { kind: 'person', text: 'Write it down', added: null, written: 'at-the-start' }), lineOf('w1', saidOf('Done'))],
     };
     let sent!: Promise<boolean>;
     await act(async () => { sent = now().send('Go on'); });
@@ -392,7 +392,7 @@ it('answers a question once, also where the whole conversation comes again meanw
   await waitFor(() => expect(now().pending).not.toBeNull());
   await act(async () => now().pending!.resolve(ALLOW_ONCE));
   await waitFor(() => expect(talk.did.answers).toHaveLength(1));
-  await act(async () => talk.snapshot({ stands: 'asks', turns: [turnOf('turn-1')], lines: [lineOf('person-1', { kind: 'person', text: 'Write it down', written: 'at-the-start' }, 'turn-1')], asks: [askOf('a1', write())] }));
+  await act(async () => talk.snapshot({ stands: 'asks', turns: [turnOf('turn-1')], lines: [lineOf('person-1', { kind: 'person', text: 'Write it down', added: null, written: 'at-the-start' }, 'turn-1')], asks: [askOf('a1', write())] }));
   expect(now().pending).toBeNull();
   await act(async () => done());
   expect(talk.did.answers).toHaveLength(1);
@@ -885,7 +885,7 @@ it('tells who waits that a step ended, and how', async () => {
 describe('a conversation of before', () => {
   const said = (number: number, text: string, ended: Ended | null = { kind: 'whole' }) => ({
     turn: turnOf(`turn-${number}`, { ended }),
-    line: lineOf(`person-${number}`, { kind: 'person', text, written: 'at-the-start' }, `turn-${number}`),
+    line: lineOf(`person-${number}`, { kind: 'person', text, added: null, written: 'at-the-start' }, `turn-${number}`),
   });
   const [one, two] = [said(1, 'Write it down'), said(2, 'And the second', { kind: 'stopped' })];
   const texts = (events: Rows) => events.flatMap((event) => (event.kind === 'user' || event.kind === 'agent' ? [event.text] : []));

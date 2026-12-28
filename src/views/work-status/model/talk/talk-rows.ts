@@ -25,7 +25,8 @@ export interface StepsOfKind {
 }
 
 export type TalkRow =
-  | { kind: 'person'; id: string; text: string }
+  /** `added` is the request for a report that Atlas put behind the person's words. */
+  | { kind: 'person'; id: string; text: string; added: string | null }
   | { kind: 'words'; id: string; text: string }
   | { kind: 'steps'; id: string; kinds: readonly StepsOfKind[] }
   | { kind: 'picks'; id: string; picks: readonly { question: string; answer: string }[] }
@@ -109,10 +110,13 @@ function planBecame(answer: AnswerGiven, step: StepState | undefined): 'planAllo
   return answer.kind === 'refused' || step === 'refused' ? 'planKept' : 'asked';
 }
 
+/** What the person wrote, without what Atlas put behind it. */
+const ownWords = ({ text, added }: Extract<LineBody, { kind: 'person' }>) => (added === null ? text : text.trimEnd().slice(0, -added.length).trimEnd());
+
 /** What stays of a question that is over. An allowed one leaves its step alone. */
 function answerRows(id: string, { asked, answer, step }: AnswerBody, stateOf: ReadonlyMap<string, StepState>): TalkRow[] {
   const about = aboutBrief(asked);
-  const said = (reason: string): TalkRow[] => (reason.trim() === '' ? [] : [{ kind: 'person', id: `${id} reason`, text: reason }]);
+  const said = (reason: string): TalkRow[] => (reason.trim() === '' ? [] : [{ kind: 'person', id: `${id} reason`, text: reason, added: null }]);
   if (asked.kind === 'plan') {
     const became = planBecame(answer, step === null ? undefined : stateOf.get(step));
     const plan: TalkRow = { kind: 'plan', id, became, about, plan: asked.plan, isBackInTerminal: became === 'asked' && answer.kind === 'elsewhere' };
@@ -157,7 +161,7 @@ function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow
       continue;
     }
     const own: TalkRow[] =
-      body.kind === 'person' ? [{ kind: 'person', id, text: body.text }]
+      body.kind === 'person' ? [{ kind: 'person', id, text: ownWords(body), added: body.added }]
       : body.kind === 'words' ? wordsRows(id, saidAt, body, turn)
       : body.kind === 'answer' ? answerRows(id, body, stateOf)
       : [{ kind: 'gap', id, from: body.sinceAt, to: saidAt }];
@@ -210,7 +214,7 @@ export function createTalkGroups(): (talk: Pick<TalkView, 'lines' | 'turns'>) =>
       const first = part[0]!;
       const turn = turnOf.get(part.findLast((line) => line.turn !== null)?.turn ?? '');
       const before = held.get(first.id);
-      const opening = first.body.kind === 'person' ? first.body.text : null;
+      const opening = first.body.kind === 'person' ? ownWords(first.body) : null;
       next.set(first.id, before && isSame(before, part, turn?.ended?.kind) ? before : { lines: part, ended: turn?.ended?.kind, group: { id: first.id, opening, rows: kept(before?.group.rows ?? [], rowsOf(part, turn)) } });
     }
     held = next;
