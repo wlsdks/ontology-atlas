@@ -64,7 +64,7 @@ test.describe("overview — still", () => {
     await waitFrames(page, 20);
     expect(await drawn(), "a scene moved by itself").toEqual(first);
     // The first scene ends with the overlap it is there to show.
-    await expect(page.getByTestId("overview-stage-start").getByText("Another task also changed")).toBeVisible();
+    await expect(page.getByTestId("overview-stage-start").getByText("Two tasks changed Payments")).toBeVisible();
   });
 
   test.describe("with scripting off", () => {

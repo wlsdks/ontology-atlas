@@ -1,4 +1,3 @@
-import { element } from '../../../opening/scenes/element';
 import { lineIcon, SVG } from '../../../opening/scenes/line-icon';
 import styles from './shared.module.css';
 
@@ -28,13 +27,4 @@ export function overlapMark(): SVGSVGElement {
   met.setAttribute('stroke', 'none');
   mark.prepend(met);
   return mark;
-}
-
-/** The pointer that shows where a scene presses. */
-export function hand(): HTMLElement {
-  const arrow = lineIcon(['M2 1.6v17.2l4.5-4.1 2.9 6.7 3-1.3-2.9-6.6h6.1z'], { grid: 24, width: 1.3 });
-  arrow.setAttribute('viewBox', '0 0 20 24');
-  const pointer = element('div', styles.hand, arrow);
-  pointer.setAttribute('aria-hidden', 'true');
-  return pointer;
 }

@@ -44,8 +44,12 @@ function seen(stage: HTMLElement): string {
   return copy.textContent ?? '';
 }
 
-// jsdom lays nothing out, and the first scene's camera divides by what it measures.
+/** jsdom paints nothing: a canvas takes every order and answers only what a scene reads back. */
+const paper = new Proxy({}, { get: (_, order) => () => (order === 'createRadialGradient' ? { addColorStop() {} } : undefined), set: () => true });
+
+// jsdom lays nothing out either, and the first scene's camera divides by what it measures.
 beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(paper as CanvasRenderingContext2D);
   for (const size of ['offsetWidth', 'offsetHeight'] as const) vi.spyOn(HTMLElement.prototype, size, 'get').mockReturnValue(800);
 });
 afterEach(() => {

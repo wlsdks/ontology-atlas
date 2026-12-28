@@ -64,15 +64,6 @@
   color: var(--color-text-tertiary);
 }
 
-/* A row that steps to another place passes in front of the ones it leaves. */
-.moving {
-  z-index: 2;
-  background: var(--scene-panel);
-  box-shadow:
-    0 14px 30px -8px #000,
-    0 -8px 24px -10px #000;
-}
-
 .selected {
   inset: 0;
   background: var(--color-divider);

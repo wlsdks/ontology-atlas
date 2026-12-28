@@ -11,11 +11,6 @@
   margin-inline: auto;
 }
 
-.start {
-  --scene-width: 1200px;
-  --scene-height: 488px;
-}
-
 .wait {
   --scene-width: 920px;
   --scene-height: 400px;
@@ -41,19 +36,7 @@
   --scene-height: 464px;
 }
 
-/* A tall window has the room, and the box that fills the first picture then stands clear of the words under it. */
-@media (width > 67.5rem) and (height >= 960px) {
-  .start {
-    --scene-height: 540px;
-  }
-}
-
 @media (width <= 67.5rem) {
-  .start {
-    --scene-width: 940px;
-    --scene-height: 560px;
-  }
-
   .review {
     --scene-width: 900px;
     --scene-height: 554px;

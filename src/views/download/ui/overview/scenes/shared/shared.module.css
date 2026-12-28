@@ -181,25 +181,3 @@
   color: var(--color-text-primary);
   pointer-events: none;
 }
-
-.hand {
-  position: absolute;
-  z-index: 8;
-  top: 0;
-  left: 0;
-  width: 20px;
-  height: 24px;
-  pointer-events: none;
-}
-
-.hand svg {
-  display: block;
-  width: 20px;
-  height: 24px;
-  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6));
-}
-
-.hand path {
-  fill: #fff;
-  stroke: #0b0b0a;
-}

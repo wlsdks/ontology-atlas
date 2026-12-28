@@ -13,6 +13,9 @@ import { SceneSection } from './SceneSection';
 import { CLAIM_CLASS, HEADING_CLASS, LEAD_CLASS, SENTENCE_LINK_CLASS, useSentenceGap } from './text-class';
 import { TilesSection } from './TilesSection';
 
+/** What an agent can be given today, each beside the agents that take it. */
+const TODAY = ['tasks', 'chat', 'map'] as const;
+
 const titleId = (part: string) => `overview-${part}-title`;
 
 /** A part's headline and its line, and above them when in the work it happens. */
@@ -54,16 +57,25 @@ export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFil
           className={styles.first}
           head={
             <>
+              <p className={styles.eye}>{t('start.eye')}</p>
               <h1 id={titleId('start')} className={CLAIM_CLASS}>
                 <span className="block">{t('start.head1')}</span> <span className="block">{t('start.head2')}</span>
               </h1>
-              <p className={`mt-3.5 mb-5 whitespace-pre-line ${LEAD_CLASS}`}>{t('start.lead')}</p>
+              <p className={`${styles.lead} ${LEAD_CLASS}`}>{t('start.lead')}</p>
               <OwnFile {...download} testId="overview-hero" needsId={file === 'windows' ? 'overview-hero-needs' : undefined} />
               {file === 'windows' ? (
-                <p id="overview-hero-needs" data-testid="overview-hero-needs" className="mx-auto mt-3 max-w-[40rem] break-keep text-title leading-title text-[color:var(--color-text-tertiary)] [text-wrap:balance]">
+                <p id="overview-hero-needs" data-testid="overview-hero-needs" className={`${styles.needs} break-keep text-body leading-body text-[color:var(--color-text-tertiary)] [text-wrap:balance]`}>
                   {tFiles('needs.windows', { min: oldestSystem('windows') })}
                 </p>
               ) : null}
+              <dl data-testid="overview-today" className={styles.today}>
+                {TODAY.map((what) => (
+                  <div key={what}>
+                    <dt>{t(`start.today.${what}`)}</dt>
+                    <dd>{t(`start.today.${what}With`)}</dd>
+                  </div>
+                ))}
+              </dl>
             </>
           }
           caption={t('start.caption')}
