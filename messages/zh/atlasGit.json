@@ -697,7 +697,8 @@
         "stopped": "请先完成 Git 停下的操作",
         "busy": "另一个操作正在进行",
         "other": "现在无法合并"
-      }
+      },
+      "putAside": "放入 Stashes"
     },
     "merged": {
       "here": "已合并",
@@ -706,12 +707,11 @@
       "undone": "已撤销合并",
       "onlyFiles": "文件已回到合并之前，但分支上可能仍有这次合并。你现在位于一个提交，而不是分支。",
       "takenBack": "未合并。一切保持原样。",
-      "notWritten": "已合并，但 Git 无法写入这些文件：{files}",
+      "notWritten": "Git 无法更改这些文件：",
       "onlyStashed": "未合并。Git 已跟踪文件的更改在 Stashes 中。",
       "stashedKept": "这些文件之前的内容保存在这里：",
       "givenUp": "Git 放弃了合并",
       "asBefore": "未提交的更改保持原样。",
-      "givenUpLeft": "合并开始后文件夹中新增或更改的文件：{files}",
       "givenUpKept": "这些文件无法放回原处。之前的内容保存在这里：",
       "noCommit": "内容已全部合并，但未能创建提交。请先解决下面 Git 所说的问题，然后按“完成合并”。",
       "byPerson": "已停止。内容已全部合并，只差按“完成合并”。",
@@ -720,8 +720,20 @@
       "menuOf": "{branch} 的菜单",
       "cutOffKept": "之前中断的合并或拉取的文件内容保存在这里：",
       "undoPress": "撤销",
-      "nothing": "没有合并任何内容，也没有任何更改。"
-    }
+      "nothing": "没有合并任何内容，也没有任何更改。",
+      "undoneBut": "已撤销合并，但这些文件未能恢复",
+      "undoneUnseen": "已撤销合并，但无法确认文件是否都已恢复",
+      "undonePartly": "只撤销了部分合并",
+      "branchMayStay": "分支上可能仍有这次合并。你现在位于一个提交，而不是分支。",
+      "notBack": "这些文件未能恢复：",
+      "elsewhere": "{on, select, branch {合并进入了另一个分支：{branch}} other {合并进入了一个提交，而不是分支}}",
+      "stoppedElsewhere": "{on, select, branch {合并停在了另一个分支：{branch}} other {合并停在了一个提交，而不是分支}}",
+      "changedMeanwhile": "这些文件在合并期间发生了变化，可能是某人的工作，因此保持原样：",
+      "leftBehind": "放弃的合并留下了这些文件，它们不是你的更改："
+    },
+    "noteUnread": "无法读取之前中断的操作的记录",
+    "keptNameless": "打开此文件才能知道它原来是哪个文件",
+    "leftByMergeBody": "这是中断的合并留下的文件，不是你的更改。请删除后重新检查。"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {，另有 # 个}}",
@@ -775,7 +787,9 @@
     "tooLong": "检查用时过长，因此没有开始合并。",
     "mergeNotFetched": "这些文件的内容不在这台电脑上，因此没有开始合并：{files}。请在终端中合并，以便 Git 下载它们。",
     "notTheLast": "此合并之后分支又有变化，因此无法在这里撤销。",
-    "knownOnRemote": "此合并已在远程仓库中，因此无法在这里撤销：{on}"
+    "knownOnRemote": "此合并已在远程仓库中，因此无法在这里撤销：{on}",
+    "leftByMerge": "中断的合并留下了这些文件：{files}。它们不是你的更改。",
+    "editsAside": "之前中断的拉取或合并时的更改仍只在提交中。请先放入 Stashes，然后再合并。"
   },
   "finder": {
     "find": "查找分支",

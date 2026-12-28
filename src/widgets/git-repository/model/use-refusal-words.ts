@@ -61,6 +61,10 @@ export function useRefusalWords(): (why: SaidRefusal, asked?: string) => string 
           return t("openElsewhere", { branch: why.branch, folder: folderNameOf(why.folder) });
         case "in-way":
           return why.ignored.length > 0 ? t("inWayIgnored", { files: named(why.ignored) }) : t("inWay", { files: named([...why.changed, ...why.new]) });
+        case "left-by-merge":
+          return t("leftByMerge", { files: named(why.files) });
+        case "edits-aside":
+          return t("editsAside");
         case "clash":
           return t("clash", { files: named(why.files) });
         case "name-taken":

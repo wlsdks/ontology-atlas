@@ -26,8 +26,9 @@ const STASH = "5".repeat(40);
 const none = { total: 0, names: [] };
 const here = { branch: "main", head: BEFORE };
 const clean: MergeLooked = { here, commit: THEIRS, commits: 7, brings: { kind: "merge", files: 25, conflicts: none, undecided: none }, against: null };
-const merged: Extract<BranchMerged, { kind: "merged" }> = { kind: "merged", how: "merge", before: BEFORE, commit: MERGED, files: 25, notWritten: [], kept: [] };
-const kept = [{ name: "src/a.ts", heldBy: "/repo/.git/atlas/a" }];
+const merged: Extract<BranchMerged, { kind: "merged" }> = { kind: "merged", how: "merge", before: BEFORE, commit: MERGED, elsewhere: null, files: 25, notWritten: [], kept: [] };
+const kept = [{ name: "src/a.ts", heldBy: "/repo/.git/atlas/a", isNote: false }];
+const givenUp: Extract<BranchMerged, { kind: "given-up" }> = { kind: "given-up", left: [], kept: [], changed: [], said: [] };
 
 let folder = "";
 let made = 0;
@@ -81,7 +82,7 @@ describe("a merge that was pressed", () => {
     expect(rust.mergeBranch).toHaveBeenCalledWith(folder, { from: { kind: "local", branch: "feat/theirs" }, commit: THEIRS, atConflict: "refuse", seen: here });
     expect(places()).toEqual(["history"]);
     await waitFor(() => expect(screen.getByTestId("said")).toHaveTextContent("Merged. 7 commits came in."));
-    rust.undoMerge.mockResolvedValue({ kind: "undone", here } satisfies MergeUndone);
+    rust.undoMerge.mockResolvedValue({ kind: "undone", here, notWritten: [] } satisfies MergeUndone);
     await act(async () => fireEvent.click((await screen.findByRole("button", { name: "Undo merge" }))));
     expect(rust.undoMerge).toHaveBeenCalledWith(folder, { branch: "main", before: BEFORE, commit: MERGED });
     expect(screen.getByTestId("said")).toHaveTextContent("Merge undone");
@@ -100,15 +101,51 @@ describe("a merge that was pressed", () => {
 
   it("says where only the files went back", async () => {
     await mergeTo(merged);
-    rust.undoMerge.mockResolvedValue({ kind: "only-files", here: { branch: null, head: BEFORE } });
+    rust.undoMerge.mockResolvedValue({ kind: "only-files", here: { branch: null, head: BEFORE }, notWritten: [] } satisfies MergeUndone);
     await act(async () => fireEvent.click((await screen.findByRole("button", { name: "Undo merge" }))));
     expect(refused).toHaveBeenLastCalledWith(expect.stringContaining("the branch may still have it"));
+  });
+
+  it.each<[string, MergeUndone, string[]]>([
+    ["names what did not go back", { kind: "undone", here, notWritten: ["src/locked.ts"] }, ["The merge is undone, but these files did not go back", "src/locked.ts"]],
+    ["says that nobody could look", { kind: "undone", here, notWritten: null }, ["The merge is undone, but Atlas could not check that every file went back"]],
+    ["names it beside a branch that may have the merge", { kind: "only-files", here: { branch: null, head: BEFORE }, notWritten: ["src/locked.ts"] }, ["only partly undone", "The branch may still have the merge.", "These files did not go back:", "src/locked.ts"]],
+  ])("%s after an undoing, and never says it was undone alone", async (_, answer, words) => {
+    await mergeTo(merged);
+    rust.undoMerge.mockResolvedValue(answer);
+    await act(async () => fireEvent.click((await screen.findByRole("button", { name: "Undo merge" }))));
+    const card = screen.getByTestId("git-merge-notice");
+    for (const each of words) expect(card).toHaveTextContent(each);
+    expect(screen.queryByTestId("said")).toBeNull();
+  });
+
+  it("names the branch it landed on where another program had switched, and claims no count for it", async () => {
+    await mergeTo({ ...merged, elsewhere: { branch: "feat/other", head: MERGED } } satisfies BranchMerged);
+    expect(screen.getByTestId("git-merge-notice")).toHaveTextContent("The merge landed on another branch: feat/other");
+    await waitFor(() => expect(screen.getByTestId("said")).toHaveTextContent(/^Merged\./));
+    expect(screen.getByTestId("said")).not.toHaveTextContent("came in");
+    rust.undoMerge.mockResolvedValue({ kind: "undone", here, notWritten: [] } satisfies MergeUndone);
+    await act(async () => fireEvent.click((await screen.findByRole("button", { name: "Undo merge" }))));
+    expect(rust.undoMerge).toHaveBeenCalledWith(folder, { branch: "feat/other", before: BEFORE, commit: MERGED });
+  });
+
+  it("names the branch it stopped on, and the commit that is no branch", async () => {
+    await mergeTo({ kind: "stopped", because: { kind: "by-person" }, elsewhere: { branch: null, head: BEFORE } } satisfies BranchMerged);
+    expect(screen.getByTestId("git-merge-notice")).toHaveTextContent("The merge stopped on a commit, not on a branch");
+    expect(places()).toEqual(["changes"]);
+  });
+
+  it("tells a note that nobody can read from a text of the person's without a name", async () => {
+    await mergeTo({ ...merged, kept: [{ name: "", heldBy: "/repo/.git/atlas/lost", isNote: false }, { name: "", heldBy: "/repo/.git/atlas/note", isNote: true }] } satisfies BranchMerged);
+    expect(screen.getByTestId("git-merge-kept")).toHaveTextContent("Only this file tells which file it was/repo/.git/atlas/lost");
+    expect(screen.getByTestId("git-merge-kept")).not.toHaveTextContent("note");
+    expect(screen.getByTestId("git-merge-notice")).toHaveTextContent("The note of an earlier act that was cut off could not be read/repo/.git/atlas/note");
   });
 
   it("names the files Git could not write and the texts it keeps, until the person closes them", async () => {
     await mergeTo({ ...merged, notWritten: ["src/locked.ts"], kept });
     const card = screen.getByTestId("git-merge-notice");
-    expect(card).toHaveTextContent("Merged, but Git could not write these files: src/locked.ts");
+    expect(card).toHaveTextContent("Git could not change these files:src/locked.ts");
     expect(card).toHaveTextContent("/repo/.git/atlas/a");
     fireEvent.click(button("Close")!);
     expect(screen.queryByTestId("git-merge-notice")).toBeNull();
@@ -116,7 +153,7 @@ describe("a merge that was pressed", () => {
 
   it("stops at conflicts only where they were shown, and leads to Changes", async () => {
     const clash: MergeLooked = { ...clean, brings: { kind: "merge", files: 9, conflicts: { total: 1, names: ["a.ts"] }, undecided: none } };
-    await mergeTo({ kind: "stopped", because: { kind: "conflicts", files: ["a.ts"] } }, "Merge and fix conflicts", clash);
+    await mergeTo({ kind: "stopped", because: { kind: "conflicts", files: ["a.ts"] }, elsewhere: null }, "Merge and fix conflicts", clash);
     expect(rust.mergeBranch.mock.calls[0]?.[1]).toMatchObject({ atConflict: "stop-there" });
     expect(places()).toEqual(["changes"]);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -131,7 +168,7 @@ describe("a merge that was pressed", () => {
     [{ kind: "no-commit", said: ["hook: no"] }, ["hook: no"]],
     [{ kind: "by-person" }, []],
   ])("leads to Changes with why there is no commit: %o", async (because, said) => {
-    await mergeTo({ kind: "stopped", because });
+    await mergeTo({ kind: "stopped", because, elsewhere: null });
     expect(places()).toEqual(["changes"]);
     expect(branchActs.of(folder).said).toEqual({ kind: "merge-stopped", because: because.kind, said });
   });
@@ -151,7 +188,7 @@ describe("a merge that was pressed", () => {
   });
 
   it("says that nothing happened, with the words of Git, where a merge was given up and left nothing", async () => {
-    await mergeTo({ kind: "given-up", left: [], kept: [], said: ["fatal: cannot lock ref"] });
+    await mergeTo({ ...givenUp, said: ["fatal: cannot lock ref"] });
     const card = screen.getByTestId("git-merge-notice");
     expect(card).toHaveTextContent("Git gave up the mergeNothing was merged and nothing changed.");
     expect(card).toHaveTextContent("fatal: cannot lock ref");
@@ -164,14 +201,23 @@ describe("a merge that was pressed", () => {
   });
 
   it("claims that the edits are as they were only where no text is kept", async () => {
-    await mergeTo({ kind: "given-up", left: ["new.ts"], kept: [], said: [] });
+    await mergeTo({ ...givenUp, left: ["new.ts"] });
     const card = screen.getByTestId("git-merge-notice");
-    expect(card).toHaveTextContent("Git gave up the mergeYour uncommitted changes are as they were.In the folder since the merge began: new.ts");
+    expect(card).toHaveTextContent("Git gave up the mergeYour uncommitted changes are as they were.The merge that was given up left these files behind. They are not your work:new.ts");
     cleanup();
     folder = `${folder}-again`;
-    await mergeTo({ kind: "given-up", left: [], kept, said: ["error: lock"] });
+    await mergeTo({ ...givenUp, kept, said: ["error: lock"] });
     expect(screen.getByTestId("git-merge-notice")).toHaveTextContent("These files could not be put back.");
     expect(screen.getByTestId("git-merge-notice")).not.toHaveTextContent("as they were");
+  });
+
+  it("keeps files that may be somebody's work apart from what Git left, and claims nothing of the rest", async () => {
+    await mergeTo({ ...givenUp, left: ["new.ts"], changed: ["staged.ts"] });
+    expect(screen.getByTestId("git-merge-changed")).toHaveTextContent(/^staged\.ts$/);
+    expect(screen.getByTestId("git-merge-left")).toHaveTextContent(/^new\.ts$/);
+    const card = screen.getByTestId("git-merge-notice");
+    expect(card).toHaveTextContent("They may be somebody's work, so they were left as they are:");
+    expect(card).not.toHaveTextContent(/nothing changed|uncommitted changes are as they were|delete/i);
   });
 
   it.each<[BranchRefusal, string]>([
@@ -220,6 +266,25 @@ describe("before the press", () => {
     const dialog = await ask({ ...clean, against });
     await waitFor(() => expect(dialog).toHaveTextContent(words));
     expect(screen.getAllByRole("button").map((each) => each.textContent)).toEqual(expect.not.arrayContaining(["Merge", "Check again"]));
+  });
+
+  it("tells a leftover of a merge that was cut off from work to commit, by its files", async () => {
+    const dialog = await ask({ ...clean, against: { kind: "left-by-merge", files: ["new.ts"] } });
+    await waitFor(() => expect(dialog).toHaveTextContent("A merge that was cut off left this file. It is not your work"));
+    expect(screen.getByTestId("git-question-files")).toHaveTextContent("new.ts");
+    expect(dialog).not.toHaveTextContent(/commit it|commit them/i);
+    expect(button("Check again")).toBeInTheDocument();
+    expect(button("Merge")).toBeNull();
+  });
+
+  it("puts edits of an earlier act in Stashes under a press that does not say Merge", async () => {
+    rust.mergeBranch.mockResolvedValue({ kind: "refused", why: { kind: "found-aside", found: { back: [], beside: [], kept: [], stashes: [STASH] } } });
+    const dialog = await ask({ ...clean, against: { kind: "edits-aside", commits: [STASH] } });
+    await waitFor(() => expect(dialog).toHaveTextContent("still only in a commit"));
+    expect(button("Merge")).toBeNull();
+    await act(async () => fireEvent.click(button("Put in Stashes")!));
+    expect(rust.mergeBranch).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("leads to the name and email that the commit needs", async () => {

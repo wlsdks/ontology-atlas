@@ -49,6 +49,8 @@ export function useMerge({ vaultPath, mine, uncommitted, acts, failureLookup }: 
       // A commit takes no file that Git ignores.
       return against.ignored.length > 0 ? { kind: "blocked", files: [], says: wordsOf(against) } : { kind: "blocked", files, says: t("blockedCommitBody", { count: files.length }) };
     }
+    if (against.kind === "left-by-merge") return { kind: "blocked", files: against.files, says: t("leftByMergeBody", { count: against.files.length }), canLookAgain: true };
+    if (against.kind === "edits-aside") return { kind: "blocked", files: [], says: wordsOf(against), putsAside: true };
     return { kind: "blocked", files: [], says: refusalWords(against), needsName: against.kind === "no-identity" };
   };
   const answerOf = ({ brings, against }: MergeLooked): MergeAnswer => {

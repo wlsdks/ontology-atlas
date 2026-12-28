@@ -390,7 +390,17 @@ describe("the bar over every place", () => {
       expect(reason(card)).toBe(koMessages.failures["local-changes"]);
       expect(card).toHaveTextContent(words.kept);
       expect(screen.queryByTestId("git-answer")).toBeNull();
-      expect(lines(card)).toEqual([KEPT[0]!.name + KEPT[0]!.heldBy, KEPT[1]!.heldBy]);
+      expect(lines(card)).toEqual([KEPT[0]!.name + KEPT[0]!.heldBy, koMessages.atlasGit.act.keptNameless + KEPT[1]!.heldBy]);
+    });
+
+    it("says of a note that nobody can read that it is one, and not that a text is there", async () => {
+      pullEnds({ ok: true, upstream: "origin/main", changedFiles: 1, kept: [{ name: "", heldBy: "/repo/.git/atlas/note", isNote: true }] });
+      await openPage();
+      await press("pull");
+      const card = await notice();
+      expect(within(card).getByRole("heading")).toHaveTextContent(koMessages.atlasGit.act.noteUnread);
+      expect(lines(card)).toEqual(["/repo/.git/atlas/note"]);
+      expect(card).not.toHaveTextContent(words.kept);
     });
 
     it("stands after the person left and came back, and goes when they close it", async () => {

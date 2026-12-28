@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import type { Acts } from "../../../src/shared/lib/atlas-client/call";
-import type { BranchMerged, BranchRefusal, BranchSwitched, FoundAside, Here, MergeFrom, MergeLooked, MergeToUndo, StashReturned } from "../../../src/shared/contract/branch-acts";
+import type { BranchMerged, BranchRefusal, BranchSwitched, FoundAside, Here, MergeFrom, MergeLooked, MergeToUndo, MergeUndone, StashReturned } from "../../../src/shared/contract/branch-acts";
 import type { ListedRefs, Stash } from "../../../src/shared/contract/git-history";
 import { fakeOperations } from "../fake-operations";
 import { installGitBridge, type GitAnswers } from "./git-bridge";
@@ -28,6 +28,8 @@ export interface ActingRepository {
   mergeLooks: (as: Partial<MergeLooked>) => void;
   /** Ends the next merge in another way than *merged*; while it is awaited, Git is at work. */
   endMerge: (as: () => BranchMerged | Promise<BranchMerged>) => void;
+  /** Ends the next undoing of a merge in another way than whole. */
+  endUndoMerge: (as: MergeUndone) => void;
   /** The merge stands without its commit from now on. */
   stopMerge: () => Promise<void>;
   /** The sessions Rust sees from now on. */
@@ -52,6 +54,7 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
   let looks: Partial<MergeLooked> = {};
   let mergeEnd: (() => BranchMerged | Promise<BranchMerged>) | null = null;
   let merged: MergeToUndo | null = null;
+  let undoneAs: MergeUndone | null = null;
   const pressed: Pressed[] = [];
   let made = 0;
 
@@ -143,12 +146,12 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
       const [before, commit] = [now.head!, MERGE_COMMIT];
       merged = { branch: here().branch!, before, commit, against: null };
       await standAt(commit);
-      return { kind: "merged", how: "merge", before, commit, files: 25, notWritten: [], kept: [] };
+      return { kind: "merged", how: "merge", before, commit, elsewhere: null, files: 25, notWritten: [], kept: [] };
     }),
     merge_undo: fake("merge_undo", async ({ before }) => {
       merged = null;
       await standAt(before);
-      return { kind: "undone", here: here() };
+      return undoneAs ?? { kind: "undone", here: here(), notWritten: [] };
     }),
     branch_create: fake("branch_create", ({ name, start }) => (start.kind === "here" ? switched(name, now.head!, "bring") : switched(name, start.commit, start.changes))),
     stash_make: fake("stash_make", async ({ message }) => {
@@ -189,6 +192,9 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
     },
     endMerge: (as) => {
       mergeEnd = as;
+    },
+    endUndoMerge: (as) => {
+      undoneAs = as;
     },
     stopMerge: async () => {
       now = { ...now, operation: "merge" };

@@ -144,7 +144,7 @@ export function StashHead({ stash, files, onBranch, acts, onSeeChanges }: {
           {lines.map((words, at) => <p key={at}>{words}</p>)}
           {ended?.kind !== "not-merged" ? null : (
             <>
-              {ended.kept.length === 0 ? null : <><p className="mt-2">{t("merged.stashedKept")}</p><KeptTexts texts={ended.kept} testId="git-merge-kept" /></>}
+              <KeptTexts texts={ended.kept} heading={t("merged.stashedKept")} testId="git-merge-kept" />
               <GitsWords lines={ended.said} />
             </>
           )}

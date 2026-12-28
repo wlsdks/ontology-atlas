@@ -219,6 +219,13 @@ to stand in the row.
     hint says why. It is offered until the branch moves on or Atlas closes.
   - Where Git gives a merge up, or could not write a file, a notice names the files and
     where their text from before is kept. Edits that are only in a stash open it, with Pop.
+    Files Git left behind stand apart from those that changed meanwhile, which may be
+    somebody's work. *Nothing changed* is said only where a comparison showed it. After an
+    undoing, the notice names each file that did not go back, or says that nobody could
+    look. A merge that landed on another branch, as another program had switched, names it.
+  - What an earlier merge that was cut off left in the way is named as its leftover, not as
+    a file to commit. Edits that only a commit holds are first put in Stashes, by a press
+    that says so and merges nothing.
 - **New branch** starts from the checked-out commit and takes the uncommitted files
   along; over a tag it starts from the tag's commit. Why a name cannot be had stands
   beside the field.

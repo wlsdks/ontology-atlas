@@ -6,8 +6,8 @@ export type MergeAnswer =
   | { kind: "undecided"; files: readonly string[]; unlisted: number }
   /** Merging stops at them. `unlisted`: how many more there are; `undecided`: how many a program of their own settings merges. */
   | { kind: "clash"; files: readonly string[]; unlisted: number; undecided: number }
-  /** Something stands against it, which `says` tells; `files` are uncommitted, and the merge would write over them. `needsName`: Git knows none for the commit. */
-  | { kind: "blocked"; files: readonly string[]; says: string; needsName?: boolean; canLookAgain?: boolean }
+  /** Something stands against it, which `says` tells; `files` are uncommitted, and the merge would write over them. `needsName`: Git knows none for the commit. `putsAside`: the press merges nothing yet, and puts edits of an earlier act on the list of stashes. */
+  | { kind: "blocked"; files: readonly string[]; says: string; needsName?: boolean; putsAside?: boolean; canLookAgain?: boolean }
   /** Nobody could tell what it would do, so it cannot be started here. */
   | { kind: "unknown"; says: string; canLookAgain: boolean };
 

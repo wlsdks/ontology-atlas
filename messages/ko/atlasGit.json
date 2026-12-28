@@ -697,7 +697,8 @@
         "stopped": "멈춘 Git 작업을 먼저 마치세요",
         "busy": "다른 작업이 진행 중이에요",
         "other": "지금은 Merge할 수 없어요"
-      }
+      },
+      "putAside": "Stashes에 넣기"
     },
     "merged": {
       "here": "Merge했어요",
@@ -706,12 +707,11 @@
       "undone": "Merge를 되돌렸어요",
       "onlyFiles": "파일은 Merge 전으로 돌아왔지만, 브랜치에는 Merge가 남아 있을 수 있어요. 지금은 브랜치가 아니라 커밋 하나에 있어요.",
       "takenBack": "Merge하지 않았어요. 모두 그대로예요.",
-      "notWritten": "Merge했지만 Git이 이 파일을 쓰지 못했어요: {files}",
+      "notWritten": "Git이 이 파일을 바꾸지 못했어요:",
       "onlyStashed": "Merge하지 않았어요. Git이 이미 추적하던 파일의 변경은 Stashes에 있어요.",
       "stashedKept": "이 파일의 전 내용을 여기에 두었어요:",
       "givenUp": "Git이 Merge를 그만뒀어요",
       "asBefore": "커밋 안 한 변경은 그대로예요.",
-      "givenUpLeft": "Merge를 시작한 뒤 폴더에 생기거나 바뀐 파일: {files}",
       "givenUpKept": "이 파일은 제자리에 되돌리지 못했어요. 전 내용은 여기에 두었어요:",
       "noCommit": "내용은 모두 합쳤지만 커밋을 만들지 못했어요. 아래에서 Git이 말한 것을 해결한 뒤 Merge 마치기를 누르세요.",
       "byPerson": "멈췄어요. 내용은 모두 합쳤고 Merge 마치기만 남았어요.",
@@ -720,8 +720,20 @@
       "menuOf": "{branch} 메뉴",
       "cutOffKept": "전에 중간에 끊긴 Merge나 Pull의 파일 내용을 여기에 두었어요:",
       "undoPress": "되돌리기",
-      "nothing": "Merge한 것도 바뀐 것도 없어요."
-    }
+      "nothing": "Merge한 것도 바뀐 것도 없어요.",
+      "undoneBut": "Merge를 되돌렸지만 이 파일은 되돌리지 못했어요",
+      "undoneUnseen": "Merge를 되돌렸지만 파일까지 다 돌아왔는지는 확인하지 못했어요",
+      "undonePartly": "Merge를 일부만 되돌렸어요",
+      "branchMayStay": "브랜치에는 Merge가 남아 있을 수 있어요. 지금은 브랜치가 아니라 커밋 하나에 있어요.",
+      "notBack": "이 파일은 되돌리지 못했어요:",
+      "elsewhere": "{on, select, branch {Merge가 다른 브랜치에 들어갔어요: {branch}} other {Merge가 브랜치가 아니라 커밋 하나에 들어갔어요}}",
+      "stoppedElsewhere": "{on, select, branch {Merge가 다른 브랜치에서 멈췄어요: {branch}} other {Merge가 브랜치가 아니라 커밋 하나에서 멈췄어요}}",
+      "changedMeanwhile": "Merge하는 사이에 바뀐 파일이에요. 누군가의 작업일 수 있어서 그대로 두었어요:",
+      "leftBehind": "그만둔 Merge가 남긴 파일이에요. 내 변경이 아니에요:"
+    },
+    "noteUnread": "전에 끊긴 작업의 기록을 읽지 못했어요",
+    "keptNameless": "어느 파일이었는지는 이 파일을 열어야 알 수 있어요",
+    "leftByMergeBody": "중간에 끊긴 Merge가 남긴 파일이에요. 내 변경이 아니니 지운 뒤 다시 확인하세요."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { 외 #개}}",
@@ -775,7 +787,9 @@
     "tooLong": "확인이 너무 오래 걸려서 Merge를 시작하지 않았어요.",
     "mergeNotFetched": "이 파일의 내용이 이 컴퓨터에 없어서 Merge를 시작하지 않았어요: {files}. Git이 내려받을 수 있게 터미널에서 Merge하세요.",
     "notTheLast": "이 Merge 뒤에 브랜치가 또 바뀌어서 여기서는 되돌릴 수 없어요.",
-    "knownOnRemote": "이 Merge는 이미 리모트에 있어서 여기서는 되돌릴 수 없어요: {on}"
+    "knownOnRemote": "이 Merge는 이미 리모트에 있어서 여기서는 되돌릴 수 없어요: {on}",
+    "leftByMerge": "중간에 끊긴 Merge가 남긴 파일이 있어요: {files}. 내 변경이 아니에요.",
+    "editsAside": "전에 끊긴 Pull이나 Merge 때의 변경이 아직 커밋에만 있어요. 먼저 Stashes에 넣은 뒤 Merge하세요."
   },
   "finder": {
     "find": "브랜치 찾기",

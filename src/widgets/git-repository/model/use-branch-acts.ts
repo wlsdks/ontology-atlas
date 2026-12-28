@@ -135,6 +135,9 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     return answer.why.kind === "found-aside" ? tellFound(answer.why.found) : onRefused(wordsOf(answer.why));
   };
 
+  const notice = (part: Partial<MergeNotice> & Pick<MergeNotice, "ended">) =>
+    change({ mergeNotice: { id: (branchActs.of(folder).mergeNotice?.id ?? 0) + 1, elsewhere: null, notWritten: [], left: [], changed: [], kept: [], said: [], ...part } });
+
   // eslint-disable-next-line no-restricted-syntax -- only a number or a title in a sentence, which stands without it too
   const commitOf = (hash: string) => gitRepositoryCommit(folder, hash).catch(() => null);
   const countFiles = async () => (await gitRepositoryChanges(folder))?.total ?? 0;
@@ -270,18 +273,18 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       let refused: MergeRefused | null = null;
       await run("merge", async () => {
         const answer = await mergeBranch(folder, { from: source.from, commit: looked.commit, atConflict, seen: looked.here });
-        const notice = (part: Partial<MergeNotice> & Pick<MergeNotice, "ended">) =>
-          change({ mergeNotice: { id: (branchActs.of(folder).mergeNotice?.id ?? 0) + 1, notWritten: [], left: [], kept: [], said: [], ...part } });
         switch (answer.kind) {
           case "merged": {
-            const { how, before, commit, notWritten, kept } = answer;
+            const { how, before, commit, elsewhere, notWritten, kept } = answer;
             change({ landing: { before, commit, how }, mergeNotice: null });
-            await open({ kind: "merged", branch: looked.here.branch ?? "", theirs: source.name, commits: looked.commits, before, commit });
-            if (notWritten === null || notWritten.length > 0 || kept.length > 0) notice({ ended: "merged", notWritten, kept });
+            // What was counted before the press is of the branch the person saw.
+            await open({ kind: "merged", branch: (elsewhere ?? looked.here).branch ?? "", theirs: source.name, commits: elsewhere === null ? looked.commits : null, before, commit });
+            if (elsewhere !== null || notWritten === null || notWritten.length > 0 || kept.length > 0) notice({ ended: "merged", elsewhere, notWritten, kept });
             return;
           }
           case "stopped": {
-            const { because } = answer;
+            const { because, elsewhere } = answer;
+            if (elsewhere !== null) notice({ ended: "stopped", elsewhere });
             if (because.kind !== "conflicts") return open({ kind: "merge-stopped", because: because.kind, said: because.kind === "no-commit" ? because.said : [] });
             change({ said: null });
             await refresh();
@@ -296,9 +299,9 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
             return open({ kind: "stashed", stash, files: 0, ended: { kind: "not-merged", left: still, kept, said: words } });
           }
           case "given-up": {
-            const { left: still, kept, said: words } = answer;
+            const { left: still, changed, kept, said: words } = answer;
             await refresh();
-            return notice({ ended: "given-up", left: still, kept, said: words });
+            return notice({ ended: "given-up", left: still, changed, kept, said: words });
           }
           case "refused":
             if (answer.why.kind === "found-aside") return refuse(answer);
@@ -316,11 +319,14 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       const { branch, before, commit } = said;
       await run("undoMerge", async () => {
         const answer = await undoMerge(folder, { branch, before, commit });
-        if (answer.kind === "undone") return open({ kind: "merge-undone", branch, commit: before });
-        if (answer.kind !== "only-files") return refuse(answer);
+        if (answer.kind !== "undone" && answer.kind !== "only-files") return refuse(answer);
+        const { notWritten } = answer;
+        const isWhole = notWritten?.length === 0;
+        if (answer.kind === "undone" && isWhole) return open({ kind: "merge-undone", branch, commit: before });
         await refresh();
         change({ said: null });
-        return onRefused(t("merged.onlyFiles"));
+        if (isWhole) return onRefused(t("merged.onlyFiles"));
+        return notice({ ended: answer.kind, notWritten });
       });
     },
     closeFound,

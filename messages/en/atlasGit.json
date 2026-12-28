@@ -697,7 +697,8 @@
         "stopped": "Finish what Git stopped in first",
         "busy": "Another action is running",
         "other": "This merge can't be done now"
-      }
+      },
+      "putAside": "Put in Stashes"
     },
     "merged": {
       "here": "Merged",
@@ -706,12 +707,11 @@
       "undone": "Merge undone",
       "onlyFiles": "The files are as before the merge, but the branch may still have it. You are on a commit, not on a branch.",
       "takenBack": "Not merged. Everything is as it was.",
-      "notWritten": "Merged, but Git could not write these files: {files}",
+      "notWritten": "Git could not change these files:",
       "onlyStashed": "Not merged. Your changes to files Git already tracks are in Stashes.",
       "stashedKept": "The text these files had before is kept here:",
       "givenUp": "Git gave up the merge",
       "asBefore": "Your uncommitted changes are as they were.",
-      "givenUpLeft": "In the folder since the merge began: {files}",
       "givenUpKept": "These files could not be put back. Their text from before is kept here:",
       "noCommit": "Everything is merged, but the commit was not made. Settle what Git says below, then press Finish merge.",
       "byPerson": "You stopped it. Everything is merged and waits for Finish merge.",
@@ -720,8 +720,20 @@
       "menuOf": "Menu of {branch}",
       "cutOffKept": "Text from a merge or Pull that was cut off earlier is kept here:",
       "undoPress": "Undo",
-      "nothing": "Nothing was merged and nothing changed."
-    }
+      "nothing": "Nothing was merged and nothing changed.",
+      "undoneBut": "The merge is undone, but these files did not go back",
+      "undoneUnseen": "The merge is undone, but Atlas could not check that every file went back",
+      "undonePartly": "The merge is only partly undone",
+      "branchMayStay": "The branch may still have the merge. You are on a commit, not on a branch.",
+      "notBack": "These files did not go back:",
+      "elsewhere": "{on, select, branch {The merge landed on another branch: {branch}} other {The merge landed on a commit, not on a branch}}",
+      "stoppedElsewhere": "{on, select, branch {The merge stopped on another branch: {branch}} other {The merge stopped on a commit, not on a branch}}",
+      "changedMeanwhile": "These files changed during the merge. They may be somebody's work, so they were left as they are:",
+      "leftBehind": "The merge that was given up left these files behind. They are not your work:"
+    },
+    "noteUnread": "The note of an earlier act that was cut off could not be read",
+    "keptNameless": "Only this file tells which file it was",
+    "leftByMergeBody": "A merge that was cut off left {count, plural, one {this file. It is} other {these files. They are}} not your work: delete {count, plural, one {it} other {them}}, then check again."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { and # more}}",
@@ -775,7 +787,9 @@
     "tooLong": "Checking took too long, so the merge was not started.",
     "mergeNotFetched": "The contents of these files are not on this computer, so the merge was not started: {files}. Merge in a terminal, where Git can download them.",
     "notTheLast": "This merge is no longer the last thing that happened to this branch, so it can't be undone here.",
-    "knownOnRemote": "This merge is on the remote already ({on}), so it can't be undone here."
+    "knownOnRemote": "This merge is on the remote already ({on}), so it can't be undone here.",
+    "leftByMerge": "A merge that was cut off left these files: {files}. They are not your work.",
+    "editsAside": "Edits from a Pull or merge that was cut off are still only in a commit. Put them in Stashes first, then merge."
   },
   "finder": {
     "find": "Find a branch",

@@ -131,6 +131,23 @@ for (const [name, leave] of waysOut) {
   });
 }
 
+test("names the files an undoing could not put back, through a change of place, and does not call it undone", async ({ page }) => {
+  const repository = await open(page);
+  repository.endUndoMerge({ kind: "undone", here: { branch: MINE, head: hashAt(10) }, notWritten: ["src/locked.ts"] });
+  await dragOver(page);
+  await page.mouse.up();
+  await question(page).getByRole("button", { name: "Merge", exact: true }).click();
+  await page.getByTestId("git-tree-said").getByRole("button", { name: "Undo merge" }).click();
+  const notice = page.getByTestId("git-merge-notice");
+  await expect(notice.getByRole("heading")).toHaveText("The merge is undone, but these files did not go back");
+  await expect(page.getByTestId("git-merge-not-written")).toHaveText("src/locked.ts");
+  await expect(page.getByTestId("git-tree-said")).toHaveCount(0);
+  await goToPlace(page, "changes");
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Close" }).click();
+  await expect(notice).toHaveCount(0);
+});
+
 test("a press opens the row, a wheel scrolls and a shaky press is still a press", async ({ page }) => {
   await open(page, { others: 60 });
   const row = sideRow(page, `branch:${THEIRS}`);
@@ -212,7 +229,7 @@ test("a merge that stops at conflicts leads to the page of a stopped merge", asy
   repository.endMerge(async () => {
     await mergeNow(page, { stopped: stoppedAt("every shape") });
     await repository.stopMerge();
-    return { kind: "stopped", because: { kind: "conflicts", files: ["src/a.ts"] } };
+    return { kind: "stopped", because: { kind: "conflicts", files: ["src/a.ts"] }, elsewhere: null };
   });
   await dropped(page);
   await question(page).getByRole("button", { name: "Merge and fix conflicts" }).click();

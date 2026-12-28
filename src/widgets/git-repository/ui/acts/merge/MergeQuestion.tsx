@@ -97,6 +97,7 @@ function Asked({ vaultPath, titleId, asked, onMerge, onCancel, onAgain, onStop, 
         {isMerging ? <Button size="sm" variant="ghost" data-testid="git-merge-stop" onClick={onStop}>{stops("stop")}</Button> : <Button size="sm" variant={isShut ? "outline" : "ghost"} onClick={onCancel}>{t(isShut ? "close" : "cancel")}</Button>}
         {isShut && answer.canLookAgain ? <Button size="sm" onClick={onAgain}>{t("mergeAsk.again")}</Button> : null}
         {needsName && !isNaming ? <Button size="sm" data-testid="git-merge-name" onClick={() => setNaming(true)}>{t("mergeAsk.fillName")}</Button> : null}
+        {kind === "blocked" && answer.putsAside ? <Button size="sm" data-testid="git-merge-put-aside" busy={isMerging} onClick={onMerge}>{t("mergeAsk.putAside")}</Button> : null}
         {isShut ? null : (
           <Button size="sm" data-testid="git-merge-go" disabled={kind === "looking" || !isStill} busy={isMerging} onClick={onMerge}>{t(kind === "clash" ? "mergeAsk.goAndFix" : "mergeAsk.go")}</Button>
         )}

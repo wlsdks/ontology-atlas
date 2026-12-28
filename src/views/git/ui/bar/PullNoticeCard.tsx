@@ -20,7 +20,7 @@ export function PullNoticeCard({ notice: { pull, ending, reason, edits, kept }, 
   const commits = edits.filter((each) => each.in === "commit");
   const keptWords = t("pullNotice.kept");
   const hasEdits = edits.length > 0;
-  const title = ending !== null ? t(`pullNotice.${ending}`) : hasEdits ? t("pullNotice.aside") : keptWords;
+  const title = ending !== null ? t(`pullNotice.${ending}`) : hasEdits ? t("pullNotice.aside") : kept.every(({ isNote }) => isNote) ? t("act.noteUnread") : keptWords;
   return (
     <NoticeCard
       testId="git-pull-notice"
@@ -47,12 +47,7 @@ export function PullNoticeCard({ notice: { pull, ending, reason, edits, kept }, 
           {commits.map(({ hash, from }) => <li key={hash} data-part="commit" className="wrap-anywhere text-pretty">{t(from === "cut-off" ? "pullNotice.earlierInCommit" : "pullNotice.inCommit", { commit: hash.slice(0, HASH_SHOWN) })}</li>)}
         </ul>
       ) : null}
-      {kept.length === 0 ? null : (
-        <>
-          {title === keptWords ? null : <p className="mt-2 text-[color:var(--color-text-primary)]">{keptWords}</p>}
-          <KeptTexts texts={kept} testId="git-pull-kept" />
-        </>
-      )}
+      <KeptTexts texts={kept} heading={keptWords} title={title} testId="git-pull-kept" />
     </NoticeCard>
   );
 }

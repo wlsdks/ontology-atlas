@@ -90,10 +90,15 @@ export type StashEnd =
 /** What a merge left to be read beside the place it opened. It stands until the person closes it. */
 export interface MergeNotice {
   id: number;
-  ended: "merged" | "given-up";
-  /** Git could not write them; `null` where nobody could look. */
+  ended: "merged" | "stopped" | "given-up" | "undone" | "only-files";
+  /** Another program had gone to this branch since the press, and the merge landed there; its `branch` is `null` on a commit alone. */
+  elsewhere: Here | null;
+  /** Files of the merge that Git could not write, or put back by the undoing; `null` where nobody could look. */
   notWritten: readonly string[] | null;
+  /** Git left them behind: nobody's work. */
   left: readonly string[];
+  /** They may be somebody's work, so nothing here speaks of deleting them. */
+  changed: readonly string[];
   kept: readonly TextAside[];
   said: readonly string[];
 }
