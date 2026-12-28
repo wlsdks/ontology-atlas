@@ -11,6 +11,7 @@ use crate::test_repository::{
 };
 
 mod names_of_others;
+mod no_room;
 #[cfg(unix)]
 mod stopped;
 

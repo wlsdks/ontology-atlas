@@ -7,6 +7,7 @@ use super::{
     unseen_edits,
 };
 use crate::runner::{LocalRun, run_local};
+use shown_changes::held_files::alike;
 
 /// What stands where a file would be written.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -54,7 +55,16 @@ impl Arriving {
         let mut found: BTreeSet<Vec<u8>> = staged.keys().cloned().collect();
         found.extend(edited.map(|(name, _)| name.clone()));
         found.extend(unseen_edits(repo_root, ".")?);
-        found.retain(|name| self.files.contains_key(name) && !is_there_already(name));
+        // Only a file that is staged away has nothing to lose to a neighbour.
+        let is_kept = |name: &Vec<u8>| staged.get(name).is_none_or(|it| it.kind != Kind::Gone);
+        let coming: BTreeSet<Vec<u8>> = self.files.keys().map(|name| alike(name)).collect();
+        found.retain(|name| {
+            if self.files.contains_key(name) {
+                !is_there_already(name)
+            } else {
+                is_kept(name) && meets(&coming, &alike(name))
+            }
+        });
         Ok(named(&found))
     }
 
@@ -98,6 +108,18 @@ impl Arriving {
             .filter(|(_, answer)| answer.ends_with(b" missing"));
         Ok(missing.map(|((name, _), _)| readable(name)).collect())
     }
+}
+
+/// Whether `name` is one of `coming`, a folder of one, or below one: Git takes a staged file away for
+/// any of them without a word. All of them as [`alike`] writes them, since a disk may.
+fn meets(coming: &BTreeSet<Vec<u8>>, name: &[u8]) -> bool {
+    let ends = name.iter().enumerate().filter(|(_, byte)| **byte == b'/');
+    let mut above = ends.filter_map(|(end, _)| name.get(..end));
+    let below = [name, b"/"].concat();
+    let next = coming.range(below.clone()..).next();
+    coming.contains(name)
+        || above.any(|folder| coming.contains(folder))
+        || next.is_some_and(|first| first.starts_with(&below))
 }
 
 /// What is there already of the new files `names`, whoever holds it: `git stash` writes none of them
