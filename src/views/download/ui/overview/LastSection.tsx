@@ -32,7 +32,7 @@ export function LastSection({ release, thisComputer, noFile, file }: Pick<OwnFil
       </h2>
       <OwnFile release={release} thisComputer={thisComputer} noFile={noFile} testId="overview-closing" needsId={NEEDS_ID} />
       <p id={NEEDS_ID} data-testid="overview-needs" className="mx-auto mt-4 max-w-[42rem] break-keep text-title leading-title text-[color:var(--color-text-tertiary)] [text-wrap:balance]">
-        {release.published ? tFiles('free') : tFiles.rich('missingEarlier', SENTENCE_LINKS)}
+        {release.published ? t('free') : tFiles.rich('missingEarlier', SENTENCE_LINKS)}
         {file ? <span className={cn('block', guessed)}>{tFiles(`needs.${file}`, { min: oldestSystem(file) })}</span> : null}
       </p>
     </section>

@@ -4,16 +4,16 @@
   },
   "sections": {
     "start": {
-      "head1": "Hand over several tasks.",
+      "head1": "Hand off several tasks at once.",
       "head2": "See what was left out and what overlaps.",
-      "lead": "Atlas is a desktop app for tasks you hand to Claude Code. The agent writes what it left out. Atlas compares changed files to find overlaps.",
-      "caption": "An example shop we wrote."
+      "lead": "Atlas is a desktop app that shows your Claude Code tasks in one window. The agent reports what it left out. Atlas compares changed files to find overlaps.",
+      "caption": "A made-up example shop."
     },
     "wait": {
-      "head": "The task that waits moves up.",
+      "head": "A task that needs you moves to the top.",
       "lead": "Read the command, then allow it once or deny it.",
       "tip": "Both buttons work here.",
-      "caption": "When it asks follows your own Claude Code settings."
+      "caption": "Your Claude Code settings decide when it asks."
     },
     "again": {
       "head": "Send back what it left out.",
@@ -22,7 +22,7 @@
     },
     "overlap": {
       "head": "It tells you when two tasks change the same part.",
-      "lead": "Grouped by your map, or by file without one."
+      "lead": "Grouped by the parts on your map, or by file if you have no map."
     },
     "map": {
       "head": "Before you change Payments, see what uses it.",
@@ -32,14 +32,14 @@
     },
     "review": {
       "when": "After the merge",
-      "head": "When code changes, it asks if the description still holds.",
+      "head": "When code changes, Atlas asks if its description is still right.",
       "lead": "The cited lines, then and now, side by side.",
       "caption": "It finds only descriptions whose cited files changed. You choose the answer."
     },
     "teach": {
-      "head": "Teach it work that has no code.",
-      "lead": "Your answer becomes a rule, and the waiting cases are rewritten.",
-      "caption": "The AI made these cases up. Time shortened.",
+      "head": "Teach the AI work that has no code.",
+      "lead": "Your answer becomes a rule, and the AI rewrites the replies that needed it.",
+      "caption": "The AI made up these cases. The waiting is cut short.",
       "link": "See how to teach it in the Guide"
     },
     "tiles": {
@@ -67,13 +67,13 @@
       "uncheckedOrders": "Orders paid before today",
       "stock": "Warn on low stock",
       "phone": "Find orders by phone",
-      "refund": "Add order no. to refund mail",
+      "refund": "Add order no. to refund email",
       "free": "Fix free shipping",
       "newTask": "New task",
       "working": "Working",
       "part": "Payments",
       "alsoChanged": "Another task also changed {part}",
-      "filesChanged": "Files changed",
+      "filesChanged": "Changed files",
       "leftOut": "Left out",
       "ended": "Finished 4 min ago",
       "report": "Claude Code’s report",
@@ -81,22 +81,22 @@
       "said": "Fixed. All 214 tests pass too."
     },
     "wait": {
-      "alt": "The refund mail task asks to run a command. You can allow it once or deny it.",
+      "alt": "The refund email task asks to run a command. You can allow it once or deny it.",
       "freeSays": "1 left out",
       "asks": "It wants to run a command",
-      "before": "I’ll send one to the test mailbox to see how it looks.",
-      "purpose": "“Send one refund mail to the test mailbox”",
+      "before": "I’ll send one to the test inbox to see how it looks.",
+      "purpose": "“Send one refund email to the test inbox”",
       "startsHere": "Starts in this task’s folder",
       "instead": "What should it do instead?",
       "allowPress": "Allow once",
       "allowSaid": "Allowed once",
-      "allowWords": "One mail reached the test mailbox. The order number is under the subject.",
+      "allowWords": "One email reached the test inbox. The order number is under the subject.",
       "denyPress": "Deny",
       "denySaid": "Denied",
       "denyWords": "Then I won’t send it. I’ll check the change with the tests.",
       "stock": "Warn on low stock",
       "phone": "Find orders by phone",
-      "refund": "Add order no. to refund mail",
+      "refund": "Add order no. to refund email",
       "free": "Fix free shipping",
       "newTask": "New task",
       "working": "Working"
@@ -123,7 +123,7 @@
       "free": "Fix free shipping",
       "part": "Payments",
       "alsoChanged": "Another task also changed {part}",
-      "filesChanged": "Files changed"
+      "filesChanged": "Changed files"
     },
     "map": {
       "label": "A map of an example shop. Pressing Payments draws lines to the parts that use it: Orders, Customer Support and Loyalty.",
@@ -199,13 +199,13 @@
       "tabReview": "To review",
       "tabUnverified": "Unverified",
       "tabMerged": "Merged",
-      "question": "Is “Free shipping” still right for the code today?",
+      "question": "Is the description of “Free shipping” still right for the code today?",
       "answered": "Marked “Free shipping” as still right and committed it.",
       "statement": "Orders of $50 or more ship free.",
-      "why": "1 of the 6 cited lines changed",
+      "why": "1 of the 6 lines it cites changed",
       "when": "Dec 10",
       "yes": "Still right",
-      "yesDoes": "Commits the check to the document.",
+      "yesDoes": "Adds a line to the document and commits.",
       "no": "No longer right",
       "noDoes": "Choose how to correct the document.",
       "byAgent": "Ask an agent",
@@ -224,7 +224,7 @@
       "question": "How much do regulars get off?",
       "hint": "Write it as you would tell a new colleague",
       "keep": "Keep as a rule",
-      "rules": "Rules set: 1",
+      "rules": "Rules 1",
       "letterFront": "200 cards are $15.\nAs a regular, you get {gap} off.",
       "letterSecond": "400 cards are $30, and you get {gap} off that.",
       "letterThird": "The same 200 cards are $15, with {gap} off."
@@ -233,10 +233,10 @@
   "tiles": {
     "menubar": {
       "name": "Menu bar",
-      "line": "See who waits with the window closed.",
+      "line": "See who needs you, window closed or not.",
       "only": "Mac",
-      "clock": "Mon Dec 28  8:57 AM",
-      "task": "Add order no. to refund mail",
+      "clock": "Mon Dec 28  9:00 AM",
+      "task": "Add order no. to refund email",
       "waits": "Waiting 1 min to run a command",
       "working": "2 working",
       "open": "Open"
@@ -246,7 +246,7 @@
       "line": "Only what you must decide.",
       "heading": "Needs you",
       "first": "Send a test email?",
-      "firstOf": "Add order no. to refund mail",
+      "firstOf": "Add order no. to refund email",
       "second": "Do partial refunds return points too?",
       "secondOf": "Refund Review, Customer Support",
       "third": "When are closed accounts’ orders erased?",
@@ -258,7 +258,7 @@
       "line": "Pick the account for new tasks.",
       "only": "Mac, Linux",
       "account": "Account",
-      "use": "5-hour use",
+      "use": "5-hour usage",
       "next": "Next",
       "work": "Work",
       "own": "Personal",
@@ -272,7 +272,7 @@
     },
     "chat": {
       "name": "Chat",
-      "line": "Undo files a chat changed.",
+      "line": "Undo the file changes a chat made.",
       "heading": "Changed this time",
       "undo": "Undo",
       "undone": "Undone",
@@ -284,11 +284,11 @@
     },
     "wiki": {
       "name": "Wiki",
-      "line": "Press a citation, see the source.",
+      "line": "Press a citation to see the cited line.",
       "title": "Refund policy",
       "rule": "Customers can ask for a refund within 7 days of delivery.",
       "next": "Opened items are decided case by case.",
-      "page": "Page 3",
+      "page": "Line 12",
       "article": "Article 4 (Refunds)",
       "cited": "Requests made within 7 days of",
       "rest": "receipt are refunded in full."
@@ -319,13 +319,14 @@
       "name": "All projects",
       "line": "See which project waits.",
       "count": "3 projects",
-      "asks": "An AI agent in shop is waiting for you",
+      "asks": "AI is waiting for your answer in shop",
       "waits": "Waiting for 1 min"
     }
   },
   "end": {
     "honest": "Atlas has no server that receives your code or your map. What the agent reads goes to its provider. Only the update check runs by itself, and you can turn it off.",
     "more": "Read more in the Guide",
-    "head": "Start in a repository you already have."
+    "head": "Start in a repository you already have.",
+    "free": "Free and open source."
   }
 }

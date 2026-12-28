@@ -4,9 +4,9 @@ import { code } from '../scenes/shared/pieces';
 import { panel, tile } from './tile-stage';
 import styles from './wiki.module.css';
 
-const SOURCE = 'refund-policy.pdf';
+const SOURCE = 'refund-policy.md';
 
-/** A citation is pressed, and the page it cites comes up with the cited line marked. */
+/** A citation is pressed, and the text it cites comes up with the cited line marked. */
 export const wiki = tile('wiki', (text) => {
   const held = element('i', styles.held);
   const cited = element('span', styles.citation, held, code(SOURCE));
