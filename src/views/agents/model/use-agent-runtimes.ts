@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { detectAgentRuntimes, type AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
-import { onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAgentRuntimesChanged, onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 
 /**
@@ -15,6 +15,8 @@ export function useAgentRuntimes(enabled: boolean): {
   loginChecked: boolean;
   checking: boolean;
   findAgain: () => void;
+  /** Looks at the disk alone, and asks for the sign-ins only once an agent stands there that did not: a page that found nothing stays as it is. */
+  findInstalled: () => Promise<void>;
 } {
   const [runtimes, setRuntimes] = useArrivalMemory<AgentRuntimeStatus[] | null>('agent-runtimes', null);
   const [checking, setChecking] = useState(false);
@@ -38,8 +40,10 @@ export function useAgentRuntimes(enabled: boolean): {
     };
   }, [enabled, setRuntimes]);
 
+  /** Nobody pressed, so the page says nothing of the wait. */
+  const isQuiet = useRef(false);
   const findAgain = useCallback(() => {
-    setChecking(true);
+    setChecking(!isQuiet.current);
     void detectAgentRuntimes({ probeLogin: true, force: true })
       .then((full) => {
         setRuntimes(full);
@@ -51,5 +55,14 @@ export function useAgentRuntimes(enabled: boolean): {
   // An agent installed, signed in or removed on this page changes the list beside it.
   useEffect(() => (enabled ? onAgentRuntimesChanged(findAgain) : undefined), [enabled, findAgain]);
 
-  return { runtimes, loginChecked, checking, findAgain };
+  const findInstalled = useCallback(async () => {
+    const found = await detectAgentRuntimes();
+    const known = new Set(runtimes?.filter((runtime) => runtime.cliPath !== null).map((runtime) => runtime.id));
+    if (!found?.some((runtime) => runtime.cliPath !== null && !known.has(runtime.id))) return;
+    isQuiet.current = true;
+    announceAgentRuntimesChanged();
+    isQuiet.current = false;
+  }, [runtimes]);
+
+  return { runtimes, loginChecked, checking, findAgain, findInstalled };
 }

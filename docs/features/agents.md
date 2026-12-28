@@ -59,13 +59,13 @@ terminal's own. A row says the name, the address, and how much of the five-hour 
 percentage with a bar and the time left until it starts anew; amber from 85 %. Figures from an earlier read are dimmed and say when
 they were read. The two heads show only while a row has a figure. No figure shows where another account, a key of one account, or nobody is signed in now, nor where the shell decides the
 terminal's account (an exported `CLAUDE_CONFIG_DIR`, an alias, a function or a script); that row then names no address, and the
-other accounts can still be chosen. Figures come only from terminals Atlas opened for a task, so without one the row says to start a task with that account in Work. A signed-out terminal's row gives the command to copy. With two accounts or more, a radio picks the one new tasks open
+other accounts can still be chosen. Figures come only from terminals Atlas opened for a task, so without one the row says to start a task with that account in Work. While the only account has no figure, it stands in one row with Claude's name and no heads (`OneAccount.tsx`). A signed-out terminal's row gives the command to copy. With two accounts or more, a radio picks the one new tasks open
 with; a task that runs keeps its own. What needs a person stands in the figures' place with at most one press: signed out,
 another account than before (**Use the new account**), a folder that is gone (**Choose the folder again**). A key that is used
 before every account is said once under Claude's name. Every account is asked again by itself when the person comes back to
 the window, and before figures newer than its last answer show, so nobody's figures stand under another's name. Adding an
-account or taking a changed one records the address the row showed; when it changed since, the row shows the new one first. A pressed check of a sign-in says so in the row for at least 400 ms and keeps the address and the figures; the page's own checks say nothing. A row's menu has that check and, on an account that was added, Rename, Show folder and Take off the list, which
-the row can undo in place.
+account or taking a changed one records the address the row showed; when it changed since, the row shows the new one first. A pressed check of a sign-in says so in the row for at least 400 ms, moves nothing and keeps the address and the figures; the page's own checks say nothing. A row's menu has that check and, on an account that was added, Rename, Show folder and Take off the list, which
+the row can undo in place. A page opened again starts with what its last visit showed, kept in memory, and then asks anew.
 
 **Add account** opens a dialog with the accounts already signed in on this computer (`~/.claude-*` and terminal profiles) and
 lets the person choose another folder. An account is used where it is: Atlas neither reads nor copies the sign-in. Under them stands the
@@ -77,7 +77,8 @@ is, also while its chat lacks Node.js; its usage is not shown yet.
 **The chat** of an agent has one press, which moves it forward. A chat runs the person's own Claude Code or Codex with the
 settings and sign-in it has in a terminal, so Atlas signs in nothing: a chat opens with the terminal's account, and with several accounts the press says
 so (`ClaudeAgent.tsx` with `chatInTerminalOf`; `CodexAgent.tsx`). Signed in opens the chat beside the page, in the panel the page's talk has, with the keyboard in its message box (`usePageTalk`); an agent the talk does not list yet opens on the map; signed out gives the command to copy,
-`claude` or `codex login`; a missing program links to its maker's install page.
+`claude` or `codex login`; a missing program links to its maker's install page. While Claude or Codex is missing, the page looks at the disk as the person
+comes back to the window, at most once in ten seconds, and asks for sign-ins only when a new program stands there (`use-finds-installed.ts`).
 
 **What an earlier Atlas left** goes from Claude's menu (`src/features/agent-setup/`), which stands only while there is
 something: Remove deletes the Claude Code, Node.js and files that Atlas itself installed, and Remove Atlas's sign-in deletes the

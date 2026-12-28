@@ -4,6 +4,7 @@ import type { AccountList, AccountRefusal, AccountRow, AccountTold, AccountUsage
 import { terminalAccount } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accounts-link';
 import { announceAgentRuntimesChanged, onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { holdFor } from '@/shared/lib/scheduling/delays';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 
@@ -61,6 +62,15 @@ const CHECKING_MS = 400;
 type Holds = Readonly<Record<string, number | undefined>>;
 type Vouched = Readonly<Record<string, AccountUsage | undefined>>;
 
+/** What the last visit ended with, so that a page drawn again starts as high as it was left and then looks for itself. */
+interface Kept {
+  told: AccountTold<AccountList> | null;
+  answers: Record<string, Answer | undefined>;
+  holds: Holds;
+  vouched: Vouched;
+}
+const KEPT = 'agent-accounts';
+
 const isNewer = (usage: AccountUsage, holdsAt: number | undefined) => usage.is === 'figures' && holdsAt !== undefined && usage.readAt >= holdsAt;
 
 /**
@@ -83,8 +93,9 @@ const isSignedOut = (answer: Answer | undefined) => typeof answer === 'object' &
  */
 export function useAgentAccounts({ claude = true, codex = false }: { claude?: boolean; codex?: boolean } = {}): AgentAccounts | null {
   const [supported, setSupported] = useState(true);
-  const [told, setTold] = useState<AccountTold<AccountList> | null>(null);
-  const [answers, setAnswers] = useState<Record<string, Answer | undefined>>({});
+  const [kept] = useState(() => readArrivalMemory<Kept>(KEPT));
+  const [told, setTold] = useState<Kept['told']>(kept?.told ?? null);
+  const [answers, setAnswers] = useState<Kept['answers']>(kept?.answers ?? {});
   const [round, setRound] = useState(0);
   const [busy, setBusy] = useState<AgentAccounts['busy']>(null);
   const [refusal, setRefusal] = useState<AgentAccounts['refusal']>(null);
@@ -93,9 +104,10 @@ export function useAgentAccounts({ claude = true, codex = false }: { claude?: bo
   const latest = useRef(answers);
   useEffect(() => { latest.current = answers; }, [answers]);
   /** The time as of which each account's answer surely holds. */
-  const [holds, setHolds] = useState<Holds>({});
+  const [holds, setHolds] = useState<Holds>(kept?.holds ?? {});
   const latestHolds = useRef(holds);
-  const [vouched, setVouched] = useState<Vouched>({});
+  const [vouched, setVouched] = useState<Vouched>(kept?.vouched ?? {});
+  useEffect(() => writeArrivalMemory<Kept>(KEPT, { told, answers, holds, vouched }), [told, answers, holds, vouched]);
   /** When the person last came: whoever they signed in as before that has to show. */
   const cameAt = useRef(0);
   /** The newest reading of the list; an older one that answers later is dropped. */
