@@ -129,13 +129,14 @@ code needs no ticket: only work that changes files does.
 
 ### Where it is kept
 
-**Recommended: one folder for each repository, in Atlas's own data on this computer, as ordinary Markdown.**
+**One folder inside the repository's Git folder, `ontology-atlas/tickets/`, which all its worktrees share, as ordinary Markdown.**
 
 | Place | For | Against |
 |---|---|---|
 | In the ontology folder, committed | Travels with Git, the team sees it | An agent in another worktree sees it only after a merge, which is too late to warn it. About 70 files a day here, in every pull request |
 | In the ontology folder, ignored by Git | Atlas's agents already read there | Each worktree has a copy of its own, and a worktree's removal deletes it |
-| **In Atlas's data, one place for all worktrees** | Every agent sees it at once; no merge can collide; it outlives the branch | Only this computer has it, so it needs an export, and `local-first.md` promise 3 must name it |
+| In Atlas's data | One place for all worktrees | The tool server is not told where that is, and one Mac had six such folders |
+| **In the Git common folder** | Every worktree, the app and the tool server find it by asking Git; no merge can collide; it outlives the branch | A clone does not carry it and deleting the repository deletes it, so it needs an export; `local-first.md` promise 3 must name it. A folder without Git has no tickets |
 
 A ticket is a record of work and never the ontology. A decision that should last is written on its concept by the person's press
 ([Start a task from the map](2026-12-25-start-a-task-from-the-map.md), `## Decisions`), where Git keeps it. **Export** writes chosen
@@ -268,6 +269,17 @@ ticket unasked; merging or pushing from here; tickets in organization folders.
 
 Slices 1 and 2 land together, so that no screen stands empty and no record stands unseen.
 
+Slice 3 stands on the new start box (`feat/new-task-anywhere`), where a start may go on in a branch that is there, and may open a
+terminal with no agent:
+
+| Start | Ticket |
+|---|---|
+| A sentence, a new worktree, an agent | A new one, with the sentence as what was asked |
+| On a branch that has an open ticket | That ticket goes on; none is made |
+| On a branch whose ticket is merged or that has none | A new one |
+| A sentence, a terminal only | A new one, not begun; an agent begun there by hand is given it when it asks for a ticket on that branch |
+| No sentence, a terminal only | None; it shows as work without a ticket once files change |
+
 Slice 1 changes the public MCP contract, slice 2 adds a route and slice 4 changes what an agent may do. Each is a one-way change with its
 own decision record and review by places. The first record also answers `cab0d7e4`, and settles with `37f63e81` that **a task's
 numbered points are the ticket's `done_when`**, so that Moru and Tickets read one store.
@@ -328,3 +340,6 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
 - 2026-12-28: first draft. Trial 1 ran before it was handed in and failed, so what it carried was taken out.
 - 2026-12-28: trial 2, three days of tickets written with a script, was agreed, prepared and dropped the same day: the owner wants the
   screen built now, beginning with its design.
+- 2026-12-28: the store's place became the Git common folder, after six app folders were found on one Mac and the server knew none of
+  them. Each done-when line may say how it was checked, and a must-not item may name a place that Git can check: the first drawing
+  showed three bare "done" lines that gave a reader nothing to believe.
