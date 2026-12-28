@@ -93,7 +93,7 @@ export function ComputerPanel({ monitor, readsLine, onTimeline, onChooseFolder, 
               <p className="text-[color:var(--color-text-secondary)]">{t('resources.needsFolder')}</p>
               <Button size="sm" className="flex-none" onClick={onChooseFolder}>{connect('pickerTitle')}</Button>
             </div>
-          ) : isRead ? <ThisComputer monitor={monitor} /> : <p data-testid="monitor-platform" className="max-w-prose text-body leading-body text-[color:var(--color-text-secondary)]">{t(`platform.${monitor.platform as 'windows' | 'linux'}`)}</p>}
+          ) : isRead ? <ThisComputer monitor={monitor} isOpen={isOpen} /> : <p data-testid="monitor-platform" className="max-w-prose text-body leading-body text-[color:var(--color-text-secondary)]">{t(`platform.${monitor.platform as 'windows' | 'linux'}`)}</p>}
         </div>
       </Surface>
       {isOpen ? <CleanupSeat /> : null}
@@ -136,13 +136,14 @@ const keepHeight = (read: HTMLElement | null) => {
 };
 
 /** What holds this computer's cores, memory, disk and ports now, a clear of build output, and a stop for a server a session started. */
-function ThisComputer({ monitor }: { monitor: Monitor }) {
+function ThisComputer({ monitor, isOpen }: { monitor: Monitor; isOpen: boolean }) {
   const t = useTranslations('workStatus');
   const { load, root, selected, nowMs, go } = monitor;
   const { namesGone } = load;
   const { latest, withCores, isStale, offersStand } = useLastSamples(monitor);
   const cause = useCause(load, latest);
-  const disk = useDiskRun(root, monitor.visible);
+  // While it leaves it asks no more, so one opened again before it was gone reads the disk anew.
+  const disk = useDiskRun(root, monitor.visible && isOpen);
   useEffect(() => leaveQuestion, []);
 
   if (load.status === 'off') {

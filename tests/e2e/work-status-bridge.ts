@@ -722,6 +722,7 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
 /** Opens what the bar at the foot of the window leads to: the worktrees, the panel of this computer, or its chart. */
 export async function openView(page: Page, view: "timeline" | "resources" | "worktrees") {
   if (view === "worktrees") {
+    if ((await page.getByTestId("work-computer").getAttribute("aria-expanded")) === "true") await page.keyboard.press("Escape");
     const trees = page.getByTestId("work-worktrees");
     // Pressed again, the place that is open gives way to the work.
     if ((await trees.getAttribute("aria-current")) !== "page") await trees.click();
