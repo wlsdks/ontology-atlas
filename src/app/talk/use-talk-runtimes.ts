@@ -1,7 +1,7 @@
 import { hasTalk } from "@/features/agent-talk";
 import type { TalkRequest, TalkRuntime, TalkRuntimes } from "@/widgets/agent-talk-panel";
 import { beforeAsked, detectAgentRuntimes, opensAsChat, signedInFirst, type AgentRuntimeStatus } from "@/shared/lib/agent-chat/agent-runtimes";
-import { onAgentRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
+import { announceAgentRuntimesChanged, onAgentRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { useChatWidth, useRememberedTool } from "@/widgets/agent-talk-panel";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,6 +16,7 @@ export function useTalkRuntimes({ setTalkPanelOpen, vaultRoot, visits, isOnShow 
   const [agentRuntimes, setAgentRuntimes] = useState<TalkRuntime[]>([]);
   const knownRuntimesRef = useLatestRef(agentRuntimes);
   const [agentRuntimesPending, setAgentRuntimesPending] = useState(true);
+  const wasAsked = useRef(false);
   const [agentRuntimeId, setAgentRuntimeId] = useState<string | null>(null);
   const [talkPresentationVisible, setTalkPresentationVisibleState] = useState(false);
   // Opening the presentation reports it visible and emits its first scene in one call; the map
@@ -82,9 +83,14 @@ export function useTalkRuntimes({ setTalkPanelOpen, vaultRoot, visits, isOnShow 
       });
     };
     void detectAgentRuntimes().then((fast) => {
-      // This pass asks no sign-in, so its `login-unknown` says nothing yet.
-      apply(beforeAsked(fast ?? []).filter((runtime) => runtime.state !== "login-unknown" || answering.has(runtime.id)), null);
-      return detectAgentRuntimes({ probeLogin: true }).then((full) => apply(full, null));
+      // This pass asks no sign-in, so its `login-unknown` says nothing yet. An agent is taken to answer only
+      // until it was asked: found signed out, it does not show its chat on every next screen and lose it again.
+      const found = wasAsked.current ? fast ?? [] : beforeAsked(fast ?? []);
+      apply(found.filter((runtime) => runtime.state !== "login-unknown" || answering.has(runtime.id)), null);
+      return detectAgentRuntimes({ probeLogin: true }).then((full) => {
+        apply(full, null);
+        if (!cancelled) wasAsked.current = true;
+      });
     }).finally(() => {
       if (!cancelled) setAgentRuntimesPending(false);
     });
@@ -97,6 +103,28 @@ export function useTalkRuntimes({ setTalkPanelOpen, vaultRoot, visits, isOnShow 
       stopListening();
     };
   }, [visits, knownRuntimesRef]);
+
+  // Nothing tells Atlas of a sign-in made in a terminal, so coming back from there is when it looks, and only
+  // while nobody answers: each look opens a shell. The pages' own docks hear of who was found.
+  const isNobodyHere = isOnShow && !agentRuntimesPending && agentRuntimes.length === 0;
+  useEffect(() => {
+    if (!isNobodyHere) return undefined;
+    let cancelled = false;
+    const look = () => {
+      if (document.visibilityState !== "visible") return;
+      void detectAgentRuntimes({ probeLogin: true }).then((full) => {
+        const found = full?.find((runtime) => opensAsChat(runtime) && runtime.verified && hasTalk(runtime.id));
+        if (found && !cancelled) announceAgentRuntimesChanged(found.id);
+      });
+    };
+    window.addEventListener("focus", look);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", look);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [isNobodyHere]);
 
   const [seatedFolder, setSeatedFolder] = useState(vaultRoot);
   let runtimeIdHere = agentRuntimeId;

@@ -34,3 +34,15 @@ it('names what stands on the disk without asking, and leaves a program without a
   expect(asked).not.toHaveBeenCalled();
   expect(await told(true)).toEqual(['login-needed', 'login-needed', 'ready']);
 });
+
+it('asks one that was signed out anew at the next look, and shares the answer again once it signed in', async () => {
+  const asked = vi.spyOn(agentAccountsLink, 'whoIsSignedIn');
+  const looks = async (signIn: SignIn) => {
+    asked.mockResolvedValue({ ...says(signIn), before: null, sameAs: null });
+    const [claude] = await agentsOfTheTerminal([{ id: 'claude-acp', state: 'login-unknown', cliPath: '/usr/local/bin/claude' }], { asks: true, isAfresh: false });
+    return [claude?.state, asked.mock.lastCall?.[2]?.afresh];
+  };
+  await looks({ is: 'signedOut' });
+  const signedIn = { is: 'signedIn', address: 'sam@example.com' } as const;
+  expect([await looks(signedIn), await looks(signedIn)]).toEqual([['ready', true], ['ready', false]]);
+});

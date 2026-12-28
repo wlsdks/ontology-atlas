@@ -55,7 +55,10 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 - Before anything starts, a line at the box's foot says that a press on the box starts the one named beside Send.
   Opening the choice there starts nothing. Picking another agent goes on to its box, and its program still
   starts at the first message only.
-- With nobody ready to answer, the ways to get somebody come when the person goes into the box.
+- With nobody ready to answer, the ways to get somebody come when the person goes into the box. They take the
+  open chat's place, with what is written in the box, as soon as Atlas finds its agent signed out or gone. The
+  chat comes back by itself after a sign-in in the terminal: Atlas asks again when its window is come back to and
+  on the next screen, and only while nobody answers, since each look opens a shell.
 - A request another screen hands over for any agent (Review's **Ask an agent**, **Ask an agent for a branch**, a
   harness fix, a map check's link, a first map from code) opens the panel with nobody ready too: it stands whole in
   the box beside those ways, unsent, also after leaving for another screen, until the person sends or removes it. An
