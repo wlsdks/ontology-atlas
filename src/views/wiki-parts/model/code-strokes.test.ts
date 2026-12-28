@@ -16,6 +16,10 @@ describe('the code column', () => {
     expect(heights[0]! + heights[1]!).toBeCloseTo(500);
   });
 
+  it('leaves a large change no taller than its row allows, and the others as they are', () => {
+    expect(pieceHeights([800, 100, 100], 1006, [172, 172])).toEqual([172, 100, 100]);
+  });
+
   it('draws a small part short', () => {
     expect(pieceHeights([4], 800)).toEqual([20]);
   });

@@ -11,6 +11,7 @@ import { CONNECT_STAGE_LINK_CLASS } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { besideRow } from './CodeBesideWords';
+import { Words } from './Words';
 import { shortPath, wrapOf, type WikiWords } from './use-wiki-words';
 
 const MOST_LETTERS = 20;
@@ -52,20 +53,19 @@ export function ChangeRow({ change, total, isOpen, isPointed, onTurn, words, ref
         aria-expanded={isOpen}
         aria-controls={id}
         onClick={onTurn}
-        className="flex w-full min-w-0 items-start rounded-r-card pb-3.25 pl-5 pr-3.5 pt-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] @max-[900px]/wiki:pl-4"
+        className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-start rounded-r-card pb-3.25 pl-5 pr-3.5 pt-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] @max-[900px]/wiki:pl-4"
       >
-        <span className="min-w-0 flex-1">
-          <span className={cn('block text-pretty text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', wrapOf(change.title))}>{change.title}</span>
-          {change.lead !== '' && !isOpen ? (
-            <span className={cn('mt-0.5 line-clamp-3 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]', wrapOf(change.lead))}>{change.lead}</span>
-          ) : null}
-          <span className="sr-only">{t('linesOf', { count: change.lines, total })}</span>
-        </span>
-        <span className={cn('ml-8 mr-3 flex flex-none flex-col items-end pt-px text-body leading-body @max-[900px]/wiki:ml-4.5', quiet)}>
+        <span className={cn('min-w-0 text-pretty text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', wrapOf(change.title))}><Words text={change.title} /></span>
+        <span className={cn('row-span-2 ml-8 mr-3 flex flex-col items-end pt-px text-body leading-body @max-[900px]/wiki:row-span-1 @max-[900px]/wiki:ml-4.5', quiet)}>
           <span className="whitespace-nowrap tabular-nums">{words.day(change.committedAt)}</span>
           {file && !isOpen ? <MiddleCutName path={file} keepEnd={NAME_END} wholeUpTo={MOST_LETTERS} isSaidAround testId="wiki-change-file" className="mt-0.5 max-w-44 font-mono text-code leading-code @max-[900px]/wiki:hidden" /> : null}
         </span>
-        <ChevronDown aria-hidden size={ICON_SIZE.md} className={cn('mt-1 flex-none', quiet, isOpen && 'rotate-180')} />
+        <ChevronDown aria-hidden size={ICON_SIZE.md} className={cn('mt-1', quiet, isOpen && 'rotate-180')} />
+        {change.lead !== '' && !isOpen ? (
+          // Narrow, only the title shares its line with the day, and the words have the whole row.
+          <span className={cn('col-start-1 row-start-2 mt-0.5 line-clamp-3 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] @max-[900px]/wiki:col-span-3 @max-[900px]/wiki:line-clamp-4', wrapOf(change.lead))}><Words text={change.lead} /></span>
+        ) : null}
+        <span className="sr-only">{t('linesOf', { count: change.lines, total })}</span>
       </button>
       <RowDisclosure open={isOpen} id={id} className="pb-4 pl-5 pr-3.5 @max-[900px]/wiki:pl-4">
         <Said paragraphs={change.paragraphs} />
@@ -104,6 +104,3 @@ function Said({ paragraphs }: { paragraphs: readonly string[] }) {
     </div>
   );
 }
-
-const Words = ({ text }: { text: string }) =>
-  text.split(/(`[^`\n]+`)/).map((piece, at) => (at % 2 === 1 ? <code key={at} className="font-mono text-body">{piece.slice(1, -1)}</code> : piece));

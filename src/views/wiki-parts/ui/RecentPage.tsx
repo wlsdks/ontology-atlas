@@ -8,6 +8,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { lineForms, strokesPath } from '../model/code-strokes';
 import { keyOfPlace, type WikiPart } from '../model/parts';
 import { recentDays, type RecentDay } from '../model/recent-days';
+import { Words } from './Words';
 import { wrapOf, type WikiWords } from './use-wiki-words';
 
 /** How many parts a day shows before its rest is asked for: the newest day, and every one before it. */
@@ -18,20 +19,19 @@ const DAY_ROWS = 3;
 export function RecentPage({ recent, parts, nowMs, words }: { recent: readonly RecentChange[]; parts: ReadonlyMap<string, WikiPart>; nowMs: number; words: WikiWords }) {
   const t = useTranslations('wikiParts.first');
   const days = useMemo(() => recentDays(recent, nowMs), [recent, nowMs]);
-  const mostLines = Math.max(1, ...recent.map(({ change }) => change.lines));
   return (
     <article data-testid="wiki-recent">
       <h1 className="text-balance text-display leading-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('title')}</h1>
       <p className="mt-1.5 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t('lede')}</p>
       {days.length === 0 ? <p data-testid="wiki-recent-quiet" className="mt-7 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)]">{t('quiet')}</p> : null}
       {days.map((day, at) => (
-        <Day key={day.ago} day={day} isNewest={at === 0} parts={parts} mostLines={mostLines} words={words} />
+        <Day key={day.ago} day={day} isNewest={at === 0} parts={parts} words={words} />
       ))}
     </article>
   );
 }
 
-function Day({ day, isNewest, parts, mostLines, words }: { day: RecentDay; isNewest: boolean; parts: ReadonlyMap<string, WikiPart>; mostLines: number; words: WikiWords }) {
+function Day({ day, isNewest, parts, words }: { day: RecentDay; isNewest: boolean; parts: ReadonlyMap<string, WikiPart>; words: WikiWords }) {
   const t = useTranslations('wikiParts.first');
   const [isWhole, setWhole] = useState(false);
   const few = isNewest ? NEWEST_DAY_ROWS : DAY_ROWS;
@@ -43,7 +43,7 @@ function Day({ day, isNewest, parts, mostLines, words }: { day: RecentDay; isNew
       <h2 className="pb-2 text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{words.dayHead(day)}</h2>
       <ul className="flex flex-col gap-2">
         {shown.map((one) => (
-          <li key={keyOfPlace(one.part)}><Changed one={one} name={parts.get(keyOfPlace(one.part))?.name ?? keyOfPlace(one.part)} mostLines={mostLines} words={words} /></li>
+          <li key={keyOfPlace(one.part)}><Changed one={one} name={parts.get(keyOfPlace(one.part))?.name ?? keyOfPlace(one.part)} words={words} /></li>
         ))}
       </ul>
       {left > 0 ? (
@@ -60,10 +60,10 @@ function Day({ day, isNewest, parts, mostLines, words }: { day: RecentDay; isNew
   );
 }
 
-const PICTURE = { width: 152, inset: 8, tallest: 88, least: 5 };
+const PICTURE = { width: 152, inset: 8, tallest: 88 };
 const STROKES = { step: 2.4, thickest: 1.2 };
 
-function Changed({ one: { part, change }, name, mostLines, words }: { one: RecentChange; name: string; mostLines: number; words: WikiWords }) {
+function Changed({ one: { part, change }, name, words }: { one: RecentChange; name: string; words: WikiWords }) {
   const file = words.mostIn(change.files);
   return (
     <Link
@@ -73,25 +73,26 @@ function Changed({ one: { part, change }, name, mostLines, words }: { one: Recen
       data-part={keyOfPlace(part)}
       className="flex gap-7 rounded-card bg-[color:var(--color-overlay-2)] py-3.5 pl-3 pr-5 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-[color:var(--color-overlay-3)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] @max-[900px]/wiki:gap-5"
     >
-      <CodePicture shapes={change.shapes} share={change.lines / mostLines} />
+      <CodePicture shapes={change.shapes} />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-baseline gap-2.5">
           <span className="min-w-0 truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{name}</span>
           {file ? <span className="min-w-0 truncate font-mono text-code leading-code text-[color:var(--color-text-tertiary)]">{file}</span> : null}
         </span>
-        <span className={cn('block max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-primary)]', wrapOf(change.title))}>{change.title}</span>
-        {change.lead ? <span className={cn('line-clamp-3 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)]', wrapOf(change.lead))}>{change.lead}</span> : null}
+        <span className={cn('block max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-primary)]', wrapOf(change.title))}><Words text={change.title} /></span>
+        {change.lead ? <span className={cn('line-clamp-3 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)]', wrapOf(change.lead))}><Words text={change.lead} /></span> : null}
       </span>
     </Link>
   );
 }
 
-/** The code a change wrote, as tall as its share of the largest on the screen. */
-function CodePicture({ shapes, share }: { shapes: readonly number[]; share: number }) {
-  const height = Math.max(PICTURE.least, Math.round(PICTURE.tallest * share));
-  const path = useMemo(() => strokesPath(lineForms(shapes), { ...STROKES, left: PICTURE.inset, width: PICTURE.width - 2 * PICTURE.inset, height }), [shapes, height]);
+/** The code a change wrote: a stroke for each line, and a sample of them where more stand than fit. */
+function CodePicture({ shapes }: { shapes: readonly number[] }) {
+  const forms = useMemo(() => lineForms(shapes), [shapes]);
+  const height = Math.min(PICTURE.tallest, Math.max(1, forms.length) * STROKES.step);
+  const path = useMemo(() => strokesPath(forms, { ...STROKES, left: PICTURE.inset, width: PICTURE.width - 2 * PICTURE.inset, height }), [forms, height]);
   return (
-    <svg aria-hidden viewBox={`0 0 ${PICTURE.width} ${height}`} className={cn('mt-1 h-auto w-[var(--wiki-code-w)] flex-none self-start @max-[900px]/wiki:w-24')}>
+    <svg aria-hidden viewBox={`0 0 ${PICTURE.width} ${height}`} className="mt-1 h-auto w-[var(--wiki-code-w)] flex-none self-start @max-[900px]/wiki:w-24">
       <path d={path} className="fill-[color:var(--color-text-secondary)]" />
     </svg>
   );

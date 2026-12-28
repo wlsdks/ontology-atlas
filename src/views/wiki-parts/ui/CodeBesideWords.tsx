@@ -19,10 +19,14 @@ interface Measured {
   rows: ReadonlyMap<string, readonly [number, number]>;
   /** The height of the words while no row is open: the code stays as it is when one opens. */
   rest: number;
+  /** The height of each row while it is closed, by its key. */
+  closed: ReadonlyMap<string, number>;
 }
 
 const INSET = 8;
 const CORNER = 5;
+/** A piece beside its closed row, at most. */
+const TALLEST_BY_ROW = 1.5;
 const STROKES = { step: 2.2, thickest: 2.4 };
 
 /** What a row of the words gives the drawing: its place, and by `data-beside-face` how tall it is while closed. */
@@ -54,7 +58,7 @@ export function CodeBesideWords({ pieces, pointed, onPoint, children }: { pieces
         if (row.dataset.besideOpen === undefined && !row.querySelector('[data-state="closed"] > *')) closed.current.set(key, at.height);
         grown += at.height - (closed.current.get(key) ?? Math.min(at.height, UNSEEN_ROW));
       }
-      setMeasured({ code, join, rows, rest: told.getBoundingClientRect().height - grown });
+      setMeasured({ code, join, rows, rest: told.getBoundingClientRect().height - grown, closed: new Map(closed.current) });
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -66,7 +70,8 @@ export function CodeBesideWords({ pieces, pointed, onPoint, children }: { pieces
 
   const drawn = useMemo(() => {
     if (!measured) return [];
-    const heights = pieceHeights(pieces.map(({ lines }) => lines), measured.rest);
+    const most = pieces.map(({ key, isRest }) => (isRest ? Infinity : TALLEST_BY_ROW * (measured.closed.get(key) ?? UNSEEN_ROW)));
+    const heights = pieceHeights(pieces.map(({ lines }) => lines), measured.rest, most);
     let top = 0;
     return pieces.map((piece, at) => {
       const height = heights[at] ?? 0;

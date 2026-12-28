@@ -16,6 +16,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { findInWiki, keyOfPlace, listItems, type WikiPart } from '../model/parts';
 import { useFoundReasons } from '../model/use-wiki';
+import { Words } from './Words';
 
 const ROW =
   'flex h-8 min-w-0 flex-none scroll-my-10 items-center gap-2.5 rounded-card pl-2.5 pr-2 text-left text-body leading-body text-[color:var(--color-text-secondary)] outline-none transition-colors hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] aria-[current]:font-[var(--font-weight-emphasis)] aria-[current]:text-[color:var(--color-text-primary)]';
@@ -162,7 +163,7 @@ function FoundRows({ name, rows }: { name: string; rows: readonly { key: string;
       {rows.map((row) => (
         <li key={row.key}>
           <Link to="/$locale/library/" search={row.search} data-row data-testid="wiki-found-row" title={row.detail ? `${row.name} · ${row.detail}` : row.name} className={cn(ROW, pageRowClass(false), row.detail && 'h-auto flex-col items-start gap-0 py-1.5')}>
-            <span className="line-clamp-2 min-w-0 max-w-full [overflow-wrap:anywhere]">{row.name}</span>
+            <span className="line-clamp-2 min-w-0 max-w-full [overflow-wrap:anywhere]"><Words text={row.name} /></span>
             {row.detail ? <span className="min-w-0 max-w-full truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{row.detail}</span> : null}
           </Link>
         </li>

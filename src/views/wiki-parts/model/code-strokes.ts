@@ -22,7 +22,8 @@ export interface StrokeFrame {
 
 /** One stroke for each line, every n-th where more lines stand than fit; an empty line stays empty. An SVG path of filled bars. */
 export function strokesPath(forms: readonly LineForm[], { left, width, height, step, thickest }: StrokeFrame): string {
-  const count = Math.max(1, Math.min(forms.length, Math.floor(height / step)));
+  const fit = Math.floor(height / step + 1e-6);
+  const count = Math.max(1, Math.min(forms.length, fit));
   const pace = height / count;
   const thick = Math.min(thickest, pace / 2);
   const letter = width / LONGEST_LINE;
@@ -42,8 +43,8 @@ export const PIECE_GAP = 3;
 /** A small part has a short column, not a few thick lines. */
 const MOST_PER_LINE = 5;
 
-/** How tall each piece of the code column stands: by its lines, and what the smallest take comes off the tallest. */
-export function pieceHeights(lines: readonly number[], columnHeight: number): number[] {
+/** How tall each piece of the code column stands: by its lines, and what the smallest take comes off the tallest. None is taller than its `most`, so that one large change leaves the others in sight. */
+export function pieceHeights(lines: readonly number[], columnHeight: number, most: readonly number[] = []): number[] {
   const all = lines.reduce((sum, one) => sum + one, 0);
   if (all === 0) return [];
   const gaps = PIECE_GAP * (lines.length - 1);
@@ -52,5 +53,5 @@ export function pieceHeights(lines: readonly number[], columnHeight: number): nu
   const over = heights.reduce((sum, one) => sum + one, 0) - room;
   const tallest = heights.indexOf(Math.max(...heights));
   heights[tallest] = Math.max(LEAST_PIECE, heights[tallest]! - over);
-  return heights;
+  return heights.map((height, at) => Math.min(height, most[at] ?? height));
 }
