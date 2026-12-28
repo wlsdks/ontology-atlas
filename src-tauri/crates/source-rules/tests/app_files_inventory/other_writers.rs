@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 74] = [
+pub const NO_APP_FILE: [(&str, &str); 72] = [
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -247,14 +247,6 @@ pub const NO_APP_FILE: [(&str, &str); 74] = [
     (
         "git_review::remote::Fetched::note_again",
         "Git's own note of the last fetch, after a pull from the repository itself wrote over it",
-    ),
-    (
-        "stopped_merge::merge_stop::way_back::Lock::becomes",
-        "Git's index of the person's repository, whole in one move",
-    ),
-    (
-        "stopped_merge::merge_stop::way_back::Lock::take",
-        "Git's lock of that index, for the length of that write",
     ),
     (
         "git_review::identity::own_config::LockedConfig::of",
