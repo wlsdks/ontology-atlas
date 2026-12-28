@@ -116,7 +116,7 @@ read. The shell-wide
 
 What Harness is (`harness.explainer`) is said once, over Context; no other tab repeats it.
 
-**The toolbar row** under the title bar holds the tabs (underlined, 14.5px labels) and, on the three section tabs, the tool chip, Where settings
+**The title bar** holds the tabs, on a row under it where they do not fit, and, on the three section tabs, the tool chip, Where settings
 live and Read files again; on Improve it holds Auto check (an interval or Off) and Check now,
 which hides before the first check and while one runs; after the first check Improve's status is
 the title bar's live fact. A tab count is something to act on and zero
@@ -130,7 +130,7 @@ under every filter because they run whichever agent worked, and their groups say
 
 **Each tab is two panes** (`HarnessPanes`): the list on the page gutter and
 an inspector docked to the window's right edge, both the
-window's full height under the toolbar and each scrolling on its own. On Context and Guardrails, where a
+window's full height under the title bar and each scrolling on its own. On Context and Guardrails, where a
 file is opened from the list, the list stops at 52.5rem and the inspector takes the rest, at least two fifths, its
 prose at most 40rem wide; on the other tabs the inspector is `--harness-inspector-w` (360 to 560px). The list stands where it was
 left when the person comes back to Harness. The inspector's head (what is

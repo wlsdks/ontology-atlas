@@ -4,7 +4,7 @@ import { installGitBridge, openGit } from '../git/git-bridge';
 /**
  * A page header's meta stands on the bar's row while everything fits there at its natural width;
  * past that width it moves to a line directly under the bar. Nothing is hidden and nothing shrinks:
- * the toolbar's actions stay inside the window and the meta's words stay whole. The meta of
+ * the bar's actions stay inside the window and the meta's words stay whole. The meta of
  * Git is its branch; a planted button beside it carries the long case.
  */
 
@@ -43,7 +43,7 @@ const headerFacts = (page: Page) =>
       metaRight: metaBox.right,
       barBottom: bar.getBoundingClientRect().bottom,
       rowOverflow: row.scrollWidth - row.clientWidth,
-      actionsRight: document.querySelector('[data-page-toolbar]')!.lastElementChild!.getBoundingClientRect().right,
+      actionsRight: document.querySelector('[data-page-header-end]')!.getBoundingClientRect().right,
       clipped: clipped.map((element) => element.textContent?.slice(0, 40)),
       text: meta.textContent ?? '',
     };
@@ -93,16 +93,14 @@ test('a meta that moves between the row and the line under it keeps the keyboard
   await expect(button).toBeFocused();
 });
 
-test('the line under the bar keeps the row gutter the page sets', async ({ page }) => {
-  // Wider than the page column, the frame's gutter grows; only a meta this long leaves the row there.
+test('the line under the bar starts under the page’s name', async ({ page }) => {
   await openWithMeta(page, Array.from({ length: 4 }, () => LONG_FACT).join(', '), 2200);
   await expect.poll(async () => (await headerFacts(page)).inBar).toBe(false);
   const lefts = await page.evaluate(() => {
-    const row = document.querySelector<HTMLElement>('[data-page-header-row]')!;
     return {
-      gutter: row.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(row).paddingLeft),
-      meta: document.querySelector('[data-page-header-meta]')!.firstElementChild!.getBoundingClientRect().left,
+      name: document.querySelector('[data-page-title]')!.getBoundingClientRect().left,
+      meta: document.querySelector('[data-page-header-meta] [data-testid="git-branch"] svg')!.getBoundingClientRect().left,
     };
   });
-  expect(Math.abs(lefts.meta - lefts.gutter), 'the meta starts on the row gutter').toBeLessThanOrEqual(0.5);
+  expect(Math.abs(lefts.meta - lefts.name), 'the fact starts under the name').toBeLessThanOrEqual(1);
 });

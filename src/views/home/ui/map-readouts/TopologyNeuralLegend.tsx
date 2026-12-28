@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useTranslations } from "use-intl";
 import type { NeuralLabels } from "@/widgets/ontology-map";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { dueOf, useToReviewCounts, useUntoldPhrase, type MapEvidence, type MapEvidenceAvailability } from "@/features/vault-ontology";
+import { dueOf, markedOf, useToReviewCounts, useUntoldPhrase, type MapEvidence, type MapEvidenceAvailability } from "@/features/vault-ontology";
 import { ArcSwatch, KindDot } from "./map-legend-swatches";
 import { drawsAmber, markedCounts } from "./marked-evidence";
 
@@ -36,9 +36,12 @@ export function TopologyNeuralLegend({
   const measured = evidence.availability === "measured";
   const counts = useToReviewCounts(concepts, evidence);
   const untoldPhrase = useUntoldPhrase();
-  const whole = counts?.kind === "due" ? counts.total : 0;
+  // The figure is the toolbar's; what a person keeps to decide wears the same amber and is counted in Needs you.
+  const due = dueOf(counts);
+  const whole = due.size;
+  const isMarked = markedOf(counts).size > 0;
   const untold = counts === null || counts.kind === "none" ? 0 : counts.untold;
-  const { marked: stale } = markedCounts(evidence, dueOf(counts), nodes, true);
+  const { marked: stale } = markedCounts(evidence, due, nodes, true);
   const note: Record<Exclude<MapEvidenceAvailability, "measured">, string> = {
     reading: tHex("evidenceReading"),
     "app-only": t("evidenceNeedsFolder"),
@@ -67,10 +70,10 @@ export function TopologyNeuralLegend({
           <KindDot radius={2.2} ink="var(--map-graph-name-strong)" />
           {tKinds("element")}
         </span>
-        {(counts ? whole > 0 || (measured && untold === 0) : drawsAmber(evidence, nodes, true)) ? (
+        {(counts ? isMarked || (measured && untold === 0) : drawsAmber(evidence, nodes, true)) ? (
           <span data-legend-key data-testid="topology-neural-legend-stale" className={key}>
             <KindDot radius={3} ink="var(--color-status-warning)" />
-            {counts === null ? tDial("keyStale") : whole > stale ? tDial("stalePart", { count: stale, total: whole }) : tDial("stale", { count: stale })}
+            {counts === null || (isMarked && whole === 0) ? tDial("keyStale") : whole > stale ? tDial("stalePart", { count: stale, total: whole }) : tDial("stale", { count: stale })}
           </span>
         ) : null}
         {untold > 0 ? (

@@ -10,8 +10,8 @@ use folder_answers::picked_folder::{PickedFolder, read_picked_folder};
 use folder_answers::project_outline::{OutlineOf, ProjectOutline, read_project_outline};
 use open_folder::{SentFile, SentFolder};
 use vault_document::{
-    DocumentAnswers, ForYouRows, OpenLines, RecordedUnknowns, document_answers_in, for_you_rows_in,
-    open_lines_in, recorded_unknowns_in,
+    DocumentAnswers, ForYouRows, OpenLines, RecordedUnknowns, SettledAnswer, document_answers_in,
+    for_you_rows_in, open_lines_in, recorded_unknowns_in, settled_answers_in,
 };
 use wiki_pages::{RoundText, round_text};
 
@@ -57,6 +57,17 @@ pub(super) fn for_you(
 )]
 pub(super) fn document_answers(text: &str) -> Result<Option<DocumentAnswers>, Infallible> {
     Ok(document_answers_in(text))
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
+pub(super) fn settled(
+    notes: &[(String, String)],
+    locale: &str,
+) -> Result<Vec<SettledAnswer>, Infallible> {
+    Ok(settled_answers_in(notes, locale))
 }
 
 #[expect(

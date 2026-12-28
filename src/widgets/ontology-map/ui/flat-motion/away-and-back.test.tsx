@@ -52,8 +52,8 @@ describe.each([["Flat", false], ["Neural", true]] as const)("coming back to %s i
     map = await openSimulatedMap({ room: ROOM, neural, stored: { flat: at, neural: { ...at, yaw: 1.2, pitch: 0.7 } } });
     const reopened = stand();
     expect(reopened).toEqual({ x: at.x, y: at.y, zoom: at.scale });
-    // In Neural a concept the panel will cover, so choosing it moves the map.
-    map.press(neural ? map.probe().nodes().find((n) => n.x > map.canvasWidth() * 0.8 && n.x < map.canvasWidth() - 40 && n.y > 80 && n.y < 700)!.id : DOMAIN);
+    // On Flat a domain the stored camera leaves in the free map; in Neural a concept the panel will cover, so choosing it moves the map.
+    map.press(neural ? map.probe().nodes().find((n) => n.x > map.canvasWidth() * 0.8 && n.x < map.canvasWidth() - 40 && n.y > 80 && n.y < 700)!.id : map.dial().clusters.find((c) => map.inView([c.domainId]))!.domainId);
     map.settle();
     const left = stand();
     expect(left).not.toEqual(reopened);

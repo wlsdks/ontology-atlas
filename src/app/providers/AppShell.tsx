@@ -43,7 +43,7 @@ import {
 } from "@/features/work-run";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
-import { DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, EXAMPLE_RAIL_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
+import { DESTINATION_ADDRESS, destinationName, destinationsForVaultShape, EXAMPLE_DESTINATIONS, EXAMPLE_RAIL_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isAllProjectsRoute, isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/agent-install";
@@ -268,7 +268,7 @@ function VaultRouteIdentityBoundary({
   }, [desktopWithoutVault, navigate, vault.restoreAttempted]);
 
   if (!isAll && (localLoadPending || sourceRestorePending)) {
-    return <VaultOpeningPane words={vaultOpeningWords(vault, pathname)} reserveRail={!vault.manifest && !vault.partialTotal} />;
+    return <VaultOpeningPane words={vaultOpeningWords(vault, pathname)} pathname={pathname} reserveRail={!vault.manifest && !vault.partialTotal} />;
   }
   if (desktopWithoutVault) {
     return (
@@ -291,7 +291,10 @@ function VaultRouteIdentityBoundary({
  * It enters on `RouteLoadingFallback`'s 400ms anti-flash delay (`route-loading-in`), and it is
  * not `<main>`, so `RouteFocusManager` does not send focus into a pane about to be replaced.
  */
-function VaultOpeningPane({ words, reserveRail }: { words: VaultOpeningWords; reserveRail: boolean }) {
+function VaultOpeningPane({ words, reserveRail, pathname }: { words: VaultOpeningWords; reserveRail: boolean; pathname: string }) {
+  const tRail = useTranslations("navRail");
+  // The page to come is named where its own bar will name it; a map has none.
+  const destination = isMapCanvasRoute(pathname) ? null : resolveActiveNavDestination(pathname);
   return (
     <div
       data-testid="vault-route-identity-pending"
@@ -309,7 +312,7 @@ function VaultOpeningPane({ words, reserveRail }: { words: VaultOpeningWords; re
         </div>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
-        <FolderTitleBar />
+        <FolderTitleBar title={destination === null ? null : tRail(destinationName(destination))} />
         <div className="relative min-h-0 flex-1">
           <VaultOpeningStage {...words} delayed />
         </div>

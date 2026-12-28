@@ -124,9 +124,6 @@
     "unmeasuredNoGit": "ここではGitを読み取れないため、文書を書いたあとに何が変わったか分かりません。コードのGitリポジトリの中にあるフォルダを開いてください。",
     "openMap": "マップを開く",
     "progress": "{done, number}件を確認済み",
-    "decide": "文書で決める",
-    "decideLabel": "{concept}を文書で決める",
-    "decideNote": "決定済みにするまで、質問は文書に残ります。",
     "checkNote": "確認した時刻を文書に書き込みます。コミットはしません。",
     "uncommitted": "コミットしていない編集があるドキュメントです。先にコミットすると、「今も正しい」と答えられます。",
     "unmarkable": "先頭の部分に、確認したコミットの1行を加えられないため、そのままにしました。開いて確認してください。",
@@ -134,10 +131,7 @@
     "openInGitLabel": "Gitで{concept}のドキュメントを見る"
   },
   "review": {
-    "backToAsked": "「{concept}」の文書に戻る",
-    "mapShows": "地図：「{concept}」と近くの概念{count, number}件。文書の末尾の関係からも開けます。",
     "asks": "「{concept}」の説明は今のコードでも正しいですか？",
-    "asksRaised": "「{concept}」に決めることが残っています",
     "asksEdited": "確認後に変わった「{concept}」の文書は、今の内容で正しいですか？",
     "yes": "今も正しい",
     "yesWithoutFile": "ファイルがなくても正しい",
@@ -173,7 +167,7 @@
     },
     "heaps": {
       "new": "新規{count}",
-      "decide": "決めること",
+      "decide": "もう一度見るドキュメント",
       "gone": "ファイルなし",
       "small": "小さな変更",
       "tidy": "整理コミットのみ",
@@ -182,7 +176,6 @@
     },
     "notSure": "わからないので次の質問へ",
     "list": {
-      "raised": "決めることが残っています",
       "edited": "確認後に変わりました",
       "unread": "ファイルを読めませんでした",
       "label": "レビューするもの"

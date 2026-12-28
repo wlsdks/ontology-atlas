@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+import { OPENED_FROM_REVIEW } from '@/entities/docs-vault';
 import type { CitedCode } from '@/shared/contract/document-recheck';
 import { cn } from '@/shared/lib/cn';
+import { ASKED_COLUMN, AskedDocument, useAskedDocument } from '@/widgets/docs-vault';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { useRecheckLines } from '../../model/use-recheck-lines';
 import type { ReviewQueue } from '../../model/use-review-queue';
@@ -10,14 +12,13 @@ import { CitedEvidence, WhatChanged } from './CitedEvidence';
 import { FOLDED_QUESTION } from './folded-question';
 import { NewSinceCheck } from './NewSinceCheck';
 import { questionOf } from './recheck-copy';
-import { REVIEW_COLUMN, ReviewedDocument, useReviewedDocument } from './ReviewedDocument';
 
 /** One description, asked about over the code it was written from, then and now; the document follows whole, to be judged beside it. */
 export function CodeQuestion({ queue, board, code, isRead, isUnread, map, onRead }: { queue: ReviewQueue; board: RecheckBoard; code: CitedCode | null; isRead: boolean; isUnread: boolean; map: ReactNode; onRead: (slug: string) => void }) {
   const t = useTranslations('changeBriefing.review');
   const question = queue.question!;
   const { key, row } = question;
-  const doc = useReviewedDocument(row);
+  const doc = useAskedDocument(row.docSlug);
   const changes = board.changesOf(row);
   const citesLines = (code?.places.length ?? 0) > 0;
   const { isRead: areFilesRead } = useRecheckLines(isRead && !citesLines ? changes : null);
@@ -40,7 +41,7 @@ export function CodeQuestion({ queue, board, code, isRead, isUnread, map, onRead
       </div>
       <CitedEvidence key={key} row={row} code={code} isRead={isRead} changes={changes} />
       {doc ? <div className={cn('-mt-4 -mr-8 -ml-10 flex flex-1', FOLDED_QUESTION.document)}>
-        <div data-testid="review-document" className={REVIEW_COLUMN}><ReviewedDocument key={key} doc={doc} onRead={onRead} /></div>
+        <div data-testid="review-document" className={ASKED_COLUMN}><AskedDocument via={OPENED_FROM_REVIEW} key={key} doc={doc} onRead={onRead} /></div>
         {map}
       </div> : null}
     </div>

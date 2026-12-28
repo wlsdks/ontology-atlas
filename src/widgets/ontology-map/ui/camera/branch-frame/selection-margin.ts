@@ -128,7 +128,9 @@ function graphSelectionFrame(
   });
   const withEnds = [...marks(near), ...ends];
   const sets = inOpenStar ? [marks(whole), withEnds, marks(near), [{ x: own.x, y: own.y, box: { minX: -disc, maxX: disc, minY: -disc, maxY: disc } }]] : [marks(whole), withEnds, marks(near)];
-  return selectionFrameTarget(camera, sets, viewport, free, paint.frameMarginPx, band.entryScale, zoom, farEnds, band.centred);
+  const target = selectionFrameTarget(camera, sets, viewport, free, paint.frameMarginPx, band.entryScale, zoom, farEnds, band.centred);
+  zoom.landAt(target?.tscale ?? camera.tscale);
+  return target;
 }
 
 /**

@@ -104,7 +104,6 @@ function ProjectSelectorContent() {
         )}
       >
         <PageHeaderBar
-          frame="page"
           title={t("headerTitle")}
           meta={
             loading ? null : (

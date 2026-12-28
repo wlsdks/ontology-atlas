@@ -76,7 +76,7 @@ export function JobTabs({ works, open, isAdding, first, strip, acts, onCopy, onO
   });
   if (listsNewJob(isAdding, first)) items.push({ key: NEW_JOB, label: t('jobs.new'), warning: first.trouble !== null && !isAdding, ...say(t('jobs.new'), first.run && !isAdding ? { done: 0, of: MADE_UP_CASES } : null) });
   return (
-    <div ref={strip} className="relative flex h-full min-w-0 items-stretch">
+    <div ref={strip} className="relative flex h-full min-w-0 items-center">
       <TabBar
         items={items}
         activeKey={open}

@@ -19,7 +19,7 @@ const NAME_END = 14;
 /** The same on a page that keeps the name on the bar's row, where nothing but this end may be left. */
 const NAME_END_FOLDED = 10;
 
-/** The bar's space between the title and what stands on its line: the crumbs' gap and the meta's margin. */
+/** The bar's space between the folder and what stands on its line: the crumbs' gap and the meta's margin. */
 const TITLE_GAP_PX = 12;
 /** Under this many characters a cut name says nothing: the bar then gives it a line of its own. */
 const LEAST_SHOWN_PX = 160;
@@ -53,8 +53,9 @@ function roomIn(row: HTMLElement, name: HTMLElement, folds: boolean): number | n
     0,
   );
   const style = getComputedStyle(row);
-  // On a folded page the press for the list stands between the title and the name, which never leaves the row.
-  const start = folds ? name.getBoundingClientRect().left : title.getBoundingClientRect().right + TITLE_GAP_PX;
+  // On a folded page the name never leaves the row; elsewhere it may stand on the line under it while this asks.
+  const before = [...title.parentElement!.querySelectorAll("[data-page-title], [data-folder-seat]")].map((part) => part.getBoundingClientRect().right);
+  const start = folds ? name.getBoundingClientRect().left : Math.max(...before) + TITLE_GAP_PX;
   const from = start - row.getBoundingClientRect().left;
   const gap = Number.parseFloat(style.columnGap) || 0;
   const edge = Number.parseFloat(style.paddingRight) || 0;
@@ -86,6 +87,9 @@ function fit(name: HTMLElement | null, folds: boolean) {
     return;
   }
   const least = name.nextElementSibling ? LEAST_BESIDE_AN_AGENT_PX : LEAST_SHOWN_PX;
+  const start = name.querySelector<HTMLElement>("[data-gives-way]");
+  const kept = name.querySelector("[data-name-end]")?.getBoundingClientRect().width ?? 0;
+  if (start) start.dataset.givesWay = String(Math.max(0, Math.ceil(least - PRESS_PX - kept)));
   name.style.maxWidth = room === null || room < least ? "" : `${Math.floor(room)}px`;
 }
 

@@ -456,7 +456,6 @@ export function DeliverablesPage() {
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar
-          frame="page"
           title={t('deliverables.title')}
           door={dockReady ? <OrganizationConversationDoor screen="deliverables" agent={agent} onClose={closeDock} /> : null}
           actions={hasRows ? (
@@ -482,7 +481,7 @@ export function DeliverablesPage() {
             <FeatureStage
               data-testid="deliverables-no-folder"
               art={() => <DeliverablesArtwork />}
-              title={t('deliverables.title')}
+              title={t('deliverables.noFolder')}
               action={<OpenVaultCta testId="deliverables-open-vault" />}
             />
           ) : state === 'failed' ? (

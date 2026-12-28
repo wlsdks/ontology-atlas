@@ -13,7 +13,7 @@ const drawn = (heaps: readonly Heap[]) => heaps.map(({ name, questions }) => `${
 
 describe('the order questions are asked in', () => {
   it('puts what one look answers first, by how much of the cited lines changed', () => {
-    const rows = [row('rewritten'), row('half'), row('touched'), row('beside'), row('uncited'), row('gone', { pathGone: true }), row('asked', { reason: 'raised' })];
+    const rows = [row('rewritten'), row('half'), row('touched'), row('beside'), row('uncited'), row('gone', { pathGone: true }), row('asked', { reason: 'changed-since-review' })];
     const counts = cited({ rewritten: [place(10, 6)], half: [place(10, 3, 2)], touched: [place(8, 0), place(12, 1)], beside: [place(5, 0)], uncited: [], gone: [place(9, 9)] });
     expect(drawn(reviewHeaps(triage(rows, [row('formatted')]), counts))).toEqual(['decide: asked', 'small: beside touched half', 'tidy: formatted', 'gone: gone', 'large: rewritten', 'other: uncited']);
   });

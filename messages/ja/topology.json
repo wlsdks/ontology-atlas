@@ -220,7 +220,7 @@
     "activityGroupAriaLabel": "エージェントの活動"
   },
   "recheckLine": {
-    "due": "レビューするもの{total}件 · 確認後に変更{changed} · 決めること{raised}",
+    "due": "レビューするもの{total}件 · 確認後に変更{changed}",
     "opensReview": "押すとレビューが開きます",
     "unmeasured": "まだコードと照合していません · コードフォルダを接続",
     "dueShort": "レビューするもの{total}件",

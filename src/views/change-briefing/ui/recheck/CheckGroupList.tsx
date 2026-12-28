@@ -50,7 +50,7 @@ export function CheckGroupList({ group }: { group: RecheckGroup & { reason: 'nam
 }
 
 function CheckRow({ row }: { row: RecheckRow }) {
-  const reach = useTranslations('changeDigest.reach');
+  const reach = useTranslations('askedDocument');
   const t = useTranslations('changeBriefing.recheck');
   const note = row.reason === 'area-behind' ? (typeof row.daysBehind === 'number' ? t('areaBehind', { days: row.daysBehind }) : t('areaBehindPlain')) : null;
   return <div data-testid="recheck-row" data-reason={row.reason} data-new={row.isNew || undefined} className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 py-2">

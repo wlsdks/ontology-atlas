@@ -267,6 +267,8 @@ enum Request {
     VaultEditMovedText(vault_edit::MovedTextAsked),
     #[serde(rename = "vault_edit_description")]
     VaultEditDescription(vault_edit::DescriptionAsked),
+    #[serde(rename = "vault_answered_text")]
+    VaultAnsweredText(vault_edit::AnswerAsked),
     #[serde(rename = "vault_edit_evidence_mark")]
     VaultEditEvidenceMark(vault_edit::EvidenceMarkAsked),
     #[serde(rename = "vault_edit_patch_preview")]
@@ -289,6 +291,11 @@ enum Request {
     },
     #[serde(rename = "document_answers_in_text")]
     AnswersInText { text: String },
+    #[serde(rename = "settled_answers_in_texts")]
+    SettledInTexts {
+        notes: Vec<(String, String)>,
+        locale: String,
+    },
     #[serde(rename = "read_round_texts")]
     RoundTexts {
         pages: Vec<(String, Option<String>)>,
@@ -536,6 +543,7 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::VaultEditCheckText(asked)) => answered(vault_edit::check_text(&asked)),
         Ok(Request::VaultEditMovedText(asked)) => answered(vault_edit::moved_text(&asked)),
         Ok(Request::VaultEditDescription(asked)) => answered(vault_edit::description(&asked)),
+        Ok(Request::VaultAnsweredText(asked)) => answered(vault_edit::answer(&asked)),
         Ok(Request::VaultEditEvidenceMark(asked)) => answered(vault_edit::evidence_mark(&asked)),
         Ok(Request::VaultEditPatchPreview(asked)) => answered(vault_edit::patch_preview(&asked)),
         Ok(Request::NoteTexts { texts }) => answered(held_texts::note_texts(&texts)),
@@ -549,6 +557,9 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
             answered: named,
         }) => answered(held_texts::for_you(notes, &locale, &named)),
         Ok(Request::AnswersInText { text }) => answered(held_texts::document_answers(&text)),
+        Ok(Request::SettledInTexts { notes, locale }) => {
+            answered(held_texts::settled(&notes, &locale))
+        }
         Ok(Request::RoundTexts { pages }) => answered(held_texts::round_texts(&pages)),
         Ok(Request::ListedFolder { files }) => answered(held_texts::listed_folder(&files)),
         Ok(Request::PickedFolder { files }) => answered(held_texts::picked_folder(&files)),

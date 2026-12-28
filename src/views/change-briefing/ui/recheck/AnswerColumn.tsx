@@ -43,20 +43,10 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
   isInText?: boolean;
 }) {
   const t = useTranslations('changeBriefing.review');
-  const recheck = useTranslations('changeBriefing.recheck');
   const [wrong, setWrong] = useState<string | null>(null);
   const isWrong = wrong === key;
   const skip = onSkip === null ? null : <button type="button" data-testid="review-skip" onClick={onSkip} className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: cn('justify-self-start', FOLDED_AWAY) })}>{t('notSure')}</button>;
   const receipts = isWrong ? null : <PressReceipts board={board} onUndone={onUndone} askedAbove={rowScope(row)} />;
-  if (row.reason === 'raised' && row.docSlug !== null) return <div className="mt-4 space-y-3.5">
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-    <Link {...docsVaultAddress({ slug: row.docSlug, via: OPENED_FROM_REVIEW })} data-testid="review-decide" aria-label={recheck('decideLabel', { concept: row.name })}
-      className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'flex-none')}>{recheck('decide')}</Link>
-    <p className="min-w-0 flex-1 basis-56 text-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{recheck('decideNote')}</p>
-    {skip}
-    </div>
-    {receipts}
-  </div>;
   return <div data-testid="review-answers" className={cn('group/answers', isInText ? 'mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5 @max-[36rem]/pane:grid-cols-1' : cn('space-y-3.5 @min-[64rem]/code:grid @min-[64rem]/code:grid-cols-2 @min-[64rem]/code:gap-x-3 @min-[64rem]/code:gap-y-3.5 @min-[64rem]/code:space-y-0', FOLDED_QUESTION.answers))}>
     <StillRight row={row} heap={heap} board={board} isReading={isReading} />
     {row.docSlug === null ? null : <div className="min-w-0">

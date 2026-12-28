@@ -1,0 +1,18 @@
+{
+  "backToAsked": "返回“{concept}”的文档",
+  "mapShows": "地图：“{concept}”和附近的 {count, number} 个概念。也可以从文档末尾的关系打开。",
+  "beside": "与此文档一起看",
+  "named": "问题中的概念",
+  "linked": "相关文档",
+  "code": "代码",
+  "tie": {
+    "domain": "领域",
+    "dependsOn": "依赖对象",
+    "dependedOn": "依赖此文档"
+  },
+  "openDocument": "打开文档",
+  "openDocumentLabel": "打开 {concept} 的文档",
+  "showOnMap": "在地图上查看",
+  "showOnMapLabel": "在地图上查看 {concept}",
+  "namedInAnswer": "答案中提到的概念"
+}

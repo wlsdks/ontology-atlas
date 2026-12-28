@@ -340,7 +340,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
           className={controlClass({
             shape: 'row',
             size: 'sm',
-            tone: 'secondary',
+            tone: 'default',
             hoverSurface: 'lift',
             hoverInk: 'strong',
             active: open,

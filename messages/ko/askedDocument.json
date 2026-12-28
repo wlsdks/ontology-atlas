@@ -1,0 +1,18 @@
+{
+  "backToAsked": "‘{concept}’ 문서로 돌아가기",
+  "mapShows": "지도: ‘{concept}’와 가까운 개념 {count, number}개. 문서 끝의 관계에서도 열 수 있어요.",
+  "beside": "이 문서 곁에 둘 것",
+  "named": "질문에 나온 개념",
+  "linked": "이어진 문서",
+  "code": "코드",
+  "tie": {
+    "domain": "도메인",
+    "dependsOn": "의존 대상",
+    "dependedOn": "이 문서에 의존"
+  },
+  "openDocument": "문서 열기",
+  "openDocumentLabel": "{concept} 문서 열기",
+  "showOnMap": "지도에서 보기",
+  "showOnMapLabel": "지도에서 {concept} 보기",
+  "namedInAnswer": "답에 나온 개념"
+}

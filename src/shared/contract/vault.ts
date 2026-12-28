@@ -11,6 +11,8 @@ declare module '@/shared/lib/atlas-client/call' {
     vault_agent_work: { kind: 'fetch'; input: VaultRecordAsked; output: AgentWork; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** The newest answers agents gave from the map of a vault. */
     vault_analyses: { kind: 'fetch'; input: VaultRecordAsked; output: Analyses; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** A document with a person's own answer in it, or null when it does not ask the question. */
+    vault_answered_text: { kind: 'query'; input: VaultAnsweredTextInput; output: string | null; code: never };
     /** The concept sets and Library folders a person saved in a vault. */
     vault_collections: { kind: 'fetch'; input: VaultRecordAsked; output: CollectionsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** The MCP servers a person attached to the agents of a vault. */
@@ -25,6 +27,8 @@ declare module '@/shared/lib/atlas-client/call' {
     vault_rounds_ledger: { kind: 'fetch'; input: VaultRecordAsked; output: RoundsLedger; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** What left the computer for a model, from a vault's sent log. */
     vault_sent_log: { kind: 'fetch'; input: VaultSentLogInput; output: SentLog; code: 'sent-log-changed' | 'sent-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The newest answers a person gave in the documents of a vault. */
+    vault_settled_answers: { kind: 'fetch'; input: VaultSettledAnswersInput; output: Array<SettledAnswer>; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   }
 }
 
@@ -749,6 +753,31 @@ to: string, purpose: SentPurpose, what: SentWhat, ended: SentEnded, };
 export type SentWhat = { "kind": "vault", chars: Count, } | { "kind": "passages", passages: Count, chars: Count, } | { "kind": "question", chars: Count, } | { "kind": "pasted", chars: Count, } | { "kind": "download", model: string, } | { "kind": "unknown" };
 
 /**
+ * One dated answer a concept document holds, with what the map calls the document.
+ */
+export type SettledAnswer = {
+/**
+ * The document it stands in, by its path without `.md`.
+ */
+slug: string,
+/**
+ * The line of the file it starts on.
+ */
+line: Count,
+/**
+ * The answer on one line, without its dated mark.
+ */
+text: string,
+/**
+ * `(a person's answer, YYYY-MM-DD)`, spelled as the request spells it.
+ */
+stamp: string,
+/**
+ * `YYYY-MM-DD`.
+ */
+date: string, name: string | null, domain: string | null, };
+
+/**
  * What one press would take besides the folders it names.
  */
 export type Taken = {
@@ -792,6 +821,20 @@ hasSecret: boolean, };
  */
 export type VariableAsked = { name: string, secretRef?: string | null, value?: string | null, };
 
+export type VaultAnsweredTextInput = {
+/**
+ * The document as the screen holds it.
+ */
+text: string,
+/**
+ * The open question answered; `null` answers the document as a whole.
+ */
+question?: string | null, answer: string,
+/**
+ * `YYYY-MM-DD`, the day on the person's own calendar.
+ */
+date: string, };
+
 export type VaultOpenLinesInput = { vaultPath: AskedVault,
 /**
  * `en`, `ko`, ...: the language documents are named in.
@@ -811,6 +854,12 @@ listed: AskedFolders,
 removals: AskedRemovals, };
 
 export type VaultSentLogInput = { vaultPath: AskedVault, };
+
+export type VaultSettledAnswersInput = { vaultPath: AskedVault,
+/**
+ * `en`, `ko`, ...: the language documents are named in.
+ */
+locale: string, };
 
 export type Verdict = "allowed" | "rejected";
 

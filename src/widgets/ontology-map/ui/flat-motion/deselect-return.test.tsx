@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { glideFaults, oneStepFaults, overviewOf, sameFitFaults } from "../../../../../tests/helpers/map-motion/camera-motion-judge";
 import { openSimulatedMap, type SimulatedMap } from "../../../../../tests/helpers/map-motion/simulated-map";
 
-/** How far the closing dock has handed its width back to the map when the Escape lands: late, so the resize ends under the deselect's glide. */
+/** How much of the dock's movement is done when the Escape lands: late, so the movement ends under the deselect's glide. */
 const NEARLY_CLOSED_SHARE = 0.85;
 
 const ROOM = "1410x840";
@@ -15,7 +15,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const overview = () => overviewOf(map.dial(), map.canvasWidth());
+const overview = () => overviewOf(map.dial(), map.openWidth());
 const pressFirstDomain = () => {
   map.press(map.dial().clusters[0]!.domainId);
   map.settle();
@@ -40,13 +40,13 @@ describe("on Flat, a deselect fits the free map as it is after the dock changed 
     const loaded = overview();
     map.moveDock(true);
     pressFirstDomain();
-    let clearedAt = 0;
+    let clearedAt = 1;
     const samples = map.recordCamera(() => map.moveDock(false, (share) => {
       if (share < NEARLY_CLOSED_SHARE || map.selected() === null) return;
-      clearedAt = map.canvasWidth();
+      clearedAt = share;
       map.deselect();
     }));
-    expect(clearedAt, "the dock was still closing when the selection cleared").toBeLessThan(loaded.canvasWidth);
+    expect(clearedAt, "the dock was still closing when the selection cleared").toBeLessThan(1);
     expect([...sameFitFaults(overview(), loaded), ...glideFaults(samples)]).toEqual([]);
   });
 

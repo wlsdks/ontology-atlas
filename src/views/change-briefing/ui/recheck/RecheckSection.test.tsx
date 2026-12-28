@@ -46,7 +46,7 @@ const sample = buildRecheck({
   locale: 'en',
   nodes,
   reviewRows: [
-    { slug: 'capabilities/account-closure', title: 'Account closure', reason: 'raised', note: 'How long do records stay?' },
+    { slug: 'capabilities/account-closure', title: 'Account closure', reason: 'changed-since-review', reviewedBy: 'dana' },
     { slug: 'capabilities/refund', title: 'Refund', reason: 'changed-since-review', reviewedBy: 'dana' },
   ],
   stalePaths: new Map(),
@@ -103,19 +103,16 @@ beforeEach(() => {
 const pressOn = (key: string, name: string, more = {}) => ({ commit: 'c'.repeat(40), rows: [{ key, path: `${name}.md` }], names: [name], rewritten: [], diskDiffers: [], listed: [], scope: `row:${key}`, place: { groupKey: 'other', tier: 'first' as const, title: '', meta: '' }, ...more });
 
 describe('Review', () => {
-  it('asks what is left to decide first, and leads to its document', () => {
-    render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }));
-    expect(screen.getByTestId('recheck-section')).toHaveAttribute('data-recheck-total', '2');
-    expect(asked()).toBe('“Account closure” has something left to decide');
-    expect(screen.getByTestId('review-says')).toHaveTextContent('How long do records stay?');
-    expect(screen.getByRole('link', { name: 'Decide Account closure in its document' }).getAttribute('href')).toContain('slug=capabilities%2Faccount-closure&via=review');
-    expect(screen.queryByTestId('review-still-right'), 'no press here answers a question').toBeNull();
-    expect(screen.getByRole('link', { name: 'Show Account closure on the map' }).getAttribute('href')).toContain('capability%3Aclosure');
+  it('asks nothing about a decision kept for a person: Needs you does', () => {
+    const kept = buildRecheck({ locale: 'en', nodes, reviewRows: [{ slug: 'capabilities/account-closure', title: 'Account closure', reason: 'raised', note: 'How long do records stay?' }], stalePaths: new Map() });
+    render(view({ recheck: kept, availability: 'measured', reading: false, mapCheck: null }));
+    expect(screen.getByTestId('recheck-section')).toHaveAttribute('data-recheck-total', '0');
+    expect(screen.queryByTestId('review-question')).toBeNull();
   });
 
   it('lists what waits, each with why, and goes from the list into the question', () => {
     render(view({ recheck: sample, availability: 'no-paths', reading: false, mapCheck: { found: { state: 'none' }, scheduleId: null } }));
-    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual(['Account closureVault indexSomething left to decide', 'RefundVault indexChanged after it was checked']);
+    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual(['Account closureVault indexChanged after it was checked', 'RefundVault indexChanged after it was checked']);
     expect(screen.queryByTestId('review-heap'), 'one kind needs no title').toBeNull();
     press('ArrowUp');
     expect(chosen(), 'the list ends where it ends').toBe('capability:closure 1/2');
@@ -128,10 +125,9 @@ describe('Review', () => {
     expect(within(foot).getByRole('link', { name: 'Schedule the nightly check' }).getAttribute('href')).toContain('start=map-check');
   });
 
-  it('keeps the last Undo beside a question that takes no answer here', () => {
+  it('keeps the last Undo beside the next question', () => {
     const undo = vi.fn();
     render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(sample, { presses: { 'press-1': pressOn('capability:x', 'relations') }, undo })));
-    expect(screen.getByTestId('review-decide')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('recheck-undo'));
     expect(undo).toHaveBeenCalledWith('press-1');
   });

@@ -148,9 +148,26 @@ crossed, the name keeps the first free side and draws on a backing: a
 rounded veil of the canvas ground just around its glyphs, translucent enough
 that the domain light beneath dims rather than being cut out, and opaque
 enough that no line reads through the glyphs;
-a lit domain name a line crosses is backed the same way. Placement is checked
-against each lit line's drawn curve over the whole zoom step, so the result
-holds at any zoom inside the step, and costs O(lit names × lit lines).
+a lit domain name a line crosses is backed the same way, and so is the one of
+the chosen concept's own domain over a dot. A lit name already drawn keeps the
+side it stands on while the camera zooms, also past the zoom element names
+begin at, until another name, a title, a leader, a disc's own place, a panel
+or the edge of the map takes it: over a lit line or an element's dot it draws
+on its backing instead of moving, since a name that changes side is all but
+gone for a moment. The chosen concept's own name gives its place to less still:
+another capability's disc glides aside from it, out by the nearest edge that
+brings it no nearer the chosen mark, with the name on its backing while the disc
+passes, and the project's title, faint while a concept is chosen, goes while it
+would stand there. So the sides a zoom shows follow from the zoom before it. A
+zoom step may have one answer on the way in and another on the way out, and
+keeps both, at most two. So zooming back and forth places nothing anew from the
+fourth time on in the vaults measured, this repository's and one of about 600
+concepts; in one of about 3,000 some steps are still placed again. A step with
+no side for a lit name passes on the one it had, and once nothing is lit no name
+holds a side, so the same choice is framed the same way again.
+Placement is checked against each lit line's drawn curve over the whole zoom
+step, so the result holds at any zoom inside the step, and costs O(lit names ×
+lit lines).
 
 Decision `9cc79e76-48db-4606-9376-c050cb690221` and the branch records it
 built on are overturned by decision `38e33f2e-dd02-4874-bd5f-2b1b5891072e`. Scoped
@@ -350,7 +367,8 @@ A lit line whose far end is gone from the free map, its centre under the panel
 or past the edge, ends at an exit tag: that concept's name and an arrow, on the
 edge the line leaves by. At rest each far end is named once, by its own disc
 and name or by its tag in full, and the two change over in the map's own fade
-time. The names on the free map come first, the selection's above all. A tag
+time. The names on the free map come first, the selection's above all, and the
+title of the domain that holds the selection counts among them. A tag
 slides along its edge to stand clear of them and of the other tags, and its
 line lands on it wherever it stands. A tag is drawn wherever its edge has a
 clear place for it, and only there: without one the concept's disc stays, and
@@ -396,7 +414,10 @@ search or a link), the camera frames the selection, its domain disc and every li
 concept inside that domain, with every side their names may take (the selection's own on the side it
 takes when every side cannot fit), inside the
 free map (clear of the explorer, the detail panel, the tool row and the key)
-and `--map-graph-frame-margin-px` from each of those edges. When the whole lit
+and `--map-graph-frame-margin-px` from each of those edges. It weighs the names
+by the frame's own admission, with the same disc sizes and the same zoom floor,
+and each name starts on the side it has where it lands; one whose side is taken
+at the zoom of the press starts, and stays, on another. When the whole lit
 reach fits at the current zoom it frames the whole reach; far ends in other
 domains otherwise may stay off screen. When the domain's lit set does not fit
 it zooms out only as far as it needs and never below the opening fit. When the
@@ -439,8 +460,9 @@ free sides first: each takes a side clear of every other name, every disc not
 its own and every dot the star has grown, inside the free map by the frame
 margin. The sides are beside the disc, half a row up or down, and below or
 above it, where the name may also end at the disc's right edge or start at its
-left. A member with no clear side takes one that crosses only the star's dots
-and draws on a backing; a member with neither goes unnamed and the detail panel
+left. A member keeps the side it stands on by the rule of every lit name. A
+member with no clear side takes one that crosses only the star's dots and
+draws on a backing; a member with neither goes unnamed and the detail panel
 still lists it. At least four members in five are named at rest; which one goes
 unnamed can differ between loads, because a zoom step's resting names are
 seeded from the steps the camera passed. A domain's caption rows rank lowest

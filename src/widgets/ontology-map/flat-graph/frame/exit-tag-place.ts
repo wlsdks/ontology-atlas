@@ -4,7 +4,7 @@ import { FLAT_MOTION } from "../motion";
 import { font } from "../names/titles";
 import type { ExitTag } from "./exit-tags";
 import { screenAt } from "./place";
-import { type DrawnTag, F as frameState, MARK_STEP_MAX_MS, setBox } from "./state";
+import { type DrawnTag, F as frameState, MARK_STEP_MAX_MS, NAME_REST_PX, setBox } from "./state";
 
 // A module-local name: see `F` in ./state.
 const F = frameState;
@@ -400,7 +400,8 @@ function settleTag(tag: ExitTag, stepPx: number, stepMs: number): void {
   }
   // A line runs to its end's disc until its tag first has a place, and a tag between two places keeps it at the edge.
   const runsOn = F.reducedMotion ? 1 - full : toward(before === null ? 1 : before.runsOn, 1 - full, stepMs / FLAT_MOTION.riseMs);
-  if (!F.reducedMotion && (share !== full || runsOn !== 1 - full || tag.at !== place || tag.edge !== edge)) F.lagging = true;
+  // A place at the end of its edge is told from the end by rounding alone, which no step ever closes.
+  if (!F.reducedMotion && (share !== full || runsOn !== 1 - full || Math.abs(tag.at - place) > NAME_REST_PX || tag.edge !== edge)) F.lagging = true;
   tag.share = share;
   tag.runsOn = runsOn;
   const { key } = tag.arc!;
