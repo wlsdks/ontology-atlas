@@ -24,3 +24,6 @@ export function useWikiWords(nowMs: number) {
 }
 
 export type WikiWords = ReturnType<typeof useWikiWords>;
+
+/** A Korean page keeps its words whole, and WebKit then breaks English at any mark: "three." from "js". */
+export const wrapOf = (text: string) => (/[\u3131-\uD79D]/.test(text) ? '[overflow-wrap:anywhere]' : '[word-break:normal] [overflow-wrap:anywhere]');

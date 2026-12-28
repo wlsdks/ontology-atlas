@@ -11,7 +11,7 @@ import { CONNECT_STAGE_LINK_CLASS } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { besideRow } from './CodeBesideWords';
-import { shortPath, type WikiWords } from './use-wiki-words';
+import { shortPath, wrapOf, type WikiWords } from './use-wiki-words';
 
 const MOST_LETTERS = 20;
 const NAME_END = 9;
@@ -55,9 +55,9 @@ export function ChangeRow({ change, total, isOpen, isPointed, onTurn, words, ref
         className="flex w-full min-w-0 items-start rounded-r-card pb-3.25 pl-5 pr-3.5 pt-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] @max-[900px]/wiki:pl-4"
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-pretty text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{change.title}</span>
+          <span className={cn('block text-pretty text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', wrapOf(change.title))}>{change.title}</span>
           {change.lead !== '' && !isOpen ? (
-            <span className="mt-0.5 line-clamp-3 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{change.lead}</span>
+            <span className={cn('mt-0.5 line-clamp-3 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]', wrapOf(change.lead))}>{change.lead}</span>
           ) : null}
           <span className="sr-only">{t('linesOf', { count: change.lines, total })}</span>
         </span>
@@ -93,12 +93,12 @@ const BULLET = /^[-*•]\s+/;
 function Said({ paragraphs }: { paragraphs: readonly string[] }) {
   if (paragraphs.length === 0) return null;
   return (
-    <div data-testid="wiki-change-said" className="mb-3.5 max-w-160 space-y-2.5 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
+    <div data-testid="wiki-change-said" className="mb-3.5 max-w-160 space-y-2.5 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
       {paragraphs.map((text, at) =>
         BULLET.test(text) ? (
-          <p key={at} className="relative pl-4 before:absolute before:left-1 before:content-['•']"><Words text={text.replace(BULLET, '')} /></p>
+          <p key={at} className={cn("relative pl-4 before:absolute before:left-1 before:content-['•']", wrapOf(text))}><Words text={text.replace(BULLET, '')} /></p>
         ) : (
-          <p key={at}><Words text={text} /></p>
+          <p key={at} className={wrapOf(text)}><Words text={text} /></p>
         ),
       )}
     </div>

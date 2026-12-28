@@ -20,6 +20,7 @@ import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { useWikiPart } from '../model/use-wiki';
 import type { WikiPart } from '../model/parts';
 import type { WikiPartsRead } from '../model/use-wiki-parts';
+import { FromTickets } from './FromTickets';
 import { PartPage } from './PartPage';
 import { PartsList, type WikiDocuments } from './PartsList';
 import { RecentPage } from './RecentPage';
@@ -51,7 +52,7 @@ export function WikiParts({ read, search, documents }: { read: WikiPartsRead; se
       <PageHeaderBar title={title} titleAs="p" list={<PageListButton list={folded} name="parts" count={parts.length} controls={listId} />} />
       <div className="flex min-h-0 flex-1">
         <nav id={listId} aria-label={title} data-testid="wiki-list" onClickCapture={folded.onClickCapture} className={cn('flex w-[var(--docs-list-width)] flex-none flex-col @max-fold/page:w-full', !folded.isShown && FOLDED_AWAY)}>
-          <PartsList parts={parts} recent={changes} documents={documents} opened={opened} />
+          <PartsList parts={parts} recent={changes} documents={documents} root={trouble ? null : repository.root} map={map} opened={opened} />
         </nav>
         <div
           key={scrollKey}
@@ -75,7 +76,12 @@ export function WikiParts({ read, search, documents }: { read: WikiPartsRead; se
 
 function OpenedPart({ part, root, map, attempt, change, words }: { part: WikiPart; root: string; map: AskedMap | null; attempt: number; change: string | undefined; words: WikiWords }) {
   const { value, hasFailed } = useWikiPart(root, map, part.place, attempt);
-  return <PartPage key={change} part={part} read={value?.kind === 'read' ? value : undefined} hasFailed={value ? value.kind === 'unread' : hasFailed} openedAt={change} words={words} />;
+  return (
+    <>
+      <PartPage key={change} part={part} read={value?.kind === 'read' ? value : undefined} hasFailed={value ? value.kind === 'unread' : hasFailed} openedAt={change} words={words} />
+      <FromTickets root={root} map={map} place={part.place} />
+    </>
+  );
 }
 
 function Reading() {

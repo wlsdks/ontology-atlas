@@ -8,6 +8,7 @@ use folder_answers::evidence::{Belonging, Placing};
 use serde_json::{Value, json};
 
 use super::WikiRecent;
+use crate::compositions::wiki::operations::wiki_find::WikiFind;
 use crate::compositions::wiki::operations::wiki_part::WikiPart;
 use crate::compositions::wiki::reads::{Needs, Reads};
 use crate::open_vault::FilesAndCode;
@@ -81,6 +82,15 @@ impl Shop {
         }))
     }
 
+    fn find(&self, words: &str) -> Value {
+        self.ask::<WikiFind>(json!({
+            "repositoryPath": self.root.as_path(),
+            "concepts": MAP.map(|(slug, _)| slug),
+            "map": {"openId": 1, "revision": 3, "look": 0},
+            "words": words,
+        }))
+    }
+
     fn part(&self, part: &Value) -> Value {
         self.ask::<WikiPart>(json!({"repositoryPath": self.root.as_path(), "part": part}))
     }
@@ -121,7 +131,11 @@ fn titles(list: &Value) -> Vec<&str> {
 }
 
 fn stands(recent: &Value) -> Vec<(&str, &str)> {
-    let recent = recent["recent"].as_array().expect("a list").iter();
+    stands_in(&recent["recent"])
+}
+
+fn stands_in(list: &Value) -> Vec<(&str, &str)> {
+    let recent = list.as_array().expect("a list").iter();
     let told = recent.map(|one| {
         let part = one["part"]["slug"].as_str().or_else(|| one["part"]["path"].as_str());
         (part.expect("a part"), one["change"]["title"].as_str().expect("a title"))
@@ -148,6 +162,22 @@ fn the_first_screen_tells_each_part_once_where_most_of_a_change_stands() {
     assert_eq!(stands(&folders), [("src/pay", "Count the till"), ("src/door", "Hang a door")]);
     assert_eq!(folders["folders"], json!(["src/door", "src/pay"]));
     assert_eq!(shop.recent(Some(2)), json!({"kind": "map-moved"}));
+}
+
+#[test]
+fn words_find_every_reason_that_still_stands_and_none_that_left() {
+    let shop = Shop::new("wiki-find");
+    shop.commit("2026-01-01", &[("src/pay/till.ts", 9)], &format!("feat: open the drawer\n\n{WHY}"));
+    shop.commit("2026-01-02", &[("src/pay/till.ts", 6)], &format!("feat: count the till\n\n{WHY}"));
+    shop.commit("2026-01-03", &[("src/pay/coin.ts", 3)], &format!("feat: take a coin\n\n{WHY}"));
+    shop.commit("2026-01-04", &[("src/door/a.ts", 4)], "feat: hang a door\n\nGuests walked in through the wall, which let the cold in.\n\nReviewed-by: Till");
+
+    let told = shop.find(" LAST guest ");
+    assert_eq!(stands_in(&told["found"]), [("capabilities/pay", "Take a coin"), ("capabilities/pay", "Count the till")]);
+    assert_eq!(stands_in(&shop.find("till")["found"]).len(), 2);
+    assert_eq!(shop.find("nobody.*")["found"], json!([]));
+    assert_eq!(shop.find("  ")["found"], json!([]));
+    assert_eq!(shop.find("guest\npaid")["found"], json!([]));
 }
 
 #[test]

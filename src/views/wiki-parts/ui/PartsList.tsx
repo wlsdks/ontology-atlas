@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import type { RecentChange } from '@/shared/contract/wiki';
+import type { AskedMap, RecentChange } from '@/shared/contract/wiki';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -15,6 +15,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { findInWiki, keyOfPlace, listItems, type WikiPart } from '../model/parts';
+import { useFoundReasons } from '../model/use-wiki';
 
 const ROW =
   'flex h-8 min-w-0 flex-none items-center gap-2.5 rounded-card pl-2.5 pr-2 text-left text-body leading-body text-[color:var(--color-text-secondary)] outline-none transition-colors hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] aria-[current]:font-[var(--font-weight-emphasis)] aria-[current]:text-[color:var(--color-text-primary)]';
@@ -28,18 +29,24 @@ interface PartsListProps {
   parts: readonly WikiPart[];
   recent: readonly RecentChange[];
   documents: WikiDocuments;
+  root: string | null;
+  map: AskedMap | null;
   /** The key of the opened part, `null` on the first screen. */
   opened: string | null;
 }
 
 /** Every part of the code beside its page, what came last above them, and the written pages and sources below. */
-export function PartsList({ parts, recent, documents, opened }: PartsListProps) {
+export function PartsList({ parts, recent, documents, root, map, opened }: PartsListProps) {
   const t = useTranslations('wikiParts.list');
   const [query, setQuery] = useState('');
   const focus = useFocusIntent();
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const items = useMemo(() => listItems(parts, recent, unfolded, opened), [parts, recent, unfolded, opened]);
-  const found = useMemo(() => findInWiki(query, { parts: [...parts], reasons: [...recent], ...documents }), [query, parts, recent, documents]);
+  const found = useMemo(() => findInWiki(query, { parts: [...parts], ...documents }), [query, parts, documents]);
+  const concepts = useMemo(() => parts.flatMap(({ key, place }) => (place.kind === 'concept' ? [key] : [])), [parts]);
+  const { value: reasons, hasFailed } = useFoundReasons(root, map, concepts, query);
+  const foundCount = found ? found.parts.length + (reasons?.length ?? 0) + found.pages.length + found.sources.length : 0;
+  const isLooking = reasons === undefined && !hasFailed;
   const names = useMemo(() => new Map(parts.map(({ key, name }) => [key, name])), [parts]);
   const isFinding = found !== null;
   const scroller = useRef<HTMLDivElement>(null);
@@ -75,12 +82,13 @@ export function PartsList({ parts, recent, documents, opened }: PartsListProps) 
       <div ref={scroller} data-testid="wiki-rows" style={scrollEdgeMask(edges)} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pl-2">
         {found ? (
           <>
-            <p role="status" data-testid="wiki-found" className="sr-only">{t('found', { count: found.parts.length + found.reasons.length + found.pages.length + found.sources.length })}</p>
+            <p role="status" data-testid="wiki-found" className={foundCount === 0 || reasons === undefined ? 'px-2.5 pb-1 pt-2 text-body leading-body text-[color:var(--color-text-tertiary)]' : 'sr-only'}>
+              {isLooking ? t('finding') : reasons === undefined ? t('findFailed') : t('found', { count: foundCount })}
+            </p>
             <FoundRows name={t('parts')} rows={found.parts.map(({ key, name, groupName }) => ({ key, name, detail: groupName, search: { part: key } }))} />
-            <FoundRows name={t('reasons')} rows={found.reasons.map(({ part, change }) => ({ key: change.commit, name: change.title, detail: names.get(keyOfPlace(part)) ?? '', search: { part: keyOfPlace(part), change: change.commit } }))} />
+            <FoundRows name={t('reasons')} rows={(reasons ?? []).map(({ part, change }) => ({ key: change.commit, name: change.title, detail: names.get(keyOfPlace(part)) ?? keyOfPlace(part), search: { part: keyOfPlace(part), change: change.commit } }))} />
             <FoundRows name={t('pages')} rows={found.pages.map(({ slug, title }) => ({ key: slug, name: title, detail: '', search: { tab: 'wiki', page: slug } }))} />
             <FoundRows name={t('sources')} rows={found.sources.map(({ path, name }) => ({ key: path, name, detail: '', search: { tab: 'sources', source: path } }))} />
-            {found.parts.length + found.reasons.length + found.pages.length + found.sources.length === 0 ? <p className="px-2.5 pt-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('found', { count: 0 })}</p> : null}
           </>
         ) : (
           <RowList label={t('label')}>

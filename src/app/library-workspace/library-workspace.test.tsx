@@ -3,7 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../messages/en.json';
-import type { RecentChange, WikiChange, WikiPartOutput, WikiRecentOutput } from '@/shared/contract/wiki';
+import type { RecentChange, WikiChange, WikiFindOutput, WikiPartOutput, WikiRecentOutput } from '@/shared/contract/wiki';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { librarySearch } from '@/shared/lib/navigation/screen-searches';
 import { ToastProvider } from '@/shared/ui/toast/toast';
@@ -33,7 +33,8 @@ const PART: WikiPartOutput = {
 };
 
 function git(recent: () => WikiRecentOutput, part: () => WikiPartOutput = () => PART) {
-  invoke.now = invokeOf({ wiki_recent: () => recent(), wiki_part: () => part() });
+  const wiki_find = (): WikiFindOutput => ({ kind: 'read', found: [recentOf('src/door', change('e', 'Oil the hinge'))] });
+  invoke.now = invokeOf({ wiki_recent: () => recent(), wiki_part: () => part(), wiki_find });
 }
 const TWO: WikiRecentOutput = { kind: 'read', recent: [recentOf('src/pay', change('a', 'Count the till')), recentOf('src/door', change('d', 'Hang a door'))], folders: FOLDERS };
 
@@ -76,6 +77,17 @@ describe('the Wiki that work writes', () => {
     expect(screen.queryByText('Tidy')).toBeNull();
     fireEvent.click(screen.getByTestId('wiki-rest'));
     expect(screen.getByText('Tidy')).toBeTruthy();
+  });
+
+  it('finds a reason of the whole history that the first screen does not show', async () => {
+    git(() => TWO);
+    await show();
+    await screen.findByTestId('wiki-recent');
+    fireEvent.change(screen.getByTestId('wiki-find'), { target: { value: 'hinge' } });
+    expect(screen.getByTestId('wiki-found').textContent).toBe('Looking through the commits');
+    const row = await screen.findByTestId('wiki-found-row');
+    expect(row.textContent).toContain('Oil the hinge');
+    expect(row.getAttribute('href')).toContain(hash('e'));
   });
 
   it('says of commits with a title alone that no reason was written', async () => {

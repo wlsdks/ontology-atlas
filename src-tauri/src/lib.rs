@@ -35,8 +35,8 @@ use git_calls::{
     base_line::base_line,
     code_sources::can_be_committed,
     kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
-    repo::{find_repo_root, project_around},
-    runner::{end_runs, environment_before_hardening},
+    repo::{RepositoryAround, find_repo_root, locate_repository, project_around},
+    runner::{end_runs, environment_before_hardening, hardened_repository},
 };
 use git_history::ToolReplies;
 #[cfg(test)]

@@ -108,8 +108,31 @@ impl Repository {
         from: &CommitId,
         limit: usize,
     ) -> Result<Vec<WrittenCommit>, GitReadError> {
+        self.commits_before(from, limit, &[])
+    }
+
+    /// The same of those whose message has `words` in it, in small or capital letters.
+    pub fn newest_commits_saying(
+        &self,
+        from: &CommitId,
+        words: &str,
+        limit: usize,
+    ) -> Result<Vec<WrittenCommit>, GitReadError> {
+        // Git reads each line of a pattern as a pattern of its own, and an empty one finds everything.
+        let words = words.replace(char::is_control, " ");
+        let words = format!("--grep={}", words.trim());
+        let looked_for = ["--regexp-ignore-case", "--fixed-strings", words.as_str()];
+        self.commits_before(from, limit, &looked_for)
+    }
+
+    fn commits_before(
+        &self,
+        from: &CommitId,
+        limit: usize,
+        which: &[&str],
+    ) -> Result<Vec<WrittenCommit>, GitReadError> {
         let limit = format!("--max-count={limit}");
-        let args = [
+        let mut args = vec![
             "log",
             "--stdin",
             "--no-merges",
@@ -119,6 +142,7 @@ impl Repository {
             "--no-renames",
             COMMIT_FORMAT,
         ];
+        args.extend(which);
         let from = format!("{}\n", from.as_str());
         Ok(parse_commits(&self.history_read(&args, &from)?))
     }

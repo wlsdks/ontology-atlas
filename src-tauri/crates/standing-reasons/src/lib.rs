@@ -8,7 +8,7 @@ mod said;
 mod shape;
 mod standing;
 
-pub use recent::{RecentReason, left_of, recent_reasons};
+pub use recent::{RecentReason, left_of, reasons_saying, recent_reasons};
 pub use said::{Purpose, Said};
 pub use shape::{LineShape, MOST_SHAPES};
 pub use standing::{

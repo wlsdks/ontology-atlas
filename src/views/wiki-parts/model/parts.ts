@@ -82,21 +82,19 @@ export function listItems(parts: readonly WikiPart[], recent: readonly RecentCha
 
 export interface Found {
   parts: WikiPart[];
-  reasons: RecentChange[];
   pages: { slug: string; title: string }[];
   sources: { path: string; name: string }[];
 }
 
 const MOST_FOUND = 40;
 
-/** What of the Wiki has `query` in its name or, of a reason, in its words. */
+/** What of the Wiki has `query` in its name. */
 export function findInWiki(query: string, all: Found): Found | null {
   const wanted = normalizeForMatch(query);
   if (wanted === '') return null;
   const has = (...texts: readonly string[]) => texts.some((text) => normalizeForMatch(text).includes(wanted));
   return {
     parts: all.parts.filter(({ name, key }) => has(name, key)).slice(0, MOST_FOUND),
-    reasons: all.reasons.filter(({ change }) => has(change.title, ...change.paragraphs)).slice(0, MOST_FOUND),
     pages: all.pages.filter(({ title, slug }) => has(title, slug)).slice(0, MOST_FOUND),
     sources: all.sources.filter(({ name }) => has(name)).slice(0, MOST_FOUND),
   };

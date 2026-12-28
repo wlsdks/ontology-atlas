@@ -3,6 +3,8 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** The newest commits whose title or reason has the words and whose lines still stand, each at its part. */
+    wiki_find: { kind: 'fetch'; input: WikiFindInput; output: WikiFindOutput; code: never };
     /** Why one part of the code is as it is: the commits whose lines still stand in it. */
     wiki_part: { kind: 'fetch'; input: WikiPartInput; output: WikiPartOutput; code: never };
     /** The newest commits that said why and still stand, each at the part of the code it wrote most of. */
@@ -59,11 +61,27 @@ files: Array<WikiFile>,
  */
 moreFiles: Count,
 /**
- * The form of those lines, two numbers for each: where it starts and how long it is.
+ * The form of those lines, two numbers for each: the letters before its first one and before its end.
  */
 shapes: Array<number>, };
 
 export type WikiFile = { path: string, lines: Count, };
+
+export type WikiFindInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * Without one, or without a concept, a part is a folder of code.
+ */
+map?: AskedMap | null,
+/**
+ * The concepts that are parts, by their slugs.
+ */
+concepts: Array<string>, words: string, };
+
+export type WikiFindOutput = { "kind": "read", found: Array<RecentChange>, } | { "kind": "map-moved" } | { "kind": "unread", why: WikiUnread, };
 
 export type WikiPartInput = {
 /**

@@ -4,14 +4,13 @@ use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Late};
 
-use git_calls::repo::{RepositoryAround, locate_repository};
-use git_calls::runner::hardened_repository;
 use hardened_git::{CommitId, GitReadError, RepoPath, Repository, ending_by};
 use standing_reasons::{Part, Standing, standing_at};
 
 use super::operations::WikiRecentOutput;
 use super::row::WikiUnread;
 use crate::compositions::tickets::reads::FindBelongings;
+use crate::{RepositoryAround, hardened_repository, locate_repository};
 
 /// What the Wiki asks of the rest of the app.
 pub(crate) struct Needs {

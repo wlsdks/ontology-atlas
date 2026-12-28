@@ -45,7 +45,8 @@ stays in this file.
 │ │                          checks                      │
 │ ├─ /docs                   map's Documents view:       │
 │ │                          concept documents + sets    │
-│ ├─ /library                wiki: sources + pages       │
+│ ├─ /library                wiki: why the code is as    │
+│ │                          it is, pages + sources      │
 │ ├─ /unknowns               compatibility → /changes    │
 │ │                          ?view=unverified            │
 │ ├─ /teach                  teach the AI a job, then    │
@@ -1053,6 +1054,14 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   what the last import wrote and its undo (`import_undo.rs`, in memory alone), and Finder reveal
   (`reveal.rs`). It writes nothing outside `<vault>/sources/`, and its
   discovery walk contains no writer.
+- **The Wiki that work writes (2026-12-29).** `src/app/library-workspace/` opens
+  `src/views/wiki-parts/` unless the address names a page, a source or a check
+  (`docs/specs/2026-12-29-wiki-written-by-work.md`). It asks three operations of
+  `src-tauri/src/compositions/wiki/`: `wiki_recent` (the first screen), `wiki_part` and `wiki_find`.
+  `src-tauri/crates/standing-reasons/` holds the rules: which commit gives a reason, and what is left
+  of it by `git blame -w`, read through `src-tauri/crates/hardened-git/`. No file or index is written: `reads.rs`
+  keeps answers in memory for as long as `HEAD` stands. Which part a file is of comes from the
+  open map, as it does for Tickets.
 - **The Wiki and the map's Documents view (2026-12-03).**
   `src/app/library-workspace/` composes `src/views/library/` for the Wiki (its pages, and its
   Sources place reached from the index rather than a tab). `src/app/map-documents-workspace/`

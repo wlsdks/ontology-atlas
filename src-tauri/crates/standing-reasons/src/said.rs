@@ -49,6 +49,13 @@ impl Said {
         !self.paragraphs.is_empty()
     }
 
+    /// Whether the title or a paragraph has `words`, in small or capital letters.
+    pub(crate) fn has(&self, words: &str) -> bool {
+        let words = words.trim().to_lowercase();
+        let mut texts = std::iter::once(&self.title).chain(&self.paragraphs);
+        texts.any(|text| text.to_lowercase().contains(&words))
+    }
+
     /// The first sentences of the first paragraph, whole ones only; empty without a reason in words. A first
     /// sentence longer than the limit stands alone.
     pub fn lead(&self) -> &str {

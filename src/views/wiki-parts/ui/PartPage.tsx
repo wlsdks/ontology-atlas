@@ -13,7 +13,7 @@ import type { WikiPart } from '../model/parts';
 import type { WikiPartRead } from '../model/use-wiki';
 import { ChangeRow } from './ChangeRow';
 import { CodeBesideWords, type CodePiece } from './CodeBesideWords';
-import type { WikiWords } from './use-wiki-words';
+import { wrapOf, type WikiWords } from './use-wiki-words';
 
 const HEADING = 'text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 const QUIET = 'text-body leading-body text-[color:var(--color-text-tertiary)]';
@@ -56,7 +56,7 @@ function PartHead({ part }: { part: WikiPart }) {
           )}
         </div>
         <h1 className={cn('mt-1.5 text-balance text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]', isConcept ? 'text-display leading-display font-[var(--font-weight-strong)]' : 'font-mono text-question leading-question')}>{part.name}</h1>
-        {part.definition ? <p className="mt-1.5 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{part.definition}</p> : null}
+        {part.definition ? <p className={cn('mt-1.5 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]', wrapOf(part.definition))}>{part.definition}</p> : null}
       </div>
       {isConcept ? <Link {...topologyFocusAddress(part.key)} data-testid="wiki-part-map" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-none')}>{t('map')}</Link> : null}
     </header>

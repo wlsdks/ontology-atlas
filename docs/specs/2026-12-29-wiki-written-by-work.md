@@ -1,7 +1,7 @@
 ---
 title: "The wiki that work writes: why the code is as it is"
 doc_type: spec
-status: active
+status: current
 area: library
 date: 2026-12-29
 decisions: []
@@ -71,3 +71,12 @@ Not in it: a model, a summary, a new file, a new tool for agents, text from pull
 ## Revisions
 
 - 2026-12-29: first draft, after the measurement and before any code.
+- 2026-12-29, built. What differs from the first draft:
+  - Repairs stand by lines like the reasons, not by day. The code of the changes not told is drawn in grey.
+  - The first screen tells the largest change of a part's newest day, each part once.
+  - Search asks the whole history (`wiki_find`), not only what is on the screen: in the app "Codex" found
+    nothing while hundreds of commits speak of it.
+  - Where Git has nothing to tell and the folder has pages or sources, the Wiki opens on those.
+  - "Back to parts" stands in the title bar of the pages, not in their list. "Show more" names no day.
+  - While Git is read no count is shown: the answer comes whole, in about a second.
+  - With a map only capabilities are parts, so a file that belongs to elements alone is in no part.

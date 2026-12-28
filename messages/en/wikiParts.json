@@ -12,7 +12,9 @@
     "topFolder": "Top folder",
     "found": "{count, plural, =0 {Nothing found} one {# found} other {# found}}",
     "reasons": "Reasons",
-    "parts": "Parts"
+    "parts": "Parts",
+    "finding": "Looking through the commits",
+    "findFailed": "The commits could not be looked through."
   },
   "first": {
     "title": "What changed lately, and why",
@@ -57,5 +59,11 @@
     "body": "Nothing was changed. Atlas keeps trying.",
     "again": "Try again",
     "gone": "The code folder of {project} is not where it was, or its drive is not connected."
+  },
+  "tickets": {
+    "title": "From tickets",
+    "decided": "Decided",
+    "found": "Found",
+    "left": "Left to do"
   }
 }

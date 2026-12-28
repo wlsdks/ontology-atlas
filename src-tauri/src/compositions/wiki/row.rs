@@ -4,6 +4,7 @@ use atlas_contract::{Count, Moment, wire};
 use standing_reasons::{Change, Left, LinesIn, Said};
 
 pub(super) const LONGEST_PATH: usize = 4096;
+pub(super) const MOST_CONCEPTS: usize = 4000;
 /// Files named under one change.
 const FILES_NAMED: usize = 6;
 
@@ -90,4 +91,18 @@ impl WikiFile {
 
 pub(super) fn count(many: usize) -> Count {
     Count::of(many as u64)
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RecentChange {
+    pub(crate) part: WikiPlace,
+    pub(crate) change: WikiChange,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) enum WikiPlace {
+    Concept { slug: String },
+    Folder { path: String },
 }

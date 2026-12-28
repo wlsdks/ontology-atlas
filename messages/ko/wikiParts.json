@@ -12,7 +12,9 @@
     "topFolder": "맨 위 폴더",
     "found": "{count, plural, =0 {찾은 것이 없어요} other {#건 찾음}}",
     "reasons": "이유",
-    "parts": "부분"
+    "parts": "부분",
+    "finding": "커밋에서 찾는 중",
+    "findFailed": "커밋을 읽지 못해 이유는 찾지 못했어요."
   },
   "first": {
     "title": "요즘 바뀐 코드와 그 이유",
@@ -57,5 +59,11 @@
     "body": "바뀐 것은 없어요. Atlas가 계속 다시 읽어 볼게요.",
     "again": "다시 시도",
     "gone": "{project}의 코드 폴더가 원래 자리에 없거나 드라이브가 연결되어 있지 않아요."
+  },
+  "tickets": {
+    "title": "티켓에 남은 것",
+    "decided": "정함",
+    "found": "알게 됨",
+    "left": "남은 일"
   }
 }

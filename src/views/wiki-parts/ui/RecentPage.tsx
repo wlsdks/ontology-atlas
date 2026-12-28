@@ -8,7 +8,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { lineForms, strokesPath } from '../model/code-strokes';
 import { keyOfPlace, type WikiPart } from '../model/parts';
 import { recentDays, type RecentDay } from '../model/recent-days';
-import type { WikiWords } from './use-wiki-words';
+import { wrapOf, type WikiWords } from './use-wiki-words';
 
 /** How many parts a day shows before its rest is asked for: the newest day, and every one before it. */
 const NEWEST_DAY_ROWS = 4;
@@ -60,7 +60,7 @@ function Day({ day, isNewest, parts, mostLines, words }: { day: RecentDay; isNew
   );
 }
 
-const PICTURE = { width: 152, tallest: 88, least: 5 };
+const PICTURE = { width: 152, inset: 8, tallest: 88, least: 5 };
 const STROKES = { step: 2.4, thickest: 1.2 };
 
 function Changed({ one: { part, change }, name, mostLines, words }: { one: RecentChange; name: string; mostLines: number; words: WikiWords }) {
@@ -79,8 +79,8 @@ function Changed({ one: { part, change }, name, mostLines, words }: { one: Recen
           <span className="min-w-0 truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{name}</span>
           {file ? <span className="min-w-0 truncate font-mono text-code leading-code text-[color:var(--color-text-tertiary)]">{file}</span> : null}
         </span>
-        <span className="block max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{change.title}</span>
-        {change.lead ? <span className="line-clamp-3 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{change.lead}</span> : null}
+        <span className={cn('block max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-primary)]', wrapOf(change.title))}>{change.title}</span>
+        {change.lead ? <span className={cn('line-clamp-3 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)]', wrapOf(change.lead))}>{change.lead}</span> : null}
       </span>
     </Link>
   );
@@ -89,7 +89,7 @@ function Changed({ one: { part, change }, name, mostLines, words }: { one: Recen
 /** The code a change wrote, as tall as its share of the largest on the screen. */
 function CodePicture({ shapes, share }: { shapes: readonly number[]; share: number }) {
   const height = Math.max(PICTURE.least, Math.round(PICTURE.tallest * share));
-  const path = useMemo(() => strokesPath(lineForms(shapes), { ...STROKES, left: 0, width: PICTURE.width, height }), [shapes, height]);
+  const path = useMemo(() => strokesPath(lineForms(shapes), { ...STROKES, left: PICTURE.inset, width: PICTURE.width - 2 * PICTURE.inset, height }), [shapes, height]);
   return (
     <svg aria-hidden viewBox={`0 0 ${PICTURE.width} ${height}`} className={cn('mt-1 h-auto w-[var(--wiki-code-w)] flex-none self-start @max-[900px]/wiki:w-24')}>
       <path d={path} className="fill-[color:var(--color-text-secondary)]" />

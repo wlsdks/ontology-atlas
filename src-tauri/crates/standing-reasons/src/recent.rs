@@ -28,6 +28,18 @@ pub fn recent_reasons(
     Ok(newest.into_iter().filter_map(RecentReason::of).collect())
 }
 
+/// Those among the newest `commits` with `words` in their message whose title or reason has them, newest first.
+pub fn reasons_saying(
+    repository: &Repository,
+    at: &CommitId,
+    words: &str,
+    commits: usize,
+) -> Result<Vec<RecentReason>, GitReadError> {
+    let newest = repository.newest_commits_saying(at, words, commits)?;
+    let reasons = newest.into_iter().filter_map(RecentReason::of);
+    Ok(reasons.filter(|one| one.said.has(words)).collect())
+}
+
 impl RecentReason {
     fn of(commit: WrittenCommit) -> Option<Self> {
         let said = Said::read(&commit.subject, &commit.body.text);

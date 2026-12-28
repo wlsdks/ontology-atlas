@@ -31,17 +31,20 @@ export const besideRow = (key: string, isOpen: boolean) => ({ 'data-beside': key
 /** The code of a part in one column, each piece of it running into the row that says why it was written. */
 export function CodeBesideWords({ pieces, pointed, onPoint, children }: { pieces: readonly CodePiece[]; pointed: string | null; onPoint: (key: string | null) => void; children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
+  // The frame is at least as tall as the code, so its own height would answer with what was drawn before.
+  const words = useRef<HTMLDivElement>(null);
   const closed = useRef(new Map<string, number>());
   const [measured, setMeasured] = useState<Measured | null>(null);
 
   useLayoutEffect(() => {
     const box = frame.current;
-    if (!box) return undefined;
+    const told = words.current;
+    if (!box || !told) return undefined;
     const measure = () => {
       const style = getComputedStyle(box);
       const code = Number.parseFloat(style.getPropertyValue('--wiki-code-w')) || 0;
       const join = Number.parseFloat(style.getPropertyValue('--wiki-join-w')) || 0;
-      const { top, height } = box.getBoundingClientRect();
+      const { top } = box.getBoundingClientRect();
       const rows = new Map<string, readonly [number, number]>();
       let grown = 0;
       for (const row of box.querySelectorAll<HTMLElement>('[data-beside]')) {
@@ -51,11 +54,12 @@ export function CodeBesideWords({ pieces, pointed, onPoint, children }: { pieces
         if (row.dataset.besideOpen === undefined && !row.querySelector('[data-state="closed"] > *')) closed.current.set(key, at.height);
         grown += at.height - (closed.current.get(key) ?? Math.min(at.height, UNSEEN_ROW));
       }
-      setMeasured({ code, join, rows, rest: height - grown });
+      setMeasured({ code, join, rows, rest: told.getBoundingClientRect().height - grown });
     };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(box);
+    watch.observe(told);
     for (const row of box.querySelectorAll('[data-beside]')) watch.observe(row);
     return () => watch.disconnect();
   }, [pieces]);
@@ -88,7 +92,7 @@ export function CodeBesideWords({ pieces, pointed, onPoint, children }: { pieces
           ))}
         </svg>
       ) : null}
-      <div className="ml-[calc(var(--wiki-code-w)+var(--wiki-join-w))]">{children}</div>
+      <div ref={words} className="ml-[calc(var(--wiki-code-w)+var(--wiki-join-w))]">{children}</div>
     </div>
   );
 }

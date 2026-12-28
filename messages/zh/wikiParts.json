@@ -12,7 +12,9 @@
     "topFolder": "顶层文件夹",
     "found": "{count, plural, =0 {没有找到} other {找到 # 条}}",
     "reasons": "原因",
-    "parts": "部分"
+    "parts": "部分",
+    "finding": "正在提交中查找",
+    "findFailed": "无法在提交中查找。"
   },
   "first": {
     "title": "最近改了什么，为什么",
@@ -57,5 +59,11 @@
     "body": "没有任何改动。Atlas 会继续重试。",
     "again": "重试",
     "gone": "{project} 的代码文件夹不在原处，或驱动器未连接。"
+  },
+  "tickets": {
+    "title": "工单里留下的",
+    "decided": "决定",
+    "found": "发现",
+    "left": "遗留"
   }
 }

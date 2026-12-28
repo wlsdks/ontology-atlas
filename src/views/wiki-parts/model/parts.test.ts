@@ -5,9 +5,9 @@ import type { RecentChange } from '@/shared/contract/wiki';
 import { findInWiki, folderParts, listItems } from './parts';
 
 const folders = (count: number, below = 'src/a') => Array.from({ length: count }, (_, at) => `${below}/f${at}`);
-const changed = (path: string, title = 'Count the till', said = 'The till never added up.'): RecentChange => ({
+const changed = (path: string): RecentChange => ({
   part: { kind: 'folder', path },
-  change: { commit: 'a'.repeat(40), committedAt: '2026-12-28T05:52:00.000Z', title, lead: said, paragraphs: [said], lines: 3, files: [], moreFiles: 0, shapes: [] },
+  change: { commit: 'a'.repeat(40), committedAt: '2026-12-28T05:52:00.000Z', title: 'Count the till', lead: '', paragraphs: [], lines: 3, files: [], moreFiles: 0, shapes: [] },
 });
 
 describe('the list of parts', () => {
@@ -28,9 +28,9 @@ describe('the list of parts', () => {
     expect(rows(['src/a'])).toHaveLength(75);
   });
 
-  it('finds a reason by a word of it', () => {
-    const all = { parts: [], reasons: [changed('src/a'), changed('src/b', 'Open the door', 'It stuck.')], pages: [], sources: [] };
-    expect(findInWiki(' STUCK ', all)?.reasons.map(({ change }) => change.title)).toEqual(['Open the door']);
+  it('finds a part by its name in any letters', () => {
+    const all = { parts: folderParts(['src/pay/till', 'src/door'], 'en', ''), pages: [], sources: [] };
+    expect(findInWiki(' TILL ', all)?.parts.map(({ key }) => key)).toEqual(['src/pay/till']);
     expect(findInWiki('  ', all)).toBeNull();
   });
 });
