@@ -545,6 +545,29 @@ fn a_board_ask_with_load_lists_the_processes_once() {
     );
 }
 
+/// The bar at the foot of the window asks beside the board, and for nothing the board did not read.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_bar_shares_the_reading_of_the_board_and_is_told_when_load_is_off() {
+    let folder = repository();
+    let computer = measured_computer_with_codex_in(folder.path());
+    let reads = Reads::open_on(computer.clone());
+    reads.about(folder.path(), "work_status_load", &json!({}));
+    let line = reads.answer("work_status_this_computer", &json!({}));
+    assert_eq!(line["kind"], "read");
+    assert_eq!(computer.reads().computers, 1);
+    reads.switch_load(false);
+    let line = reads.answer("work_status_this_computer", &json!({}));
+    assert_eq!(line, json!({ "kind": "off" }));
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn the_bar_is_told_that_this_system_has_no_source() {
+    let line = Reads::open().answer("work_status_this_computer", &json!({}));
+    assert_eq!(line, json!({ "kind": "unread", "why": "no-source" }));
+}
+
 /// Two boards on two repositories ask at once, each for its own session.
 #[cfg(target_os = "macos")]
 #[test]

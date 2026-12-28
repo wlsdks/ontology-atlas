@@ -31,6 +31,8 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
     /** The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent. */
     work_status_step_trail: { kind: 'fetch'; input: WorkStatusStepTrailInput; output: StepTrailRead | null; code: never };
+    /** How busy this Mac's cores and memory are, and how many ports are listened on. */
+    work_status_this_computer: { kind: 'fetch'; input: WorkStatusThisComputerInput; output: ComputerInALine; code: never };
   }
   interface Acts {
     /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
@@ -426,6 +428,20 @@ subject: string,
  */
 at: number | null, };
 
+export type ComputerInALine = { "kind": "read",
+/**
+ * The cores kept busy; `null` until a second reading makes a rate.
+ */
+cpuCores: Fraction | null, coreCount: number, memoryUsedBytes: ByteSize, memoryTotalBytes: ByteSize,
+/**
+ * macOS itself says that memory is short.
+ */
+isMemoryShort: boolean,
+/**
+ * How many ports are listened on; `null` when macOS told none of them.
+ */
+ports: number | null, } | { "kind": "off" } | { "kind": "unread", why: Why, };
+
 export type FetchState = "fetched" | "failed" | "no-remote";
 
 export type FilePulseRead = {
@@ -433,6 +449,12 @@ export type FilePulseRead = {
  * By worktree id: every drawn worktree Git lists.
  */
 worktrees: { [key in string]: WorktreePulse }, };
+
+/**
+ * A number that may have a fraction, such as a price or a share. Never `NaN` nor without an end, which
+ * JSON has no word for.
+ */
+export type Fraction = number;
 
 /**
  * One hand: a session's lead (no `subagent`) or a subagent by its number.
@@ -785,6 +807,8 @@ seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: n
  */
 export type Unread = "ungranted" | "ungranted-newer" | "unreadable" | "not-repository" | "git-refused" | "git-missing";
 
+export type Why = "no-source" | "refused" | "late" | "failed" | "stopped";
+
 export type WhyNotOffered = "system" | "volume" | "unread";
 
 export type WorkStatusActivityInput = { repositoryPath: AskedRepository, worktreeId: string, baseBranch?: string | null, };
@@ -869,6 +893,8 @@ export type WorkStatusStepTrailInput = { repositoryPath: AskedRepository,
  * The serial of the answer the page holds.
  */
 since?: number | null, };
+
+export type WorkStatusThisComputerInput = Record<symbol, never>;
 
 export type WorktreeActivity = {
 /**
