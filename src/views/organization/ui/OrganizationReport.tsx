@@ -113,7 +113,7 @@ export function OrganizationReport({
           data-testid="organization-report-aside"
           className={cn(
             'atlas-scroll-quiet min-w-0 border-t border-[color:var(--color-divider)] pt-6',
-            '@[60rem]/report-view:sticky @[60rem]/report-view:top-19 @[60rem]/report-view:max-h-[calc(100dvh-6rem)] @[60rem]/report-view:self-start @[60rem]/report-view:overflow-y-auto @[60rem]/report-view:border-t-0 @[60rem]/report-view:border-l @[60rem]/report-view:pt-0 @[60rem]/report-view:pl-6',
+            '@[60rem]/report-view:sticky @[60rem]/report-view:top-19 @[60rem]/report-view:max-h-[calc(100dvh-6rem-var(--app-status-bar-height,0px))] @[60rem]/report-view:self-start @[60rem]/report-view:overflow-y-auto @[60rem]/report-view:border-t-0 @[60rem]/report-view:border-l @[60rem]/report-view:pt-0 @[60rem]/report-view:pl-6',
           )}
         >
           <ReportLeftOut leftOut={report.leftOut} />
