@@ -62,5 +62,6 @@ export function needsTerminalOf({ hears, stands, asks, asksFirst, notBegun }: Pi
   if (hears === 'nothing') return 'untold';
   if (hears === 'no-more') return 'no-more';
   if (hears === 'not-yet') return asksFirst ?? (isLongUnheard ? 'unheard' : null);
+  if (hears === 'at-its-line') return isLongUnheard ? 'unheard' : null;
   return stands === 'asks-elsewhere' || asks.some(({ answerable }) => answerable === 'elsewhere') ? 'asks' : null;
 }

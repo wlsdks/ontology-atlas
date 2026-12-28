@@ -2,7 +2,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
-import { box, inTalk, openPanel, resetPanel, say, stands, waitFor, working, write } from '@/tests/helpers/panel-over-talk';
+import { box, inTalk, newClaude, openPanel, panel, resetPanel, say, stands, userRows, waitFor, working, write } from '@/tests/helpers/panel-over-talk';
 
 afterEach(resetPanel);
 
@@ -67,9 +67,8 @@ it('changes the mode for Shift+Tab, and leaves Tab to the page', async () => {
   expect(key('Tab')).toBe(true);
 });
 
-it('turns to the terminal of the conversation and back from one place, once there is one', async () => {
+it('turns to the terminal of the conversation and back from one place', async () => {
   const { claude } = await openPanel();
-  expect(turn()).toBeDisabled();
   await say(claude, 'Read the notes.');
   fireEvent.click(turn());
   expect(await screen.findByTestId('standin-terminal')).toBeInTheDocument();
@@ -77,4 +76,16 @@ it('turns to the terminal of the conversation and back from one place, once ther
   fireEvent.click(turn());
   expect(screen.queryByTestId('talk-terminal')).toBeNull();
   await waitFor(() => expect(box()).toHaveFocus());
+});
+
+it('says why the terminal did not start, and leaves what is written', async () => {
+  const claude = newClaude({ refuses: () => 'talk-open-account-not-listed' });
+  await openPanel({}, claude);
+  write('Half');
+  fireEvent.click(turn());
+  await stands('error');
+  expect(panel().textContent).toContain('trouble');
+  expect(screen.queryByTestId('talk-terminal')).toBeNull();
+  expect(turn()).toHaveAttribute('aria-busy', 'false');
+  expect([userRows(), box().value]).toEqual([[], 'Half']);
 });

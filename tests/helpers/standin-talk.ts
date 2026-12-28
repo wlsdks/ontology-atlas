@@ -43,7 +43,7 @@ export function standinTalk() {
       next.open = null;
       const opened = await answer;
       if (opened.kind === 'opened' && opening.conversation.kind === 'new') {
-        kept.set(opening.id, { ...listedAs(opening.id, opening.message), program: opening.program, terminal: opened.terminal, panel: opening.panel, keepsAsking: opening.keepsAsking, shows: next.begins });
+        kept.set(opening.id, { ...listedAs(opening.id, opening.message ?? ''), program: opening.program, terminal: opened.terminal, panel: opening.panel, keepsAsking: opening.keepsAsking, shows: next.begins });
       }
       return opened;
     },
@@ -85,7 +85,8 @@ export function standinTalk() {
       did.order.push('end');
       for (const [id, talk] of kept) if (talk.terminal === terminal) kept.set(id, { ...talk, shows: { ...talk.shows, stands: 'ended' } });
     },
-    list: async () => ({ talks: [...kept.values()].map(({ shows, ...talk }) => ({ ...talk, runs: talk.terminal !== null && shows.stands !== 'ended' })), isWhole: next.isListWhole }),
+    // One in which nobody said a word is on no list.
+    list: async () => ({ talks: [...kept.values()].filter(({ words }) => words !== '').map(({ shows, ...talk }) => ({ ...talk, runs: talk.terminal !== null && shows.stands !== 'ended' })), isWhole: next.isListWhole }),
     show: async (_of, _panel, id) => {
       did.shown.push(id);
       await next.show;

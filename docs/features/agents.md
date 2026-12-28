@@ -156,7 +156,7 @@ detection and no network call, and detection runs only while Agents or MCP is op
 
 Opening a conversation preserves the selected runner across the quick detection and subsequent login scan. A temporarily empty usable-runner list does not replace the requested tool with the first later result. The existing readiness and isolation checks still apply.
 
-A chat at rest has no agent: its terminal opens with the first message. A pressed request is held while the program starts, one at a
+A chat at rest has no agent: its terminal opens with the first message, or with a press on the terminal button, which sends nothing. A pressed request is held while the program starts, one at a
 time, and sent once; **Edit** puts it back in the box. It is never sent to an agent or folder it was not written for: a change of
 agent or folder, Stop or a failed start puts it back in the box unsent. A seated suggestion still needs a press.
 While a turn runs, a line above the composer says what the turn has written
