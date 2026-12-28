@@ -1703,6 +1703,23 @@ mod for_git {
         );
     }
 
+    #[test]
+    fn an_agent_in_a_worktree_called_main_is_not_one_of_the_open_folder() {
+        let mut planted = Planted::new("called-main");
+        let (repo, other) = (planted.repo.clone(), planted.base.join("main"));
+        let to = other.to_string_lossy().into_owned();
+        planted.git(&["worktree", "add", "-q", "-b", "topic", &to]);
+        planted.listed(&[(&other, working())]);
+        for (top, own) in [(&repo, "main"), (&other, "main/")] {
+            let answer = planted.answer(top, None);
+            assert_eq!(answer["openWorktreeId"], own);
+            assert_eq!(
+                answer["sessions"],
+                json!([{ "state": "working", "worktreeId": "main/" }])
+            );
+        }
+    }
+
     /// Its folder lay inside the main worktree, so by its path alone it would count for that one.
     #[test]
     fn an_agent_whose_worktree_was_removed_counts_for_no_other() {

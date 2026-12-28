@@ -407,3 +407,17 @@ fn a_folder_in_no_repository_is_told_from_one_that_is_not_open() {
     assert_eq!(asked(&open), unread("no-history"));
     assert_eq!(asked(&other), unread("unreadable"));
 }
+
+#[test]
+fn a_worktree_in_a_folder_called_main_is_not_taken_for_the_main_checkout() {
+    let planted = Planted::new("refs-called-main");
+    commit(&planted, "first");
+    let to = planted.top.join("main").to_string_lossy().into_owned();
+    planted.git(&["worktree", "add", "-q", "-b", "topic", &to]);
+    let refs = refs(&planted.work);
+    assert_eq!(
+        each(&refs["worktrees"], &["id", "branch"]),
+        [json!(["main", "main"]), json!(["main/", "topic"])]
+    );
+    assert_eq!(refs["branches"][1]["openInWorktreeId"], "main/");
+}

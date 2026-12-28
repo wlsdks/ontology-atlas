@@ -69,7 +69,7 @@ pub(crate) struct LocalBranch {
     open_in_worktree_id: Option<WorktreeId>,
 }
 
-/// The name of the folder Git keeps for a linked worktree, or `main`.
+/// `main` for the main checkout, else one of a linked worktree.
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct WorktreeId(String);

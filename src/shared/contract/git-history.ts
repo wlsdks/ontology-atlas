@@ -292,6 +292,6 @@ apart: Apart | null, } | { "kind": "gone", name: string, };
 export type WhichLook = "latest" | "before";
 
 /**
- * The name of the folder Git keeps for a linked worktree, or `main`.
+ * `main` for the main checkout, else one of a linked worktree.
  */
 export type WorktreeId = string;

@@ -119,6 +119,23 @@ fn row<'a>(rows: &'a [WorktreeRow], branch: &str) -> &'a WorktreeRow {
         .unwrap_or_else(|| panic!("no row for {branch}"))
 }
 
+#[test]
+fn a_worktree_in_a_folder_called_main_has_a_row_of_its_own() {
+    let repo = Repo::new("called-main");
+    let to = repo.main.join("worktrees").join("main");
+    let target = git_arg(&to);
+    repo.git(
+        &repo.main,
+        &["worktree", "add", "-q", "-b", "topic", &target],
+    );
+    repo.lock(&to, "kept");
+    let rows = repo.rows();
+    assert_eq!(rows[0].id, "main");
+    let topic = row(&rows, "topic");
+    assert_eq!(topic.id, "main/");
+    assert!(topic.lock.as_ref().unwrap().locked_at.is_some());
+}
+
 fn ctime_utc(epoch: i64) -> String {
     // `%a %b %e %H:%M:%S %Y`, the day padded with a space.
     let at = time::OffsetDateTime::from_unix_timestamp(epoch).unwrap();
