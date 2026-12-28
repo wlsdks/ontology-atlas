@@ -66,7 +66,8 @@ pub(crate) enum BranchSwitched {
     /// The branch was not left, and the changes are in `stash`.
     OnlyStashed {
         stash: String,
-        /// What is uncommitted in the folder all the same: another program wrote it meanwhile.
+        /// What is uncommitted in the folder all the same, as another program wrote it meanwhile, and a file
+        /// that could not be proved to be back, by where it lies now.
         left: Vec<String>,
         because: NotSwitched,
     },

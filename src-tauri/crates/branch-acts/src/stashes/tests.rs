@@ -24,6 +24,8 @@ mod left_aside;
 mod others_meanwhile;
 #[cfg(unix)]
 mod putting_aside;
+#[cfg(unix)]
+mod unreadable;
 
 const NOTE: &str = "문서/새 노트.md";
 

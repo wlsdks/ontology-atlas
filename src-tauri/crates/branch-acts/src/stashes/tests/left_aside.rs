@@ -12,7 +12,7 @@ fn mark(text: &str) -> String {
 
 /// As a press leaves it that ends between two files: `held` are the files it had moved by then, each a
 /// name and its text.
-fn plant_press(repo: &Planted, stash: &str, held: &[(&str, &str)]) {
+pub(super) fn plant_press(repo: &Planted, stash: &str, held: &[(&str, &str)]) {
     let here = repo.here();
     let (branch, head) = (here.branch.unwrap(), here.head.unwrap());
     let mut list = format!("2\0{branch}\0{head}\0{stash}\0");
@@ -28,7 +28,7 @@ fn plant_press(repo: &Planted, stash: &str, held: &[(&str, &str)]) {
     fs::write(repo.work.join(ASIDE).join(".gitignore"), "*\n").unwrap();
 }
 
-fn found(repo: &Planted) -> FoundAside {
+pub(super) fn found(repo: &Planted) -> FoundAside {
     let Became::Done(StashMade::Refused { why }) = repo.stash_as(None) else {
         panic!("it was not refused");
     };

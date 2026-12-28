@@ -27,8 +27,8 @@ pub(crate) enum PutAside {
     Nothing,
     /// Nothing is changed.
     Halted(Halted),
-    /// The stash is on the list, and `left` is what is uncommitted in the folder all the same, for
-    /// `why`.
+    /// The stash is on the list, for `why`. `left` is what is uncommitted in the folder all the same, and
+    /// what could not be proved to be back, by where it lies now.
     Kept {
         stash: String,
         left: Vec<String>,
@@ -124,16 +124,19 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
         Ok(()) if !between_steps(top) => BranchActFailure::GitStopped.into(),
         Ok(()) => match unstaged(turn, top, made) {
             Changed::Done => {
-                if let Err(aside) = aside.delete() {
-                    // What was staged is staged no more, so the stash stays.
-                    aside.put_back();
-                    let why = BranchActFailure::GitStopped.into();
-                    return kept(top, stash, why);
-                }
+                let elsewhere = match aside.delete() {
+                    Ok(elsewhere) => elsewhere,
+                    Err(aside) => {
+                        // What was staged is staged no more, so the stash stays.
+                        let unproved = aside.put_back();
+                        let why = BranchActFailure::GitStopped.into();
+                        return kept(top, stash, &unproved, why);
+                    }
+                };
                 between_steps(top);
                 // The committed files are new to Git, and each look would read them.
                 let _ = run_git_write(turn, top, &["update-index", "-q", "--refresh"]);
-                return match left(top) {
+                return match left_with(top, &elsewhere) {
                     Ok(left) if left.is_empty() => PutAside::Done(stash),
                     Ok(left) => {
                         let files = left.clone();
@@ -148,8 +151,11 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
                 Ok(()) => BranchActFailure::Changed.into(),
             },
             Changed::CannotTell(()) => {
-                aside.put_back();
-                return PutAside::Unclear(stash);
+                let unproved = aside.put_back();
+                if unproved.is_empty() {
+                    return PutAside::Unclear(stash);
+                }
+                return kept(top, stash, &unproved, BranchActFailure::GitStopped.into());
             }
         },
         Err(None) => BranchActFailure::Changed.into(),
@@ -162,17 +168,32 @@ fn clear(turn: &Turn, top: &Path, here: &Here, made: &Made, mut aside: SetAside)
             BranchRefusal::Unmovable { files }.into()
         }
     };
-    if aside.put_back() && drop_exactly(turn, top, &stash) == TakenOff::Dropped {
+    let unproved = aside.put_back();
+    if unproved.is_empty() && drop_exactly(turn, top, &stash) == TakenOff::Dropped {
         return PutAside::Halted(why);
     }
-    kept(top, stash, why)
+    kept(top, stash, &unproved, why)
 }
 
-fn kept(top: &Path, stash: String, why: Halted) -> PutAside {
-    match left(top) {
+fn kept(top: &Path, stash: String, unproved: &[Vec<u8>], why: Halted) -> PutAside {
+    match left_with(top, unproved) {
         Ok(left) => PutAside::Kept { stash, left, why },
         Err(_) => PutAside::Unclear(stash),
     }
+}
+
+/// What is uncommitted in the folder, and `more`, which Git may pass over or not be able to look at.
+fn left_with(top: &Path, more: &[Vec<u8>]) -> Result<Vec<String>, String> {
+    let mut all = match left(top) {
+        Err(why) if more.is_empty() => return Err(why),
+        left => left.unwrap_or_default(),
+    };
+    for name in more.iter().map(|name| readable(name)) {
+        if !all.contains(&name) {
+            all.push(name);
+        }
+    }
+    Ok(all)
 }
 
 /// A point at which a test ends the press or lets another program write: Git runs next.

@@ -6,7 +6,8 @@
 //!
 //! - Only the holder of the repository's one lock ([`Alone`]) touches any of it.
 //! - A file is moved or deleted only where it is proved to be the one the list names: that very text,
-//!   and for a file Atlas laid down that very file. Any other is somebody's and keeps a place.
+//!   and for a file Atlas laid down that very file. Any other is somebody's and keeps a place, one that
+//!   cannot be read above all: it is never taken for one that is gone.
 //! - The list is on the disk before the first file moves, and is renamed once the folder is cleared: from
 //!   then on no file of the folder moves. It goes before anything else does.
 //!
@@ -119,11 +120,16 @@ impl Alone {
         read.collect()
     }
 
-    /// The files that lie in Atlas's folder under their own names, for a person to find.
+    /// The files that lie in Atlas's folder, for a person to find: under their own names, and those of a
+    /// press whose list cannot be read under their numbers.
     pub(super) fn kept(&self) -> Vec<Vec<u8>> {
         let mut kept = Vec::new();
         for made in folders(&self.top) {
             list_below(&self.top, &made.join(KEPT), &mut kept);
+            match Press::read(&self.top, &made) {
+                Some(press) => kept.extend(press.still_held()),
+                None => list_below(&self.top, &made.join(HELD), &mut kept),
+            }
         }
         kept
     }
@@ -131,7 +137,7 @@ impl Alone {
 
 /// Whether some press has a folder here. One that is at work has.
 pub(crate) fn is_any(top: &Path) -> bool {
-    fs::symlink_metadata(top.join(FOLDER)).is_ok()
+    stands(&top.join(FOLDER))
 }
 
 /// One place in the folder that a stash clears.
@@ -186,27 +192,68 @@ fn mark(bytes: &FileBytes) -> String {
     format!("{kind}{}", bytes.digest)
 }
 
-fn mark_at(path: &Path) -> Option<String> {
-    match Stands::at(path) {
-        Ok(Stands::File(bytes)) => Some(mark(&bytes)),
-        _ => None,
+/// What a look at one place says. A file that could not be read is no file that is gone: nothing is
+/// moved over it or deleted for it, and it stands for no other.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Found {
+    /// Nothing is there, as the disk says itself.
+    Nothing,
+    /// This [`mark`].
+    File(String),
+    /// A folder, or what is no file at all.
+    Other,
+    CannotTell,
+}
+
+impl Found {
+    fn at(path: &Path) -> Self {
+        match Stands::at(path) {
+            Ok(Stands::Nothing) => Self::Nothing,
+            Ok(Stands::File(bytes)) => Self::File(mark(&bytes)),
+            Ok(Stands::Other) => Self::Other,
+            Err(error) => {
+                log::warn!("a set-aside file cannot be read: {}", error.kind());
+                Self::CannotTell
+            }
+        }
+    }
+
+    /// [`Self::at`], with the mark of this one file and no equal one, where the system tells them apart.
+    fn own_at(path: &Path) -> Self {
+        let Self::File(mark) = Self::at(path) else {
+            return Self::at(path);
+        };
+        #[cfg(unix)]
+        let which = {
+            use std::os::unix::fs::MetadataExt;
+            match fs::symlink_metadata(path) {
+                Ok(found) => found.ino(),
+                Err(_) => return Self::CannotTell,
+            }
+        };
+        #[cfg(not(unix))]
+        let which = 0;
+        Self::File(format!("{mark}.{which}"))
+    }
+
+    fn is_file(&self, mark: Option<&String>) -> bool {
+        matches!((self, mark), (Self::File(found), Some(mark)) if found == mark)
     }
 }
 
-/// [`mark_at`] of this one file and no equal one, where the system tells them apart.
-fn own_mark_at(path: &Path) -> Option<String> {
-    #[cfg(unix)]
-    let which = {
-        use std::os::unix::fs::MetadataExt;
-        fs::symlink_metadata(path).ok()?.ino()
-    };
-    #[cfg(not(unix))]
-    let which = 0;
-    Some(format!("{}.{which}", mark_at(path)?))
+/// Whose file lies where one of Atlas's own was made ready.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InNext {
+    Nothing,
+    Ours,
+    /// It was moved there as another program wrote it.
+    Theirs,
+    CannotTell,
 }
 
+/// Whether something may stand there: only the disk's own word that nothing does counts as none.
 fn stands(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok()
+    !matches!(fs::symlink_metadata(path), Err(error) if is_nothing(&error))
 }
 
 fn is_folder(path: &Path) -> bool {
@@ -336,18 +383,20 @@ impl SetAside {
         Ok(())
     }
 
-    /// Puts all of it back as it was. Answers whether every file has its own place again; one whose
-    /// place was written to meanwhile stands beside it.
-    pub(super) fn put_back(self) -> bool {
-        let is_whole = self.press.back().beside.is_empty() && !self.press.has_something_left();
-        self.press.close();
-        is_whole
+    /// Puts all of it back as it was. Names what is not proved to be so: a file beside its place, which
+    /// was written to meanwhile, one that lies in Atlas's folder still, and one that cannot be read. Only
+    /// where it names none is the stash of no more use.
+    pub(super) fn put_back(self) -> Vec<Vec<u8>> {
+        let mut unproved = self.press.give_back();
+        unproved.extend(self.press.not_as_before());
+        unproved
     }
 
     /// Deletes what was set aside, once all of it is the same as in the stash. A file that a program
     /// still had open and wrote to after it was compared is put back instead. Where the disk does not
-    /// take the mark that the folder is cleared, nothing is deleted, and it is given back.
-    pub(super) fn delete(mut self) -> Result<(), Box<Self>> {
+    /// take the mark that the folder is cleared, nothing is deleted, and it is given back. Names the
+    /// files that are neither deleted nor in their places.
+    pub(super) fn delete(mut self) -> Result<Vec<Vec<u8>>, Box<Self>> {
         let (list, cleared) = (self.press.made.join(LIST), self.press.made.join(CLEARED));
         let marked = perform(Operation::Rename, &cleared, || fs::rename(&list, &cleared));
         if marked.is_err() {
@@ -362,12 +411,11 @@ impl SetAside {
             }
         }
         // What is left was written to.
-        self.press.back();
+        let elsewhere = self.press.give_back();
         for place in self.places.iter().filter(|it| it.committed.is_none()) {
             remove_empty_folders_above(&self.press.top, &self.press.path(&place.name));
         }
-        self.press.close();
-        Ok(())
+        Ok(elsewhere)
     }
 }
 
@@ -416,7 +464,9 @@ impl Press {
             if let Some((ready, _)) = &place.committed {
                 let next = self.next(at);
                 perform(Operation::Create, &next, || copied(ready, &next))?;
-                let own = own_mark_at(&next).ok_or(ErrorKind::NotFound)?;
+                let Found::File(own) = Found::own_at(&next) else {
+                    return Err(ErrorKind::InvalidData.into());
+                };
                 one.next = Some(own);
             }
             lines.extend_from_slice(&one.name);
@@ -495,16 +545,30 @@ impl Press {
 
     /// Whether the held file `at` is as the stash has it.
     fn is_mine(&self, at: usize) -> bool {
-        let listed = self.listed.get(at).and_then(|one| one.mine.clone());
-        listed.is_some() && mark_at(&self.held(at)) == listed
+        let listed = self.listed.get(at).and_then(|one| one.mine.as_ref());
+        Found::at(&self.held(at)).is_file(listed)
     }
 
-    /// Whether somebody else's file lies where Atlas's own `at` was: it was moved there as another
-    /// program wrote it.
-    fn is_theirs_in_next(&self, at: usize) -> bool {
-        let next = self.next(at);
-        let listed = self.listed.get(at).and_then(|one| one.next.clone());
-        stands(&next) && (listed.is_none() || own_mark_at(&next) != listed)
+    fn in_next(&self, at: usize) -> InNext {
+        let listed = self.listed.get(at).and_then(|one| one.next.as_ref());
+        match Found::own_at(&self.next(at)) {
+            Found::Nothing => InNext::Nothing,
+            found if found.is_file(listed) => InNext::Ours,
+            // Atlas laid none there.
+            _ if listed.is_none() => InNext::Theirs,
+            Found::CannotTell => InNext::CannotTell,
+            _ => InNext::Theirs,
+        }
+    }
+
+    /// Whether a file of the person's may lie where Atlas's own `at` was.
+    fn is_next_a_persons(&self, at: usize) -> bool {
+        matches!(self.in_next(at), InNext::Theirs | InNext::CannotTell)
+    }
+
+    /// Whether the held file `at` lies there and is not known to be in the stash.
+    fn is_held(&self, at: usize) -> bool {
+        stands(&self.held(at)) && !(self.is_cleared && self.is_mine(at))
     }
 
     /// Whether Atlas laid its file at the place `at`, and has not taken it away again.
@@ -514,26 +578,62 @@ impl Press {
 
     /// Whether a file of a person's lies here that is not known to be in the stash.
     fn holds_any(&self) -> bool {
-        (0..self.listed.len()).any(|at| {
-            let is_held = stands(&self.held(at)) && !(self.is_cleared && self.is_mine(at));
-            is_held || self.is_theirs_in_next(at)
-        })
+        (0..self.listed.len()).any(|at| self.is_held(at) || self.is_next_a_persons(at))
+    }
+
+    /// Whether Atlas's file may still stand at `at`, where the person had none.
+    fn is_to_go(&self, at: usize, one: &Listed) -> bool {
+        let may_be_ours = || {
+            let found = Found::own_at(&self.path(&one.name));
+            found == Found::CannotTell || found.is_file(one.next.as_ref())
+        };
+        !self.is_cleared && one.mine.is_none() && self.is_laid(at, one) && may_be_ours()
     }
 
     /// Whether a place is not yet as the person had it.
     pub(super) fn has_something_left(&self) -> bool {
-        let is_to_go = |(at, one): (usize, &Listed)| {
-            let is_ours = || own_mark_at(&self.path(&one.name)) == one.next;
-            one.mine.is_none() && self.is_laid(at, one) && is_ours()
-        };
-        let is_to_go = || self.listed.iter().enumerate().any(is_to_go);
-        self.holds_any() || (!self.is_cleared && is_to_go())
+        let mut all = self.listed.iter().enumerate();
+        self.holds_any() || all.any(|(at, one)| self.is_to_go(at, one))
+    }
+
+    /// The places that are not proved to be as the person had them. A file that cannot be read may have
+    /// come back whole, and only the stash is known to have its text.
+    fn not_as_before(&self) -> Vec<Vec<u8>> {
+        let cannot_tell = |one: &Listed| Found::at(&self.path(&one.name)) == Found::CannotTell;
+        let all = self.listed.iter().enumerate();
+        let unproved = all.filter(|(at, one)| {
+            self.is_to_go(*at, one) || (one.mine.is_some() && cannot_tell(one))
+        });
+        unproved.map(|(_, one)| one.name.clone()).collect()
+    }
+
+    /// Gives back all that has to go back and ends the press. Names what has another place now, in the
+    /// folder or in Atlas's own.
+    fn give_back(&self) -> Vec<Vec<u8>> {
+        let mut elsewhere = self.back().beside;
+        self.keep();
+        list_below(&self.top, &self.made.join(KEPT), &mut elsewhere);
+        elsewhere.extend(self.still_held());
+        self.close();
+        elsewhere
+    }
+
+    /// The files of a person's that lie here under their numbers, by their names from the top.
+    fn still_held(&self) -> Vec<Vec<u8>> {
+        let all = 0..self.listed.len();
+        let held = all.clone().filter(|at| self.is_held(*at));
+        let next = all.filter(|at| self.is_next_a_persons(*at));
+        let files = held.map(|at| self.held(at));
+        let files = files.chain(next.map(|at| self.next(at)));
+        files
+            .filter_map(|file| name_below(&self.top, &file))
+            .collect()
     }
 
     /// Whether the stash of this press holds every file that is away from its place.
     pub(super) fn is_all_in_stash(&self) -> bool {
         let mut all = 0..self.listed.len();
-        all.all(|at| !self.is_theirs_in_next(at) && (!stands(&self.held(at)) || self.is_mine(at)))
+        all.all(|at| !self.is_next_a_persons(at) && (!stands(&self.held(at)) || self.is_mine(at)))
     }
 
     /// Gives every file its place again, and once the folder was cleared only those that were written
@@ -541,7 +641,7 @@ impl Press {
     pub(super) fn back(&self) -> Placed {
         let mut placed = Placed::default();
         let all = || self.listed.iter().enumerate();
-        for (at, one) in all().filter(|(at, _)| self.is_theirs_in_next(*at)) {
+        for (at, one) in all().filter(|(at, _)| self.in_next(*at) == InNext::Theirs) {
             placed.add(&one.name, self.stood(&self.next(at), &one.name));
         }
         // Atlas's own files first, or they would stand in the way of a folder.
@@ -558,7 +658,11 @@ impl Press {
             }
             let path = self.path(&one.name);
             // The person may have brought the same back from the stash.
-            let is_back = is_below_folders(&self.top, &path) && mark_at(&held) == mark_at(&path);
+            let is_same = || match Found::at(&held) {
+                Found::File(mine) => Found::at(&path).is_file(Some(&mine)),
+                _ => false,
+            };
+            let is_back = is_below_folders(&self.top, &path) && is_same();
             if is_back || (self.is_cleared && self.is_mine(at)) {
                 let _ = perform(Operation::Remove, &held, || fs::remove_file(&held));
                 continue;
@@ -572,7 +676,7 @@ impl Press {
     /// before comes beside it.
     fn take_away(&self, at: usize, one: &Listed, placed: &mut Placed) {
         let (path, next) = (self.path(&one.name), self.next(at));
-        if !is_below_folders(&self.top, &path) || own_mark_at(&path) != one.next {
+        if !is_below_folders(&self.top, &path) || !Found::own_at(&path).is_file(one.next.as_ref()) {
             return;
         }
         let moved = perform(Operation::Rename, &path, || {
@@ -581,8 +685,8 @@ impl Press {
         if moved.is_err() {
             return;
         }
-        if self.is_theirs_in_next(at) {
-            // Written between the look and the move.
+        if self.is_next_a_persons(at) {
+            // Written between the look and the move, or closed to every reader: it goes where it was.
             placed.add(&one.name, self.stood(&next, &one.name));
         } else if one.mine.is_none() {
             remove_empty_folders_above(&self.top, &path);
@@ -636,8 +740,9 @@ impl Press {
                 let path = self.path(&one.name);
                 (one.mine.is_none() || self.is_mine(at))
                     && match &one.next {
-                        Some(_) => own_mark_at(&path) == one.next,
-                        None => mark_at(&path).is_none(),
+                        Some(next) => Found::own_at(&path).is_file(Some(next)),
+                        // A folder of the last commit may stand there.
+                        None => matches!(Found::at(&path), Found::Nothing | Found::Other),
                     }
             })
     }
@@ -654,14 +759,11 @@ impl Press {
     pub(super) fn keep(&self) {
         let kept = self.made.join(KEPT);
         for (at, one) in self.listed.iter().enumerate() {
-            for file in [self.next(at), self.held(at)] {
-                let is_one = match file == self.next(at) {
-                    true => self.is_theirs_in_next(at),
-                    false => stands(&file) && !(self.is_cleared && self.is_mine(at)),
-                };
-                if is_one {
-                    keep_below(&kept, &one.name, &file);
-                }
+            if self.is_next_a_persons(at) {
+                keep_below(&kept, &one.name, &self.next(at));
+            }
+            if self.is_held(at) {
+                keep_below(&kept, &one.name, &self.held(at));
             }
         }
     }
@@ -716,10 +818,15 @@ fn list_below(top: &Path, folder: &Path, files: &mut Vec<Vec<u8>>) {
         let path = entry.path();
         if is_folder(&path) {
             list_below(top, &path, files);
-        } else if let Ok(name) = path.strip_prefix(top) {
-            files.push(bytes_of(name.as_os_str()));
+        } else {
+            files.extend(name_below(top, &path));
         }
     }
+}
+
+fn name_below(top: &Path, path: &Path) -> Option<Vec<u8>> {
+    let name = path.strip_prefix(top).ok()?;
+    Some(bytes_of(name.as_os_str()))
 }
 
 /// The folders of all presses, by their numbers.

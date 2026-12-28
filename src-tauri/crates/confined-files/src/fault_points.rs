@@ -94,8 +94,8 @@ mod planted {
         Fails,
         /// The disk is full from here on: every operation that takes space fails.
         DiskFull,
-        /// Every read fails and every change works, as while another program holds the file.
-        Unreadable,
+        /// Every read fails with this and every change works, as while another program holds the file.
+        Unreadable(io::ErrorKind),
         /// Another program runs just before this operation.
         Meanwhile(Box<dyn FnOnce() + Send>),
     }
@@ -185,7 +185,12 @@ mod planted {
         /// Every read of `path`, or of a file below it, fails until this is dropped. Asked of the
         /// reader and not of the disk, so it holds for root and on Windows, where a mode does not.
         pub fn unreadable(path: &Path) -> Self {
-            Self::under(path, 0, Fault::Unreadable)
+            Self::unreadable_with(path, io::ErrorKind::PermissionDenied)
+        }
+
+        /// The same, where the reads fail with `error`.
+        pub fn unreadable_with(path: &Path, error: io::ErrorKind) -> Self {
+            Self::under(path, 0, Fault::Unreadable(error))
         }
 
         /// Counts below `folder` and never meets a fault, so a test's own setup flushes nothing to the
@@ -198,7 +203,7 @@ mod planted {
         pub fn watches(path: &Path) -> bool {
             let path = plain(path);
             runs().iter().any(|run| {
-                !matches!(run.fault, Some(Fault::Unreadable)) && path.starts_with(&run.folder)
+                !matches!(run.fault, Some(Fault::Unreadable(_))) && path.starts_with(&run.folder)
             })
         }
     }
@@ -220,11 +225,12 @@ mod planted {
 
     pub fn perform_read<T>(path: &Path, act: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
         let path = plain(path);
-        let is_unreadable = runs().iter().any(|run| {
-            matches!(run.fault, Some(Fault::Unreadable)) && path.starts_with(&run.folder)
+        let unreadable = runs().iter().find_map(|run| match run.fault {
+            Some(Fault::Unreadable(error)) if path.starts_with(&run.folder) => Some(error),
+            _ => None,
         });
-        if is_unreadable {
-            return Err(io::ErrorKind::PermissionDenied.into());
+        if let Some(error) = unreadable {
+            return Err(error.into());
         }
         act()
     }
@@ -242,7 +248,7 @@ mod planted {
             let innermost = runs
                 .iter_mut()
                 .rev()
-                .filter(|run| !matches!(run.fault, Some(Fault::Unreadable)))
+                .filter(|run| !matches!(run.fault, Some(Fault::Unreadable(_))))
                 .find(|run| path.starts_with(&run.folder));
             if let Some(run) = innermost {
                 let number = run.seen;
