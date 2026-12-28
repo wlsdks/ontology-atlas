@@ -5,11 +5,12 @@ use super::graph::{Graph, Name};
 use super::trunk::Trunk;
 use super::{Stand, Tree, lay_out};
 
-/// After this many commits the walk is looked at for the first time, then each time it has doubled.
+/// After this many commits the walk is looked at for the first time, then each time there are so many times
+/// as many. A test looks after each commit.
 #[cfg(not(test))]
-const FIRST_LOOK: usize = 512;
+const LOOKS: (usize, usize) = (512, 2);
 #[cfg(test)]
-const FIRST_LOOK: usize = 1;
+const LOOKS: (usize, usize) = (1, 1);
 
 /// Where the repository stands, by names.
 #[derive(Clone, Default)]
@@ -69,7 +70,7 @@ impl Read {
         let mut graph = Graph::default();
         let stand = tips.in_graph(&mut graph);
         let mut read = 0;
-        let mut next_look = FIRST_LOOK;
+        let (mut next_look, times) = LOOKS;
         let mut is_enough = false;
         let walked = history.walk(&tips, &mut |row| {
             let Some(made) = graph.take(row) else {
@@ -78,7 +79,7 @@ impl Read {
             graph.read_down_to = Some(made);
             read += 1;
             if read >= next_look {
-                next_look *= 2;
+                next_look *= times;
                 is_enough = Trunk::of(&graph, &stand).is_enough(&graph, &stand);
             }
             !is_enough

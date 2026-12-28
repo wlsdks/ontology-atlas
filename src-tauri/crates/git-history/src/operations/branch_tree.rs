@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, wire};
 
-use crate::branch_tree::shown::{DrawnTree, branch_tree};
+use crate::branch_tree::shown::DrawnTree;
 use crate::briefing::last_work::UnreadWork;
 use crate::reads::Reads;
 use granted_vault::AskedVault;
@@ -48,7 +48,7 @@ impl Fetches<BranchTree> for Reads {
         budget: &Budget,
     ) -> Result<BranchTreeRead, Halt<Infallible>> {
         let read = input.vault_path.granted().map_err(|_| ());
-        let read = read.and_then(|vault| branch_tree(&vault, budget).map_err(|_| ()));
+        let read = read.and_then(|vault| self.trees.tree(&vault, budget).map_err(|_| ()));
         budget.left()?;
         Ok(match read {
             Ok(Some(tree)) => BranchTreeRead::Read { tree },

@@ -89,7 +89,7 @@ export type BranchTwig = {
  */
 names: Array<string>, hash: string,
 /**
- * The newest commit made on it that is no merge.
+ * The newest commit made on it that is no merge; of a branch of merges alone, its newest row.
  */
 shows: string,
 /**

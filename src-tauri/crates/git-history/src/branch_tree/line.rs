@@ -34,11 +34,17 @@ impl<'g> Lines<'g> {
             self.brought.set(*at, (self.drawn, *at));
         }
         let mut own = Own::default();
+        let graph = self.graph;
+        let look_at = |at: At, own: &mut Own| {
+            own.is_cut |= !graph.is_read(at);
+            own.reaches_a_first_commit |= graph.is_read(at) && graph.parents(at).is_empty();
+        };
         // Of merges without a row that stand below every row.
         let mut below = 0;
         let mut open = Vec::new();
         for by in line.iter().rev() {
             let (mut news, mut commits) = (0, 1);
+            look_at(*by, &mut own);
             open.extend(self.graph.parents(*by));
             while let Some(at) = open.pop() {
                 if self.by(at).is_some() || is_known(at) {
@@ -46,6 +52,7 @@ impl<'g> Lines<'g> {
                 }
                 self.brought.set(at, (self.drawn, *by));
                 commits += 1;
+                look_at(at, &mut own);
                 news += u64::from(!self.graph.is_merge(at));
                 open.extend(self.graph.parents(at));
             }

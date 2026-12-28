@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
-use crate::branch_tree::shown::{Below, branch_line};
+use crate::branch_tree::shown::Below;
 use crate::briefing::last_work::UnreadWork;
 use crate::reads::Reads;
 use crate::repository_history::{GitPastCommit, LONGEST_HASH};
@@ -60,7 +60,9 @@ impl Fetches<BranchLine> for Reads {
         budget.left()?;
         let read = input.vault_path.granted().map_err(|_| ());
         let read = read.and_then(|vault| {
-            branch_line(&vault, input.hash.as_str(), input.skip, input.take).map_err(|_| ())
+            self.trees
+                .line(&vault, input.hash.as_str(), input.skip, input.take)
+                .map_err(|_| ())
         });
         budget.left()?;
         Ok(match read {
