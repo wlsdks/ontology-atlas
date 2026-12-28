@@ -170,7 +170,7 @@ concepts by exact file found 8 of the 27 that one judge wanted looked at and 11 
 ([experiment](experiments/2026-12-24-how-often-review-marks-the-right-concept.md)). So no public
 sentence says that agents work better with the map, that Atlas learns or that it improves itself.
 When a row's last column has happened, a sentence may say what that measurement showed and no more.
-"Magic" stays a word of ours; "ADE" is spelled out once above the Overview's headline and once in the README, never in a headline and never as "the first". What learns without being looked at can lose what was right,
+"Magic" stays a word of ours; "ADE" is spelled out once above the Overview's headline and once in the README, and stands in search terms; never in a headline and never as "the first". What learns without being looked at can lose what was right,
 which is why every line is added, never rewritten, and is shown, counted and undoable.
 
 The

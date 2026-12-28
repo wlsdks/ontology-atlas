@@ -368,7 +368,8 @@
 /* Without scripts nothing would ever stand on a stage, so none keeps a place for one. */
 @media (scripting: none) {
   .stage,
-  .picture {
+  .picture,
+  .first > :last-child {
     display: none;
   }
 

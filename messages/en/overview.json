@@ -13,7 +13,7 @@
         "map": "Map",
         "mapWith": "any agent that speaks MCP"
       },
-      "caption": "A drawing: the app shows one terminal at a time."
+      "caption": "A drawing: the app opens one task at a time."
     },
     "wait": {
       "head": "It asks before it runs a command.",
