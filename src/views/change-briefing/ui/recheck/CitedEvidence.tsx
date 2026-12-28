@@ -1,8 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import type { CitedCode, CitedPlace } from '@/shared/contract/document-recheck';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { RowButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { pairedLines, unfolded, type PairedRow, type SideLine } from '../../model/paired-lines';
@@ -10,6 +11,7 @@ import type { RecheckRow } from '../../model/recheck';
 import type { RowChanges } from '../../model/recheck-changes';
 import { citedCount } from '../../model/review-queue';
 import type { RecheckBoard } from '../../model/use-recheck-board';
+import { BESIDE_QUESTION } from './beside-question';
 import { ChangedFiles } from './ChangedFiles';
 import { FOLDED_QUESTION } from './folded-question';
 import { shortDate } from './recheck-copy';
@@ -41,7 +43,7 @@ export function WhatChanged({ row, board, code, isRead, isUnread }: { row: Reche
     if (count.changed > 0) return t(count.changed === count.total ? 'evidence.all' : 'evidence.some', count);
     return count.added > 0 ? t('evidence.added', count) : t('evidence.same', count);
   };
-  return <div className={cn('mt-6 grid grid-cols-[fit-content(14rem)_minmax(0,1fr)] gap-x-6 @wide/page:grid-cols-[fit-content(28rem)_minmax(0,1fr)] @wide/page:gap-x-8 text-body', FOLDED_QUESTION.changed)}>
+  return <div className={cn('mt-6 grid grid-cols-[fit-content(14rem)_minmax(0,1fr)] gap-x-6 @wide/page:grid-cols-[fit-content(28rem)_minmax(0,1fr)] @wide/page:gap-x-8 text-body', BESIDE_QUESTION.changed, FOLDED_QUESTION.changed)}>
     <p data-testid="review-evidence" className="text-[color:var(--color-text-secondary)] [word-break:keep-all]">{isRead ? said() : recheck('linesReading')}</p>
     <ul className="min-w-0 space-y-1">
       {shown.map(({ commit, subject, committedAt }) => <li key={commit} data-testid="recheck-commit" className="grid grid-cols-[5rem_minmax(0,1fr)]">
@@ -72,8 +74,16 @@ export function CitedEvidence({ row, code, isRead, changes }: { row: RecheckRow;
       {showsFiles ? <ChangedFiles changes={changes} /> : null}
     </>;
   };
-  return <section aria-label={t('codeLabel')} data-testid="review-code" tabIndex={0}
-    className={cn('min-h-80 flex-1 basis-0 overflow-y-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] outline-offset-[-2px]', FOLDED_QUESTION.code)}>{body()}</section>;
+  return <CodeBox label={t('codeLabel')}>{body()}</CodeBox>;
+}
+
+/** The frame keeps its edges while the code in it scrolls and fades where more follows. The top never fades: a file's heading stays there. */
+function CodeBox({ label, children }: { label: string; children: ReactNode }) {
+  const scroller = useRef<HTMLElement>(null);
+  const edges = useScrollEdges(scroller);
+  return <div data-testid="review-code" className={cn('flex min-h-80 flex-1 basis-0 flex-col overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]', BESIDE_QUESTION.code, FOLDED_QUESTION.code)}>
+    <section ref={scroller} aria-label={label} tabIndex={0} style={scrollEdgeMask(edges === 'top' ? null : edges && 'bottom')} className="min-h-0 flex-1 overflow-y-auto rounded-panel outline-offset-[-2px]">{children}</section>
+  </div>;
 }
 
 function Place({ place, comparedAt, opensUnchanged }: { place: CitedPlace; comparedAt: string | null; opensUnchanged: boolean }) {
