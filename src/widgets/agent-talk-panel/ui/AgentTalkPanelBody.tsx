@@ -6,7 +6,7 @@ import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
-import { AnswererChoice, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, pickAhead, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
+import { AnswererChoice, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, pickAhead, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, usePickedAhead, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
 import { MacHandOff, MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -292,6 +292,7 @@ export function AgentTalkPanelBody({
     chooseMode,
     start,
     readKeptTalk,
+    showKeptTalk,
     send,
     sendInvestigation,
     stopTurn: stopSessionTurn,
@@ -555,6 +556,12 @@ export function AgentTalkPanelBody({
   useEffect(() => {
     if (arrivals > 0) requestComposerFocus();
   }, [arrivals, requestComposerFocus]);
+
+  /* Picked in another agent's chat: the person goes on writing here. */
+  const isJustPicked = usePickedAhead(putAway ? null : vaultRoot, runtimeId).model !== undefined;
+  useEffect(() => {
+    if (isJustPicked) requestComposerFocus();
+  }, [isJustPicked, requestComposerFocus]);
 
   /** The program takes a message up after the turn that runs. */
   const queues = talk.terminal !== null && folderBusy === null && !turnStopping;
@@ -880,6 +887,10 @@ export function AgentTalkPanelBody({
   const isUnbegun = folderTalk !== null && events.length === 0;
   const isAsleep = isUnbegun && folderTalk.isAsleep && status === 'idle';
   const takesUpATalk = resumeLatest || Boolean(resumeFirst) || job !== null;
+  const showsWhileHeld = takesUpATalk && folderBusy !== null && events.length === 0 && status === 'idle' && !putAway && !connectStopped;
+  useEffect(() => {
+    if (showsWhileHeld) showKeptTalk?.();
+  }, [showKeptTalk, showsWhileHeld]);
   const isBeforeKeptTalk = useKeptTalk({
     folderTalk, readKeptTalk, beginsBlank: talk.beginsBlank, mayLook: takesUpATalk && events.length === 0 && !putAway && !folderBusy && !connectStopped, hasBegun: events.length > 0 || (status !== 'idle' && status !== 'starting'),
   });
@@ -944,8 +955,7 @@ export function AgentTalkPanelBody({
       runtimes={onRuntimeChange ? runtimes : []}
       talk={{ runtimeId, label: adapterLabel, choices, chooseModel: (id) => void chooseModel(id), chooseEffort: (effort) => void chooseEffort(effort) }}
       isBusy={busy}
-      // A running turn keeps this dock; another agent has its own conversation beside it.
-      mayLeaveTurn
+      leaving={answerableAway ? 'goes-on' : 'ends'}
       direct={onChooseDirect ? directAnswerers : []}
       provider={null}
       onPickAgent={pickRuntime}

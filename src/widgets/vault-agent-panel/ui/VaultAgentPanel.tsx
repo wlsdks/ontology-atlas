@@ -267,7 +267,7 @@ export function VaultAgentPanel({
       talk={null}
       isBusy={agent.running || applying}
       // One conversation runs at a time, and this one ends with its dock.
-      mayLeaveTurn={false}
+      leaving="waits"
       direct={answerers.direct}
       provider={provider}
       onPickAgent={(runtimeId, model) => {

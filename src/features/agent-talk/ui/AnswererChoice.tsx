@@ -34,8 +34,8 @@ interface AnswererChoiceProps {
   } | null;
   /** A turn runs. An agent takes another model at rest only. */
   isBusy: boolean;
-  /** Another agent can be picked while the turn runs, which then goes on out of sight. */
-  mayLeaveTurn: boolean;
+  /** What becomes of a turn that runs when another agent is picked: it goes on out of sight, it ends, or the pick has to wait. */
+  leaving: 'goes-on' | 'ends' | 'waits';
   direct: readonly DirectAnswerer[];
   /** The provider that answers now. */
   provider: ConnectionProvider | null;
@@ -48,10 +48,10 @@ const keyOf = (runtimeId: string, id: string | null) => `${runtimeId}:${id ?? ''
 const markOf = (runtimeId: string) => AGENT_CLIENTS.find(({ icon }) => icon === `/acp-icons/${runtimeId}.svg`)?.icon ?? null;
 
 /** Who answers: each agent with its models, the direct connections, and how long the chosen model thinks. */
-export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, mayLeaveTurn, direct, provider, onPickAgent, onPickDirect, note }: AnswererChoiceProps) {
+export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, leaving, direct, provider, onPickAgent, onPickDirect, note }: AnswererChoiceProps) {
   const t = useTranslations('agentTalk');
   const agents = runtimes.length > 0 || talk === null ? runtimes : [{ id: talk.runtimeId, label: talk.label }];
-  const { ask } = useModelsTold(folder, agents.map(({ id }) => id));
+  const { ask, isKnown } = useModelsTold(folder, agents.map(({ id }) => id));
   const nameOf = (id: string, label: string) => {
     const program = talkProgramOf(id);
     return program === null ? label : nameOfProgram(program);
@@ -71,12 +71,12 @@ export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, mayLeav
 
   const groups: AnswererGroup<Pick>[] = agents.map(({ id: runtimeId, label }) => {
     const isCurrent = runtimeId === talk?.runtimeId;
-    const isHeld = isBusy && (isCurrent || !mayLeaveTurn);
+    const isHeld = isBusy && (isCurrent || leaving === 'waits');
     return {
       key: runtimeId,
       name: nameOf(runtimeId, label),
       icon: markOf(runtimeId),
-      note: isHeld ? t('answerer.afterTurn') : isCurrent ? undefined : t('answerer.another'),
+      note: isHeld ? t('answerer.afterTurn') : isCurrent ? undefined : t(isBusy && leaving === 'ends' ? 'answerer.anotherEnds' : 'answerer.another'),
       isHeld,
       rows: isCurrent
         ? rowsOf(runtimeId, answers!.rows, (id) => ({ kind: 'model', id: id ?? NO_MODEL_NAMED }))
@@ -98,11 +98,12 @@ export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, mayLeav
   const agentName = talk ? nameOf(talk.runtimeId, talk.label) : connection?.label ?? t('answerer.direct');
   // A model picked before its program was asked has no name here yet.
   const model = answers && (answers.current ? answers.current.name : talk.choices.currentModelId);
+  const isUntold = talk !== null && !isKnown(talk.runtimeId);
   const { efforts, currentEffort } = talk?.choices ?? { efforts: [], currentEffort: null };
   const effort: AnswererEffort | null = talk && {
     label: t('answerer.effortOf', { model: model ?? agentName }),
-    hint: t('answerer.effortHint'),
-    none: t('answerer.effortNone'),
+    hint: efforts.length === 0 ? null : t('answerer.effortHint'),
+    none: isUntold ? t('answerer.effortUntold', { agent: agentName }) : t('answerer.effortNone'),
     steps: efforts.length === 0 ? [] : [{ value: NO_EFFORT, label: t('answerer.default') }, ...efforts.map((step) => ({ value: step, label: stepName(step) }))],
     value: currentEffort ?? NO_EFFORT,
     isHeld: isBusy,

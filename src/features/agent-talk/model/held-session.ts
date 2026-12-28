@@ -126,6 +126,8 @@ export interface HeldSession {
   start: () => Promise<void>;
   /** What `start` would show of before. Absent where a start needs the agent. */
   readKeptTalk?: () => Promise<KeptTalk>;
+  /** Draws the talk it would go on with while another conversation holds the folder; starts and ends nothing. */
+  showKeptTalk?: () => void;
   send: SendRequest;
   sendInvestigation: (text: string, guard: InvestigationSendGuard, shown?: string) => Promise<boolean>;
   cancel: () => void;

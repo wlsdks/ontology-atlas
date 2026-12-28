@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
@@ -25,7 +25,7 @@ function open(props: Partial<ComponentProps<typeof AnswererChoice>> = {}, talkCh
       <AnswererChoice
         testId="who" folder="/vault" runtimes={[{ id: 'claude-acp', label: 'Claude Agent' }, { id: 'codex-acp', label: 'Codex' }]}
         talk={{ runtimeId: 'claude-acp', label: 'Claude Agent', choices: talkChoices, chooseModel: did.chooseModel, chooseEffort: did.chooseEffort }}
-        isBusy={false} mayLeaveTurn direct={[{ provider: 'anthropic', label: 'Anthropic', kind: 'API key' }]} provider={null}
+        isBusy={false} leaving="goes-on" direct={[{ provider: 'anthropic', label: 'Anthropic', kind: 'API key' }]} provider={null}
         onPickAgent={did.onPickAgent} onPickDirect={did.onPickDirect} note="It goes to Claude Code." {...props}
       />
     </IntlProvider>,
@@ -78,6 +78,23 @@ describe('who answers', () => {
     expect([did.chooseModel, did.onPickDirect].map(({ mock }) => mock.calls)).toEqual([[], []]);
     fireEvent.click(within(group('Codex')).getByRole('option'));
     expect(did.onPickAgent).toHaveBeenCalledWith('codex-acp', null);
+  });
+
+  it('says that a pick stops the answer where the turn cannot go on without its screen', () => {
+    open({ isBusy: true, leaving: 'ends' });
+    expect(group('Codex')).toHaveTextContent(words.anotherEnds);
+  });
+
+  it('claims nothing about how long a model thinks before the program told of its models', async () => {
+    const codex = { runtimeId: 'codex-acp', label: 'Codex', choices: { ...choices, models: [], currentModelId: 'the-persons', efforts: [], currentEffort: null }, chooseModel: did.chooseModel, chooseEffort: did.chooseEffort };
+    open({ talk: codex });
+    const sheet = screen.getByTestId('who-sheet');
+    expect(sheet).toHaveTextContent('Codex has not listed its models yet');
+    expect(sheet).not.toHaveTextContent(words.effortHint);
+    // The press asked the page's own wire, which has no app to answer here.
+    await act(async () => new Promise((done) => setTimeout(done)));
+    await act(() => modelsTold.ask({ models: async () => ({ models: [luna], answers: null, standsIn: null }) }, 'codex', '/vault'));
+    expect(sheet).toHaveTextContent(words.effortNone);
   });
 
   it('is walked by the arrow keys over all agents', () => {

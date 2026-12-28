@@ -132,8 +132,9 @@ export function ConnectStoppedState({ t, onConnectAgain }: { t: ChatT; onConnect
 const FOLDER_HELD = { working: 'folderBusy', waiting: 'folderWaiting', running: 'folderRunning', perhaps: 'folderPerhaps' } as const satisfies Record<WorkUnderWay, string>;
 
 /** Another conversation holds the folder: what goes on there and on which screen, its Stop, and what waits here for its end. */
-export function FolderHeldState({ busy: { work, commands, screen, stop, look }, ...waiting }: RequestsWaitingProps & { busy: FolderBusy & { work: WorkUnderWay } }) {
-  const where = useScreenWords(screen);
+export function FolderHeldState({ busy: { work, commands, screen, agent, stop, look }, ...waiting }: RequestsWaitingProps & { busy: FolderBusy & { work: WorkUnderWay } }) {
+  const onScreen = useScreenWords(screen);
+  const where = agent ? { ...onScreen, known: 'agent' as const, agent } : { ...onScreen, agent: '' };
   useLookAgain(look);
   return (
     <>

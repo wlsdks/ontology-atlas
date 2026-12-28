@@ -312,9 +312,9 @@ order (the coding agent, Add an API key, Use a local model) and no box.
 
 #### A turn the app ends is named (2026-12-23, desktop app only)
 On every screen with a coding agent, a turn can end before its answer without
-the person pressing Stop: another agent is picked or seated in the dock, or the
-conversation closes with its screen. A pressed request goes once to the agent
-the person picked while it ran. Anything else, typed questions included, is
+the person pressing Stop: another agent is picked or seated in a dock whose turns
+end with their screen, or the conversation closes with its screen. There a pressed
+request goes once to the agent the person picked while it ran. Anything else, typed questions included, is
 named in a message that says which of the two ended it. A turn that only reads,
 that holds the folder, or that goes on out of sight is not ended by a
 conversation of another screen. While the Library is on screen, a refresh of
@@ -398,15 +398,21 @@ every ready coding agent and its models, then **Direct to a model** (each vendor
 with a stored key, and a local model once its address and model are verified).
 
 - **Another agent is one press.** A press on another agent's model shows that agent's
-  conversation with that model chosen; the one before stays as it was, and its
-  heading says so. The model waits for the conversation to be on the screen,
+  conversation with that model chosen, and the message box takes the next words.
+  The agent's heading says that it has its own chat. The model waits for the conversation to be on the screen,
   whether it begins, goes on or was out of sight (`picked-ahead.ts`).
 - **How long it thinks** stands under the list for the model that is chosen, with only
   the steps that model has: Claude Code gets `--effort`, Codex
   `model_reasoning_effort`, each for this conversation alone. Without a choice
   neither is passed. A step that a newly chosen model lacks is dropped.
 - **While a turn runs** the agent at work keeps its model and says when it can change;
-  another agent can still be picked, and the turn goes on. A direct connection waits.
+  another agent can still be picked, and the turn goes on out of sight. What is sent to
+  the one picked waits for it, because a folder has one agent: a card names the agent
+  that works and has its **Stop**. The chat of before stands above that
+  card, and nothing is started or ended to draw it. Where a turn ends with its screen, as a question of the
+  Library or about other code does, the headings say that a pick stops the answer.
+  A direct connection waits.
+- An agent that has not told its models yet says so in place of the thinking steps.
 - A model of the same agent leaves the sheet open, one of another agent closes it.
 - The sheet's last line says where what is sent goes.
 

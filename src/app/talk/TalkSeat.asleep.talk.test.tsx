@@ -98,12 +98,10 @@ it('lets the person choose who answers before anything starts, and says who will
   fireEvent.click(screen.getByTestId('talk-runtime'));
   expect(says(), 'looking at the choices is no press on the box').toHaveTextContent('folderTalk.foot.asleep');
   fireEvent.click(within(screen.getByRole('group', { name: 'Codex' })).getAllByRole('option')[0]!);
-  await waitFor(() => expect(says()).toHaveTextContent('Codex'));
-  await act(async () => {});
-  expect(says()).toHaveTextContent('folderTalk.foot.asleep');
-  nothing();
-  act(() => box().focus());
+  await waitFor(() => expect(box(), 'the one picked is there to be written to').toHaveFocus());
   await waitFor(() => expect(status()).toBe('ready'));
+  expect(screen.getByTestId('talk-runtime')).toHaveTextContent('Codex');
+  expect(claude.asksToOpen).toBe(0);
 });
 
 it('wakes at a pressed question, which waits in the box to be sent', async () => {
