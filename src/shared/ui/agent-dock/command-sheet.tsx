@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef } from 'react';
 
+import { cn } from '@/shared/lib/cn';
+
 import { menuRow, menuRule } from '../surfaces/menu-surface';
 import { SheetOptions, SheetOverBox } from './sheet-over-box';
 
@@ -44,7 +46,8 @@ export function CommandSheet({ id, open, label, foot, commands, active, ruledBef
               // The keyboard stays in the message box.
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onRun(name)}
-              className={menuRow('app', { active: name === active })}
+              // Clear of the label's line above and of the fade below when the arrows bring it into sight.
+              className={cn(menuRow('app', { active: name === active }), 'scroll-mb-8 scroll-mt-9')}
             >
               <span title={name} className="min-w-22 max-w-3/5 shrink-0 truncate font-mono text-code text-[color:var(--color-text-primary)]">{`/${name}`}</span>
               {what ? <span title={what} className="min-w-0 truncate text-body font-normal text-[color:var(--color-text-tertiary)]">{what}</span> : null}
