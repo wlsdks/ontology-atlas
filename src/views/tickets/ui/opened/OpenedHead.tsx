@@ -15,7 +15,7 @@ export function OpenedHead({ title, asked, whose, lede, action }: { title: strin
         {isTitleAlone ? null : (
           <p className="mt-1.5 max-w-[56.25rem] whitespace-pre-line break-words text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
             {t('quote', { words: asked })}
-            <span className="ml-2.5 text-body text-[color:var(--color-text-quaternary)]">{whose}</span>
+            <span className="ml-2.5 inline-block whitespace-nowrap text-body text-[color:var(--color-text-quaternary)]">{whose}</span>
           </p>
         )}
         {lede ? <p className="mt-1.5 max-w-[56.25rem] break-words text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{lede}</p> : null}

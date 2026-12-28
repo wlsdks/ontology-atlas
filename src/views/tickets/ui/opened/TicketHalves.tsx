@@ -66,7 +66,7 @@ export function TicketHalves({ ticket, isTearing, words }: { ticket: OpenedTicke
   const changed = (name: string, files: readonly TicketFile[] | null, isLoose = false) => {
     if (!files?.length) return <div className={cn(LINE, TERTIARY)}>{files ? t('noFile') : null}</div>;
     const isLoud = isLoose && isCompared;
-    const lead = isLoose ? <span className={cn('mr-3 text-body-lg', isLoud ? cn('font-[var(--font-weight-emphasis)]', LOUD) : 'text-[color:var(--color-text-secondary)]')}>{name}</span> : null;
+    const lead = isLoose ? <span className={cn('mr-3 flex-none text-body-lg', isLoud ? cn('font-[var(--font-weight-emphasis)]', LOUD) : 'text-[color:var(--color-text-secondary)]')}>{name}</span> : null;
     return <ChangedFiles name={name} files={files} scale={scale} isLoud={isLoud} lead={lead} />;
   };
   const isOffTheMap = (place: TicketPlace) => !isCompared && !words.isOnMap(place);

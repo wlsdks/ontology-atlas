@@ -24,7 +24,7 @@ export function LeftAgain({ keeps: { groups }, about, root, onChoose, onOpen }: 
     <>
       <OpenedHead title={t('title')} lede={t('lede')} />
       {chosen ? (
-        <div className="mt-5 grid items-start gap-x-8 gap-y-5 @min-[62rem]/ticket:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
+        <div className="mt-5 grid items-start gap-x-8 gap-y-5 @min-[54rem]/ticket:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @min-[68rem]/ticket:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
           <RowList label={t('title')} testId="tickets-left-again-groups" className="gap-1">
             {groups.map((group) => {
               const isChosen = group === chosen;

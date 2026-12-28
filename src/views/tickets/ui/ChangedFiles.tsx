@@ -13,9 +13,9 @@ export function ChangedFiles({ name, files, scale, isLoud = false, lead }: { nam
   const t = useTranslations('tickets');
   const format = useFormatter();
   const [first] = files;
-  const fileName = () => <span className="font-mono text-code leading-code">{nameOf(first!.path)}</span>;
+  const fileName = () => <span className="min-w-0 truncate font-mono text-code leading-body-lg">{nameOf(first!.path)}</span>;
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_var(--ticket-names)] items-start gap-x-5 py-0.75">
+    <div className="grid @min-[720px]/ticket:grid-cols-[minmax(0,1fr)_var(--ticket-names)] items-start gap-x-5 py-0.75">
       <FileBlocks
         label={t('filesOf', { place: name })}
         scale={scale}
@@ -31,7 +31,7 @@ export function ChangedFiles({ name, files, scale, isLoud = false, lead }: { nam
           ),
         }))}
       />
-      <span className="truncate text-body leading-body-lg text-[color:var(--color-text-tertiary)]">
+      <span className="flex min-w-0 whitespace-pre text-body leading-body-lg text-[color:var(--color-text-tertiary)]">
         {lead}
         {files.length > 1 ? t.rich('moreFiles', { name: fileName, more: files.length - 1, total: files.length }) : fileName()}
       </span>

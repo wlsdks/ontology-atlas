@@ -105,7 +105,7 @@ export function Gone({ onAgain, ...props }: AloneProps & { onAgain: (asked: stri
           {branch && commits.newest && commits.newestAt ? (
             <div className="mt-auto pt-7">
               <p className="mb-2 max-w-[38.75rem] text-body leading-body text-[color:var(--color-text-tertiary)]">{t('gone.commit', { time: words.clock(commits.newestAt) })}</p>
-              <CopyLine text={`git branch ${branch} ${commits.newest.slice(0, 12)}`} className="max-w-[38.75rem]" />
+              <CopyLine isCommand text={`git branch ${branch} ${commits.newest.slice(0, 12)}`} className="max-w-[38.75rem]" />
             </div>
           ) : null}
         </div>

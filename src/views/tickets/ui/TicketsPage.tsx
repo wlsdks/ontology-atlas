@@ -9,7 +9,7 @@ import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
-import { FOLDED_AWAY, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
+import { FOLDED_AWAY_WIDE, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useGitLook } from '@/shared/lib/open-vault/git-look';
@@ -140,10 +140,12 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Rea
     : opened === null ? null
     : <OpenedPane key={opened} root={root} number={opened} map={map} keeps={list.keeps} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => openAndLand({ ticket: firstTicketOf(groups, opened) ?? undefined })} />;
   const row = rowOf(list.rows.find((read) => numberOfRead(read) === opened));
+  const [first] = groups;
+  const openCount = first?.kind === 'open' ? first.tickets.length : 0;
   return (
     <TwoPanes
       hasPage={page !== null}
-      count={list.rows.length}
+      openCount={openCount}
       head={view === 'new' ? <PageName name={t('new')} /> : opened ? <PageName name={opened} branch={row?.branch ?? null} /> : null}
       side={<TicketsSide root={root} list={list} groups={groups} opened={opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} />}
     >
@@ -169,26 +171,27 @@ function PageName({ name, branch }: { name: string; branch?: string | null }) {
 }
 
 /** The list and the page beside it, one at a time where the window is narrow. */
-function TwoPanes({ hasPage, count, head, side, children }: { hasPage: boolean; count: number; head: ReactNode; side: ReactNode; children: ReactNode }) {
+function TwoPanes({ hasPage, openCount, head, side, children }: { hasPage: boolean; openCount: number; head: ReactNode; side: ReactNode; children: ReactNode }) {
   const t = useTranslations('tickets');
   const listId = useId();
   const folded = useFoldedList(hasPage, '[data-row]');
-  const folds = usePageFolds();
+  const folds = usePageFolds('wide');
   return (
     <Frame>
       <PageHeaderBar
         frame="panes"
+        foldsAt="wide"
         title={t('title')}
-        list={<PageListButton list={folded} name="tickets" count={count} controls={listId} />}
+        list={<PageListButton list={folded} name="tickets" count={openCount} controls={listId} foldsAt="wide" />}
         columns={folds ? undefined : { from: NAMES_END_PX, content: <div className={cn('absolute inset-y-0 right-10 flex items-center gap-4', HEAD_START)}>{head}</div> }}
         meta={folds && head ? <div className="flex min-w-0 max-w-[60cqw] items-center gap-4">{head}</div> : undefined}
       />
       <div className="flex min-h-0 flex-1">
-        <nav aria-label={t('title')} id={listId} data-testid="tickets-list" onClickCapture={folded.onClickCapture} className={cn('flex min-w-0 flex-none flex-col @max-fold/page:w-full', LIST_WIDTH, !folded.isShown && FOLDED_AWAY)}>
+        <nav aria-label={t('title')} id={listId} data-testid="tickets-list" onClickCapture={folded.onClickCapture} className={cn('flex min-w-0 flex-none flex-col @max-wide/page:w-full', LIST_WIDTH, !folded.isShown && FOLDED_AWAY_WIDE)}>
           {side}
         </nav>
-        <div data-testid="tickets-page" className={cn('atlas-scroll-quiet @container/ticket min-h-0 min-w-0 flex-1 overflow-y-auto rounded-tl-card bg-[color:var(--color-elevated)] @max-fold/page:rounded-none', folded.isShown && FOLDED_AWAY)}>
-          <div className="mx-auto w-full max-w-[1440px] px-6 pb-10 pt-5 [--ticket-names:236px] @fold/page:px-10 @fold/page:pt-5.5 @min-[1060px]/ticket:[--ticket-names:270px] @min-[1160px]/ticket:[--ticket-names:312px] @max-[1000px]/ticket:[--ticket-stub-w:268px]">{children}</div>
+        <div data-testid="tickets-page" className={cn('atlas-scroll-quiet @container/ticket min-h-0 min-w-0 flex-1 overflow-y-auto rounded-tl-card bg-[color:var(--color-elevated)] @max-wide/page:rounded-none', folded.isShown && FOLDED_AWAY_WIDE)}>
+          <div className="mx-auto w-full max-w-[1440px] px-6 pb-10 pt-5 [--ticket-names:180px] @wide/page:px-10 @wide/page:pt-5.5 @min-[900px]/ticket:[--ticket-names:236px] @min-[1060px]/ticket:[--ticket-names:270px] @min-[1160px]/ticket:[--ticket-names:312px] @max-[1000px]/ticket:[--ticket-stub-w:268px] @max-[720px]/ticket:[--ticket-stub-w:200px]">{children}</div>
         </div>
       </div>
     </Frame>
