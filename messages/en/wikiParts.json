@@ -41,7 +41,7 @@
     "titlesNote": "These commits have a title and no reason.",
     "reading": "Reading the commits",
     "gone": "The last commit holds no code of this part.",
-    "cut": "This clone holds only the newest history, so nothing tells who wrote the older lines. After <c>git fetch --unshallow</c> their reasons appear by themselves.",
+    "cut": "This clone holds only the newest history, so nothing tells who wrote the older lines. After <c>{command}</c> their reasons appear by themselves.",
     "unread": "{count, plural, one {# file could not be read, or is too long, and is left out.} other {# files could not be read, or are too long, and are left out.}}",
     "undated": "Day not known"
   },
