@@ -14,6 +14,7 @@ const RING_INK: Record<MergeAnswer["kind"], string> = {
   looking: MINE,
   unknown: MINE,
   clean: MINE,
+  undecided: MINE,
   clash: "text-[color:var(--color-status-warning)]",
   blocked: THEIRS,
 };
@@ -66,7 +67,7 @@ export function MergeDrawing({ kind, isTheirsFromMine }: { kind: MergeAnswer["ki
           </svg>
         </div>
       )}
-      {kind === "clean" ? (
+      {kind === "clean" || kind === "undecided" ? (
         <Curve d="M0 0C0 .5 1 .5 1 1" className="top-[23px] bottom-[calc(var(--merge-lanes-apart)+38px)] left-2.5 w-7" />
       ) : isOpen ? (
         <Curve d="M1 1C1 .5 0 .5 0 0" dash="0 7" className="top-7 bottom-[calc(var(--merge-lanes-apart)+44px)] left-[13px] w-[25px]" />

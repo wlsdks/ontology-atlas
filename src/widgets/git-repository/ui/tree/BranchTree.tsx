@@ -18,6 +18,7 @@ import { useMergedCommits } from "../../model/use-merged-commits";
 import type { ListHandle } from "../files/use-file-rows";
 import { useDayWords } from "../history/use-day-words";
 import { useReturn, type SearchReturn } from "../history/use-return";
+import { STEPS_BACK } from "../ListLine";
 import { useListWindow } from "../use-list-window";
 import { Lanes } from "./Lanes";
 import { HeadingLine, HeldLine, STAYING_HEADING, TreeCommitRow, TreeHeading, TreeMoreRow, type HeadingWords } from "./TreeRows";
@@ -239,7 +240,7 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
     >
       {staying === null ? null : (
         <li data-testid="git-history-place" style={{ height: DAY_HEIGHT }} className={cn("sticky top-0 z-1 mr-px -ml-3.5 pr-5", GIT_LIST_GROUND, STAYING_HEADING)}>
-          <HeadingLine {...staying} />
+          <span className={cn("flex min-w-0 flex-1 items-end gap-2", STEPS_BACK)}><HeadingLine {...staying} /></span>
         </li>
       )}
       {drawn.map(({ item, key, top }) => {

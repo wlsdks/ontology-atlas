@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useTranslations } from "use-intl";
 
 import type { FailureLookup } from "@/shared/lib/failures/failure-code";
+import type { NotForeseen } from "@/shared/contract/branch-acts";
 import type { BranchRefusal } from "@/shared/lib/git/repository/branch-acts";
 
 import { folderNameOf } from "../lib/looked-at";
@@ -28,6 +29,27 @@ export type SaidRefusal = Exclude<BranchRefusal, { kind: "found-aside" }>;
 export function useRefusalWords(): (why: SaidRefusal, asked?: string) => string {
   const t = useTranslations("atlasGit.refused");
   const named = useNamedFiles();
+  const unforeseen = useCallback(
+    (why: NotForeseen): string => {
+      switch (why.kind) {
+        case "setting":
+          return t("setting", { setting: why.setting });
+        case "git-too-old":
+          return t("gitTooOld");
+        case "too-long":
+          return t("tooLong");
+        case "not-fetched":
+          return t("mergeNotFetched", { files: named(why.files) });
+        case "only-forward":
+          return t("onlyForward");
+        case "unrelated":
+          return t("unrelated");
+        case "no-commit":
+          return t("noCommit");
+      }
+    },
+    [t, named],
+  );
   return useCallback(
     (why, asked = "") => {
       switch (why.kind) {
@@ -77,9 +99,31 @@ export function useRefusalWords(): (why: SaidRefusal, asked?: string) => string 
           return t("nothingToStash");
         case "locked":
           return t("locked", { file: why.file });
+        case "other-moved":
+          return t("otherMoved", { branch: why.branch });
+        case "already-in":
+          return t("alreadyIn", { branch: why.branch });
+        case "on-no-branch":
+          return t("onNoBranch");
+        case "conflicts":
+          return t("conflicts", { files: named(why.files) });
+        case "not-foreseen":
+          return unforeseen(why.because);
+        case "only-forward":
+          return t("onlyForward");
+        case "unrelated":
+          return t("unrelated");
+        case "own-merge":
+          return t("ownMerge", { files: named(why.files) });
+        case "no-identity":
+          return t("noIdentity");
+        case "not-the-last":
+          return t("notTheLast");
+        case "known-on-remote":
+          return t("knownOnRemote", { on: why.on });
       }
     },
-    [t, named],
+    [t, named, unforeseen],
   );
 }
 

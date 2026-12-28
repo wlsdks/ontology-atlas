@@ -3,6 +3,9 @@ import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 import { GIT_LIST_GROUND } from "@/shared/ui/tokens/git-frame";
 
+/** While a branch is dragged (`MergeDrag`), all but its row. */
+export const STEPS_BACK = "in-[[data-merge-drag]]:not-data-merge-lifted:opacity-45 motion-safe:in-[[data-merge-drag]]:transition-opacity motion-safe:in-[[data-merge-drag]]:duration-(--motion-fast)";
+
 /**
  * One line of a windowed column, placed by its known top. Its place never eases: reduced motion gives every
  * element a transition of a moment, which would paint the old place for one frame.
@@ -15,7 +18,7 @@ export function ListLine({ top, height, className, children, ...rest }: {
 } & Omit<React.ComponentProps<"li">, "style">) {
   const place: CSSProperties = { height, transform: `translateY(${top}px)` };
   return (
-    <li {...rest} style={place} className={cn("absolute inset-x-0 top-0 flex transition-none", className)}>
+    <li {...rest} style={place} className={cn("absolute inset-x-0 top-0 flex transition-none", STEPS_BACK, className)}>
       {children}
     </li>
   );

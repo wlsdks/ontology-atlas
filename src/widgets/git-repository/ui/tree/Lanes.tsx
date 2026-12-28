@@ -28,7 +28,7 @@ export interface DrawnMark extends LaneMark {
 export function Lanes({ strokes, marks, from, to }: { strokes: readonly Stroke[]; marks: readonly DrawnMark[]; from: number; to: number }) {
   if (to <= from) return null;
   return (
-    <li aria-hidden role="presentation" data-testid="git-lanes" className="pointer-events-none absolute left-0 transition-none" style={{ top: from }}>
+    <li aria-hidden role="presentation" data-testid="git-lanes" className="pointer-events-none absolute left-0 transition-none in-[[data-merge-drag]]:opacity-45" style={{ top: from }}>
       <svg width="42" height={to - from} viewBox={`0 ${from} 42 ${to - from}`} className="block overflow-visible">
         {/* The checked-out branch's line lies over the one it meets. */}
         {strokesBetween(strokes, from, to)

@@ -658,8 +658,6 @@
       "again": "다시 누르면 이어서 해요.",
       "show": "Stash 보기"
     },
-    "askBringTitle": "커밋 안 한 파일 {count, number}개를 가져갈까요?",
-    "willBring": "Switch하면 커밋 안 한 파일 {count, number}개도 가져가요",
     "blockedCommitBody": "커밋 안 한 {count, plural, =1 {이 파일을} other {이 파일들을}} 덮어쓰게 돼요. 먼저 커밋한 뒤 다시 해 주세요.",
     "mergeAsk": {
       "looking": "충돌하는지 보고 있어요",
@@ -669,13 +667,34 @@
       "clashBody": "Merge하면 {count, plural, =1 {이 파일} other {이 파일들}}에서 멈추고, Changes에서 고쳐 커밋하면 끝나요.",
       "blocked": "지금은 Merge할 수 없어요",
       "unknown": "충돌하는지 확인하지 못했어요",
-      "unknownBody": "충돌하면 아무것도 바꾸지 않고 멈춰요.",
       "brings": "커밋 {commits, number}개, 파일 {files, number}개가 들어와요.",
       "holds": "커밋 {commits, number}개, 파일 {files, number}개",
       "here": "지금 브랜치",
       "kept": "커밋 안 한 파일 {count, number}개는 그대로 있어요.",
       "go": "Merge",
-      "goAndFix": "Merge하고 충돌 고치기"
+      "goAndFix": "Merge하고 충돌 고치기",
+      "drop": "여기에 놓으면 Merge",
+      "commits": "커밋 {count, number}개",
+      "again": "다시 확인",
+      "maybe": "Merge할 수 있어요",
+      "maybeBody": "Git 설정에 정한 Merge 프로그램이 이 파일을 합쳐요. 충돌할 수도 있어요.",
+      "maybeToo": "Git 설정에 정한 Merge 프로그램이 합치는 파일 {count, number}개도 충돌할 수 있어요.",
+      "uncommitted": "커밋 안 한 파일 {count, number}개",
+      "fillName": "이름과 이메일 채우기",
+      "band": {
+        "alreadyIn": "커밋이 이미 모두 여기 있어요",
+        "unfinished": "멈춘 Git 작업을 먼저 마치세요",
+        "onNoBranch": "지금은 브랜치가 아니라 커밋에 있어요",
+        "noCommit": "아직 커밋이 없어요",
+        "branchGone": "이 브랜치는 이제 없어요",
+        "locked": "다른 Git이 쓰고 있어요",
+        "foundAside": "중간에 끊긴 작업이 있어요",
+        "agentWorks": "에이전트가 작업 중이에요",
+        "agentWaits": "에이전트가 답을 기다려요",
+        "stopped": "멈춘 Git 작업을 먼저 마치세요",
+        "busy": "다른 작업이 진행 중이에요",
+        "other": "지금은 Merge할 수 없어요"
+      }
     }
   },
   "refused": {
@@ -716,7 +735,21 @@
     "beingWritten": "바꾼 것이 없어요. 편집기 같은 다른 프로그램이 그 사이 이 파일을 저장했어요: {files}. 다시 보고 한 번 더 누르세요.",
     "marked": "Stash하지 않았어요. Git이 변경을 무시하도록 표시된 파일이에요: {files}. 먼저 터미널에서 표시를 푸세요.",
     "unmovable": "바꾼 것이 없어요. 이 폴더의 권한 때문에 이 파일을 옮길 수 없어요: {files}. 폴더의 권한을 바꾼 뒤 다시 하세요.",
-    "busy": "다른 Stash나 Switch가 이 저장소에서 진행 중이에요. 바꾼 것이 없어요. 끝나면 다시 하세요."
+    "busy": "다른 Stash나 Switch가 이 저장소에서 진행 중이에요. 바꾼 것이 없어요. 끝나면 다시 하세요.",
+    "otherMoved": "바꾼 것이 없어요. 보신 뒤에 브랜치의 커밋이 바뀌었어요: {branch}. 다시 보고 한 번 더 누르세요.",
+    "alreadyIn": "커밋이 이미 모두 여기 있어요: {branch}",
+    "onNoBranch": "지금은 브랜치가 아니라 커밋 하나에 있어요. 먼저 브랜치로 Switch하세요.",
+    "conflicts": "바꾼 것이 없어요. 이 파일이 충돌해요: {files}.",
+    "onlyForward": "바꾼 것이 없어요. Git 설정이 머지 커밋을 막고 있고, 두 브랜치에 서로 다른 커밋이 있어요.",
+    "unrelated": "바꾼 것이 없어요. 두 브랜치에 같은 커밋이 하나도 없어서 Atlas는 Merge하지 않아요.",
+    "ownMerge": "바꾼 것이 없어요. 이 저장소는 이 파일을 자체 프로그램으로 합치는데, Atlas는 그 프로그램을 실행하지 않아요: {files}. 터미널에서 Merge하세요.",
+    "noIdentity": "커밋에 쓸 이름이나 이메일이 없어요. 채운 뒤 Merge하세요.",
+    "setting": "Merge 방식을 바꾸는 Git 설정이 있어서 미리 확인할 수 없고, 그래서 시작하지 않아요: {setting}. 터미널에서 Merge하세요.",
+    "gitTooOld": "이 컴퓨터의 Git이 오래된 버전이라 미리 확인할 수 없고, 그래서 시작하지 않아요. Git을 업데이트하거나 터미널에서 Merge하세요.",
+    "tooLong": "확인이 너무 오래 걸려서 Merge를 시작하지 않았어요.",
+    "mergeNotFetched": "이 파일의 내용이 이 컴퓨터에 없어서 Merge를 시작하지 않았어요: {files}. Git이 내려받을 수 있게 터미널에서 Merge하세요.",
+    "notTheLast": "이 Merge 뒤에 브랜치가 또 바뀌어서 여기서는 되돌릴 수 없어요.",
+    "knownOnRemote": "이 Merge는 이미 리모트에 있어서 여기서는 되돌릴 수 없어요: {on}"
   },
   "finder": {
     "find": "브랜치 찾기",

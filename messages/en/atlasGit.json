@@ -658,8 +658,6 @@
       "again": "Press again to go on.",
       "show": "Show the stash"
     },
-    "askBringTitle": "Bring your {count, plural, one {# uncommitted file} other {# uncommitted files}}?",
-    "willBring": "Your {count, plural, one {# uncommitted file comes} other {# uncommitted files come}} along",
     "blockedCommitBody": "This would overwrite {count, plural, one {this uncommitted file} other {these uncommitted files}}. Commit {count, plural, one {it} other {them}} first, then try again.",
     "mergeAsk": {
       "looking": "Checking for conflicts",
@@ -669,13 +667,34 @@
       "clashBody": "Merging stops at {count, plural, one {this file. Fix it} other {these files. Fix them}} in Changes and commit to finish.",
       "blocked": "This merge can't be done now",
       "unknown": "Could not check for conflicts",
-      "unknownBody": "If anything conflicts, nothing changes and the merge stops.",
       "brings": "{commits, plural, one {# commit} other {# commits}} and {files, plural, one {# file} other {# files}} come in.",
       "holds": "{commits, plural, one {# commit} other {# commits}}, {files, plural, one {# file} other {# files}}",
       "here": "current branch",
       "kept": "{count, plural, one {Your # uncommitted file stays as it is.} other {Your # uncommitted files stay as they are.}}",
       "go": "Merge",
-      "goAndFix": "Merge and fix conflicts"
+      "goAndFix": "Merge and fix conflicts",
+      "drop": "Drop here to merge",
+      "commits": "{count, plural, one {# commit} other {# commits}}",
+      "again": "Check again",
+      "maybe": "You can merge this",
+      "maybeBody": "A merge program from your Git settings merges {count, plural, one {this file. It} other {these files. They}} may still conflict.",
+      "maybeToo": "A merge program from your Git settings merges {count, plural, one {# more file, which} other {# more files, which}} may conflict too.",
+      "uncommitted": "{count, plural, one {# uncommitted file} other {# uncommitted files}}",
+      "fillName": "Fill in name and email",
+      "band": {
+        "alreadyIn": "Its commits are all here already",
+        "unfinished": "Finish what Git stopped in first",
+        "onNoBranch": "You are on a commit, not a branch",
+        "noCommit": "There is no commit yet",
+        "branchGone": "This branch is gone",
+        "locked": "Another Git is writing",
+        "foundAside": "An earlier act was cut off",
+        "agentWorks": "An agent is working here",
+        "agentWaits": "An agent waits for your answer",
+        "stopped": "Finish what Git stopped in first",
+        "busy": "Another action is running",
+        "other": "This merge can't be done now"
+      }
     }
   },
   "refused": {
@@ -716,7 +735,21 @@
     "beingWritten": "Nothing changed. Another program, such as an editor, saved {files} meanwhile. Look again, then press once more.",
     "marked": "Nothing was stashed. Git was told to ignore changes in {files}. Take that mark off in a terminal first.",
     "unmovable": "Nothing changed. The permissions of the folder keep {files} from being moved. Change them, then try again.",
-    "busy": "Another Stash or Switch is at work in this repository. Nothing was changed. Try again once it ends."
+    "busy": "Another Stash or Switch is at work in this repository. Nothing was changed. Try again once it ends.",
+    "otherMoved": "Nothing was changed. This branch changed since you looked: {branch}. Look again and press once more.",
+    "alreadyIn": "All its commits are here already: {branch}",
+    "onNoBranch": "You are on a commit, not on a branch. Switch to a branch first.",
+    "conflicts": "Nothing was changed. These files conflict: {files}.",
+    "onlyForward": "Nothing was changed. Your Git settings allow no merge commit, and both branches have commits of their own.",
+    "unrelated": "Nothing was changed. The two branches share no commit, so Atlas does not merge them.",
+    "ownMerge": "Nothing was changed. This repository merges these files with a program of its own, which Atlas does not run: {files}. Merge in a terminal.",
+    "noIdentity": "Git has no name or email for the commit. Fill them in, then merge.",
+    "setting": "A Git setting changes how this merge is made, so Atlas can't check it and does not start it: {setting}. Merge in a terminal.",
+    "gitTooOld": "This computer's Git is too old for Atlas to check first, so Atlas does not start the merge. Update Git, or merge in a terminal.",
+    "tooLong": "Checking took too long, so the merge was not started.",
+    "mergeNotFetched": "The contents of these files are not on this computer, so the merge was not started: {files}. Merge in a terminal, where Git can download them.",
+    "notTheLast": "This merge is no longer the last thing that happened to this branch, so it can't be undone here.",
+    "knownOnRemote": "This merge is on the remote already ({on}), so it can't be undone here."
   },
   "finder": {
     "find": "Find a branch",

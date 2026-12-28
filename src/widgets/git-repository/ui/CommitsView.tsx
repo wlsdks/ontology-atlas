@@ -147,6 +147,7 @@ export function CommitsView({ vaultPath, of, tree, fork, isBranch, status, upstr
       <div
         id={listId}
         onClickCapture={list.onClickCapture}
+        data-git-list=""
         className={cn(GIT_LIST_COLUMN, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0")}
       >
         {isSideFolded ? (

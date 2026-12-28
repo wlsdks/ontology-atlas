@@ -12,6 +12,7 @@ import { QuestionWindow } from "../QuestionWindow";
 import { QUESTION_ACTS, useFirstPress } from "../use-first-press";
 import { MergeDrawing } from "./MergeDrawing";
 import type { MergeAsked } from "./merge-asked";
+import { MergeName } from "./MergeName";
 import { useGrowingAnswer } from "./use-growing-answer";
 
 /** An answer this quick is shown at once, without the look before it. */
@@ -20,12 +21,14 @@ const QUICK_ANSWER_MS = 200;
 interface Answers {
   onMerge: () => void;
   onCancel: () => void;
+  /** Looks once more, in the same window. */
+  onAgain: () => void;
   /** Opens an uncommitted file in Changes. */
   onSee: (path: string) => void;
 }
 
 /** Asked before a branch is merged into the checked-out one: what comes in, and whether anything conflicts. */
-export function MergeQuestion({ asked, ...answers }: { asked: MergeAsked | null } & Answers) {
+export function MergeQuestion({ vaultPath, asked, ...answers }: { vaultPath: string; asked: MergeAsked | null } & Answers) {
   const id = useId();
   /** Its words stay while it closes. */
   const [last, setLast] = useState(asked);
@@ -34,22 +37,31 @@ export function MergeQuestion({ asked, ...answers }: { asked: MergeAsked | null 
   const isLongLook = useDelayedVisible(isLooking, QUICK_ANSWER_MS);
   return (
     <QuestionWindow open={asked !== null && (!isLooking || isLongLook)} onClose={answers.onCancel} titleId={id} testId="git-merge-question">
-      {last ? <Asked key={last.theirs} titleId={id} asked={last} {...answers} /> : null}
+      {last ? <Asked key={last.theirs} vaultPath={vaultPath} titleId={id} asked={last} {...answers} /> : null}
     </QuestionWindow>
   );
 }
 
-function Asked({ titleId, asked, onMerge, onCancel, onSee }: { titleId: string; asked: MergeAsked } & Answers) {
+function Asked({ vaultPath, titleId, asked, onMerge, onCancel, onAgain, onSee }: { vaultPath: string; titleId: string; asked: MergeAsked } & Answers) {
   const t = useTranslations("atlasGit.act");
   const { theirs, mine, isTheirsFromMine, brings, uncommitted, answer } = asked;
   const { kind } = answer;
   const root = useRef<HTMLDivElement>(null);
   useFirstPress(root, theirs);
-  const { box, words, isStill } = useGrowingAnswer(kind);
-  const files = kind === "clash" || kind === "blocked" ? answer.files : [];
-  const count = files.length;
-  const sentence = kind === "clash" ? t("mergeAsk.clashBody", { count }) : kind === "blocked" ? t("blockedCommitBody", { count }) : kind === "unknown" ? t("mergeAsk.unknownBody") : null;
-  const bringsWords = brings ? t(kind === "blocked" ? "mergeAsk.holds" : "mergeAsk.brings", brings) : kind === "looking" ? t("mergeAsk.counting") : null;
+  const needsName = kind === "blocked" && answer.needsName === true;
+  const [isNaming, setNaming] = useState(false);
+  const { box, words, isStill } = useGrowingAnswer(needsName && isNaming ? "naming" : kind);
+  const files = "files" in answer ? answer.files : [];
+  const unlisted = "unlisted" in answer ? answer.unlisted : 0;
+  const count = files.length + unlisted;
+  /** Nothing can be started from here. */
+  const isShut = kind === "blocked" || kind === "unknown";
+  const sentence = kind === "clash" ? t("mergeAsk.clashBody", { count }) : kind === "undecided" ? t("mergeAsk.maybeBody", { count }) : isShut ? answer.says : null;
+  const { commits, files: filesIn } = brings ?? { commits: null, files: null };
+  const bringsWords =
+    commits === null ? (kind === "looking" ? t("mergeAsk.counting") : null)
+    : filesIn === null ? t("mergeAsk.commits", { count: commits })
+    : t(isShut ? "mergeAsk.holds" : "mergeAsk.brings", { commits, files: filesIn });
   return (
     <div ref={root}>
       {/* Without a line under their name the two names stand closer. */}
@@ -58,10 +70,12 @@ function Asked({ titleId, asked, onMerge, onCancel, onSee }: { titleId: string; 
         <div ref={box} className={count > 0 ? "pb-9" : "pb-7"}>
           <div ref={words}>
             <div aria-live="polite">
-              <h2 id={titleId} className={QUESTION.title}>{t(`mergeAsk.${kind}`, { count })}</h2>
+              <h2 id={titleId} className={QUESTION.title}>{t(`mergeAsk.${kind === "undecided" ? "maybe" : kind}`, { count })}</h2>
               {sentence ? <p className={QUESTION.sentence}>{sentence}</p> : null}
+              {kind === "clash" && answer.undecided > 0 ? <p className={QUESTION.sentence}>{t("mergeAsk.maybeToo", { count: answer.undecided })}</p> : null}
             </div>
-            {count > 0 ? <QuestionFiles labelledBy={titleId} files={files.map((path) => ({ path }))} unlisted={0} onSee={kind === "blocked" ? onSee : undefined} /> : null}
+            {count > 0 ? <QuestionFiles labelledBy={titleId} files={files.map((path) => ({ path }))} unlisted={unlisted} onSee={kind === "blocked" ? onSee : undefined} /> : null}
+            {needsName && isNaming ? <MergeName vaultPath={vaultPath} onSet={onAgain} onCancel={() => setNaming(false)} /> : null}
           </div>
         </div>
         <div className="h-(--merge-lanes-apart)">
@@ -73,12 +87,14 @@ function Asked({ titleId, asked, onMerge, onCancel, onSee }: { titleId: string; 
             <CutName name={mine} keepEnd={KEPT_BRANCH_END} className={QUESTION.branch} />
             <span className="shrink-0 text-body leading-body text-[color:var(--color-text-tertiary)]">{t("mergeAsk.here")}</span>
           </div>
-          <p className="truncate text-body leading-body text-[color:var(--color-text-tertiary)]">{uncommitted > 0 ? t("mergeAsk.kept", { count: uncommitted }) : null}</p>
+          <p className="truncate text-body leading-body text-[color:var(--color-text-tertiary)]">{uncommitted > 0 ? t(isShut ? "mergeAsk.uncommitted" : "mergeAsk.kept", { count: uncommitted }) : null}</p>
         </div>
       </div>
       <div {...QUESTION_ACTS} className={QUESTION.acts}>
-        <Button size="sm" variant={kind === "blocked" ? "outline" : "ghost"} onClick={onCancel}>{t(kind === "blocked" ? "close" : "cancel")}</Button>
-        {kind === "blocked" ? null : (
+        <Button size="sm" variant={isShut ? "outline" : "ghost"} onClick={onCancel}>{t(isShut ? "close" : "cancel")}</Button>
+        {kind === "unknown" && answer.canLookAgain ? <Button size="sm" onClick={onAgain}>{t("mergeAsk.again")}</Button> : null}
+        {needsName && !isNaming ? <Button size="sm" data-testid="git-merge-name" onClick={() => setNaming(true)}>{t("mergeAsk.fillName")}</Button> : null}
+        {isShut ? null : (
           <Button size="sm" data-testid="git-merge-go" disabled={kind === "looking" || !isStill} onClick={onMerge}>{t(kind === "clash" ? "mergeAsk.goAndFix" : "mergeAsk.go")}</Button>
         )}
       </div>

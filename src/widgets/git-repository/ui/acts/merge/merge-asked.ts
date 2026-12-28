@@ -2,12 +2,14 @@
 export type MergeAnswer =
   | { kind: "looking" }
   | { kind: "clean" }
-  /** Merging stops at them. */
-  | { kind: "clash"; files: readonly string[] }
-  /** Uncommitted, and the merge would write over them. */
-  | { kind: "blocked"; files: readonly string[] }
-  /** Nobody could tell whether anything conflicts. */
-  | { kind: "unknown" };
+  /** Without conflicts so far, but a merge program of the person's own settings merges `files`. */
+  | { kind: "undecided"; files: readonly string[]; unlisted: number }
+  /** Merging stops at them. `unlisted`: how many more there are; `undecided`: how many a program of their own settings merges. */
+  | { kind: "clash"; files: readonly string[]; unlisted: number; undecided: number }
+  /** Something stands against it, which `says` tells; `files` are uncommitted, and the merge would write over them. `needsName`: Git knows none for the commit. */
+  | { kind: "blocked"; files: readonly string[]; says: string; needsName?: boolean }
+  /** Nobody could tell what it would do, so it cannot be started here. */
+  | { kind: "unknown"; says: string; canLookAgain: boolean };
 
 /** Asked before a branch is merged into the checked-out one. */
 export interface MergeAsked {
@@ -18,7 +20,7 @@ export interface MergeAsked {
   /** Their branch left from mine; `null` while that is not known. The same through every answer about one branch. */
   isTheirsFromMine: boolean | null;
   /** What it brings, merges counted among the commits; `null` while, or where, it is not counted. */
-  brings: { commits: number; files: number } | null;
+  brings: { commits: number; files: number | null } | null;
   /** Uncommitted files, which stay as they are. */
   uncommitted: number;
   answer: MergeAnswer;
