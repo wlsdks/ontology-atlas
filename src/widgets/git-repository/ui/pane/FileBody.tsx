@@ -76,6 +76,7 @@ export function FileBody({ file, state, stale, ticked, columns, onOpen, onRenew,
         <div className={cn(stale && "opacity-(--opacity-stale)")}>
           <ChangedLines
             lines={lines}
+            path={file.path}
             columns={columns}
             measured={/\.(md|mdx|markdown)$/i.test(file.path)}
             labels={labels}

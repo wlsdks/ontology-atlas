@@ -1,0 +1,19 @@
+[
+  {
+    "answer": {
+      "files": {
+        "ce3feefb71d283e60b6e7784ebbcbf1ee7dac1eb": 5,
+        "d950338a7e3a29e940ae2a8dbf5a0808ec71019d": 1,
+        "f22298760a105eaa40180213c336b14a093adfd8": 3
+      },
+      "kind": "read"
+    },
+    "args": {
+      "commits": [
+        "d950338a7e3a29e940ae2a8dbf5a0808ec71019d",
+        "ce3feefb71d283e60b6e7784ebbcbf1ee7dac1eb",
+        "f22298760a105eaa40180213c336b14a093adfd8"
+      ]
+    }
+  }
+]

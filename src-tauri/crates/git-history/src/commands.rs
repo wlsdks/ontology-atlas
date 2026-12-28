@@ -14,6 +14,7 @@ pub use super::commits::*;
 pub use super::enclosing::*;
 pub use super::incoming::*;
 pub use super::releases::*;
+
 pub use super::repository_history::opened::*;
 pub use super::repository_history::*;
 pub use super::setup::*;

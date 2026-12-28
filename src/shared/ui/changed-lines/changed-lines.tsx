@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
+import { lineReaderOf, runsOfPieces, type CodeInk, type InkedRun, type LineReader } from "@/shared/lib/code-ink/code-ink";
 
 import { CodeLineText } from "../authored-text/code-line-text";
 import { rootFontPx } from "../tokens/root-font-size";
@@ -22,10 +23,16 @@ const NEAR = 1200;
 const TERMINAL_LINE = 18 / 16;
 
 const INK: Record<ChangedLine["kind"], string> = {
-  same: "text-[color:var(--color-text-tertiary)]",
+  same: "text-[color:var(--color-text-secondary)]",
   gap: "",
   added: "text-[color:var(--color-text-primary)]",
-  removed: "text-[color:var(--color-text-tertiary)]",
+  removed: "text-[color:var(--color-text-secondary)]",
+};
+const SYNTAX: Record<CodeInk, string> = {
+  comment: "text-[color:var(--color-text-tertiary)]",
+  string: "text-[color:var(--color-code-string)]",
+  keyword: "text-[color:var(--color-code-keyword)]",
+  number: "text-[color:var(--color-code-number)]",
 };
 const BAND = {
   added: "bg-[color:var(--color-success-a12)]",
@@ -47,8 +54,10 @@ const SIGN = {
  * lines apart from: signs alone, and the numbers it had. Numbers, signs and the words only a screen reader
  * hears are left out of a copy.
  */
-export const ChangedLines = memo(function ChangedLines({ lines, labels, columns, measured = false, besideTerminal = false }: {
+export const ChangedLines = memo(function ChangedLines({ lines, path, labels, columns, measured = false, besideTerminal = false }: {
   lines: readonly ChangedLine[];
+  /** The file they are of: its name tells the language they are read in. */
+  path?: string;
   /** Heard before a changed line's text. */
   labels: { added: string; removed: string };
   /** Letters a row holds, for the height of the parts not laid out yet. */
@@ -63,11 +72,12 @@ export const ChangedLines = memo(function ChangedLines({ lines, labels, columns,
     for (let start = 0; start < lines.length; start += PART) cut.push(lines.slice(start, start + PART));
     return cut;
   }, [lines]);
+  const reader = useMemo(() => (path === undefined ? null : lineReaderOf(path)), [path]);
   const isOneKind = lines.every((line) => line.kind === "added") || lines.every((line) => line.kind === "removed");
   return (
-    <div data-testid="changed-lines" className={cn("[font-variant-ligatures:none] [tab-size:2]", besideTerminal ? "font-terminal text-terminal leading-code [--git-code-line-h:var(--leading-code)] [&_[data-line=removed]]:text-[color:var(--color-text-secondary)]" : "font-mono text-body leading-[var(--git-code-line-h)]")}>
+    <div data-testid="changed-lines" className={cn("[font-variant-ligatures:none] [tab-size:2]", besideTerminal ? "font-terminal text-terminal leading-code [--git-code-line-h:var(--leading-code)]" : "font-mono text-body leading-[var(--git-code-line-h)]")}>
       {parts.map((part, index) => {
-        const rows = () => part.map((line, at) => <Line key={at} line={line} labels={labels} measured={measured} isOneKind={isOneKind} />);
+        const rows = () => part.map((line, at) => <Line key={at} line={line} reader={reader} labels={labels} measured={measured} isOneKind={isOneKind} />);
         return parts.length === 1 ? rows() : (
           <Part key={index} height={linesHeight(part, columns, besideTerminal ? TERMINAL_LINE * rootFontPx() : undefined)}>
             {rows}
@@ -113,7 +123,21 @@ function scrollerOf(element: HTMLElement): HTMLElement | null {
   return null;
 }
 
-const Line = memo(function Line({ line, labels, measured, isOneKind }: { line: ChangedLine; labels: { added: string; removed: string }; measured: boolean; isOneKind: boolean }) {
+/** A piece's text by its syntax. A piece without any is one run. */
+function InkedText({ runs }: { runs: readonly InkedRun[] }) {
+  return runs.map((run, at) =>
+    run.ink === null ? <CodeLineText key={at} line={run.text} /> : (
+      <span key={at} className={SYNTAX[run.ink]}>
+        <CodeLineText line={run.text} />
+      </span>
+    ),
+  );
+}
+
+/** Letters of a line that is still read as code: a minified one would be an element for every few. */
+const LONGEST_INKED = 2_000;
+
+const Line = memo(function Line({ line, reader, labels, measured, isOneKind }: { line: ChangedLine; reader: LineReader | null; labels: { added: string; removed: string }; measured: boolean; isOneKind: boolean }) {
   if (line.kind === "gap") {
     return (
       <div aria-hidden className="flex h-(--git-code-line-h) items-center pl-(--git-code-gutter)">
@@ -122,6 +146,8 @@ const Line = memo(function Line({ line, labels, measured, isOneKind }: { line: C
     );
   }
   const kind = line.kind === "same" ? null : line.kind;
+  const text = line.pieces.map((piece) => piece.text).join("");
+  const read = reader && text.length <= LONGEST_INKED ? runsOfPieces(reader(text), line.pieces) : null;
   return (
     <div data-line={line.kind} className={cn("flex pr-4", INK[line.kind], kind && !isOneKind && BAND[kind])}>
       <span aria-hidden className="flex w-(--git-code-gutter) shrink-0 select-none">
@@ -138,7 +164,7 @@ const Line = memo(function Line({ line, labels, measured, isOneKind }: { line: C
               <CodeLineText line={piece.text} />
             </mark>
           ) : (
-            <CodeLineText key={at} line={piece.text} />
+            read ? <InkedText key={at} runs={read[at]!.runs} /> : <CodeLineText key={at} line={piece.text} />
           ),
         )}
         {/* An empty line still holds its row, and stays a line in a copy. */}

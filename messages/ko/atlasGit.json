@@ -361,7 +361,10 @@
     "documentsOnly": "문서만",
     "tickOnly": "이 {count, number}개만 고르기",
     "noMatch": "맞는 파일이 없어요",
-    "noLines": "보여 줄 줄이 없는 파일이에요"
+    "noLines": "보여 줄 줄이 없는 파일이에요",
+    "find": "파일 이름으로 찾기",
+    "previous": "이전 파일",
+    "next": "다음 파일"
   },
   "history": {
     "title": "커밋 기록",
@@ -373,7 +376,14 @@
     "nothingYet": "아직 이 저장소에 커밋이 없어요. 바뀐 파일이 생기면 여기에 나타나요.",
     "backToFiles": "커밋 안 한 변경으로 돌아가기",
     "parentNotFetched": "이 저장소 사본에 이 커밋 앞의 내용이 없어서 바뀐 곳을 보여 줄 수 없어요.",
-    "takeBack": "이 커밋을 취소하고 변경은 남겨 두려면 에이전트에게 시키거나 터미널에서 {command}을 실행하세요. 푸시하기 전에만 하세요."
+    "takeBack": "이 커밋을 취소하고 변경은 남겨 두려면 에이전트에게 시키거나 터미널에서 {command}을 실행하세요. 푸시하기 전에만 하세요.",
+    "find": "커밋 찾기",
+    "today": "오늘",
+    "yesterday": "어제",
+    "upstreamHere": "{upstream}이 있는 자리",
+    "brought": "커밋 {count, number}개",
+    "fileCount": "파일 {count, number}개",
+    "broughtFailed": "읽지 못했어요. 누르면 다시 읽어요."
   },
   "stale": {
     "commits": "커밋을 다시 읽지 못했어요",
@@ -405,7 +415,8 @@
     "waiting": "커밋 기다리는 중 · {time}",
     "notAllowed": "커밋하지 않았어요. 여기서 커밋할 수 없는 파일: {name}{more, plural, =0 {} other { 외 #개}}",
     "changedMeanwhile": "커밋하는 동안 바뀐 파일 {count, number}개",
-    "chosenFiles": "고른 파일 {count, number}개"
+    "chosenFiles": "고른 파일 {count, number}개",
+    "copyHash": "전체 해시 복사"
   },
   "messageLabel": "커밋 제목",
   "confirmButton": "커밋",

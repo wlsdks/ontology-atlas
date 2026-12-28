@@ -197,7 +197,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       className="@container/git flex h-full flex-col overflow-hidden bg-[color:var(--color-canvas)]"
     >
       <PageHeaderBar
-        frame="page"
+        frame="panes"
         title={t("title")}
         titleAs={stage === "ready" ? "h1" : "p"}
         list={stage === "ready" ? <span ref={setListSeat} className="contents" /> : null}
@@ -228,8 +228,10 @@ export function GitPage({ search }: { search: GitSearch }) {
         <div
           data-page-toolbar=""
           className={cn(
-            "flex h-[var(--page-toolbar-height)] shrink-0 items-stretch border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]",
-            PAGE_HEADER_FRAMES.page,
+            "flex h-[var(--page-toolbar-height)] shrink-0 items-stretch border-b",
+            PAGE_HEADER_FRAMES.panes,
+            // The repository's list and its page both begin under the title bar, so its tabs lie over the list's first row.
+            tab === "repository" ? "z-1 -mb-(--page-toolbar-height) self-start border-transparent md:pr-0" : "border-[color:var(--color-divider)]",
           )}
         >
           <nav data-testid="git-tabs" className="flex min-w-0 items-center">
@@ -278,7 +280,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               listSeat={listSeat}
             />
           ) : (
-            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} listSeat={listSeat} document={askedDocument} onDocumentRead={dropDocument} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
+            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} listSeat={listSeat} hasTabs={reading !== null} document={askedDocument} onDocumentRead={dropDocument} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (

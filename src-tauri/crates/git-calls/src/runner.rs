@@ -1042,14 +1042,17 @@ pub fn run_git_read_lines_bounded(
 }
 
 /// A local read that gives `take` what Git prints as it comes, until `take` has enough: Git is ended
-/// there, and that is a success.
+/// there, and that is a success. `limit` is what the caller has left for its answer; a read's own
+/// deadline without one.
 pub fn run_git_while(
     cwd: &Path,
     args: &[&str],
+    limit: Option<Duration>,
     take: impl FnMut(&[u8]) -> bool,
 ) -> Result<bool, String> {
+    let limit = limit.unwrap_or_else(|| LocalRun::Read.deadline());
     let command = git_command(cwd, args)?;
-    let ended = command_output::run_while(command, LocalRun::Read.deadline(), take);
+    let ended = command_output::run_while(command, limit, take);
     let status = ended.map_err(not_captured)?;
     Ok(status.is_none_or(|status| status.success()))
 }

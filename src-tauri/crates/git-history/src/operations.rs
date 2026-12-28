@@ -7,8 +7,13 @@ mod last_work_tests;
 #[cfg(test)]
 mod merged_since_tests;
 
+#[cfg(test)]
+pub(crate) use {changed_file_counts::ChangedFileCounts, merged_commits::MergedCommits};
+
 act_door::operations! {
     pub register for Reads;
+    fetch changed_file_counts::ChangedFileCounts;
     fetch last_work::LastWork;
+    fetch merged_commits::MergedCommits;
     fetch merged_since::MergedSince;
 }
