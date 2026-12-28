@@ -1,3 +1,4 @@
+import { VaultConflictError } from "@/entities/vault-session";
 import { useChangedSinceReviewLine } from "@/features/vault-ontology";
 import {
   Fragment,
@@ -704,12 +705,15 @@ function DeleteConfirm({
 }) {
   const t = useTranslations("conceptPanel.edit");
   const [deleting, setDeleting] = useState(false);
+  // Held from the question on: it deletes the version shown then, not one written while the question stood open.
+  const [deleteAsked] = useState(() => onDelete);
   const confirm = async () => {
     setDeleting(true);
     try {
-      await onDelete();
-    } catch {
-      setDeleting(false);
+      await deleteAsked();
+    } catch (error) {
+      if (error instanceof VaultConflictError) onDone();
+      else setDeleting(false);
     }
   };
   return (
