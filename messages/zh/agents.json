@@ -343,6 +343,7 @@
     "usedIn": "用于 {project}",
     "usedInMany": "用于 {count} 个项目",
     "computer": "终端账户",
+    "terminal": "终端",
     "menu": "{name} 的菜单",
     "missing": "你的 shell 找不到 {command} 命令。",
     "checking": "正在检查…",

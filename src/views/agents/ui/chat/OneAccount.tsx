@@ -3,15 +3,16 @@ import { useTranslations } from 'use-intl';
 
 import type { AccountState, AgentAccounts } from '@/features/agent-accounts';
 
+import { useKeptRowFocus } from '../../lib/use-kept-row-focus';
 import type { ChatAgentEntry } from '../../model/chat-agents';
-import { CheckingWord, SaysText } from './AccountRow';
+import { CheckingWord, SaysText, TerminalMark } from './AccountRow';
 import { LargeAgent } from './agent-parts';
-import { useAccountFacts } from './ClaudeAccounts';
+import { NameField, useAccountFacts } from './ClaudeAccounts';
 import { Asking } from './detail-parts';
 import { RowMenu } from './RowMenu';
 
 /** The agent and its only account in one block, as high as the prompt of a signed-out one, while there are no figures to draw. */
-export function OneAccount({ entry, accounts, account, line, press, removals, isRemoving, answer, hidden, ...data }: {
+export function OneAccount({ entry, accounts, account, line, press, removals, isRemoving, naming, onName, answer, hidden, ...data }: {
   entry: ChatAgentEntry;
   accounts: AgentAccounts;
   /** Null while the list is read. */
@@ -21,28 +22,37 @@ export function OneAccount({ entry, accounts, account, line, press, removals, is
   press: ReactNode;
   removals: ComponentProps<typeof RowMenu>['items'];
   isRemoving: boolean;
+  /** The account whose name is typed. */
+  naming: string | null;
+  onName: (id: string | null) => void;
   answer: ReactNode;
   hidden: boolean;
   [data: `data-${string}`]: string;
 }) {
   const t = useTranslations('agents');
   const factsOf = useAccountFacts(accounts);
+  const keptFocus = useKeptRowFocus<HTMLElement>('data-account');
   const facts = account && factsOf(account);
   const text = line ?? facts?.note ?? facts?.noFigures ?? null;
   const says = facts?.says ?? (text === null ? null : { text });
-  const items = [...(facts?.checkItem ?? []), ...removals.map((removal, index) => ({ ...removal, apart: index === 0 && facts !== null && !facts.isGone }))];
+  const items = [...(facts?.checkItem ?? []), ...(account ? [{ label: t('accounts.rename'), testId: 'agents-account-rename', onChoose: () => onName(account.id) }] : []), ...removals.map((removal, index) => ({ ...removal, apart: index === 0 && facts !== null && !facts.isGone }))];
   return (
     <LargeAgent
       entry={entry}
       {...data}
       {...(account ? { 'data-account': account.id } : null)}
       hidden={hidden}
+      head={keptFocus}
       line={
-        <span className="relative block min-h-5">
-          {facts === null ? <Asking>{t('board.chat.checking')}</Asking> : facts.address === null ? null : <span title={facts.address} data-testid="agents-account-address" className="block truncate">{facts.address}</span>}
+        <div className="relative flex min-h-5 items-center gap-2">
+          {account && naming === account.id ? (
+            <div className="h-5 w-60 min-w-0"><NameField accounts={accounts} account={account} onDone={() => onName(null)} /></div>
+          ) : account?.name ? <span title={account.name} className="max-w-60 truncate text-[color:var(--color-text-primary)]">{account.name}</span> : null}
+          {facts === null ? <Asking>{t('board.chat.checking')}</Asking> : facts.address === null ? null : <span title={facts.address} data-testid="agents-account-address" className="truncate">{facts.address}</span>}
+          {facts?.mark ? <TerminalMark>{facts.mark}</TerminalMark> : null}
           <CheckingWord>{facts?.checking ?? null}</CheckingWord>
           <span role="status" className="sr-only">{facts?.checking}</span>
-        </span>
+        </div>
       }
       presses={<>{press}{items.length > 0 ? <RowMenu label={t('accounts.menu', { name: facts?.name ?? entry.label })} testId="agents-account-menu" items={items} disabled={isRemoving} /> : null}</>}
     >

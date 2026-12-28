@@ -343,6 +343,7 @@
     "usedIn": "Used in {project}",
     "usedInMany": "Used in {count, plural, one {# project} other {# projects}}",
     "computer": "Terminal account",
+    "terminal": "Terminal",
     "menu": "More for {name}",
     "missing": "Your shell does not find the command {command}.",
     "checking": "Checking…",

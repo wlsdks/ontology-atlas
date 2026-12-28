@@ -45,8 +45,9 @@ export type ShownUsage =
 export interface AccountState {
   id: string;
   isComputer: boolean;
-  /** Null for the terminal's own account, as is `folder`. */
+  /** Null for the terminal's own account until the person names it. */
   name: string | null;
+  /** Null for the terminal's own account. */
   folder: string | null;
   /** The one last accepted. */
   address: string | null;

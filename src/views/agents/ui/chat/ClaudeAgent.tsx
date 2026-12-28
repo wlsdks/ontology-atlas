@@ -29,12 +29,15 @@ import { SignInPrompt } from './SignInPrompt';
  * terminal's account. What an earlier Atlas installed or signed in goes from its menu. A hook of the board, since the
  * answer to a removal and an open question outlive the change from one size to another.
  */
-export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenChat }: {
+export function useClaudeAgent({ id, entry, accounts, addPress, naming, onName, hidden, onOpenChat }: {
   id: string;
   entry: ChatAgentEntry | null;
   accounts: AgentAccounts | null;
   /** Null where no account may be added. */
   addPress: ReactNode | null;
+  /** The account whose name is typed. */
+  naming: string | null;
+  onName: (id: string | null) => void;
   hidden: boolean;
   onOpenChat: (runtimeId: string) => void;
 }): AgentView | null {
@@ -104,7 +107,7 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
           // Only where Atlas knows the terminal's account does it look again by itself.
           says={accounts === null ? t('chat.guideFirst', { agent: entry.label }) : t('chat.signInThenBack')}
           press={addPress}
-          menu={items.length > 0 ? <RowMenu label={t('accounts.menu', { name: t('accounts.computer') })} testId="agents-account-menu" items={items} disabled={isRemoving} /> : null}
+          menu={items.length > 0 ? <RowMenu label={t('accounts.menu', { name: terminals?.name ?? t('accounts.computer') })} testId="agents-account-menu" items={items} disabled={isRemoving} /> : null}
           answer={answer}
         />
       ),
@@ -138,6 +141,8 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
             press={<>{addPress}{press}</>}
             removals={removals}
             isRemoving={isRemoving}
+            naming={naming}
+            onName={onName}
             answer={answer}
           />
         ),
@@ -150,7 +155,7 @@ export function useClaudeAgent({ id, entry, accounts, addPress, hidden, onOpenCh
       view: (
         <LargeAgent key={entry.id} {...data} hidden={hidden} entry={entry} line={line && <span data-testid="agents-chat-state">{line}</span>} presses={<>{addPress}{press}{menu}</>}>
           {answer}
-          <ClaudeAccounts accounts={accounts} />
+          <ClaudeAccounts accounts={accounts} naming={naming} onName={onName} />
         </LargeAgent>
       ),
     };

@@ -343,6 +343,7 @@
     "usedIn": "{project}에서 써요",
     "usedInMany": "프로젝트 {count}개에서 써요",
     "computer": "터미널 계정",
+    "terminal": "터미널",
     "menu": "{name} 메뉴",
     "missing": "내 셸에서 {command} 명령을 찾지 못했어요.",
     "checking": "확인하는 중…",
