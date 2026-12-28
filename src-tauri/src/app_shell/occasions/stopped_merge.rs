@@ -2,10 +2,17 @@
 //! committed or taken back. Run once a minute, so it starts no program.
 
 use std::fs::File;
-use std::io::{BufRead as _, BufReader, Read as _};
+use std::io::{BufRead as _, BufReader, Read as _, Take};
 use std::path::{Path, PathBuf};
 
 const READ_AT_MOST: u64 = 1 << 20;
+
+/// The beginning of a plain file. A pipe under its name would hold the read for ever.
+fn beginning_of(file: &Path) -> Option<BufReader<Take<File>>> {
+    let is_plain = std::fs::symlink_metadata(file).ok()?.is_file();
+    let file = is_plain.then(|| File::open(file).ok())??;
+    Some(BufReader::new(file.take(READ_AT_MOST)))
+}
 
 pub(super) fn is_in(folder: &Path) -> bool {
     let Some(git) = folder.ancestors().find_map(git_folder_of) else {
@@ -21,18 +28,18 @@ fn git_folder_of(top: &Path) -> Option<PathBuf> {
         return Some(git);
     }
     let mut line = String::new();
-    let file = File::open(git).ok()?.take(READ_AT_MOST);
-    BufReader::new(file).read_line(&mut line).ok()?;
+    beginning_of(&git)?.read_line(&mut line).ok()?;
     Some(top.join(line.strip_prefix("gitdir:")?.trim()))
 }
 
 /// Git writes `# Conflicts:` there, after whatever sign comments begin with. A clean merge has no such line.
 fn names_conflicts(message: &Path) -> bool {
-    let Ok(file) = File::open(message) else {
+    let Some(beginning) = beginning_of(message) else {
         return false;
     };
-    let mut lines = BufReader::new(file.take(READ_AT_MOST)).split(b'\n');
-    lines.any(|line| line.is_ok_and(|line| line.trim_ascii().ends_with(b" Conflicts:")))
+    beginning
+        .split(b'\n')
+        .any(|line| line.is_ok_and(|line| line.trim_ascii().ends_with(b" Conflicts:")))
 }
 
 #[cfg(test)]

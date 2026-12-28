@@ -650,3 +650,28 @@ fn a_code_folder_receives_nothing_for_a_repository_that_is_not_its_own() {
     }
     assert_eq!(scratch.git(&["rev-parse", "origin/main"]), before);
 }
+
+#[test]
+fn a_fetch_leaves_the_persons_own_branches_and_tags_whatever_the_repository_asks_for() {
+    let scratch = Scratch::new("fetch-into-a-mirror");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    scratch.git(&["branch", "lonely"]);
+    scratch.git(&["tag", "mine"]);
+    let own = ["for-each-ref", "refs/heads", "refs/tags"];
+    let before = scratch.git(&own);
+    let _scope = granted_vault::EnforcedScope::granting(&[]);
+    granted_vault::grant_source_root(&scratch.work);
+    let fetched = || fetch_code_folder(&Turns::of_the_app(), &scratch.work.to_string_lossy());
+
+    scratch.git(&["config", "fetch.pruneTags", "true"]);
+    assert_eq!(fetched(), Ok(true));
+    assert_eq!(scratch.git(&own), before);
+
+    let mirrors = "+refs/heads/*:refs/heads/*";
+    scratch.git(&["config", "remote.origin.fetch", mirrors]);
+    scratch.git(&["switch", "-q", "--detach"]);
+    assert_eq!(fetched(), Ok(false));
+    assert_eq!(scratch.git(&own), before);
+}

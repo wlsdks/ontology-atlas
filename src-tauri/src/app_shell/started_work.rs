@@ -35,6 +35,7 @@ impl<T, R> From<Result<T, R>> for Told<T, R> {
 /// What Start would do with the text typed so far. It writes nothing. `starts_from` and `place` are what
 /// the box shows for this task alone; without one it is what the person kept for the project.
 #[tauri::command]
+#[expect(clippy::too_many_arguments, reason = "each is one the page names")]
 pub(crate) async fn started_work_preview(
     work: State<'_, StartedWork>,
     repository_path: String,

@@ -39,15 +39,32 @@ pub fn claims_of(vault: &Path, part: Part) -> Vec<Claim> {
 }
 
 /// `git fetch --prune origin` on the person's press, for Cleanup's offer and for the branches a new
-/// worktree can start on. `false` when Git failed, and when another run with the remote took too long.
+/// worktree can start on. `false` when Git failed, when another run with the remote took too long, and
+/// where the repository has origin's branches written over the person's own.
 pub fn fetch_prune_origin(turns: &Turns, repo_root: &Path) -> bool {
     let running = Running::start(Doing::Fetch, Part::Remote, repo_root.to_path_buf());
     let Ok(turn) = turns.wait(claims_of(repo_root, Part::Remote)) else {
         return false;
     };
     running.has_its_turn();
-    let fetched = super::runner::run_network_git(&turn, repo_root, &["fetch", "--prune", "origin"]);
+    if !lands_beside_the_persons_own(repo_root) {
+        return false;
+    }
+    let fetch = ["fetch", "--prune", "--no-prune-tags", "origin"];
+    let fetched = super::runner::run_network_git(&turn, repo_root, &fetch);
     fetched.is_ok_and(|run| run.success)
+}
+
+/// Whether all that origin sends lands under `refs/remotes/`. In a mirror it lands on the local branches,
+/// and pruning removes the ones that origin lacks.
+fn lands_beside_the_persons_own(repo_root: &Path) -> bool {
+    let asked = ["config", "--get-all", "remote.origin.fetch"];
+    run_git(repo_root, &asked).is_ok_and(|told| {
+        told.stdout.lines().all(|spec| {
+            let lands = spec.split_once(':').map_or("", |(_, lands)| lands);
+            lands.is_empty() || lands.starts_with("refs/remotes/")
+        })
+    })
 }
 
 /// `change`, once nobody else in `turns` changes that `part` of the repository around `vault`.

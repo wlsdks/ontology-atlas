@@ -20,8 +20,9 @@ const read = () => kept;
 /** What stands for a picture in the message box and in the message, in every language. */
 export const markOf = (number: number) => `[Image ${number}]`;
 const MARK = /\[Image (\d+)\]/g;
-/** The lines behind a message that tell an agent which file a mark means. */
-const LINES = /\s*\[Image \d+\]: @"[\s\S]*$/;
+/** The lines at the end of a message that tell an agent which file a mark means. */
+const LINES = /(?:\s*\[Image \d+\]: @"[^"\n]*")+\s*$/;
+const LINE = /\[Image (\d+)\]: @"([^"\n]*)"/g;
 
 export const holdsPictureOnly = (data: DataTransfer): boolean =>
   !data.getData('text/plain') && [...data.items].some(({ kind, type }) => kind === 'file' && type.startsWith('image/'));
@@ -53,7 +54,9 @@ export async function keepPictures(data: DataTransfer): Promise<string | null> {
 
 const picturesIn = (text: string, pictures: readonly ChatPicture[]) => {
   const named = new Set([...text.matchAll(MARK)].map(([, number]) => Number(number)));
-  return pictures.filter(({ number }) => named.has(number));
+  // The numbers begin again with each start of Atlas, and the files do not.
+  const files = new Map([...text.matchAll(LINE)].map(([, number, file]) => [Number(number), file]));
+  return pictures.filter(({ number, file }) => named.has(number) && (files.get(number) ?? file) === file);
 };
 
 /** The pictures that `text` holds a mark of. */
@@ -82,5 +85,11 @@ export const withPictureLines = (text: string) => [text, pictureLines(text)].fil
 export const withPicturesInLine = (text: string) =>
   picturesIn(text, kept).reduce((line, { number, file }) => line.replaceAll(markOf(number), `@"${file}"`), text);
 
-/** A message as it was written, without the lines of its pictures. */
+/** What `withPictureLines` made of a text, back in the box: only its own lines go, and no word a person wrote. */
+export function backInBox(text: string): string {
+  const added = pictureLines(text);
+  return added !== null && text.endsWith(added) ? text.slice(0, -added.length).replace(/\n\n$/, '') : text;
+}
+
+/** A message as it is shown, without the lines of its pictures. */
 export const withoutPictureLines = (text: string) => text.replace(LINES, '');
