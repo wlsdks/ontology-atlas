@@ -51,7 +51,7 @@ pub(super) fn read(
             named.tags.extend(row.tag(name));
         } else if let Some(name) = row.full_name.strip_prefix("refs/remotes/") {
             place_in_its_remote(&mut named.remotes, name, &row);
-        } else {
+        } else if row.full_name == "refs/stash" {
             named.has_stash = true;
         }
     }

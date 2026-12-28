@@ -544,3 +544,11 @@ fn a_shallow_clone_tells_only_the_numbers_it_holds_every_commit_of() {
     assert_eq!(of("one-more"), json!({ "ahead": 1, "behind": 0 }));
     assert_eq!(of("far"), json!({ "ahead": 0, "behind": 0 }));
 }
+
+#[test]
+fn a_ref_below_the_stashs_name_is_no_stash() {
+    let planted = Planted::new("refs-below-stash");
+    commit(&planted, "first");
+    planted.git(&["update-ref", "refs/stash/x", "HEAD"]);
+    assert_eq!(refs(&planted.work)["stashes"], json!([]));
+}
