@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use atlas_contract::{Budget, Halt, Late};
+use confined_files::composed_name;
 use git_calls::base_line::base_line;
 use git_calls::repo::read_head;
 use git_calls::runner::{LocalReadFailure, local_git_read, run_git_while};
@@ -14,17 +15,17 @@ use super::code_part::code_part;
 use super::named_agent::is_agent;
 use super::person::Person;
 use super::standing::{Held, Standing};
-use super::{CommitGap, DAYS, WEEK_DAYS, WEEKS};
+use super::{CommitGap, DAYS, WEEKS};
 
-/// The fields of [`Commit`], each ended by a NUL, which no message can hold; `-z` ends each name
-/// after them with one too.
-const FORMAT: &str = "--format=tformat:%H%x00%P%x00%ae%x00%aE%x00%aN%x00%at%x00%ct%x00%(trailers:key=Co-Authored-By,valueonly,unfold,separator=%x1f)";
+/// Git reads a mailmap whole, before the first commit.
+const MAILMAP_MOST: u64 = 1024 * 1024;
+
 const FIELDS: usize = 8;
 
 pub(super) struct History {
     /// `None` when Git does not say who the person is.
     pub(super) own: Option<OwnCommits>,
-    /// Of each week, the one that ends today first; `None` before the first commit of a branch or
+    /// Of each week, the one that holds today first; `None` before the first commit of a branch or
     /// where the history is cut.
     pub(super) standing: Vec<Option<Held>>,
     /// How many of the last days the history on this computer reaches whole.
@@ -49,7 +50,7 @@ impl From<Late> for CommitGap {
 /// names, only those of the parts, the concepts and the agent guides are held.
 pub(super) fn history(
     root: &Path,
-    map: Option<String>,
+    map: Option<&str>,
     calendar: &Calendar,
     budget: &Budget,
 ) -> Result<History, CommitGap> {
@@ -72,17 +73,32 @@ pub(super) fn history(
     // A look for the main branch that ran out of time says there is none.
     budget.left()?;
 
-    let standing = match &head {
-        Some(head) => {
-            let mut asked = vec!["ls-tree", "-r", "-z", "--name-only", head, "--"];
+    let since = format!("--since-as-filter=@{}", calendar.before_the_first());
+    // The project's own line, so that another branch checked out changes no count.
+    let trunk = match &main {
+        Some(main) => {
+            let tip = said(&["rev-parse", "--verify", &format!("{main}^{{commit}}")])?;
+            Some(tip.ok_or(CommitGap::Unreadable)?.trim().to_string())
+        }
+        None => head.clone(),
+    };
+    let standing = match &trunk {
+        Some(trunk) => {
+            let mut asked = vec!["ls-tree", "-r", "-z", "--name-only", trunk, "--"];
             asked.extend([".claude/", ".agents/"]);
-            match map.as_deref() {
+            let composed = map.map(composed_name);
+            match map {
                 Some("") => asked.truncate(6),
-                Some(map) => asked.push(map),
+                // Git holds the one or the other, by the computer that added it.
+                Some(map) => asked.extend([map].into_iter().chain(composed.as_deref())),
                 None => {}
             }
             let files = said(&asked)?.ok_or(CommitGap::Unreadable)?;
-            Some(Standing::at_head(head.clone(), map, files.split('\0')))
+            let line = said(&["rev-list", "--first-parent", &since, trunk])?;
+            let line = line.ok_or(CommitGap::Unreadable)?;
+            let line = line.lines().map(str::to_string).collect();
+            let files = files.split('\0');
+            Some(Standing::at_head(line, map, files))
         }
         None => None,
     };
@@ -95,7 +111,7 @@ pub(super) fn history(
         person,
         is_shallow,
         standing,
-        days_known: DAYS,
+        days_known: calendar.day_count(),
         commit: Commit::default(),
     };
     let tips: Vec<&str> = [&head, &main]
@@ -103,21 +119,44 @@ pub(super) fn history(
         .filter_map(Option::as_deref)
         .collect();
     if !tips.is_empty() {
-        read_log(root, &tips, budget, &mut walk)?;
+        read_log(root, &tips, &since, budget, &mut walk)?;
     }
     Ok(walk.ended())
 }
 
+/// The fields of [`Commit`], each ended by a NUL, which no message can hold; `-z` ends each name
+/// after them with one too. An author is read through the mailmap of the working tree only when that
+/// is an ordinary file of at most [`MAILMAP_MOST`]: another would hold Git or fill the memory.
+fn format_of(root: &Path) -> String {
+    let is_bounded = match std::fs::symlink_metadata(root.join(".mailmap")) {
+        Ok(found) => found.is_file() && found.len() <= MAILMAP_MOST,
+        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+    };
+    let (address, name) = if is_bounded {
+        ("%aE", "%aN")
+    } else {
+        ("%ae", "%an")
+    };
+    format!(
+        "--format=tformat:%H%x00%P%x00%ae%x00{address}%x00{name}%x00%at%x00%ct%x00%(trailers:key=Co-Authored-By,valueonly,unfold,separator=%x1f)"
+    )
+}
+
 /// Children before parents, so that the first-parent line is met in its order; a merge's names are
-/// what it changed on that line.
+/// what it changed on that line. `since` leaves a commit out by its own date and goes on behind it:
+/// one made under a wrong clock hides no other.
 fn read_log(
     root: &Path,
     tips: &[&str],
+    since: &str,
     budget: &Budget,
     walk: &mut Walk<'_>,
 ) -> Result<(), CommitGap> {
-    let since = format!("--since=@{}", walk.calendar.before_the_first());
+    let format = format_of(root);
     let options = [
+        // A first commit without its names would leave what it added standing before it.
+        "-c",
+        "log.showRoot=true",
         "log",
         "-z",
         "--encoding=UTF-8",
@@ -125,8 +164,8 @@ fn read_log(
         "--name-status",
         "--no-renames",
         "--diff-merges=first-parent",
-        FORMAT,
-        &since,
+        &format,
+        since,
         "--end-of-options",
     ];
     let args = [&options, tips, &["--"]].concat();
@@ -203,9 +242,10 @@ impl Walk<'_> {
         else {
             return;
         };
-        let landed_ago = committed
-            .parse()
-            .map_or(DAYS, |at| self.calendar.days_since(at));
+        let landed_ago = committed.parse().map_or_else(
+            |_| self.calendar.day_count(),
+            |at| self.calendar.days_since(at),
+        );
         let mut parents = parents.split(' ').filter(|parent| !parent.is_empty());
         let first_parent = parents.next();
         let is_cut = self.is_shallow && first_parent.is_none();
@@ -213,9 +253,9 @@ impl Walk<'_> {
             self.days_known = self.days_known.min(landed_ago);
         }
         if let Some(standing) = &mut self.standing
-            && standing.is_next(id)
+            && standing.has_on_its_line(id)
         {
-            standing.reach(landed_ago, first_parent);
+            standing.reach(self.calendar.week_of(landed_ago));
             self.commit.is_on_the_line = true;
         }
         // By the mailmap, or as written where the mailmap replaces the very address that is set.
@@ -234,7 +274,7 @@ impl Walk<'_> {
         {
             *day += 1;
             // The commit a shallow clone ends at names every file as added.
-            self.commit.own_week = (!is_cut).then_some(ago / WEEK_DAYS);
+            self.commit.own_week = (!is_cut).then_some(self.calendar.week_of(ago));
         }
     }
 
@@ -258,12 +298,13 @@ impl Walk<'_> {
         if self.person.is_none() {
             gaps.push(CommitGap::NoPerson);
         }
-        if self.days_known < DAYS {
+        // A cut on the first of the days leaves out none of the others.
+        if self.days_known + 1 < self.calendar.day_count() {
             gaps.push(CommitGap::HistoryCut);
         }
         let weeks = self.standing.map_or_default(Standing::into_weeks);
         let mut standing: Vec<Option<Held>> = weeks.into_iter().map(Some).collect();
-        standing.truncate(self.days_known / WEEK_DAYS + 1);
+        standing.truncate(self.calendar.week_of(self.days_known) + 1);
         standing.resize(WEEKS, None);
         History {
             own: self.own,

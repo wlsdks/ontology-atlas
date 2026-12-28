@@ -37,13 +37,13 @@ const HISTORY_MOST: Duration = Duration::from_secs(20);
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct WorkYear {
-    /// The first of the 371 days looked at.
+    /// The first of the days looked at, a Monday.
     first_date: String,
     /// Today when it was read, and the last of those days.
     last_date: String,
     /// The days with a commit or a session, oldest first.
     days: Vec<WorkDay>,
-    /// All 53, oldest first, seven days each and the last ending today.
+    /// All 53, oldest first, each from Monday to Sunday; the last holds today.
     weeks: Vec<WorkWeek>,
     /// The day the oldest session in Improve's ledger began. Nothing is known of sessions before it:
     /// the ledger forgets after the time chosen in Settings.
@@ -120,8 +120,8 @@ pub(crate) struct SessionWeek {
     sessions_without_habit: Count,
 }
 
-/// What the checked-out branch held at the end of the week, whoever wrote it: the project's counts,
-/// and not one person's.
+/// What the main branch held at the end of the week, whoever wrote it: the project's counts, and not
+/// one person's. Where there is no main branch it is the checked-out one.
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct ProjectWeek {
@@ -191,7 +191,7 @@ pub(crate) fn work_year(
             tally.miss_sessions(SessionGap::CodeUnreached);
             continue;
         };
-        tally.add_past(past_of(&folder), calendar);
+        tally.add_past(past_of(&folder));
         let history = repository_of(&folder).and_then(|root| {
             // Two worktrees of one repository share its history.
             let common = common_dir(&root).unwrap_or_else(|| root.clone());
@@ -200,10 +200,10 @@ pub(crate) fn work_year(
             }
             read.push(common);
             let map = folder_in(&root, vault);
-            history::history(&root, map, calendar, &histories).map(Some)
+            history::history(&root, map.as_deref(), calendar, &histories).map(Some)
         });
         match history {
-            Ok(Some(history)) => tally.add_history(history),
+            Ok(Some(history)) => tally.add_history(history, calendar),
             Ok(None) => {}
             Err(gap) => tally.miss_commits(gap),
         }
@@ -212,28 +212,36 @@ pub(crate) fn work_year(
     Ok(tally.told(calendar))
 }
 
-/// `folder` from the top of its repository as Git spells it, ending in `/`; empty for the top.
+/// `folder` from the top of its repository as the disk spells it, ending in `/`; empty for the top.
 fn folder_in(root: &Path, folder: &Path) -> Option<String> {
     let inside = folder.strip_prefix(root).ok()?;
     let parts = inside.components().map(|part| part.as_os_str().to_str());
     parts.map(|part| Some(format!("{}/", part?))).collect()
 }
 
-/// Each code folder by its real path, `None` for a connected one that cannot be read.
+/// Each code folder once, by its real path; `None` for a connected one that cannot be read. The
+/// repository around the vault is one when a project is connected to it, or none to any.
 fn code_folders(vault: &GrantedVault) -> Vec<Option<PathBuf>> {
-    let mut sources = CodeSources::of_any(vault).sources;
-    if !sources.iter().any(|source| source.connected) {
-        let around = sources.into_iter().map(|around| Some(around.root.into()));
-        return around.collect();
+    let code = CodeSources::of_any(vault);
+    let has_around =
+        code.is_around_connected() || !code.sources.iter().any(|source| source.connected);
+    let mut folders = Vec::new();
+    for source in &code.sources {
+        let folder = if source.connected {
+            GrantedSource::named(&source.root)
+                .ok()
+                .filter(|folder| !bound_inside_a_hidden_folder(folder))
+                .map(GrantedSource::into_path)
+        } else if has_around {
+            Some(PathBuf::from(&source.root))
+        } else {
+            continue;
+        };
+        if !folders.contains(&folder) {
+            folders.push(folder);
+        }
     }
-    sources.retain(|source| source.connected);
-    let read = sources.iter().map(|source| {
-        GrantedSource::named(&source.root)
-            .ok()
-            .filter(|folder| !bound_inside_a_hidden_folder(folder))
-            .map(GrantedSource::into_path)
-    });
-    read.collect()
+    folders
 }
 
 fn repository_of(folder: &Path) -> Result<PathBuf, CommitGap> {

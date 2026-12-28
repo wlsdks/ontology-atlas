@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 /// What one session did, its subagents' and teammates' files with it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct PastSession {
+    /// The short id the ledger names it by; it never leaves Rust.
+    pub(crate) session8: String,
     pub(crate) began_at_ms: u64,
     /// False where only a run's row is kept, as while its main session is still being written.
     pub(crate) has_main: bool,
@@ -37,6 +39,7 @@ pub(crate) fn past_sessions(rows: &[SessionRow]) -> Vec<PastSession> {
     let rows: Vec<&SessionRow> = rows.iter().collect();
     let begun = |(name, began_at_ms)| {
         let session = PastSession {
+            session8: String::from(name),
             began_at_ms,
             ..PastSession::default()
         };
@@ -124,6 +127,7 @@ mod tests {
         assert_eq!(
             sessions[0],
             PastSession {
+                session8: "a".into(),
                 began_at_ms: 5,
                 has_main: true,
                 typed_messages: 3,

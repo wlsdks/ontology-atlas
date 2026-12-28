@@ -1,10 +1,12 @@
-//! What the project held at the end of each week, worked back from the files of `HEAD` over its
-//! first-parent line: a file one of those commits added was not there before it, and one it deleted
-//! was. Names alone: no file of the history is opened.
+//! What the project held at the end of each week, worked back from the files of its main branch over
+//! the first-parent line: a file one of those commits added was not there before it, and one it
+//! deleted was. Names alone: no file of the history is opened.
 
 use std::collections::HashSet;
 
-use super::{WEEK_DAYS, WEEKS};
+use confined_files::composed_name;
+
+use super::WEEKS;
 
 /// Where a map keeps its concepts. Only the text of a document names its kind, and old text is not
 /// read, so a concept kept elsewhere, as the project's own at the top, is not counted.
@@ -24,29 +26,30 @@ pub(super) struct Held {
 }
 
 pub(super) struct Standing {
-    /// The map's folder from the repository's top, ending in `/`, or empty for the top itself.
+    /// The map's folder from the repository's top, ending in `/`, or empty for the top itself;
+    /// composed, as a disk may keep the name decomposed and Git compose it.
     map: Option<String>,
     concepts: HashSet<String>,
     /// Both files of a mirrored pair stand here; [`Self::held`] counts them once.
     agent_guides: HashSet<String>,
-    /// The next commit of the line, `None` past its first.
-    next: Option<String>,
-    /// The week that ends today first.
+    /// The commits of the first-parent line.
+    line: HashSet<String>,
+    /// The week that holds today first.
     weeks: Vec<Held>,
 }
 
 impl Standing {
-    /// `files` are those of the commit `head`.
+    /// `files` are those of the commit `line` begins at.
     pub(super) fn at_head<'a>(
-        head: String,
-        map: Option<String>,
+        line: HashSet<String>,
+        map: Option<&str>,
         files: impl Iterator<Item = &'a str>,
     ) -> Self {
         let mut standing = Self {
-            map,
+            map: map.map(|map| composed_name(map).into_owned()),
             concepts: HashSet::new(),
             agent_guides: HashSet::new(),
-            next: Some(head),
+            line,
             weeks: Vec::new(),
         };
         for file in files {
@@ -55,15 +58,14 @@ impl Standing {
         standing
     }
 
-    pub(super) fn is_next(&self, commit: &str) -> bool {
-        self.next.as_deref() == Some(commit)
+    pub(super) fn has_on_its_line(&self, commit: &str) -> bool {
+        self.line.contains(commit)
     }
 
-    /// Goes back to a commit of the line that landed `days_ago`: until then the files stood as they
-    /// are counted now.
-    pub(super) fn reach(&mut self, days_ago: usize, first_parent: Option<&str>) {
-        self.fill(|week| week * WEEK_DAYS <= days_ago);
-        self.next = first_parent.map(str::to_string);
+    /// Goes back to a commit of the line that landed in the week `landed`: until then the files stood
+    /// as they are counted now.
+    pub(super) fn reach(&mut self, landed: usize) {
+        self.fill(|week| week <= landed);
     }
 
     /// Takes back one change of the commit reached last.
@@ -106,7 +108,9 @@ impl Standing {
     }
 
     fn put(&mut self, file: &str) {
-        let in_map = self.map.as_deref().and_then(|map| file.strip_prefix(map));
+        let composed = composed_name(file);
+        let map = self.map.as_deref();
+        let in_map = map.and_then(|map| composed.strip_prefix(map));
         if in_map.is_some_and(is_concept) {
             self.concepts.insert(file.to_string());
         }

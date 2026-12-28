@@ -1,12 +1,14 @@
-//! The sums of every code folder, by how long ago: today and the week that ends today first.
+//! The sums of every code folder, by how long ago: today and the week that holds it first.
+
+use std::collections::BTreeMap;
 
 use atlas_contract::{Count, Millis, Moment};
 
 use super::calendar::Calendar;
 use super::history::History;
 use super::{
-    CommitGap, CommitWeek, DAYS, ProjectWeek, SessionGap, SessionWeek, WEEK_DAYS, WEEKS, WorkDay,
-    WorkWeek, WorkYear,
+    CommitGap, CommitWeek, DAYS, ProjectWeek, SessionGap, SessionWeek, WEEKS, WorkDay, WorkWeek,
+    WorkYear,
 };
 use crate::harness_improve::analysis::past_sessions::{Habits, PastSession};
 use crate::harness_improve::runtime::past::Past;
@@ -16,6 +18,8 @@ pub(super) struct Tally {
     commit_weeks: Vec<Option<CommitSums>>,
     session_weeks: Vec<SessionSums>,
     project_weeks: Vec<Option<ProjectSums>>,
+    /// By their short id: the ledgers of two worktrees of one repository hold the same ones.
+    sessions: BTreeMap<String, PastSession>,
     oldest_session_ms: Option<u64>,
     checked_at_ms: Option<u64>,
     commit_gaps: Vec<CommitGap>,
@@ -61,6 +65,7 @@ impl Default for Tally {
             commit_weeks: vec![None; WEEKS],
             session_weeks: vec![SessionSums::default(); WEEKS],
             project_weeks: vec![None; WEEKS],
+            sessions: BTreeMap::new(),
             oldest_session_ms: None,
             checked_at_ms: None,
             commit_gaps: Vec::new(),
@@ -82,7 +87,7 @@ impl Tally {
         }
     }
 
-    pub(super) fn add_history(&mut self, history: History) {
+    pub(super) fn add_history(&mut self, history: History, calendar: &Calendar) {
         for gap in history.gaps {
             self.miss_commits(gap);
         }
@@ -98,23 +103,34 @@ impl Tally {
         for (day, commits) in self.days.iter_mut().zip(&own.days) {
             day.commits += commits;
         }
-        let weeks = own.days.chunks(WEEK_DAYS).zip(own.parts);
         // A week the history begins in is told in part, and one before it not at all.
-        let known = history.days_known / WEEK_DAYS + 1;
-        for (sums, (days, parts)) in self.commit_weeks.iter_mut().zip(weeks).take(known) {
+        let known = calendar.week_of(history.days_known) + 1;
+        let weeks = self.commit_weeks.iter_mut().zip(own.parts).take(known);
+        for (week, (sums, parts)) in weeks.enumerate() {
             let sums = sums.get_or_insert_default();
+            let days = own.days.get(calendar.days_of(week)).unwrap_or_default();
             sums.commits += days.iter().sum::<u64>();
             sums.parts += count(parts.len());
         }
     }
 
-    pub(super) fn add_past(&mut self, past: Past, calendar: &Calendar) {
+    pub(super) fn add_past(&mut self, past: Past) {
         for gap in past.gaps {
             self.miss_sessions(gap.into());
         }
         // Of several folders the one checked longest ago: until then all are counted.
         self.checked_at_ms = earlier(self.checked_at_ms, past.checked_at_ms);
-        for session in &past.sessions {
+        for session in past.sessions {
+            // One ledger may have been checked while the session was still being written.
+            let held = self.sessions.get(&session.session8);
+            if held.is_none_or(|held| fullness(held) < fullness(&session)) {
+                self.sessions.insert(session.session8.clone(), session);
+            }
+        }
+    }
+
+    fn add_sessions(&mut self, calendar: &Calendar) {
+        for session in std::mem::take(&mut self.sessions).values() {
             self.oldest_session_ms = earlier(self.oldest_session_ms, Some(session.began_at_ms));
             let Some(ago) = calendar.days_ago(seconds(session.began_at_ms)) else {
                 continue;
@@ -122,7 +138,7 @@ impl Tally {
             if let Some(day) = self.days.get_mut(ago) {
                 day.sessions += u64::from(session.has_main);
             }
-            if let Some(week) = self.session_weeks.get_mut(ago / WEEK_DAYS) {
+            if let Some(week) = self.session_weeks.get_mut(calendar.week_of(ago)) {
                 week.add(session);
             }
         }
@@ -131,10 +147,11 @@ impl Tally {
     /// Whether the ledger reaches back to `week`.
     fn has_sessions(&self, week: usize, calendar: &Calendar) -> bool {
         self.oldest_session_ms
-            .is_some_and(|oldest| week * WEEK_DAYS <= calendar.days_since(seconds(oldest)))
+            .is_some_and(|oldest| week <= calendar.week_of(calendar.days_since(seconds(oldest))))
     }
 
-    pub(super) fn told(self, calendar: &Calendar) -> WorkYear {
+    pub(super) fn told(mut self, calendar: &Calendar) -> WorkYear {
+        self.add_sessions(calendar);
         let days = self.days.iter().enumerate().rev();
         let days = days
             .filter(|(_, sums)| sums.commits + sums.sessions > 0)
@@ -145,7 +162,7 @@ impl Tally {
             });
         let weeks = (0..WEEKS).rev().map(|week| self.week(week, calendar));
         WorkYear {
-            first_date: calendar.date(DAYS - 1),
+            first_date: calendar.date(calendar.day_count() - 1),
             last_date: calendar.date(0),
             days: days.collect(),
             weeks: weeks.collect(),
@@ -161,15 +178,15 @@ impl Tally {
     }
 
     fn week(&self, week: usize, calendar: &Calendar) -> WorkWeek {
-        let last = week * WEEK_DAYS;
-        let days = self.days.iter().skip(last).take(WEEK_DAYS);
+        let days = self.days.get(calendar.days_of(week)).unwrap_or_default();
+        let (first_date, last_date) = calendar.week_dates(week);
         let days_with = |has: fn(&DaySums) -> bool| {
-            Count::of(count(days.clone().filter(|day| has(day)).count()))
+            Count::of(count(days.iter().filter(|day| has(day)).count()))
         };
         let sums_of = |weeks: &[Option<CommitSums>]| weeks.get(week).cloned().flatten();
         WorkWeek {
-            first_date: calendar.date(last + WEEK_DAYS - 1),
-            last_date: calendar.date(last),
+            first_date,
+            last_date,
             commits: sums_of(&self.commit_weeks).map(|sums| CommitWeek {
                 commits: Count::of(sums.commits),
                 days: days_with(|day| day.commits > 0),
@@ -223,6 +240,12 @@ impl SessionSums {
             sessions_without_habit: Count::of(self.without_habit),
         }
     }
+}
+
+/// The greater of two readings of one session tells more of it.
+fn fullness(session: &PastSession) -> (bool, u64, u64) {
+    let tool_calls = session.main_tool_calls + session.run_tool_calls;
+    (session.has_main, session.turn_ms, tool_calls)
 }
 
 fn count(items: usize) -> u64 {

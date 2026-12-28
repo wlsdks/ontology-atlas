@@ -53,8 +53,8 @@ export type Millis = number;
 export type Moment = string;
 
 /**
- * What the checked-out branch held at the end of the week, whoever wrote it: the project's counts,
- * and not one person's.
+ * What the main branch held at the end of the week, whoever wrote it: the project's counts, and not
+ * one person's. Where there is no main branch it is the checked-out one.
  */
 export type ProjectWeek = {
 /**
@@ -136,7 +136,7 @@ export type WorkWeek = { firstDate: string, lastDate: string, commits: CommitWee
  */
 export type WorkYear = {
 /**
- * The first of the 371 days looked at.
+ * The first of the days looked at, a Monday.
  */
 firstDate: string,
 /**
@@ -148,7 +148,7 @@ lastDate: string,
  */
 days: Array<WorkDay>,
 /**
- * All 53, oldest first, seven days each and the last ending today.
+ * All 53, oldest first, each from Monday to Sunday; the last holds today.
  */
 weeks: Array<WorkWeek>,
 /**

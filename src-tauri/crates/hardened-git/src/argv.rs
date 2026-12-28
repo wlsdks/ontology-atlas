@@ -37,15 +37,20 @@ const REFUSES_LITERAL_PATHSPECS: [&str; 1] = ["check-ignore"];
 /// `diff.orderFile` and `mailmap.file` each name a file that `git` reads whole, however long it is,
 /// and the repository's config may name any: the first on `diff`, `log`, `status` and `commit`, of
 /// which the last two have no option to say no, the second on every `log`, `show` and `blame`, which
-/// does not know `log.mailmap`. No answer here asks for an order or a mapped name. `git` itself
-/// reads `/dev/null` as "no order", on Windows too.
-const READ_HARDENING: [&str; 8] = [
+/// does not know `log.mailmap`. `mailmap.blob` names a content of the repository read the same way, and
+/// an empty one names none. `git` itself reads `/dev/null` as "no order", on Windows too.
+///
+/// No setting keeps `git` from the `.mailmap` of the working tree where an answer asks for a mapped
+/// name (`%aN`, `%aE`): such a caller looks first whether that is an ordinary file it can bound.
+const READ_HARDENING: [&str; 10] = [
     "-c",
     "log.follow=false",
     "-c",
     "log.mailmap=false",
     "-c",
     "mailmap.file=/dev/null",
+    "-c",
+    "mailmap.blob=",
     "-c",
     "diff.orderFile=/dev/null",
 ];
@@ -450,6 +455,7 @@ mod tests {
             "log.follow=false",
             "log.mailmap=false",
             "mailmap.file=/dev/null",
+            "mailmap.blob=",
             "diff.orderFile=/dev/null",
         ] {
             assert!(argv.contains(&setting.to_string()), "{setting}");
