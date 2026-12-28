@@ -25,6 +25,7 @@ export function ShellFrame({
   busy = false,
   placeKey = null,
   isMap = false,
+  isSheet = false,
   children,
 }: {
   rail?: ReactNode;
@@ -38,6 +39,8 @@ export function ShellFrame({
   placeKey?: string | null;
   /** The map keeps the whole width under what stands beside it, and places its own cards by the window. */
   isMap?: boolean;
+  /** The page lies on the window as a rounded sheet (`app/styles/grounds.css`); the website's fills it. */
+  isSheet?: boolean;
   children: ReactNode;
 }) {
   const slotScroll = useKeptScroll(placeKey);
@@ -63,7 +66,16 @@ export function ShellFrame({
             taking presses.
           */}
           {/* What stands beside the pane takes its room from the page (`PAGE_RIGHT_ROOM_VAR`), and the page asks its own width. */}
-          <div data-app-shell-pane-frame="" className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !isMap && "mr-[var(--app-page-right-room,0px)]")}>
+          <div
+            data-app-shell-pane-frame=""
+            data-page-sheet={isSheet ? "" : undefined}
+            className={cn(
+              "flex min-h-0 min-w-0 flex-1 flex-col",
+              !isMap && "mr-[var(--app-page-right-room,0px)]",
+              isSheet && "relative mb-[var(--page-sheet-gap)] overflow-clip rounded-page",
+              isSheet && (isMap ? "mr-[var(--page-sheet-gap)]" : "mr-[max(var(--page-sheet-gap),var(--app-page-right-room,0px))]"),
+            )}
+          >
             <div
               ref={slotScroll}
               data-testid="app-shell-body-slot"

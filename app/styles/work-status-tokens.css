@@ -27,14 +27,14 @@
     /*
      * Workshop's measure forms (src/shared/ui/measure). Fine is grey;
      * amber watches and red acts, each beside a word and a figure. A count draws pips `-pip-size`
-     * square, filled in `-level-fill`. Words and figures in the act colour use `-act-text`, 8:1 on
-     * panel, where the global danger text measures 5.7:1; fills and dots keep `-act`.
+     * square, filled in `-level-fill`. Words and figures in the act colour use `-act-text`, 7:1 on
+     * a panel of the sheet, where the global danger text measures 6:1; fills and dots keep `-act`.
      */
     --workshop-level-fill: var(--color-text-tertiary);
     --workshop-pip-size: 5px;
     --workshop-watch: var(--color-status-warning);
     --workshop-act: var(--color-status-danger);
-    --workshop-act-text: #f09090;
+    --workshop-act-text: #f4a6a6;
   }
 
   /* Work draws concepts in teal, so a task is never that colour there. */

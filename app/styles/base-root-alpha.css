@@ -260,7 +260,7 @@
      * Marker: DownloadPage intro section (formerly LandingPage, migrated to root-first-open Slice 2)
      * data-token="engraved-numeral" / data-token="kind-glyph".
      */
-    --engraved-numeral-face: #8c8c94;
+    --engraved-numeral-face: #9c9ca4;
     --engraved-numeral-text-shadow: 0 1px 0 #08080a;
     --topology-blocking-backdrop-surface: rgba(0, 0, 0, 0.72);
     --topology-blocking-map-opacity: 0.24;

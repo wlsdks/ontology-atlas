@@ -1,0 +1,70 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { agentTurnFolder, openAgentTurnMap } from '../agents/agent-turn-on-map';
+import { waitForAnimationsDone } from '../settle';
+
+/** The page is one rounded sheet on the window's frame, and the conversation stands beside it. */
+
+const GAP = 8;
+const RADIUS = 14;
+/** The frame's ground and the sheet's, `--color-canvas` and `--color-elevated` of `tokens.css`. */
+const FRAME = 'rgb(29, 28, 27)';
+const SHEET = 'rgb(41, 40, 39)';
+const WINDOWS = [{ width: 1728, height: 1085 }, { width: 1920, height: 1050 }, { width: 1040, height: 720 }];
+
+interface Sheet { left: number; right: number; top: number; bottom: number; radius: string; ground: string; frame: string; sideways: number }
+
+const sheet = (page: Page): Promise<Sheet> => page.locator('[data-app-shell-pane-frame]').evaluate((pane) => {
+  const { left, right, top, bottom } = pane.getBoundingClientRect();
+  const slot = pane.querySelector('[data-app-shell-pane]')!;
+  return {
+    left, right, top, bottom,
+    radius: getComputedStyle(pane).borderRadius,
+    ground: getComputedStyle(pane).backgroundColor,
+    frame: getComputedStyle(document.body).backgroundColor,
+    sideways: Math.max(document.documentElement.scrollWidth - window.innerWidth, slot.scrollWidth - slot.clientWidth),
+  };
+});
+/** What a press meets just inside a corner's square and past its curve: the sheet, or what it stands on. */
+const isOnSheet = (page: Page, x: number, y: number) => page.evaluate(([at, down]) => Boolean(document.elementFromPoint(at!, down!)?.closest('[data-app-shell-pane-frame]')), [x, y]);
+
+for (const { width, height } of WINDOWS) {
+  test(`at ${width}x${height} a page lies on the frame as a sheet, and the talk beside it`, async ({ page }) => {
+    await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width, height, reducedMotion: true });
+    await page.getByTestId('analysis-workbench-close').click();
+    await page.getByTestId('app-nav-rail-item-git').click();
+    await expect(page.locator('html[data-route-crossfade]')).toHaveCount(0);
+    await expect(page.locator('[data-page-header-bar]').first()).toBeVisible();
+
+    const rail = (await page.getByTestId('app-nav-rail').boundingBox())!;
+    const alone = await sheet(page);
+    expect(alone).toMatchObject({ left: rail.x + rail.width, right: width - GAP, top: 0, bottom: height - GAP, radius: `${RADIUS}px`, ground: SHEET, frame: FRAME, sideways: 0 });
+    for (const [x, y] of [[alone.left + 1, 1], [alone.right - 1, 1], [alone.left + 1, alone.bottom - 1], [alone.right - 1, alone.bottom - 1]] as const) {
+      expect(await isOnSheet(page, x, y), `the corner at ${x},${y} is cut`).toBe(false);
+    }
+
+    await page.getByTestId('moru').click();
+    const panel = page.getByTestId('agent-talk-panel');
+    await expect(panel).toBeVisible();
+    await waitForAnimationsDone(page.locator('body'));
+    const beside = await sheet(page);
+    expect((await panel.boundingBox())!.x, 'the panel stands past the sheet').toBeGreaterThan(beside.right);
+    expect(beside).toMatchObject({ bottom: height - GAP, radius: `${RADIUS}px`, sideways: 0 });
+  });
+
+  test(`at ${width}x${height} the map is that sheet, and ends before the talk`, async ({ page }) => {
+    await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width, height, reducedMotion: true });
+    await waitForAnimationsDone(page.locator('body'));
+    const open = await sheet(page);
+    expect(open).toMatchObject({ right: width - GAP, bottom: height - GAP, radius: `${RADIUS}px`, sideways: 0 });
+    const ground = page.locator('[data-talk-ground]');
+    const [frame, panel] = [(await ground.boundingBox())!, (await page.getByTestId('agent-talk-panel').boundingBox())!];
+    await expect(ground).toHaveCSS('background-color', FRAME);
+    expect(panel.x, 'the frame shows between the map and the panel').toBeGreaterThan(frame.x);
+    expect(frame.x + frame.width).toBe(open.right);
+
+    await page.getByTestId('analysis-workbench-close').click();
+    await waitForAnimationsDone(page.locator('body'));
+    await expect.poll(async () => (await ground.boundingBox())!.x, { message: 'the map takes the room back' }).toBeGreaterThanOrEqual(width - GAP);
+  });
+}

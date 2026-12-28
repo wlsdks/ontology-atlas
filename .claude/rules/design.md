@@ -66,6 +66,9 @@ composition and motion": choose the fact or action that owns the screen and draw
 its real object or causal relationship. Equal cards with correct tokens are not
 a composition.
 
+- The page is one rounded sheet on the window's frame (2026-12-28, "Colour"):
+  inside it `--color-canvas` is the sheet and `--color-elevated` the step over
+  it, so a page names grounds as before. The website keeps its darker values.
 - Chrome is achromatic (2026-11-14): neutral surfaces and ink, a paper-white
   primary, hue-free selection and hover, one calm blue for links and focus. The
   `indigo` token names are historical; the map canvas keeps its indigo.

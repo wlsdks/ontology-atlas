@@ -1,0 +1,100 @@
+/*
+ * The page's sheet (`ShellFrame`'s `isSheet`): the window is a frame on `--color-canvas`, and the page
+ * lies on it as one rounded sheet, `--page-sheet-gap` in from the right and the foot. The sheet names its
+ * own grounds, each one step up, so a page draws on it by the names it draws by anywhere else.
+ */
+@layer base {
+  :root {
+    --page-sheet-gap: 8px;
+    /* The frame's grounds under names a sheet does not move, for what stands on the frame inside one. */
+    --frame-canvas: var(--color-canvas);
+    --frame-panel: var(--color-panel);
+    --frame-elevated: var(--color-elevated);
+    --frame-card: var(--color-frame);
+    --sheet-canvas: var(--color-elevated);
+    --sheet-panel: #2e2d2b;
+    --sheet-elevated: var(--color-frame);
+    --sheet-frame: var(--color-raised);
+  }
+
+  /* A menu or a dialog hangs on the body and a toast on the shell, over the sheet: each takes its steps too. */
+  [data-page-sheet],
+  html[data-shell="desktop"] :is(body > :not(#root, #boot), .app-toast) {
+    --color-canvas: var(--sheet-canvas);
+    --color-panel: var(--sheet-panel);
+    --color-elevated: var(--sheet-elevated);
+    --color-frame: var(--sheet-frame);
+    /* Names a ground gave its value at the root, where it was the frame's. */
+    --organization-map-ground: var(--color-canvas);
+    --organization-map-node-fill: var(--color-panel);
+  }
+
+  [data-page-sheet] {
+    background: var(--color-canvas);
+  }
+
+  /* Over what the page draws, whose own ground would cover a light drawn on the sheet itself. */
+  [data-page-sheet]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    border-radius: inherit;
+    box-shadow: var(--shadow-lit);
+    pointer-events: none;
+  }
+
+  /*
+   * The website keeps the darker look it was drawn on until its own pages are remade. The boot script
+   * marks the installed app before the first paint, so every other document is the website's.
+   */
+  :where(html:not([data-shell="desktop"])) {
+    --color-canvas: #0b0b0a;
+    --color-panel: #121211;
+    --color-elevated: #1b1b19;
+    --color-frame: #2b2b29;
+    --color-text-primary: #f3f2ee;
+    --color-text-tertiary: #a4a29b;
+    --color-text-quaternary: #86847e;
+    --color-indigo-accent: #8fb0ea;
+    --color-status-paused: #8a8f98;
+    --color-status-danger: #e5484d;
+    --color-source-none: #6e6c66;
+    --color-danger-text: rgba(236, 116, 116, 0.92);
+    --color-danger-text-strong: rgba(236, 116, 116, 0.95);
+  }
+}
+
+/*
+ * What stands beside the sheet but is laid out in the page (a map's room for the chat, a page's own
+ * conversation): the frame's ground and grounds, and the sheet's two corners cut at its left edge.
+ */
+@utility beside-sheet {
+  --color-canvas: var(--frame-canvas);
+  --color-panel: var(--frame-panel);
+  --color-elevated: var(--frame-elevated);
+  --color-frame: var(--frame-card);
+  background: var(--color-canvas);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    right: 100%;
+    width: var(--radius-page);
+    background:
+      radial-gradient(circle at 0 100%, transparent calc(var(--radius-page) - 0.5px), var(--color-canvas) var(--radius-page)) top / 100% var(--radius-page) no-repeat,
+      radial-gradient(circle at 0 0, transparent calc(var(--radius-page) - 0.5px), var(--color-canvas) var(--radius-page)) bottom / 100% var(--radius-page) no-repeat;
+    pointer-events: none;
+  }
+}
+
+/* A map that is a page of the app's own surfaces: the map's cool ground, and the frame's steps on it. */
+@utility on-map-ground {
+  --color-canvas: var(--color-map-ground);
+  --color-panel: var(--frame-panel);
+  --color-elevated: var(--frame-elevated);
+  --color-frame: var(--frame-card);
+  --organization-map-ground: var(--color-canvas);
+  --organization-map-node-fill: var(--color-panel);
+}

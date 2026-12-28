@@ -233,10 +233,7 @@ const control = cva(`${DISABLED} ${FOCUS}`, {
 
     /* The panel ground's neutral ramp; signal and indigo tones do not depend on the ground. */
     { scope: 'panel', tone: 'default', class: 'text-[color:var(--map-panel-text-tertiary)]' },
-    /*
-     * No panel compound for `muted`: both ramps' quaternary are one value. If they diverge, the
-     * contract test's convergence assertion fails and says to restore this compound.
-     */
+    { scope: 'panel', tone: 'muted', class: 'text-[color:var(--map-panel-text-quaternary)]' },
     { scope: 'panel', tone: 'secondary', class: 'text-[color:var(--map-panel-text-secondary)]' },
     { scope: 'panel', tone: 'strong', class: 'text-[color:var(--map-panel-text-primary)]' },
     // Pressed inside a panel also uses panel ink — otherwise the ramp jumps for

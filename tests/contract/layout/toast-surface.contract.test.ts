@@ -7,7 +7,7 @@ import { composite, contrastRatio, parseColor } from "../../../scripts/lib/desig
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 /**
- * The toast is one neutral box drawn from the elevated surface, `--radius-card` and shadow tier 1
+ * The toast is one neutral box drawn from the elevated surface, which over the page's sheet is the card's step, `--radius-card` and shadow tier 1
  * (`docs/DESIGN-SYSTEM.md`); each tone is a glyph ink clearing 4.5:1 on the box with no fill.
  */
 
@@ -40,12 +40,12 @@ const TONES = {
 describe("toast box", () => {
 
   it.each(Object.entries(TONES))("%s glyph ink exceeds 4.5:1 on the box", (_tone, ink) => {
-    expect(ratioOn(ink, "--color-elevated")).toBeGreaterThanOrEqual(4.5);
+    expect(ratioOn(ink, "--color-frame")).toBeGreaterThanOrEqual(4.5);
   });
 
   it("body and secondary-line ink also exceed 4.5:1 on the box", () => {
-    expect(ratioOn("--color-text-primary", "--color-elevated")).toBeGreaterThanOrEqual(4.5);
-    expect(ratioOn("--color-text-tertiary", "--color-elevated")).toBeGreaterThanOrEqual(4.5);
+    expect(ratioOn("--color-text-primary", "--color-frame")).toBeGreaterThanOrEqual(4.5);
+    expect(ratioOn("--color-text-tertiary", "--color-frame")).toBeGreaterThanOrEqual(4.5);
   });
 });
 

@@ -21,38 +21,39 @@
   /*
    * Where a page folds, asked of the page (`@container/page`, the shell's pane) and never of the window:
    * the window less the rail and the agent's panel. `fold` grows with the text size, so a line keeps its
-   * words; below it a page loses its index. `wide` and `widest` are the pages of a 1280 and a 1536 window.
+   * words; below it a page loses its index. `wide` and `widest` are the pages of a 1280 and a 1536 window,
+   * less the frame beside the sheet (`--page-sheet-gap`).
    */
   --container-fold: 52.5rem;
-  --container-wide: 1216px;
-  --container-widest: 1472px;
+  --container-wide: 1208px;
+  --container-widest: 1464px;
 
-  /* Background surfaces */
-  --color-canvas: #0b0b0a;
   /*
-   * The map's ground, cooler than the canvas: the surface a remembered folder opens onto. The launch
-   * paints it before any screen stands (window colour, theme-color, boot frame, launch cover), so the
-   * lift onto the map changes no tint. Gate: `window-canvas-colour.contract.test.ts`.
+   * The grounds, darkest first: the frame round the page (bar, rail, a list), a well cut into the
+   * page, the page's own sheet, a card on it, and what is open or pressable on any of them. Inside the
+   * sheet each name moves up one step (`grounds.css`); the website keeps its own values there too.
    */
+  --color-canvas: #1d1c1b;
+  /* The map's ground, cooler and darker than the frame it stands in. */
   --color-map-ground: #0a0a0d;
-  --color-panel: #121211;
-  --color-elevated: #1b1b19;
-  /* What stands around a terminal on `elevated`: its list, its head and its strips. */
-  --color-frame: #2b2b29;
+  --color-panel: #232221;
+  --color-elevated: #292827;
+  --color-frame: #333230;
+  --color-raised: #3e3c3a;
 
   /* Text */
-  --color-text-primary: #f3f2ee;
+  --color-text-primary: #eceae3;
   --color-text-secondary: #d2d0c9;
   /*
-   * Tertiary: 7:1 on canvas and panel only (6.75 elevated, 6.37 panel+overlay-2). Quaternary (4.61
-   * on elevated): 12.5 px and up, up to overlay-1. Gates: `quaternary-ink-surface.contract.test.ts`,
+   * Tertiary: 7.9:1 on the frame, 6.9 on the sheet, 6.0 on a card, 5.1 on `raised`. Quaternary (4.8 on
+   * a card, 4.1 on `raised`): 12.5 px and up, up to a card under overlay-1. Gates: `quaternary-ink-surface.contract.test.ts`,
    * `a11y-open-surfaces.spec.ts`.
    */
-  --color-text-tertiary: #a4a29b;
-  --color-text-quaternary: #86847e;
+  --color-text-tertiary: #b3b1a9;
+  --color-text-quaternary: #a19f97;
   /*
-   * Code by its syntax, quiet enough that a changed line still leads: on panel, on an added and on a
-   * removed line all are 8:1 and more. A comment wears tertiary, a marked word primary.
+   * Code by its syntax, quiet enough that a changed line still leads: 7:1 on panel,
+   * 5.4:1 and more on an added and on a removed line. A comment wears tertiary, a marked word primary.
    */
   --color-code-keyword: #b7b4e8;
   --color-code-string: #dcc08f;
@@ -109,7 +110,7 @@
 
   /* Indigo accent (system's only color) */
   --color-indigo-brand: #e9e7e0;
-  --color-indigo-accent: #8fb0ea;
+  --color-indigo-accent: #98b8ee;
   --color-indigo-hover: #a9c4f2;
   /*
    * Filled accent buttons darken on hover: white ink loses contrast as the surface brightens (4.70
@@ -124,14 +125,14 @@
    */
   --color-status-success: #32b97d;
   --color-status-warning: #f4b731;
-  --color-status-paused: #8a8f98;
-  --color-status-danger: #e5484d;
+  --color-status-paused: #9a9fa8;
+  --color-status-danger: #ed7979;
 
   /*
    * One ink per source state (Library, Sources): the band, the row bars, the legend, the index
    * list's dots and the panel's words share them. Read in part is the one new hue, hatched with its
    * a55 step so it differs from the page ink without colour; no wiki page is a drawn warm grey
-   * (3.75:1 on canvas) that text never wears.
+   * (3.4:1 on a card) that text never wears.
    */
   --color-source-page: var(--color-indigo-accent);
   --color-source-partial: #c4a7f5;
@@ -139,7 +140,7 @@
   --color-source-review: var(--color-status-warning);
   --color-source-checking: var(--color-status-paused);
   --color-source-unreadable: var(--color-status-danger);
-  --color-source-none: #6e6c66;
+  --color-source-none: #85837c;
   --color-source-complete: var(--color-status-success);
 
   /*
@@ -216,7 +217,7 @@
   --color-danger-a10: rgba(229, 72, 77, 0.1);
   --color-danger-a32: rgba(229, 72, 77, 0.32);
   --color-danger-a50: rgba(229, 72, 77, 0.5);
-  --color-danger-text: rgba(236, 116, 116, 0.92);
+  --color-danger-text: #f09090;
 
   /* Muted amber warning surfaces like "path conflict" — different
      hue from signal amber(below), a value already used for the inspector's existing conflict state. */
@@ -258,7 +259,7 @@
   --color-indigo-line-a90: rgba(233, 231, 224, 0.54);
 
   --color-danger-a12: rgba(229, 72, 77, 0.12);
-  --color-danger-text-strong: rgba(236, 116, 116, 0.95);
+  --color-danger-text-strong: #f29b9b;
 
   /* Save connection status (getBuilderSourceStatus) amber — different hue from the above amber-muted(197,122,43)
      / amber-signal(255,179,71), exclusive to "save connection required/restoring". */
@@ -298,6 +299,9 @@
    * keeps its shadow.
    */
   --shadow-paper: drop-shadow(0 1px 1px var(--color-shadow-a35)) drop-shadow(0 3px 6px var(--color-shadow-a35));
+
+  /* The light along the top of a sheet or a card: the edge that says it lies over its ground. */
+  --shadow-lit: inset 0 1px 0 rgba(255, 255, 255, 0.055);
 
   /* ── Pressed state (control press) ────────────────────────────────────────────────
      Shadow for **pressed controls**, not floating surfaces. The 3-layer ladder measures
@@ -736,7 +740,7 @@
   --text-hero-lg--line-height: var(--leading-hero-lg);
   --text-hero-xl--line-height: var(--leading-hero-xl);
 
-  /* Radius ramp — 5 steps. Tailwind v4 `--radius-*` namespace generates rounded-<step>.
+  /* Radius ramp — 6 steps. Tailwind v4 `--radius-*` namespace generates rounded-<step>.
      Outside this (hairline 1~3px) is only explicit exceptions in the codex table —
      eslint-disable + reason comment required. (The old "overlay sheet 18~28px exception" was
      abolished by `sheet` inclusion on 2026-08-04 — unlisted exceptions are holes, not exceptions.)
@@ -752,6 +756,7 @@
      floating hints) that float above and cover below — in 1512px measurement this one thing split into
      **five values**: 16/18/20/22/28 (2 tokens + 4 eslint-disables + 1 lint blind spot), unable to create hierarchy with 2~4px differences. The value repeated five times is not an exception but a step missing from the ramp. Reason for 18: current mode value and continues the ramp's common ratio (4→6→9→12→18, ≈1.5×). 6px difference from panel(12) reads as a layer.
      Range rules — anchor popovers · menus are card/panel, small confirmation dialogs are panel, **inflow content is prohibited from using sheet regardless of size**(cards read as sheets). Border pair: sheet layer uses `--color-divider`(0.08). */
+  --radius-page: 14px; /* The page's own sheet on the window's frame */
   --radius-sheet: 18px; /* Floating sheets · palettes — one layer above panels */
 
   /* Tailwind default transition = "confirmation" step of the motion ramp.

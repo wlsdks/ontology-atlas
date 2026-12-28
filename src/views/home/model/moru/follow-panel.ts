@@ -4,7 +4,7 @@ import { tellMapRoomMoves } from '@/widgets/ontology-map';
 
 /** What stands at the map's right and goes with the panel's edge. The tool row's end also gives half its inset back. */
 const TOOL_ROW_END = '[data-toolbar-right-column]';
-const KEEPS_TO_THE_EDGE = '[data-testid="map-camera-line"], [data-fixed-surface-role="selected-node-inspector"]';
+const KEEPS_TO_THE_EDGE = '[data-testid="map-camera-line"], [data-fixed-surface-role="selected-node-inspector"], [data-talk-ground]';
 const LEGEND = '[data-testid="map-legend"]';
 
 /** The map's part of the panel's movement: its camera by the map's own way, its controls by `transform`. */
