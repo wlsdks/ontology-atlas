@@ -1,5 +1,5 @@
-import { useMemo, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
@@ -12,20 +12,21 @@ import { Button, buttonVariants, controlClass, PageHeaderBar } from '@/shared/ui
 import { Link } from '@/shared/ui/routing/link';
 
 import { abilitiesOf } from '../model/abilities';
-import { dayGridOf } from '../model/day-grid';
+import { dayGridOf, type DayGrid as Grid } from '../model/day-grid';
+import { localToday } from '../model/local-today';
 import { missingLinesOf } from '../model/missing-sources';
 import { useWorkYear } from '../model/use-work-year';
-import type { YearFailure } from '../model/work-year-reads';
+import type { YearShown } from '../model/work-year-reads';
 import { Abilities, StillAbilities } from './Abilities';
 import { DayGrid } from './DayGrid';
 
 /** As wide as the 53 weeks at their full size: 53 cells of 18 and the 52 gaps of 5 between them. */
 const COLUMN = 'mx-auto w-full max-w-[calc(1214px+2.5rem)] px-5 pt-14 pb-16 md:max-w-[calc(1214px+5rem)] md:px-10';
-const HEADLINE = 'text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]';
+const HEADLINE = 'outline-none text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]';
 const QUIET = 'text-body leading-body text-[color:var(--color-text-tertiary)]';
 
 const IMPROVE = withSearch(DESTINATION_ADDRESS.architecture, { view: 'improve' });
-const EXPLAINED_FAILURES = ['starting', 'vault-missing', 'vault-root-not-granted', 'vault-unreadable'] as const;
+const EXPLAINED_FAILURES = ['starting', 'vault-missing', 'vault-root-not-granted', 'vault-unreadable', 'deadline-passed'] as const;
 
 /** One person's own days and abilities with agents, in the repository of the open folder. */
 export function MyConstellationPage() {
@@ -43,27 +44,71 @@ export function MyConstellationPage() {
   );
 }
 
+/** The heading of whatever the page shows now. A press that takes its own button away leaves the keyboard on it. */
+function Headline({ children, ...rest }: { children: ReactNode; id?: string }) {
+  return <h2 {...rest} data-year-headline tabIndex={-1} className={cn(HEADLINE, 'tabular-nums')}>{children}</h2>;
+}
+
 function Year({ vaultPath }: { vaultPath: string }) {
   const t = useTranslations('myConstellation');
   const { year, failure, isReading, readAgain } = useWorkYear(vaultPath);
-  if (year) return <ToldYear year={year} notRefreshed={failure && !isReading ? <TryAgain onPress={readAgain} /> : null} />;
-  if (!failure || isReading) return <StillYear />;
-  return <Said title={t('states.failed')} body={t(`states.failure.${reasonOf(failure)}`)} door={<TryAgain onPress={readAgain} />} />;
+  const readOn = useReadOn();
+  const grid = useMemo(() => year && dayGridOf(year), [year]);
+  const box = useRef<HTMLDivElement | null>(null);
+  const followsPress = useRef(false);
+  // Only what a press began is told; a read the page starts by itself stays quiet.
+  const [said, setSaid] = useState('');
+  const pressAgain = async () => {
+    followsPress.current = true;
+    setSaid(t('states.reading'));
+    const { year: told, failure: refused } = await readAgain();
+    setSaid(!told ? t('states.failed') : refused ? t('states.notRefreshed', { date: readOn(told) }) : headlineOf(t, told, dayGridOf(told)));
+  };
+  const tryAgain = <TryAgain isReading={isReading} onPress={() => void pressAgain()} />;
+  useLayoutEffect(() => {
+    if (!followsPress.current) return;
+    if (document.activeElement === document.body) box.current?.querySelector<HTMLElement>('[data-year-headline]')?.focus();
+    if (!isReading) followsPress.current = false;
+  });
+
+  return (
+    <div ref={box}>
+      <p role="status" data-testid="my-constellation-status" className="sr-only">{said}</p>
+      {year ? (
+        <ToldYear year={year} grid={grid!} tryAgain={tryAgain} isOld={failure !== null} />
+      ) : !failure || isReading ? (
+        <StillYear />
+      ) : (
+        <Said title={t('states.failed')} body={<p className={cn(QUIET, 'mt-2')}>{t(`states.failure.${reasonOf(failure)}`)}</p>} door={tryAgain} />
+      )}
+    </div>
+  );
 }
 
-const reasonOf = (failure: YearFailure) => EXPLAINED_FAILURES.find((code) => code === failure) ?? 'other';
+const reasonOf = (failure: YearShown['failure']) => EXPLAINED_FAILURES.find((code) => code === failure) ?? 'other';
 
-function TryAgain({ onPress }: { onPress: () => void }) {
+function useReadOn() {
+  const format = useFormatter();
+  return ({ lastDate }: WorkYear) => format.dateTime(new Date(`${lastDate}T00:00:00Z`), { month: 'long', day: 'numeric', timeZone: 'UTC' });
+}
+
+/** Neither commits nor conversations were told, so nobody can say that there was no day. */
+const isUncounted = ({ weeks }: WorkYear) => weeks.every(({ commits, sessions }) => commits === null && sessions === null);
+
+const headlineOf = (t: ReturnType<typeof useTranslations<'myConstellation'>>, year: WorkYear, { recorded }: Grid) =>
+  recorded > 0 ? t('days', { count: recorded }) : t(isUncounted(year) ? 'states.noneCounted' : 'states.noRecord');
+
+function TryAgain({ isReading, onPress }: { isReading: boolean; onPress: () => void }) {
   const t = useTranslations('myConstellation.states');
-  return <Button variant="outline" size="sm" data-testid="my-constellation-try-again" onClick={onPress}>{t('tryAgain')}</Button>;
+  return <Button variant="outline" size="sm" busy={isReading} data-testid="my-constellation-try-again" onClick={onPress}>{t('tryAgain')}</Button>;
 }
 
 /** A state of the whole page: one sentence, what it rests on, and the one press that helps. */
-function Said({ title, body, door, children }: { title: string; body?: string; door: ReactNode; children?: ReactNode }) {
+function Said({ title, body, door, children }: { title: string; body?: ReactNode; door: ReactNode; children?: ReactNode }) {
   return (
     <div data-testid="my-constellation-said">
-      <h2 className={HEADLINE}>{title}</h2>
-      {body ? <p className={cn(QUIET, 'mt-2')}>{body}</p> : null}
+      <Headline>{title}</Headline>
+      {body}
       <div className="mt-5">{door}</div>
       {children}
     </div>
@@ -76,58 +121,84 @@ function StillYear() {
   const grid = useMemo(() => dayGridOf({ lastDate: localToday(), days: [] }), []);
   return (
     <div data-testid="my-constellation-reading" aria-busy>
-      <h2 role="status" className={HEADLINE}>
+      <Headline>
         {t('reading')}
         <span className={cn(QUIET, 'ml-3 font-normal tracking-normal')}>{t('readingBody')}</span>
-      </h2>
+      </Headline>
       <div className="mt-9"><DayGrid grid={grid} isStill /></div>
       <div className="mt-20"><StillAbilities /></div>
     </div>
   );
 }
 
-function localToday(): string {
-  const now = new Date();
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())).toISOString().slice(0, 10);
-}
-
-function ToldYear({ year, notRefreshed }: { year: WorkYear; notRefreshed: ReactNode }) {
+function ToldYear({ year, grid, tryAgain, isOld }: { year: WorkYear; grid: Grid; tryAgain: ReactNode; isOld: boolean }) {
   const t = useTranslations('myConstellation');
-  const grid = useMemo(() => dayGridOf(year), [year]);
   const abilities = useMemo(() => abilitiesOf(year), [year]);
+  const title = headlineOf(t, year, grid);
+  const missing = <Missing year={year} tryAgain={tryAgain} isOld={isOld} />;
+  const work = (variant: 'primary' | 'outline') => <Link {...DESTINATION_ADDRESS.workStatus} className={cn(buttonVariants({ variant, size: 'sm' }))}>{t('states.openWork')}</Link>;
   if (grid.recorded === 0) {
-    return (
-      <Said title={t('states.noRecord')} body={t('states.noRecordBody')} door={<Link {...DESTINATION_ADDRESS.workStatus} className={buttonVariants({ variant: 'primary', size: 'sm' })}>{t('states.openWork')}</Link>}>
-        <Missing year={year} notRefreshed={notRefreshed} />
+    return isUncounted(year) ? (
+      <Said title={title} body={<div className="mt-3">{missing}</div>} door={work('outline')}>
+        <Counted year={year} className="mt-12" />
+      </Said>
+    ) : (
+      <Said title={title} body={<Counted year={year} className="mt-2" />} door={work('primary')}>
+        <div className="mt-12">{missing}</div>
       </Said>
     );
   }
   return (
     <>
       <section aria-labelledby="days-with-agents">
-        <h2 id="days-with-agents" className={cn(HEADLINE, 'tabular-nums')}>{t('days', { count: grid.recorded })}</h2>
+        <Headline id="days-with-agents">{title}</Headline>
         <div className="mt-9"><DayGrid grid={grid} /></div>
       </section>
       <div className="mt-20"><Abilities abilities={abilities} /></div>
-      <Missing year={year} notRefreshed={notRefreshed} />
+      <div className="mt-12 flex flex-col gap-1">
+        {missing}
+        <Counted year={year} />
+      </div>
     </>
   );
 }
 
-/** What is not counted and why, a quiet line each, with the door to the switch that would count it. */
-function Missing({ year, notRefreshed }: { year: WorkYear; notRefreshed: ReactNode }) {
+/** What is not counted and why, a quiet line each, with the press that may count it. */
+function Missing({ year, tryAgain, isOld }: { year: WorkYear; tryAgain: ReactNode; isOld: boolean }) {
   const t = useTranslations('myConstellation');
+  const readOn = useReadOn();
   const lines = missingLinesOf(year);
-  if (lines.length === 0 && !notRefreshed) return null;
+  if (lines.length === 0 && !isOld) return null;
+  // One read asks every source, so one press stands for them all.
+  const retryAt = isOld ? -1 : lines.findIndex(({ door }) => door === 'retry');
   return (
-    <ul data-testid="my-constellation-missing" className={cn(QUIET, 'mt-12 flex flex-col gap-1')}>
-      {lines.map(({ words, opensImprove }) => (
-        <li key={words} className="flex min-h-6 flex-wrap items-center gap-x-2">
+    <ul data-testid="my-constellation-missing" className={cn(QUIET, 'flex flex-col gap-1')}>
+      {lines.map(({ words, door }, index) => (
+        <li key={words} className="flex min-h-6 flex-wrap items-center gap-x-3">
           {t(`missing.${words}`)}
-          {opensImprove ? <Link {...IMPROVE} className={controlClass({ shape: 'link', underline: 'rest' })}>{t('states.openImprove')}</Link> : null}
+          {door === 'improve' ? <Link {...IMPROVE} className={controlClass({ shape: 'link', underline: 'rest' })}>{t('states.openImprove')}</Link> : null}
+          {index === retryAt ? tryAgain : null}
         </li>
       ))}
-      {notRefreshed ? <li className="flex flex-wrap items-center gap-x-3">{t('states.notRefreshed')}{notRefreshed}</li> : null}
+      {isOld ? <li className="flex flex-wrap items-center gap-x-3">{t('states.notRefreshed', { date: readOn(year) })}{tryAgain}</li> : null}
     </ul>
+  );
+}
+
+/** The foot of the page: whose work counts, and between which days conversations are known. */
+function Counted({ year: { sessionsFromDate, sessionsCheckedAt, lastDate }, className }: { year: WorkYear; className?: string }) {
+  const t = useTranslations('myConstellation.counted');
+  const format = useFormatter();
+  const isOlder = sessionsFromDate?.slice(0, 4) !== lastDate.slice(0, 4);
+  return (
+    <p data-testid="my-constellation-counted" className={cn(QUIET, className)}>
+      {t('what')}
+      {sessionsFromDate && sessionsCheckedAt
+        ? ` ${t('conversations', {
+            from: format.dateTime(new Date(`${sessionsFromDate}T00:00:00Z`), { year: isOlder ? 'numeric' : undefined, month: 'long', day: 'numeric', timeZone: 'UTC' }),
+            checked: format.dateTime(new Date(sessionsCheckedAt), { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+          })}`
+        : null}
+    </p>
   );
 }

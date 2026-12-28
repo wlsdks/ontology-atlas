@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { WorkYear } from '@/shared/contract/agent-harness';
 
@@ -6,38 +6,102 @@ import { createWorkYearReads } from './work-year-reads';
 
 type Read = Parameters<typeof createWorkYearReads>[0];
 
-const year = (lastDate: string) => ({ lastDate }) as WorkYear;
-const told = (lastDate: string) => ({ kind: 'ok', value: year(lastDate) }) as const;
+const MINUTE = 60_000;
+const FRIDAY = '2026-12-25';
+const MONDAY = '2026-12-28';
+const year = (lastDate: string, gaps: Partial<Pick<WorkYear, 'commitGaps' | 'sessionGaps'>> = {}) => ({ lastDate, commitGaps: [], sessionGaps: [], ...gaps }) as unknown as WorkYear;
+const told = (value: WorkYear) => ({ kind: 'ok', value }) as const;
 const REFUSED = { kind: 'failed', failure: { code: 'vault-unreadable', class: 'outside', retry: { kind: 'ask' } } } as const;
+const TOO_SLOW = year(MONDAY, { commitGaps: ['too-slow'] });
+
+let nowMs = 0;
+let today = MONDAY;
+const read = vi.fn<Read>();
+const opened = () => createWorkYearReads(read, () => nowMs, () => today);
+
+beforeEach(() => {
+  nowMs = 0;
+  today = MONDAY;
+  read.mockReset();
+});
 
 it('starts no second read for a person who leaves and returns while the first goes', async () => {
   let answer = (_: Awaited<ReturnType<Read>>) => {};
-  const read = vi.fn<Read>(() => new Promise((resolve) => (answer = resolve)));
-  const reads = createWorkYearReads(read, () => 0);
-  const first = reads.readUnlessFresh('/a');
-  await reads.readUnlessFresh('/a');
-  expect(read).toHaveBeenCalledTimes(1);
-  answer(told('2026-12-28'));
+  read.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  const reads = opened();
+  const first = reads.readOnOpening('/a');
+  await reads.readOnOpening('/a');
+  await reads.readOnReturn('/a');
+  answer(told(year(MONDAY)));
   await first;
-  await reads.readUnlessFresh('/a');
+  nowMs = 9 * MINUTE;
+  await reads.readOnOpening('/a');
   expect(read).toHaveBeenCalledTimes(1);
-  expect(reads.of('/a').year).toEqual(year('2026-12-28'));
+  expect(reads.of('/a')).toEqual({ year: year(MONDAY), failure: null, isReading: false });
 });
 
-it('reads a stale year again with the last answer still shown, and keeps it when that read fails', async () => {
-  let nowMs = 0;
-  const read = vi.fn<Read>().mockResolvedValueOnce(told('2026-12-28')).mockResolvedValueOnce(REFUSED);
-  const reads = createWorkYearReads(read, () => nowMs);
-  await reads.readUnlessFresh('/a');
-  nowMs = 60 * 60_000;
-  const again = reads.readUnlessFresh('/a');
-  expect(reads.of('/a')).toMatchObject({ year: year('2026-12-28'), isReading: true });
+it.each([
+  ['refused', REFUSED, 'vault-unreadable'],
+  ['broke off', told(TOO_SLOW), 'partial'],
+] as const)('keeps the fuller year, still shown meanwhile, when a later read was %s', async (_, reply, failure) => {
+  read.mockResolvedValueOnce(told(year(MONDAY))).mockResolvedValueOnce(reply);
+  const reads = opened();
+  await reads.readOnOpening('/a');
+  nowMs = 11 * MINUTE;
+  const again = reads.readOnOpening('/a');
+  expect(reads.of('/a')).toMatchObject({ year: year(MONDAY), isReading: true });
   await again;
-  expect(reads.of('/a')).toEqual({ year: year('2026-12-28'), failure: 'vault-unreadable', isReading: false });
+  expect(reads.of('/a')).toEqual({ year: year(MONDAY), failure, isReading: false });
+});
+
+it('replaces a broken-off year with a later one that broke off no worse', async () => {
+  const later = year(MONDAY, { commitGaps: ['too-slow'], sessionGaps: ['never-checked'] });
+  read.mockResolvedValueOnce(told(TOO_SLOW)).mockResolvedValueOnce(told(later));
+  const reads = opened();
+  await reads.readOnOpening('/a');
+  await reads.readAgain('/a');
+  expect(reads.of('/a')).toEqual({ year: later, failure: null, isReading: false });
+});
+
+it.each([
+  ['never-checked', told(year(MONDAY, { sessionGaps: ['never-checked'] }))],
+  ['too-slow', told(TOO_SLOW)],
+  ['refused', REFUSED],
+])('reads once for twenty returns of the window in a minute when the answer was %s, and again on an opening after it', async (_, reply) => {
+  read.mockResolvedValue(reply);
+  const reads = opened();
+  await reads.readOnOpening('/a');
+  for (let turn = 0; turn < 20; turn += 1) {
+    nowMs += 2_900;
+    await reads.readOnReturn('/a');
+    await reads.readOnOpening('/a');
+  }
+  expect(read).toHaveBeenCalledTimes(1);
+  nowMs = 2 * MINUTE;
+  await reads.readOnReturn('/a');
+  expect(read).toHaveBeenCalledTimes(1);
+  await reads.readOnOpening('/a');
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it('reads on the first return of a new day, once though that read is refused, and after a clock set back', async () => {
+  today = FRIDAY;
+  read.mockResolvedValueOnce(told(year(FRIDAY))).mockResolvedValue(REFUSED);
+  const reads = opened();
+  await reads.readOnOpening('/a');
+  today = MONDAY;
+  nowMs = MINUTE;
+  await reads.readOnReturn('/a');
+  await reads.readOnReturn('/a');
+  expect(read).toHaveBeenCalledTimes(2);
+  nowMs = -60 * MINUTE;
+  await reads.readOnReturn('/a');
+  expect(read).toHaveBeenCalledTimes(3);
 });
 
 it('keeps the years of two folders apart', async () => {
-  const reads = createWorkYearReads(async (path) => told(path), () => 0);
-  await Promise.all([reads.readUnlessFresh('/a'), reads.readUnlessFresh('/b')]);
+  read.mockImplementation(async (path) => told(year(path)));
+  const reads = opened();
+  await Promise.all([reads.readOnOpening('/a'), reads.readOnOpening('/b')]);
   expect([reads.of('/a').year, reads.of('/b').year]).toEqual([year('/a'), year('/b')]);
 });

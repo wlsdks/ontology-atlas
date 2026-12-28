@@ -1,10 +1,10 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { BrandMark } from '@/shared/ui/marks/brand-mark';
 
-import { dayAfterKey, GRID_WEEKS, WEEKDAYS, type DayGrid as Grid, type DayStep, type GridDay } from '../model/day-grid';
+import { dayAfterKey, WEEKDAYS, type DayGrid as Grid, type DayStep, type GridDay } from '../model/day-grid';
 
 const STEP_GROUND: Record<DayStep, string> = {
   0: 'bg-[color:var(--color-growth-rest)]',
@@ -21,8 +21,8 @@ const STEP_GROUND: Record<DayStep, string> = {
 const COLUMNS =
   '[--growth-day:min(18px,round(down,calc((100cqw_-_250px)/53),1px))] @max-[1119px]/days:[--growth-day:18px] grid grid-cols-[repeat(53,var(--growth-day))] justify-between @max-[1119px]/days:w-[1214px]';
 
-/** Near an end of the year the words keep to the grid's edge. */
-const WORDS_EDGE_WEEKS = 6;
+/** The scroller's padding, which its fade covers: a day's words stay clear of it. */
+const FADED_PX = 24;
 
 const placeOf = (index: number) => ({ gridColumnStart: Math.floor(index / WEEKDAYS) + 1, gridRowStart: (index % WEEKDAYS) + 1 });
 
@@ -64,9 +64,9 @@ function useYearScroller() {
 function useDayWords() {
   const t = useTranslations('myConstellation.cell');
   const format = useFormatter();
-  return ({ date, commits, sessions }: GridDay) => {
+  return ({ date, commits, sessions, hasTwin }: GridDay) => {
     const counted = [commits > 0 ? t('commits', { count: commits }) : null, sessions > 0 ? t('sessions', { count: sessions }) : null].filter((part) => part !== null);
-    return { date: format.dateTime(new Date(`${date}T00:00:00Z`), { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' }), counted: counted.length > 0 ? counted.join(' · ') : t('nothing') };
+    return { date: format.dateTime(new Date(`${date}T00:00:00Z`), { year: hasTwin ? 'numeric' : undefined, month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' }), counted: counted.length > 0 ? counted.join(' · ') : t('nothing') };
   };
 }
 
@@ -76,16 +76,18 @@ export function DayGrid({ grid, isStill = false }: { grid: Grid; isStill?: boole
   const format = useFormatter();
   const wordsOf = useDayWords();
   const today = grid.days.length - 1;
-  const [stop, setStop] = useState(today);
-  const [shown, setShown] = useState<number | null>(null);
+  // Dates, not places: a year read on a new week begins later, and every day moves a column.
+  const [stop, setStop] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
   const { scroller, measure, mask } = useYearScroller();
   const cells = useRef<HTMLDivElement | null>(null);
-  const tabStop = Math.min(stop, today);
+  const placeOnGrid = (date: string | null) => (date === null ? -1 : grid.days.findIndex((day) => day.date === date));
+  const stopAt = placeOnGrid(stop);
+  const tabStop = stopAt < 0 ? today : stopAt;
+  const shownAt = isStill ? -1 : placeOnGrid(shown);
+  const shownDay = grid.days[shownAt];
 
-  const cellOf = (target: EventTarget) => {
-    const index = (target as HTMLElement).dataset.day;
-    return index === undefined ? null : Number(index);
-  };
+  const dateAt = (target: EventTarget) => (target as HTMLElement).dataset.date ?? null;
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') return setShown(null);
     const next = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ? null : dayAfterKey(event.key, tabStop, grid.days.length);
@@ -94,10 +96,10 @@ export function DayGrid({ grid, isStill = false }: { grid: Grid; isStill?: boole
     cells.current?.querySelector<HTMLElement>(`[data-day="${next}"]`)?.focus();
   };
   const onFocus = (event: FocusEvent) => {
-    const index = cellOf(event.target);
-    if (index === null) return;
-    setStop(index);
-    setShown(index);
+    const date = dateAt(event.target);
+    if (date === null) return;
+    setStop(date);
+    setShown(date);
   };
 
   const rows = useMemo(
@@ -136,7 +138,7 @@ export function DayGrid({ grid, isStill = false }: { grid: Grid; isStill?: boole
             onKeyDown={onKeyDown}
             onFocus={onFocus}
             onBlur={() => setShown(null)}
-            onPointerOver={(event: PointerEvent) => setShown(cellOf(event.target))}
+            onPointerOver={(event: PointerEvent) => setShown(dateAt(event.target))}
             onPointerLeave={() => setShown(null)}
           >
             {rows.map((row, weekday) => (
@@ -150,6 +152,7 @@ export function DayGrid({ grid, isStill = false }: { grid: Grid; isStill?: boole
                       role="gridcell"
                       aria-label={label}
                       data-day={index}
+                      data-date={day.date}
                       data-step={day.step}
                       tabIndex={index === tabStop ? 0 : -1}
                       style={placeOf(index)}
@@ -167,7 +170,7 @@ export function DayGrid({ grid, isStill = false }: { grid: Grid; isStill?: boole
                 <BrandMark detail="full" alt="" className="absolute -top-[52px] -left-[23px] max-w-none" />
               </div>
             )}
-            {shown === null || isStill ? null : <DayWords index={shown} words={wordsOf(grid.days[shown]!)} />}
+            {shownDay ? <DayWords key={shownDay.date} index={shownAt} words={wordsOf(shownDay)} scroller={scroller} /> : null}
           </div>
         </div>
       </div>
@@ -175,15 +178,35 @@ export function DayGrid({ grid, isStill = false }: { grid: Grid; isStill?: boole
   );
 }
 
-/** The words of the pointed or focused day, over it. A reader hears them as the cell's own name. */
-function DayWords({ index, words }: { index: number; words: { date: string; counted: string } }) {
-  const week = Math.floor(index / WEEKDAYS);
-  const edge = week < WORDS_EDGE_WEEKS ? 'left-0' : week >= GRID_WEEKS - WORDS_EDGE_WEEKS ? 'right-0' : 'left-1/2 -translate-x-1/2';
+type WordsSide = 'start' | 'middle' | 'end';
+const SIDES: Record<WordsSide, string> = { start: 'left-0', middle: 'left-1/2 -translate-x-1/2', end: 'right-0' };
+
+/** The words of the pointed or focused day, over it and whole in the part of the year on view. A reader hears them as the cell's own name. */
+function DayWords({ index, words, scroller }: { index: number; words: { date: string; counted: string }; scroller: RefObject<HTMLDivElement | null> }) {
+  const box = useRef<HTMLDivElement | null>(null);
+  const [side, setSide] = useState<WordsSide>('middle');
+  useLayoutEffect(() => {
+    const view = scroller.current;
+    const chip = box.current;
+    if (!view || !chip) return;
+    const place = () => {
+      const edges = view.getBoundingClientRect();
+      const day = chip.parentElement!.getBoundingClientRect();
+      const middle = (day.left + day.right) / 2;
+      const half = chip.offsetWidth / 2;
+      setSide(middle - half < edges.left + FADED_PX ? 'start' : middle + half > edges.right - FADED_PX ? 'end' : 'middle');
+    };
+    place();
+    // A key that moves to a day out of view scrolls to it after its words are drawn.
+    view.addEventListener('scroll', place);
+    return () => view.removeEventListener('scroll', place);
+  }, [scroller]);
   return (
     <div aria-hidden style={placeOf(index)} className="pointer-events-none relative z-10">
       <div
+        ref={box}
         data-testid="day-words"
-        className={cn('absolute bottom-full mb-1.5 flex gap-2 whitespace-nowrap rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-2 py-1 text-label text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)]', edge)}
+        className={cn('absolute bottom-full mb-1.5 flex gap-2 whitespace-nowrap rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-2 py-1 text-label text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)]', SIDES[side])}
       >
         <span className="text-[color:var(--color-text-tertiary)]">{words.date}</span>
         <span className="tabular-nums">{words.counted}</span>

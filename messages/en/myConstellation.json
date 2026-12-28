@@ -5,13 +5,13 @@
   "gridLabel": "Days with agents over the past year",
   "cell": {
     "commits": "{count, plural, one {# commit} other {# commits}}",
-    "sessions": "{count, plural, one {# conversation} other {# conversations}}",
+    "sessions": "{count, plural, one {# conversation} other {# conversations}} begun",
     "nothing": "No record"
   },
   "abilities": {
     "heading": "My abilities",
     "times": "{ratio}× the first",
-    "notYet": "Abilities appear once a week holds three days of record.",
+    "notYet": "Abilities appear once a week, Monday to Sunday, holds three days of record.",
     "splitting": {
       "name": "Splitting work",
       "counted": "subagents in a week"
@@ -22,7 +22,7 @@
     },
     "teaching": {
       "name": "Teaching",
-      "counted": "skills, agents and rules"
+      "counted": "skills, agents and rules in the project"
     },
     "fewWords": {
       "name": "Few words",
@@ -30,7 +30,7 @@
     },
     "growing": {
       "name": "Growing the map",
-      "counted": "concepts on the map"
+      "counted": "concepts on the project’s map"
     },
     "longRuns": {
       "name": "Long runs",
@@ -55,25 +55,30 @@
     "reading": "Reading your past year",
     "readingBody": "This can take several seconds.",
     "noRecord": "No day with an agent is recorded here yet",
-    "noRecordBody": "Commits that name an agent and conversations with Claude Code are counted by day.",
+    "noneCounted": "No day could be counted yet",
     "openWork": "Open Work",
     "noFolder": "Open a folder to see your days with agents",
     "failed": "Your year could not be read",
     "tryAgain": "Try again",
     "openImprove": "Open Improve",
-    "notRefreshed": "The newest records could not be read, so these are from the last read.",
+    "notRefreshed": "The newest records could not be read, so these are from {date}.",
     "failure": {
       "starting": "Atlas is still starting.",
       "vault-missing": "The folder is no longer where it was.",
       "vault-root-not-granted": "Atlas has no permission to read this folder.",
       "vault-unreadable": "The folder could not be opened.",
+      "deadline-passed": "Reading took too long.",
       "other": "Something in Atlas went wrong."
     }
+  },
+  "counted": {
+    "what": "Commits that name Claude, Codex, Cursor, Copilot or Gemini and conversations with Claude Code are counted.",
+    "conversations": "Conversations count once, on the day they began, from {from} to {checked}."
   },
   "missing": {
     "commits": {
       "no-repository": "This folder is in no Git repository, so commits are not counted.",
-      "no-person": "Git has no name or email set here, so your commits cannot be told from others’.",
+      "no-person": "Git has no name or email set here, so your commits cannot be told from others’. Set both in a terminal with git config user.name and git config user.email.",
       "history-cut": "This copy of the repository holds only recent history, so older commits are not counted.",
       "code-unreached": "A connected code folder could not be reached, so its records are not counted.",
       "too-slow": "The Git history took too long to read, so commits are not counted.",
@@ -82,7 +87,8 @@
     "sessions": {
       "unsupported": "Conversations are counted on a Mac only.",
       "checks-off": "Improve is off, so newer conversations are not counted.",
-      "never-checked": "Improve has not checked yet, so conversations are not counted.",
+      "never-on": "Improve is off, so conversations are not counted.",
+      "never-checked": "Improve has not checked yet, so conversations are not counted. It checks once one code folder is connected.",
       "newer-atlas": "A newer Atlas wrote the conversation records, so this one cannot read them.",
       "code-unreached": "A connected code folder could not be reached, so its conversations are not counted.",
       "unreadable": "The conversation records could not be read, so they are not counted."

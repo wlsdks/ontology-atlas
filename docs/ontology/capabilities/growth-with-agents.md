@@ -15,7 +15,7 @@ relation_notes: { capabilities/harness-self-improvement: "Conversations are coun
 
 Shows one person the days they worked with agents over a year, and how far each of up to six abilities went beyond their own first record. Only they see it.
 
-The first record is the first seven-day week with at least three days of record and something counted, and the best is the greatest week from there on (`src/views/my-constellation/model/abilities.ts:L49-L54`). An ability whose source tells nothing is left out, never drawn as zero.
+The first record is the first week, Monday to Sunday, with at least three days of any record and something counted, and the best is the greatest week from there on. For conversations it begins no earlier than Improve's record does (`src/views/my-constellation/model/abilities.ts:L52-L62`). An ability whose source tells nothing is left out, never drawn as zero.
 
 ## Includes
 - A year of days, each stepped by the person's own quartiles (`src/views/my-constellation/model/day-grid.ts`).

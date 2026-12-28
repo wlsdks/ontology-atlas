@@ -3,19 +3,19 @@ import type { WorkDay, WorkWeek, WorkYear } from "../../src/shared/contract/agen
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const WEEKS = 53;
-/** A Monday, so the last column of the grid holds this day alone. */
-const TODAY = "2026-12-28";
+/** A Monday, so the last week and the last column of the grid hold this day alone. */
+export const TODAY = "2026-12-28";
 
 const dayBefore = (days: number) => new Date(Date.parse(`${TODAY}T00:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10);
 
-/** The seven days of week `index` of 53, the last ending today. */
-const weekDates = (index: number) => Array.from({ length: 7 }, (_, day) => dayBefore((WEEKS - 1 - index) * 7 + 6 - day));
+/** The days so far of week `index` of 53, from its Monday. */
+const weekDates = (index: number) => Array.from({ length: 7 }, (_, day) => dayBefore((WEEKS - 1 - index) * 7 - day)).filter((date) => date <= TODAY);
 
 const EMPTY: WorkYear = {
-  firstDate: dayBefore(WEEKS * 7 - 1),
+  firstDate: weekDates(0)[0]!,
   lastDate: TODAY,
   days: [],
-  weeks: Array.from({ length: WEEKS }, (_, index) => ({ firstDate: weekDates(index)[0]!, lastDate: weekDates(index)[6]!, commits: null, sessions: null, project: null })),
+  weeks: Array.from({ length: WEEKS }, (_, index) => ({ firstDate: weekDates(index)[0]!, lastDate: dayBefore((WEEKS - 1 - index) * 7 - 6), commits: null, sessions: null, project: null })),
   sessionsFromDate: null,
   sessionsCheckedAt: null,
   commitGaps: [],
@@ -24,18 +24,19 @@ const EMPTY: WorkYear = {
 
 /** A made-up year: a slow first half, a break in June, and more each week from July on. Conversations are known since July. */
 function fullYear(): WorkYear {
-  const FIRST_WEEK = 17;
-  const SESSIONS_FROM = 28;
+  const FIRST_WEEK = 16;
+  const SESSIONS_FROM = 27;
   const days: WorkDay[] = [];
   const weeks = EMPTY.weeks.map((week, index): WorkWeek => {
     const age = index - FIRST_WEEK;
     const worked = weekDates(index).flatMap((date, day): WorkDay[] => {
       const beat = (index * 7 + day * 5) % 11;
       const rests = age < 0 || (index < SESSIONS_FROM ? beat > 3 : beat > 8);
-      return rests && date !== TODAY ? [] : [{ date, commits: 2 + beat * 3 + Math.max(0, index - 30) * (4 + day), sessions: index < SESSIONS_FROM ? 0 : 1 + (beat % 4) }];
+      return rests && date !== TODAY ? [] : [{ date, commits: 2 + beat * 3 + Math.max(0, index - 29) * (4 + day), sessions: index < SESSIONS_FROM ? 0 : 1 + (beat % 4) }];
     });
     days.push(...worked);
-    const grown = Math.max(0, index - SESSIONS_FROM);
+    // The last week is one day old, so its counts are small; what stands in the project does not shrink.
+    const grown = index === WEEKS - 1 ? 2 : Math.max(0, index - SESSIONS_FROM);
     return {
       ...week,
       commits: { commits: worked.reduce((sum, day) => sum + day.commits, 0), days: worked.length, parts: worked.length === 0 ? 0 : 140 + grown * 10 },
@@ -55,7 +56,7 @@ function fullYear(): WorkYear {
               sessionsJudged: 10,
               sessionsWithoutHabit: 6,
             },
-      project: age < 0 ? null : { conceptDocuments: 24 + age * 2, agentGuides: 9 + age },
+      project: age < 0 ? null : { conceptDocuments: 24 + Math.min(age, 35) * 2, agentGuides: 9 + Math.min(age, 35) },
     };
   });
   return { ...EMPTY, days, weeks, sessionsFromDate: weekDates(SESSIONS_FROM)[0]!, sessionsCheckedAt: `${TODAY}T01:00:00.000Z` };
@@ -70,18 +71,22 @@ const SPARSE: WorkYear = {
   ],
   weeks: EMPTY.weeks.map((week, index) => ({
     ...week,
-    commits: index === WEEKS - 1 ? { commits: 5, days: 2, parts: 3 } : { commits: 0, days: 0, parts: 0 },
+    commits: index === WEEKS - 1 ? { commits: 1, days: 1, parts: 1 } : index === WEEKS - 2 ? { commits: 4, days: 1, parts: 3 } : { commits: 0, days: 0, parts: 0 },
     project: { conceptDocuments: 6, agentGuides: 0 },
   })),
-  sessionGaps: ["checks-off"],
+  sessionGaps: ["checks-off", "never-checked"],
 };
 
-/** `full` a year of record, `sparse` a first week, `gitOnly` a year without conversations, `empty` nobody's day yet. */
+/** `full` a year of record, `sparse` a first week, `gitOnly` a year without conversations, `tooSlow` one whose Git
+ * read broke off, `empty` nothing that could be counted, `noDay` commits told and
+ * no agent in them. */
 export const WORK_YEARS = {
   full: fullYear(),
   sparse: SPARSE,
   gitOnly: { ...fullYear(), weeks: fullYear().weeks.map((week) => ({ ...week, sessions: null })), sessionsFromDate: null, sessionsCheckedAt: null, sessionGaps: ["never-checked"] },
-  empty: { ...EMPTY, commitGaps: ["no-repository"], sessionGaps: ["never-checked"] },
+  tooSlow: { ...EMPTY, days: fullYear().days.flatMap((day) => (day.sessions > 0 ? [{ ...day, commits: 0 }] : [])), weeks: fullYear().weeks.map((week) => ({ ...week, commits: null, project: null })), sessionsFromDate: fullYear().sessionsFromDate, sessionsCheckedAt: fullYear().sessionsCheckedAt, commitGaps: ["too-slow"] },
+  empty: { ...EMPTY, commitGaps: ["no-person"], sessionGaps: ["never-checked"] },
+  noDay: { ...EMPTY, weeks: EMPTY.weeks.map((week) => ({ ...week, commits: { commits: 0, days: 0, parts: 0 }, project: { conceptDocuments: 6, agentGuides: 0 } })), sessionGaps: ["unsupported"] },
 } satisfies Record<string, WorkYear>;
 
 export type WorkYearName = keyof typeof WORK_YEARS;

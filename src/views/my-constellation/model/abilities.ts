@@ -24,40 +24,40 @@ export const FIRST_DISTANCE = 0.32;
 /** The rim is at least this many times the first record, so a small gain does not reach it. */
 const RIM_RATIO_AT_LEAST = 8;
 
-/** A figure of one week and the days of record behind it; `null` where its source does not tell the week. */
-type WeekFigure = { value: number; days: number } | null;
+/** `null` where the source of a figure does not tell the week. */
+type WeekFigure = number | null;
 
 const ofSessions = (read: (week: NonNullable<WorkWeek['sessions']>) => number) => ({ sessions }: WorkWeek): WeekFigure =>
-  sessions && { value: read(sessions), days: sessions.days };
+  sessions && read(sessions);
 
-/** The project's counts are of what stands in it, so the days of record are the person's of any kind. */
-const ofProject = (read: (week: NonNullable<WorkWeek['project']>) => number | null) => ({ project }: WorkWeek, personDays: number): WeekFigure => {
-  const value = project && read(project);
-  return value === null ? null : { value, days: personDays };
-};
-
-const FIGURE_OF: Record<AbilityId, (week: WorkWeek, personDays: number) => WeekFigure> = {
+const FIGURE_OF: Record<AbilityId, (week: WorkWeek) => WeekFigure> = {
   splitting: ofSessions((week) => week.subagentRuns),
-  reaching: ({ commits }) => commits && { value: commits.parts, days: commits.days },
-  teaching: ofProject((week) => week.agentGuides),
-  fewWords: ({ sessions }) => (sessions && sessions.typedMessages >= FEWEST_MESSAGES ? { value: sessions.mainToolCalls / sessions.typedMessages, days: sessions.days } : null),
-  growing: ofProject((week) => week.conceptDocuments),
+  reaching: ({ commits }) => commits && commits.parts,
+  teaching: ({ project }) => project && project.agentGuides,
+  fewWords: ({ sessions }) => (sessions && sessions.typedMessages >= FEWEST_MESSAGES ? sessions.mainToolCalls / sessions.typedMessages : null),
+  growing: ({ project }) => project && project.conceptDocuments,
   longRuns: ofSessions((week) => week.longestSessionTurnMs / HOUR_MS),
 };
 
-/** The first week with enough days of record and something counted, and the greatest from there on. */
-function firstAndBest(figures: readonly WeekFigure[]): { first: number; best: number } | null {
-  const start = figures.findIndex((figure) => figure !== null && figure.days >= BASELINE_DAYS && figure.value > 0);
+const FROM_CONVERSATIONS: readonly AbilityId[] = ['splitting', 'fewWords', 'longRuns'];
+
+/** The first of the `mayBegin` weeks with something counted, and the greatest figure from there on. */
+function firstAndBest(figures: readonly WeekFigure[], mayBegin: readonly boolean[]): { first: number; best: number } | null {
+  const start = figures.findIndex((figure, week) => mayBegin[week] && figure !== null && figure > 0);
   if (start < 0) return null;
-  const from = figures.slice(start).flatMap((figure) => (figure ? [figure.value] : []));
+  const from = figures.slice(start).filter((figure) => figure !== null);
   return { first: from[0]!, best: Math.max(...from) };
 }
 
 /** The abilities the year can tell; one without a source or a first record is left out. */
-export function abilitiesOf(year: WorkYear): Ability[] {
-  const personDays = year.weeks.map((week) => year.days.filter(({ date }) => date >= week.firstDate && date <= week.lastDate).length);
+export function abilitiesOf({ weeks, days, sessionsFromDate }: WorkYear): Ability[] {
+  // Days of any record: one long conversation counts on the day it began alone.
+  const isFullEnough = weeks.map((week) => days.filter(({ date }) => date >= week.firstDate && date <= week.lastDate).length >= BASELINE_DAYS);
+  // Improve forgets conversations one by one, so the week its record begins in shrinks while the person rests.
+  const isWhole = weeks.map((week, index) => isFullEnough[index]! && week.firstDate >= (sessionsFromDate ?? ''));
   const told = ABILITY_IDS.flatMap((id) => {
-    const record = firstAndBest(year.weeks.map((week, index) => FIGURE_OF[id](week, personDays[index]!)));
+    const figures = weeks.map(FIGURE_OF[id]);
+    const record = (FROM_CONVERSATIONS.includes(id) ? firstAndBest(figures, isWhole) : null) ?? firstAndBest(figures, isFullEnough);
     return record ? [{ id, ...record, ratio: record.best / record.first }] : [];
   });
   const rim = Math.max(RIM_RATIO_AT_LEAST, ...told.map(({ ratio }) => ratio));

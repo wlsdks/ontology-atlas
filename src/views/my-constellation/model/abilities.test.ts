@@ -12,7 +12,8 @@ const QUIET_SESSIONS: SessionWeek = {
 
 type Told = Partial<Pick<WorkWeek, 'commits' | 'project'>> & { sessions?: Partial<SessionWeek> };
 
-function yearOf(told: readonly Told[], personDays: readonly number[] = []): WorkYear {
+/** `personDays`: how many days of each week hold any record, as many as its source tells when not said. */
+function yearOf(told: readonly Told[], personDays = told.map(({ commits, sessions }) => commits?.days ?? sessions?.days ?? 0)): WorkYear {
   const weeks = told.map(({ commits = null, project = null, sessions }, index): WorkWeek => ({
     firstDate: dateAt(index * 7),
     lastDate: dateAt(index * 7 + 6),
@@ -47,6 +48,20 @@ describe('abilitiesOf', () => {
     expect(told.growing).toMatchObject({ first: 60, best: 90 });
     expect(told.teaching).toMatchObject({ first: 10, best: 40 });
     expect(byId(yearOf([project(null, 9)], [3])).growing).toBeUndefined();
+  });
+
+  it('measures one long conversation a week by the days of any record, since it counts on the day it began alone', () => {
+    expect(byId(yearOf([{ sessions: { days: 1, longestSessionTurnMs: 20 * 3_600_000 } }], [5])).longRuns).toMatchObject({ first: 20, best: 20 });
+  });
+
+  it.each([[0, 26], [1, 16], [2, 6]])('keeps the first record of conversations while Improve forgets %i days of its oldest week', (forgotten, left) => {
+    const week = (subagentRuns: number) => ({ sessions: { days: 5, subagentRuns } });
+    const year = { ...yearOf([left, 26, 26, 26, 26, 26].map(week)), sessionsFromDate: dateAt(forgotten) };
+    expect(byId(year).splitting).toMatchObject({ first: 26, best: 26 });
+  });
+
+  it('takes the week the conversations begin in where no later one will do', () => {
+    expect(byId({ ...yearOf([{ sessions: { days: 3, subagentRuns: 4 } }]), sessionsFromDate: dateAt(2) }).splitting).toMatchObject({ first: 4, best: 4 });
   });
 
   it('counts tool calls per message only of weeks with five typed messages', () => {

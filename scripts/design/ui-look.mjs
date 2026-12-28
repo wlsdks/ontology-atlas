@@ -17,7 +17,7 @@ const SETUP = path.join(ROOT, "scripts/design/look/open-vault.mjs");
 const RESERVED_PORTS = new Set([3100, 3110]);
 const SERVER_READY_TIMEOUT_MS = 30_000;
 const USAGE =
-  "usage: pnpm ui:look -- --route=<path> [--route=...] [--vault=fixture|sample|<dir>] [--widths=1440] [--height=900] [--url=<base>] [--out=<dir>] [--do=press:<key>|type:<text>|click:<selector>] [--do=...] [--work-year=full|sparse|gitOnly|empty|failed|reading] [--audit]";
+  "usage: pnpm ui:look -- --route=<path> [--route=...] [--vault=fixture|sample|<dir>] [--widths=1440] [--height=900] [--url=<base>] [--out=<dir>] [--do=press:<key>|type:<text>|click:<selector>] [--do=...] [--work-year=full|sparse|gitOnly|tooSlow|empty|noDay|failed|reading] [--audit]";
 
 export function parseLookArgs(argv) {
   const options = { routes: [], vault: "fixture", widths: [1440], height: 900, steps: [], audit: false };

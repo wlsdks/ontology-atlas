@@ -12,6 +12,8 @@ export interface GridDay {
   commits: number;
   sessions: number;
   step: DayStep;
+  /** The grid is up to six days longer than a year, so its ends may share a month and day. */
+  hasTwin: boolean;
 }
 
 export interface DayGrid {
@@ -39,12 +41,14 @@ export function dayGridOf(year: Pick<WorkYear, 'lastDate' | 'days'>): DayGrid {
   const sinceMonday = (new Date(today).getUTCDay() + 6) % WEEKDAYS;
   const start = today - ((GRID_WEEKS - 1) * WEEKDAYS + sinceMonday) * DAY_MS;
   const dates = Array.from({ length: (today - start) / DAY_MS + 1 }, (_, index) => dateOf(start + index * DAY_MS));
+  const drawn = new Set(dates);
   const recordOf = new Map(year.days.filter((day) => day.date >= dates[0]! && amountOf(day) > 0).map((day) => [day.date, day]));
   const quartiles = quartilesOf([...recordOf.values()].map(amountOf));
   const days = dates.map((date): GridDay => {
     const { commits = 0, sessions = 0 } = recordOf.get(date) ?? {};
     const amount = amountOf({ commits, sessions });
-    return { date, commits, sessions, step: amount === 0 ? 0 : ((1 + quartiles.filter((quartile) => amount > quartile).length) as DayStep) };
+    const hasTwin = [1, -1].some((years) => drawn.has(`${Number(date.slice(0, 4)) + years}${date.slice(4)}`));
+    return { date, commits, sessions, hasTwin, step: amount === 0 ? 0 : ((1 + quartiles.filter((quartile) => amount > quartile).length) as DayStep) };
   });
   const months = days.flatMap(({ date }, index) => (index % WEEKDAYS === 0 && Number(date.slice(8)) <= WEEKDAYS ? [{ week: index / WEEKDAYS, date }] : []));
   return { days, months, recorded: recordOf.size };

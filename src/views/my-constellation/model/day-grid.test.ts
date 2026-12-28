@@ -19,6 +19,12 @@ describe('dayGridOf', () => {
     expect(recorded).toBe(4);
   });
 
+  it('tells apart the two days of one name a grid longer than a year holds', () => {
+    const twins = (lastDate: string) => dayGridOf({ lastDate, days: [] }).days.flatMap(({ date, hasTwin }) => (hasTwin ? [date] : []));
+    expect(twins('2026-12-28')).toEqual([]);
+    expect(twins('2026-12-25')).toEqual(['2025-12-22', '2025-12-23', '2025-12-24', '2025-12-25', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25']);
+  });
+
   it('counts only the days it draws', () => {
     expect(dayGridOf({ lastDate: '2026-12-28', days: [day('2025-12-24', 5), day('2025-12-29', 5)] }).recorded).toBe(1);
   });
