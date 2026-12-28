@@ -20,6 +20,8 @@ class Documents {
   readonly texts = new Map<string, string>();
   readonly atStart: ReadonlyMap<string, string>;
   unreadable = false;
+  /** While set, a save of the person's own words waits for it. */
+  saving: Promise<void> | null = null;
   /** Other files each write is recorded with, as a call that changes several leaves them. */
   also: readonly string[] = [];
   private readonly groups: { id: string; turn: number; undone: boolean; undoUnfinished: boolean; mayHoldOthers: boolean; files: { path: string; change: 'modified'; heldBack: null }[] }[] = [];
@@ -71,13 +73,18 @@ class Documents {
         group.undone = true;
         return { ok: { restored: [`${held.slug}.md`], refused: [], changes: this.changes(args.conversationId) } };
       }
+      case 'write_vault_text_file':
+        await this.saving;
+        // The person's own press writes through the app, whose file the reads here then answer from.
+        this.texts.set(String(args.relativePath).replace(/\.md$/u, ''), String(args.content));
+        return null;
       default:
         return null;
     }
   }
 }
 
-const COMMANDS = ['for_you_rows', 'for_you_row_count', 'document_answers', 'agent_undo_changes', 'agent_undo_undo'];
+const COMMANDS = ['for_you_rows', 'for_you_row_count', 'document_answers', 'agent_undo_changes', 'agent_undo_undo', 'write_vault_text_file'];
 
 async function installDocuments(page: Page, documents: Documents) {
   await page.exposeFunction('__answerDocuments', (command: string, args: Record<string, unknown>) => documents.answer(command, args));
@@ -760,6 +767,144 @@ test.describe('a question answered where it is read', () => {
 
 /** With `FOR_YOU_SHOTS=<dir>`, the results a real agent's answers reach, at the widths the design names. */
 const SHOTS = process.env.FOR_YOU_SHOTS;
+const RESERVED: AnswerTrial = { ...SHORT, text: SHORT.text.replace(/^---\n/u, '---\nreview_state: human_decides\n') };
+const keptRow = (page: Page) => page.locator('[data-testid="for-you-row"][data-row-kind="kept"]');
+
+test('a document kept for the person takes their words as typed, asks no agent, and lets go only at their mark', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { harness, documents } = await openNeedsYou(page, [LONG, RESERVED]);
+  await keptRow(page).click();
+  await field(page).fill(RESERVED.typed);
+  await leave(page);
+  await page.getByTestId('app-nav-rail-item-forYou').click();
+  await keptRow(page).click();
+  await expect(field(page), 'half-typed words wait for the person').toHaveValue(RESERVED.typed);
+  expect(documents.texts.get(RESERVED.slug)).toBe(RESERVED.text);
+
+  await field(page).press('ControlOrMeta+Enter');
+  await expect(stageOf(page).getByTestId('for-you-landed')).toHaveAttribute('data-written', 'true');
+  await expect(answerInText(page)).toContainText('come back valid for 30 days');
+  expect(documents.texts.get(RESERVED.slug)).toContain('review_state: human_decides');
+  expect(documents.texts.get(RESERVED.slug)).not.toContain(`- ${RESERVED.question}`);
+  expect(await prompts(harness, page), 'nothing goes to an agent').toBe(0);
+
+  await stageOf(page).getByTestId('for-you-undo').click();
+  await expect(field(page)).toHaveValue(RESERVED.typed);
+  expect(documents.texts.get(RESERVED.slug), 'to the byte').toBe(RESERVED.text);
+
+  await stageOf(page).getByTestId('for-you-record').click();
+  await stageOf(page).getByTestId('for-you-decided').click();
+  await expect(keptRow(page)).toHaveCount(0);
+  expect(documents.texts.get(RESERVED.slug)).not.toContain('human_decides');
+});
+
+test('two kept documents answered while the first is still being saved, and the page left meanwhile, both keep their answer', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const second: AnswerTrial = { ...LONG, slug: 'capabilities/second', text: LONG.text.replace(/^---\n/u, '---\nreview_state: human_decides\n').replace(/^uid: .*$/mu, 'uid: 00000000-0000-4000-8000-000000000077') };
+  const { documents } = await openNeedsYou(page, [LONG, RESERVED, second]);
+  let save = () => undefined as void;
+  documents.saving = new Promise((resolve) => { save = resolve; });
+  const kept = (trial: AnswerTrial) => keptRow(page).filter({ hasText: trial.question });
+  for (const trial of [RESERVED, second]) {
+    await kept(trial).click();
+    await field(page).fill(trial.typed);
+    await field(page).press('ControlOrMeta+Enter');
+    await expect(field(page)).not.toBeEditable();
+  }
+  await leave(page);
+  await page.getByTestId('app-nav-rail-item-forYou').click();
+  await kept(RESERVED).click();
+  await expect(field(page), 'the write is still under way').not.toBeEditable();
+  save();
+  await expect(stageOf(page).getByTestId('for-you-landed')).toHaveAttribute('data-written', 'true');
+  await keptRow(page).nth(1).click();
+  await expect(stageOf(page).getByTestId('for-you-typed')).toHaveText(second.typed);
+  await keptRow(page).nth(0).click();
+  await expect(stageOf(page).getByTestId('for-you-typed')).toHaveText(RESERVED.typed);
+  await stageOf(page).getByTestId('for-you-undo').click();
+  await expect(field(page)).toHaveValue(RESERVED.typed);
+  expect(documents.texts.get(RESERVED.slug)).toBe(RESERVED.text);
+  expect(documents.texts.get(second.slug)).toContain('a person');
+});
+
+const CORRECTED = 'It is charged once the parcel leaves.';
+const REVIEWED: AnswerTrial = {
+  ...SHORT, slug: 'capabilities/pay', question: 'none', typed: 'The card is charged once the parcel leaves.', written: CORRECTED, reply: 'I corrected the document.',
+  text: `---\nuid: 00000000-0000-4000-8000-000000000031\nkind: capability\ntitle: Pay an invoice\nreview_state: confirmed\nreviewed_at: "2026-12-01T09:00:00+09:00"\nreviewed_digest: "${'0'.repeat(32)}"\n---\n\nThe card is charged at the order.\n`,
+  write: (text) => text.replace('The card is charged at the order.', `${CORRECTED} (a person's answer, 2026-12-28)`),
+};
+const fixTurn = (page: Page) => page.getByTestId('review-fix-turn');
+const openReview = async (page: Page, locale: 'en' | 'ko' = 'en') => {
+  const opened = await openNeedsYou(page, [LONG, REVIEWED], {}, locale);
+  await page.getByTestId('app-nav-rail-item-changes').click();
+  await page.getByTestId('review-wrong').click();
+  return opened;
+};
+const correction = (page: Page) => page.getByTestId('review-fix').getByTestId('answer-field');
+
+test.describe('a description Review asks about', () => {
+  test('is corrected from the card, shown written where it stands, and taken back in one press', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const opened = await openReview(page);
+    const { harness, documents } = opened;
+    await correction(page).fill(REVIEWED.typed);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await expect(page.locator('[data-testid="for-you-row"][data-row-kind="question"]'), 'a correction is no question of Needs you').toHaveCount(1);
+    await page.getByTestId('app-nav-rail-item-changes').click();
+    await expect(correction(page), 'half-typed words wait for the person').toHaveValue(REVIEWED.typed);
+    expect(await prompts(harness, page)).toBe(0);
+
+    await correction(page).press('ControlOrMeta+Enter');
+    await expect.poll(() => prompts(harness, page)).toBe(1);
+    await expect(fixTurn(page)).toHaveAttribute('data-fix-stage', 'writing');
+    await finish(page, opened, REVIEWED);
+    await expect(fixTurn(page)).toHaveAttribute('data-fix-stage', 'written');
+    await expect(page.getByTestId('review-fix-passage')).toHaveText(CORRECTED);
+    await expect(page.getByTestId('review-question').getByTestId('settled-answer')).toContainText(CORRECTED);
+    expect(documents.texts.get(REVIEWED.slug), 'the review stays the person’s to give').toContain('reviewed_at: "2026-12-01T09:00:00+09:00"');
+
+    await page.getByTestId('review-fix-undo').click();
+    await expect(fixTurn(page)).toHaveAttribute('data-fix-stage', 'undone');
+    await expect(correction(page)).toHaveValue(REVIEWED.typed);
+    expect(documents.texts.get(REVIEWED.slug)).toBe(REVIEWED.text);
+
+    // Taken back, the question stands as before: the field closes and opens again with the words.
+    const wrong = page.getByTestId('review-wrong');
+    await wrong.click();
+    await expect(page.getByTestId('review-fix')).toHaveCount(0);
+    await expect(page.getByTestId('review-still-right')).toBeVisible();
+    await wrong.click();
+    await expect(correction(page)).toHaveValue(REVIEWED.typed);
+    await expect(fixTurn(page)).toHaveCount(0);
+  });
+
+  test('leaves Review for good once the person presses Still right on it', async ({ page }) => {
+    const opened = await openReview(page);
+    await correction(page).fill(REVIEWED.typed);
+    await page.getByTestId('review-correct').click();
+    await expect.poll(() => prompts(opened.harness, page)).toBe(1);
+    await finish(page, opened, REVIEWED);
+    await expect(page.getByTestId('review-fix-then')).toContainText('Still right');
+    await page.getByTestId('review-still-right').click();
+    await expect(page.getByTestId('review-asks')).toHaveCount(0);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await page.getByTestId('app-nav-rail-item-changes').click();
+    await expect(page.getByTestId('review-asks')).toHaveCount(0);
+  });
+
+  test('is not called corrected when the agent says so and changed nothing', async ({ page }) => {
+    const opened = await openReview(page);
+    await correction(page).fill(REVIEWED.typed);
+    await page.getByTestId('review-correct').click();
+    await expect.poll(() => prompts(opened.harness, page)).toBe(1);
+    await finish(page, opened, REVIEWED, null);
+    await expect(fixTurn(page)).toHaveAttribute('data-fix-stage', 'notWritten');
+    await expect(correction(page)).toHaveValue(REVIEWED.typed);
+    await page.getByTestId('review-wrong').click();
+    await expect(page.getByTestId('review-fix')).toHaveCount(0);
+  });
+});
+
 test.describe('an answer, captured', () => {
   test.skip(!SHOTS, 'set FOR_YOU_SHOTS to a folder to capture');
   test.use({ colorScheme: 'dark' });
@@ -787,6 +932,36 @@ test.describe('an answer, captured', () => {
     await waitForAnimationsDone(page.locator('body'));
     await page.screenshot({ path: `${SHOTS}/ko_conversation@1440.png` });
   });
+  for (const [width, height] of [[1040, 720], [1728, 1085], [1920, 1050]] as const) {
+    test(`a kept document and a correction in ko at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const shot = async (name: string) => {
+        await page.mouse.move(0, 0);
+        await waitForAnimationsDone(page.locator('body'));
+        await page.screenshot({ path: `${SHOTS}/ko_${name}@${width}.png` });
+      };
+      const opened = await openNeedsYou(page, [LONG, RESERVED, REVIEWED], {}, 'ko');
+      await keptRow(page).click();
+      await field(page).fill(RESERVED.typed);
+      await shot('kept-typed');
+      await field(page).press('ControlOrMeta+Enter');
+      await expect(stageOf(page).getByTestId('for-you-landed')).toBeVisible();
+      await shot('kept-landed');
+      await page.getByTestId('app-nav-rail-item-changes').click();
+      await page.getByTestId('review-wrong').click();
+      await shot('fix-open');
+      await correction(page).fill(REVIEWED.typed);
+      await correction(page).press('ControlOrMeta+Enter');
+      await expect(fixTurn(page)).toHaveAttribute('data-fix-stage', 'writing');
+      await shot('fix-writing');
+      await finish(page, opened, REVIEWED);
+      await expect(fixTurn(page)).toHaveAttribute('data-fix-stage', 'written');
+      await shot('fix-written');
+      await page.keyboard.press('ControlOrMeta+j');
+      await expect(panelTalk(page).first()).toBeVisible();
+      await shot('fix-chat');
+    });
+  }
   for (const { locale, width, height } of [
     { locale: 'ko', width: 1040, height: 720 },
     { locale: 'ko', width: 1440, height: 900 },

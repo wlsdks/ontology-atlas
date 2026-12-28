@@ -188,9 +188,16 @@ secret, one with no line of its own changed, a binary one and one Git could not 
 An answer waits until the lines are read, or could not be. The two answers are **Still right** and **No longer
 right**.
 
-- **No longer right** opens two ways to correct the document and writes nothing: a request drafted in the map's
-  conversation, naming the document and the lines it cites with where they stand now, for the person to read and
-  send; or the document itself. The question stays until the document changes.
+- **No longer right** opens a field under both answers that asks what is right, and writes nothing by itself.
+  Command+Enter or **Correct the document** sends the words, with the document and the lines it cites, to the
+  person's agent through Needs you's conversation and under its guards (`useCorrection`). The card shows the
+  agent at work, then the corrected passage as the document now says it, or that it was not found, and, where Still right
+  commits, that the correction is committed first; **Undo**
+  takes back that turn's writes. The agent is told to write no review mark and Atlas's tools refuse one, so
+  **Still right** stays the person's press. Half-typed words wait for the person. With no agent the field
+  offers **Connect an agent** and **Copy**. **Edit it myself** opens the document. The concept stays in the list
+  until **Done** or **Still right**; a correction taken back or not written leaves its words in the field, which
+  **No longer right** closes and opens. Decision `2026-12-28-answers-are-written-where-they-are-asked`.
 - **Still right where code moved** adds one line to the document and commits it, never on the remote's default
   branch. With that branch checked out, or while Git can make no commit, the press is disabled and a line under it
   says so; an answer that needs no commit shows no such line. Where only a name and email for the commit are

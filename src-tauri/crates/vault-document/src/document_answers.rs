@@ -35,7 +35,7 @@ pub struct AskedQuestion {
 pub struct AnswerPassage {
     /// The 1-based line of the file the passage starts on.
     pub line: usize,
-    /// The passage on one line, without the dated mark.
+    /// The passage on one line as it reads, without the dated mark or the backslashes of Markdown.
     pub text: String,
     /// `(a person's answer, YYYY-MM-DD)`, spelled as the request spells it.
     pub stamp: String,
@@ -230,7 +230,7 @@ impl Folded {
             starts: Vec::with_capacity(lines.len()),
         };
         for line in lines {
-            let text = unquoted(line.text);
+            let text = without_break(unquoted(line.text));
             if text.is_empty() {
                 continue;
             }
@@ -260,7 +260,7 @@ fn push_passages(lines: &[FoldedLine], passages: &mut Vec<AnswerPassage>) {
             answer_words(&folded.text, from, stamp.at.start).unwrap_or((stamp.at.start, ""));
         passages.push(AnswerPassage {
             line: folded.line_at(start),
-            text: words.to_string(),
+            text: unescaped(words),
             stamp: stamp.text(),
             under: None,
         });
@@ -286,6 +286,31 @@ fn answer_words(text: &str, from: usize, to: usize) -> Option<(usize, &str)> {
         words
     };
     (!words.is_empty()).then(|| (to - opened.len(), words))
+}
+
+/// A line without the `\` that writes a line break at its end; an escaped backslash stays.
+fn without_break(line: &str) -> &str {
+    let slashes = line.bytes().rev().take_while(|byte| *byte == b'\\').count();
+    if slashes % 2 == 1 {
+        line.strip_suffix('\\').unwrap_or(line)
+    } else {
+        line
+    }
+}
+
+/// `text` without the backslash before each punctuation mark kept from being Markdown.
+fn unescaped(text: &str) -> String {
+    let mut read = String::with_capacity(text.len());
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        let escaped = if character == '\\' {
+            characters.next_if(char::is_ascii_punctuation)
+        } else {
+            None
+        };
+        read.push(escaped.unwrap_or(character));
+    }
+    read
 }
 
 /// A line without the marks of the quote it stands in.

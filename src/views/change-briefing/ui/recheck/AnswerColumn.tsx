@@ -1,16 +1,11 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { Check, X } from 'lucide-react';
-import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
-import { useLocalVaultState } from '@/entities/vault-session';
 import { useOpenFolderRoot } from '@/features/vault-ontology';
-import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { cn } from '@/shared/lib/cn';
 import { isForWantOfName } from '@/shared/lib/git/use-git-hold-sentence';
 import { gitDocumentAddress } from '@/shared/lib/navigation/git-address';
 import type { CitedCode } from '@/shared/contract/document-recheck';
-import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, buttonVariants } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
@@ -18,7 +13,10 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { RecheckRow } from '../../model/recheck';
 import { canMarkChecked, canMarkStillTrue, rowKey, rowScope } from '../../model/recheck-triage';
 import type { Heap, Question } from '../../model/review-queue';
+import { useShownTurn } from '@/widgets/agent-talk-panel';
+import { forgetCorrection, isStanding, useCorrectionOf } from '../../model/use-corrections';
 import type { RecheckBoard } from '../../model/use-recheck-board';
+import { Correction } from './Correction';
 import { FOLDED_AWAY, FOLDED_ONLY, FOLDED_QUESTION, YIELDS } from './folded-question';
 import { HoldNote } from './HoldNote';
 import { NameForAnswer } from './NameForAnswer';
@@ -43,19 +41,28 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
   isInText?: boolean;
 }) {
   const t = useTranslations('changeBriefing.review');
-  const [wrong, setWrong] = useState<string | null>(null);
-  const isWrong = wrong === key;
+  const rootPath = useOpenFolderRoot();
+  const { turn, isBegun, isRunning } = useCorrectionOf(rootPath, row.docSlug);
+  useShownTurn(turn);
+  /** What the person last pressed; until then words typed before, or a correction on its way, open the field. */
+  const [wrong, setWrong] = useState<{ key: string; isOpen: boolean } | null>(null);
+  const isHeldOpen = turn !== null && isStanding(turn);
+  const isWrong = isHeldOpen || (wrong?.key === key ? wrong.isOpen : isBegun);
   const skip = onSkip === null ? null : <button type="button" data-testid="review-skip" onClick={onSkip} className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: cn('justify-self-start', FOLDED_AWAY) })}>{t('notSure')}</button>;
   const receipts = isWrong ? null : <PressReceipts board={board} onUndone={onUndone} askedAbove={rowScope(row)} />;
   return <div data-testid="review-answers" className={cn('group/answers', isInText ? 'mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5 @max-[36rem]/pane:grid-cols-1' : cn('space-y-3.5 @min-[64rem]/code:grid @min-[64rem]/code:grid-cols-2 @min-[64rem]/code:gap-x-3 @min-[64rem]/code:gap-y-3.5 @min-[64rem]/code:space-y-0', FOLDED_QUESTION.answers))}>
-    <StillRight row={row} heap={heap} board={board} isReading={isReading} />
+    <StillRight row={row} heap={heap} board={board} isReading={isReading || isRunning} />
     {row.docSlug === null ? null : <div className="min-w-0">
-      <Button variant="outline" size="md" data-testid="review-wrong" aria-expanded={isWrong} aria-label={t('noLabel', { concept: row.name })} className={cn(WIDE, isWrong && 'border-[color:var(--color-text-primary)]')} onClick={() => setWrong(isWrong ? null : key)}>
+      <Button variant="outline" size="md" data-testid="review-wrong" aria-expanded={isWrong} disabled={isHeldOpen} aria-label={t('noLabel', { concept: row.name })} className={cn(WIDE, isWrong && 'border-[color:var(--color-text-primary)]')} onClick={() => {
+        // Closed, it lets go of a turn that came to nothing; the words stay for the next press.
+        if (isWrong) forgetCorrection(rootPath, row.docSlug!);
+        setWrong({ key, isOpen: !isWrong });
+      }}>
         <X size={ICON_SIZE.md} aria-hidden />{t('no')}
       </Button>
-      {isWrong ? <FixChoices row={row} docSlug={row.docSlug} code={code} /> : null}
       <p className={cn(NOTE, isWrong && FOLDED_ONLY)}>{t('noNote')}</p>
     </div>}
+    {isWrong && row.docSlug !== null ? <Correction row={row} docSlug={row.docSlug} code={code} mustCommit={canMarkStillTrue(row) && board.uncommitted.has(row.docSlug)} className={cn('col-span-full min-w-0', FOLDED_QUESTION.opened)} /> : null}
     {skip}
     {receipts}
   </div>;
@@ -108,22 +115,5 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
     <p className={cn(NOTE, (isNaming || isHeld) && FOLDED_ONLY)}>{isMark ? t('yesNote') : recheck(isGone ? 'goneNote' : 'checkNote')}</p>
     {tidied.length > 1 ? <div className={cn(FOLDED_QUESTION.opened, YIELDS.tidied)}><button type="button" data-testid="recheck-all-still-true" disabled={board.busy.has(heap.name) || !board.steady} onClick={() => board.settle(heap.name, tidied, place)}
       className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong', className: 'mt-1.5 @max-[44rem]/code:mt-0 @max-[44rem]/code:h-6' })}>{t('allTidied', { count: tidied.length })}</button></div> : null}
-  </div>;
-}
-
-/** Where a wrong description is put right. Atlas writes nothing for this answer, so the question stays. */
-function FixChoices({ row, docSlug, code }: { row: RecheckRow; docSlug: string; code: CitedCode | null }) {
-  const t = useTranslations('changeBriefing.review');
-  const { handle } = useLocalVaultState('handle');
-  const places = (code?.places ?? []).map(({ path, start, end, pathNow }) => `- ${path}:L${start}-L${end}${pathNow === null ? ` ${t('askGone')}` : pathNow === path ? '' : ` ${t('askMoved', { path: pathNow })}`}`);
-  const cited = places.length > 0 ? places : row.path ? [`- ${row.path}`] : [];
-  const request = t('askPrompt', { concept: row.name, document: `${docSlug}.md`, places: cited.join('\n') });
-  return <div data-testid="review-fix" data-opened="fix" className={cn('mt-2', FOLDED_QUESTION.opened)}>
-    <div className="flex gap-2">
-      <Link {...DESTINATION_ADDRESS.map} data-testid="review-ask-agent" className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'flex-auto px-2')}
-        onClick={() => queueAgentChatIntent(null, request, (handle && getTauriVaultRootPath(handle)) || null, 'draft')}>{t('askAgent')}</Link>
-      <Link {...docsVaultAddress({ slug: docSlug, via: OPENED_FROM_REVIEW })} data-testid="review-edit" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-auto px-2')}>{t('editMyself')}</Link>
-    </div>
-    <p className={NOTE}>{t('staysNote')}</p>
   </div>;
 }

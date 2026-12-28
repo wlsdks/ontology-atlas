@@ -14,12 +14,7 @@ pub fn with_person_answer(
     date: &str,
 ) -> Option<String> {
     let document = Document::from_text(raw);
-    let mut words: Vec<String> = answer
-        .lines()
-        .map(trim)
-        .filter(|line| !line.is_empty())
-        .map(as_words)
-        .collect();
+    let mut words = as_typed(answer);
     let last = words.last_mut()?;
     last.push_str(&format!(" (a person's answer, {date})"));
     let line_end = document.line_ending();
@@ -66,19 +61,96 @@ pub fn with_person_answer(
     Some(lines.concat())
 }
 
-/// A typed line that Markdown would read as a heading, a list, a rule or a fence, kept as words.
-fn as_words(line: &str) -> String {
-    let is_rule = line
-        .chars()
-        .all(|character| matches!(character, '-' | '=' | '*' | '_'));
-    let opens_a_block = ["#", "```", "~~~", ">", "- ", "* ", "+ ", "|"]
-        .iter()
-        .any(|mark| line.starts_with(mark));
-    if is_rule || opens_a_block {
-        format!("\\{line}")
-    } else {
-        line.to_string()
+/// What a person typed, as Markdown lines that read exactly so: each line stands on its own, an empty
+/// one stays empty, and no mark in it opens a block, a tag, a link or a second dated answer. It is one
+/// paragraph, whose line breaks are written (`\`), so that every reader finds the answer whole at its
+/// dated mark. Empty for an answer that says nothing. O(its bytes).
+fn as_typed(answer: &str) -> Vec<String> {
+    let answer = answer.replace("\r\n", "\n").replace('\r', "\n");
+    let typed: Vec<&str> = trim(&answer).split('\n').map(trim).collect();
+    if typed.iter().all(|line| line.is_empty()) {
+        return Vec::new();
     }
+    let last = typed.len() - 1;
+    typed
+        .into_iter()
+        .enumerate()
+        .map(|(at, line)| {
+            let mut words = as_words(line);
+            if at < last {
+                words.push('\\');
+            }
+            words
+        })
+        .collect()
+}
+
+/// One typed line with a backslash before each character Markdown would read as a mark.
+fn as_words(line: &str) -> String {
+    let characters: Vec<char> = line.chars().collect();
+    let mut words = String::with_capacity(line.len() + 8);
+    let opening = opening_mark(line);
+    for (at, &character) in characters.iter().enumerate() {
+        let before = at.checked_sub(1).and_then(|at| characters.get(at)).copied();
+        let after = characters.get(at + 1).copied();
+        let is_mark = Some(at) == opening
+            || match character {
+                '*' | '`' | '[' => true,
+                '\\' => after.is_none_or(|next| next.is_ascii_punctuation()),
+                // Inside a word (`due_date`) it is a letter.
+                '_' => {
+                    !(before.is_some_and(char::is_alphanumeric)
+                        && after.is_some_and(char::is_alphanumeric))
+                }
+                '~' => before == Some('~') || after == Some('~'),
+                '&' => after.is_some_and(|next| next == '#' || next.is_ascii_alphabetic()),
+                '<' => after.is_some_and(|next| next.is_ascii_alphabetic()),
+                // `<!--` and `</div>` are broken after the bracket, so a reader that only looks for
+                // the bytes of a comment finds none either.
+                '!' | '/' | '?' => before == Some('<'),
+                // A dated mark typed inside the answer is not the one that ends it.
+                ')' => words
+                    .len()
+                    .checked_sub("0000-00-00".len())
+                    .is_some_and(|date| {
+                        words
+                            .get(..date)
+                            .is_some_and(|text| text.ends_with("s answer, "))
+                    }),
+                _ => false,
+            };
+        if is_mark {
+            words.push('\\');
+        }
+        words.push(character);
+    }
+    words
+}
+
+/// The character of `line` that alone would make a heading, a quote, a list, a rule or a table of it.
+fn opening_mark(line: &str) -> Option<usize> {
+    let ends_mark = |rest: &str| rest.is_empty() || rest.starts_with([' ', '\t']);
+    let digits = line.bytes().take_while(u8::is_ascii_digit).count();
+    let after_digits = line.get(digits..).unwrap_or_default();
+    if digits > 0 {
+        return after_digits
+            .strip_prefix(['.', ')'])
+            .filter(|rest| ends_mark(rest))
+            .map(|_| digits);
+    }
+    let after_first = line.get(1..).unwrap_or_default();
+    let opens = match line.chars().next()? {
+        '#' | '>' | '|' | '=' => true,
+        '+' => ends_mark(after_first),
+        '-' | ':' => {
+            ends_mark(after_first)
+                || line
+                    .chars()
+                    .all(|character| matches!(character, '-' | ':' | '|' | ' ' | '\t'))
+        }
+        _ => false,
+    };
+    opens.then_some(0)
 }
 
 /// The item's opening line with its box ticked, and the indent its own text stands at.
@@ -97,7 +169,7 @@ fn ticked(line: &str) -> Option<(String, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::with_person_answer;
+    use super::{as_typed, with_person_answer};
     use vault_document::document_answers_in;
 
     const HEAD: &str = "---\nkind: capability\ntitle: Refund\nreview_state: human_decides\n---\n";
@@ -115,7 +187,7 @@ mod tests {
                 answered(&body, Some("Who decides?"), "The shop.\n\n# Always").expect("asked");
             assert_eq!(
                 after,
-                "# Refund\n\n## Uncertainty\n\n- [x] Who\n  decides?\n\n  The shop.\n  \\# Always (a person's answer, 2026-12-28)\n- Unread."
+                "# Refund\n\n## Uncertainty\n\n- [x] Who\n  decides?\n\n  The shop.\\\n  \\\n  \\# Always (a person's answer, 2026-12-28)\n- Unread."
             );
             let read = document_answers_in(&format!("{HEAD}{after}")).expect("a concept");
             assert_eq!(read.questions, vec![]);
@@ -148,6 +220,75 @@ mod tests {
             assert_eq!(answered(body, None, "Five years.").as_deref(), Some(after));
             let read = document_answers_in(&format!("{HEAD}{after}")).expect("a concept");
             assert_eq!(read.passages.len(), 1, "{after}");
+        }
+    }
+
+    #[test]
+    fn a_mark_typed_in_an_answer_is_a_word_of_it() {
+        for (typed, written) in [
+            ("<!-- x", "<\\!-- x"),
+            ("yes <!-- x -->", "yes <\\!-- x -->"),
+            ("<div>", "\\<div>"),
+            ("</div>", "<\\/div>"),
+            ("<script>alert(1)</script>", "\\<script>alert(1)<\\/script>"),
+            ("_ _ _", "\\_ \\_ \\_"),
+            ("***", "\\*\\*\\*"),
+            ("---", "\\---"),
+            ("===", "\\==="),
+            ("-\tx", "\\-\tx"),
+            ("-", "\\-"),
+            ("1. one", "1\\. one"),
+            ("12) one", "12\\) one"),
+            ("# x", "\\# x"),
+            ("> x", "\\> x"),
+            ("```", "\\`\\`\\`"),
+            ("~~~", "\\~\\~\\~"),
+            ("| a |", "\\| a |"),
+            ("--- | ---", "\\--- | ---"),
+            ("[a]: b", "\\[a]: b"),
+            ("a\\", "a\\\\"),
+            ("&lt;", "\\&lt;"),
+            (
+                "x (a person's answer, 2026-01-01) y",
+                "x (a person's answer, 2026-01-01\\) y",
+            ),
+            // What reads as typed already is left alone.
+            ("1.5 to 2, a-b, due_date", "1.5 to 2, a-b, due_date"),
+            ("3 < 5 & 6 > 2 ~ 1", "3 < 5 & 6 > 2 ~ 1"),
+            ("-5 or +5 (max)", "-5 or +5 (max)"),
+            ("C:\\new", "C:\\new"),
+            ("다섯 해. 100%!", "다섯 해. 100%!"),
+        ] {
+            assert_eq!(as_typed(typed), vec![written.to_string()], "{typed}");
+        }
+    }
+
+    #[test]
+    fn an_answer_of_many_lines_is_read_back_whole() {
+        for (typed, read) in [
+            ("1. one\n2. two\n3. three", "1. one 2. two 3. three"),
+            ("- a\r\n- b", "- a - b"),
+            (
+                "First para.\n\nSecond\\\npara.",
+                "First para. Second\\ para.",
+            ),
+            (
+                "<!-- a\n(a person's answer, 2026-01-01)\nb",
+                "<!-- a (a person's answer, 2026-01-01) b",
+            ),
+        ] {
+            for question in [None, Some("Who?")] {
+                let body = "# R\n\nLead.\n\n## Uncertainty\n\n- Who?\n- Why?\n";
+                let after = answered(body, question, typed).expect("asked");
+                let answers = document_answers_in(&format!("{HEAD}{after}")).expect("a concept");
+                let texts: Vec<&str> = answers.passages.iter().map(|it| it.text.as_str()).collect();
+                assert_eq!(texts, vec![read], "{after}");
+                assert_eq!(
+                    answers.questions.len(),
+                    if question.is_some() { 1 } else { 2 },
+                    "{after}"
+                );
+            }
         }
     }
 
