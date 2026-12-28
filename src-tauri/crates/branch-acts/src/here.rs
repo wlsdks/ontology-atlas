@@ -14,7 +14,7 @@ use shown_changes::unseen_edits::unseen_edits;
 
 use crate::act_failure::BranchActFailure;
 use crate::refusal::{BranchRefusal, Halted, NotStashable, unless_empty};
-use crate::stashes::set_aside::recover;
+use crate::stashes::recovering::recover;
 
 /// The letters of a commit's name, where Git names by SHA-256.
 pub(crate) const LONGEST_HASH: usize = 64;
@@ -70,18 +70,21 @@ impl Here {
     }
 }
 
-/// The top of the repository around the folder a page named, under its grant as it is now. What a press
-/// that was cut off had set aside is back in the folder then: nothing here may be told of it before.
-pub(crate) fn top_of(vault: &AskedVault) -> Result<PathBuf, Halted> {
+/// The top of the repository around the folder a page named, under its grant as it is now.
+pub(crate) fn repository_around(vault: &AskedVault) -> Result<PathBuf, BranchActFailure> {
     let vault = vault.granted().map_err(BranchActFailure::Vault)?;
-    let top = find_repo_root_or_refusal(&vault)?.ok_or(BranchActFailure::NoRepository)?;
-    let beside = recover(&top).map_err(|error| {
-        log::warn!("set-aside files were not put back: {}", error.kind());
-        BranchActFailure::GitStopped
-    })?;
-    let files = beside.iter().map(|name| readable(name)).collect();
-    unless_empty(files, |files| BranchRefusal::LeftBeside { files })?;
-    Ok(top)
+    let top = find_repo_root_or_refusal(&vault).map_err(|error| BranchActFailure::of(&error))?;
+    top.ok_or(BranchActFailure::NoRepository)
+}
+
+/// [`repository_around`], where no press that was cut off has left anything aside. What it finds goes
+/// back first, and the person is told before anything else happens.
+pub(crate) fn top_of(vault: &AskedVault) -> Result<PathBuf, Halted> {
+    let top = repository_around(vault)?;
+    match recover(&top)? {
+        Some(found) => Err(BranchRefusal::FoundAside { found }.into()),
+        None => Ok(top),
+    }
 }
 
 /// Refuses in the middle of a merge or another act, and beside files left in conflict.

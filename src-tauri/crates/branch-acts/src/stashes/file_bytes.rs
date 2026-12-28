@@ -5,6 +5,7 @@ use std::io::{self, ErrorKind};
 use std::path::Path;
 use std::time::SystemTime;
 
+use confined_files::fault_points::perform_read;
 use confined_files::{sha256_hex, sha256_hex_of_stream};
 use shown_changes::held_files::bytes_of;
 
@@ -32,9 +33,10 @@ impl Stands {
             Err(error) => return Err(error),
         };
         let digest = if found.is_symlink() {
-            sha256_hex(&bytes_of(fs::read_link(path)?.as_os_str()))
+            let target = perform_read(path, || fs::read_link(path))?;
+            sha256_hex(&bytes_of(target.as_os_str()))
         } else if found.is_file() {
-            sha256_hex_of_stream(&mut fs::File::open(path)?)?
+            perform_read(path, || sha256_hex_of_stream(&mut fs::File::open(path)?))?
         } else {
             return Ok(Self::Other);
         };

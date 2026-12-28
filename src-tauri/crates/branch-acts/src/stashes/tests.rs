@@ -14,16 +14,20 @@ use git_calls::test_git::a_turn;
 use super::returning::{StashKept, StashReturned};
 use super::*;
 use crate::refusal::NotStashable;
-use crate::test_repository::{Planted, names, returned, run_in, write_in};
+use crate::test_repository::{Planted, git_in, names, returned, run_in, write_in};
 
 #[cfg(unix)]
 mod at_random;
 mod converted;
+#[cfg(unix)]
+mod git_ended;
 mod left_aside;
 #[cfg(unix)]
 mod others_meanwhile;
 #[cfg(unix)]
 mod putting_aside;
+#[cfg(unix)]
+mod unreadable;
 
 const NOTE: &str = "문서/새 노트.md";
 
@@ -246,6 +250,7 @@ fn a_stash_whose_staging_cannot_return_stays_on_the_list() {
 
     let kept = StashReturned::Returned {
         kept: Some(StashKept::StagingNotRestored),
+        rewritten: Some(Vec::new()),
     };
     assert_eq!(repo.give_back(&stash), Became::Done(kept));
     assert_eq!(repo.text(NOTE), lines("committed", "edited"));

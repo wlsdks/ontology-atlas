@@ -6,6 +6,7 @@ use hardened_git::OperationInProgress;
 
 use crate::act_failure::BranchActFailure;
 use crate::here::Here;
+use crate::stashes::recovering::FoundAside;
 
 /// Files are named from the top of the repository, all of them; one that ends in `/` is a folder.
 #[wire(output)]
@@ -78,10 +79,10 @@ pub(crate) enum BranchRefusal {
     Unmovable {
         files: Vec<String>,
     },
-    /// A press that was cut off had set these aside, and something else has their places by now: they
-    /// lie in the folder under these names. The next press goes on.
-    LeftBeside {
-        files: Vec<String>,
+    /// A press that was cut off had set files aside, and this look put them back or kept them. The next
+    /// press goes on.
+    FoundAside {
+        found: FoundAside,
     },
     /// The stash holds staged text and these files are staged here: Git would take the staging of one
     /// of the two away.

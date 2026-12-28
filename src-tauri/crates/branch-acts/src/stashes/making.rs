@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
 
 use act_door::Turn;
@@ -16,6 +15,7 @@ use git_calls::runner::{
     file_names, run_git, run_git_on_index, run_git_write, run_git_write_on_index,
 };
 use shown_changes::held_files::{HeldFiles, alike, readable};
+use uuid::Uuid;
 
 use super::file_bytes::{FileBytes, Stands};
 use super::set_aside::{Place, private_folder};
@@ -48,7 +48,7 @@ const DIFFERS: [&str; 7] = [
 ];
 const REPOSITORY: &str = "160000";
 const NOTHING: &str = "000000";
-const ATTRIBUTES: &[u8] = b".gitattributes";
+pub(super) const ATTRIBUTES: &[u8] = b".gitattributes";
 
 /// What is staged here now.
 pub(super) fn staged_now(top: &Path) -> Result<Vec<u8>, String> {
@@ -158,7 +158,11 @@ pub(super) fn make(
         id,
         index: "new",
     }));
-    require_one_name_each(top, &texts)?;
+    let gone: Vec<&Differs> = on_disk
+        .iter()
+        .filter(|it| !is_file(&it.now) && is_file(&it.committed))
+        .collect();
+    require_one_name_each(top, &texts, &gone)?;
     let is_converting_otherwise = texts.iter().any(|it| it.name.ends_with(ATTRIBUTES));
     let proved = git.proved(&texts, is_converting_otherwise)?;
 
@@ -174,9 +178,6 @@ pub(super) fn make(
             committed: apart.committed(&it.name)?,
         });
     }
-    let gone = on_disk
-        .iter()
-        .filter(|it| !is_file(&it.now) && is_file(&it.committed));
     for it in gone {
         places.push(Place {
             name: it.name.clone(),
@@ -194,6 +195,40 @@ pub(super) fn make(
         staged,
         _apart: apart,
     })
+}
+
+/// Which files of each commit Git writes with other bytes by the rules here than by those of `rules`.
+pub(super) fn written_otherwise(
+    turn: &Turn,
+    top: &Path,
+    rules: &str,
+    files: &[(&str, &[Vec<u8>])],
+) -> Result<Vec<Vec<u8>>, String> {
+    let mut differ = Vec::new();
+    for (commit, names) in files.iter().filter(|(_, names)| !names.is_empty()) {
+        let apart = Apart::new().map_err(|error| coded("git-command-failed", error))?;
+        let git = OnIndexes {
+            turn,
+            top,
+            apart: &apart,
+        };
+        git.writes("its", &["read-tree", commit], &[])?;
+        git.lays_out("its", "there", names, Some(rules))?;
+        git.lays_out("its", "here", names, None)?;
+        let folders = ["there", "here"].map(|folder| apart.file(folder));
+        for name in *names {
+            let [there, here] = [&folders[0], &folders[1]].map(|folder| {
+                match Stands::at(&HeldFiles::of(folder).path(name)) {
+                    Ok(Stands::File(bytes)) => Ok(bytes),
+                    _ => Err(coded("git-command-failed", "git checkout-index")),
+                }
+            });
+            if there? != here? {
+                differ.push(name.clone());
+            }
+        }
+    }
+    Ok(differ)
 }
 
 /// Lines for `update-index --index-info` that give each name back what the last commit has.
@@ -214,11 +249,14 @@ fn as_committed(staged: Vec<Differs>, on_disk: Vec<Differs>) -> Vec<u8> {
 }
 
 /// Refuses for a file that Git holds under one name and lists as new under another, as a Mac does for a
-/// name committed with its syllables apart: it would be taken twice.
-fn require_one_name_each(top: &Path, held: &[Held]) -> Result<(), Halted> {
+/// name committed with its syllables apart: it would be taken twice. And for a new name that differs
+/// from a committed one only as such a disk does not tell, by its case say: one place would be both
+/// cleared and filled.
+fn require_one_name_each(top: &Path, held: &[Held], gone: &[&Differs]) -> Result<(), Halted> {
     let mut alikes: BTreeMap<Vec<u8>, Vec<&[u8]>> = BTreeMap::new();
-    for it in held {
-        alikes.entry(alike(&it.name)).or_default().push(&it.name);
+    let gone = gone.iter().map(|it| &it.name);
+    for name in held.iter().map(|it| &it.name).chain(gone) {
+        alikes.entry(alike(name)).or_default().push(name);
     }
     let files = HeldFiles::of(top);
     let is_one_file = |names: &&Vec<&[u8]>| {
@@ -395,7 +433,15 @@ impl OnIndexes<'_> {
         }
         self.writes("committed", &["read-tree", head], &[])?;
         let source = is_converting_otherwise.then_some(head);
-        self.lays_out("committed", "committed-files", names, source)
+        self.lays_out("committed", "committed-files", names, source)?;
+        // Without one of them the place would stay empty, as if the person had deleted the file.
+        let laid_out = self.apart.file("committed-files");
+        let laid_out = HeldFiles::of(&laid_out);
+        let missing = |name: &Vec<u8>| fs::symlink_metadata(laid_out.path(name)).is_err();
+        if names.iter().any(missing) {
+            return Err(coded("git-command-failed", "git checkout-index"));
+        }
+        Ok(())
     }
 
     /// The commits of the stash, as `git stash` builds and names them.
@@ -481,9 +527,8 @@ fn sweep(within: &Path, now: SystemTime) {
 
 impl Apart {
     fn new() -> std::io::Result<Self> {
-        static MADE: AtomicU32 = AtomicU32::new(0);
-        let made = MADE.fetch_add(1, Ordering::Relaxed);
-        let name = format!("{APART}{}-{made}", std::process::id());
+        // Nobody can have made it ready before.
+        let name = format!("{APART}{}", Uuid::new_v4());
         let within = confined_files::real_path(&std::env::temp_dir())?;
         sweep(&within, SystemTime::now());
         let folder = within.join(name);
