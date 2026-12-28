@@ -24,11 +24,11 @@ const PROJECT = 'project:/vault:claude-acp';
 const LIBRARY = 'library:/vault:claude-acp';
 const TEN_MINUTES = 10 * 60_000;
 
-function App({ seat, vaultRoot = '/vault', chosen = null, kept }: { seat: string | null; vaultRoot?: string; chosen?: { slug: string; label: string } | null; kept?: boolean }) {
+function App({ seat, vaultRoot = '/vault', chosen = null, kept, goesOn = false }: { seat: string | null; vaultRoot?: string; chosen?: { slug: string; label: string } | null; kept?: boolean; goesOn?: boolean }) {
   return (
     <ToastProvider>
       <AgentTalkPanelKeeper />
-      {seat && <AgentTalkPanel key={seat} keepKey={seat} kept={kept} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={vaultRoot} selectedConcept={chosen} mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />}
+      {seat && <AgentTalkPanel key={seat} keepKey={seat} kept={kept} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={vaultRoot} selectedConcept={chosen} mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={goesOn} />}
     </ToastProvider>
   );
 }
@@ -128,6 +128,20 @@ describe('a conversation at rest whose screen is left', () => {
     await settled();
     expect(keys()).toEqual([]);
   });
+});
+
+it('says beside Send, as the person returns, the model that the conversation ran with, and runs with it again', async () => {
+  const { talk, view } = await atRest();
+  fireEvent.click(screen.getByTestId('talk-runtime'));
+  fireEvent.click(await screen.findByRole('option', { name: /Sonnet/ }));
+  view.rerender(<App seat={null} />);
+  await waitFor(() => expect(keys()).toEqual([]));
+  view.rerender(<App seat={PROJECT} goesOn />);
+  await stands('ready');
+  expect(screen.getByTestId('talk-runtime')).toHaveTextContent('Sonnet');
+  send('Go on.');
+  await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+  expect(talk.did.opened[1]).toMatchObject({ model: 'sonnet', conversation: { kind: 'goes-on' } });
 });
 
 it('a conversation of another folder starts beside one at work, which goes on', async () => {
