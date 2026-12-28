@@ -44,6 +44,8 @@ mod launch;
 mod opening;
 mod own_folder;
 #[cfg(unix)]
+mod own_shell;
+#[cfg(unix)]
 #[expect(
     unsafe_code,
     reason = "a started program is made ready between fork and exec, which has no safe form"
@@ -73,6 +75,8 @@ pub use opening::{
     MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State, StatusLine, TalkStart, Tell,
     Usage,
 };
+#[cfg(unix)]
+pub use own_shell::in_own_shell;
 pub use ruled_run::{RuledRun, RuledStart, RulesFor, Servers};
 pub use sending::{HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 pub use sign_in::{Answered, By, Question, SignIns};

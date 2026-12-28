@@ -117,7 +117,7 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         runs_under: Box::new(|_| LeftRunning::Nothing {}),
         hand: Arc::new(|| None),
         file_naming: Box::new(|_, _, _| None),
-        codex_models: Box::new(|_| None),
+        codex_models: Box::new(|_, _| None),
     }
 }
 
@@ -236,7 +236,7 @@ impl PanelDesk {
             // A test writes down what the account of Codex has.
             codex_models: Box::new({
                 let told = root.join(CODEX_MODELS);
-                move |_| {
+                move |_, _| {
                     let mut answers = Answers::default();
                     answers.take(&fs::read(&told).ok()?);
                     answers.offered()
@@ -332,6 +332,7 @@ impl PanelDesk {
         let lines = [
             json!({ "id": 2, "result": { "data": models } }),
             json!({ "id": 3, "result": { "config": { "model": named } } }),
+            json!({ "id": 4, "result": { "account": { "type": "chatgpt" } } }),
         ];
         let lines = lines.map(|line| format!("{line}\n")).concat();
         fs::write(self.root.join(CODEX_MODELS), lines).unwrap();

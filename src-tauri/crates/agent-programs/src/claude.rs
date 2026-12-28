@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use agent_talk::program::{
     AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HoldsBy,
-    HookLine, HookWay, InputLine, IsJudged, Named, OnAccount, Record, Report, RuledCall,
+    HookLine, HookWay, InputLine, IsJudged, LastModel, Named, OnAccount, Record, Report, RuledCall,
     RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, TextOfWord,
     ToHandOver, ToolCall, ToolGiven, Word,
 };
@@ -171,6 +171,10 @@ impl TalkProgram for ClaudeCode {
 
     fn ran_last(&self, end: &[u8]) -> Option<String> {
         record::ran_last(end)
+    }
+
+    fn model_last(&self, _: &[u8]) -> Option<LastModel> {
+        None
     }
 
     fn said_before(&self, record: &Record<'_>) -> Vec<Heard> {

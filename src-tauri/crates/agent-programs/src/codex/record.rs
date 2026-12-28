@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use agent_talk::program::{FollowsRecord, Record, Report, ToolGiven};
+use agent_talk::program::{FollowsRecord, LastModel, Record, Report, ToolGiven};
 use agent_talk::{
     Earlier, Ended, Heard, ItemKey, LastWords, Part, PartPlace, RunsOn, Said, SaidAt, SessionName,
     Step, StepDetail, StepState, Written,
@@ -13,6 +13,7 @@ use agent_talk::{
 use serde_json::{Map, Value};
 
 use super::kept::{Call, Holds, Line, read};
+use super::offered::OWN_MAKER;
 use super::step::{is_tool_of, step, wanted};
 use super::unended::{Name, Unended};
 
@@ -48,6 +49,25 @@ pub(super) fn began(beginning: &[u8], session: &SessionName) -> Option<(String, 
     lines.find_map(|line| match line.holds {
         Holds::Person { text } => Some((text, line.at)),
         _ => None,
+    })
+}
+
+/// Codex writes what a turn is to run with before each, and goes on with that.
+pub(super) fn model_last(end: &[u8]) -> Option<LastModel> {
+    let mut lines = end.rsplit(|byte| *byte == b'\n');
+    lines.find_map(|line| {
+        let line = serde_json::from_slice::<Value>(line).ok()?;
+        let payload = line.get("payload")?;
+        let of_payload = |name: &str| payload.get(name).and_then(Value::as_str);
+        if of_payload("type") != Some("thread_settings_applied") {
+            return None;
+        }
+        let settings = payload.get("thread_settings")?;
+        let maker = settings.get("model_provider_id").and_then(Value::as_str);
+        Some(LastModel {
+            model: settings.get("model")?.as_str()?.to_owned(),
+            is_of_another_maker: maker.is_some_and(|maker| maker != OWN_MAKER),
+        })
     })
 }
 

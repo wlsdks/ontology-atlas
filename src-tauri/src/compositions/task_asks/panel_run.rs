@@ -32,6 +32,7 @@ use crate::{
     command_may_be_seen,
 };
 
+use super::codex_models::Wants;
 use super::operations::{
     AtlasServerFor, HandOfTalk, HandedConnector, LeftRunning, RoundChanges, TalkMode,
     TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
@@ -55,7 +56,7 @@ type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
 type FindOwnMode = dyn Fn(&Path, &Path, Option<&str>) -> Mode + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
 type FindServer = dyn Fn(&str, &Path, Option<&Path>) -> Option<PathBuf> + Send + Sync;
-type FindModels = dyn Fn(&Path) -> Option<OfferedModels> + Send + Sync;
+type FindModels = dyn Fn(&Path, Wants) -> Option<OfferedModels> + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
@@ -119,10 +120,15 @@ impl PlaceOfRun {
 
 impl OfTheApp {
     /// `None` where the program tells of none. Claude Code takes the names of kinds of models instead.
-    pub(crate) fn models_of(&self, program: TalkProgram, folder: &Path) -> Option<OfferedModels> {
+    pub(crate) fn models_of(
+        &self,
+        program: TalkProgram,
+        folder: &Path,
+        wants: Wants,
+    ) -> Option<OfferedModels> {
         match program {
             TalkProgram::ClaudeCode => None,
-            TalkProgram::Codex => (self.codex_models)(folder),
+            TalkProgram::Codex => (self.codex_models)(folder, wants),
         }
     }
 
