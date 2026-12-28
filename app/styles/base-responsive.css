@@ -1,4 +1,11 @@
 @layer base {
+  /* The rail with its names under the icons, kept in Settings (`rail-names.ts`). */
+  html[data-rail-names="names"] {
+    --app-nav-rail-width: calc(64px * var(--topology-ui-scale-factor));
+    --app-nav-rail-tile-width: calc(38px * var(--topology-ui-scale-factor));
+    --app-nav-rail-tile-height: calc(32px * var(--topology-ui-scale-factor));
+  }
+
   /*
    * Below 880px the top keeps the tool lane plus one chip row and the bottom the readout plus one
    * name; camera and label cull read the same numbers.
@@ -15,9 +22,13 @@
     :root {
       --stage-art-zoom: 0.75;
       --stage-title-gap: 1.5rem;
-      /* The fullest rail, eleven entries, keeps its last label at the smallest window, an app at work on it too. */
-      --app-nav-rail-tile-height: calc(28px * var(--topology-ui-scale-factor));
       --app-nav-rail-entry-gap: 0px;
+    }
+
+    /* The fullest rail, eleven entries, keeps its last label at the smallest window, an app at work on it too. */
+    html[data-rail-names="names"] {
+      --app-nav-rail-tile-height: calc(28px * var(--topology-ui-scale-factor));
+      --app-nav-rail-entry-height: calc(28px * var(--topology-ui-scale-factor) + var(--leading-caption) + 12px);
       --app-nav-rail-label-gap: 2px;
     }
   }
@@ -53,7 +64,7 @@
   }
 
   /*
-   * The rail stays 64px at every text size, and its longest English words ("Organization",
+   * The rail with names stays 64px at every text size, and its longest English words ("Organization",
    * "Deliverables") have no place to break and fill it at the ramp's own size, so English labels
    * keep that size.
    */

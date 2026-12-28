@@ -5,11 +5,15 @@ import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { useLocale, useTranslations } from 'use-intl';
 import { useNavigate } from '@tanstack/react-router';
 import { cn } from '@/shared/lib/cn';
+import { keyName } from '@/shared/lib/keyboard/command-key';
 import { OPEN_SETTINGS_EVENT, useSurfaceRequest, useSurfacesCloseRequest } from '@/shared/lib/keyboard/surface-requests';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
+import { useRailNames } from '@/shared/lib/preferences/rail-names';
+import { RailTileLabel } from '@/shared/ui/hints/rail-tile-label';
+import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
@@ -173,7 +177,13 @@ export function AppSettingsMenu({
   const focusIntent = useFocusIntent();
   const closePanel = (returnFocus = true) => {
     setOpen(false);
-    if (returnFocus) focusIntent.focus(triggerRef);
+    if (!returnFocus) return;
+    focusIntent.step(() => {
+      if (!triggerRef.current) return false;
+      // The name beside the tile would take the next Escape from the screen the sheet closed onto.
+      focusWithoutTooltip(triggerRef.current);
+      return true;
+    });
   };
   const panelRef = useDialogFocusTrap<HTMLDivElement>({
     open,
@@ -311,6 +321,54 @@ export function AppSettingsMenu({
     searchRef.current?.focus();
   };
 
+  const isIconAlone = useRailNames() === 'icons' && triggerVariant === 'rail-tile';
+  const trigger = (
+    <summary
+      ref={triggerRef}
+      aria-label={triggerLabel}
+      aria-expanded={open}
+      title={isIconAlone ? undefined : t('triggerTitle')}
+      data-testid="app-settings-trigger"
+      data-trigger-variant={triggerVariant}
+      onClick={(event) => {
+        event.preventDefault();
+        setOpen(!open);
+      }}
+      className={cn(
+        'relative list-none transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset [&::-webkit-details-marker]:hidden',
+        triggerVariant === 'rail-tile'
+          ? 'flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card text-[color:var(--color-text-tertiary)] after:absolute after:inset-y-0 after:inset-x-[calc((var(--app-nav-rail-tile-width)-var(--app-nav-rail-width))/2)] transition-[color,background-color,transform] duration-[var(--motion-base)] ease-[var(--motion-ease)] hover:text-[color:var(--color-text-secondary)] active:translate-y-px active:bg-[color:var(--color-overlay-3)]'
+          : triggerVariant === 'chrome-tile'
+            ? 'flex size-[var(--chrome-tile-size)] items-center justify-center rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)] hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]'
+            : 'inline-flex h-8 items-center justify-center gap-1.5 rounded-chip border border-[color:var(--color-border-soft)] px-2 text-[color:var(--color-text-tertiary)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-primary)]',
+      )}
+    >
+      <AtlasIcon
+        name="settings"
+        size={triggerVariant === 'header-pill' ? ICON_SIZE.md : undefined}
+        className={
+          triggerVariant === 'rail-tile'
+            ? 'h-[var(--app-nav-rail-utility-icon-size)] w-[var(--app-nav-rail-utility-icon-size)]'
+            : triggerVariant === 'chrome-tile'
+              ? 'size-[var(--topology-chrome-icon-size)]'
+              : undefined
+        }
+      />
+      {pendingVersion ? (
+        <span
+          aria-hidden
+          data-testid="app-settings-update-badge"
+          className="rail-status-dot-in pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[color:var(--color-indigo-accent)]"
+        />
+      ) : null}
+      {triggerVariant === 'header-pill' ? (
+        <span className="font-mono text-label uppercase tracking-[var(--tracking-caps-08)] inline">
+          {t('settingsLabel')}
+        </span>
+      ) : null}
+    </summary>
+  );
+
   return (
     <details
       ref={detailsRef}
@@ -328,50 +386,16 @@ export function AppSettingsMenu({
         }
       }}
     >
-      <summary
-        ref={triggerRef}
-        aria-label={triggerLabel}
-        aria-expanded={open}
-        title={t('triggerTitle')}
-        data-testid="app-settings-trigger"
-        data-trigger-variant={triggerVariant}
-        onClick={(event) => {
-          event.preventDefault();
-          setOpen(!open);
-        }}
-        className={cn(
-          'relative list-none transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset [&::-webkit-details-marker]:hidden',
-          triggerVariant === 'rail-tile'
-            ? 'flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card text-[color:var(--color-text-tertiary)] transition-[color,background-color,transform] duration-[var(--motion-base)] ease-[var(--motion-ease)] hover:text-[color:var(--color-text-secondary)] active:translate-y-px active:bg-[color:var(--color-overlay-3)]'
-            : triggerVariant === 'chrome-tile'
-              ? 'flex size-[var(--chrome-tile-size)] items-center justify-center rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)] hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]'
-              : 'inline-flex h-8 items-center justify-center gap-1.5 rounded-chip border border-[color:var(--color-border-soft)] px-2 text-[color:var(--color-text-tertiary)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-primary)]',
-        )}
-      >
-        <AtlasIcon
-          name="settings"
-          size={triggerVariant === 'header-pill' ? ICON_SIZE.md : undefined}
-          className={
-            triggerVariant === 'rail-tile'
-              ? 'h-[var(--app-nav-rail-utility-icon-size)] w-[var(--app-nav-rail-utility-icon-size)]'
-              : triggerVariant === 'chrome-tile'
-                ? 'size-[var(--topology-chrome-icon-size)]'
-                : undefined
-          }
-        />
-        {pendingVersion ? (
-          <span
-            aria-hidden
-            data-testid="app-settings-update-badge"
-            className="rail-status-dot-in pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[color:var(--color-indigo-accent)]"
-          />
-        ) : null}
-        {triggerVariant === 'header-pill' ? (
-          <span className="font-mono text-label uppercase tracking-[var(--tracking-caps-08)] inline">
-            {t('settingsLabel')}
-          </span>
-        ) : null}
-      </summary>
+      {isIconAlone ? (
+        <RailTileLabel
+          name={t('settingsLabel')}
+          hint={t('triggerTitle')}
+          keys={[keyName('⌘'), ',']}
+          testId="app-settings-trigger-label"
+        >
+          {trigger}
+        </RailTileLabel>
+      ) : trigger}
       {/* `open ||` first, so the portal mounts in the opening commit and the trap finds the panel. */}
       {(open || settingsPresence.mounted) && typeof document !== 'undefined'
         ? createPortal(

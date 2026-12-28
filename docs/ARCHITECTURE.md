@@ -1560,7 +1560,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
 Domains and Wiki, then after a gap Needs you (`/for-you`), Work (`/work-status`), Review and Git, then
-after another gap Agents (`/agents`, agent setup) and, where the build has it, Atlas Hand (`/atlas-hand`) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile names its job in a one-line hint on hover and focus
+after another gap Agents (`/agents`, agent setup) and, where the build has it, Atlas Hand (`/atlas-hand`) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile names its job, and its own name where the rail draws icons alone, in one label on hover and focus
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;

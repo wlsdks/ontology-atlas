@@ -26,7 +26,7 @@
      */
     --topology-ui-scale-factor: 1;
     /*
-     * App nav rail (`AppNavRail.tsx`, left 64px permanent chrome) scale —
+     * App nav rail (`AppNavRail.tsx`, permanent left chrome) scale —
      * feat/rail-scale. The rail is a full-height flex sibling alongside the canvas,
      * so applying `.topology-ui-scale`'s `zoom` directly would expand the 100vh container
      * to 130vh, causing vertical overflow. Instead, apply the same
@@ -35,7 +35,9 @@
      * At ≥1920/2400px, map chrome(zoom-based) and rail(calc-based) scale at the same
      * ratio, resolving the defect where the left rail appeared relatively smaller.
      */
-    --app-nav-rail-width: calc(64px * var(--topology-ui-scale-factor));
+    /* Icons alone, the default; `base-responsive.css` holds the rail with names (`data-rail-names`).
+       `RAIL_WIDTH_PX` (`rail-names.ts`) repeats both widths for arithmetic. */
+    --app-nav-rail-width: calc(52px * var(--topology-ui-scale-factor));
     /* 24 → 20 (Owner 2026-07-23: "Icon sizes must be uniform" — per VS Code Activity Bar convention, destination/utilities use a single 20px ladder; hierarchy is handled by labels/positioning). */
     --app-nav-rail-icon-size: calc(20px * var(--topology-ui-scale-factor));
     /*
@@ -58,12 +60,14 @@
      * The line-height pair is explicitly set by the consumer using `leading-caption` —
      * because arbitrary length references(`text-[length:var(…)]`) carry only size, not companions.
      */
-    /* The cap keeps "Atlas Hand" on one line of the rail with larger text. */
+    /* With names: the cap keeps "Atlas Hand" on one line of the rail with larger text. */
     --app-nav-rail-label-size: calc(min(var(--text-caption), 12.5px) * var(--topology-ui-scale-factor));
     --app-nav-rail-entry-gap: 2px;
     --app-nav-rail-label-gap: 4px;
-    --app-nav-rail-tile-width: calc(38px * var(--topology-ui-scale-factor));
-    --app-nav-rail-tile-height: calc(32px * var(--topology-ui-scale-factor));
+    --app-nav-rail-tile-width: calc(36px * var(--topology-ui-scale-factor));
+    --app-nav-rail-tile-height: calc(36px * var(--topology-ui-scale-factor));
+    /* What a press on one entry can hit, the same with names and without; a short window takes some back. */
+    --app-nav-rail-entry-height: calc(32px * var(--topology-ui-scale-factor) + var(--leading-caption) + 12px);
     /* The readout's corner stands on the chrome inset like the utility rail above it,
        so its right edge stays on the rail's column at every width. It used to step to
        32px at ≥1920 for a 1.15 chrome zoom that was since retired, while the rail stepped
