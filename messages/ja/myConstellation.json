@@ -1,0 +1,91 @@
+{
+  "title": "私の星座",
+  "lede": "エージェントと過ごした日と自分の力。見るのは自分だけです。",
+  "days": "エージェントと過ごした日 {count}日",
+  "gridLabel": "この1年にエージェントと過ごした日",
+  "cell": {
+    "commits": "コミット{count}件",
+    "sessions": "会話{count}件",
+    "nothing": "記録なし"
+  },
+  "abilities": {
+    "heading": "自分の力",
+    "times": "最初の{ratio}倍",
+    "notYet": "1週間に3日以上の記録がたまると、力が表示されます。",
+    "splitting": {
+      "name": "分けて任せる",
+      "counted": "1週間のサブエージェント"
+    },
+    "reaching": {
+      "name": "広く任せる",
+      "counted": "1週間のコードフォルダー"
+    },
+    "teaching": {
+      "name": "教える",
+      "counted": "スキル、エージェント、ルール"
+    },
+    "fewWords": {
+      "name": "ひと言で任せる",
+      "counted": "ひと言あたりのツール"
+    },
+    "growing": {
+      "name": "マップを育てる",
+      "counted": "マップの概念"
+    },
+    "longRuns": {
+      "name": "長く任せる",
+      "counted": "1つの会話で任せた時間"
+    }
+  },
+  "columns": {
+    "ability": "力",
+    "counted": "数えるもの",
+    "first": "最初の記録",
+    "best": "最高"
+  },
+  "units": {
+    "splitting": "{value}件",
+    "reaching": "{value}か所",
+    "teaching": "{value}件",
+    "fewWords": "{value}回",
+    "growing": "{value}件",
+    "longRuns": "{value}時間"
+  },
+  "states": {
+    "reading": "この1年を読み込んでいます",
+    "readingBody": "数秒かかることがあります。",
+    "noRecord": "エージェントと過ごした日の記録はまだありません",
+    "noRecordBody": "エージェントの名前が入ったコミットと、Claude Codeとの会話を日ごとに数えます。",
+    "openWork": "作業を開く",
+    "noFolder": "フォルダーを開くと、エージェントと過ごした日が表示されます",
+    "failed": "この1年を読み込めませんでした",
+    "tryAgain": "もう一度試す",
+    "openImprove": "改善を開く",
+    "notRefreshed": "新しい記録を読み込めなかったため、前回読み込んだ記録を表示しています。",
+    "failure": {
+      "starting": "Atlasはまだ起動中です。",
+      "vault-missing": "フォルダーが元の場所にありません。",
+      "vault-root-not-granted": "Atlasにこのフォルダーを読む権限がありません。",
+      "vault-unreadable": "フォルダーを開けませんでした。",
+      "other": "Atlasの中で問題が起きました。"
+    }
+  },
+  "missing": {
+    "commits": {
+      "no-repository": "このフォルダーはGitリポジトリの中にないため、コミットは数えていません。",
+      "no-person": "Gitに名前とメールアドレスがないため、自分のコミットを見分けられません。",
+      "history-cut": "リポジトリに最近の履歴しかないため、古いコミットは数えていません。",
+      "code-unreached": "接続したコードフォルダーに届かないため、その記録は数えていません。",
+      "too-slow": "Gitの履歴を読むのに時間がかかりすぎたため、コミットは数えていません。",
+      "unreadable": "Gitの履歴を読めなかったため、コミットは数えていません。"
+    },
+    "sessions": {
+      "unsupported": "会話を数えられるのはMacだけです。",
+      "checks-off": "改善がオフのため、新しい会話は数えていません。",
+      "never-checked": "改善がまだ一度もチェックしていないため、会話は数えていません。",
+      "newer-atlas": "より新しいAtlasが書いた会話の記録のため、ここでは読めません。",
+      "code-unreached": "接続したコードフォルダーに届かないため、その会話は数えていません。",
+      "unreadable": "会話の記録を読めなかったため、会話は数えていません。"
+    }
+  }
+}

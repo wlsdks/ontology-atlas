@@ -112,6 +112,18 @@
   --color-indigo-brand: #e9e7e0;
   --color-indigo-accent: #98b8ee;
   --color-indigo-hover: #a9c4f2;
+
+  /*
+   * My constellation, the one place these are drawn: a day by the person's own four steps, a day without
+   * a record at the frame's own card value, then the line and the points of their abilities.
+   */
+  --color-growth-day-1: #3c4c66;
+  --color-growth-day-2: #546e98;
+  --color-growth-day-3: #7795c9;
+  --color-growth-day-4: #abc6f4;
+  --color-growth-rest: var(--color-frame);
+  --color-growth-line: var(--color-indigo-accent);
+  --color-growth-point: #c3d7f8;
   /*
    * Filled accent buttons darken on hover: white ink loses contrast as the surface brightens (4.70
    * down to 3.17 at worst), and base #5e6ad2 leaves only 5.7% room to brighten while keeping AA. Tint

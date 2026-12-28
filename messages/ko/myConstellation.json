@@ -1,0 +1,91 @@
+{
+  "title": "내 별자리",
+  "lede": "에이전트와 함께한 날과 내 능력을 나만 봐요.",
+  "days": "에이전트와 함께한 날 {count}일",
+  "gridLabel": "지난 한 해 에이전트와 함께한 날",
+  "cell": {
+    "commits": "커밋 {count}개",
+    "sessions": "대화 {count}개",
+    "nothing": "기록 없음"
+  },
+  "abilities": {
+    "heading": "내 능력",
+    "times": "처음의 {ratio}배",
+    "notYet": "한 주에 사흘 이상 기록이 쌓이면 능력이 나타나요.",
+    "splitting": {
+      "name": "나눠 맡기기",
+      "counted": "한 주에 서브에이전트"
+    },
+    "reaching": {
+      "name": "넓게 맡기기",
+      "counted": "한 주에 코드 폴더"
+    },
+    "teaching": {
+      "name": "가르치기",
+      "counted": "스킬, 에이전트, 규칙"
+    },
+    "fewWords": {
+      "name": "한마디로 맡기기",
+      "counted": "말 한마디에 도구"
+    },
+    "growing": {
+      "name": "지도 키우기",
+      "counted": "지도에 담은 개념"
+    },
+    "longRuns": {
+      "name": "오래 맡기기",
+      "counted": "한 대화에 맡긴 시간"
+    }
+  },
+  "columns": {
+    "ability": "능력",
+    "counted": "세는 것",
+    "first": "첫 기록",
+    "best": "최고"
+  },
+  "units": {
+    "splitting": "{value}개",
+    "reaching": "{value}곳",
+    "teaching": "{value}개",
+    "fewWords": "{value}번",
+    "growing": "{value}개",
+    "longRuns": "{value}시간"
+  },
+  "states": {
+    "reading": "지난 한 해를 읽고 있어요",
+    "readingBody": "몇 초 걸릴 수 있어요.",
+    "noRecord": "아직 에이전트와 함께한 기록이 없어요",
+    "noRecordBody": "에이전트가 적힌 커밋과 Claude Code와 나눈 대화를 날마다 세요.",
+    "openWork": "작업 열기",
+    "noFolder": "폴더를 열면 에이전트와 함께한 날이 보여요",
+    "failed": "지난 한 해를 읽지 못했어요",
+    "tryAgain": "다시 시도",
+    "openImprove": "개선 열기",
+    "notRefreshed": "새 기록을 읽지 못해서 지난번에 읽은 기록을 보여줘요.",
+    "failure": {
+      "starting": "Atlas가 아직 시작하는 중이에요.",
+      "vault-missing": "폴더가 원래 있던 자리에 없어요.",
+      "vault-root-not-granted": "Atlas에 이 폴더를 읽을 권한이 없어요.",
+      "vault-unreadable": "폴더를 열지 못했어요.",
+      "other": "Atlas 안에서 문제가 생겼어요."
+    }
+  },
+  "missing": {
+    "commits": {
+      "no-repository": "이 폴더가 Git 저장소 안에 없어서 커밋은 세지 못했어요.",
+      "no-person": "Git에 이름과 이메일이 없어서 내 커밋을 가려내지 못했어요.",
+      "history-cut": "저장소에 최근 기록만 받아 두어서 오래된 커밋은 세지 못했어요.",
+      "code-unreached": "연결한 코드 폴더에 닿지 못해서 그 기록은 세지 못했어요.",
+      "too-slow": "Git 기록을 읽는 데 너무 오래 걸려서 커밋은 세지 못했어요.",
+      "unreadable": "Git 기록을 읽지 못해서 커밋은 세지 못했어요."
+    },
+    "sessions": {
+      "unsupported": "대화는 Mac에서만 셀 수 있어요.",
+      "checks-off": "개선이 꺼져 있어서 새 대화는 세지 않아요.",
+      "never-checked": "개선이 아직 한 번도 점검하지 않아서 대화는 세지 못했어요.",
+      "newer-atlas": "더 새로운 Atlas가 쓴 대화 기록이라 여기서는 읽지 못해요.",
+      "code-unreached": "연결한 코드 폴더에 닿지 못해서 그 대화는 세지 못했어요.",
+      "unreadable": "대화 기록을 읽지 못해서 대화는 세지 못했어요."
+    }
+  }
+}

@@ -29,6 +29,7 @@ import { Route as LocaleAppGitRouteImport } from './routes/$locale/_app/git';
 import { Route as LocaleAppLibraryRouteImport } from './routes/$locale/_app/library';
 import { Route as LocaleAppMcpRouteImport } from './routes/$locale/_app/mcp';
 import { Route as LocaleAppMeasuresRouteImport } from './routes/$locale/_app/measures';
+import { Route as LocaleAppMyConstellationRouteImport } from './routes/$locale/_app/my-constellation';
 import { Route as LocaleAppOrganizationRouteImport } from './routes/$locale/_app/organization';
 import { Route as LocaleAppOrganizationMapRouteImport } from './routes/$locale/_app/organization-map';
 import { Route as LocaleAppProjectsRouteImport } from './routes/$locale/_app/projects';
@@ -145,6 +146,12 @@ const LocaleAppMeasuresRoute = LocaleAppMeasuresRouteImport.update({
   path: '/measures',
   getParentRoute: () => LocaleAppRouteRoute,
 } as any);
+const LocaleAppMyConstellationRoute =
+  LocaleAppMyConstellationRouteImport.update({
+    id: '/my-constellation',
+    path: '/my-constellation',
+    getParentRoute: () => LocaleAppRouteRoute,
+  } as any);
 const LocaleAppOrganizationRoute = LocaleAppOrganizationRouteImport.update({
   id: '/organization',
   path: '/organization',
@@ -252,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/$locale/library': typeof LocaleAppLibraryRoute;
   '/$locale/mcp': typeof LocaleAppMcpRoute;
   '/$locale/measures': typeof LocaleAppMeasuresRoute;
+  '/$locale/my-constellation': typeof LocaleAppMyConstellationRoute;
   '/$locale/organization': typeof LocaleAppOrganizationRoute;
   '/$locale/organization-map': typeof LocaleAppOrganizationMapRoute;
   '/$locale/projects': typeof LocaleAppProjectsRoute;
@@ -289,6 +297,7 @@ export interface FileRoutesByTo {
   '/$locale/library': typeof LocaleAppLibraryRoute;
   '/$locale/mcp': typeof LocaleAppMcpRoute;
   '/$locale/measures': typeof LocaleAppMeasuresRoute;
+  '/$locale/my-constellation': typeof LocaleAppMyConstellationRoute;
   '/$locale/organization': typeof LocaleAppOrganizationRoute;
   '/$locale/organization-map': typeof LocaleAppOrganizationMapRoute;
   '/$locale/projects': typeof LocaleAppProjectsRoute;
@@ -328,6 +337,7 @@ export interface FileRoutesById {
   '/$locale/_app/library': typeof LocaleAppLibraryRoute;
   '/$locale/_app/mcp': typeof LocaleAppMcpRoute;
   '/$locale/_app/measures': typeof LocaleAppMeasuresRoute;
+  '/$locale/_app/my-constellation': typeof LocaleAppMyConstellationRoute;
   '/$locale/_app/organization': typeof LocaleAppOrganizationRoute;
   '/$locale/_app/organization-map': typeof LocaleAppOrganizationMapRoute;
   '/$locale/_app/projects': typeof LocaleAppProjectsRoute;
@@ -367,6 +377,7 @@ export interface FileRouteTypes {
     | '/$locale/library'
     | '/$locale/mcp'
     | '/$locale/measures'
+    | '/$locale/my-constellation'
     | '/$locale/organization'
     | '/$locale/organization-map'
     | '/$locale/projects'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/$locale/library'
     | '/$locale/mcp'
     | '/$locale/measures'
+    | '/$locale/my-constellation'
     | '/$locale/organization'
     | '/$locale/organization-map'
     | '/$locale/projects'
@@ -442,6 +454,7 @@ export interface FileRouteTypes {
     | '/$locale/_app/library'
     | '/$locale/_app/mcp'
     | '/$locale/_app/measures'
+    | '/$locale/_app/my-constellation'
     | '/$locale/_app/organization'
     | '/$locale/_app/organization-map'
     | '/$locale/_app/projects'
@@ -609,6 +622,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleAppMeasuresRouteImport;
       parentRoute: typeof LocaleAppRouteRoute;
     };
+    '/$locale/_app/my-constellation': {
+      id: '/$locale/_app/my-constellation';
+      path: '/my-constellation';
+      fullPath: '/$locale/my-constellation';
+      preLoaderRoute: typeof LocaleAppMyConstellationRouteImport;
+      parentRoute: typeof LocaleAppRouteRoute;
+    };
     '/$locale/_app/organization': {
       id: '/$locale/_app/organization';
       path: '/organization';
@@ -747,6 +767,7 @@ interface LocaleAppRouteRouteChildren {
   LocaleAppLibraryRoute: typeof LocaleAppLibraryRoute;
   LocaleAppMcpRoute: typeof LocaleAppMcpRoute;
   LocaleAppMeasuresRoute: typeof LocaleAppMeasuresRoute;
+  LocaleAppMyConstellationRoute: typeof LocaleAppMyConstellationRoute;
   LocaleAppOrganizationRoute: typeof LocaleAppOrganizationRoute;
   LocaleAppOrganizationMapRoute: typeof LocaleAppOrganizationMapRoute;
   LocaleAppProjectsRoute: typeof LocaleAppProjectsRoute;
@@ -780,6 +801,7 @@ const LocaleAppRouteRouteChildren: LocaleAppRouteRouteChildren = {
   LocaleAppLibraryRoute: LocaleAppLibraryRoute,
   LocaleAppMcpRoute: LocaleAppMcpRoute,
   LocaleAppMeasuresRoute: LocaleAppMeasuresRoute,
+  LocaleAppMyConstellationRoute: LocaleAppMyConstellationRoute,
   LocaleAppOrganizationRoute: LocaleAppOrganizationRoute,
   LocaleAppOrganizationMapRoute: LocaleAppOrganizationMapRoute,
   LocaleAppProjectsRoute: LocaleAppProjectsRoute,

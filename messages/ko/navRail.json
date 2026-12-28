@@ -11,6 +11,7 @@
   "projects": "도메인",
   "agents": "에이전트",
   "atlasHand": "Atlas Hand",
+  "myConstellation": "내 별자리",
   "mcp": "MCP",
   "git": "Git",
   "changes": "리뷰",
@@ -24,6 +25,7 @@
     "library": "가진 자료로 만든, 출처가 달린 문서",
     "agents": "이 폴더를 읽고 쓰는 코딩 에이전트",
     "atlasHand": "AI가 이 Mac의 앱을 대신 쓰게 하는 곳",
+    "myConstellation": "에이전트와 함께한 날과 내 능력, 나만 보는 곳",
     "architecture": "에이전트가 읽는 것, 막는 것, 검사하는 것",
     "git": "커밋 안 한 파일과 커밋·Push·Pull",
     "workStatus": "에이전트에게 일을 맡기고, 누가 나를 기다리는지 봐요"

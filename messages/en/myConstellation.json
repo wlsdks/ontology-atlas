@@ -1,0 +1,91 @@
+{
+  "title": "My constellation",
+  "lede": "Your days and abilities with agents, seen by you alone.",
+  "days": "{count, plural, one {# day} other {# days}} with agents",
+  "gridLabel": "Days with agents over the past year",
+  "cell": {
+    "commits": "{count, plural, one {# commit} other {# commits}}",
+    "sessions": "{count, plural, one {# conversation} other {# conversations}}",
+    "nothing": "No record"
+  },
+  "abilities": {
+    "heading": "My abilities",
+    "times": "{ratio}× the first",
+    "notYet": "Abilities appear once a week holds three days of record.",
+    "splitting": {
+      "name": "Splitting work",
+      "counted": "subagents in a week"
+    },
+    "reaching": {
+      "name": "Reaching wide",
+      "counted": "code folders in a week"
+    },
+    "teaching": {
+      "name": "Teaching",
+      "counted": "skills, agents and rules"
+    },
+    "fewWords": {
+      "name": "Few words",
+      "counted": "tool calls per message"
+    },
+    "growing": {
+      "name": "Growing the map",
+      "counted": "concepts on the map"
+    },
+    "longRuns": {
+      "name": "Long runs",
+      "counted": "hours in one conversation"
+    }
+  },
+  "columns": {
+    "ability": "Ability",
+    "counted": "What is counted",
+    "first": "First record",
+    "best": "Best"
+  },
+  "units": {
+    "splitting": "{value}",
+    "reaching": "{value}",
+    "teaching": "{value}",
+    "fewWords": "{value}",
+    "growing": "{value}",
+    "longRuns": "{value} h"
+  },
+  "states": {
+    "reading": "Reading your past year",
+    "readingBody": "This can take several seconds.",
+    "noRecord": "No day with an agent is recorded here yet",
+    "noRecordBody": "Commits that name an agent and conversations with Claude Code are counted by day.",
+    "openWork": "Open Work",
+    "noFolder": "Open a folder to see your days with agents",
+    "failed": "Your year could not be read",
+    "tryAgain": "Try again",
+    "openImprove": "Open Improve",
+    "notRefreshed": "The newest records could not be read, so these are from the last read.",
+    "failure": {
+      "starting": "Atlas is still starting.",
+      "vault-missing": "The folder is no longer where it was.",
+      "vault-root-not-granted": "Atlas has no permission to read this folder.",
+      "vault-unreadable": "The folder could not be opened.",
+      "other": "Something in Atlas went wrong."
+    }
+  },
+  "missing": {
+    "commits": {
+      "no-repository": "This folder is in no Git repository, so commits are not counted.",
+      "no-person": "Git has no name or email set here, so your commits cannot be told from others’.",
+      "history-cut": "This copy of the repository holds only recent history, so older commits are not counted.",
+      "code-unreached": "A connected code folder could not be reached, so its records are not counted.",
+      "too-slow": "The Git history took too long to read, so commits are not counted.",
+      "unreadable": "The Git history could not be read, so commits are not counted."
+    },
+    "sessions": {
+      "unsupported": "Conversations are counted on a Mac only.",
+      "checks-off": "Improve is off, so newer conversations are not counted.",
+      "never-checked": "Improve has not checked yet, so conversations are not counted.",
+      "newer-atlas": "A newer Atlas wrote the conversation records, so this one cannot read them.",
+      "code-unreached": "A connected code folder could not be reached, so its conversations are not counted.",
+      "unreadable": "The conversation records could not be read, so they are not counted."
+    }
+  }
+}

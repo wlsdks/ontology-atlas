@@ -135,6 +135,7 @@ From `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.
 | `/library` | `_app` | yes | `src/app/routes/$locale/_app/library.tsx` |
 | `/mcp` | `_app` | yes | `src/app/routes/$locale/_app/mcp.tsx` |
 | `/measures` | `_app` | yes | `src/app/routes/$locale/_app/measures.tsx` |
+| `/my-constellation` | `_app` | yes | `src/app/routes/$locale/_app/my-constellation.tsx` |
 | `/ontology` | `_app` | yes | `src/app/routes/$locale/_app/ontology/index.tsx` |
 | `/ontology/edit` | `_app` | yes | `src/app/routes/$locale/_app/ontology/edit.tsx` |
 | `/ontology/insights` | `_app` | yes | `src/app/routes/$locale/_app/ontology/insights.tsx` |
