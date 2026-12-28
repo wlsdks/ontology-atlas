@@ -175,10 +175,12 @@ Korean (settings, folder, search, map) are translated.
 
 `frontmatter` joins them, bare in every locale, since 2026-12-20: the info
 block Atlas coined for it was a second name developers did not use. In
-Korean, Git's verbs and a review of work take the loanwords Korean
-developers say (commit, push, pull, merge, review written in Hangul), and
-in Japanese and Chinese the words of that language, on buttons too;
-Latin stays inside commands and code spans (`git push`). Agent prompts keep the model's own words. The `developerWords` row
+Korean, commit, merge and a review of work take the loanwords Korean developers
+say, and Git's commands Fetch, Pull, Push and Stash keep their own names, on
+buttons and in sentences (decision `ffbb602d`). In Japanese and Chinese all of
+them take the words of that language, on buttons too, and Latin stays inside
+commands and code spans (`git push`). Agent prompts keep the model's own words.
+The `developerWords` row
 of `scripts/lib/i18n/locale-vocabulary.mjs` holds the bans.
 
 The explanation moves into a `TermHint` (`src/shared/ui/hints/term-hint.tsx`): an

@@ -183,10 +183,6 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
       const brought = answers.merged?.[merge] ?? [];
       return { kind: "read", commits: brought.slice(skip, skip + 200), more: brought.length > skip + 200 };
     },
-    changed_file_counts: ({ commits }) => {
-      const counted = (hash: string) => (opened.find((each) => each.hash === hash) ?? commitLike("")).paths.length;
-      return { kind: "read", files: Object.fromEntries(commits.map((hash) => [hash, counted(hash)])) };
-    },
   });
 }
 

@@ -51,7 +51,7 @@
 <table>
 <tr>
 <td width="50%"><img src="docs/assets/readme/review.ko.webp" alt="리뷰: 한 부분의 설명이 아직 맞는지 묻는 질문, 그 설명이 인용한 코드 줄, 두 가지 답" /><br /><b>리뷰</b> — 코드가 바뀐 뒤 한 번에 한 부분씩, 그 설명이 지금도 맞는지 물어요. 문서가 인용한 줄의 전과 후를 보여 줘요.</td>
-<td width="50%"><img src="public/gateway/git.ko.webp" alt="Git: 커밋하지 않은 파일과 커밋 입력란, 고른 파일의 바뀐 줄" /><br /><b>Git</b> — 저장소 전체에서 바뀐 줄을 모두 보고, 파일을 골라 커밋하고 풀·푸시해요. 지도가 없어도 돼요.</td>
+<td width="50%"><img src="public/gateway/git.ko.webp" alt="Git: 커밋하지 않은 파일과 커밋 입력란, 고른 파일의 바뀐 줄" /><br /><b>Git</b> — 저장소 전체에서 바뀐 줄을 모두 보고, 파일을 골라 커밋하고 Pull·Push해요. 지도가 없어도 돼요.</td>
 </tr>
 </table>
 
@@ -176,7 +176,7 @@ without opening every file.
 - **Atlas에는 서버도, 계정도, 텔레메트리도 없어요.** 지도는 내가 고른 폴더의 마크다운이고, Atlas가 올리지 않아요.
 - **에이전트는 자기 회사와 통신해요.** Claude Code나 Codex가 읽은 것과 내가 쓴 말은 터미널에서 쓸 때처럼 그 회사로 가요. Atlas의 기록에는 들어가지 않아요.
 - **묻지 않고 나가는 요청은 하나예요.** 새 버전이 있는지 보려고 ontologyatlas.com의 공개 파일을 읽어요. 파일, 폴더 이름, 계정은 담기지 않고, 설정 › 정보에서 끌 수 있어요.
-- **나머지는 내가 누르거나 내 에이전트가 할 때만 나가요.** 다운로드, Git 푸시와 풀, 내 API 키로 부르는 모델, 내가 추가한 커넥터가 있어요. 모델 호출은 `.ontology-atlas/llm-audit.jsonl`에 기록돼요.
+- **나머지는 내가 누르거나 내 에이전트가 할 때만 나가요.** 다운로드, Git Push와 Pull, 내 API 키로 부르는 모델, 내가 추가한 커넥터가 있어요. 모델 호출은 `.ontology-atlas/llm-audit.jsonl`에 기록돼요.
 
 [데이터·개인정보·안전](docs/guide/trust.md) · [보안](SECURITY.md)
 
@@ -209,7 +209,7 @@ pnpm checks:changed -- --run
 
 `pnpm desktop:dev`는 앱을 실행하며 Rust 툴체인이 필요해요([데스크톱](docs/DESKTOP-MACOS.md)). `pnpm dev`는 브라우저에서 웹사이트 페이지만 보여 주고, 앱 주소는 모두 Atlas가 설치한 앱에서 실행된다는 안내 페이지를 보여 줘요.
 
-검사 고르기, 푸시 전 검사와 CI, 머지, 레인 예산, 저장소 명령 전체는
+검사 고르기, Push 전 검사와 CI, 머지, 레인 예산, 저장소 명령 전체는
 [개발 검사](docs/DEVELOPMENT-CHECKS.md)에 있어요.
 
 설치할 때 같은 패키지의 이전 버전보다 신뢰 근거가 적게 배포된 버전과, Git이나 URL에서
