@@ -82,10 +82,10 @@
       "none": "“{query}”에 맞는 에이전트가 없어요. 다른 이름으로 찾아보세요.",
       "alsoCalled": {
         "claude-acp": "클로드, 클로드 코드",
-        "codex-acp": "코덱스",
+        "codex-acp": "Codex, 코덱스",
         "cursor": "커서",
-        "gemini": "제미나이, 제미니",
-        "github-copilot-cli": "깃허브 코파일럿, 깃헙 코파일럿",
+        "gemini": "Gemini, 제미나이, 제미니",
+        "github-copilot-cli": "GitHub Copilot, 깃허브 코파일럿, 깃헙 코파일럿",
         "antigravity-acp": "안티그래비티, 구글 안티그래비티",
         "grok-build": "그록",
         "qwen-code": "큐원, 큐웬",

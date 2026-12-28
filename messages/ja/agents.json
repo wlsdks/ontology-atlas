@@ -82,10 +82,10 @@
       "none": "「{query}」に合うエージェントはありません。別の名前で検索してください。",
       "alsoCalled": {
         "claude-acp": "クロード, クロードコード",
-        "codex-acp": "コーデックス, コデックス",
+        "codex-acp": "Codex, コーデックス, コデックス",
         "cursor": "カーソル",
-        "gemini": "ジェミニ",
-        "github-copilot-cli": "ギットハブ コパイロット",
+        "gemini": "Gemini, ジェミニ",
+        "github-copilot-cli": "GitHub Copilot, ギットハブ コパイロット",
         "antigravity-acp": "アンチグラビティ",
         "grok-build": "グロック",
         "qwen-code": "クウェン",
