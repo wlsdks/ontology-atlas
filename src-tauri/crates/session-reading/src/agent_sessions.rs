@@ -19,6 +19,7 @@ mod begun;
 #[cfg(target_os = "macos")]
 mod call;
 pub mod for_git;
+pub mod for_tickets;
 #[cfg(target_os = "macos")]
 mod for_tower;
 mod held_list;

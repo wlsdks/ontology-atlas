@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use folder_answers::evidence::Placing;
+use folder_answers::evidence::{Belonging, CodeFacts, CodeFolders, FileConcepts, Placing};
 use tauri::{Manager, Runtime};
 
 use super::{Look, READS, code_facts, file_concepts};
@@ -32,12 +32,50 @@ pub fn places_of_files<R: Runtime>(
     placed(&app.state::<HeldFolders>(), window, map, files)
 }
 
+/// [`places_of_files`] with every concept that can claim each file.
+pub fn belongings_of_files<R: Runtime>(
+    app: &impl Manager<R>,
+    window: &str,
+    map: HeldMap,
+    files: &[Vec<String>],
+) -> Option<Vec<Belonging>> {
+    let is_outside = |one: &Belonging| one.place == Placing::OutsideCode;
+    let read = FileConcepts::belongings;
+    told_of(
+        &app.state::<HeldFolders>(),
+        window,
+        map,
+        files,
+        read,
+        is_outside,
+    )
+}
+
 fn placed(
     folders: &HeldFolders,
     window: &str,
     map: HeldMap,
     files: &[Vec<String>],
 ) -> Option<Vec<Placing>> {
+    let is_outside = |one: &Placing| *one == Placing::OutsideCode;
+    told_of(
+        folders,
+        window,
+        map,
+        files,
+        FileConcepts::places,
+        is_outside,
+    )
+}
+
+fn told_of<Told>(
+    folders: &HeldFolders,
+    window: &str,
+    map: HeldMap,
+    files: &[Vec<String>],
+    read: impl Fn(&FileConcepts, &CodeFolders, &[CodeFacts], &[Vec<String>]) -> Vec<Told>,
+    is_outside: impl Fn(&Told) -> bool,
+) -> Option<Vec<Told>> {
     let at = OpenVaultIdentity {
         open_id: map.open_id,
         revision: map.revision,
@@ -49,12 +87,12 @@ fn placed(
         revision: map.revision,
         look: map.look,
     };
-    let read = READS.finished(window, look);
+    let facts = READS.finished(window, look);
     Some(held.folders.with_current(
         |folders| {
-            let code = code_facts(read.as_deref());
-            held.concepts.places(folders, code, files)
+            let code = code_facts(facts.as_deref());
+            read(&held.concepts, folders, code, files)
         },
-        |placed| !placed.contains(&Placing::OutsideCode),
+        |told| !told.iter().any(&is_outside),
     ))
 }

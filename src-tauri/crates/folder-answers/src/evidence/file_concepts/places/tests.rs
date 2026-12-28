@@ -86,3 +86,33 @@ fn a_file_of_another_repository_is_outside() {
     let placed = concepts.places(&shop_folders(), &[], &files);
     assert_eq!(placed, [Placing::OutsideCode]);
 }
+
+#[test]
+fn a_file_is_claimed_by_all_that_cite_it_and_by_their_domains() {
+    let map = [
+        ("domains/money.md", "---\nkind: domain\ntitle: Money\n---\n"),
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ntitle: Pay\ndomain: domains/money\npath: src/pay.ts\n---\n",
+        ),
+        (
+            "elements/card.md",
+            "---\nkind: element\ntitle: Card\npath: src/pay.ts\n---\n",
+        ),
+    ];
+    let concepts = FileConcepts::of(&rows(&map), &around());
+    let file = |name: &str| vec![format!("/work/shop/{name}")];
+    let files = [
+        file("src/pay.ts"),
+        file("src/pay.test.ts"),
+        file("src/other/a.ts"),
+    ];
+    let told = concepts.belongings(&shop_folders(), &[], &files);
+    let mut claimed: Vec<Vec<String>> = told.into_iter().map(|one| one.claimed_by).collect();
+    claimed.iter_mut().for_each(|notes| notes.sort());
+    assert_eq!(
+        claimed[0],
+        ["capabilities/pay", "domains/money", "elements/card"]
+    );
+    assert_eq!(claimed[2], Vec::<String>::new());
+}
