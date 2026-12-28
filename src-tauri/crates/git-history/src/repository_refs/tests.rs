@@ -1,0 +1,293 @@
+use std::fs;
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use crate::operations::RepositoryRefs;
+use crate::reads::Reads;
+use crate::repository_history::git_repository_history;
+use crate::repository_history::opened::git_repository_commit;
+use atlas_contract::{Budget, Fetch, Fetches};
+use granted_vault::EnforcedScope;
+use shown_changes::test_support::of_a_person::{Planted, assert_recorded, call};
+
+const MINA: [&str; 4] = ["-c", "user.name=Mina", "-c", "user.email=mina@x.example"];
+
+fn asked(folder: &Path) -> Value {
+    let input = serde_json::from_value(json!({ "vaultPath": folder })).unwrap();
+    let budget = Budget::of(RepositoryRefs::DEADLINE);
+    let answer = Fetches::<RepositoryRefs>::fetch(&Reads, input, &budget);
+    serde_json::to_value(answer.unwrap()).unwrap()
+}
+
+fn refs(folder: &Path) -> Value {
+    let answer = asked(folder);
+    assert_eq!(answer["kind"], "read", "{answer}");
+    answer["refs"].clone()
+}
+
+/// These fields of each row.
+fn each(rows: &Value, fields: &[&str]) -> Vec<Value> {
+    let rows = rows.as_array().unwrap().iter();
+    rows.map(|row| fields.iter().map(|field| row[field].clone()).collect())
+        .collect()
+}
+
+fn by_mina(planted: &Planted, folder: &Path, args: &[&str]) {
+    planted.git_in(folder, &[&MINA[..], args].concat());
+}
+
+fn commit(planted: &Planted, message: &str) -> String {
+    planted.git(&["add", "--all"]);
+    by_mina(
+        planted,
+        &planted.work,
+        &["commit", "-q", "--allow-empty", "-m", message],
+    );
+    planted.git(&["rev-parse", "HEAD"])
+}
+
+fn write(planted: &Planted, path: &str, text: &str) {
+    fs::write(planted.work.join(path), text).unwrap();
+}
+
+fn subjects_from(planted: &Planted, hash: &Value) -> Vec<Value> {
+    let from = hash.as_str().map(str::to_string);
+    let vault = planted.work.to_string_lossy().into_owned();
+    let page = git_repository_history(vault, from, 0, None).unwrap();
+    let page = serde_json::to_value(page).unwrap();
+    let commits = page["commits"].as_array().unwrap().iter();
+    commits.map(|commit| commit["subject"].clone()).collect()
+}
+
+fn opened(planted: &Planted, hash: &Value) -> Vec<Value> {
+    let vault = planted.work.to_string_lossy().into_owned();
+    let answer = git_repository_commit(vault, hash.as_str().unwrap().to_string()).unwrap();
+    let fields = ["path", "change", "added", "secret"];
+    each(&serde_json::to_value(answer).unwrap()["paths"], &fields)
+}
+
+/// A repository with every kind: a remote with its `HEAD`, branches that follow it, and the rest.
+fn with_every_kind(label: &str) -> Planted {
+    let planted = Planted::new(label);
+    write(&planted, "a.txt", "one\n");
+    commit(&planted, "first");
+    planted.git(&["branch", "gone"]);
+    planted.git(&["branch", "old"]);
+    let origin = planted.top.join("origin.git");
+    let to = origin.to_string_lossy().into_owned();
+    planted.git(&["clone", "-q", "--bare", ".", &to]);
+    planted.git(&["remote", "add", "team/web", &to]);
+    planted.git(&["fetch", "-q", "team/web"]);
+    planted.git(&["remote", "set-head", "team/web", "main"]);
+    // As an older Git let a person add it.
+    planted.git(&["config", "remote.team.url", "https://x.example/none.git"]);
+    planted.git(&["branch", "-q", "-u", "team/web/main", "main"]);
+    planted.git(&["branch", "-q", "-u", "team/web/gone", "gone"]);
+    planted.git(&["update-ref", "-d", "refs/remotes/team/web/gone"]);
+    planted.git(&["branch", "-q", "-u", "main", "old"]);
+
+    planted.git(&["switch", "-q", "-c", "feat/주문"]);
+    commit(&planted, "on the side");
+    by_mina(
+        &planted,
+        &planted.work,
+        &["tag", "-a", "-m", "signed off", "v1.0.0"],
+    );
+    planted.git(&["switch", "-q", "main"]);
+    let part = planted.init("part");
+    by_mina(
+        &planted,
+        &part,
+        &["commit", "-q", "--allow-empty", "-m", "x"],
+    );
+    planted.git(&["submodule", "add", "-q", "../part", "part"]);
+    commit(&planted, "take the part in");
+    planted.git(&["tag", "light"]);
+    planted.git(&["tag", "no-commit", "HEAD:a.txt"]);
+
+    write(&planted, "a.txt", "one\ntwo\n");
+    write(&planted, "new.txt", "new\n");
+    let named = ["stash", "push", "-q", "-u", "-m", "before: the move"];
+    by_mina(&planted, &planted.work, &named);
+    write(&planted, "a.txt", "one\nthree\n");
+    by_mina(&planted, &planted.work, &["stash", "push", "-q"]);
+
+    let beside = |name: &str| planted.top.join(name).to_string_lossy().into_owned();
+    planted.git(&["worktree", "add", "-q", &beside("beside"), "feat/주문"]);
+    planted.git(&["worktree", "add", "-q", "--detach", &beside("removed")]);
+    fs::remove_dir_all(planted.top.join("removed")).unwrap();
+    planted
+}
+
+#[test]
+fn the_git_screens_stubs_serve_the_refs_rust_answers() {
+    let planted = with_every_kind("refs-recorded");
+    let mut answers = vec![call(json!({}), planted.steady(asked(&planted.work)))];
+    planted.git(&["switch", "-q", "--detach"]);
+    answers.push(call(json!({}), planted.steady(asked(&planted.work))));
+    let unborn = planted.init("unborn");
+    answers.push(call(json!({}), planted.steady(asked(&unborn))));
+    let outside = planted.top.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    answers.push(call(json!({}), asked(&outside)));
+    assert_recorded("repository_refs", &answers);
+}
+
+#[test]
+fn each_kind_is_listed_with_where_it_stands() {
+    let planted = with_every_kind("refs-kinds");
+    let refs = refs(&planted.work);
+    let head = planted.git(&["rev-parse", "HEAD"]);
+    let first = planted.git(&["rev-parse", "HEAD~1"]);
+    let side = planted.git(&["rev-parse", "feat/주문"]);
+    assert_eq!(
+        refs["head"],
+        json!({ "kind": "branch", "name": "main", "hash": head })
+    );
+    let beside = planted.top.join("beside").to_string_lossy().into_owned();
+    let follows = |name, ahead, behind| json!({ "kind": "held", "name": name, "apart": { "ahead": ahead, "behind": behind } });
+    let fields = ["name", "hash", "isCurrent", "openIn", "upstream"];
+    assert_eq!(
+        each(&refs["branches"], &fields),
+        [
+            json!(["main", head, true, null, follows("team/web/main", 1, 0)]),
+            json!(["feat/주문", side, false, beside, null]),
+            json!(["gone", first, false, null, { "kind": "gone", "name": "team/web/gone" }]),
+            json!(["old", first, false, null, follows("main", 0, 1)]),
+        ]
+    );
+    let remotes = refs["remotes"].as_array().unwrap();
+    assert_eq!(
+        each(&refs["remotes"], &["name"]),
+        [json!(["team"]), json!(["team/web"])]
+    );
+    assert_eq!(remotes[0]["branches"], json!([]));
+    assert_eq!(
+        each(&remotes[1]["branches"], &["name", "hash"]),
+        [json!(["main", first]), json!(["old", first])]
+    );
+    assert_eq!(
+        each(&refs["tags"], &["name", "hash"]),
+        [json!(["light", head]), json!(["v1.0.0", side])]
+    );
+    assert_eq!(
+        each(&refs["stashes"], &["message", "isNamed", "branch"]),
+        [
+            json!(["take the part in", false, "main"]),
+            json!(["before: the move", true, "main"]),
+        ]
+    );
+    assert_eq!(
+        each(
+            &refs["worktrees"],
+            &["folderName", "branch", "isThis", "isMissing"]
+        ),
+        [
+            json!(["work", "main", true, false]),
+            json!(["beside", "feat/주문", false, false]),
+            json!(["removed", null, false, true]),
+        ]
+    );
+    let part = planted.git(&["rev-parse", "HEAD:part"]);
+    assert_eq!(
+        refs["submodules"],
+        json!([{ "path": "part", "hash": part }])
+    );
+}
+
+#[test]
+fn the_history_of_any_ref_is_read_from_its_hash_without_switching() {
+    let planted = with_every_kind("refs-history");
+    commit(&planted, "only on main");
+    let refs = refs(&planted.work);
+    let side = ["on the side", "first"];
+    assert_eq!(subjects_from(&planted, &refs["branches"][1]["hash"]), side);
+    assert_eq!(subjects_from(&planted, &refs["tags"][1]["hash"]), side);
+    let remote = &refs["remotes"][1]["branches"][0]["hash"];
+    assert_eq!(subjects_from(&planted, remote), ["first"]);
+}
+
+#[test]
+fn an_opened_stash_lists_what_was_stashed_and_the_files_git_did_not_track() {
+    let planted = with_every_kind("refs-stash-opened");
+    write(&planted, ".env", "TOKEN=1\n");
+    let push = ["stash", "push", "-q", "-u"];
+    by_mina(&planted, &planted.work, &push);
+    let refs = refs(&planted.work);
+    let stash = |at: usize| opened(&planted, &refs["stashes"][at]["hash"]);
+    assert_eq!(stash(0), [json!([".env", "added", null, true])]);
+    assert_eq!(stash(1), [json!(["a.txt", "modified", 1, false])]);
+    assert_eq!(
+        stash(2),
+        [
+            json!(["a.txt", "modified", 1, false]),
+            json!(["new.txt", "added", 1, false]),
+        ]
+    );
+}
+
+#[test]
+fn a_worktree_and_a_submodule_know_themselves() {
+    let planted = with_every_kind("refs-this");
+    let beside = refs(&planted.top.join("beside"));
+    assert_eq!(beside["head"]["name"], "feat/주문");
+    assert_eq!(
+        each(&beside["worktrees"], &["folderName", "isThis"])[..2],
+        [json!(["beside", true]), json!(["work", false])]
+    );
+    assert_eq!(beside["stashes"].as_array().unwrap().len(), 2);
+    let part = refs(&planted.work.join("part"));
+    let part_folder = planted.work.join("part").to_string_lossy().into_owned();
+    assert_eq!(
+        each(&part["worktrees"], &["path", "isThis", "isMissing"]),
+        [json!([part_folder, true, false])]
+    );
+}
+
+#[test]
+fn a_long_list_is_cut_and_says_by_how_many() {
+    let planted = Planted::new("refs-many");
+    let hash = commit(&planted, "first");
+    let mut wanted = String::new();
+    for number in 0..1_002 {
+        wanted += &format!(
+            "create refs/heads/a{number} {hash}\ncreate refs/tags/t{number} {hash}\ncreate refs/remotes/origin/r{number} {hash}\n"
+        );
+    }
+    planted.feed(&["update-ref", "--stdin"], &wanted);
+    planted.git(&["remote", "add", "origin", "https://x.example/none.git"]);
+    let refs = refs(&planted.work);
+    assert_eq!(refs["branches"].as_array().unwrap().len(), 1_000);
+    assert_eq!(refs["branches"][0]["name"], "main", "the current one stays");
+    assert_eq!(refs["leftOut"]["branches"], 3);
+    assert_eq!(refs["leftOut"]["tags"], 2);
+    assert_eq!(refs["remotes"][0]["leftOut"], 2);
+}
+
+#[test]
+fn a_count_that_takes_too_long_holds_no_name_back() {
+    let planted = with_every_kind("refs-uncounted");
+    let budget = Budget::of(RepositoryRefs::DEADLINE);
+    let git = super::Asked {
+        repo_root: &planted.work,
+        budget: &budget,
+    };
+    let named = super::named::read(&git, &[], std::time::Duration::ZERO).unwrap();
+    let named = serde_json::to_value(named.branches).unwrap();
+    let main = json!({ "kind": "held", "name": "team/web/main", "apart": null });
+    assert_eq!(named[0]["upstream"], main);
+    assert_eq!(named[2]["upstream"]["kind"], "gone");
+}
+
+#[test]
+fn a_folder_in_no_repository_is_told_from_one_that_is_not_open() {
+    let folder = test_folder::TestFolder::canonical("refs-asked");
+    let (open, other) = (folder.join("open"), folder.join("other"));
+    fs::create_dir_all(&open).unwrap();
+    fs::create_dir_all(&other).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&open));
+    let unread = |why: &str| json!({ "kind": "unread", "why": why });
+    assert_eq!(asked(&open), unread("no-history"));
+    assert_eq!(asked(&other), unread("unreadable"));
+}

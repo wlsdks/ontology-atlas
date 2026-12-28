@@ -1,0 +1,215 @@
+//! The branches, remote branches and tags, all from one run of `git for-each-ref`, and one more that
+//! counts how far the branches are from those they follow.
+
+use std::collections::{HashMap, HashSet};
+use std::time::Duration;
+
+use atlas_contract::{Count, Moment};
+
+use super::{
+    Apart, Asked, CommitTag, ListedWorktree, LocalBranch, MOST_NAMED, RemoteBranch, RemoteBranches,
+    Upstream, cut_to, moment_of, newest_first,
+};
+
+/// The parts of [`ROW`], each but the last ended by a NUL, which no name can hold.
+const PARTS: usize = 9;
+const ROW: &str = "--format=%(refname)%00%(HEAD)%00%(objecttype)%00%(objectname)%00%(creatordate:unix)%00%(*objecttype)%00%(*objectname)%00%(*committerdate:unix)%00%(upstream)";
+
+pub(super) struct Named {
+    pub(super) branches: Vec<LocalBranch>,
+    pub(super) remotes: Vec<RemoteBranches>,
+    pub(super) tags: Vec<CommitTag>,
+    pub(super) has_stash: bool,
+}
+
+pub(super) fn read(
+    git: &Asked<'_>,
+    worktrees: &[ListedWorktree],
+    counting_limit: Duration,
+) -> Result<Named, String> {
+    let remotes = git.printed(&["remote"])?;
+    let mut named = Named {
+        branches: Vec::new(),
+        remotes: remotes.lines().map(without_branches).collect(),
+        tags: Vec::new(),
+        has_stash: false,
+    };
+    let open_elsewhere: HashMap<&str, &str> = worktrees
+        .iter()
+        .filter(|worktree| !worktree.is_this)
+        .filter_map(|worktree| Some((worktree.branch.as_deref()?, worktree.path.as_str())))
+        .collect();
+    let folders = ["refs/heads", "refs/remotes", "refs/tags", "refs/stash"];
+    let listed = git.printed(&[&["for-each-ref", ROW], &folders[..]].concat())?;
+    let rows: Vec<Row<'_>> = listed.lines().filter_map(Row::read).collect();
+    let followed = Followed::read(git, &rows, counting_limit);
+    for row in rows {
+        if let Some(name) = row.full_name.strip_prefix("refs/heads/") {
+            let open_in = open_elsewhere.get(name).map(ToString::to_string);
+            named.branches.push(row.branch(name, open_in, &followed));
+        } else if let Some(name) = row.full_name.strip_prefix("refs/tags/") {
+            named.tags.extend(row.tag(name));
+        } else if let Some(name) = row.full_name.strip_prefix("refs/remotes/") {
+            place_in_its_remote(&mut named.remotes, name, &row);
+        } else {
+            named.has_stash = true;
+        }
+    }
+    newest_first(&mut named.branches, |branch| branch.committed_at);
+    named.branches.sort_by_key(|branch| !branch.is_current);
+    newest_first(&mut named.tags, |tag| tag.made_at);
+    for remote in &mut named.remotes {
+        newest_first(&mut remote.branches, |branch| branch.committed_at);
+        remote.left_out = cut_to(&mut remote.branches, MOST_NAMED);
+    }
+    Ok(named)
+}
+
+fn without_branches(remote: &str) -> RemoteBranches {
+    RemoteBranches {
+        name: remote.to_string(),
+        branches: Vec::new(),
+        left_out: Count::of(0),
+    }
+}
+
+/// `name` is `<remote>/<branch>`, and both may hold a `/`: of `team` and `team/web` the longer that
+/// fits is meant. One whose remote is no longer set up has no place.
+fn place_in_its_remote(remotes: &mut [RemoteBranches], name: &str, row: &Row<'_>) {
+    let placed = remotes
+        .iter_mut()
+        .filter_map(|remote| {
+            let branch = name.strip_prefix(&remote.name)?.strip_prefix('/')?;
+            Some((branch, remote))
+        })
+        .max_by_key(|(_, remote)| remote.name.len());
+    if let Some((branch, remote)) = placed.filter(|(branch, _)| *branch != "HEAD") {
+        remote.branches.push(RemoteBranch {
+            name: branch.to_string(),
+            hash: row.hash.to_string(),
+            committed_at: row.made_at,
+        });
+    }
+}
+
+struct Row<'a> {
+    full_name: &'a str,
+    is_current: bool,
+    names_commit: bool,
+    hash: &'a str,
+    /// Of a tag that is an object, the tag's own time; else the commit's.
+    made_at: Option<Moment>,
+    /// What a tag that is an object names, where that is a commit.
+    tagged: Option<(&'a str, Option<Moment>)>,
+    upstream: &'a str,
+}
+
+impl<'a> Row<'a> {
+    fn read(row: &'a str) -> Option<Self> {
+        let parts: [&str; PARTS] = row.split('\0').collect::<Vec<_>>().try_into().ok()?;
+        let [
+            full_name,
+            head,
+            kind,
+            hash,
+            made_at,
+            tagged_kind,
+            tagged_hash,
+            tagged_at,
+            upstream,
+        ] = parts;
+        Some(Self {
+            full_name,
+            is_current: head == "*",
+            names_commit: kind == "commit",
+            hash,
+            made_at: moment_of(made_at),
+            tagged: (tagged_kind == "commit").then(|| (tagged_hash, moment_of(tagged_at))),
+            upstream,
+        })
+    }
+
+    fn branch(&self, name: &str, open_in: Option<String>, followed: &Followed<'_>) -> LocalBranch {
+        LocalBranch {
+            name: name.to_string(),
+            hash: self.hash.to_string(),
+            committed_at: self.made_at,
+            upstream: followed.upstream_of(self),
+            is_current: self.is_current,
+            open_in,
+        }
+    }
+
+    fn tag(&self, name: &str) -> Option<CommitTag> {
+        let (hash, committed_at) = match self.tagged {
+            Some(tagged) => tagged,
+            None if self.names_commit => (self.hash, self.made_at),
+            None => return None,
+        };
+        Some(CommitTag {
+            name: name.to_string(),
+            hash: hash.to_string(),
+            made_at: self.made_at.or(committed_at),
+        })
+    }
+}
+
+/// What the branches follow.
+struct Followed<'a> {
+    listed: HashSet<&'a str>,
+    /// By the branch's full name; empty where Git did not count in time.
+    apart: HashMap<String, Apart>,
+}
+
+impl<'a> Followed<'a> {
+    fn read(git: &Asked<'_>, rows: &[Row<'a>], limit: Duration) -> Self {
+        let follows = rows.iter().any(|row| !row.upstream.is_empty());
+        Self {
+            listed: rows.iter().map(|row| row.full_name).collect(),
+            apart: follows
+                .then(|| counted(git, limit))
+                .flatten()
+                .unwrap_or_default(),
+        }
+    }
+
+    fn upstream_of(&self, branch: &Row<'_>) -> Option<Upstream> {
+        let full_name = branch.upstream;
+        let short = full_name
+            .strip_prefix("refs/remotes/")
+            .or_else(|| full_name.strip_prefix("refs/heads/"));
+        let name = short.unwrap_or(full_name).to_string();
+        if name.is_empty() {
+            None
+        } else if short.is_some() && !self.listed.contains(full_name) {
+            Some(Upstream::Gone { name })
+        } else {
+            let apart = self.apart.get(branch.full_name).copied();
+            Some(Upstream::Held { name, apart })
+        }
+    }
+}
+
+fn counted(git: &Asked<'_>, limit: Duration) -> Option<HashMap<String, Apart>> {
+    let track = "--format=%(refname)%00%(upstream:track,nobracket)";
+    let listed = git.answer(&["for-each-ref", track, "refs/heads"], Some(limit));
+    let rows = listed.ok()??;
+    let rows = rows.lines().filter_map(|row| row.split_once('\0'));
+    Some(
+        rows.map(|(name, track)| (name.to_string(), apart(track)))
+            .collect(),
+    )
+}
+
+/// `track` is empty, or `ahead 1`, `behind 2` or both with a comma between.
+fn apart(track: &str) -> Apart {
+    let count = |word: &str| {
+        let told = track.split(", ").find_map(|part| part.strip_prefix(word));
+        let count = told.and_then(|count| count.trim().parse().ok());
+        Count::of(count.unwrap_or(0))
+    };
+    Apart {
+        ahead: count("ahead"),
+        behind: count("behind"),
+    }
+}
