@@ -27,11 +27,13 @@ pub(super) struct LastSaid {
 
 /// For what Moru comes out on the screen.
 #[expect(clippy::struct_excessive_bools, reason = "each is a switch of its own")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ComesOut {
     pub(crate) for_waits: bool,
     pub(crate) for_failures: bool,
+    /// For the end of work that took this long; none for no such end.
     pub(crate) after_work_minutes: Option<NonZeroU32>,
     /// For what is no session: this Mac, a merge, a plan, a schedule.
     #[serde(default)]

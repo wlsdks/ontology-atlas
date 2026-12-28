@@ -73,6 +73,8 @@ pub(crate) struct Said {
     last_run: Option<LastRun>,
 }
 
+/// The schedule that ran last in this page, where its end has something to say.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct LastRun {
     pub(crate) id: String,
@@ -82,6 +84,7 @@ pub(crate) struct LastRun {
     pub(crate) count: u32,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum RunResult {
@@ -1073,3 +1076,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod generated_types_tests;
