@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
+import type { StageScene } from '../../lib/scene/fetch-scene';
 import { playScene, type PlayState, type ScenePlayer } from '../../lib/scene/scene-player';
-import type { StageScene } from './scenes';
 
 export interface PlayedScene {
   /** Null while there is nothing to control: the scene is on its way, or could not be fetched. */
@@ -26,9 +26,15 @@ export function useScene(stage: RefObject<HTMLElement | null>, fetchScene: (() =
     if (!host || !fetchScene) return;
     let left = false;
     const resized = new ResizeObserver(() => player.current?.redraw());
+    // The controls inside a scene are its own markup, so their presses are heard on the stage.
+    const pressed = ({ target }: MouseEvent) => {
+      const act = target instanceof Element ? target.closest<HTMLElement>('[data-act]')?.dataset.act : undefined;
+      if (act) player.current?.act(act);
+    };
     void fetchScene().then(
       (stageScene) => {
         if (left) return;
+        host.addEventListener('click', pressed);
         player.current = playScene(stageScene(host), { view: host, onState: setState, still, share });
         resized.observe(host);
       },
@@ -37,6 +43,7 @@ export function useScene(stage: RefObject<HTMLElement | null>, fetchScene: (() =
     return () => {
       left = true;
       resized.disconnect();
+      host.removeEventListener('click', pressed);
       player.current?.destroy();
       player.current = null;
       host.replaceChildren();

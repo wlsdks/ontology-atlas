@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { Button } from '@/shared/ui';
@@ -10,14 +11,24 @@ const CONTROL = {
   resting: { icon: RotateCcw, label: 'replay' },
 } as const satisfies Record<PlayState, unknown>;
 
+interface PlayControlProps {
+  state: PlayState;
+  onPress: () => void;
+  testId: string;
+  /** What it says when it plays several pictures again. */
+  again?: string;
+  className?: string;
+  ref?: Ref<HTMLButtonElement>;
+}
+
 /** The one control of a moving picture: it stops it, goes on, or plays it again. */
-export function PlayControl({ state, onPress, testId }: { state: PlayState; onPress: () => void; testId: string }) {
+export function PlayControl({ state, onPress, testId, again, className, ref }: PlayControlProps) {
   const t = useTranslations('download.files.opening');
   const { icon: Icon, label } = CONTROL[state];
   return (
-    <Button variant="ghost" size="sm" data-testid={testId} onClick={onPress}>
+    <Button ref={ref} variant="ghost" size="sm" className={className} data-testid={testId} onClick={onPress}>
       <Icon size={ICON_SIZE.sm} aria-hidden />
-      {t(label)}
+      {state === 'resting' && again ? again : t(label)}
     </Button>
   );
 }
