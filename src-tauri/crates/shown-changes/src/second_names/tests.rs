@@ -36,6 +36,7 @@ fn after(went_well: bool, does: impl FnOnce(&Path)) -> (String, Option<String>) 
     let held = held(&scratch);
     does(&scratch.work.join(NAME));
     let kept = held.put_back(went_well);
+    held.close();
     let kept_text = kept.first().map(|it| {
         assert_eq!(it.name, NAME);
         fs::read_to_string(&it.held_by).unwrap()
@@ -84,6 +85,7 @@ fn a_new_file_in_the_place_of_an_ignored_one_stays() {
     let held = held.unwrap().ok().unwrap();
     replace(&place, "newer");
     let kept = held.put_back(false);
+    held.close();
     assert_eq!(fs::read_to_string(&place).unwrap(), "newer");
     assert_eq!(fs::read_to_string(&kept[0].held_by).unwrap(), "mine");
 }
@@ -96,7 +98,7 @@ fn the_next_press_clears_what_a_killed_one_left_and_names_what_is_nowhere_else()
         drop(held(scratch).folder);
         assert_eq!(left(scratch), 1);
     };
-    let next = |scratch: &Scratch| left_before(&scratch.work).unwrap();
+    let next = |scratch: &Scratch| left_before(&scratch.work, |_| true).unwrap();
     // The file is as it was, or holds what was written into it since.
     for since in ["mine", "since"] {
         let scratch = with_a_hidden_edit("second-killed");
@@ -122,6 +124,7 @@ fn the_next_press_clears_what_a_killed_one_left_and_names_what_is_nowhere_else()
     assert_eq!(next(&scratch), []);
     assert_eq!(left(&scratch), 1);
     assert_eq!(at_work.put_back(true), []);
+    at_work.close();
     assert_eq!(left(&scratch), 0);
 }
 

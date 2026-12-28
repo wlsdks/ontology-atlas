@@ -84,7 +84,11 @@ left: Array<string>,
  * Texts of files Git was told not to show or passes over, which no stash has: they lie in Git's
  * folder.
  */
-kept: Array<TextAside>, } | { "kind": "given-up",
+kept: Array<TextAside>,
+/**
+ * The end of what Git wrote, which says why it gave up.
+ */
+said: Array<string>, } | { "kind": "given-up",
 /**
  * Files Git left behind, uncommitted in the folder and no work of the person's.
  */
@@ -94,7 +98,11 @@ left: Array<string>,
  * there meanwhile or the disk refused. What stands there stays, and the text from before the
  * merge lies in Git's folder.
  */
-kept: Array<TextAside>, } | { "kind": "refused", why: BranchRefusal, };
+kept: Array<TextAside>,
+/**
+ * The end of what Git wrote, which says why it gave up.
+ */
+said: Array<string>, } | { "kind": "refused", why: BranchRefusal, };
 
 /**
  * Files are named from the top of the repository, all of them; one that ends in `/` is a folder.

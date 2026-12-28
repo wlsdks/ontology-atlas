@@ -222,10 +222,9 @@
   },
   "pullNotice": {
     "failed": "Pull하지 못했어요",
-    "overlapped": "Pull했어요",
+    "pulled": "Pull했어요",
     "aside": "커밋 안 한 변경을 따로 두었어요",
     "inStash": "커밋 안 한 변경은 Stashes에 있어요.",
-    "inStashOverlapped": "커밋 안 한 변경이 새 내용과 겹쳤어요. 원래 변경은 Stashes에 있어요.",
     "inCommit": "커밋 안 한 변경은 이 커밋에만 있어요: {commit}",
     "copy": "커밋 해시 복사",
     "kept": "제자리에 두지 못한 내용은 여기에 있어요",
@@ -715,7 +714,9 @@
       "pressName": "Merge: {branch}, 지금 브랜치에",
       "menuInto": "지금 브랜치에",
       "menuOf": "{branch} 메뉴",
-      "cutOffKept": "전에 중간에 끊긴 Merge나 Pull의 파일 내용을 여기에 두었어요:"
+      "cutOffKept": "전에 중간에 끊긴 Merge나 Pull의 파일 내용을 여기에 두었어요:",
+      "undoPress": "되돌리기",
+      "nothing": "Merge한 것도 바뀐 것도 없어요."
     }
   },
   "refused": {

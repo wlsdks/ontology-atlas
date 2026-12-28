@@ -8,9 +8,13 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use act_door::Turn;
+use atlas_contract::coded_error::coded;
 use git_calls::repo::valid_hash;
 
-use super::runner::{file_names, run_git, run_git_write};
+use shown_changes::second_names::{self, KeptText};
+
+use super::classify::{first_nonempty_line, git_error_text};
+use super::runner::{GitRun, file_names, run_git, run_git_write};
 
 /// Staged text and text on disk of each tracked file, in a commit that no list names yet.
 pub struct SeenEdits {
@@ -36,6 +40,9 @@ impl SeenEdits {
     pub fn hold(turn: &Turn, top: &Path) -> Result<Option<Self>, String> {
         let begun = Instant::now();
         let made = loop {
+            // A file saved again with the same text stops the next command until the index knows it. Where
+            // others are edited this answers 1.
+            run_git_write(turn, top, &["update-index", "-q", "--refresh"])?;
             let made = run_git_write(turn, top, &["stash", "create"])?;
             let is_taken = !made.success && made.stderr.contains("index.lock");
             if !is_taken || begun.elapsed() > LONGEST_WAIT {
@@ -44,15 +51,33 @@ impl SeenEdits {
             std::thread::sleep(Duration::from_millis(20));
         };
         let commit = made.stdout.trim();
-        if made.success && commit.is_empty() {
+        // It can fail without a word where nothing is edited, so the files say it.
+        let is_silent = commit.is_empty() && made.stderr.trim().is_empty();
+        if commit.is_empty() && (made.success || (is_silent && !has_edits(top)?)) {
             return Ok(None);
         }
         if !made.success || !valid_hash(commit) {
-            return Err(format!("git-command-failed: {}", made.stderr.trim()));
+            let said =
+                first_nonempty_line(&made.stderr).unwrap_or_else(|| "git stash create".into());
+            return Err(coded("git-command-failed", said));
         }
         Ok(Some(Self {
             commit: commit.to_string(),
         }))
+    }
+
+    /// Once Git ended without a merge: leaves the edits where the person finds them, in the folder or on
+    /// the list of stashes.
+    pub fn settle(&self, turn: &Turn, top: &Path) -> Settled {
+        let settled = if self.are_back(top).unwrap_or(false) {
+            Settled::Back
+        } else if self.keep(turn, top) {
+            Settled::Listed
+        } else {
+            return Settled::InCommit;
+        };
+        self.forget_the_same_set_aside(turn, top);
+        settled
     }
 
     pub fn commit(&self) -> &str {
@@ -60,7 +85,7 @@ impl SeenEdits {
     }
 
     /// Whether each edited file has the text it had, on disk and staged.
-    pub fn are_back(&self, top: &Path) -> Result<bool, String> {
+    fn are_back(&self, top: &Path) -> Result<bool, String> {
         let base = format!("{}^1", self.commit);
         let staged = format!("{}^2", self.commit);
         for (held, now) in [(&self.commit, &[][..]), (&staged, &["--cached"][..])] {
@@ -75,21 +100,18 @@ impl SeenEdits {
     }
 
     /// Puts them on the list of stashes, and answers whether they are there.
-    pub fn keep(&self, turn: &Turn, top: &Path) -> bool {
+    fn keep(&self, turn: &Turn, top: &Path) -> bool {
+        let is_listed = || listed_stashes(top).is_ok_and(|list| list.contains(&self.commit));
         let message = "--message=before a merge that stopped";
         let store = ["stash", "store", "--quiet", message, &self.commit];
-        if run_git_write(turn, top, &store).is_ok_and(|run| run.success) {
-            return true;
-        }
-        // A Git that was ended on the way may have stored it all the same.
-        let list = run_git(top, &["log", "-g", "--format=%H", "refs/stash", "--"]);
-        list.is_ok_and(|list| list.stdout.lines().any(|listed| listed == self.commit))
+        // A press that was ended on the way may have stored it, this one's Git too.
+        is_listed() || run_git_write(turn, top, &store).is_ok_and(|run| run.success) || is_listed()
     }
 
     /// Takes away the ref by which Git holds the same edits, where a setting has it set them aside and it
     /// could not put them back. No list shows that ref, and Git refuses every later merge beside it. Only
     /// for edits that are back or [kept](Self::keep).
-    pub fn forget_the_same_set_aside(&self, turn: &Turn, top: &Path) {
+    fn forget_the_same_set_aside(&self, turn: &Turn, top: &Path) {
         let set_aside = |of: &str| {
             let parts = [
                 format!("{of}^{{tree}}"),
@@ -102,12 +124,91 @@ impl SeenEdits {
                 part.success.then_some(part.stdout)
             })
         };
-        let gits = set_aside(GITS_OWN);
+        let seen = run_git(top, &["rev-parse", "--verify", "-q", GITS_OWN]);
+        let Some(seen) = seen.ok().filter(|run| run.success) else {
+            return;
+        };
+        let seen = seen.stdout.trim();
+        let gits = set_aside(seen);
         if gits.iter().all(Option::is_some) && gits == set_aside(&self.commit) {
-            let gone = ["update-ref", "--no-deref", "-d", GITS_OWN];
+            // Only while it is the one looked at: another program may have set edits aside since.
+            let gone = ["update-ref", "--no-deref", "-d", GITS_OWN, seen];
             if !run_git_write(turn, top, &gone).is_ok_and(|run| run.success) {
                 log::warn!("the edits Git set aside twice are still under its own name");
             }
         }
     }
+}
+
+/// Where the edits are once Git gave a merge up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Settled {
+    /// At their places, as they were.
+    Back,
+    /// On the list of stashes.
+    Listed,
+    /// In the commit alone.
+    InCommit,
+}
+
+/// What presses that were cut off left, of a Pull or a merge.
+#[derive(Debug, Default)]
+pub struct LeftBefore {
+    pub kept: Vec<KeptText>,
+    /// Edits that are not in the folder, and are on the list of stashes now.
+    pub stashes: Vec<String>,
+    /// Those that could not be put there.
+    pub commits: Vec<String>,
+}
+
+/// Asked first by each act that holds edits, whose every answer carries what it finds.
+pub fn left_before(turn: &Turn, top: &Path) -> Result<LeftBefore, String> {
+    let mut left = LeftBefore::default();
+    let is_safe = |commit: &str| {
+        let commit = commit.trim();
+        let object = format!("{commit}^{{commit}}");
+        let is_there = |run: &GitRun| run.success;
+        let asked = run_git(top, &["rev-parse", "--verify", "-q", &object]);
+        if !valid_hash(commit) || !asked.as_ref().map_or(true, is_there) {
+            // A note cut short was written before Git began, and one of a commit that is gone says nothing.
+            return true;
+        }
+        let edits = SeenEdits {
+            commit: commit.to_string(),
+        };
+        match edits.settle(turn, top) {
+            Settled::Back => {}
+            Settled::Listed => left.stashes.push(edits.commit),
+            Settled::InCommit => {
+                left.commits.push(edits.commit);
+                return false;
+            }
+        }
+        true
+    };
+    left.kept = second_names::left_before(top, is_safe)?;
+    Ok(left)
+}
+
+/// The commits on the list of stashes, the newest first.
+pub(crate) fn listed_stashes(top: &Path) -> Result<Vec<String>, String> {
+    let any = ["rev-parse", "--verify", "-q", "refs/stash"];
+    if !run_git(top, &any)?.success {
+        return Ok(Vec::new());
+    }
+    let list = run_git(top, &["log", "-g", "--format=%H", "refs/stash", "--"])?;
+    if !list.success {
+        return Err(coded("git-command-failed", git_error_text(&list)));
+    }
+    Ok(list.stdout.lines().map(String::from).collect())
+}
+
+/// Whether a tracked file differs from the last commit, on disk or staged.
+fn has_edits(top: &Path) -> Result<bool, String> {
+    for staged in [&[][..], &["--cached"]] {
+        if !file_names(top, &[&DIFFER[..], staged, &["HEAD", "--"]].concat())?.is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }

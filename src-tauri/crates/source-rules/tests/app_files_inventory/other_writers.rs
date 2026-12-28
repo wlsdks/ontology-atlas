@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 68] = [
+pub const NO_APP_FILE: [(&str, &str); 69] = [
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -279,6 +279,10 @@ pub const NO_APP_FILE: [(&str, &str); 68] = [
     (
         "shown_changes::second_names::Folder::make",
         "the names of the person's files that have a second one in Git's folder while Git merges",
+    ),
+    (
+        "shown_changes::second_names::SecondNames::note_edits",
+        "beside those names, the commit that holds the edits Git can see",
     ),
     (
         "shown_changes::second_names::SecondNames::of",

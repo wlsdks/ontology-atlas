@@ -37,13 +37,24 @@ fn that_git_gives_up() -> Planted {
     with_hidden(repo)
 }
 
+/// The same, and Git's own way back stops at a file it cannot replace, so that `e.md` is as committed.
+fn that_git_leaves_half_back() -> Planted {
+    let repo = Planted::new("merge-cut-half-back", &[("문서/a.md", "a\n")]);
+    repo.branch_with(FEATURE, &[("문서/a.md", "theirs\n"), ("c.md", "c\n")]);
+    repo.commit(&[("문서/z.md", "z\n")]);
+    let repo = with_hidden(repo);
+    repo.write("문서/z.md", "mine\n");
+    close(&repo, 0o555);
+    repo
+}
+
 fn close(repo: &Planted, mode: u32) {
     let folder = repo.work.join("문서");
     fs::set_permissions(folder, fs::Permissions::from_mode(mode)).unwrap();
 }
 
 /// What earlier presses left in Git's folder.
-fn second_names(repo: &Planted) -> Vec<PathBuf> {
+fn second_names_of(repo: &Planted) -> Vec<PathBuf> {
     let all = fs::read_dir(repo.work.join(".git")).unwrap();
     let all = all.map(|entry| entry.unwrap().path());
     all.filter(|path| {
@@ -56,7 +67,7 @@ fn second_names(repo: &Planted) -> Vec<PathBuf> {
 /// Of `before`, in no file, no commit, no stash and under no second name.
 fn lost(before: &BTreeSet<Vec<u8>>, repo: &Planted) -> Vec<String> {
     let mut now = repo.texts();
-    for folder in second_names(repo) {
+    for folder in second_names_of(repo) {
         let all = fs::read_dir(folder).unwrap();
         now.extend(all.map(|entry| fs::read(entry.unwrap().path()).unwrap()));
     }
@@ -133,7 +144,7 @@ fn a_merge_cut_off_before_or_after_git_leaves_all_and_the_next_press_goes_on() {
     let steps = at_each_step(made, "merge", |repo, at| {
         assert_eq!(repo.text("d.md"), HIDDEN);
         assert_eq!(repo.text("e.md"), "mine\n");
-        assert_eq!(second_names(repo).len(), 1);
+        assert_eq!(second_names_of(repo).len(), 1);
         if at == 0 {
             // Git had not begun, so the press is pressed again, and clears what the first one left.
             assert_eq!(last_merge(repo.vault()).unwrap().merge, None);
@@ -142,7 +153,7 @@ fn a_merge_cut_off_before_or_after_git_leaves_all_and_the_next_press_goes_on() {
                 panic!("{went:?}");
             };
             assert!(kept.is_empty(), "{went:?}");
-            assert_eq!(second_names(repo), Vec::<PathBuf>::new());
+            assert_eq!(second_names_of(repo), Vec::<PathBuf>::new());
         } else {
             // It is merged, and the way back is found without anybody's word.
             let last = last_merge(repo.vault()).unwrap().merge.unwrap();
@@ -166,7 +177,7 @@ fn a_merge_cut_off_at_a_conflict_is_open_as_git_leaves_it() {
         let went = merge(repo, AtConflict::StopThere);
         let is_open = matches!(went, Became::Done(BranchMerged::Stopped { .. }));
         assert!(is_open, "{went:?}");
-        assert_eq!(second_names(repo), Vec::<PathBuf>::new());
+        assert_eq!(second_names_of(repo), Vec::<PathBuf>::new());
         assert_eq!(repo.text("d.md"), HIDDEN);
     });
 }
@@ -174,18 +185,20 @@ fn a_merge_cut_off_at_a_conflict_is_open_as_git_leaves_it() {
 /// Git took the hidden edit away then, and only the second name has it.
 #[test]
 fn a_text_of_a_merge_cut_off_as_git_gave_it_up_is_named_by_the_next_one() {
-    let made = || {
-        let repo = that_git_gives_up();
-        close(&repo, 0o555);
-        repo
-    };
-    at_each_step(made, "merge", |repo, at| {
+    at_each_step(that_git_leaves_half_back, "merge", |repo, at| {
         let noted = fs::read_to_string(repo.dir.join("noted")).unwrap();
         assert_eq!(repo.git(&["show", &format!("{noted}:e.md")]), "mine");
         let stood = repo.text("d.md");
         assert_eq!(stood == HIDDEN, at == 0);
         // Git can leave a new file of the other side in place.
         let _ = fs::remove_file(repo.work.join("c.md"));
+        if at > 0 {
+            // First of the edits that only the note names.
+            let refused = merge(repo, AtConflict::Refuse);
+            let why = found(&[&noted]);
+            assert_eq!(refused, Became::Done(BranchMerged::Refused { why }));
+            assert_eq!(repo.stashes(), names(&[&noted]));
+        }
         let went = merge(repo, AtConflict::Refuse);
         let Became::Done(BranchMerged::Merged { kept, .. }) = &went else {
             panic!("{went:?}");
@@ -201,6 +214,54 @@ fn a_text_of_a_merge_cut_off_as_git_gave_it_up_is_named_by_the_next_one() {
         }
         assert_eq!(repo.text("d.md"), stood);
     });
+}
+
+fn found(stashes: &[&str]) -> BranchRefusal {
+    let found = FoundAside {
+        stashes: names(stashes),
+        ..FoundAside::default()
+    };
+    BranchRefusal::FoundAside { found }
+}
+
+/// A Pull asks this first, whatever act left the note.
+#[test]
+fn a_pull_finds_the_edits_of_a_merge_that_was_cut_off() {
+    at_each_step(that_git_leaves_half_back, "merge", |repo, at| {
+        let noted = fs::read_to_string(repo.dir.join("noted")).unwrap();
+        for press in 0..2 {
+            let left = left_before(&a_turn(), &repo.work).unwrap();
+            let told = usize::from(at > 0 && press == 0);
+            assert_eq!(left.stashes, vec![noted.clone(); told]);
+            assert_eq!(left.commits, Vec::<String>::new());
+        }
+        assert_eq!(repo.stashes().len(), usize::from(at > 0));
+    });
+}
+
+/// The note as a Pull writes it, which was ended once Git had put its own text back.
+#[test]
+fn a_merge_finds_the_edits_of_a_pull_that_was_cut_off() {
+    let repo = with_hidden(two_sides("merge-after-pull"));
+    let edits = SeenEdits::hold(&a_turn(), &repo.work).unwrap().unwrap();
+    let mut second_names = SecondNames::of(&repo.work, Vec::new(), false)
+        .unwrap()
+        .unwrap();
+    second_names.note_edits(edits.commit()).unwrap();
+    drop(second_names);
+    repo.git(&["checkout", "-q", "--", "e.md"]);
+    let why = merge(&repo, AtConflict::Refuse);
+    let told = BranchMerged::Refused {
+        why: found(&[edits.commit()]),
+    };
+    assert_eq!(why, Became::Done(told));
+    assert_eq!(repo.stashes(), names(&[edits.commit()]));
+    let went = merge(&repo, AtConflict::Refuse);
+    assert!(
+        matches!(went, Became::Done(BranchMerged::Merged { .. })),
+        "{went:?}"
+    );
+    assert_eq!(second_names_of(&repo), Vec::<PathBuf>::new());
 }
 
 #[test]
@@ -236,7 +297,7 @@ fn a_merge_that_the_act_log_cannot_note_is_not_begun() {
     let went = asked.merge(&a_turn(), &plan, &|_| false);
     assert_eq!(went, Became::NotDone(BranchActFailure::NotRecorded));
     assert_eq!(repo.everything(), before);
-    assert_eq!(second_names(&repo), Vec::<PathBuf>::new());
+    assert_eq!(second_names_of(&repo), Vec::<PathBuf>::new());
 }
 
 /// `other` runs once Git gave the merge up.
@@ -255,7 +316,10 @@ fn a_newer_text_in_the_place_of_one_that_git_took_stays_and_both_are_told() {
     let repo = that_git_gives_up();
     let place = repo.work.join("d.md");
     let went = given_up_beside(&repo, move || fs::write(place, "newer\n").unwrap());
-    let Became::Done(BranchMerged::GivenUp { left, kept: files }) = &went else {
+    let Became::Done(BranchMerged::GivenUp {
+        left, kept: files, ..
+    }) = &went
+    else {
         panic!("{went:?}");
     };
     assert_eq!(*left, names(&["c.md"]));

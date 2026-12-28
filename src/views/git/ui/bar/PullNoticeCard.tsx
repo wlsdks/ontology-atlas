@@ -1,5 +1,7 @@
 import { useTranslations } from "use-intl";
 
+import type { FailureLookup } from "@/shared/lib/failures/failure-code";
+import { gitErrorMessage } from "@/shared/lib/git/tauri-git";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { Button } from "@/shared/ui";
 import { KeptTexts, NOTICE_LINES, NoticeCard } from "@/widgets/git-repository";
@@ -9,7 +11,7 @@ import type { PullNotice } from "../../model/pull-notice";
 const HASH_SHOWN = 10;
 
 /** After a Pull: whether it happened, and where the uncommitted work is that it could not leave in place. */
-export function PullNoticeCard({ notice: { pull, ending, edits, kept }, takesFocus, onOpenStash, onClose }: { notice: PullNotice; takesFocus: boolean; onOpenStash: (hash: string) => void; onClose: () => void }) {
+export function PullNoticeCard({ notice: { pull, ending, reason, edits, kept }, failureLookup, takesFocus, onOpenStash, onClose }: { notice: PullNotice; failureLookup: FailureLookup; takesFocus: boolean; onOpenStash: (hash: string) => void; onClose: () => void }) {
   const t = useTranslations("atlasGit");
   const { state: copied, copy } = useCopyFeedback();
   const stash = edits.find((each) => each.in === "stash");
@@ -35,9 +37,10 @@ export function PullNoticeCard({ notice: { pull, ending, edits, kept }, takesFoc
       }
       onClose={onClose}
     >
+      {reason === null ? null : <p data-part="reason" className="wrap-anywhere text-pretty text-[color:var(--color-text-primary)]">{gitErrorMessage(reason, failureLookup)}</p>}
       {hasEdits ? (
         <ul className={NOTICE_LINES}>
-          {stash === undefined ? null : <li data-part="stash" className="text-pretty">{t(ending === "overlapped" ? "pullNotice.inStashOverlapped" : "pullNotice.inStash")}</li>}
+          {stash === undefined ? null : <li data-part="stash" className="text-pretty">{t("pullNotice.inStash")}</li>}
           {commits.map(({ hash }) => <li key={hash} data-part="commit" className="wrap-anywhere text-pretty">{t("pullNotice.inCommit", { commit: hash.slice(0, HASH_SHOWN) })}</li>)}
         </ul>
       ) : null}

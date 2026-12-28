@@ -12,11 +12,11 @@ use git_calls::runner::{
 };
 use git_calls::running::{Doing, Part, Running};
 use git_review::arriving::in_place_of_committed;
-use git_review::seen_edits::SeenEdits;
+use git_review::seen_edits::{LeftBefore, SeenEdits, Settled, left_before};
 use granted_vault::AskedVault;
 use hardened_git::{OperationInProgress, as_persons_merge};
 use shown_changes::held_files::readable;
-use shown_changes::second_names::{KeptText, SecondNames, left_before};
+use shown_changes::second_names::{KeptText, SecondNames};
 use shown_changes::unseen_edits::unseen_texts;
 
 use crate::BranchActs;
@@ -27,6 +27,7 @@ use crate::operations::{BranchMerge, BranchMergeInput};
 use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen, unless_empty};
 use crate::stashes::is_noted;
 use crate::stashes::putting_aside::{Notes, between_steps};
+use crate::stashes::recovering::FoundAside;
 use crate::stashes::set_aside::Alone;
 use crate::switching::{claims_of, not_written};
 use looking::{AT_THE_PRESS, MergeFrom, Plan, Tried};
@@ -77,6 +78,8 @@ pub(crate) enum BranchMerged {
         /// Texts of files Git was told not to show or passes over, which no stash has: they lie in Git's
         /// folder.
         kept: Vec<TextAside>,
+        /// The end of what Git wrote, which says why it gave up.
+        said: Vec<String>,
     },
     /// Git gave the merge up, and every edit it can see is as before.
     GivenUp {
@@ -86,6 +89,8 @@ pub(crate) enum BranchMerged {
         /// there meanwhile or the disk refused. What stands there stays, and the text from before the
         /// merge lies in Git's folder.
         kept: Vec<TextAside>,
+        /// The end of what Git wrote, which says why it gave up.
+        said: Vec<String>,
     },
     /// Nothing is changed.
     Refused { why: BranchRefusal },
@@ -196,7 +201,7 @@ impl ToMerge {
         };
         let ready = || -> Result<_, Halted> {
             require_unlocked(top)?;
-            let earlier = left_before(top)?;
+            let earlier = what_is_left(turn, top)?;
             let message = if plan.forwards {
                 String::new()
             } else {
@@ -217,11 +222,14 @@ impl ToMerge {
             }
             self.require_unmoved(top)?;
             // The last step: whatever ends the press before it leaves nothing behind.
-            let second_names = if plan.forwards {
+            let mut second_names = if plan.forwards {
                 None
             } else {
                 Some(second_names(top)?)
             };
+            if let (Some(names), Some(copy)) = (&mut second_names, &copy) {
+                names.note_edits(copy.commit())?;
+            }
             Ok((message, before, copy, earlier, second_names))
         };
         let (message, before, copy, mut kept, second_names) = match ready() {
@@ -241,7 +249,7 @@ impl ToMerge {
         };
         between_steps(top);
         let mut replaced = Vec::new();
-        if let Some(names) = second_names {
+        if let Some(names) = &second_names {
             // Merged, or open at a conflict, Git put nothing back.
             let went_well = Here::read(top).is_ok_and(|now| now != plan.here)
                 || commit_of(top, "MERGE_HEAD") == Ok(Some(plan.commit.clone()));
@@ -259,18 +267,27 @@ impl ToMerge {
             kept: TextAside::all(kept),
             replaced,
         };
-        if let Some(ended) = after.ended(&run) {
+        let ended = after.ended(&run);
+        // Where nobody knows how it ended, the note stays for the next press.
+        if !matches!(ended, Some(Became::Unknown))
+            && let Some(names) = second_names
+        {
+            names.close();
+        }
+        if let Some(ended) = ended {
             return ended;
         }
         // Nothing came of it: a second look tells why.
         let why = require_unlocked(top).and_then(|()| self.plan_at(top).map(drop));
-        refused(why.err().unwrap_or_else(|| {
-            let failure = match run {
-                Err(error) => BranchActFailure::of(&error),
-                Ok(_) => BranchActFailure::GitStopped,
-            };
-            failure.into()
-        }))
+        match (why, run) {
+            (Err(why), _) => refused(why),
+            (Ok(()), Err(error)) => refused(BranchActFailure::of(&error).into()),
+            (Ok(()), Ok(run)) => Became::Done(BranchMerged::GivenUp {
+                left: Vec::new(),
+                kept: Vec::new(),
+                said: said_by(&run),
+            }),
+        }
     }
 
     /// The words Git itself would give a merge of this branch. The merge is of the commit that was seen,
@@ -306,6 +323,27 @@ fn words<'a>(plan: &'a Plan, message: &'a str) -> Vec<&'a str> {
     }
     words.push(&plan.commit);
     words
+}
+
+/// The texts a press that was cut off left in Git's folder. Where it left edits in a commit alone, they go
+/// on the list of stashes, and the person is told before anything else happens.
+fn what_is_left(turn: &Turn, top: &Path) -> Result<Vec<KeptText>, Halted> {
+    let LeftBefore {
+        kept,
+        stashes,
+        commits,
+    } = left_before(turn, top)?;
+    if !commits.is_empty() {
+        return Err(BranchActFailure::GitStopped.into());
+    }
+    if !stashes.is_empty() {
+        let found = FoundAside {
+            stashes,
+            ..FoundAside::default()
+        };
+        return Err(BranchRefusal::FoundAside { found }.into());
+    }
+    Ok(kept)
 }
 
 /// Where Git gives the merge up it puts every tracked file back as committed, and the changes it can see
@@ -420,28 +458,31 @@ impl After<'_> {
             return Some(Became::Unknown);
         };
         let left = now.not_in(&self.before);
-        let lost = self
-            .copy
-            .filter(|copy| !copy.are_back(top).unwrap_or(false));
-        Some(Became::Done(if let Some(copy) = lost {
-            if !copy.keep(self.turn, top) {
-                return Some(Became::Unknown);
-            }
-            BranchMerged::OnlyStashed {
+        let said = run.as_ref().map_or_default(said_by);
+        let copy = self.copy.map(|copy| (copy, copy.settle(self.turn, top)));
+        Some(Became::Done(match copy {
+            Some((_, Settled::InCommit)) => return Some(Became::Unknown),
+            Some((copy, Settled::Listed)) => BranchMerged::OnlyStashed {
                 stash: copy.commit().to_string(),
                 left: now.into_names(),
                 kept: self.kept,
-            }
-        } else if !(left.is_empty() && self.replaced.is_empty()) {
-            BranchMerged::GivenUp {
+                said,
+            },
+            _ if !(left.is_empty() && self.replaced.is_empty()) => BranchMerged::GivenUp {
                 left,
                 kept: self.replaced,
-            }
-        } else if is_stopped {
-            BranchMerged::TakenBack
-        } else {
-            return None;
+                said,
+            },
+            _ if is_stopped => BranchMerged::TakenBack,
+            _ => return None,
         }))
+    }
+}
+
+fn said_by(run: &StoppableRun) -> Vec<String> {
+    match run {
+        StoppableRun::Finished(run) => last_lines(run),
+        StoppableRun::Stopped => Vec::new(),
     }
 }
 

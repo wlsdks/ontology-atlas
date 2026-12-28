@@ -318,6 +318,7 @@ describe("the bar over every place", () => {
 
   describe("after a Pull that could not leave the person's work in place", () => {
     const words = koMessages.atlasGit.pullNotice;
+    const OLDER = "57a4".padEnd(40, "0");
     const HASH = "57a5".padEnd(40, "0");
     const KEPT = [{ name: "메모, (1).md", heldBy: "/repo/.git/atlas-second-names-1-0/0" }, { name: "", heldBy: "/repo/.git/atlas-second-names-1-0/1" }];
     const listed = (...hashes: string[]) => ({ repository_refs: () => ({ kind: "read" as const, refs: { ...REFS, stashes: hashes.map((hash) => ({ hash, message: "WIP", isNamed: false, branch: "main", madeAt: "2026-12-28T03:00:00.000Z" })) } }) });
@@ -328,15 +329,15 @@ describe("the bar over every place", () => {
     const notice = () => screen.findByTestId("git-pull-notice");
     const lines = (card: HTMLElement) => within(card).getAllByRole("listitem").map((line) => line.textContent);
 
-    it.each([
-      ["a refusal alone", throwing(`pull-edits-in-stash: ${HASH}`)],
-      ["an answer", { ok: false, failed: `pull-edits-in-stash: ${HASH}` }],
-    ])("says it failed and that the edits are in Stashes, told by %s", async (_, answer) => {
-      pullEnds(answer, HASH);
+    const reason = (card: HTMLElement) => card.querySelector('[data-part="reason"]')?.textContent;
+
+    it("says in one notice that it failed, why, and that the edits are in Stashes, and opens the newest", async () => {
+      pullEnds({ ok: false, failed: "local-changes", stashes: [OLDER, HASH] }, HASH, OLDER);
       await openPage();
       await press("pull");
       const card = await notice();
       expect(within(card).getByRole("heading")).toHaveTextContent(words.failed);
+      expect(reason(card)).toBe(koMessages.failures["local-changes"]);
       expect(lines(card)).toEqual([words.inStash]);
       expect(screen.queryByTestId("git-answer")).toBeNull();
       await waitFor(() => expect(told()).toBeEmptyDOMElement());
@@ -348,7 +349,7 @@ describe("the bar over every place", () => {
       const writeText = vi.fn(async () => {});
       vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { clipboard: { writeText } }));
       try {
-        pullEnds(throwing(`pull-edits-in-commit: ${HASH}`));
+        pullEnds({ ok: false, failed: "local-changes", commits: [HASH] });
         await openPage();
         await press("pull");
         const card = await notice();
@@ -361,39 +362,30 @@ describe("the bar over every place", () => {
       }
     });
 
-    it("says it went well and that the edits overlap where Git left a new stash", async () => {
-      pullEnds({ ok: true, upstream: "origin/main", changedFiles: 1, stash: HASH }, HASH);
+    it("says it went well and that edits are in Stashes", async () => {
+      pullEnds({ ok: true, upstream: "origin/main", changedFiles: 1, stashes: [HASH] }, HASH);
       await openPage();
       await press("pull");
       const card = await notice();
-      expect(within(card).getByRole("heading")).toHaveTextContent(words.overlapped);
-      expect(lines(card)).toEqual([words.inStashOverlapped]);
+      expect(within(card).getByRole("heading")).toHaveTextContent(words.pulled);
+      expect(lines(card)).toEqual([words.inStash]);
       await waitFor(() => expect(told()).toHaveTextContent("저장소에서 파일 1개가 바뀌었어요"));
     });
 
-    it("says why it failed on its line, and each kept text with its place in the notice", async () => {
+    it("says why it failed first, then each kept text with its place, and nothing on the line", async () => {
       pullEnds({ ok: false, failed: "local-changes", kept: KEPT });
-      await openPage();
-      await press("pull");
-      expect(await screen.findByTestId("git-answer")).toHaveTextContent(koMessages.failures["local-changes"]);
-      const card = await notice();
-      expect(within(card).getByRole("heading")).toHaveTextContent(words.kept);
-      expect(lines(card)).toEqual([KEPT[0]!.name + KEPT[0]!.heldBy, KEPT[1]!.heldBy]);
-    });
-
-    it("says it failed where a text of its own is all it has to tell", async () => {
-      pullEnds({ ok: false, failed: "pull-text-kept", kept: KEPT });
       await openPage();
       await press("pull");
       const card = await notice();
       expect(within(card).getByRole("heading")).toHaveTextContent(words.failed);
+      expect(reason(card)).toBe(koMessages.failures["local-changes"]);
       expect(card).toHaveTextContent(words.kept);
-      expect(lines(card)).toHaveLength(2);
       expect(screen.queryByTestId("git-answer")).toBeNull();
+      expect(lines(card)).toEqual([KEPT[0]!.name + KEPT[0]!.heldBy, KEPT[1]!.heldBy]);
     });
 
     it("stands after the person left and came back, and goes when they close it", async () => {
-      pullEnds({ ok: false, failed: "pull-text-kept", kept: KEPT });
+      pullEnds({ ok: false, failed: "local-changes", kept: KEPT });
       const first = await openPage();
       await press("pull");
       await notice();
@@ -404,7 +396,7 @@ describe("the bar over every place", () => {
     });
 
     it("drops a text the next Pull no longer names, and keeps the commit nobody names again", async () => {
-      const answers = [{ ok: false, failed: `pull-edits-in-commit: ${HASH}`, kept: KEPT }, { ok: true, upstream: "origin/main", changedFiles: 2 }];
+      const answers = [{ ok: false, failed: "local-changes", commits: [HASH], kept: KEPT }, { ok: true, upstream: "origin/main", changedFiles: 2 }];
       pullEnds(() => answers.shift());
       await openPage();
       await press("pull");
@@ -431,7 +423,7 @@ describe("the bar over every place", () => {
 
     it("goes once its stash is gone from the list", async () => {
       let stashes = [HASH];
-      answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: throwing(`pull-edits-in-stash: ${HASH}`) }, { repository_refs: () => listed(...stashes).repository_refs() });
+      answerWith({ git_status: { ...TRACKING, behind: 1 }, git_pull: { ok: false, failed: "local-changes", stashes: [HASH] } }, { repository_refs: () => listed(...stashes).repository_refs() });
       await openPage();
       await press("pull");
       await notice();

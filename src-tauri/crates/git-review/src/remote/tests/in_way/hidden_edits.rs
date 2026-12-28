@@ -323,12 +323,16 @@ fn a_stash_that_is_new_after_a_pull_is_told() {
         let now = stashes(&pair);
         assert_eq!(now.lines().count(), 2, "{now}");
         assert_eq!(answer["ok"], true, "{answer}");
-        assert_eq!(answer["stash"].as_str(), now.lines().next(), "{answer}");
+        assert_eq!(
+            answer["stashes"][0].as_str(),
+            now.lines().next(),
+            "{answer}"
+        );
         // The next one has nothing to add.
         pair.scratch.git(&["checkout", "-q", "HEAD", "--", "a.md"]);
         let answer = pair.pull().unwrap();
         assert_eq!(
-            (answer.get("stash"), now.contains(older.trim())),
+            (answer.get("stashes"), now.contains(older.trim())),
             (None, true)
         );
     }
@@ -443,6 +447,16 @@ fn is_reachable(pair: &Pair, name: &str) -> bool {
         })
 }
 
+/// The answer has Git's reason, and the one stash there is.
+#[track_caller]
+fn is_told_on_the_list(pair: &Pair, answer: &Value) {
+    let stash = pair.scratch.git(&["stash", "list", "--format=%H"]);
+    assert_eq!(answer["stashes"], json!([stash]), "{answer}");
+    let reason = answer["failed"].as_str().unwrap();
+    assert!(reason.starts_with("git-command-failed: "), "{reason}");
+    assert!(reason.contains("ermi"), "{reason}");
+}
+
 /// Git's own way back writes the last commit's text over each edit until it comes to a file it cannot
 /// replace.
 #[test]
@@ -467,13 +481,146 @@ fn edits_that_git_does_not_bring_back_are_on_the_list_of_stashes() {
                 lock_in_the_finder(&pair, name, "nouchg");
             }
         }
-        let failed = failed.unwrap_err();
-        let stash = pair.scratch.git(&["stash", "list", "--format=%H"]);
-        assert_eq!(failed, format!("pull-edits-in-stash: {}", stash.trim()));
+        is_told_on_the_list(&pair, &failed.unwrap());
         for name in ["a.md", "z.md", &inside] {
             assert!(is_reachable(&pair, name), "{is_folder}: {name}");
         }
     }
+}
+
+/// A setting can ask for a merge of two sides where the branch has no commit of its own.
+#[test]
+fn edits_are_not_lost_where_a_setting_asks_for_a_merge_commit() {
+    for (key, value) in [
+        ("pull.ff", "false"),
+        ("merge.ff", "false"),
+        ("branch.main.mergeOptions", "--no-ff"),
+    ] {
+        let (pair, inside) = with_seen_edits(false);
+        pair.scratch.git(&["config", key, value]);
+        set_mode(&pair, 0o555);
+        let failed = pair.pull();
+        set_mode(&pair, 0o755);
+        is_told_on_the_list(&pair, &failed.unwrap());
+        for name in ["a.md", "z.md", &inside] {
+            assert!(is_reachable(&pair, name), "{key}: {name}");
+        }
+    }
+}
+
+/// The page shows a name and its place apart, whatever the name holds.
+#[test]
+fn a_text_this_pull_kept_comes_with_its_name_and_place() {
+    const NAME: &str = "a, b (c), d.md";
+    let inside = format!("{FOLDER}/a.md");
+    let pair = Pair::new("kept-now", &[(NAME, "a\n"), (&*inside, "a\n")]);
+    pair.arrives(|other| write(other, &format!("{FOLDER}/그쪽 것.md"), "theirs\n"));
+    pair.diverge();
+    pair.scratch
+        .git(&["update-index", "--assume-unchanged", NAME]);
+    write(pair.here(), NAME, "older\n");
+    set_mode(&pair, 0o555);
+    // Another program saves a new file there once Git gave the merge up.
+    let place = pair.here().join(NAME);
+    let answer = {
+        let _git = pair.with_git(&format!(
+            "case \"$*\" in *diff*--name-only*HEAD*) [ \"$(cat '{0}')\" = a ] && \
+             rm '{0}' && echo newer > '{0}';; esac",
+            place.display()
+        ));
+        pair.pull()
+    };
+    set_mode(&pair, 0o755);
+    let answer = answer.unwrap();
+    let reason = answer["failed"].as_str().unwrap();
+    assert!(reason.contains("Permission denied"), "{reason}");
+    let held_by = PathBuf::from(answer["kept"][0]["heldBy"].as_str().unwrap());
+    names_the_older(&answer, NAME, &held_by);
+    assert_eq!(fs::read_to_string(place).unwrap(), "newer\n");
+}
+
+/// Atlas was ended before it could put the edits on the list, and left its note.
+#[test]
+fn edits_that_only_a_note_names_are_told_by_the_next_pull() {
+    for (is_back, is_set_aside) in [(false, false), (false, true), (true, false)] {
+        let (pair, _) = with_seen_edits(true);
+        let held = pair.scratch.git(&["stash", "create"]);
+        let folder = pair.here().join(".git/atlas-second-names-1-0");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("names"), "").unwrap();
+        fs::write(folder.join("edits"), &held).unwrap();
+        if !is_back {
+            pair.scratch.git(&["checkout", "-q", "--", "."]);
+        }
+        if is_set_aside {
+            // As Git left it, beside which it begins no merge that sets edits aside.
+            pair.scratch.git(&["update-ref", "MERGE_AUTOSTASH", &held]);
+            let options = ["config", "branch.main.mergeOptions", "--autostash"];
+            pair.scratch.git(&options);
+            write(pair.here(), "a.md", "newer\n");
+        }
+        let answer = pair.pull().unwrap();
+        assert_eq!(answer["ok"], true, "{answer}");
+        if is_back {
+            assert_eq!(answer.get("stashes"), None, "{answer}");
+        } else {
+            assert_eq!(answer["stashes"], json!([held]), "{answer}");
+        }
+        assert!(is_reachable(&pair, "a.md") && is_reachable(&pair, "z.md"));
+        assert!(!has_second_names(&pair));
+        assert_eq!(pair.pull().unwrap().get("stashes"), None);
+    }
+}
+
+#[test]
+fn a_pull_pressed_while_a_merge_is_open_says_so() {
+    let pair = Pair::new("open-merge", &[("both.md", "one\n"), ("a.md", "a\n")]);
+    pair.arrives(|other| write(other, "both.md", "theirs\n"));
+    pair.scratch.commit("both.md", "ours\n");
+    write(pair.here(), "a.md", "mine\n");
+    for _ in 0..2 {
+        let before = pair.pull().unwrap_err();
+        assert!(before.starts_with("pull-conflict"), "{before}");
+    }
+    assert_eq!(
+        fs::read_to_string(pair.here().join("a.md")).unwrap(),
+        "mine\n"
+    );
+    assert!(!has_second_names(&pair));
+}
+
+/// Git has to read such a file before it knows.
+#[test]
+fn a_file_saved_again_with_the_same_text_stops_no_pull() {
+    let pair = Pair::new("saved-again", &[("a.md", "a\n"), ("b.md", "b\n")]);
+    pair.arrives(|other| write(other, "b.md", "theirs\n"));
+    pair.diverge();
+    let file = fs::File::options()
+        .write(true)
+        .open(pair.here().join("a.md"));
+    let day_ago = std::time::SystemTime::now() - std::time::Duration::from_hours(24);
+    file.unwrap().set_modified(day_ago).unwrap();
+    pair.brings(1);
+}
+
+/// The other program comes just before Atlas takes the ref away.
+#[test]
+fn what_another_program_set_aside_meanwhile_stays() {
+    let (pair, _) = with_seen_edits(false);
+    let options = ["config", "branch.main.mergeOptions", "--autostash"];
+    pair.scratch.git(&options);
+    let theirs = pair.scratch.git(&["rev-parse", "HEAD"]);
+    set_mode(&pair, 0o555);
+    let failed = {
+        let _git = pair.with_git(&format!(
+            "case \"$*\" in *update-ref*MERGE_AUTOSTASH*) echo {theirs} > '{}';; esac",
+            pair.here().join(".git/MERGE_AUTOSTASH").display()
+        ));
+        pair.pull()
+    };
+    set_mode(&pair, 0o755);
+    is_told_on_the_list(&pair, &failed.unwrap());
+    assert_eq!(pair.scratch.git(&["rev-parse", "MERGE_AUTOSTASH"]), theirs);
 }
 
 /// Git refuses such a merge only after it began, and its way back costs what is on disk alone.
@@ -584,10 +731,9 @@ fn a_pull_that_could_not_hold_the_edits_names_no_stash() {
     set_mode(&pair, 0o555);
     let failed = pair.pull();
     set_mode(&pair, 0o755);
-    let failed = failed.unwrap_err();
     let list = pair.scratch.git(&["stash", "list", "--format=%H"]);
-    let is_named = failed.starts_with("pull-edits-in-stash");
-    assert_eq!(is_named, !list.trim().is_empty(), "{failed}");
+    let is_named = failed.is_ok_and(|answer| answer["stashes"].is_array());
+    assert_eq!(is_named, !list.trim().is_empty());
 }
 
 /// Measured by hand: `ATLAS_FILES=5000 cargo test -p git-review how_long_a_pull -- --ignored --nocapture`.

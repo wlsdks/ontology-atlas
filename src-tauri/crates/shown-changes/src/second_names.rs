@@ -45,9 +45,10 @@ pub struct SecondNames<'a> {
 }
 
 /// Clears away what presses that were cut off left and nobody needs, and tells of each text that is
-/// not at its place. Asked first by an act that gives second names, whose every answer carries it.
-pub fn left_before(top: &Path) -> Result<Vec<KeptText>, String> {
-    Ok(clear_earlier(top, &place_in_git(top)?))
+/// not at its place. `is_safe` answers for each [noted](SecondNames::note_edits) commit whether its
+/// edits are where the person finds them; the note stays until they are.
+pub fn left_before(top: &Path, is_safe: impl FnMut(&str) -> bool) -> Result<Vec<KeptText>, String> {
+    Ok(clear_earlier(top, &place_in_git(top)?, is_safe))
 }
 
 /// The start of each such folder's path, in Git's folder.
@@ -106,13 +107,34 @@ impl<'a> SecondNames<'a> {
         }
         // Git has not run, so every file is at its place still.
         folder.let_go(|_, _| true);
+        folder.close();
         Ok(Err(without))
+    }
+
+    /// Notes, for whoever comes after a press that was cut off, that the edits Git can see are in `commit`,
+    /// which nothing else names. The note goes with [`Self::close`].
+    pub fn note_edits(&mut self, commit: &str) -> Result<(), String> {
+        if self.folder.is_none() {
+            let folder = Folder::make(&place_in_git(self.top)?, Vec::new()).map_err(failed)?;
+            self.folder = Some(folder);
+        }
+        let noted = self.folder.as_ref().map(|it| it.path.join(EDITS));
+        noted.map_or(Ok(()), |note| fs::write(note, commit).map_err(failed))
+    }
+
+    /// Takes away what nobody needs any more. Only once the noted edits are where the person finds them;
+    /// one that is left open is told by the next press.
+    pub fn close(self) {
+        if let Some(folder) = self.folder {
+            let _ = fs::remove_file(folder.path.join(EDITS));
+            folder.close();
+        }
     }
 
     /// Once Git ended: puts each file back that it took away or wrote over. The answer names what found
     /// no place, and stays under its second name.
-    pub fn put_back(self, went_well: bool) -> Vec<KeptText> {
-        let Some(folder) = self.folder else {
+    pub fn put_back(&self, went_well: bool) -> Vec<KeptText> {
+        let Some(folder) = &self.folder else {
             return Vec::new();
         };
         if went_well && !self.sets_aside {
@@ -138,6 +160,8 @@ impl<'a> SecondNames<'a> {
 const PREFIX: &str = "atlas-second-names";
 /// The names, each behind a NUL. Whoever holds the lock on it is at work.
 const NAMES: &str = "names";
+/// The commit that holds the edits Git can see, for as long as nothing else names it.
+const EDITS: &str = "edits";
 
 /// Second names in Git's folder: the file `n` is the one of the name `n`.
 struct Folder {
@@ -219,16 +243,15 @@ impl Folder {
         self.path.join(at.to_string())
     }
 
-    /// Takes away each second name that `needs_none` says is not needed, and answers with the others. The
-    /// folder goes with the last.
-    fn let_go(self, needs_none: impl Fn(&[u8], &Path) -> bool) -> Vec<KeptText> {
+    fn noted_edits(&self) -> Option<String> {
+        fs::read_to_string(self.path.join(EDITS)).ok()
+    }
+
+    /// Takes away each second name that `needs_none` says is not needed, and answers with the others.
+    fn let_go(&self, needs_none: impl Fn(&[u8], &Path) -> bool) -> Vec<KeptText> {
         let mut kept = Vec::new();
-        let numbers = match self.numbers() {
-            // One that is being made, or that lost all it had.
-            Ok(numbers) if numbers.is_empty() && self.names.is_empty() => return kept,
-            Ok(numbers) => numbers,
-            Err(_) => (0..self.names.len()).collect(),
-        };
+        let all = || (0..self.names.len()).collect();
+        let numbers = self.numbers().unwrap_or_else(|_| all());
         for at in numbers {
             let second = self.second(at);
             // The disk may give back zeros for what it had not written yet.
@@ -245,19 +268,29 @@ impl Folder {
                 });
             }
         }
-        if kept.is_empty() {
-            // Windows deletes no file that is open.
-            drop(self.lock);
-            let _ = fs::remove_file(self.path.join(NAMES));
-            let _ = fs::remove_dir(&self.path);
-        }
         kept
+    }
+
+    /// Takes the folder away, unless a text or a note is in it.
+    fn close(self) {
+        let is_needed = |numbers: &Vec<_>| !numbers.is_empty();
+        if self.numbers().as_ref().map_or(true, is_needed) || self.noted_edits().is_some() {
+            return;
+        }
+        // Windows deletes no file that is open.
+        drop(self.lock);
+        let _ = fs::remove_file(self.path.join(NAMES));
+        let _ = fs::remove_dir(&self.path);
     }
 }
 
 /// Takes away what presses that were cut off left beside `in_git`, where the file still stands with the
 /// same text. The others stay, and are told.
-fn clear_earlier(top: &Path, in_git: &Path) -> Vec<KeptText> {
+fn clear_earlier(
+    top: &Path,
+    in_git: &Path,
+    mut is_safe: impl FnMut(&str) -> bool,
+) -> Vec<KeptText> {
     let entries = in_git.parent().and_then(|folder| fs::read_dir(folder).ok());
     let mut kept = Vec::new();
     for entry in entries.into_iter().flatten().flatten() {
@@ -266,9 +299,19 @@ fn clear_earlier(top: &Path, in_git: &Path) -> Vec<KeptText> {
             continue;
         }
         if let Some(folder) = Folder::open(entry.path()) {
+            let noted = folder.noted_edits();
+            let has_nothing = folder.numbers().is_ok_and(|numbers| numbers.is_empty());
+            if noted.is_none() && has_nothing && folder.names.is_empty() {
+                // One that is being made.
+                continue;
+            }
             let stands =
                 |name: &[u8], second: &Path| has_one_text(second, &top.join(path_of(name)));
             kept.extend(folder.let_go(stands));
+            if noted.is_some_and(|commit| is_safe(&commit)) {
+                let _ = fs::remove_file(folder.path.join(EDITS));
+            }
+            folder.close();
         }
     }
     kept

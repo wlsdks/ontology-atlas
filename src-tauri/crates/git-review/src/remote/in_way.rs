@@ -33,7 +33,7 @@ pub mod merging;
 /// Refuses when the merge cannot be told beforehand ([`not_foreseeable`]).
 pub(super) fn look<'a>(repo_root: &'a Path, heads: &[String]) -> Result<Look<'a>, String> {
     let Some(incoming) = Incoming::of(repo_root, heads)? else {
-        return second_names(repo_root, Vec::new(), false);
+        return second_names(repo_root, Vec::new(), false, true);
     };
     let Incoming {
         coming,
@@ -79,7 +79,8 @@ pub(super) fn look<'a>(repo_root: &'a Path, heads: &[String]) -> Result<Look<'a>
         }
     }
     if found.is_empty() {
-        return second_names(repo_root, may_go.into_iter().collect(), terms.sets_aside);
+        let may_go = may_go.into_iter().collect();
+        return second_names(repo_root, may_go, terms.sets_aside, forwards);
     }
     Ok(Look::InWay(
         found.iter().map(|name| readable(name)).collect(),
@@ -89,7 +90,11 @@ pub(super) fn look<'a>(repo_root: &'a Path, heads: &[String]) -> Result<Look<'a>
 /// What a look before a merge found.
 pub(super) enum Look<'a> {
     /// Git may begin.
-    Clear(SecondNames<'a>),
+    Clear {
+        second_names: SecondNames<'a>,
+        /// The branch only moves on, or not at all: Git makes no merge of two sides.
+        forwards: bool,
+    },
     InWay(Vec<String>),
     /// Git would refuse over these, which the person changed.
     Changed(Vec<String>),
@@ -99,9 +104,13 @@ fn second_names(
     repo_root: &Path,
     names: Vec<Vec<u8>>,
     sets_aside: bool,
+    forwards: bool,
 ) -> Result<Look<'_>, String> {
     Ok(match SecondNames::of(repo_root, names, sets_aside)? {
-        Ok(names) => Look::Clear(names),
+        Ok(second_names) => Look::Clear {
+            second_names,
+            forwards,
+        },
         Err(without) => Look::InWay(without.iter().map(|name| readable(name)).collect()),
     })
 }

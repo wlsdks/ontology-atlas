@@ -101,16 +101,14 @@ export function useSyncActs({
       }
       if (kind === "pull") {
         const top = state.status.repoRoot ?? vaultPath;
-        const answer = await gitPull(vaultPath).catch((error: unknown) => {
-          if (tellOfPull(top, null, error, refs)) return null;
-          throw error;
-        });
+        // One that failed without an answer, offline for example, says nothing of what an earlier one left.
+        const answer = await gitPull(vaultPath);
         if (!answer) return null;
-        const isTold = tellOfPull(top, answer, answer.ok ? null : (answer.failed ?? null), refs);
+        tellOfPull(top, answer, refs);
         forgetRefusedPush(vaultPath);
         if (answer.ok) return said(answer.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: answer.changedFiles }));
-        if (isTold) return null;
-        if (answer.failed !== undefined) throw answer.failed;
+        // The notice says why, beside where the person's work is.
+        if (answer.failed !== undefined) return null;
         const files = answer.changed ?? answer.inWay;
         const named = files.slice(0, FILES_NAMED);
         return failed(t(answer.changed ? "bar.pullChanged" : "bar.pullInWay", { count: files.length, name: named.join(", "), more: files.length - named.length }));
