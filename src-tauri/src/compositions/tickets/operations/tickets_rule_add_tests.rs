@@ -38,18 +38,60 @@ fn the_rule_makes_the_file_and_is_added_once() {
 }
 
 #[test]
-fn the_rule_stands_after_what_the_only_file_there_says_in_its_line_ends() {
+fn a_lone_claude_md_gets_the_rule_in_its_line_ends_and_an_agents_md_beside_it() {
     let shop = Shop::new();
     shop.write("shop", "CLAUDE.md", "# Shop\r\n\r\nBe kind.");
     let seen = shown(&shop);
     assert_eq!(
         (&seen["files"], &seen["isNew"]),
-        (&json!(["CLAUDE.md"]), &json!(false))
+        (&json!(["AGENTS.md", "CLAUDE.md"]), &json!(false))
     );
     assert_eq!(add(&shop, &seen), Ok(json!("done")));
+    assert_eq!(text(&shop, "AGENTS.md"), RULE);
     let rule = RULE.replace('\n', "\r\n");
     let whole = format!("# Shop\r\n\r\nBe kind.\r\n\r\n{rule}");
     assert_eq!(text(&shop, "CLAUDE.md"), whole);
+}
+
+#[test]
+fn an_agents_md_is_still_made_where_a_lone_claude_md_has_the_rule_or_imports_it() {
+    for (claude, having_it) in [(RULE, json!(["CLAUDE.md"])), ("@AGENTS.md\n", json!([]))] {
+        let shop = Shop::new();
+        shop.write("shop", "CLAUDE.md", claude);
+        let seen = shown(&shop);
+        assert_eq!(
+            (&seen["files"], &seen["isNew"], &seen["havingIt"]),
+            (&json!(["AGENTS.md"]), &json!(true), &having_it)
+        );
+        assert_eq!(add(&shop, &seen), Ok(json!("done")));
+        assert_eq!(text(&shop, "AGENTS.md"), RULE);
+        assert_eq!(text(&shop, "CLAUDE.md"), claude);
+        assert_eq!(shown(&shop)["files"], json!([]));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_is_named_by_the_file_it_leads_to_and_another_target_is_another_file() {
+    let shop = Shop::new();
+    let link = shop.at("shop/AGENTS.md");
+    let to = |target: &str| std::os::unix::fs::symlink(target, &link).unwrap();
+    shop.write("shop", "docs/agents.md", "# Theirs\n");
+    shop.write("shop", "docs/others.md", "# Theirs\n");
+    to("docs/agents.md");
+    let seen = shown(&shop);
+    assert_eq!(seen["files"], json!(["docs/agents.md"]));
+
+    std::fs::remove_file(&link).unwrap();
+    to("docs/others.md");
+    assert_eq!(add(&shop, &seen), Err("tickets-rule-file-changed"));
+    let seen = shown(&shop);
+    assert_eq!(seen["files"], json!(["docs/others.md"]));
+    assert_eq!(add(&shop, &seen), Ok(json!("done")));
+    assert_eq!(shown(&shop)["havingIt"], json!(["docs/others.md"]));
+    assert_eq!(text(&shop, "docs/agents.md"), "# Theirs\n");
+    assert_eq!(text(&shop, "docs/others.md"), format!("# Theirs\n\n{RULE}"));
+    assert!(link.is_symlink());
 }
 
 #[test]
