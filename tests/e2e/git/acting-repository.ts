@@ -32,6 +32,8 @@ export interface ActingRepository {
   endUndoMerge: (as: MergeUndone) => void;
   /** The merge stands without its commit from now on. */
   stopMerge: () => Promise<void>;
+  /** Another program goes to that branch. */
+  switchTo: (branch: string) => Promise<void>;
   /** The sessions Rust sees from now on. */
   agents: (sessions: { state: string; worktreeId: string }[]) => Promise<void>;
   /** The uncommitted files from now on. */
@@ -198,6 +200,10 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
     },
     stopMerge: async () => {
       now = { ...now, operation: "merge" };
+      await moved();
+    },
+    switchTo: async (branch) => {
+      goTo(branch, hashOf(branch)!);
       await moved();
     },
     agents: (sessions) =>

@@ -26,6 +26,8 @@ export function MergeNoticeCard({ notice: { id, ended, elsewhere, notWritten, le
   ];
   return (
     <NoticeCard testId="git-merge-notice" title={title} about={id} takesFocus presses={null} onClose={onClose}>
+      {/* The reason first: what Git said, then what became of the files. */}
+      <GitsWords lines={said} />
       {lines.length === 0 ? null : (
         <ul className={NOTICE_LINES}>
           {lines.map((words) => <li key={words} className="wrap-anywhere text-pretty">{words}</li>)}
@@ -35,7 +37,6 @@ export function MergeNoticeCard({ notice: { id, ended, elsewhere, notWritten, le
       <NoticeFiles files={changed} heading={t("merged.changedMeanwhile")} testId="git-merge-changed" />
       <NoticeFiles files={left} heading={t("merged.leftBehind")} testId="git-merge-left" />
       <KeptTexts texts={kept} heading={t(ended === "merged" ? "merged.cutOffKept" : "merged.givenUpKept")} testId="git-merge-kept" />
-      <GitsWords lines={said} />
     </NoticeCard>
   );
 }

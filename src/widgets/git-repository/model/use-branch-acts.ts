@@ -18,7 +18,7 @@ import { useFailureWords, useRefusalWords, type SaidRefusal } from "./use-refusa
 import type { MergeSource } from "./use-merge";
 
 /** Why a merge did not begin, for the window that asked. */
-export type MergeRefused = { kind: "refused"; why: SaidRefusal } | { kind: "waits"; wait: ActWait };
+export type MergeRefused = { kind: "refused"; why: SaidRefusal } | { kind: "waits"; wait: ActWait } | { kind: "found-aside" };
 
 export interface BranchActs {
   running: BranchAct | null;
@@ -304,7 +304,10 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
             return notice({ ended: "given-up", left: still, changed, kept, said: words });
           }
           case "refused":
-            if (answer.why.kind === "found-aside") return refuse(answer);
+            if (answer.why.kind === "found-aside") {
+              refused = { kind: "found-aside" };
+              return refuse(answer);
+            }
             await refresh();
             refused = { kind: "refused", why: answer.why };
             return;

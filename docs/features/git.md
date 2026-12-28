@@ -225,7 +225,7 @@ to stand in the row.
     look. A merge that landed on another branch, as another program had switched, names it.
   - What an earlier merge that was cut off left in the way is named as its leftover, not as
     a file to commit. Edits that only a commit holds are first put in Stashes, by a press
-    that says so and merges nothing.
+    that says so and merges nothing; the window then looks again and offers the merge.
 - **New branch** starts from the checked-out commit and takes the uncommitted files
   along; over a tag it starts from the tag's commit. Why a name cannot be had stands
   beside the field.

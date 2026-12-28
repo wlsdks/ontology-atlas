@@ -705,7 +705,7 @@
       "whole": "{count, plural, =0 {Merge했어요.} other {Merge했어요. 커밋 #개가 들어왔어요.}}",
       "undo": "Merge 되돌리기",
       "undone": "Merge를 되돌렸어요",
-      "onlyFiles": "파일은 Merge 전으로 돌아왔지만, 브랜치에는 Merge가 남아 있을 수 있어요. 지금은 브랜치가 아니라 커밋 하나에 있어요.",
+      "onlyFiles": "파일은 Merge 전으로 돌아왔지만, 브랜치에는 Merge가 남아 있을 수 있어요. 지금은 브랜치가 아니라 커밋 하나에 있어요. 사이드바에서 브랜치를 골라 Switch하세요.",
       "takenBack": "Merge하지 않았어요. 모두 그대로예요.",
       "notWritten": "Git이 이 파일을 바꾸지 못했어요:",
       "onlyStashed": "Merge하지 않았어요. Git이 이미 추적하던 파일의 변경은 Stashes에 있어요.",
@@ -724,7 +724,7 @@
       "undoneBut": "Merge를 되돌렸지만 이 파일은 되돌리지 못했어요",
       "undoneUnseen": "Merge를 되돌렸지만 파일까지 다 돌아왔는지는 확인하지 못했어요",
       "undonePartly": "Merge를 일부만 되돌렸어요",
-      "branchMayStay": "브랜치에는 Merge가 남아 있을 수 있어요. 지금은 브랜치가 아니라 커밋 하나에 있어요.",
+      "branchMayStay": "브랜치에는 Merge가 남아 있을 수 있어요. 지금은 브랜치가 아니라 커밋 하나에 있어요. 사이드바에서 브랜치를 골라 Switch하세요.",
       "notBack": "이 파일은 되돌리지 못했어요:",
       "elsewhere": "{on, select, branch {Merge가 다른 브랜치에 들어갔어요: {branch}} other {Merge가 브랜치가 아니라 커밋 하나에 들어갔어요}}",
       "stoppedElsewhere": "{on, select, branch {Merge가 다른 브랜치에서 멈췄어요: {branch}} other {Merge가 브랜치가 아니라 커밋 하나에서 멈췄어요}}",
@@ -733,7 +733,7 @@
     },
     "noteUnread": "전에 끊긴 작업의 기록을 읽지 못했어요",
     "keptNameless": "어느 파일이었는지는 이 파일을 열어야 알 수 있어요",
-    "leftByMergeBody": "중간에 끊긴 Merge가 남긴 파일이에요. 내 변경이 아니니 지운 뒤 다시 확인하세요."
+    "leftByMergeBody": "중간에 끊긴 Merge가 남긴 파일이에요. 그 Merge가 쓴 내용 그대로이고 내가 고친 것은 없으니, 버린 뒤 다시 확인하세요."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { 외 #개}}",

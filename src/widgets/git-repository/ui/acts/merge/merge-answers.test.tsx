@@ -36,9 +36,10 @@ const opened = vi.fn((place: GitPlace) => void place);
 const refused = vi.fn((words: string) => void words);
 /** Where the branch stands, as the page reads it after an act. */
 let head = BEFORE;
+let on = "main";
 
 function Page() {
-  const status = { initialized: true, repoRoot: folder, branch: "main", detached: false, headHash: head, operation: null } as unknown as GitStatusResult;
+  const status = { initialized: true, repoRoot: folder, branch: on, detached: false, headHash: head, operation: null } as unknown as GitStatusResult;
   const acts = useBranchActs({ vaultPath: folder, status, here: [], isBusy: false, refresh: async () => undefined, isOnScreen: () => true, onOpen: opened, onRefused: refused, onBegin: () => {}, failureLookup: () => undefined });
   const merge = useMerge({ vaultPath: folder, mine: "main", uncommitted: 3, acts, failureLookup: () => undefined });
   const said = useMergeSaid(folder, acts, { ...status, headHash: acts.said?.kind === "merged" ? acts.said.commit : head });
@@ -70,6 +71,7 @@ const places = () => opened.mock.calls.map(([place]) => placeId(place));
 beforeEach(() => {
   folder = `/repo-${(made += 1)}`;
   head = BEFORE;
+  on = "main";
   vi.clearAllMocks();
   rust.countForMerge.mockResolvedValue({ kind: "ok", value: { here, commit: THEIRS, commits: 7, leftFrom: "here", against: null } });
   rust.lastMerge.mockResolvedValue({ kind: "ok", value: { merge: { branch: "main", before: BEFORE, commit: MERGED, against: null } } });
@@ -120,13 +122,24 @@ describe("a merge that was pressed", () => {
   });
 
   it("names the branch it landed on where another program had switched, and claims no count for it", async () => {
-    await mergeTo({ ...merged, elsewhere: { branch: "feat/other", head: MERGED } } satisfies BranchMerged);
+    rust.mergeBranch.mockImplementation(async () => {
+      on = "feat/other";
+      return { ...merged, elsewhere: { branch: "feat/other", head: MERGED } } satisfies BranchMerged;
+    });
+    await ask();
+    await act(async () => fireEvent.click(button("Merge")!));
     expect(screen.getByTestId("git-merge-notice")).toHaveTextContent("The merge landed on another branch: feat/other");
     await waitFor(() => expect(screen.getByTestId("said")).toHaveTextContent(/^Merged\./));
     expect(screen.getByTestId("said")).not.toHaveTextContent("came in");
     rust.undoMerge.mockResolvedValue({ kind: "undone", here, notWritten: [] } satisfies MergeUndone);
     await act(async () => fireEvent.click((await screen.findByRole("button", { name: "Undo merge" }))));
     expect(rust.undoMerge).toHaveBeenCalledWith(folder, { branch: "feat/other", before: BEFORE, commit: MERGED });
+  });
+
+  it("does not stand as merged under another branch, which got nothing", async () => {
+    await mergeTo({ ...merged, elsewhere: { branch: "feat/other", head: MERGED } } satisfies BranchMerged);
+    expect(screen.getByTestId("git-merge-notice")).toBeInTheDocument();
+    expect(screen.queryByTestId("said")).toBeNull();
   });
 
   it("names the branch it stopped on, and the commit that is no branch", async () => {
@@ -190,8 +203,7 @@ describe("a merge that was pressed", () => {
   it("says that nothing happened, with the words of Git, where a merge was given up and left nothing", async () => {
     await mergeTo({ ...givenUp, said: ["fatal: cannot lock ref"] });
     const card = screen.getByTestId("git-merge-notice");
-    expect(card).toHaveTextContent("Git gave up the mergeNothing was merged and nothing changed.");
-    expect(card).toHaveTextContent("fatal: cannot lock ref");
+    expect(card).toHaveTextContent("Git gave up the mergefatal: cannot lock refNothing was merged and nothing changed.");
   });
 
   it("closes for edits that an earlier merge left, and names their stash", async () => {
@@ -270,7 +282,7 @@ describe("before the press", () => {
 
   it("tells a leftover of a merge that was cut off from work to commit, by its files", async () => {
     const dialog = await ask({ ...clean, against: { kind: "left-by-merge", files: ["new.ts"] } });
-    await waitFor(() => expect(dialog).toHaveTextContent("A merge that was cut off left this file. It is not your work"));
+    await waitFor(() => expect(dialog).toHaveTextContent("A merge that was cut off left this file, with exactly the text it wrote. Nothing in it is your work"));
     expect(screen.getByTestId("git-question-files")).toHaveTextContent("new.ts");
     expect(dialog).not.toHaveTextContent(/commit it|commit them/i);
     expect(button("Check again")).toBeInTheDocument();
@@ -282,9 +294,11 @@ describe("before the press", () => {
     const dialog = await ask({ ...clean, against: { kind: "edits-aside", commits: [STASH] } });
     await waitFor(() => expect(dialog).toHaveTextContent("still only in a commit"));
     expect(button("Merge")).toBeNull();
+    rust.lookAtMerge.mockResolvedValue({ kind: "ok", value: clean });
     await act(async () => fireEvent.click(button("Put in Stashes")!));
     expect(rust.mergeBranch).toHaveBeenCalledOnce();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("dialog")).toHaveTextContent("This merges without conflicts");
+    expect(button("Merge")).toBeEnabled();
   });
 
   it("leads to the name and email that the commit needs", async () => {

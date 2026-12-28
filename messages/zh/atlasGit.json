@@ -705,7 +705,7 @@
       "whole": "{count, plural, =0 {已合并。} other {已合并。带入了 # 个提交。}}",
       "undo": "撤销合并",
       "undone": "已撤销合并",
-      "onlyFiles": "文件已回到合并之前，但分支上可能仍有这次合并。你现在位于一个提交，而不是分支。",
+      "onlyFiles": "文件已回到合并之前，但分支上可能仍有这次合并。你现在位于一个提交，而不是分支。请在侧边栏选择你的分支并切换过去。",
       "takenBack": "未合并。一切保持原样。",
       "notWritten": "Git 无法更改这些文件：",
       "onlyStashed": "未合并。Git 已跟踪文件的更改在 Stashes 中。",
@@ -724,7 +724,7 @@
       "undoneBut": "已撤销合并，但这些文件未能恢复",
       "undoneUnseen": "已撤销合并，但无法确认文件是否都已恢复",
       "undonePartly": "只撤销了部分合并",
-      "branchMayStay": "分支上可能仍有这次合并。你现在位于一个提交，而不是分支。",
+      "branchMayStay": "分支上可能仍有这次合并。你现在位于一个提交，而不是分支。请在侧边栏选择你的分支并切换过去。",
       "notBack": "这些文件未能恢复：",
       "elsewhere": "{on, select, branch {合并进入了另一个分支：{branch}} other {合并进入了一个提交，而不是分支}}",
       "stoppedElsewhere": "{on, select, branch {合并停在了另一个分支：{branch}} other {合并停在了一个提交，而不是分支}}",
@@ -733,7 +733,7 @@
     },
     "noteUnread": "无法读取之前中断的操作的记录",
     "keptNameless": "打开此文件才能知道它原来是哪个文件",
-    "leftByMergeBody": "这是中断的合并留下的文件，不是你的更改。请删除后重新检查。"
+    "leftByMergeBody": "这是中断的合并留下的文件，内容与那次合并写入的完全一致，没有你的更改。请放弃这些文件，然后重新检查。"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {，另有 # 个}}",

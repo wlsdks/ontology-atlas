@@ -17,11 +17,13 @@ interface Way {
 }
 
 /** What the last merge here, or the undoing of it, came to, while the branch stands where that left it. */
-export function useMergeSaid(vaultPath: string, acts: BranchActs, status: Pick<GitStatusResult, "headHash" | "upstreamHash">): (HeadingAnswer & { answer: object }) | null {
+export function useMergeSaid(vaultPath: string, acts: BranchActs, status: Pick<GitStatusResult, "headHash" | "upstreamHash" | "branch" | "detached">): (HeadingAnswer & { answer: object }) | null {
   const t = useTranslations("atlasGit.act.merged");
   const wordsOf = useRefusalWords();
   const { said } = acts;
-  const merged = said?.kind === "merged" && said.commit === status.headHash ? said : null;
+  /** Another branch at the same commit got nothing of it. */
+  const isOf = (it: { branch: string; commit: string }) => it.commit === status.headHash && it.branch === (status.detached ? "" : (status.branch ?? ""));
+  const merged = said?.kind === "merged" && isOf(said) ? said : null;
   const commit = merged?.commit ?? null;
   const [way, setWay] = useState<Way | null>(null);
   useEffect(() => {
@@ -39,7 +41,7 @@ export function useMergeSaid(vaultPath: string, acts: BranchActs, status: Pick<G
   }, [vaultPath, commit, status.upstreamHash, wordsOf]);
 
   if (merged === null) {
-    if (said?.kind !== "merge-undone" || said.commit !== status.headHash) return null;
+    if (said?.kind !== "merge-undone" || !isOf(said)) return null;
     return { answer: said, words: t("undone"), whole: t("undone"), press: null };
   }
   const known = way?.commit === commit ? way : null;

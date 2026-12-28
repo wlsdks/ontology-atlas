@@ -68,6 +68,11 @@ export function useMerge({ vaultPath, mine, uncommitted, acts, failureLookup }: 
     const now = merges.of(folder).asked;
     if (now?.id === id) change({ asked: { ...now, ...part } });
   };
+  const lookFor = async (id: number, source: MergeSource) => {
+    const looked = await lookAtMerge(folder, source.from);
+    if (looked.kind === "ok") standAs(id, { looked: looked.value, answer: answerOf(looked.value), isMerging: false });
+    else standAs(id, { answer: { kind: "unknown", says: failureWords(looked.failure.code), canLookAgain: true }, isMerging: false });
+  };
   const ask = (source: MergeSource, known: MergeCounts | null = null) => {
     if (!vaultPath) return;
     const running = merges.of(folder).asked;
@@ -79,14 +84,11 @@ export function useMerge({ vaultPath, mine, uncommitted, acts, failureLookup }: 
     if (acts.waits !== null) return change({ asked: { ...start, answer: { kind: "blocked", files: [], says: t(`waits.${acts.waits}`) } } });
     change({ asked: { ...start, answer: { kind: "looking" } } });
     if (known === null) void countForMerge(folder, source.from).then((counted) => counted.kind === "ok" && stand({ counts: counted.value }));
-    void lookAtMerge(folder, source.from).then((looked) => {
-      if (looked.kind === "ok") stand({ looked: looked.value, answer: answerOf(looked.value) });
-      else stand({ answer: { kind: "unknown", says: failureWords(looked.failure.code), canLookAgain: true } });
-    });
+    void lookFor(id, source);
   };
 
   /** Of a press that was refused: what the look said no longer holds, so another look is offered. */
-  const refusedAs = (refused: MergeRefused): MergeAnswer => {
+  const refusedAs = (refused: Exclude<MergeRefused, { kind: "found-aside" }>): MergeAnswer => {
     if (refused.kind === "waits") return { kind: "blocked", files: [], says: t(`waits.${refused.wait}`), canLookAgain: true };
     const answer = blockedBy(refused.why);
     return answer.kind === "blocked" || answer.kind === "unknown" ? { ...answer, canLookAgain: true } : answer;
@@ -96,7 +98,9 @@ export function useMerge({ vaultPath, mine, uncommitted, acts, failureLookup }: 
     const { id, source, looked, answer } = asked;
     standAs(id, { isMerging: true });
     const refused = await acts.merge({ source, looked, atConflict: answer.kind === "clash" || answer.kind === "undecided" ? "stop-there" : "refuse" });
-    if (refused !== null) standAs(id, { isMerging: false, isHidden: false, looked: null, answer: refusedAs(refused) });
+    // The edits are in Stashes now, so the window goes on to the merge it was opened for.
+    if (refused?.kind === "found-aside" && answer.kind === "blocked" && answer.putsAside) return lookFor(id, source);
+    if (refused !== null && refused.kind !== "found-aside") standAs(id, { isMerging: false, isHidden: false, looked: null, answer: refusedAs(refused) });
     else if (merges.of(folder).asked?.id === id) change({ asked: null });
   };
 

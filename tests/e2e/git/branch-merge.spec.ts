@@ -28,7 +28,7 @@ async function open(page: Page, { others = 6, stops = false }: { others?: number
   const tree = () => {
     const isIn = refs.head.hash === MERGE_COMMIT;
     return treeWith({
-      checkedOut: MINE, mine: [...(isIn ? [7] : []), 10, 11, 12], below: 4, meets: 601, trunk, more: true,
+      checkedOut: refs.head.kind === "branch" ? refs.head.name : MINE, mine: [...(isIn ? [7] : []), 10, 11, 12], below: 4, meets: 601, trunk, more: true,
       places: [
         ...(isIn ? [] : [[{ kind: "mine" as const, hash: hashAt(12) }, [twigAt(THEIRS, 90, 7)]] as [{ kind: "mine"; hash: string }, ReturnType<typeof twigAt>[]]]),
         ...OTHERS.slice(0, others).map((name, i) => [{ kind: "trunk" as const, hash: hashAt(601 + i) }, [twigAt(name, 1000 + i)]] as [{ kind: "trunk"; hash: string }, ReturnType<typeof twigAt>[]]),
@@ -130,6 +130,29 @@ for (const [name, leave] of waysOut) {
     expect(acts(repository)).toEqual([]);
   });
 }
+
+test("says Merged under the branch the merge landed on, where another program had switched", async ({ page }) => {
+  const repository = await open(page);
+  const other = OTHERS[0]!;
+  repository.endMerge(async () => {
+    await repository.switchTo(other);
+    return { kind: "merged", how: "merge", before: hashAt(999), commit: hashAt(1000), elsewhere: { branch: other, head: hashAt(1000) }, files: 25, notWritten: [], kept: [] };
+  });
+  await dragOver(page);
+  await page.mouse.up();
+  await question(page).getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(page.getByTestId("git-merge-notice").getByRole("heading")).toHaveText(`The merge landed on another branch: ${other}`);
+  await expect(page.getByTestId("git-band")).toContainText(other);
+  await expect(page.getByTestId("git-tree-said")).toContainText("Merged");
+  await expect(page.getByTestId("git-tree-said")).not.toContainText("came in");
+  // The person goes back to the branch they saw, which got nothing.
+  await goToPlace(page, `branch:${MINE}`);
+  await page.getByRole("button", { name: "Switch", exact: true }).click();
+  await expect(page.getByTestId("git-band")).toContainText(MINE);
+  await goToPlace(page, "history");
+  await expect(twig(page)).toBeVisible();
+  await expect(page.getByTestId("git-tree-said")).toHaveCount(0);
+});
 
 test("names the files an undoing could not put back, through a change of place, and does not call it undone", async ({ page }) => {
   const repository = await open(page);

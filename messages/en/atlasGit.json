@@ -705,7 +705,7 @@
       "whole": "{count, plural, =0 {Merged.} one {Merged. # commit came in.} other {Merged. # commits came in.}}",
       "undo": "Undo merge",
       "undone": "Merge undone",
-      "onlyFiles": "The files are as before the merge, but the branch may still have it. You are on a commit, not on a branch.",
+      "onlyFiles": "The files are as before the merge, but the branch may still have it. You are on a commit, not on a branch. Pick your branch in the sidebar and switch to it.",
       "takenBack": "Not merged. Everything is as it was.",
       "notWritten": "Git could not change these files:",
       "onlyStashed": "Not merged. Your changes to files Git already tracks are in Stashes.",
@@ -724,7 +724,7 @@
       "undoneBut": "The merge is undone, but these files did not go back",
       "undoneUnseen": "The merge is undone, but Atlas could not check that every file went back",
       "undonePartly": "The merge is only partly undone",
-      "branchMayStay": "The branch may still have the merge. You are on a commit, not on a branch.",
+      "branchMayStay": "The branch may still have the merge. You are on a commit, not on a branch. Pick your branch in the sidebar and switch to it.",
       "notBack": "These files did not go back:",
       "elsewhere": "{on, select, branch {The merge landed on another branch: {branch}} other {The merge landed on a commit, not on a branch}}",
       "stoppedElsewhere": "{on, select, branch {The merge stopped on another branch: {branch}} other {The merge stopped on a commit, not on a branch}}",
@@ -733,7 +733,7 @@
     },
     "noteUnread": "The note of an earlier act that was cut off could not be read",
     "keptNameless": "Only this file tells which file it was",
-    "leftByMergeBody": "A merge that was cut off left {count, plural, one {this file. It is} other {these files. They are}} not your work: delete {count, plural, one {it} other {them}}, then check again."
+    "leftByMergeBody": "A merge that was cut off left {count, plural, one {this file, with exactly the text it wrote. Nothing in it is your work, so discard it} other {these files, with exactly the text it wrote. Nothing in them is your work, so discard them}} and check again."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { and # more}}",
