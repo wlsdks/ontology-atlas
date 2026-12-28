@@ -4,6 +4,7 @@ import { Terminal, type IDisposable } from '@xterm/xterm';
 import { TERMINAL_TEXT_SIZES, terminalCopyOnSelect } from '@/shared/lib/preferences/terminal-preferences';
 import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { createStrayKey, type KeyboardMove } from '@/shared/lib/keyboard/stray-key';
+import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import type { TerminalLink } from '@/shared/lib/terminal-host/terminal-link';
 
 import { attachClipboard, attachCopyOnSelect } from '../input/clipboard';
@@ -45,6 +46,10 @@ export interface TerminalGrid {
 /** What goes to the program for Enter alone: with Shift or Option other letters go, and a paste is wrapped. */
 const isEnter = (typed: string) => typed.endsWith('\r') && !typed.startsWith('\x1b');
 
+/** Whether the person went to write somewhere else since the focus stood on `before`. */
+const writesElsewhere = (before: Element | null): boolean =>
+  modalStands() || (document.activeElement !== before && document.activeElement?.matches('input, textarea, [contenteditable]') === true);
+
 export type TerminalPlaceHandlers = { find: () => void; leave: () => void };
 
 /** One program's screen. It lives apart from the page: a pane shows it for a while and gives it back whole. */
@@ -54,7 +59,8 @@ export interface OpenTerminal {
   /** Draws the terminal in `host`; the answer takes it out again with its screen, scroll place and selection kept. */
   show(host: HTMLElement, handlers: TerminalPlaceHandlers): () => void;
   /**
-   * Takes the typing focus, now or as soon as the terminal is drawn. A key still held from before never reaches
+   * Takes the typing focus, now or as soon as the terminal is drawn; whoever went to write elsewhere until then
+   * keeps it there. A key still held from before never reaches
    * the program, and a second tap of Enter or Escape does so only where the person came on purpose.
    */
   focus(move?: KeyboardMove): void;
@@ -160,7 +166,7 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
   let isClosed = false;
   let takeOut: (() => void) | null = null;
   let handlers: TerminalPlaceHandlers | null = null;
-  let wantsFocus: KeyboardMove | null = null;
+  let wantsFocus: { move: KeyboardMove; before: Element | null } | null = null;
   const strayKey = createStrayKey();
   const rules: IDisposable[] = [];
   let spoken = { name: '', hintId: '' };
@@ -299,7 +305,7 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
     const rowsObserver = new ResizeObserver(() => gridListeners.forEach((listener) => listener()));
     rowsObserver.observe(screenOf()!);
     const stopWatchingDensity = watchPixelDensity(applyLook);
-    if (wantsFocus) focusNow(wantsFocus);
+    if (wantsFocus && !writesElsewhere(wantsFocus.before)) focusNow(wantsFocus.move);
     wantsFocus = null;
     return () => {
       observer.disconnect();
@@ -344,7 +350,7 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
     show,
     focus(move = {}) {
       if (terminal.element?.isConnected) focusNow(move);
-      else wantsFocus = move;
+      else wantsFocus = { move, before: document.activeElement };
     },
     grid,
     onGrid(listener) {
