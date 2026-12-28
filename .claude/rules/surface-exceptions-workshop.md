@@ -33,6 +33,8 @@ paths:
   - "docs/specs/*workshop*.md"
   - "docs/specs/*start-work*.md"
   - "docs/specs/*work-monitor*.md"
+  - "src-tauri/crates/mcp-server/tests/writes_tickets.rs"
+  - "src-tauri/crates/mcp-server/src/tools/tickets.rs"
 ---
 
 # Workshop's written exceptions to local-first reads
