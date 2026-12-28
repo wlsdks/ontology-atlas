@@ -330,24 +330,7 @@ impl Accounts {
         let own = list.accounts.iter();
         let own = own.map(|account| row(AccountId::Own(account.id), Some(account)));
         let accounts = std::iter::once(row(AccountId::Terminal, None)).chain(own);
-        let chosen = repository.map(|repository| {
-            let repository = spelled(repository);
-            let own = list
-                .projects
-                .iter()
-                .find(|one| one.repository == repository);
-            match own {
-                Some(own) if !list.has(own.account) => Chosen::NotListed,
-                Some(own) => Chosen::Account {
-                    id: own.account,
-                    is_own: true,
-                },
-                None => Chosen::Account {
-                    id: list.new_tasks,
-                    is_own: false,
-                },
-            }
-        });
+        let chosen = repository.map(|repository| chosen(&list, repository));
         Ok(Listed {
             accounts: accounts.collect(),
             chosen,
@@ -457,6 +440,30 @@ impl Accounts {
         Ok(())
     }
 
+    /// What a new task of `repository` opens on, and a new chat about it: None for the terminal's own. Its
+    /// folder may be gone.
+    pub fn of_a_new_task(&self, repository: &Path) -> Result<Option<Account>, Refusal> {
+        let mut list = self.load()?;
+        let Chosen::Account { id, .. } = chosen(&list, repository) else {
+            return Err(Refusal::NotListed);
+        };
+        let AccountId::Own(id) = id else {
+            return Ok(None);
+        };
+        list.find(id).cloned().map(Some).ok_or(Refusal::NotListed)
+    }
+
+    /// The one of every project that has none of its own. The terminal's own where the list cannot be read, which
+    /// each start then says.
+    pub fn opens_new_tasks(&self) -> AccountId {
+        self.load().map_or_default(|list| list.new_tasks)
+    }
+
+    /// Whether there is another account than the terminal's own.
+    pub fn has_several(&self) -> bool {
+        self.load().is_ok_and(|list| !list.accounts.is_empty())
+    }
+
     /// The account a task is to open on: None for the terminal's own.
     pub fn to_open(&self, id: AccountId) -> Result<Option<Account>, Refusal> {
         let AccountId::Own(id) = id else {
@@ -470,9 +477,11 @@ impl Accounts {
         Ok(Some(account))
     }
 
-    /// As the list has it now, which a task follows as long as its account is on it.
-    pub fn as_listed(&self, id: Uuid) -> Option<Account> {
-        self.load().ok()?.find(id).cloned()
+    /// An account that is kept elsewhere, as the list has it now. One that left the list stays as it was.
+    pub fn as_it_is_now(&self, kept: &Account) -> Account {
+        let listed = self.load().ok();
+        let listed = listed.and_then(|mut list| list.find(kept.id).cloned());
+        listed.unwrap_or_else(|| kept.clone())
     }
 
     /// A task runs, or ran, on this folder, so [`Self::folders`] names it.
@@ -760,6 +769,22 @@ impl Accounts {
             }
             Ok(())
         })
+    }
+}
+
+fn chosen(list: &AccountList, repository: &Path) -> Chosen {
+    let repository = spelled(repository);
+    let mut projects = list.projects.iter();
+    match projects.find(|one| one.repository == repository) {
+        Some(own) if !list.has(own.account) => Chosen::NotListed,
+        Some(own) => Chosen::Account {
+            id: own.account,
+            is_own: true,
+        },
+        None => Chosen::Account {
+            id: list.new_tasks,
+            is_own: false,
+        },
     }
 }
 

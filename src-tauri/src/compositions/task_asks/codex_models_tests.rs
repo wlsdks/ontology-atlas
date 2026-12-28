@@ -1,33 +1,23 @@
 use super::*;
 
 #[test]
-fn a_start_takes_what_was_told_lately_and_whoever_looks_asks_anew() {
+fn each_start_hears_of_the_account_that_is_signed_in_by_then() {
     let folder = tempfile::tempdir().unwrap();
-    let asked = folder.path().join("asked");
-    let told = [
-        r#"{"id":2,"result":{"data":[{"model":"luna","isDefault":true}]}}"#,
+    let has = folder.path().join("has");
+    let line = format!(
+        r#"printf '{{"id":2,"result":{{"data":[{{"model":"%s","isDefault":true}}]}}}}\n' "$(cat '{}')"; printf '%s\n' '{}' '{}'; cat > /dev/null"#,
+        has.display(),
         r#"{"id":3,"result":{"config":{}}}"#,
         r#"{"id":4,"result":{"account":{"type":"chatgpt"}}}"#,
-    ];
-    let line = format!(
-        "echo >> '{}'; printf '%s\\n' '{}'; cat > /dev/null",
-        asked.display(),
-        told.join("' '")
     );
-    let models = CodexModels::by(Box::new(move |_, _| {
+    let codex = |_: &str, _: &Path| {
         let mut shell = Command::new("/bin/sh");
         shell.args(["-c", &line]);
         Some(shell)
-    }));
-    for (wants, many) in [
-        (Wants::Lately, 1),
-        (Wants::Lately, 1),
-        (Wants::AsItIsNow, 2),
-        (Wants::Lately, 2),
-    ] {
-        assert!(models.of(folder.path(), wants).is_some());
-        assert_eq!(std::fs::read(&asked).unwrap().len(), many);
+    };
+    for model in ["luna", "small"] {
+        std::fs::write(&has, model).unwrap();
+        let offered = models_of(codex, folder.path()).unwrap();
+        assert_eq!(offered.models[0].id, model);
     }
-    assert!(models.of(Path::new("/another"), Wants::Lately).is_some());
-    assert_eq!(std::fs::read(&asked).unwrap().len(), 3);
 }

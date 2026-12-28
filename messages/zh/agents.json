@@ -399,10 +399,11 @@
       "account": "账户",
       "fiveHour": "5 小时用量",
       "weekly": "每周用量",
-      "newTasks": "打开新任务的账户"
+      "newTasks": "新任务和新对话的账户"
     },
     "chatSentence": {
       "same": "在应用中与 {agent} 对话。直接使用上面的 {agent} 登录。",
+      "picked": "在应用中与 {agent} 对话。新对话会用上面选择的账户打开。",
       "plain": "在应用中与 {agent} 对话。"
     },
     "signInByTerminal": "在终端中打开 <command></command> 并登录后，会显示在这里",

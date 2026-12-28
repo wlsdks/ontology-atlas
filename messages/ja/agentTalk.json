@@ -246,6 +246,7 @@
   "modeUnverifiedHint": "まだ確認していません。",
   "runtimePicker": "会話するエージェント",
   "answerer": {
+    "terminalAccount": "ターミナルのアカウント",
     "another": "別の会話になります",
     "anotherEnds": "選ぶと今の回答を止めます",
     "afterTurn": "回答が終わると変更できます",
@@ -429,6 +430,7 @@
       "goOn": "このままここで続ける"
     },
     "talkOpen": {
+      "account": "アカウント：{account}",
       "title": "{program}を始められませんでした",
       "door": "エージェント設定を開く"
     },

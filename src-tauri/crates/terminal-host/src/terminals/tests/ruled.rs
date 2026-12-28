@@ -289,6 +289,26 @@ fn a_claude_that_is_installed_as_usual_is_started_past_the_person_s_options() {
     }
 }
 
+/// A startup file and an alias may name another account, and neither has a say in the chosen one.
+#[test]
+fn a_ruled_run_opens_on_the_chosen_account_whatever_a_startup_file_names() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for startup in [
+            "export CLAUDE_CONFIG_DIR=$HOME/mine",
+            "alias claude='CLAUDE_CONFIG_DIR=~/b claude'",
+        ] {
+            let mut panel = Panel::new(shell);
+            let chosen = panel.home().join("of work");
+            panel.desk.chosen = Some(chosen.clone());
+            panel.starts_with(startup);
+            panel.open(run("a"));
+            let env = &panel.seen()["env"];
+            assert_eq!(env["CLAUDE_CONFIG_DIR"], json!(chosen), "{shell} {startup}");
+            assert!(env.get("ATLAS_ACCOUNT").is_none());
+        }
+    }
+}
+
 #[test]
 fn a_run_that_was_to_go_on_and_said_nothing_says_that_it_did_not() {
     let panel = Panel::new("/bin/zsh");

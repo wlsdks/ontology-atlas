@@ -201,6 +201,15 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 })
             }
         }),
+        project_of: Box::new(|folder| {
+            use git_calls::worktree_places::{common_dir, main_folder};
+
+            let code = connected_code_folder(folder).unwrap_or_else(|| folder.to_path_buf());
+            let top = find_repo_root(&code).ok().flatten().unwrap_or(code);
+            // A worktree of a project is work of that project.
+            let main = common_dir(&top).and_then(|common| main_folder(&common));
+            main.unwrap_or(top)
+        }),
         atlas_server: Box::new({
             let app = app.clone();
             move || agent_setup::program_for_agents(&app)
@@ -236,7 +245,9 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 let app_data = app.path().app_data_dir().ok();
                 let of_the_adapter =
                     app_data.and_then(|store| isolation::home_of_adapter_chats(&store));
-                let homes: Vec<_> = own.into_iter().chain(of_the_adapter).collect();
+                let accounts = agent_accounts::Accounts::of_the_app().folders();
+                let homes = own.into_iter().chain(of_the_adapter).chain(accounts);
+                let homes: Vec<_> = homes.collect();
                 session_reading::agent_sessions::keeps_conversation(&homes, file, folder)
             }
         }),
@@ -274,11 +285,10 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             connectors::same_name::file_naming(name, folder, &own)
         }),
         codex_models: Box::new({
+            use compositions::task_asks::codex_models::models_of;
+
             let app = app.clone();
-            let models = compositions::task_asks::codex_models::CodexModels::by(Box::new(
-                move |asked_by, folder| codex_to_ask(&app, asked_by, folder),
-            ));
-            move |folder, wants| models.of(folder, wants)
+            move |folder| models_of(|asked_by, at| codex_to_ask(&app, asked_by, at), folder)
         }),
     }
 }

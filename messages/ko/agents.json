@@ -399,10 +399,11 @@
       "account": "계정",
       "fiveHour": "5시간 사용량",
       "weekly": "주간 사용량",
-      "newTasks": "새 일을 여는 계정"
+      "newTasks": "새 일과 대화를 여는 계정"
     },
     "chatSentence": {
       "same": "앱 안에서 {agent}와 대화해요. 위의 {agent} 로그인을 그대로 써요.",
+      "picked": "앱 안에서 {agent}와 대화해요. 새 대화는 위에서 고른 계정으로 열려요.",
       "plain": "앱 안에서 {agent}와 대화해요."
     },
     "signInByTerminal": "터미널에서 <command></command>를 열어 로그인하면 여기에 보여요",

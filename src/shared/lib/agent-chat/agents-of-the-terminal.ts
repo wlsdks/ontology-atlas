@@ -22,7 +22,7 @@ export function stateInTerminal(answer: SignInAnswer): State {
 }
 
 /**
- * The terminal's account tells the state of a program with a talk. `asks` puts the question to the shell; without it
+ * The account a new talk opens on tells the state of a program with a talk. `asks` puts the question to the shell; without it
  * only what stands on the disk is told.
  */
 export async function agentsOfTheTerminal<T extends Pick<AgentRuntimeStatus, 'id' | 'state' | 'cliPath'>>(

@@ -246,6 +246,7 @@
   "modeUnverifiedHint": "이 방식은 아직 확인 안 했어요.",
   "runtimePicker": "대화할 에이전트",
   "answerer": {
+    "terminalAccount": "터미널 계정",
     "another": "따로 대화해요",
     "anotherEnds": "고르면 지금 답을 멈춰요",
     "afterTurn": "답이 끝나면 바꿀 수 있어요",
@@ -429,6 +430,7 @@
       "goOn": "그래도 여기서 이어 가기"
     },
     "talkOpen": {
+      "account": "계정: {account}",
       "title": "{program}를 시작하지 못했어요",
       "door": "에이전트 설정 열기"
     },

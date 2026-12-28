@@ -246,6 +246,7 @@
   "modeUnverifiedHint": "Not checked yet.",
   "runtimePicker": "Agent to chat with",
   "answerer": {
+    "terminalAccount": "Terminal account",
     "another": "Has its own chat",
     "anotherEnds": "Picking one stops this answer",
     "afterTurn": "Can change once this answer is done",
@@ -429,6 +430,7 @@
       "goOn": "Go on here anyway"
     },
     "talkOpen": {
+      "account": "Account: {account}",
       "title": "{program} did not start",
       "door": "Open Agent setup"
     },

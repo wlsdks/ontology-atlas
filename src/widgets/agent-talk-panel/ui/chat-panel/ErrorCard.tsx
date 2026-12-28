@@ -1,7 +1,8 @@
+import { useEffect } from 'react';
 import { RotateCcw } from 'lucide-react';
 
 import { wordsAbout } from '@/shared/lib/agent-chat/talk/talk-program';
-import { openRefusalOf, type readTalkTrouble } from '@/features/agent-talk';
+import { openRefusalOf, useAnsweringAccount, type readTalkTrouble } from '@/features/agent-talk';
 import { OpenTerminal } from '@/features/talk-box';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { AGENTS_CHAT_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
@@ -27,6 +28,9 @@ const MENDED_IN_AGENTS = new Map([
   ['talk-open-connector-needs-claude-code', MCP_CONNECTORS_ADDRESS],
 ]);
 
+/** Before why it did not open on its account, of which Agents mends each. */
+const OF_THE_ACCOUNT = 'talk-open-account-';
+
 /** Nothing broke: the person can put these right. */
 const MENDABLE: ReadonlySet<string> = new Set(['auth', 'limit', 'model', 'talkElsewhere']);
 
@@ -34,6 +38,10 @@ interface ErrorCardProps {
   t: ChatT;
   error: string;
   trouble: ReturnType<typeof readTalkTrouble> | null;
+  folder: string | null;
+  fix: string | null;
+  /** The conversation it is of, by its id. */
+  opened: string | null;
   canChooseAnotherTool: boolean;
   failedAgain: boolean;
   begun: boolean;
@@ -52,6 +60,9 @@ export function ErrorCard({
   t,
   error,
   trouble,
+  folder,
+  fix,
+  opened,
   canChooseAnotherTool,
   failedAgain,
   begun,
@@ -69,7 +80,13 @@ export function ErrorCard({
   const picksModel = trouble?.kind === 'model' && models.length > 0;
   const hintKeys = picksModel ? ['trouble.model.pick'] : troubleHintKeysOf({ trouble, canChooseAnotherTool, program, failedAgain, begun, areWordsBack });
   const refusal = trouble?.kind === 'talkOpen' ? openRefusalOf(error) : null;
-  const agentsDoor = refusal ? MENDED_IN_AGENTS.get(refusal.is === 'refused' ? refusal.code : refusal.why) : undefined;
+  const why = refusal && (refusal.is === 'refused' ? refusal.code : refusal.why);
+  const isOfTheAccount = why?.startsWith(OF_THE_ACCOUNT) === true;
+  const agentsDoor = why === null ? undefined : isOfTheAccount ? AGENTS_CHAT_ADDRESS : MENDED_IN_AGENTS.get(why);
+  const { name: account, ask: askAccount } = useAnsweringAccount();
+  useEffect(() => {
+    if (isOfTheAccount && folder !== null) askAccount({ folder, fix }, opened);
+  }, [askAccount, error, fix, folder, isOfTheAccount, opened]);
   const refusalText = refusal === null ? null : refusal.is === 'refused' ? wordsAbout(program, sentenceOf(refusal.code, '').sentence) : t(`talk.notBegun.${refusal.why}`, { program: programName });
   const retryChip = (
     <Chip
@@ -91,7 +108,7 @@ export function ErrorCard({
       data-trouble={trouble?.kind}
       isMendable={trouble !== null && MENDABLE.has(trouble.kind)}
       title={t(troubleTitleKeyOf({ trouble, program }), { program: programName })}
-      hint={[refusalText, ...hintKeys.map((key) => t(key))].filter(Boolean).join(' ')}
+      hint={[refusalText, ...hintKeys.map((key) => t(key)), isOfTheAccount && account !== null ? t('trouble.talkOpen.account', { account }) : null].filter(Boolean).join(' ')}
     >
       <div className={CHAT_ERROR_ACTIONS_CLASS}>
         {trouble?.kind === 'talkGone' ? (
