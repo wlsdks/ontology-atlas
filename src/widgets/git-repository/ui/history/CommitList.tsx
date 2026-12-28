@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
-import { useFormatter, useTranslations } from "use-intl";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
+import { useTranslations } from "use-intl";
 
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 
-import { commitItems, DAY_HEIGHT, placeOfLine, type CommitsHeading } from "../../lib/list-items";
+import { commitItems, DAY_HEIGHT, placeOfLine } from "../../lib/list-items";
 import { canOpen, eachChangeOnce, landedRows } from "../../lib/landed-rows";
 import { readSubject } from "../../lib/read-subject";
-import { dayApart } from "../../lib/day-apart";
 import { useMergedCommits } from "../../model/use-merged-commits";
 import type { PastCommits } from "../../model/use-past-commits";
 import type { ListHandle } from "../files/use-file-rows";
@@ -16,21 +15,11 @@ import { CutLine, DayHeading, StayingHeading } from "../ListLine";
 import { useListWindow } from "../use-list-window";
 import { LandedCommitRow, MergedCommitRow, RestRow } from "./CommitRow";
 import { Lane, laneOf } from "./Lane";
+import { useDayWords } from "./use-day-words";
+import { useReturn, type SearchReturn } from "./use-return";
 
 /** Fewer commits than this below the last drawn one ask for the next page. */
 const ROWS_AHEAD = 40;
-
-/** Where the history is shown again, once a search is over or by a step back to a commit. */
-export interface SearchReturn {
-  /** The commit opened from the search. */
-  hash: string | null;
-  /** The merge that brought it, which stands for it where it is not opened. */
-  merge: string | null;
-  /** Where the history stood before. */
-  scrollTop: number;
-  /** `auto` leaves a row where it is in view. */
-  align: "center" | "auto";
-}
 
 /** The commits of one branch that are read, a heading for each day; over a search's answer the first says how many were found. */
 export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, opened, room, scrollRef, returnTo, onReturned, onOpen, onNearEnd }: {
@@ -52,7 +41,7 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   onNearEnd: () => void;
 }) {
   const t = useTranslations("atlasGit");
-  const format = useFormatter();
+  const dayWords = useDayWords();
   const { query, more } = past;
   // GitHub may write the same name in other capitals on the merges it makes.
   const isOwn = (author: string) => author.toLowerCase() === ownName?.toLowerCase();
@@ -66,19 +55,11 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   const cutAt = query === null ? (cut.fork?.hash ?? null) : null;
   const { items, itemOfRow } = useMemo(() => {
     const now = new Date();
-    const headingOf = (isoTime: string): CommitsHeading => {
-      const day = new Date(isoTime);
-      const date = format.dateTime(day, { month: "long", day: "numeric", ...(day.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
-      const apart = dayApart(day, now);
-      if (apart === 0) return { text: t("history.today"), beside: date };
-      if (apart === 1) return { text: t("history.yesterday"), beside: date };
-      return { text: date, beside: format.dateTime(day, { weekday: "long" }) };
-    };
-    const lines = commitItems(rows, headingOf, cutAt);
+    const lines = commitItems(rows, (isoTime) => dayWords(isoTime, now), cutAt);
     const places: number[] = [];
     for (const [place, line] of lines.entries()) if (line.kind === "row") places[line.index] = place;
     return { items: lines, itemOfRow: places };
-  }, [rows, format, t, cutAt]);
+  }, [rows, dayWords, cutAt]);
 
   const [focused, setFocused] = useState<number | null>(null);
   const { listRef, height, drawn, first, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), { ceiling: DAY_HEIGHT });
@@ -103,7 +84,7 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   }), [rows, showRow, listRef, intent]);
 
   /** Goes to the commit, opening the merge that holds it and reading on until its row is there. */
-  const goBack = useEffectEvent((to: SearchReturn) => {
+  const goBack = (to: SearchReturn): boolean => {
     const indexOf = (hash: string | null) => rows.findIndex((row) => row.kind !== "rest" && row.commit.hash === hash);
     const own = indexOf(to.hash);
     const index = own === -1 ? indexOf(to.merge) : own;
@@ -113,26 +94,19 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
     if (own === -1 && holder?.kind === "landed" && canOpen(holder.commit) && failed !== holder.commit.hash) {
       const { hash } = holder.commit;
       const brought = merged.get(hash);
-      if (!holder.isOpen) return toggle(hash, true);
-      if (!brought) return;
-      if (brought.more) return readMore(hash);
+      if (!holder.isOpen) {
+        toggle(hash, true);
+        return false;
+      }
+      if (!brought) return false;
+      if (brought.more) {
+        readMore(hash);
+        return false;
+      }
     }
-    onReturned();
-  });
-  useLayoutEffect(() => {
-    if (returnTo && query === null) goBack(returnTo);
-  }, [returnTo, query, rows, failed]);
-  const stopGoingBack = useEffectEvent(onReturned);
-  useEffect(() => {
-    const scroller = scrollRef.current;
-    if (!returnTo || !scroller) return;
-    const stop = () => stopGoingBack();
-    const acts = ["wheel", "pointerdown", "keydown"] as const;
-    for (const act of acts) scroller.addEventListener(act, stop, { passive: true });
-    return () => {
-      for (const act of acts) scroller.removeEventListener(act, stop);
-    };
-  }, [returnTo, scrollRef]);
+    return true;
+  };
+  useReturn({ to: query === null ? returnTo : null, rows, failed, scrollRef, goBack, onReturned });
 
   const lastDrawn = drawn.findLast((line) => line.item.kind === "row")?.item;
   const lastDrawnRow = lastDrawn?.kind === "row" ? lastDrawn.index : -1;
@@ -186,8 +160,8 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
       {drawn.map(({ item, key, top }) => {
         // The first in view is said by the heading that stays, which stands over it.
         if (item.kind === "heading") return item === items[first] ? null : <DayHeading key={key} top={top} height={item.height} text={item.text} beside={item.beside ?? null} />;
-        if (item.kind === "gap") return null;
         if (item.kind === "cut") return <CutLine key={key} top={top} height={item.height} text={t("history.sharedFromHere", { branch: cut.fork?.against ?? "" })} />;
+        if (item.kind !== "row") return null;
         const { index, height } = item;
         const row = rows[index]!;
         const line = { index, top, height, tabIndex: tabIndexOf(index), onFocus };

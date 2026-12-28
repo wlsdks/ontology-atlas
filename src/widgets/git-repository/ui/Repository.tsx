@@ -3,12 +3,15 @@ import { useTranslations } from "use-intl";
 
 import type { ListedRefs } from "@/shared/contract/git-history";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
+import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { Button } from "@/shared/ui";
 
 import type { AgentState } from "../lib/agents-on-branches";
 import { placeId, type GitPlace } from "../lib/git-place";
 import { commitAlone, lookedAt } from "../lib/looked-at";
+import { holderOf } from "../lib/tree/checked-out";
 import { useFork } from "../model/use-fork";
+import { useBranchTree } from "../model/tree/use-branch-tree";
 import { useCommitName } from "../model/use-commit-name";
 import type { NameCommit, OpenedCommit } from "../model/use-opened-commit";
 import { useRepositoryChanges, type ReadBeside } from "../model/use-repository-changes";
@@ -25,6 +28,9 @@ export interface RepositoryHandle {
   /** Reads the files and the bar and shows both at once. `isAfterAct`: the bar did an act. */
   readAll: (isAfterAct: boolean) => Promise<void>;
 }
+
+/** Which branch holds this one is read in some milliseconds; a slow answer keeps no other fact back. */
+const TREE_WAITED_FOR_MS = 300;
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
 
@@ -88,8 +94,12 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   const looked = left !== null ? commitAlone(left.title, left.hash) : refs === null ? null : lookedAt(refs, place);
   const id = placeId(place);
   const isHere = place.kind === "history";
-  const commits = looked?.kind === "commits" ? looked : null;
-  const fork = useFork(vaultPath, isHere ? (shown?.head ?? null) : (commits?.start ?? null), refs);
+  const tree = useBranchTree(vaultPath, { isAsked: isHere || place.kind === "branch", refs, acts });
+  const isTreeSettled = tree.read !== null || tree.isRefused;
+  const isTreeLate = useDelayedVisible(place.kind === "branch" && !isTreeSettled, TREE_WAITED_FOR_MS);
+  const commits = looked?.kind !== "commits" ? null : place.kind === "branch" ? { ...looked, heldBy: holderOf(tree.read?.tree ?? null, place.name) } : looked;
+  const isPlain = tree.isRefused && tree.read === null;
+  const fork = useFork(vaultPath, isHere ? (isPlain ? (shown?.head ?? null) : null) : (commits?.start ?? null), refs);
   if (place.kind === "changes") {
     return (
       <ChangesView
@@ -146,7 +156,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         place={named}
         looked={commits}
         refs={refs}
-        fork={fork.isAnswered ? (fork.read?.fork ?? null) : undefined}
+        fork={fork.isAnswered && (place.kind !== "branch" || isTreeSettled || isTreeLate) ? (fork.read?.fork ?? null) : undefined}
         agent={commits?.branch ? agents.get(commits.branch.name) : undefined}
         files={shown?.total ?? 0}
         acts={branchActs}
@@ -160,6 +170,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
       key={id}
       vaultPath={vaultPath}
       of={isHere ? { id: null, head: shown === null ? undefined : shown.head } : { id, head: commits === null ? undefined : commits.start }}
+      tree={isHere ? tree : null}
       fork={fork}
       isBranch={isHere ? shown?.branch != null : place.kind !== "worktree" || commits?.branch != null}
       status={status}

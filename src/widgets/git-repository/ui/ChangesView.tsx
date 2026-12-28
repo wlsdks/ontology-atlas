@@ -149,7 +149,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   // The history is read ahead here, and says whether the commit just made still stands on the branch.
-  const past = usePastCommits(vaultPath, { id: null, head: shown === null ? undefined : shown.head }, "", acts, NO_HEARER);
+  const past = usePastCommits(vaultPath, { id: null, head: shown === null ? undefined : shown.head }, "", acts, true, NO_HEARER);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const keptScroll = useKeptScroll(`${vaultPath}:git-repository`, scrollRef);

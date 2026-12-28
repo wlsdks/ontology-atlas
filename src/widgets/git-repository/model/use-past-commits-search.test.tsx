@@ -7,7 +7,7 @@ vi.mock("@/shared/lib/git/repository/history", () => ({ gitRepositoryHistory }))
 import { usePastCommits } from "./use-past-commits";
 
 const searchFor = (vault: string) =>
-  renderHook(({ typed }) => usePastCommits(vault, { id: null, head: "head" }, typed, 0, () => {}), { initialProps: { typed: "" } });
+  renderHook(({ typed }) => usePastCommits(vault, { id: null, head: "head" }, typed, 0, true, () => {}), { initialProps: { typed: "" } });
 
 beforeEach(() => {
   gitRepositoryHistory.mockReset();
