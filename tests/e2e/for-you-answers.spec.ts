@@ -151,7 +151,7 @@ async function askOnMap(page: Page, { harness }: Opened, text: string) {
   await page.getByTestId(MAP_CHAT_DOOR).click();
   const chat = page.getByTestId('agent-talk-panel').filter({ visible: true });
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
-  await chat.getByTestId('talk-new').click();
+  await page.getByTestId('talk-new').filter({ visible: true }).click();
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill(text);
   await page.getByTestId('talk-send').click();

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { LoadRead } from "../../src/shared/lib/work-status/tauri-work-status";
 
+import { ON_A_MAC } from "./browsers-of-each-system";
 import { elsewhereRowOf, elsewhereRows, workRows } from "./work-screen-fixture";
 import { FOUR_PIDS, REPO_ROOT, bridgeCalls, chooseOtherFolder, failOnConsoleNoise, openMonitorFour, openView, setLoad, setSessions } from "./work-status-bridge";
 
@@ -269,6 +270,8 @@ const sampleWith = (load: LoadRead, mac: Partial<NonNullable<LoadRead["mac"]>>):
 });
 
 test.describe("This computer in the bar", () => {
+  // On Linux the bar offers no switch, since turning it on would read nothing.
+  test.use({ userAgent: ON_A_MAC });
   failOnConsoleNoise();
 
   test("follows each sample, says when memory is short, and asks for every listed session", async ({ page }) => {
