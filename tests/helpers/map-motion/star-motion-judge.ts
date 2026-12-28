@@ -15,11 +15,19 @@ const RADIUS_STEP_PX = 3.4;
 /** The largest change of a name's drawn ink per 60 Hz frame. */
 const NAME_INK_STEP_PER_FRAME = 0.2;
 /**
- * The largest change of a disc's pace across the canvas from one painted frame to the next, in px per
- * 60 Hz frame: a disc that jumps and carries on changes its pace by the jump. The map's own motion
- * reaches 4.4 at 60 Hz and 11.1 where frames last 8, 17 and 33 ms.
+ * The largest change of a disc's pace across the canvas in one 60 Hz frame's time, in px per 60 Hz
+ * frame: a disc that jumps and carries on changes its pace by the jump. The change is divided by the
+ * time between the two paces, as a frame of 50 ms holds the speeding up of the three it stands for.
+ * The map's own motion reaches 4.3 at 60 Hz, 10.8 where frames last 8, 17 and 33 ms, and 8.7 in a
+ * browser on a busy computer. Inside a 50 ms frame a jump shows only past about 50 to 100 px, so the
+ * stopped clock of `star-motion.test.tsx`, whose frames are even, is what holds every jump to 15.
  */
 const PACE_STEP_PX = 15;
+/**
+ * A painted frame that lasted longer than this many 60 Hz frames (50 ms) came late. That is a matter
+ * of smoothness and not of a jump, so no pace is read over it.
+ */
+const LATE_FRAMES = 3;
 const FRAME_MS = 1000 / 60;
 /** The press shows on the map by this animation frame after it. */
 const FIRST_FRAME = 3;
@@ -317,14 +325,20 @@ export function motionOf({ samples, pressAt }: { samples: readonly Sample[]; pre
     if (list.some((c) => c.dot)) dotFrames += 1;
     for (const c of list) (c.dot ? dotPairs : namePairs).add(`${c.pair} at ${judged[f]!.at}`);
   });
-  // A disc's pace, in px per 60 Hz frame, against its pace the painted frame before. A dot may fade out in one place and in at its fan's, so dots are not asked.
+  // A disc's pace, in px per 60 Hz frame, against its pace the painted frame before, by the time from the middle of that
+  // frame to the middle of this one. A dot may fade out in one place and in at its fan's, so dots are not asked.
   let paceStep = 0;
   let worstPace = "";
   let pace = new Map<string, readonly [number, number]>();
+  let priorFrames = 1;
   for (let f = 1; f < painted.length; f += 1) {
     const now = painted[f]!;
     const was = new Map(painted[f - 1]!.marks.map((m) => [m[0], m]));
     const frames = Math.max(1, (now.drawn - painted[f - 1]!.drawn) / FRAME_MS);
+    if (Math.round(frames) > LATE_FRAMES) {
+      pace = new Map();
+      continue;
+    }
     const next = new Map<string, readonly [number, number]>();
     for (const [id, x, y, , , disc] of now.marks) {
       if (!disc || x < 0 || y < 0 || x > now.w || y > now.h) continue;
@@ -333,13 +347,14 @@ export function motionOf({ samples, pressAt }: { samples: readonly Sample[]; pre
       const [vx, vy] = [(x - before[1]) / frames, (y - before[2]) / frames];
       next.set(id, [vx, vy]);
       const prior = pace.get(id);
-      const step = prior === undefined ? 0 : Math.hypot(vx - prior[0], vy - prior[1]);
+      const step = prior === undefined ? 0 : Math.hypot(vx - prior[0], vy - prior[1]) / ((priorFrames + frames) / 2);
       if (step > paceStep) {
         paceStep = step;
         worstPace = `${id} at ${Math.round(now.t - pressAt)} ms`;
       }
     }
     pace = next;
+    priorFrames = frames;
   }
   const gaps = samples.slice(1).map((s, i) => [s.t, s.t - samples[i]!.t] as const);
   const afterPress = gaps.filter(([t]) => t > pressAt).slice(0, 3).map(([, gap]) => gap);
@@ -371,7 +386,7 @@ export function starMotionFaults(m: Motion, kind: "opening" | "retarget" | "hand
   const rule = (holds: boolean, said: string) => { if (!holds) faults.push(said); };
   rule(m.radiusPxPerMs <= RADIUS_PX_PER_MS, `a radius changes at ${m.radiusPxPerMs.toFixed(3)} px/ms, past ${RADIUS_PX_PER_MS}: ${m.worst}`);
   rule(m.radiusStepPx <= RADIUS_STEP_PX, `a radius steps ${m.radiusStepPx.toFixed(2)} px in one frame, past ${RADIUS_STEP_PX}`);
-  rule(kind === "retarget" || m.paceStep <= PACE_STEP_PX, `a disc jumps: its pace changes ${m.paceStep.toFixed(1)} px in a frame, past ${PACE_STEP_PX}: ${m.worstPace}`);
+  rule(kind === "retarget" || m.paceStep <= PACE_STEP_PX, `a disc jumps: its pace changes ${m.paceStep.toFixed(1)} px in a 60 Hz frame's time, past ${PACE_STEP_PX}: ${m.worstPace}`);
   rule(m.inkStep < NAME_INK_STEP_PER_FRAME, `a name's ink changes ${m.inkStep.toFixed(3)} in a frame: ${m.worstInk}`);
   rule(m.zoomStep <= ZOOM_STEP_PER_FRAME, `the zoom steps ${(m.zoomStep * 100).toFixed(1)} % in a frame`);
   rule(m.overlapFrames === 0, `${m.overlapFrames} frames draw two marks of the star over each other: ${m.overlapPairs.join(", ")}`);

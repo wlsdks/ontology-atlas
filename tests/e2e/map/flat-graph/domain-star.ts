@@ -14,10 +14,19 @@ export const readDial = (page: Page) => page.evaluate(() => window.__atlasMap!.d
 
 export const tokenOf = (page: Page, name: string) => page.evaluate((v) => Number(getComputedStyle(document.documentElement).getPropertyValue(v)), name);
 
+/**
+ * Records again where the page stands the map and how wide its font sets a text, which the simulated
+ * maps read (`flat-map-surroundings.probe.ts`).
+ */
+export const RECORD_SURROUNDINGS = "pnpm build:unless-built && PLAYWRIGHT_STATIC=1 PLAYWRIGHT_SURFACE=app PLAYWRIGHT_PROBES=1 RECORD_MAP_SURROUNDINGS=1 pnpm exec playwright test flat-map-surroundings";
+
 const FLAT_ADDRESS = "/en/topology/?guides=off&e2e=1";
 
 /** The pages that already hold the Atlas sample folder, so a second open only visits the address. */
 const foldersMounted = new WeakSet<Page>();
+
+/** The conversation standing open takes the map's right side and folds INDEX, so a page read or recorded without it must not hold one. */
+const expectTalk = (page: Page, open: boolean) => expect(page.locator("[data-dock-frame=\"open\"]"), open ? "the conversation stands open" : "no conversation stands open").toHaveCount(open ? 1 : 0);
 
 /** Opens the Atlas sample map on Flat, as large as the page of `viewport`, with the agent dock open on the right when `dock`. */
 export async function openDogfoodFlat(page: Page, viewport: { width: number; height: number }, dock: boolean): Promise<void> {
@@ -41,6 +50,7 @@ export async function openDogfoodFlat(page: Page, viewport: { width: number; hei
     });
     expect(await openMapWidth(page), "the dock takes the map's right side").toBeLessThan((await canvasBox(page)).width - 300);
   }
+  await expectTalk(page, dock);
   await waitForMapStill(page);
 }
 
@@ -54,6 +64,7 @@ export async function openBusyHubs(page: Page, viewport: { width: number; height
     const drawn = window.__atlasMap?.nodes().filter((n) => n.kind === "domain" || n.kind === "capability").length;
     return dial?.owns === true && (dial as DialProbe).placement.state === "settled" && drawn === discs && document.querySelector("[data-vault-load-progress]") === null;
   }, HUB_DISCS, { timeout: 120_000 });
+  await expectTalk(page, false);
   await waitForMapStill(page);
 }
 

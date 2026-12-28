@@ -108,7 +108,7 @@ const FIT = Math.min(1410 / (layout.extent.maxX - layout.extent.minX), 840 / (la
 const PITCH = TOKENS.paint.elementNameSpacingPx / (2 * FIT);
 const TRIPS = 8;
 
-it("admits each zoom step once per element-name visibility however often a zoom crosses the threshold", () => {
+it("admits each zoom step once at rest and at most twice beside an open star, however often a zoom crosses the threshold", () => {
   const leg = (a: number, b: number) => Array.from({ length: 36 }, (_, i) => FIT * a * Math.pow(b / a, (1 - Math.cos((Math.PI * (i + 1)) / 36)) / 2));
   const scales = Array.from({ length: TRIPS }, () => [...leg(1, 4), ...leg(4, 1)]).flat();
   const shows = (scale: number) => PITCH * scale >= TOKENS.paint.elementNameSpacingPx;
@@ -118,18 +118,24 @@ it("admits each zoom step once per element-name visibility however often a zoom 
     { lit: null, focusId: null, attentionKey: "rest", selected: false, named: new Set(), reach: null, lines: [], openStarId: null },
     { lit: star.lit, focusId: star.focusId, attentionKey: star.key, selected: star.selected, named: star.named, reach: star.reach, lines: star.lines, openStarId: "domain:human-workbench" },
   ];
-  admissions.count = 0;
-  for (const scale of scales) {
-    for (const attention of attentions) {
+  const made = attentions.map(() => Array.from({ length: TRIPS }, () => 0));
+  for (const [i, scale] of scales.entries()) {
+    for (const [k, attention] of attentions.entries()) {
+      admissions.count = 0;
       admittedNames({
         model, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth: 1,
         elementLabel: (id) => id, staleByDomain: null, discRadius: () => 4, elementSpacingPx: PITCH * scale, hubCaption: null, ...attention,
       });
+      made[k]![Math.floor((i * TRIPS) / scales.length)]! += admissions.count;
     }
   }
-  // Measured 2026-12-10: 20 admissions, one per (step, visibility) pair and attention; a cache
-  // dropped at each crossing re-admits every step of each leg, 170 in all, growing with the trips.
-  expect(admissions.count).toBe(pairs * attentions.length);
+  // Measured 2026-12-28: at rest 10 admissions, one per (step, visibility) pair, and 14 beside an open
+  // star. A lit name keeps the side it stands on, so a step met zooming out may need another answer than
+  // it had zooming in: 2 do the first time out and 2 the next time in, and a step keeps both. With one
+  // kept they overwrite each other, 27 beside the star over these 8 trips and more with every trip; a
+  // cache dropped at each crossing re-admits every step of each leg, 170 in all.
+  expect(made[0]).toEqual([pairs, 0, 0, 0, 0, 0, 0, 0]);
+  expect(made[1]).toEqual([pairs + 2, 2, 0, 0, 0, 0, 0, 0]);
 });
 
 it("admits again when the font changes, and keeps at most the focus cap of attentions per visibility", () => {

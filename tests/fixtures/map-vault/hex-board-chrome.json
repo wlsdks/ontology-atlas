@@ -2,10 +2,10 @@
  "1512x982": {
   "topDown": {
    "canvas": {
-    "x": 64,
+    "x": 52,
     "y": 0,
-    "width": 1448,
-    "height": 982
+    "width": 1452,
+    "height": 942
    },
    "lanes": {
     "left": 376,
@@ -19,23 +19,17 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 412,
+      "x": 400,
       "y": 24,
-      "width": 1076,
+      "width": 1080,
       "height": 36
      },
      "takesPointer": false,
      "controls": [
       {
-       "x": 412,
+       "x": 400,
        "y": 24,
-       "width": 681.1875,
-       "height": 36
-      },
-      {
-       "x": 1404.921875,
-       "y": 24,
-       "width": 83.078125,
+       "width": 532.734375,
        "height": 36
       }
      ],
@@ -46,18 +40,18 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 88,
+      "x": 76,
       "y": 24,
       "width": 300,
-      "height": 886
+      "height": 846
      },
      "takesPointer": false,
      "controls": [
       {
-       "x": 88,
+       "x": 76,
        "y": 24,
        "width": 300,
-       "height": 378
+       "height": 390
       }
      ],
      "testId": null
@@ -67,10 +61,10 @@
       "data-topology-camera-obstacle": "side-panel"
      },
      "box": {
-      "x": 88,
+      "x": 76,
       "y": 24,
       "width": 300,
-      "height": 378
+      "height": 390
      },
      "takesPointer": true,
      "controls": [],
@@ -81,9 +75,9 @@
       "data-map-name-obstacle": ""
      },
      "box": {
-      "x": 88,
-      "y": 922,
-      "width": 280.703125,
+      "x": 76,
+      "y": 882,
+      "width": 294.546875,
       "height": 36
      },
      "takesPointer": false,
@@ -95,43 +89,57 @@
       "data-map-name-obstacle": ""
      },
      "box": {
-      "x": 967.8125,
-      "y": 922,
-      "width": 520.1875,
+      "x": 1140.46875,
+      "y": 882,
+      "width": 339.53125,
       "height": 36
      },
      "takesPointer": false,
      "controls": [],
      "testId": "map-camera-line"
+    },
+    {
+     "roles": {
+      "data-topology-camera-obstacle": "none"
+     },
+     "box": {
+      "x": 1432,
+      "y": 68,
+      "width": 60,
+      "height": 44
+     },
+     "takesPointer": true,
+     "controls": [],
+     "testId": "moru"
     }
    ],
    "footer": [
     {
-     "x": 440,
-     "y": 818,
-     "width": 960,
-     "height": 96
+     "x": 428,
+     "y": 798,
+     "width": 964,
+     "height": 76
     },
     {
-     "x": 805.140625,
-     "y": 818,
-     "width": 229.703125,
+     "x": 789.015625,
+     "y": 798,
+     "width": 241.953125,
      "height": 40
     },
     {
-     "x": 756.171875,
-     "y": 866,
-     "width": 327.65625,
-     "height": 48
+     "x": 673.6875,
+     "y": 846,
+     "width": 472.609375,
+     "height": 28
     }
    ]
   },
   "relief": {
    "canvas": {
-    "x": 64,
+    "x": 52,
     "y": 0,
-    "width": 1448,
-    "height": 982
+    "width": 1452,
+    "height": 942
    },
    "lanes": {
     "left": 376,
@@ -145,23 +153,17 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 412,
+      "x": 400,
       "y": 24,
-      "width": 1076,
+      "width": 1080,
       "height": 36
      },
      "takesPointer": false,
      "controls": [
       {
-       "x": 412,
+       "x": 400,
        "y": 24,
-       "width": 681.1875,
-       "height": 36
-      },
-      {
-       "x": 1404.921875,
-       "y": 24,
-       "width": 83.078125,
+       "width": 532.734375,
        "height": 36
       }
      ],
@@ -172,18 +174,18 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 88,
+      "x": 76,
       "y": 24,
       "width": 300,
-      "height": 886
+      "height": 846
      },
      "takesPointer": false,
      "controls": [
       {
-       "x": 88,
+       "x": 76,
        "y": 24,
        "width": 300,
-       "height": 378
+       "height": 390
       }
      ],
      "testId": null
@@ -193,10 +195,10 @@
       "data-topology-camera-obstacle": "side-panel"
      },
      "box": {
-      "x": 88,
+      "x": 76,
       "y": 24,
       "width": 300,
-      "height": 378
+      "height": 390
      },
      "takesPointer": true,
      "controls": [],
@@ -207,9 +209,9 @@
       "data-map-name-obstacle": ""
      },
      "box": {
-      "x": 88,
-      "y": 922,
-      "width": 280.703125,
+      "x": 76,
+      "y": 882,
+      "width": 294.546875,
       "height": 36
      },
      "takesPointer": false,
@@ -221,34 +223,48 @@
       "data-map-name-obstacle": ""
      },
      "box": {
-      "x": 967.8125,
-      "y": 922,
-      "width": 520.1875,
+      "x": 1140.46875,
+      "y": 882,
+      "width": 339.53125,
       "height": 36
      },
      "takesPointer": false,
      "controls": [],
      "testId": "map-camera-line"
+    },
+    {
+     "roles": {
+      "data-topology-camera-obstacle": "none"
+     },
+     "box": {
+      "x": 1432,
+      "y": 68,
+      "width": 60,
+      "height": 44
+     },
+     "takesPointer": true,
+     "controls": [],
+     "testId": "moru"
     }
    ],
    "footer": [
     {
-     "x": 440,
-     "y": 818,
-     "width": 960,
-     "height": 96
+     "x": 428,
+     "y": 798,
+     "width": 964,
+     "height": 76
     },
     {
-     "x": 805.140625,
-     "y": 818,
-     "width": 229.703125,
+     "x": 789.015625,
+     "y": 798,
+     "width": 241.953125,
      "height": 40
     },
     {
-     "x": 617.296875,
-     "y": 866,
-     "width": 605.40625,
-     "height": 48
+     "x": 537.234375,
+     "y": 846,
+     "width": 745.515625,
+     "height": 28
     }
    ]
   }

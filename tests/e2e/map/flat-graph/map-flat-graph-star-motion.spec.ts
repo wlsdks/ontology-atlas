@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { elementsByContainer, openDogfoodFlat, paintedOverGround, readDial, settleSelection } from "./domain-star";
+import { elementsByContainer, openDogfoodFlat, paintedOverGround, readDial, RECORD_SURROUNDINGS, settleSelection } from "./domain-star";
 import chromeRecord from "../../../fixtures/map-vault/flat-map-chrome.json" with { type: "json" };
 import { describeMotion, motionOf, sampleOf, starMotionFaults, type Sample } from "../../../helpers/map-motion/star-motion-judge";
 
@@ -55,7 +55,7 @@ test("a mouse press opens a domain's star smoothly on the page's canvas and Esca
   const box = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
   const lanes = await page.evaluate(() => Object.fromEntries(["left", "right", "top", "bottom"].map((side) => [side, Number(getComputedStyle(document.documentElement).getPropertyValue(`--map-safe-inset-${side}`))])));
   const { rest } = chromeRecord["1410x840 dock closed"];
-  expect({ box, lanes }, "the simulated tests stand the map where the page does; if it moved, record it again (flat-map-surroundings.probe.ts)").toEqual({ box: rest.canvas, lanes: rest.lanes });
+  expect({ box, lanes }, `the map stands elsewhere on the page than the simulated tests have it: no motion is at fault. Record the page again:\n${RECORD_SURROUNDINGS}`).toEqual({ box: rest.canvas, lanes: rest.lanes });
   await page.mouse.click(box.x + at.x, box.y + at.y);
   await expect.poll(selection).toBe(cluster.domainId);
   const opening = motionOf(await stopSampling(page), [star], true);

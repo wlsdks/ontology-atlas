@@ -43,13 +43,15 @@ export function nameBlockDraws(names: readonly PlacedName[], from: number, to: n
 /** The steps admitted at one element-name visibility. */
 interface NameSteps {
   rest: Map<number, NameAdmission>;
-  /** Per attention (what is lit, the agent's focus, the open star), its admitted steps. */
-  focus: Map<string, Map<number, NameAdmission>>;
+  /** Per attention (what is lit, the agent's focus, the open star), its admitted steps, each with its last `ANSWERS_PER_STEP` answers, the latest first. */
+  focus: Map<string, Map<number, LitAnswer[]>>;
 }
+/** A step's answer under attention, and the sides its names were asked to keep, null where none was shown before it. */
+interface LitAnswer { made: NameAdmission; from: ReadonlyMap<string, number> | null }
 /**
  * Admissions for one layout, held per element-name visibility, which flips with the live scale; one
  * shared cache would drop at every crossing. Only the threshold's step is held twice; `focus` keeps at
- * most `FOCUS_CACHE_MAX` per visibility.
+ * most `FOCUS_CACHE_MAX` steps per visibility, each with at most `ANSWERS_PER_STEP` answers.
  */
 interface NameCache {
   font: string;
@@ -59,8 +61,19 @@ interface NameCache {
   tails: ReadonlyMap<string, number> | null;
   withoutElements: NameSteps;
   withElements: NameSteps;
+  /** What each of the last `SHOWN_KEPT` attentions was last answered, at either visibility: where its names stand now. */
+  shown: Map<string, NameAdmission>;
 }
 export const FOCUS_CACHE_MAX = 32;
+/**
+ * A step met zooming in and met zooming out follows names that may stand on other sides, so it has an
+ * answer for each way: with one kept, the two overwrite each other and every trip is placed again.
+ * With two, every concept of the frozen vault, and of a vault of 600, places nothing new from the
+ * fourth trip on.
+ */
+const ANSWERS_PER_STEP = 2;
+/** The attention drawn and the one it follows, which a frame draws fading. */
+const SHOWN_KEPT = 2;
 const caches = new WeakMap<FlatGraphLayout, NameCache>();
 
 /** Drops a layout's admitted names: a name written into the drawn map is admitted again at its own width. */
@@ -110,7 +123,7 @@ function admitOutwards(input: NameInput, sizesAt: NonNullable<NameInput["sizesAt
     if (!made) {
       // The overview's step may centre below the overview, where no mark is ever drawn that small.
       const scale = Math.max(input.zoomFloorScale ?? 0, stepScale(k, input.tokens.zoomStepsPerOctave));
-      made = admit({ ...input, ...sizesAt(scale), scale }, k, null, above?.ids ?? null, above?.sides ?? null, above);
+      made = admit({ ...input, ...sizesAt(scale), scale }, k, null, above?.ids ?? null, above, above);
       rest.set(k, made);
     }
     above = made;
@@ -118,28 +131,72 @@ function admitOutwards(input: NameInput, sizesAt: NonNullable<NameInput["sizesAt
   return above!;
 }
 
-/** One admission at the input's zoom, outside the per-step cache: a camera weighing a zoom it has not shown yet. */
+/**
+ * One admission at the input's zoom, outside the per-step cache: a camera weighing a zoom it has not
+ * shown yet. A name that already stands on the map keeps its side there, as it does while the camera zooms.
+ */
 export function admitNamesAt(input: NameInput): NameAdmission {
-  return admit(withSelectedRadius(input), zoomStep(input.scale, input.tokens.zoomStepsPerOctave), null, null);
+  const shown = caches.get(input.layout)?.shown.get(attentionOf(input)) ?? null;
+  return admit(withSelectedRadius(input), zoomStep(input.scale, input.tokens.zoomStepsPerOctave), null, null, shown);
 }
 
-/** The step held under `attention`, or `make`'s, given the nearest step held; at most `FOCUS_CACHE_MAX` steps are kept. */
-function admittedUnder(focus: NameSteps["focus"], attention: string, step: number, make: (beside: NameAdmission | null) => NameAdmission): NameAdmission {
+/**
+ * Has the names of what the input lights start on the sides `landing` gives them, unless they stand
+ * on the map already. The camera frames a selection by its names where it lands; placed anew where it
+ * leaves and kept on the way, they would land on other sides, one of them under a panel.
+ */
+export function startNamesFrom(input: NameInput, landing: NameAdmission): void {
+  const shown = caches.get(input.layout)?.shown;
+  const attention = attentionOf(input);
+  if (shown && !shown.has(attention)) keepShown(shown, attention, landing);
+}
+
+/** What the input lights and opens, by which its admissions are kept. */
+const attentionOf = (input: NameInput) => `${input.attentionKey}|${input.openStarId ?? ""}|${(input.asked ?? NOTHING_ASKED).join("\n")}`;
+
+/** Notes where an attention's names stand now, the last `SHOWN_KEPT` attentions held. O(1). */
+function keepShown(shown: NameCache["shown"], attention: string, made: NameAdmission): void {
+  shown.delete(attention);
+  shown.set(attention, made);
+  if (shown.size > SHOWN_KEPT) shown.delete(shown.keys().next().value!);
+}
+
+/** Whether no concept both hold stands on another side in one than in the other. O(sides). */
+function sameSides(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
+  for (const [id, side] of a) if ((b.get(id) ?? side) !== side) return false;
+  return true;
+}
+
+/**
+ * The answer held for a step whose names stand where those now shown do, else the one made from these
+ * same sides, which had to move some: any other would swing a name to where another zoom had left it.
+ * Null when the step has to be made again. O(answers × sides).
+ */
+function answerFor(answers: readonly LitAnswer[], shown: NameAdmission | null): NameAdmission | null {
+  if (shown === null) return answers[0]?.made ?? null;
+  for (const { made } of answers) if (made === shown) return made;
+  for (const { made } of answers) if (sameSides(made.sides, shown.sides)) return made;
+  for (const { made, from } of answers) if (from !== null && sameSides(from, shown.sides)) return made;
+  return null;
+}
+
+/** The step held under `attention`, or `make`'s; at most `FOCUS_CACHE_MAX` steps are kept. */
+function admittedUnder(focus: NameSteps["focus"], attention: string, step: number, shown: NameAdmission | null, make: () => NameAdmission): NameAdmission {
   let steps = focus.get(attention);
-  const hit = steps?.get(step);
-  if (hit) return hit;
+  let answers = steps?.get(step);
+  const held = answers && answerFor(answers, shown);
+  if (held) return held;
   let admitted = 0;
   for (const kept of focus.values()) admitted += kept.size;
-  if (admitted >= FOCUS_CACHE_MAX) {
+  if (!answers && admitted >= FOCUS_CACHE_MAX) {
     focus.clear();
     steps = undefined;
   }
-  if (!steps) {
-    steps = new Map();
-    focus.set(attention, steps);
-  }
-  const made = make(nearest(steps, step, true) ?? nearest(steps, step, false));
-  steps.set(step, made);
+  if (!steps) focus.set(attention, (steps = new Map()));
+  if (!answers) steps.set(step, (answers = []));
+  const made = make();
+  answers.unshift({ made, from: shown?.sides ?? null });
+  if (answers.length > ANSWERS_PER_STEP) answers.pop();
   return made;
 }
 
@@ -160,23 +217,27 @@ export function admittedNames(input: NameInput): NameAdmission {
     cache = {
       font: input.fontFamily, floor, stale: input.staleByDomain, hubCaption: input.hubCaption, tails,
       withoutElements: { rest: new Map(), focus: new Map() }, withElements: { rest: new Map(), focus: new Map() },
+      shown: new Map(),
     };
     caches.set(input.layout, cache);
   }
   const held = elementNames ? cache.withElements : cache.withoutElements;
   const asked = input.asked ?? NOTHING_ASKED;
   if (input.lit !== null || (input.openStarId ?? null) !== null || asked.length > 0) {
-    const attention = `${input.attentionKey}|${input.openStarId ?? ""}|${asked.join("\n")}`;
-    // Under attention a step names what the attention asks, each name on the side it took at the
-    // nearest step shown, so a camera zooming across steps does not swing a name to another side and back.
+    const attention = attentionOf(input);
+    // Under attention a step names what the attention asks, each name on the side it stands on now
+    // while it can stay, so a camera zooming across steps, or past the zoom element names begin at,
+    // moves no name to another side for a better one.
     // The titles of several projects stay as they stand at rest, but for what the attention needs.
-    return admittedUnder(held.focus, attention, step, (beside) =>
-      admit(withSelectedRadius(input), step, null, null, beside?.sides ?? null, beside ?? held.rest.get(step) ?? null));
+    const shown = cache.shown.get(attention) ?? null;
+    const made = admittedUnder(held.focus, attention, step, shown, () => admit(withSelectedRadius(input), step, null, null, shown, shown ?? held.rest.get(step) ?? null));
+    keepShown(cache.shown, attention, made);
+    return made;
   }
   const atRest = namesAtRest(input, step, floor, held.rest);
   const fresh = input.fresh ?? NOTHING_ASKED;
   if (fresh.length === 0) return atRest;
-  return admittedUnder(held.focus, `fresh|${fresh.join("\n")}`, step, () => admit({ ...restInputOf(input), fresh }, step, atRest, null));
+  return admittedUnder(held.focus, `fresh|${fresh.join("\n")}`, step, null, () => admit({ ...restInputOf(input), fresh }, step, atRest, null));
 }
 
 /** The input as the map rests: nothing lit, chosen or drawn between. */
@@ -192,7 +253,7 @@ function namesAtRest(input: NameInput, step: number, floor: number, rest: Map<nu
   if (input.model.projects.length > 1 && input.sizesAt && step <= closest) return admitOutwards(restInput, input.sizesAt, step, closest, rest);
   const below = nearest(rest, step, true);
   const above = nearest(rest, step, false);
-  const made = admit(restInput, step, below, above?.ids ?? null, undefined, below ?? above);
+  const made = admit(restInput, step, below, above?.ids ?? null, below, below ?? above);
   rest.set(step, made);
   return made;
 }

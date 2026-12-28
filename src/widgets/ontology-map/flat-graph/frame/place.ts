@@ -1,8 +1,7 @@
-import { isProject } from "../../dial/dial-model";
 import type { Point } from "../../dial/dial-shapes";
 import { HITTABLE_MIN_TIER_ALPHA } from "../../model/visibility/tier-visibility";
 import { inkUnder } from "../attention";
-import { capabilityDiscRadiusPx, elementDotRadiusPx, graphDiscRadiusPx, LIT_DOT_SHARE, ORPHAN_ROOM, sunk } from "../marks";
+import { conceptRadiusPx, graphDiscRadiusPx, LIT_DOT_SHARE, sunk } from "../marks";
 import { DAMPED, dampedStep, FLAT_MOTION } from "../motion";
 import type { OpenedElements } from "../open";
 import { domainStarRooms, openRadiusPx, roomLimitPx, starRooms, type StarPoint, type StarRoom } from "../open-star";
@@ -453,13 +452,7 @@ export function lensHidden(id: string): boolean {
 }
 
 export function radiusOf(id: string, g: number, scale: number): number {
-  const { model, P } = F;
-  if (isProject(model, id)) return graphDiscRadiusPx("project", 0, P, g);
-  if (model.domainById.has(id)) return graphDiscRadiusPx("domain", 0, P, g);
-  const capability = model.capabilityById.get(id);
-  if (capability) return capabilityDiscRadiusPx(F.layout, model.domainOf.get(id)!, capability.elementIds.length, P, scale, g);
-  if (F.orphans.has(id)) return capabilityDiscRadiusPx(F.layout, ORPHAN_ROOM, 0, P, scale, g);
-  return elementDotRadiusPx(P, g, F.elementPitch, scale);
+  return conceptRadiusPx(F.model, F.layout, F.P, id, scale, g, F.elementPitch);
 }
 
 export function radiusAt(id: string, g: number): number {

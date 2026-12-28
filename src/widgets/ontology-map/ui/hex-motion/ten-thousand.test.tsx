@@ -35,7 +35,7 @@ async function wheel(stage: Stage, ticks: readonly number[]) {
   const zoom = await stage.play(wheelTrace(board.middle, ticks));
   const { pitch, pivotY } = board.relief();
   const y = board.middle.y;
-  const ground = { x: board.middle.x - 64, y: (y - pivotY) / Math.cos(pitch) + pivotY };
+  const ground = { x: board.middle.x - board.left, y: (y - pivotY) / Math.cos(pitch) + pivotY };
   expect(wheelZoomProblems(zoom, ground), `${ticks.length} ticks of ${ticks[0]} px`).toEqual([]);
   expect(changeOver(zoom, "scale"), "what the ticks add up to").toBeCloseTo(askedZoom(ticks), 3);
   board.settle();

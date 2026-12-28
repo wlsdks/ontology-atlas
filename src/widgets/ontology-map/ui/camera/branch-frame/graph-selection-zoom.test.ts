@@ -10,10 +10,10 @@ import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import type { DialLabels, DialModel, DialWorld } from "../../../dial/dial-shapes";
 import { cachedGraphAttention } from "../../../flat-graph/attention";
-import { elementDotRadiusPx, graphDiscRadiusPx, zoomGrowth } from "../../../flat-graph/marks";
+import { conceptRadiusPx, graphDiscRadiusPx, zoomGrowth } from "../../../flat-graph/marks";
 import { admitNamesAt } from "../../../flat-graph/names";
 import { domainTitleBlocks, hubBlockReachPx } from "../../../flat-graph/names/titles";
-import { stepScale, zoomStep } from "../../../flat-graph/names/zoom-step";
+import { stepScale, zoomFloorOf, zoomStep } from "../../../flat-graph/names/zoom-step";
 import { domainStarIds, domainStarRooms, openRadiusPx } from "../../../flat-graph/open-star";
 import { flatGraphScene } from "../../../flat-graph/scene";
 import { resolveFlatGraphTokens } from "../../../flat-graph/tokens";
@@ -136,17 +136,12 @@ function vaultMap(vault: VaultOntologyDerivation, viewport: { width: number; hei
     const step = zoomStep(camera.tscale, paint.zoomStepsPerOctave);
     const stepAt = stepScale(step, paint.zoomStepsPerOctave);
     const growth = zoomGrowth(stepAt / (fit * INSETS.overviewEntryRatio), paint);
-    const radius = (of: string) => {
-      if (model.domainById.has(of)) return graphDiscRadiusPx("domain", 0, paint, growth);
-      const cap = model.capabilityById.get(of);
-      if (cap || !model.domainOf.has(of)) return graphDiscRadiusPx("capability", cap?.elementIds.length ?? 0, paint, growth);
-      return elementDotRadiusPx(paint, growth, scene.medianElementPitch, stepAt);
-    };
+    const radius = (of: string) => conceptRadiusPx(model, layout, paint, of, stepAt, growth, scene.medianElementPitch);
     const admission = admitNamesAt({
       model, layout, tokens: paint, labels: LABELS, measureText, fontFamily: "sans-serif", scale: camera.tscale, growth,
       elementLabel: (of) => titles.get(of) ?? null, staleByDomain: null, lit: attention.lit, focusId: id, selected: true, openStarId: id,
       named: attention.named, reach: attention.reach, lines: attention.lines, attentionKey: attention.key,
-      discRadius: radius, elementSpacingPx: scene.medianElementPitch * camera.tscale, hubCaption: null,
+      discRadius: radius, elementSpacingPx: scene.medianElementPitch * camera.tscale, hubCaption: null, zoomFloorScale: zoomFloorOf(fit * INSETS.overviewEntryRatio),
     });
     return admission.names.filter((n) => near.has(n.id)).map((n) => {
       const p = admission.anchors.get(n.id) ?? at(n.id);
