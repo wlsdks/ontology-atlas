@@ -23,6 +23,8 @@ pub(crate) enum BuildOutputRead {
     Offered {
         disk_bytes: ByteSize,
         free_bytes: ByteSize,
+        /// Little is left, and no rule can help.
+        is_low: bool,
         /// The last one read, with its time; `null` before the first and from the end of a clear until
         /// the next is read.
         figure: Option<BuildOutputFigure>,
