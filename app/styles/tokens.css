@@ -495,15 +495,16 @@
   --git-context-w: 500px;
   --git-setup-measure: 520px;
   /*
-   * Repository: from the text edge of the list to the border of the lines beside it. Only Git sets a
-   * list against code, and the code matters most, so the list takes what its rows need; `-narrow` below
-   * a 1100 window, `-wide` from 1700. `files`: the files of an opened commit, between the two.
+   * Git's three columns. The sidebar's widths are added to the page's text edge; the list's hold its inset
+   * of 24. The code matters most, so each takes what its rows need: `-wide` from a 1900 window, `-narrow`
+   * below a 1100 one, where the sidebar is folded. `files`: the files of an opened commit beside its lines.
    */
-  --git-list-w: 408px;
+  --git-side-w: 216px;
+  --git-side-w-wide: 248px;
+  --git-list-w: 376px;
   --git-list-w-narrow: 348px;
   --git-list-w-wide: 440px;
-  --git-files-w: 264px;
-  --git-files-w-wide: 300px;
+  --git-files-w: 300px;
   /*
    * Changed lines. The gutter holds a line's number and its sign; `-narrow` below a 1100 window. The
    * measure keeps a commit's own words readable where the lines beside them run to the window's edge.

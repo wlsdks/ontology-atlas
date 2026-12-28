@@ -113,7 +113,7 @@
   "restore-trash-refused": "无法将文档移到废纸篓。",
   "restore-file-trashed": "无法写入该版本。您的文档在废纸篓中，请从那里放回。",
   "restore-staged-differs": "这篇文档暂存的内容与文件不同，其中一份可能在你没看到的情况下丢失。请先在终端决定保留哪一个，然后重试。",
-  "restore-during-merge": "此处有合并尚未完成，因此没有改动这个文档。请在 Git 的“仓库”中完成或中止合并，然后重试。",
+  "restore-during-merge": "此处有合并尚未完成，因此没有改动这个文档。请在 Git 页面的“Changes”中完成或中止合并，然后重试。",
   "restore-during-operation": "合并或变基等 Git 操作尚未完成，所以没有恢复任何内容：现在恢复可能会丢失正在合并的内容。请先在终端中完成或中止该操作，然后重试。",
   "restore-hidden-change": "Git 被设置为不检查这篇文档（例如通过 .gitignore），所以现在的内容可能不在任何提交中。没有恢复任何内容。请先把文件移到别处，然后重试。",
   "restore-path-invalid": "该路径不在文件夹内，所以没有动任何内容。",

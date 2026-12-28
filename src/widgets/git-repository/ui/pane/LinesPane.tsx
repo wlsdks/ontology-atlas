@@ -29,7 +29,7 @@ const heightOf: typeof measureElement = (file, entry, virtual) =>
     ? (virtual.measurementsCache[virtual.indexFromElement(file)]?.size ?? 0)
     : measureElement(file, entry, virtual);
 /** The narrowest page where the files of a commit stand beside their lines. */
-const FILES_BESIDE_FROM = 800;
+const FILES_BESIDE_FROM = 960;
 /** JetBrains Mono's advance at `text-body`, and what a line has beside its text. */
 const LETTER_WIDTH = 7.8;
 const BESIDE_TEXT = 76;
@@ -280,7 +280,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
     >
       {top ? <div>{top}{isBeside === false ? chooser?.(false) : null}</div> : null}
       <div className="flex items-start">
-        {chooser && isBeside ? <div ref={besideRef} className="sticky top-0 w-(--git-files-w) shrink-0 @min-[1636px]/git:w-(--git-files-w-wide)">{chooser(true)}</div> : null}
+        {chooser && isBeside ? <div ref={besideRef} className="sticky top-0 w-(--git-files-w) shrink-0">{chooser(true)}</div> : null}
         <div ref={listRef} className={cn("relative min-w-0 flex-1 rounded-tl-card bg-[color:var(--color-panel)] transition-none @max-fold/page:rounded-none", top && !chooser && isBeside && "ml-5")} style={{ height: virtual.getTotalSize() + under }}>
           {drawn.map((item) => {
             const file = files[item.index]!;

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { ListedRefs } from "@/shared/contract/git-history";
+import { repositoryRefs } from "@/shared/lib/git/repository/refs";
 import { gitErrorMessage, gitLastFetch, gitPushSkipsHook, gitStatus, type GitStatusResult } from "@/shared/lib/git/tauri-git";
 import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
@@ -38,11 +40,50 @@ interface StateRead {
 }
 
 /**
+ * What the repository names, read whenever the bar is. It is shown with the bar where it has answered by
+ * then, else by itself as soon as it has: a repository of a thousand branches holds back no changed file.
+ */
+function useRefs(vaultPath: string | null) {
+  const [refs, remember] = useArrivalMemory<ListedRefs | null>(vaultPath && `${vaultPath}:git-refs`, null);
+  /** The last answer since the person arrived, and the folder it is of. */
+  const [fresh, setFresh] = useState<{ vaultPath: string; refs: ListedRefs } | null>(null);
+  const asked = useRef(0);
+  const newest = useRef(0);
+  /** Starts the read, and answers what shows it. */
+  const readRefs = useCallback(
+    (isOnScreen: () => boolean): (() => void) => {
+      if (!vaultPath) return () => {};
+      asked.current += 1;
+      const mine = asked.current;
+      let answer: ListedRefs | null | undefined;
+      let isWanted = false;
+      const show = () => {
+        if (!answer || !isOnScreen() || mine < newest.current) return;
+        newest.current = mine;
+        remember(answer);
+        setFresh({ vaultPath, refs: answer });
+      };
+      void unlessItFails(repositoryRefs(vaultPath)).then((read) => {
+        answer = read;
+        if (isWanted) show();
+      });
+      return () => {
+        isWanted = true;
+        show();
+      };
+    },
+    [vaultPath, remember],
+  );
+  return { refs, freshRefs: fresh?.vaultPath === vaultPath ? fresh.refs : null, readRefs };
+}
+
+/**
  * The repository as the bar shows it. The last read is remembered per folder, so coming back shows it
  * at once while a new one runs.
  */
 export function useRepositoryState(vaultPath: string | null, failureLookup: FailureLookup) {
   const [state, remember] = useArrivalMemory<RepositoryState | null>(vaultPath && `${vaultPath}:git-state`, null);
+  const { refs, freshRefs, readRefs } = useRefs(vaultPath);
   const [unreadable, setUnreadable] = useState<string | null>(null);
   const asked = useRef(0);
   /** Reads overlap and Git answers in any order: none lands over one that was asked later. */
@@ -57,7 +98,9 @@ export function useRepositoryState(vaultPath: string | null, failureLookup: Fail
     if (!vaultPath) return Promise.resolve({ land: () => {} });
     asked.current += 1;
     const mine = asked.current;
+    const landRefs = readRefs(isOnScreen);
     const landing = (now: RepositoryState | null, reason: string | null) => () => {
+      landRefs();
       if (!isOnScreen() || mine < newest.current) return;
       newest.current = mine;
       landed.current = now;
@@ -68,9 +111,9 @@ export function useRepositoryState(vaultPath: string | null, failureLookup: Fail
       (now) => ({ land: landing(now, null) }),
       (error: unknown) => ({ land: landing(null, gitErrorMessage(error, failureLookup)) }),
     );
-  }, [vaultPath, isOnScreen, remember, failureLookup]);
+  }, [vaultPath, isOnScreen, readRefs, remember, failureLookup]);
 
-  return { state, unreadable, readState, landed, isOnScreen };
+  return { state, refs, freshRefs, unreadable, readState, landed, isOnScreen };
 }
 
 /** Whether a push from Atlas leaves out this repository's pre-push hook. Asked only where Push can act. */

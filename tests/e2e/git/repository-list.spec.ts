@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, mountDesktopVault } from "../desktop-rail-arrival-harness";
-import { installGitBridge } from "./git-bridge";
+import { goToPlace, installGitBridge } from "./git-bridge";
 import {
   answerRepository, changesWith, comeBackFromTerminal, comeToFront, linesLike, manyRows, commitLike, nowAnswers, nowStandsOn, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
 } from "./repository-answers";
 
-/** The left column of Repository: what changed, what goes into the next commit, and the past below. */
+/** Changes and History: what is not committed, what goes into the next commit, and the past in its own list. */
 
 const SECOND_FOLDER = "/Users/probe/second-folder";
 
@@ -145,17 +145,15 @@ test("before the first commit only the files that go in are counted", async ({ p
   const rows = [rowLike("src/new.ts", "src/a.ts"), rowLike("src/new.ts", "src/b.ts"), rowLike("src/new.ts", ".env", { leftOut: "secret", startsTicked: false })];
   await openRepository(page, { changes: [changesWith(rows, { head: null })], commits: [] });
   await expect(commit(page)).toHaveText("Commit 2 files");
+  // The history says that there is none, and has nothing to search.
+  await goToPlace(page, "history");
   const says = page.getByTestId("git-column").getByRole("status");
-  await expect(says).toHaveText("No commits in this repository yet. 2 files to commit.");
-  await tickOf(page, "src/a.ts").click();
-  await tickOf(page, "src/b.ts").click();
-  await expect(says).toHaveText("No commits in this repository yet.");
-  // There is nothing to search, and once no file is left it says what will stand here.
+  await expect(says).toContainText("No commits in this repository yet.");
   await expect(page.getByTestId("git-commit-search")).toHaveCount(0);
+  await goToPlace(page, "changes");
   await nowAnswers(page, { ...changesWith([], { head: null }), total: 0 });
   await comeBackFromTerminal(page);
   await expect(says).toHaveText("No commits in this repository yet. Changed files will appear here.");
-  await expect(page.getByTestId("git-commit-search")).toHaveCount(0);
 });
 
 test("the list is one stop of the keyboard: arrows move, Space ticks", async ({ page }) => {
@@ -169,10 +167,9 @@ test("the list is one stop of the keyboard: arrows move, Space ticks", async ({ 
 
   await page.keyboard.press("End");
   await expect(fileRow(page, rows[299]!.path).getByRole("button")).toBeFocused();
-  // The past commits' heading covers the column's foot; the row stands clear of it.
   const row = (await fileRow(page, rows[299]!.path).boundingBox())!;
-  const floor = (await page.getByTestId("git-commits-up").boundingBox())!;
-  expect(row.y + row.height).toBeLessThanOrEqual(floor.y);
+  const column = (await page.getByTestId("git-column").boundingBox())!;
+  expect(row.y + row.height, "the last row stands whole over the column's foot").toBeLessThanOrEqual(column.y + column.height);
   await page.keyboard.press("Home");
   await expect(fileRow(page, rows[0]!.path).getByRole("button")).toBeFocused();
 });
@@ -207,25 +204,6 @@ test("past commits come a page at a time, name only other people, and answer a s
   await expect(row).toHaveCount(0);
   await expect(page.getByText("no such words")).toBeVisible();
   expect((await search.boundingBox())!).toEqual(field);
-});
-
-test("with files listed, a search brings the past commits into view", async ({ page }) => {
-  await openRepository(page, { changes: [changesWith(manyRows(400))], commits: commits(300), ownName: "Me" });
-  await page.getByTestId("git-commit-search").fill("change 12");
-  await expect(page.getByTestId("git-commit-row").first()).toBeInViewport();
-  await expect(page.getByTestId("git-commit-search")).toBeFocused();
-});
-
-test("the past commits come up on a press and the files come back on the next", async ({ page }) => {
-  await openRepository(page, { changes: [changesWith(manyRows(400))], commits: commits(300), ownName: "Me" });
-  const press = page.getByTestId("git-commits-up");
-  await press.click();
-  await expect(page.getByTestId("git-commit-row").first()).toBeInViewport();
-  await expect(press).toHaveAccessibleName("Back to uncommitted changes");
-  await press.click();
-  await expect(fileRow(page, "src/part-0000/file-00000.ts")).toBeInViewport();
-  await expect(press).toBeFocused();
-  await expect(press).toHaveAccessibleName("Commit history");
 });
 
 /** A merge of `inner`, which GitHub named after its branch. */
@@ -403,7 +381,7 @@ test("a large merge says on its page what it was, commit by commit", async ({ pa
 });
 
 test("the files of a large commit stand in their folders beside the lines, and each is a press or a name away", async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
+  await page.setViewportSize({ width: 1728, height: 900 });
   const past = commits(1);
   const paths = Array.from({ length: 60 }, (_, i) => ({ path: `src/part-${Math.floor(i / 10)}/file-${String(i).padStart(2, "0")}.ts`, oldPath: null, change: "modified" as const, added: 2, removed: 1, secret: false }));
   await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: past, opened: [commitLike(past[0]!.hash, { ...past[0]!, paths })] });
@@ -576,7 +554,7 @@ test("from the list to the lines and back by keyboard, and to a past commit", as
   await page.keyboard.press("Escape");
   await expect(fileRow(page, rows[2]!.path).getByRole("button")).toBeFocused();
 
-  await page.getByTestId("git-commits-up").click();
+  await goToPlace(page, "history");
   await page.getByTestId("git-commit-row").nth(3).getByRole("button").click();
   await expect(page.getByTestId("git-commit-heading")).toContainText("change 27");
   await expect(rowInView(page)).toHaveCount(0);
@@ -585,7 +563,7 @@ test("from the list to the lines and back by keyboard, and to a past commit", as
   await expect(paneFile(page, "src/shop.txt").locator("[data-file-heading]")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("git-commit-row").nth(3).getByRole("button")).toBeFocused();
-  await page.keyboard.press("Escape");
+  await goToPlace(page, "changes");
   await expect(paneFile(page, rows[2]!.path)).toBeVisible();
 });
 

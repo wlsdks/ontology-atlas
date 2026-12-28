@@ -4,8 +4,6 @@ import { useFormatter, useTranslations } from "use-intl";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
-import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
-import { MOTION } from "@/shared/motion/tokens";
 
 import { commitItems, DAY_HEIGHT, placeOfLine, type CommitsHeading } from "../../lib/list-items";
 import { canOpen, eachChangeOnce, landedRows } from "../../lib/landed-rows";
@@ -20,7 +18,6 @@ import { LandedCommitRow, MergedCommitRow, RestRow } from "./CommitRow";
 
 /** Fewer commits than this below the last drawn one ask for the next page. */
 const ROWS_AHEAD = 40;
-const LET_GO: KeyframeAnimationOptions = { duration: MOTION.settle.duration * 1_000, easing: `cubic-bezier(${MOTION.settle.ease.join(", ")})` };
 
 /** Where the history is shown again, once a search is over or by a step back to a commit. */
 export interface SearchReturn {
@@ -34,8 +31,8 @@ export interface SearchReturn {
   align: "center" | "auto";
 }
 
-/** The commits of the branch that are read, a heading for each day; over a search's answer the first says how many were found. */
-export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, made, room, scrollRef, returnTo, onReturned, onMadeShown, onOpen, onNearEnd, onEscape }: {
+/** The commits of one branch that are read, a heading for each day; over a search's answer the first says how many were found. */
+export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, room, scrollRef, returnTo, onReturned, onOpen, onNearEnd }: {
   ref?: Ref<Pick<ListHandle, "focus">>;
   vaultPath: string;
   /** Where the remote's branch stood at the last fetch. */
@@ -44,17 +41,12 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ma
   /** The name this repository commits with: on two hundred rows it says nothing. */
   ownName: string | null;
   opened: string | null;
-  /** The commit just made here, whose row stands out for a moment. */
-  made: string | null;
-  /** Its row was drawn: it stands out once. */
-  onMadeShown: () => void;
   room: number;
   scrollRef: RefObject<HTMLElement | null>;
   returnTo: SearchReturn | null;
   onReturned: () => void;
   onOpen: (hash: string) => void;
   onNearEnd: () => void;
-  onEscape: () => void;
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
@@ -101,14 +93,6 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ma
       intent.focus(() => listRef.current?.querySelector<HTMLElement>(`[data-row-index="${index}"]`), { preventScroll: true });
     },
   }), [rows, showRow, listRef, intent]);
-
-  const isReduced = usePrefersReducedMotion();
-  useLayoutEffect(() => {
-    const row = made === null ? null : listRef.current?.querySelector<HTMLElement>(`[data-commit="${made}"]`);
-    if (!row) return;
-    if (!isReduced) row.animate?.([{ backgroundColor: "var(--color-elevated)" }, {}], LET_GO);
-    onMadeShown();
-  }, [made, commits, listRef, isReduced, onMadeShown]);
 
   /** Goes to the commit, opening the merge that holds it and reading on until its row is there. */
   const goBack = useEffectEvent((to: SearchReturn) => {
@@ -175,8 +159,7 @@ export function CommitList({ ref, vaultPath, upstream, past, ownName, opened, ma
       aria-label={t("history.title")}
       data-testid="git-commits"
       onKeyDown={(event) => {
-        if (event.key === "Escape") onEscape();
-        else onKeyDown(event);
+        onKeyDown(event);
         onFold(event);
       }}
       onBlur={() => setFocused(null)}

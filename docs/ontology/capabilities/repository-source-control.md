@@ -7,7 +7,7 @@ display_en: Repository source control
 display_ko: 저장소 변경과 커밋
 domain: domains/human-workbench
 elements: []
-path: src/widgets/git-repository/ui/RepositoryTab.tsx
+path: src/widgets/git-repository/ui/Repository.tsx
 created_by: "agent:ontology-atlas-scripts"
 ---
 
@@ -16,7 +16,8 @@ Shows every changed file of the whole Git repository around the open folder, and
 A commit takes each file as it was shown or none: a file that changed since then stops it (`src-tauri/crates/git-review/src/repository_commit.rs:L270-L272`), and what else is staged stays staged (`src-tauri/crates/git-review/src/repository_commit.rs:L284-L299`).
 
 ## Includes
-- Changed files, their lines, and the commit history of the current branch.
+- Changed files and their lines.
+- The commit history of the current branch, and of any other branch, remote's branch, tag or worktree, and the files of a stash, read without changing anything on disk.
 - Fetch, Pull and Push for that branch.
 - Discarding one file's change, with a way to put it back.
 - Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/crates/stopped-merge/src/merge_stop/finish.rs:L25-L34`).

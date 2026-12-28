@@ -6,7 +6,7 @@ import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Input } from "@/shared/ui/fields/input";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-/** Looks for a commit by its message, author or hash, in the row of the page's tabs. */
+/** Looks for a commit by its message, author or hash, in the row over the list. */
 export function CommitSearch({ search, onSearch, onOpenFirst, onEnterList, className }: {
   search: string;
   onSearch: (text: string) => void;

@@ -316,13 +316,13 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       ) : null}
       <div
         ref={columnsRef}
-        className={cn("flex min-h-0 flex-1 @max-fold/page:flex-col @max-fold/page:pt-(--page-toolbar-height)", GIT_EDGE)}
+        className={cn("flex min-h-0 flex-1 rounded-tl-card bg-[color:var(--color-panel)] @max-fold/page:flex-col @max-fold/page:rounded-none", GIT_EDGE)}
       >
         <div
           ref={timelineRef}
           id={timelineId}
           onClickCapture={list.onClickCapture}
-          className={cn(GIT_LIST_COLUMN, "min-h-0 @fold/page:pt-(--page-toolbar-height) @max-fold/page:flex-1", !list.isShown && FOLDED_AWAY)}
+          className={cn(GIT_LIST_COLUMN, "min-h-0 pt-(--page-toolbar-height) @max-fold/page:flex-1 @max-fold/page:pt-2", !list.isShown && FOLDED_AWAY)}
         >
           <MergedWorktreesDoor t={t} vaultPath={vaultPath} />
           <StepListScroller

@@ -107,7 +107,7 @@ export function BranchName({ status }: { status: GitStatusResult }) {
     <Tooltip
       side="bottom"
       align="start"
-      // It lies over the tabs, which stay in reach of a press.
+      // It lies over the lists, which stay in reach of a press.
       panelClassName="pointer-events-none max-w-[min(20rem,calc(100vw-2rem))] px-3 py-2"
       content={
         <div data-testid="git-branch-hint" className="flex flex-col gap-1 break-words">

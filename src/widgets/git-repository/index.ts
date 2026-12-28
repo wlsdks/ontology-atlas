@@ -1,5 +1,9 @@
-export { RepositoryTab, type RepositoryTabHandle } from "./ui/RepositoryTab";
-export type { NameCommit } from "./model/use-opened-commit";
+export { Repository, type RepositoryHandle } from "./ui/Repository";
+export { GitSidebar } from "./ui/side/GitSidebar";
+export { useSideFold, type SideFold } from "./ui/side/use-side-fold";
+export { CHANGES, HISTORY, ONTOLOGY, placeId, placeOfId, type GitPlace } from "./lib/git-place";
+export { lookedAt } from "./lib/looked-at";
+export { keepOpenedCommit, type NameCommit, type OpenedCommit } from "./model/use-opened-commit";
 export { CommitNameFields } from "./ui/form/CommitNameFields";
 export { useCommitName } from "./model/use-commit-name";
 export { forgetRefusedPush, pushBranch, useIsRemoteAhead } from "./model/push-branch";

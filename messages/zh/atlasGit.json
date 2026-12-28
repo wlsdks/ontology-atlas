@@ -44,7 +44,7 @@
   "remoteSaved": "已连接远程仓库。{hasCommits, select, yes {还没有推送任何内容：点“推送”即可推送提交。} other {}}",
   "remoteReplaced": "已更换远程仓库。{hasCommits, select, yes {还没有推送任何内容：点“推送”即可推送提交。} other {}}原地址：{previous}",
   "remoteFailedSafe": "提交仍在这台电脑上。",
-  "historyEmptyHint": "编辑文档后，在“仓库”标签页中提交。",
+  "historyEmptyHint": "编辑文档后，在 Changes 中提交。",
   "retryButton": "重新检查",
   "install": {
     "title": "这台电脑上没有 Git",
@@ -159,7 +159,7 @@
       "body": "这是其他电脑或其他人推送到 {upstream} 的提交。拉取之后内容会出现在列表中。",
       "whole": "整个仓库 · 拉取可能改动的地方",
       "outside": "这个文件夹之外的文件",
-      "outsideNote": "不在此标签页中显示",
+      "outsideNote": "不在此处显示",
       "commits": "{count} 个提交",
       "after": "拉取之后的顺序",
       "afterCommit": "提交 {count} 个已编辑文档",
@@ -192,7 +192,6 @@
   },
   "monitorWorktrees": "还有 {count} 个已合并的工作树。在工作页面中清理",
   "tabs": {
-    "repository": "仓库",
     "ontology": "本体",
     "documents": "文档"
   },
@@ -216,7 +215,7 @@
     "wait": {
       "nothingToPush": "没有要推送的提交",
       "pullFirst": "先拉取，然后才能推送。",
-      "unnamed": "请先在“仓库”中查看一并提交的文件。",
+      "unnamed": "请先在 Changes 中查看一并提交的文件。",
       "detached": "切换到分支后即可操作",
       "merging": "请先完成或中止合并。"
     }
@@ -372,7 +371,6 @@
     "foundMore": "{count, number} 个以上",
     "noCommits": "此仓库还没有提交。{count, plural, =0 {} other {有 # 个文件待提交。}}",
     "nothingYet": "此仓库还没有提交。更改的文件会显示在这里。",
-    "backToFiles": "返回未提交的更改",
     "parentNotFetched": "此仓库副本没有该提交之前的内容，因此无法显示更改。",
     "takeBack": "要撤销此提交并保留其中的更改，请让智能体来做，或在终端中运行 {command}。仅限推送之前。",
     "find": "查找提交",
@@ -491,5 +489,28 @@
     "deleteAgain": "再次删除",
     "abortedAt": "{time} 中止合并",
     "sideAt": "{time} 解决冲突"
+  },
+  "side": {
+    "title": "此仓库的位置",
+    "find": "查找分支或标签",
+    "fold": "收起侧边栏",
+    "unfold": "打开侧边栏",
+    "changes": "Changes",
+    "history": "History",
+    "branches": "Branches",
+    "remotes": "Remotes",
+    "tags": "Tags",
+    "stashes": "Stashes",
+    "worktrees": "Worktrees",
+    "submodules": "Submodules",
+    "noStashes": "Stash 的更改保存在这里",
+    "noMatch": "没有匹配的名称",
+    "more": "另有 {count, number} 个"
+  },
+  "place": {
+    "notHeld": "{count, number} 个提交不在 {branch} 中",
+    "allHeld": "它的提交都在 {branch} 中",
+    "openIn": "已在 {folder} 文件夹中打开，无法在此 Switch",
+    "stashedAt": "{when}，来自 {branch}"
   }
 }

@@ -44,7 +44,7 @@
   "remoteSaved": "リモートリポジトリを接続しました。{hasCommits, select, yes {まだ何も送信していません。「プッシュ」を押すとコミットを送信します。} other {}}",
   "remoteReplaced": "リモートリポジトリを変更しました。{hasCommits, select, yes {まだ何も送信していません。「プッシュ」を押すとコミットを送信します。} other {}}以前の設定：{previous}",
   "remoteFailedSafe": "コミットはこのコンピュータに残っています。",
-  "historyEmptyHint": "文書を編集したら、「リポジトリ」タブでコミットしてください。",
+  "historyEmptyHint": "文書を編集したら、Changesでコミットしてください。",
   "retryButton": "もう一度確認",
   "install": {
     "title": "このコンピュータにGitがありません",
@@ -159,7 +159,7 @@
       "body": "ほかのコンピュータや人が{upstream}にプッシュしたコミットです。内容はプルの後に一覧に現れます。",
       "whole": "リポジトリ全体 · プルが変えうる場所",
       "outside": "このフォルダの外のファイル",
-      "outsideNote": "このタブには表示されません",
+      "outsideNote": "ここには表示されません",
       "commits": "コミット{count}",
       "after": "プルの後の順番",
       "afterCommit": "編集した文書{count}をコミット",
@@ -192,7 +192,6 @@
   },
   "monitorWorktrees": "マージ済みのワークツリーが{count}件残っています。作業画面で整理する",
   "tabs": {
-    "repository": "リポジトリ",
     "ontology": "オントロジー",
     "documents": "文書"
   },
@@ -216,7 +215,7 @@
     "wait": {
       "nothingToPush": "プッシュするコミットはありません",
       "pullFirst": "プッシュはプルした後にできます。",
-      "unnamed": "一緒にコミットされたファイルを、先に「リポジトリ」で確認してください。",
+      "unnamed": "一緒にコミットされたファイルを、先にChangesで確認してください。",
       "detached": "ブランチに切り替えるとできます",
       "merging": "先にマージを完了するか中止してください。"
     }
@@ -372,7 +371,6 @@
     "foundMore": "{count, number}件以上",
     "noCommits": "このリポジトリのコミットはまだありません。{count, plural, =0 {} other {コミットするファイルが#件あります。}}",
     "nothingYet": "このリポジトリにはまだコミットがありません。変更したファイルはここに表示されます。",
-    "backToFiles": "未コミットの変更に戻る",
     "parentNotFetched": "このリポジトリのコピーにはこのコミットより前の内容がないため、変更を表示できません。",
     "takeBack": "変更を残したままこのコミットを取り消すには、エージェントに頼むか、ターミナルで{command}を実行してください。プッシュする前に限ります。",
     "find": "コミットを検索",
@@ -491,5 +489,28 @@
     "deleteAgain": "もう一度削除",
     "abortedAt": "{time}にマージを中止",
     "sideAt": "{time}にコンフリクトを解決"
+  },
+  "side": {
+    "title": "このリポジトリの場所",
+    "find": "ブランチ、タグを検索",
+    "fold": "サイドバーを閉じる",
+    "unfold": "サイドバーを開く",
+    "changes": "Changes",
+    "history": "History",
+    "branches": "Branches",
+    "remotes": "Remotes",
+    "tags": "Tags",
+    "stashes": "Stashes",
+    "worktrees": "Worktrees",
+    "submodules": "Submodules",
+    "noStashes": "Stashした変更はここに残ります",
+    "noMatch": "一致する名前がありません",
+    "more": "ほか {count, number} 件"
+  },
+  "place": {
+    "notHeld": "コミット {count, number} 件が {branch} にありません",
+    "allHeld": "コミットはすべて {branch} にあります",
+    "openIn": "{folder} フォルダーで開いているため、ここではSwitchできません",
+    "stashedAt": "{when}、{branch} から"
   }
 }

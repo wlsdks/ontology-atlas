@@ -4,8 +4,8 @@ import { AtlasGitPanel, useConceptCodeStates, type RemoteAction } from "@/widget
 
 import { useOntologyGraph } from "../model/use-ontology-graph";
 
-/** The folder's documents. The graph and the evidence walk are read here, so the other tab never pays for them. */
-export function OntologyTab(props: {
+/** The folder's documents. The graph and the evidence walk are read here, so no other place pays for them. */
+export function OntologyPlace(props: {
   vaultPath: string;
   remoteBusy: RemoteAction | null;
   lastFetchMs: number | null;

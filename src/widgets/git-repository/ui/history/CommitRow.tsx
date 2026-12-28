@@ -32,14 +32,14 @@ const HOVER = "hover:bg-[color:var(--color-overlay-1)]";
 const TERTIARY = "text-[color:var(--color-text-tertiary)]";
 const SECONDARY = "text-[color:var(--color-text-secondary)]";
 
-/** What a row says beside its title. Where the list is narrow the title needs the room, unless it says a place or what was found. */
+/** What a row says beside its title, whole: the title gives way to it, and only a very long name is cut. */
 function Beside({ id, beside, found, label }: { id?: string; beside: BesideTitle; found: string | null; label?: string }) {
   const { text, isMark } = beside;
   return (
     <span
       id={id}
       title={label ?? text}
-      className={cn("max-w-28 shrink-0 truncate", isMark ? cn("font-mono text-label", SECONDARY) : TERTIARY, !isMark && found === null && "@fold/page:@max-[1036px]/git:hidden")}
+      className={cn("max-w-3/5 shrink-0 truncate", isMark ? cn("font-mono text-label", SECONDARY) : TERTIARY)}
     >
       <Found text={text} found={found} />
     </span>
@@ -106,7 +106,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
 });
 
 /** What stands under an opened merge, on one ground of its own. */
-const INSET = "mr-2.5 min-w-0 flex-1 bg-[color:var(--color-panel)]";
+const INSET = "mr-2.5 min-w-0 flex-1 bg-[color:var(--color-overlay-1)]";
 
 /** One commit that a merge brought. */
 export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, height, isOpen, tabIndex, room, found, onOpen, onFocus }: RowPlace & { row: LandedRow & { kind: "merged" } }) {

@@ -62,7 +62,7 @@ export function DayHeading({ top, height, text, beside }: { top: number; height:
 /** Stays over the history while it is scrolled: which day the first line in view is of, or which merge brought it, and how many a search found. */
 export function StayingHeading({ height, text, beside, count }: { height: number; text: string; beside: string | null; count: string | null }) {
   return (
-    <li data-testid="git-history-place" style={{ height }} className={cn("sticky top-0 z-1 -ml-4 flex bg-[color:var(--color-canvas)] pr-5 pl-4", DAY)}>
+    <li data-testid="git-history-place" style={{ height }} className={cn("sticky top-0 z-1 -ml-4 flex bg-[color:var(--color-panel)] pr-5 pl-4", DAY)}>
       <DayWords text={text} beside={beside} />
       {count === null ? null : <span role="status" className="ml-auto shrink-0 text-[color:var(--color-text-tertiary)] tabular-nums">{count}</span>}
     </li>

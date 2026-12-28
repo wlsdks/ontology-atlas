@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { Check, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
@@ -34,7 +34,7 @@ const STOPPED: Readonly<Record<Exclude<GitOperation, "merge">, string>> = {
 };
 
 /**
- * The one place to sync, the same on both tabs: what stands between this branch and its remote, and
+ * The one place to sync, whatever the sidebar has open: what stands between this branch and its remote, and
  * Fetch, Pull and Push. A press that cannot act keeps its focus and says why in the same line.
  */
 export function SyncBar({
@@ -73,18 +73,21 @@ export function SyncBar({
   const { presses } = reading;
   const press = (kind: RemoteAction, label: string, hint?: string) => {
     if (!presses) return null;
-    const { waits, calls } = presses[kind];
+    const { waits, calls, count } = presses[kind];
+    const spoken = count > 0 ? t(kind === "pull" ? "bar.toPull" : "bar.toPush", { count }) : null;
     return (
       <ChromeSegment
         data-testid={`git-${kind}`}
         tone="secondary"
         emphasis={calls}
         waiting={waits !== null}
-        title={hint}
+        title={[spoken, hint].filter(Boolean).join(". ") || undefined}
+        badge={count > 0 ? <span aria-hidden className="tabular-nums">{count}</span> : null}
         onClick={() => onPress(kind, waits)}
-        className="min-w-12 justify-center"
+        className={cn("min-w-12 justify-center", calls && "bg-transparent")}
       >
         {label}
+        {spoken ? <span className="sr-only">, {spoken}</span> : null}
       </ChromeSegment>
     );
   };
@@ -92,9 +95,8 @@ export function SyncBar({
   // A fact takes no focus, so the press it concerns says it to the keyboard too.
   const pushHint =
     [firstSend && t("sendBranchHint", { branch: firstSend.branch }), skipsHook && t("bar.pushSkipsHook")].filter(Boolean).join(" ") || undefined;
-  const count = (kind: "to-pull" | "to-push") => reading.facts.reduce((sum, fact) => sum + (fact.kind === kind ? fact.count : 0), 0);
-  const toPull = count("to-pull");
-  const toPush = count("to-push");
+  const toPull = presses?.pull.count ?? 0;
+  const toPush = presses?.push.count ?? 0;
   const inMenu = (kind: RemoteAction, label: string, notes: readonly ReactNode[]): SyncMenuItem[] => {
     if (!presses) return [];
     const { waits } = presses[kind];
@@ -111,7 +113,7 @@ export function SyncBar({
             key={fact.kind}
             data-fact={fact.kind}
             data-gives-way={fact.kind === "never-sent" ? "" : undefined}
-            className={cn(fact.kind === "never-sent" ? "min-w-0 truncate text-body leading-body" : FACT, told && fact.kind === "clean" && ROOMY, fact.kind !== "stopped" && fact.kind !== "clean" && ACTIONS_FOLDED.gone)}
+            className={cn(fact.kind === "never-sent" ? "min-w-0 truncate text-body leading-body" : FACT, fact.kind !== "stopped" && ACTIONS_FOLDED.gone)}
           >
             <FactWords fact={fact} />
           </li>
@@ -170,17 +172,6 @@ function FactWords({ fact }: { fact: BarFact }): ReactNode {
           </span>
         </>
       );
-    case "clean":
-      return (
-        <>
-          <Check size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-status-success)]" />
-          <span className={WORDS_FOLDED}>{t("calm.clean")}</span>
-        </>
-      );
-    case "to-pull":
-      return t("bar.toPull", { count: fact.count });
-    case "to-push":
-      return t("bar.toPush", { count: fact.count });
     case "never-sent":
       return t("neverSent");
     case "no-upstream":

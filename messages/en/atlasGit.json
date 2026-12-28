@@ -44,7 +44,7 @@
   "remoteSaved": "Connected the remote repository.{hasCommits, select, yes { Nothing was sent yet: press Push to send your commits.} other {}}",
   "remoteReplaced": "Changed the remote repository.{hasCommits, select, yes { Nothing was sent yet: press Push to send your commits.} other {}} Previous: {previous}",
   "remoteFailedSafe": "Your commits are still on this computer.",
-  "historyEmptyHint": "Edit a document, then commit it in the Repository tab.",
+  "historyEmptyHint": "Edit a document, then commit it in Changes.",
   "retryButton": "Check again",
   "install": {
     "title": "git isn't on this computer",
@@ -159,7 +159,7 @@
       "body": "Pushed to {upstream} from somewhere else. Its content appears in the list after Pull.",
       "whole": "Whole repository · where Pull can change files",
       "outside": "Files outside this folder",
-      "outsideNote": "Not shown in this tab",
+      "outsideNote": "Not shown here",
       "commits": "{count} {count, plural, one {commit} other {commits}}",
       "after": "After Pull",
       "afterCommit": "Commit {count} edited",
@@ -192,7 +192,6 @@
   },
   "monitorWorktrees": "{count, plural, one {# merged worktree left} other {# merged worktrees left}}. Clean up in Work",
   "tabs": {
-    "repository": "Repository",
     "ontology": "Ontology",
     "documents": "Documents"
   },
@@ -216,7 +215,7 @@
     "wait": {
       "nothingToPush": "No commits to push",
       "pullFirst": "Pull first, then you can push.",
-      "unnamed": "First check on Repository what else was committed.",
+      "unnamed": "First check in Changes what else was committed.",
       "detached": "Available once you are on a branch",
       "merging": "Finish or abort the merge first."
     }
@@ -372,7 +371,6 @@
     "foundMore": "{count, number} commits or more",
     "noCommits": "No commits in this repository yet.{count, plural, =0 {} one { # file to commit.} other { # files to commit.}}",
     "nothingYet": "No commits in this repository yet. Changed files will appear here.",
-    "backToFiles": "Back to uncommitted changes",
     "parentNotFetched": "This copy of the repository does not have what came before this commit, so its changes cannot be shown.",
     "takeBack": "To take this commit back and keep its changes, ask your agent or run {command} in a terminal. Only before it is pushed.",
     "find": "Find commits",
@@ -491,5 +489,28 @@
     "deleteAgain": "Delete again",
     "abortedAt": "Merge aborted {time}",
     "sideAt": "Conflict resolved {time}"
+  },
+  "side": {
+    "title": "Places in this repository",
+    "find": "Find a branch or tag",
+    "fold": "Fold the sidebar",
+    "unfold": "Open the sidebar",
+    "changes": "Changes",
+    "history": "History",
+    "branches": "Branches",
+    "remotes": "Remotes",
+    "tags": "Tags",
+    "stashes": "Stashes",
+    "worktrees": "Worktrees",
+    "submodules": "Submodules",
+    "noStashes": "Stashed changes are kept here",
+    "noMatch": "No match",
+    "more": "{count, number} more"
+  },
+  "place": {
+    "notHeld": "{count, plural, one {# commit is} other {# commits are}} not in {branch}",
+    "allHeld": "All its commits are in {branch}",
+    "openIn": "Open in {folder}, so you can't switch to it here",
+    "stashedAt": "{when}, from {branch}"
   }
 }
