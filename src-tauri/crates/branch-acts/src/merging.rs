@@ -9,15 +9,15 @@ use atlas_contract::{Budget, Count, Halt, wire};
 use git_calls::classify::git_error_text;
 use git_calls::runner::{
     GitRun, StoppableRun, file_names, run_git, run_git_until_stopped, run_git_with_input,
-    run_git_write,
 };
 use git_calls::running::{Doing, Part, Running};
 use git_review::arriving::in_place_of_committed;
+use git_review::seen_edits::SeenEdits;
 use granted_vault::AskedVault;
 use hardened_git::{OperationInProgress, as_persons_merge};
 use shown_changes::held_files::readable;
-use shown_changes::second_names::{KeptText, SecondNames};
-use shown_changes::unseen_edits::unseen_edits;
+use shown_changes::second_names::{KeptText, SecondNames, left_before};
+use shown_changes::unseen_edits::unseen_texts;
 
 use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
@@ -25,8 +25,8 @@ use crate::git_answers::{commit_of, is_made, require_unlocked};
 use crate::here::{Here, Uncommitted, names, top_of};
 use crate::operations::{BranchMerge, BranchMergeInput};
 use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen, unless_empty};
-use crate::stashes::is_stored_as;
-use crate::stashes::putting_aside::between_steps;
+use crate::stashes::is_noted;
+use crate::stashes::putting_aside::{Notes, between_steps};
 use crate::stashes::set_aside::Alone;
 use crate::switching::{claims_of, not_written};
 use looking::{AT_THE_PRESS, MergeFrom, Plan, Tried};
@@ -61,7 +61,7 @@ pub(crate) enum BranchMerged {
         /// not be looked at.
         not_written: Option<Vec<String>>,
         /// Texts of the person's that an earlier merge or Pull left in Git's folder when it was cut off.
-        /// Each merge of two sides names them until somebody takes them away.
+        /// Each merge that ends well names them until somebody takes them away.
         kept: Vec<TextAside>,
     },
     /// The merge is under way as Git leaves one, and `git_stopped` tells of it.
@@ -74,10 +74,19 @@ pub(crate) enum BranchMerged {
         stash: String,
         /// What is uncommitted in the folder.
         left: Vec<String>,
+        /// Texts of files Git was told not to show or passes over, which no stash has: they lie in Git's
+        /// folder.
+        kept: Vec<TextAside>,
     },
-    /// Git gave the merge up, and another program wrote in the place of these meanwhile. That newer text
-    /// stands there, and the one from before the merge lies in Git's folder.
-    TextsKept { files: Vec<TextAside> },
+    /// Git gave the merge up, and every edit it can see is as before.
+    GivenUp {
+        /// Files Git left behind, uncommitted in the folder and no work of the person's.
+        left: Vec<String>,
+        /// Files Git took away and whose places could not be given back, since another program wrote
+        /// there meanwhile or the disk refused. What stands there stays, and the text from before the
+        /// merge lies in Git's folder.
+        kept: Vec<TextAside>,
+    },
     /// Nothing is changed.
     Refused { why: BranchRefusal },
 }
@@ -175,7 +184,7 @@ impl ToMerge {
         Ok(())
     }
 
-    pub(crate) fn merge(&self, turn: &Turn, plan: &Plan) -> Ended {
+    pub(crate) fn merge(&self, turn: &Turn, plan: &Plan, notes: Notes<'_>) -> Ended {
         let top = plan.top.as_path();
         let refused = |why| match why {
             Halted::Refused(why) => Became::Done(BranchMerged::Refused { why }),
@@ -187,17 +196,25 @@ impl ToMerge {
         };
         let ready = || -> Result<_, Halted> {
             require_unlocked(top)?;
+            let earlier = left_before(top)?;
             let message = if plan.forwards {
                 String::new()
             } else {
                 self.message(top)?
             };
             let before = Uncommitted::read(top)?;
-            let copy = if plan.forwards || before.changed.is_empty() {
+            let copy = if plan.forwards {
                 None
             } else {
-                Some(copied(turn, top)?)
+                SeenEdits::hold(turn, top).map_err(|error| {
+                    let locked = require_unlocked(top).err();
+                    locked.unwrap_or_else(|| Halted::from(error))
+                })?
             };
+            // Where Atlas ends as Git gives the merge up, only this says which commit has the edits.
+            if copy.as_ref().is_some_and(|copy| !notes(copy.commit())) {
+                return Err(BranchActFailure::NotRecorded.into());
+            }
             self.require_unmoved(top)?;
             // The last step: whatever ends the press before it leaves nothing behind.
             let second_names = if plan.forwards {
@@ -205,9 +222,9 @@ impl ToMerge {
             } else {
                 Some(second_names(top)?)
             };
-            Ok((message, before, copy, second_names))
+            Ok((message, before, copy, earlier, second_names))
         };
-        let (message, before, copy, second_names) = match ready() {
+        let (message, before, copy, mut kept, second_names) = match ready() {
             Ok(ready) => ready,
             Err(why) => return refused(why),
         };
@@ -223,16 +240,14 @@ impl ToMerge {
             Err("git-command-failed: ended before Git".to_string())
         };
         between_steps(top);
-        let mut kept = Vec::new();
-        if let Some(mut names) = second_names {
-            kept = std::mem::take(&mut names.earlier);
+        let mut replaced = Vec::new();
+        if let Some(names) = second_names {
             // Merged, or open at a conflict, Git put nothing back.
             let went_well = Here::read(top).is_ok_and(|now| now != plan.here)
-                || matches!(git_calls::repo::unfinished(top), Ok(Some(_)));
+                || commit_of(top, "MERGE_HEAD") == Ok(Some(plan.commit.clone()));
             let of_this = names.put_back(went_well);
-            if !went_well && !of_this.is_empty() {
-                let files = TextAside::all(of_this);
-                return Became::Done(BranchMerged::TextsKept { files });
+            if !went_well {
+                replaced = TextAside::all(of_this.clone());
             }
             kept.extend(of_this);
         }
@@ -240,8 +255,9 @@ impl ToMerge {
             turn,
             plan,
             before,
-            copy: copy.as_deref(),
+            copy: copy.as_ref(),
             kept: TextAside::all(kept),
+            replaced,
         };
         if let Some(ended) = after.ended(&run) {
             return ended;
@@ -295,7 +311,7 @@ fn words<'a>(plan: &'a Plan, message: &'a str) -> Vec<&'a str> {
 /// Where Git gives the merge up it puts every tracked file back as committed, and the changes it can see
 /// over them. What it cannot see gets a second name until it has ended.
 fn second_names(top: &Path) -> Result<SecondNames<'_>, Halted> {
-    let mut names = unseen_edits(top, ".")?;
+    let mut names = unseen_texts(top)?;
     let in_place = in_place_of_committed(top)?;
     names.extend(in_place.into_iter().map(String::into_bytes));
     // One that is gone has no text to lose.
@@ -312,23 +328,16 @@ fn second_names(top: &Path) -> Result<SecondNames<'_>, Halted> {
     })
 }
 
-/// The changes of tracked files as a commit nothing names, which changes nothing here.
-fn copied(turn: &Turn, top: &Path) -> Result<String, Halted> {
-    let made = run_git_write(turn, top, &["stash", "create"])?;
-    let copy = made.stdout.trim().to_string();
-    if !made.success || copy.is_empty() {
-        return Err(BranchActFailure::GitStopped.into());
-    }
-    Ok(copy)
-}
-
 /// The repository once Git ended.
 struct After<'a> {
     turn: &'a Turn,
     plan: &'a Plan,
     before: Uncommitted,
-    copy: Option<&'a str>,
+    copy: Option<&'a SeenEdits>,
+    /// Texts in Git's folder, also of an earlier press.
     kept: Vec<TextAside>,
+    /// Those that this merge left there.
+    replaced: Vec<TextAside>,
 }
 
 impl After<'_> {
@@ -346,14 +355,7 @@ impl After<'_> {
             Ok(Some(OperationInProgress::Merge)) => return Some(self.stopped(run)),
             _ => return Some(Became::Unknown),
         }
-        match Uncommitted::read(top) {
-            Ok(after) if after == self.before => {
-                let is_stopped = matches!(run, Ok(StoppableRun::Stopped));
-                is_stopped.then_some(Became::Done(BranchMerged::TakenBack))
-            }
-            Ok(after) => Some(self.halfway(&after)),
-            Err(_) => Some(Became::Unknown),
-        }
+        self.given_up(run)
     }
 
     fn moved(self, now: Here) -> Ended {
@@ -403,33 +405,45 @@ impl After<'_> {
         Became::Done(BranchMerged::Stopped { because })
     }
 
-    /// Git moved files and noted no merge: it was ended in a hook before the commit, or gave up and could
-    /// not put all of it back.
-    fn halfway(self, after: &Uncommitted) -> Ended {
+    /// Git noted no merge: it never began, was ended in a hook before the commit, or gave up. `None`
+    /// where nothing came of it and nobody stopped it.
+    fn given_up(self, run: &Result<StoppableRun, String>) -> Option<Ended> {
         let top = self.plan.top.as_path();
+        let mut is_stopped = matches!(run, Ok(StoppableRun::Stopped));
         // Puts back what is staged and leaves what is not. Nothing was staged before.
-        if after.has_staged()
+        if Uncommitted::read(top).is_ok_and(|now| now.has_staged())
             && is_made(self.turn, top, &["reset", "--quiet", "--merge", "HEAD"]) == Some(true)
-            && Uncommitted::read(top).as_ref() == Ok(&self.before)
         {
-            return Became::Done(BranchMerged::TakenBack);
+            is_stopped = true;
         }
-        let (Some(copy), Ok(left)) = (self.copy, Uncommitted::read(top)) else {
-            return Became::Unknown;
+        let Ok(now) = Uncommitted::read(top) else {
+            return Some(Became::Unknown);
         };
-        let has_all = left.has_all_changed_of(&self.before);
-        if has_all || is_stored_as(self.turn, top, copy, STOPPED_MERGE) != Some(true) {
-            return Became::Unknown;
-        }
-        Became::Done(BranchMerged::OnlyStashed {
-            stash: copy.to_string(),
-            left: left.into_names(),
-        })
+        let left = now.not_in(&self.before);
+        let lost = self
+            .copy
+            .filter(|copy| !copy.are_back(top).unwrap_or(false));
+        Some(Became::Done(if let Some(copy) = lost {
+            if !copy.keep(self.turn, top) {
+                return Some(Became::Unknown);
+            }
+            BranchMerged::OnlyStashed {
+                stash: copy.commit().to_string(),
+                left: now.into_names(),
+                kept: self.kept,
+            }
+        } else if !(left.is_empty() && self.replaced.is_empty()) {
+            BranchMerged::GivenUp {
+                left,
+                kept: self.replaced,
+            }
+        } else if is_stopped {
+            BranchMerged::TakenBack
+        } else {
+            return None;
+        }))
     }
 }
-
-/// The name of that stash on Git's list.
-const STOPPED_MERGE: &str = "before a merge that stopped";
 
 /// The end of the output is what a hook leaves its verdict in, and a hook may print a whole file.
 fn last_lines(run: &GitRun) -> Vec<String> {
@@ -470,7 +484,10 @@ impl Performs<BranchMerge> for BranchActs {
 
     fn perform(&self, cleared: Cleared<'_, ToMerge, Seen<Plan>>) -> Ended {
         match cleared.seen() {
-            Ok(plan) => cleared.target().merge(cleared.turn(), plan),
+            Ok(plan) => {
+                let notes = |copy: &str| is_noted(&cleared, copy);
+                cleared.target().merge(cleared.turn(), plan, &notes)
+            }
             Err(why) => Became::Done(BranchMerged::Refused { why: why.clone() }),
         }
     }
@@ -481,7 +498,7 @@ impl Performs<BranchMerge> for BranchActs {
             BranchMerged::Stopped { .. } => "stopped",
             BranchMerged::TakenBack => "taken-back",
             BranchMerged::OnlyStashed { .. } => "only-stashed",
-            BranchMerged::TextsKept { .. } => "texts-kept",
+            BranchMerged::GivenUp { .. } => "given-up",
             BranchMerged::Refused { .. } => "refused",
         }
     }

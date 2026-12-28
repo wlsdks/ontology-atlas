@@ -5,10 +5,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use atlas_contract::{Count, wire};
-use git_calls::runner::{file_names, run_git};
+use git_calls::runner::run_git;
 use granted_vault::AskedVault;
 
-use super::looking::{MergeFrom, count, in_time, incoming};
+use super::looking::{MergeFrom, count, incoming};
 use crate::act_failure::BranchActFailure;
 use crate::here::{Here, require_nothing_unfinished, top_of};
 use crate::refusal::{BranchRefusal, Halted};
@@ -23,9 +23,6 @@ pub(crate) struct MergeCounts {
     /// The commits of the branch that the checked-out one lacks, merges among them. `null` where Git took
     /// too long.
     pub(crate) commits: Option<Count>,
-    /// The files that branch changed since the two parted. The merge itself may write fewer, where both
-    /// made the same change. `null` where Git took too long or the two share no commit.
-    pub(crate) files: Option<Count>,
     pub(crate) left_from: LeftFrom,
     /// What stands against any merge of it: there is nothing to merge, or another act is under way.
     /// `null` says nothing of its files.
@@ -53,9 +50,6 @@ pub(crate) fn counts(
         let here = Here::read(&top)?;
         let commit = from.tip(&top)?;
         let commits = incoming(&top, &here, &commit, LONGEST)?;
-        let apart = format!("HEAD...{commit}");
-        let changed = ["diff", "--name-only", "-z", "--no-renames", &apart, "--"];
-        let files = in_time(LONGEST, || Ok(file_names(&top, &changed).ok()))?.flatten();
         let against = stands_against(&top, &here, from, commits)?;
         let left_from = match from {
             MergeFrom::Local { branch } => left_from(&top, &here, branch.as_str()),
@@ -65,7 +59,6 @@ pub(crate) fn counts(
             here,
             commit,
             commits,
-            files: files.map(|files| count(files.len())),
             left_from,
             against,
         })

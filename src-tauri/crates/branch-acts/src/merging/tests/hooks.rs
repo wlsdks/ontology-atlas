@@ -64,7 +64,7 @@ fn a_merge_starts_the_hooks_git_starts_and_a_look_and_the_way_back_none() {
     let _ = asked.look().unwrap().unwrap();
     assert_eq!(ran(&file), Vec::<String>::new(), "a look");
 
-    let went = asked.merge(&a_turn(), &plan);
+    let went = asked.merge(&a_turn(), &plan, &|_| true);
     let ours = ran(&file);
     assert!(ours.contains(&"pre-merge-commit".to_string()), "{ours:?}");
     let undo = undo_of(&repo, &went);

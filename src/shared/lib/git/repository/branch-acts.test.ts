@@ -97,7 +97,7 @@ it("hands on what a merge would bring", async () => {
 });
 
 it("counts for a merge before the look, and finds the last one again", async () => {
-  const counts = { here: seen, commit: stash, commits: 2, files: 3, leftFrom: "here", against: null } as const;
+  const counts = { here: seen, commit: stash, commits: 2, leftFrom: "here", against: null } as const;
   const last = { merge: { ...merged, against: null } };
   rust.invoke.mockImplementation(invokeOf({ merge_count: () => counts, merge_last: () => last }));
   await expect(countForMerge("/repo", from)).resolves.toEqual({ kind: "ok", value: counts });

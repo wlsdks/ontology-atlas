@@ -49,6 +49,43 @@ fn an_edit_git_was_told_not_to_show_is_named_where_the_merge_writes() {
     assert_eq!(why_not(&repo, AtConflict::Refuse), hidden);
 }
 
+/// A folder in a file's place, and a file the Finder locked, take no link of their own.
+#[cfg(unix)]
+#[test]
+fn a_folder_and_a_locked_file_under_the_mark_stop_no_merge() {
+    for kind in ["folder", "empty folder", "lock"] {
+        let repo = two_sides("merge-mark");
+        repo.commit(&[("d.md", "d\n")]);
+        repo.git(&["update-index", "--assume-unchanged", "d.md"]);
+        let place = repo.work.join("d.md");
+        if kind == "lock" {
+            repo.write("d.md", "hidden\n");
+        } else {
+            std::fs::remove_file(&place).unwrap();
+            std::fs::create_dir(&place).unwrap();
+        }
+        if kind == "folder" {
+            repo.write("d.md/key", "hidden\n");
+        }
+        let finder = |flag: &str| {
+            if cfg!(target_os = "macos") && kind == "lock" {
+                let mut run = std::process::Command::new("/usr/bin/chflags");
+                assert!(run.arg(flag).arg(&place).status().unwrap().success());
+            }
+        };
+        finder("uchg");
+        let went = merge(&repo, AtConflict::Refuse);
+        finder("nouchg");
+        let merged = matches!(went, Became::Done(BranchMerged::Merged { .. }));
+        assert!(merged, "{kind}: {went:?}");
+        match kind {
+            "folder" => assert_eq!(repo.text("d.md/key"), "hidden\n"),
+            "lock" => assert_eq!(repo.text("d.md"), "hidden\n"),
+            _ => assert!(place.is_dir()),
+        }
+    }
+}
+
 #[test]
 fn a_side_that_moved_since_the_look_is_named() {
     let repo = two_sides("merge-moved");
@@ -152,4 +189,25 @@ fn what_is_staged_stands_against_a_merge_of_two_sides() {
         ignored: Vec::new(),
     };
     assert_eq!(why_not(&repo, AtConflict::Refuse), in_way);
+}
+
+/// Git itself merges beside each of these.
+#[test]
+fn a_merge_waits_for_each_act_that_is_unfinished() {
+    for (file, text) in [
+        ("REVERT_HEAD", "HEAD"),
+        ("BISECT_LOG", "git bisect start\n"),
+        ("rebase-apply/applying", ""),
+        ("sequencer/todo", "revert HEAD a\nrevert HEAD b\n"),
+    ] {
+        let repo = two_sides("merge-beside-act");
+        let path = repo.work.join(".git").join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text.replace("HEAD", &repo.head())).unwrap();
+        let why = why_not(&repo, AtConflict::Refuse);
+        assert!(
+            matches!(why, BranchRefusal::Unfinished { .. }),
+            "{file}: {why:?}"
+        );
+    }
 }

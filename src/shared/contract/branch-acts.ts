@@ -73,13 +73,28 @@ files: Count | null,
 notWritten: Array<string> | null,
 /**
  * Texts of the person's that an earlier merge or Pull left in Git's folder when it was cut off.
- * Each merge of two sides names them until somebody takes them away.
+ * Each merge that ends well names them until somebody takes them away.
  */
 kept: Array<TextAside>, } | { "kind": "stopped", because: MergeStopped, } | { "kind": "taken-back" } | { "kind": "only-stashed", stash: string,
 /**
  * What is uncommitted in the folder.
  */
-left: Array<string>, } | { "kind": "texts-kept", files: Array<TextAside>, } | { "kind": "refused", why: BranchRefusal, };
+left: Array<string>,
+/**
+ * Texts of files Git was told not to show or passes over, which no stash has: they lie in Git's
+ * folder.
+ */
+kept: Array<TextAside>, } | { "kind": "given-up",
+/**
+ * Files Git left behind, uncommitted in the folder and no work of the person's.
+ */
+left: Array<string>,
+/**
+ * Files Git took away and whose places could not be given back, since another program wrote
+ * there meanwhile or the disk refused. What stands there stays, and the text from before the
+ * merge lies in Git's folder.
+ */
+kept: Array<TextAside>, } | { "kind": "refused", why: BranchRefusal, };
 
 /**
  * Files are named from the top of the repository, all of them; one that ends in `/` is a folder.
@@ -215,7 +230,7 @@ head?: string | null, };
  */
 export type LastMerge = {
 /**
- * `null` where the last move of the checked-out branch was no merge.
+ * `null` where the last move of the checked-out branch was no merge, or was a Pull.
  */
 merge: MergeToUndo | null, };
 
@@ -241,12 +256,7 @@ export type MergeCounts = { here: Here, commit: string,
  * The commits of the branch that the checked-out one lacks, merges among them. `null` where Git took
  * too long.
  */
-commits: Count | null,
-/**
- * The files that branch changed since the two parted. The merge itself may write fewer, where both
- * made the same change. `null` where Git took too long or the two share no commit.
- */
-files: Count | null, leftFrom: LeftFrom,
+commits: Count | null, leftFrom: LeftFrom,
 /**
  * What stands against any merge of it: there is nothing to merge, or another act is under way.
  * `null` says nothing of its files.

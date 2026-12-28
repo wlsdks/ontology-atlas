@@ -32,7 +32,6 @@ fn the_counts_are_gits_own() {
     let range = format!("main..{FEATURE}");
     assert_eq!(repo.git(&["rev-list", "--count", &range]), "3");
     assert_eq!(counted.commits, Some(Count::of(3)));
-    assert_eq!(counted.files, Some(Count::of(3)));
     assert_eq!(counted.here, repo.here());
     assert_eq!(counted.against, None);
     let looked = looked(&repo, &local(FEATURE));
@@ -53,10 +52,7 @@ fn what_stands_against_any_merge_is_told_with_the_counts() {
     let inside = counted(&repo, &local("안에"));
     let branch = "안에".to_string();
     assert_eq!(inside.against, Some(BranchRefusal::AlreadyIn { branch }));
-    assert_eq!(
-        (inside.commits, inside.files),
-        (Some(Count::of(0)), Some(Count::of(0)))
-    );
+    assert_eq!(inside.commits, Some(Count::of(0)));
 }
 
 #[test]
@@ -107,4 +103,54 @@ fn the_last_merge_is_read_again_from_gits_own_log() {
 
     repo.commit(&[("c.md", "c\n")]);
     assert_eq!(last(&repo), None);
+}
+
+/// As Atlas pulls: the merge of a commit, with the words Git gives one that was fetched.
+#[test]
+fn a_pull_is_no_merge_to_take_back() {
+    let repo = two_sides("last-pull");
+    let commit = repo.git(&["rev-parse", FEATURE]);
+    repo.git(&["update-ref", "refs/remotes/origin/main", &commit]);
+    repo.git(&["config", "remote.origin.url", "../elsewhere"]);
+    repo.git(&[
+        "config",
+        "remote.origin.fetch",
+        "+refs/heads/*:refs/remotes/origin/*",
+    ]);
+    repo.git(&["branch", "-q", "--set-upstream-to=origin/main"]);
+    let before = repo.head();
+    let fetched = "Merge branch 'main' of ../elsewhere";
+    repo.git(&["merge", "-q", "-m", fetched, &commit]);
+    assert_eq!(last(&repo), None);
+
+    // One that only moves on.
+    repo.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    let pulled = repo.head();
+    repo.git(&["reset", "-q", "--hard", &before]);
+    repo.git(&["merge", "-q", "--ff-only", &pulled]);
+    assert_eq!(last(&repo), None);
+}
+
+/// Measured by hand, on the branches of a repository that is there already:
+/// `ATLAS_REPOSITORY=<folder> cargo test -p branch-acts how_long_a_look -- --ignored --nocapture`.
+#[test]
+#[ignore = "it measures"]
+fn how_long_a_look_takes() {
+    let repo = Planted::at(std::env::var("ATLAS_REPOSITORY").unwrap().into());
+    let ask = ["for-each-ref", "--no-merged", "HEAD", "--count=15"];
+    let format = [
+        "--sort=-committerdate",
+        "--format=%(refname:short)",
+        "refs/heads",
+    ];
+    let mut took = Vec::new();
+    for branch in repo.git(&[&ask[..], &format].concat()).lines() {
+        let begun = std::time::Instant::now();
+        look(&repo.vault(), &local(branch)).unwrap();
+        let looked = begun.elapsed();
+        counts(&repo.vault(), &local(branch)).unwrap();
+        took.push((looked, begun.elapsed().saturating_sub(looked)));
+    }
+    took.sort_unstable();
+    eprintln!("a look and its quick counts, shortest look first: {took:?}");
 }

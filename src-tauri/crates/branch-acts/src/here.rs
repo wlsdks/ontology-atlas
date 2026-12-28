@@ -155,12 +155,17 @@ impl Uncommitted {
         !self.staged.is_empty()
     }
 
-    /// Whether every tracked file with a change `before` has one still.
-    pub(crate) fn has_all_changed_of(&self, before: &Self) -> bool {
-        before
-            .changed
-            .iter()
-            .all(|name| self.changed.contains(name))
+    /// What was committed or not there `before`, each file once.
+    pub(crate) fn not_in(&self, before: &Self) -> Vec<String> {
+        let had: BTreeSet<_> = [&before.new, &before.staged, &before.changed]
+            .into_iter()
+            .flatten()
+            .collect();
+        let now: BTreeSet<_> = [&self.new, &self.staged, &self.changed]
+            .into_iter()
+            .flatten()
+            .collect();
+        now.difference(&had).map(|name| (*name).clone()).collect()
     }
 
     pub(crate) fn is_any(&self) -> bool {

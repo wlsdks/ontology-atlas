@@ -25,6 +25,7 @@ use crate::here::{
 };
 use crate::operations::{MergeUndo, MergeUndoInput};
 use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen};
+use crate::stashes::putting_aside::between_steps;
 use crate::stashes::set_aside::Alone;
 use crate::switching::claims_of;
 
@@ -57,7 +58,7 @@ pub(crate) struct Undoable {
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct LastMerge {
-    /// `null` where the last move of the checked-out branch was no merge.
+    /// `null` where the last move of the checked-out branch was no merge, or was a Pull.
     pub(crate) merge: Option<MergeToUndo>,
 }
 
@@ -84,7 +85,11 @@ pub(crate) fn last_merge(vault: AskedVault) -> Result<LastMerge, BranchActFailur
         };
         let moves = last_moves(&top, &format!("refs/heads/{branch}"))?;
         Ok(match moves.as_slice() {
-            [(now, how), (before, _)] if *now == commit && how.starts_with("merge ") => {
+            [(now, how), (before, _)]
+                if *now == commit
+                    && how.starts_with("merge ")
+                    && !is_a_pull(&top, &branch, &commit, how)? =>
+            {
                 Some((top, branch, before.clone(), commit))
             }
             _ => None,
@@ -114,6 +119,19 @@ pub(crate) fn last_merge(vault: AskedVault) -> Result<LastMerge, BranchActFailur
             against,
         }),
     })
+}
+
+/// Whether that merge brought what was fetched. Git's log tells a Pull of Atlas like any other merge of a
+/// commit, so its words do: Git names the repository a fetched branch is of. One that only moved the
+/// branch on has no words, and stands where the branch it follows does or did.
+fn is_a_pull(top: &Path, branch: &str, commit: &str, how: &str) -> Result<bool, String> {
+    if how.ends_with(": Fast-forward") {
+        let follows = format!("{branch}@{{upstream}}");
+        let is_in = ["merge-base", "--is-ancestor", commit, &follows];
+        return Ok(run_git(top, &is_in)?.success);
+    }
+    let subject = run_git(top, &["log", "-1", "--no-walk", "--format=%s", commit])?;
+    Ok(subject.stdout.starts_with("Merge ") && subject.stdout.contains("' of "))
 }
 
 /// Where the last two moves of the branch `full` went, and how; the last one first.
@@ -257,11 +275,13 @@ impl ToUndo {
         if now != Some(there) {
             return Became::Unknown;
         }
+        between_steps(top);
         // From the commit of the merge, and from no other.
         let full = self.full_name();
         let says = "reset: a merge taken back";
         let move_back = ["update-ref", "-m", says, &full, &self.before, &self.commit];
         let _ = is_made(turn, top, &move_back);
+        between_steps(top);
         if commit_of(top, &full) == Ok(Some(self.before.clone())) {
             let _ = is_made(turn, top, &["symbolic-ref", "-m", says, "HEAD", &full]);
         }

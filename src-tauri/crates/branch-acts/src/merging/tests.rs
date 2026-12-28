@@ -17,6 +17,8 @@ use crate::refusal::NotForeseen;
 use crate::test_repository::{Planted, git_in, names, run_in};
 
 #[cfg(unix)]
+mod cut_off;
+#[cfg(unix)]
 mod hooks;
 mod refused;
 #[cfg(unix)]
@@ -76,7 +78,7 @@ fn to_merge(repo: &Planted, from: MergeFrom, at_conflict: AtConflict) -> ToMerge
 /// As the door does it: it looks, and where nothing refuses, Git acts.
 fn pressed(asked: &ToMerge) -> Ended {
     match asked.look() {
-        Ok(Ok(plan)) => asked.merge(&a_turn(), &plan),
+        Ok(Ok(plan)) => asked.merge(&a_turn(), &plan, &|_| true),
         Ok(Err(why)) => Became::Done(BranchMerged::Refused { why }),
         Err(failure) => Became::NotDone(failure),
     }
