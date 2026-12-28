@@ -22,6 +22,7 @@ import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame'
 import { closeCleanupDialog, confirmCleanup, hideCleanup, putBackRemoved, useCleanup } from '../model/cleanup-run';
 import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
 import type { Monitor, MonitorTab } from '../model/monitor-view';
+import { standsIn } from '@/features/projects-folder';
 import { useArrivingSession } from '../model/use-arriving-session';
 import { sessionListLine } from '../model/session-list-line';
 import { useKeptTab } from '../model/use-kept-tab';
@@ -68,10 +69,10 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   // repository; that one is offered, never read, in place of a connected folder that is gone.
   const bound = useBoundCodeFolder(native, readAttempt);
   const settled = chosen !== null || bound.settled;
-  // A session pressed in the menu bar names its repository, which may not be the one connected here.
+  // A session pressed in the menu bar names its repository, which may not be the one connected here; Git names a folder of it.
   const arriving = useArrivingSession();
   const { root: boundRoot, goneProject, settled: isBoundKnown } = bound;
-  const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository);
+  const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository || ('worktree' in arriving && standsIn(arriving.repository, boundRoot)));
   useEffect(() => {
     if (arriving !== null && isBoundKnown) setChosen(isReadUnasked ? null : arriving.repository);
   }, [arriving, isBoundKnown, isReadUnasked, setChosen]);
@@ -210,7 +211,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 function MonitorScreen({ comparedRoot, readAtMs, isStopped, isChosenHere, isWhereArrived, chooseButton, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; isChosenHere: boolean; chooseButton: ReactNode; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
-  const monitor = useMonitor(read);
+  const monitor = useMonitor({ ...read, isWhereArrived });
   const cleanup = useCleanup();
   useScreenEscape(monitor.selected !== null, () => monitor.go.select(null));
   const { address: { tab }, switches, load: { namesGone } } = monitor;

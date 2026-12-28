@@ -173,10 +173,12 @@ export interface MonitorRead {
   heldSinceMs?: number | null;
   /** `root` can be read; otherwise only the tasks Atlas started are, and nothing is said of any repository. */
   isUsable?: boolean;
+  /** A session pressed elsewhere is of this repository. */
+  isWhereArrived?: boolean;
 }
 
 /** Every read, held answer and move of Monitor for one repository: what its four tabs draw from. */
-export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true }: MonitorRead): Monitor {
+export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, isWhereArrived = true }: MonitorRead): Monitor {
   const navigate = useNavigate({ from: '/$locale' });
   const address = useMemo(() => addressOf(search), [search]);
   const visible = usePageVisible();
@@ -277,7 +279,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
   const go = useMonitorGo(address, setFocusPort);
   useAddressCorrections(address, { reading: reading || processesUnread !== null, sessions }, go);
-  useSelectArriving(arrival.notFound, sessions, address, go.select);
+  useSelectArriving(arrival.notFound, isWhereArrived, sessions, address, go.select);
 
   return {
     nowMs,
