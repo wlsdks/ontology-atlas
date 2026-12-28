@@ -31,7 +31,7 @@ test.describe("Moving about in Work", () => {
 
   test("keeps the list beside the worktrees and the chart, and walks back through them", async ({ page }) => {
     await openMonitorFour(page);
-    await expect(openRow(page)).toHaveText("New task");
+    await expect(openRow(page)).toHaveText("New worktree");
     await openView(page, "worktrees");
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 }), "the page is still Work").toHaveText("Work");
@@ -45,7 +45,7 @@ test.describe("Moving about in Work", () => {
     await page.goBack();
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await page.goBack();
-    await expect(openRow(page)).toHaveText("New task");
+    await expect(openRow(page)).toHaveText("New worktree");
     await expect(place(page)).toHaveCount(0);
   });
 
@@ -53,11 +53,11 @@ test.describe("Moving about in Work", () => {
     await openMonitorFour(page);
     const ways: [string, () => Promise<void>, string | RegExp][] = [
       ["a session", () => elsewhereRowOf(page, "Export as CSV").click(), /^Export as CSV/],
-      ["New task", () => page.getByTestId("work-new").click(), "New task"],
-      ["the same press", () => trees(page).click(), "New task"],
-      ["the cross", () => page.getByTestId("work-place-close").click(), "New task"],
-      ["Escape", () => page.keyboard.press("Escape"), "New task"],
-      ["the rail", () => page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click(), "New task"],
+      ["New worktree", () => page.getByTestId("work-new").click(), "New worktree"],
+      ["the same press", () => trees(page).click(), "New worktree"],
+      ["the cross", () => page.getByTestId("work-place-close").click(), "New worktree"],
+      ["Escape", () => page.keyboard.press("Escape"), "New worktree"],
+      ["the rail", () => page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click(), "New worktree"],
     ];
     for (const [way, leave, opens] of ways) {
       await openView(page, "worktrees");
@@ -149,7 +149,7 @@ test.describe("Moving about in Work", () => {
     }
     await page.getByTestId("work-new").click();
     await leaveAndReturn();
-    await expect(openRow(page)).toHaveText("New task");
+    await expect(openRow(page)).toHaveText("New worktree");
   });
 
   test("holds the list, the words in it and the name over the pane in one place whatever is opened", async ({ page }) => {

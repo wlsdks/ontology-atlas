@@ -94,6 +94,10 @@ export function useRefusalWords(): (why: Refusal) => string {
         return t(`place.${PLACE_KEY[why.is]}`);
       case 'folderMoved':
         return t('fail.folderMoved', { folder: homeShort(why.to) });
+      case 'branchOpenHere':
+        return t('fail.branchOpenHere', { folder: homeShort(why.folder) });
+      case 'branchGone':
+      case 'branchHasTask':
       case 'noRepository':
       case 'noCommit':
       case 'nameInvalid':

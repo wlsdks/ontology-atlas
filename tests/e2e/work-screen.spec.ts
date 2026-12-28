@@ -81,7 +81,7 @@ test.describe("Work at 1040 x 720", () => {
     await expect(chosen).toContainText(works!.name);
     await page.getByTestId("work-worktrees").click();
     await page.getByTestId("work-new").click();
-    await expect(chosen).toHaveText("New task");
+    await expect(chosen).toHaveText("New worktree");
 
     const isOpen = async (name: string) => {
       if (name === "Worktrees") await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
@@ -91,7 +91,7 @@ test.describe("Work at 1040 x 720", () => {
       await page.goBack();
       await isOpen(name);
     }
-    for (const name of ["Worktrees", works!.name, "Worktrees", "New task"]) {
+    for (const name of ["Worktrees", works!.name, "Worktrees", "New worktree"]) {
       await page.goForward();
       await isOpen(name);
     }

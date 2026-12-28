@@ -107,7 +107,7 @@ test('shows what the next task gets, for one project at a time, and puts back th
 
   await page.getByTestId('app-settings-changed-only').click();
   await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toContainText('fix/');
-  await expect(page.getByTestId('app-settings-changed-open-new-task-prefix')).toContainText('New task · shop');
+  await expect(page.getByTestId('app-settings-changed-open-new-task-prefix')).toContainText('New worktree · shop');
   await expect(page.getByTestId('app-settings-changed-value-new-task-starting-point')).toHaveCount(0);
   await page.getByTestId('app-settings-changed-reset-new-task-prefix').click();
   await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toHaveCount(0);
@@ -182,5 +182,5 @@ test('says of a press that kept nothing that this task still starts as shown', a
   await page.getByTestId('work-box-branch-field').fill('fix/cart-total');
   await page.getByTestId('work-box-keep').click();
   await expect(page.getByTestId('work-box-says')).toHaveText('Not kept for shop. This task still starts as shown here.');
-  await expect(page.getByTestId('work-box-other-branch')).toHaveAccessibleName(/^Starts from: origin\/main/);
+  await expect(page.getByTestId('work-box-other-branch')).toHaveAccessibleName(/^Base branch: origin\/main/);
 });
