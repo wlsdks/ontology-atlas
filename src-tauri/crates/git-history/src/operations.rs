@@ -9,9 +9,9 @@ mod merged_since_tests;
 
 #[cfg(test)]
 pub(crate) use {
-    branch_line::BranchLine, branch_tree::BranchTree, commits_past_default::CommitsPastDefault,
-    code_folder_refs::CodeFolderRefs, commits_past_default::CommitsPastDefault,
-    fork_of_ref::ForkOfRef, merged_commits::MergedCommits, repository_refs::RepositoryRefs,
+    branch_line::BranchLine, branch_tree::BranchTree, code_folder_refs::CodeFolderRefs,
+    commits_past_default::CommitsPastDefault, fork_of_ref::ForkOfRef,
+    merged_commits::MergedCommits, repository_refs::RepositoryRefs,
 };
 
 act_door::operations! {

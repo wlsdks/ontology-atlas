@@ -540,7 +540,7 @@ fn a_connected_code_folder_tells_its_branches_and_is_no_opened_folder() {
     let of = |folder: &Path| {
         let input = serde_json::from_value(json!({ "repositoryPath": folder })).unwrap();
         let budget = Budget::of(CodeFolderRefs::DEADLINE);
-        let answer = Fetches::<CodeFolderRefs>::fetch(&Reads, input, &budget);
+        let answer = Fetches::<CodeFolderRefs>::fetch(&Reads::default(), input, &budget);
         serde_json::to_value(answer.unwrap()).unwrap()
     };
     let of_code = || of(&planted.work);
