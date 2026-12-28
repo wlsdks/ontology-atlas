@@ -387,6 +387,21 @@ const drawKept = async (task: Partial<StartedTask> = {}, onChooseFolder = vi.fn(
   await screen.findByTestId('work-task');
 };
 
+it('opens the task whose Continue is pressed in the list, over a place and over a session of another terminal', async () => {
+  listed = [{ ...first, id: 'goes-on', canContinue: true, terminals: [ended] }];
+  await workDesk.refresh();
+  const openTab = vi.fn();
+  const select = vi.fn();
+  const beside = elsewhereIn(4);
+  const monitor = { ...beside, go: { ...beside.go, openTab, select } };
+  const { rerender } = render(screenOf(monitor));
+  fireEvent.click(await screen.findByTestId('work-row-continue'));
+  expect(select).toHaveBeenCalledExactlyOnceWith(null);
+  rerender(screenOf({ ...monitor, selected: null, address: { ...monitor.address, tab: 'worktrees' } }));
+  fireEvent.click(await screen.findByTestId('work-row-continue'));
+  expect(openTab).toHaveBeenCalledExactlyOnceWith('sessions', { session: null });
+});
+
 it('promises to go on with a conversation after a restart only once an answer was seen in it', async () => {
   const [claude] = startedTask.terminals;
   const left = { ...claude!, id: 'after-restart', agent: { is: 'ended', status: 1 } as const };

@@ -56,7 +56,7 @@ import { useTaskChanges } from './use-task-changes';
 import { useTaskEnds } from './use-task-ends';
 import { WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
-import { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
+import { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, sessionKeysOf, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
 
 /** From the conversation to its terminal and back; with Control alone the letter belongs to the program. */
 const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift: true, withoutControl: true, alt: false } : { key: 'j', meta: true, shift: true, alt: false });
@@ -133,8 +133,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
   const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.name || row.task.title || row.session?.name || branchWords(row.task.branch));
 
-  // Beside the list a task's agent has the task's name, as in it.
-  const taskNames = JSON.stringify(work.rows.flatMap((row) => (row.kind === 'task' && row.session ? [[row.session.key, nameOf(row)]] : [])));
+  // Beside the list a task's agent has the task's name, as in it, and keeps it once it ended.
+  const taskNames = JSON.stringify(work.rows.flatMap((row) => (row.kind === 'task' ? sessionKeysOf(row, monitor).map((key) => [key, nameOf(row)]) : [])));
   const named = useMemo(() => withTaskNames(monitor, taskNames), [monitor, taskNames]);
 
   // What opens first is settled once, when both the tasks and who waits are known; from then on only a press opens.
@@ -399,7 +399,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             }}
             onChoose={open}
             onContinue={(id) => {
-              desk.openTask(id);
+              const row = work.rows.find(({ key }) => key === id);
+              if (row?.kind === 'task') show(row);
               void desk.continueTask(id);
             }}
             onPutBack={(id) => void desk.putBack(id)}

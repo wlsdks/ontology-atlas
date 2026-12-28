@@ -26,6 +26,13 @@ function endedOnShow({ selected }: Pick<Monitor, 'selected'>, listed: readonly L
   return [{ ...selected, group: 'idle', agent: { ...agent, pid: null, state: 'idle', group: 'idle', line: { kind: 'ended', endedAtMs, files: null, sinceMs: null }, sharesWith: [], seenKey: null } }];
 }
 
+/** The sessions of a task: the one its row tells of, and those that ended in its folder, which the board soon drops and the charts still draw. */
+export function sessionKeysOf({ task, session }: Extract<WorkRow, { kind: 'task' }>, { worktrees, sessions }: Pick<Monitor, 'worktrees' | 'sessions'>): string[] {
+  const folder = worktrees.find(({ path }) => trimSlash(path) === trimSlash(task.folder))?.id;
+  const ended = sessions.filter(({ agent, endedAtMs }) => endedAtMs !== null && folder !== undefined && agent.worktreeId === folder && agent.tool !== 'atlas' && !agent.isVisitor);
+  return [...(session ? [session.key] : []), ...ended.map(({ key }) => key).filter((key) => key !== session?.key)];
+}
+
 export const waitsForPerson = (session: ListRow | null): session is ListRow => session !== null && session.group === 'needsYou' && session.agent.ask !== null;
 
 /** Claude Code runs in the task's folder and Atlas did not open it: a second one there would meet it in one conversation. */

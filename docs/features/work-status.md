@@ -160,7 +160,8 @@ terminals on the right, under
   what was said in the task, to read, at its end; under it stand that the task is
   not running, **Continue**, which opens Claude Code again in its folder, and the
   folder and branch. Where nothing was said or its file is gone, the stage says so
-  beside Continue. A folder that is not at its place
+  beside Continue. Continue on the task's row opens the task too, whatever stood
+  beside the list. A folder that is not at its place
   may have been moved or deleted, which Git cannot tell apart: the path is shown
   to put it back at, and the branch that holds the commits. A task Atlas could not
   keep says on its stage that the next start will not list it, and a note it cannot
