@@ -14,17 +14,22 @@
 //! It is a list and cannot know every secret: an ordinary word after a space or "is" stays, and so does one
 //! beside a name that is not in the list.
 
+#![forbid(unsafe_code)]
+
 mod names;
 mod shapes;
 mod text;
 mod window;
+/// For the tests of what keeps masked words.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod written_secrets;
 
 use secret_text::{MASK, mask_secrets};
 
 use text::{Letters, visible};
 
 /// `text` in one spelling, with [`MASK`] for each secret and for what looks like one.
-pub(crate) fn masked(text: &str) -> String {
+pub fn masked(text: &str) -> String {
     let text = shapes::without_private_keys(&visible(&confined_files::composed_name(text)));
     let letters = Letters::of(&mask_secrets(&text));
     let mut hidden = letters.masks();
@@ -36,7 +41,7 @@ pub(crate) fn masked(text: &str) -> String {
 
 /// [`masked`] for one short line, whose reader can spare words: once a mask may have left the end of its
 /// secret behind, a space or a line further, nothing after it stays.
-pub(crate) fn without_secrets(text: &str) -> String {
+pub fn without_secrets(text: &str) -> String {
     let mut kept = masked(text);
     let cut = kept.match_indices(MASK).find_map(|(at, _)| {
         let end = at + MASK.len();

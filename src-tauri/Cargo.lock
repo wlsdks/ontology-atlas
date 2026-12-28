@@ -4053,6 +4053,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "masked-words"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "icu_properties",
+ "secret-text",
+]
+
+[[package]]
 name = "mcp-server"
 version = "0.1.0"
 dependencies = [
@@ -4892,6 +4901,7 @@ dependencies = [
  "machine-facts",
  "map-layout",
  "map-model",
+ "masked-words",
  "mcp-server",
  "model-calls",
  "notify-debouncer-full",
@@ -4953,6 +4963,7 @@ dependencies = [
  "vault-screens",
  "vault-search",
  "work-screen",
+ "work-tickets",
  "workarounds",
  "worktree-files",
  "zip",
@@ -6679,6 +6690,7 @@ dependencies = [
  "hardened-git",
  "icu_properties",
  "machine-calls",
+ "masked-words",
  "proptest",
  "secret-text",
  "serde",
@@ -9260,6 +9272,24 @@ dependencies = [
  "worktree-cleanup",
  "worktree-conflicts",
  "worktree-files",
+]
+
+[[package]]
+name = "work-tickets"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "confined-files",
+ "hardened-git",
+ "iso-time",
+ "masked-words",
+ "secret-text",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "test-git-settings",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

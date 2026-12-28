@@ -25,6 +25,7 @@ use crate::compositions::task_asks::tests::{
     panel::{talk_hold_scene, talk_open_scene},
     talk_send_scene, talk_stop_scene,
 };
+use crate::compositions::tickets::shop_tests::crash::ticket_scene;
 use crate::mac_hand::planted::to_crash;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -42,7 +43,7 @@ use branch_scenes::branch_scene;
 pub(crate) struct Scene {
     pub(crate) catalogue: CatalogueBuilder,
     pub(crate) input: Value,
-    /// A place that is there before the act or after it, and never both.
+    /// A place that is there before the act or after it, and never both, or a file whose text it changes.
     pub(crate) flips: PathBuf,
     /// Whatever must outlive the press.
     pub(crate) keeps: Box<dyn Any>,
@@ -100,6 +101,12 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("task_ask_answer", ask_answer_scene),
     #[cfg(target_os = "macos")]
     ("task_end_settle", end_settle_scene),
+    ("ticket_remove", |door| ticket_scene("ticket_remove", door)),
+    ("ticket_settle", |door| ticket_scene("ticket_settle", door)),
+    ("ticket_write", |door| ticket_scene("ticket_write", door)),
+    ("tickets_rule_add", |door| {
+        ticket_scene("tickets_rule_add", door)
+    }),
     ("work_status_cleanup", removal_scene),
     ("work_status_cleanup_put_back", put_back_scene),
 ];
@@ -175,12 +182,30 @@ const DIED: i32 = 9;
 struct Pressed {
     request: String,
     flips: PathBuf,
-    was_there: bool,
+    was: Stood,
+}
+
+/// What stood at a place: nothing, a file with a text, or something else.
+#[derive(PartialEq, Serialize, Deserialize)]
+enum Stood {
+    Nothing,
+    File(Vec<u8>),
+    Something,
+}
+
+impl Stood {
+    fn at(place: &Path) -> Self {
+        match fs::read(place) {
+            Ok(bytes) => Self::File(bytes),
+            Err(_) if place.exists() => Self::Something,
+            Err(_) => Self::Nothing,
+        }
+    }
 }
 
 impl Pressed {
     fn has_happened(&self) -> bool {
-        self.flips.exists() != self.was_there
+        Stood::at(&self.flips) != self.was
     }
 }
 
@@ -227,7 +252,7 @@ fn an_atlas_that_dies_as_it_acts() {
     let offer = ask(json!({ "ask": "offer", "input": input })).unwrap();
     let pressed = Pressed {
         request: offer["id"].as_str().unwrap().to_string(),
-        was_there: flips.exists(),
+        was: Stood::at(&flips),
         flips,
     };
     let told = serde_json::to_vec(&pressed).unwrap();

@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use folder_answers::evidence::Placing;
+use folder_answers::evidence::{Belongings, CodeFacts, CodeFolders, FileConcepts, Placing};
 use tauri::{Manager, Runtime};
 
 use super::{Look, READS, code_facts, file_concepts};
@@ -32,12 +32,50 @@ pub fn places_of_files<R: Runtime>(
     placed(&app.state::<HeldFolders>(), window, map, files)
 }
 
+/// [`places_of_files`] with every concept that can claim each file, and which of `notes` are no concept of
+/// the map.
+pub fn belongings_of_files<R: Runtime>(
+    app: &impl Manager<R>,
+    window: &str,
+    map: HeldMap,
+    files: &[Vec<String>],
+    notes: &[String],
+) -> Option<Belongings> {
+    told_of(
+        &app.state::<HeldFolders>(),
+        window,
+        map,
+        |concepts, folders, code| concepts.belongings(folders, code, files, notes),
+        |told: &Belongings| {
+            let mut files = told.files.iter();
+            files.any(|one| one.place == Placing::OutsideCode)
+        },
+    )
+}
+
 fn placed(
     folders: &HeldFolders,
     window: &str,
     map: HeldMap,
     files: &[Vec<String>],
 ) -> Option<Vec<Placing>> {
+    told_of(
+        folders,
+        window,
+        map,
+        |concepts, folders, code| concepts.places(folders, code, files),
+        |told: &Vec<Placing>| told.contains(&Placing::OutsideCode),
+    )
+}
+
+/// What `read` says, which is asked again where a file was `outside` the code folders known so far.
+fn told_of<Told>(
+    folders: &HeldFolders,
+    window: &str,
+    map: HeldMap,
+    read: impl Fn(&FileConcepts, &CodeFolders, &[CodeFacts]) -> Told,
+    is_outside: impl Fn(&Told) -> bool,
+) -> Option<Told> {
     let at = OpenVaultIdentity {
         open_id: map.open_id,
         revision: map.revision,
@@ -49,12 +87,12 @@ fn placed(
         revision: map.revision,
         look: map.look,
     };
-    let read = READS.finished(window, look);
+    let facts = READS.finished(window, look);
     Some(held.folders.with_current(
         |folders| {
-            let code = code_facts(read.as_deref());
-            held.concepts.places(folders, code, files)
+            let code = code_facts(facts.as_deref());
+            read(&held.concepts, folders, code)
         },
-        |placed| !placed.contains(&Placing::OutsideCode),
+        |told| !is_outside(told),
     ))
 }

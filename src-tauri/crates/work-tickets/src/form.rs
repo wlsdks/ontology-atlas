@@ -1,0 +1,462 @@
+//! `ontology-atlas-ticket/v1`: what a ticket's file says, read and written.
+
+use std::path::Path;
+
+use atlas_contract::Moment;
+use confined_files::{FormatStanding, tag_standing};
+use hardened_git::CommitId;
+
+use crate::additions::{Addition, Close, GitFacts, WorkPlace};
+use crate::kept_text::{kept_line, moment_text};
+use crate::page::{Bullet, Page};
+use crate::scope::Scope;
+use crate::ticket::{
+    AskedIs, Check, DoneWhen, Finding, Landed, Left, LineId, Met, Settled, SettledAs, SettledBy,
+    Ticket, TicketNumber, Widened, WrittenBy,
+};
+
+const FORMAT: &str = "ontology-atlas-ticket/v1";
+pub const LONGEST_LINE: usize = 300;
+pub const LONGEST_TITLE: usize = 80;
+pub const LONGEST_HOW: usize = 120;
+pub const LONGEST_LABEL: usize = 40;
+
+/// What a file of a ticket turned out to be.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Found {
+    Ticket(Box<Ticket>),
+    /// A newer Atlas wrote it. Nothing here writes or deletes it.
+    Newer,
+    /// Not a ticket this build reads. It stays as it is.
+    Damaged,
+}
+
+/// Why an addition does not fit the ticket it is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unfit {
+    /// It has so many points and another number was answered.
+    Points(usize),
+    NoSuchLine,
+}
+
+const fn word_of_writer(writer: WrittenBy) -> &'static str {
+    match writer {
+        WrittenBy::Agent => "agent",
+        WrittenBy::Person => "person",
+        WrittenBy::Start => "start",
+    }
+}
+
+const fn word_of_words(words: AskedIs) -> &'static str {
+    match words {
+        AskedIs::TheirWords => "their_words",
+        AskedIs::MySummary => "my_summary",
+    }
+}
+
+const fn word_of_settler(settler: SettledBy) -> &'static str {
+    match settler {
+        SettledBy::Agent => "agent",
+        SettledBy::Person => "person",
+        SettledBy::AnotherComputer => "another computer",
+    }
+}
+
+const fn mark_of(met: Met) -> char {
+    match met {
+        Met::Met => 'x',
+        Met::NotMet => ' ',
+        Met::NotChecked => '?',
+    }
+}
+
+const NOT_NEEDED: &str = "not needed";
+const OPEN_AGAIN: &str = "open again";
+
+/// The one of `all` that is written as `word`.
+fn read_word<T: Copy>(all: &[T], word_of: fn(T) -> &'static str, word: &str) -> Option<T> {
+    all.iter().copied().find(|one| word_of(*one) == word)
+}
+
+/// What stands in a file named by `number`, and its text to change where it is a ticket.
+pub(crate) fn read(number: TicketNumber, bytes: &[u8]) -> (Found, Option<Page>) {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return (Found::Damaged, None);
+    };
+    let page = Page::read(text);
+    let tag = page.as_ref().and_then(|page| page.value("format"));
+    if tag.is_some_and(|tag| tag_standing(&tag, FORMAT) == FormatStanding::Newer) {
+        return (Found::Newer, None);
+    }
+    match page.and_then(|page| Some((ticket_of(number, &page)?, page))) {
+        Some((ticket, page)) => (Found::Ticket(Box::new(ticket)), Some(page)),
+        None => (Found::Damaged, None),
+    }
+}
+
+fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
+    let is_ours =
+        page.value("format")? == FORMAT && page.value("number")?.parse() == Ok(number.get());
+    if !is_ours {
+        return None;
+    }
+    let writers = [WrittenBy::Agent, WrittenBy::Person, WrittenBy::Start];
+    let moment = |key: &str| Moment::parse(&page.value(key)?);
+    // It is given to Git as an argument.
+    let commit = |key: &str| Some(CommitId::new(&page.value(key)?)?.as_str().to_string());
+    let scopes = |key: &str| {
+        page.list(key)
+            .iter()
+            .filter_map(|it| Scope::of(it))
+            .collect()
+    };
+    let texts = |heading: &str| page.bullets(heading).into_iter().map(|line| line.text);
+    let landed = commit("landed").map(|commit| Landed {
+        commit,
+        at: moment("landed_at"),
+    });
+    Some(Ticket {
+        number,
+        id: page.value("id")?,
+        written_by: read_word(&writers, word_of_writer, &page.value("written_by")?)?,
+        began: moment("began")?,
+        agent: page.value("agent"),
+        branch: page.value("branch"),
+        folder: page.value("folder").map(Into::into),
+        start: commit("start"),
+        base: commit("base"),
+        commit: commit("commit"),
+        landed,
+        closed: moment("closed"),
+        asked_is: page
+            .value("asked_is")
+            .and_then(|word| read_word(&[AskedIs::TheirWords], word_of_words, &word))
+            .unwrap_or(AskedIs::MySummary),
+        may_change: scopes("may_change"),
+        must_not_change: scopes("must_not_change"),
+        title: page.title(),
+        asked: page.words("Asked"),
+        must_not: texts("Must not").collect(),
+        done_when: page.bullets("Done when").iter().map(point_of).collect(),
+        widened: texts("Widened").filter_map(|it| widened_of(&it)).collect(),
+        found: texts("Found").map(|it| finding_of(&it)).collect(),
+        did: texts("Did").collect(),
+        decided: texts("Decided").collect(),
+        left_out: texts("Left out").filter_map(|it| left_of(&it)).collect(),
+        not_checked: texts("Not checked").filter_map(|it| left_of(&it)).collect(),
+        settled: texts("Settled").filter_map(|it| settled_of(&it)).collect(),
+    })
+}
+
+/// The time a line begins with, and the rest of it.
+fn dated(line: &str) -> Option<(Moment, &str)> {
+    let (first, rest) = line.split_once(' ').unwrap_or((line, ""));
+    Some((Moment::parse(first)?, rest.trim()))
+}
+
+fn point_of(line: &Bullet) -> DoneWhen {
+    let boxed = |mark: &str| line.text.strip_prefix(mark);
+    let (met, text) = [("[x]", Met::Met), ("[X]", Met::Met), ("[ ]", Met::NotMet)]
+        .into_iter()
+        .chain([("[?]", Met::NotChecked)])
+        .find_map(|(mark, met)| Some((met, boxed(mark)?)))
+        .unwrap_or((Met::NotChecked, &line.text));
+    let check = line.below.iter().rev().find_map(|below| {
+        let (at, how) = dated(below.trim_start_matches(['-', '*', ' ']))?;
+        let how = (!how.is_empty()).then(|| how.to_string());
+        Some(Check { at, how })
+    });
+    DoneWhen {
+        text: text.trim().to_string(),
+        met,
+        check,
+    }
+}
+
+fn widened_of(line: &str) -> Option<Widened> {
+    let (at, rest) = dated(line)?;
+    let (places, why) = rest.rsplit_once("`:")?;
+    let places = places.split('`').skip(1).step_by(2);
+    Some(Widened {
+        at,
+        may_change: places.filter_map(Scope::of).collect(),
+        why: why.trim().to_string(),
+    })
+}
+
+fn finding_of(line: &str) -> Finding {
+    match dated(line) {
+        Some((at, text)) => Finding {
+            at: Some(at),
+            text: text.to_string(),
+        },
+        None => Finding {
+            at: None,
+            text: line.to_string(),
+        },
+    }
+}
+
+/// `L1 (fan speed; agent): no room at 320 px`.
+fn left_of(line: &str) -> Option<Left> {
+    let (id, rest) = line.split_once(' ')?;
+    let (label, text) = rest.trim_start().strip_prefix('(')?.split_once(')')?;
+    let (about, settler) = label.split_once(';').unwrap_or((label, ""));
+    let settlers = [
+        SettledBy::Agent,
+        SettledBy::Person,
+        SettledBy::AnotherComputer,
+    ];
+    Some(Left {
+        line: LineId::parse(id)?,
+        about: about.trim().to_string(),
+        settled_by: read_word(&settlers, word_of_settler, settler.trim()),
+        text: text.trim_start_matches(':').trim().to_string(),
+    })
+}
+
+fn settled_of(line: &str) -> Option<Settled> {
+    let (at, rest) = dated(line)?;
+    let (id, how) = rest.split_once(':')?;
+    let how = match how.trim() {
+        NOT_NEEDED => SettledAs::NotNeeded,
+        OPEN_AGAIN => SettledAs::OpenAgain,
+        other => SettledAs::Ticket(TicketNumber::parse(other)?),
+    };
+    Some(Settled {
+        at,
+        line: LineId::parse(id)?,
+        how,
+    })
+}
+
+/// What a ticket is written from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewTicket {
+    pub written_by: WrittenBy,
+    pub asked: String,
+    pub asked_is: AskedIs,
+    /// The beginning of `asked` where there is none.
+    pub title: Option<String>,
+    pub plan: Plan,
+    /// Who works on it already, and where.
+    pub taker: Option<Taker>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Plan {
+    pub may_change: Vec<Scope>,
+    pub must_not_change: Vec<Scope>,
+    pub must_not: Vec<String>,
+    pub done_when: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Taker {
+    pub agent: Option<String>,
+    pub place: WorkPlace,
+}
+
+/// The text of a new ticket.
+pub(crate) fn written(number: TicketNumber, id: &str, new: &NewTicket, now: Moment) -> Page {
+    let asked = kept_line(&new.asked, LONGEST_LINE);
+    let title = new.title.as_deref().map(|it| kept_line(it, LONGEST_TITLE));
+    let title = title.filter(|title| !title.is_empty());
+    let title = title.unwrap_or_else(|| kept_line(&asked, LONGEST_TITLE));
+    let mut page = Page::new(&title);
+    page.set("format", FORMAT);
+    page.set("number", &number.get().to_string());
+    page.set("id", id);
+    page.set("written_by", word_of_writer(new.written_by));
+    page.set("began", &moment_text(now));
+    page.set("asked_is", word_of_words(new.asked_is));
+    page.add_words("Asked", &asked);
+    add_plan(&mut page, &new.plan);
+    if let Some(taker) = &new.taker {
+        take(&mut page, taker, now);
+    }
+    page
+}
+
+/// Adds what the ticket does not say yet.
+pub(crate) fn add_plan(page: &mut Page, plan: &Plan) {
+    let texts = |scopes: &[Scope]| -> Vec<String> {
+        let places = scopes.iter().filter_map(|it| Scope::of(it.text()));
+        places.map(|it| it.text().to_string()).collect()
+    };
+    page.add_to_list("may_change", &texts(&plan.may_change));
+    page.add_to_list("must_not_change", &texts(&plan.must_not_change));
+    let points = page
+        .bullets("Done when")
+        .iter()
+        .map(|it| point_of(it).text)
+        .collect();
+    let must_not = page
+        .bullets("Must not")
+        .into_iter()
+        .map(|it| it.text)
+        .collect();
+    for (heading, standing, new, mark) in [
+        ("Must not", must_not, &plan.must_not, ""),
+        ("Done when", points, &plan.done_when, "[ ] "),
+    ] {
+        let mut standing: Vec<String> = standing;
+        for text in new {
+            let text = kept_line(text, LONGEST_LINE);
+            if !text.is_empty() && !standing.contains(&text) {
+                page.add(heading, &format!("- {mark}{text}"));
+                standing.push(text);
+            }
+        }
+    }
+}
+
+/// The work begins now, and not when a person wrote the ticket.
+pub(crate) fn take(page: &mut Page, taker: &Taker, now: Moment) {
+    page.set("began", &moment_text(now));
+    if let Some(agent) = &taker.agent {
+        page.set("agent", &kept_line(agent, LONGEST_LABEL));
+    }
+    if let Some(start) = &taker.place.start {
+        page.set("start", start);
+    }
+    stand_at(page, &taker.place);
+}
+
+fn stand_at(page: &mut Page, place: &WorkPlace) {
+    page.set("folder", &place.folder.to_string_lossy());
+    if page.value("branch") != place.branch {
+        // They tell of the branch it stood on.
+        for key in ["base", "commit", "landed", "landed_at"] {
+            page.remove(key);
+        }
+    }
+    match &place.branch {
+        Some(branch) => page.set("branch", branch),
+        None => page.remove("branch"),
+    }
+}
+
+pub(crate) fn add(
+    page: &mut Page,
+    ticket: &Ticket,
+    addition: &Addition,
+    now: Moment,
+) -> Result<(), Unfit> {
+    let at = moment_text(now);
+    let line = |text: &str| kept_line(text, LONGEST_LINE);
+    match addition {
+        Addition::Found(lines) => {
+            for text in lines
+                .iter()
+                .map(|text| line(text))
+                .filter(|it| !it.is_empty())
+            {
+                page.add("Found", &format!("- {at} {text}"));
+            }
+        }
+        Addition::Widen { may_change, why } => {
+            let places = may_change.iter().map(|place| format!("`{}`", place.text()));
+            let places = places.collect::<Vec<_>>().join(", ");
+            page.add("Widened", &format!("- {at} {places}: {}", line(why)));
+        }
+        Addition::Place(place) => stand_at(page, place),
+        Addition::Git(facts) => add_git(page, facts),
+        Addition::Close(close) => add_close(page, ticket, close, now)?,
+        Addition::Settle { line, how } => {
+            if !ticket.left().any(|left| left.line == *line) {
+                return Err(Unfit::NoSuchLine);
+            }
+            let how = match how {
+                SettledAs::Ticket(number) => number.to_string(),
+                SettledAs::NotNeeded => NOT_NEEDED.to_string(),
+                SettledAs::OpenAgain => OPEN_AGAIN.to_string(),
+            };
+            page.add("Settled", &format!("- {at} {line}: {how}"));
+        }
+    }
+    Ok(())
+}
+
+fn add_git(page: &mut Page, facts: &GitFacts) {
+    if facts.commit.is_some() && facts.commit != page.value("commit") {
+        // Main has the commit before, and not yet this one.
+        page.remove("landed");
+        page.remove("landed_at");
+    }
+    let landed = facts.landed.as_ref();
+    let landed_at = landed.and_then(|landed| landed.at).map(moment_text);
+    for (key, value) in [
+        ("base", facts.base.as_ref()),
+        ("commit", facts.commit.as_ref()),
+        ("landed", landed.map(|landed| &landed.commit)),
+        ("landed_at", landed_at.as_ref()),
+    ] {
+        if let Some(value) = value {
+            page.set(key, value);
+        }
+    }
+}
+
+fn add_close(page: &mut Page, ticket: &Ticket, close: &Close, now: Moment) -> Result<(), Unfit> {
+    let points = ticket.done_when.len();
+    if close.done_when.len() != points {
+        return Err(Unfit::Points(points));
+    }
+    page.set("closed", &moment_text(now));
+    for (at, (point, checked)) in ticket.done_when.iter().zip(&close.done_when).enumerate() {
+        let how = checked
+            .how
+            .as_deref()
+            .map(|how| kept_line(how, LONGEST_HOW));
+        let how = how.filter(|how| !how.is_empty());
+        let is_checked = checked.met != Met::NotChecked;
+        let is_news = checked.met != point.met || point.check.is_none();
+        let is_told = how.is_some() || (is_news && (is_checked || point.check.is_some()));
+        // Looked for anew: a line added below one point moves those behind it.
+        let Some(bullet) = page.bullets("Done when").into_iter().nth(at) else {
+            continue;
+        };
+        if checked.met != point.met {
+            page.set_box(&bullet, mark_of(checked.met));
+        }
+        if is_told {
+            let how = how.map_or_else(String::new, |how| format!(" {how}"));
+            page.add_below(&bullet, &format!("{}{how}", moment_text(now)));
+        }
+    }
+    for (heading, lines) in [("Did", &close.did), ("Decided", &close.decided)] {
+        for text in lines.iter().map(|it| kept_line(it, LONGEST_LINE)) {
+            if !text.is_empty() {
+                page.add(heading, &format!("- {text}"));
+            }
+        }
+    }
+    let used = ticket.left().map(|left| left.line);
+    let used = used.chain(ticket.settled.iter().map(|one| one.line));
+    let mut last = used.map(LineId::get).max().unwrap_or(0);
+    for (heading, lines) in [
+        ("Left out", &close.left_out),
+        ("Not checked", &close.not_checked),
+    ] {
+        for left in lines {
+            let Some(id) = last.checked_add(1).and_then(LineId::new) else {
+                break;
+            };
+            last = id.get();
+            let about = left.about.replace(['(', ')', ';'], " ");
+            let mut label = kept_line(&about, LONGEST_LABEL);
+            if let Some(settler) = left.settled_by {
+                label = format!("{label}; {}", word_of_settler(settler));
+            }
+            let text = kept_line(&left.text, LONGEST_LINE);
+            page.add(heading, &format!("- {id} ({label}): {text}"));
+        }
+    }
+    Ok(())
+}
+
+/// Whether `folder` is written as the one of the ticket.
+pub(crate) fn is_folder_of(ticket: &Ticket, folder: &Path) -> bool {
+    ticket.folder.as_deref() == Some(Path::new(&*folder.to_string_lossy()))
+}

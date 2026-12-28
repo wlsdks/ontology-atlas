@@ -2,7 +2,7 @@
 //! made up, and one that has the shape of a real token is put together where it is used.
 
 /// Those an independent reader found, and those the mask was built on.
-pub(super) const KNOWN: &[(&str, &str)] = &[
+pub const KNOWN: &[(&str, &str)] = &[
     ("**Password**: hunter2x", "hunter2x"),
     ("- **Password:** hunter2x", "hunter2x"),
     ("**비밀번호**: hunter2x", "hunter2x"),
@@ -49,7 +49,7 @@ pub(super) const KNOWN: &[(&str, &str)] = &[
 ];
 
 /// Written before the mask was, and looked at only to count: the next ones nobody thought of.
-pub(super) const NEXT: &[(&str, &str)] = &[
+pub const NEXT: &[(&str, &str)] = &[
     (
         "The seeded admin account's password is now hunter2x.",
         "hunter2x",
@@ -136,7 +136,7 @@ pub(super) const NEXT: &[(&str, &str)] = &[
 
 /// Of a shape that says it, or of none but chance, without a name. `~` stands for nothing: it parts what
 /// reads as a real token here.
-pub(super) const NAMELESS: &[(&str, &str)] = &[
+pub const NAMELESS: &[(&str, &str)] = &[
     ("Use AS~IAQX3FODNN7QEXAMPL to sign in", "FODNN7"),
     (
         "Sent with S~G.x9Kd02LmQpTz7RvB.4hJk8sWqLzXc0vBnM2aSdFgH",
@@ -170,7 +170,7 @@ pub(super) const NAMELESS: &[(&str, &str)] = &[
 ];
 
 /// Private keys as programs write them. No line of the body may be kept.
-pub(super) const KEYS: &[&str] = &[
+pub const KEYS: &[&str] = &[
     "-----BEGIN ~PRIVATE KEY-----\nbody-of-it\n-----END PRIVATE KEY-----\n",
     "-----BEGIN RSA ~PRIVATE KEY-----\nbody-of-it",
     "-----BEGIN OPENSSH ~PRIVATE KEY-----\\nbody-of-it\\n-----END OPENSSH PRIVATE KEY-----",
@@ -184,7 +184,7 @@ pub(super) const KEYS: &[&str] = &[
 ];
 
 /// A second set, written after the mask passed the others.
-pub(super) const LATER: &[(&str, &str)] = &[
+pub const LATER: &[(&str, &str)] = &[
     (
         "The temporary password I gave the test account is hunter2x",
         "hunter2x",
@@ -241,3 +241,8 @@ pub(super) const LATER: &[(&str, &str)] = &[
         "hunter2x",
     ),
 ];
+
+/// `~` parts what would read as a real token in this file.
+pub fn whole(text: &str) -> String {
+    text.replace('~', "")
+}

@@ -3,6 +3,19 @@
 //! where its files stand on the map. No state is kept: each is worked out as it is asked.
 
 mod act_failure;
+pub(crate) mod agents;
+mod belongs;
+mod git_reads;
+mod held;
+mod keeps_left;
+mod marks;
 pub(crate) mod operations;
 pub(crate) mod reads;
+mod repository;
 pub(crate) mod row;
+mod rows;
+mod rule;
+#[cfg(test)]
+mod measure_tests;
+#[cfg(test)]
+pub(crate) mod shop_tests;

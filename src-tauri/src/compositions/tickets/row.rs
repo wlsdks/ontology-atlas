@@ -82,8 +82,9 @@ pub(crate) struct TicketRow {
     pub(super) task: Option<TaskId>,
     /// `null` until it is taken, and of a worktree with no branch checked out.
     pub(super) branch: Option<String>,
-    /// When its work began: with the ticket, or once an agent took it.
-    pub(super) began_at: Moment,
+    pub(super) written_at: Moment,
+    /// When its work began; `null` until it is taken or started.
+    pub(super) began_at: Option<Moment>,
     /// When an agent or a person last wrote in it.
     pub(super) last_word_at: Moment,
     /// Since when its agent waits for the person; `null` also where only the waiting itself is known.
@@ -92,7 +93,8 @@ pub(crate) struct TicketRow {
     pub(super) landed_at: Option<Moment>,
     /// All it may change by now, what was added later included.
     pub(super) places: Vec<TicketPlace>,
-    /// The committed files outside `places`; `null` where that is not known yet.
+    /// The committed files outside `places`, and of an opened ticket those that wait for a commit too.
+    /// `null` where that is not known: not read yet, no place is named, or a concept the map does not have.
     pub(super) outside: Option<Count>,
     /// The other open tickets that may change the same place, or did change the same file.
     pub(super) shares_with: Vec<String>,

@@ -1,12 +1,13 @@
-use std::convert::Infallible;
+use std::path::{Path, PathBuf};
 
-use act_door::{Became, Cleared, OfferOf, Performs, Record};
+use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
 
 use crate::compositions::tickets::reads::Reads;
-use crate::compositions::tickets::row::LONGEST_PATH;
+use crate::compositions::tickets::row::{LONGEST_PATH, TicketsUnread};
+use crate::compositions::tickets::rule::{NotAdded, RuleFile};
 
 /// The person's press on the text they were shown. It only ever adds, and only what Atlas holds itself.
 pub(crate) struct TicketsRuleAdd;
@@ -66,23 +67,74 @@ impl Act for TicketsRuleAdd {
     type Failure = TicketsRuleAddFailure;
 }
 
+pub(crate) struct AddTo {
+    top: PathBuf,
+}
+
+/// The file as it stood, by [`RuleFile::seen`].
+#[derive(PartialEq)]
+pub(crate) struct FileSeen(String);
+
+fn file_to_add_to(top: &Path) -> Result<RuleFile, TicketsRuleAddFailure> {
+    let file = RuleFile::of(top).map_err(|_| TicketsRuleAddFailure::FileUnread)?;
+    if file.has_it() {
+        return Err(TicketsRuleAddFailure::AlreadyThere);
+    }
+    Ok(file)
+}
+
 impl Performs<TicketsRuleAdd> for Reads {
-    type Target = Infallible;
-    type Seen = bool;
+    type Target = AddTo;
+    type Seen = FileSeen;
 
-    fn offer(&self, _: TicketsRuleAddInput, _: &Budget) -> OfferOf<TicketsRuleAdd, Self> {
-        Err(Halt::Refused(TicketsRuleAddFailure::NoRepository))
+    fn offer(&self, input: TicketsRuleAddInput, _: &Budget) -> OfferOf<TicketsRuleAdd, Self> {
+        let asked = self.asked(input.repository_path.as_str());
+        let asked = asked.map_err(|why| Halt::Refused(why.into()))?;
+        let top = asked.store.top().to_path_buf();
+        let seen = file_to_add_to(&top).map_err(Halt::Refused)?.seen();
+        if seen != input.seen.as_str() {
+            return Err(Halt::Refused(TicketsRuleAddFailure::FileChanged));
+        }
+        Ok(Offered {
+            shown: (),
+            targets: vec![(AddTo { top }, FileSeen(seen))],
+        })
     }
 
-    fn look(&self, target: &Infallible) -> Result<bool, TicketsRuleAddFailure> {
-        match *target {}
+    fn look(&self, target: &AddTo) -> Result<FileSeen, TicketsRuleAddFailure> {
+        Ok(FileSeen(file_to_add_to(&target.top)?.seen()))
     }
 
-    fn recorded(target: &Infallible, _: &bool) -> Record {
-        match *target {}
+    fn recorded(target: &AddTo, _: &FileSeen) -> Record {
+        Record::default()
+            .in_repository(&target.top)
+            .place("folder", &target.top)
     }
 
-    fn perform(&self, cleared: Cleared<'_, Infallible, bool>) -> Became<(), TicketsRuleAddFailure> {
-        match *cleared.target() {}
+    fn perform(&self, cleared: Cleared<'_, AddTo, FileSeen>) -> Became<(), TicketsRuleAddFailure> {
+        let added = file_to_add_to(&cleared.target().top).and_then(|file| {
+            file.add_it().map_err(|why| match why {
+                NotAdded::Changed => TicketsRuleAddFailure::FileChanged,
+                NotAdded::NotSaved => TicketsRuleAddFailure::NotSaved,
+            })
+        });
+        match added {
+            Ok(()) => Became::Done(()),
+            Err(why) => Became::NotDone(why),
+        }
     }
 }
+
+impl From<TicketsUnread> for TicketsRuleAddFailure {
+    fn from(why: TicketsUnread) -> Self {
+        match why {
+            TicketsUnread::NotGranted => Self::NotGranted,
+            TicketsUnread::NoRepository => Self::NoRepository,
+            TicketsUnread::Unreadable => Self::FileUnread,
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tickets_rule_add_tests.rs"]
+mod tests;

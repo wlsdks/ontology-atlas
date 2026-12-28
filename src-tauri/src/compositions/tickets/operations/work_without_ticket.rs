@@ -1,11 +1,17 @@
+use std::cmp::Reverse;
 use std::convert::Infallible;
 use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
+use folder_answers::evidence::Belonging;
 use task_changes::PlaceOf;
 
 use super::ticket_open::TicketFile;
-use super::tickets_list::BranchWithoutTicket;
+use super::tickets_list::{BranchWithoutTicket, without_ticket};
+use crate::compositions::tickets::belongs::{
+    FILES_TOLD, push_in, stands_in, with_most_lines_first,
+};
+use crate::compositions::tickets::git_reads::{Changed, base_of};
 use crate::compositions::tickets::reads::Reads;
 use crate::compositions::tickets::row::{LONGEST_PATH, TicketsUnread};
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
@@ -36,7 +42,7 @@ pub(crate) enum WorkWithoutTicketOutput {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct WorkOfBranch {
     pub(crate) of: BranchWithoutTicket,
-    /// Its committed files by where they stand, the place with the most files first; `null` where Git did
+    /// At most 2,000 of its committed files, by where they stand, the place with the most first; `null` where Git did
     /// not tell in time.
     pub(crate) places: Option<Vec<PlaceOfWork>>,
 }
@@ -70,11 +76,68 @@ impl Fetch for WorkWithoutTicket {
 impl Fetches<WorkWithoutTicket> for Reads {
     fn fetch(
         &self,
-        _: WorkWithoutTicketInput,
-        _: &Budget,
+        input: WorkWithoutTicketInput,
+        budget: &Budget,
     ) -> Result<WorkWithoutTicketOutput, Halt<Infallible>> {
-        Ok(WorkWithoutTicketOutput::Unread {
-            why: TicketsUnread::NoRepository,
+        let folder = input.repository_path.as_str();
+        let told = self.with_present(folder, budget, |asked, present, _| {
+            let top = asked.store.top();
+            let changed_in = |of: &BranchWithoutTicket| {
+                let git = present.git.as_ref()?;
+                let mut branches = git.not_in_main.iter();
+                let (_, commit, _) = branches.find(|(branch, ..)| *branch == of.branch)?;
+                let base = base_of(top, None, commit, git.now.main_tips())?;
+                asked.repository.committed_between(top, &base, commit)
+            };
+            let work = without_ticket(present).into_iter().map(|of| {
+                let changed = changed_in(&of);
+                (of, changed)
+            });
+            (top.to_path_buf(), work.collect::<Vec<_>>())
+        })?;
+        let (top, work) = match told {
+            Ok(told) => told,
+            Err(why) => return Ok(WorkWithoutTicketOutput::Unread { why }),
+        };
+        let files = work.iter().flat_map(|(_, changed)| changed);
+        let files = files.flat_map(|files| files.iter().take(FILES_TOLD));
+        let files: Vec<&[String]> = files.map(|file| file.names.as_slice()).collect();
+        let (told_of, map) = self.belongings(input.map.as_ref(), &top, &files, std::iter::empty());
+        let mut belongs = told_of.files.iter();
+        let work = work.iter().map(|(of, changed)| WorkOfBranch {
+            of: of.clone(),
+            places: changed.as_ref().map(|files| {
+                let files = files.iter().take(FILES_TOLD);
+                in_places(files.map(|file| (file, belongs.next())))
+            }),
+        });
+        Ok(WorkWithoutTicketOutput::Read {
+            work: work.collect(),
+            map,
         })
     }
 }
+
+fn in_places<'a>(
+    files: impl Iterator<Item = (&'a Changed, Option<&'a Belonging>)>,
+) -> Vec<PlaceOfWork> {
+    let mut places = Vec::new();
+    for (file, belongs) in files {
+        let told = TicketFile {
+            path: file.path().to_string(),
+            lines: file.lines,
+            is_committed: true,
+        };
+        push_in(&mut places, stands_in(file, belongs), told);
+    }
+    places.sort_by_key(|(_, files)| Reverse(files.len()));
+    let told = places.into_iter().map(|(place, files)| PlaceOfWork {
+        place,
+        files: with_most_lines_first(files, usize::MAX),
+    });
+    told.collect()
+}
+
+#[cfg(test)]
+#[path = "work_without_ticket_tests.rs"]
+mod tests;

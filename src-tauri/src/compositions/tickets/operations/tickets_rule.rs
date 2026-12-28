@@ -5,6 +5,7 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wir
 
 use crate::compositions::tickets::reads::Reads;
 use crate::compositions::tickets::row::{LONGEST_PATH, TicketsUnread};
+use crate::compositions::tickets::rule::{RULE, RuleFile};
 
 pub(crate) struct TicketsRule;
 
@@ -56,11 +57,24 @@ impl Fetch for TicketsRule {
 impl Fetches<TicketsRule> for Reads {
     fn fetch(
         &self,
-        _: TicketsRuleInput,
+        input: TicketsRuleInput,
         _: &Budget,
     ) -> Result<TicketsRuleOutput, Halt<Infallible>> {
-        Ok(TicketsRuleOutput::Unread {
-            why: TicketsUnread::NoRepository,
+        let asked = match self.asked(input.repository_path.as_str()) {
+            Ok(asked) => asked,
+            Err(why) => return Ok(TicketsRuleOutput::Unread { why }),
+        };
+        Ok(match RuleFile::of(asked.store.top()) {
+            Ok(file) => TicketsRuleOutput::Read {
+                is_new: file.read.is_none(),
+                text: RULE.to_string(),
+                already: file.has_it(),
+                seen: file.seen(),
+                file: file.name.to_string(),
+            },
+            Err(name) => TicketsRuleOutput::FileUnread {
+                file: name.to_string(),
+            },
         })
     }
 }

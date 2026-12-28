@@ -1,11 +1,23 @@
+use std::cmp::Reverse;
+use std::collections::HashSet;
 use std::convert::Infallible;
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Subject, Text, wire};
 use task_changes::TaskId;
+use work_tickets::{Scope, Ticket, TicketNumber};
 
-use crate::compositions::tickets::reads::Reads;
+use crate::compositions::tickets::agents::TalkNow;
+use crate::compositions::tickets::belongs::{asks_the_map, count_outside};
+use crate::compositions::tickets::git_reads::Changed;
+use crate::compositions::tickets::held::Read;
+use crate::compositions::tickets::keeps_left::keeps_being_left;
+use crate::compositions::tickets::reads::{Asked, Reads, now_ms};
+use crate::compositions::tickets::repository::{Present, Stands};
 use crate::compositions::tickets::row::{LONGEST_PATH, RowRead, TicketsStamp, TicketsUnread};
+use crate::compositions::tickets::rows::{count, is_listed, row_of, sharing, told};
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
 
 pub(crate) struct TicketsList;
@@ -31,6 +43,7 @@ pub(crate) enum TicketsListOutput {
         /// Tickets past the newest 1,000 are read in the background, and an open one among them is not in
         /// `rows` yet. `stamp` changes once they are read.
         is_still_reading: bool,
+        /// `not-asked` also where no file of theirs needs it.
         map: MapRead,
         stamp: TicketsStamp,
     },
@@ -45,8 +58,6 @@ pub(crate) enum TicketsListOutput {
 pub(crate) struct KeepsBeingLeft {
     /// At most five, each of three tickets or more; the one with the most tickets first.
     pub(crate) groups: Vec<LeftGroup>,
-    /// The numbers of the last 80 tickets that were closed, the first closed first.
-    pub(crate) last_closed: Vec<String>,
 }
 
 #[wire(output)]
@@ -57,8 +68,6 @@ pub(crate) struct LeftGroup {
     pub(crate) tickets: Count,
     /// The one left last first, at most 200.
     pub(crate) lines: Vec<LeftLine>,
-    /// For each of `lastClosed`, in the same order: whether it left this, settled since or not.
-    pub(crate) left_by: Vec<bool>,
 }
 
 #[wire(output)]
@@ -98,11 +107,145 @@ impl Fetch for TicketsList {
 impl Fetches<TicketsList> for Reads {
     fn fetch(
         &self,
-        _: TicketsListInput,
-        _: &Budget,
+        input: TicketsListInput,
+        budget: &Budget,
     ) -> Result<TicketsListOutput, Halt<Infallible>> {
-        Ok(TicketsListOutput::Unread {
-            why: TicketsUnread::NoRepository,
+        let told = self.with_present(input.repository_path.as_str(), budget, listed)?;
+        Ok(match told {
+            Ok(listed) => listed.told(self, input.map.as_ref()),
+            Err(why) => TicketsListOutput::Unread { why },
         })
     }
 }
+
+struct Listed {
+    top: PathBuf,
+    rows: Vec<(TicketNumber, Read, Option<OfRow>)>,
+    keeps: KeepsBeingLeft,
+    without_ticket: Vec<BranchWithoutTicket>,
+    older: usize,
+    is_still_reading: bool,
+    stamp: TicketsStamp,
+}
+
+struct OfRow {
+    stands: Stands,
+    changed: Option<Arc<Vec<Changed>>>,
+    shares_with: Vec<String>,
+}
+
+fn listed(asked: &Asked, present: &Present, talks: &[TalkNow]) -> Listed {
+    let now_ms = now_ms();
+    let mut rows = Vec::new();
+    for (number, read) in &present.read {
+        let of_row = read.ticket().map(|ticket| OfRow {
+            stands: present.stands(ticket, talks),
+            changed: asked.repository.committed_of(ticket),
+            shares_with: Vec::new(),
+        });
+        let is_in = read.ticket().zip(of_row.as_ref());
+        if is_in.is_none_or(|(ticket, of)| is_listed(ticket, of.stands.state, now_ms)) {
+            rows.push((*number, read.clone(), of_row));
+        }
+    }
+    let open = rows.iter().filter_map(|(_, read, of)| {
+        let (ticket, of) = read.ticket().zip(of.as_ref())?;
+        let is_open = ticket.is_taken() && of.stands.state.is_open();
+        is_open.then(|| (&**ticket, of.changed.clone()))
+    });
+    let open: Vec<(&Ticket, _)> = open.collect();
+    let mut shares = sharing(&open);
+    for (number, _, of) in &mut rows {
+        if let Some((of, shares)) = of.as_mut().zip(shares.remove(number)) {
+            of.shares_with = shares;
+        }
+    }
+    Listed {
+        top: asked.store.top().to_path_buf(),
+        keeps: keeps_being_left(&present.tickets(), now_ms),
+        without_ticket: without_ticket(present),
+        older: present.numbers.len().saturating_sub(rows.len()),
+        rows,
+        is_still_reading: present.is_still_reading,
+        stamp: present.stamp.clone(),
+    }
+}
+
+/// The branches of worktrees that no ticket names, the one with the newest commit first.
+pub(super) fn without_ticket(present: &Present) -> Vec<BranchWithoutTicket> {
+    let Some(git) = &present.git else {
+        return Vec::new();
+    };
+    let tickets = present.tickets();
+    let named: HashSet<&str> = tickets
+        .iter()
+        .filter_map(|ticket| ticket.branch.as_deref())
+        .collect();
+    let without = git.not_in_main.iter().filter_map(|(branch, _, at)| {
+        let mut worktrees = git.now.worktrees().iter();
+        let place = worktrees.find(|place| place.branch.as_ref() == Some(branch))?;
+        (!named.contains(branch.as_str())).then(|| BranchWithoutTicket {
+            branch: branch.clone(),
+            folder: place.folder.to_string_lossy().into_owned(),
+            task: present.agents.task_in(&place.folder).cloned(),
+            last_commit_at: *at,
+        })
+    });
+    let mut without: Vec<BranchWithoutTicket> = without.collect();
+    without.sort_by_key(|one| Reverse(one.last_commit_at));
+    without
+}
+
+impl Listed {
+    fn told(self, reads: &Reads, map: Option<&AskedMap>) -> TicketsListOutput {
+        let changed: Vec<(Vec<Scope>, Option<Arc<Vec<Changed>>>)> = self
+            .rows
+            .iter()
+            .map(|(_, read, of)| {
+                let scopes = read.ticket().map_or_default(|ticket| ticket.scope());
+                (scopes, of.as_ref().and_then(|of| of.changed.clone()))
+            })
+            .collect();
+        // The map alone knows the files of a concept.
+        let asks = changed.iter().flat_map(|(scopes, files)| {
+            let files = files.iter().flat_map(|files| files.iter());
+            files.filter(|file| asks_the_map(scopes, file))
+        });
+        let asks: Vec<&[String]> = asks.map(|file| file.names.as_slice()).collect();
+        let map = map.filter(|_| !asks.is_empty());
+        let scopes = changed.iter().flat_map(|(scopes, _)| scopes);
+        let (told_of, map) = reads.belongings(map, &self.top, &asks, scopes);
+        let mut belongs = told_of.files.iter();
+        let mut rows = Vec::new();
+        for ((number, read, of), (scopes, files)) in self.rows.into_iter().zip(&changed) {
+            let outside = files.as_ref().and_then(|files| {
+                let files = files.iter().map(|file| {
+                    let is_asked = asks_the_map(scopes, file);
+                    (file, is_asked.then(|| belongs.next()).flatten())
+                });
+                count_outside(scopes, &told_of.missing, files)
+            });
+            let row = |ticket: &Ticket| {
+                let (stands, shares) = match of {
+                    Some(of) => (of.stands, of.shares_with),
+                    None => (Stands::not_known(), Vec::new()),
+                };
+                row_of(ticket, stands, outside, shares)
+            };
+            rows.push(told(number, &read, row));
+        }
+        TicketsListOutput::Read {
+            rows,
+            keeps: self.keeps,
+            without_ticket: self.without_ticket,
+            older: count(self.older),
+            is_still_reading: self.is_still_reading,
+            map,
+            stamp: self.stamp,
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tickets_list_tests.rs"]
+mod tests;
