@@ -21,7 +21,7 @@
 
 use std::path::{Component, Path};
 
-use crate::argv::{OWN_COMMIT, subcommand_at, subcommand_of};
+use crate::argv::{OWN_COMMIT, is_persons_merge, subcommand_at, subcommand_of};
 use crate::named_programs::End;
 
 /// These only compare files, so a filter that does not run passes the content on.
@@ -46,6 +46,8 @@ pub(crate) enum Stores {
     None,
     /// None, and it overwrites a file only when that is unedited, so the answer has to be right.
     NoneButOverwrites,
+    /// The same, and a hook of the run may start a `git` that stores any.
+    NoneButOverwritesAndHooks,
     /// Those below these paths, from the top of the repository.
     Below(Vec<String>),
     /// Any it passes through the filter, for all this module knows.
@@ -80,6 +82,7 @@ impl ContentUse {
     pub(crate) fn of<S: AsRef<str>>(cwd: &Path, args: &[S]) -> Self {
         let stores = match subcommand_of(args) {
             Some(verb) if COMPARING.contains(&verb) => return Self::Compares,
+            _ if is_persons_merge(args) => Stores::NoneButOverwritesAndHooks,
             Some(verb) if OVERWRITING.contains(&verb) => Stores::NoneButOverwrites,
             _ if takes_the_index(args) => Stores::None,
             Some("add" | "commit") => below(cwd, args).map_or(Stores::Any, Stores::Below),
@@ -101,7 +104,12 @@ impl ContentUse {
 
     /// Whether what stands in asks which `git` started it ([`looked`]).
     pub(crate) fn asks_who_looks(&self) -> bool {
-        matches!(self, Self::Changes(Stores::None | Stores::Below(_)))
+        matches!(
+            self,
+            Self::Changes(
+                Stores::None | Stores::Below(_) | Stores::NoneButOverwritesAndHooks
+            )
+        )
     }
 
     /// What stands in for `filter` where neither end of it may pass content; `None` where it may.
@@ -190,7 +198,7 @@ fn quoted(text: &str) -> String {
 fn stored(stores: &Stores) -> String {
     let paths: Vec<String> = match stores {
         Stores::Any => return "stored() { :; }; ".to_string(),
-        Stores::None | Stores::NoneButOverwrites => Vec::new(),
+        Stores::None | Stores::NoneButOverwrites | Stores::NoneButOverwritesAndHooks => Vec::new(),
         Stores::Below(paths) => paths.iter().map(|path| quoted(path)).collect(),
     };
     format!(
@@ -210,7 +218,7 @@ fn stored(stores: &Stores) -> String {
 /// A hook's `git diff` is stopped as well: hooks save its answer, put the files back as they are
 /// stored and apply it again, and a made-up answer would cost the person the edit.
 ///
-/// No hook runs in the runs that overwrite files, but a pull starts a `git merge`, which compares
+/// No hook runs in the runs that overwrite files, a person's merge aside, but a pull starts a `git merge`, which compares
 /// files as well. When that one stores the person's unsaved edits it does so in an index of its own.
 fn looked(stores: &Stores) -> &'static str {
     match stores {
@@ -228,7 +236,7 @@ const ANSWER: &str = "if held; then pass; elif looked; then tell; else exit 1; f
 /// file, and there may be thousands.
 fn answer(stores: &Stores) -> String {
     match stores {
-        Stores::Any | Stores::NoneButOverwrites => ANSWER.to_string(),
+        Stores::Any | Stores::NoneButOverwrites | Stores::NoneButOverwritesAndHooks => ANSWER.to_string(),
         Stores::None | Stores::Below(_) => format!("if looked; then tell; el{ANSWER}"),
     }
 }
@@ -297,7 +305,7 @@ fn process(stores: &Stores) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::argv::as_own_run;
+    use crate::argv::{as_own_run, as_persons_merge};
 
     #[test]
     fn only_a_run_known_to_store_less_may_do_more_than_fail() {
@@ -314,7 +322,12 @@ mod tests {
         let long = "x".repeat(VALUE_LIMIT);
         for (args, content) in [
             (vec!["status", "--", "a"], ContentUse::Compares),
-            (vec!["pull", ".", "x"], overwrites),
+            (vec!["pull", ".", "x"], overwrites.clone()),
+            (vec!["merge", "x"], overwrites),
+            (
+                as_persons_merge(&["merge", "x"]),
+                ContentUse::Changes(Stores::NoneButOverwritesAndHooks),
+            ),
             (vec!["commit", "-m", "-a", "--quiet"], none.clone()),
             (
                 vec!["commit", "--quiet", "--no-edit", "--cleanup=strip"],

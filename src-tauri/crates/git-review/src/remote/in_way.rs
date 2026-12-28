@@ -18,6 +18,7 @@ use shown_changes::held_files::{HeldFiles, bytes_of, readable};
 use shown_changes::unseen_edits::unseen_edits;
 
 pub mod arriving;
+pub mod merging;
 
 /// What stands on disk where merging `heads` into `HEAD` would write a file, and is ignored or
 /// untracked: each file, or the folder (ending in `/`) in which Git holds nothing. An edit Git was
@@ -221,25 +222,14 @@ fn changes_in(out: GitOutput) -> Result<Changes, String> {
 /// so a file the person's own would merge counts as written and in conflict.
 fn merged(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Changes, String> {
     terms.known()?;
-    let mut merge = vec!["--write-tree", "--no-messages", "-z"];
-    for option in &terms.options {
-        merge.extend(["-X", option]);
-    }
-    if terms.allows_unrelated {
-        merge.push("--allow-unrelated-histories");
-    }
-    merge.extend(["HEAD", head]);
-    let out = ask_with_network(repo_root, NetworkQuestion::MergeTree, &merge)?;
+    let out = ask_with_network(repo_root, NetworkQuestion::MergeTree, &terms.trial(head))?;
     match out.code {
         // 1 is a merge with conflicts, which has a tree too.
         Some(0 | 1) => {
-            let mut printed = out.stdout.split(|byte| *byte == 0);
-            let tree = readable(printed.next().unwrap_or_default());
+            let (tree, conflicts) = tree_and_conflicts(&out.stdout);
             let mut coming = changes(repo_root, &["HEAD", &tree])?;
-            // `<mode> <id> <stage>`, a tab, and the name.
-            for conflict in printed {
-                let name = conflict.splitn(2, |byte| *byte == b'\t').nth(1);
-                if let Some(change) = name.and_then(|name| coming.get_mut(name)) {
+            for name in conflicts {
+                if let Some(change) = coming.get_mut(name) {
                     change.is_conflict = true;
                 }
             }
@@ -249,6 +239,15 @@ fn merged(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Changes, S
         Some(129) => merged_by_name(repo_root, head, terms),
         _ => Err(refusal(out)),
     }
+}
+
+/// What `git merge-tree` printed: the tree, then for each conflict `<mode> <id> <stage>`, a tab, and
+/// the name.
+fn tree_and_conflicts(printed: &[u8]) -> (String, impl Iterator<Item = &[u8]>) {
+    let mut printed = printed.split(|byte| *byte == 0);
+    let tree = readable(printed.next().unwrap_or_default());
+    let name = |row| <[u8]>::splitn(row, 2, |byte| *byte == b'\t').nth(1);
+    (tree, printed.filter_map(name))
 }
 
 /// [`merged`] for a Git that cannot merge into a tree: what differs in `head`, when `head` changed it

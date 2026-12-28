@@ -22,9 +22,12 @@ pub struct Standing {
 /// Which act writes the files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArrivesBy {
-    /// It leaves a file alone that is staged as the other branch has it.
+    /// It leaves a file alone that is staged as the other branch has it. So does a branch that only
+    /// moves on.
     Switch,
     Stash,
+    /// Of two sides: Git makes none while anything is staged.
+    Merge,
 }
 
 /// What differs between two trees, as an act that goes from the one to the other writes it.
@@ -35,7 +38,10 @@ pub struct Arriving {
 
 impl Arriving {
     pub fn between(repo_root: &Path, from: &str, to: &str, by: ArrivesBy) -> Result<Self, String> {
-        let mut files = local_changes(repo_root, &[from, to])?;
+        Self::of(repo_root, local_changes(repo_root, &[from, to])?, by)
+    }
+
+    pub(super) fn of(repo_root: &Path, mut files: Changes, by: ArrivesBy) -> Result<Self, String> {
         let held = HeldFiles::of(repo_root);
         // Git takes a file outside the sparse patterns for one it laid out where it stands all the same.
         // One that cannot be looked at may stand there.
@@ -65,7 +71,9 @@ impl Arriving {
         let is_kept = |name: &Vec<u8>| staged.get(name).is_none_or(|it| it.kind != Kind::Gone);
         let coming: BTreeSet<Vec<u8>> = self.files.keys().map(|name| alike(name)).collect();
         found.retain(|name| {
-            if self.files.contains_key(name) {
+            if self.by == ArrivesBy::Merge && staged.contains_key(name) {
+                true
+            } else if self.files.contains_key(name) {
                 !is_there_already(name)
             } else {
                 is_kept(name) && meets(&coming, &alike(name))
@@ -126,6 +134,11 @@ impl Arriving {
             }
         }
         Ok(named(&found))
+    }
+
+    /// How many files it writes or takes away.
+    pub fn count(&self) -> usize {
+        self.files.len()
     }
 
     /// The files whose text is not on this computer, as in a clone without all its content. Git would
@@ -266,7 +279,7 @@ pub fn changed_on_disk(repo_root: &Path) -> Result<Vec<String>, String> {
     Ok(on_disk.keys().map(|name| readable(name)).collect())
 }
 
-fn local_changes(repo_root: &Path, between: &[&str]) -> Result<Changes, String> {
+pub(super) fn local_changes(repo_root: &Path, between: &[&str]) -> Result<Changes, String> {
     let args = [&["diff"], &RAW[..], between, &["--"]].concat();
     changes_in(run_local(repo_root, LocalRun::Read, &args)?)
 }

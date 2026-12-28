@@ -52,8 +52,8 @@ const READ_HARDENING: [&str; 8] = [
 
 /// Repository hooks run a repository-controlled command (`post-index-change` on `status`,
 /// `post-checkout` on `restore`, `post-merge` on `pull`), so they are disabled for every run this
-/// module builds except a person's commit, which must run their own pre-commit hook. The one run
-/// built elsewhere is the worktree a person starts work in (`crate::persons_worktree`). This setting
+/// module builds except a person's commit, which must run their own pre-commit hook, and a merge a
+/// caller marked as the person's own ([`as_persons_merge`]). The one run built elsewhere is the worktree a person starts work in (`crate::persons_worktree`). This setting
 /// covers the hook files; a hook a config names is turned off by name (`crate::config_overrides`).
 const HOOKS_HARDENING: [&str; 2] = ["-c", NO_HOOK_FILES];
 const NO_HOOK_FILES: &str = "core.hooksPath=/dev/null";
@@ -83,6 +83,29 @@ pub(crate) fn is_own_commit<S: AsRef<str>>(args: &[S]) -> bool {
 /// marks a commit whose words and content are its own, though a person asked for it.
 pub(crate) fn is_persons_commit<S: AsRef<str>>(args: &[S]) -> bool {
     subcommand_of(args) == Some("commit") && !is_own_commit(args)
+}
+
+/// What marks a merge the person pressed for, before the verb. `git` knows no such setting: it is
+/// there so that no other merge, a pull's among them, starts what the repository names.
+const PERSONS_MERGE: &str = "atlas.merge=persons";
+
+/// `args`, a `git merge`, as the person's own: it starts the hooks and signs as their settings say,
+/// as [`is_persons_commit`] does, and is refused by `git` where nobody set a name and an email. All
+/// else a pull may not do, it may not either.
+pub fn as_persons_merge<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let mark = ["-c", PERSONS_MERGE, "-c", "user.useConfigOnly=true"];
+    mark.iter().chain(args).copied().collect()
+}
+
+/// Whether `args` is a merge [`as_persons_merge`] marked.
+pub(crate) fn is_persons_merge<S: AsRef<str>>(args: &[S]) -> bool {
+    let mut before = args.iter().take(subcommand_at(args).unwrap_or_default());
+    subcommand_of(args) == Some("merge") && before.any(|word| word.as_ref() == PERSONS_MERGE)
+}
+
+/// Whether `args` starts the hooks and the signing program a config names, whoever's it is.
+pub fn starts_hooks<S: AsRef<str>>(args: &[S]) -> bool {
+    is_persons_commit(args) || is_persons_merge(args)
 }
 
 /// `ext::` transports run an arbitrary command; a hostile remote URL must not reach one. A pull
@@ -226,11 +249,12 @@ pub(crate) fn hardened_git_argv<S: AsRef<str>>(
     command_line.extend(READ_HARDENING.iter().map(OsString::from));
     let overrides = config_overrides_for(cwd, args, environment)?;
     refuse_filtered_files(cwd, args, &overrides.replaced, environment)?;
-    if !is_persons_commit(args) {
+    if !starts_hooks(args) {
         command_line.extend(HOOKS_HARDENING.iter().map(OsString::from));
         command_line.extend(overrides.hooks_off.iter().map(OsString::from));
     }
-    if is_network {
+    // A merge writes the files a pull does.
+    if is_network || is_persons_merge(args) {
         command_line.extend(NETWORK_HARDENING.iter().map(OsString::from));
     }
     command_line.extend(overrides.every_verb.iter().map(OsString::from));
@@ -407,6 +431,25 @@ mod tests {
         // A global option before the subcommand does not make `commit` look like another verb.
         let spaced = strings(&built(&cwd, &["-c", "a=b", "commit"], false).expect("argv"));
         assert!(!spaced.contains(&"core.hooksPath=/dev/null".to_string()));
+    }
+
+    #[test]
+    fn of_the_merges_only_the_persons_own_starts_hooks_and_it_has_all_else_of_a_pull() {
+        let cwd = std::env::temp_dir();
+        let no_hooks = NO_HOOK_FILES.to_string();
+        let args = ["merge", "-m", PERSONS_MERGE, "x"];
+        let persons = as_persons_merge(&args);
+        let persons = strings(&built(&cwd, &persons, false).expect("argv"));
+        assert!(!persons.contains(&no_hooks));
+        for setting in NETWORK_HARDENING {
+            assert!(persons.contains(&setting.to_string()), "{setting}");
+        }
+        // What a message says marks nothing, and neither does the mark before another verb.
+        let status = as_persons_merge(&["status"]);
+        for other in [&args[..], &["merge", "x"], &["pull", ".", "x"], &status] {
+            let argv = strings(&built(&cwd, other, true).expect("argv"));
+            assert!(argv.contains(&no_hooks), "{other:?}");
+        }
     }
 
     #[test]

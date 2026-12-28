@@ -148,6 +148,18 @@ impl Uncommitted {
         names.collect::<BTreeSet<_>>().into_iter().collect()
     }
 
+    pub(crate) fn has_staged(&self) -> bool {
+        !self.staged.is_empty()
+    }
+
+    /// Whether every tracked file with a change `before` has one still.
+    pub(crate) fn has_all_changed_of(&self, before: &Self) -> bool {
+        before
+            .changed
+            .iter()
+            .all(|name| self.changed.contains(name))
+    }
+
     pub(crate) fn is_any(&self) -> bool {
         !(self.new.is_empty() && self.staged.is_empty() && self.changed.is_empty())
     }

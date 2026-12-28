@@ -204,7 +204,7 @@ fn is_stored(turn: &Turn, top: &Path, hash: &str) -> bool {
 }
 
 /// A Git that was ended on the way may have stored it all the same.
-fn is_stored_as(turn: &Turn, top: &Path, hash: &str, message: &str) -> bool {
+pub(crate) fn is_stored_as(turn: &Turn, top: &Path, hash: &str, message: &str) -> bool {
     let message = format!("--message={message}");
     let stores = ["stash", "store", "--quiet", &message, hash];
     is_made(turn, top, &stores) == Some(true)
