@@ -9,11 +9,14 @@ import { LibraryEmptyFolderStage } from "./LibraryEmptyFolderStage";
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 import { useState } from "react";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
+import type { DomainOpenLines } from "@/shared/contract/vault";
 import type { SourceCandidate } from "@/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import type { NoteVaultPick } from "@/shared/lib/vault-folder/native-vault/note-vault-protocol";
 
 /** What the stage handed the window drop, so a test can report a dropped note vault. */
 const drop = vi.hoisted(() => ({ onNoteVault: null as ((vault: NoteVaultPick) => void) | null, over: false }));
+const folder = vi.hoisted(() => ({ openLines: [] as DomainOpenLines[] | null }));
+vi.mock("../../model/sources/use-open-lines", () => ({ useOpenLines: () => folder.openLines }));
 /** Without WebGL the drawing says so, and otherwise stands as an empty canvas. */
 const drawing = vi.hoisted(() => ({ hasWebGL: true }));
 vi.mock("../../expressive/constellation-scene", () => ({
@@ -97,6 +100,7 @@ function Stage({ agentConnected = true, agentChecking = false, busy = false, wik
           docs: [note("notes/plan", "가을 기획"), note("notes/minutes", "회의록")],
           vaultSlugs: new Set(), getDocContent: async () => "", resolveImage: undefined, openDocument: () => undefined,
         }}
+        folderStamp={null}
         agentConnected={agentConnected}
         agentChecking={agentChecking}
         wikiOnly={wikiOnly}
@@ -115,6 +119,7 @@ const mount = (props: StageProps = {}) => render(shown(props));
 beforeEach(() => {
   drop.over = false;
   drawing.hasWebGL = true;
+  folder.openLines = [];
   requested.mockClear();
   clearArrivalMemory();
 });
@@ -235,5 +240,100 @@ describe("a folder that already holds documents", () => {
     mount({ held });
     expect(screen.getByRole("heading", { name: "놓으면 sources 폴더로 복사해요" })).toBeVisible();
     expect(screen.getByTestId("library-drop-edge")).toBeInTheDocument();
+  });
+});
+
+describe("a folder whose documents say what they do not know", () => {
+  const group = (name: string | null, count: number): DomainOpenLines => ({
+    domain: name === null ? null : { slug: `domains/${name}`, name },
+    lines: Array.from({ length: count }, (_, index) => ({ slug: `capabilities/${name}-${index}`, concept: `${name} 개념`, line: index + 7, statement: `${name} ${index}번은 모릅니다.`, section: "확인하지 못한 것" })),
+  });
+  const row = (name: string) => screen.getByRole("button", { name });
+  const headings = () => screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+  const lines = () => within(screen.getByTestId("library-open-lines")).getAllByRole("link");
+  beforeEach(() => {
+    folder.openLines = [group("결제", 3), group("배송", 2), group(null, 1)];
+    // jsdom lays nothing out and has neither.
+    Element.prototype.scrollIntoView = vi.fn();
+    Element.prototype.scrollTo = vi.fn();
+  });
+
+  it("lists them by domain and asks for the document that answers them, without the drawing", () => {
+    mount();
+    expect(screen.queryByTestId("library-start-art")).toBeNull();
+    expect(within(screen.getByTestId("library-open-domains")).getAllByRole("button").map((button) => button.getAttribute("aria-label")))
+      .toEqual(["결제, 모르는 것 3개", "배송, 모르는 것 2개", "도메인 없음, 모르는 것 1개"]);
+    expect(row("결제, 모르는 것 3개")).toHaveAttribute("aria-current", "true");
+    expect(headings()).toEqual(["이 폴더가 모르는 것", "답이 적힌 자료가 있으면 넣으세요", "결제 문서들이 아직 모른다고 적은 것", "배송", "도메인 없음"]);
+    expect(screen.getByTestId("library-start-add-files")).toBeEnabled();
+    expect(screen.getByTestId("library-start-import")).toBeEnabled();
+  });
+
+  it("opens a line's document at its section, with the way back to the Wiki", () => {
+    mount();
+    const address = decodeURIComponent(lines()[0]!.getAttribute("href")!);
+    expect(address).toContain("slug=capabilities/결제-0");
+    expect(address).toContain("via=wiki");
+    expect(address).toMatch(/#확인하지-못한-것$/);
+  });
+
+  it("begins the column at a chosen domain, and comes back to it", () => {
+    const { unmount } = mount();
+    row("결제, 모르는 것 3개").focus();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(row("배송, 모르는 것 2개")).toHaveFocus();
+    expect(screen.getByTestId("library-open-reading")).toHaveTextContent("배송");
+    expect(headings().slice(2)).toEqual(["배송 문서들이 아직 모른다고 적은 것", "도메인 없음"]);
+    expect(screen.getByTestId("library-open-on-map")).toBeInTheDocument();
+    unmount();
+    mount();
+    expect(screen.getByTestId("library-open-reading")).toHaveTextContent("배송");
+    fireEvent.click(row("도메인 없음, 모르는 것 1개"));
+    expect(screen.queryByTestId("library-open-on-map")).toBeNull();
+  });
+
+  it("chooses the domain whose name was scrolled past, and stays at the one the column begins at above it", () => {
+    mount();
+    const scroller = screen.getByTestId("library-start-text");
+    const name = scroller.querySelector<HTMLElement>('[data-domain-name="domains/배송"]')!;
+    const top = vi.spyOn(name, "getBoundingClientRect");
+    const at = (y: number) => {
+      top.mockReturnValue({ top: y } as DOMRect);
+      const last = scroller.querySelector<HTMLElement>('[data-domain-name=""]')!;
+      vi.spyOn(last, "getBoundingClientRect").mockReturnValue({ top: y + 500 } as DOMRect);
+      fireEvent.scroll(scroller);
+      return screen.getByTestId("library-open-reading").textContent;
+    };
+    expect(at(400)).toBe("결제");
+    expect(at(10)).toBe("배송");
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([row("배송, 모르는 것 2개")]);
+    expect(headings()[2]).toBe("결제 문서들이 아직 모른다고 적은 것");
+    expect(at(400)).toBe("결제");
+  });
+
+  it("draws a long list a part at a time, and more as its end comes near", () => {
+    let near: (() => void) | null = null;
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(tell: (entries: { isIntersecting: boolean }[]) => void) { near = () => tell([{ isIntersecting: true }]); }
+      observe() { return undefined; }
+      disconnect() { return undefined; }
+    });
+    folder.openLines = [group("결제", 100), group("배송", 30)];
+    mount();
+    expect(lines()).toHaveLength(60);
+    act(() => near!());
+    expect(lines()).toHaveLength(120);
+    act(() => near!());
+    expect(lines()).toHaveLength(130);
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves the page to documents the folder holds, and to the drawing below three lines", () => {
+    const { unmount } = mount({ held: sourcesWith([candidate("/vault", "notes/plan.md")]) });
+    expect(screen.queryByTestId("library-open-lines")).toBeNull();
+    unmount();
+    folder.openLines = [group("결제", 2)];
+    mount();
+    expect(screen.getByTestId("library-start-art")).toBeInTheDocument();
   });
 });

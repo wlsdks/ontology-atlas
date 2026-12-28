@@ -396,6 +396,44 @@ test.describe("the Library pane", () => {
     await expect(page.getByTestId("library-source-list")).not.toContainText("Schedule.pdf");
   });
 
+  test("an empty Library leads with what the folder's documents say they do not know, and keeps the place", async ({ page }) => {
+    const domain = (name: string) => `---\nkind: domain\ntitle: ${name}\n---\n# ${name}\n\n## Uncertainty\n\nNobody has agreed on ${name}.\n`;
+    const concept = (of: string, index: number) => `---\nkind: capability\ntitle: ${of} ${index}\ndomain: domains/${of}\n---\n# ${of} ${index}\n\n${"What it covers.\n\n".repeat(40)}## Uncertainty\n\nHow long ${of} ${index} takes is not known.\n\n- [ ] Run it.\n`;
+    const files: Record<string, string> = { "project.md": VAULT["project.md"]!, "domains/billing.md": domain("billing"), "domains/stock.md": domain("stock") };
+    for (let index = 0; index < 70; index += 1) files[`capabilities/billing-${index}.md`] = concept("billing", index);
+    for (let index = 0; index < 20; index += 1) files[`capabilities/stock-${index}.md`] = concept("stock", index);
+    await openLibrary(page, files, "sources");
+    const library = createTranslator({ locale: "en", messages: en, namespace: "library" });
+    const domains = page.getByTestId("library-open-domains").getByRole("button");
+    await expect(domains).toHaveText(["billing71", "stock21"]);
+    await expect(page.getByTestId("library-constellation")).toHaveCount(0);
+    const lines = page.getByTestId("library-open-lines").getByRole("listitem");
+    await expect(lines.first()).toContainText("Nobody has agreed on billing.");
+    expect(await lines.count()).toBeLessThan(92);
+
+    // Read down past the next domain's name: more lines come, and the list follows.
+    const text = page.getByTestId("library-start-text");
+    await expect(async () => {
+      await text.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+      await expect(lines).toHaveCount(92, { timeout: 500 });
+    }).toPass();
+    await text.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+    await expect(page.getByTestId("library-open-reading")).toHaveText("stock");
+    await expect(domains.nth(1)).toHaveAttribute("aria-current", "true");
+
+    await domains.nth(1).click();
+    await expect(page.getByRole("heading", { name: library("openLines.heading", { domain: "stock" }) })).toBeVisible();
+    await expect(lines).toHaveCount(21);
+    expect(await text.evaluate((node) => node.scrollTop)).toBe(0);
+
+    // A line opens its document where the words stand, and the way back leads here.
+    await lines.nth(9).getByRole("link").click();
+    await expect(page.getByRole("heading", { name: "Uncertainty" })).toBeInViewport();
+    await page.getByTestId("map-documents-back").click();
+    await expect(page.getByTestId("library-open-reading")).toHaveText("stock");
+    await expect(lines.nth(9)).toBeInViewport();
+  });
+
   /**
    * A folder with wiki pages opens on the Wiki. The Sources place's home is its overview: it fills the
    * pane under the band with no canvas, and the three steps are one press away from the page header.

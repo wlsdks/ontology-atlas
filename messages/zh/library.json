@@ -289,6 +289,18 @@
       "folder": "位置"
     }
   },
+  "openLines": {
+    "title": "还没有来源",
+    "body": "添加来源后，智能体会阅读并撰写 Wiki。",
+    "group": "这个文件夹还不知道的事",
+    "noDomain": "没有领域",
+    "count": "还不知道 {count, number} 件事",
+    "onMap": "在地图上查看",
+    "ask": "如果有写着答案的来源，请添加",
+    "note": "也可以拖到这个窗口。原文件保持不变，只会复制。",
+    "heading": "{domain}的文档写明还不知道的事",
+    "headingNone": "没有领域的文档写明还不知道的事"
+  },
   "drop": {
     "confirmLarge": "{count, plural, other {要将 # 个文件（{size}）复制到 sources 文件夹吗？}}原文件保持不变。",
     "confirm": "复制",

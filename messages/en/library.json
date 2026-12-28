@@ -289,6 +289,18 @@
       "folder": "Folder"
     }
   },
+  "openLines": {
+    "title": "No sources yet",
+    "body": "Add sources, and an agent reads them and writes the wiki.",
+    "group": "What this folder does not know",
+    "noDomain": "No domain",
+    "count": "{count, plural, one {# thing not known} other {# things not known}}",
+    "onMap": "View on the map",
+    "ask": "Have a document with the answer? Add it",
+    "note": "You can also drop files on this window. They are copied; the originals stay put.",
+    "heading": "What the {domain} documents say they do not know yet",
+    "headingNone": "What documents without a domain say they do not know yet"
+  },
   "drop": {
     "confirmLarge": "{count, plural, one {Copy # file ({size}) into the sources folder?} other {Copy # files ({size}) into the sources folder?}} The original files stay where they are.",
     "confirm": "Copy",

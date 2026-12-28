@@ -518,7 +518,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
         <LibraryEmptyFolderStage
           key="empty-stage"
           t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport} onNoteVault={openNoteVault}
-          conversationDoor={conversationDoorOf(isEmptyDoorDrawn)} toolsHost={toolsHost} sources={sources} reader={noteReader}
+          conversationDoor={conversationDoorOf(isEmptyDoorDrawn)} toolsHost={toolsHost} sources={sources} reader={noteReader} folderStamp={manifest}
           agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"}
         />
         {agentDock}
@@ -729,7 +729,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
               ) : (
                 <LibraryEmptyFolderStage
                   t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport} onNoteVault={openNoteVault}
-                  conversationDoor={null} toolsHost={null} sources={sources} reader={noteReader}
+                  conversationDoor={null} toolsHost={null} sources={sources} reader={noteReader} folderStamp={manifest}
                   agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"} wikiOnly
                 />
               )}

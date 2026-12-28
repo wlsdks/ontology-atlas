@@ -27,9 +27,11 @@ import { FoundDocuments, type NoteReader } from "../first-run/FoundDocuments";
 import { FoundInFolder } from "../first-run/FoundInFolder";
 import { LibraryUsageRows } from "../first-run/LibraryUsageRows";
 import { NothingHereStage } from "../first-run/NothingHereStage";
+import { OpenLines } from "../first-run/OpenLines";
 import { LibraryHomePopover } from "../home/LibraryHomePopover";
 import { LibraryHomeStrip } from "../home/LibraryHomeStrip";
 import { emptyFolderView } from "../../model/sources/empty-folder-view";
+import { useOpenLines } from "../../model/sources/use-open-lines";
 import type { useLibrarySources } from "../../model/sources/use-library-sources";
 
 /**
@@ -38,7 +40,7 @@ import type { useLibrarySources } from "../../model/sources/use-library-sources"
  * `wikiOnly` is its place in a wiki that has pages, where the index beside it already lists them.
  */
 export function LibraryEmptyFolderStage({
-  t, handle, nativeVaultRootPath, busy, openImport, onNoteVault, conversationDoor, toolsHost, sources, reader, agentConnected, agentChecking, wikiOnly = false,
+  t, handle, nativeVaultRootPath, busy, openImport, onNoteVault, conversationDoor, toolsHost, sources, reader, folderStamp, agentConnected, agentChecking, wikiOnly = false,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   handle: FileSystemDirectoryHandle;
@@ -53,6 +55,8 @@ export function LibraryEmptyFolderStage({
   toolsHost: HTMLElement | null;
   sources: ReturnType<typeof useLibrarySources>;
   reader: NoteReader;
+  /** Changes when a file of the folder does. */
+  folderStamp: unknown;
   agentConnected: boolean;
   /** The agent check has not answered yet: nothing on the stage may say whether one is connected. */
   agentChecking: boolean;
@@ -100,7 +104,11 @@ export function LibraryEmptyFolderStage({
     if (next) request(next);
   };
 
-  const view = wikiOnly ? "none" : emptyFolderView({ found: found.isKnown ? found.inFolder.length : null, openLines: 0 });
+  const openLines = useOpenLines(wikiOnly ? null : nativeVaultRootPath, folderStamp);
+  const view = wikiOnly ? "none" : emptyFolderView({
+    found: found.isKnown ? found.inFolder.length : null,
+    openLines: openLines && openLines.reduce((sum, { lines }) => sum + lines.length, 0),
+  });
 
   const says = (
     <div data-testid="library-start-says" data-pending={agentChecking || undefined} aria-hidden={agentChecking || undefined} className={cn("transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)]", agentChecking && "opacity-0")}>
@@ -164,6 +172,18 @@ export function LibraryEmptyFolderStage({
           onAddFiles={handleAddFiles}
           addingFiles={sourceImportFeedback === "working"}
           onReveal={revealFile}
+          t={t}
+        />
+      ) : null}
+      {view === "few" ? (
+        <OpenLines
+          domains={openLines!}
+          vaultScope={vaultScope}
+          over={over}
+          says={says}
+          note={note}
+          press={<AddFilesButton onPress={handleAddFiles} busy={busy || copying} feedback={sourceImportFeedback} t={t} />}
+          aside={importPress}
           t={t}
         />
       ) : null}

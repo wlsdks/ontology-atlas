@@ -289,6 +289,18 @@
       "folder": "위치"
     }
   },
+  "openLines": {
+    "title": "아직 자료가 없어요",
+    "body": "자료를 넣으면 에이전트가 읽고 위키를 써요.",
+    "group": "이 폴더가 모르는 것",
+    "noDomain": "도메인 없음",
+    "count": "모르는 것 {count, number}개",
+    "onMap": "지도에서 보기",
+    "ask": "답이 적힌 자료가 있으면 넣으세요",
+    "note": "이 창에 끌어다 놓아도 돼요. 원래 파일은 그대로 두고 복사해요.",
+    "heading": "{domain} 문서들이 아직 모른다고 적은 것",
+    "headingNone": "도메인이 없는 문서들이 아직 모른다고 적은 것"
+  },
   "drop": {
     "confirmLarge": "{count, plural, other {파일 #개({size})를 sources 폴더로 복사할까요?}} 원래 파일은 그대로 남아요.",
     "confirm": "복사",
