@@ -26,7 +26,7 @@ use vault_validation::{CitedPaths, CodeBaselines, PathChange};
 pub use code_sources::{AROUND, SourceChoice};
 pub use concept_states::{CitingNotes, UnchangedPairs};
 pub use file_concepts::{
-    Belonging, CodeFolders, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileAnswer, FileConcepts, FileMark,
+    Belonging, Belongings, CodeFolders, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileAnswer, FileConcepts, FileMark,
     FileReason, NotLookedAt, Placing,
 };
 pub use note_dates::doc_dates;

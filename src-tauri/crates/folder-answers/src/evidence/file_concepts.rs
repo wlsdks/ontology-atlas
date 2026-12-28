@@ -44,7 +44,7 @@ use self::names::{
 };
 use super::{CodeFacts, EvidenceReply, EvidenceRows, SourceChoice};
 
-pub use self::places::{Belonging, Placing};
+pub use self::places::{Belonging, Belongings, Placing};
 
 /// The most files one question may name; the caller asks about more in several.
 pub const FILES_PER_QUESTION_MAX: usize = 2000;

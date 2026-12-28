@@ -3,7 +3,7 @@
 //! It is narrower than what a file touches: of several concepts that cite the file the surest answers,
 //! and of the likenesses only a module folder in which one concept alone has a file.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::names::{Named, Spelled};
 use super::{CodeFacts, CodeFolders, FileConcepts, FileMark, FileReason, MovedFiles, Places};
@@ -35,14 +35,24 @@ pub struct Belonging {
     pub claimed_by: Vec<String>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Belongings {
+    /// In the order of the files that were asked for.
+    pub files: Vec<Belonging>,
+    /// The notes asked for that are no concept of the map.
+    pub missing: Vec<String>,
+}
+
 impl FileConcepts {
-    /// [`Self::places`] with all that can claim each file. O(files × concepts citing one + concepts).
+    /// [`Self::places`] with all that can claim each file, and which of `notes` are no concept here.
+    /// O(files × concepts citing one + concepts).
     pub fn belongings(
         &self,
         folders: &CodeFolders,
         code: &[CodeFacts],
         files: &[Vec<String>],
-    ) -> Vec<Belonging> {
+        notes: &[String],
+    ) -> Belongings {
         let places = Places {
             folders,
             moved: &MovedFiles::of(code),
@@ -73,7 +83,12 @@ impl FileConcepts {
                 claimed_by,
             }
         };
-        files.iter().map(belonging).collect()
+        let known: HashSet<&str> = self.concepts.iter().map(|held| &*held.concept.note).collect();
+        let missing = notes.iter().filter(|note| !known.contains(note.as_str()));
+        Belongings {
+            files: files.iter().map(belonging).collect(),
+            missing: missing.cloned().collect(),
+        }
     }
 
     /// For each file, by the absolute paths it has and had. A concept that cites a name it had is

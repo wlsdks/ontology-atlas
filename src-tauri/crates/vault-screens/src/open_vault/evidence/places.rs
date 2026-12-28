@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use folder_answers::evidence::{Belonging, CodeFacts, CodeFolders, FileConcepts, Placing};
+use folder_answers::evidence::{Belongings, CodeFacts, CodeFolders, FileConcepts, Placing};
 use tauri::{Manager, Runtime};
 
 use super::{Look, READS, code_facts, file_concepts};
@@ -32,22 +32,24 @@ pub fn places_of_files<R: Runtime>(
     placed(&app.state::<HeldFolders>(), window, map, files)
 }
 
-/// [`places_of_files`] with every concept that can claim each file.
+/// [`places_of_files`] with every concept that can claim each file, and which of `notes` are no concept of
+/// the map.
 pub fn belongings_of_files<R: Runtime>(
     app: &impl Manager<R>,
     window: &str,
     map: HeldMap,
     files: &[Vec<String>],
-) -> Option<Vec<Belonging>> {
-    let is_outside = |one: &Belonging| one.place == Placing::OutsideCode;
-    let read = FileConcepts::belongings;
+    notes: &[String],
+) -> Option<Belongings> {
     told_of(
         &app.state::<HeldFolders>(),
         window,
         map,
-        files,
-        read,
-        is_outside,
+        |concepts, folders, code| concepts.belongings(folders, code, files, notes),
+        |told: &Belongings| {
+            let mut files = told.files.iter();
+            files.any(|one| one.place == Placing::OutsideCode)
+        },
     )
 }
 
@@ -57,25 +59,23 @@ fn placed(
     map: HeldMap,
     files: &[Vec<String>],
 ) -> Option<Vec<Placing>> {
-    let is_outside = |one: &Placing| *one == Placing::OutsideCode;
     told_of(
         folders,
         window,
         map,
-        files,
-        FileConcepts::places,
-        is_outside,
+        |concepts, folders, code| concepts.places(folders, code, files),
+        |told: &Vec<Placing>| told.contains(&Placing::OutsideCode),
     )
 }
 
+/// What `read` says, which is asked again where a file was `outside` the code folders known so far.
 fn told_of<Told>(
     folders: &HeldFolders,
     window: &str,
     map: HeldMap,
-    files: &[Vec<String>],
-    read: impl Fn(&FileConcepts, &CodeFolders, &[CodeFacts], &[Vec<String>]) -> Vec<Told>,
+    read: impl Fn(&FileConcepts, &CodeFolders, &[CodeFacts]) -> Told,
     is_outside: impl Fn(&Told) -> bool,
-) -> Option<Vec<Told>> {
+) -> Option<Told> {
     let at = OpenVaultIdentity {
         open_id: map.open_id,
         revision: map.revision,
@@ -91,8 +91,8 @@ fn told_of<Told>(
     Some(held.folders.with_current(
         |folders| {
             let code = code_facts(facts.as_deref());
-            read(&held.concepts, folders, code, files)
+            read(&held.concepts, folders, code)
         },
-        |told| !told.iter().any(&is_outside),
+        |told| !is_outside(told),
     ))
 }

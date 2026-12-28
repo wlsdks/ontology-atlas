@@ -107,8 +107,14 @@ fn a_file_is_claimed_by_all_that_cite_it_and_by_their_domains() {
         file("src/pay.test.ts"),
         file("src/other/a.ts"),
     ];
-    let told = concepts.belongings(&shop_folders(), &[], &files);
-    let mut claimed: Vec<Vec<String>> = told.into_iter().map(|one| one.claimed_by).collect();
+    let told = concepts.belongings(
+        &shop_folders(),
+        &[],
+        &files,
+        &["domains/money".into(), "capabilities/gone".into()],
+    );
+    assert_eq!(told.missing, ["capabilities/gone"]);
+    let mut claimed: Vec<Vec<String>> = told.files.into_iter().map(|one| one.claimed_by).collect();
     claimed.iter_mut().for_each(|notes| notes.sort());
     assert_eq!(
         claimed[0],
