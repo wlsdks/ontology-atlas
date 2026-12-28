@@ -15,7 +15,7 @@ traced, copied or adapted from another icon set.
   else is filled.
 - Glyphs are built from the four concept-kind primitives the map draws (hexagon
   project, rounded-rectangle domain, circle capability, square element) plus a
-  line. State changes the ink (`currentColor`), never the drawing or the hue.
+  line. The settings gear is the one exception. State changes the ink (`currentColor`), never the drawing or the hue.
 
 ## Files
 
