@@ -10,7 +10,7 @@ use agent_talk::{SessionName, TurnLimit, WrittenBy};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
-use started_work::kept_words;
+use started_work::{CheckedAccount, kept_words};
 use terminal_host::{Refusal, RuledRun, RuledStart, Size};
 use uuid::Uuid;
 
@@ -304,6 +304,8 @@ pub(crate) enum TalkOpenFailure {
     /// What stands for the program is a file it cannot be started from.
     UnknownProgramFile,
     DidNotStart,
+    /// Git did not say which project the folder is of, and a project here has an account of its own.
+    ProjectNotTold,
     /// Nothing is started on another account in the place of the one it is to be on.
     Account(AccountFailure),
 }
@@ -312,6 +314,9 @@ pub(crate) enum TalkOpenFailure {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AccountFailure {
     FolderGone,
+    /// Only a conversation can be on one that left the list, and Agents has no row to mend it in.
+    LeftFolderGone,
+    LeftIsAnother,
     /// The project is to open on one that left the list.
     NotListed,
     ListUnreadable,
@@ -341,6 +346,14 @@ impl AccountFailure {
             _ => Self::NotTold,
         }
     }
+
+    fn once_it_left_the_list(self) -> Self {
+        match self {
+            Self::FolderGone => Self::LeftFolderGone,
+            Self::IsAnother => Self::LeftIsAnother,
+            why => why,
+        }
+    }
 }
 
 #[lists_codes]
@@ -348,6 +361,8 @@ impl FailureCode for AccountFailure {
     fn code(&self) -> &'static str {
         match self {
             Self::FolderGone => "talk-open-account-folder-gone",
+            Self::LeftFolderGone => "talk-open-account-left-folder-gone",
+            Self::LeftIsAnother => "talk-open-account-left-is-another",
             Self::NotListed => "talk-open-account-not-listed",
             Self::ListUnreadable => "talk-open-account-list-unreadable",
             Self::IsAnother => "talk-open-account-is-another",
@@ -361,7 +376,11 @@ impl FailureCode for AccountFailure {
 
     fn class(&self) -> FailureClass {
         match self {
-            Self::FolderGone | Self::NotListed | Self::IsAnother => FailureClass::Changed,
+            Self::FolderGone
+            | Self::LeftFolderGone
+            | Self::NotListed
+            | Self::IsAnother
+            | Self::LeftIsAnother => FailureClass::Changed,
             Self::ListUnreadable
             | Self::KeyUsed
             | Self::ShellDecides
@@ -395,6 +414,7 @@ impl FailureCode for TalkOpenFailure {
             Self::NotSupportedHere => "talk-open-not-supported-here",
             Self::UnknownProgramFile => "talk-open-unknown-program-file",
             Self::DidNotStart => "talk-open-did-not-start",
+            Self::ProjectNotTold => "talk-open-project-not-told",
             Self::Account(why) => why.code(),
         }
     }
@@ -419,6 +439,7 @@ impl FailureCode for TalkOpenFailure {
             Self::NoAtlasServer
             | Self::NotSupportedHere
             | Self::UnknownProgramFile
+            | Self::ProjectNotTold
             | Self::DidNotStart => FailureClass::Outside,
             Self::Account(why) => why.class(),
         }
@@ -601,9 +622,36 @@ impl Reads {
         if program == ProgramOfTalk::Codex {
             return Ok(None);
         }
+        let refused = |why| TalkOpenFailure::Account(AccountFailure::of(&why));
         let project = (self.app.project_of)(folder);
-        let account = self.work.account_of_a_new_talk(&project);
-        account.map_err(|why| TalkOpenFailure::Account(AccountFailure::of(&why)))
+        if project.is_none()
+            && self
+                .work
+                .some_project_has_its_own_account()
+                .map_err(refused)?
+        {
+            return Err(TalkOpenFailure::ProjectNotTold);
+        }
+        let project = project.as_deref().unwrap_or(folder);
+        self.work.account_of_a_new_talk(project).map_err(refused)
+    }
+
+    fn is_on_its_account(
+        &self,
+        account: Account,
+        folder: &Path,
+    ) -> Result<CheckedAccount, TalkOpenFailure> {
+        let left = self.work.left_the_list(&account);
+        self.work
+            .check_account_of_a_talk(account, folder)
+            .map_err(|why| {
+                let why = AccountFailure::of(&why);
+                TalkOpenFailure::Account(if left {
+                    why.once_it_left_the_list()
+                } else {
+                    why
+                })
+            })
     }
 
     /// Whether nothing of it is left.
@@ -637,10 +685,12 @@ impl Reads {
             return picked;
         };
         let account = talk.line().account.map(|account| account.folder.into());
-        account.or_else(|| settings_of(talk)).map_or(Mode::Asks, |account| {
-            let ran = self.app.ran_last(talk);
-            (self.app.own_mode)(folder, &account, ran.as_deref())
-        })
+        account
+            .or_else(|| settings_of(talk))
+            .map_or(Mode::Asks, |account| {
+                let ran = self.app.ran_last(talk);
+                (self.app.own_mode)(folder, &account, ran.as_deref())
+            })
     }
 
     /// Where the account lacks the model that would answer, as every message would fail.
@@ -702,6 +752,25 @@ impl Reads {
             .ok_or(TalkOpenFailure::RunsElsewhere)
     }
 
+    fn what_hears(&self, asked: &TalkOpenInput, talk: &Arc<PanelTalk>) -> Arc<OfPanel> {
+        Arc::new(OfPanel {
+            talks: Arc::clone(&self.talks),
+            ends: self.ends_at_rest(&asked.run),
+            talk: Arc::clone(talk),
+            state_of_file: {
+                let app = Arc::clone(&self.app);
+                Arc::new(move |talk| app.state_of_file(talk))
+            },
+            ceiling: self.ceilings.of(&asked.run).map(|most| {
+                let work = self.work.clone();
+                Ceiling {
+                    at: Instant::now() + most,
+                    ends: Arc::new(move |terminal| end_unseen(&work, terminal)),
+                }
+            }),
+        })
+    }
+
     fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {
         let TalkOpenTarget { id, asked } = target;
         let pages_gone = self.pages.gone();
@@ -722,7 +791,10 @@ impl Reads {
             Some(talk) => talk.line().account,
             None => self.account_of_a_new_talk(asked.program.kept(), folder)?,
         };
-        let settings = account.as_ref().map(|account| account.folder.clone().into()).or_else(|| earlier.as_deref().and_then(settings_of));
+        let settings = account
+            .as_ref()
+            .map(|account| account.folder.clone().into())
+            .or_else(|| earlier.as_deref().and_then(settings_of));
         let Prepared { mut run, hand } = {
             let conversation = match &asked.conversation {
                 TalkConversation::GoesOn { opened, .. } => Uuid::parse_str(opened.as_str()),
@@ -736,9 +808,10 @@ impl Reads {
             };
             prepare(&self.app, &place, asked, start, &name, of)?
         };
-        let checked = account.clone();
-        let checked = checked.map(|account| self.work.check_account_of_a_talk(account, folder));
-        let checked = checked.transpose().map_err(|why| TalkOpenFailure::Account(AccountFailure::of(&why)))?;
+        let checked = account
+            .clone()
+            .map(|account| self.is_on_its_account(account, folder))
+            .transpose()?;
         if let Some(talk) = &earlier {
             self.bring_up_to_date(talk);
         }
@@ -761,7 +834,8 @@ impl Reads {
         let talk = earlier.unwrap_or_else(|| {
             let run = kind_of(&asked.run);
             let words = kept_words(asked.message.as_str());
-            let line = KeptTalk::new(*id, words, asked.panel.kept(), name).on(asked.program.kept(), account);
+            let line = KeptTalk::new(*id, words, asked.panel.kept(), name)
+                .on(asked.program.kept(), account);
             let lines = self.app.lines_of(&run, folder);
             Arc::new(PanelTalk::new(folder.to_path_buf(), run, line, lines))
         });
@@ -769,23 +843,10 @@ impl Reads {
         talk.takes_message(asked.limit, true);
         talk.keeps_asking(asked.keeps_asking);
         let atlas_server = run.atlas_server.clone();
-        let hears = Arc::new(OfPanel {
-            talks: Arc::clone(&self.talks),
-            ends: self.ends_at_rest(&asked.run),
-            talk: Arc::clone(&talk),
-            state_of_file: {
-                let app = Arc::clone(&self.app);
-                Arc::new(move |talk| app.state_of_file(talk))
-            },
-            ceiling: self.ceilings.of(&asked.run).map(|most| {
-                let work = self.work.clone();
-                Ceiling {
-                    at: Instant::now() + most,
-                    ends: Arc::new(move |terminal| end_unseen(&work, terminal)),
-                }
-            }),
-        });
-        let opened = self.work.open_for_a_panel(folder, checked.as_ref(), UNSEEN, run, hears);
+        let hears = self.what_hears(asked, &talk);
+        let opened = self
+            .work
+            .open_for_a_panel(folder, checked.as_ref(), UNSEEN, run, hears);
         let terminal = opened.map_err(|why| {
             self.talks.did_not_open(&talk, before.clone());
             TalkOpenFailure::of_refusal(&why)

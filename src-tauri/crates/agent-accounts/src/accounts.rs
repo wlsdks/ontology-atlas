@@ -453,6 +453,16 @@ impl Accounts {
         list.find(id).cloned().map(Some).ok_or(Refusal::NotListed)
     }
 
+    /// Whether some project has an account of its own, so that it matters which one a folder is of.
+    pub fn some_project_has_its_own(&self) -> Result<bool, Refusal> {
+        Ok(!self.load()?.projects.is_empty())
+    }
+
+    /// Not where the list cannot be read, which is no word about it.
+    pub fn left_the_list(&self, id: Uuid) -> bool {
+        self.load().is_ok_and(|list| !list.has(AccountId::Own(id)))
+    }
+
     /// The one of every project that has none of its own. The terminal's own where the list cannot be read, which
     /// each start then says.
     pub fn opens_new_tasks(&self) -> AccountId {
@@ -590,13 +600,23 @@ impl Accounts {
     }
 
     /// The person takes `shown`, the address they saw, for theirs, as long as the tool named no other since.
+    /// An account nobody renamed is called by its address, so its name goes with it.
     pub fn accept(&self, id: AccountId, shown: &str) -> Result<(), Refusal> {
         let seen = self.seen(id).ok_or(Refusal::NotKnown)?;
         if seen != shown {
             return Err(Refusal::SignInChanged { now: Some(seen) });
         }
         self.change(false, |list| {
-            *list.address(id).ok_or(Refusal::NotListed)? = Some(seen.clone());
+            let before = list
+                .address(id)
+                .ok_or(Refusal::NotListed)?
+                .replace(seen.clone());
+            if let AccountId::Own(id) = id
+                && let Some(account) = list.find(id)
+                && Some(&account.name) == before.as_ref()
+            {
+                account.name.clone_from(&seen);
+            }
             Ok(())
         })
     }

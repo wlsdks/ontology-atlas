@@ -105,13 +105,15 @@ until (-e "$own/leaves") {
 "#;
 
 const LEFT_RUNNING: &str = "left-running";
+/// While this file stands Git names no project.
+pub(in crate::compositions::task_asks) const GIT_IS_SILENT: &str = "git-is-silent";
 const CODEX_MODELS: &str = "codex-models";
 pub(in crate::compositions::task_asks) const TOKEN: &str = "tok_secret_1";
 
 pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
     OfTheApp {
         fix: Box::new(|_, _| Err(NoFolderOfFix::Gone)),
-        project_of: Box::new(Path::to_path_buf),
+        project_of: Box::new(|folder| Some(folder.to_path_buf())),
         atlas_server: Box::new(|| None),
         token: Box::new(|_| None),
         lines: Arc::new(|_, _, _| None),
@@ -188,7 +190,10 @@ impl PanelDesk {
         let sign_ins = SignIns::for_account("tester", &home, shell);
         let work = StartedWork::new(SETTINGS, host.clone(), accounts.clone(), sign_ins);
         let app = OfTheApp {
-            project_of: Box::new(Path::to_path_buf),
+            project_of: Box::new({
+                let silent = root.join(GIT_IS_SILENT);
+                move |folder| (!silent.exists()).then(|| folder.to_path_buf())
+            }),
             atlas_server: Box::new(|| Some("/Atlas/mcp".into())),
             fix: Box::new(|fix, folder| {
                 let stands = fix == "f1" && Path::new(folder).ends_with("vault");

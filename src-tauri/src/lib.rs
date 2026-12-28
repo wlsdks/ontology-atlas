@@ -33,7 +33,7 @@ use git_calls::{
     base_line::base_line,
     code_sources::can_be_committed,
     kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
-    repo::find_repo_root,
+    repo::{find_repo_root, project_around},
     runner::{end_runs, environment_before_hardening},
 };
 use git_history::ToolReplies;
@@ -202,13 +202,8 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             }
         }),
         project_of: Box::new(|folder| {
-            use git_calls::worktree_places::{common_dir, main_folder};
-
             let code = connected_code_folder(folder).unwrap_or_else(|| folder.to_path_buf());
-            let top = find_repo_root(&code).ok().flatten().unwrap_or(code);
-            // A worktree of a project is work of that project.
-            let main = common_dir(&top).and_then(|common| main_folder(&common));
-            main.unwrap_or(top)
+            project_around(&code).ok()
         }),
         atlas_server: Box::new({
             let app = app.clone();

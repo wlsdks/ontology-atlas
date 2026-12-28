@@ -32,7 +32,9 @@ pub(crate) struct TalkAccountTold {
 pub(crate) enum AnsweringAccount {
     /// Whichever a terminal opens.
     TheTerminals {},
-    OfTheList { name: String },
+    OfTheList {
+        name: String,
+    },
 }
 
 impl Operation for TalkAccount {

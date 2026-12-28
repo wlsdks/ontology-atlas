@@ -56,14 +56,15 @@ type FindOwnMode = dyn Fn(&Path, &Path, Option<&str>) -> Mode + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
 type FindServer = dyn Fn(&str, &Path, Option<&Path>) -> Option<PathBuf> + Send + Sync;
 type FindModels = dyn Fn(&Path) -> Option<OfferedModels> + Send + Sync;
-type FindProject = dyn Fn(&Path) -> PathBuf + Send + Sync;
+type FindProject = dyn Fn(&Path) -> Option<PathBuf> + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
 pub(crate) struct OfTheApp {
     /// Where a fix runs, by its id and one of its folders.
     pub(crate) fix: Box<FindFix>,
-    /// The repository that work about a folder is work of, as Work names it. The folder where there is none.
+    /// The repository that work about a folder is work of, as Work names it. The folder where there is none, `None` where Git
+    /// did not say.
     pub(crate) project_of: Box<FindProject>,
     /// The program of Atlas's own server.
     pub(crate) atlas_server: Box<dyn Fn() -> Option<PathBuf> + Send + Sync>,

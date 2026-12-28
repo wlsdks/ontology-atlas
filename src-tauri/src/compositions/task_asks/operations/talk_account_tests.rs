@@ -14,7 +14,10 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::*;
-use crate::compositions::task_asks::tests::{panel::PanelDesk, until};
+use crate::compositions::task_asks::tests::{
+    panel::{GIT_IS_SILENT, PanelDesk},
+    until,
+};
 
 fn address(name: &str) -> String {
     format!("{name}@x")
@@ -169,12 +172,72 @@ fn no_other_account_opens_in_the_place_of_the_one_that_was_chosen() {
     let own = AccountId::Own(second);
     desk.accounts.use_in_project(own, &desk.vault()).unwrap();
     desk.accounts.take_off(second).unwrap();
-    assert_eq!(desk.refused(&desk.new_talk()), "talk-open-account-not-listed");
+    assert_eq!(
+        desk.refused(&desk.new_talk()),
+        "talk-open-account-not-listed"
+    );
     fs::write(desk.at("accounts/accounts.json"), "{").unwrap();
     assert_eq!(
         desk.refused(&desk.new_talk()),
         "talk-open-account-list-unreadable"
     );
-    assert!(desk.runs(&runs), "what was refused ended the agent that runs");
+    assert!(
+        desk.runs(&runs),
+        "what was refused ended the agent that runs"
+    );
     assert!(!desk.has(1, "seen"), "an agent was started");
+}
+
+#[test]
+fn an_account_whose_sign_in_the_person_accepted_goes_on_under_its_new_name() {
+    let desk = PanelDesk::new();
+    let first = desk.account("first");
+    desk.opens_new_on(first);
+    let talk = desk.new_talk();
+    desk.said(&talk);
+
+    fs::write(desk.at("first/who"), address("kim")).unwrap();
+    let kim = SignedIn::As(Some(address("kim")));
+    desk.accounts.told(AccountId::Own(first), &kim).unwrap();
+    let accepted = desk.accounts.accept(AccountId::Own(first), &address("kim"));
+    accepted.unwrap();
+    for opened in [None, Some(&talk["id"])] {
+        assert_eq!(desk.answers(opened), of_the_list("kim"));
+    }
+    desk.said(&desk.going_on(&talk));
+    assert_eq!(desk.ran_on(1), json!(desk.at("first")));
+}
+
+#[test]
+fn a_conversation_whose_account_left_the_list_says_so_where_it_cannot_go_on() {
+    let desk = PanelDesk::new();
+    let first = desk.account("first");
+    desk.opens_new_on(first);
+    let talk = desk.new_talk();
+    desk.said(&talk);
+    desk.accounts.take_off(first).unwrap();
+
+    fs::write(desk.at("first/who"), address("kim")).unwrap();
+    let refused = desk.refused(&desk.going_on(&talk));
+    assert_eq!(refused, "talk-open-account-left-is-another");
+    fs::rename(desk.at("first"), desk.at("moved")).unwrap();
+    let refused = desk.refused(&desk.going_on(&talk));
+    assert_eq!(refused, "talk-open-account-left-folder-gone");
+}
+
+#[test]
+fn a_project_git_does_not_name_is_refused_only_where_one_has_an_account_of_its_own() {
+    let desk = PanelDesk::new();
+    let first = desk.account("first");
+    desk.opens_new_on(first);
+    fs::write(desk.at(GIT_IS_SILENT), "").unwrap();
+    desk.opens(&desk.new_talk()).unwrap();
+    assert_eq!(desk.ran_on(0), json!(desk.at("first")));
+
+    let own = AccountId::Own(first);
+    desk.accounts.use_in_project(own, &desk.vault()).unwrap();
+    let refused = desk.refused(&desk.new_talk());
+    assert_eq!(refused, "talk-open-project-not-told");
+    fs::remove_file(desk.at(GIT_IS_SILENT)).unwrap();
+    desk.opens(&desk.new_talk()).unwrap();
 }

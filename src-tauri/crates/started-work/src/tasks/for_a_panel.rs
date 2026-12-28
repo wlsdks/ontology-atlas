@@ -34,6 +34,15 @@ impl StartedWork {
         Ok(account)
     }
 
+    pub fn some_project_has_its_own_account(&self) -> Result<bool, AccountRefusal> {
+        self.accounts.some_project_has_its_own()
+    }
+
+    /// Whether a conversation is kept on an account that the person took off the list.
+    pub fn left_the_list(&self, account: &Account) -> bool {
+        self.accounts.left_the_list(account.id)
+    }
+
     pub fn has_several_accounts(&self) -> bool {
         self.accounts.has_several()
     }
