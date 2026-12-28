@@ -1,6 +1,6 @@
 /**
  * The example shop's map (`samples/storefront`) exactly where the app lays it out, read once from the
- * app. `y` runs away from the reader. Names stand in the messages under the same ids.
+ * app. `y` runs away from the reader. Names stand in the messages as `place-<id>`.
  */
 
 /** Where a name stands from its mark. */

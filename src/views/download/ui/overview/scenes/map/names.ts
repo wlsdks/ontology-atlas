@@ -34,7 +34,7 @@ const SET_SIZE = 20;
 const MARGIN = 14;
 
 export function makeNames(paint: CanvasRenderingContext2D, shop: ShopMap, text: SceneText, fontFamily: string, pressed: Place, lasts: number) {
-  const nameOf = (place: Place) => text(`names.${place.id}`);
+  const nameOf = (place: Place) => text(`place-${place.id}`);
   const widthOf = (words: string, weight: number) => {
     paint.font = `${weight} ${SET_SIZE}px ${fontFamily}`;
     return paint.measureText(words).width / SET_SIZE;
@@ -109,7 +109,7 @@ export function makeNames(paint: CanvasRenderingContext2D, shop: ShopMap, text: 
       const point = frame.at[one.place.index];
       return point && !(one.place.quiet && t === PRESSED) ? [boxOf(one, lineOf(one, point))] : [];
     });
-    return crowdedOut(boxes, markBoxes(frame));
+    return crowdedOut(boxes, markBoxes(frame), stage.width);
   }
 
   let laidFor: Stage | null = null;

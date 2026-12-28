@@ -28,14 +28,15 @@ export function markBoxes({ shop, at }: Frame): readonly NameBox[] {
 }
 
 /**
- * The places whose names have no room: a name gives way to every mark but its own and to the names
- * before it. Languages differ in length, so the room the app found for one is not there for all.
+ * The places whose names have no room: a name gives way to the stage's sides, to every mark but
+ * its own and to the names before it. Languages differ in length, so the room the app found for one is not there for all.
  */
-export function crowdedOut(names: readonly NameBox[], marks: readonly NameBox[]): ReadonlySet<number> {
+export function crowdedOut(names: readonly NameBox[], marks: readonly NameBox[], width: number): ReadonlySet<number> {
   const standing: NameBox[] = [];
   const out = new Set<number>();
   for (const name of names) {
-    if (marks.some((mark) => mark.place !== name.place && meet(mark, name)) || standing.some((other) => meet(other, name))) out.add(name.place);
+    const cut = name.left < 0 || name.right > width;
+    if (cut || marks.some((mark) => mark.place !== name.place && meet(mark, name)) || standing.some((other) => meet(other, name))) out.add(name.place);
     else standing.push(name);
   }
   return out;
