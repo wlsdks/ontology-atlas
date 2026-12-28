@@ -38,7 +38,7 @@ fn after(went_well: bool, does: impl FnOnce(&Path)) -> (String, Option<String>) 
     let kept = held.put_back(went_well);
     let kept_text = kept.first().map(|it| {
         assert_eq!(it.name, NAME);
-        fs::read_to_string(&it.lies_at).unwrap()
+        fs::read_to_string(&it.held_by).unwrap()
     });
     assert_eq!(left(&scratch), kept.len());
     (text(&scratch), kept_text)
@@ -85,7 +85,7 @@ fn a_new_file_in_the_place_of_an_ignored_one_stays() {
     replace(&place, "newer");
     let kept = held.put_back(false);
     assert_eq!(fs::read_to_string(&place).unwrap(), "newer");
-    assert_eq!(fs::read_to_string(&kept[0].lies_at).unwrap(), "mine");
+    assert_eq!(fs::read_to_string(&kept[0].held_by).unwrap(), "mine");
 }
 
 /// A press that was killed: nobody holds its lock, and its links are there.
@@ -115,7 +115,7 @@ fn the_next_press_clears_what_a_killed_one_left_and_names_what_is_nowhere_else()
     replace(&scratch.work.join(NAME), "one");
     for _ in 0..2 {
         let kept = next(&scratch);
-        assert_eq!(fs::read_to_string(&kept[0].lies_at).unwrap(), "mine");
+        assert_eq!(fs::read_to_string(&kept[0].held_by).unwrap(), "mine");
         assert_eq!((kept.len(), left(&scratch)), (1, 1));
     }
     assert_eq!(text(&scratch), "one");

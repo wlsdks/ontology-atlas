@@ -34,11 +34,11 @@ type Places = BTreeMap<PathBuf, Vec<PathBuf>>;
 pub type LiesAt<'a> = &'a dyn Fn(&Path) -> Option<PathBuf>;
 
 impl Watch {
-    /// Watches the `sessions` folder of each of `settings`, where `lies_at` says it lies: a link is
+    /// Watches the `sessions` folder of each of `settings`, where `held_by` says it lies: a link is
     /// followed now, and not again when it is pointed elsewhere.
     pub fn on(
         settings: &[PathBuf],
-        lies_at: LiesAt<'_>,
+        held_by: LiesAt<'_>,
         tell: impl Fn(Signal) + Send + Sync + 'static,
     ) -> Self {
         let tell = Arc::new(tell);
@@ -47,14 +47,14 @@ impl Watch {
         let mut awaited = Places::new();
         let mut unwatched = Vec::new();
         for folder in settings {
-            if let Some(sessions) = lies_at(&folder.join("sessions")) {
+            if let Some(sessions) = held_by(&folder.join("sessions")) {
                 let sharing = places.entry(sessions.clone()).or_default();
                 sharing.push(folder.clone());
                 wanted.entry(sessions).or_default().push(folder.clone());
             } else {
                 unwatched.push(folder.clone());
                 // Watched in its place, the settings folder tells when it gets one.
-                if let Some(settings) = lies_at(folder) {
+                if let Some(settings) = held_by(folder) {
                     let sharing = places.entry(settings.join("sessions")).or_default();
                     sharing.push(folder.clone());
                     awaited.entry(settings).or_default().push(folder.clone());
@@ -83,7 +83,7 @@ impl Watch {
                 let _ = system.watch(&settings, RecursiveMode::NonRecursive);
             }
             // It may have come before the system began to watch.
-            if lies_at(&settings.join("sessions")).is_some() {
+            if held_by(&settings.join("sessions")).is_some() {
                 for settings in sharing {
                     tell(Signal::FolderReplaced { settings });
                 }
@@ -102,9 +102,9 @@ impl Watch {
     }
 
     /// Whether one of those has its `sessions` folder now, so that a new `Watch` may be told of it.
-    pub fn could_watch_more(&self, lies_at: LiesAt<'_>) -> bool {
+    pub fn could_watch_more(&self, held_by: LiesAt<'_>) -> bool {
         let mut unwatched = self.unwatched.iter();
-        unwatched.any(|settings| lies_at(&settings.join("sessions")).is_some())
+        unwatched.any(|settings| held_by(&settings.join("sessions")).is_some())
     }
 }
 
