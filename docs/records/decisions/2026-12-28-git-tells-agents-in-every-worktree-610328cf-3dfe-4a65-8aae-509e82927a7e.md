@@ -15,8 +15,9 @@ of no worktree: by its path it would count for the one around it. Only sessions 
 own worktree speak in the commit form's warning or make a switch, stash or pop wait. Nothing new is
 read, stored or sent, and no program runs more often.
 **Dissent**: the page now holds states of folders the person has not opened, in a list they may read
-as a watch over all agents, though Atlas sees only Claude Code. A person can commit
-unwarned while an agent still works in the open folder, if the subfolder it started in was deleted.
+as a watch over all agents, though Atlas sees only Claude Code. If the subfolder an
+agent started in was deleted while it works in the open folder, a person can commit unwarned, and
+Switch, Stash and Pop do not wait for it either.
 **Falsifier**: an agent in another worktree raises the commit warning or makes an act wait; a session
 outside the repository's worktrees reaches the page; a second program starts for Git's ask; or a
 person takes a branch without a state for one where nobody works.
