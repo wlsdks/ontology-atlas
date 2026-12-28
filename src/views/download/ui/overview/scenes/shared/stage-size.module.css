@@ -1,0 +1,61 @@
+/*
+ * The room the page keeps for each scene before it is fetched: the width it is laid out at, its height
+ * there, and the width it is drawn at. A scene is only ever drawn smaller than it was laid out.
+ */
+.stage {
+  --drawn-width: min(var(--scene-width), calc(100vw - 64px));
+
+  position: relative;
+  width: var(--drawn-width);
+  height: calc(var(--drawn-width) * var(--scene-height) / var(--scene-width));
+  margin-inline: auto;
+}
+
+.start {
+  --scene-width: 1200px;
+  --scene-height: 500px;
+}
+
+.wait {
+  --scene-width: 920px;
+  --scene-height: 400px;
+}
+
+.again {
+  --scene-width: 920px;
+  --scene-height: 462px;
+}
+
+.overlap {
+  --scene-width: 920px;
+  --scene-height: 488px;
+}
+
+.review {
+  --scene-width: 1200px;
+  --scene-height: 554px;
+}
+
+.teach {
+  --scene-width: 920px;
+  --scene-height: 464px;
+}
+
+@media (width <= 67.5rem) {
+  .start {
+    --scene-width: 940px;
+    --scene-height: 560px;
+  }
+
+  .review {
+    --scene-width: 900px;
+    --scene-height: 554px;
+  }
+}
+
+/* The map takes the whole width and lies under its own headline. */
+.map {
+  position: relative;
+  width: 100%;
+  height: clamp(870px, calc(min(68vw, 102svh) + 70px), 1310px);
+}
