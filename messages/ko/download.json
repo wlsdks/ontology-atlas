@@ -66,9 +66,7 @@
   "heroLinuxCta": "Linux x64",
   "files": {
     "title": "Ontology Atlas 받기",
-    "headline": "에이전트에게 맡기고, 빼놓은 일부터 보세요.",
-    "lead": "Atlas는 AI 에이전트에게 맡긴 일을 위한 데스크톱 앱이에요. 빼놓은 일을 보고해 달라고 에이전트에게 부탁해요.",
-    "terms": "무료 오픈소스(MIT)이고 Atlas 계정은 필요 없어요. 일을 맡기려면 Git 저장소와 로그인된 Claude Code가 필요해요.",
+    "lead": "Atlas는 Claude Code에게 일을 맡기는 데스크톱 앱이에요. 에이전트가 적은 빼놓은 일과 확인 안 한 것을 맨 위에 보여 줘요.",
     "release": "{tag}, {date}",
     "changesLink": "변경 내역",
     "mac": {
@@ -82,17 +80,14 @@
     },
     "linux": {
       "note": "glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora). AppImage에는 libfuse2(Ubuntu 24.04에서는 libfuse2t64)도 필요해요.",
-      "pick": "쓰는 배포판에 맞는 파일을 고르세요.",
-      "otherDistros": "그 밖의 배포판"
+      "otherDistros": "그 밖의 배포판",
+      "choose": "Linux 파일 고르기"
     },
     "handheld": "Atlas는 컴퓨터에 설치하는 앱이라 이 기기에서는 실행되지 않아요. 파일은 컴퓨터에서 받으세요.",
     "linuxArm": "Arm Linux용 파일은 아직 없어요. 아래 파일은 Apple Silicon Mac과 x64 컴퓨터에서만 실행돼요.",
+    "unknown": "어떤 컴퓨터인지 알 수 없어요. 아래 파일은 Apple Silicon Mac과 x64 Windows, Linux에서 실행돼요.",
     "missing": "이번 버전에는 {platform} 파일이 없어요",
     "missingEarlier": "지난 파일은 <releases>GitHub 릴리스</releases>에 있어요.",
-    "shot": {
-      "alt": "Atlas 작업 화면의 예시예요. 오른쪽에 끝난 일에 대한 Claude Code의 보고가 있어요. 빼놓은 일은 주문 내역 화면이고, 실제 결제 화면과 오늘 이전에 결제한 주문은 확인하지 않았대요.",
-      "caption": "저희가 쓴 예시예요. 실제로는 에이전트가 보고를 쓰고, Atlas는 맞는지 검사하지 않아요."
-    },
     "next": {
       "title": "받은 다음",
       "mac": {
@@ -109,13 +104,11 @@
       },
       "folder": {
         "title": "저장소를 열어요",
-        "text": "찾아보기를 누르고 Git 저장소를 고르세요. atlas 폴더를 만들지 물으면 ‘그대로 열기’를 누르세요.",
-        "alt": "Atlas 첫 화면의 열기 부분. 찾아보기 버튼과 예시 지도 링크가 있어요."
+        "text": "찾아보기를 누르고 Git 저장소를 고르세요. atlas 폴더를 만들지 물으면 ‘그대로 열기’를 누르세요."
       },
       "task": {
         "title": "작업에서 할 일을 적고 시작을 눌러요",
-        "text": "Atlas가 새 브랜치와 폴더에서 Claude Code를 시작하고, 빼놓은 일을 보고해 달라고 부탁해요. 폴더를 믿는지 Claude Code가 물으면 Yes를 고르세요.",
-        "alt": "새 일을 적는 칸. 할 일 한 줄과 새 브랜치 이름, 시작 버튼이 있어요."
+        "text": "Atlas가 새 브랜치와 폴더에서 Claude Code를 시작하고, 빼놓은 일을 보고해 달라고 부탁해요. 폴더를 믿는지 Claude Code가 물으면 Yes를 고르세요."
       }
     },
     "differs": {
@@ -142,8 +135,26 @@
         "mac": "터미널",
         "linux": "터미널"
       },
-      "recordStep": "GitHub CLI가 있다면 이 명령도 실행해 보세요. 파일을 만든 워크플로 실행 기록과 커밋을 보여 주고, 빌드 뒤에 바뀐 파일이면 실패해요.",
+      "recordStep": "GitHub CLI가 있다면 이 명령도 실행해 보세요. 파일을 만든 저장소와 워크플로를 보여 주고, 빌드 뒤에 바뀐 파일이면 실패해요.",
       "recordMissing": "{tag} 릴리스는 파일마다 빌드 기록을 남기기 전에 게시됐어요. 그래서 체크섬만 확인할 수 있어요."
+    },
+    "otherFiles": "다른 컴퓨터용 파일",
+    "free": "무료 오픈소스예요. Atlas에는 코드나 지도를 받는 서버가 없어요. 에이전트는 평소처럼 자기 회사 서버와 통신해요.",
+    "needs": {
+      "mac": "{min} 이상, Git 저장소와 로그인된 Claude Code가 필요해요.",
+      "windows": "{min} 이상, Git 저장소와 로그인된 Claude Code가 필요해요. 서명되지 않은 베타라 SmartScreen 경고가 뜰 수 있어요. 일 맡기기는 Windows에서 실제 에이전트로 아직 시험하지 못했어요.",
+      "linux": "glibc 2.35 이상, Git 저장소와 로그인된 Claude Code가 필요해요."
+    },
+    "filesTitle": "내 컴퓨터에 맞는 파일",
+    "opening": {
+      "play": "재생",
+      "pause": "일시 중지",
+      "replay": "다시 보기",
+      "another": "다른 장면",
+      "shown": {
+        "title": "맡기는 데 한 줄, 확인은 빼놓은 일부터",
+        "lead": "새 브랜치와 폴더에서 일하니 지금 파일은 그대로예요. 끝나면 에이전트가 적은 보고가 먼저 나와요."
+      }
     }
   },
   "leaves": {
@@ -174,5 +185,104 @@
   },
   "closing": {
     "title": "일 하나만 맡겨 보세요."
+  },
+  "openings": {
+    "map": {
+      "title": "AI 에이전트에게 맡기고, 빼놓은 일부터 보세요.",
+      "legend": "예시예요. 점 하나가 파일 하나예요. 보고는 에이전트가 쓰고, Atlas는 맞는지 검사하지 않아요.",
+      "given": "맡긴 일",
+      "task": "5만 원 넘게 사도 배송비가 붙어. 고쳐 줘.",
+      "left": "빼놓은 일",
+      "leftWhat": "주문 내역 화면",
+      "leftWhy1": "무료로 배송한 주문에도 아직",
+      "leftWhy2": "배송비 3,000원이 보여요.",
+      "unsure": "확인 안 한 것",
+      "unsureWhat1": "실제 결제 화면",
+      "unsureWhat2": "오늘 이전에 결제한 주문",
+      "alt": "예시 쇼핑몰 저장소의 지도예요. 에이전트가 coupon.mjs, total.mjs, total.test.mjs를 고쳤고, 주문 내역 화면은 빼놓았어요. 실제 결제 화면과 오늘 이전에 결제한 주문은 확인하지 않았어요."
+    },
+    "receipt": {
+      "title": "AI 에이전트가 한 일을 영수증처럼 받아 보세요.",
+      "legend": "작은 온라인 쇼핑몰로 꾸며 낸 예시예요.",
+      "task": "5만 원 넘게 사도 배송비가 붙어. 고쳐 줘.",
+      "agent": "Claude Code",
+      "branch": "새 브랜치",
+      "start": "시작",
+      "minutes": "{minutes}분째",
+      "took": "18분 걸림",
+      "left": "빼놓은 일",
+      "leftWhat": "주문 내역 화면은 안 고쳤어요.",
+      "leftWhy1": "무료로 배송한 주문에도 아직",
+      "leftWhy2": "배송비 3,000원이 보여요: history.mjs",
+      "unsure": "확인 안 한 것",
+      "unsureWhat1": "실제 결제 화면, 결제 키가 없어요",
+      "unsureWhat2": "오늘 이전에 결제한 주문",
+      "changed": "바뀐 파일 3",
+      "writtenBy1": "에이전트가 적었고,",
+      "writtenBy2": "Atlas는 맞는지 검사하지 않아요."
+    },
+    "word": {
+      "title": "AI가 다 했다고 해도, 빼놓은 일을 보여 줘요.",
+      "legend": "예시예요. 보고는 에이전트가 쓰고, Atlas는 맞는지 검사하지 않아요.",
+      "saidWhen": "Claude Code의 대답, 일을 맡기고 18분 뒤",
+      "word": "다 했어요.",
+      "left": "빼놓은 일",
+      "leftWhat": "주문 내역 화면은 안 고쳤어요.",
+      "leftWhy": "무료로 배송한 주문에도 아직 배송비 3,000원이 보여요."
+    },
+    "window": {
+      "title": "AI 에이전트에게 맡기고, 끝나면 보고부터 보세요.",
+      "legend": "예시예요. 보고는 에이전트가 쓰고, Atlas는 맞는지 검사하지 않아요.",
+      "alt": "Atlas 앱의 예시 화면",
+      "job": "무료 배송 버그 고치기",
+      "jobStock": "재고가 적으면 알리기",
+      "jobPhone": "전화번호로 주문 찾기",
+      "task": "5만 원 넘게 사도 배송비가 붙어. 고쳐 줘.",
+      "ran": "명령 2개 실행",
+      "said": "고쳤어요. 테스트 214개도 모두 통과했어요.",
+      "answered": "08:56에 답변 마침",
+      "took": "18분 걸림",
+      "writeHint": "Claude Code에 메시지 보내기",
+      "ended": "방금 끝남",
+      "report": "Claude Code의 보고",
+      "leftWhy": "주문 내역 화면은 안 고쳤어요. 무료로 배송한 주문에도 아직 배송비 3,000원이 보여요:",
+      "decided": "알아서 정한 것",
+      "decidedWhat": "무료 배송 기준 50,000원은 그대로 두고, 비교하는 금액만 바꿨어요",
+      "safe": "새 폴더에서 일해요. 지금 폴더의 파일은 그대로 있어요.",
+      "ask": "끝나면 빼놓은 일과 확인 안 한 것을 보고해 달라고 덧붙이기",
+      "map": "지도",
+      "harness": "하네스",
+      "wiki": "위키",
+      "turn": "내 차례",
+      "work": "작업",
+      "review": "리뷰",
+      "agents": "에이전트",
+      "newJob": "새 일",
+      "read": "파일 3개 읽음",
+      "changedFiles": "파일 {count}개 바꿈",
+      "edited": "바꿈",
+      "fileAndMore": "{file} 외 {count}개",
+      "minutes": "{minutes}분째",
+      "thisTime": "이번에 파일 3개",
+      "left": "빼놓은 일",
+      "unsure": "확인 안 한 것",
+      "unsureWhat1": "실제 결제 화면. 이 컴퓨터에는 결제 키가 없어요",
+      "unsureWhat2": "오늘 이전에 결제한 주문",
+      "files": "바뀐 파일",
+      "branch": "새 브랜치",
+      "start": "시작"
+    },
+    "compass": {
+      "title": "AI가 빼놓은 일을 Atlas가 가리켜 줘요.",
+      "legend": "예시예요. 바늘은 에이전트가 빼놓았다고 적은 일을 가리켜요. Atlas는 맞는지 검사하지 않아요.",
+      "left": "빼놓은 일",
+      "leftWhat": "주문 내역 화면",
+      "leftWhy1": "무료로 배송한 주문에도 아직",
+      "leftWhy2": "배송비 3,000원이 보여요.",
+      "unsure": "확인 안 한 것",
+      "unsureWhat1": "실제 결제 화면",
+      "unsureWhat2": "오늘 이전에 결제한 주문",
+      "alt": "나침반 모양의 예시예요. 에이전트가 고친 coupon.mjs, total.mjs, total.test.mjs를 지나 바늘이 빼놓은 일인 주문 내역 화면을 가리켜요. 반대쪽은 확인 안 한 것 2개, 실제 결제 화면과 오늘 이전에 결제한 주문이에요."
+    }
   }
 }

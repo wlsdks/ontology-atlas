@@ -68,6 +68,10 @@ function declarations(prefix: 'text' | 'leading', css: string = CSS): Declaratio
  * `docs/DECISIONS.md` record — the list is short on purpose.
  */
 const NOT_ROOT_RELATIVE = new Map<string, string>([
+  ['--text-site-claim', 'fluid between two rem bounds; browser text zoom moves both'],
+  ['--text-site-heading', 'fluid between two rem bounds; browser text zoom moves both'],
+  ['--leading-site-claim', 'a ratio, because its size is fluid'],
+  ['--leading-site-heading', 'a ratio, because its size is fluid'],
   ['--leading-display-tight', 'a ratio — it already follows the size it is applied to'],
   ['--leading-prose', 'a ratio — it already follows the size it is applied to'],
 ]);

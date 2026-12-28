@@ -1,0 +1,73 @@
+/*
+ * Which opening's own words show. The script in the page names the opening before the first paint;
+ * without scripts the page keeps the first one.
+ */
+.only {
+  display: none;
+}
+
+:global(html:not([data-opening])) .only[data-only='map'],
+:global(html[data-opening='map']) .only[data-only='map'],
+:global(html[data-opening='receipt']) .only[data-only='receipt'],
+:global(html[data-opening='word']) .only[data-only='word'],
+:global(html[data-opening='window']) .only[data-only='window'],
+:global(html[data-opening='compass']) .only[data-only='compass'] {
+  display: block;
+}
+
+/* The app's window plays below every opening but its own. */
+:global(html[data-opening='window']) .besideWindow {
+  display: none;
+}
+
+/* Drawn up under the site's bar, which keeps its place in the page: a move between two tabs then finds both pages at the same height. As tall as the window it opens in, within what the scenes were drawn for. */
+.opening {
+  position: relative;
+  overflow: hidden;
+  margin-top: calc(-6.25rem - 2px);
+  min-height: 50rem;
+  height: min(100svh, 65rem);
+}
+
+:global(html[data-opening='window']) .opening {
+  min-height: 55rem;
+}
+
+.words {
+  padding-top: clamp(7.5rem, 13.2vh, 8.75rem);
+}
+
+/* The bar is one row from here on. */
+@media (width >= 48rem) {
+  .opening {
+    margin-top: calc(-4rem - 1px);
+  }
+
+  .words {
+    padding-top: clamp(6rem, 13.2vh, 8.75rem);
+  }
+}
+
+/* The window scene keeps 22px above itself and 50px below. */
+/* The served page holds the Mac's file. Until the page's code puts the visitor's own there, its place stays empty for anyone else. */
+:global(html[data-visitor]:not([data-visitor='mac'])) .servedForMac {
+  visibility: hidden;
+}
+
+.windowStage {
+  height: 45rem;
+  margin-top: 1rem;
+}
+
+/* Without scripts nothing would ever stand on a stage, so neither keeps a place for one. */
+@media (scripting: none) {
+  .opening {
+    height: auto;
+    min-height: 0;
+  }
+
+  .controls,
+  .besideWindow {
+    display: none;
+  }
+}
