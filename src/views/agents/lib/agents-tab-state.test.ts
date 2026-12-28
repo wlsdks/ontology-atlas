@@ -5,7 +5,7 @@ import { stringifySearch } from '@/shared/lib/navigation/atlas-search';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 
-import { landingTabOf, landsOnConnectors, namedTabOf, withAgentsTab } from './agents-tab-state';
+import { landsOnConnectors, namedTabOf, withAgentsTab } from './agents-tab-state';
 
 const query = (text: string) => ({ ...Object.fromEntries(new URLSearchParams(text)), ...agentsSearch(Object.fromEntries(new URLSearchParams(text))) });
 
@@ -18,18 +18,6 @@ describe('agents tab state', () => {
     expect(namedTabOf(query('mcp=connectors'))).toBe('mcp');
     expect(namedTabOf(query('install=abc'))).toBe('mcp');
     expect(namedTabOf(query('tab=connectors'))).toBeUndefined();
-  });
-
-  it('lands on MCP only for an open folder whose agents read nothing yet', () => {
-    const none = { mcpJson: false, codexConfig: false };
-    expect(landingTabOf({ open: true, agentConfig: none })).toBe('mcp');
-    // A config file that holds another server, not this folder's, connects nothing.
-    expect(landingTabOf({ open: true, agentConfig: { ...none, mcpJson: true, mcpJsonValid: false } })).toBe('mcp');
-    expect(landingTabOf({ open: true, agentConfig: { ...none, mcpJson: true, mcpJsonValid: true } })).toBe('agents');
-    expect(landingTabOf({ open: true, agentConfig: { ...none, codexConfig: true, codexConfigValid: true } })).toBe('agents');
-    expect(landingTabOf({ open: false, agentConfig: none })).toBe('agents');
-    expect(landingTabOf({ open: true, byCommand: true, agentConfig: none })).toBe('agents');
-    expect(landingTabOf({ open: true, agentConfig: null })).toBe('agents');
   });
 
   it('writes the chat tab when the landing tab is MCP, or the plain address would land back on MCP', () => {

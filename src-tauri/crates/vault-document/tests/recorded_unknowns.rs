@@ -10,7 +10,7 @@ use std::fs;
 use std::path::Path;
 
 use confined_files::VaultRoot;
-use vault_document::{UnknownState, recorded_unknown_counts, recorded_unknowns};
+use vault_document::{UnknownState, open_lines, recorded_unknown_counts, recorded_unknowns};
 
 const SECTION: &str = "## Uncertainty\n- Open.\n";
 
@@ -87,4 +87,47 @@ fn a_file_the_system_refuses_is_counted_and_the_rest_is_still_read() {
     assert_eq!(recorded.documents_read, 1);
     assert_eq!(recorded.documents_unreadable, 1);
     assert_eq!(recorded.rows.len(), 1);
+}
+
+/// The Korean and the English storefront say the same things are not known.
+#[test]
+fn the_storefront_sample_has_open_lines_in_every_domain() {
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let lines_of = |folder: &str, locale: &str| {
+        let root = VaultRoot::open(&repository.join(folder)).expect("vault");
+        open_lines(&root, locale)
+    };
+    let korean = lines_of("samples/storefront.ko", "ko");
+    let figures: Vec<(&str, usize)> = korean
+        .domains
+        .iter()
+        .map(|group| {
+            let named = group.domain.as_ref();
+            (
+                named.map_or("", |domain| domain.name.as_str()),
+                group.lines.len(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        figures,
+        vec![
+            ("마케팅", 18),
+            ("상품", 17),
+            ("결제", 16),
+            ("배송", 14),
+            ("재고", 14),
+            ("주문", 14),
+            ("회원", 12),
+            ("고객지원", 10),
+            ("적립·멤버십", 7),
+        ]
+    );
+    assert_eq!(korean.documents_unreadable, 0);
+    let english: usize = lines_of("samples/storefront", "en")
+        .domains
+        .iter()
+        .map(|domain| domain.lines.len())
+        .sum();
+    assert_eq!(english, 122);
 }

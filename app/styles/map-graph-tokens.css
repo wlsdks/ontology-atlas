@@ -59,6 +59,8 @@
     --map-graph-rest-budget: 8;
     --map-graph-rest-line-alpha: 0.5;
     --map-graph-sink-ink: 0.14;
+    --map-graph-name-sink-ink: 0;
+    --map-graph-owner-title-ink: 0.38;
     --map-graph-dot-spacing-from-px: 3;
     --map-graph-dot-spacing-full-px: 5;
     --map-graph-element-name-spacing-px: 22;
@@ -177,5 +179,35 @@
     /* WebGL painter only: a cluster shell's rim, and the soft light under a lit connection. */
     --map-neural-shell-alpha: 0.06;
     --map-neural-lit-glow-alpha: 0.14;
+  }
+}
+
+/*
+ * A map that stands beside text on the sheet (`OntologyMap isAside`): the sheet is its ground, it
+ * fills its own element, and it fades out at the edges, so it has no box of its own.
+ */
+@utility map-beside-text {
+  --map-canvas-bg-near: #292827;
+  --map-canvas-bg-far: #292827;
+  --map-graph-halo: #292827;
+  --map-grid-minor: #2c2b2a;
+  --map-grid-major: #2f2e2c;
+  /* What is not chosen is why the map stands here, so it keeps its light and its names. */
+  --map-graph-sink-ink: 0.62;
+  --map-graph-name-sink-ink: 0.76;
+  --map-graph-owner-title-ink: 0.85;
+  --map-graph-light-alpha: 0.07;
+  --map-graph-cap-disc-min-px: 7.5;
+  --map-graph-element-dot-px: 4;
+  --map-vignette-base-alpha: 0;
+  --map-vignette-far-alpha: 0;
+  --map-safe-inset-left: 40;
+  --map-safe-inset-right: 40;
+  --map-safe-inset-top: 40;
+  --map-safe-inset-bottom: 56;
+
+  canvas {
+    mask-image: linear-gradient(90deg, transparent, #000 4.5rem), linear-gradient(transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+    mask-composite: intersect;
   }
 }

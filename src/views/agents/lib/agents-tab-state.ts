@@ -3,7 +3,7 @@ import type { AgentsSearch } from '@/shared/lib/navigation/screen-searches';
 /**
  * The `?tab=` query is the source of truth: a refresh, a shared link and the app's deep link
  * (`ontology-atlas://mcp?install=…`, forwarded by `/mcp/`) must all open the same view. Without
- * `?tab=` the page opens on its landing tab (`landingTabOf`); MCP connections
+ * `?tab=` the page opens on its landing tab (`useAgentsLanding`); MCP connections
  * and models each have their own.
  */
 export const AGENTS_VIEW_TABS = ['agents', 'mcp', 'models'] as const;
@@ -18,28 +18,6 @@ export function namedTabOf(search: AgentsSearch): AgentsTab | undefined {
   if (search.tab === 'mcp' || search.mcp === 'connectors' || search.install) return 'mcp';
   if (search.tab === 'agents') return 'agents';
   return undefined;
-}
-
-/** The folder's agent config files as read back from disk (`agentConfigStatus`). */
-export interface FolderAgentConfig {
-  mcpJson: boolean;
-  mcpJsonValid?: boolean;
-  codexConfig: boolean;
-  codexConfigValid?: boolean;
-}
-
-/**
- * Where a plain `/agents/` arrival lands. A folder whose agents read nothing yet opens on MCP, since
- * one Connect there is what lets a coding agent read the map before it works; otherwise, and before
- * the folder's config files are read, on the chat agents. Only the two files Atlas writes and reads
- * back count as a connection (`.mcp.json`, `.codex/config.toml`). A folder connected by a command
- * (`isConnectedByCommand`) says nothing Atlas can read back, so it opens on the chat agents.
- */
-export function landingTabOf(folder: { open: boolean; byCommand?: boolean; agentConfig: FolderAgentConfig | null }): AgentsTab {
-  if (!folder.open || folder.byCommand || !folder.agentConfig) return 'agents';
-  const { mcpJson, mcpJsonValid, codexConfig, codexConfigValid } = folder.agentConfig;
-  const connected = (mcpJson && mcpJsonValid !== false) || (codexConfig && codexConfigValid !== false);
-  return connected ? 'agents' : 'mcp';
 }
 
 /** Whether an arrival scrolls to the outside MCP servers: only `?mcp=connectors` asks for it. */

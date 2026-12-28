@@ -561,11 +561,12 @@ export async function mountHarnessVault(page: Page): Promise<void> {
 /**
  * The same vault before any repository is connected: the binding sidecar is absent until the page
  * writes it, and inspecting the opened folder answers with the Git repository that holds it.
+ * `ownFiles` are the agent files the opened folder itself holds.
  */
-export async function installUnboundHarnessRuntime(page: Page): Promise<void> {
+export async function installUnboundHarnessRuntime(page: Page, ownFiles: Record<string, string> = {}): Promise<void> {
   await installHarnessRuntime(page);
   await page.addInitScript(
-    ({ sourceRoot, sourceFiles }) => {
+    ({ sourceRoot, sourceFiles, ownFiles }) => {
       const SIDECAR = ".ontology-atlas/project-sources.json";
       const internals = (window as unknown as {
         __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
@@ -575,6 +576,13 @@ export async function installUnboundHarnessRuntime(page: Page): Promise<void> {
       internals.invoke = (command, args = {}) => {
         const path = String((args as { relativePath?: unknown }).relativePath ?? "").replace(/^\/+/, "");
         switch (command) {
+          case "scan_agent_files": {
+            if (!(args as { ownFolder?: boolean }).ownFolder) break;
+            if (written.has(SIDECAR)) return Promise.reject("harness-no-opened-project");
+            type Scan = (asked: object) => Promise<{ ok: { scan: unknown } }>;
+            const scan = (window as unknown as { __scanAgentFiles: Scan }).__scanAgentFiles;
+            return scan({ files: ownFiles, refused: {}, excludedFolder: null }).then((answered) => answered.ok.scan);
+          }
           case "inspect_project_source":
             return Promise.resolve({
               rootPath: sourceRoot,
@@ -617,7 +625,7 @@ export async function installUnboundHarnessRuntime(page: Page): Promise<void> {
         return inner(command, args);
       };
     },
-    { sourceRoot: HARNESS_SOURCE_ROOT, sourceFiles: Object.keys(SOURCE_FILES) },
+    { sourceRoot: HARNESS_SOURCE_ROOT, sourceFiles: Object.keys(SOURCE_FILES), ownFiles },
   );
   await serveProjectSource(page);
 }

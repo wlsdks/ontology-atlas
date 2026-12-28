@@ -329,7 +329,7 @@
     "tickAll": "すべて選択",
     "partlyStagedTicked": "ファイル全体をコミットします",
     "showAll": "すべて表示",
-    "showLeftOut": "対象外の{count, plural, other {#件}}を表示",
+    "showLeftOut": "対象外{count, plural, other {#件}}",
     "secretLeftOut": "対象外 · 機密の可能性",
     "ownRepository": "独立したリポジトリ",
     "removedKeptShort": "Gitからのみ除外",

@@ -9,10 +9,10 @@
     "src/entities/vault-session/model/vault-provider/use-open-folder-manifest.test.ts",
     "src/entities/vault-session/model/vault-source/use-data-source-mode.test.ts",
     "src/entities/vault-session/model/vault-source/use-vault-identity-scope.test.ts",
-    "src/features/agent-talk/model/permissions/refuse-open-ask.test.ts",
-    "src/features/agent-talk/model/session-choices/remembered-choices.test.ts",
     "src/features/agent-activity/model/inbox-tab.test.ts",
     "src/features/agent-activity/model/read-at-storage.test.ts",
+    "src/features/agent-talk/model/permissions/refuse-open-ask.test.ts",
+    "src/features/agent-talk/model/session-choices/remembered-choices.test.ts",
     "src/features/app-update/model/update-state.test.ts",
     "src/features/app-update/model/use-app-update.test.ts",
     "src/features/first-run-starter/model/use-build-from-code.test.ts",
@@ -106,7 +106,6 @@
     "src/views/home/model/inspector/use-node-datasheet-model.test.ts",
     "src/views/home/model/map-canvas/flat-placed-store.test.ts",
     "src/views/home/model/map-canvas/hex-board-placement-store.test.ts",
-    "src/views/home/model/map-canvas/use-body-label-font.test.ts",
     "src/views/home/model/map-canvas/use-flat-placed-store.test.ts",
     "src/views/home/model/map-canvas/use-spotlight-fit-transition.test.ts",
     "src/views/home/model/map-readouts/use-held-flag.test.ts",
@@ -162,11 +161,14 @@
     "src/widgets/ontology-map/neural-gl/neural-gl-stage.test.ts",
     "src/widgets/ontology-map/render/labels.test.ts",
     "src/widgets/ontology-map/tokens/read-map-tokens.test.ts",
+    "src/widgets/ontology-map/tokens/token-stand.test.ts",
     "src/widgets/ontology-map/ui/input/topology-pointer-handlers.branch-members.test.ts",
     "src/widgets/ontology-map/ui/input/topology-pointer-handlers.navigation-speed.test.ts",
+    "src/widgets/ontology-map/ui/use-body-label-font.test.ts",
     "src/widgets/project-drawer/lib/drawer-interaction.test.ts",
     "src/widgets/topology-controls/model/start-steps-dismiss.test.ts",
     "src/widgets/vault-agent-panel/model/panel-dismissal.test.ts",
-    "src/widgets/vault-agent-panel/model/use-vault-agent.test.ts"
+    "src/widgets/vault-agent-panel/model/use-vault-agent.test.ts",
+    "src/views/library/expressive/constellation-scene.test.ts"
   ]
 }

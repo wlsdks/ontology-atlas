@@ -27,6 +27,7 @@ export { askToWrite } from './lib/editor/editor-place';
 export { useDocumentEditing } from './model/use-document-editing';
 export { useFollowMovedDocument } from './model/use-follow-moved-document';
 export { useHeldDocument } from './model/use-held-document';
+export { useNoteReading } from './model/use-note-reading';
 export { useStrandedDocuments } from './model/use-stranded-documents';
 export { useWaitingDraft } from './model/use-waiting-draft';
 export type { VaultCommand } from './model/command';

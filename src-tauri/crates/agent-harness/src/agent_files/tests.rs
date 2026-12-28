@@ -5,7 +5,7 @@ use std::path::Path;
 use agent_file_scan::{HookStatus, ScanStage, SkipReason};
 use serde_json::json;
 
-use super::scan_repository;
+use super::{scan_own_folder, scan_repository};
 use granted_vault::{EnforcedScope, grant_source_root};
 
 #[cfg(unix)]
@@ -172,6 +172,69 @@ fn a_code_folder_opened_as_it_is_reads_its_own_files() {
         nothing_to_read,
         "a record says which"
     );
+}
+
+/// The agent files Atlas puts in a folder it makes, read with no code folder recorded.
+#[cfg(unix)]
+#[test]
+fn a_map_with_no_code_folder_reads_the_agent_files_of_its_own_folder_alone() {
+    let base = crate::test_folder::TestFolder::canonical("agent-files-own");
+    let project = base.join("shop");
+    let map = project.join("atlas");
+    put(&project, "AGENTS.md", "# The code around it\n");
+    put(&map, "AGENTS.md", "# The map\n");
+    put(&map, ".claude/skills/atlas-review/SKILL.md", "# Review\n");
+    put(
+        &map,
+        ".mcp.json",
+        &json!({"mcpServers":{"ontology-atlas":{"command":"atlas","env":{"TOKEN":SECRET}}}})
+            .to_string(),
+    );
+    put(&map, ".env", SECRET);
+    put(&map, ".claude/skills/atlas-review/credentials.json", SECRET);
+    put(&map, "capabilities/pay.md", SECRET);
+    let outside = base.join("elsewhere");
+    put(&outside, "guide.md", SECRET);
+    put(&outside, "rules/a.md", SECRET);
+    std::os::unix::fs::symlink(outside.join("guide.md"), map.join("CLAUDE.md")).unwrap();
+    std::os::unix::fs::symlink(outside.join("rules"), map.join(".claude/rules")).unwrap();
+    let scan = || scan_own_folder(&map.to_string_lossy(), |_| {});
+    let _whole = EnforcedScope::granting(std::slice::from_ref(&project));
+
+    let read = scan().unwrap();
+    let paths: Vec<_> = read.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "AGENTS.md",
+            ".mcp.json",
+            ".claude/skills/atlas-review/SKILL.md"
+        ]
+    );
+    assert_eq!(read.files[0].text, "# The map\n");
+    assert!(!serde_json::to_string(&read).unwrap().contains(SECRET));
+    assert!(!map.join(".ontology-atlas").exists(), "nothing is recorded");
+
+    for record in [r#"{"contractVersion":1,"bindings":[]}"#, "damaged"] {
+        put(&map, ".ontology-atlas/project-sources.json", record);
+        assert_eq!(scan().unwrap_err(), "harness-no-opened-project", "{record}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_with_no_agent_file_answers_with_none_and_one_not_opened_is_refused() {
+    let base = crate::test_folder::TestFolder::canonical("agent-files-own-none");
+    let map = base.join("notes");
+    put(&map, "project.md", "# Notes\n");
+    let scan = || scan_own_folder(&map.to_string_lossy(), |_| {});
+    {
+        let _other = EnforcedScope::granting(&[base.join("other")]);
+        assert_eq!(scan().unwrap_err(), "vault-root-not-granted");
+    }
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&map));
+    let read = scan().unwrap();
+    assert!(read.files.is_empty() && read.skipped.is_empty());
 }
 
 /// One entry more than the scan of the other tabs lists in a folder: Experiments keeps the 2,000

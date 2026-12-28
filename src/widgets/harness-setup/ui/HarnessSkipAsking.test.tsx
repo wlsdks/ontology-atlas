@@ -139,7 +139,7 @@ const MESSAGES = { en: enMessages, ko: koMessages, ja: jaMessages, zh: zhMessage
 function Guardrails({ scopes, given }: { scopes: HarnessScopes | null; given: HarnessReport }) {
   const model = useHarnessSetupModel(given, scopes, null);
   return (
-    <HarnessSectionView tab="guardrails" model={model} report={given} filter={null} scopes={scopes} onResetFilter={() => undefined} />
+    <HarnessSectionView tab="guardrails" model={model} report={given} filter={null} scopes={scopes} renderDocument={() => null} onResetFilter={() => undefined} />
   );
 }
 

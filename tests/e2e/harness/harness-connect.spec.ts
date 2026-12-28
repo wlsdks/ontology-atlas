@@ -16,6 +16,53 @@ test("Harness offers the open folder's own repository and opens Context once it 
   await expect(page).toHaveURL(/[?&]view=context\b/);
 });
 
+const OWN_FILES = {
+  "AGENTS.md": `# 이 폴더의 안내\n\n${"먼저 지도에 물어보세요. ".repeat(12)}\n\n`.concat("## 할 일\n\n본문이에요.\n\n".repeat(30)),
+  "CLAUDE.md": "# 볼트\n\n@AGENTS.md\n",
+  ".claude/skills/atlas-review/SKILL.md": "---\nname: atlas-review\ndescription: 볼트 점검. 어긋난 곳을 찾는다.\n---\n\n# 점검\n",
+  ".mcp.json": JSON.stringify({ mcpServers: { "ontology-atlas": { command: "ontology-atlas-mcp" } } }),
+};
+
+test("a map with no code folder reads its own agent files, and connecting one from the list opens the repository's", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  await installUnboundHarnessRuntime(page, OWN_FILES);
+  await mountHarnessVault(page);
+  await page.getByTestId("app-nav-rail-item-architecture").click();
+  const list = page.getByTestId("harness-items");
+  const guide = list.getByRole("option", { name: /^AGENTS\.md/ });
+  await expect(guide).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  const text = page.getByTestId("harness-file-scroll");
+  await expect(text.getByRole("heading", { name: "이 폴더의 안내" })).toBeVisible();
+  await expect(page.getByTestId("harness-map-answer")).toBeInViewport({ ratio: 1 });
+
+  // The keyboard's order: the list, the way to a code folder, the file's head, its text.
+  await guide.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("code-folder-use")).toBeFocused();
+  await page.getByTestId("harness-copy-path").focus();
+  await page.keyboard.press("Tab");
+  await expect(text).toBeFocused();
+  await page.keyboard.press("End");
+  await expect.poll(() => text.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(2);
+
+  await guide.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  const skill = list.getByRole("option", { name: /^atlas-review/ });
+  await expect(skill).toBeFocused();
+  await expect(text.getByRole("heading", { name: "점검" })).toBeVisible();
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(list).toHaveCount(0);
+  await page.getByTestId("app-nav-rail-item-architecture").click();
+  await expect(skill, "coming back finds the same file chosen").toHaveAttribute("aria-selected", "true");
+
+  await page.getByTestId("code-folder-use").click();
+  await expect(page.getByRole("tab", { name: "가드레일" })).toBeVisible();
+  await expect(page.getByTestId("harness-code-repository")).toHaveCount(0);
+  await expect(page.locator('[data-harness-section="context"]')).toBeVisible();
+});
+
 const RECORD = ".ontology-atlas/project-sources.json";
 
 async function openHarness(page: Page, record: string) {

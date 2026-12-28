@@ -35,6 +35,7 @@ export function glyphOf(task: StartedTask | null, session: ListRow | null, { doi
   if (task && isFolderAway(task)) return 'stopped';
   // Its account is asked whether it may start.
   if (task?.account?.check?.is === 'running') return 'works';
+  if (task?.isWithoutAgent && !runsElsewhere(task, session)) return 'idle';
   if (task && hasEnded(task)) return runsElsewhere(task, session) ? 'works' : 'stopped';
   if (task && doing === 'unheard') return null;
   if (task && doing !== 'rests') return 'works';

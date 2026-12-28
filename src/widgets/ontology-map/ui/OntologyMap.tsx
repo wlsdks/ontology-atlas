@@ -30,6 +30,7 @@ import { askRustForRadialLayout } from "../model/layout/layout";
 import { askRustForMapModel } from "../model/map-model";
 import type { ArrangeFailure } from "./world/lifecycle/use-topology-world-lifecycle";
 import { AgentTags, type AgentTagWords } from "../flat-graph/agent/AgentTags";
+import { standTokensIn } from "../tokens/token-stand";
 import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 
 /**
@@ -236,6 +237,12 @@ export interface OntologyMapProps {
    * collapsed and how to expand it.
    */
   clusterHint?: string;
+  /**
+   * The map stands beside something else that is read: its values are the custom properties of the
+   * element it stands in, its camera holds the whole of it whatever is chosen, it leaves the wheel
+   * and the keyboard to the page, and it neither uses nor keeps what the map page remembers.
+   */
+  isAside?: boolean;
   /** Embed mode (project detail neighbor map) — reduced physics/chrome. */
   minimal?: boolean;
   /**
@@ -392,8 +399,15 @@ export interface OntologyMapProps {
   ambientSleepDelayMs?: number;
 }
 
+const leaveToThePage = (event: { stopPropagation(): void }) => event.stopPropagation();
+
 export function OntologyMap(props: OntologyMapProps) {
   const { nodes, edges, focus, minimal, emphasizedNeighborSlug, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine", fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0, constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken, onSelectEdge, onSelect, onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onZoomTierChange, onContextMenuNode, onContextMenuPane, agentFocusNodeId, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, onHoverEdge, selectedEdge = null, previewEdge = null, expandedParents, onToggleCluster, onHoverCluster, clusterHint, realmRootId = null, onEnterRealm, realmEnterLabel, realmEnterTooltip, realmCaption = null, clusterBarLabels = null, canvasLabel, walkNoticeLabel, visitedTrail, trailLensActiveRef, trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal, overlayOpen = false, canvasBackground = "dot", view3d = false, detailPanelVisible = false, navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs, onWalkDeadEnd = null } = props;
+
+  const { isAside = false } = props;
+  const standRef = useRef<HTMLDivElement | null>(null);
+  // Before the loop's own effects, which read the first values.
+  useLayoutEffect(() => (isAside && standRef.current ? standTokensIn(standRef.current) : undefined), [isAside]);
 
   const realmEnterButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -491,6 +505,7 @@ export function OntologyMap(props: OntologyMapProps) {
       focusedSlug: focus.selectedSlug,
       emphasizedNeighborSlug,
       dataSourceKey,
+      isAside,
       assembleOnOpen,
       arrivingDocuments,
       fitViewToken,
@@ -598,10 +613,14 @@ export function OntologyMap(props: OntologyMapProps) {
     }, [canvasRef, containerRef, detailPanelVisible]);
   const canvasLandingRef = useCallback((canvas: HTMLCanvasElement | null) => {
     canvasRef.current = canvas;
-    landMapCanvasFocus(canvas);
-  }, [canvasRef]);
-  useMapKeys(canvasRef, props.keysBlocked === true, handleKeyDown);
-    return (<div ref={containerRef} data-testid="ontology-map" data-map-engine="canvas-2d" data-minimal={minimal ? "true" : "false"} data-source-node-count={nodes.length} data-map-lens={spotlightIds ? mapLensKind : props.lensMarks ? "workarounds" : undefined} data-path-node-count={mapLensKind === "path" ? spotlightIds?.size : undefined} data-path-edge-count={mapLensKind === "path" ? pathEdgeIds?.size ?? 0 : undefined} data-preview-edge={previewEdge
+    if (!isAside) landMapCanvasFocus(canvas);
+  }, [canvasRef, isAside]);
+  const containerLandingRef = useCallback((container: HTMLDivElement | null) => {
+    containerRef.current = container;
+    standRef.current = container;
+  }, [containerRef]);
+  useMapKeys(canvasRef, isAside || props.keysBlocked === true, handleKeyDown);
+    return (<div ref={containerLandingRef} onWheelCapture={isAside ? leaveToThePage : undefined} data-testid="ontology-map" data-map-engine="canvas-2d" data-minimal={minimal ? "true" : "false"} data-source-node-count={nodes.length} data-map-lens={spotlightIds ? mapLensKind : props.lensMarks ? "workarounds" : undefined} data-path-node-count={mapLensKind === "path" ? spotlightIds?.size : undefined} data-path-edge-count={mapLensKind === "path" ? pathEdgeIds?.size ?? 0 : undefined} data-preview-edge={previewEdge
             ? `${previewEdge.sourceId}>${previewEdge.targetId}:${previewEdge.relationType}`
             : undefined} data-preview-phase={previewEdge?.phase}
     // While an overlay is open the canvas is excluded from the aria tree
@@ -612,7 +631,7 @@ export function OntologyMap(props: OntologyMapProps) {
     /* The marker `G M` uses to find this canvas and focus it — the full reason is
        in `shared/lib/map-canvas/focus-map-canvas.ts`. `data-testid` belongs to the tests and
        is never used as a runtime selector. */
-    data-surface-role={MAP_CANVAS_SURFACE_ROLE}
+    data-surface-role={isAside ? undefined : MAP_CANVAS_SURFACE_ROLE}
     /**
      * `group` rather than `role="application"`: `application` removes assistive technology's default
      * key handling, and only the four arrows are swallowed. Not `img`: the canvas is draggable and

@@ -22,12 +22,12 @@ function isMarkdownName(name: string): boolean {
   return (DISCOVERY_MARKDOWN_EXTENSIONS as readonly string[]).includes(discoveryExtension(name));
 }
 
-/** A `.md` file of the open folder is offered only as a note that names no kind (`source_discovery.rs`). */
+/** A `.md` file of the open folder is offered only as a note that names no kind and is no architecture profile (`source_discovery.rs`). */
 export function discoveryOffersNote(path: string, text: string): boolean {
   if (discoveryExtension(path) !== 'md') return true;
   const fields = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
   const kind = /^kind:[ \t]*(.*)$/m.exec(fields)?.[1]?.replace(/^(["'])(.*)\1$/, '$2').trim() ?? '';
-  return path.endsWith('.md') && (kind === '' || /^\d+$/.test(kind));
+  return path.endsWith('.md') && !/^architecture_schema:[ \t]*\S/m.test(fields) && (kind === '' || /^\d+$/.test(kind));
 }
 
 /** Allow-list; must equal Rust `DISCOVERY_DOCUMENT_EXTENSIONS`. `log` is absent: logs are output. */

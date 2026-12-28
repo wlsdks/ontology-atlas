@@ -34,6 +34,8 @@ export interface UseTopologyLoopArgs {
   emphasizedNeighborSlug?: string | null;
   /** Identity of this graph's source; a change refits the overview. See the same name on `OntologyMapProps`. */
   dataSourceKey?: string | null;
+  /** The map stands beside something else that is read (`OntologyMapProps`). */
+  isAside?: boolean;
   assembleOnOpen?: boolean;
   arrivingDocuments?: number;
   /**

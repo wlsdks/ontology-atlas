@@ -9,8 +9,6 @@ import { endGone, exitedShare } from "./exit-tags";
 import { grownMarks, nameClear, onGrownDot, onLitLine, CAPTION_ROWS } from "./name-room";
 import { loadInk, ownerStepBack, screenAt, discRadius, dotRadius } from "./place";
 
-/** The share of its ink a domain's title keeps while a concept of its own is selected. */
-const OWNER_TITLE_INK = 0.38;
 import { DRAWN_INK, names, L, type DrawnName, MARK_STEP_MAX_MS, NAME_REST_PX, ROOM_GONE_PX, F as frameState, scratch } from "./state";
 
 // A module-local name: see `F` in ./state.
@@ -38,18 +36,18 @@ function loadNameInk(n: PlacedName): void {
   if (n.role === "project" || n.role === "domain" || n.role === "units" || n.role === "orphans" || n.role === "reach") {
     loadInk(n.id);
     const landed = nameLanded(n.id);
-    // A domain's title steps back to half its ink while a concept of its own is selected, and its
+    // A domain's title steps back to `ownerTitleInk` while a concept of its own is selected, and its
     // census goes, so the selection's name leads and the hollow ring still says whose it is.
     const back = n.role === "project" || n.role === "orphans" ? 0 : ownerStepBack(n.id);
-    const owner = n.role === "units" ? 1 - back : 1 - (1 - OWNER_TITLE_INK) * back;
+    const owner = n.role === "units" ? 1 - back : 1 - (1 - F.P.ownerTitleInk) * back;
     scratch[0] = scratch[0]! * owner * (n.role === "units" || n.role === "orphans" ? F.P.restHue * landed : landed);
     // A domain that holds a lit concept keeps its title at the owner's ink, so the person can read where each end lives.
-    if (n.role === "domain") scratch[0] = Math.max(scratch[0]!, OWNER_TITLE_INK * holdsLit(n.id) * landed);
+    if (n.role === "domain") scratch[0] = Math.max(scratch[0]!, F.P.ownerTitleInk * holdsLit(n.id) * landed);
     return;
   }
   const input = F.input;
   const attention = F.attention;
-  const focus = F.settled ? inkUnder(attention, n.id, 0) : F.motion.ink(n.id, 0, 1);
+  const focus = F.settled ? inkUnder(attention, n.id, F.P.nameSinkInk) : F.motion.ink(n.id, F.P.nameSinkInk, 1);
   const brightened = attention.selected && n.id === input.hoveredNodeId ? 1 : focus;
   const lens = (F.contextMode ? input.contextInkAlphas?.get(n.id) ?? 1 : 1) * (input.lensInk?.(n.id) ?? 1);
   const elementShare = n.role === "element" && attention.lit?.has(n.id) !== true ? F.dotAlpha : 1;

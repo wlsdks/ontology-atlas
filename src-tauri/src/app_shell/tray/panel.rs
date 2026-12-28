@@ -60,6 +60,9 @@ const FREE_HEIGHT: f64 = 24.0;
 const FRAME_S: f64 = 1.0 / 120.0;
 /// Half of the shortest time a cell of Moru shows.
 const MORU_FRAME_S: f64 = 0.03;
+/// So many presses on him within this fetch the others for a show.
+const POKES: usize = 5;
+const POKED_WITHIN: Duration = Duration::from_secs(3);
 /// How often it is seen whether an answer arrived, or a button takes a press yet.
 const LOOKS_S: f64 = 0.05;
 /// A minute that began shows within this.
@@ -82,7 +85,10 @@ pub(super) enum Ask {
     ReadAgain,
     Resources,
     Agents,
+    Automations,
     Window,
+    /// Moru was poked until he fetched the others.
+    Show,
     SessionStatus,
     Stay,
     Quit,
@@ -259,6 +265,7 @@ fn time_passes() {
 
 fn touched(name: &Name, touch: Touch) {
     let mut pressed = None;
+    let mut is_poked = false;
     with_open(|panel| {
         if let Some(placed) = panel.placed.get(name) {
             match touch {
@@ -271,6 +278,8 @@ fn touched(name: &Name, touch: Touch) {
                 }
                 Touch::Over { .. } | Touch::Held { .. } => {}
                 Touch::Pressed => {
+                    let is_moru = placed.look.borrow().part.moru.is_some();
+                    is_poked = is_moru && panel.moru.is_poked();
                     pressed.clone_from(&placed.look.borrow().part.press);
                     let counts = panel.guard.ends(name);
                     pressed.take_if(|press| matches!(press, Press::Answer { .. }) && !counts);
@@ -278,7 +287,9 @@ fn touched(name: &Name, touch: Touch) {
             }
         }
     });
-    if let Some(press) = pressed {
+    if is_poked {
+        presses(Press::Show);
+    } else if let Some(press) = pressed {
         presses(press);
     }
 }
@@ -319,6 +330,17 @@ struct Moru {
     began: Instant,
     times: Times,
     frames: Option<Timer>,
+    pokes: Vec<Instant>,
+}
+
+impl Moru {
+    /// Once more, and now often enough within a short time.
+    fn is_poked(&mut self) -> bool {
+        let now = Instant::now();
+        self.pokes.retain(|at| now - *at < POKED_WITHIN);
+        self.pokes.push(now);
+        self.pokes.len() >= POKES
+    }
 }
 
 struct Panel {
@@ -435,6 +457,7 @@ impl Panel {
                 began: Instant::now(),
                 times: Times::read(),
                 frames: None,
+                pokes: vec![],
             },
             open_groups: OPENS_WITH.to_vec(),
             focus: None,
@@ -618,6 +641,7 @@ impl Panel {
             began,
             times,
             frames,
+            ..
         } = &mut self.moru;
         let is_moving = frames.is_some();
         let pose = pose.filter(|_| is_moving);
@@ -902,6 +926,7 @@ impl Panel {
                 }
             }
             Press::ReadAgain if self.asked_to_read_at.is_some() => return None,
+            Press::Show => Ask::Show,
             Press::ReadAgain => {
                 self.asked_to_read_at = Some(Instant::now());
                 self.stands();

@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 import { FolderGit2, RefreshCw } from 'lucide-react';
 
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
+import { standsIn } from '@/features/projects-folder';
 import { cn } from '@/shared/lib/cn';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
@@ -15,7 +16,6 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 
 import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
-import { standsIn } from '@/features/projects-folder';
 import { useArrivingSession } from '../model/use-arriving-session';
 import { sessionListLine } from '../model/session-list-line';
 import { useKeptSession } from '../model/use-kept-session';

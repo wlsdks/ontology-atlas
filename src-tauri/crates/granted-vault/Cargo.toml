@@ -39,6 +39,7 @@ machine-calls = { path = "../machine-calls" }
 project-source = { path = "../project-source" }
 raw-source-text = { path = "../raw-source-text" }
 turn-judge = { path = "../turn-judge" }
+vault-document = { path = "../vault-document" }
 vault-index = { path = "../vault-index" }
 vault-records = { path = "../vault-records" }
 # The commands stand beside what they call, and the watcher tells the windows.

@@ -241,20 +241,12 @@
   },
   "start": {
     "title": "添加你已有的文档",
-    "body": "{agent} 阅读资料并撰写 Wiki，每句话都注明出自哪个资料。",
-    "agentFallback": "你的编码智能体",
     "bodyWikiOnly": "此文件夹有 Wiki 页面，但还没有来源。添加这些页面依据的文档，每个论断就能引用一个来源。",
-    "where": "Wiki 只列出“{folder}”文件夹中 sources 文件夹里的文件。你也可以在 {fileManagerName} 中把文件放进去。",
     "copyNote": "sources 文件夹之外的文件会被复制进来。原文件不会被移动或删除。",
     "reveal": "{fileManager, select, finder {在访达中显示} explorer {在文件资源管理器中显示} other {在文件管理器中显示}}",
     "fileManagerName": "{fileManager, select, finder {访达} explorer {文件资源管理器} other {文件管理器}}",
-    "privacy": "Atlas 不会把你的来源发送到任何地方，只有交给智能体的工作会经过该智能体的服务。",
-    "noAgent": "尚未连接编码智能体。你可以现在添加来源，稍后再连接智能体。",
     "noAgentLink": "连接智能体",
     "drop": {
-      "title": "拖放文件或文件夹即可复制到 sources 文件夹",
-      "or": "或",
-      "formats": "任何格式都按原样复制。",
       "over": "松开即复制到 sources 文件夹",
       "copying": "正在复制到 sources 文件夹 · {done, number}/{total, number}",
       "failed": "{count, number} 个文件无法复制：{reason}。请重新拖入，或点按“添加文件”。",
@@ -264,10 +256,12 @@
     "found": {
       "title": "“{folders}”中已有 {count, number} 个文件",
       "basis": "仅根据文件名、格式和大小挑选，未打开文件内容。",
-      "more": "查看全部 {count, number} 个",
-      "hide": "隐藏此建议",
-      "hidden": "已隐藏。“在文件夹中查找文档”可重新显示这些文件。"
-    }
+      "more": "查看全部 {count, number} 个"
+    },
+    "reads": "智能体阅读后撰写 Wiki，每句话都注明出自哪个来源。",
+    "agentLater": "来源可以现在添加，智能体稍后再连接。",
+    "importFrom": "从 Notion、Obsidian 导入",
+    "dropHere": "也可以拖放到此窗口。任何格式都按原样复制。"
   },
   "found": {
     "title": "此文件夹中有 {count, number} 份文档可以用作资料",
@@ -276,7 +270,36 @@
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, =1 {复制为资料} other {将全部 # 份复制为资料}}",
     "choose": "选择后复制",
-    "copying": "正在复制…"
+    "copying": "正在复制…",
+    "pick": {
+      "title": "选择要添加为来源的文档",
+      "body": "这些是在此文件夹中找到的文档。",
+      "group": "找到的文档",
+      "leaveAll": "全部取消",
+      "takeAll": "全选",
+      "ask": "{count, plural, =1 {将这份文档添加为来源？} other {将这 # 份文档添加为来源？}}",
+      "askNone": "没有选中的文档",
+      "where": "复制到 {folder}/sources，原文件保持不变。",
+      "otherFiles": "添加其他文件",
+      "tick": "选择 {name}",
+      "taken": "已选",
+      "left": "未选",
+      "format": "格式",
+      "size": "大小",
+      "folder": "位置"
+    }
+  },
+  "openLines": {
+    "title": "还没有来源",
+    "body": "添加来源后，智能体会阅读并撰写 Wiki。",
+    "group": "这个文件夹还不知道的事",
+    "noDomain": "没有领域",
+    "count": "还不知道 {count, number} 件事",
+    "onMap": "在地图上查看",
+    "ask": "如果有写着答案的来源，请添加",
+    "note": "也可以拖到这个窗口。原文件保持不变，只会复制。",
+    "heading": "{domain} 的文档写明还不知道的事",
+    "headingNone": "没有领域的文档写明还不知道的事"
   },
   "drop": {
     "confirmLarge": "{count, plural, other {要将 # 个文件（{size}）复制到 sources 文件夹吗？}}原文件保持不变。",

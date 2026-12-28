@@ -1,3 +1,5 @@
+import type { ComesOut, LastRun } from '@/shared/contract/closed-window';
+
 /**
  * What Rust has to know of this page once its window is closed: the clock of the schedules, an installed
  * update and what an agent is doing live in the page, and Rust gives the page back or makes it anew by
@@ -15,9 +17,15 @@ export interface ForClosedWindow {
   readonly tellsOfWaits: boolean;
   /** They want a notice of a session that ends work this long; `null` for none. */
   readonly tellsOfWorkOverMinutes: number | null;
+  /** For what Moru comes out on the screen of a Mac. */
+  readonly comesOut: ComesOut;
+  /** The schedule that ran last in this page, where its end has something to say. */
+  readonly lastRun: LastRun | null;
 }
 
-const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null };
+export const STAYS_IN: ComesOut = { forWaits: false, forFailures: false, afterWorkMinutes: null, forNews: false, forShows: false };
+
+const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null, comesOut: STAYS_IN, lastRun: null };
 let known = NOTHING;
 const listeners = new Set<() => void>();
 

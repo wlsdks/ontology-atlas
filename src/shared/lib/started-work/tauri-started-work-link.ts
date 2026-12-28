@@ -19,10 +19,10 @@ async function command<T>(name: string, args: Record<string, unknown> = {}): Pro
 }
 
 export const startedWorkLink: StartedWorkLink = {
-  preview: ({ repositoryPath, message, branch, asksReport, startsFrom, place }) =>
-    command('started_work_preview', { repositoryPath, message, branch, asksReport, startsFrom, place }),
-  start: (box, { repositoryPath, message, branch, asksReport, account, startsFrom, place }, { cols, rows }) =>
-    command('started_work_start', { task: box, repositoryPath, message, branch, asksReport, account, startsFrom, place, cols, rows }),
+  preview: ({ repositoryPath, message, branch, asksReport, startsFrom, place, goesOnWith, opensTerminalOnly }) =>
+    command('started_work_preview', { repositoryPath, message, branch, asksReport, startsFrom, place, goesOnWith, opensTerminalOnly }),
+  start: (box, { repositoryPath, message, branch, asksReport, account, startsFrom, place, goesOnWith, opensTerminalOnly }, { cols, rows }) =>
+    command('started_work_start', { task: box, repositoryPath, message, branch, asksReport, account, startsFrom, place, goesOnWith, opensTerminalOnly, cols, rows }),
   list: () => command('started_work_list'),
   lost: () => command('started_work_lost'),
   rename: (task, name) => command('started_work_rename', { task, name }),

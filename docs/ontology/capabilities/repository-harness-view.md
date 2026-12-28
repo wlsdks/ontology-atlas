@@ -10,10 +10,10 @@ elements: []
 path: src/views/architecture/ui/HarnessPage.tsx
 created_by: "agent:claude-code"
 dependencies: [capabilities/project-source-binding]
-relation_notes: { capabilities/project-source-binding: "The files are read in the one repository the opened map is bound to, inside the grant that binding holds." }
+relation_notes: { capabilities/project-source-binding: "Once a map is bound to a repository the files are read there, inside the grant that binding holds; a map with no binding is read by the code opened with it or by its own folder." }
 ---
 
-Shows what an agent meets in the connected repository: the instructions it reads, what stops it before it acts, and what checks its work afterwards.
+Shows what an agent meets in the connected repository: the instructions it reads, what stops it before it acts, and what checks its work afterwards. While no code folder is connected, it shows the agent files of the opened folder itself.
 
 A file is read by its name alone against a fixed list: a denied name is refused first, listed guides, rules, hooks, skills and workflows give their text, settings files give only named parts, and any other path is not allowed (`src-tauri/crates/agent-file-scan/src/read_scope.rs:L203-L233`).
 

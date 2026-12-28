@@ -82,6 +82,7 @@ function Section({
       initialItem={initialItem}
       experiments={experiments}
       onAskAgent={onAskAgent}
+      renderDocument={({ text }) => <article aria-label="document">{text}</article>}
       onResetFilter={() => undefined}
     />
   );
@@ -152,11 +153,12 @@ describe('HarnessSectionView previews', () => {
     await waitFor(() => expect(document.activeElement).toBe(showAll));
   });
 
-  it('shows a long file’s first 8 lines and counts the rest', () => {
+  it('shows the first 8 lines of a long file that is no document, and counts the rest', async () => {
+    report = await reportOf({ ...FILES, '.cursor/rules/style.mdc': FILES['AGENTS.md']! });
     renderSection('context');
-    fireEvent.click(document.querySelector('[data-option-key="file:AGENTS.md"]')!);
+    fireEvent.click(document.querySelector('[data-option-key="file:.cursor/rules/style.mdc"]')!);
     const detail = screen.getByTestId('harness-detail-pane');
-    const excerpt = within(detail).getByRole('group', { name: 'AGENTS.md' });
+    const excerpt = within(detail).getByRole('group', { name: '.cursor/rules/style.mdc' });
     // The docked pane draws rows ahead of its height; the ones past it are hidden until it grows.
     const shown = [...excerpt.querySelectorAll(':scope > span:not([aria-hidden])')].map((row) => row.textContent).join('\n');
     expect(shown).toContain('line 8');
@@ -164,12 +166,25 @@ describe('HarnessSectionView previews', () => {
     expect(detail).toHaveTextContent('처음 8줄 · 전체 20줄');
   });
 
+  it('reads a Markdown file as a document to its last line, with its size and readers after it', () => {
+    renderSection('context');
+    const detail = screen.getByTestId('harness-item-detail');
+    expect(within(detail).getByRole('heading', { level: 2 })).toHaveTextContent('AGENTS.md');
+    const text = within(detail).getByRole('article', { name: 'document' });
+    expect(text).toHaveTextContent('line 20');
+    const facts = detail.querySelector('[data-harness-facts]')!;
+    expect(facts).toHaveTextContent('Codex');
+    expect(facts).toHaveTextContent(`${new TextEncoder().encode(FILES['AGENTS.md']).length} B`);
+    expect(text.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(detail).queryByTestId('harness-show-all')).toBeNull();
+  });
+
   it('arrives on the largest row of the first group, not a larger file in a group further down', () => {
     renderSection('context');
     expect(screen.getByTestId('harness-item-detail').getAttribute('data-harness-item')).toBe('file:AGENTS.md');
   });
 
-  it('quotes a skill’s description with what it reads on use, names its path once and keeps the file behind a press', () => {
+  it('quotes a skill’s description with what it reads on use, names its path once and reads the file as a document', () => {
     renderSection('context');
     fireEvent.click(document.querySelector('[data-option-key="skill:.claude/skills/big"]')!);
     const detail = screen.getByTestId('harness-item-detail');
@@ -177,14 +192,13 @@ describe('HarnessSectionView previews', () => {
     expect(detail.querySelector('[data-harness-skill-read]')).toHaveTextContent(`쓸 때 읽어요 · ${new TextEncoder().encode(SKILL).length} B`);
     expect(detail.querySelector('[data-harness-skill-folder]')).not.toBeNull();
     expect(within(detail).getAllByText('.claude/skills/big/SKILL.md')).toHaveLength(1);
-    expect(within(detail).queryByRole('group', { name: '.claude/skills/big/SKILL.md' })).toBeNull();
-    fireEvent.click(within(detail).getByTestId('harness-file-raw'));
-    expect(within(detail).getByRole('group', { name: '.claude/skills/big/SKILL.md' })).toHaveTextContent('step 1');
+    expect(within(detail).getByRole('article', { name: 'document' })).toHaveTextContent('step 60');
   });
 
-  it('names an excerpt of 8 lines or fewer in full, with no Show all', () => {
+  it('names an excerpt of 8 lines or fewer in full, with no Show all', async () => {
+    report = await reportOf({ ...FILES, '.cursorrules': 'one line' });
     renderSection('context');
-    fireEvent.click(document.querySelector('[data-option-key="file:CLAUDE.md"]')!);
+    fireEvent.click(document.querySelector('[data-option-key="file:.cursorrules"]')!);
     const detail = screen.getByTestId('harness-detail-pane');
     expect(within(detail).queryByTestId('harness-show-all')).toBeNull();
     expect(detail).toHaveTextContent('1줄');

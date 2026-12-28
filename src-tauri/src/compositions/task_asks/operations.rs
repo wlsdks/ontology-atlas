@@ -34,6 +34,7 @@ act_door::operations! {
     fetch talk_files::TalkFiles;
     act talk_open::TalkOpen;
     act talk_hold::TalkHold;
+    act talk_picture_keep::TalkPictureKeep;
     act talk_send::TalkSend;
     act talk_stop::TalkStop;
     act task_ask_answer::TaskAskAnswer;

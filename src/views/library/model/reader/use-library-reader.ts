@@ -4,9 +4,8 @@ import { useDocumentDraftScope, type LocalVaultState } from "@/entities/vault-se
 import { useDocumentDetail } from "@/features/document-detail";
 import type { LibraryOriginalLink, VaultManifest } from "@/entities/docs-vault";
 import { isRetainedAnswerPath, type LibraryUiModel } from "@/features/library";
-import { useHeldDocument } from "@/widgets/docs-vault";
+import { useHeldDocument, useNoteReading } from "@/widgets/docs-vault";
 import { useBackToTop, useDocReadingScrollSpy } from "@/widgets/doc-reading-pane";
-import { vaultImageUrl } from "@/shared/lib/library/vault-image-url";
 import { WIKI_SECTION_MESSAGE_KEYS } from "@/shared/lib/library/wiki-page-schema";
 import { advisoryReportSlugs } from "../check-report/check-report-outline";
 import { useWikiReaderFacts } from "./use-wiki-reader-facts";
@@ -17,7 +16,7 @@ export function useLibraryReader({
 }: {
   reducedMotion: boolean;
   locale: string;
-  localVault: Pick<LocalVaultState, 'fileHandles' | 'imageHandles' | 'status'>;
+  localVault: Pick<LocalVaultState, 'status'>;
   manifest: VaultManifest | null;
   selected: LibrarySelection;
   model: LibraryUiModel;
@@ -121,23 +120,7 @@ export function useLibraryReader({
     describes: selectedPage?.describes ?? EMPTY_ORIGINALS,
     hashes: model.hashes, pagesBySlug: model.pagesBySlug,
   });
-  const getDocContent = useMemo<((slug: string) => Promise<string>) | undefined>(() => {
-    if (localVault.fileHandles.size === 0) return undefined;
-    const handles = localVault.fileHandles;
-    return (slug: string) => {
-      const file = handles.get(slug);
-      if (!file) return Promise.reject(new Error(`Local vault: no file handle for "${slug}"`));
-      return file.getFile().then((read) => read.text());
-    };
-  }, [localVault.fileHandles]);
-  const resolveImage = useMemo<((path: string) => Promise<string | null>) | undefined>(() => {
-    const handles = localVault.imageHandles;
-    return async (path: string) => {
-      const image = handles.get(path);
-      if (!image) return null;
-      return vaultImageUrl(await image.getFile());
-    };
-  }, [localVault.imageHandles]);
+  const { getDocContent, resolveImage } = useNoteReading();
 
   return {
     opened, draftScope, selectedWikiDoc, pageIsGone, pageMovedTo, stayBehind, selectedOriginals, selectedSource,

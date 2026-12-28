@@ -51,6 +51,7 @@ export function liveDialFocusFrame(world: TopologyWorld, focusId: string): DialF
 }
 
 interface Dependencies {
+  isAside: boolean;
   panelInsetsRef?: RefObject<PanelInsets | null>;
   lastFocusedSlugRef: RefObject<string | null>;
   focusedSlug: string | null;
@@ -97,6 +98,7 @@ function leashFor(width: number, height: number, tokens: OntologyMapTokens): Foc
 
 /** Own focus camera transitions and reversible inspection targets. */
 export function useTopologyFocusNavigation({
+  isAside,
   panelInsetsRef,
   pendingFocusRef,
   lastFocusedSlugRef,
@@ -225,6 +227,8 @@ export function useTopologyFocusNavigation({
       // A selection ends the opening assembly (the physics step settles it while one is held), and this
       // lands before the frame's stages move the concepts: frame them where they stand, not mid-rise.
       if (focusedSlug !== null) landTierAssembly(world);
+      // Beside a document the choice follows what is read, and the map holds still under it.
+      if (isAside) return true;
       // The person came back to the selection they left: the map already stands where they left it.
       if (preselectedOnArrival && heldCamera.left() !== null) {
         selectionPulseRef.current = null;
@@ -369,7 +373,7 @@ export function useTopologyFocusNavigation({
     observer.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["inert", "aria-hidden"] });
     wake();
     return stop;
-  }, [focusedSlug, pendingFocusRef, panelInsetsRef, flyToNode, holdsOverviewFit, overviewFitTarget, beginCameraTween, cameraTokens, constellationFocusId, lastFocusedSlugRef, egoRevealBatchesRef, selectionPulseRef, view3dRef, realmTransitionRef, domeRuntimeRef, worldRef, viewportRef, overviewScaleRef, realmDataRef, cameraTargetRef, cameraGestureRevisionRef, userDrivenCameraRef, dampingRef, cameraAngularFreqRef, lastActiveMsRef, focusedSlugRef, canvasRef, expandedParentsRef, focusLeashPxRef, overviewFitRef, clusteredIdsRef, mapLensKindRef, spotlightIdsRef, selectionCameraRef, selectionSourceRef, cameraRef, moveCamera, heldCamera]);
+  }, [focusedSlug, pendingFocusRef, panelInsetsRef, flyToNode, holdsOverviewFit, overviewFitTarget, beginCameraTween, cameraTokens, constellationFocusId, lastFocusedSlugRef, egoRevealBatchesRef, selectionPulseRef, view3dRef, realmTransitionRef, domeRuntimeRef, worldRef, viewportRef, overviewScaleRef, realmDataRef, cameraTargetRef, cameraGestureRevisionRef, userDrivenCameraRef, dampingRef, cameraAngularFreqRef, lastActiveMsRef, focusedSlugRef, canvasRef, expandedParentsRef, focusLeashPxRef, overviewFitRef, clusteredIdsRef, mapLensKindRef, spotlightIdsRef, selectionCameraRef, selectionSourceRef, cameraRef, moveCamera, heldCamera, isAside]);
 
   // Chrome that widened over the selection (the code reader taking its seat) slides it clear, as a
   // click would frame it; a selection already in the free map stays where it is.
