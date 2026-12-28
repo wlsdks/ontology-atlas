@@ -1,4 +1,4 @@
-import type { KeptDetail, Step, StepState, TalkLine } from '@/shared/contract/task-asks';
+import type { KeptDetail, StandInModel, Step, StepState, TalkLine } from '@/shared/contract/task-asks';
 import { readRequestLine } from '@/shared/lib/agent-request/request-line';
 
 import type { TalkEvent } from '../conversation/talk-events';
@@ -85,6 +85,8 @@ export const FIX_COMMANDS_ASK: TalkEvent = { kind: 'notice', id: 'fix-commands-a
 /** Says once that Claude Code tells nothing here, so nothing of it is guarded or undone. */
 export const NOTHING_TOLD: TalkEvent = { kind: 'notice', id: 'talk-nothing-told', text: 'talk-nothing-told' };
 
+/** Another model answers than the one that was picked or that the person's settings name. */
+export const modelStandsIn = (id: string, { wanted, name }: StandInModel): TalkEvent => ({ kind: 'notice', id: `model-stands-in-${id}`, text: 'model-stands-in', detail: wanted, model: name });
 /** Its program was started again, as it takes another limit from its start only. */
 export const beganAgain = (id: string): TalkEvent => ({ kind: 'notice', id: `talk-began-again-${id}`, text: 'talk-began-again' });
 

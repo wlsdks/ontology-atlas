@@ -206,7 +206,7 @@ describe('a conversation over the talk', () => {
     const before = talk.did.ended.length;
     await act(async () => { void now().send('Another'); });
     expect(talk.did.opened).toHaveLength(2);
-    await act(async () => { opens({ kind: 'opened', terminal: 'late', fixCommands: null, hand: { kind: 'none' } }); });
+    await act(async () => { opens({ kind: 'opened', terminal: 'late', fixCommands: null, hand: { kind: 'none' }, standsIn: null }); });
     await waitFor(() => expect(talk.did.opened).toHaveLength(3));
     expect(talk.did.ended.slice(before)).toEqual(['late']);
     expect(talk.did.order.slice(-2)).toEqual(['end', 'open']);
@@ -357,7 +357,7 @@ describe('an opening', () => {
     const shown = await panel();
     const { talk, now } = shown;
     let opened!: () => void;
-    talk.next.open = new Promise((resolve) => { opened = () => resolve({ kind: 'opened', terminal: 'terminal-1', fixCommands: null, hand: { kind: 'none' } }); });
+    talk.next.open = new Promise((resolve) => { opened = () => resolve({ kind: 'opened', terminal: 'terminal-1', fixCommands: null, hand: { kind: 'none' }, standsIn: null }); });
     await act(async () => { void now().send('Write it down'); });
     await waitFor(() => expect(talk.did.opened).toHaveLength(1));
     await act(async () => { leave(shown); });
@@ -748,7 +748,7 @@ describe('a step that Atlas judged', () => {
 
   it.each([['each-asks', 1], ['in-a-sandbox', 0]] as const)('says once that each command of a fix asks, where no sandbox holds them: %s', async (fixCommands, times) => {
     const talk = standinTalk();
-    talk.next.open = { kind: 'opened', terminal: 'terminal-1', fixCommands, hand: { kind: 'none' } };
+    talk.next.open = { kind: 'opened', terminal: 'terminal-1', fixCommands, hand: { kind: 'none' }, standsIn: null };
     const { now } = await panel({ fixId: 'atlas/fix-1' }, talk);
     await act(async () => { void now().send('Fix it'); });
     await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
@@ -759,7 +759,7 @@ describe('a step that Atlas judged', () => {
   it('says whether the agent of the conversation on screen has the hand', async () => {
     const talk = standinTalk();
     const hand = { kind: 'name-taken', file: '/work/.mcp.json' } as const;
-    talk.next.open = { kind: 'opened', terminal: 'terminal-1', fixCommands: null, hand };
+    talk.next.open = { kind: 'opened', terminal: 'terminal-1', fixCommands: null, hand, standsIn: null };
     const { now } = await panel({}, talk);
     expect(now().talk.hand).toBeNull();
     await act(async () => { void now().send('Press it'); });

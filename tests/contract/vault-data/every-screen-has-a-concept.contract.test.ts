@@ -21,6 +21,7 @@ const CONCEPT_OF: Record<Screen, string> = {
   automations: 'capabilities/scheduled-automations',
   projects: 'capabilities/ontology-map',
   agents: 'capabilities/agent-connector-setup',
+  atlasHand: 'capabilities/mac-app-use',
   changes: 'capabilities/change-review',
   git: 'capabilities/repository-source-control',
   workStatus: 'capabilities/agent-session-monitor',

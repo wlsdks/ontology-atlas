@@ -4,7 +4,7 @@ use futures_util::future::{Either, select};
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
-use tokio::io::{AsyncRead, AsyncReadExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::ChildStdout;
 
 /// What a call waits past its limit for the program it ended to be gone.
@@ -53,7 +53,9 @@ pub fn run_up_to(
     limit: Duration,
     max_bytes: u64,
 ) -> Result<Printed, CaptureError> {
-    let captured = begun(command, limit, move |stdout| read_pipe(stdout, max_bytes))?;
+    let captured = begun(command, limit, None, move |stdout| {
+        read_pipe(stdout, max_bytes)
+    })?;
     let (bytes, status) = ended(&captured, limit.saturating_add(ENDING))?;
     Ok(Printed { bytes, status })
 }
@@ -63,12 +65,32 @@ pub fn run_up_to(
 pub fn run_while(
     command: Command,
     limit: Duration,
+    take: impl FnMut(&[u8]) -> bool,
+) -> Result<Option<ExitStatus>, CaptureError> {
+    run_told(command, limit, None, take)
+}
+
+/// As `run_while`, for a program that answers what it is told on its input. That stays open until `take` has
+/// enough, as such a program may end with its input and leave what it was asked unanswered.
+pub fn run_asked(
+    command: Command,
+    limit: Duration,
+    asked: Vec<u8>,
+    take: impl FnMut(&[u8]) -> bool,
+) -> Result<Option<ExitStatus>, CaptureError> {
+    run_told(command, limit, Some(asked), take)
+}
+
+fn run_told(
+    command: Command,
+    limit: Duration,
+    told: Option<Vec<u8>>,
     mut take: impl FnMut(&[u8]) -> bool,
 ) -> Result<Option<ExitStatus>, CaptureError> {
     // Few, so that a caller slower than the program holds it back and not its output in memory.
     let (sender, chunks) = mpsc::sync_channel::<Vec<u8>>(16);
     let (wanted, mut enough) = tokio::sync::oneshot::channel::<()>();
-    let captured = begun(command, limit, async move |mut stdout| {
+    let captured = begun(command, limit, told, async move |mut stdout| {
         let mut chunk = vec![0; CHUNK];
         loop {
             let next = std::pin::pin!(stdout.read(&mut chunk));
@@ -103,6 +125,7 @@ type Captured<T> = Result<(T, Option<ExitStatus>), CaptureError>;
 fn begun<T: Send + 'static>(
     command: Command,
     limit: Duration,
+    told: Option<Vec<u8>>,
     read: impl AsyncFnOnce(ChildStdout) -> Result<(T, bool), CaptureError> + Send + 'static,
 ) -> Result<mpsc::Receiver<Captured<T>>, CaptureError> {
     let (sender, captured) = mpsc::channel();
@@ -118,7 +141,7 @@ fn begun<T: Send + 'static>(
             };
             // Before the runtime is dropped: on Windows that waits for the read of a pipe a
             // program left behind keeps open.
-            let _ = sender.send(runtime.block_on(capture(command, limit, read)));
+            let _ = sender.send(runtime.block_on(capture(command, limit, told, read)));
         })
         .map_err(|_| CaptureError::Unavailable)?;
     Ok(captured)
@@ -138,6 +161,7 @@ fn ended<T>(captured: &mpsc::Receiver<Captured<T>>, longest: Duration) -> Captur
 async fn capture<T>(
     command: Command,
     limit: Duration,
+    told: Option<Vec<u8>>,
     read: impl AsyncFnOnce(ChildStdout) -> Result<(T, bool), CaptureError>,
 ) -> Captured<T> {
     #[cfg(unix)]
@@ -148,15 +172,25 @@ async fn capture<T>(
         command
     };
     let mut child = tokio::process::Command::from(command)
-        .stdin(Stdio::null())
+        .stdin(if told.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true)
         .spawn()
         .map_err(|_| CaptureError::Unavailable)?;
     let stdout = child.stdout.take().expect("piped stdout");
+    let mut stdin = child.stdin.take();
     let answer = tokio::time::timeout(limit, async {
+        if let (Some(stdin), Some(told)) = (&mut stdin, told) {
+            let written = stdin.write_all(&told).await;
+            written.map_err(|_| CaptureError::Unavailable)?;
+        }
         let (printed, whole) = read(stdout).await?;
+        drop(stdin.take());
         let status = if whole {
             Some(child.wait().await.map_err(|_| CaptureError::Unavailable)?)
         } else {
@@ -219,6 +253,19 @@ mod tests {
         let mut command = Command::new("node");
         command.args(["-e", script]);
         command
+    }
+
+    #[test]
+    fn a_program_is_asked_on_an_input_that_stays_open_until_its_answer_came() {
+        // It answers only a while after it was asked, and not at all once its input ends.
+        let script = "process.stdin.once('data', (asked) => { const later = setTimeout(() => process.stdout.write(`told ${asked}`), 200); process.stdin.on('end', () => clearTimeout(later)); });";
+        let mut told = Vec::new();
+        let status = run_asked(node(script), ENDS_BY_ITSELF, b"one".to_vec(), |printed| {
+            told.extend_from_slice(printed);
+            !told.ends_with(b"one")
+        });
+        assert_eq!(status, Ok(None));
+        assert_eq!(told, b"told one");
     }
 
     #[test]

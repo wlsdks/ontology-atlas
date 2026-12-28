@@ -385,6 +385,10 @@
       "hint": "请在终端中输入 /login 重新登录。",
       "hintCodex": "在终端中用 codex login 重新登录，然后按下方的“再试一次”。"
     },
+    "model": {
+      "title": "这个账号没有该模型",
+      "hint": "请点击智能体名称选择其他模型，然后点击“再试一次”。可用的模型取决于套餐。"
+    },
     "unknown": {
       "title": "出了点问题",
       "hint": "请点击下方的“再试一次”。如果反复出现，请反馈“详情”下的内容。"
@@ -622,7 +626,8 @@
       "notSeen": "Atlas 无法读取此调用，因此改由 {program} 询问：{target}。如果文件被修改，撤销可能不包含它。",
       "stepFailed": "原因：{reason}",
       "unseenEnded": "Atlas 结束了一段在此文件夹中仍在运行、但没有任何界面显示的对话：{target}。它已完成的内容会保留。",
-      "beganAgain": "允许的范围变了，所以重新启动了 {program}。它只在启动时接受新的范围。对话会继续。"
+      "beganAgain": "允许的范围变了，所以重新启动了 {program}。它只在启动时接受新的范围。对话会继续。",
+      "modelStandsIn": "这个账号的 {program} 没有 {wanted}，所以本次对话使用 {model}。"
     },
     "notBegun": {
       "no-program": "在这台电脑上找不到 {program}。请安装后再试。",

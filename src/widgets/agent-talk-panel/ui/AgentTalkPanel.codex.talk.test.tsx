@@ -83,3 +83,20 @@ it('leaves the program of the folder as it was for a message in the conversation
   await working('Mend it.', { fixId: 'fix-1' });
   expect(rememberedTool('/vault')).toBe('codex-acp');
 });
+
+it('names the models of the account in the open list of who answers, and starts Codex with the picked one', async () => {
+  const codex = newClaude();
+  codex.talk.next.models = { models: [{ id: 'luna', name: 'Luna' }, { id: 'small', name: 'Small' }], answers: null, standsIn: null };
+  await openPanel(CODEX as never, codex);
+  fireEvent.click(screen.getByTestId('talk-runtime'));
+  fireEvent.click(await screen.findByRole('option', { name: /Small/ }));
+  fireEvent.change(box(), { target: { value: 'Tidy the notes.' } });
+  fireEvent.click(screen.getByTestId('talk-send'));
+  await waitFor(() => expect(codex.talk.did.opened[0]).toMatchObject({ program: 'codex', model: 'small' }));
+});
+
+it('gives a model the account lacks a card of its own, and not a fault without a name', async () => {
+  const { claude: codex } = await working('Tidy the notes.', CODEX);
+  await inTalk(() => codex.finish({ kind: 'failed', by: 'no-such-model' } as never));
+  expect(await screen.findByTestId('talk-error')).toHaveAttribute('data-trouble', 'model');
+});

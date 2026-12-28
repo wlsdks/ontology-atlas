@@ -127,7 +127,7 @@ describe('a quiet turn in a terminal', () => {
     talk.next.open = new Promise((resolve) => { opens = resolve; });
     const { ends, over, stop } = await asked(talk);
     stop();
-    opens({ kind: 'opened', terminal: 'late', fixCommands: null, hand: { kind: 'none' } });
+    opens({ kind: 'opened', terminal: 'late', fixCommands: null, hand: { kind: 'none' }, standsIn: null });
     await over;
     expect(ends).toEqual([{ outcome: 'stopped' }]);
     expect(talk.did.ended).toEqual(['late']);

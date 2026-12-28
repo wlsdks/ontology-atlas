@@ -20,4 +20,4 @@ const NO_HAND: HandStateSnapshot = {
 
 /** Every screen of the app asks for the hand, so each stand-in for the app answers it; `fakeStream` over it gives a page one. */
 export const answerWithoutMacHand = (page: Page) =>
-  fakeOperations(page, { hand_state: { open: (_, tell) => tell.snapshot(NO_HAND) } });
+  fakeOperations(page, { hand_is_offered: () => false, hand_state: { open: (_, tell) => tell.snapshot(NO_HAND) } });

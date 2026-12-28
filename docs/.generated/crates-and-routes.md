@@ -119,6 +119,7 @@ From `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.
 | `/agents` | `_app` | yes | `src/app/routes/$locale/_app/agents.tsx` |
 | `/all-projects` | `_app` | yes | `src/app/routes/$locale/_app/all-projects.tsx` |
 | `/architecture` | `_app` | yes | `src/app/routes/$locale/_app/architecture.tsx` |
+| `/atlas-hand` | `_app` | yes | `src/app/routes/$locale/_app/atlas-hand.tsx` |
 | `/automations` | `_app` | yes | `src/app/routes/$locale/_app/automations.tsx` |
 | `/changelog` | `_site` | yes | `src/app/routes/$locale/_site/changelog.tsx` |
 | `/changes` | `_app` | yes | `src/app/routes/$locale/_app/changes.tsx` |

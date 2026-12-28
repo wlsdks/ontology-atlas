@@ -1,5 +1,5 @@
 import { isHandOffered } from '@/features/mac-hand';
-import { AGENTS_HAND_ADDRESS, AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import {
   AUTOMATIC,
@@ -94,7 +94,7 @@ export const AGENTS_CATALOG: readonly SettingsCatalogEntry[] = [
     section: 'agents',
     labelKey: 'settingsAgents.handLabel',
     keywordsKey: 'settingsAgents.handKeywords',
-    address: AGENTS_HAND_ADDRESS,
+    address: DESTINATION_ADDRESS.atlasHand,
     available: isHandOffered,
   },
   {

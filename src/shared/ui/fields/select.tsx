@@ -99,6 +99,8 @@ export interface SelectProps {
    * wide as these words and in a quieter ink.
    */
   says?: string;
+  /** The list opens: what it names may be asked for now, and stands in it once it came. */
+  onOpen?: () => void;
   className?: string;
   id?: string;
   "data-testid"?: string;
@@ -191,6 +193,7 @@ export function Select({
   size = "lg",
   quiet = false,
   says,
+  onOpen,
   className,
   id,
   "data-testid": dataTestid,
@@ -243,7 +246,8 @@ export function Select({
     pickedValueRef.current = null;
     setPicked(false);
     setOpen(true);
-  }, [disabled, selectedIndex]);
+    onOpen?.();
+  }, [disabled, onOpen, selectedIndex]);
 
   const closeList = useCallback(
     (focusTrigger = true) => {

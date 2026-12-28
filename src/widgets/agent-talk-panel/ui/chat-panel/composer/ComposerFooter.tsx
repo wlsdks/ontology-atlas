@@ -93,6 +93,7 @@ interface ComposerFooterProps {
   toolIsPicker: boolean;
   toolPickerValue: string;
   onPickTool: (value: string) => void;
+  onPickerOpen?: () => void;
   choicesRow: ReactNode;
   busy: boolean;
   connecting: boolean;
@@ -127,6 +128,7 @@ export function ComposerFooter({
   toolIsPicker,
   toolPickerValue,
   onPickTool,
+  onPickerOpen,
   choicesRow,
   busy,
   connecting,
@@ -152,6 +154,7 @@ export function ComposerFooter({
       value={toolPickerValue}
       placeholder={runtimeLabel}
       onChange={onPickTool}
+      onOpen={onPickerOpen}
       options={toolPicker}
       groups={toolPickerGroups}
       data-testid="talk-runtime"
