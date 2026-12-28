@@ -82,4 +82,4 @@ export {
 export { modelsOfRuntime } from "./model/talk/models-of-talk";
 export { NO_MODEL_NAMED } from './model/talk/models-of-talk';
 export { AnswererChoice } from "./ui/AnswererChoice";
-export { pickAhead } from "./model/session-choices/picked-ahead";
+export { pickAhead, usePickedAhead } from "./model/session-choices/picked-ahead";

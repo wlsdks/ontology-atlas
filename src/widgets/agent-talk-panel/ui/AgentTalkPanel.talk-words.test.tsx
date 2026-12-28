@@ -294,10 +294,10 @@ it('a message that returns while another chat of the dock has the box is there o
 });
 
 describe('a request pressed on a screen goes out once, whichever tool the person picks next', () => {
-  const app = (tool: string | null, openingRequest: OpeningRequest, onUnsent?: () => void) => (
+  const app = (tool: string | null, openingRequest: OpeningRequest, onUnsent?: () => void, parksTurns?: 'chosen') => (
     <>
       <AgentTalkPanelKeeper />
-      {tool ? <AgentTalkPanel {...PANEL} key={tool} keepKey={`project:/vault:${tool}`} runtimeId={tool} openingRequest={openingRequest} onOpeningRequestUnsent={onUnsent} /> : null}
+      {tool ? <AgentTalkPanel {...PANEL} key={tool} keepKey={`project:/vault:${tool}`} runtimeId={tool} openingRequest={openingRequest} onOpeningRequestUnsent={onUnsent} parksTurns={parksTurns} /> : null}
     </>
   );
   const pressed = () => ({ text: 'Write the wiki pages.', nonce: nextRequestNonce() });
@@ -315,13 +315,28 @@ describe('a request pressed on a screen goes out once, whichever tool the person
     expect(claude.asked).toHaveLength(1);
   });
 
-  it('is sent to the tool picked while the first one worked on it', async () => {
+  it('stays with the first tool where its turn goes on, and the picked one says whom it waits for', async () => {
     const [claude, request] = [newClaude(), pressed()];
     const view = render(app('claude-acp', request));
     await waitFor(() => expect(claude.asked).toHaveLength(1));
     await stands('thinking');
     picks('codex-acp');
     view.rerender(app('codex-acp', request));
+    const picked = within(document.querySelector<HTMLElement>('[data-kept-agent-panel="project:/vault:codex-acp"]')!);
+    await waitFor(() => expect(picked.getByTestId('talk-folder-busy')).toHaveTextContent('Claude Code'));
+    expect([claude.asked.length, claude.talk.did.ended]).toEqual([1, []]);
+    await inTalk(() => claude.finish());
+    await waitFor(() => expect(picked.queryByTestId('talk-folder-busy')).toBeNull());
+    expect(claude.asked).toHaveLength(1);
+  });
+
+  it('is sent to the tool picked where the first one ends with its screen', async () => {
+    const [claude, request] = [newClaude(), pressed()];
+    const view = render(app('claude-acp', request, undefined, 'chosen'));
+    await waitFor(() => expect(claude.asked).toHaveLength(1));
+    await stands('thinking');
+    picks('codex-acp');
+    view.rerender(app('codex-acp', request, undefined, 'chosen'));
     await waitFor(() => expect(claude.asked).toHaveLength(2));
     expect(claude.talk.did.ended).toHaveLength(1);
   });
@@ -330,10 +345,10 @@ describe('a request pressed on a screen goes out once, whichever tool the person
     let taken = () => {};
     talkNow.snapshot = new Promise((resolve) => { taken = () => resolve({ ready: false, reason: 'store-unavailable' }); });
     const [claude, request, unsent] = [newClaude(), pressed(), vi.fn()];
-    const view = render(app('claude-acp', request, unsent));
+    const view = render(app('claude-acp', request, unsent, 'chosen'));
     await stands('thinking');
     picks('codex-acp');
-    view.rerender(app('codex-acp', request, unsent));
+    view.rerender(app('codex-acp', request, unsent, 'chosen'));
     await act(async () => taken());
     await waitFor(() => expect(claude.asked).toHaveLength(1));
     await stands('thinking');

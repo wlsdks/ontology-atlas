@@ -4,7 +4,7 @@ import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 import { folderHolder, folderHolds, type FolderHold } from '@/shared/lib/agent-chat/folder-holds';
 
 import type { AgentTalkPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
-import { chatScreenOf, type FolderBusy } from './folder-busy';
+import { agentNameOf, chatScreenOf, type FolderBusy } from './folder-busy';
 import { openingLedger } from './opening-ledger';
 import { dockOf, sameDock, strayWords, type UnsentWords } from './stray-words';
 
@@ -234,14 +234,14 @@ function holdOf(panel: KeptPanel): FolderHold[] {
 }
 
 /**
- * Whether the conversation `key` would end something by taking the folder from this one, which no
- * screen shows: an answer it still writes, or its agent at rest, whose commands end with it. The
- * switch to another tool of one dock ends a turn all the same: the person made it there.
+ * Whether another conversation would end something by taking the folder from this one, which no
+ * screen shows: an answer it still writes, or its agent at rest, whose commands end with it. Picking
+ * another agent in one dock is no wish to stop the first: the second waits for the folder.
  */
-function goesOnAway(panel: KeptPanel, key: string): boolean {
+function goesOnAway(panel: KeptPanel): boolean {
   if (panel.seated || panel.readOnly) return false;
   if (panel.stands && requestWaits(panel)) return true;
-  return panel.busy ? keptAway(panel) && !sameDock(panel.key, panel.props.runtimeId, key) : panel.agentUp || panel.isRejoining;
+  return panel.busy ? keptAway(panel) : panel.agentUp || panel.isRejoining;
 }
 
 /**
@@ -292,7 +292,7 @@ function readsOnly(panel: KeptPanel): boolean {
 
 /** Whether the panel ends as the conversation `key` starts its session. */
 function isRival(panel: KeptPanel, key: string, props: AgentTalkPanelProps): boolean {
-  return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !panel.stands && !readsOnly(panel) && !holdsFolder(panel) && !goesOnAway(panel, key)
+  return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !panel.stands && !readsOnly(panel) && !holdsFolder(panel) && !goesOnAway(panel)
     && (panel.props.vaultRoot === props.vaultRoot || !panel.busy);
 }
 
@@ -459,31 +459,32 @@ export function keptHolder(key: string, vaultRoot: string | null): KeptPanel | n
   if (!vaultRoot) return null;
   const started = panels.some((panel) => panel.key === key && panel.agentUp);
   return panels.find((panel) => panel.key !== key && panel.props.vaultRoot === vaultRoot
-    && (holdsFolder(panel) || (key !== '' && goesOnAway(panel, key) && (panel.busy || !started)))) ?? null;
+    && (holdsFolder(panel) || (key !== '' && goesOnAway(panel) && (panel.busy || !started)))) ?? null;
 }
 
 /** What a panel shows of the conversation that holds its folder; null when that one cannot be ended from it. */
-export function folderBusyOf(holder: KeptPanel | null): FolderBusy | null {
+export function folderBusyOf(holder: KeptPanel | null, key = ''): FolderBusy | null {
   if (!holder) return null;
   const screen = chatScreenOf(holder.props);
+  const agent = sameDock(holder.key, holder.props.runtimeId, key) ? agentNameOf(holder.props) : null;
   if (!holder.busy && holder.withdraw === null) {
     if (requestWaits(holder)) {
       const stop = () => {
         keptPanels.waitingRequests(holder.key, holder.props.openingRequest ?? null).forEach((waiting) => waiting.settle());
         publish([...panels]);
       };
-      return { work: 'working', commands: [], screen, stop };
+      return { work: 'working', commands: [], screen, agent, stop };
     }
     const { staysFor } = holder;
-    return { work: staysFor?.work ?? null, commands: staysFor?.commands ?? [], screen, stop: () => staysFor?.end(), look: staysFor?.look };
+    return { work: staysFor?.work ?? null, commands: staysFor?.commands ?? [], screen, agent, stop: () => staysFor?.end(), look: staysFor?.look };
   }
-  return holder.stop ? { work: holder.waiting ? 'waiting' : 'working', commands: [], screen, stop: holder.stop } : null;
+  return holder.stop ? { work: holder.waiting ? 'waiting' : 'working', commands: [], screen, agent, stop: holder.stop } : null;
 }
 
 /** What keeps the conversation `key` from its folder: another one the keeper holds, or a turn that runs outside it. */
 export function folderBusyFor(key: string, vaultRoot: string | null): FolderBusy | null {
   const kept = keptHolder(key, vaultRoot);
-  if (kept) return folderBusyOf(kept);
+  if (kept) return folderBusyOf(kept, key);
   const turn = folderHolder(key, vaultRoot);
   return turn?.stop ? { work: turn.waiting ? 'waiting' : 'working', commands: [], screen: null, stop: turn.stop } : null;
 }

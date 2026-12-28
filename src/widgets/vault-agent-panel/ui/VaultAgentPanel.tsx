@@ -254,7 +254,6 @@ export function VaultAgentPanel({
 
   const destinationName =
     connection.kind === 'key' ? t(`provider.${connection.provider}`) : connection.kind === 'local' ? connection.host : '';
-  const seat = connection.kind === 'local' ? connection.model || connection.host : destinationName;
   const lastTurn = agent.turns.at(-1);
   const auditTotal = agent.turns.reduce((sum, turn) => sum + turn.auditCount, 0);
   const sentLog = useSentLog(readableVaultPath, auditTotal);
@@ -268,7 +267,7 @@ export function VaultAgentPanel({
       talk={null}
       isBusy={agent.running || applying}
       // One conversation runs at a time, and this one ends with its dock.
-      mayLeaveTurn={false}
+      leaving="waits"
       direct={answerers.direct}
       provider={provider}
       onPickAgent={(runtimeId, model) => {

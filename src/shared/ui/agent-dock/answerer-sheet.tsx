@@ -35,7 +35,8 @@ export interface AnswererGroup<Pick> {
 export interface AnswererEffort {
   /** Whose thinking it is about. */
   label: string;
-  hint: string;
+  /** What a longer or shorter step means; `null` where there are none to choose. */
+  hint: string | null;
   /** Said in place of the steps where the model has none, so that the sheet keeps its height. */
   none: string;
   steps: readonly { value: string; label: string }[];
@@ -170,7 +171,7 @@ export function AnswererPicker<Pick>({ testId, label, shown, groups, value, onPi
                         <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
                           {isChosen ? <Check size={ICON_SIZE.lg} /> : null}
                         </span>
-                        <span className="min-w-0 truncate">{row.name}</span>
+                        <span title={row.name} className="min-w-0 truncate">{row.name}</span>
                         {row.note ? <span className="shrink-0 text-label font-normal leading-label text-[color:var(--color-text-tertiary)]">{row.note}</span> : null}
                       </button>
                     );
@@ -183,7 +184,7 @@ export function AnswererPicker<Pick>({ testId, label, shown, groups, value, onPi
               <div className="flex shrink-0 flex-col gap-1.5 px-2.5 py-1.5">
                 <div className="flex justify-between gap-3 text-label leading-label text-[color:var(--color-text-tertiary)]">
                   <span id={`${id}-effort`} className="min-w-0 truncate">{effort.label}</span>
-                  <span className="hidden shrink-0 @min-[368px]/composer:inline">{effort.hint}</span>
+                  {effort.hint ? <span className="hidden shrink-0 @min-[368px]/composer:inline">{effort.hint}</span> : null}
                 </div>
                 {effort.steps.length === 0 ? <p className="flex h-8 items-center text-body leading-body text-[color:var(--color-text-tertiary)]">{effort.none}</p> : <SegmentedControl
                   labelledBy={`${id}-effort`}

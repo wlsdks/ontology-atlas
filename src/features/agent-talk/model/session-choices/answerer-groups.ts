@@ -40,8 +40,8 @@ export function answersOfTalk({ models, answers, currentModelId }: TalkSessionCh
   return { rows, current };
 }
 
-/** What the programs told of their models, drawn anew as one tells it; `ask` once a person looks for one. */
-export function useModelsTold(folder: string | null, runtimeIds: readonly string[]): { ask: () => void } {
+/** What the programs told of their models, drawn anew as one tells it; `ask` once a person looks for one, `isKnown` once it answered. */
+export function useModelsTold(folder: string | null, runtimeIds: readonly string[]): { ask: () => void; isKnown: (runtimeId: string) => boolean } {
   useSyncExternalStore(modelsTold.subscribe, modelsTold.snapshot, modelsTold.snapshot);
   const ids = runtimeIds.join('\n');
   const ask = useCallback(() => {
@@ -50,5 +50,9 @@ export function useModelsTold(folder: string | null, runtimeIds: readonly string
       if (program !== null) void modelsTold.ask(pageTalkWire, program, folder);
     }
   }, [folder, ids]);
-  return { ask };
+  const isKnown = (runtimeId: string) => {
+    const program = talkProgramOf(runtimeId);
+    return folder === null || program === null || modelsTold.isKnown(program, folder);
+  };
+  return { ask, isKnown };
 }
