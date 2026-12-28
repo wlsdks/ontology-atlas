@@ -14,7 +14,7 @@ import type { RecheckRow } from '../../model/recheck';
 import { canMarkChecked, canMarkStillTrue, rowKey, rowScope } from '../../model/recheck-triage';
 import type { Heap, Question } from '../../model/review-queue';
 import { useShownTurn } from '@/widgets/agent-talk-panel';
-import { forgetCorrection, isStanding, useCorrectionOf } from '../../model/use-corrections';
+import { forgetCorrection, isStanding, useCorrectionOf, useRunningCorrections } from '../../model/use-corrections';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { Correction } from './Correction';
 import { FOLDED_AWAY, FOLDED_ONLY, FOLDED_QUESTION, YIELDS } from './folded-question';
@@ -74,6 +74,7 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
   const saving = useTranslations('settings.projectForm.actions')('saving');
   const locale = useLocale();
   const vaultPath = useOpenFolderRoot();
+  const correcting = useRunningCorrections(vaultPath);
   /** The question whose answer waits for a name. */
   const [naming, setNaming] = useState<string | null>(null);
   const scope = rowScope(row);
@@ -105,7 +106,7 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
   };
   const says = t(isGone ? 'yesWithoutFile' : 'yes');
   const press = () => (wantsName ? setNaming(rowKey(row)) : answer());
-  const tidied = heap.name === 'tidy' && board.hold === null ? heap.questions.map((question) => question.row).filter((tidy) => canMarkStillTrue(tidy) && !board.uncommitted.has(tidy.docSlug!)) : [];
+  const tidied = heap.name === 'tidy' && board.hold === null ? heap.questions.map((question) => question.row).filter((tidy) => canMarkStillTrue(tidy) && !board.uncommitted.has(tidy.docSlug!) && !correcting.has(tidy.docSlug!)) : [];
   return <div className="min-w-0">
     <Button variant="outline" size="md" data-testid="review-still-right" className={WIDE} busy={isMark ? board.busy.has(scope) : board.checking} busyLabel={saving} waiting={waits && !isHeld && !wantsName} disabled={isHeld}
       aria-expanded={wantsName ? isNaming : undefined} aria-label={recheck('stillTrueLabel', { concept: row.name, answer: says })} onClick={press}>

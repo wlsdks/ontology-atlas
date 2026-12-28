@@ -54,7 +54,7 @@ function Asked({ row, docSlug, code, mustCommit }: { row: RecheckRow; docSlug: s
   const { turn, draft, agent, folder, leftCommand } = fix;
   if (turn && isStanding(turn)) return <Sent turn={turn} folder={folder} fix={fix} byHand={byHand} mustCommit={mustCommit} />;
 
-  const canSend = agent !== null && folder === 'free' && !leftCommand && draft.trim() !== '';
+  const canSend = fix.isFolderShown && agent !== null && folder === 'free' && !leftCommand && draft.trim() !== '';
   const says = folder !== 'free' ? t(`blocked.${folder}`) : leftCommand ? t('blocked.command') : fix.refused === null ? (agent === null ? null : t('does', { agent }))
     : t(`blocked.${fix.refused === 'running' || fix.refused === 'perhaps' ? 'command' : fix.refused}`);
   const sendKey = answerSendKey();

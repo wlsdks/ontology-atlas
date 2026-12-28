@@ -3,6 +3,7 @@ import { useLocale } from 'use-intl';
 
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { ownDraftKey, useAnswerDrafts } from '@/features/question-answer';
+import { useIsFolderShown } from '@/features/vault-ontology';
 import { answerTurns, followDraft, useFolderAgents, useLeftCommand, useUnverifiedConversation, type AnswerSendResult, type AnswerTurn } from '@/widgets/agent-talk-panel';
 import type { RecheckRow } from './recheck';
 
@@ -49,6 +50,12 @@ export function useCorrectionOf(rootPath: string | null, slug: string | null): {
   return { turn, isBegun: turn !== null || (drafts[key] ?? '').trim() !== '', isRunning: turn !== null && !isOver(turn) };
 }
 
+/** The documents of this folder an agent is correcting now, which no press may call still true meanwhile. */
+export function useRunningCorrections(rootPath: string | null): ReadonlySet<string> {
+  const turns = useTurns();
+  return useMemo(() => new Set([...turns.values()].filter((turn) => turn.subject === 'correction' && turn.rootPath === rootPath && !isOver(turn)).map(({ slug }) => slug)), [rootPath, turns]);
+}
+
 export type CorrectionRefusal = Exclude<AnswerSendResult, 'sent' | 'gone'>;
 
 /**
@@ -66,7 +73,9 @@ export function useCorrection({ rootPath, row, slug, cited }: { rootPath: string
   const leftCommand = useLeftCommand(rootPath, conversation.dockProps.keepKey, draft.trim() !== '');
   const { turn } = useCorrectionOf(rootPath, slug);
   const [refused, setRefused] = useState<CorrectionRefusal | null>(null);
+  const isFolderShown = useIsFolderShown(rootPath);
   return {
+    isFolderShown,
     agent: conversation.route === 'agent' ? conversation.runtime?.label ?? null : null,
     checking: rootPath !== null && conversation.route === 'checking',
     folder,
@@ -79,13 +88,18 @@ export function useCorrection({ rootPath, row, slug, cited }: { rootPath: string
       changeDrafts((held) => ({ ...held, [key]: text }));
     },
     onSend: async () => {
+      // While another folder opens the row is still the old one's, and the agent would write in the new one.
+      if (!isFolderShown) return;
       setRefused(null);
       // Before the turn begins, which lists its row by it.
       sentRows.set(key, row);
       const result = await answerTurns.send({ conversation, slug, statement: row.name, typed: draft, locale, from: 'review', subject: 'correction', cited });
       if (result === 'sent') followDraft(key, changeDrafts);
       else {
-        if (!answerTurns.read().has(key)) sentRows.delete(key);
+        const standing = answerTurns.read().get(key);
+        if (!standing) sentRows.delete(key);
+        // Pressed twice: the first press is at work, and nothing was refused.
+        if (standing && !isOver(standing)) return;
         setRefused(result === 'gone' ? 'unread' : result);
       }
     },

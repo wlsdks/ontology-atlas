@@ -34,6 +34,7 @@ const cited = vi.hoisted(() => ({ counts: vi.fn(), lines: vi.fn() }));
 vi.mock('../../model/use-cited-code', () => ({ useCitedCounts: () => ({ cited: cited.counts(), isRead: true }), useCitedLines: (row: { docSlug: string } | null) => cited.lines(row) }));
 vi.mock('../../model/use-recheck-lines', () => ({ useRecheckLines: (changes: unknown) => (changes === null ? { lines: null, isRead: true } : git.read(changes)) }));
 vi.mock('@/shared/lib/open-vault/git-look', async (actual) => ({ ...(await actual<object>()), lookAtGitAgain: git.look }));
+const folder = vi.hoisted(() => ({ isShown: true }));
 const chat = vi.hoisted(() => ({ send: vi.fn(async () => 'sent'), undo: vi.fn(), turns: new Map<string, object>() }));
 vi.mock('@/widgets/agent-talk-panel', async (actual) => ({
   ...(await actual<object>()),
@@ -45,7 +46,7 @@ vi.mock('@/widgets/agent-talk-panel', async (actual) => ({
 }));
 const identity = vi.hoisted(() => ({ read: vi.fn(), set: vi.fn() }));
 vi.mock('@/shared/lib/git/repository/identity', () => ({ gitIdentity: identity.read, gitIdentitySet: identity.set, gitIdentityUndo: vi.fn() }));
-vi.mock('@/features/vault-ontology', async (actual) => ({ ...(await actual<object>()), useOpenFolderRoot: () => '/vault' }));
+vi.mock('@/features/vault-ontology', async (actual) => ({ ...(await actual<object>()), useOpenFolderRoot: () => '/vault', useIsFolderShown: () => folder.isShown }));
 import { useRecheckTabLabel } from './recheck-copy';
 
 const nodes = [
@@ -106,6 +107,7 @@ beforeEach(() => {
   clearArrivalMemory();
   vi.clearAllMocks();
   chat.turns = new Map();
+  folder.isShown = true;
   const none: CitedByDocument = new Map();
   cited.counts.mockReturnValue(none);
   cited.lines.mockReturnValue({ code: null, isRead: true, isUnread: false });
@@ -516,6 +518,27 @@ describe('Review', () => {
     expect(board.settle).toHaveBeenLastCalledWith('tidy', [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy' }));
   });
 
+  it('leaves a part whose correction runs out of the one answer for the tidied ones', () => {
+    const recheck = stalePage();
+    const board = boardFor(recheck, {}, new Map([[SHA, STYLE], [TIDY, STYLE]]));
+    const page = () => view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board);
+    const shown = render(page());
+    const all = () => screen.queryByTestId('recheck-all-still-true')?.textContent;
+    expect(all()).toBe('All 3 that were only tidied are still right');
+    const slug = recheck.groups.flatMap((group) => group.rows).find((row) => row.name === 'schema')!.docSlug!;
+    const correcting = (phase: string) => {
+      const key = ownDraftKey('correction', '/vault', slug);
+      chat.turns = new Map([[key, { key, rootPath: '/vault', slug, subject: 'correction', phase, outcome: null, undo: 'none', steps: [], typed: 'x', agent: 'Claude Code' }]]);
+      shown.rerender(page());
+    };
+    correcting('writing');
+    expect(all()).toBe('All 2 that were only tidied are still right');
+    fireEvent.click(screen.getByTestId('recheck-all-still-true'));
+    expect(board.settle).toHaveBeenLastCalledWith('tidy', [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'parser' })], expect.anything());
+    correcting('undone');
+    expect(all()).toBe('All 3 that were only tidied are still right');
+  });
+
   describe('No longer right', () => {
     const openFix = (settle = vi.fn(), uncommitted = new Set<string>()) => {
       const { page } = parts(1);
@@ -542,6 +565,33 @@ describe('Review', () => {
       expect(screen.getByTestId('review-edit').getAttribute('href')).toContain('via=review');
       expect(settle).not.toHaveBeenCalled();
       await act(async () => {});
+    });
+
+    it('sends nothing while another folder opens over the documents of the one before', () => {
+      const { again } = openFix();
+      fireEvent.click(wrong());
+      const field = () => within(screen.getByTestId('review-fix')).getByRole('textbox');
+      fireEvent.change(field(), { target: { value: 'It reserves first.' } });
+      folder.isShown = false;
+      again();
+      fireEvent.keyDown(field(), { key: 'Enter', metaKey: true, ctrlKey: true });
+      expect(screen.getByTestId('review-correct')).toBeDisabled();
+      expect(chat.send).not.toHaveBeenCalled();
+      expect(field()).toHaveValue('It reserves first.');
+    });
+
+    it('says nothing was refused when the send was pressed twice', async () => {
+      const { again } = openFix();
+      fireEvent.click(wrong());
+      fireEvent.change(within(screen.getByTestId('review-fix')).getByRole('textbox'), { target: { value: 'It reserves first.' } });
+      const key = ownDraftKey('correction', '/vault', 'capabilities/p0');
+      const turn = { key, rootPath: '/vault', slug: 'capabilities/p0', statement: 'part 0', subject: 'correction', typed: 'It reserves first.', agent: 'Claude Code', from: 'review', startedAt: 1, endedAt: null, steps: [], outcome: null, passage: null, undo: 'none', said: null };
+      chat.send.mockImplementationOnce(async () => { chat.turns = new Map([[key, { ...turn, phase: 'writing' }]]); return 'working'; });
+      await act(async () => { fireEvent.click(screen.getByTestId('review-correct')); });
+      chat.turns = new Map([[key, { ...turn, phase: 'undone' }]]);
+      again();
+      expect(screen.getByTestId('review-fix')).not.toHaveTextContent(en.changeBriefing.review.fix.blocked.working);
+      expect(screen.getByTestId('review-correct')).toBeEnabled();
     });
 
     it('keeps half-typed words over leaving the page, and opens on them', () => {
