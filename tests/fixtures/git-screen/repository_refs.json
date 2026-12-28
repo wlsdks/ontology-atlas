@@ -1,0 +1,369 @@
+[
+  {
+    "answer": {
+      "kind": "read",
+      "refs": {
+        "branches": [
+          {
+            "committedAt": "2026-12-20T00:26:00.000Z",
+            "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "isCurrent": true,
+            "name": "main",
+            "openIn": null,
+            "openInWorktreeId": null,
+            "upstream": {
+              "apart": {
+                "ahead": 1,
+                "behind": 0
+              },
+              "kind": "held",
+              "name": "team/web/main"
+            }
+          },
+          {
+            "committedAt": "2026-12-20T00:19:00.000Z",
+            "hash": "39cec52c7bd30b39ba2791b44363cd5b0db12464",
+            "isCurrent": false,
+            "name": "feat/주문",
+            "openIn": "/planted/beside",
+            "openInWorktreeId": "beside",
+            "upstream": null
+          },
+          {
+            "committedAt": "2026-12-20T00:04:00.000Z",
+            "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
+            "isCurrent": false,
+            "name": "gone",
+            "openIn": null,
+            "openInWorktreeId": null,
+            "upstream": {
+              "kind": "gone",
+              "name": "team/web/gone"
+            }
+          },
+          {
+            "committedAt": "2026-12-20T00:04:00.000Z",
+            "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
+            "isCurrent": false,
+            "name": "old",
+            "openIn": null,
+            "openInWorktreeId": null,
+            "upstream": {
+              "apart": {
+                "ahead": 0,
+                "behind": 1
+              },
+              "kind": "held",
+              "name": "main"
+            }
+          }
+        ],
+        "head": {
+          "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+          "kind": "branch",
+          "name": "main"
+        },
+        "leftOut": {
+          "branches": 0,
+          "remotes": 0,
+          "stashes": 0,
+          "submodules": 0,
+          "tags": 0,
+          "worktrees": 0
+        },
+        "remotes": [
+          {
+            "branches": [],
+            "leftOut": 0,
+            "name": "team"
+          },
+          {
+            "branches": [
+              {
+                "committedAt": "2026-12-20T00:04:00.000Z",
+                "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
+                "name": "main"
+              },
+              {
+                "committedAt": "2026-12-20T00:04:00.000Z",
+                "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
+                "name": "old"
+              }
+            ],
+            "leftOut": 0,
+            "name": "team/web"
+          }
+        ],
+        "stashes": [
+          {
+            "branch": "main",
+            "hash": "8528a95ad65fb31a53b33795d8c059a006406bed",
+            "isNamed": false,
+            "madeAt": "2026-12-20T00:31:00.000Z",
+            "message": "take the part in"
+          },
+          {
+            "branch": "main",
+            "hash": "082fb27302a6d7ef65359b4917fca456ce4041c4",
+            "isNamed": true,
+            "madeAt": "2026-12-20T00:30:00.000Z",
+            "message": "before: the move"
+          }
+        ],
+        "submodules": [
+          {
+            "hash": "0fb2d310c404bc796fbb9bff2e0edeb23aa1a56b",
+            "path": "part"
+          }
+        ],
+        "tags": [
+          {
+            "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "madeAt": "2026-12-20T00:26:00.000Z",
+            "name": "light"
+          },
+          {
+            "hash": "39cec52c7bd30b39ba2791b44363cd5b0db12464",
+            "madeAt": "2026-12-20T00:21:00.000Z",
+            "name": "v1.0.0"
+          }
+        ],
+        "worktrees": [
+          {
+            "branch": "main",
+            "folderName": "work",
+            "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "id": "main",
+            "isMissing": false,
+            "isThis": true,
+            "path": "/planted/work"
+          },
+          {
+            "branch": "feat/주문",
+            "folderName": "beside",
+            "hash": "39cec52c7bd30b39ba2791b44363cd5b0db12464",
+            "id": "beside",
+            "isMissing": false,
+            "isThis": false,
+            "path": "/planted/beside"
+          },
+          {
+            "branch": null,
+            "folderName": "removed",
+            "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "id": null,
+            "isMissing": true,
+            "isThis": false,
+            "path": "/planted/removed"
+          }
+        ]
+      }
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "kind": "read",
+      "refs": {
+        "branches": [
+          {
+            "committedAt": "2026-12-20T00:26:00.000Z",
+            "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "isCurrent": false,
+            "name": "main",
+            "openIn": null,
+            "openInWorktreeId": null,
+            "upstream": {
+              "apart": {
+                "ahead": 1,
+                "behind": 0
+              },
+              "kind": "held",
+              "name": "team/web/main"
+            }
+          },
+          {
+            "committedAt": "2026-12-20T00:19:00.000Z",
+            "hash": "39cec52c7bd30b39ba2791b44363cd5b0db12464",
+            "isCurrent": false,
+            "name": "feat/주문",
+            "openIn": "/planted/beside",
+            "openInWorktreeId": "beside",
+            "upstream": null
+          },
+          {
+            "committedAt": "2026-12-20T00:04:00.000Z",
+            "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
+            "isCurrent": false,
+            "name": "gone",
+            "openIn": null,
+            "openInWorktreeId": null,
+            "upstream": {
+              "kind": "gone",
+              "name": "team/web/gone"
+            }
+          },
+          {
+            "committedAt": "2026-12-20T00:04:00.000Z",
+            "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
+            "isCurrent": false,
+            "name": "old",
+            "openIn": null,
+            "openInWorktreeId": null,
+            "upstream": {
+              "apart": {
+                "ahead": 0,
+                "behind": 1
+              },
+              "kind": "held",
+              "name": "main"
+            }
+          }
+        ],
+        "head": {
+          "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+          "kind": "detached"
+        },
+        "leftOut": {
+          "branches": 0,
+          "remotes": 0,
+          "stashes": 0,
+          "submodules": 0,
+          "tags": 0,
+          "worktrees": 0
+        },
+        "remotes": [
+          {
+            "branches": [],
+            "leftOut": 0,
+            "name": "team"
+          },
+          {
+            "branches": [
+              {
+                "committedAt": "2026-12-20T00:04:00.000Z",
+                "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
+                "name": "main"
+              },
+              {
+                "committedAt": "2026-12-20T00:04:00.000Z",
+                "hash": "1666291f6c34e7d0d30bc5b0bea9d35d4e3c53ce",
+                "name": "old"
+              }
+            ],
+            "leftOut": 0,
+            "name": "team/web"
+          }
+        ],
+        "stashes": [
+          {
+            "branch": "main",
+            "hash": "8528a95ad65fb31a53b33795d8c059a006406bed",
+            "isNamed": false,
+            "madeAt": "2026-12-20T00:31:00.000Z",
+            "message": "take the part in"
+          },
+          {
+            "branch": "main",
+            "hash": "082fb27302a6d7ef65359b4917fca456ce4041c4",
+            "isNamed": true,
+            "madeAt": "2026-12-20T00:30:00.000Z",
+            "message": "before: the move"
+          }
+        ],
+        "submodules": [
+          {
+            "hash": "0fb2d310c404bc796fbb9bff2e0edeb23aa1a56b",
+            "path": "part"
+          }
+        ],
+        "tags": [
+          {
+            "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "madeAt": "2026-12-20T00:26:00.000Z",
+            "name": "light"
+          },
+          {
+            "hash": "39cec52c7bd30b39ba2791b44363cd5b0db12464",
+            "madeAt": "2026-12-20T00:21:00.000Z",
+            "name": "v1.0.0"
+          }
+        ],
+        "worktrees": [
+          {
+            "branch": null,
+            "folderName": "work",
+            "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "id": "main",
+            "isMissing": false,
+            "isThis": true,
+            "path": "/planted/work"
+          },
+          {
+            "branch": "feat/주문",
+            "folderName": "beside",
+            "hash": "39cec52c7bd30b39ba2791b44363cd5b0db12464",
+            "id": "beside",
+            "isMissing": false,
+            "isThis": false,
+            "path": "/planted/beside"
+          },
+          {
+            "branch": null,
+            "folderName": "removed",
+            "hash": "e13722c594a0b925997887fe6f4a038de64edfb5",
+            "id": null,
+            "isMissing": true,
+            "isThis": false,
+            "path": "/planted/removed"
+          }
+        ]
+      }
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "kind": "read",
+      "refs": {
+        "branches": [],
+        "head": {
+          "hash": null,
+          "kind": "branch",
+          "name": "main"
+        },
+        "leftOut": {
+          "branches": 0,
+          "remotes": 0,
+          "stashes": 0,
+          "submodules": 0,
+          "tags": 0,
+          "worktrees": 0
+        },
+        "remotes": [],
+        "stashes": [],
+        "submodules": [],
+        "tags": [],
+        "worktrees": [
+          {
+            "branch": "main",
+            "folderName": "unborn",
+            "hash": null,
+            "id": "main",
+            "isMissing": false,
+            "isThis": true,
+            "path": "/planted/unborn"
+          }
+        ]
+      }
+    },
+    "args": {}
+  },
+  {
+    "answer": {
+      "kind": "unread",
+      "why": "no-history"
+    },
+    "args": {}
+  }
+]

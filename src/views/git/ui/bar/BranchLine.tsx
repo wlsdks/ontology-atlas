@@ -9,11 +9,11 @@ import { BranchName } from "./BranchName";
  * is held here, above both, so the name makes room in the commit that brings the line.
  */
 export function BranchLine({ status, vaultPath }: { status: GitStatusResult; vaultPath: string }) {
-  const sessions = useAgentsHere(vaultPath);
+  const { here } = useAgentsHere(vaultPath);
   return (
     <>
       <BranchName status={status} />
-      <AgentHere sessions={sessions} />
+      <AgentHere sessions={here} />
     </>
   );
 }
