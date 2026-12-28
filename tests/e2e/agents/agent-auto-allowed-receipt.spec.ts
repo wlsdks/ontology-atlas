@@ -79,7 +79,7 @@ async function investigateWithTwoAgents(page: Page) {
 
 async function pickCodex(page: Page) {
   await page.getByTestId('talk-runtime').click();
-  await page.getByRole('option', { name: 'Codex', exact: true }).click();
+  await page.getByRole('group', { name: 'Codex', exact: true }).getByRole('option').first().click();
 }
 
 test('a report handed to Codex is not begun, since only Claude Code can be held to reading, and the chat says so', async ({ page }) => {

@@ -164,7 +164,12 @@ export async function readLoad(
  * sample, so the first sample after it carries no CPU figure.
  */
 export async function setLoadRead(on: boolean): Promise<void> {
-  await sendSwitch('work_status_set_load', { on });
+  await sendSwitch('work_status_set_load', { of: 'work', on });
+}
+
+/** Tells Rust whether the person leaves load on, which the panel under the menu-bar item obeys with no screen open. */
+export async function setLoadAllowed(on: boolean): Promise<void> {
+  await sendSwitch('work_status_set_load', { of: 'menu-bar-panel', on });
 }
 
 /** A server as its row shows it. */

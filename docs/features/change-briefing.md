@@ -105,6 +105,11 @@ date. A line then says of how many concepts it cannot be told whether their code
 that `git fetch --unshallow` brings the rest. The page never says there that nothing changed, the tab shows no 0, and
 the questions that can be told are still asked.
 
+- On a page of 80rem or more (a window from about 1344px with the agent panel shut) the question, its evidence and
+  the answers stand in one column of 22 to 31rem, and the code fills the page's height beside them, so the page does
+  not scroll for its code (`ui/recheck/beside-question.ts`). The questions a press away are read ahead, so the answers
+  come to their place once. Between 840px and 80rem the answers stand right of the question and the code under both,
+  as the places below say. A line of the description never passes `--measure-prose`.
 - On a page under 840px (the agent panel beside it) all of it is one column with the answers at its foot, and
   the kinds of question stand in the settings beside them.
 - On the left: the question, what the document says above its first section without its cites and marks, its
@@ -115,7 +120,7 @@ the questions that can be told are still asked.
   **Not sure, next question**, which writes nothing.
 - Under both: the cited lines as they were when the document was last checked beside what they are now
   (`cited_code`, `src-tauri/crates/document-recheck/src/recheck/cited.rs`), the most changed place first, changed words
-  marked. Lines that stayed the same open and close under one line that says so, and stand open when none of
+  marked; the box fades at its foot while more follows. Lines that stayed the same open and close under one line that says so, and stand open when none of
   the cited lines changed. This box keeps at least 20rem however much stands above it, the Git name's
   fields or a long list of commits, and the page scrolls. A place that is withheld or unread says so in one line; one whose file or lines are
   gone has nothing on the right and says why.
@@ -182,8 +187,8 @@ right**; an open question has **Decide in the document** alone.
 - **Still right where the document changed**, and **Right without the file** where the cited file is gone, is the Documents view's own press
   (`useReviewMark`): it writes the date and time of the review and does not commit. The line under each press says in the same
   words whether it commits, here, on the document's page and on the map. Undo puts back the file's exact text, and is refused
-  when the file changed since the press. The message that offers it leaves with the screen it was pressed on, and the page keeps
-  room under its last line for one.
+  when the file changed since the press. The message that offers it leaves with the screen it was pressed on, and the page's
+  own bottom margin is its room.
 
 A review counts at once, committed or not (`src/features/vault-ontology/model/reviewed-evidence.ts`): one made
 after the cited code changed takes the concept off the list, here, on the map and in Domains alike. `reviewed_at`

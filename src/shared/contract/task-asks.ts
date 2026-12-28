@@ -398,7 +398,7 @@ id: ItemKey,
  */
 text: string, state: SentState, };
 
-export type SentState = { "kind": "typing" } | { "kind": "entered" } | { "kind": "sent" } | { "kind": "not-entered", why: WhyNotEntered, } | { "kind": "not-told" };
+export type SentState = { "kind": "typing" } | { "kind": "entered" } | { "kind": "command-entered" } | { "kind": "sent" } | { "kind": "not-entered", why: WhyNotEntered, } | { "kind": "not-told" };
 
 /**
  * What the person did with it. It never goes back.
@@ -508,7 +508,11 @@ turn: ItemKey | null, saidAt: Moment | null, body: LineBody, };
 
 export type TalkMode = "the-persons" | "asks" | "accepts-edits" | "plans" | "auto";
 
-export type TalkModel = { id: ModelId, name: string, };
+export type TalkModel = { id: ModelId, name: string,
+/**
+ * How long it can think, by the program's own words, the shortest first. Empty where it told none.
+ */
+efforts: Array<string>, };
 
 export type TalkModelsInput = { program: TalkProgram,
 /**
@@ -577,7 +581,11 @@ connectors: Array<HandedConnector>, mode: TalkMode,
 /**
  * `None` for the one the person's own settings name.
  */
-model?: string | null, };
+model?: string | null,
+/**
+ * `None` for the one the person's own settings name, or the model takes by itself.
+ */
+effort?: string | null, };
 
 /**
  * The conversation is read as that of any terminal, with no task.
@@ -627,7 +635,7 @@ handFor?: WrittenBy | null, };
 /**
  * What became of the message in the terminal. The conversation goes on telling it.
  */
-export type TalkSent = { "kind": "entered" } | { "kind": "typed-only" } | { "kind": "known" } | { "kind": "needs-new-start" } | { "kind": "not-entered", why: WhyNotEntered, };
+export type TalkSent = { "kind": "entered" } | { "kind": "command-entered" } | { "kind": "typed-only" } | { "kind": "known" } | { "kind": "needs-new-start" } | { "kind": "not-entered", why: WhyNotEntered, };
 
 export type TalkStanding = "no-turn" | "works" | "asks" | "asks-elsewhere" | "answered" | "stopped" | "failed" | "unknown" | "ended";
 

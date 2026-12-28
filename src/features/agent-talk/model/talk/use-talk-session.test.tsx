@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Ended, TalkView, Wanted, WhyHeldBack } from '@/shared/contract/task-asks';
 import { askOf, did as stepOf, lineOf, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import { pickAhead } from '../session-choices/picked-ahead';
 import { agentsEnded } from '@/tests/helpers/agents-ended';
 import { standinTalk, type StandinTalk } from '@/tests/helpers/standin-talk';
 import { waitFor } from '@/tests/helpers/wait-for';
@@ -33,7 +34,7 @@ vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key:
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
 import type { UseTalkSessionOptions } from '../held-session';
-import { forgetRememberedChoices } from '../session-choices/remembered-choices';
+import { forgetRememberedChoices, rememberedModel, rememberModel } from '../session-choices/remembered-choices';
 import { AGENT_EXITED } from '../trouble/talk-trouble';
 import { ALLOW_ONCE } from './ask-of-talk';
 import { openTalks } from './past-talks';
@@ -151,6 +152,37 @@ describe('a conversation over the talk', () => {
     expect(result).toBe(false);
     expect(now().status).toBe('ready');
     expect(users(now().events)).toHaveLength(1);
+  });
+
+  it.each(['command-entered', 'typed-only'] as const)('rests after a command that was %s, and draws the turn that comes of it under the row that stands', async (kind) => {
+    const { talk, now, sent } = await working();
+    await act(async () => { talk.finish(); await sent; });
+    talk.next.send = { kind };
+    let next!: Promise<boolean>;
+    await act(async () => { next = now().send('/init'); });
+    const { id } = talk.did.sent[0]!;
+    if (kind === 'command-entered') await act(async () => talk.tell({ kind: 'sending', message: { id, text: '/init', state: { kind } } }));
+    await act(async () => { expect(await next).toBe(true); });
+    expect(now()).toMatchObject({ status: 'ready', error: null });
+    expect(now().talk).toMatchObject(kind === 'command-entered' ? { command: id, needs: null } : { command: null, needs: 'typed' });
+    expect(users(now().events)).toHaveLength(2);
+    await act(async () => { if (kind === 'command-entered') talk.tell({ kind: 'sending-became', state: { kind: 'sent' } }); talk.begin('/init'); });
+    expect(now().status).toBe('thinking');
+    expect(now().talk).toMatchObject({ command: null, needs: null });
+    expect(users(now().events)).toHaveLength(2);
+    await act(async () => talk.finish());
+    await waitFor(() => expect(now().status).toBe('ready'));
+  });
+
+  it('rests as well after a command that opened its terminal', async () => {
+    const { talk, now } = await ended();
+    let next!: Promise<boolean>;
+    await act(async () => { next = now().send('/usage'); });
+    await waitFor(() => expect(now().talk.terminal).toBe('terminal-2'));
+    await act(async () => talk.tell({ kind: 'heard', hears: 'yes', lastHeardAt: null }, { kind: 'sending', message: { id: 'of-the-terminal', text: '/usage', state: { kind: 'command-entered' } } }));
+    await act(async () => { expect(await next).toBe(true); });
+    expect(now()).toMatchObject({ status: 'ready', error: null });
+    expect(now().talk.command).toBe('of-the-terminal');
   });
 
   it('takes up a message that waited as a turn of its own, under the rules asked for it', async () => {
@@ -286,7 +318,7 @@ it('says that a program ended in the middle of an answer, though the turn is tol
   expect(notices(now().events)).toEqual([]);
   await act(async () => now().retry());
   expect(now().status).toBe('ready');
-  expect(notices(now().events)).toEqual(['turn-failed']);
+  expect(notices(now().events)).toEqual(['turn-failed-before-answer']);
 });
 
 describe('a turn that follows is begun as its own', () => {
@@ -856,6 +888,67 @@ describe('choosing the model', () => {
     const { now } = await panel({ resumeLatest: true }, talk);
     await waitFor(() => expect(now()).toMatchObject({ status: 'ready', sessionId: 'c-6' }));
     expect(now().choices.currentModelId).toBe('the-persons');
+  });
+
+  it('thinks as long as was chosen from its next start on, which the next conversation of the folder keeps', async () => {
+    const { talk, now, sent } = await working();
+    await act(async () => now().chooseEffort('xhigh'));
+    expect(now().choices.currentEffort, 'a turn runs').toBeNull();
+    await act(async () => { talk.finish(); await sent; });
+    await act(async () => now().chooseEffort('no such step'));
+    expect(now().choices.currentEffort).toBeNull();
+    await act(async () => now().chooseEffort('xhigh'));
+    expect(talk.did.ended).toEqual(['terminal-1']);
+    await act(async () => { void now().send('Go on'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+    expect(talk.did.opened.map(({ effort }) => effort)).toEqual([null, 'xhigh']);
+    await act(async () => { talk.finish(); });
+    await act(async () => now().switchSession(null));
+    expect(now().choices.currentEffort).toBe('xhigh');
+  });
+
+  it('keeps the model remembered for the folder where only the thinking length is chosen', async () => {
+    rememberModel(ROOT, 'claude-acp', 'opus');
+    const talk = standinTalk();
+    talk.keep('c-6', {});
+    const { now } = await panel({ resumeLatest: true }, talk);
+    await act(async () => now().chooseEffort('high'));
+    expect(rememberedModel(ROOT, 'claude-acp')).toBe('opus');
+  });
+
+  it('goes on with a chat of before by what was chosen before it stood', async () => {
+    const talk = standinTalk();
+    talk.keep('c-6', {});
+    const { result } = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, undoableTurns: true, rememberChoices: true, resumeLatest: true } as UseTalkSessionOptions, talk.wire));
+    await act(async () => result.current.chooseModel('sonnet'));
+    await act(async () => result.current.chooseEffort('high'));
+    await act(async () => result.current.start());
+    expect([result.current.sessionId, result.current.choices.currentModelId, result.current.choices.currentEffort]).toEqual(['c-6', 'sonnet', 'high']);
+  });
+
+  it('shows a chat while the folder is held without ending anything, and looks for agents nobody hears once it is free', async () => {
+    const talk = standinTalk();
+    talk.keep('c-6', {});
+    const { result, rerender } = renderHook(({ folderHeld }) => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, undoableTurns: true, rememberChoices: true, resumeLatest: true, folderHeld } as UseTalkSessionOptions, talk.wire), { initialProps: { folderHeld: true } });
+    await act(async () => { result.current.showKeptTalk?.(); });
+    await waitFor(() => expect(talk.did.shown.length).toBe(1));
+    expect([result.current.status, talk.did.opened, talk.did.ended]).toEqual(['idle', [], []]);
+    talk.keep('c-7', { stands: 'works' }, { terminal: 'terminal-of-nobody' });
+    rerender({ folderHeld: false });
+    await act(async () => result.current.start());
+    expect([result.current.status, talk.did.ended]).toEqual(['ready', ['terminal-of-nobody']]);
+  });
+
+  it('takes a model picked from the conversation of another agent, also in one of before', async () => {
+    const talk = standinTalk();
+    talk.keep('c-6', {});
+    pickAhead(ROOT, 'claude-acp', { model: 'opus' });
+    const { now } = await panel({ resumeLatest: true }, talk);
+    await waitFor(() => expect(now().choices.currentModelId).toBe('opus'));
+    expect(now().sessionId).toBe('c-6');
+    await act(async () => { void now().send('Go on'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(1));
+    expect(talk.did.opened[0]).toMatchObject({ model: 'opus', conversation: { kind: 'goes-on' } });
   });
 
   it('is no longer said to be the chosen one once another was picked in the terminal', async () => {

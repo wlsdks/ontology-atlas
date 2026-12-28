@@ -1,40 +1,12 @@
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import {
-  BookOpen,
-  FileCode,
-  FolderGit2,
-  Link2,
-  ListChecks,
-  Map as MapGlyph,
-  PenLine,
-  RefreshCw,
-  Waypoints,
-  Workflow,
-  type LucideIcon,
-} from 'lucide-react';
 
 import { isPressableSuggestion, type ChatSuggestion } from '@/features/agent-talk';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui';
-import { ChatChoice } from '@/shared/ui/agent-dock/chat-choice-card';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { AskRow } from '@/shared/ui/agent-dock/ask-row';
+import { REST_LABEL_CLASS } from '@/shared/ui/agent-dock/first-words';
 
 import type { ChatT } from '../chat-panel-props';
-
-const KIND_GLYPH: Record<ChatSuggestion['kind'], LucideIcon> = {
-  connectSource: FolderGit2,
-  build: MapGlyph,
-  readRules: FileCode,
-  dependencies: Workflow,
-  standAlone: Link2,
-  rename: PenLine,
-  update: RefreshCw,
-  check: ListChecks,
-  nothingLeft: ListChecks,
-  nothingCounted: ListChecks,
-  explainSubject: BookOpen,
-  subjectImpact: Waypoints,
-};
 
 const KEY_STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
@@ -42,7 +14,6 @@ interface SuggestionRowsProps {
   t: ChatT;
   heading: string;
   testId: string;
-  centered: boolean;
   items: readonly ChatSuggestion[];
   canSend: boolean;
   onSelect: (suggestion: ChatSuggestion) => void;
@@ -58,7 +29,6 @@ export function SuggestionRows({
   t,
   heading,
   testId,
-  centered,
   items,
   canSend,
   onSelect,
@@ -78,7 +48,7 @@ export function SuggestionRows({
       <div className="grid gap-1.5" data-testid={testId}>
         <p
           data-testid="talk-nothing-left"
-          className={cn('text-label leading-label text-[color:var(--color-text-tertiary)]', centered && 'text-center')}
+          className="text-label leading-label text-[color:var(--color-text-tertiary)]"
         >
           {t(items[0]?.kind === 'nothingCounted' ? 'suggest.nothingCounted' : 'suggest.nothingLeft')}
         </p>
@@ -106,45 +76,32 @@ export function SuggestionRows({
   };
 
   return (
-    <div className="grid gap-2" data-testid={testId}>
-      <p
-        id={headingId}
-        className={cn(
-          'text-caption leading-caption text-[color:var(--color-text-quaternary)]',
-          centered && 'text-center',
-        )}
-      >
-        {heading}
-      </p>
+    <div data-testid={testId}>
+      <p id={headingId} className={REST_LABEL_CLASS}>{heading}</p>
       <div
         role="group"
         aria-labelledby={headingId}
         data-testid="talk-next-steps"
-        className="flex flex-col gap-1.5"
+        className="flex flex-col"
         onKeyDown={onKeyDown}
       >
-        <div className="grid auto-rows-fr gap-2">
+        <div className="-mx-2 flex flex-col">
           {choices.map((suggestion, index) => {
-            const Glyph = KIND_GLYPH[suggestion.kind];
             const label = t(`suggest.${suggestion.kind}.label`, suggestion.params);
             const because = t(`suggest.${suggestion.kind}.because`, suggestion.params);
             return (
-              <ChatChoice
+              <AskRow
                 key={suggestion.kind}
                 ref={(node) => {
                   buttonsRef.current[index] = node;
                 }}
                 tabIndex={index === tabStop ? 0 : -1}
                 disabled={!enabled(suggestion)}
-                title={`${label}\n${because}`}
                 data-testid={`talk-suggestion-${suggestion.kind}`}
-                className="motion-stagger-in"
-                style={{ '--motion-stagger-index': index * 2 } as CSSProperties}
                 onFocus={() => setActiveIndex(index)}
-                onChoose={() => onSelect(suggestion)}
-                glyph={<Glyph size={ICON_SIZE.md} aria-hidden />}
-                label={label}
-                detail={because}
+                onAsk={() => onSelect(suggestion)}
+                words={label}
+                more={because}
               />
             );
           })}
@@ -158,8 +115,7 @@ export function SuggestionRows({
           data-testid="talk-next-steps-done"
           className={cn(
             controlClass({ shape: 'link', size: 'md', tone: 'default', hoverInk: 'strong' }),
-            'motion-stagger-fade px-2',
-            centered ? 'self-center' : 'self-start',
+            'motion-stagger-fade self-start',
           )}
           style={{ '--motion-stagger-index': choices.length * 2 } as CSSProperties}
           onFocus={() => setActiveIndex(choices.length)}

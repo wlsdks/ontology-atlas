@@ -20,12 +20,13 @@ const CODEX_LINE_KEY = { ...LINE_KEY, 'trusts-the-folder': 'trustsCodex', untold
 export const lineKeyOf = (needs: NonNullable<SessionTalk['needs']>, program: TalkProgramId) => (program === 'codex' ? CODEX_LINE_KEY : LINE_KEY)[needs];
 
 /** Stands over the conversation while only the program's own terminal can go on, with one line that says why. */
-export function TalkTerminal({ t, terminal, needs, isTurnedTo, onBack }: { t: ChatT; terminal: string; needs: SessionTalk['needs']; isTurnedTo: boolean; onBack: () => void }) {
+export function TalkTerminal({ t, terminal, needs, isCommand, isTurnedTo, onBack }: { t: ChatT; terminal: string; needs: SessionTalk['needs']; isCommand: boolean; isTurnedTo: boolean; onBack: () => void }) {
   const { program, name } = useProgramOfPanel();
+  const line = needs !== null ? lineKeyOf(needs, program) : isCommand ? 'command' : 'opened';
   return (
     <div data-testid="talk-terminal" data-needs={needs ?? undefined} className="absolute inset-0 z-20 flex flex-col gap-2 bg-[color:var(--color-panel)]">
       <div className="flex shrink-0 items-center gap-2">
-        <p role="status" className="min-w-0 flex-1 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">{t(`talk.terminal.${needs === null ? 'opened' : lineKeyOf(needs, program)}`, { program: name })}</p>
+        <p role="status" className="min-w-0 flex-1 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">{t(`talk.terminal.${line}`, { program: name })}</p>
         <Button size="xs" variant="outline" data-testid="talk-terminal-back" className="flex-none" onClick={onBack}>{t('talk.terminal.back')}</Button>
       </div>
       <div className="isolate flex min-h-0 flex-1 flex-col overflow-hidden rounded-card">

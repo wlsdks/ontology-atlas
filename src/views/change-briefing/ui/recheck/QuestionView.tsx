@@ -15,6 +15,7 @@ import type { RecheckBoard } from '../../model/use-recheck-board';
 import { useRecheckLines } from '../../model/use-recheck-lines';
 import type { ReviewQueue } from '../../model/use-review-queue';
 import { AnswerColumn } from './AnswerColumn';
+import { BESIDE_QUESTION } from './beside-question';
 import { CitedEvidence, WhatChanged } from './CitedEvidence';
 import { FOLDED_QUESTION } from './folded-question';
 import { NewSinceCheck } from './NewSinceCheck';
@@ -36,6 +37,11 @@ export function QuestionView({ queue, board, children }: {
   const rowLine = useRowLine(board.areaOf);
   const row = queue.question!.row;
   const { code, isRead, isUnread } = useCitedLines(row.docSlug === null ? null : row);
+  // The questions a press away are read ahead: a description that grew after it came would push the answers down.
+  const beside = (step: 1 | -1) => queue.heap?.questions.at((queue.at + step) % queue.heap.questions.length)?.row ?? null;
+  const [after, before] = [beside(1), beside(-1)];
+  useCitedLines(after?.docSlug == null ? null : after);
+  useCitedLines(before?.docSlug == null ? null : before);
   const changes = board.changesOf(row);
   const citesLines = (code?.places.length ?? 0) > 0;
   const { isRead: areFilesRead } = useRecheckLines(isRead && !citesLines ? changes : null);
@@ -54,11 +60,11 @@ export function QuestionView({ queue, board, children }: {
     // The button leaves with the cut, so what it showed takes the focus.
     said.current?.focus({ preventScroll: true });
   }, [key]);
-  return <article data-testid="review-question" data-reason={row.reason} data-heap={heap?.name} aria-busy={isReading} className={cn('flex flex-1 basis-0 flex-col gap-5', FOLDED_QUESTION.column)}>
-    <div className="grid grid-cols-[minmax(0,1fr)_17rem] gap-x-10 @wide/page:grid-cols-[minmax(0,1fr)_19rem] @wide/page:gap-x-12 @max-fold/page:contents">
-      <div className="min-w-0 @max-fold/page:contents">
+  return <article data-testid="review-question" data-reason={row.reason} data-heap={heap?.name} aria-busy={isReading} className={cn('flex flex-1 basis-0 flex-col gap-5', BESIDE_QUESTION.columns, FOLDED_QUESTION.column)}>
+    <div className={cn('grid grid-cols-[minmax(0,1fr)_17rem] gap-x-10 @wide/page:grid-cols-[minmax(0,1fr)_19rem] @wide/page:gap-x-12 @max-fold/page:contents', BESIDE_QUESTION.wrapper)}>
+      <div className={cn('min-w-0 @max-fold/page:contents', BESIDE_QUESTION.asks)}>
         <h2 data-testid="review-asked" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere] [word-break:keep-all] @max-fold/page:pr-31">{t(questionOf(row), { concept: row.name })}</h2>
-        {says ? <blockquote ref={said} tabIndex={-1} data-testid="review-says" className={cn('mt-2.5 outline-hidden max-w-[58rem] space-y-2 whitespace-pre-line text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]',
+        {says ? <blockquote ref={said} tabIndex={-1} data-testid="review-says" className={cn('mt-2.5 outline-hidden max-w-[var(--measure-prose)] space-y-2 whitespace-pre-line text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]',
           says.length > HEADLINE_CHARS ? cn('line-clamp-[8] text-body-lg', isWhole ? '@max-fold/page:line-clamp-none' : '@max-fold/page:line-clamp-[13]') : 'text-display font-[var(--font-weight-signature)]')}>{says.replaceAll('\n\n', ' ')}</blockquote> : null}
         <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-[color:var(--color-text-tertiary)] @max-fold/page:mb-5">
           {row.isNew ? <NewSinceCheck /> : null}
@@ -69,7 +75,7 @@ export function QuestionView({ queue, board, children }: {
         </p>
         <WhatChanged key={queue.question!.key} row={row} board={board} code={code} isRead={isRead} isUnread={isUnread} />
       </div>
-      <div className="min-w-0 @max-fold/page:contents">
+      <div className={cn('min-w-0 @max-fold/page:contents', BESIDE_QUESTION.answers)}>
         <div className={cn('mb-3 flex h-8 items-center justify-between text-body tabular-nums text-[color:var(--color-text-tertiary)]', FOLDED_QUESTION.position)}>
           <span data-testid="review-position">{heap ? `${at + 1} / ${heap.questions.length}` : ''}</span>
           {heap && heap.questions.length > 1 ? <span className="flex gap-1 @max-fold/page:gap-2">
@@ -81,7 +87,7 @@ export function QuestionView({ queue, board, children }: {
       </div>
     </div>
     <CitedEvidence key={queue.question!.key} row={row} code={code} isRead={isRead} changes={changes} />
-    {children ? <div className={FOLDED_QUESTION.after}>{children}</div> : null}
+    {children ? <div className={cn(FOLDED_QUESTION.after, BESIDE_QUESTION.after)}>{children}</div> : null}
   </article>;
 }
 

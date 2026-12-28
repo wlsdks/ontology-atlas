@@ -16,8 +16,8 @@ use confined_files::verbatim;
 use machine_calls::process_key::ProcessKey;
 use serde_json::{Map, Value, json};
 use terminal_host::{
-    Attaches, JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, RulesFor,
-    Servers, Settings, Tools,
+    Attaches, Effort, JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart,
+    RulesFor, Servers, Settings, Tools,
 };
 use turn_door::HandFor;
 use turn_judge::tools_open_in_a_talk;
@@ -398,6 +398,12 @@ fn model(asked: &TalkOpenInput) -> Result<Option<ModelName>, TalkOpenFailure> {
         .transpose()
 }
 
+fn effort(asked: &TalkOpenInput) -> Result<Option<Effort>, TalkOpenFailure> {
+    let word = asked.effort.as_ref();
+    word.map(|word| Effort::read(word.as_str()).ok_or(TalkOpenFailure::NoSuchModel))
+        .transpose()
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct OfOpening<'a> {
     pub(crate) id: Uuid,
@@ -485,6 +491,7 @@ pub(crate) fn prepare(
             TalkMode::Auto => Mode::Auto,
         },
         model: model(asked)?,
+        effort: effort(asked)?,
         atlas_server,
         limit: limit_of(asked, asked.limit),
         message_id: of.id,

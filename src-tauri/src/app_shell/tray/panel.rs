@@ -8,6 +8,7 @@ mod ground;
 mod guard;
 mod keys;
 mod layout;
+mod leaders;
 mod moru;
 mod motion;
 mod placed;
@@ -34,6 +35,7 @@ use self::ground::{cuts_corners, ground, wishes};
 use self::guard::Guard;
 use self::keys::{Leads, leads};
 use self::layout::{Area, Group, Layout, Name, Part, Piece, Press, Setting, Shape, WIDTH, rect};
+use self::leaders::Figures;
 use self::moru::{Pose, Times};
 use self::placed::{Placed, Scrolls};
 use self::words::asked::Asked;
@@ -47,6 +49,7 @@ use crate::app_shell::paint::wants_no_motion;
 use crate::app_shell::system_calls::macos::panel::{
     Key, KeyPanel, LooksAway, PartView, Scrolled, Timer, Touch, announce,
 };
+use crate::app_shell::this_mac::{ThisMac, Watching};
 
 const BELOW_MENU_BAR: f64 = 6.0;
 const FROM_SCREEN_EDGE: f64 = 8.0;
@@ -95,6 +98,9 @@ pub(super) struct Host {
     pub(super) words: ReadsWords,
     /// What Atlas did by itself, if it is still to be told.
     pub(super) cleared: Box<dyn Fn() -> Option<Cleared>>,
+    /// What this Mac spends as far as it is known, and the reading that goes on until the panel closes.
+    /// `None` where the person switched it off.
+    pub(super) measures: Option<(ThisMac, Watching)>,
 }
 
 thread_local! {
@@ -116,6 +122,14 @@ pub(super) fn opens(mtm: MainThreadMarker, shown: Shown, language: Language, hos
 /// What is known has changed while the panel stands open.
 pub(super) fn follows(shown: Shown) {
     with_open(|panel| panel.follows(shown));
+}
+
+/// Another reading of this Mac, or none any more.
+pub(super) fn measures(mac: Option<ThisMac>) {
+    with_open(|panel| {
+        panel.figures = mac.map(|mac| Figures::after(mac, panel.figures.as_ref()));
+        panel.is_laid_out_anew();
+    });
 }
 
 /// What became of an answer that was sent from here.
@@ -307,6 +321,7 @@ struct Panel {
     shown: Shown,
     cards: Cards,
     cleared: Option<Cleared>,
+    figures: Option<Figures>,
     guard: Guard,
     /// While an answer is under way, or a button takes no press yet.
     looks: Option<Timer>,
@@ -332,7 +347,15 @@ impl Panel {
         answering::only_of(&shown);
         let cards = Cards::opens(&mut shown, &sees(&host));
         let cleared = (host.cleared)();
-        let layout = lay_out(&shown, &cards, cleared, language, &OPENS_WITH, room);
+        let figures = host.measures.as_ref();
+        let figures = figures.map(|(mac, _)| Figures::after(mac.clone(), None));
+        let knows = Knows {
+            shown: &shown,
+            cards: &cards,
+            cleared,
+            figures: figures.as_ref(),
+        };
+        let layout = lay_out(knows, language, &OPENS_WITH, room);
         let size = NSSize::new(WIDTH, layout.height);
         let window = KeyPanel::new(mtm, size, hears, lost_keyboard);
         window.setLevel(NSPopUpMenuWindowLevel);
@@ -383,6 +406,7 @@ impl Panel {
             shown,
             cards,
             cleared,
+            figures,
             guard: Guard::default(),
             looks: None,
             _scrolled: scrolled,
@@ -518,14 +542,13 @@ impl Panel {
 
     fn is_laid_out_anew(&mut self) {
         self.tells();
-        let next = lay_out(
-            &self.shown,
-            &self.cards,
-            self.cleared,
-            self.language,
-            &self.open_groups,
-            self.room,
-        );
+        let knows = Knows {
+            shown: &self.shown,
+            cards: &self.cards,
+            cleared: self.cleared,
+            figures: self.figures.as_ref(),
+        };
+        let next = lay_out(knows, self.language, &self.open_groups, self.room);
         let from = std::mem::replace(&mut self.layout, next);
         let lasts = motion::lasts(&from, &self.layout).filter(|_| !wants_no_motion());
         if let Some(lasts) = lasts {
@@ -597,7 +620,7 @@ impl Panel {
     fn stands_between(&mut self, from: &Layout, to: &Layout, share: f64) {
         let height = motion::mix(from.height, to.height, share);
         self.has_height(height);
-        let groups: Vec<Group> = [Group::Works, Group::Idle]
+        let groups: Vec<Group> = [Group::Works, Group::Idle, Group::Ports]
             .into_iter()
             .filter(|group| area_of(from, *group).is_some() || area_of(to, *group).is_some())
             .collect();
@@ -649,11 +672,13 @@ impl Panel {
             let was = was.map(|(_, part)| part.frame);
             let placed = self.has(name, *slot, part);
             placed.becomes(part);
-            placed.view.setFrame(motion::between(
-                was.unwrap_or(part.frame),
-                part.frame,
-                share,
-            ));
+            let frame = motion::between(was.unwrap_or(part.frame), part.frame, share);
+            // Its corners move with its size.
+            let is_resized = part.shape == Shape::Well && placed.view.frame().size != frame.size;
+            placed.view.setFrame(frame);
+            if is_resized {
+                placed.view.setNeedsDisplay(true);
+            }
             placed
                 .view
                 .setAlphaValue(if was.is_some() || is_of_new(name) {
@@ -751,8 +776,8 @@ impl Panel {
         }
         .clone();
         self.placed.entry(name.clone()).or_insert_with(|| {
-            let placed = Placed::new(mtm, part.clone(), palette, touched);
-            if matches!(part.shape, Shape::Ground { .. }) {
+            let placed = Placed::new(mtm, part.clone(), &palette, touched);
+            if matches!(part.shape, Shape::Ground { .. } | Shape::Well) {
                 let below = NSWindowOrderingMode::Below;
                 holds.addSubview_positioned_relativeTo(&placed.view, below, None);
             } else {
@@ -947,10 +972,21 @@ fn holds(seen: NSRect, whole: NSRect) -> bool {
         && seen_to.1 >= whole_to.1 - NEARLY
 }
 
-fn lay_out(
-    shown: &Shown,
-    cards: &Cards,
+/// All that the panel shows.
+struct Knows<'a> {
+    shown: &'a Shown,
+    cards: &'a Cards,
     cleared: Option<Cleared>,
+    figures: Option<&'a Figures>,
+}
+
+fn lay_out(
+    Knows {
+        shown,
+        cards,
+        cleared,
+        figures,
+    }: Knows<'_>,
     language: Language,
     unfolded: &[Group],
     room: f64,
@@ -966,6 +1002,7 @@ fn lay_out(
             unfolded,
             cards,
             cleared,
+            figures,
             room,
         },
     )

@@ -337,7 +337,6 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
                 capture={{ state: offer.captureState, setState: offer.setCaptureState }}
                 title={own?.label ?? askedAbout?.title ?? tTalk('title')}
                 name={own?.label ?? askedAbout?.title ?? host?.name ?? null}
-                agent={agentRuntime?.label ?? null}
                 open={talkDockFrameOpen}
                 onClose={() => { own?.hide(); offer.close(); }}
                 conversation={agentRuntime && folder && own ? own.panel : agentRuntime && folder ? <>

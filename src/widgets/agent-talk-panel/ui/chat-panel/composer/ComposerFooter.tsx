@@ -6,7 +6,6 @@ import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
 import { IconButton, Select } from '@/shared/ui';
-import type { SelectGroup, SelectOption } from '@/shared/ui/fields/select';
 import { ComposerSend, ComposerStop } from '@/shared/ui/agent-dock/chat-composer';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Tooltip, TooltipProvider } from '@/shared/ui/hints/tooltip';
@@ -17,26 +16,15 @@ import { useProgramOfPanel } from '../talk/program-context';
 
 const MODE_PREFIX = 'mode:';
 
-/**
- * The tool name absorbs a shortfall alone until it reaches its minimum: at this weight the mode
- * word's share rounds to nothing, and its ellipsis would appear at the first lost fraction of a pixel.
- */
-const TOOL_GIVES_WAY_FIRST_CLASS = 'shrink-[9999]';
-
 /** The adapter's own modes; whether a write needs a card is the app's setting, not a mode here. */
-export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
+export function ChoicesRow({ t, choices, busy, onChooseMode }: {
   t: ChatT;
   choices: SessionState['choices'];
   busy: boolean;
-  toolIsPicker: boolean;
   onChooseMode: (modeId: string) => void;
 }) {
   const { name: programName } = useProgramOfPanel();
-  const yieldsWhileBusy = busy
-    ? toolIsPicker
-      ? 'hidden @min-[464px]/composer:block'
-      : 'hidden @min-[308px]/composer:block'
-    : undefined;
+  const yieldsWhileBusy = busy ? 'hidden @min-[464px]/composer:block' : undefined;
   if (choices.modes.length === 0) return null;
   const modeOptions = choices.modes.map((mode) => {
     const unverified = choices.unverifiedModeIds.includes(mode.id);
@@ -61,7 +49,8 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
   return (
     <div
       data-testid="talk-choices"
-      className="flex min-w-0 items-center gap-0.5"
+      // Its words stand on the edge of the text above, over the padding and border of its own.
+      className="flex min-w-0 items-center gap-0.5 first:-ml-[7px]"
     >
       <Select
         ariaLabel={t('mode')}
@@ -72,101 +61,105 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
         options={modeOptions}
         data-testid="talk-mode"
         quiet
-        className={cn(PICKER_MIN_WIDTH_CLASS, PICKER_MAX_WIDTH_CLASS, 'shrink', yieldsWhileBusy)}
+        className={cn(PICKER_MIN_WIDTH_CLASS, PICKER_MAX_WIDTH_CLASS, 'shrink [&>button>span]:text-[color:var(--color-text-tertiary)]', yieldsWhileBusy)}
       />
     </div>
   );
 }
 
-interface ComposerFooterProps {
-  /** One line in place of who answers and the chat's buttons, while there is no conversation to act on. */
-  says?: string | null;
-  /** Nothing has started, and who will answer can still be chosen beside that line. */
-  isAtRest?: boolean;
+interface ChatActionsProps {
   t: ChatT;
-  runtimeLabel: string;
+  hasHistory: boolean;
+  historyOpen: boolean;
+  onToggleHistory: () => void;
+  /** An agent is on its way, and a new conversation waits for it. */
+  isStarting: boolean;
+  onNewChat: () => void;
+  className?: string;
+}
+
+/** What acts on the whole conversation: in the head over it, or beside Send where it has none. */
+export function ChatActions({ t, hasHistory, historyOpen, onToggleHistory, isStarting, onNewChat, className }: ChatActionsProps) {
+  return (
+    <TooltipProvider delayDuration={200}>
+      {hasHistory ? (
+        <Tooltip content={t('history')} withProvider={false} side="top">
+          <IconButton
+            className={className}
+            size="lg"
+            label={t('history')}
+            data-testid="talk-history"
+            aria-expanded={historyOpen}
+            onClick={firstPress(onToggleHistory)}
+          >
+            <History size={ICON_SIZE.md} aria-hidden />
+          </IconButton>
+        </Tooltip>
+      ) : null}
+      <Tooltip content={isStarting ? t('newChatWhenReady') : t('newChat')} withProvider={false} side="top">
+        <IconButton
+          className={className}
+          size="lg"
+          label={t('newChat')}
+          data-testid="talk-new"
+          disabled={isStarting}
+          onClick={firstPress(onNewChat)}
+        >
+          <SquarePen size={ICON_SIZE.md} aria-hidden />
+        </IconButton>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+interface ComposerFooterProps {
+  /** One line in place of the chat's choices, while there is no conversation to act on. */
+  says?: string | null;
+  t: ChatT;
   contextLabel: string | null;
-  toolPicker: SelectOption[];
-  /** The head has the choice of who answers. */
-  isPickerElsewhere?: boolean;
-  toolPickerGroups: readonly SelectGroup[];
-  toolIsPicker: boolean;
-  toolPickerValue: string;
-  onPickTool: (value: string) => void;
-  onPickerOpen?: () => void;
+  /** Who answers, chosen beside Send, or its name where there is no choice. */
+  answerer: ReactNode;
   choicesRow: ReactNode;
+  /** `ChatActions`, where no head has them. */
+  actions: ReactNode;
   busy: boolean;
   connecting: boolean;
   /** Null while a card above says what the chat waits for: another conversation, or an agent not connected yet. */
   footerStatus: FooterStatus | null;
   displayStatus: FooterStatus;
   turnElapsedLabel: string | null;
-  hasHistory: boolean;
-  historyOpen: boolean;
   /** Another conversation holds the folder, so what is sent waits for it. */
   folderHeld: boolean;
-  onToggleHistory: () => void;
-  sessionButtonStandDown: string | undefined;
-  onNewChat: () => void;
   /** The strip over the message box holds the one Stop while the hand works. */
   isStopAbove?: boolean;
   onStop: () => void;
   onStopConnecting: () => void;
   sendDisabled: boolean;
   onSend: () => void;
+  /** What the keys do, which Send tells whoever points at it. */
+  sendKeys: string;
 }
 
 export function ComposerFooter({
   says = null,
-  isAtRest = false,
   t,
-  runtimeLabel,
   contextLabel,
-  toolPicker,
-  isPickerElsewhere = false,
-  toolPickerGroups,
-  toolIsPicker,
-  toolPickerValue,
-  onPickTool,
-  onPickerOpen,
+  answerer,
   choicesRow,
+  actions,
   busy,
   connecting,
   footerStatus,
   displayStatus,
   turnElapsedLabel,
-  hasHistory,
-  historyOpen,
   folderHeld,
-  onToggleHistory,
-  sessionButtonStandDown,
-  onNewChat,
   isStopAbove = false,
   onStop,
   onStopConnecting,
   sendDisabled,
   onSend,
+  sendKeys,
 }: ComposerFooterProps) {
-  const picker = (
-    <Select
-      ariaLabel={t('runtimePicker')}
-      size="sm"
-      value={toolPickerValue}
-      placeholder={runtimeLabel}
-      onChange={onPickTool}
-      onOpen={onPickerOpen}
-      options={toolPicker}
-      groups={toolPickerGroups}
-      data-testid="talk-runtime"
-      quiet
-      className={cn(
-        PICKER_MIN_WIDTH_CLASS,
-        PICKER_MAX_WIDTH_CLASS,
-        TOOL_GIVES_WAY_FIRST_CLASS,
-        busy ? 'hidden @min-[368px]/composer:block' : 'hidden @min-[320px]/composer:block',
-      )}
-    />
-  );
   return (
     <div
       data-testid="talk-footer"
@@ -174,25 +167,11 @@ export function ComposerFooter({
     >
       <span
         data-testid="talk-pickers"
-        className="-m-0.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden p-0.5"
+        className="-my-0.5 -mr-0.5 -ml-2.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden py-0.5 pr-0.5 pl-2.5"
       >
-        {isAtRest && says !== null && toolIsPicker && !isPickerElsewhere ? picker : null}
         {says !== null ? (
           <span data-testid="talk-says" aria-live="polite" className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{says}</span>
-        ) : isPickerElsewhere ? null : toolIsPicker ? (
-          picker
-        ) : (
-          <span
-            data-testid="talk-runtime-label"
-            className={cn(
-              'hidden min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)] @min-[286px]/composer:inline',
-              TOOL_GIVES_WAY_FIRST_CLASS,
-            )}
-          >
-            {toolPicker[0]?.label ?? runtimeLabel}
-          </span>
-        )}
-        {says === null && contextLabel ? (
+        ) : contextLabel ? (
           <span
             data-testid="talk-context"
             className={badgeClass({
@@ -213,52 +192,22 @@ export function ComposerFooter({
           <span
             data-talk-status-badge={footerStatus}
             className={cn(
-              'min-w-0 items-center gap-1 text-label leading-label',
-              footerStatus === 'ready' ? 'hidden @min-[286px]/composer:flex' : 'flex',
+              // At rest nothing needs saying to somebody who sees the box, and a trouble has its card; both are announced.
+              footerStatus === 'ready' || footerStatus === 'error' ? 'sr-only' : 'flex min-w-0 items-center gap-1 text-label leading-label',
               busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
             )}
           >
             <span data-testid="talk-status-words" className="min-w-0 truncate">
               {/* Only the state is announced; the time beside it ticks every second. */}
-              <span aria-live="polite">
+              <span aria-live="polite" className={turnElapsedLabel ? 'sr-only @min-[400px]/composer:not-sr-only' : undefined}>
                 {t(`status.${footerStatus}`)}
               </span>
-              {turnElapsedLabel ? <> <span data-testid="talk-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
+              {turnElapsedLabel ? <> <span data-testid="talk-turn-elapsed" className="tabular-nums"><span aria-hidden className="hidden @min-[400px]/composer:inline">· </span>{turnElapsedLabel}</span></> : null}
             </span>
           </span>
         ) : null}
-        {says !== null ? null : <TooltipProvider delayDuration={200}>
-          {hasHistory ? (
-            <Tooltip content={t('history')} withProvider={false} side="top">
-              <IconButton
-                className={sessionButtonStandDown}
-                size="lg"
-                label={t('history')}
-                data-testid="talk-history"
-                aria-expanded={historyOpen}
-                onClick={firstPress(onToggleHistory)}
-              >
-                <History size={ICON_SIZE.md} aria-hidden />
-              </IconButton>
-            </Tooltip>
-          ) : null}
-          <Tooltip
-            content={displayStatus === 'starting' ? t('newChatWhenReady') : t('newChat')}
-            withProvider={false}
-            side="top"
-          >
-            <IconButton
-              className={sessionButtonStandDown}
-              size="lg"
-              label={t('newChat')}
-              data-testid="talk-new"
-              disabled={displayStatus === 'starting'}
-              onClick={firstPress(onNewChat)}
-            >
-              <SquarePen size={ICON_SIZE.md} aria-hidden />
-            </IconButton>
-          </Tooltip>
-        </TooltipProvider>}
+        {says === null ? actions : null}
+        {answerer}
         <span data-testid="talk-send-group" className="flex shrink-0 items-center gap-1">
         {busy && isStopAbove ? null : busy ? (
           <ComposerStop label={t('stop')} testId="talk-stop" onStop={onStop} />
@@ -268,7 +217,7 @@ export function ComposerFooter({
 
         <ComposerSend
           label={t('send')}
-          hint={folderHeld ? t('sendWhenFree') : displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
+          hint={folderHeld ? t('sendWhenFree') : displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : sendKeys}
           testId="talk-send"
           isDisabled={sendDisabled}
           onSend={onSend}
