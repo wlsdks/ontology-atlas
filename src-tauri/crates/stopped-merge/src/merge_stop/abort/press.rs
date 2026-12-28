@@ -12,14 +12,15 @@ use hardened_git::OperationInProgress;
 use super::{Kept, Plan, undo::take_back};
 use crate::classify::first_nonempty_line;
 use crate::merge_stop::conflicts::is_withheld;
-use crate::merge_stop::entries::{Entries, Index, tree, when_free};
+use crate::merge_stop::entries::{Entries, Index, LOCK_WAIT, tree, when_free};
 use crate::merge_stop::settle::write_staged;
 use crate::merge_stop::stopped::{Merged, Stopped, edited};
-use crate::merge_stop::way_back::{IndexBefore, SetAside, clear_folders};
+use crate::merge_stop::way_back::{IndexBefore, SetAside, clear_folders, not_kept};
 use crate::merge_stop::words;
 use crate::repo::unfinished;
-use crate::runner::{check_run, run_git_write};
+use crate::runner::{GitRun, check_run, run_git_write, run_git_write_on_index};
 use atlas_contract::coded_error::coded;
+use git_calls::index_lock::IndexLock;
 use git_review::discard::clear;
 use git_review::held_text::{Act, Left, Standing, Taking};
 use shown_changes::withheld::GuardedChange;
@@ -140,17 +141,21 @@ impl Press<'_> {
             self.index.change(&unstaged)?;
         }
         self.refresh()?;
+        // Git deletes a staged file that no commit has. From here on nobody stages one.
+        let index = self.stopped.git_dir.join("index");
+        let lock = IndexLock::with_copy(&index, LOCK_WAIT).map_err(|error| not_kept(&error))?;
         if !self.is_as_planned()? {
             return Ok(Ended::Changed);
         }
         self.brought = Some(Brought::look(self));
-        let run = run_git_write(self.turn, self.repo_root, &ABORT);
+        let run = run_git_write_on_index(self.turn, self.repo_root, &ABORT, lock.file(), b"", &[]);
         // Asked of the repository: Git may end with an error, or not end, over what it does after the
         // abort.
         if unfinished(self.repo_root)? == Some(OperationInProgress::Merge) {
-            let said = first_nonempty_line(&run?.stderr);
+            let said = first_nonempty_line(&GitRun::from(run?).stderr);
             return Ok(Ended::Refused(said.unwrap_or_default()));
         }
+        lock.becomes_index().map_err(|error| not_kept(&error))?;
         Ok(Ended::Aborted)
     }
 

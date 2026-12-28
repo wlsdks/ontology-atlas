@@ -12,7 +12,7 @@ use git_review::repository_files::{printed, printed_by_write};
 use shown_changes::held_files::readable;
 
 /// Another Git that holds the index is waited for this long.
-const LOCK_WAIT: Duration = Duration::from_secs(1);
+pub(super) const LOCK_WAIT: Duration = Duration::from_secs(1);
 const LOCK_LOOK: Duration = Duration::from_millis(50);
 
 /// What stands under a name, each part as Git spells it.
