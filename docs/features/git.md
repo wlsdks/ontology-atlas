@@ -150,12 +150,15 @@ to stand in the row.
   those another worktree has open. Typing narrows it; Enter switches to the marked
   one, or opens to read one that is open elsewhere, and Escape returns to the name.
 - **Switch** stands in the head over a branch's commits. With nothing uncommitted
-  it goes at once. Otherwise it asks once, naming five files and counting the rest:
+  it goes at once. Otherwise it asks once, over the list of those files:
   *Bring them* leaves them as they are, uncommitted, and *Stash* puts them aside
-  first. A remote's branch is made in this folder under its own name.
+  first, and *Go back* takes them out again. A remote's branch is made in this folder under its own name.
 - **A file in the way.** Where the other branch would write over uncommitted files
   they are named and only Stash is offered. Where no stash would keep them as they
   are, because Git ignores them for example, nothing is offered and nothing changes.
+  Where only a stash would change them, only bringing them is offered. Files that
+  another program saves during the press stop it: they are named, with *See the
+  files* and *Switch again*, which asks anew.
 - **New branch** starts from the checked-out commit and takes the uncommitted files
   along; over a tag it starts from the tag's commit. Why a name cannot be had stands
   beside the field.
@@ -165,8 +168,13 @@ to stand in the row.
   Atlas closes.
 - **What it came to** stands in the head of what the act opened, with the way back:
   *Go back* returns to the branch before and to its files, *Stash again* undoes a Pop.
-  Whenever a stash was made, it is opened by name with Pop, also when the switch
-  after it did not happen.
+  A Pop is told in the row over the files. The answer stands until Git does
+  something else, also after another place or another screen was open. Whenever a
+  stash was made, it is opened with Pop, also when the switch after it did not
+  happen, with the reason, or when nobody can tell whether it did: then only what
+  was read again is said.
+- **A commit left on no branch** by a switch keeps a row under the checked-out
+  branch, with *New branch*, until a branch is made at it or Atlas closes.
 - **An agent in this folder.** While a Claude Code session works or waits for an
   answer in the open folder's own worktree, Switch, New branch, Stash and Pop change
   nothing and say why. One that is open and idle is named in the question. A session
