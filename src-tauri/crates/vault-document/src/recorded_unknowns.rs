@@ -11,12 +11,13 @@ use confined_files::{ConfinedPath, MarkdownListing, VaultRoot, utf16_order};
 use serde::Serialize;
 
 use crate::document::{Document, RawShape};
+use crate::frontmatter::Frontmatter;
 use crate::reader_threads::{Reading, read_on_reader_threads};
 use crate::schema::{REVIEW_NOTE_KEY, REVIEW_STATE_HUMAN_DECIDES, REVIEW_STATE_KEY};
 use crate::uncertainty_items::{UnknownState, uncertainty_items};
 
 /// The folder of wiki pages, whose open questions are answered from sources, not code.
-const WIKI_FOLDER: &str = "wiki/";
+pub(crate) const WIKI_FOLDER: &str = "wiki/";
 
 /// One unknown as the screen lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -67,7 +68,7 @@ impl RecordedUnknownCounts {
 
 /// What one listed file came to.
 #[derive(Debug, PartialEq, Eq)]
-enum DocumentUnknowns<T> {
+pub(crate) enum DocumentUnknowns<T> {
     /// Gone since the listing, or no longer a regular file.
     Gone,
     /// No `kind:`: a README, a note, a page of prose.
@@ -159,7 +160,7 @@ pub fn recorded_unknown_counts(root: &VaultRoot) -> RecordedUnknownCounts {
 
 /// Every file of `listing` but `wiki/`, read on the reader threads and given to `read` with its
 /// slug.
-fn walk_concepts<T: Send>(
+pub(crate) fn walk_concepts<T: Send>(
     root: &VaultRoot,
     listing: &MarkdownListing,
     read: impl Fn(&str, Vec<u8>) -> DocumentUnknowns<T> + Sync,
@@ -187,34 +188,20 @@ fn walk_concepts<T: Send>(
     )
 }
 
-/// The states of the file `bytes`'s rows, a reservation first, without their text.
-fn document_states(bytes: Vec<u8>) -> DocumentUnknowns<Vec<UnknownState>> {
-    let document = Document::from_bytes(bytes);
-    if document.shape() == RawShape::Unclosed {
-        return DocumentUnknowns::Unreadable;
-    }
-    let frontmatter = document.frontmatter();
-    let Some(kind) = frontmatter.text("kind").filter(|kind| !kind.is_empty()) else {
-        return DocumentUnknowns::NotAConcept;
-    };
-    let mut states = Vec::new();
-    if frontmatter.text(REVIEW_STATE_KEY) == Some(REVIEW_STATE_HUMAN_DECIDES) {
-        states.push(UnknownState::Raised);
-    }
-    let body = document
-        .raw()
-        .get(document.body_range())
-        .unwrap_or_default();
-    states.extend(
-        uncertainty_items(kind, body, 1)
-            .into_iter()
-            .map(|item| item.state),
-    );
-    DocumentUnknowns::Concept(states)
+/// A concept document as `read_concept` hands it on.
+pub(crate) struct ConceptText<'a> {
+    pub(crate) frontmatter: &'a Frontmatter,
+    pub(crate) kind: &'a str,
+    pub(crate) body: &'a str,
+    /// The line of the file `body` starts on.
+    pub(crate) first_line: usize,
 }
 
-/// The rows of the file `bytes` read as `slug`.
-fn document_unknowns(slug: &str, bytes: Vec<u8>) -> DocumentUnknowns<Vec<UnknownRow>> {
+/// What `read` makes of the file `bytes` when it is a concept document.
+pub(crate) fn read_concept<T>(
+    bytes: Vec<u8>,
+    read: impl FnOnce(&ConceptText) -> T,
+) -> DocumentUnknowns<T> {
     let document = Document::from_bytes(bytes);
     if document.shape() == RawShape::Unclosed {
         return DocumentUnknowns::Unreadable;
@@ -228,31 +215,59 @@ fn document_unknowns(slug: &str, bytes: Vec<u8>) -> DocumentUnknowns<Vec<Unknown
     let lines_before_body = raw
         .get(..body_range.start)
         .map_or(0, |head| head.bytes().filter(|byte| *byte == b'\n').count());
-    let body = raw.get(body_range).unwrap_or_default();
-    let mut rows = Vec::new();
-    if frontmatter.text(REVIEW_STATE_KEY) == Some(REVIEW_STATE_HUMAN_DECIDES) {
-        rows.push(UnknownRow {
-            slug: slug.to_string(),
-            line: None,
-            statement: frontmatter
-                .truthy(REVIEW_NOTE_KEY)
-                .map_or_default(crate::frontmatter::Value::display_text),
-            state: UnknownState::Raised,
-            paths: Vec::new(),
-        });
-    }
-    rows.extend(
-        uncertainty_items(kind, body, lines_before_body + 1)
-            .into_iter()
-            .map(|item| UnknownRow {
+    DocumentUnknowns::Concept(read(&ConceptText {
+        frontmatter,
+        kind,
+        body: raw.get(body_range).unwrap_or_default(),
+        first_line: lines_before_body + 1,
+    }))
+}
+
+/// The states of the file `bytes`'s rows, a reservation first, without their text.
+fn document_states(bytes: Vec<u8>) -> DocumentUnknowns<Vec<UnknownState>> {
+    read_concept(bytes, |concept| {
+        let mut states = Vec::new();
+        if concept.frontmatter.text(REVIEW_STATE_KEY) == Some(REVIEW_STATE_HUMAN_DECIDES) {
+            states.push(UnknownState::Raised);
+        }
+        states.extend(
+            uncertainty_items(concept.kind, concept.body, concept.first_line)
+                .into_iter()
+                .map(|item| item.state),
+        );
+        states
+    })
+}
+
+/// The rows of the file `bytes` read as `slug`.
+fn document_unknowns(slug: &str, bytes: Vec<u8>) -> DocumentUnknowns<Vec<UnknownRow>> {
+    read_concept(bytes, |concept| {
+        let frontmatter = concept.frontmatter;
+        let mut rows = Vec::new();
+        if frontmatter.text(REVIEW_STATE_KEY) == Some(REVIEW_STATE_HUMAN_DECIDES) {
+            rows.push(UnknownRow {
                 slug: slug.to_string(),
-                line: Some(item.line),
-                paths: paths_named(&item.statement),
-                statement: item.statement,
-                state: item.state,
-            }),
-    );
-    DocumentUnknowns::Concept(rows)
+                line: None,
+                statement: frontmatter
+                    .truthy(REVIEW_NOTE_KEY)
+                    .map_or_default(crate::frontmatter::Value::display_text),
+                state: UnknownState::Raised,
+                paths: Vec::new(),
+            });
+        }
+        rows.extend(
+            uncertainty_items(concept.kind, concept.body, concept.first_line)
+                .into_iter()
+                .map(|item| UnknownRow {
+                    slug: slug.to_string(),
+                    line: Some(item.line),
+                    paths: paths_named(&item.statement),
+                    statement: item.statement,
+                    state: item.state,
+                }),
+        );
+        rows
+    })
 }
 
 /// The backticked tokens of `statement` that read as repository paths, in order, each once; a

@@ -31,6 +31,7 @@ import {
   type ParityPlace,
   type ScopeHookGroup,
 } from '../model/scope-hook-groups';
+import type { RenderDocument } from './FileSheet';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
 import { categorySize, HarnessTableRows, LIST_COLUMNS, moveInPane, optionsOf, TABLE_COLUMNS, type SetupCategory } from './HarnessItemList';
 import { HarnessPermissionBar } from './HarnessPermissionBar';
@@ -137,6 +138,7 @@ export function HarnessSectionView({
   initialItem = null,
   experiments = null,
   scrollScope = null,
+  renderDocument,
   listSeat = null,
 }: {
   tab: HarnessSectionTab;
@@ -163,6 +165,8 @@ export function HarnessSectionView({
   experiments?: ExperimentLinks | null;
   /** The repository whose lists keep their place while the person is on another screen; `null` keeps none. */
   scrollScope?: string | null;
+  /** Reads a Markdown file as a document. */
+  renderDocument: RenderDocument;
   /** In the title bar: where the press that brings the list stands on a narrow page. */
   listSeat?: HTMLElement | null;
 }) {
@@ -585,6 +589,8 @@ export function HarnessSectionView({
         showVendorMarks={showVendorMarks}
         onAskAgent={onAskAgent}
         experiments={tab === 'context' ? experiments : null}
+        renderDocument={renderDocument}
+        scrollScope={scrollScope}
         t={t}
       />
     ) : (

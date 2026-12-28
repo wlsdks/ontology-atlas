@@ -1,9 +1,11 @@
-//! The list items under one heading of a body, each whole: `uncertainty_items` reads what a node
-//! does not know through it, `row_document` what it covers and leaves out.
+//! The list items and paragraphs under one heading of a body, each whole: `uncertainty_items`
+//! reads what a node does not know through it, `row_document` what it covers and leaves out;
+//! only `open_lines` asks for the paragraphs.
 //!
 //! A top-level item is a `-`, `*` or `+` bullet or a `1.` or `1)` ordered item at the section's
 //! base indent; nested items and continuation lines fold into it, a thematic break ends it and is
-//! no item, fenced code is skipped, and `\r\n` reads as `\n`. Prose that is no item is not read.
+//! no item, fenced code is skipped, and `\r\n` reads as `\n`. A paragraph is the prose outside
+//! every item, up to a blank line.
 //! Headings are the validator's own (`body_findings`).
 
 use answer_format::code_fence::{CodeFences, FencedLine};
@@ -45,6 +47,21 @@ impl SectionItem<'_> {
         }
         text
     }
+}
+
+/// One block of a section, a paragraph's lines held as an item's are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SectionBlock<'a> {
+    Item(SectionItem<'a>),
+    Paragraph(SectionItem<'a>),
+}
+
+/// The first section a caller's heading names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Section<'a> {
+    /// The heading's text as written.
+    pub(crate) heading: &'a str,
+    pub(crate) blocks: Vec<SectionBlock<'a>>,
 }
 
 /// Adds one more line to a text kept on one line.
@@ -109,16 +126,16 @@ pub(crate) fn after_mark<'a>(text: &'a str, mark: &str) -> Option<&'a str> {
 /// Where a line stands against the section being read.
 #[derive(Default)]
 struct SectionReader<'a> {
-    items: Vec<SectionItem<'a>>,
-    open: Option<SectionItem<'a>>,
+    blocks: Vec<SectionBlock<'a>>,
+    open: Option<SectionBlock<'a>>,
     /// The indent of the section's first bullet; a bullet no deeper starts an item.
     base_indent: Option<usize>,
     after_blank: bool,
 }
 
 impl<'a> SectionReader<'a> {
-    fn close_item(&mut self) {
-        self.items.extend(self.open.take());
+    fn close_block(&mut self) {
+        self.blocks.extend(self.open.take());
     }
 
     /// One line of the section outside fenced code, `\r` already taken off.
@@ -133,61 +150,91 @@ impl<'a> SectionReader<'a> {
         let after_blank = std::mem::replace(&mut self.after_blank, false);
         // Before the bullet test, since `- - -` and `* * *` also read as bullets.
         if is_thematic_break(trimmed) {
-            self.close_item();
+            self.close_block();
             return;
         }
-        if let Some(opening) = item_text(trimmed).filter(|_| is_top_level) {
-            self.close_item();
+        let started = |opening| SectionItem {
+            line: number,
+            opening,
+            continued: Vec::new(),
+        };
+        let bullet = item_text(trimmed);
+        if let Some(opening) = bullet.filter(|_| is_top_level) {
+            self.close_block();
             self.base_indent.get_or_insert(indent);
-            self.open = Some(SectionItem {
-                line: number,
-                opening,
-                continued: Vec::new(),
-            });
+            self.open = Some(SectionBlock::Item(started(opening)));
             return;
         }
-        // Text at the list's own indent after a blank line ends the item.
-        if is_top_level && after_blank {
-            self.close_item();
-            return;
+        // Text at the list's own indent after a blank line ends the item, and any blank line a
+        // paragraph.
+        if after_blank && (is_top_level || matches!(self.open, Some(SectionBlock::Paragraph(_)))) {
+            self.close_block();
         }
-        if let Some(item) = self.open.as_mut() {
-            let text = item_text(trimmed).unwrap_or(trimmed);
-            if !text.is_empty() {
-                item.continued.push(FoldedLine { line: number, text });
+        match (self.open.as_mut(), bullet) {
+            (Some(SectionBlock::Item(item)), _) => {
+                let text = bullet.unwrap_or(trimmed);
+                if !text.is_empty() {
+                    item.continued.push(FoldedLine { line: number, text });
+                }
             }
+            (Some(SectionBlock::Paragraph(paragraph)), None) => {
+                paragraph.continued.push(FoldedLine {
+                    line: number,
+                    text: trimmed,
+                });
+            }
+            (None, None) => self.open = Some(SectionBlock::Paragraph(started(trimmed))),
+            // A nested bullet whose item is over belongs to nothing.
+            (_, Some(_)) => self.close_block(),
         }
     }
 
     /// A fence line inside the section: one at the list's own indent ends the item.
     fn read_fence(&mut self, line: &str) {
-        if self
-            .base_indent
-            .is_none_or(|base| indent_columns(line) <= base)
+        if matches!(self.open, Some(SectionBlock::Paragraph(_)))
+            || self
+                .base_indent
+                .is_none_or(|base| indent_columns(line) <= base)
         {
-            self.close_item();
+            self.close_block();
         }
         self.after_blank = false;
     }
 }
 
-/// The items of the first section of `body` whose heading text `names_section` accepts, in order;
-/// the next heading ends it. `first_line` is the line of the file `body` starts on. One pass, O(n)
-/// in the body's bytes.
+/// The items of `read_section`, none without the section.
 pub(crate) fn section_items(
     body: &str,
     first_line: usize,
     names_section: impl Fn(&str) -> bool,
 ) -> Vec<SectionItem<'_>> {
+    read_section(body, first_line, names_section)
+        .into_iter()
+        .flat_map(|section| section.blocks)
+        .filter_map(|block| match block {
+            SectionBlock::Item(item) => Some(item),
+            SectionBlock::Paragraph(_) => None,
+        })
+        .collect()
+}
+
+/// The first section of `body` whose heading text `names_section` accepts, its blocks in order;
+/// the next heading ends it. `first_line` is the line of the file `body` starts on. One pass, O(n)
+/// in the body's bytes.
+pub(crate) fn read_section(
+    body: &str,
+    first_line: usize,
+    names_section: impl Fn(&str) -> bool,
+) -> Option<Section<'_>> {
     let mut reader = SectionReader::default();
-    let mut in_section = false;
+    let mut named = None;
     let mut fences = CodeFences::default();
     for (offset, raw) in body.split('\n').enumerate() {
         let line = raw.strip_suffix('\r').unwrap_or(raw);
         let trimmed = trim(line);
         match fences.read(line) {
             FencedLine::Mark => {
-                if in_section {
+                if named.is_some() {
                     reader.read_fence(line);
                 }
                 continue;
@@ -196,24 +243,27 @@ pub(crate) fn section_items(
             FencedLine::Outside => {}
         }
         if let Some(heading) = section_heading(trimmed) {
-            if in_section {
+            if named.is_some() {
                 break;
             }
-            in_section = names_section(heading);
+            named = names_section(heading).then_some(heading);
             continue;
         }
         if is_title_line(trimmed) {
-            if in_section {
+            if named.is_some() {
                 break;
             }
             continue;
         }
-        if in_section {
+        if named.is_some() {
             reader.read_line(first_line + offset, line);
         }
     }
-    reader.close_item();
-    reader.items
+    reader.close_block();
+    named.map(|heading| Section {
+        heading,
+        blocks: reader.blocks,
+    })
 }
 
 #[cfg(test)]
@@ -244,6 +294,31 @@ mod tests {
         assert_eq!(texts("## Excludes\n- Not this.\n"), vec![]);
         assert_eq!(texts("## Includes\n\nProse, no list.\n"), vec![]);
         assert_eq!(texts("```\n## Includes\n- code\n```\n"), vec![]);
+    }
+
+    #[test]
+    fn a_paragraph_is_the_prose_outside_every_item_up_to_a_blank_line() {
+        let body = "## Includes\r\nOne\r\ngoes on.\r\n\r\nTwo.\r\n- Item\r\n\r\n  its own.\r\n\r\nThree.\r\n```\r\ncode\r\n```\r\n   Four.\r\n---\r\nFive.\r\n";
+        let section = read_section(body, 1, |_| true).expect("the section");
+        let blocks: Vec<(bool, usize, String)> = section
+            .blocks
+            .iter()
+            .map(|block| match block {
+                SectionBlock::Item(item) => (true, item.line, item.text()),
+                SectionBlock::Paragraph(text) => (false, text.line, text.text()),
+            })
+            .collect();
+        assert_eq!(
+            blocks,
+            vec![
+                (false, 2, "One goes on.".to_string()),
+                (false, 5, "Two.".to_string()),
+                (true, 6, "Item its own.".to_string()),
+                (false, 10, "Three.".to_string()),
+                (false, 14, "Four.".to_string()),
+                (false, 16, "Five.".to_string()),
+            ]
+        );
     }
 
     #[test]

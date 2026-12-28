@@ -20,6 +20,8 @@ const COLUMNS = 4;
 
 const PALETTE = ['171923', '17192d', '50569c', '6d73d2', '555451', '777572', '99968f', 'aaa9a5', 'b8b4aa', 'd6d3c9', 'fff1d7', '9399e5'];
 const [INK, MUTED, INDIGO, GRAY, STONE, IVORY] = [1, 3, 4, 6, 10, 11];
+/** The ink of the body's and the tail's outline, by which the other characters are recoloured. */
+const OUTLINE = 2;
 const RGB = PALETTE.map(hex => [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)));
 const isSkin = colour => colour === STONE || colour === IVORY;
 const isInk = colour => colour === 1 || colour === 2;
@@ -133,6 +135,55 @@ function pixelMap(rows, key, unit, ring = 0) {
   return ring ? outlined(fill, w, h, ring) : { data: fill, w, h, pad: 0 };
 }
 
+/** The torso's own outline, apart from the tail's. */
+function rimOf(bare, inBody, size) {
+  const near = grown(inBody, size, DRAWN + 2);
+  return bare.map((colour, p) => isInk(colour) && !inBody[p] && near[p] ? 1 : 0);
+}
+
+/** The mask without steps and bumps smaller than `reach` work pixels: each pixel takes the side that most round it are on. O(pixels). */
+function evened(mask, size, reach) {
+  let field = Float32Array.from(mask);
+  for (let pass = 0; pass < 2; pass++) for (const [along, across] of [[1, size], [size, 1]]) {
+    const out = new Float32Array(field.length);
+    for (let line = 0; line < size; line++) {
+      let sum = 0;
+      for (let i = -reach; i < size + reach; i++) {
+        if (i + reach < size) sum += field[line * across + (i + reach) * along];
+        if (i - reach - 1 >= 0) sum -= field[line * across + (i - reach - 1) * along];
+        if (i >= 0 && i < size) out[line * across + i * along] = sum / (2 * reach + 1);
+      }
+    }
+    field = out;
+  }
+  return Uint8Array.from(field, share => share >= 0.5 ? 1 : 0);
+}
+
+/**
+ * The torso for a pose that takes a flipper off the floor: the notch the flipper covered at the face's
+ * side is rounded into the belly, and the pale fill spreads toward the tail as it did above.
+ */
+function roundFlank(torso, size, { left, floor, firstIvory }) {
+  const bare = torso.bare.slice(), inBody = torso.inBody.slice(), ivory = torso.ivory.slice(), middle = size / 2;
+  let widest = 0, from = 0;
+  for (let p = 0; p < bare.length; p++) if (inBody[p] && p % size >= widest) { widest = p % size; from = Math.floor(p / size); }
+  const tall = floor - from + 1, turn = 8 * DRAWN;
+  for (let y = from; y < floor + 2 * DRAWN; y++) {
+    const down = Math.min(1, (y - from) / tall), edge = Math.round((widest - turn * (1 - Math.sqrt(1 - down * down))) / STEP) * STEP;
+    for (let x = middle; x < size; x++) {
+      const p = y * size + x, inside = y <= floor && x <= edge;
+      if (inside && inBody[p]) continue;
+      bare[p] = inside ? IVORY : 0;
+      inBody[p] = inside ? 1 : 0;
+    }
+  }
+  for (let y = left; y <= floor; y++) for (let x = Math.round(firstIvory - (y - left) / 2); x < middle; x++) if (bare[y * size + x] === STONE) { bare[y * size + x] = IVORY; ivory[y * size + x] = 1; }
+  for (let p = 0; p < bare.length; p++) if (Math.floor(p / size) >= from && p % size >= middle) ivory[p] = 1;
+  const ring = grown(inBody, size, DRAWN);
+  for (let p = 0; p < bare.length; p++) if (ring[p] && !bare[p]) bare[p] = INK;
+  return { bare, inBody, ivory, rim: rimOf(bare, inBody, size) };
+}
+
 /**
  * Cuts the neutral pose into a bare torso (body and tail, no face, no flippers), the facial marks
  * and the two front flippers. Where a flipper hid the belly, the belly is continued to its floor.
@@ -221,10 +272,18 @@ function cutNeutral(neutral, size) {
     }
     edge = next;
   }
+  // The pale cheek runs on past the edge at the height it has a little inside of it, for a face slid away from there.
+  let widest = 0;
+  for (let p = 0; p < N.length; p++) if (inBody[p]) widest = Math.max(widest, p % size);
+  const cheek = widest - 5 * DRAWN;
+  let high = floor;
+  while (bare[(high - 1) * size + cheek] !== STONE) high--;
+  for (let p = high * size; p < N.length; p++) if (p % size >= cheek) ivory[p] = 1;
+  const round = roundFlank({ bare, inBody, ivory }, size, { left: top, floor, firstIvory });
   const bodyBox = boxOf(body, size), eye = spriteOf(eyes[0].piece, () => INK, size);
   const crown = body.filter(p => Math.floor(p / size) === bodyBox.y0).map(p => p % size);
   return {
-    size, bare, inBody, ivory, bodyBox, floor: floor + DRAWN + 1, centre: snap(bodyBox.cx), eye,
+    size, bare, inBody, ivory, round, rim: rimOf(bare, inBody, size), bodyBox, floor: floor + DRAWN + 1, centre: snap(bodyBox.cx), eye,
     eyes: eyes.map(mark => ({ x: mark.box.cx, y: mark.box.cy })),
     nose: { ...spriteOf(nose.piece, () => INK, size), x: nose.box.cx, y: nose.box.cy },
     whiskers: whiskers.map(mark => ({ ...spriteOf(mark.piece, () => INK, size), x: mark.box.cx, y: mark.box.cy })),
@@ -271,7 +330,7 @@ function stamp(canvas, size, sprite, left, top, only) {
 
 /** Draws one pose. `pose` is `REST` with changes; `shapes` picks the eye and flipper drawings; `props` draw behind and in front. */
 function drawPose(rig, pose, shapes, props, art) {
-  const { size, bare, inBody, ivory } = rig, canvas = new Uint8Array(size * size);
+  const { size } = rig, { bare, inBody, ivory, rim } = shapes.flank === 'round' ? rig.round : rig, canvas = new Uint8Array(size * size);
   const height = rig.floor - rig.bodyBox.y0, lift = snap(pose.lift), slide = snap(pose.slide);
   for (const prop of props) if (prop.behind) prop.draw(canvas, size);
   // How far up the posed body a row is: 0 on the floor, 1 at the crown.
@@ -305,26 +364,39 @@ function drawPose(rig, pose, shapes, props, art) {
   for (const placed of placedFlippers) if (placed.behind) drawFlipper(placed);
 
   const faceX = snap(pose.faceX), faceY = snap(pose.faceY);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const row = y + lift - cantAt(x, y + lift), sy = Math.round(rig.floor - (rig.floor - row) / pose.tall);
-      if (sy < 0 || sy >= size) continue;
-      const sx = Math.round(rig.centre + (x - leanAt(row) - slide - rig.centre) / wideAt(row));
-      if (sx < 0 || sx >= size) continue;
-      // The tail swings about its root: a column farther from the body is raised more.
-      const reach = Math.max(0, Math.min(1, (rig.tailEdge - sx) / rig.tailReach));
-      const ty = sx < rig.tailEdge ? sy + snap(pose.tail * reach) : sy;
-      if (ty < 0 || ty >= size) continue;
-      const source = ty * size + sx;
-      let colour = bare[source];
-      // Facing the viewer, the tail is behind the body.
-      if (!colour || shapes.front && !inBody[source] && sx < rig.tailEdge + DRAWN) continue;
-      if (inBody[source]) {
-        body[y * size + x] = 1;
-        if (faceX || faceY) colour = ivory[Math.max(0, Math.min(size - 1, ty - faceY)) * size + Math.max(0, Math.min(size - 1, sx - faceX))] ? IVORY : STONE;
-      }
-      canvas[y * size + x] = colour;
+  // Where a pixel of the posed torso comes from in the neutral one, `undefined` outside the cell.
+  const sourceOf = (x, y) => {
+    const row = y + lift - cantAt(x, y + lift), sy = Math.round(rig.floor - (rig.floor - row) / pose.tall);
+    const sx = Math.round(rig.centre + (x - leanAt(row) - slide - rig.centre) / wideAt(row));
+    if (sy < 0 || sy >= size || sx < 0 || sx >= size) return undefined;
+    // The tail swings about its root: a column farther from the body is raised more.
+    const reach = Math.max(0, Math.min(1, (rig.tailEdge - sx) / rig.tailReach)), ty = sx < rig.tailEdge ? sy + Math.round(pose.tail * reach) : sy;
+    return ty < 0 || ty >= size ? undefined : { sx, sy: ty, at: ty * size + sx };
+  };
+  const posed = new Uint8Array(size * size), tail = new Uint8Array(size * size), tailSkin = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const from = sourceOf(x, y);
+    if (!from) continue;
+    if (inBody[from.at]) posed[y * size + x] = 1;
+    // Facing the viewer, the tail is behind the body.
+    else if (bare[from.at] && !rim[from.at] && !(shapes.front && from.sx < rig.tailEdge + DRAWN)) {
+      tail[y * size + x] = isInk(bare[from.at]) ? 0 : 1;
+      tailSkin[y * size + x] = bare[from.at];
     }
+  }
+  const tailShape = evened(tail, size, 2), tailRing = grown(tailShape, size, DRAWN);
+  for (let p = 0; p < tailShape.length; p++) {
+    if (!tailShape[p]) { if (tailRing[p]) canvas[p] = OUTLINE; continue; }
+    canvas[p] = [p, p - 1, p + 1, p - size, p + size, p - 2, p + 2, p - 2 * size, p + 2 * size].map(near => tailSkin[near]).find(colour => colour && !isInk(colour)) ?? INDIGO;
+  }
+  // A leant or stretched outline breaks into steps and bumps, so the body is evened out and its outline drawn anew.
+  body.set(evened(posed, size, 7));
+  const ring = grown(body, size, DRAWN);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const p = y * size + x;
+    if (!body[p]) { if (ring[p]) canvas[p] = OUTLINE; continue; }
+    const from = sourceOf(x, y);
+    canvas[p] = from && ivory[Math.max(0, Math.min(size - 1, from.sy - faceY)) * size + Math.max(0, Math.min(size - 1, from.sx - faceX))] ? IVORY : STONE;
   }
 
   // The face is drawn on a dome: a mark on the side the face turns toward travels less than the others.
@@ -339,6 +411,11 @@ function drawPose(rig, pose, shapes, props, art) {
   const eye = shapes.eyes ? art.eyes[shapes.eyes] : rig.eye;
   if (!eye) throw new Error(`no eye drawing is called "${shapes.eyes}"`);
   for (const at of rig.eyes) { const [x, y] = place(at.x, at.y + pose.gazeY + (eye.drop ?? 0), pose.gazeX); markAt(eye, x, y); }
+  if (shapes.brows) {
+    const brow = art.brows[shapes.brows];
+    if (!brow) throw new Error(`no brow drawing is called "${shapes.brows}"`);
+    rig.eyes.forEach((at, side) => { const [x, y] = place(at.x, at.y + pose.gazeY - brow[side].above, pose.gazeX); markAt(brow[side], x, y); });
+  }
   const [noseX, noseY] = place(rig.nose.x, rig.nose.y + pose.gazeY / 2, pose.gazeX / 2);
   markAt(rig.nose, noseX, noseY);
   if (shapes.mouth) {
@@ -469,7 +546,7 @@ function sheet(frames, size, rows) {
 /** Every work clip as its manifest entry, its poses and its source sheet, drawn in memory. */
 export async function drawWorkClips() {
   const grid = await moruWorkGrid(), size = grid.size, rig = cutNeutral(grid.clean(grid.neutral), size);
-  const art = WORK_CLIPS.art({ pixelMap, stamp, snap, rig: { floor: rig.floor, ground: rig.floor + DRAWN, centre: rig.centre, crown: rig.bodyBox.y0, crownX: rig.crownX }, INK, MUTED, INDIGO, GRAY, STONE, IVORY });
+  const art = WORK_CLIPS.art({ pixelMap, stamp, snap, rig: { floor: rig.floor, ground: rig.floor + DRAWN, centre: rig.centre, crown: rig.bodyBox.y0, crownX: rig.crownX, eyes: rig.eyes }, INK, MUTED, INDIGO, GRAY, STONE, IVORY });
   return Promise.all(WORK_CLIPS.clips.map(async clip => {
     if (clip.durationsMs.length !== clip.frames) throw new Error(`${clip.id} times ${clip.durationsMs.length} of its ${clip.frames} poses`);
     const poses = posesOf(rig, clip, art);

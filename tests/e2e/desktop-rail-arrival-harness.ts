@@ -14,7 +14,7 @@ import {
 } from "./source-discovery-rules";
 import type { DiscoverySkipReason } from "../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-folder/native-vault/note-vault-protocol";
-import type { Analyses, SentLog } from "../../src/shared/contract/vault";
+import type { Analyses, OpenLines, SentLog } from "../../src/shared/contract/vault";
 import type { Failed } from "../../src/shared/lib/atlas-client/call";
 import type { OperationFakes } from "../helpers/fake-operations";
 import { fakeOperations } from "./fake-operations";
@@ -1090,6 +1090,13 @@ export async function installDesktopRailRuntime(
           const files = Object.fromEntries(Object.entries(vault.files).flatMap(([path, text]) => (path.startsWith(archive) ? [[path.slice(archive.length), text]] : [])));
           const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command: "vault_analyses", files });
           return ("ok" in answered ? answered.ok : { refused: answered.error }) as Analyses;
+        },
+        vault_open_lines: async ({ vaultPath, locale }) => {
+          const vault = servedAt(vaultPath);
+          if (!vault) return { refused: { code: "vault-missing", class: "outside", retry: { kind: "ask" } } };
+          const notes = Object.entries(vault.files).flatMap(([path, text]) => (path.endsWith(".md") && !/^sources\/|(?:^|\/)\./.test(path) ? [[path.slice(0, -3), text]] : []));
+          const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command: "open_lines_in_texts", notes, locale });
+          return ("ok" in answered ? answered.ok : { refused: answered.error }) as OpenLines;
         },
         vault_removals_told: ({ removals }) => {
           const takes = input.removalTakes ?? {};

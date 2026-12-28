@@ -26,7 +26,7 @@ const refs = (): ListedRefs =>
       branchLike("docs/guide", at(30), { committedAt: "2026-12-26T09:00:00.000Z" }),
       branchLike("docs/held", at(40), { openIn: "/work/held", openInWorktreeId: "held" }),
     ],
-    remotes: [{ name: "origin", branches: [{ name: "main", hash: at(20), committedAt: null }, { name: "feat/theirs", hash: at(50), committedAt: null }], leftOut: 0 }],
+    remotes: [{ name: "origin", branches: [{ name: "main", hash: at(20), subject: "a change", committedAt: null }, { name: "feat/theirs", hash: at(50), subject: "a change", committedAt: null }], leftOut: 0 }],
     tags: [{ name: "v2.17.0", hash: at(60), madeAt: null }],
     stashes: [{ hash: at(900), message: "keep the draft", isNamed: true, branch: "fix/one", madeAt: "2026-12-20T09:00:00.000Z" }],
     worktrees: [

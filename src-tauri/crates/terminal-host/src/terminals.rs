@@ -6,6 +6,7 @@ mod ends_on_windows;
 mod on_hold;
 
 use std::ffi::OsString;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
@@ -34,6 +35,7 @@ use crate::carrier::{After, Carried, carry};
 use crate::flow::Life;
 use crate::hand_over::{HandedOver, clear_left};
 use crate::launch::Launch;
+use crate::pictures::{KeptPicture, Pictures};
 use crate::pseudo_terminal::AtlasSide;
 use crate::ruled_run::RuledRun;
 use crate::sending::{HeldFrom, NotTyped, OwnMessage, Sent};
@@ -78,6 +80,8 @@ struct Held {
     starting: Vec<Option<&'static str>>,
     /// The agents that are being removed, by their commands.
     on_hold: Vec<String>,
+    /// From the first one on that a person pasted.
+    pictures: Option<Pictures>,
     /// The app is ending: nothing starts any more.
     is_over: bool,
 }
@@ -657,6 +661,19 @@ impl Terminals {
         silent
     }
 
+    /// Keeps a picture where an agent in a terminal can read it, until Atlas ends.
+    pub fn keep_picture(&self, picture: &[u8]) -> io::Result<KeptPicture> {
+        let mut held = self.held();
+        if held.is_over {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
+        let pictures = match &mut held.pictures {
+            Some(pictures) => pictures,
+            none => none.insert(Pictures::new()?),
+        };
+        pictures.keep(picture)
+    }
+
     /// Removes what a run of Atlas that was cut off left in the temporary folder.
     pub fn clear_what_a_crash_left() {
         clear_left(&std::env::temp_dir());
@@ -675,6 +692,7 @@ impl Terminals {
         let terminals = {
             let mut held = self.held();
             held.is_over = true;
+            held.pictures = None;
             self.may_start.notify_all();
             std::mem::take(&mut held.terminals)
         };

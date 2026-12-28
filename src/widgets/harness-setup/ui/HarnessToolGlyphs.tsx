@@ -1,5 +1,6 @@
 import { AGENT_TOOL_LABELS, type AgentTool } from '@/entities/agent-files';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
+import { maskOf } from '@/shared/ui/marks/service-marks/vendor-mark';
 
 /** Bundled marks for the tools that read harness files but are not agent clients of the app. */
 const EXTRA_MARKS: Readonly<Partial<Record<AgentTool, string>>> = Object.freeze({
@@ -22,6 +23,12 @@ function markOf(tool: AgentTool): { icon: string; ink: string | null } | null {
   if (client) return { icon: client.icon, ink: client.brandInk };
   const icon = EXTRA_MARKS[tool];
   return icon ? { icon, ink: null } : null;
+}
+
+/** One tool's mark beside its written name, with no plate: its own colour, or the page's ink. */
+export function ToolMark({ tool }: { tool: AgentTool }) {
+  const mark = markOf(tool);
+  return <span aria-hidden data-vendor-mark={mark ? 'glyph' : undefined} className="mt-0.5 size-4 shrink-0" style={mark ? maskOf(mark.icon, mark.ink ?? 'var(--color-text-secondary)') : undefined} />;
 }
 
 /** Tools a row's column names that do not run its script: each draws a hollow plate named by `label`. */
@@ -82,17 +89,7 @@ export function HarnessToolGlyphs({
               <span
                 aria-hidden
                 className="size-2.5"
-                style={{
-                  backgroundColor: mark.ink ?? 'var(--color-vendor-mark-ink)',
-                  maskImage: `url("${mark.icon}")`,
-                  WebkitMaskImage: `url("${mark.icon}")`,
-                  maskSize: 'contain',
-                  WebkitMaskSize: 'contain',
-                  maskRepeat: 'no-repeat',
-                  WebkitMaskRepeat: 'no-repeat',
-                  maskPosition: 'center',
-                  WebkitMaskPosition: 'center',
-                }}
+                style={maskOf(mark.icon, mark.ink ?? 'var(--color-vendor-mark-ink)')}
               />
             ) : (
               <span aria-hidden>{MONOGRAMS[tool]}</span>

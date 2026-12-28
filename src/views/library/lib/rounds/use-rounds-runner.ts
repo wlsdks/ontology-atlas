@@ -95,7 +95,7 @@ import {
   recheckUndoMessage,
   runRecheckPass,
 } from "./recheck-pass";
-import { buildFailedPassEntry, buildFinishedPassEntry, buildWrittenPagesLogLine, changedSourcesOf, type PassEntryStart } from "./round-pass-entry";
+import { buildFailedPassEntry, buildFinishedPassEntry, buildWrittenPagesLogLine, changedSourcesOf, type PassEntryStart, runToTell } from "./round-pass-entry";
 import { claimRun, recordCutShort } from "./run-claim";
 import { useGuardedAgentRuntime } from "./use-guarded-agent-runtime";
 import { pollAgain } from "@/shared/lib/scheduling/delays";
@@ -493,6 +493,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       releaseTurn();
       // Only what a first check found, or something new, rings the rail tile; every other end is read on the schedule's row.
       const toldConcepts = (run.counts?.isFirst ? run.counts.foundConcepts : run.counts?.newConcepts) ?? 0;
+      const hasFailed = run.end.startsWith("failed");
+      if (hasFailed || toldConcepts > 0) knowForClosedWindow({ lastRun: { id: run.id, name: run.roundName, result: hasFailed ? "failed" : "toCheck", count: toldConcepts } });
       workRuns.finishScheduled(claim.seatKey, toldConcepts > 0
         ? { stopped: false, result: { outcome: "stale", checked: run.counts!.compared, stale: toldConcepts, written: 0, summary: "" } }
         : { stopped: true }, Date.parse(run.endedAt));
@@ -754,6 +756,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       underWayRef.current.delete(passId);
       releaseTurn();
       const ended = Date.parse(entry.endedAt);
+      const lastRun = runToTell(entry);
+      if (lastRun) knowForClosedWindow({ lastRun });
       if (entry.note === "stopped") workRuns.finishScheduled(seatKey, { stopped: true }, ended);
       else if (entry.outcome !== "asleep") {
         workRuns.finishScheduled(seatKey, {

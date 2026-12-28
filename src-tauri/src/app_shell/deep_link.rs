@@ -169,6 +169,12 @@ pub(crate) fn keep_resources<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()
     keep_address(app, "/work-status/?view=resources".to_string())
 }
 
+/// Has the page show Automations, where each schedule says how its last run ended.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_automations<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    keep_address(app, "/automations/".to_string())
+}
+
 /// Has the page show Agents, where the accounts of an agent and the use of their plans stand.
 #[cfg(target_os = "macos")]
 pub(crate) fn keep_agents<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {

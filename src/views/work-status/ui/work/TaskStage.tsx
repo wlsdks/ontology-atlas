@@ -9,8 +9,7 @@ import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { talkBoxes } from '@/features/talk-box';
 import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
-import { agentTerminalOf, hasEnded, isLeftOut, isOpen, type DeskState, type WorkDesk } from '../../model/work/work-desk';
-import { WholePath } from '../ask/FolderPath';
+import { agentTerminalOf, hasEnded, isLeftOut, isOpen, stageTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { AgentsLink } from './AgentsLink';
 import { pageAsks } from './answer/page-asks';
 import { TaskAnswer, useTaskAnswer } from './answer/TaskAnswer';
@@ -22,13 +21,17 @@ import { HooksOffStrip } from './talk/HooksOffStrip';
 import type { TaskRests } from './talk/task-rests';
 import type { AgentTalk } from './talk/use-agent-talk';
 import { useEarlierTalk } from './talk/use-earlier-talk';
-import { TaskBox } from './TaskBox';
+import { DeskForm } from './new-worktree/DeskForm';
+import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
+import { namesOf } from './left-behind';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
 
 const TaskConversation = lazy(() => import('./talk/TaskConversation'));
 const EarlierConversation = lazy(() => import('./talk/EarlierConversation'));
+
+const NOBODY: ReadonlySet<string> = new Set();
 
 export interface TaskStageProps {
   task: StartedTask;
@@ -64,7 +67,7 @@ export interface TaskStageProps {
 }
 
 /** Whether its stage is a terminal, and not words about it. */
-export const holdsTerminal = (task: StartedTask): boolean => task.phase.is === 'ready' && agentTerminalOf(task) !== null;
+export const holdsTerminal = (task: StartedTask): boolean => task.phase.is === 'ready' && stageTerminalOf(task) !== null;
 
 /** One task's agent: its terminal and nothing over it but what the screen has to say about it. */
 export function TaskStage({ name, task, ...rest }: TaskStageProps) {
@@ -73,7 +76,7 @@ export function TaskStage({ name, task, ...rest }: TaskStageProps) {
     <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
       {isLeftOut(task) ? <StageStrip testId="work-not-kept" text={t('notKept')} /> : null}
       {holdsTerminal(task) ? null : rest.file?.(false)}
-      <StageBody key={agentTerminalOf(task)?.id ?? 'none'} task={task} name={name} {...rest} />
+      <StageBody key={stageTerminalOf(task)?.id ?? 'none'} task={task} name={name} {...rest} />
     </section>
   );
 }
@@ -102,8 +105,9 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
     setIsStarting(false);
     return terminal;
   }, [desk, task.id]);
-  if (task.phase.is === 'failed') return <Failed task={task} phase={task.phase} refused={refused} desk={desk} state={state} nowMs={nowMs} />;
+  if (task.phase.is === 'failed') return <Failed task={task} refused={refused} onChooseTask={desk.openTask} nowMs={nowMs} />;
   if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
+  if (task.isWithoutAgent && lost === null) return <OwnTerminal task={task} name={name} refused={refused} desk={desk} onLeave={onLeave} file={file} />;
   const isAnswered = isListed || (agent !== null && state.answered.has(agent.id));
   const ended = hasEnded(task);
   // Claude Code asks about a folder once. Whether a task of an earlier run ever got that far is not kept, so
@@ -203,6 +207,35 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   );
 }
 
+/** A worktree the person asked a terminal alone for: that terminal, or the way to a new one once it was closed. */
+function OwnTerminal({ task, name, refused, desk, onLeave, file }: Pick<TaskStageProps, 'task' | 'name' | 'desk' | 'onLeave' | 'file'> & { refused: string | null }) {
+  const t = useTranslations('workStatus.startWork');
+  const terminal = stageTerminalOf(task);
+  const setUp = task.setUp ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null;
+  if (!terminal) {
+    return (
+      <>
+        {setUp}
+        <RestingStage text={refused ?? t('noTerminalOpen')} what={[{ label: t('folder'), text: task.folder }, { label: t('branch'), text: task.branch }]}>
+          <Button size="xs" variant="primary" data-testid="work-open-terminal" onClick={() => void desk.openTerminal(task.id)}>{t('openTerminal')}</Button>
+        </RestingStage>
+      </>
+    );
+  }
+  return (
+    <>
+      {setUp}
+      <div data-testid="work-own-terminal" data-terminal={terminal.id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="isolate flex min-h-0 flex-1 flex-col group-data-[result-beside]/stage:mr-4">
+          <TerminalPane terminal={desk.terminal(terminal.id)} name={`${name}, ${t('terminal')}`} onLeave={onLeave} />
+        </div>
+        <div className="pointer-events-none absolute inset-0 z-1">{file?.(false)}</div>
+      </div>
+      {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
+    </>
+  );
+}
+
 interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsReadAtMs' | 'onLeave' | 'file' | 'filePath' | 'focusFile' | 'agentTalk' | 'nowMs'> {
   task: string;
   folder: string;
@@ -269,29 +302,18 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
 }
 
 /** Each folder and branch once: two tries of one sentence can leave the same one. */
-const namesOf = (left: readonly LeftBehind[]) => [...new Set(left.flatMap(({ folder, branch }) => [folder, branch]).filter((part) => part !== null))];
-
 const linesOf = (left: readonly LeftBehind[], labels: { folder: string; branch: string }): StageLine[] => {
   const folders = new Set(left.map(({ folder }) => folder));
   return namesOf(left).map((text) => ({ label: folders.has(text) ? labels.folder : labels.branch, text }));
 };
 
-const WHY_NO_FOLDER = { failed: 'fail.folder', timedOut: 'fail.timedOut', stopped: 'fail.stopped', busy: 'fail.repositoryBusy' } as const;
-
-/** A start that made nothing: why, what Git said and what is left, over the box with the sentence in it. */
-function Failed({ task, phase, refused, desk, state, nowMs }: { task: StartedTask; phase: Extract<StartedTask['phase'], { is: 'failed' }>; refused: string | null; desk: TaskStageProps['desk']; state: DeskState; nowMs: number }) {
-  const t = useTranslations('workStatus.startWork');
-  const left = namesOf([phase.left, ...task.leftBefore]);
-  const why = left.length > 0 ? 'fail.leftover' : WHY_NO_FOLDER[phase.ended];
+/** A start that made nothing: the form again, with why over its foot and the sentence in it. */
+function Failed({ task, refused, onChooseTask, nowMs }: { task: StartedTask; refused: string | null; onChooseTask: (id: string) => void; nowMs: number }) {
   return (
-    <div data-testid="work-failed" className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 py-10">
-      <div className="my-auto grid w-full max-w-170 gap-3 pb-5 text-body leading-body text-[color:var(--color-text-primary)]">
-        <p role="alert" className="px-4.5">{refused ?? t(why)}</p>
-        {left.length > 0 ? <p className="px-4.5 text-[color:var(--color-text-secondary)]">{left.map((part) => <span key={part} className="block"><WholePath path={part} /></span>)}</p> : null}
-        {phase.said.length > 0 ? <pre data-testid="work-failed-said" className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-panel bg-[color:var(--color-panel)] px-4.5 py-3 font-mono text-label leading-label text-[color:var(--color-text-secondary)]">{phase.said.join('\n')}</pre> : null}
-        <TaskBox boxKey={task.id} task={task} repositoryPath={task.repository} word={t('again')} presses={0} desk={desk} state={state} nowMs={nowMs} />
-      </div>
-    </div>
+    <NewWorktreeStage testId="work-failed">
+      {refused === null ? null : <p role="alert" className="px-7 pt-7 text-body leading-body text-[color:var(--color-text-primary)]">{refused}</p>}
+      <DeskForm task={task} repository={task.repository} projects={null} waiting={NOBODY} presses={0} onTask={onChooseTask} onOutside={() => {}} nowMs={nowMs} />
+    </NewWorktreeStage>
   );
 }
 

@@ -93,6 +93,7 @@ export function mountLibraryConstellation(
   const inkPage = cssColor(tokenEl, "--color-text-primary", "#eceae3");
   const accent = cssColor(tokenEl, "--color-indigo-accent", "#98b8ee");
   const line = cssColor(tokenEl, "--color-indigo-brand", "#e9e7e0");
+  const ground = cssColor(tokenEl, "--sheet-canvas", "#292827");
 
   renderer.setClearColor(0x000000, 0);
   // 1.5 is where an edge stops showing steps on a Retina display; 2 doubles the fill cost.
@@ -101,8 +102,8 @@ export function mountLibraryConstellation(
   renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
-  // Fog gives the object a far side; without it the sphere reads as a flat ring of marks.
-  const fog = new THREE.Fog(0x05070c, 2.2, 6.2);
+  // Fog gives the object a far side; without it the sphere reads as a flat ring of marks. Any colour but the ground's draws a far mark as a dark one.
+  const fog = new THREE.Fog(ground, 2.2, 6.2);
   scene.fog = fog;
   scene.add(new THREE.AmbientLight(0xffffff, 1.25 * dim));
   const key = new THREE.DirectionalLight(0xffffff, 1.8 * dim);
@@ -240,15 +241,12 @@ export function mountLibraryConstellation(
     Math.sqrt(mark.x * mark.x + mark.y * mark.y + mark.z * mark.z);
 
   /**
-   * Re-places every instance for the current moment of the arrival; false once nothing is left
+   * Re-places every instance for a moment of the arrival; false once nothing is left
    * travelling. The final call writes the resting matrices exactly, so the settled object and the
    * reduced-motion still frame are the same picture.
    */
-  const placeAssembling = (now: number): boolean => {
+  const placeAt = (elapsed: number): boolean => {
     if (!assembling) return false;
-    // A zero-length assembly is already finished: reading the clock would place every mark at launch distance.
-    const elapsed =
-      assembling.durationMs <= 0 ? Number.POSITIVE_INFINITY : now - assembling.startedAt;
     const { sourceMarks, pageMarks, model } = assembling;
 
     if (sources) {
@@ -295,11 +293,11 @@ export function mountLibraryConstellation(
       position.needsUpdate = true;
     }
 
-    if (elapsed >= assembling.durationMs) {
-      assembling = null;
-      return false;
-    }
-    return true;
+    return elapsed < assembling.durationMs;
+  };
+  const placeAssembling = (now: number): void => {
+    // A zero-length assembly is already finished: reading the clock would place every mark at launch distance.
+    if (assembling && !placeAt(assembling.durationMs <= 0 ? Number.POSITIVE_INFINITY : now - assembling.startedAt)) assembling = null;
   };
 
   let width = 1;
@@ -319,8 +317,9 @@ export function mountLibraryConstellation(
   const observer = new ResizeObserver(() => {
     if (disposed) return;
     resize();
-    if (!reduced) wake();
-    else draw();
+    wake();
+    // The new size cleared the canvas, and no frame follows by itself.
+    if (!frames.pending) drawStill();
   });
   observer.observe(canvas);
   resize();
@@ -345,8 +344,14 @@ export function mountLibraryConstellation(
     fog.far = camDistance + 2.6;
     renderer.render(scene, camera);
   };
+  /** The whole object, for a canvas that no frame follows; an arrival under way goes on from where it was once it may move again. */
+  const drawStill = (): void => {
+    placeAt(Number.POSITIVE_INFINITY);
+    draw();
+  };
 
-  let inViewport = false;
+  // Until told otherwise it is on screen: a late first report would leave the canvas blank.
+  let inViewport = true;
   let suspendedAt: number | null = performance.now();
   let viewport: IntersectionObserver | null = null;
   let lastInput = performance.now();
@@ -432,9 +437,14 @@ export function mountLibraryConstellation(
       if (!entry) return;
       inViewport = entry.isIntersecting;
       if (inViewport) wake();
-      else park();
+      else {
+        park();
+        drawStill();
+      }
     });
     viewport.observe(canvas);
+    if (document.hidden) drawStill();
+    else wake();
   }
 
   return {
@@ -446,6 +456,7 @@ export function mountLibraryConstellation(
         draw();
       } else {
         wake();
+        if (!frames.pending) drawStill();
       }
     },
     dispose: () => {

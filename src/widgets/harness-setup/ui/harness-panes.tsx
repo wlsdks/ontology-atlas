@@ -23,6 +23,8 @@ const COLUMNS = {
    * one line, and the file takes the rest, at least two fifths, with its prose at a readable width.
    */
   opened: 'grid-cols-[minmax(0,52.5rem)_minmax(40%,1fr)] [&_[data-inspector-body]_:is(p,dl,ul)]:max-w-[40rem]',
+  /** The opened folder's own few files, read as documents: a narrow list, and the sheet the rest. */
+  own: 'grid-cols-[clamp(22.5rem,30%,31.5rem)_minmax(0,1fr)]',
   /** The right pane holds the reading (Conflicts: both sides' lines), so the list takes the narrow track. */
   reading: 'grid-cols-[var(--harness-inspector-w)_minmax(0,1fr)]',
 } as const;

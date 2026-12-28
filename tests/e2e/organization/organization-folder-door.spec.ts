@@ -290,7 +290,10 @@ test.describe("organization flow", () => {
 
 test("at the largest text the rail draws every English label whole", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
-  await page.addInitScript(() => window.localStorage.setItem("atlas.appearance.text-size", "larger"));
+  await page.addInitScript(() => {
+    window.localStorage.setItem("atlas.appearance.text-size", "larger");
+    window.localStorage.setItem("atlas.appearance.rail-names", "names");
+  });
   await openOrganization(page, FIXTURE_OVERVIEW);
   await expect(page.locator("html")).toHaveAttribute("data-text-size", "larger");
   await expect(page.getByTestId("app-nav-rail-item-organization")).toBeVisible();
