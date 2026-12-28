@@ -27,10 +27,10 @@ const STATICALLY_BUNDLED = [
   'sample-storefront.content.json',
 ] as const;
 
-// 2026-12-28, Atlas Hand's own document, record and concept: total 1,383,952 bytes, with 3.3 KB to spare.
-// `pnpm build:first-load out en/download` reads 794 KB raw, 257 KB brotli; a sample's data loads only
+// 2026-12-28, the menu bar's plan use, its record and research: total 1,388,965 bytes, with 3.5 KB to spare.
+// `pnpm build:first-load out en/download` reads 799 KB raw, 258 KB brotli; a sample's data loads only
 // when it is shown.
-const AGGREGATE_BUDGET_BYTES = 1.323 * 1024 * 1024;
+const AGGREGATE_BUDGET_BYTES = 1.328 * 1024 * 1024;
 
 describe('standing budget of bundled vault data', () => {
   it('the data JSON total the samples carry is within budget', () => {
