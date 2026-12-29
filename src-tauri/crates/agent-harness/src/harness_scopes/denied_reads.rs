@@ -2,8 +2,10 @@
 //! rules is made without those files (`.claude/rules/surface-exceptions-workshop.md`). Of each file only
 //! `permissions.deny` is taken.
 
+use std::io;
 use std::path::{Path, PathBuf};
 
+use confined_files::ProbeFolder;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -60,6 +62,22 @@ fn denied_in(read: Result<SettingsBytes, OpenFailure>) -> Result<Vec<String>, ()
         .collect())
 }
 
+/// The files that an administrator splits the managed settings into. None where the folder is not there.
+fn parts_of(folder: &Path) -> Result<Vec<String>, ()> {
+    if let Err(error) = std::fs::symlink_metadata(folder)
+        && error.kind() == io::ErrorKind::NotFound
+    {
+        return Ok(Vec::new());
+    }
+    let names = ProbeFolder::open(folder).and_then(|folder| folder.names(""));
+    let names = names.map_err(|_| ())?.into_iter();
+    let names = names.map(|name| name.into_string().map_err(|_| ()));
+    let is_part = |name: &String| Path::new(name).extension().is_some_and(|it| it == "json");
+    names
+        .filter(|name| name.as_ref().map_or(true, is_part))
+        .collect()
+}
+
 fn read(
     managed: Option<(&Path, &[&str])>,
     home: &Path,
@@ -70,10 +88,15 @@ fn read(
     if let Some((base, file)) = managed {
         let named = file.iter().fold(base.to_owned(), |at, part| at.join(part));
         files.push((
-            named,
+            named.clone(),
             Of::TheRun,
             denied_in(read_settings_below(base, file)),
         ));
+        let beside = named.with_extension("d");
+        for part in parts_of(&beside).map_err(|()| beside.to_string_lossy().into_owned())? {
+            let read = denied_in(read_settings_below(&beside, &[&part]));
+            files.push((beside.join(&part), Of::TheRun, read));
+        }
     }
     for place in local_places(folder) {
         let read = denied_in(read_settings_below(&place, LOCAL));
@@ -153,6 +176,10 @@ mod tests {
             &work.join(".claude/settings.json"),
             &["Read(./p/**)", "Edit(e.md)"],
         );
+        let split = managed.join("managed-settings.d");
+        fs::create_dir(&split).unwrap();
+        denies(&split.join("10-more.json"), &["Read(split.md)"]);
+        fs::write(split.join("notes.txt"), "no settings").unwrap();
         let own = [
             "Read(/u.md)",
             "Read(u.md)",
@@ -161,7 +188,7 @@ mod tests {
         ];
         denies(&home.join(".claude/settings.json"), &own);
         denies(&account.join("settings.json"), &["Read", "ReadMe(x)"]);
-        let of_the_run = ["m.md", "/l.md", "./p/**"].map(str::to_owned);
+        let of_the_run = ["m.md", "split.md", "/l.md", "./p/**"].map(str::to_owned);
         let in_the_home = format!("/{}/u.md", home.display());
         let of_the_person = ["u.md".to_owned(), "//abs/u.md".to_owned(), in_the_home];
         let found = of(None).unwrap();
@@ -172,6 +199,9 @@ mod tests {
         );
         assert_eq!(of(Some(&account)).unwrap().last().unwrap(), "**");
 
+        fs::write(split.join("20-odd.json"), "{").unwrap();
+        assert!(of(None).unwrap_err().ends_with("20-odd.json"));
+        fs::remove_file(split.join("20-odd.json")).unwrap();
         for odd in [
             "",
             "// a comment\n{}",

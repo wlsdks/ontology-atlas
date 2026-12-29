@@ -8,11 +8,13 @@ use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
-use rustix::fs::{FileType, Mode};
+use rustix::fs::{AtFlags, FileType, Mode};
+use rustix::io::Errno;
 
 use crate::directory_handles::{
-    FolderOpening, Refusal, create_new_file_at, entry_facts_at, entry_names, open_file_at,
-    open_folder_at, open_folder_no_follow, remove_entry_at, remove_folder_at,
+    FolderOpening, Refusal, create_new_file_at, entry_facts_at, entry_names, move_new_at,
+    open_file_at, open_file_facts, open_folder_at, open_folder_no_follow, remove_entry_at,
+    remove_folder_at,
 };
 use crate::real_paths::real_path;
 
@@ -24,6 +26,8 @@ const FILE_MODE: u16 = 0o644;
 /// When each file laid here says that it was last written. No other writer leaves this, so any other time tells
 /// of a file that somebody changed, added, or had before.
 const LAID_AT: i64 = 1;
+/// What a file is called until it is whole. A full disk or a crash leaves it so, and nobody wrote it but this.
+const BEGUN: &str = ".atlas-begun";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NotLaid {
@@ -90,7 +94,7 @@ pub fn lay_folder<'a>(
             if parts.peek().is_some() {
                 folder = folder_in(&folder, part)?;
             } else {
-                write_new(&folder, part, text)?;
+                write_new(&folder, part, text).map_err(|error| not_laid(&error))?;
             }
         }
     }
@@ -120,13 +124,38 @@ pub fn clear_laid(root: &Path, place: &[&str]) -> Result<(), NotLaid> {
     if text != MARK.1 && !is_begun()? {
         return Err(NotLaid::NotOurs);
     }
-    if let Some(file) = &locked {
-        file.try_lock().map_err(|error| match error {
-            TryLockError::WouldBlock => NotLaid::InUse,
-            TryLockError::Error(error) => not_laid(&error),
-        })?;
+    let Some(file) = locked else {
+        return remove_empty(&root, place);
+    };
+    file.try_lock().map_err(|error| match error {
+        TryLockError::WouldBlock => NotLaid::InUse,
+        TryLockError::Error(error) => not_laid(&error),
+    })?;
+    if !is_the_mark_there(&file, &root, place)? {
+        return Err(NotLaid::InUse);
     }
     remove_unwritten(&root, place)
+}
+
+/// Whether nobody removed `mark` and laid a new copy between the look and the lock.
+fn is_the_mark_there(mark: &File, root: &Path, place: &[&str]) -> Result<bool, NotLaid> {
+    let Some((_, folder)) = found(root, place)? else {
+        return Ok(false);
+    };
+    let held = open_file_facts(mark).map_err(|error| not_laid(&error))?;
+    let there = entry_facts_at(&folder, MARK.0);
+    Ok(there.is_ok_and(|it| (it.device, it.inode) == (held.device, held.inode)))
+}
+
+fn remove_empty(root: &Path, place: &[&str]) -> Result<(), NotLaid> {
+    let Some(((parent, name), _)) = found(root, place)? else {
+        return Ok(());
+    };
+    match rustix::fs::unlinkat(&parent, name, AtFlags::REMOVEDIR) {
+        Ok(()) | Err(Errno::NOENT) => Ok(()),
+        Err(Errno::NOTEMPTY | Errno::EXIST) => Err(NotLaid::InUse),
+        Err(error) => Err(not_laid(&error.into())),
+    }
 }
 
 /// Whether somebody wrote in `folder` since it was laid.
@@ -139,6 +168,7 @@ fn is_written_in(folder: &File) -> io::Result<bool> {
             is_written_in(&below.map_err(|(_, error)| error)?)?
         } else {
             (facts.modified_seconds, facts.modified_nanoseconds) != (LAID_AT, 0)
+                && name.as_bytes() != BEGUN.as_bytes()
         };
         if is_written {
             return Ok(true);
@@ -226,7 +256,7 @@ fn made_in(root: &Path, place: &[&str]) -> Result<File, NotLaid> {
 
 fn folder_in(parent: &File, part: &str) -> Result<File, NotLaid> {
     match rustix::fs::mkdirat(parent, part, Mode::from_bits_truncate(FOLDER_MODE)) {
-        Ok(()) | Err(rustix::io::Errno::EXIST) => {}
+        Ok(()) | Err(Errno::EXIST) => {}
         Err(error) => return Err(not_laid(&error.into())),
     }
     open_folder_at(parent, part, FolderOpening::Listable).map_err(
@@ -237,12 +267,12 @@ fn folder_in(parent: &File, part: &str) -> Result<File, NotLaid> {
     )
 }
 
-fn write_new(folder: &File, part: &str, text: &str) -> Result<File, NotLaid> {
-    let mut file = create_new_file_at(folder, part, FILE_MODE).map_err(|error| not_laid(&error))?;
-    file.write_all(text.as_bytes())
-        .and_then(|()| as_laid(&file))
-        .map_err(|error| not_laid(&error))?;
-    Ok(file)
+fn write_new(folder: &File, part: &str, text: &str) -> io::Result<()> {
+    let mut file = create_new_file_at(folder, BEGUN, FILE_MODE)?;
+    file.write_all(text.as_bytes())?;
+    as_laid(&file)?;
+    let [begun, part] = [BEGUN, part].map(CString::new);
+    move_new_at(folder, &begun?, &part?)
 }
 
 fn as_laid(file: &File) -> io::Result<()> {

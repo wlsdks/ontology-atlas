@@ -25,7 +25,33 @@ const DEEPEST_FOLDER: usize = 16;
 /// Texts by their path below the root, with `/` between the parts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct Rules(BTreeMap<String, String>);
+pub struct Rules(BTreeMap<String, Held>);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+enum Held {
+    Text(String),
+    /// Its text was read through a link, at `real` below the root: what keeps that from being read counts also
+    /// once the link is gone.
+    Behind {
+        text: String,
+        real: String,
+    },
+}
+
+impl Held {
+    fn text(&self) -> &str {
+        let (Self::Text(text) | Self::Behind { text, .. }) = self;
+        text
+    }
+
+    fn real(&self) -> Option<&str> {
+        match self {
+            Self::Text(_) => None,
+            Self::Behind { real, .. } => Some(real),
+        }
+    }
+}
 
 /// The file that keeps the whole from being saved.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,11 +88,13 @@ impl Rules {
     #[must_use]
     pub fn that_may_be_read(mut self, root: &Path, locks: &ReadLocks) -> Self {
         let real = real_path(root).unwrap_or_else(|_| root.to_owned());
-        self.0.retain(|file, _| {
+        self.0.retain(|file, held| {
             let leads_to = real_path(&root.join(file)).ok();
             let leads_to = leads_to.and_then(|to| segments_below(&real, &to));
-            let mut names = std::iter::once(file.clone()).chain(leads_to.map(|to| to.join("/")));
-            !names.any(|name| is_locked(locks, [root, &real], &name))
+            let leads_to = leads_to.map(|to| to.join("/"));
+            let names = [Some(file.as_str()), held.real(), leads_to.as_deref()];
+            let mut names = names.into_iter().flatten();
+            !names.any(|name| is_locked(locks, [root, &real], name))
         });
         self
     }
@@ -78,16 +106,23 @@ impl Rules {
     pub fn files(&self) -> impl Iterator<Item = (&str, &str)> {
         self.0
             .iter()
-            .map(|(path, text)| (path.as_str(), text.as_str()))
+            .map(|(path, held)| (path.as_str(), held.text()))
     }
 
     /// The same for the same files with the same texts, and for no other.
     pub(crate) fn fingerprint(&self) -> String {
         let mut hash = Sha256::new();
-        for (path, text) in &self.0 {
-            for part in [path, text] {
-                hash.update(part.len().to_be_bytes());
-                hash.update(part);
+        let mut add = |part: &str| {
+            hash.update(part.len().to_be_bytes());
+            hash.update(part);
+        };
+        for (path, held) in &self.0 {
+            add(path);
+            add(held.text());
+            if let Some(real) = held.real() {
+                // No path is empty, so this is not the next one.
+                add("");
+                add(real);
             }
         }
         hash.finalize()
@@ -108,7 +143,7 @@ struct Reading<'a> {
     /// As the caller names it.
     named: &'a Path,
     locks: &'a ReadLocks,
-    texts: BTreeMap<String, String>,
+    texts: BTreeMap<String, Held>,
     to_follow: VecDeque<ToFollow>,
     held: usize,
 }
@@ -153,7 +188,7 @@ impl<'a> Reading<'a> {
         let Some(text) = self.text_at(&real, file)? else {
             return Err(unreadable(file));
         };
-        self.hold(file.to_owned(), text, 0)?;
+        self.hold(file.to_owned(), real, text, 0)?;
         Ok(true)
     }
 
@@ -188,7 +223,7 @@ impl<'a> Reading<'a> {
             {
                 let text = self.text_at(&real, &file)?;
                 let text = text.ok_or_else(|| unreadable(&file))?;
-                self.hold(file, text, 0)?;
+                self.hold(file, real, text, 0)?;
             }
         }
         Ok(())
@@ -204,7 +239,7 @@ impl<'a> Reading<'a> {
             if depth == DEEPEST {
                 continue;
             }
-            let found = self.texts.get(&file).map(|text| brought_in(text));
+            let found = self.texts.get(&file).map(|held| brought_in(held.text()));
             for named in found.unwrap_or_default() {
                 let refused = |why| NotRead {
                     file: file.clone(),
@@ -240,7 +275,7 @@ impl<'a> Reading<'a> {
                 let text = self.text_at(&real, &below);
                 // What is no text, as a picture, Claude Code does not bring in either.
                 if let Some(text) = text.map_err(|found| refused(found.why))? {
-                    self.hold(below, text, depth + 1)?;
+                    self.hold(below, real, text, depth + 1)?;
                 }
             }
         }
@@ -299,7 +334,13 @@ impl<'a> Reading<'a> {
             .filter(|text| !text.contains('\0')))
     }
 
-    fn hold(&mut self, file: String, text: String, depth: usize) -> Result<(), NotRead> {
+    fn hold(
+        &mut self,
+        file: String,
+        real: String,
+        text: String,
+        depth: usize,
+    ) -> Result<(), NotRead> {
         self.held += text.len();
         if self.held > LONGEST_ALL || self.texts.len() == MOST_FILES {
             return Err(NotRead {
@@ -308,7 +349,12 @@ impl<'a> Reading<'a> {
                 why: WhyNotRead::TooLarge,
             });
         }
-        self.texts.insert(file.clone(), text);
+        let held = if real == file {
+            Held::Text(text)
+        } else {
+            Held::Behind { text, real }
+        };
+        self.texts.insert(file.clone(), held);
         self.to_follow.push_back(ToFollow { file, depth });
         Ok(())
     }

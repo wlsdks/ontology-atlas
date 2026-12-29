@@ -127,7 +127,11 @@ fn a_link_is_followed_inside_the_project_only() {
 #[test]
 fn the_fingerprint_tells_a_moved_letter() {
     let one = |path: &str, text: &str| {
-        Rules(BTreeMap::from([(path.to_owned(), text.to_owned())])).fingerprint()
+        Rules(BTreeMap::from([(
+            path.to_owned(),
+            Held::Text(text.to_owned()),
+        )]))
+        .fingerprint()
     };
     assert_eq!(one("a", "bc"), one("a", "bc"));
     assert_ne!(one("a", "bc"), one("ab", "c"));
@@ -172,6 +176,8 @@ fn a_lock_put_on_after_a_save_holds_for_the_copy_also_behind_a_link() {
     std::os::unix::fs::symlink("../../docs/linked.md", root.join(".claude/rules/l.md")).unwrap();
     let saved = read(&project).unwrap();
     assert_eq!(names(&saved).len(), 4);
+    let kept = serde_json::to_string(&saved).unwrap();
+    assert_eq!(serde_json::from_str::<Rules>(&kept).unwrap(), saved);
     let real = root.canonicalize().unwrap();
     let whole = format!("/{}/docs/**", real.display());
     for lock in ["/docs/**", "docs/**", &whole] {
@@ -187,4 +193,10 @@ fn a_lock_put_on_after_a_save_holds_for_the_copy_also_behind_a_link() {
             "{lock}"
         );
     }
+    fs::remove_file(root.join(".claude/rules/l.md")).unwrap();
+    assert_eq!(
+        names(&saved.that_may_be_read(&root, &ReadLocks::of(["docs/**"]))),
+        [".claude/rules/a.md", "CLAUDE.md"],
+        "the link is gone, and its text is not"
+    );
 }

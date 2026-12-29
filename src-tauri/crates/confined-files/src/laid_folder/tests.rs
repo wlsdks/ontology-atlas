@@ -185,6 +185,29 @@ fn what_somebody_wrote_in_a_copy_stays() {
     }
 }
 
+#[test]
+fn a_file_that_a_full_disk_cut_off_keeps_no_copy() {
+    let worktree = tempfile::tempdir().unwrap();
+    let laid = lay(worktree.path()).unwrap();
+    fs::write(copy_in(worktree.path()).join("docs").join(BEGUN), "ha").unwrap();
+    drop(laid);
+    assert!(!copy_in(worktree.path()).exists());
+}
+
+#[test]
+fn a_mark_that_another_start_replaced_is_not_taken_for_the_one_there() {
+    let worktree = tempfile::tempdir().unwrap();
+    drop(lay(worktree.path()).unwrap());
+    let before = lay(worktree.path()).unwrap();
+    let seen = before.locked.try_clone().unwrap();
+    let is_there = || is_the_mark_there(&seen, &real_path(worktree.path()).unwrap(), PLACE);
+    assert_eq!(is_there(), Ok(true));
+    drop(before);
+    assert_eq!(is_there(), Ok(false));
+    let _next = lay(worktree.path()).unwrap();
+    assert_eq!(is_there(), Ok(false));
+}
+
 fn walk(folder: &Path) -> Vec<(PathBuf, String)> {
     let mut found = Vec::new();
     for entry in fs::read_dir(folder).unwrap() {
