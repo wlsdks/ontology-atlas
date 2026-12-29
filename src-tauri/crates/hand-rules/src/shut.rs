@@ -192,6 +192,7 @@ mod tests {
             ("org.python.IDLE", ShutFor::Terminal),
             ("com.apple.ActivityMonitor", ShutFor::SystemSettings),
             ("com.apple.ScreenSharing", ShutFor::Terminal),
+            ("com.apple.apps.launcher", ShutFor::Terminal),
             ("com.microsoft.VSCode", ShutFor::Editor),
             ("com.1password.1password", ShutFor::Passwords),
             ("com.keepersecurity.keeper", ShutFor::Passwords),
