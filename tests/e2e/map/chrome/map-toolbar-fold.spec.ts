@@ -118,6 +118,8 @@ test("the View menu holds a folded chip's row and no other, fits the smallest wi
     await toolbarStill(page);
     await page.getByTestId("topology-view-3d").click();
     await expect(menu).toBeVisible();
+    // The open menu lifts the bar over the panels, and the talk's top reaches as high as the bar.
+    await expect(page.locator("[data-page-header-bar]"), `what the lifted bar paints over ${beside}`).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const names = (await readToolbar(page)).folded.split(" ");
     folded.push(names.includes("history-chip"));
     await expect(page.getByTestId("topology-view-menu-history"), `History beside ${beside}`).toBeVisible({ visible: names.includes("history-chip") });

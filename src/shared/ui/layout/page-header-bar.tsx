@@ -202,11 +202,11 @@ export function FolderTitleBar({ title }: { title: string | null }) {
 /**
  * The title bar of a map whose tools stand in it, after its name: the folder leads them, and they fold by
  * their own measure (`use-toolbar-fold.ts`). `end` stands last, before Moru's place. What a tool opens hangs
- * over the map and every panel on it.
+ * over the map and every panel on it; the bar itself then paints nothing, or it would cut the talk's top off.
  */
 export function ToolTitleBar({ title, end, children }: { title: string; end?: ReactNode; children?: ReactNode }) {
   return (
-    <TitleBarFrame className="has-[[data-lane-popover=open]]:z-50">
+    <TitleBarFrame className="has-[[data-lane-popover=open]]:z-50 has-[[data-lane-popover=open]]:bg-transparent">
       <div data-page-header-row className={cn('flex h-full items-center gap-2', BAR_ENDS)}>
         <h1 data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap')}>{title}</h1>
         {children}

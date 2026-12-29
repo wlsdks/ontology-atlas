@@ -604,7 +604,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           ? ({ '--agent-panel-width': talkRoom, '--agent-dock-reach': talkRoom, [TITLE_BAR_END_ROOM_VAR]: `calc(${talkRoom} + ${BAR_END_BESIDE_THE_PANEL}px)` } as CSSProperties)
           : ({ [TITLE_BAR_END_ROOM_VAR]: `${moru.isInApp && !moru.isOff ? ROOM_ON_THE_TITLE_BAR.him : BAR_END_BESIDE_THE_PANEL}px` } as CSSProperties)
       }
-      className="relative flex h-full w-full flex-col overflow-clip bg-[color:var(--color-canvas)]"
+      className="relative flex h-full w-full flex-col overflow-clip bg-[color:var(--frame-canvas)]"
     >
       <TopologyCommandChrome
         projectSourceReadiness={projectSourceReadiness}

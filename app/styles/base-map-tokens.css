@@ -387,7 +387,7 @@ only read in `computeOverviewFitScale`/`computeOverviewCameraTarget` (fit when n
      */
     --map-safe-inset-left: 376;
     --map-safe-inset-right: 112;
-    --map-safe-inset-top: 52;
+    --map-safe-inset-top: 48; /* The panels' 24 twice. Of 44 to 64 the simulated windows lose the fewest names at it. */
     --map-safe-inset-bottom: 96;
 
     /*
