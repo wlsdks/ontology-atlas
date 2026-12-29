@@ -14,6 +14,10 @@ export type EndedSessionGoOnInput = {
  */
 pid: number,
 /**
+ * The project it is shown in. Its worktree has to be one of that project's.
+ */
+repositoryPath: string,
+/**
  * The id the new task gets.
  */
 task: string, cols: number, rows: number, };

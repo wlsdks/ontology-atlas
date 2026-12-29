@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use atlas_contract::{Text, wire};
-use confined_files::real_path;
+use confined_files::{is_same_folder, real_path};
 use uuid::Uuid;
 
 use super::{Held, StartedWork};
@@ -12,9 +12,10 @@ use crate::answers::{PickedPlace, Refusal};
 use crate::branch_name::prefix;
 use crate::chosen_place::{Stands, stands};
 use crate::git::Git;
+use crate::place::is_worktree_of;
 use crate::project::{
-    Checkout, absolute, is_of_a_remote, main_checkout, newest_branches, own_place, short_name,
-    starting_point,
+    Checkout, absolute, is_of_a_remote, is_something_at, main_checkout, newest_branches, own_place,
+    short_name, starting_point,
 };
 use crate::project_settings::{Found, Kept, NotKept, ProjectSettings, Setting, Told, key};
 use crate::terminals;
@@ -57,7 +58,8 @@ pub struct ForThisTask {
 /// A worktree beside the main checkout, with a branch checked out.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkedWorktree {
-    pub main: PathBuf,
+    /// The checkout of its project that the person opened, the main one where that is.
+    pub repository: PathBuf,
     pub top: PathBuf,
     /// By its full name.
     pub branch: String,
@@ -283,18 +285,40 @@ impl Held {
 }
 
 impl StartedWork {
-    /// The linked worktree that `folder` lies in, for a task that goes on in it.
-    pub fn worktree_of(&self, folder: &Path) -> Result<LinkedWorktree, Refusal> {
-        let checkout = Checkout::granted(folder, &self.settings)?;
-        if !checkout.is_linked {
-            let folder = checkout.top;
+    /// The linked worktree of the project `asked` that `folder` lies in, for a task that goes on in it. It may
+    /// lie outside every folder the person opened, so Git is asked in the project alone.
+    pub fn worktree_of(&self, asked: &Path, folder: &Path) -> Result<LinkedWorktree, Refusal> {
+        let checkout = Checkout::granted(asked, &self.settings)?;
+        let folder = real_path(folder).map_err(|_| Refusal::FolderGone)?;
+        // Another repository below the worktree is not the worktree.
+        let mut above = folder.ancestors();
+        let top = above.find(|above| is_something_at(&above.join(".git")));
+        let top = top.ok_or(Refusal::FolderGone)?;
+        let mut listed = checkout.folders.iter();
+        let listed = listed.find(|one| is_same_folder(&one.path, top));
+        let listed = listed.ok_or(Refusal::FolderGone)?;
+        let first = checkout.folders.first();
+        if first.is_some_and(|main| is_same_folder(&main.path, top)) {
+            let folder = top.to_path_buf();
             return Err(Refusal::BranchOpenHere { folder });
         }
-        let branch = checkout.git.line(&["symbolic-ref", "--quiet", "HEAD"]);
+        if !is_worktree_of(top, checkout.shared()) {
+            return Err(Refusal::FolderReplaced);
+        }
+        let branch = listed.branch.as_ref().ok_or(Refusal::BranchGone)?;
+        // The task's project has to stay one the person opened.
+        let main = checkout.main(&self.settings);
+        let repository = if (self.settings.is_granted)(&main) {
+            main
+        } else if is_same_folder(&checkout.top, top) {
+            return Err(Refusal::NotGranted);
+        } else {
+            checkout.top
+        };
         Ok(LinkedWorktree {
-            main: checkout.main(&self.settings),
-            branch: branch.ok_or(Refusal::BranchGone)?,
-            top: checkout.top,
+            repository,
+            branch: format!("refs/heads/{branch}"),
+            top: top.to_path_buf(),
         })
     }
 

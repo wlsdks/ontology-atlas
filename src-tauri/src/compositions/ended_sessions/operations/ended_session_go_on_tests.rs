@@ -43,7 +43,7 @@ const SIGNED_IN: &str = r#"{"loggedIn": true, "authMethod": "claude.ai", "email"
 const A_KEY: &str =
     r#"{"loggedIn": true, "authMethod": "api_key", "apiKeySource": "ANTHROPIC_API_KEY"}"#;
 
-/// A repository `shop` with a worktree `beside`, where a session of another app ran.
+/// A repository `shop` with a worktree where a session of another app ran, outside every folder that was opened.
 struct Desk {
     root: TestFolder,
     work: StartedWork,
@@ -62,7 +62,7 @@ impl Desk {
         fs::set_permissions(&agent, fs::Permissions::from_mode(0o755)).unwrap();
         fs::write(root.join("home/who"), SIGNED_IN).unwrap();
         fs::write(root.join("home/.zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
-        let (shop, beside) = (root.join("shop"), root.join("beside"));
+        let (shop, beside) = (root.join("shop"), root.join("not-granted"));
         test_git_settings::repository(&shop, &test_git_settings::TESTER);
         git(&shop, &["commit", "-qm", "one", "--allow-empty"]);
         let there = beside.to_str().unwrap();
@@ -108,6 +108,11 @@ impl Desk {
         catalogue
     }
 
+    fn asked(&self, pid: u32, task: Uuid) -> Value {
+        let shop = self.root.join("shop");
+        json!({ "pid": pid, "repositoryPath": shop, "task": task, "cols": 80, "rows": 24 })
+    }
+
     fn acts(&self) -> Acts {
         let door = Door::with_log_in(self.root.join("log"), Turns::shared_with_nobody());
         Acts::of(self.catalogue(door), Builder::new_multi_thread(), || {
@@ -128,16 +133,12 @@ fn git(folder: &Path, args: &[&str]) {
     assert!(ended.status.success(), "git {args:?}");
 }
 
-fn asked(pid: u32, task: Uuid) -> Value {
-    json!({ "pid": pid, "task": task, "cols": 80, "rows": 24 })
-}
-
 pub(crate) fn go_on_scene(door: Door) -> Scene {
     let desk = Desk::new();
     let line = format!("records/{}.json", desk.conversation);
     Scene {
         catalogue: desk.catalogue(door),
-        input: asked(41, Uuid::new_v4()),
+        input: desk.asked(41, Uuid::new_v4()),
         flips: desk.root.join(&line),
         keeps: Box::new(desk),
     }
@@ -147,7 +148,7 @@ pub(crate) fn go_on_scene(door: Door) -> Scene {
 fn a_press_opens_the_same_conversation_in_a_task_of_that_worktree() {
     let (desk, task) = (Desk::new(), Uuid::new_v4());
     let acts = desk.acts();
-    let offer = acts.offer(GO_ON, &asked(41, task)).unwrap();
+    let offer = acts.offer(GO_ON, &desk.asked(41, task)).unwrap();
     let told = offer.to_string();
     let conversation = desk.conversation.to_string();
     assert!(
@@ -160,7 +161,7 @@ fn a_press_opens_the_same_conversation_in_a_task_of_that_worktree() {
     assert_eq!(rows.len(), 1);
     assert_eq!((rows[0].id, &rows[0].folder), (task, &desk.ran_in));
 
-    let again = acts.offer(GO_ON, &asked(41, Uuid::new_v4())).unwrap();
+    let again = acts.offer(GO_ON, &desk.asked(41, Uuid::new_v4())).unwrap();
     let ended = acts.pressed(&again).unwrap();
     let why = &ended[0]["failure"]["code"];
     assert_eq!(why, "ended-session-has-task", "{ended}");
@@ -172,7 +173,7 @@ fn a_press_opens_the_same_conversation_in_a_task_of_that_worktree() {
 fn nothing_opens_while_it_runs_or_where_it_cannot_be_found() {
     let mut desk = Desk::new();
     let refused = |desk: &Desk, pid| {
-        let offer = desk.acts().offer(GO_ON, &asked(pid, Uuid::new_v4()));
+        let offer = desk.acts().offer(GO_ON, &desk.asked(pid, Uuid::new_v4()));
         offer.unwrap_err().to_string()
     };
     assert_eq!(refused(&desk, STILL_RUNS), "ended-session-runs");
@@ -190,7 +191,7 @@ fn nothing_opens_with_another_sign_in_than_the_session_s() {
     let desk = Desk::new();
     let acts = desk.acts();
     let refused = || {
-        let offer = acts.offer(GO_ON, &asked(41, Uuid::new_v4())).unwrap();
+        let offer = acts.offer(GO_ON, &desk.asked(41, Uuid::new_v4())).unwrap();
         let ended = acts.pressed(&offer).unwrap();
         ended[0]["failure"]["code"].as_str().unwrap().to_owned()
     };
@@ -218,7 +219,7 @@ fn no_empty_conversation_takes_the_place_of_one_that_claude_code_does_not_find()
     let desk = Desk::new();
     fs::write(desk.root.join("home/forgot"), "").unwrap();
     let (acts, task) = (desk.acts(), Uuid::new_v4());
-    let offer = acts.offer(GO_ON, &asked(41, task)).unwrap();
+    let offer = acts.offer(GO_ON, &desk.asked(41, task)).unwrap();
     acts.pressed(&offer).unwrap();
     let ends = |times: usize| {
         let until = Instant::now() + Duration::from_secs(20);

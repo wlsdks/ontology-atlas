@@ -29,7 +29,7 @@ function TerminalPicture({ works }: { works: boolean }) {
 }
 
 /** The press that goes on with an ended session here, and why it did not. */
-function GoOn({ pid, onWentOn }: { pid: number; onWentOn: (task: string) => void }) {
+function GoOn({ pid, project, onWentOn }: { pid: number; project: string; onWentOn: (task: string) => void }) {
   const t = useTranslations('workStatus.outside');
   const sentenceOf = useFailureSentence();
   const [isOpening, setIsOpening] = useState(false);
@@ -39,7 +39,7 @@ function GoOn({ pid, onWentOn }: { pid: number; onWentOn: (task: string) => void
     setIsOpening(true);
     let went: WentOn = { is: 'unknown' };
     try {
-      went = await goOnHere(pid, workDesk);
+      went = await goOnHere(pid, project, workDesk);
     } finally {
       setIsOpening(false);
       // Its task on the list already took this session's place on the screen.
@@ -60,11 +60,13 @@ export interface OutsideGuideProps {
   stands: 'works' | 'rests' | 'ended';
   /** The program whose conversation can go on here once it has ended; `null` where it cannot. */
   goesOnHere: number | null;
+  /** The folder of the project on show. */
+  project: string;
   onWentOn: (task: string) => void;
 }
 
 /** Stands where the terminal of a task would begin, and says where this session's is. One that ended goes on here at a press. */
-export function OutsideGuide({ terminal, stands, goesOnHere, onWentOn }: OutsideGuideProps) {
+export function OutsideGuide({ terminal, stands, goesOnHere, project, onWentOn }: OutsideGuideProps) {
   const t = useTranslations('workStatus.outside');
   const where = { terminal: useTerminalName()(terminal) };
   const works = stands === 'works';
@@ -77,7 +79,7 @@ export function OutsideGuide({ terminal, stands, goesOnHere, onWentOn }: Outside
         <p className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(stands === 'ended' ? 'endedThere' : 'terminalIsThere', where)}</p>
         {stands === 'ended' && !isOver ? null : <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{says}</p>}
       </div>
-      {isOver ? <GoOn pid={goesOnHere} onWentOn={onWentOn} /> : null}
+      {isOver ? <GoOn pid={goesOnHere} project={project} onWentOn={onWentOn} /> : null}
     </div>
   );
 }

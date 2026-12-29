@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turns};
 use agent_accounts::AccountId;
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
@@ -16,12 +18,16 @@ use crate::compositions::ended_sessions::reads::Reads;
 #[path = "ended_session_go_on_tests.rs"]
 pub(crate) mod tests;
 
+const LONGEST_PATH: usize = 4096;
+
 pub(crate) struct EndedSessionGoOn;
 
 #[wire(input)]
 pub(crate) struct EndedSessionGoOnInput {
     /// The process the session ran as. Which conversation that was stays in Rust.
     pid: u32,
+    /// The project it is shown in. Its worktree has to be one of that project's.
+    repository_path: Text<LONGEST_PATH>,
     /// The id the new task gets.
     task: Text<36>,
     cols: u16,
@@ -38,6 +44,7 @@ pub(crate) enum EndedSessionWentOn {
 
 pub(crate) struct Wanted {
     pid: u32,
+    repository: PathBuf,
     task: Uuid,
     size: Size,
 }
@@ -69,6 +76,7 @@ impl Performs<EndedSessionGoOn> for Reads {
         let task = input.task.as_str().parse();
         let wanted = Wanted {
             pid: input.pid,
+            repository: input.repository_path.as_str().into(),
             task: task.map_err(|_| Halt::Refused(EndedSessionFailure::NotKnown))?,
             size: Size {
                 cols: input.cols,
@@ -84,7 +92,7 @@ impl Performs<EndedSessionGoOn> for Reads {
 
     fn look(&self, wanted: &Wanted) -> Result<ToGoOnWith, EndedSessionFailure> {
         let ended = (self.ended_of)(wanted.pid).map_err(EndedSessionFailure::of_session)?;
-        let worktree = self.work.worktree_of(&ended.folder);
+        let worktree = self.work.worktree_of(&wanted.repository, &ended.folder);
         let worktree = worktree.map_err(|why| EndedSessionFailure::of_start(&why))?;
         let account = (self.account_of)(&ended, &worktree.top);
         Ok(ToGoOnWith {
@@ -96,7 +104,7 @@ impl Performs<EndedSessionGoOn> for Reads {
 
     fn recorded(wanted: &Wanted, seen: &ToGoOnWith) -> Record {
         Record::default()
-            .in_repository(&seen.worktree.main)
+            .in_repository(&seen.worktree.repository)
             .name("task", &wanted.task.to_string())
             .name("branch", &seen.worktree.branch)
             .place("folder", &seen.worktree.top)
@@ -130,7 +138,7 @@ impl Performs<EndedSessionGoOn> for Reads {
         }
         let ask = Ask {
             id: wanted.task,
-            repository: seen.worktree.main.clone(),
+            repository: seen.worktree.repository.clone(),
             message: String::new(),
             branch: None,
             own: ForThisTask {

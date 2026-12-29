@@ -76,7 +76,7 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits, onWent
       <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="relative min-h-0 flex-1 overflow-y-auto">
         <div ref={box} data-testid="monitor-opened" className="relative mx-auto grid max-w-172 grid-cols-[minmax(0,1fr)] gap-8 px-6 pb-8 pt-12">
           <span ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-terminal text-code">{PROBE}</span>
-          {isOutside ? <OutsideGuide terminal={agent.terminal} stands={agent.line.kind === 'ended' ? 'ended' : works ? 'works' : 'rests'} goesOnHere={isAsking ? null : goesOnHereOf(agent, monitor.worktrees, monitor.switches.list)} onWentOn={onWentOn} /> : null}
+          {isOutside ? <OutsideGuide terminal={agent.terminal} stands={agent.line.kind === 'ended' ? 'ended' : works ? 'works' : 'rests'} goesOnHere={isAsking ? null : goesOnHereOf(agent, monitor.worktrees, monitor.switches.list)} project={monitor.root} onWentOn={onWentOn} /> : null}
           {isAsking ? (
             <div data-testid="work-elsewhere-ask" className={cn('motion-swap-in -mx-4 rounded-card bg-[color:var(--terminal-ground)] motion-reduce:[animation:none]', ask.kind === 'outside' ? 'px-4 pb-5 pt-5' : 'px-1 pt-3')}>
               {ask.kind === 'outside' ? <OutsideAsk ask={ask} nowMs={nowMs} /> : (

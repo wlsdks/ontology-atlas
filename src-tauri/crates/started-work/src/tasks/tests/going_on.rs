@@ -313,9 +313,9 @@ fn an_ended_conversation_goes_on_in_its_own_worktree_and_again_after_a_restart()
     let began = format!("home/said/began-{conversation}");
     fs::write(desk.at(&began), "").unwrap();
 
-    let found = desk.work.worktree_of(&there).unwrap();
-    assert_eq!((&found.main, &found.top), (&shop, &there));
-    let Err(Refusal::BranchOpenHere { folder }) = desk.work.worktree_of(&shop) else {
+    let found = desk.work.worktree_of(&shop, &there).unwrap();
+    assert_eq!((&found.repository, &found.top), (&shop, &there));
+    let Err(Refusal::BranchOpenHere { folder }) = desk.work.worktree_of(&shop, &shop) else {
         panic!("no task works in the main checkout")
     };
     assert_eq!(folder, shop);
@@ -350,4 +350,33 @@ fn an_ended_conversation_goes_on_in_its_own_worktree_and_again_after_a_restart()
     desk.work.continue_with(rows[0].id, "", SIZE).unwrap();
     let told = || format!("{:?}", desk.said("calls"));
     until(|| desk.said("calls") == resumed(2), told);
+}
+
+#[test]
+fn a_worktree_outside_what_was_opened_is_found_by_its_project_alone() {
+    let mut desk = Desk::new();
+    desk.work.settings.is_granted = |folder| folder.ends_with("shop");
+    let (shop, there) = (desk.at("shop"), desk.at("beside"));
+    let place = there.to_str().unwrap();
+    git(&shop, &["worktree", "add", "-qb", "fix/login", place]);
+    let found = |asked: &Path, folder: &Path| desk.work.worktree_of(asked, folder);
+    let below = there.join("deep");
+    fs::create_dir(&below).unwrap();
+    for folder in [&there, &below] {
+        let found = found(&shop, folder).unwrap();
+        assert_eq!((&found.repository, &found.top), (&shop, &there));
+        assert_eq!(found.branch, "refs/heads/fix/login");
+    }
+    assert_eq!(found(&there, &there), Err(Refusal::NotGranted));
+
+    let other = below.join("vendored");
+    test_git_settings::repository(&other, &test_git_settings::TESTER);
+    assert_eq!(found(&shop, &other), Err(Refusal::FolderGone));
+    fs::remove_file(there.join(".git")).unwrap();
+    fs::write(
+        there.join(".git"),
+        format!("gitdir: {}", other.join(".git").display()),
+    )
+    .unwrap();
+    assert_eq!(found(&shop, &there), Err(Refusal::FolderReplaced));
 }
