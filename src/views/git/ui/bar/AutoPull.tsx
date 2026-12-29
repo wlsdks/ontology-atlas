@@ -7,6 +7,7 @@ import type { AutoPullMove, AutoPullNow } from "@/shared/lib/git/auto-pull";
 import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
 import { useClockTime } from "@/shared/lib/locale-text/use-clock-time";
 import { useDismissibleMenu } from "@/shared/lib/overlays/use-dismissible-menu";
+import { useSessionListReadEnabled } from "@/shared/lib/preferences/work-status-preferences";
 import { useVisibleClock } from "@/shared/lib/render-timing/use-visible-clock";
 import { Button } from "@/shared/ui";
 import { menuRow, menuRule, menuSurface } from "@/shared/ui/surfaces/menu-surface";
@@ -86,6 +87,9 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
   const { isOn, branch, place, state, waitsSinceAt, moves } = now;
   const words = isUnread ? unreadWords(t) : autoPullWords(t, now, times);
   const name = branch === null ? t("autoPull.nameAlone") : t("autoPull.name", { branch });
+  // Off, an agent at work holds nothing back, so it stands beside the switch before that is pressed.
+  const seesAgents = useSessionListReadEnabled();
+  const hint = t("autoPull.hint", { branch: branch ?? "main" });
   const canSwitch = isOn || !CANNOT_START.has(state.kind);
   // A folder on `Main` gets no commits, and the reason names it already.
   const goesInto = state.kind === "stopped" && state.because.kind === "other-case" ? null : place;
@@ -117,7 +121,7 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
         icon={isOn ? SwitchedOn : SwitchedOff}
         label={name}
         narrowLabel={t("autoPull.nameAlone")}
-        hint={canSwitch ? t("autoPull.hint", { branch: branch ?? "main" }) : words.title}
+        hint={!canSwitch ? words.title : seesAgents ? hint : `${hint} ${t("autoPull.agentsUnseen")}`}
         isWaiting={!canSwitch || isSetting}
         isRunning={isSetting}
         // What cannot be switched says why.
@@ -170,7 +174,9 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
             </>
           ) : null}
           <div className={cn(menuRule("app"), "-mx-1.5")} aria-hidden />
-          <p className={cn("px-2.5 py-2 text-label leading-body text-pretty break-keep", QUIET)}>{t("autoPull.limits")}</p>
+          <p className={cn("px-2.5 py-2 text-label leading-body text-pretty break-keep", QUIET)}>
+            {t("autoPull.limits")} {t(seesAgents ? "autoPull.agentsSeen" : "autoPull.agentsUnseen")}
+          </p>
         </div>
       ) : null}
     </div>

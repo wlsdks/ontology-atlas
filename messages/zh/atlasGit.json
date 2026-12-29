@@ -900,7 +900,7 @@
       },
       "inWay": {
         "title": "同一位置已有 {name}",
-        "body": "Git 没有跟踪这个文件，拉取会覆盖它。请先把它移走。",
+        "body": "拉取新提交会覆盖这个文件的内容，而 Git 不会把它列为更改。请先把它移到别处。",
         "titleThere": "{folder} 的同一位置已有 {name}"
       },
       "inWayUnknown": {
@@ -947,7 +947,7 @@
       },
       "noOriginBranch": {
         "title": "上次获取时没有 origin/{branch}",
-        "body": "请按“获取”再检查一次，然后打开。"
+        "body": "请按“获取”再检查一次。如果 origin 改了它的名字，请在终端中运行：git remote set-head origin -a"
       }
     },
     "place": {
@@ -960,6 +960,8 @@
       "hint": "显示拉取之前 {branch} 的位置"
     },
     "limits": "只在 Atlas 打开时检查这个仓库。只做 fast-forward，不会推送或丢弃。",
+    "agentsSeen": "对于正在工作的代理，只能识别 Claude Code。其他代理在保存文件后才会等待。",
+    "agentsUnseen": "设置中关闭了会话状态的读取，因此无法识别正在工作的 Claude Code。保存文件后才会等待。",
     "hint": "每 10 分钟把新提交拉取到 {branch}，有未提交的文件时会等待。",
     "merge": "合并",
     "stopped": {
@@ -969,7 +971,7 @@
       "gitRefused": "Git 的回应：{said} 什么都没有改变。{pull}",
       "gitRefusedBare": "Git 拒绝了。什么都没有改变。{pull}",
       "repositorySettings": "这个仓库的 Git 设置会启动其他程序，所以 Atlas 没有拉取任何内容。请先查看这些设置。",
-      "writesOverBranches": "这个仓库是镜像，获取会直接覆盖它的分支，所以 Atlas 不会自动检查。",
+      "writesOverBranches": "这个仓库的获取设置会把取得的内容直接覆盖到本地分支或标签上，所以 Atlas 不会自动检查。",
       "unread": "Git 没有说明仓库的状态。{pull}",
       "halfWritten": "Git 中途停止了。{files} 来自 origin，不是你的更改。请放弃这些更改，然后按“拉取”。",
       "halfWrittenThere": "Git 中途停止了。{folder} 中的 {files} 来自 origin，不是你的更改。请在那里放弃这些更改，然后在那里按“拉取”。",
@@ -981,7 +983,7 @@
       "tooSlow": "检查 origin 超过了 10 分钟。请在终端中获取一次，然后再次检查。",
       "otherAddress": "origin 的地址与打开时不同。要使用新地址，请关闭后再打开。",
       "otherBranch": "origin 的默认分支现在是 {other}。要拉取那个分支，请关闭后再打开。",
-      "branchGone": "origin 已经没有 {branch}。请看看它是否改了名字。",
+      "branchGone": "origin 已经没有 {branch}。如果它改了名字，请先关闭这个开关，在终端中运行后再打开：git remote set-head origin -a",
       "cannotAsk": "这个仓库的 Git 设置为登录或验证签名指定了自己的程序，所以 Atlas 不会检查 origin。在终端中获取后，新提交仍会进来。也可以把这个设置移到全局 Git 配置。",
       "otherCase": "{folder} 文件夹打开的是 {other}，不是 {branch}。这个磁盘把两个名称当作同一个分支，所以拉取新提交后，那里的文件仍会是旧的。请在那里运行：git checkout {branch}"
     },
