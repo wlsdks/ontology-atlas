@@ -82,13 +82,16 @@ function Files({ files, isLive }: { files: readonly TicketFile[]; isLive: boolea
   );
 }
 
-/** A path gives up its folders first. */
-const PathName = ({ path }: { path: string }) => (
-  <span className="flex min-w-0">
-    {folderOf(path) ? <span className="min-w-4 truncate text-[color:var(--color-text-tertiary)]">{folderOf(path)}</span> : null}
-    <span className="max-w-[calc(100%-1rem)] flex-none truncate">{folderOf(path) ? '/' : ''}{fileName(path)}</span>
-  </span>
-);
+/** A path gives up its folders first. That of a folder ends in a slash. */
+function PathName({ path }: { path: string }) {
+  const end = path.lastIndexOf('/', path.length - 2) + 1;
+  return (
+    <span className="flex min-w-0">
+      {end > 0 ? <span className="min-w-4 truncate text-[color:var(--color-text-tertiary)]">{path.slice(0, end)}</span> : null}
+      <span className={cn('flex-none truncate', end > 0 ? 'max-w-[calc(100%-1rem)]' : 'max-w-full')}>{path.slice(end)}</span>
+    </span>
+  );
+}
 
 function PlaceRow({ place: { name, isPath, files, note }, isLive, isLoud }: { place: PlaceChanged & { note?: ReactNode }; isLive: boolean; isLoud: boolean }) {
   const t = useTranslations('tickets');
