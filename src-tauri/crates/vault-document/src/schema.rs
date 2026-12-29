@@ -218,10 +218,13 @@ pub const ORGANIZATION_DIR: &str = "organization";
 /// Where an organization folder keeps the documents written for people from it; not concepts either.
 pub const DELIVERABLES_DIR: &str = "deliverables";
 
-/// A wiki page, an organization document and a deliverable carry no `kind:` by contract, so a
-/// missing one is no finding there.
+/// The folder at the root of an opened folder that holds its automations; not concepts either.
+pub const AUTOMATIONS_DIR: &str = "automations";
+
+/// A wiki page, an organization document, a deliverable and an automation carry no `kind:` by
+/// contract, so a missing one is no finding there.
 pub fn kind_absent_by_contract(slug: &str) -> bool {
-    ["wiki", ORGANIZATION_DIR, DELIVERABLES_DIR]
+    ["wiki", ORGANIZATION_DIR, DELIVERABLES_DIR, AUTOMATIONS_DIR]
         .iter()
         .any(|folder| {
             slug.strip_prefix(folder)

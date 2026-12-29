@@ -13,6 +13,7 @@ import { useDocumentProblems } from '@/features/vault-ontology';
 import { Button, IconButton } from '@/shared/ui';
 import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
@@ -140,6 +141,8 @@ export function DocsVaultDocumentPane({
   const unsavedText = canEditCurrent ? draftText : null;
   const saveFirst = unsavedText === null ? null : () => setEditing(true);
   const offMap = offMapReason(selectedDoc, projects);
+  // One kind outside the organization's own places would turn the whole folder into a code map.
+  const takesKind = canEditCurrent && offMap !== 'automation' && !isOrganizationFolder(manifest);
   const chooseKind = () => {
     setProperties({ slug: selectedDoc.slug, choosesKind: true });
     intent.focus(() => document.querySelector<HTMLElement>('[data-testid="doc-frontmatter-kind-select"]'));
@@ -186,7 +189,7 @@ export function DocsVaultDocumentPane({
           propertyCount={propertyCountOf(selectedDoc)}
           wayBackIsMap={wayBackIsMap}
           onOpenProperties={() => setProperties({ slug: selectedDoc.slug, choosesKind: false })}
-          {...(canEditCurrent ? { onChooseKind: chooseKind } : {})}
+          {...(takesKind ? { onChooseKind: chooseKind } : {})}
           actions={localVault.example ? (
             <div data-testid="docs-example-read-only" className="flex flex-none items-center gap-3">
               <span data-testid="docs-example-label" title={tExample('readOnly')} className="text-label leading-label text-[color:var(--color-text-tertiary)]">
@@ -241,6 +244,7 @@ export function DocsVaultDocumentPane({
           doc={selectedDoc}
           problems={problems}
           offMap={offMap}
+          takesKind={takesKind}
           linkedFrom={linkedFrom}
           onNavigate={handleSelect}
           acts={canEditCurrent && getDocContent ? {
@@ -262,7 +266,7 @@ export function DocsVaultDocumentPane({
           if (properties?.choosesKind) intent.focus(() => document.querySelector<HTMLElement>('[data-testid="doc-choose-kind"], [data-testid="doc-frontmatter-summary"]'));
         }}
         choosingKind={propertiesOpen && properties.choosesKind}
-        canEdit={canEditCurrent}
+        canEdit={takesKind}
         domainOptions={domainOptions}
         onPatch={handlePatchDocFrontmatter}
         kindChangeReferrers={kindChangeReferrers}

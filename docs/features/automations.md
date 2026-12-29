@@ -316,7 +316,8 @@ Block automations ([the plan](../specs/2026-12-05-block-automations.md)) are fil
 at the root of the opened folder, in an organization folder and in a codebase folder alike. The
 codebase folder keeps them there too, not under `.ontology-atlas/`, because that folder is this
 computer's state and ignored by Git, and an automation is shared and reviewed like any other
-file. The crate `automation-flow` reads and judges them, and the app's `list_automations` lists
+file. It carries no `kind:`, so its page asks for none, and one it does carry makes no map of the
+folder. The crate `automation-flow` reads and judges them, and the app's `list_automations` lists
 them; `ready_made_automations` answers the six ready-made files of an organization folder in
 the language of the app's locale, built into the app and judged the same way (none yet for a
 codebase folder), and `add_ready_made_automation` writes one of them by name through the

@@ -142,7 +142,7 @@ mod tests {
             organization_documents: true,
             ..organization
         };
-        let cases: [(&str, &str, FolderShape); 16] = [
+        let cases: [(&str, &str, FolderShape); 17] = [
             ("project.md", "kind: project", map),
             ("notes/a.md", "kind: invented", map),
             ("notes/a.md", "title: A", none),
@@ -151,6 +151,7 @@ mod tests {
             ("wiki/_template.md", "kind: domain", wiki),
             ("wikis/a.md", "title: A", none),
             ("deliverables/plan.md", "kind: capability", none),
+            ("automations/weekly.md", "kind: capability", none),
             ("organization/_template.md", "type: role", organization),
             ("organization/roles/_log.md", "type: role", organization),
             ("organization/roles/lead.md", "type: Role", organization),

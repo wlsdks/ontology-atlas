@@ -40,7 +40,8 @@ pub enum FolderKind {
 /// Which parts a folder has, read from its notes alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FolderShape {
-    /// A note that states a `kind:` outside `wiki/`, `organization/` and `deliverables/`.
+    /// A note that states a `kind:` outside `wiki/`, `organization/`, `deliverables/` and
+    /// `automations/`.
     pub map: bool,
     /// Anything under `wiki/`, its template included.
     pub wiki: bool,
