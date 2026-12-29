@@ -1,4 +1,4 @@
-//! What macOS says of an app by the folder it is packed in: its identifier and its icon.
+//! What macOS draws of an app by the folder it is packed in: its icon.
 
 use std::path::Path;
 use std::ptr;
@@ -6,26 +6,24 @@ use std::ptr;
 use objc2::AllocAnyThread;
 use objc2::rc::autoreleasepool;
 use objc2_app_kit::{
-    NSBitmapImageFileType, NSBitmapImageRep, NSDeviceRGBColorSpace, NSGraphicsContext, NSWorkspace,
+    NSBitmapImageFileType, NSBitmapImageRep, NSDeviceRGBColorSpace, NSGraphicsContext, NSImage,
+    NSWorkspace,
 };
-use objc2_foundation::{NSBundle, NSDictionary, NSPoint, NSRect, NSString};
+use objc2_foundation::{NSDictionary, NSPoint, NSRect, NSString};
 
 const ICON_SIDE: isize = 64;
 
-/// From its property list, the one file of it that is read.
-pub(crate) fn identifier(app: &Path) -> Option<String> {
+pub(crate) fn icon(app: &Path) -> Option<Vec<u8>> {
     autoreleasepool(|_| {
-        let bundle = NSBundle::bundleWithPath(&NSString::from_str(app.to_str()?))?;
-        Some(bundle.bundleIdentifier()?.to_string())
+        let path = NSString::from_str(app.to_str()?);
+        png_of(&NSWorkspace::sharedWorkspace().iconForFile(&path))
     })
 }
 
 /// Drawn anew at one size: an icon of its own size is some hundred thousand bytes, and one macOS picks
 /// has the size of the screen it is on.
-pub(crate) fn icon(app: &Path) -> Option<Vec<u8>> {
+pub(super) fn png_of(image: &NSImage) -> Option<Vec<u8>> {
     autoreleasepool(|_| {
-        let path = NSString::from_str(app.to_str()?);
-        let image = NSWorkspace::sharedWorkspace().iconForFile(&path);
         // SAFETY: without planes the bitmap holds its own memory, and four samples of eight bits with an
         // alpha are what the color space takes.
         let bitmap = unsafe {

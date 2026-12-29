@@ -1,5 +1,6 @@
 //! What the file a program runs from says of it.
 
+use std::cell::LazyCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -38,11 +39,16 @@ impl Runtime {
 impl Program {
     /// The program `process` runs from `file`, one of `apps`; by the kernel's name of it when the system
     /// refused the file.
-    pub(super) fn of(process: &ProcessFacts, file: Option<&Path>, apps: &mut Apps<'_>) -> Self {
+    pub(super) fn of(
+        process: &ProcessFacts,
+        file: Option<&Path>,
+        is_new: bool,
+        apps: &mut Apps<'_>,
+    ) -> Self {
         Self {
             app: file
                 .and_then(outermost_app)
-                .and_then(|app| apps.identifier(app)),
+                .and_then(|app| apps.identifier(app, is_new)),
             name: file
                 .and_then(name_of)
                 .unwrap_or_else(|| process.name.clone()),
@@ -72,9 +78,19 @@ fn outermost_app(file: &Path) -> Option<&Path> {
 }
 
 /// The identifiers of the applications that programs of one reading lie in, by their folder. An app is
-/// asked once while a program of it runs. No `Debug`: it holds paths.
+/// asked once while a program of it runs, and one macOS did not hold yet a few times more. No `Debug`: it
+/// holds paths.
 #[derive(Default)]
-pub(super) struct AppIdentifiers(HashMap<PathBuf, Option<String>>);
+pub(super) struct AppIdentifiers(HashMap<PathBuf, Identified>);
+
+#[derive(Clone)]
+struct Identified {
+    identifier: Option<String>,
+    asked: u8,
+}
+
+/// A program is there a moment before macOS holds its app.
+const ASKED_AT_MOST: u8 = 3;
 
 impl AppIdentifiers {
     /// Where the app of `identifier` lies; of several copies the first by its path.
@@ -82,7 +98,7 @@ impl AppIdentifiers {
         let of_it = self
             .0
             .iter()
-            .filter(|(_, id)| id.as_deref() == Some(identifier));
+            .filter(|(_, one)| one.identifier.as_deref() == Some(identifier));
         of_it.map(|(folder, _)| folder.as_path()).min()
     }
 }
@@ -90,17 +106,36 @@ impl AppIdentifiers {
 pub(super) struct Apps<'a> {
     pub(super) read: AppIdentifiers,
     pub(super) earlier: Option<&'a AppIdentifiers>,
-    pub(super) ask: &'a dyn Fn(&Path) -> Option<String>,
+    /// Every app that runs, asked of macOS once a reading and only for one not known yet.
+    pub(super) running:
+        LazyCell<HashMap<PathBuf, String>, &'a dyn Fn() -> HashMap<PathBuf, String>>,
 }
 
 impl Apps<'_> {
-    fn identifier(&mut self, app: &Path) -> Option<String> {
-        if let Some(known) = self.read.0.get(app) {
-            return known.clone();
+    /// `is_new`: the reading before did not have the program, which may be the app itself, started after
+    /// one of its helpers.
+    fn identifier(&mut self, app: &Path, is_new: bool) -> Option<String> {
+        let of_now = self.read.0.get(app);
+        if let Some(known) = of_now
+            && (known.identifier.is_some() || !is_new)
+        {
+            return known.identifier.clone();
         }
-        let held = self.earlier.and_then(|earlier| earlier.0.get(app));
-        let identifier = held.cloned().unwrap_or_else(|| (self.ask)(app));
-        self.read.0.insert(app.into(), identifier.clone());
+        let held = of_now.or_else(|| self.earlier.and_then(|earlier| earlier.0.get(app)));
+        let one = match held {
+            Some(held) if held.identifier.is_some() || (!is_new && held.asked >= ASKED_AT_MOST) => {
+                held.clone()
+            }
+            _ => Identified {
+                identifier: self.running.get(app).cloned(),
+                asked: match of_now {
+                    Some(known) => known.asked,
+                    None => held.map_or(0, |held| held.asked).saturating_add(1),
+                },
+            },
+        };
+        let identifier = one.identifier.clone();
+        self.read.0.insert(app.into(), one);
         identifier
     }
 }

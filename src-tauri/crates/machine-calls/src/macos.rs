@@ -15,4 +15,5 @@ pub mod peers;
 pub mod processes;
 mod program_arguments;
 pub(crate) mod resources;
+pub(crate) mod running_app;
 pub mod sensors;

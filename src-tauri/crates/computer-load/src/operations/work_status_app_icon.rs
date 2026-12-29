@@ -53,7 +53,7 @@ impl Fetches<WorkStatusAppIcon> for ThisComputer {
         };
         let png = load
             .app_folder(input.app.as_str())
-            .and_then(machine_calls::app_bundle::icon);
+            .and_then(machine_calls::running_app::icon);
         Ok(ProgramIcon {
             png: png.map(|png| BASE64_STANDARD.encode(png)),
         })
