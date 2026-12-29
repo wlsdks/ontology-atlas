@@ -83,7 +83,6 @@
     "screens": {
       "heading": "화면",
       "names": {
-        "computer": "이 컴퓨터",
         "conflicts": "충돌",
         "unverified": "미검증",
         "workarounds": "우회 코드"
@@ -112,8 +111,7 @@
         "conflicts": "충돌 예측|머지|겹침|워크트리",
         "unverified": "확인 안 됨|불확실",
         "workarounds": "임시 코드|땜질|기술 부채",
-        "computer": "빌드 캐시|자동 비우기|디스크|용량|남은 공간|저장 공간|CPU|메모리|포트",
-        "thisComputer": "CPU|메모리|포트|디스크|프로그램"
+        "thisComputer": "빌드 캐시|자동 비우기|디스크|용량|남은 공간|저장 공간|CPU|메모리|포트|프로그램"
       }
     },
     "askAgent": "에이전트에게 물어보기"

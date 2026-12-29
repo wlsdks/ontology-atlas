@@ -163,10 +163,10 @@ pub(crate) fn keep_session_setting<R: Runtime>(app: &AppHandle<R>) -> tauri::Res
     keep_address(app, "setting:workshop-read-sessions".to_string())
 }
 
-/// Has the page show Resources in Work, where build cache is cleared and its rule is set.
+/// Has the page show This computer, which every kind of folder has.
 #[cfg(target_os = "macos")]
 pub(crate) fn keep_resources<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    keep_address(app, "/work-status/?view=resources".to_string())
+    keep_address(app, "/this-computer/?view=overview".to_string())
 }
 
 /// Has the page show Automations, where each schedule says how its last run ended.

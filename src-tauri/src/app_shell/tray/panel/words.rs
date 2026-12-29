@@ -390,10 +390,10 @@ impl Said<'_> {
                 ]
             }
             Self::OpensResources => same([
-                "Opens Resources in Work",
-                "작업 화면의 리소스를 열어요",
-                "作業画面のリソースを開く",
-                "在工作页面中打开资源",
+                "Opens This computer",
+                "‘이 컴퓨터’ 화면을 열어요",
+                "「このコンピュータ」を開く",
+                "打开“这台电脑”",
             ]),
         }
     }

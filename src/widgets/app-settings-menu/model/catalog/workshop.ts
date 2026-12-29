@@ -14,8 +14,8 @@ import { switchName } from '@/shared/lib/settings/value-names';
 
 const onOff = switchName('settingsGathered.on', 'settingsGathered.off');
 
-/** Work with the panel of this computer over it, where the amount is picked. */
-export const THIS_COMPUTER_ADDRESS = withSearch(DESTINATION_ADDRESS.workStatus, { view: 'resources' });
+/** The disk's side of This computer, where the amount is picked. */
+export const THIS_COMPUTER_ADDRESS = withSearch(DESTINATION_ADDRESS.thisComputer, { view: 'disk' });
 
 /** Atlas clears build cache on a Mac alone. */
 export const clearsBuildCache = (): boolean => hostPlatformFrom(navigator.userAgent) === 'macos';
