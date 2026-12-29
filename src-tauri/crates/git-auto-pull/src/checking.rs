@@ -21,9 +21,7 @@ use crate::half_move::{Left, left_by};
 use crate::kept::Agreed;
 use crate::looking::{Found, Lack, Main, Place, Seen, find_main, lock_at, look};
 use crate::operations::{MainForward, MainForwardInput};
-use crate::origin::{
-    Asked, LONGEST, ask_origin, fetched_by_another, named_lock, was_reached_after,
-};
+use crate::origin::{Asked, LONGEST, ask_origin, fetched_by_another, held_lock, was_reached_after};
 use crate::rules::{WaitsFor, waits_for};
 use crate::schedule::{is_due, newer};
 use crate::standing::{OfRepository, RefusedMove, Standing, UNREAD_TOLD_FROM};
@@ -245,13 +243,18 @@ impl Check {
             Now::CannotAct(_) => return,
         };
         self.change(|of| of.was_fetched(of_another));
-        let known = self.known();
-        if let Some(since) = known.sign_in_since {
+        if let Some(since) = self.known().sign_in_since {
             if !was_reached_after(&self.repository, origin_url, since) {
                 return;
             }
-            self.change(|of| of.sign_in_since = None);
+            // A push says that they are signed in, and nothing of what origin has.
+            let is_fetched = of_another.is_some_and(|at| at.epoch_ms() >= since.epoch_ms());
+            self.change(|of| {
+                of.sign_in_since = None;
+                of.is_ask_due |= !is_fetched;
+            });
         }
+        let known = self.known();
         let is_too_slow = matches!(known.ask_stopped, Some((AutoPullStopped::TooSlow, _)));
         let is_due = is_due(self.of.clock(), known.tried_at, of_another) && !is_too_slow;
         if !(is_due || known.is_ask_due) {
@@ -339,7 +342,7 @@ impl Check {
             _ => Left::default(),
         };
         let is_the_persons = left.by_the_move.is_empty() && left.has_others;
-        let lock = named_lock(&said).filter(|_| left.by_the_move.is_empty());
+        let lock = held_lock(&said).filter(|_| left.by_the_move.is_empty());
         let held = lock.as_deref().and_then(lock_at);
         if let Some(lock) = held.filter(|lock| lock.was_left(self.of.clock())) {
             return Ok(Halted::ByLock(lock.file));
