@@ -2,13 +2,13 @@
 /**
  * Brings one commit to where its release lacks nothing: every check a release reads is green and every
  * file it ships is built and attested. It starts only what is missing, in the order of `stagesOf`, stops
- * at the first red one, and exits 0 only at the end, so what follows (landing, tag, signing) starts from
+ * when one is red, and exits 0 only at the end, so what follows (landing, tag, signing) starts from
  * a finished preparation. Run it in the background, and again after any stop: what passed stands.
  *
  * The release takes the runs while the tag's Git tree is this one, and the files also when only tests
  * changed since (`../later-changes.mjs`).
  *
- *   pnpm desktop:release-prepare -- --ref=<version branch or tag> [--channel=stable|beta] [--wait-minutes=<n> for each stage] [--repo=owner/name]
+ *   pnpm desktop:release-prepare -- --ref=<version branch or tag> [--channel=stable|beta] [--wait-minutes=<n> for each stage] [--poll-seconds=<n>] [--repo=owner/name]
  */
 import { spawnSync } from "node:child_process";
 
@@ -17,7 +17,8 @@ import { CHANNEL, REPO, ghJson, parseOptions } from "./release-files.mjs";
 
 const PREFIX = "release-prepare";
 const log = (line) => console.log(`[${PREFIX}] ${line}`);
-const POLL_MS = 90_000;
+/** GitHub lists a started run within seconds. After this many looks without one, it was cancelled or never came. */
+const LOOKS_FOR_A_START = 4;
 
 /** What `admit-release` runs on the tag that a pushed tree can already fail. */
 const ADMISSION_CHECKS = ["download:release-facts:check"];
@@ -51,43 +52,59 @@ function judged(check) {
   try {
     return check.judge();
   } catch (error) {
+    if (error?.unanswered === false) throw error;
     return { ok: false, state: "unread", run: null, message: `${check.file}: ${error instanceof Error ? error.message : String(error)}` };
   }
 }
 
 const isStartable = ({ state }) => ["absent", "partial", "expired"].includes(state);
 
-/** Starts what a stage lacks and waits until all of it is green; throws at the first red. */
-async function finishStage({ name, checks }, target, waitMinutes, beforeStart) {
+/** Every red run at once, and what may still turn red: a push starts the checks again, so one push should repair all. */
+function redText(verdicts, { repo }) {
+  const red = verdicts.filter(({ verdict }) => verdict.state === "red").map(({ verdict }) => verdict);
+  const unfinished = verdicts.filter(({ verdict }) => !verdict.ok && verdict.state !== "red").map(({ check, verdict }) => `${check.file} (${verdict.message})`);
+  return [
+    ...red.map(({ message, run }) => `${message} Its failed jobs alone, when GitHub or a runner failed: gh run rerun ${run.databaseId} --failed --repo ${repo}`),
+    unfinished.length > 0 ? `Repair it now, but push only when these have ended too, so that one push repairs all: ${unfinished.join(" ")}` : "Repair it and push once.",
+    "Then run this again. What passed stands.",
+  ].join("\n");
+}
+
+/** Starts what a stage lacks and waits until all of it is green; throws once one is red. */
+async function finishStage({ name, checks }, target, { waitMinutes, pollSeconds, beforeStart }) {
   const deadline = Date.now() + waitMinutes * 60_000;
-  const started = new Set();
+  /** Each check started here, with the looks since. */
+  const started = new Map();
   for (;;) {
     const verdicts = checks.map((check) => ({ check, verdict: judged(check) }));
-    const red = verdicts.find(({ verdict }) => verdict.state === "red");
-    if (red) {
-      throw new Error(`${red.verdict.message} Repair it and push, or rerun its failed jobs (gh run rerun ${red.verdict.run.databaseId} --failed --repo ${target.repo}); then run this again. What passed stands.`);
-    }
+    if (verdicts.some(({ verdict }) => verdict.state === "red")) throw new Error(redText(verdicts, target));
     const missing = verdicts.filter(({ check, verdict }) => isStartable(verdict) && !started.has(check));
     if (missing.length > 0) beforeStart();
     for (const { check } of missing) {
       startCheck(check, target);
-      started.add(check);
+      started.set(check, 0);
       log(`started ${check.file} on ${target.ref}`);
+    }
+    for (const { check, verdict } of verdicts.filter((each) => started.has(each.check) && isStartable(each.verdict))) {
+      const looks = started.get(check) + 1;
+      if (looks > LOOKS_FOR_A_START) throw new Error(`${check.file} was started on ${target.ref}, but no run of it counts: ${verdict.message} It was probably cancelled. Run this again to start another.`);
+      started.set(check, looks);
     }
     if (verdicts.every(({ verdict }) => verdict.ok)) return log(`${name}: all green on ${target.sha}`);
     const waiting = verdicts.filter(({ verdict }) => !verdict.ok).map(({ check, verdict }) => (started.has(check) && isStartable(verdict) ? `${check.file} was just started` : verdict.message));
     if (Date.now() >= deadline) throw new Error(`${name} is not finished on ${target.ref}: ${waiting.join(" ")} Run this again to go on.`);
     log(`waiting: ${waiting.join(" ")}`);
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    await new Promise((resolve) => setTimeout(resolve, pollSeconds * 1000));
   }
 }
 
 async function main(argv) {
-  const { repo, ref, channel, "wait-minutes": waitMinutes } = parseOptions(argv, {
+  const { repo, ref, channel, "wait-minutes": waitMinutes, "poll-seconds": pollSeconds } = parseOptions(argv, {
     repo: REPO,
     ref: { pattern: /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]*$/ },
     channel: CHANNEL,
     "wait-minutes": { pattern: /^\d+$/, fallback: "150" },
+    "poll-seconds": { pattern: /^\d+$/, fallback: "90" },
   });
   const { sha, commit } = ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(ref)}`]);
   const target = { repo, ref, sha, tree: commit?.tree?.sha, channel };
@@ -97,9 +114,13 @@ async function main(argv) {
     requireSameHead(target);
     requireCurrent(target);
   };
-  for (const stage of stagesOf(target)) await finishStage(stage, target, Number(waitMinutes), beforeStart);
+  const stages = stagesOf(target);
+  // A result of the first stage can fall away during the second, such as files whose pair was not built after all.
+  do {
+    for (const stage of stages) await finishStage(stage, target, { waitMinutes: Number(waitMinutes), pollSeconds: Number(pollSeconds), beforeStart });
+  } while (stages.some(({ checks }) => checks.some((check) => !judged(check).ok)));
   requireSameHead(target);
-  log(`ready: ${sha}. Its release lacks nothing: land it, tag this very commit and dispatch the release.`);
+  log(`ready: ${sha}. Its release lacks nothing: land it, then tag it and dispatch the release (pnpm desktop:release does both).`);
 }
 
 if (import.meta.main) {

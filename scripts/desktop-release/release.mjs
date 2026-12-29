@@ -12,14 +12,14 @@ import { withOwnCheckout } from "./release-run/own-checkout.mjs";
 import { attempt, createRun, gitBin, pnpmBin, refuseRealProgramsUnderTest, sleep } from "./release-run/programs.mjs";
 import { RELEASE_WORKFLOW, dispatchRelease, findReleaseRun, listDispatchedRuns, releaseRunTitle } from "./release-run/release-workflow.mjs";
 import { ghBin } from "./release-status/command-runners.mjs";
-import { drive } from "./release-steps.mjs";
+import { drive, isPrepared } from "./release-steps.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 /** The environment whose reviewer publishes a draft. */
 const PUBLICATION_ENVIRONMENT = "release";
 /** A watched run is asked about once a minute; this many unanswered questions in a row end the watch. */
 const UNANSWERED_LIMIT = 10;
-const PULL_FIELDS = "number,state,title,body,headRefName,headRefOid,baseRefName,isCrossRepository,mergeable,mergeStateStatus,mergedAt";
+const PULL_FIELDS = "number,state,title,body,headRefName,headRefOid,baseRefName,isCrossRepository,mergeable,mergeStateStatus,mergedAt,mergeCommit";
 
 const HELP = `Usage: pnpm desktop:release -- --ref=<version branch> [--repo=${DEFAULT_REPO}]
        pnpm desktop:release -- --tag=vX.Y.Z [--repo=${DEFAULT_REPO}]
@@ -30,9 +30,11 @@ Nothing is written down between the steps: run the same command again after any
 failure or interruption. --tag goes on once the tag is pushed.
 
   1. ask everything cheap that could refuse the release
-  2. prepare the branch's head (desktop:release-prepare)
+  2. start the pull request's own checks (pr:ci) and prepare the branch's head
+     (desktop:release-prepare)
   3. land its pull request (pr:land), when its head is still the prepared commit
-  4. put vX.Y.Z of package.json on that commit and push the tag; it is never moved
+  4. put vX.Y.Z of package.json on the merge when it holds the prepared files, else on
+     the prepared commit, and push the tag; it is never moved
   5. ask whether the release admits the tag (desktop:release-source)
   6. start the release run and watch it
   7. stop at the approval, with exit 0: a person checks the draft and approves
@@ -89,13 +91,13 @@ function pullsOf(repo, head) {
   const own = pulls.filter((pull) => !pull.isCrossRepository).toSorted((a, b) => b.number - a.number);
   const of = (state) => own.find((pull) => pull.state === state);
   const pull = of("OPEN") ?? of("MERGED") ?? of("CLOSED") ?? null;
-  return pull && { ...pull, headSha: pull.headRefOid };
+  return pull && { ...pull, headSha: pull.headRefOid, mergeSha: pull.mergeCommit?.oid ?? null };
 }
 
 /** The merged pull request a tagged commit came by: the one whose head it is, or that made it. */
 function pullOfCommit(repo, commit) {
   const pull = ghJson(["api", `repos/${repo}/commits/${commit}/pulls`]).find((each) => each.head?.sha === commit || each.merge_commit_sha === commit);
-  return pull ? { number: pull.number, state: pull.merged_at ? "MERGED" : pull.state.toUpperCase(), headSha: pull.head.sha } : null;
+  return pull ? { number: pull.number, state: pull.merged_at ? "MERGED" : pull.state.toUpperCase(), headSha: pull.head.sha, mergeSha: pull.merge_commit_sha } : null;
 }
 
 function readRelease(repo, tag) {
@@ -111,6 +113,13 @@ function readApproval(repo, runInfo) {
   return waiting.find((each) => each.environment?.name === PUBLICATION_ENVIRONMENT)?.environment.id ?? null;
 }
 
+const treeOf = (commit) => git(["rev-parse", "--verify", `${commit}^{tree}`]);
+
+/** The merge when it holds the prepared files, so the tag stands on main's own line; the prepared commit when main had moved on. */
+function commitToTag({ headSha, mergeSha }) {
+  return mergeSha && treeOf(mergeSha) === treeOf(headSha) ? mergeSha : headSha;
+}
+
 /** Everything `nextStep` asks. What a missing tag or release makes impossible is not asked. */
 function readFacts({ repo, ref, tag: asked }) {
   git(["fetch", "--quiet", "--no-write-fetch-head", "origin", "main"]);
@@ -122,11 +131,13 @@ function readFacts({ repo, ref, tag: asked }) {
     facts.commit = facts.pull?.state === "MERGED" ? facts.pull.headSha : facts.branchHead;
     if (!facts.commit) return facts;
     if (attempt(run, gitBin(), ["cat-file", "-e", `${facts.commit}^{commit}`]).ok === false) git(["fetch", "--quiet", "--no-write-fetch-head", "origin", facts.commit]);
+    if (facts.pull?.state === "MERGED") facts.commit = commitToTag(facts.pull);
     facts.tag = `v${JSON.parse(git(["show", `${facts.commit}:package.json`])).version}`;
     if (!isReleaseTag(facts.tag)) fail(`package.json at ${facts.commit} names no release version: ${facts.tag}.`);
   }
   [facts.tagCommit] = readRemoteRefs([`refs/tags/${facts.tag}`]);
   if (!facts.tagCommit) return facts;
+  if (facts.pull?.state === "MERGED" && facts.tagCommit === facts.pull.headSha) facts.commit = facts.tagCommit;
   if (!ref) {
     facts.commit = facts.tagCommit;
     facts.pull = pullOfCommit(repo, facts.commit);
@@ -164,19 +175,21 @@ function makeSteps(options) {
       if (refusal) return { stop: `#${pull.number} ${refusal}` };
       return own(commit, (cwd) => pnpm(["desktop:release-github", "--", `--repo=${repo}`, `--tag=${tag}`], cwd)) ? null : refused("GitHub or the version files are not ready for this release.", facts);
     },
+    /** The pull request's own run starts beside the preparation, so the landing finds it finished. */
     prepare: (facts) =>
-      own(facts.commit, (cwd) => pnpm(["desktop:release-prepare", "--", `--repo=${repo}`, `--ref=${facts.ref}`], cwd)) ? null : refused(`${facts.ref} is not prepared.`, facts),
+      (facts.pull?.state !== "OPEN" || pnpm(["pr:ci", String(facts.pull.number)], home))
+      && own(facts.commit, (cwd) => pnpm(["desktop:release-prepare", "--", `--repo=${repo}`, `--ref=${facts.ref}`], cwd)) ? null : refused(`${facts.ref} is not prepared.`, facts),
     land: (facts) => (pnpm(["pr:land", String(facts.pull.number)], home) ? null : refused(`#${facts.pull.number} did not land.`, facts)),
     /** Main's code asks of the commit what the release will ask of its tag; a prepared commit's checks are known. */
     prove(facts, done) {
       const { commit, tag, mainSha } = facts;
-      const tree = git(["rev-parse", "--verify", `${commit}^{tree}`]);
+      const tree = treeOf(commit);
       const commitAndTree = [`--repo=${repo}`, `--sha=${commit}`, `--tree=${tree}`];
       const questions = [
         ["desktop:release-source", "--", "--mode=candidate", `--repo=${repo}`, `--tag=${tag}`, `--sha=${commit}`, `--main-sha=${mainSha}`],
         ["desktop:release-tag", "--", `--tag=${tag}`, `--ref=${commit}`],
       ];
-      if (done.prepared !== commit) {
+      if (!isPrepared(facts, done)) {
         questions.push(
           ["exec", "node", "scripts/desktop/check-release-ci-runs.mjs", ...commitAndTree],
           ["exec", "node", "scripts/desktop-release/check-release-full-checks.mjs", ...commitAndTree],

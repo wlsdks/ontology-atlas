@@ -14,6 +14,9 @@ function runState(run) {
   return run.conclusion === "success" ? "green" : "red";
 }
 
+/** Whether this process prepared the commit, or the head whose files its merge holds unchanged. */
+export const isPrepared = ({ commit, pull }, { prepared }) => Boolean(prepared) && (prepared === commit || (commit === pull?.mergeSha && prepared === pull.headSha));
+
 const stop = (say) => ({ step: "stop", ok: false, say });
 
 /** What a person does at the approval, which no command does for them. */
@@ -74,19 +77,19 @@ function afterTag(facts, done) {
   if (runState(run) === "green") return stop(`The release run of ${tag} is green, but GitHub shows no published release of ${tag}: ${run.url}`);
   if (release) return stop(`A ${release} release already holds ${tag}, and no run made it. The run would refuse it: look at it with gh release view ${tag} --repo ${facts.repo}`);
   if (done.admitted !== commit) return { step: "admit", why: `asking whether the release would admit ${tag}` };
-  if (done.prepared !== commit) return { step: "prepare", ref: tag, why: `asking whether anything of ${tag} is not checked or not built yet` };
+  if (!isPrepared(facts, done)) return { step: "prepare", ref: tag, why: `asking whether anything of ${tag} is not checked or not built yet` };
   return { step: "dispatch", why: `starting the release run of ${tag}` };
 }
 
 function beforeTag(facts, done) {
   const { ref, tag, commit, pull, branchHead } = facts;
   if (pull?.state === "MERGED") {
-    if (branchHead && branchHead !== commit) {
-      return stop(`${ref} moved to ${short(branchHead)} after #${pull.number} merged ${short(commit)}. Give the newer commits a pull request, or delete them from ${ref}, then run this again.`);
+    if (branchHead && branchHead !== pull.headSha) {
+      return stop(`${ref} moved to ${short(branchHead)} after #${pull.number} merged ${short(pull.headSha)}. Give the newer commits a pull request, or delete them from ${ref}, then run this again.`);
     }
     return done.proved === commit
-      ? { step: "tag", why: `putting ${tag} on ${short(commit)}, the prepared commit` }
-      : { step: "prove", why: `#${pull.number} merged ${short(commit)}; asking what the release will ask, before ${tag} is put there for good` };
+      ? { step: "tag", why: `putting ${tag} on ${short(commit)}, which holds the prepared files` }
+      : { step: "prove", why: `#${pull.number} merged ${short(pull.headSha)}; asking what the release will ask, before ${tag} is put there for good` };
   }
   if (pull?.state !== "OPEN") {
     return stop(`${ref} has no open pull request to land. Open one as a draft, then run this again:\n  gh pr create --draft --repo ${facts.repo} --head ${ref} --base main`);

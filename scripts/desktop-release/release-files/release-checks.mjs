@@ -6,19 +6,19 @@
 import { spawnSync } from "node:child_process";
 
 import { RUST_ON_MAC, RUST_WITHOUT_MAC, inputFlags, judgeWorkflowRuns } from "../../desktop/check-release-ci-runs.mjs";
-import { WHOLE_RUN_TITLE, judgeBrowserRuns } from "../check-release-browser-gate.mjs";
+import { BROWSER_SUITE_IGNORES, WHOLE_RUN_TITLE, judgeBrowserRuns } from "../check-release-browser-gate.mjs";
 import { isFullSetRun, judgeFullChecksRuns } from "../check-release-full-checks.mjs";
 import { listRunJobs, listWorkflowRuns, newestCountedRuns } from "../release-run-gate.mjs";
 import { choosePair, readBuilds } from "./find-release-files.mjs";
-import { BUILDS, ghJson, isAboutToRerun, readRun } from "./release-files.mjs";
+import { BUILDS, UNANSWERED, ghJson, isAboutToRerun, readRun } from "./release-files.mjs";
 
 const refuse = (message) => {
-  throw new Error(message);
+  throw Object.assign(new Error(message), { unanswered: UNANSWERED.test(message) });
 };
 
 /** One workflow's runs on the commit and its tree; throws when GitHub did not answer with a list. */
 function listRuns({ repo, sha, tree }, workflow, isHarmless = null) {
-  const runs = listWorkflowRuns({ repo, workflow, sha, tree, isHarmless, fields: "databaseId,status,conclusion,createdAt,url,event,displayTitle", fail: refuse });
+  const runs = listWorkflowRuns({ repo, workflow, sha, tree, isHarmless, fail: refuse });
   return Array.isArray(runs) ? runs : refuse(`the runs of ${workflow} are no list`);
 }
 
@@ -49,9 +49,26 @@ const fullChecks = (target) => ({
 const browserSuite = (target) => ({
   file: "e2e.yml",
   judge: () => {
-    const runs = listRuns(target, "e2e.yml");
+    const runs = listRuns(target, "e2e.yml", BROWSER_SUITE_IGNORES);
     const artifactsOf = (id) => (ghJson(["api", `repos/${target.repo}/actions/runs/${id}/artifacts?per_page=100`]).artifacts ?? []).map(({ name }) => name);
     return orStillToCome(judgeBrowserRuns({ runs, artifactsOf }), { ...target, runs, counts: (run) => run?.displayTitle === WHOLE_RUN_TITLE });
+  },
+});
+
+/**
+ * What the pull request's own run says, so a red one is known before a macOS runner is asked for. Its
+ * landing needs that run; none at all is no fault here, since the landing starts one.
+ */
+const pullRequestRuns = ({ repo, sha }) => ({
+  file: "the pull request's own checks",
+  judge: () => {
+    const { workflow_runs: runs } = ghJson(["api", `repos/${repo}/actions/runs?event=pull_request&head_sha=${sha}&per_page=100`]);
+    const newest = new Map(runs.toSorted((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).map((run) => [run.workflow_id, run]));
+    const unfinished = [...newest.values()].find((run) => run.status !== "completed" || isAboutToRerun(repo, run));
+    const red = [...newest.values()].find((run) => ["failure", "timed_out", "startup_failure"].includes(run.conclusion) && run !== unfinished);
+    if (red) return { ok: false, state: "red", run: { databaseId: red.id }, message: `${red.name} of the pull request concluded ${red.conclusion} (${red.html_url}).` };
+    if (unfinished) return going(`${unfinished.name} of the pull request is still going (${unfinished.html_url}).`);
+    return { ok: true, state: "success", run: null, message: "the pull request has no red run." };
   },
 });
 
@@ -85,7 +102,7 @@ const releaseFiles = (target, name) => ({
 
 /** The stages in their order. A macOS runner is the scarcest, so nothing asks for one until all else is green. */
 export const stagesOf = (target) => [
-  { name: "what needs no macOS runner", checks: [fullChecks(target), browserSuite(target), rustChecks(target, RUST_WITHOUT_MAC), releaseFiles(target, "windowsAndLinux")] },
+  { name: "what needs no macOS runner", checks: [pullRequestRuns(target), fullChecks(target), browserSuite(target), rustChecks(target, RUST_WITHOUT_MAC), releaseFiles(target, "windowsAndLinux")] },
   { name: "what needs one", checks: [rustChecks(target, RUST_ON_MAC), releaseFiles(target, "macos")] },
 ];
 

@@ -104,7 +104,7 @@ jobs:
           name: release-files-mcp-${{ matrix.artifact }}
           path: src-tauri/binaries/ontology-atlas-mcp-${{ matrix.target }}
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
 
   build-windows:
     name: Build unsigned Windows x64 beta
@@ -262,7 +262,7 @@ jobs:
           name: release-files-mcp-windows-x64
           path: src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
 
       - name: Upload the Windows installer
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -270,7 +270,7 @@ jobs:
           name: release-files-windows
           path: release-upload
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
 
   # Linux follows the macOS split (records (63), (64), (65), `docs/DECISIONS.md`): this job runs the
   # third-party build code and holds no secret and no updater key; `smoke-linux` installs and runs what
@@ -489,7 +489,7 @@ jobs:
           name: release-files-linux
           path: linux-upload
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
 
   # Each format is installed the way its users install it and launched with the app's own WebView
   # verifier, on the systems the download page names. A container has no display, session bus or

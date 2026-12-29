@@ -172,7 +172,7 @@ export function attestationArgs({ file, repo, commit, build }) {
 }
 
 /** What `gh` says when GitHub, or the way to it, did not answer; any other failure is an answer. */
-const UNANSWERED = /HTTP (?:429|5\d\d)|rate limit|timed? ?out|error connecting|connection (?:reset|refused)|no such host|TLS handshake|unexpected EOF/i;
+export const UNANSWERED = /HTTP (?:429|5\d\d)|rate limit|timed? ?out|error connecting|connection (?:reset|refused)|no such host|TLS handshake|unexpected EOF/i;
 const RETRY_AFTER_MS = [2_000, 8_000];
 const sleep = (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 

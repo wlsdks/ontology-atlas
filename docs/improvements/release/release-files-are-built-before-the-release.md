@@ -28,8 +28,14 @@ Since 29 December 2026 the macOS files are built apart from those of Windows and
 one run built all of them and lost all of them together: a finished build of 56 minutes was thrown away
 because a test had to be repaired. A macOS machine is also the hardest to get: of 153 requests in three
 days, 70 got none within 15 minutes, and one release asked eight times. Now it asks for the macOS tests,
-the app, the program for Intel Macs and the signing, and only when nothing else can still fail. The
+the app, the program for Intel Macs and the signing, and only when all that needs no Mac has passed. The
 release itself builds nothing any more.
+
+A repair also repeats less. Of the 88 commits between 2.18.0 and 2.20.0 that only repaired a test or its
+setup, 38 would have kept the built files under the first rule; with the tests that lie beside the code
+it is 57. The browser suite stands after 22 of them and the Rust tests after 28. The preparation names
+every failed check at once, so one push can repair them all, and the checks a landing needs start with
+the others instead of after them.
 
 ## What it saved
 

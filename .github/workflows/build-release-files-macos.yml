@@ -69,7 +69,7 @@ jobs:
           name: release-files-mcp-macos-x64
           path: src-tauri/binaries/ontology-atlas-mcp-x86_64-apple-darwin
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
 
   # The build steps run third-party build code in a job that references no secret. The
   # bundle they produce is still executed in the release's `sign-macos` (exact-case probe, install smoke).
@@ -181,7 +181,7 @@ jobs:
           name: release-files-macos
           path: ${{ runner.temp }}/macos-unsigned.tar
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
 
       # The bundle build left the shipped MCP program, in the true release profile, where the
       # program-size gate reads it.

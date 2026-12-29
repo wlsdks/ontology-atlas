@@ -198,7 +198,8 @@ A stable release publishes only over a whole green browser run on its own commit
 finished `e2e.yml` run there, among push, schedule and manual runs, ran the
 whole suite and passed, and refuses a running, red, partial, expired or absent
 run with the dispatch command. A whole run is titled `Browser suite: whole run`,
-which outlives the repository's one-day artifact retention. A beta does not
+which outlives its artifacts. It may be a run on an older
+commit when only tests of other runners changed since. A beta does not
 wait for it, and promotion has no waiting period: it may follow the cut as soon
 as that run is green.
 
@@ -264,10 +265,10 @@ It asks GitHub and Git how far the release is and does the next step:
 | What is true | What it does next |
 |---|---|
 | The pull request is open, nothing asked yet | What `pr:land` refuses at once, and `desktop:release-github`: secrets, environments, version files, a free tag and Release |
-| Nothing refuses it | `desktop:release-prepare`: every check and every file of the branch's head |
+| Nothing refuses it | `pr:ci`, so the landing's own checks run beside the others, then `desktop:release-prepare`: every check and every file of the branch's head |
 | The head is prepared | `pr:land`. A head that moved is prepared again first |
 | The pull request is merged, no tag yet | `desktop:release-source --mode=candidate` and `desktop:release-tag` on the merged head; when this process did not prepare that commit, also the release's own verdicts on it |
-| The release would admit it | Pushes `vX.Y.Z` of `package.json` on that commit |
+| The release would admit it | Pushes `vX.Y.Z` of `package.json`: on the merge commit when it holds the prepared files unchanged, else on the prepared commit |
 | The tag is pushed | `desktop:release-source --mode=admit`, and `desktop:release-prepare` on the tag when this process did not prepare it |
 | No release run exists | Dispatches it |
 | The run is going | Watches it |
@@ -296,9 +297,10 @@ pnpm desktop:release-github -- --tag=<tag>
 The legacy names `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and
 `APPLE_TEAM_ID` are refused at repository scope; delete any that reappear.
 
-**2. Prepare, land, then tag the prepared commit.** The tag names the head of the
-version branch, which is the commit that was prepared, not the commit that merged
-it. Merges that land meanwhile change nothing about that commit.
+**2. Prepare, land, then tag what was prepared.** The tag names the merge commit
+when its Git tree is the prepared one, which keeps the tag on `main`'s own line.
+When `main` moved meanwhile it names the head of the version branch, the commit
+that was prepared; what landed beside it changes nothing about that commit.
 
 The version pull request changes `package.json`, so its CI run executes every
 lane. When a last change still has to ship, put the version commit on that
@@ -315,28 +317,43 @@ stages (`scripts/desktop-release/release-files/release-checks.mjs`):
 
 1. What needs no macOS runner starts at once: the full-set `checks.yml`, the
    whole browser suite, the Rust tests on Windows and Linux, and the Windows and
-   Linux files, each built, scanned, installed and opened.
+   Linux files, each built, scanned, installed and opened. The pull request's own
+   run belongs here too: `pnpm pr:ci <number>` starts it, and without that the
+   landing would wait for it at the end.
 2. Only when all of that is green, the macOS Rust tests and the macOS files,
    where the app is built, opened and measured with its window closed.
 
-It starts only what is missing, stops at the first red run and names it, and
-exits 0 only when the release lacks nothing; repair, push and run it again, and
-what passed stands. It starts nothing on a branch that lacks commits of `main`,
+It starts only what is missing. When a run is red it stops and names every red
+one, with the command that reruns the failed jobs alone, and what is still going:
+repair at once, but push once those have ended too, since each push starts the
+checks again. It exits 0 only when the release lacks nothing. Run it again after
+any stop. It starts nothing on a branch that lacks commits of `main`,
 nor before the release facts pass the check that admission repeats on the tag;
 it reads your checkout, which must hold the branch as pushed.
 
-The release then takes the files and counts those runs, because its tag names this
-very commit. A red test repaired in `tests/e2e`, `tests/contract` or
-a crate's own `tests/` folder keeps the built files; only the checks run again,
-and the Rust runs stand when only browser specs changed, or workflows other than
-their own. What other branches land on `main` meanwhile changes nothing. Prepared files are kept three days. A job that no runner took is asked
-for again up to six times (`rerun-lost-jobs.yml`).
+The release then takes the files and counts those runs, because its tag holds the
+same Git tree. After a repair only what it could have changed runs again
+(`scripts/desktop-release/later-changes.mjs`):
+
+| What the repair changed | Built files | Rust tests | Browser suite | Checks |
+|---|---|---|---|---|
+| A browser spec | stand | stand | again | again |
+| A contract test, or a test in `scripts/` | stand | stand | stands | again |
+| A unit test in `src/`, or a Rust test in a file of its own | stand | again | stands | again |
+| A workflow other than `windows-beta-check.yml` | again | stand | again | again |
+| Anything else, a Rust test inside a product file too | again | again | again | again |
+
+The files can stand because a release build empties all of those tests before it
+builds. Prepared files are kept seven days. A job that no runner took is asked for
+again up to six times (`rerun-lost-jobs.yml`).
 
 ```bash
 pnpm desktop:release-prepare -- --ref=<version branch>
-COMMIT="$(git rev-parse origin/<version branch>)"   # the prepared commit
+PREPARED="$(git rev-parse origin/<version branch>)"
 pnpm pr:land <version pull request>
 git fetch origin main
+COMMIT="$(git rev-parse origin/main)"   # its merge, when `git diff --quiet "$PREPARED" "$COMMIT"` finds nothing
+                                        # and "$PREPARED" otherwise
 pnpm desktop:release-source -- --mode=candidate --tag=<tag> --sha="$COMMIT" --main-sha="$(git rev-parse origin/main)"
 git switch --detach "$COMMIT"   # the push hook refuses a commit that is not checked out
 git push origin "$COMMIT:refs/tags/<tag>"
@@ -811,7 +828,7 @@ that version; a press shows the command again.
 | Admission fails: the tag names neither a commit of `main`'s first-parent history nor the head of a branch it merged | The tag stays; cut the next version, whose tag names the head of its merged branch. `desktop:release-source -- --mode=candidate` asks this before a tag is pushed |
 | Admission fails: tag lacks the newest stable release | Tag a commit after that release's, such as `main`'s head |
 | Admission fails: workflows differ from `main`'s head | A workflow change landed after the tagged commit: cut the next version from a branch that contains it |
-| `find-release-files` finds no finished run | It prints why each run was passed over: the tag names another tree, the run failed, or its files were older than three days. `pnpm desktop:release-prepare -- --ref=<tag>` from a checkout of that tag, then dispatch the release again |
+| `find-release-files` finds no finished run | It prints why each run was passed over: the tag names another tree, the run failed, or its files were older than seven days. `pnpm desktop:release-prepare -- --ref=<tag>` from a checkout of that tag, then dispatch the release again |
 | `take-release-files` fails because GitHub did not answer | Rerun the job: it has already asked three times, and nothing is proven against the files |
 | `take-release-files` names a mismatch | Do not rerun over it: delete the run it names, prepare the tag again as above, then dispatch the release again |
 | `bind-release-digests` or `bind-macos-digests` refuses a report | A build job named a file it does not build. Read that job's log before running anything again |

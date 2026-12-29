@@ -22,6 +22,7 @@ import {
   workspaceGraph,
   mayReuse,
 } from './rust-impact.mjs';
+import { UNTOUCHED_BY } from '../desktop-release/later-changes.mjs';
 import { JOBS_OF_SYSTEM, NAMED_RUN_TITLE, PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
 import { rustReadGraph, rustReadersOf } from '../lib/ci/rust-named-paths.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
@@ -436,9 +437,9 @@ test('the Windows tests are shared by as many machines as the partition counts, 
   assert.ok(block.includes(`(\${{ matrix.part }}/${count})`), 'the name counts them too');
 });
 
-test('this workspace: no crate reads a workflow, so a change to one leaves the verdicts of the Rust tests standing', () => {
-  // `later-changes.mjs` counts on it for every workflow but the one that runs these tests.
-  const workflows = execFileSync('git', ['ls-files', '.github/workflows'], { encoding: 'utf8' }).trim().split('\n');
-  assert.deepEqual(workflows.filter((file) => rustReadersOf(file).length > 0), []);
+test('this workspace: no crate reads a file whose change leaves the verdict of the Rust tests standing', () => {
+  const files = execFileSync('git', ['ls-files'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim().split('\n').filter(UNTOUCHED_BY.rustTests);
+  for (const folder of ['.github/workflows/', 'tests/contract/', 'tests/e2e/', 'scripts/']) assert.ok(files.some((file) => file.startsWith(folder)), folder);
+  assert.deepEqual(files.filter((file) => rustReadersOf(file).length > 0), []);
   assert.notDeepEqual(rustReadersOf('tests/fixtures/agent-tickets/lines.jsonl').concat(rustReadersOf('package.json')), [], 'a file some crate does read is seen');
 });

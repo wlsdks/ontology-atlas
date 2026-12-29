@@ -17,10 +17,12 @@ test("the same commit, a merge that adds nothing and a repair of a test leave th
   assert.equal(judge({ commits: [commit("m", 2)], files: {} }), "");
   assert.equal(judge({ commits: [commit("e"), commit("m", 2)] }), "");
   assert.equal(judge({ files: { e: [{ filename: "src-tauri/crates/git-calls/tests/locks.rs" }, { filename: "tests/contract/release/x.contract.test.ts" }] } }), "");
+  const besideTheCode = ["src/app/x.test.tsx", "scripts/ci/a.test.mjs", "src-tauri/src/tests.rs", "src-tauri/crates/git-calls/src/pages/tests/a.rs", "src-tauri/crates/git-calls/src/lock_tests.rs"];
+  assert.equal(judge({ files: { e: besideTheCode.map((filename) => ({ filename })) } }), "");
 });
 
 const SHIPPED = [
-  "src/app/x.tsx", "src/app/x.test.tsx", "src-tauri/src/tests.rs", "src-tauri/crates/git-calls/src/tests/a.rs", "tests/fixtures/a.md",
+  "src/app/x.tsx", "src/app/x.test.css", "src/app/test.ts", "src-tauri/src/protests.rs", "src-tauri/crates/git-calls/src/tests/a.txt", "tests/fixtures/a.md",
   ".github/workflows/build-release-files.yml", "src-tauri/Cargo.lock", "docs/ontology/README.md", "package.json", "other/tests/e2e/a.spec.ts",
   "tests/e2e", "src-tauri/crates/a/b/tests/c.rs",
 ];
@@ -52,11 +54,24 @@ test("anything GitHub did not list whole is refused", () => {
   assert.match(judge({ commits: many }), /41 commits came after/);
 });
 
-test("only a browser spec or a workflow that runs none of them leaves the Rust tests' verdict as it was", () => {
+test("only what no crate reads leaves the Rust tests' verdict as it was", () => {
   const isHarmless = UNTOUCHED_BY.rustTests;
   assert.equal(judge({ isHarmless }), "");
   assert.equal(judge({ isHarmless, files: { e: [{ filename: ".github/workflows/release-macos.yml" }] } }), "");
   assert.match(judge({ isHarmless, files: { e: [{ filename: ".github/workflows/windows-beta-check.yml" }] } }), /windows-beta-check/);
   assert.match(judge({ isHarmless, files: { e: [{ filename: "tests/e2e/organization/fixture-map.json" }] } }), /fixture-map/);
   assert.match(judge({ isHarmless, files: { e: [{ filename: "src-tauri/crates/git-calls/tests/locks.rs" }] } }), /locks\.rs/);
+  for (const filename of ["tests/contract/ci-gates/a.contract.test.ts", "scripts/ci/a.test.mjs"]) assert.equal(judge({ isHarmless, files: { e: [{ filename }] } }), "", filename);
+  assert.match(judge({ isHarmless, files: { e: [{ filename: "src/app/x.test.tsx" }] } }), /x\.test\.tsx/, "a crate reads the page's own tests");
+});
+
+test("only a test of another runner leaves the browser suite's verdict as it was", () => {
+  const isHarmless = UNTOUCHED_BY.browserSuite;
+  for (const filename of ["src-tauri/crates/git-calls/tests/locks.rs", "src-tauri/crates/git-calls/src/tests.rs", "src/app/x.test.tsx", "tests/contract/ci-gates/a.contract.test.ts"]) {
+    assert.equal(judge({ isHarmless, files: { e: [{ filename }] } }), "", filename);
+  }
+  // A spec reads this helper of the contract tests.
+  for (const filename of ["tests/contract/architecture-routes.ts", "tests/e2e/git/merge.spec.ts", "src-tauri/crates/git-calls/src/lib.rs", ".github/workflows/e2e.yml"]) {
+    assert.match(judge({ isHarmless, files: { e: [{ filename }] } }), /the release changed /, filename);
+  }
 });

@@ -154,7 +154,7 @@ only the protected dispatched run can.
 
 ### Tagging rules the rehearsal cannot enforce
 
-- **Tag the prepared commit.** `desktop:release-source` admits the exact head of
+- **Tag what was prepared:** the merge when it holds the same files, else the prepared commit. `desktop:release-source` admits the exact head of
   a branch the default branch merged (the second parent of that merge), or a
   commit on the default branch's first-parent history. It must contain the
   newest stable release and hold the same `.github/workflows` as the dispatched

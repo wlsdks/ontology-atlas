@@ -32,7 +32,7 @@ const out = (value) => process.stdout.write(typeof value === "string" ? value : 
 const line = args.join(" ");
 if (line.startsWith("pr list")) {
   const branch = args[args.indexOf("--head") + 1];
-  out(state.pulls.filter((pull) => pull.headRefName === branch).map((pull) => ({ ...pull, headRefOid: pull.state === "OPEN" ? head(branch) : pull.headRefOid })));
+  out(state.pulls.filter((pull) => pull.headRefName === branch).map((pull) => ({ ...pull, headRefOid: pull.state === "OPEN" ? head(branch) : pull.headRefOid, mergeCommit: pull.mergeCommit ? { oid: pull.mergeCommit } : null })));
 } else if (line.startsWith("pr create")) {
   const branch = args[args.indexOf("--head") + 1];
   state.pulls.push({ number: 10, state: "OPEN", title: "chore: facts", headRefName: branch, baseRefName: "main", isCrossRepository: false });
@@ -82,7 +82,9 @@ if (args[0] === "pr:land") {
     origin("update-ref", "refs/heads/" + pull.headRefName, origin("commit-tree", tip + "^{tree}", "-p", tip, "-m", "fix: pushed meanwhile"));
   }
   const merged = head(pull.headRefName);
-  pull.mergeCommit = origin("commit-tree", merged + "^{tree}", "-p", head("main"), "-p", merged, "-m", "merge");
+  // Another branch landed during the preparation: the merge holds other files than the prepared head.
+  const files = state.mainMoved ? "main^{tree}" : merged + "^{tree}";
+  pull.mergeCommit = origin("commit-tree", files, "-p", head("main"), "-p", merged, "-m", "merge");
   origin("update-ref", "refs/heads/main", pull.mergeCommit);
   origin("update-ref", "-d", "refs/heads/" + pull.headRefName);
   Object.assign(pull, { state: "MERGED", headRefOid: merged });
@@ -189,7 +191,7 @@ function stepsOf(calls) {
 }
 
 const TO_APPROVAL = [
-  "desktop:release-github", "desktop:release-prepare", "pr:land 9", "desktop:release-source", "desktop:release-tag",
+  "desktop:release-github", "pr:ci", "desktop:release-prepare", "pr:land 9", "desktop:release-source", "desktop:release-tag",
   `push refs/tags/${TAG}`, "desktop:release-source", "workflow run",
 ];
 const TO_END = ["download:release-facts", "install", `push refs/heads/${FACTS_BRANCH}`, "pr create", "pr:land 10", "desktop:release-status"];
@@ -200,7 +202,7 @@ test("one command goes from the branch to the approval, and after it to the end"
     const first = release();
     assert.equal(first.status, 0, first.stderr);
     assert.deepEqual(first.steps, TO_APPROVAL);
-    assert.equal(onOrigin(`refs/tags/${TAG}`), prepared, "the tag names the prepared commit, not the merge");
+    assert.equal(onOrigin(`refs/tags/${TAG}`), onOrigin("refs/heads/main"), "the merge holds the prepared files, so the tag stands on main's own line");
     assert.equal(onOrigin("refs/heads/main^2"), prepared);
     assert.match(first.stdout, /waits for a person/);
     assert.match(first.stdout, /environment_ids\[\]=77/);
@@ -229,9 +231,21 @@ test("one command goes from the branch to the approval, and after it to the end"
     assert.equal(git("worktree", "list").split("\n").length, 1);
     for (const place of places()) {
       const [command, folder] = place.split(" ");
-      if (command === "pr:land") assert.equal(folder, home);
+      if (command.startsWith("pr:")) assert.equal(folder, home);
       else assert.notEqual(folder, home, `${command} ran in the person's checkout`);
     }
+  });
+});
+
+test("a merge that holds more than the prepared files leaves the tag to the prepared commit", () => {
+  withRelease(({ git, release, setState, onOrigin }) => {
+    const prepared = git("rev-parse", REF);
+    setState({ mainMoved: true });
+    const result = release();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.steps, TO_APPROVAL);
+    assert.equal(onOrigin(`refs/tags/${TAG}`), prepared);
+    assert.deepEqual(release([`--ref=${REF}`]).steps, [], "a second start knows the tag it put there");
   });
 });
 
@@ -251,7 +265,7 @@ test("a refused preparation lands nothing, and the next start goes on from it", 
     setState({ refuses: "desktop:release-prepare" });
     const refused = release();
     assert.equal(refused.status, 1);
-    assert.deepEqual(refused.steps, ["desktop:release-github", "desktop:release-prepare"]);
+    assert.deepEqual(refused.steps, ["desktop:release-github", "pr:ci", "desktop:release-prepare"]);
     assert.match(refused.stderr, /is not prepared[\s\S]*pnpm desktop:release -- --ref=chore\/v1\.2\.3/);
     setState({ refuses: null });
     assert.deepEqual(release().steps, TO_APPROVAL);
@@ -264,10 +278,11 @@ test("a branch that moves while it is prepared is prepared again before it lands
     setState({ moveHeadWhile: "prepare" });
     const result = release();
     assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(result.steps, ["desktop:release-github", "desktop:release-prepare", ...TO_APPROVAL]);
+    assert.deepEqual(result.steps, ["desktop:release-github", "pr:ci", "desktop:release-prepare", ...TO_APPROVAL]);
     assert.match(result.stdout, /moved from the prepared/);
     assert.notEqual(onOrigin(`refs/tags/${TAG}`), old);
-    assert.equal(onOrigin(`refs/tags/${TAG}`), onOrigin("refs/heads/main^2"));
+    assert.equal(onOrigin(`refs/tags/${TAG}^2`), onOrigin("refs/heads/main^2"));
+    assert.notEqual(onOrigin("refs/heads/main^2"), old);
   });
 });
 

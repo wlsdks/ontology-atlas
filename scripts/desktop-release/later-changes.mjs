@@ -9,14 +9,22 @@ const LISTED_FILES = 300;
 /** Each commit after the older one costs a question to GitHub; a longer history is not asked about. */
 const ASKED_COMMITS = 40;
 
+/** The Rust modules compiled for tests alone (`empty-unshipped-tests.test.mjs`), beside a crate's code or in its own `tests/`. */
+export const isRustTest = (file) => /^src-tauri\/(?:crates\/[a-z0-9-]+\/)?(?:tests\/.|src\/(?:.+\/)?(?:tests\.rs|[a-z0-9_]+_tests\.rs|tests\/.+\.rs)$)/.test(file);
+const isUnitTest = (file) => /^(?:app|src|scripts)\/.+\.(?:test|spec)\.(?:ts|tsx|mjs|js)$/.test(file);
+const isContractTest = (file) => /^tests\/contract\/.+\.contract\.test\.ts$/.test(file);
 /** Tests nothing that ships is built from. The build reads `tests/fixtures`, so that folder is not here. */
-const isUnshippedTest = (file) => /^(?:tests\/(?:contract|e2e)|src-tauri\/(?:crates\/[a-z0-9-]+\/)?tests)\/./.test(file);
-/** Browser specs and the workflows that run no Rust test: no crate reads one (`rust-impact.test.mjs`). */
+const isUnshippedTest = (file) => /^tests\/(?:contract|e2e)\/./.test(file) || isRustTest(file) || isUnitTest(file);
+/** What no crate reads (`rust-impact.test.mjs`): one reads the page's own unit tests, so those are not here. */
 const isUnreadByRust = (file) => /^tests\/e2e\/.+\.spec\.ts$/.test(file)
+  || isContractTest(file)
+  || (isUnitTest(file) && file.startsWith("scripts/"))
   || (/^\.github\/workflows\/[\w-]+\.yml$/.test(file) && file !== ".github/workflows/windows-beta-check.yml");
+/** Tests of another runner: the browser suite opens the built app, and none of them is built into it. */
+const isUnreadByBrowserSuite = (file) => isRustTest(file) || isUnitTest(file) || isContractTest(file);
 
 /** What a result was made from, as the files a later commit may change without touching it. */
-export const UNTOUCHED_BY = Object.freeze({ releaseFiles: isUnshippedTest, rustTests: isUnreadByRust });
+export const UNTOUCHED_BY = Object.freeze({ releaseFiles: isUnshippedTest, rustTests: isUnreadByRust, browserSuite: isUnreadByBrowserSuite });
 
 /** Why this list of changed files could change the result, or nothing. A rename counts by both its names. */
 function fileProblems(files, isHarmless, where) {

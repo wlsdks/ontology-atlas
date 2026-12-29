@@ -39,6 +39,13 @@ test("each state of a release leads to its one next step", () => {
   for (const [state, given, done, step] of table) assert.equal(nextStep(facts(given), done).step, step, state);
 });
 
+test("the merge that holds the prepared files takes the tag, and is not prepared a second time", () => {
+  const atMerge = { commit: OTHER, pull: { number: 9, state: "MERGED", headSha: HEAD, mergeSha: OTHER }, branchHead: HEAD };
+  assert.equal(nextStep(facts(atMerge), { prepared: HEAD }).step, "prove", "a branch that still ends at its merged head has not moved");
+  assert.equal(nextStep(facts({ ...atMerge, tagCommit: OTHER }), { prepared: HEAD, admitted: OTHER }).step, "dispatch");
+  assert.equal(nextStep(facts({ ...tagged, pull: atMerge.pull }), { prepared: OTHER, admitted: HEAD }).step, "prepare");
+});
+
 test("a step names the ref it prepares: the branch before the landing, the tag after it", () => {
   assert.equal(nextStep(facts(), { checked: HEAD }).ref, "chore/v1.2.3");
   assert.equal(nextStep(facts(tagged), { admitted: HEAD }).ref, TAG);
