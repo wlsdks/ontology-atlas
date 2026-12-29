@@ -226,24 +226,28 @@ export function GitPage({ search }: { search: GitSearch }) {
               : status.holdsGitData
                 ? "git-data"
                 : "not-initialized";
-  const remoteAhead = useIsRemoteAhead(vaultPath, status);
-  const [nextCommit] = useNextCommit(vaultPath ?? "");
-  const turnWait = useTurnWait(vaultPath);
-  const bar =
-    stage === "ready" && status ? readSyncBar({ status, remoteState, lastFetchMs: state?.lastFetchMs, running, remoteAhead, commit: pushHeldBy(nextCommit) }) : null;
-  const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);
-
   const autoPull = useAutoPull({
     vaultPath: stage === "ready" ? vaultPath : null,
     // Fetch, Pull and Push may end what it waits for, a refused sign-in among it.
     standing: `${standingOf(state)} ${running}`,
+    // A stash changes only the files, and a merge or a switch may leave the branch where it was.
+    touched: `${standingOf(state)} ${changedFiles} ${running} ${branchActs.running}`,
     isOnScreen,
     onMoved: () => void refreshAll(),
   });
   const { now: pulls } = autoPull;
+  // Auto-pull asks origin too, and writes no FETCH_HEAD that would tell of it.
+  const pullAskedMs = pulls?.isOn && pulls.askedAt !== null && status?.upstream?.startsWith("origin/") ? Date.parse(pulls.askedAt) : null;
+  const fetchedMs = state?.lastFetchMs ?? null;
+  const lastFetchMs = pullAskedMs === null ? fetchedMs : Math.max(pullAskedMs, fetchedMs ?? 0);
+  const remoteAhead = useIsRemoteAhead(vaultPath, status);
+  const [nextCommit] = useNextCommit(vaultPath ?? "");
+  const turnWait = useTurnWait(vaultPath);
+  const bar =
+    stage === "ready" && status ? readSyncBar({ status, remoteState, lastFetchMs: pullAskedMs === null ? state?.lastFetchMs : lastFetchMs, running, remoteAhead, commit: pushHeldBy(nextCommit) }) : null;
+  const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);
 
-  const lastFetchMs = state?.lastFetchMs ?? null;
-  const neverFetched = remoteState === "tracking" && state?.lastFetchMs === null;
+  const neverFetched = remoteState === "tracking" && state !== null && lastFetchMs === null;
 
   const whyItWaits = (waits: WaitReason): string => {
     switch (waits) {
@@ -399,7 +403,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               isSetting={autoPull.isSetting}
               onSet={(isOn) => void autoPull.set(isOn).then((isDone) => isDone || tell({ tone: "failed", place: "line", text: t("autoPull.notSet") }, landed.current))}
               onSee={() => void autoPull.see()}
-              onFetch={bar.presses?.fetch.waits === null ? () => press("fetch", null) : null}
+              onAsk={autoPull.ask}
               onOpenMove={(move) => openInHistory({ hash: move.before, changedMeanwhile: [] })}
             />
           )}

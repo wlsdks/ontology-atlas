@@ -8,7 +8,7 @@ import { Button, RowButton } from '@/shared/ui';
 import { AgeFigure } from '@/shared/ui/measure';
 
 import { askedAndWhy } from '../model/asked-and-why';
-import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedAge, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
+import { autoPullAsk, conceptNameOf, forYouRowKey, forYouWaitingSince, sharedAge, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
 import { cutOffWords } from './cut-off-text';
 import { kindTitle, subLineOf } from './harness-text';
 import { QUESTION_GROUP, type RowMark } from '../model/answer-turn';
@@ -59,7 +59,7 @@ export function useRowTitle(): (row: ForYouRow) => string {
       case 'cutOff':
         return cutOffWords(t, row.cutOff).title;
       case 'autoPull':
-        return t(row.need.state.kind === 'sign-in' ? 'autoPull.signIn' : 'autoPull.stopped', { branch: row.need.branch });
+        return t(`autoPull.${autoPullAsk(row.need)}`, { branch: row.need.branch });
       case 'harness':
         return kindTitle(tImprove, row.proposal.kind);
     }

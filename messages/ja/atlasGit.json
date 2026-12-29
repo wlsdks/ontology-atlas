@@ -867,7 +867,8 @@
       "unforeseen": "手動でプルが必要",
       "unread": "読み取れません",
       "agentAsks": "待機：あなたの返答",
-      "notFollowing": "originに追従なし"
+      "notFollowing": "originに追従なし",
+      "cannotAsk": "originを確認できません"
     },
     "panel": {
       "off": {
@@ -943,6 +944,9 @@
       "notFollowing": {
         "title": "ローカルの{branch}がorigin/{branch}に追従していません",
         "body": "ターミナルで実行してください：git branch -u origin/{branch} {branch}"
+      },
+      "cannotAsk": {
+        "title": "ここではAtlasからoriginを確認できません"
       }
     },
     "place": {
@@ -979,7 +983,7 @@
       "branchGone": "originに{branch}がもうありません。名前が変わっていないか確認してください。",
       "cannotAsk": "このリポジトリは独自のプログラムでログインするため、Atlasはoriginを確認しません。ターミナルでフェッチすれば、新しいコミットは取り込まれます。その設定をグローバルのGit設定に移すこともできます。"
     },
-    "notSet": "保存できなかったため、スイッチは元のままです。",
+    "notSet": "切り替えられなかったため、スイッチは元のままです。",
     "ask": "もう一度確認",
     "waitsSince": "{time}から待っています。",
     "tryPull": {

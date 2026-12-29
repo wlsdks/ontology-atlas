@@ -27,12 +27,12 @@ describe('For you rows', () => {
         { kind: 'question', slug: 'c/two', line: 2, statement: 'Earlier?', name: null, domain: null, document: null },
       ],
       proposals: [proposal],
-      pulls: [{ folder: '/shop', branch: 'main', state: { kind: 'sign-in', sinceAt: '2026-12-29T01:00:00.000Z' } }],
+      pulls: [{ folders: ['/shop', '/shop-feat'], branch: 'main', state: { kind: 'sign-in', sinceAt: '2026-12-29T01:00:00.000Z' }, waitsSinceAt: null }],
     });
     expect(FOR_YOU_GROUP_ORDER.map((id) => groups[id].map(forYouRowKey))).toEqual([
       ['ask:b', 'session:w', 'ask:a'],
       ['cutOff:o2:0', 'cutOff:o1:0'],
-      ['autoPull:/shop'],
+      ['autoPull:/shop:/shop-feat'],
       ['question:a/one:First?', 'question:c/two:Earlier?', 'question:c/two:Later?'],
       ['kept:b/kept'],
       ['harness:longSession'],

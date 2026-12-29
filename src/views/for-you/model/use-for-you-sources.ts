@@ -139,7 +139,7 @@ function useCutOffActsOf(openFolder: string | null, { root, goneProject, settled
 /** Another folder's stands on its own list. */
 export function useAutoPullNeeds(rootPath: string | null): readonly AutoPullNeed[] {
   const { needsPerson } = useAutoPullNews();
-  return useMemo(() => needsPerson.filter(({ folder }) => folder === rootPath), [needsPerson, rootPath]);
+  return useMemo(() => needsPerson.filter(({ folders }) => rootPath !== null && folders.includes(rootPath)), [needsPerson, rootPath]);
 }
 
 export const useCutOffActs = (): CutOffActs => useSyncExternalStore(cutOffActs.subscribe, cutOffActs.read, cutOffActs.read);

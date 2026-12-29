@@ -12,10 +12,12 @@ import { Button } from "@/shared/ui";
 import { menuRow, menuRule, menuSurface } from "@/shared/ui/surfaces/menu-surface";
 import { folderNameOf } from "@/widgets/git-repository";
 
-import { autoPullWords, unreadWords, type AutoPullTone } from "./auto-pull-words";
+import { autoPullWords, endsByAsking, unreadWords, type AutoPullTone } from "./auto-pull-words";
 import { BarPress } from "./BarPress";
 
 const MINUTE_MS = 60_000;
+/** A wait that ends within the hour needs no clock. */
+const LONG_MS = 60 * MINUTE_MS;
 const QUIET = "text-[color:var(--color-text-tertiary)]";
 const WARNS = "text-[color:var(--color-status-warning)]";
 
@@ -49,14 +51,14 @@ function useTimes() {
     const daysAgo = calendarDaysBetween(atMs, nowMs);
     return daysAgo === 0 ? clock(atMs) : daysAgo === 1 ? t("history.yesterday") : format.dateTime(atMs, { month: "short", day: "numeric" });
   };
-  return { short, whole: (at: string) => clock(Date.parse(at)) };
+  return { short, whole: (at: string) => clock(Date.parse(at)), isLong: (at: string) => nowMs - Date.parse(at) >= LONG_MS };
 }
 
 /**
  * That new commits of origin's `main` come into it by themselves: how that stands now, which opens what it waits
  * for and what it brought, and beside it the switch. Both have the form of the bar's other presses.
  */
-export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onFetch, onOpenMove }: {
+export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpenMove }: {
   now: AutoPullNow;
   /** The newest read had no answer. */
   isUnread: boolean;
@@ -64,18 +66,18 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onFetch, onOp
   onSet: (isOn: boolean) => void;
   /** The panel shows the newest move. */
   onSee: () => void;
-  /** `null` while Fetch cannot act. */
-  onFetch: (() => void) | null;
+  /** Asks origin now, whatever branch is open; what the bar's Fetch asks depends on that branch. */
+  onAsk: () => void;
   /** Opens the commit `main` stood on before. */
   onOpenMove: (move: AutoPullMove) => void;
 }) {
   const t = useTranslations("atlasGit");
   const times = useTimes();
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
-  const { isOn, branch, place, state, moves } = now;
+  const { isOn, branch, place, state, waitsSinceAt, moves } = now;
   const words = isUnread ? unreadWords(t) : autoPullWords(t, now, times);
   const name = branch === null ? t("autoPull.nameAlone") : t("autoPull.name", { branch });
-  const canSwitch = isOn || (state.kind !== "no-origin" && state.kind !== "no-branch");
+  const canSwitch = isOn || (state.kind !== "no-origin" && state.kind !== "no-branch" && state.kind !== "not-following");
   const show = () => {
     setOpen(true);
     onSee();
@@ -114,16 +116,17 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onFetch, onOp
           <div className="flex items-start gap-3 px-2.5 py-2">
             <div role="status" className="min-w-0 flex-1 text-pretty break-keep">
               <p className={cn("text-body leading-body font-[var(--font-weight-emphasis)] [overflow-wrap:anywhere]", words.tone === "needs-person" ? WARNS : "text-[color:var(--color-text-primary)]")}>{words.title}</p>
-              {words.body === null ? null : <p className="mt-0.5 text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{words.body}</p>}
+              {words.body === null ? null : <p className="mt-0.5 text-body leading-body whitespace-pre-line text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{words.body}</p>}
+              {waitsSinceAt === null || isUnread || !times.isLong(waitsSinceAt) ? null : <p data-fact="waits-since" className={cn("mt-2 text-body leading-body", QUIET)}>{t("autoPull.waitsSince", { time: times.whole(waitsSinceAt) })}</p>}
               {place === null || place.kind === "here" ? null : (
                 <p data-fact="place" className={cn("mt-2 text-body leading-body [overflow-wrap:anywhere]", QUIET)}>
                   {place.kind === "nowhere" ? t("autoPull.place.nowhere", { branch: branch ?? "" }) : t("autoPull.place.elsewhere", { branch: branch ?? "", folder: folderNameOf(place.folder) })}
                 </p>
               )}
             </div>
-            {state.kind === "sign-in" && !isUnread ? (
-              <Button size="sm" variant="outline" data-testid="git-auto-pull-fetch" disabled={onFetch === null} onClick={() => onFetch?.()} className="shrink-0">
-                {t("remoteFetch")}
+            {endsByAsking(state) && !isUnread ? (
+              <Button size="sm" variant="outline" data-testid="git-auto-pull-ask" onClick={onAsk} className="shrink-0">
+                {t("autoPull.ask")}
               </Button>
             ) : null}
           </div>

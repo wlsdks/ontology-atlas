@@ -111,6 +111,9 @@ export interface ForYouAutoPullRow {
   need: AutoPullNeed;
 }
 
+/** A wait only the person can end is told once it has lasted; what failed is told at once. */
+export const autoPullAsk = ({ state }: AutoPullNeed) => (state.kind === 'sign-in' ? 'signIn' : state.kind === 'stopped' ? 'stopped' : 'waits');
+
 export type ForYouRow = ForYouAutoPullRow | ForYouAskRow | ForYouSessionRow | ForYouKeptRow | ForYouQuestionRow | ForYouHarnessRow | ForYouCutOffRow;
 
 /** Every copy of a question in one document answers to this; never its line, which an agent writing elsewhere in the document moves while the person types. */
@@ -134,7 +137,7 @@ export function forYouRowKey(row: ForYouRow): string {
     case 'harness':
       return `harness:${row.proposal.kind}`;
     case 'autoPull':
-      return `autoPull:${row.need.folder}`;
+      return `autoPull:${row.need.folders.join(':')}`;
     case 'cutOff':
       return `cutOff:${row.cutOff.id}:${row.cutOff.n}`;
   }

@@ -660,5 +660,45 @@
       }
     ],
     "why": "The page says that the rule was not added, whichever of them it is, reads the files again and shows what it may do next. A rule that is there already, and a file that changed, are told by their code in use-tickets-rule.ts."
+  },
+  "auto-pull-no-branch": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/git/ui/GitPage.tsx",
+        "sentence": "atlasGit.autoPull.notSet"
+      }
+    ],
+    "why": "The switch says that it stayed as it was, and the panel beside it says how the repository stands. No press of a person makes the move itself."
+  },
+  "auto-pull-no-origin": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/git/ui/GitPage.tsx",
+        "sentence": "atlasGit.autoPull.notSet"
+      }
+    ],
+    "why": "The switch says that it stayed as it was, and the panel beside it says how the repository stands. No press of a person makes the move itself."
+  },
+  "auto-pull-not-kept": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/git/ui/GitPage.tsx",
+        "sentence": "atlasGit.autoPull.notSet"
+      }
+    ],
+    "why": "The switch says that it stayed as it was, and the panel beside it says how the repository stands. No press of a person makes the move itself."
+  },
+  "auto-pull-nothing-to-move": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/git/ui/GitPage.tsx",
+        "sentence": "atlasGit.autoPull.notSet"
+      }
+    ],
+    "why": "The switch says that it stayed as it was, and the panel beside it says how the repository stands. No press of a person makes the move itself."
   }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { markAutoPullSeen, readAutoPull, setAutoPull, type AutoPullNow } from "@/shared/lib/git/auto-pull";
+import { askAutoPull, lookAutoPull, markAutoPullSeen, readAutoPull, setAutoPull, type AutoPullNow } from "@/shared/lib/git/auto-pull";
 import { useAutoPullNews } from "@/shared/lib/git/auto-pull-news";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 
@@ -15,10 +15,12 @@ export interface AutoPullReading {
  * How Auto-pull stands in this repository. Read again whenever Rust says that some repository changed, and with
  * each `standing`, which names what the bar shows: the branch, its commits and the act that runs.
  */
-export function useAutoPull({ vaultPath, standing, isOnScreen, onMoved }: {
+export function useAutoPull({ vaultPath, standing, touched, isOnScreen, onMoved }: {
   /** `null` where there is nothing to pull into. */
   vaultPath: string | null;
   standing: string;
+  /** Another one whenever what holds the branch back may have ended: its commits, files or an act of this page. */
+  touched: string;
   isOnScreen: () => boolean;
   /** Atlas moved the branch by itself since the last answer. */
   onMoved: () => void;
@@ -41,6 +43,11 @@ export function useAutoPull({ vaultPath, standing, isOnScreen, onMoved }: {
     if (reply.kind === "ok") remember(reply.value);
   }, [vaultPath, isOnScreen, remember]);
   useEffect(() => void read(), [read, changes, standing]);
+  const isOn = now?.isOn === true;
+  // By itself Atlas looks once a minute, and until then the panel would repeat what the person has just done.
+  useEffect(() => {
+    if (vaultPath !== null && isOn) void lookAutoPull(vaultPath);
+  }, [vaultPath, isOn, touched]);
 
   useEffect(() => {
     if (vaultPath === null || now === null) return;
@@ -65,5 +72,7 @@ export function useAutoPull({ vaultPath, standing, isOnScreen, onMoved }: {
     await markAutoPullSeen(vaultPath);
     await read();
   };
-  return { now, isUnread: unreadOf !== null && unreadOf === vaultPath, isSetting, set, see };
+  /** What comes of it is told as any change of the state is. */
+  const ask = () => void (vaultPath !== null && askAutoPull(vaultPath));
+  return { now, isUnread: unreadOf !== null && unreadOf === vaultPath, isSetting, set, see, ask };
 }

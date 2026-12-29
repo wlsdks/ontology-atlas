@@ -134,6 +134,8 @@ const press = async (kind: "fetch" | "pull" | "push") => fireEvent.click(await s
 const told = () => screen.getByTestId("git-bar-told");
 
 beforeEach(() => {
+  // The stream of Auto-pull opens a channel, for which the runtime registers a callback.
+  vi.stubGlobal("__TAURI_INTERNALS__", { transformCallback: () => 1, unregisterCallback: () => {} });
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   native.available = true;
   native.watchers = [];
@@ -266,6 +268,14 @@ describe("the bar over every place", () => {
     await press("fetch");
     await waitFor(() => expect(told()).toHaveTextContent(koMessages.atlasGit.remoteDoneFetch));
     expect(called("git_fetch")).toHaveLength(1);
+  });
+
+  it("never says that it fetched where nothing was asked", async () => {
+    answerWith({ git_fetch: { ok: false, upstream: "", ahead: null, behind: null, summary: "remote-no-upstream" } });
+    await openPage();
+    await press("fetch");
+    expect(await screen.findByText(koMessages.atlasGit.autoPull.panel.noOrigin.title)).toBeInTheDocument();
+    expect(screen.queryByText(koMessages.atlasGit.remoteDoneFetch)).toBeNull();
   });
 
   it("says at once what a press waits for, and why it gave up, until it is over", async () => {
@@ -1054,7 +1064,7 @@ describe("before a folder can be recorded", () => {
     const steps = [...screen.getByTestId("atlas-git-ladder").querySelectorAll("li")];
     // The remote is optional, so the ladder has no step for it.
     expect(steps.map((step) => step.getAttribute("data-step-state"))).toEqual(["done", "current", "todo"]);
-    expect(native.invoke).not.toHaveBeenCalled();
+    expect(native.invoke.mock.calls.map(([name]) => name).filter((name) => name !== "auto_pull_news")).toEqual([]);
     expect(native.watchers).toHaveLength(0);
   });
 

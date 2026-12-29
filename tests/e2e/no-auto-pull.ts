@@ -4,7 +4,7 @@ import type { AutoPullNow } from "../../src/shared/contract/git-auto-pull";
 import { fakeOperations } from "./fake-operations";
 
 /** As every repository starts: nobody switched it on. */
-export const AUTO_PULL_OFF: AutoPullNow = { isOn: false, branch: "main", place: { kind: "here" }, state: { kind: "off" }, moves: [] };
+export const AUTO_PULL_OFF: AutoPullNow = { isOn: false, branch: "main", place: { kind: "here" }, state: { kind: "off" }, askedAt: null, waitsSinceAt: null, moves: [] };
 
 /** The rail asks on every screen whether Auto-pull needs the person, so each stand-in for the app answers it. */
 export const answerWithoutAutoPull = (page: Page) =>

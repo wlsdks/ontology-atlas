@@ -5,7 +5,7 @@ import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { Button, KeyMark } from '@/shared/ui';
 
-import type { ForYouAutoPullRow, ForYouCutOffRow, ForYouRow, ForYouSessionRow } from '../model/for-you-row';
+import { autoPullAsk, type ForYouAutoPullRow, type ForYouCutOffRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
 import { CutOffStage } from './CutOffStage';
 import { AskStage, type RequestAnswers } from './AskStage';
 import { useRowTitle } from './ForYouQueue';
@@ -73,16 +73,18 @@ function OpenButton({ row, onOpen, children }: { row: ForYouRow; onOpen: (row: F
 /** Auto-pull stopped until the person signs in or looks at why; Git holds both. */
 function AutoPullStage({ row, onOpen }: { row: ForYouAutoPullRow; onOpen: (row: ForYouRow) => void }) {
   const t = useTranslations('forYou');
-  const { branch, folder, state } = row.need;
+  const { branch, folders, state, waitsSinceAt } = row.need;
+  const asks = autoPullAsk(row.need);
+  const since = state.kind === 'sign-in' ? state.sinceAt : waitsSinceAt;
   const facts: Fact[] = [
     { id: 'branch', label: t('fact.branch'), value: branch, mono: true },
-    { id: 'folder', label: t('fact.folder'), value: displayFolderPath(folder), title: folder, mono: true },
+    { id: 'folder', label: t('fact.folder'), value: folders.map((folder) => displayFolderPath(folder)).join(', '), title: folders.join('\n'), mono: true },
   ];
   return (
     <StageCard
-      head={<StageHead kind="autoPull" name="Atlas">{state.kind === 'sign-in' ? <StopClock since={Date.parse(state.sinceAt)} /> : null}</StageHead>}
-      ask={t(state.kind === 'sign-in' ? 'autoPull.signIn' : 'autoPull.stopped', { branch })}
-      foot={<StageAct action={<OpenButton row={row} onOpen={onOpen}>{t('action.git')}</OpenButton>}>{t(state.kind === 'sign-in' ? 'autoPull.signInDoes' : 'autoPull.stoppedDoes')}</StageAct>}
+      head={<StageHead kind="autoPull" name="Atlas">{since === null ? null : <StopClock since={Date.parse(since)} />}</StageHead>}
+      ask={t(`autoPull.${asks}`, { branch })}
+      foot={<StageAct action={<OpenButton row={row} onOpen={onOpen}>{t('action.git')}</OpenButton>}>{t(`autoPull.${asks}Does`)}</StageAct>}
     >
       <FactRows facts={facts} />
     </StageCard>

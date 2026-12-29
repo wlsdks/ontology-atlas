@@ -867,7 +867,8 @@
       "unforeseen": "Needs your Pull",
       "unread": "Could not read",
       "agentAsks": "Waiting: your answer",
-      "notFollowing": "Not following origin"
+      "notFollowing": "Not following origin",
+      "cannotAsk": "Cannot check origin"
     },
     "panel": {
       "off": {
@@ -943,6 +944,9 @@
       "notFollowing": {
         "title": "Your {branch} does not follow origin/{branch}",
         "body": "Run this in a terminal: git branch -u origin/{branch} {branch}"
+      },
+      "cannotAsk": {
+        "title": "Atlas cannot check origin here"
       }
     },
     "place": {
@@ -979,7 +983,7 @@
       "branchGone": "origin no longer has {branch}. Look whether it was renamed.",
       "cannotAsk": "This repository signs in with a program of its own, so Atlas does not ask origin. Fetch in a terminal, and new commits still come in. Or move that setting to your global Git config."
     },
-    "notSet": "The switch stayed as it was. Atlas could not save it.",
+    "notSet": "The switch could not be changed, so it stayed as it was.",
     "ask": "Check again",
     "waitsSince": "Waiting since {time}.",
     "tryPull": {

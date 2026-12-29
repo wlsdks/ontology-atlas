@@ -867,7 +867,8 @@
       "unforeseen": "需要手动拉取",
       "unread": "无法读取",
       "agentAsks": "等待：你的回答",
-      "notFollowing": "未跟踪 origin"
+      "notFollowing": "未跟踪 origin",
+      "cannotAsk": "无法检查 origin"
     },
     "panel": {
       "off": {
@@ -943,6 +944,9 @@
       "notFollowing": {
         "title": "本地的 {branch} 没有跟踪 origin/{branch}",
         "body": "请在终端中运行：git branch -u origin/{branch} {branch}"
+      },
+      "cannotAsk": {
+        "title": "Atlas 无法在这里检查 origin"
       }
     },
     "place": {
@@ -979,7 +983,7 @@
       "branchGone": "origin 已经没有 {branch}。请看看它是否改了名字。",
       "cannotAsk": "这个仓库用自己的程序登录，所以 Atlas 不会检查 origin。在终端中获取后，新提交仍会进来。也可以把这个设置移到全局 Git 配置。"
     },
-    "notSet": "无法保存，开关保持原样。",
+    "notSet": "无法切换，开关保持原样。",
     "ask": "再次检查",
     "waitsSince": "从 {time} 起一直在等待。",
     "tryPull": {
