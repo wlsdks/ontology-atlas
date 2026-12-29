@@ -145,6 +145,7 @@
   "checkingFor": "Checking… {elapsed}",
   "noneTitle": "{set, select, none {Nothing to look at again} other {Nothing to look at again in {name}}}",
   "datesTitle": "{set, select, none {Changed code could not be compared} other {Changed code could not be compared in {name}}}",
+  "noImportsTitle": "{set, select, none {No changed code to look at again} other {No changed code to look at again in {name}}}",
   "noneWhat": "Compared {count, plural, one {# code file with its documents} other {# code files with their documents}}. Found no code that changed after its document, and no relation the documents leave out.",
   "noneNot": "Calls decided at run time and code outside this folder were not checked.",
   "onlyRelations": "Only looked for relations the documents leave out, in {count, plural, one {# code file} other {# code files}}. Found none.",
