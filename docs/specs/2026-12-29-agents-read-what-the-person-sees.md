@@ -11,7 +11,7 @@ decisions: []
 
 **In one minute.** Atlas already knows things an agent finds out too late. First slice: while an agent in Work changes a file, Atlas notices that another branch on this computer changed the same lines, and tells the agent with its next step. The agent asks for nothing, nothing is held back, and when nothing collides nothing is said. Two tools for agents in other terminals follow. Making heavy commands take turns is not built: our own replay says it costs more time than it saves.
 
-**Words.** A *run* is an agent in a terminal or chat that Atlas started. Two branches *collide* in a file when Git's own merge of the two versions, uncommitted text included, would stop there. A *look* is one check of one run's files. *Telling* is adding a line to what the agent reads next.
+**Words.** A *run* is an agent in a terminal or chat that Atlas started. Two branches *collide* in a file when Git's own merge of the two versions, uncommitted text included, would stop there. A *look* is one check of the files one step of a run named or committed. *Telling* is adding a line to what the agent reads next.
 
 ## Decision
 
@@ -68,15 +68,15 @@ Not used: [channels](https://code.claude.com/docs/en/channels) push into a sessi
 
 ## Flow (slice 1, provisional until a picture of the told line is picked)
 
-1. When a step of a run ends, its hook reports it as today and reads one line that Atlas already has in memory. It never waits for a look.
-2. When a step ended since the last look, 60 s passed and another worktree of the repository has unmerged work, Atlas looks in the background.
-3. The look takes the files **this run** changed since its last look: uncommitted, or in its own commits. What a merge, a checkout or a rebase brought is not the run's.
-4. It keeps a file that another worktree changed within 24 hours, on a branch that is not merged and neither contains this one nor is contained in it, and asks for Git's merge of that one file with both versions as they stand on disk.
-5. When it would stop, one line waits. The agent gets it with its next step, or with the person's next message. A line older than 5 minutes is checked again or dropped.
+1. When a step of a run ends, its hook reports it as today and takes one line, if Atlas left one in the terminal's own folder. It waits for no answer.
+2. After each step Atlas looks in the background, at that step alone. There is no interval and no timer.
+3. The look takes the files that the step **named** and those that a commit made here holds, and keeps the ones this run changed: written since its `HEAD` last moved, or in that commit. What a merge, a checkout or a rebase brought is not the run's.
+4. It keeps a file that another worktree's branch changed **itself** within 24 hours: in a commit that main does not have, or on disk since that `HEAD` last moved. A worktree that only stands on a newer main changed nothing. Then it compares the lines of both versions as they stand on disk with those of their common start.
+5. When it would stop, one line waits. The agent gets it with its next step, or with the person's next message. A line older than 5 minutes is left by the hook, then checked again or dropped.
 6. The conversation shows what was told under that step; a press shows the exact words. A pair of file and branch is told once in a run.
 7. When Git does not answer, a file cannot be read or the look takes too long, nothing is told, and no "no collision" is ever claimed.
 
-The filter matters: on this Mac 19 worktrees hold 467 collisions if every pair is asked. Steps 3 and 4 with file times alone left 84 in 6 worktrees, 47 of them in one. A real one that afternoon: this Computer page's branch and `feat/work-terminals-as-tabs`, both in `WorkScreen.tsx`, three places.
+The filter matters: on this Mac 19 worktrees hold 467 collisions if every pair is asked. Steps 3 and 4 with file times alone left 84 in 6 worktrees, 47 of them in one. Over 26 worktrees, asking whether the branch changed the file itself took 258 to 97; most of the rest had met main's own later commits. A real one that afternoon: this Computer page's branch and `feat/work-terminals-as-tabs`, both in `WorkScreen.tsx`, three places.
 
 ## What leaves the computer
 
@@ -112,15 +112,101 @@ Measured on 2026-12-29 (18 cores, load 31 to 39). The principal engineer owns ho
 
 | | Today | Promise for slice 1 |
 |---|---|---|
-| One hook line | 8.6 ms, 95% under 10; 5 ms of CPU. Reading an answer added nothing measurable | At most 1 ms more in the middle and 5 at 95%. Gives up after 100 ms, and the agent goes on |
-| One look | A repeated `git status`: 39 ms of CPU, 41 with a file edited, 117 after a stage, on Atlas's [kept index](../improvements/app-speed/a-repeated-git-read-remembers-the-last-one.md). One path in 19 worktrees: 0.03 ms. One file's merge: 19 ms with a program started | 80 ms of CPU in the middle, 200 at 95%, one look at a time, once a minute for a run. |
-| Work, 10 agents | 47 tool calls a minute at 95%, 250 at most | Under 2% of one core for all looks |
-| Rest, 0, 4 and 10 quiet agents | The reader, unasked: 0.12 ms of CPU in 10 s | No look, no Git, no timer, no file watcher. No difference from the switch being off, over 60 s |
+| One hook line | 7.2 to 8.6 ms, 95% under 11; 4.4 ms of CPU | At most 1 ms more in the middle. Measured: 0.2 to 0.3, and 0.9 when a line is told. It waits for nothing, so an Atlas that hangs adds nothing |
+| One look | None. A listing of the changed files costs 71 ms of CPU, and about 190 once ten or more worktrees are in use | 1 ms of CPU in the middle, 60 when a commit or a collision has to be read. At most 2,000 file times and 5 starts of Git, 2 more before a telling |
+| Work, 10 agents | 47 tool calls a minute at 95%, 250 at most | Under 2% of one core for all looks, held by at most 60 starts of Git a minute in the whole app |
+| Rest, 0, 4 and 10 quiet agents | The reader, unasked: 0.12 ms of CPU in 10 s | No look, no Git, no timer, no file watcher: the thread waits without a time limit. No difference from the switch being off |
 | Process listings | One sample in 5 s while a page or panel shows it: 1.6 to 2 ms for the list, 9 to 10 with load, 920 processes | None added |
-| Memory | The reader program: 4.7 MB in all | 2 MB for 10 runs of 400 changed files. No file's text is kept |
+| Memory | The reader program: 4.7 MB in all | 2 MB for 10 runs of 400 changed files. Counted in the bench: 1.2 MB for 27 runs over 26 worktrees, few files each. No file's text is kept |
 | Words | none | 600 characters (about 150 tokens) at most, one telling in 10 minutes for a run, nothing when nothing collides |
 
-**One reader.** What a run changed is read by the owner that Work's right pane uses (`task-changes`), and either one's fresh answer serves both. In slice 3 a run's tool gets the page's sample if it is under 4 s old; an agent elsewhere reads once by itself, through the same crates. **Only a measurement can settle:** Git as a program or our own look at the named paths; whether a look fits on the kept index with its `git diff`; whether 60 s is right; a merge inside the process; one hook for each step or `PostToolBatch` for several; a repository of 100,000 files; a slow or network disk.
+In slice 3 a run's tool gets the page's sample if it is under 4 s old; an agent elsewhere reads once by itself, through the same crates.
+
+## How a look stays cheap
+
+Chosen by measurement on 2026-12-29: this repository (18,200 files, up to 26 worktrees, read only), copies of it, and a made-up one of 100,000 files. 18 cores, load 17 to 46, the ways taken in turn, never one after the other. CPU is that of Atlas and of the Git it started. The bench was thrown away.
+
+**Chosen: ask nobody what changed.** The hook's report already says what the step was given. Of 5,127 code files in 637 commits of real sessions, 94% had been named in a step before their commit (89% of all files), and the commit itself holds the others.
+
+1. **Names.** The words of the step's input that could be a path, at most 200, below the worktree, the step's folder, or by their last part among the files other branches changed.
+2. **What others changed.** One file time for each worktree's `logs/HEAD` says whether its head moved. Only then Git runs, for all moved heads at once: `rev-parse main...head` and `diff-tree --stdin`. Names are kept, never text.
+3. **Own commits.** New rows of the run's own `logs/HEAD` name them (`HeadMove::is_made`); one `diff-tree` gives their files.
+4. **Judged pairs.** Two files are read only when either has another time, size, number or head than when they were last judged. The common start comes from one `cat-file --batch`.
+5. **Lines.** Compared in the process: overlapping or touching changes with another text. A "no" ends there. A "yes" is asked of Git before it is told: `check-attr`, since a merge rule such as `union` never stops, then `merge-file -p` on private copies.
+6. **The line** is written beside `limit` in the terminal's folder and renamed into place, already escaped. The hook takes it by a rename once Atlas has accepted its connection, prints it, and says `told` in the head of its report. That is how the conversation knows the step. A helper's hook leaves it.
+
+**Module.** A crate `line-collisions`, one call: `step(run, words, folder) -> Vec<Collision>`. It stands on `hardened-git`, `confined-files` and `secret-text`; slice 2's tool calls it with its paths. The desk's thread only hands over the input; one other thread looks, one step at a time. It cannot be `worktree-conflicts`: that tries whole commits and sees no uncommitted text. `gix-imara-diff` 0.3.3 (Apache-2.0) compares the lines; nothing in the app does so.
+
+### What was measured
+
+| Which files did the run change? CPU, middle (95%) | 18,200 files | 100,000 files |
+|---|---|---|
+| **The step's names**: an ordinary step | **0.2 ms (0.7)** | **0.1 ms** |
+| Atlas's kept index, `git status` | 71 (86); **about 190 (260) with 16 or more worktrees in turn** | 314 (344) |
+| The kept index, `git diff HEAD` | 59 (70), and no new file | 272 (289) |
+| Our own look at each file's time, no Git | 45 (60), and no new file | 254 (273) |
+| The same, a folder at a time | 127 (145) | 429 (449) |
+| `git status` as it is | 218 (295) | 942 (1,082) |
+| `task-changes`, asked again | 247 (399): it does not use the kept index | 1,049 (1,129) |
+| macOS's journal of changes, asked afterwards | 16 to 26 in a calm minute, 115 to 195 in a busy one, up to 370 ms of waiting | not measured |
+
+**Why every listing loses.** macOS keeps 263,168 file records in memory for all programs. One listing of this repository uses 18,200. From about ten worktrees on, each listing pushes out as many as it reads: the same files then cost 160 to 200 ms, not 39, and the next to pay is the agent whose records went.
+
+| The whole look, the named way (listing way) | CPU, middle | Starts of Git |
+|---|---|---|
+| The step names no file, or none that changed | 0.1 to 0.2 ms (71) | 0 (1) |
+| Changed the lines the other changed | 9 (78) | 2 (3) |
+| Changed that file again | 17 | 2 |
+| The other branch committed | 23 (120) | 2 (5) |
+| The run committed | 53 (240) | 5 (4) |
+| 5,973 real steps replayed over 26 worktrees | 0.2, 95% 0.7, mean 0.54, most 30 | 210 steps started any |
+
+The replay read files that stood still, so 47 steps a minute came to 25 ms, 0.04% of a core. With three commits and five collisions in that minute it is about 0.5% (estimated from the rows above).
+
+| Do the lines collide? 6,858 files that both sides changed in 1,155 real merges | Agrees with Git's merge | CPU |
+|---|---|---|
+| **In the process, histogram** | 14 false alarms, 3 missed. 12 of the 14 have `merge=union` | 0.07 ms |
+| `git merge-file`, on 1,283 of them | all | 13.5 ms |
+| First and last changed line only | half need a second look, 13 missed | 0.08 ms |
+
+| How does the hook get the line? | Against today, same round |
+|---|---|
+| Today, a second time (the noise) | 0.0 to 0.1 ms |
+| **A file in the terminal's folder**, nothing told | 0.2 to 0.3 ms |
+| Atlas answers at once | 0.2 to 0.3 ms, but 104 when Atlas hangs, with a limit of 100 |
+| Atlas answers where it orders reports | 54 ms: the desk holds each report for 50 |
+| A hook of its own for a batch (`PostToolBatch`) | 7.3 to 7.7 ms, and Codex has none |
+
+**Interval.** Replay of 39,899 steps in 225 sessions: a look at each step's end tells after 8 s or one step in the middle, 78 s at 90%. With 60 s between looks it is 68 s and three steps, 211 s at 90%. An interval only paid for the listing.
+
+### What holds each promise in CI
+
+Counts, never a clock (`.claude/rules/testing.md`). Each is planted red once.
+
+| Promise | Test |
+|---|---|
+| The hook waits for nothing | The shipped script against a listener that takes the report, never answers and keeps the connection open: it ends. Beside it: ten hooks at once take one line once; a line of six minutes, a helper's hook and a dead Atlas leave it |
+| A look costs what the step names | A `git` that logs its starts and a counter of file times: 0 starts for a step without a change, at most the table's for the others. The counts are equal at 20 and 2,000 files. Planted: one `git status` |
+| Under 2% of a core | A clock handed in: 250 steps in a minute that all collide start Git at most 60 times, and what waited is looked at with the next step |
+| Nothing at rest | The looking thread's wait takes no time limit; 0, 4 and 10 quiet runs give 0 looks, 0 starts and 0 file times |
+| 2 MB | Every limit filled: 4,000 names a repository, 400 files and 2,000 judged pairs a run. The store's own count stays under it |
+| Git's merge has the last word | 40 planted files, the union rule among them, against the real `git merge-file` |
+
+Milliseconds stay in criterion 3's script, run on the release build. They are printed and refuse nothing in CI.
+
+### What it can miss
+
+Nothing here ever claims "no collision".
+
+- A file changed without being named, until it is committed: 6% of the code files.
+- A change the other side makes after the run's last touch of that file, until one of them commits. If the other is a run too, its own step finds it.
+- A file left out of a commit in the other worktree: it is older than that `HEAD` and in no commit.
+- A file renamed on one side. Two branches with more than one common start, 10 of 190 pairs here: told only if the lines collide from each.
+- After a restart of Atlas a pair may be told a second time.
+
+**Slow disks and other systems.** A look never runs in the hook's way and stops after 1 s. On a disk that is not local there is none. No way here needs APFS or the kept index, so Linux is the same. Neither a network disk nor Linux was measured.
+
+**This choice falls** if, of the merges between two runs that stop by 2027-01-19, more than one in ten stops in a file that no step had named before its commit. Then the journal is next: a calm minute costs a tenth of a listing's worst.
 
 ## States
 
@@ -152,7 +238,7 @@ To the agent, always English: "Atlas: branch `{branch}` also changes these lines
 - **The agent stops or changes the other folder.** The words say not to. It is what the trial looks for.
 - **Two runs in one folder** have no second version, so nothing is told. **Both told:** each hears it once; neither waits for the other. **A helper made the change:** the main conversation is told.
 - **Skipped:** ignored files, lock files, generated files, over 1 MB, not text, names that may hold a secret, names Git and the disk spell differently (Hangul) that do not match for sure.
-- **A folder moved or removed, disk full, offline:** no telling, or no difference. Atlas closed: the hook finds no socket and ends at once. **Windows:** not in slice 1, since `task-changes` is built for macOS and Linux; no switch is shown.
+- **A folder moved or removed, disk full, offline:** no telling, or no difference. Atlas closed: the hook finds no socket and ends at once. **Windows:** not in slice 1: nothing here was tried on it, so no switch is shown.
 
 ## Out of scope
 
@@ -163,7 +249,7 @@ Refusing or delaying a call. Merging or choosing a side. A list of all collision
 ## Acceptance criteria
 
 1. Given two worktrees with other text in the same lines, when a real Claude Code and a real Codex run change the file **through a shell command**, then the agent's next step holds the words once, and the conversation shows them. (new, beside `terminal-host/src/terminals/tests/real_claude_code.rs`)
-2. Given changes in other lines, a merged or stacked branch, a file a merge brought, a second look, or the switch off, then not one character is told. Off, no Git starts either. (new, a planted repository)
+2. Given changes in other lines, a merged or stacked branch, a file a merge brought, a second look, a worktree that only stands on a newer main, or the switch off, then not one character is told. Off, no Git starts either. (new, a planted repository)
 3. Given 0, 4 and 10 stand-in agents, quiet and then at 47 steps a minute, then each promise of "Budget" holds on the release build. (new, a script that prints the table)
 4. Given a secret-named file, another repository, and a branch named like an instruction, then no name of the first two leaves, and the third stands in code marks or is left out. (new)
 5. The lead reads the first 20 tellings of the owner's real work by 2027-01-19: at least 14 were true at the time and led to a look, a changed line or a word to the person. Fewer than 20 by then: what there is counts, with its number. Under 7 in 10, the telling is switched off.
@@ -189,7 +275,7 @@ Refusing or delaying a call. Merging or choosing a side. A list of all collision
 ## Guesses
 
 - `additionalContext` was read in documents and source, not seen arriving. The first commit proves it with both programs, or slice 1 stops.
-- 24 hours, 60 seconds, 10 minutes and 3 files are judgement, to be set by the first 20 tellings. `decisions:find` was read by the planner; no policy brief of the repo-inspector was at hand. Binding: a new written exception (uncommitted text of other worktrees, and a send), beside the eighteenth and the thirteenth.
+- 24 hours, 10 minutes and 3 files are judgement, to be set by the first 20 tellings. `decisions:find` was read by the planner; no policy brief of the repo-inspector was at hand. Binding: a new written exception (uncommitted text of other worktrees, and a send), beside the eighteenth and the thirteenth.
 
 ## Owner question
 
@@ -198,3 +284,4 @@ May Atlas add words to an agent's conversation without a press, **on from the st
 ## Revisions
 
 - 2026-12-29: first draft. The same day the owner asked that facts work by themselves in Work's terminals, so telling came before the tools.
+- 2026-12-29: the look measured and designed ("How a look stays cheap"). The listing of changed files, the 60 s interval, the shared `task-changes` reader and the hook's 100 ms limit went.
