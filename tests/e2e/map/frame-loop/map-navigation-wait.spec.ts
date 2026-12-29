@@ -271,6 +271,8 @@ test('Map entry reveals the start actions for an empty folder', async ({ page })
 
   await page.getByTestId('app-nav-rail-item-workStatus').click();
   await expect(page).toHaveURL(/\/work-status\//);
+  // The address changes before the screen: keys pressed over the map still on show never leave it.
+  await expect(start).toHaveCount(0);
   await page.keyboard.press('g');
   await page.keyboard.press('m');
   await expect(page).toHaveURL(/\/topology\//);

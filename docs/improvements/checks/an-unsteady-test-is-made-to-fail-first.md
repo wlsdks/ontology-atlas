@@ -57,3 +57,8 @@ repeated this way, only run as CI runs it. How many retries CI still needs is no
 Other specs also needed a retry in those 30 runs, among them `gray-area`, `reopen-where-you-left`,
 `library-turn-background`, `monitor-tabs` and `map-neural-entry`. The throttled copies were made by hand;
 no command makes them.
+
+The full Linux run of this repair showed two more, both older than it. A spec pressed a domain where it
+had stood before an expansion moved it (48 px away by the press), and another pressed `g m` once the
+address said Work while the map was still on show. Each failed on a page 20 times slower (1 of 4 and
+6 of 6), and passed 6 of 6 there once it waited for the map to rest or for the screen to change.
