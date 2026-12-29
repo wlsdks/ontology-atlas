@@ -636,3 +636,61 @@ fn both_kinds_of_a_move() {
     world.after_minutes(10);
     assert_eq!(world.main(), after);
 }
+
+/// The stand-in switches as the merge starts, after the last look.
+#[test]
+fn a_merge_that_moved_another_branch_is_not_told_as_a_move_of_main() {
+    let world = World::switched_on("auto-pull-switched-at-merge");
+    let (folder, switched) = (world.dir.join("switches"), world.dir.join("switched"));
+    fs::create_dir_all(&folder).unwrap();
+    let real = std::env::var("PATH").unwrap();
+    let body = format!(
+        "PATH='{real}'\nfor word in \"$@\"; do\n[ \"$word\" = merge ] && [ ! -e '{0}' ] && {{ \
+         touch '{0}'; git -C '{1}' switch -q -c mine; }}\ndone\nexec git \"$@\"",
+        switched.display(),
+        world.work.display()
+    );
+    test_git_settings::write_stand_in(&folder.join("git"), &body);
+    let _git = installed(&folder);
+    let before = world.main();
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    assert_eq!(
+        (world.main(), world.git(&["rev-parse", "mine"])),
+        (before, after.clone())
+    );
+    let lines = world.move_lines();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[1]["became"], "auto-pull-nothing-to-move", "{lines:?}");
+    assert_ne!(world.state()["kind"], "brought");
+    assert_eq!(world.read().moves.len(), 0);
+    world.after_minutes(1);
+    assert_eq!(world.main(), after, "by its name now");
+}
+
+/// `main` is open nowhere, and comes to stand for the open branch once the third look asked its last.
+#[test]
+fn a_main_that_comes_to_stand_for_the_open_branch_leaves_that_one_alone() {
+    let world = World::switched_on("auto-pull-late-alias");
+    world.git(&["switch", "-q", "-c", "mine"]);
+    let (folder, looks) = (world.dir.join("aliases"), world.dir.join("looks"));
+    fs::create_dir_all(&folder).unwrap();
+    let real = std::env::var("PATH").unwrap();
+    let body = format!(
+        "PATH='{real}'\nfor word in \"$@\"; do\nif [ \"$word\" = --get-url ]; then git \"$@\"; echo x >> '{0}'\n\
+         [ $(grep -c x '{0}') = 3 ] && git -C '{1}' symbolic-ref refs/heads/main refs/heads/mine; \
+         exit 0; fi\ndone\nexec git \"$@\"",
+        looks.display(),
+        world.work.display()
+    );
+    test_git_settings::write_stand_in(&folder.join("git"), &body);
+    let _git = installed(&folder);
+    world.others_push(&[("a.md", "changed\n")]);
+    let before = everything_in(&world.work).0;
+    let mine = world.git(&["rev-parse", "mine"]);
+    world.after_minutes(0);
+    assert!(count(&looks) >= 3);
+    assert_eq!(world.git(&["rev-parse", "mine"]), mine);
+    assert_eq!(world.git(&["status", "--porcelain"]), "");
+    assert_eq!(everything_in(&world.work).0, before);
+}

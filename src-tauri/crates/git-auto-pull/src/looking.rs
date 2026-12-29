@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use atlas_contract::Moment;
-use confined_files::{epoch_milliseconds, real_path, repository_folder};
+use confined_files::{epoch_milliseconds, folded_name, real_path, repository_folder};
 use git_calls::base_line::base_line;
 use git_calls::repo::{find_repo_root, get_remote_url};
 use git_calls::runner::{
@@ -21,6 +21,8 @@ use crate::rules::{AgentThere, Facts, GitLock, InWay, waits_for};
 
 /// What Claude Code does in a folder, where it is in the middle of something there.
 pub type AgentIn = dyn Fn(&Path) -> Option<AgentThere> + Send + Sync;
+
+const FORMER_HEAD: &str = "ORIG_HEAD";
 
 pub(crate) enum Found {
     NoOrigin,
@@ -107,10 +109,20 @@ pub(crate) fn find_main(top: &Path) -> Result<Found, String> {
             })
         })
     };
+    let common = repository_folder(top);
+    let mut is_alias = named.iter().any(|name| leads_elsewhere(&common, name));
     // Moving an alias would move the branch it stands for, under the files of whoever has that one open.
     let local = of(&named[0]).filter(|(_, _, stands_for)| stands_for.is_empty());
-    let found = match (local, of(&named[1])) {
+    let origins = of(&named[1]);
+    // One that stands for a branch without a commit is not listed.
+    is_alias |= match &origins {
+        Some((_, _, stands_for)) => !stands_for.is_empty(),
+        None => stands_for_another(top, &named[1])?,
+    };
+    let found = match (local, origins) {
         (None, _) => Err(Lack::Local),
+        // A fetch into it would write a branch of the person's, with no rule asked.
+        _ if is_alias => Err(Lack::Following),
         (Some((_, follows, _)), _) if follows != named[1] => Err(Lack::Following),
         (Some(_), None) => Err(Lack::Origins),
         (Some((commit, ..)), Some((origins, ..))) => Ok((commit, origins)),
@@ -133,6 +145,28 @@ pub(crate) fn find_main(top: &Path) -> Result<Found, String> {
         origins,
         place,
     }))
+}
+
+/// Whether what is written to the ref `name` lands on another one.
+pub(crate) fn is_written_elsewhere(top: &Path, name: &str) -> Result<bool, String> {
+    Ok(leads_elsewhere(&repository_folder(top), name) || stands_for_another(top, name)?)
+}
+
+fn stands_for_another(top: &Path, name: &str) -> Result<bool, String> {
+    let out = run_git(top, &["symbolic-ref", "-q", name])?;
+    if out.success || out.stderr.trim().is_empty() {
+        Ok(out.success)
+    } else {
+        Err(format!("git symbolic-ref {name}: {}", out.stderr.trim()))
+    }
+}
+
+/// Whether a folder on the way to the file of the ref `name` is a link: Git replaces a file that is one,
+/// and follows a folder.
+fn leads_elsewhere(common: &Path, name: &str) -> bool {
+    let file = common.join(name);
+    let mut folders = file.ancestors().skip(1).take_while(|it| *it != common);
+    folders.any(Path::is_symlink)
 }
 
 fn printed(top: &Path, args: &[&str]) -> Result<String, String> {
@@ -161,11 +195,22 @@ fn worktrees(top: &Path) -> Result<Vec<(PathBuf, Option<String>)>, String> {
 /// Whether `on` is `branch` to Git, which keeps a branch in a file of its name: `git checkout Main` puts a
 /// folder on `main` where the disk takes both names for one, and says `Main` ever after.
 fn is_the_branch(top: &Path, on: &str, branch: &str) -> bool {
-    on == branch
-        || on.to_lowercase() == branch.to_lowercase() && {
-            let common = repository_folder(top);
-            is_same(&common.join("HEAD"), &common.join("head"))
-        }
+    if on == branch {
+        return true;
+    }
+    let common = repository_folder(top);
+    let [one, other] = [on, branch].map(|name| common.join("refs/heads").join(name));
+    if one.is_file() || other.is_file() {
+        return is_same(&one, &other);
+    }
+    // Both names lead to no file: Git packed the branch, or keeps no such files at all.
+    if common.join("reftable").exists() {
+        return false;
+    }
+    let folded = |name| folded_name(name).replace('ß', "ss");
+    let differs_in_case_alone = on.to_lowercase() == branch.to_lowercase();
+    folded(on) == folded(branch)
+        && (!differs_in_case_alone || is_same(&common.join("HEAD"), &common.join("head")))
 }
 
 fn place_of(top: &Path, branch: &str) -> Result<Place, String> {
@@ -242,6 +287,9 @@ pub(crate) fn look(
         facts.files = u32::try_from(changed_files(folder)?.len()).unwrap_or(u32::MAX);
     }
     if is_clear(facts) {
+        facts.in_way = former_head_elsewhere(folder)?;
+    }
+    if is_clear(facts) {
         facts.in_way = in_way(folder, &seen.main.commit, to)?;
     }
     if is_clear(facts) {
@@ -285,6 +333,17 @@ pub(crate) fn changed_files(folder: &Path) -> Result<Vec<ChangedFile>, String> {
     let mut files = Listing::read_beside(folder, &names, &unseen)?.files;
     files.retain(|file| !file.only_stands_on_another_commit());
     Ok(files)
+}
+
+/// A merge notes where the branch stood in `ORIG_HEAD`. Where that stands for a branch, the note is written
+/// over that one.
+fn former_head_elsewhere(folder: &Path) -> Result<Option<InWay>, String> {
+    if !stands_for_another(folder, FORMER_HEAD)? {
+        return Ok(None);
+    }
+    let file = checkout_dir(folder).unwrap_or_default().join(FORMER_HEAD);
+    let file = file.strip_prefix(folder).unwrap_or(&file);
+    Ok(Some(InWay::File(file.to_string_lossy().into_owned())))
 }
 
 /// What a move to `commit` would write over that no commit holds, by the look a switch of branches has:
