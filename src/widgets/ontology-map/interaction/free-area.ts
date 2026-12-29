@@ -30,6 +30,23 @@ function intersects(a: Rect, b: Rect): boolean {
   return right(a) > b.x && a.x < right(b) && bottom(a) > b.y && a.y < bottom(b);
 }
 
+/** The canvas less the rooms given to something beside the map: a panel that stands against the talk is on the talk's side, wherever that is on the canvas. */
+function canvasBesideRooms(canvas: Rect, panels: readonly Rect[]): Rect {
+  let left = canvas.x;
+  let end = right(canvas);
+  for (const room of panels) {
+    if (room.cameraObstacle !== "room" || !intersects(room, canvas)) continue;
+    if (room.x + room.width / 2 >= canvas.x + canvas.width / 2) end = Math.min(end, room.x);
+    else left = Math.max(left, right(room));
+  }
+  return end > left ? { ...canvas, x: left, width: end - left } : canvas;
+}
+
+function sideOf(panel: Rect, canvas: Rect, besideRooms: Rect): "left" | "right" {
+  const { x, width } = panel.cameraObstacle === "room" ? canvas : besideRooms;
+  return panel.x + panel.width / 2 >= x + width / 2 ? "right" : "left";
+}
+
 /**
  * The canvas with the panels subtracted. A panel that splits the area down the middle (touching neither side) is not
  * subtracted, as it would leave «the centre» undefined; every panel today is edge-attached.
@@ -39,6 +56,7 @@ export function computeFreeArea(canvas: Rect, obstacles: readonly Rect[]): Rect 
   let rightEdge = right(canvas);
   let top = canvas.y;
   let bottomEdge = bottom(canvas);
+  const besideRooms = canvasBesideRooms(canvas, obstacles);
 
   for (const panel of obstacles) {
     if (!intersects(panel, canvas)) continue;
@@ -54,8 +72,7 @@ export function computeFreeArea(canvas: Rect, obstacles: readonly Rect[]): Rect 
       panel.height >= canvas.height * SIDE_PANEL_HEIGHT_RATIO;
 
     if (tallEnough && !wideEnough) {
-      const panelCenter = panel.x + panel.width / 2;
-      if (panelCenter >= canvas.x + canvas.width / 2) {
+      if (sideOf(panel, canvas, besideRooms) === "right") {
         rightEdge = Math.min(rightEdge, panel.x);
       } else {
         left = Math.max(left, right(panel));
@@ -191,21 +208,21 @@ export interface CanvasInsets {
   right: number;
 }
 
-/** The canvas side a covering box stands on as a side panel, or null for a bar, a sheet or an island. */
-export function sidePanelSide(panel: Rect, canvasRect: Rect): "left" | "right" | null {
+/** The canvas side a covering box stands on as a side panel among `panels`, or null for a bar, a sheet or an island. */
+export function sidePanelSide(panel: Rect, canvasRect: Rect, panels: readonly Rect[]): "left" | "right" | null {
   const explicitSidePanel = panel.cameraObstacle !== undefined;
   const tall =
     explicitSidePanel || panel.height >= canvasRect.height * SIDE_PANEL_HEIGHT_RATIO;
   const wide = panel.width >= canvasRect.width * TOP_BAR_WIDTH_RATIO;
   if (!tall || wide) return null;
-  return panel.x + panel.width / 2 >= canvasRect.x + canvasRect.width / 2 ? "right" : "left";
+  return sideOf(panel, canvasRect, canvasBesideRooms(canvasRect, panels));
 }
 
 export function measureCanvasInsets(canvas: Element, canvasRect: Rect, panels: readonly Rect[] = collectCanvasObstacles(canvas, canvasRect)): CanvasInsets {
   let left = 0;
   let right = 0;
   for (const panel of panels) {
-    const side = sidePanelSide(panel, canvasRect);
+    const side = sidePanelSide(panel, canvasRect, panels);
     if (side === "right") right = Math.max(right, canvasRect.x + canvasRect.width - panel.x);
     else if (side === "left") left = Math.max(left, panel.x + panel.width - canvasRect.x);
   }
@@ -296,10 +313,10 @@ function holds(outer: DOMRect, inner: Rect): boolean {
  * `data-map-name-obstacle`: the element itself (the key), or with `controls` each island of a
  * pass-through lane (the tool row). A pass-through lane standing as a side panel (the INDEX slot,
  * as tall as its column, its panel ending well above) counts as its islands alone, each widened
- * to the lane's edge: its empty rest covers nothing a reader can see. `panels` passes a
+ * to the lane's edge: its empty rest covers nothing a reader can see. `measured` passes a
  * `collectCanvasObstacles` walk already made for this canvas. O(elements over the canvas).
  */
-export function measureNameObstacles(canvas: Element, sides: { left: boolean; right: boolean }, panels?: readonly Rect[]): Box[] {
+export function measureNameObstacles(canvas: Element, sides: { left: boolean; right: boolean }, measured?: readonly Rect[]): Box[] {
   const c = canvas.getBoundingClientRect();
   if (c.width <= 0 || c.height <= 0) return [];
   const canvasRect: Rect = { x: c.left, y: c.top, width: c.width, height: c.height };
@@ -308,8 +325,9 @@ export function measureNameObstacles(canvas: Element, sides: { left: boolean; ri
   const out: Box[] = [];
   const widened = (side: "left" | "right", minX: number, maxX: number, minY: number, maxY: number): Box =>
     side === "left" ? { minX: 0, maxX, minY, maxY } : { minX, maxX: c.width, minY, maxY };
-  for (const panel of panels ?? collectCanvasObstacles(canvas, canvasRect)) {
-    const side = sidePanelSide(panel, canvasRect);
+  const panels = measured ?? collectCanvasObstacles(canvas, canvasRect);
+  for (const panel of panels) {
+    const side = sidePanelSide(panel, canvasRect, panels);
     if (side === null || !sides[side]) continue;
     if (lanes.some((lane) => holds(lane, panel))) continue;
     out.push(widened(side, panel.x - c.left, panel.x + panel.width - c.left, panel.y - c.top, panel.y + panel.height - c.top));
@@ -322,7 +340,7 @@ export function measureNameObstacles(canvas: Element, sides: { left: boolean; ri
     const controls = declared.getAttribute("data-map-name-obstacle") === "controls";
     const parts = controls ? laneControls(declared) : [declared];
     const lane = declared.getBoundingClientRect();
-    const laneSide = controls ? sidePanelSide({ x: lane.left, y: lane.top, width: lane.width, height: lane.height }, canvasRect) : null;
+    const laneSide = controls ? sidePanelSide({ x: lane.left, y: lane.top, width: lane.width, height: lane.height }, canvasRect, panels) : null;
     for (const domElement of parts) {
       const box = domElement.getBoundingClientRect();
       if (!isShownObstacle(canvas, domElement, box) || box.right <= c.left || box.left >= c.right || box.bottom <= c.top || box.top >= c.bottom) continue;

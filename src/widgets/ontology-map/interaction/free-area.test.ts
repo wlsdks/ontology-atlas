@@ -4,6 +4,7 @@ import {
   measureNameObstacles,
   measureTalkReach,
   collectCanvasObstacles,
+  sidePanelSide,
   computeFreeArea,
   SIDE_PANEL_HEIGHT_RATIO,
   type Rect,
@@ -103,6 +104,15 @@ describe("computeFreeArea", () => {
   it("does not subtract a scrim that covers everything", () => {
     const scrim: Rect = { x: 64, y: 0, width: 1448, height: 982 };
     expect(computeFreeArea(CANVAS, [scrim])).toEqual(CANVAS);
+  });
+
+  it("counts a concept's panel that stands against the talk on the talk's side, past the middle of the canvas or not", () => {
+    const canvas: Rect = { x: 52, y: 44, width: 1380, height: 816 };
+    const talk: Rect = { x: 920, y: 44, width: 512, height: 816, cameraObstacle: "room" };
+    const panel: Rect = { x: 552, y: 56, width: 352, height: 500, cameraObstacle: "side-panel" };
+    expect(computeFreeArea(canvas, [talk, panel])).toEqual({ x: 52, y: 44, width: 500, height: 816 });
+    expect(sidePanelSide(panel, canvas, [talk, panel])).toBe("right");
+    expect(sidePanelSide({ ...panel, x: 64 }, canvas, [talk, panel])).toBe("left");
   });
 
   it("does not subtract small islands (chips, tooltips)", () => {
