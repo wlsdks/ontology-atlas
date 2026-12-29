@@ -217,8 +217,8 @@ Windows and the app on Linux are checked on `main` up to four hours after the
 merge, and macOS only before a release: most changes are written, and their Rust
 tests run, on a Mac. An author whose change needs one of them starts that one on the
 branch: `gh workflow run windows-beta-check.yml --ref <branch> -f systems=windows`
-(or `macos`, `linux`, or two of them in quotes). `-f systems=all` is a whole run,
-60 to 90 machine minutes; without a name the run on a branch stops at its plan.
+(or `macos`, `linux`, or two of them in quotes). `-f systems=all` takes 60 to 90
+machine minutes; without a name the run on a branch or a tag stops at its plan.
 
 Rust runs in `windows-beta-check.yml` (`Rust Checks`). A pull request that
 touches Rust, and `main`'s hourly checks (below), get the dependency audit, the formatting check, the plan
@@ -231,18 +231,22 @@ branch (`cfg(windows)`, `cfg(unix)`, `cfg(target_os)`, `cfg(target_family)`,
 tests, so a file a portable crate reads that would not start this workflow fails
 the pull request.
 
-A **whole run** tests and lints every crate on Windows, compares the goldens
-there, tests the portable crates and checks, lints and tests the app on Linux;
-on a tag and with `-f systems=all` it then does the same on macOS, once every
-other job is green. It runs on `main`, without macOS, every four hours, unless one already passed on the
-same tree, and by hand (on `main` and on a tag without a name). When none started for six hours, `pnpm pr:land` starts
+A **whole run** of `main` tests and lints every crate on Windows, compares the
+goldens there, tests the portable crates and checks, lints and tests the app on
+Linux. It runs every four hours, unless one already passed on the same tree, and
+by hand on `main` without a name. When none started for six hours, `pnpm pr:land` starts
 one: GitHub fires a schedule best-effort and once fired none for five weeks
 (`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).
 It holds no merge. Every landing and `pnpm main:health` name a red one with its
-failed jobs and what merged since the last green one, and a release waits for a
-green one of its exact Git tree, or of an older commit that only browser specs
-changed since. A green run counts as whole only when each of its
-jobs passed, in it or in the run it reused (`scripts/desktop/whole-rust-run.mjs`).
+failed jobs and what merged since the last green one.
+
+A run by hand names its systems in its title and speaks for those alone
+(`scripts/desktop/whole-rust-run.mjs`): a green one when each of their jobs
+passed, in it or in the run it reused, a red or running one for what it was
+started for. A release needs two verdicts, Windows with Linux and macOS, on its
+exact Git tree, or on an older commit after which only browser specs or
+workflows other than this one changed. `pnpm desktop:release-prepare` asks for
+macOS, one job on one runner, only when everything else is green.
 
 Clippy runs per OS, because it lints only the `cfg` branches its host
 compiles: macOS lints the whole workspace, Windows lints
@@ -290,14 +294,15 @@ watcher), since a compile cannot see a runtime failure, and every test of Work's
 terminals (`terminal-host`, `started-work`, `machine-calls`) in real shells.
 
 A release does not rerun the code's tests. Its `require-green-ci` job
-requires a full-set `Checks` run (a dispatch with no `compare_to`,
-`scripts/desktop-release/check-release-full-checks.mjs`) and a whole
-`Rust Checks` run with its macOS jobs (`scripts/desktop/check-release-ci-runs.mjs`),
-on the tag's commit to be green, waits up to 90 minutes for one still
-going, and prints the next step: a rerun of a red run's failed jobs, or a
-whole Rust run where none exists. The release still builds, signs,
-notarizes, scans, installs and verifies what it ships, and checks the shipped
-MCP program against its size ceiling.
+requires a green full-set `Checks` run (a dispatch with no `compare_to`,
+`scripts/desktop-release/check-release-full-checks.mjs`), green `Rust Checks` on
+all three systems (`scripts/desktop/check-release-ci-runs.mjs`) and, for a stable
+release, a green whole browser suite, on the tag's commit or its exact tree. It
+waits for none, since `desktop:release-prepare` did, and prints the next step: a
+rerun of a red run's failed jobs, or the run to start where none exists. No key
+is used before it and the dependency audits pass. The release builds nothing: it
+takes the files both build workflows made, scanned, installed and opened, signs,
+notarizes and verifies them.
 
 Before merge, a pull request's Checks run every contract test, whatever
 changed, and beside them what the change can affect: changed-file lint, the
@@ -547,19 +552,18 @@ shows each lane's last time and the range of its recent passes from it.
 | **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
 | Native · portable Rust crates on Linux | 360 s | measured 2026-12-18 and 19: 85 to 144 s in four runs | the crates whose answer is the same on every OS |
 | Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, beside the Rust jobs |
-| Whole run · lint Rust on macOS | 320 s | 138 to 311 s (2026-12-24) | `unix` and macOS-only lint findings, last in a release's run |
-| Whole run · test Rust on macOS | 1280 s | 945 to 1279 s (2026-12-24) | the app and the platform crates on the shipped OS, last in a release's run; then `granted-vault` alone, without the stand-in the app's tests turn on, refuses a folder nobody granted |
+| Release · lint and test Rust on macOS | 2400 s | not yet run as one job; the lint took 138 to 311 s and the tests 945 to 1279 s, each with a cache this job does without (2026-12-24) | `unix` and macOS-only lint findings, the app and the platform crates on the shipped OS; then `granted-vault` alone, without the stand-in the app's tests turn on, refuses a folder nobody granted |
 | Whole run · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
 | Whole run · lint Rust on Windows | 420 s | measured 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold | `windows` lint findings |
-| Whole run · build the Rust tests on Windows | 780 s | measured 2026-12-29: 10 min, 490 s of them building | the tests of the app and the platform crates build on Windows, once for the four machines below; the Windows script tests pass |
-| Whole run · test Rust on Windows, 4 parts | 540 s | measured 2026-12-29: 6 to 7 min a part, where one machine needed 23 min for the tests | the app and the platform crates on Windows |
+| Whole run · build the Rust tests on Windows | 900 s | measured 2026-12-29: 881 s (run 52455890574) | the tests of the app and the platform crates build on Windows, once for the four machines below; the Windows script tests pass |
+| Whole run · test Rust on Windows, 4 parts | 540 s | measured 2026-12-29: 378 to 506 s a part (run 52455890574), where one machine needed 23 min for the tests | the app and the platform crates on Windows |
 | Whole run · check, lint and test the app on Linux | 1500 s | estimated; a cold check of the app crate took 77 s on a 17-core arm64 machine (2026-12-11) | `target_os = "linux"` code and Tauri's GTK/WebKitGTK half compile and lint clean in `ubuntu:22.04` (glibc 2.35), and its Linux-only tests pass |
 | Whole run · key store on a real Secret Service and Credential Manager (`ATLAS_REAL_KEY_STORE=1`) | 90 s | estimated: the package install about 30 s, the tests seconds; never run before this change | a key saved through `StoredKey` reads back and deletes; an item keyring 3.6.3 wrote is read, updated in place as one item, and deleted |
 | Native · reuse a passing run of the same tree (hourly and whole run of `main`) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
-| Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed a full-set Checks and a whole Rust run |
+| Release · require green checks on the release commit | 60 s | not yet measured; it reads finished runs and waits for none | the release commit passed a full-set Checks, Rust on all three systems and, for a stable release, the whole browser suite |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |
-| Release files · macOS app, Windows installer, Linux packages (`build-release-files.yml`) | 1800, 2100 and 1200 s | 1742, 2080 and 1140 s (run 50382102373) | the unsigned files a release takes build, install and open the map, and each is attested |
-| Release files · macOS smoke | 120 s | estimated from the release's `sign-macos` job; the wait for a runner comes on top | the map renders in the unsigned macOS app |
+| Release files · Windows installer and Linux packages (`build-release-files.yml`) | 2100 and 1200 s | the build step alone took 19 and 12 min on 2026-12-29 (run 52453975985) | the unsigned files a release takes build, install and open the map, and each is attested |
+| Release files · macOS app (`build-release-files-macos.yml`) | 3000 s | the build step alone took 28 min on 2026-12-29 (run 52453975985); 10 min of reading the closed app come on top | the unsigned app builds, the map renders in it and it stays within its limits with its window closed; it is attested |
 | Release files · bind each digest to its job | 20 s | estimated; a sparse checkout and one script | no build job reports another job's file |
 | Release · take the verified release files | 150 s | estimated from 350 MB down and up | every built file came from this release's sources: its Git tree, or an older one only tests changed since |
 | Hand Trial · profile, build, sign (by hand, on `main`) | 90, 900 and 180 s | estimated; never run yet; the first two run side by side | one Atlas with the hand is signed as a release is, or with a profile that fits where one is asked for; nothing is published |
@@ -635,7 +639,7 @@ What each contributor command answers, sorted by command.
 | `pnpm desktop:app-folder` | Fails when the app folder holds a file only the website serves, a file nothing names, or an inline style in `index.html` (`--folder=<path>` checks another folder) |
 | `pnpm desktop:perf` | The app folder's size budgets: bundled assets in total, the largest chunk, and (with `--require-app`) the built `.app`; fails closed when no chunk can be measured |
 | `pnpm desktop:release-browser-gate -- --sha=<commit> [--tree=<tree>] [--tag=vX.Y.Z]` | Whether a stable release of that commit may publish: only when the newest finished `e2e.yml` run on it, or a manual one on its exact Git tree, is a green whole run; a running, red, partial, expired or absent run refuses and prints the dispatch command for one |
-| `pnpm desktop:release-prepare -- --ref=<version branch>` | Starts on GitHub, before the version branch lands, the CI runs its Git tree still lacks and, once everything that needs no macOS runner is green, the release files, so the release takes them instead of building and waiting; waits for that up to `--wait-minutes` (90); refuses a branch that lacks commits of `main`, and one whose release facts the release's admission would refuse |
+| `pnpm desktop:release-prepare -- --ref=<version branch>` | Brings a version branch, or a tag, to where its release lacks nothing. Starts on GitHub what its Git tree still lacks, in two stages: Checks, the browser suite, Rust on Windows and Linux and their files at once; then, when all are green, Rust on macOS and the macOS files. Waits up to `--wait-minutes` (150) for each stage, stops at the first red run, and exits 0 only when all is green; run it again to go on. Starts nothing on a branch that lacks commits of `main`, or whose release facts the release's admission would refuse |
 | `pnpm desktop:release-promote -- --from=vX.Y.Z-beta.N --mode=<admit, stage or verify>` | Promote a published beta to `vX.Y.Z` with the same bytes: admit checks the two tags, the beta release and the browser gate; stage copies the beta's assets after checking each against its `.sha256` and writes `latest.json`; verify checks the public result |
 | `pnpm desktop:sign:local` | Signs the built app for this Mac: the helper Atlas Hand, the MCP program and then the app, each with the hardened runtime. `ATLAS_LOCAL_SIGNING_IDENTITY` names the certificate; without it the signature is ad hoc, and Atlas and its helper then refuse each other. An app built with `ATLAS_MAC_HAND=1` also gets the entitlement for its own keychain group where `ATLAS_HAND_PROFILE` names a provisioning profile that fits the certificate; without one the hand keeps its choices in the login keychain, as in a release. `pnpm desktop:deploy:app` runs it |
 | `pnpm desktop:smoke` | After `pnpm build`: the app folder holds `index.html` with its boot frame, each screen's marker in the chunks its route loads (lazy ones included), the license texts and only what the app uses; the site folder holds the download page's title, copy and marker in every language and the crawler files |

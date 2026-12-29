@@ -24,6 +24,13 @@ names the workflow, the commit and the run that built it. The build empties thos
 their words cannot reach a file. A building job may report only the files it builds. Checks that
 already passed on the same tree count too.
 
+Since 29 December 2026 the macOS files are built apart from those of Windows and Linux, and last. Before,
+one run built all of them and lost all of them together: a finished build of 56 minutes was thrown away
+because a test had to be repaired. A macOS machine is also the hardest to get: of 153 requests in three
+days, 70 got none within 15 minutes, and one release asked eight times. Now it asks for the macOS tests,
+the app, the program for Intel Macs and the signing, and only when nothing else can still fail. The
+release itself builds nothing any more.
+
 ## What it saved
 
 Expected, not measured: 10 to 13 minutes without the approval by a person, from the times of one
@@ -43,6 +50,10 @@ of 681 and 55.2 MB in place of 52.1. It was taken on 2026-12-29 (`how-the-progra
 
 A build step that downloads something without a fixed version can give another result from the same
 tree. A merge after the preparation that brings more than such tests makes it useless.
+
+The macOS tests now start about 25 minutes later than before, so a fault only macOS shows is found
+later. Go back to starting everything at once if macOS becomes easy to get, or if two releases in a row
+are held by such a fault.
 
 ## Where the idea came from
 
