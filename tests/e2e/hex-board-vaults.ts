@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { buildMarkdown, markdownBody, parseFrontmatter } from "../../scripts/lib/frontmatter-codec.mjs";
@@ -6,8 +5,8 @@ import { codeMovedAfter } from "./code-moved-after";
 import type { StubPathChange } from "./desktop-rail-arrival-harness";
 
 /**
- * Vaults for the hex board specs: the product's own dogfood vault with the Git walk answered
- * from this repository's real history (and the stale count the product's rule gives), and a
+ * Vaults for the hex board specs: the product's own dogfood vault with the Git walk answered from
+ * dates of its own (and the stale count the product's rule gives), and a
  * synthetic 300-capability vault for the far band.
  */
 
@@ -23,14 +22,10 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-function gitTime(repoRelative: string): string | null {
-  try {
-    const out = execFileSync("git", ["log", "-1", "--format=%cI", "--", repoRelative], { cwd: REPO }).toString().trim();
-    return out || null;
-  } catch {
-    return null;
-  }
-}
+/** The documents were all written on one day, and every third file of code changed after it, whatever history a checkout holds. */
+const DOCUMENT_AT = "2026-03-02T00:00:00+00:00";
+const CODE_BEFORE_IT = "2026-03-01T00:00:00+00:00";
+const CODE_AFTER_IT = "2026-03-03T00:00:00+00:00";
 
 export interface DogfoodVault {
   files: Record<string, string>;
@@ -56,7 +51,7 @@ function withoutNamed(text: string, slugs: ReadonlySet<string>): string {
 /** `most` keeps the first capabilities by file name, so a board's size does not follow the vault's growth. */
 export function dogfoodEvidenceVault({ most = Infinity }: { most?: number } = {}): DogfoodVault {
   const files: Record<string, string> = {};
-  const docs: { rel: string; kind: string; slug: string; path: string | null; elements: string[] }[] = [];
+  const docs: { kind: string; slug: string; path: string | null; elements: string[] }[] = [];
   const notes = walk(VAULT).map((abs) => path.relative(VAULT, abs)).sort();
   const left = new Set(notes.filter((rel) => rel.startsWith("capabilities/")).slice(most));
   const leftSlugs = new Set([...left].map((rel) => rel.replace(/\.md$/, "")));
@@ -67,7 +62,6 @@ export function dogfoodEvidenceVault({ most = Infinity }: { most?: number } = {}
     const data = parseFrontmatter(text).frontmatter;
     if (typeof data.kind !== "string" || typeof data.slug !== "string") continue;
     docs.push({
-      rel,
       kind: data.kind,
       slug: data.slug,
       path: typeof data.path === "string" ? data.path : null,
@@ -76,11 +70,14 @@ export function dogfoodEvidenceVault({ most = Infinity }: { most?: number } = {}
   }
   const pathBySlug = new Map(docs.filter((d) => d.path).map((d) => [d.slug, d.path!]));
   const changes: Record<string, StubPathChange> = {};
+  let codePaths = 0;
   const repoChange = (p: string): StubPathChange => {
     if (changes[p]) return changes[p]!;
     const abs = path.join(REPO, p);
     const exists = existsSync(abs);
-    const change = { exists, isDir: exists && statSync(abs).isDirectory(), lastChangedAt: exists ? gitTime(p) : null };
+    codePaths += 1;
+    const lastChangedAt = codePaths % 3 === 0 ? CODE_AFTER_IT : CODE_BEFORE_IT;
+    const change = { exists, isDir: exists && statSync(abs).isDirectory(), lastChangedAt: exists ? lastChangedAt : null };
     changes[p] = change;
     return change;
   };
@@ -89,7 +86,7 @@ export function dogfoodEvidenceVault({ most = Infinity }: { most?: number } = {}
   let domains = 0;
   for (const doc of docs) {
     const docKey = `${doc.slug}.md`;
-    changes[docKey] = { exists: true, isDir: false, lastChangedAt: gitTime(path.join("docs/ontology", doc.rel)) };
+    changes[docKey] = { exists: true, isDir: false, lastChangedAt: DOCUMENT_AT };
     const paths = new Set<string>();
     if (doc.path) paths.add(doc.path);
     // The code of an element speaks for a concept only when the concept names none itself.

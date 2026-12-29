@@ -7,7 +7,7 @@ import topology from "../../../../messages/ko/topology.json" with { type: 'json'
 
 /**
  * Opens the dogfood vault (`docs/ontology`) through the installed-app runtime, with the Git
- * walk answered from this repository's history. Captures go to `HEX_BOARD_CAPTURE_DIR`.
+ * walk answered from the dates `dogfoodEvidenceVault` gives. Captures go to `HEX_BOARD_CAPTURE_DIR`.
  */
 
 /** Few enough that a 1512 px window names every tile and a 1040 px one still draws tiles; with more the board zooms out, by its own rule. */
@@ -189,6 +189,7 @@ for (const viewport of [{ width: 1512, height: 982 }]) {
   test(`hex board on the dogfood vault at ${viewport.width}: named, clear, honest, walkable`, async ({ page }) => {
     test.setTimeout(240_000);
     const vault = dogfoodEvidenceVault({ most: NAMED_CAPABILITIES });
+    expect(vault.expectedStale, "enough changed tiles to choose five from").toBeGreaterThan(5);
     await page.setViewportSize(viewport);
     const map = await openHexBoard(page, vault.files, vault.changes);
     await expect(map).toHaveAttribute("data-hex-evidence", "measured", { timeout: 30_000 });
