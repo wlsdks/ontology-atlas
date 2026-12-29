@@ -4,7 +4,7 @@ import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 
 import { agentsAtTurn, factsOf, holdGlance, keepPlaces, leadOf, NOTHING_HELD, programKey, usesOf, type Held } from './glance';
-import { answerPlace, heightsOf, NO_REACH, openSessionsOf, reachAfter, shareOf, widthsOf } from './glance-layout';
+import { answerPlace, barsOf, heightsOf, NO_REACH, openSessionsOf, reachAfter, shareOf, widthsOf } from './glance-layout';
 
 const GB = 1024 ** 3;
 const SECOND = 1000;
@@ -76,6 +76,16 @@ it('puts the answer beside its column, and over it where a neighbour or the edge
   expect(over.isOver).toBe(true);
   expect(over.top + 60).toBeLessThan(500 - (2.8 / 3) * 400 - 22);
   expect(answerPlace([column(0, 0.7), column(300, 2.8)], 1, on).isOver).toBe(true);
+});
+
+it('stands a bar that is alone in the middle, and the answer clear of it', () => {
+  const uses = (cores: number | null, gb: number) => ({ cores, gb, coresShare: cores === null ? null : cores / 18, gbShare: gb / 64 });
+  expect(barsOf(uses(2, 3), 38)).toEqual({ cores: -39, gb: 1 });
+  expect(barsOf(uses(0.04, 3), 38)).toEqual({ cores: null, gb: -19 });
+  expect(barsOf(uses(null, 3), 38)).toEqual({ cores: null, gb: -19 });
+  expect(barsOf(uses(2, 0.04), 38)).toEqual({ cores: -19, gb: null });
+  const on = { full: 400, ground: 500, edge: 600, height: 24, stays: false };
+  for (const alone of [uses(3, 0), uses(0, 9)]) expect(answerPlace([{ left: 0, unit: 100, bar: 38, ...alone }], 0, on).left).toBeGreaterThan(50 + 19 + 8);
 });
 
 it('cuts no session at any width: each stands whole in a turn of its own, the one that leads in the first', () => {
