@@ -31,6 +31,7 @@ export { useCommitAge } from './ui/use-commit-age';
 export { WorkStatusReads } from './ui/WorkStatusReads';
 export { AutoClearOffer } from './ui/resources/AutoClearOffer';
 export { ComputerPanelApart } from './ui/resources/ComputerPanelApart';
+export { useProgramName } from './ui/resources/use-program-name';
 export { useComputerFolder, useNamedMonitor } from './model/use-computer-read';
 export { useLastSamples } from './ui/bar/use-last-samples';
 export { DiskBlock, DiskMeter } from './ui/resources/DiskBlock';

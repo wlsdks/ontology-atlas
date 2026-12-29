@@ -32,9 +32,5 @@
   "quietFor": "{age}動きなし",
   "commandCount": "コマンド{count}",
   "canClear": "{size} GB空けられます",
-  "plain": {
-    "terminal": "ターミナルのコマンド",
-    "webPage": "アプリ内のWeb画面"
-  },
   "moreSessions": "ほかのセッション{count}件"
 }

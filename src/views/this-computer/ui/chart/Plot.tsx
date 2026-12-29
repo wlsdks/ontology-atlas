@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import type { MonitorSession } from '@/widgets/work-monitor';
 import { sessionColour, SessionTile, StepLine } from '@/widgets/work-monitor';
 import { Drawing, type Box } from './Drawing';
-import { MomentCard } from './MomentCard';
+import { MomentCard, useMomentWords } from './MomentCard';
 import { paintPlot } from './paint-plot';
 import { PeakPlates, PLATE_ROOM } from './PeakPlates';
 import { frameOf, LANE, placeBands, placePlates, placeTiles, textWidth, timeLabelsOf, timeOf, xOf, yOf, type TimelineSize } from './timeline-layout';
@@ -67,6 +67,7 @@ export interface PlotProps {
 export function Plot({ box, size, window, load, sessions, single, steps, usesRead, stepsKnownFromMs, failures, commits, crosshair, onSession, codeAdvance }: PlotProps) {
   const t = useTranslations('workStatus');
   const stepWidth = useStepWidth(codeAdvance);
+  const wordsOf = useMomentWords();
   const slider = useRef<HTMLDivElement>(null);
   const hue = sessions[0]?.hue ?? null;
   const colour = single ? sessionColour(hue) : 'var(--color-text-primary)';
@@ -129,6 +130,8 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
   const highest = load?.moments.find(moment => moment.value === high);
   const summary = highest && load ? t('timeline.summary', { now: figure(load.moments.at(-1)!.value), high: figure(high), time: clockMinute(highest.atMs) }) : t(`timeline.${load?.unit ?? 'cpu'}`);
   const reading = shown ?? load?.moments.at(-1);
+  const sourceOf = (moment: Moment, unit: Unit) => ({ moment, unit, sessions, single, toolUses: usesRead ? usesAt(uses.bins, moment.atMs) : null });
+  const spoken = reading && load ? wordsOf(sourceOf(reading, load.unit)) : null;
   const newestFailure = failures.at(-1);
   const flagsFrom = frame.left + (stepsKnownFromMs === null ? HEADING_WIDTH.plain : HEADING_WIDTH.knownFrom);
 
@@ -174,7 +177,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
         aria-valuemin={window.fromMs}
         aria-valuemax={window.toMs}
         aria-valuenow={reading?.atMs ?? window.toMs}
-        aria-valuetext={reading && load ? `${clock(reading.atMs)} · ${load.unit === 'cpu' ? t.markup('computer.rowCores', { cores: figure(reading.value), value: words => words, unit: words => words }) : t.markup('computer.rowMemory', { gb: figure(reading.value), value: words => words, unit: words => words })}` : undefined}
+        aria-valuetext={spoken && reading ? [clock(reading.atMs), spoken.head, ...spoken.lines.map(({ name, value }) => `${name} ${value}`)].join(' · ') : undefined}
         data-testid="timeline-crosshair"
         className="absolute rounded-chip outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
         style={{ left: frame.left, width: frame.width, top: frame.top - 34, height: frame.usesFoot - frame.top + 34 }}
@@ -235,7 +238,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
         <>
           <i aria-hidden className="pointer-events-none absolute w-px" style={{ left: crossX, top: frame.top - 34, height: frame.usesFoot - frame.top + 34, background: 'repeating-linear-gradient(to bottom, var(--color-text-tertiary) 0 3px, transparent 3px 6px)' }} />
           <i aria-hidden className="pointer-events-none absolute size-2.5 rounded-full border-2 border-[color:var(--color-canvas)]" style={{ left: crossX - 4.5, top: y(shown.value) - 5, background: colour }} />
-          <MomentCard moment={shown} x={crossX} frame={frame} unit={load.unit} sessions={sessions} single={single} toolUses={usesRead ? usesAt(uses.bins, shown.atMs) : null} />
+          <MomentCard {...sourceOf(shown, load.unit)} x={crossX} frame={frame} />
           <span aria-hidden data-testid="timeline-crosshair-time" className="pointer-events-none absolute flex h-5.5 w-14.5 items-center justify-center rounded-chip bg-[color:var(--color-elevated)] text-label tabular-nums text-[color:var(--color-text-primary)]" style={{ left: Math.max(frame.left, Math.min(crossX - 29, frame.right - 58)), top: frame.usesFoot + 6 }}>
             <span className="absolute inset-0 rounded-chip bg-[color:var(--color-overlay-3)]" />
             <span className="relative">{clock(shown.atMs)}</span>

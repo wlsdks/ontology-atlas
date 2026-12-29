@@ -1,8 +1,7 @@
-import type { Pair } from './glance';
+import type { Uses } from './glance';
 
-/** Cores and GB that stand as high as each other, so that a CPU column and a memory column show the same share. */
-export const FULL: Pair = { cores: 3, gb: 4.9 };
-export const shareOf = ({ cores, gb }: Pair): number => Math.max(cores / FULL.cores, gb / FULL.gb);
+/** Of this computer, whichever is more: a CPU column and a memory column of one height hold the same share. */
+export const shareOf = ({ coresShare, gbShare }: Pick<Uses, 'coresShare' | 'gbShare'>): number => Math.max(coresShare ?? 0, gbShare);
 
 /** The right side at its narrowest. */
 const rightAtLeast = (width: number) => Math.min(RIGHT_AT_LEAST, width * 0.45);
@@ -21,7 +20,7 @@ const BETWEEN = 155;
 const NAMES_UNDER = 72;
 const DOOR = 150;
 /** An idle computer keeps low columns instead of filling the page with nothing. */
-const REACH_AT_LEAST = 0.6;
+const REACH_AT_LEAST = 0.1;
 
 export interface Box {
   width: number;
@@ -130,11 +129,28 @@ export function widthsOf(sessions: readonly string[], open: ReadonlySet<string>,
   };
 }
 
-/** The tallest share in each area. */
+/** The share each area's scale reaches to. */
 export interface Reach {
   sessions: number;
   programs: number;
   agents: number;
+}
+export const NO_REACH: Reach = { sessions: 0, programs: 0, agents: 0 };
+
+/** The shares a scale may reach to, each about a quarter above the one before. */
+const STEPS = [0.025, 0.032, 0.04, 0.05, 0.063, 0.08, 0.1, 0.125, 0.16, 0.2, 0.25, 0.32, 0.4, 0.5, 0.63, 0.8, 1];
+/** How far under a step the tallest must stay before the scale comes down to it. */
+const CLEARLY_UNDER = 1.1;
+const stepOver = (share: number) => STEPS.find((step) => step >= share) ?? share;
+
+/** Up at once, so that no column is cut; down only when every one of `peaks` is clearly under the lower step. */
+export function reachAfter(before: Reach, peaks: readonly Reach[]): Reach {
+  const next = (area: keyof Reach) => {
+    const tallest = Math.max(0, ...peaks.map((peak) => peak[area]));
+    if (tallest > before[area]) return stepOver(tallest);
+    return Math.min(before[area], stepOver(tallest * CLEARLY_UNDER));
+  };
+  return { sessions: next('sessions'), programs: next('programs'), agents: next('agents') };
 }
 
 export interface Under {
@@ -189,7 +205,7 @@ export function columnAt(width: number, count: number, index: number): Bars {
   return { left: index * unit, unit, bar: Math.min(38, unit * 0.32) };
 }
 
-export interface Neighbour extends Pair {
+export interface Neighbour extends Uses {
   left: number;
   unit: number;
   bar: number;
@@ -210,7 +226,7 @@ export function answerPlace(columns: readonly Neighbour[], at: number, { full, g
   const { left, unit, bar, ...own } = columns[at]!;
   const middle = left + unit / 2;
   const top = ground - shareOf(own) * full;
-  const beside = middle + (own.gb / FULL.gb > 0.7 * shareOf(own) && own.gb >= 0.05 ? bar + 16 : 12);
+  const beside = middle + (own.gbShare > 0.7 * shareOf(own) && own.gb >= 0.05 ? bar + 16 : 12);
   const isFree = beside + ANSWER_WIDTH <= edge && columns.every((other, index) =>
     index === at || other.left + other.unit / 2 - other.bar - 1 > beside + ANSWER_WIDTH || other.left < left || ground - shareOf(other) * full - FIGURE_ROOM > top + height);
   if (isFree && !stays) return { left: beside, top: top - 21, isOver: false };

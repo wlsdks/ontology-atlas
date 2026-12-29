@@ -158,6 +158,15 @@ describe('activity', () => {
     expect(only({ worktrees: tree, sessions }, spinning).activity).toBe('quiet');
   });
 
+  it('is compiling while the Rust compiler works in a build or test, by whichever word the command has', () => {
+    const busy = rememberLoad(EMPTY_RUNNING_MEMORY, { read: loadRead({ '10': sessionLoad({ stepCpuCores: 3, groups: [{ tool: 'rust', count: 2, memoryBytes: 1, cpuCores: 3 }] }) }), pids: [10], atMs: NOW - 5 * S });
+    const kindOf = (kind: StepLine['kind']) => {
+      const agent = only({ worktrees: tree, sessions: [session(10, 'a', [step('cargo test', NOW - MIN, null, { line: line('cargo test', { kind }) })])] }, busy);
+      return agent.line?.kind === 'step' ? agent.line.step.kind : null;
+    };
+    expect((['build', 'test', 'rustBuild', 'rustTest', 'typecheck'] as const).map(kindOf)).toEqual(['compiling', 'compiling', 'compiling', 'compiling', 'typecheck']);
+  });
+
   it('is quiet once a running command\u2019s programs have been gone for 2 min', () => {
     const sessions = [session(10, 'a', [step('cargo test', NOW - 25 * MIN)])];
     const child = sessionLoad({ stepCpuCores: 0, groups: [{ tool: 'other', count: 1, memoryBytes: 1, cpuCores: 0 }] });

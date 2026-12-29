@@ -32,9 +32,5 @@
   "quietFor": "{age} 没有动静",
   "commandCount": "命令 {count}",
   "canClear": "可清理 {size} GB",
-  "plain": {
-    "terminal": "终端命令",
-    "webPage": "应用内网页"
-  },
   "moreSessions": "还有 {count} 个会话"
 }

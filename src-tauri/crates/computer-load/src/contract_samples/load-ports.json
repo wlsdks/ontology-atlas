@@ -48,6 +48,7 @@
       }
     ],
     "rest": {
+      "programs": 12,
       "count": 31,
       "cpuCores": 0.25,
       "memoryBytes": 1073741824

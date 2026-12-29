@@ -596,7 +596,7 @@ programs: Array<OutsideProgram>,
 /**
  * Those past 40 as one sum; none when none.
  */
-rest: ProgramSum | null,
+rest: RestOfPrograms | null,
 /**
  * Largest memory first, at most 20.
  */
@@ -668,8 +668,6 @@ export type ProgramIcon = {
  */
 png: string | null, };
 
-export type ProgramSum = { count: number, cpuCores: number | null, memoryBytes: number, };
-
 export type PulseStep = {
 /**
  * When the 10 s step began, in milliseconds since the epoch.
@@ -680,6 +678,15 @@ atMs: number, count: number, };
  * Where an explicit `git push` sends: its remote and refspecs as written, masked.
  */
 export type PushTarget = { remote: string, refspecs: Array<string>, };
+
+/**
+ * The programs without a line of their own, as one sum.
+ */
+export type RestOfPrograms = {
+/**
+ * How many programs; `count` is of their processes.
+ */
+programs: number, count: number, cpuCores: number | null, memoryBytes: number, };
 
 /**
  * For a message on whatever screen is open: it names no repository.

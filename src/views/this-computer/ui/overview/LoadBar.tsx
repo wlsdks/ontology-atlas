@@ -5,12 +5,11 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { MOTION } from '@/shared/motion';
-import { gigabytes, sessionColour, SessionTile, type MonitorSession } from '@/widgets/work-monitor';
+import { gigabytes, sessionColour, SessionTile, useProgramName, type MonitorSession } from '@/widgets/work-monitor';
 
 import { placesUnder, roomFor, splitOf, type Measure, type SplitPart } from '../../model/split';
 import { programKey } from '../../model/glance';
 import { useBox } from '../chart/Drawing';
-import { useProgramName } from './program-name';
 
 const SEAM = 2;
 const START = 12;
@@ -61,7 +60,7 @@ export function LoadBar({ measure, sample, sessions, dim }: { measure: Measure; 
     const largest = (agent.pid === null ? [] : [...(sample?.sessions[agent.pid]?.groups ?? [])]).sort((a, b) => weightOf(b) - weightOf(a))[0];
     return largest === undefined ? '' : largest.tool === 'agent' ? t(`tool.${agent.tool}`) : t(`load.tool.${largest.tool}`);
   };
-  const wordsOf = ({ what }: SplitPart) => (what.is === 'session' ? kindOf(what.session) : what.is === 'program' ? nameOf(what.program) : own(what.is));
+  const wordsOf = ({ what }: SplitPart) => (what.is === 'session' ? kindOf(what.session) : what.is === 'program' ? nameOf(what.program) : what.is === 'unnamed' ? '' : own(what.is));
   const parts = (split?.parts ?? []).map((part) => ({ ...part, words: wordsOf(part) }));
   const [widths, ruler] = useWidths([...new Set(parts.map(({ words }) => words))]);
   // A new name is measured before the next paint; the parts stay meanwhile, or none of them would slide.
@@ -113,14 +112,14 @@ export function LoadBar({ measure, sample, sessions, dim }: { measure: Measure; 
               const figure = amount.toFixed(1);
               const label = session ? session.name : words;
               return (
-                <motion.div key={key} data-testid="computer-part" data-part={key} title={`${label} ${figure} ${unit}`} className="relative h-full flex-none"
+                <motion.div key={key} data-testid="computer-part" data-part={key} title={`${label} ${figure} ${unit}`.trim()} className="relative h-full flex-none"
                   initial={{ width: '0%' }} animate={{ width: `${(amount / total) * 100}%` }} exit={{ width: '0%' }} transition={slide}>
                   <div
                     className={cn('absolute inset-y-0 left-0 right-0.5 flex items-center gap-2 overflow-hidden rounded-chip', session ? (room === 1 ? 'justify-center' : 'pl-3') : 'bg-[color:var(--work-part-unheld)] pl-3')}
                     style={session ? { background: `color-mix(in srgb, ${sessionColour(session.hue)} var(--work-part-tint), var(--color-canvas))` } : undefined}
                   >
                     {session && room > 0 ? <SessionTile number={session.number} hue={session.hue} /> : null}
-                    {!session && room > 1 ? <span>{words}</span> : null}
+                    {!session && room > 1 && words ? <span>{words}</span> : null}
                     {room > (session ? 1 : 0) ? <b className="text-body-lg font-[var(--font-weight-strong)]">{figure}</b> : null}
                     {session && room > 2 ? <span>{words}</span> : null}
                   </div>

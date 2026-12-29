@@ -8,7 +8,7 @@ export type Measure = 'cores' | 'gb';
 
 export interface SplitPart {
   key: string;
-  what: { is: 'session'; session: MonitorSession } | { is: 'program'; program: OutsideProgram } | { is: 'elsewhere' | 'programs' | 'system' };
+  what: { is: 'session'; session: MonitorSession } | { is: 'program'; program: OutsideProgram } | { is: 'elsewhere' | 'programs' | 'system' | 'unnamed' };
   from: number;
   amount: number;
 }
@@ -49,9 +49,14 @@ export function splitOf({ mac, sessions: loads, outsidePrograms }: LoadRead, ses
     const load = session.agent.pid === null ? undefined : loads[session.agent.pid];
     if (load) add(session.key, { is: 'session', session }, amountOf(load));
   }
-  add('elsewhere', { is: 'elsewhere' }, sumOf((outsidePrograms?.agents ?? []).map(({ load }) => load)));
+  // Without the names nothing is told apart: what no session holds is one part.
+  if (outsidePrograms === null) {
+    add('unnamed', { is: 'unnamed' }, room);
+    return { total, used, left: Math.max(0, total - used), parts };
+  }
+  add('elsewhere', { is: 'elsewhere' }, sumOf(outsidePrograms.agents.map(({ load }) => load)));
   for (const program of large) add(`program:${programKey(program)}`, { is: 'program', program }, amountOf(program));
-  add('programs', { is: 'programs' }, sumOf([...programs.filter((program) => !large.includes(program)), ...(outsidePrograms?.rest ? [outsidePrograms.rest] : [])]));
+  add('programs', { is: 'programs' }, sumOf([...programs.filter((program) => !large.includes(program)), ...(outsidePrograms.rest ? [outsidePrograms.rest] : [])]));
   add('system', { is: 'system' }, room);
   return { total, used, left: Math.max(0, total - used), parts };
 }

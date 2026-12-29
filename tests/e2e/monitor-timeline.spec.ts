@@ -106,7 +106,7 @@ test.describe("The chart of this computer", () => {
     await page.keyboard.press("End");
     const end = await crosshair(page).getAttribute("aria-valuetext");
     await page.keyboard.press("Shift+ArrowLeft");
-    await expect(crosshair(page)).toHaveAttribute("aria-valuetext", /^09:33:\d\d · \d+\.\d cores$/);
+    await expect(crosshair(page)).toHaveAttribute("aria-valuetext", /^09:33:\d\d · \d+\.\d cores( · .+ \d+\.\d)+/);
     expect(await crosshair(page).getAttribute("aria-valuetext")).not.toBe(end);
     await page.keyboard.press("Escape");
     await expect(card(page)).toHaveCount(0);

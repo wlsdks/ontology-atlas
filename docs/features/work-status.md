@@ -656,7 +656,7 @@ session missing from the list is not counted or named.
 
 ## Steps and file names
 
-While Work is visible and steps are on, the app reads every five seconds the
+While Work or [This computer](./this-computer.md) is visible and steps are on, the app reads every five seconds the
 last 15 minutes of each session's and running subagent's steps from Claude Code's
 own files, at most 200 for one and 5,000 in all. A session is read back at 2 MiB a
 read and 8 MiB in all until 15 minutes are covered, and again after a hide longer
@@ -676,7 +676,7 @@ worktree, from the Git read that counts them. No file is opened, and Windows rea
 
 ## Load
 
-On macOS, every five seconds while Work is visible and load is on, and under the same switch while the panel of
+On macOS, every five seconds while Work or [This computer](./this-computer.md) is visible and load is on, and under the same switch while the panel of
 [the menu bar](menu-bar.md#this-mac) is open, the app
 reads memory, CPU time, name and listening TCP ports of each of the person's own
 processes; the working folder of one that listens on a port and of the agent it runs

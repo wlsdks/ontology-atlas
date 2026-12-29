@@ -22,10 +22,16 @@ function Line({ mark, name, value }: { mark?: ReactNode; name: string; value: st
   );
 }
 
-interface MomentCardProps {
+interface MomentLine {
+  key: string;
+  /** `null`: no session's. */
+  session: MonitorSession | null;
+  name: string;
+  value: string;
+}
+
+interface MomentSource {
   moment: Moment;
-  x: number;
-  frame: PlotFrame;
   unit: Unit;
   /** In the order of the moment's parts. */
   sessions: readonly MonitorSession[];
@@ -34,14 +40,36 @@ interface MomentCardProps {
   toolUses: number | null;
 }
 
-/** What was in use at the crosshair, and by whom. */
-export function MomentCard({ moment, x, frame, unit, sessions, single, toolUses }: MomentCardProps) {
+/** What was in use at one moment and by whom: drawn on the card, and spoken by the crosshair. */
+export function useMomentWords(): (source: MomentSource) => { head: string; lines: MomentLine[] } {
   const t = useTranslations('workStatus');
-  const used = sessions
-    .map((session, index) => ({ session, value: moment.parts[index]! }))
-    .filter(({ value }) => value >= NAMED_FROM)
-    .sort((a, b) => b.value - a.value)
-    .slice(0, SESSIONS_NAMED);
+  const asIs = (words: string) => words;
+  return ({ moment, unit, sessions, single, toolUses }) => {
+    const used = sessions
+      .map((session, index) => ({ session, value: moment.parts[index]! }))
+      .filter(({ value }) => value >= NAMED_FROM)
+      .sort((a, b) => b.value - a.value)
+      .slice(0, SESSIONS_NAMED);
+    return {
+      head: unit === 'cpu' ? t.markup('computer.rowCores', { cores: figure(moment.value), value: asIs, unit: asIs }) : t.markup('computer.rowMemory', { gb: figure(moment.value), value: asIs, unit: asIs }),
+      lines: [
+        ...used.map(({ session, value }): MomentLine => ({ key: session.key, session, name: session.name, value: figure(value) })),
+        ...(single ? [] : [{ key: 'outside', session: null, name: t('resources.outsidePrograms'), value: figure(Math.max(0, moment.value - totalOf(moment.parts))) }]),
+        ...(toolUses === null ? [] : [{ key: 'tools', session: null, name: t('timeline.toolsColumn'), value: t('timeline.uses', { count: toolUses }) }]),
+      ],
+    };
+  };
+}
+
+interface MomentCardProps extends MomentSource {
+  x: number;
+  frame: PlotFrame;
+}
+
+/** What was in use at the crosshair, and by whom. */
+export function MomentCard({ x, frame, ...source }: MomentCardProps) {
+  const { head, lines } = useMomentWords()(source);
+  const { moment } = source;
   const left = x + WIDTH + 20 > frame.right ? x - WIDTH - 14 : x + 14;
   return (
     <div
@@ -53,15 +81,13 @@ export function MomentCard({ moment, x, frame, unit, sessions, single, toolUses 
       <p className="mb-1.5 flex justify-between gap-3 tabular-nums">
         <span className="text-[color:var(--color-text-tertiary)]">{clock(moment.atMs)}</span>
         <b className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
-          {unit === 'cpu' ? t.rich('computer.rowCores', { cores: figure(moment.value), value: words => words, unit: words => words }) : t.rich('computer.rowMemory', { gb: figure(moment.value), value: words => words, unit: words => words })}
+          {head}
         </b>
       </p>
       <dl>
-        {used.map(({ session, value }) => (
-          <Line key={session.key} mark={<SessionTile number={session.number} hue={session.hue} size={16} />} name={session.name} value={figure(value)} />
+        {lines.map(({ key, session, name, value }) => (
+          <Line key={key} name={name} value={value} mark={session ? <SessionTile number={session.number} hue={session.hue} size={16} /> : key === 'outside' ? <i className="size-4 rounded-chip bg-[color:var(--work-unheld)]" /> : null} />
         ))}
-        {single ? null : <Line mark={<i className="size-4 rounded-chip bg-[color:var(--work-unheld)]" />} name={t('resources.outsidePrograms')} value={figure(Math.max(0, moment.value - totalOf(moment.parts)))} />}
-        {toolUses === null ? null : <Line name={t('timeline.toolsColumn')} value={t('timeline.uses', { count: toolUses })} />}
       </dl>
     </div>
   );

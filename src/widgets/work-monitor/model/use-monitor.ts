@@ -177,12 +177,16 @@ export interface MonitorRead {
   computerRoot?: string | null;
   /** The list stands on the screen, with every request that waits in it. */
   hasList?: boolean;
+  /** Whether macOS is asked to tell of files that change in the worktrees. */
+  watchesFiles?: boolean;
+  /** Whether Git is asked what changed in the worktrees and which commits they have. */
+  readsChanges?: boolean;
   /** Where its presses lead, on a screen that is not Work. */
   go?: MonitorGo;
 }
 
 /** Every read, held answer and move of Monitor for one repository: what Work, the panel and the page of this computer draw from. */
-export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, isWhereArrived = true, computerRoot = null, hasList = true, go: givenGo }: MonitorRead): Monitor {
+export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, isWhereArrived = true, computerRoot = null, hasList = true, watchesFiles = true, readsChanges = true, go: givenGo }: MonitorRead): Monitor {
   const navigate = useNavigate({ from: '/$locale' });
   const address = useMemo(() => addressOf(search), [search]);
   const visible = usePageVisible();
@@ -199,7 +203,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   useStepsReadSwitch(steps);
   const arrival = useArrivalWatch();
   const sessionList = useAgentSessions(isUsable ? readyRoot : STARTED_TASKS_ALONE, list, names, arrival.watch, steps);
-  const pulse = useFilePulse(readyRoot, worktreeIds, pulseOn);
+  const pulse = useFilePulse(watchesFiles ? readyRoot : null, worktreeIds, pulseOn);
   const pulseRecord = useMemo<Readonly<Record<string, WorktreePulse>> | null>(
     () => (pulse.status === 'read' ? Object.fromEntries(pulse.worktrees) : null),
     [pulse.status, pulse.worktrees],
@@ -208,7 +212,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     () => new Set(worktrees.filter(isHeld).map(worktree => worktree.id)),
     [worktrees],
   );
-  const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, pulse.worktrees);
+  const activity = useWorktreeActivity(readsChanges ? readyRoot : null, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, pulse.worktrees);
   const trail = useStepTrail(readyRoot, steps && list);
 
   const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);

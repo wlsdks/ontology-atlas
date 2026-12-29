@@ -75,7 +75,8 @@ function Seat({ pathname }: { pathname: string }) {
       {isDrawn ? <SilentSuspense><ComputerPanelApart onExited={() => setIsDrawn(false)} /></SilentSuspense> : null}
       {offersAutoClear ? <SilentSuspense><AutoClearOffer /></SilentSuspense> : null}
       <StatusBar
-        isComputerOpen={isOpen || isOnComputer}
+        isComputerOpen={isOpen}
+        isOnComputer={isOnComputer}
         isOnTrees={isOnTrees}
         onComputer={computerPanel.toggle}
         // The session that is open in Work is open there again after the worktrees.

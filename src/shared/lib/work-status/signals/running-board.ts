@@ -476,7 +476,7 @@ const atMost = (activity: AgentActivity, cap: AgentActivity): AgentActivity => (
 
 function runningStep(step: AgentStep, hand: HandSigns | undefined): RunningStep {
   const kind = step.line.kind;
-  const compiling = (kind === 'build' || kind === 'test') && step.endedAtMs === null && (hand?.rustCores ?? 0) >= COMPILING_CORES;
+  const compiling = (kind === 'build' || kind === 'test' || kind === 'rustBuild' || kind === 'rustTest') && step.endedAtMs === null && (hand?.rustCores ?? 0) >= COMPILING_CORES;
   return { step, kind: compiling ? 'compiling' : kind, running: step.endedAtMs === null };
 }
 
