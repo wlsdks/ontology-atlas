@@ -78,7 +78,8 @@ branch: string | null,
  */
 place: MainPlace | null, state: AutoPullState,
 /**
- * When origin last answered Atlas or another program; `null` where nobody ever asked.
+ * When origin last answered Atlas or another program about `branch`, and about no other; `null` where
+ * nobody ever asked.
  */
 askedAt: Moment | null,
 /**
@@ -125,12 +126,12 @@ sinceAt: Moment, } | { "kind": "stopped", because: AutoPullStopped,
 /**
  * `0` where origin is what could not be asked.
  */
-commits: number, } | { "kind": "no-origin" } | { "kind": "no-branch" } | { "kind": "not-following" };
+commits: number, } | { "kind": "no-origin" } | { "kind": "no-branch" } | { "kind": "not-following" } | { "kind": "no-origin-branch" };
 
 /**
  * Why a move did not happen that no rule holds back.
  */
-export type AutoPullStopped = { "kind": "open-twice", folders: Array<string>, } | { "kind": "folder-gone", folder: string, } | { "kind": "not-recorded" } | { "kind": "git-refused", said: string | null, } | { "kind": "half-written", files: Array<string>, said: string | null, } | { "kind": "lock-left", file: string, } | { "kind": "repository-settings" } | { "kind": "cannot-ask" } | { "kind": "origin-refused", said: string | null, } | { "kind": "too-slow" } | { "kind": "other-address" } | { "kind": "other-branch", branch: string, } | { "kind": "branch-gone" } | { "kind": "writes-over-branches" } | { "kind": "unread" };
+export type AutoPullStopped = { "kind": "open-twice", folders: Array<string>, } | { "kind": "folder-gone", folder: string, } | { "kind": "other-case", folder: string, branch: string, } | { "kind": "not-recorded" } | { "kind": "git-refused", said: string | null, } | { "kind": "half-written", files: Array<string>, said: string | null, } | { "kind": "lock-left", file: string, } | { "kind": "repository-settings" } | { "kind": "cannot-ask" } | { "kind": "origin-refused", said: string | null, } | { "kind": "too-slow" } | { "kind": "other-address" } | { "kind": "other-branch", branch: string, } | { "kind": "branch-gone" } | { "kind": "writes-over-branches" } | { "kind": "unread" };
 
 export type MainForwardInput = { vaultPath: AskedVault, };
 

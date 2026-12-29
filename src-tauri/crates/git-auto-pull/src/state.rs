@@ -71,6 +71,9 @@ pub(crate) enum AutoPullState {
     NoBranch,
     /// There is one, and it follows another branch or none.
     NotFollowing,
+    /// While the switch is off: it follows origin's, of which nothing is here, as after a fetch that pruned
+    /// it. The switch cannot be pressed, and nobody needs to do anything.
+    NoOriginBranch,
 }
 
 /// Why a move did not happen that no rule holds back.
@@ -81,6 +84,9 @@ pub(crate) enum AutoPullStopped {
     OpenTwice { folders: Vec<String> },
     /// The worktree that has `main` checked out is not there, or its settings put its files elsewhere.
     FolderGone { folder: String },
+    /// `folder` is on `branch`, which is `main` in other capitals. This disk takes both names for one, so a
+    /// move of `main` would leave the files there behind. A switch to `main` there ends it.
+    OtherCase { folder: String, branch: String },
     /// The act log could not be written, so nothing was moved.
     NotRecorded,
     /// Git refused the move; `said` is the first line it wrote, in English.
@@ -147,7 +153,8 @@ pub(crate) struct AutoPullNow {
     /// `null` without a local `main` that follows origin.
     pub(crate) place: Option<MainPlace>,
     pub(crate) state: AutoPullState,
-    /// When origin last answered Atlas or another program; `null` where nobody ever asked.
+    /// When origin last answered Atlas or another program about `branch`, and about no other; `null` where
+    /// nobody ever asked.
     pub(crate) asked_at: Option<Moment>,
     /// Since when this wait or stop holds, as far as Atlas saw since it started; `null` for any other state.
     pub(crate) waits_since_at: Option<Moment>,
