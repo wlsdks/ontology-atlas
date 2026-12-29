@@ -65,7 +65,7 @@
 
 - **地图**：选中一个部分，就能看到它依赖什么、谁在使用它。线条是有人写下的关系，不是运行时会发生什么的证据。[地图](docs/features/map/README.md)
 - 地图旁的**对话**运行你电脑上的 Claude Code 或 Codex，沿用你的设置和登录。它在文件夹里改了什么都会列出，并可撤销。[对话](docs/features/map/agent-panel.md)
-- **Wiki** 把你放入的文档整理成逐行标明出处的页面。[Wiki](docs/features/library/workspace.md)
+- **Wiki** 用写下现有代码行的提交留下的话，说明代码的每个部分为什么是现在这样，不需要任何人另外撰写。它也把你放入的文档整理成逐行标明出处的页面。[Wiki](docs/features/library/reasons-in-the-code.md)
 - **Harness** 显示智能体在仓库里读什么，行动前被什么拦下，结果由什么检查；在 macOS 上还会告诉你哪些分支会冲突。[Harness](docs/features/harness.md)
 - **自动化**按计划检查地图，并告诉你发现了什么。在**设置** › **文件夹** › **自动化**中打开。[自动化](docs/features/automations.md)
 - **智能体设置**列出你电脑上的编码智能体，通过 MCP 连接它们，并显示每个 Claude 账号的套餐用量。[智能体设置](docs/features/agents.md)

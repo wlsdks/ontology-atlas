@@ -1,0 +1,70 @@
+{
+  "list": {
+    "label": "Parts of the code",
+    "recent": "Recent",
+    "find": "Find a part, a reason, a page",
+    "pages": "Pages",
+    "sources": "Sources",
+    "none": "None yet",
+    "back": "Back to parts",
+    "all": "Show all {count}",
+    "noGroup": "Without a domain",
+    "topFolder": "Top folder",
+    "otherFolders": "Other folders",
+    "found": "{count, plural, =0 {Nothing found} one {# found} other {# found}}",
+    "reasons": "Reasons",
+    "parts": "Parts",
+    "finding": "Looking through the commits",
+    "findFailed": "The commits could not be looked through."
+  },
+  "first": {
+    "title": "What changed lately, and why",
+    "lede": "The words left in each commit, beside the code they wrote. Nothing for you to write.",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "more": "{count, plural, one {Show # more part} other {Show # more parts}}",
+    "quiet": "None of the last commits says why in words. Choose a part on the left to see which changes wrote it."
+  },
+  "part": {
+    "now": "Its code today",
+    "why": "Why it is this way",
+    "order": "Most code first",
+    "wrong": "What went wrong here",
+    "rest": "{count, plural, one {Show the change that wrote the rest} other {Show the # changes that wrote the rest}}",
+    "restMore": "{count, plural, one {Show # more change} other {Show # more changes}}",
+    "files": "{count, plural, one {and # more file} other {and # more files}}",
+    "lines": "{count, plural, one {# line} other {# lines}}",
+    "linesOf": "{count} of {total} lines",
+    "git": "See this change in Git",
+    "map": "Show on the map",
+    "titles": "The changes that wrote it",
+    "titlesNote": "These commits have a title and no reason.",
+    "reading": "Reading the commits",
+    "gone": "The last commit holds no code of this part.",
+    "cut": "This clone holds only the newest history, so nothing tells who wrote the older lines. After <c>{command}</c> their reasons appear by themselves.",
+    "unread": "{count, plural, one {# file could not be read, or is too long, and is left out.} other {# files could not be read, or are too long, and are left out.}}",
+    "undated": "Day not known"
+  },
+  "empty": {
+    "commit": "Reasons gather from your first commit",
+    "commitBody": "The words of a commit appear beside the code it wrote. This repository has no commit yet.",
+    "git": "This folder has no Git history",
+    "gitBody": "Reasons are read from the commits of your code. If the code is in another folder, choose that folder.",
+    "code": "No code to read yet",
+    "codeBody": "Reasons stand beside code, and no commit of this folder holds a code file yet.",
+    "access": "Atlas may not read the code folder yet",
+    "accessBody": "Choose it once more to allow it."
+  },
+  "failed": {
+    "title": "Git could not be read",
+    "body": "Nothing was changed. Atlas keeps trying.",
+    "again": "Try again",
+    "gone": "The code folder of {project} is not where it was, or its drive is not connected."
+  },
+  "tickets": {
+    "title": "From tickets",
+    "decided": "Decided",
+    "found": "Found",
+    "left": "Left to do"
+  }
+}

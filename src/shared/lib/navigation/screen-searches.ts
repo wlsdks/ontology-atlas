@@ -180,9 +180,13 @@ export const automationsSearch = screenSearch(automationsFields);
 export const DOCS_TREE_SORTS = ["name", "recent"] as const;
 export const DOCS_TREE_GROUPS = ["folders", "docs"] as const;
 
+const commitHash = (text: string) => (/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(text) ? text : undefined);
+
 const libraryFields = {
   // `ontology`, `rounds` and `collections` are retired tabs the route answers with a redirect before the Wiki renders.
-  tab: oneOf(["sources", "wiki", "ontology", "rounds", "collections"]),
+  tab: oneOf(["parts", "sources", "wiki", "ontology", "rounds", "collections"]),
+  part: anyText,
+  change: commitHash,
   ontologyView: oneOf(["documents", "sets"]),
   round: anyText,
   source: anyText,
@@ -197,7 +201,9 @@ const libraryFields = {
 };
 
 /**
- * The Wiki's tab and what is open in it (`source` with the cited place `at`, `page`,, `view=checks`,
+ * The Wiki's tab: `parts`, the first screen of the reasons behind the code, `wiki`, the written pages, or `sources`.
+ * `part` opens one part, a concept by its slug or a folder of code, with the commit `change` unfolded. What is open
+ * in the other two (`source` with the cited place `at`, `page`,, `view=checks`,
  * the check results, or `view=log`, the wiki's log), the Documents view's concept documents or sets (`ontologyView`), the round a retired
  * link named, and the document reader's keys: the open document (`slug`), its list order (`sort`,
  * `group`), the sample vault (`dogfood`) and the return marker (`via`). `/docs` reads the same keys, so
@@ -280,7 +286,6 @@ export type MonitorSearch = ScreenSearch<typeof monitorFields>;
 
 export const monitorSearch = screenSearch(monitorFields);
 
-const commitHash = (text: string) => (/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(text) ? text : undefined);
 
 /** What of the repository Git has open, by its kind and name: `branch:feat/x`, `stash:<hash>`. */
 const gitAt = (text: string) => (/^(branch|remote|tag|stash|left|worktree):./.test(text) ? text : undefined);

@@ -35,8 +35,8 @@ use git_calls::{
     base_line::base_line,
     code_sources::can_be_committed,
     kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
-    repo::{find_repo_root, project_around},
-    runner::{end_runs, environment_before_hardening},
+    repo::{RepositoryAround, find_repo_root, locate_repository, project_around},
+    runner::{end_runs, environment_before_hardening, hardened_repository},
 };
 use git_history::ToolReplies;
 #[cfg(test)]
@@ -518,6 +518,23 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         &compositions::tickets::reads::Reads::of(what_tickets_ask_of(app)),
     );
+    compositions::wiki::operations::register(
+        catalogue,
+        &compositions::wiki::reads::Reads::of(compositions::wiki::reads::Needs {
+            is_granted: STARTED_WORK.is_granted,
+            belongings: belongings_on_the_map(app),
+        }),
+    );
+}
+
+/// Where files and concepts stand on the map the main window holds.
+fn belongings_on_the_map<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> Box<compositions::tickets::reads::FindBelongings> {
+    let app = app.clone();
+    Box::new(move |map, files, concepts| {
+        open_vault::belongings_of_files(&app, MAIN_WINDOW_LABEL, map.into(), files, concepts)
+    })
 }
 
 /// What the tickets ask of the rest of the app.
@@ -529,13 +546,7 @@ fn what_tickets_ask_of<R: tauri::Runtime>(
 
     compositions::tickets::reads::Needs {
         is_granted: STARTED_WORK.is_granted,
-        belongings: Box::new({
-            let app = app.clone();
-            move |map, files, concepts| {
-                let map = map.into();
-                open_vault::belongings_of_files(&app, MAIN_WINDOW_LABEL, map, files, concepts)
-            }
-        }),
+        belongings: belongings_on_the_map(app),
         sessions: Box::new({
             let app = app.clone();
             move |top| {

@@ -5,11 +5,11 @@ import { keepsRoute } from '@/shared/lib/navigation/nav-destination';
 
 /**
  * The pages the app's talk stands beside: each folds for the width the panel leaves it. A page that docks a
- * conversation of its own (the Library, a project, an organization's) is not one: he stands there for that one
- * (`StandingPageDock`). Teach, whose page is its conversation, Work, which shows an agent's terminal, and Tickets,
+ * conversation of its own (a project, an organization's, the Wiki's pages and sources) is not one meanwhile: he stands
+ * there for that one (`StandingPageDock`). Teach, whose page is its conversation, Work, which shows an agent's terminal, and Tickets,
  * whose two halves need the width, have neither.
  */
-const PAGES = ['forYou', 'changes', 'git', 'architecture', 'automations', 'projects', 'agents', 'atlasHand', 'myConstellation'] as const satisfies readonly DestinationId[];
+const PAGES = ['library', 'forYou', 'changes', 'git', 'architecture', 'automations', 'projects', 'agents', 'atlasHand', 'myConstellation'] as const satisfies readonly DestinationId[];
 const PAGE_PATHS = [...PAGES.map((page) => screenPathOf(DESTINATION_ADDRESS[page])), screenPathOf({ to: '/$locale/docs/' })];
 
 /** On the line under the title bar, his right edge where the map has it. */

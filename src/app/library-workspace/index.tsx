@@ -2,9 +2,12 @@ import { useTranslations } from 'use-intl';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { LibraryPage, searchOfOpened, type LibraryGoTo } from '@/views/library';
+import { useWikiParts, WikiParts } from '@/views/wiki-parts';
 import { useLocalVaultState } from '@/entities/vault-session';
-import { countWikiPages } from '@/entities/docs-vault';
+import { countWikiPages, isListedWikiPage } from '@/entities/docs-vault';
 import { useNavigate } from '@tanstack/react-router';
+import { useKeepsOwnTalk } from '@/shared/lib/agent-chat/own-talk';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import {
@@ -13,12 +16,75 @@ import {
   writeLibraryIndexSegment,
 } from '@/shared/lib/preferences/library-preferences';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
-import { PageHeaderBar } from '@/shared/ui';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { CONNECT_STAGE_LINK_CLASS, PageHeaderBar } from '@/shared/ui';
+import { Link } from '@/shared/ui/routing/link';
 
 import { fadeIn, prefersReducedMotion, type LibraryTab } from './panel-arrival';
 import styles from './library-workspace.module.css';
 
+/** What an address asks for: the reasons behind the code, the written pages and sources, or neither, as the rail's. */
+function placeOf({ tab, part, page, source, view }: LibrarySearch): 'parts' | 'documents' | null {
+  if (tab === 'parts' || part) return 'parts';
+  return tab || page || source || view ? 'documents' : null;
+}
+
+interface Arrival {
+  root: string | null;
+  /** What this folder had open last, until the address names a place. */
+  last: Pick<LibrarySearch, 'part' | 'change'> | 'documents' | null;
+  /** The place a bare address opens, once it is known. */
+  opensOn: 'parts' | 'documents' | null;
+}
+
+const NO_FILES: never[] = [];
+
+/** The Wiki: the reasons behind the code of the open folder, and behind them its written pages and its sources. */
 export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
+  const { handle, manifest, partialTotal, status } = useLocalVaultState('handle', 'manifest', 'partialTotal', 'status');
+  const isWhole = status === 'loaded' && manifest !== null && partialTotal === 0;
+  const root = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
+  const [last, keepLast] = useArrivalMemory<Pick<LibrarySearch, 'part' | 'change'> | 'documents' | null>(root && `wiki:last:${root}`, null);
+  const asked = placeOf(search);
+  // What a bare address opens is settled as the person arrives: Back to one returns to the first screen, not to the part just left.
+  const [arrival, setArrival] = useState<Arrival>({ root, last, opensOn: null });
+  if (arrival.root !== root) setArrival({ root, last, opensOn: null });
+  else if (asked !== null && arrival.last !== null && arrival.last !== 'documents') setArrival({ ...arrival, last: null });
+  const read = useWikiParts(root !== null && asked !== 'documents');
+  const documents = useMemo(() => ({
+    pages: (manifest?.docs ?? NO_FILES).filter(isListedWikiPage).map(({ slug, title }) => ({ slug, title })),
+    sources: (manifest?.sources ?? NO_FILES).map(({ path, name }) => ({ path, name })),
+  }), [manifest]);
+  const hasDocuments = documents.pages.length + documents.sources.length > 0;
+  // Without Git there is no reason to read and there are files to add; where Git has nothing to tell, a folder's own pages or sources come first.
+  const hasNoGit = read.recent?.kind === 'unread' && read.recent.why === 'no-repository';
+  const saysNothing = read.recent?.kind === 'unread' || read.hasFailed || read.isBare || read.repository.goneProject !== null;
+  const isKnown = manifest !== null && (arrival.last === 'documents' || read.recent !== undefined || read.hasFailed || read.repository.goneProject !== null);
+  const opensOn = arrival.opensOn ?? (arrival.last === 'documents' || hasNoGit || (saysNothing && hasDocuments) ? 'documents' : 'parts');
+  // A commit made meanwhile, or a read that fails later, changes no screen under the person.
+  if (arrival.root === root && root !== null && asked === null && arrival.opensOn === null && isKnown) setArrival({ ...arrival, opensOn });
+  const place = root === null ? 'documents' : (asked ?? opensOn);
+  const { part, change } = search;
+  const replaceSearch = useReplaceSearch<LibrarySearch>();
+  const back = asked === null && place === 'parts' && arrival.last !== 'documents' ? arrival.last : null;
+  // The folder was changed with a part open, or the part has left the folder: its first screen has what there is.
+  const isGone = asked === 'parts' && part !== undefined && isWhole && read.recent !== undefined && read.parts.length > 0 && !read.parts.some(({ key }) => key === part);
+  useEffect(() => {
+    if (isGone) void replaceSearch(({ tab: _tab, part: _part, change: _change, ...rest }) => rest);
+    else if (asked === 'documents') keepLast('documents');
+    else if (asked === 'parts') keepLast({ part, change });
+    // The rail names no place, so the address takes the one that was open.
+    else if (back?.part) void replaceSearch((previous) => ({ ...previous, ...back }));
+    else if (place === 'parts') keepLast(null);
+  }, [isGone, asked, part, change, back, place, keepLast, replaceSearch]);
+
+  if (place === 'parts') return <WikiParts read={read} search={back ? { ...search, ...back } : search} documents={documents} />;
+  return <Documents search={search} canGoBack={root !== null} />;
+}
+
+/** The written pages and the sources of the open folder. */
+function Documents({ search, canGoBack }: { search: LibrarySearch; canGoBack: boolean }) {
+  useKeepsOwnTalk(true);
   const t = useTranslations('library');
   const navigate = useNavigate({ from: '/$locale' });
   const replaceSearch = useReplaceSearch<LibrarySearch>();
@@ -64,6 +130,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
         <PageHeaderBar
           title={t('workspace.title')}
           titleAs="p"
+          door={canGoBack ? <BackToParts /> : undefined}
           meta={vault.manifest ? (
             <span ref={setCountHost} data-testid="library-wiki-count" title={t('workspace.wikiCount')} className="text-label tabular-nums text-[color:var(--color-text-tertiary)]" />
           ) : null}
@@ -85,4 +152,9 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
       </div>
     </div>
   );
+}
+
+function BackToParts() {
+  const t = useTranslations('wikiParts.list');
+  return <Link to="/$locale/library/" search={{ tab: 'parts' }} data-testid="wiki-back-to-parts" className={CONNECT_STAGE_LINK_CLASS}>{t('back')}</Link>;
 }

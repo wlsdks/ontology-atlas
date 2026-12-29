@@ -65,7 +65,7 @@ Ask your agent to build the map once, and it writes one Markdown file for each p
 
 - **Map** — select a part to see what it depends on and what uses it. A line is a relationship somebody wrote down, not proof of what happens at run time. [Map](docs/features/map/README.md)
 - **The chat** beside the map runs the Claude Code or Codex on your computer, with your own settings and sign-in. What it changed in the folder is listed with Undo. [Chat](docs/features/map/agent-panel.md)
-- **Wiki** turns documents you add into pages that cite them, line by line. [Wiki](docs/features/library/workspace.md)
+- **Wiki** shows why each part of the code is as it is, from what the commits behind today's lines said; nobody writes it. It also turns documents you add into pages that cite them, line by line. [Wiki](docs/features/library/reasons-in-the-code.md)
 - **Harness** shows what an agent reads in your repository, what stops it before it acts, and what checks its work; on macOS also which branches will collide. [Harness](docs/features/harness.md)
 - **Automations** checks the map on a schedule and says what it found. Open it in **Settings** › **Folder** › **Automations**. [Automations](docs/features/automations.md)
 - **Agent setup** lists the coding agents on your computer, connects them over MCP, and shows how much of each Claude account's plan is used. [Agent setup](docs/features/agents.md)

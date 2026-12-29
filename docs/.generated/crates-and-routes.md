@@ -67,6 +67,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `saved-constellations` | rule | vault | The constellations a person saved in a vault's collection file: read the file safely, judge it as the script server did, and list them |
 | `source-reads` | rule | connected-source | Exact reads of a repository's source for the survey: line ranges, outlines and symbols with their callers, callees and the code that decides them |
 | `source-scan` | rule | connected-source | Files under a source root: staleness of cited paths, imports read from syntax trees, and the architecture check over them |
+| `standing-reasons` | rule | connected-source | Why a part of the code is as it is: what the commits said whose lines still stand in it |
 | `task-changes` | rule | hosted-sessions | What each started task changed since its branch began, and which other task changes the same part |
 | `turn-judge` | rule | conversations | Whether what an agent asks for goes without the person, is refused or waits for them, from the mandate of its turn |
 | `vault-edit` | rule | vault | The exact new text of the vault files a write changes: frontmatter lines, bodies, new nodes, references moved by a rename |

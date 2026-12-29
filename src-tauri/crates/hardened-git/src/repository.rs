@@ -19,7 +19,7 @@ use crate::working_tree::{WorkingTree, parse_working_tree};
 /// One read's bound per stream.
 const MAX_READ_OUTPUT: usize = 4 * 1024 * 1024;
 /// Bound for a batch of object reads.
-const MAX_BATCH_OUTPUT: usize = 64 * 1024 * 1024;
+pub(crate) const MAX_BATCH_OUTPUT: usize = 64 * 1024 * 1024;
 /// Bound for the walk over history that dates files; a commit that touched a folder lists every
 /// file below it.
 const MAX_TOUCH_HISTORY_OUTPUT: usize = 64 * 1024 * 1024;
@@ -269,7 +269,7 @@ impl Repository {
         self.succeeded_within(args, MAX_READ_OUTPUT, READ_TIMEOUT)
     }
 
-    fn succeeded_within(
+    pub(crate) fn succeeded_within(
         &self,
         args: &[String],
         max_output: usize,

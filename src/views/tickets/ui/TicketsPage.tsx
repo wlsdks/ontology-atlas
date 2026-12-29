@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { heldFolderOf, useLocalVaultState } from '@/entities/vault-session';
+import { useAskedMap } from '@/entities/vault-session';
+import { useCodeRepository, type CodeRepository } from '@/features/harness-report';
 import type { RowRead, TicketRow, TicketsUnread } from '@/shared/contract/tickets';
 import type { TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
@@ -12,7 +13,6 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { FOLDED_AWAY_WIDE, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
-import { useGitLook } from '@/shared/lib/open-vault/git-look';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { useOpenTicket, useTickets } from '@/shared/lib/tickets/use-tickets';
 import { useWorkWithoutTicket } from '@/shared/lib/tickets/use-work-without-ticket';
@@ -27,7 +27,6 @@ import { firstTicketOf, numberOfRead, ticketGroups } from '../model/ticket-group
 import { isShownRepository, useShownRepository } from '../model/shown-repository';
 import type { TicketsRead } from '../model/use-is-there';
 import { useTaskAsks } from '../model/use-task-asks';
-import { useTicketRepository, type TicketRepository } from '../model/use-ticket-repository';
 import { FirstScreen } from './beside/FirstScreen';
 import { LeftAgain } from './beside/LeftAgain';
 import { NewTicket } from './beside/NewTicket';
@@ -46,19 +45,13 @@ const NAMES_END_PX = 400;
 const LIST_WIDTH = 'w-100 @min-[1540px]/page:w-110 @min-[1840px]/page:w-120';
 const HEAD_START = 'left-110 @min-[1540px]/page:left-120 @min-[1840px]/page:left-130';
 
-function useMapAsked() {
-  const { manifest } = useLocalVaultState('manifest');
-  const look = useGitLook();
-  const at = heldFolderOf(manifest)?.identity ?? null;
-  return at && { ...at, look };
-}
-type MapAsked = ReturnType<typeof useMapAsked>;
+type MapAsked = ReturnType<typeof useAskedMap>;
 
 /** Tickets: every piece of work an agent wrote down, and beside the list the one that is opened. */
 export function TicketsPage({ search }: { search: TicketsSearch }) {
   const t = useTranslations('tickets');
-  const repository = useTicketRepository();
-  const map = useMapAsked();
+  const repository = useCodeRepository();
+  const map = useAskedMap();
   const { value: list, hasFailed } = useTickets(repository.root, map, repository.attempt);
 
   if (repository.goneProject !== null) return <Stage><Unread body={t('unread.folder-gone', { project: repository.goneProject })} why="folder-gone" repository={repository} /></Stage>;
@@ -87,7 +80,7 @@ function Stage({ isWide = false, children }: { isWide?: boolean; children: React
 }
 
 /** Why no ticket can be shown, and what to do about it. */
-function Unread({ body, why, repository }: { body: string; why: TicketsUnread | 'folder-gone'; repository: TicketRepository }) {
+function Unread({ body, why, repository }: { body: string; why: TicketsUnread | 'folder-gone'; repository: CodeRepository }) {
   const t = useTranslations('tickets.unread');
   const choose = useTranslations('codeFolder')('pickerTitle');
   const again: ReadFailedAction = { label: t('again'), onClick: repository.readAgain, testId: 'tickets-read-again' };
