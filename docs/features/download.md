@@ -23,7 +23,7 @@ underline travels to the new tab. A browser without view transitions, or
 reduced motion, shows the new page at once.
 
 - **`/overview`** is the landing that `/download` used to be, remade on
-  2026-12-28 as one story in moving scenes (below). A browser at `/{locale}/` is sent here; it is the
+  2026-12-30 in pictures of the app itself (below). A browser at `/{locale}/` is sent here; it is the
   canonical home and the sitemap's only page at priority 1.
 - **`/download`** (remade 2026-12-28) is where many people first meet Atlas, so
   its first screen shows what Atlas does and hands over the file. Top to bottom:
@@ -102,67 +102,54 @@ reduced motion, shows the new page at once.
   the page is also tested against a fixture release that has them
   (`release-files.fixture.ts`).
 
-### `/overview` — several tasks, told in moving scenes (remade 2026-12-28)
+### `/overview` — the app itself, place by place (remade 2026-12-30)
 
 **This screen's job, in one sentence**: *a developer who hands several tasks to
-AI agents understands from the first screen that Atlas is an agentic development
-environment (ADE), and by scrolling alone that it shows what each task left out,
-which one waits and where two of them overlap.*
+AI agents sees from the first screen that Atlas is an agentic development
+environment (ADE) that shows what each task left out, and by scrolling alone
+meets every place the installed app has, looking as it looks there.*
 
-- **One axis**: every part is a headline, one line and one scene on the page's
-  middle (`OverviewPage`, `SceneSection`). In order: the first screen; the waiting
-  task's terminal (`#wait`); sending the left-out work back (`#again`); the map of
-  the shop, where two tasks changed the same part and three others use it (`#map`); choosing what to commit (`#git`); a
-  description whose code changed (`#review`); nine small scenes for every day
-  (`#every-day`), of which teaching work without code keeps the address `#teach`
-  and a link to its Guide chapter; whether code leaves the computer and that Atlas
-  is free (`#leaves`), and the file once more (`LastSection`).
-- **First screen**: the category spelled out above the claim, the claim, one
-  sentence of what sets Atlas apart, and the visitor's own file (`OwnFile`, the
-  same button and choice as `/download`) with the way to every other one. Under
-  them, and nothing at their sides, four tasks lie as a pile of cards
-  (`scenes/start`): three show only a name and a state, and the open one in front
-  becomes the agent's report, the one light surface. Three things happen, one
-  after another, in 3.7 seconds: the tests pass, the report covers the terminal,
-  another task asks. Three short facts under the picture say which agents take a
-  task, a chat and the map today. The claim, the file and the pile fit
-  1728x1085, 1440x900, 1024x768 and 820x1180. On Windows a line under the button
-  says that the beta is unsigned and which agents work.
-- **The map** fills the window under its own words. It starts at the part both
-  tasks changed and rises until every part that uses it is in sight; a card says
-  what the app says in the second task's list. Pointing at another part, or
-  reaching it by keyboard, lights what uses it, and a card names every user and
-  which of its concepts do, also those outside the picture. A part that the
-  words, the card or the edge would cut is not drawn and cannot be pressed.
-- **The Git scene** is the released Git screen with its own example repository:
-  every file starts ticked, the version file is left out, and the visitor may
-  change the ticks and commit. It is laid out again for each width instead of
-  drawn smaller.
-- **A scene** is drawn by code (`ui/overview/scenes/<name>/`), never filmed or
-  captured: `mount(stage, surroundings)` builds it once and `draw(ms)` is a pure
-  function of time, so any instant can be drawn again. The first scene and the map
-  take the page's whole width; the others are built at their own size and scaled.
-  `scenes/shared/` holds the pieces they share. A scene is fetched when its part
-  comes near the window, plays once when it is seen, and has one control: pause,
-  then play again.
-- **Four scenes answer**: *Allow once* and *Deny* in the waiting task, and
-  *Still right* and *No longer right* under the questioned description, are real
-  buttons that play what the app does next, as are the ticks and the *Commit*
-  button of the Git scene; the map lights up what uses the part under the
-  pointer or the keyboard.
-- **The nine small scenes** begin when seen, at most three at once, in the page's
-  order (`lib/scene/tile-play.ts`), with one control for all.
-- **Languages**: every word is in `messages/<locale>/overview.json`, the scenes'
-  too, so Japanese and Chinese have their own scenes. File names, commands and
-  code of the example shop stay as they are.
-- **Reduced motion**: every scene stands on its last picture. **Without
-  scripts** the headlines, lines and the way to the files stand, and no empty
-  stage keeps a place.
+- **Order** (`OverviewPage`): the claim, the visitor's own file and the whole
+  Work window; two tasks and, between them, the part of the map both changed
+  (`#same-part`); the twelve places beside the app's own rail (`#places`); what
+  stands outside the rail (Moru and All projects in pictures, the menu bar and
+  `⌘K` in words); what leaves the computer and that Atlas is free (`#leaves`);
+  the file once more (`LastSection`).
+- **First screen**: the category above the claim, the claim, and the visitor's
+  own file (`OwnFile`, the same button and choice as `/download`) with the way to
+  every other one. The window shows a finished task and its agent's report. The
+  picture of the same task still running lies over it and gives way once, in 240
+  ms after 1.4 seconds, by CSS alone: the page's one movement. On Windows a line
+  under the button says that the beta is unsigned and which agents work.
+- **The rail is the app's** (`places.ts`): which places, their order, their gaps
+  and their icons come from `src/shared/config/destinations.ts`, their names from
+  `navRail`. That module reads only types, so none of the app's code reaches the
+  website with it. The page adds what a place is shown with; `places.test.ts`
+  fails when the app gains or loses a tile and the page does not follow.
+- **The rail lights the place in view** (`use-lit-place.ts`); Map and Harness
+  share a row and take turns, unless a link asked for one of them. Each place's
+  destination id is its address (`#git`, `#forYou`), so the links work by keyboard
+  and without scripts. Under 80rem the rail lies over the places instead of beside
+  them, and no longer follows.
+- **Pictures** are taken from the running app with an example shop
+  (`pnpm gateway:capture`) in Korean and in English, which Japanese and Chinese
+  visitors see too. They stand in `public/gateway/overview/<name>.<ko|en>.webp`
+  with their CSS sizes in `sizes.json`, the one place a size is written
+  (`pictures.ts`). Below 48rem a place shows a phone's own cut, small enough to
+  read. Each picture keeps its place while it comes; all but the first window
+  wait until the reader nears them.
+- **What the copy may say**: the agent writes the report and Atlas does not check
+  it; a task is handed to Claude Code, and other agents open in a terminal; a
+  place that only a Mac has says so beside its name.
+- **Old addresses**: `#git` and `#map` are places now. `#review`, `#wait`,
+  `#again`, `#tiles` and the older ones lead to what holds them
+  (`OLD_OVERVIEW_SECTIONS`, `src/i18n/boot-script.ts`), and `#teach` to the
+  Guide's chapter on organization folders.
+- **Reduced motion or no scripts**: the finished task stands from the start, and
+  every place, picture and link is there.
 - **A phone, an ARM Linux computer or a system the page does not know** reads why
   there is no file for it, beside the way to every file. The Mac's file, which
   the served page holds, is never shown on another computer.
-- **A scene that cannot be fetched** takes its stage and what is said of it away;
-  its headline and line stay.
 - **One primary button per release state, and it is the one that works.** Generated GitHub Release facts select the CTA: published assets show their real platform/architecture download (its size is on `/download`); an unavailable asset gets honest pending copy instead of a dead release button. The releases link stays at lower weight.
 - **Apple Silicon only**: the Mac control is one direct link to the Apple Silicon DMG, and the Requires fact names Apple Silicon. v1.5.0 is the last Intel build and stays on its GitHub Release (decision `apple-silicon-only-macos`).
 - **One release-state source**: everything the page may claim about a build comes from `src/views/download/model/macos-release.generated.ts`, and whether Linux shipped from `src/shared/config/site/release-platforms.generated.ts` (`LINUX_SHIPPED`, which the app-only page reads without the download view); `pnpm download:release-facts` writes both out of the real GitHub Release and `--check` compares both. Published macOS → the Apple Silicon DMG; published Windows → the x64 NSIS installer; published Linux → the `.deb`, `.rpm` and AppImage; each carries real byte size, filename, direct URL, and copyable SHA-256. Unpublished → plain pending copy instead of placeholder facts. There is no state where the page shows a size or checksum that does not exist. The page names stable releases only: a beta release (`vX.Y.Z-beta.N`, a GitHub pre-release) is never written into the facts, because `download:release-facts` refuses a beta tag or a pre-release and `--check` compares with the newest stable release (`docs/DESKTOP-MACOS.md`, "Release versions").

@@ -15,7 +15,7 @@ export interface BootScriptOptions {
 
 /**
  * Sections old `/download#…` and `/overview#…` links name, and the section of today's overview that
- * holds what each carried; `''` is the top of the page.
+ * holds what each carried; `''` is the top of the page, and a path is another page of the site.
  */
 export const OLD_OVERVIEW_SECTIONS: Readonly<Record<string, string>> = {
   faq: 'leaves',
@@ -28,10 +28,16 @@ export const OLD_OVERVIEW_SECTIONS: Readonly<Record<string, string>> = {
   start: 'map',
   loop: 'map',
   steps: 'map',
-  refund: 'wait',
   search: 'map',
-  overlap: 'map',
-  stock: 'every-day',
+  overlap: 'same-part',
+  refund: 'forYou',
+  wait: 'forYou',
+  again: 'workStatus',
+  review: 'changes',
+  stock: 'places',
+  tiles: 'places',
+  'every-day': 'places',
+  teach: '/guide/organization-folder/',
 };
 
 export function buildBootScript({ htmlLang, defaultLocale, storageKey }: BootScriptOptions): string {
@@ -53,9 +59,10 @@ export function buildBootScript({ htmlLang, defaultLocale, storageKey }: BootScr
     'if(window.isTauri){d.setAttribute("data-shell","desktop");}',
     `else{var r=/\\/(${codes.join('|')})(\\/download|\\/overview)?\\/?$/.exec(location.pathname),f=String(location.hash||"").slice(1);`,
     `var x=${JSON.stringify(OLD_OVERVIEW_SECTIONS)},g=Object.prototype.hasOwnProperty.call(x,f)?x[f]:null;`,
-    'if(r){var b=location.pathname.slice(0,r.index).replace(/^\\/+/,"/")+"/"+r[1]+"/overview/";',
+    'if(r){var o=location.pathname.slice(0,r.index).replace(/^\\/+/,"/")+"/"+r[1],b=o+"/overview/";',
     'if(!r[2])location.replace(b);',
-    'else if(g!==null){if(r[2]!=="/overview")location.replace(b+(g?"#"+g:""));',
+    'else if(g!==null){if(g[0]==="/")location.replace(o+g);',
+    'else if(r[2]!=="/overview")location.replace(b+(g?"#"+g:""));',
     'else if(g)location.replace("#"+g);else history.replaceState(null,"",location.pathname+location.search);}}}',
     '}catch(e){}',
   ].join('');

@@ -75,7 +75,10 @@ describe('boot script', () => {
     expect(run({ pathname: '/ja/download/', hash: '#source' }).replaced).toEqual(['/ja/overview/']);
     expect(run({ pathname: '/ko/overview/', hash: '#faq' }).replaced).toEqual(['#leaves']);
     for (const old of ['#build', '#start', '#loop', '#steps', '#open']) expect(run({ pathname: '/en/overview/', hash: old }).replaced).toEqual(['#map']);
-    expect(run({ pathname: '/en/overview/', hash: '#refund' }).replaced).toEqual(['#wait']);
+    expect(run({ pathname: '/en/overview/', hash: '#overlap' }).replaced).toEqual(['#same-part']);
+    for (const old of ['#refund', '#wait']) expect(run({ pathname: '/en/overview/', hash: old }).replaced).toEqual(['#forYou']);
+    expect(run({ pathname: '/en/overview/', hash: '#review' }).replaced).toEqual(['#changes']);
+    for (const page of ['overview', 'download']) expect(run({ pathname: `/en/${page}/`, hash: '#teach' }).replaced).toEqual(['/en/guide/organization-folder/']);
     expect(run({ pathname: '/en/overview/', hash: '#source' })).toMatchObject({ replaced: [], rewritten: ['/en/overview/'] });
     expect(run({ pathname: '/en/overview/', hash: '#leaves' })).toMatchObject({ replaced: [], rewritten: [] });
     expect(run({ pathname: '/ja/download/', hash: '#linux' }).replaced).toEqual([]);

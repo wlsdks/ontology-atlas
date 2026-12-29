@@ -1,55 +1,128 @@
-/* One axis: headline, line, one window, for every part of /overview. */
+/* /overview: the app's window whole once, then the pieces of it that decide, at the app's own size. */
 
 .page {
-  --between: clamp(130px, 10.4vw, 200px);
-}
-
-.part {
-  position: relative;
-  padding-top: var(--between);
-  scroll-margin-top: calc(-0.5 * var(--between));
-}
-
-.head {
-  position: relative;
-  z-index: 3;
-  max-width: 50rem;
-  margin: 0 auto 56px;
-  padding: 0 32px;
-  text-align: center;
+  --gap: clamp(112px, 10vw, 176px);
+  --gutter: clamp(16px, 3.2vw, 48px);
+  --col: min(1336px, calc(100vw - 2 * var(--gutter)));
+  --edge: var(--color-border-strong);
+  /* The app's own ground under a chosen tile of its rail, and under its map. */
+  --chosen: #2f2e2c;
+  --map-ground: #08090c;
 }
 
 /* These two write no spaces, so a line would break inside a word. Two classes win over `lang-cjk.css`. */
-.page.page:lang(ja) :is(h1, h2, p) {
+.page.page:lang(ja) :is(h1, h2, h3, p) {
   word-break: auto-phrase;
 }
 
-.page.page:lang(zh) :is(h1, h2, p) {
+.page.page:lang(zh) :is(h1, h2, h3, p) {
   word-break: keep-all;
 }
 
-/* The first screen: the words, one quiet pile of cards under them, and nothing at their sides. */
-.first {
-  padding-top: clamp(24px, 11svh - 48px, 96px);
+.page:lang(zh) {
+  line-break: strict;
 }
 
-.first .head {
+.part {
+  padding-top: var(--gap);
+}
+
+/* More air before the two parts that begin something new. */
+.far {
+  padding-top: clamp(152px, 15vw, 248px);
+  scroll-margin-top: -96px;
+}
+
+.told {
+  max-width: 52rem;
+  margin: 0 auto 48px;
+  padding: 0 var(--gutter);
+  text-align: center;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+
+.loud {
   max-width: 64rem;
-  margin-bottom: clamp(28px, 5svh, 60px);
+  margin-bottom: 56px;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: var(--text-title);
+  font-weight: var(--font-weight-emphasis);
+  line-height: var(--leading-title);
+}
+
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-card);
+  background: var(--chosen);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.line {
+  margin-top: 14px;
+  font-size: var(--text-title);
+  line-height: 1.625rem;
+  color: var(--color-text-secondary);
+  word-break: keep-all;
+  text-wrap: balance;
+}
+
+.foot {
+  margin-top: 6px;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text-tertiary);
+  word-break: keep-all;
+  text-wrap: balance;
+}
+
+.picture,
+.picture img {
+  display: block;
+}
+
+.picture img {
+  width: 100%;
+  height: auto;
+}
+
+.piece {
+  overflow: hidden;
+  border-radius: var(--radius-page);
+  box-shadow: 0 0 0 1px var(--edge);
+}
+
+.phoneOnly {
+  display: none;
+}
+
+.first {
+  padding-top: clamp(20px, 4.6svh, 56px);
+}
+
+.first .told {
+  margin-bottom: clamp(28px, 4.6svh, 48px);
+}
+
+.first h1 {
+  margin-bottom: 24px;
 }
 
 .eye {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-size: 1.25rem;
   font-weight: var(--font-weight-emphasis);
   line-height: 1.75rem;
-  letter-spacing: var(--tracking-title);
-  color: var(--color-text-primary);
-}
-
-.first .lead {
-  max-width: 46rem;
-  margin-block: 16px 24px;
 }
 
 .needs {
@@ -57,220 +130,334 @@
   margin: 10px auto 0;
 }
 
-/* Which agents work today: short facts under the picture, each its own pair of words. */
-.today {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 24px;
-  margin: 20px auto 0;
-  padding: 0 32px;
-  font-size: var(--text-body-lg);
-  line-height: var(--leading-body-lg);
+.window {
+  width: var(--col);
+  margin: 0 auto;
 }
 
-.today > div {
-  display: flex;
-  gap: 8px;
-  white-space: nowrap;
+.window figcaption {
+  padding-top: 32px;
+  text-align: center;
 }
 
-.today dt {
-  color: var(--color-text-tertiary);
+.window .label {
+  margin-bottom: 0;
 }
 
-.today dd {
-  color: var(--color-text-secondary);
-}
-
-.first > :last-child {
-  min-height: 0;
+.window .line {
   margin-top: 8px;
 }
 
-/* The map takes the whole width and a whole screen; its words and its line stand on it. */
-.map {
-  margin-top: clamp(70px, 6vw, 110px);
-  padding-top: 0;
-  background: linear-gradient(var(--color-canvas), var(--color-map-ground) 130px, var(--color-map-ground) calc(100% - 200px), var(--color-canvas));
-}
-
-/* Its box ends where its words end: the map reads from it what it may draw beside them. */
-.map .head {
+.was {
   position: absolute;
-  top: 10%;
-  left: clamp(24px, 2.4vw, 52px);
-  width: max-content;
-  max-width: 38rem;
-  margin: 0;
-  padding: 0;
-  text-align: left;
-  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-page);
+  animation: give-way 240ms cubic-bezier(0.2, 0, 0, 1) 1400ms both;
 }
 
-.map .head p {
-  max-width: 29rem;
-  margin-inline: 0;
+@keyframes give-way {
+  to {
+    opacity: 0;
+  }
 }
 
-.map > :last-child {
-  position: absolute;
-  right: clamp(24px, 2.4vw, 52px);
-  bottom: 12px;
-  flex-direction: row;
-  align-items: center;
-  gap: 16px;
-  min-height: 32px;
-  margin: 0;
-  padding: 0;
-  text-align: right;
-}
-
-.map > :last-child p,
-.map > :last-child button {
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-}
-
-.grid {
+.meet {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(1200px, calc(100vw - 64px));
-  margin-inline: auto;
-  overflow: hidden;
-  border-radius: 14px;
-  background: var(--color-canvas);
-  box-shadow: 0 0 0 1px var(--color-border-strong);
+  grid-template-columns: minmax(0, 305px) minmax(0, 680px) minmax(0, 305px);
+  align-items: start;
+  justify-content: space-between;
+  width: var(--col);
+  margin: 0 auto;
 }
 
-/* Each tile draws the line to the tile after it and to the row below; the frame hides the last ones. */
-.tile {
-  scroll-margin-top: 96px;
+.second {
+  order: 2;
+}
+
+.where {
+  order: 1;
+}
+
+.task {
+  display: grid;
+  gap: 12px;
+  margin-top: 128px;
+}
+
+/* A task's row in the list is as much narrower than its panel as it is in the app. */
+.task > :first-child {
+  width: 86.6%;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+}
+
+.walk {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 996px);
+  justify-content: space-between;
+  width: var(--col);
+  margin: 0 auto;
+}
+
+.rail {
+  position: sticky;
+  top: 96px;
+}
+
+.rail .apart {
+  margin-top: 20px;
+}
+
+.rail a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: var(--text-body-lg);
+  color: var(--color-text-tertiary);
+}
+
+.rail a:hover {
+  color: var(--color-text-primary);
+}
+
+.rail a[aria-current] {
+  border-color: var(--edge);
+  background: var(--chosen);
+  color: var(--color-text-primary);
+}
+
+.places {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 72px 32px;
+}
+
+.places li {
+  grid-column: 1 / -1;
+  scroll-margin-top: 88px;
+}
+
+.places .half {
   display: flex;
   flex-direction: column;
-  box-shadow:
-    1px 0 0 var(--color-divider),
-    0 1px 0 var(--color-divider);
+  grid-column: auto;
 }
 
-/* The picture runs out under its name instead of ending at an edge. */
-.picture {
-  mask-image: linear-gradient(#000 82%, transparent);
+.places .half .pictures {
+  margin-top: auto;
+}
+
+.pictures {
+  display: grid;
+  gap: 12px;
+}
+
+.places h3,
+.around h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-emphasis);
+  line-height: 1.75rem;
+}
+
+.places small,
+.around small {
+  font-size: var(--text-body);
+  font-weight: 400;
+  color: var(--color-text-tertiary);
+}
+
+.places p,
+.around li p {
+  margin: 4px 0 18px;
+  font-size: var(--text-body-lg);
+  line-height: var(--leading-body-lg);
+  color: var(--color-text-secondary);
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+
+.around ul {
+  display: flex;
+  gap: 32px;
+  width: var(--col);
+  margin: 0 auto;
+}
+
+.around li {
+  flex: var(--share) 1 0;
+  min-width: 0;
+}
+
+.around .piece {
+  display: grid;
+  align-items: center;
+  height: var(--row);
+  background: var(--map-ground);
+}
+
+.around .words {
+  --share: 208;
+}
+
+.around .words p {
+  margin-bottom: 28px;
 }
 
 .last {
-  padding: calc(0.55 * var(--between)) 32px 0;
+  padding: calc(0.55 * var(--gap)) 32px 0;
   text-align: center;
 }
 
 .lastHead {
-  margin: calc(var(--between) * 0.8) 0 28px;
+  margin: calc(0.8 * var(--gap)) 0 28px;
 }
 
-@media (width <= 62.5rem) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Too narrow for the rail beside its places: it lies over them, and the two tasks stand over their map. */
+@media (width < 80rem) {
+  .meet {
+    grid-template-columns: repeat(2, minmax(0, 305px));
+    justify-content: center;
+    gap: 32px;
   }
 
-  .tile:last-child {
+  .where {
+    order: 3;
     grid-column: 1 / -1;
   }
-}
 
-@media (width < 87.5rem) {
-  .map .head {
-    top: 64px;
-    right: 32px;
-    left: 32px;
-    width: auto;
-    max-width: none;
-    text-align: center;
+  .task {
+    margin-top: 0;
   }
 
-  .map .head p {
-    max-width: 35rem;
-    margin-inline: auto;
+  .walk {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .map > :last-child {
-    right: 24px;
-    left: 24px;
-    justify-content: center;
-    text-align: center;
+  .rail {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin-bottom: 64px;
+  }
+
+  .rail .apart {
+    margin-top: 0;
+  }
+
+  .around ul {
+    flex-wrap: wrap;
+  }
+
+  .around .piece {
+    height: auto;
+  }
+
+  .around .words {
+    display: flex;
+    flex: none;
+    gap: 32px;
+    width: 100%;
+  }
+
+  .around .words > div {
+    flex: 1;
   }
 }
 
-/* The site-wide rule for reduced motion gives everything a transition of a hundredth of a millisecond: a still scene has none. */
-@media (prefers-reduced-motion: reduce) {
-  :is(.stage, .picture),
-  :is(.stage, .picture) *,
-  :is(.stage, .picture) *::before,
-  :is(.stage, .picture) *::after {
-    transition-property: none;
+@media (width < 48rem) {
+  .page {
+    --gap: 104px;
+    --gutter: 16px;
   }
-}
 
-/* A scene that could not be fetched keeps no place either. */
-.part[data-failed] :is(.stage, .picture) {
-  display: none;
-}
+  .phoneOnly {
+    display: block;
+  }
 
-.part[data-failed] .head {
-  position: static;
-  margin-bottom: 0;
-}
-
-.map[data-failed] {
-  background: none;
-}
-
-.map[data-failed] > :last-child {
-  position: static;
-}
-
-.part[data-failed] .grid {
-  margin-top: 56px;
-}
-
-.part[data-failed] .tile {
-  padding-top: 26px;
-}
-
-/* Without scripts nothing would ever stand on a stage, so none keeps a place for one. */
-@media (scripting: none) {
-  .stage,
-  .picture,
-  .first > :last-child {
+  .was {
     display: none;
   }
 
-  .part .head {
+  .told {
+    width: var(--col);
+    margin-bottom: 32px;
+    padding: 0 4px;
+  }
+
+  .first h1 span {
+    display: inline;
+  }
+
+  .window > :nth-child(2) {
+    margin-top: 12px;
+  }
+
+  .far .loud {
+    margin-bottom: 36px;
+  }
+
+  .meet {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .rail {
+    grid-template-columns: 1fr 1fr;
+    gap: 0 8px;
+    margin-bottom: 56px;
+  }
+
+  .rail a {
+    padding: 0 6px;
+  }
+
+  .places {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 64px;
+  }
+
+  .places .half {
+    grid-column: 1 / -1;
+  }
+
+  .places p {
+    margin-bottom: 16px;
+  }
+
+  .around ul,
+  .around .words {
+    flex-direction: column;
+    gap: 48px;
+  }
+
+  .around li,
+  .around .words > div {
+    flex: none;
+  }
+
+  .around .words p {
     margin-bottom: 0;
-  }
-
-  .part .grid {
-    margin-top: 56px;
-  }
-
-  .tile {
-    padding-top: 26px;
-  }
-
-  .map {
-    background: none;
-  }
-
-  .map .head {
-    position: static;
-  }
-
-  .map > :last-child {
-    position: static;
-    justify-content: center;
-    margin-top: 24px;
   }
 }
 
-.page:lang(zh) {
-  line-break: strict;
+/* Whoever asked for less motion, or runs no script, sees the finished task from the start. */
+@media (prefers-reduced-motion: reduce) {
+  .was {
+    display: none;
+  }
+}
+
+@media (scripting: none) {
+  .was {
+    display: none;
+  }
 }

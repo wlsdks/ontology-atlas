@@ -1,288 +1,101 @@
 {
-  "sections": {
-    "start": {
-      "eye": "An agentic development environment (ADE)",
-      "head1": "Hand the coding to several AI agents.",
-      "head2": "Start your review with what they left out.",
-      "lead": "Agents report what they left out, and Atlas tells you when two tasks change the same part of your code map.",
-      "today": {
-        "tasks": "Tasks",
-        "tasksWith": "Claude Code",
-        "chat": "Chat",
-        "chatWith": "Claude Code, Codex",
-        "map": "Map",
-        "mapWith": "any agent that speaks MCP"
-      }
-    },
-    "wait": {
-      "head": "It asks before it runs a command.",
-      "lead": "Allow it once, or deny it.",
-      "tip": "Both buttons work here.",
-      "caption": "On a Mac, the waiting task moves to the top. Your Claude Code settings decide when it asks."
-    },
-    "again": {
-      "head": "Send back what it left out.",
-      "lead": "One line, and the same conversation goes on.",
-      "caption": "Atlas does not check the agent’s report."
-    },
+  "first": {
+    "eye": "An agentic development environment (ADE)",
+    "head1": "Hand the coding to several AI agents.",
+    "head2": "Start your review with what they left out.",
+    "line": "Every task gets its own worktree and terminal, and when it ends the agent writes down what it left out.",
+    "foot": "An example shop. The agent writes the report; Atlas does not check it.",
+    "windowAlt": "The Work screen. Of four tasks, one waits for an answer, two are working, and the finished one lists one thing left out and two not checked.",
+    "reportAlt": "The finished task’s report: one thing left out, two not checked."
+  },
+  "same": {
+    "head1": "Two agents changed different files.",
+    "head2": "Both changed Payments.",
+    "oneRowAlt": "Fix free shipping, finished four minutes ago.",
+    "oneAlt": "It changed two files in Payments. Another task also changed Payments: Find orders by phone.",
+    "twoRowAlt": "Find orders by phone, still working.",
+    "twoAlt": "It changed another file in Payments. Another task also changed Payments: Fix free shipping.",
+    "mapAlt": "The map with Payments chosen. Orders, Customer Support and Loyalty use it."
+  },
+  "places": {
+    "head": "There are twelve screens.",
+    "line": "They stand in this order at the left edge of the Mac app.",
+    "nav": "The twelve screens",
     "map": {
-      "head": "Two tasks changed Payments.\nThree parts use it.",
-      "lead": "Atlas tells you, even when the files differ.\nRead the changed lines to judge whether they clash.",
-      "caption": "Example shop. The map is Markdown in your repository; without one, Atlas compares files.",
-      "tip": "Point at another part too."
+      "line": "Your agent divides the code into parts and draws what depends on what. See it as Flat, Hex or Neural.",
+      "alt": "The shop’s map in the Hex view. Payments and Customers each have one cell to look at again."
+    },
+    "architecture": {
+      "line": "Keep versions of the rules your agents read, and pick one for each model. On a Mac, it also finds branches that will conflict.",
+      "alt": "A list that sets which rules each model reads when it starts, and two saved versions of the rules."
+    },
+    "library": {
+      "line": "Why it was built this way: the reasons in your commits, joined to the code as it is now.",
+      "alt": "The shipping fee page. Two reasons written in commits are joined by lines to the code that stands today."
+    },
+    "forYou": {
+      "line": "Agents that stopped for you and questions to answer, in one place.",
+      "alt": "One agent that waits for approval, and one question that the refunds document asks."
+    },
+    "workStatus": {
+      "line": "Give a task in one sentence; it makes a branch and a worktree and starts Claude Code. Other agents open in a terminal tab.",
+      "alt": "The new worktree window. The task is written in one sentence, with a new branch and Claude Code chosen."
+    },
+    "tickets": {
+      "line": "What the agent set out to do, beside what really changed in Git.",
+      "alt": "The ticket for the free shipping bug. Two of three conditions are checked, and one file changed outside the scope.",
+      "changedAlt": "What really changed in Git: two files in Payments, and one coupon file outside the scope."
+    },
+    "changes": {
+      "line": "When the code changes, it asks if the description you wrote is still right.",
+      "alt": "It asks whether the free shipping description still fits the code, and shows the lines it cites.",
+      "thenAlt": "The code on the day the description was written.",
+      "nowAlt": "The code now. One line has changed."
     },
     "git": {
-      "head": "Commit only the files you have read.",
-      "lead": "Untick what stays out. If a file changes after you saw it,\nAtlas tells you instead of committing.",
-      "caption": "Example repository. You merge a task’s branch yourself.",
-      "tip": "The ticks and the Commit button work here."
+      "line": "Commit only the files you pick. Drag a branch onto main, and it names the files that will conflict first.",
+      "alt": "Two of three changed files are ticked for a commit, and each file shows its changed lines."
     },
-    "review": {
-      "head": "When code changes, Atlas asks if its description is still right.",
-      "lead": "The cited lines, then and now.",
-      "caption": "It finds only descriptions whose cited files changed."
+    "agents": {
+      "only": "Accounts: Mac, Linux",
+      "line": "Keep several Claude accounts, and pick the one for new tasks and chats.",
+      "alt": "Two Claude accounts, each with its 5-hour and weekly usage. The personal one is chosen."
     },
-    "tiles": {
-      "head": "And what you use every day."
+    "atlasHand": {
+      "only": "Mac",
+      "line": "AI uses the apps you allow, behind your own windows. Turn it off and it stops at once.",
+      "alt": "A note that macOS has allowed it, and the switch that turns Mac control on and off."
+    },
+    "thisComputer": {
+      "only": "Mac",
+      "line": "See how much CPU and memory each task takes.",
+      "alt": "Bars that divide the CPU and the memory by task, with what is left."
+    },
+    "myConstellation": {
+      "line": "The days you worked with agents stay on a year’s calendar.",
+      "alt": "A year’s calendar with the days worked with agents filled in, brighter where more was done."
     }
   },
-  "scenes": {
-    "start": {
-      "alt": "Four tasks as a pile of cards. The one in front has finished, and its agent reports one thing it left out. One waits for an answer, and two are working.",
-      "stock": "Warn on low stock",
-      "phone": "Find orders by phone",
-      "refund": "Add order no. to refund email",
-      "free": "Fix free shipping",
-      "askedFree": "Orders over $50 still pay shipping. Fix it.",
-      "working": "Working",
-      "waits": "Waiting for you",
-      "report": "The agent’s report",
-      "leftOut": "1 left out",
-      "leftOutWhat": "The order history page is not fixed.",
-      "unchecked": "2 not checked",
-      "uncheckedWhat": "The real payment page, orders paid before today"
-    },
-    "wait": {
-      "alt": "The refund email task asks to run a command. You can allow it once or deny it.",
-      "asks": "It wants to run a command",
-      "before": "I’ll send one to the test inbox to see how it looks.",
-      "purpose": "“Send one refund email to the test inbox”",
-      "instead": "What should it do instead?",
-      "allowPress": "Allow once",
-      "allowSaid": "Allowed once",
-      "allowWords": "One email reached the test inbox. The order number is under the subject.",
-      "denyPress": "Deny",
-      "denySaid": "Denied",
-      "denyWords": "Then I won’t send it. I’ll check the change with the tests.",
-      "refund": "Add order no. to refund email",
-      "working": "Working",
-      "request": "Put the order number in the refund email.",
-      "waits": "Waiting for you"
-    },
-    "again": {
-      "alt": "What the report says was left out, the order history page, is handed back in the same conversation.",
-      "went": "Worked on after this. No new report.",
-      "taken": "The order history page",
-      "leftOutWhat": "The order history page is not fixed.",
-      "request": "The order history page too, please",
-      "more": "Orders that shipped free still show a $3 fee:",
-      "leftOut": "Left out",
-      "ended": "Finished",
-      "report": "Claude Code’s report",
-      "reply": "Message Claude Code",
-      "working": "Working",
-      "free": "Fix free shipping"
-    },
-    "map": {
-      "label": "A map of an example shop. Two tasks changed Payments, which Orders, Customer Support and Loyalty use. The second task’s list says that another task also changed Payments.",
-      "comma": ",",
-      "unusedSays": "No other part of this map uses it.",
-      "phone": "Find orders by phone",
-      "free": "Fix free shipping",
-      "working": "Working",
-      "filesChanged": "Changed files",
-      "alsoChanged": "Another task also changed {part}",
-      "usedBy": "Used by {count}",
-      "uses": "Used by",
-      "unused": "Nothing uses it",
-      "place-account-closure": "Account Closure",
-      "place-campaign-planning": "Campaign Planning",
-      "place-cart": "Shopping Cart",
-      "place-checkout": "Checkout",
-      "place-exchange-request": "Exchange Request",
-      "place-flash-sale": "Flash Sale",
-      "place-inquiry": "Customer Inquiry",
-      "place-loyalty-point": "Loyalty Points",
-      "place-membership-tier": "Membership Tier",
-      "place-order-address-change": "Delivery Address Change",
-      "place-order-cancel": "Order Cancellation",
-      "place-order-lookup": "Order Lookup",
-      "place-order-notification": "Order Status Notification",
-      "place-order-partial-cancel": "Partial Cancellation",
-      "place-order-placement": "Order Placement",
-      "place-points-accrual": "Points Accrual",
-      "place-points-redemption": "Points Redemption",
-      "place-product-detail": "Product Detail Page",
-      "place-product-review": "Product Reviews",
-      "place-refund-review": "Refund Review",
-      "place-restock-alert": "Restock Alert",
-      "place-return-request": "Return Request",
-      "place-stock-receiving": "Goods Receiving",
-      "place-warehouse-picking": "Warehouse Picking",
-      "place-catalog": "Product Catalog",
-      "place-customer": "Customers",
-      "place-fulfillment": "Fulfillment & Delivery",
-      "place-inventory": "Inventory",
-      "place-loyalty": "Loyalty",
-      "place-marketing": "Marketing & Promotions",
-      "place-order": "Orders",
-      "place-payment": "Payments",
-      "place-support": "Customer Support"
-    },
-    "git": {
-      "alt": "The Git screen. Three of four changed files are ticked, and their changed lines stand beside them. The ticks and the Commit button can be pressed.",
-      "subject": "Add the remote-area surcharge",
-      "subjectNeeded": "Enter a commit subject",
-      "commit": "Commit {count, plural, one {# file} other {# files}}",
-      "commitAndPush": "Commit and push",
-      "uncommitted": "Uncommitted changes",
-      "leftOut": "{count} left out",
-      "newFile": "New file",
-      "history": "Commit history",
-      "justNow": "now",
-      "unpushed": "{count, plural, one {# unpushed commit} other {# unpushed commits}}",
-      "fetch": "Fetch",
-      "pull": "Pull",
-      "push": "Push",
-      "feeWas": "Applying the free-shipping threshold and the surcharge for remote areas.",
-      "feeIs": "Applying the free-shipping threshold|,| and the surcharge for remote areas| even when shipping is free|.",
-      "feeAgain": "Working the fee out again when an order’s amount changes.",
-      "tests": "Say how to run the tests",
-      "testsWhen": "Dec 13",
-      "cartTest": "Test that a cart keeps its items",
-      "cartTestWhen": "Dec 12",
-      "cartKept": "Keep the cart when the tab closes",
-      "cartKeptWhen": "Dec 11",
-      "refund": "Refund part of an order",
-      "refundWhen": "Dec 10",
-      "store": "Describe what the store does",
-      "storeWhen": "Dec 1"
-    },
-    "review": {
-      "tabReview": "To review",
-      "tabUnverified": "Unverified",
-      "tabMerged": "Merged",
-      "question": "Is the description of “Free shipping” still right for the code today?",
-      "answered": "Marked “Free shipping” as still right and committed it.",
-      "statement": "Orders of $50 or more ship free.",
-      "why": "1 of the 6 lines it cites changed",
-      "when": "Dec 10",
-      "yes": "Still right",
-      "yesDoes": "Adds a line to the document and commits.",
-      "no": "No longer right",
-      "noDoes": "Choose how to correct the document.",
-      "now": "Code now",
-      "then": "Code on Dec 1",
-      "noThen": "In the app you then ask an agent to correct the document, or edit it yourself. The question stays until it is corrected."
-    }
-  },
-  "tiles": {
-    "menubar": {
-      "name": "Menu bar",
-      "line": "See who needs you, window closed or not.",
-      "only": "Mac",
-      "clock": "Mon Dec 28  9:00 AM",
-      "task": "Add order no. to refund email",
-      "waits": "Waiting 1 min to run a command",
-      "working": "2 working",
-      "open": "Open"
-    },
-    "turn": {
-      "name": "Needs you",
-      "line": "Only what you must decide.",
-      "heading": "Needs you",
-      "first": "It wants to run a command",
-      "firstOf": "Atlas conversation",
-      "second": "Do partial refunds return points too?",
-      "secondOf": "Refund Review, Customer Support",
-      "third": "When are closed accounts’ orders erased?",
-      "thirdOf": "Account Closure, Customers",
-      "allow": "Allow once"
-    },
-    "account": {
-      "name": "Accounts",
-      "line": "Pick the account for new worktrees.",
-      "only": "Mac, Linux",
-      "account": "Account",
-      "use": "5-hour usage",
-      "next": "Next",
-      "work": "Work",
-      "own": "Personal",
-      "opens": "The next worktree opens with {account}"
-    },
-    "teach": {
-      "name": "Teaching",
-      "line": "Answer once, and it becomes a rule, even without code.",
-      "link": "See how",
-      "by": "The AI’s answer",
-      "letter": "200 cards are $15.\nAs a regular, you get {gap} off.",
-      "gap": "discount",
-      "answer": "10%",
-      "question": "How much do regulars get off?",
-      "keep": "Keep as a rule",
-      "rule": "Rule"
-    },
-    "chat": {
-      "name": "Chat",
-      "line": "Undo most file edits a chat made.",
-      "heading": "Changed this time",
-      "undo": "Undo",
-      "undone": "Undone",
-      "changed": "Edited",
-      "gone": "Free shipping starts at $50.",
-      "back": "Free shipping starts at $30.",
-      "far": "Remote areas cost extra.",
-      "again": "Recalculated when the total changes."
-    },
-    "wiki": {
-      "name": "Wiki",
-      "line": "A citation opens the cited line.",
-      "title": "Refund policy",
-      "rule": "Customers can ask for a refund within 7 days of delivery.",
-      "next": "Opened items are decided case by case.",
-      "page": "Line 12",
-      "article": "Article 4 (Refunds)",
-      "cited": "Requests made within 7 days of",
-      "rest": "receipt are refunded in full."
-    },
-    "harness": {
-      "name": "Harness",
-      "line": "See which files your agent reads.",
-      "only": "Mac",
-      "heading": "Files read",
-      "tool": "Tool",
-      "all": "All"
-    },
-    "computer": {
-      "name": "This computer",
-      "line": "See what uses your disk and ports.",
-      "only": "Mac",
-      "disk": "Disk",
-      "free": "Free",
-      "can": "{size} GB of build cache to clear",
-      "got": "Cleared {size} GB of build cache",
-      "clear": "Clear",
-      "ports": "Ports",
-      "since": "42 min",
-      "sinceDb": "3 h",
-      "db": "Test database"
+  "around": {
+    "head": "And outside that bar.",
+    "moru": {
+      "name": "Moru",
+      "line": "Ask about the open folder or have it changed, and undo the files that changed.",
+      "alt": "A chat with Moru. The two files it changed can be undone."
     },
     "projects": {
       "name": "All projects",
-      "line": "See which project waits.",
-      "count": "3 projects",
-      "asks": "AI is waiting for your answer in shop",
-      "waits": "Waiting for 1 min"
+      "line": "See side by side which project waits for you.",
+      "alt": "Small maps of three projects. In shop, AI is waiting for an answer."
+    },
+    "menuBar": {
+      "name": "Menu bar",
+      "only": "Mac",
+      "line": "See who waits with the window closed, and allow a command right there."
+    },
+    "search": {
+      "name": "⌘K search",
+      "line": "Find a concept on the map or a project by name, and open it."
     }
   },
   "end": {

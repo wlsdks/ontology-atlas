@@ -2,8 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { waitFrames } from "../settle";
 
-const SCENES = ["start", "wait", "again", "map", "git", "review"];
-
 function scrollHostTo(page: Page, top: number | "bottom"): Promise<void> {
   return page.evaluate((target) => {
     const host =
@@ -16,7 +14,7 @@ function scrollHostTo(page: Page, top: number | "bottom"): Promise<void> {
 
 /** Reduced motion is fully still; with scripting off every section's text is visible. */
 test.describe("overview — still", () => {
-  test("under reduced motion nothing animates and every scene stands on its last picture", async ({ page }) => {
+  test("under reduced motion nothing animates and the finished task shows from the start", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await seedFirstRunSeen(page);
@@ -59,26 +57,20 @@ test.describe("overview — still", () => {
     const transitionRuns = await page.evaluate(() => (window as unknown as { __transitionRuns: string[] }).__transitionRuns);
     expect([...new Set(transitionRuns)], "something moved under reduced motion").toEqual([]);
 
-    const drawn = () => page.evaluate((names) => names.map((name) => document.querySelector(`[data-testid="overview-stage-${name}"]`)!.innerHTML), SCENES);
-    await expect.poll(async () => (await drawn()).every(Boolean), { message: "a scene never came" }).toBe(true);
-    const first = await drawn();
-    await waitFrames(page, 20);
-    expect(await drawn(), "a scene moved by itself").toEqual(first);
-    // The first scene ends on the agent's report, with what it left out.
-    await expect(page.getByTestId("overview-stage-start").getByText("The order history page is not fixed.")).toBeVisible();
+    // The running task that gives way to the finished one is not shown at all.
+    await expect(page.getByTestId("overview-window").locator('img[alt=""]')).toBeHidden();
   });
 
   test.describe("with scripting off", () => {
     test.use({ javaScriptEnabled: false });
 
-    test("every section's words are visible and no empty stage keeps a place", async ({ page }) => {
+    test("every section's words are visible", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/en/overview/", { waitUntil: "load" });
       const headings = page.locator("main h1, main h2");
-      expect(await headings.count()).toBe(SCENES.length + 2);
+      expect(await headings.count()).toBe(5);
       for (const heading of await headings.all()) await expect(heading).toBeVisible();
       for (const id of ["overview-hero-others", "overview-leaves", "overview-closing-others", "overview-needs"]) await expect(page.getByTestId(id)).toBeVisible();
-      for (const name of SCENES) await expect(page.getByTestId(`overview-stage-${name}`)).toBeHidden();
     });
   });
 });

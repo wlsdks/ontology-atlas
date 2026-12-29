@@ -679,17 +679,16 @@ describe('focused check suggestions', () => {
     }
   });
 
-  it('points every overview section, scene and player at the scroll-budget, stillness and scene specs', () => {
+  it('points every overview section at the scroll-budget, stillness and overview specs', () => {
     for (const file of [
       'src/views/download/ui/overview/OverviewPage.tsx',
       'src/views/download/ui/overview/overview.module.css',
-      'src/views/download/ui/overview/scenes/wait/index.ts',
-      'src/views/download/lib/scene/tile-play.ts',
+      'src/views/download/ui/overview/use-lit-place.ts',
     ]) {
       const commands = domainCommands(suggestFocusedChecks([file]));
       assert.ok(commands.includes('pnpm exec playwright test tests/e2e/gateway/download-scroll-budget.spec.ts'), file);
       assert.ok(commands.includes('pnpm exec playwright test tests/e2e/gateway/download-still.spec.ts'), file);
-      assert.ok(commands.includes('pnpm exec playwright test tests/e2e/gateway/overview-scenes.spec.ts'), file);
+      assert.ok(commands.includes('pnpm exec playwright test tests/e2e/gateway/overview.spec.ts'), file);
     }
   });
 
