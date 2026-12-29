@@ -30,7 +30,7 @@ fn rests(desk: &Desk) -> StartedTask {
     task
 }
 
-fn clear_away(desk: &Desk, task: &StartedTask, files: usize) {
+pub(super) fn clear_away(desk: &Desk, task: &StartedTask, files: usize) {
     let claimed = desk.work.claim_folder(task.id).unwrap();
     assert_eq!(
         desk.work.open_terminal(task.id, SIZE),

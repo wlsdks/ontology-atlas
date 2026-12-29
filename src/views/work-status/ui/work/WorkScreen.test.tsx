@@ -497,6 +497,13 @@ it.each<{ of: string; task?: Partial<StartedTask>; unread?: LostLine[]; where?: 
   expect(screen.queryAllByText(words.takeOff), 'offered once').toHaveLength(1);
 });
 
+it('says how to get kept files back where something else stands in the way, and offers no way to lose them', async () => {
+  await drawKept({ place: { is: 'notItsCheckout' }, tidied: { at: 1, files: 3, name: 'refs/atlas/tidied/one/two' }, canContinue: false });
+  const said = await screen.findByTestId('work-resting');
+  await waitFor(() => expect(said).toHaveTextContent('Move it elsewhere, and you can bring the worktree back here. 3 kept files are still safe.'));
+  expect(said.querySelectorAll('button')).toHaveLength(0);
+});
+
 it('offers no second Claude Code while one runs in the folder outside Atlas, and Continue once it has ended', async () => {
   listed = [{ ...kept, title: 'first' }];
   await workDesk.refresh();

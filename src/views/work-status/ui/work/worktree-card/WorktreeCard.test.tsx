@@ -103,6 +103,15 @@ it('brings back what was cleared away, and says what is held while others stand 
   expect(read).not.toHaveBeenCalled();
 });
 
+it('says that something else stands at its place, with what is kept and where', () => {
+  show({ ...rests, place: { is: 'notItsCheckout' }, tidied: { at: Date.now(), files: 2, name: HELD } });
+  expect(card()).toHaveTextContent('Something else is at its place');
+  expect(card()).toHaveTextContent('2 kept files');
+  expect(screen.queryByTestId('worktree-card-bring-back')).toBeNull();
+  fireEvent.click(screen.getByTestId('worktree-card-copy-folder'));
+  expect(told.copy).toHaveBeenCalledWith(rests.folder);
+});
+
 it('closes with Escape back to its row, and with a press elsewhere', async () => {
   show(rests);
   expect(card()).toHaveFocus();

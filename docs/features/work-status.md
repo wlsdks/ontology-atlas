@@ -295,6 +295,7 @@ Finder. **Rename** gives the task another name there.
 | It rests | how many files will be kept, what stays and what goes; **Clear away now** |
 | Something in it would be lost | why it stays, with the files' names, and no press |
 | It was cleared away | when, and what is kept; **Bring back** |
+| It was cleared away, and something else stands at its place now | to move that elsewhere, how many files are kept, and the path; **Bring back** once the place is free |
 | It is back, and other content stood in the way of kept files | how many are kept still; **Put files back**, and **Copy Git name** for an agent to get them by where the press cannot |
 
 **Clear away now** removes the folder alone. The branch stays, and what is not committed is kept in this
@@ -302,7 +303,7 @@ computer's Git first: changed files, new ones, and those Git ignores, such as no
 what a package manager or a build makes again goes for good: `node_modules`, Cargo's `target` and any cache
 marked as one. **Bring back** makes the same folder again at the same place, with those files as they were,
 also after a restart of Atlas; the task goes on in it. A folder stays while anything in it could not be
-kept: an ignored file whose name may hold a secret, more than 200 MB of ignored files, another
+kept: a file whose name may hold a secret and that the branch's newest commit does not have, ignored, new or staged, more than 200 MB of ignored files, another
 repository inside it, or an edit that Git was told to pass over. The project's own folder and one on Atlas's list are never cleared away, and nothing is
 without a press. While files are kept the task cannot be taken off the list. Not on Windows, where Atlas
 cannot tell which programs work in a folder.

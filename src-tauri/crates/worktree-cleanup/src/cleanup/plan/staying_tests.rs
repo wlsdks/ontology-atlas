@@ -139,3 +139,49 @@ fn a_merge_under_way_keeps_it() {
     assert!(!merge.status.success(), "it stops with a conflict");
     assert_eq!(ignored_files(&folder), Err(Stays::Unfinished));
 }
+
+#[test]
+fn a_new_file_that_may_hold_a_secret_keeps_it_though_git_does_not_ignore_it() {
+    let repo = Repo::new("stay-new-secret");
+    fs::write(repo.main.join(".env"), "SHARED=1\n").unwrap();
+    fs::create_dir_all(repo.main.join("secrets")).unwrap();
+    fs::write(repo.main.join("secrets/of-the-test.md"), "one\n").unwrap();
+    fs::write(repo.main.join("sample"), "KEY=\n").unwrap();
+    repo.git(&["add", "-f", ".env", "secrets", "sample"]);
+    repo.git(&["commit", "-qm", "shared"]);
+    let folder = task(&repo);
+    let write = |name: &str| {
+        let place = folder.join(name);
+        fs::create_dir_all(place.parent().unwrap()).unwrap();
+        fs::write(place, "KEY=1\n").unwrap();
+    };
+    write(".env");
+    write("secrets/of-the-test.md");
+    write("own.md");
+    assert_eq!(
+        ignored_files(&folder),
+        Ok(vec![]),
+        "the commit has both names"
+    );
+
+    let stays = |names: &[&str]| {
+        let secret = Err(Stays::Secret(named(names)));
+        assert_eq!(ignored_files(&folder), secret);
+        assert_eq!(ignored_files_of_moved(&folder), secret);
+    };
+    write("app/.env");
+    stays(&["app/.env"]);
+    git_in(&folder, &["add", "-f", "app/.env"]);
+    stays(&["app/.env"]);
+    fs::remove_file(folder.join("app/.env")).unwrap();
+    stays(&["app/.env"]);
+    git_in(&folder, &["rm", "-qf", "--cached", "app/.env"]);
+    write("secrets/of-the-bank.md");
+    stays(&["secrets/of-the-bank.md"]);
+    fs::remove_file(folder.join("secrets/of-the-bank.md")).unwrap();
+    write("app/secrets/of-the-bank.md");
+    stays(&["app/secrets"]);
+    fs::remove_dir_all(folder.join("app")).unwrap();
+    git_in(&folder, &["mv", "sample", ".env.local"]);
+    stays(&[".env.local"]);
+}
