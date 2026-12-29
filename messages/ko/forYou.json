@@ -51,7 +51,7 @@
   "session": {
     "approval": "{worktree}에서 Claude Code가 승인을 기다려요",
     "answer": "{worktree}에서 Claude Code가 답을 기다려요",
-    "unread": "Atlas는 세션이 묻는 내용을 읽지 않아요.",
+    "unread": "이 화면은 세션이 묻는 내용을 읽지 않아요.",
     "waits": {
       "approval": "{worktree}에서 승인을 기다려요",
       "answer": "{worktree}에서 답을 기다려요"
@@ -258,7 +258,7 @@
       "when": "취소하면",
       "then": "아무것도 써지지 않아요."
     },
-    "workshop": "작업 화면이 열려요. 답은 이 세션이 열린 터미널이나 앱에서 해요."
+    "workshop": "작업 화면이 열려요. Atlas에서 시작한 작업이면 거기서 답하고, 아니면 이 세션이 열린 터미널이나 앱에서 답해요."
   },
   "document": {
     "includes": "다루는 것",

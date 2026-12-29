@@ -51,7 +51,7 @@
   "session": {
     "approval": "Claude Code 正在 {worktree} 等你批准",
     "answer": "Claude Code 正在 {worktree} 等你回答",
-    "unread": "Atlas 不读取会话问的内容。",
+    "unread": "此页面不读取会话询问的内容。",
     "waits": {
       "approval": "正在 {worktree} 等你批准",
       "answer": "正在 {worktree} 等你回答"
@@ -258,7 +258,7 @@
       "when": "取消后",
       "then": "不会写入任何内容。"
     },
-    "workshop": "会打开工作页面。请在运行这个会话的终端或应用中回答。"
+    "workshop": "会打开工作页面。如果是在 Atlas 中开始的工作，就在那里回答；否则请在运行这个会话的终端或应用中回答。"
   },
   "document": {
     "includes": "涵盖",

@@ -99,7 +99,7 @@ function AutoPullStage({ row, onOpen }: { row: ForYouAutoPullRow; onOpen: (row: 
 function SessionStage({ row, onOpen }: { row: ForYouSessionRow; onOpen: (row: ForYouRow) => void }) {
   const t = useTranslations('forYou');
   const facts: Fact[] = [
-    ...(row.branch ? [{ id: 'branch', label: t('fact.branch'), value: row.branch, mono: true }] : []),
+    ...(row.branch && row.branch !== row.worktree ? [{ id: 'branch', label: t('fact.branch'), value: row.branch, mono: true }] : []),
     ...(row.path ? [{ id: 'folder', label: t('fact.folder'), value: displayFolderPath(row.path), title: row.path, mono: true }] : []),
     { id: 'asks', label: t('fact.asks'), value: t('session.unread') },
   ];

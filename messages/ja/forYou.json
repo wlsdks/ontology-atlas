@@ -51,7 +51,7 @@
   "session": {
     "approval": "{worktree}でClaude Codeが承認を待っています",
     "answer": "{worktree}でClaude Codeが回答を待っています",
-    "unread": "Atlasはセッションが尋ねている内容を読みません。",
+    "unread": "この画面はセッションが尋ねている内容を読みません。",
     "waits": {
       "approval": "{worktree}で承認を待っています",
       "answer": "{worktree}で答えを待っています"
@@ -258,7 +258,7 @@
       "when": "キャンセルすると",
       "then": "何も書き込まれません。"
     },
-    "workshop": "作業画面が開きます。回答はこのセッションが動いているターミナルかアプリで行います。"
+    "workshop": "作業画面が開きます。Atlasで始めた作業ならそこで回答し、そうでなければこのセッションが動いているターミナルかアプリで回答します。"
   },
   "document": {
     "includes": "扱うこと",
