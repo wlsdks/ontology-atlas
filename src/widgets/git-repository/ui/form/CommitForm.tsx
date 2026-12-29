@@ -165,7 +165,7 @@ export function CommitForm({
       }}
       className={cn(
         "shrink-0 pb-2",
-        isRow && "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 border-b border-[color:var(--color-divider)] px-(--git-edge) py-2 [&>*]:col-span-2",
+        isRow && "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 px-[calc(var(--git-edge)-1.25rem)] py-2 [&>*]:col-span-2",
       )}
     >
       <Input

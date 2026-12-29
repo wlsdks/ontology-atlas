@@ -1,3 +1,5 @@
+import { GIT_HEAD_LINE } from "@/shared/ui/tokens/git-frame";
+import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui";
 import type { Lens } from "../../lib/document-follow";
 import type { CopyTranslate } from "../../lib/translator";
@@ -25,7 +27,7 @@ export function CommitLensTabs({
     <div
       role="tablist"
       aria-label={t("lensLabel")}
-      className="flex flex-none items-center gap-1 border-b border-[color:var(--color-divider)] pl-2.5 pr-5"
+      className={cn(GIT_HEAD_LINE, "flex flex-none items-center gap-1 pl-2.5 pr-5")}
     >
       {LENSES.map((id) => {
         const count = id === "concepts" ? conceptCount : fileCount;

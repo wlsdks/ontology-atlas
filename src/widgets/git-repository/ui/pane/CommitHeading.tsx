@@ -2,9 +2,11 @@ import type { ReactNode } from "react";
 import { Check, Clock, Copy, GitPullRequest, User, type LucideIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 
+import { cn } from "@/shared/lib/cn";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import type { GitRepositoryCommit } from "@/shared/lib/git/repository/history";
 import { CloseButton, controlClass } from "@/shared/ui";
+import { GIT_HEAD_LINE } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { asParagraphs } from "../../lib/commit-body";
@@ -38,7 +40,7 @@ export function CommitHeading({ vaultPath, commit, takesBack, onOpen, onClose }:
   const body = asParagraphs(commit.body);
   const Copied = state === "copied" ? Check : Copy;
   return (
-    <header data-testid="git-commit-heading" className="border-b border-[color:var(--color-divider)] px-5 pt-3 pb-3.5 @max-fold/page:px-(--git-edge)">
+    <header data-testid="git-commit-heading" className={cn(GIT_HEAD_LINE, "px-5 pt-3 pb-3.5 @max-fold/page:px-(--git-edge)")}>
       <div className="flex items-start gap-3">
         <h2 className="max-w-(--git-measure) min-w-0 flex-1 pt-0.5 text-title font-[var(--font-weight-strong)] break-words text-[color:var(--color-text-primary)]">{title}</h2>
         {onClose === null ? null : <CloseButton label={t("commit.close")} data-testid="git-commit-close" onClick={onClose} className="-mt-1 -mr-1.5 ml-auto shrink-0" />}

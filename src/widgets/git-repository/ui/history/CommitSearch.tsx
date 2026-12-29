@@ -62,7 +62,7 @@ export function FoldedSearch({ isOpen, onOpen, ...searching }: Searching & { isO
         event.stopPropagation();
         close();
       }}
-      className={cn("absolute top-2 right-2.5 -left-3 flex h-8 items-center gap-1", GIT_LIST_GROUND)}
+      className={cn("absolute top-2 right-2.5 -left-1.5 flex h-8 items-center gap-1", GIT_LIST_GROUND)}
     >
       <CommitSearch {...searching} ref={field} className="min-w-0 flex-1" />
       <IconButton label={t("history.closeSearch")} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="git-commit-search-close" onClick={close} className="size-7 shrink-0">

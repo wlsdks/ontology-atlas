@@ -516,6 +516,8 @@
    */
   --git-side-w: 288px;
   --git-side-w-wide: 320px;
+  /* How far the box of a row of the list reaches out before its words; `gitListColumn` narrows it while the sidebar is folded. */
+  --git-row-out: 14px;
   --git-list-w: 376px;
   --git-list-w-narrow: 348px;
   --git-list-w-mid: 360px;
@@ -826,14 +828,12 @@
 }
 
 /*
- * The list between Git's sidebar and page, both on the canvas: halfway between `elevated` and `frame`,
- * so it stands apart from each even when blurred. Mixed again on the page's sheet, which names its own steps.
- * A press that lies over the end of a title there is solid, as light as `overlay-3` over the row under the pointer.
+ * A press that lies over the end of a title in Git's list is solid, as light as `overlay-3` over the row under the
+ * pointer. Mixed again on the page's sheet, which names its own steps.
  */
 @layer base {
   :root,
   [data-page-sheet] {
-    --git-list-ground: color-mix(in srgb, var(--color-elevated), var(--color-frame));
-    --git-row-press: color-mix(in srgb, var(--git-list-ground), var(--color-text-primary) 14%);
+    --git-row-press: color-mix(in srgb, var(--color-elevated), var(--color-text-primary) 14%);
   }
 }

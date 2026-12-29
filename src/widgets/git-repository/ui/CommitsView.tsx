@@ -8,7 +8,7 @@ import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-l
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
-import { GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
+import { gitListColumn } from "@/shared/ui/tokens/git-frame";
 
 import { checkedOutCommits, hasLeftTree, newestInTree } from "../lib/tree/checked-out";
 import type { TreeRead } from "../lib/tree/rows";
@@ -160,7 +160,7 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
         id={listId}
         onClickCapture={list.onClickCapture}
         data-git-list=""
-        className={cn("@container/list", GIT_LIST_COLUMN, commitShown === null && LIST_ALONE, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0")}
+        className={cn("@container/list", gitListColumn(isSideFolded), commitShown === null && LIST_ALONE, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-[calc(var(--git-edge)-var(--area-gap))]" : "@max-fold/page:mb-0 @max-fold/page:px-0")}
       >
         {isSideFolded ? (
           <div data-searching={isSearching ? "" : undefined} className={cn("relative shrink-0", away)}>
@@ -181,7 +181,7 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
           onKeyDown={(event) => {
             if (event.key === "Escape") closeCommit();
           }}
-          className={cn("relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3.5 [scrollbar-width:none]", away)}
+          className={cn("relative -ml-(--git-row-out) min-h-0 flex-1 @max-fold/page:-mr-3.5 @max-fold/page:pr-3.5 overflow-y-auto overscroll-contain pl-(--git-row-out) [scrollbar-width:none]", away)}
         >
           <div className={LIST_END}>
             {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}

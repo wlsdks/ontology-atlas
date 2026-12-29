@@ -9,7 +9,7 @@ import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { GIT_LIST_WIDTH } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-import { BAND_STRIP, INK, SIDE_INSET } from "./side-class";
+import { INK, SIDE_INSET } from "./side-class";
 import { HereMark } from "./side-marks";
 import { SideName } from "./SideName";
 import type { SideFold } from "./use-side-fold";
@@ -54,7 +54,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
   );
   const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5 @max-[30rem]/git:pr-1" : "pr-12 @max-[30rem]/git:pr-10");
   return (
-    <div ref={ref} data-testid="git-band" className={cn("relative h-16", isInBar ? cn("shrink-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5 @max-fold/page:min-w-0 @max-fold/page:shrink", SIDE_INSET) : cn("shrink-0", BAND_STRIP))}>
+    <div ref={ref} data-testid="git-band" className={cn("relative h-16", isInBar ? cn("shrink-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5 @max-fold/page:min-w-0 @max-fold/page:shrink", SIDE_INSET) : "shrink-0")}>
       {picker === null ? (
         <div className={cn("flex", seat)}>{words}</div>
       ) : (
