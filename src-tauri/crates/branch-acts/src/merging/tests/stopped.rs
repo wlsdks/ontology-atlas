@@ -146,7 +146,9 @@ fn a_file_written_since_the_look_is_not_written_over() {
 #[test]
 fn edits_that_git_itself_does_not_bring_back_are_on_the_list_of_stashes() {
     let finder = cfg!(target_os = "macos").then_some("finder");
-    for how in ["folder", "git"].into_iter().chain(finder) {
+    let mut ways: Vec<_> = ["folder", "git"].into_iter().chain(finder).collect();
+    let mut late = 0;
+    while let Some(how) = ways.pop() {
         let is_locked = how == "git";
         let repo = Planted::new("merge-half-back", &[("b.md", "b\n"), ("문서/a.md", "a\n")]);
         repo.branch_with(FEATURE, &[("문서/a.md", "theirs\n"), ("c.md", "c\n")]);
@@ -192,6 +194,19 @@ fn edits_that_git_itself_does_not_bring_back_are_on_the_list_of_stashes() {
         }
         while repo.work.join(".git/index.lock").exists() {
             std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        // On a slow computer the other Git comes too late: the edit is at its place again, staged or not.
+        if is_locked && let Became::Done(BranchMerged::GivenUp { .. }) = &went {
+            assert_eq!(
+                fs::read_to_string(repo.work.join("b.md")).unwrap(),
+                "mine\n",
+                "{went:?}"
+            );
+            assert_eq!(repo.stashes(), Vec::<String>::new());
+            late += 1;
+            assert!(late < 20, "the other Git never had the index in time");
+            ways.push(how);
+            continue;
         }
         let Became::Done(BranchMerged::OnlyStashed { stash, kept, .. }) = &went else {
             panic!("{how}: {went:?}");
