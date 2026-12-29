@@ -42,7 +42,7 @@ test("the rail lights the place in view, and a key on it goes there", async ({ p
   for (const name of ["Map", "Harness", "Tickets"]) {
     await rail.getByRole("link", { name, exact: true }).press("Enter");
     await expect(lit(page)).toHaveText(name);
-    await expect(placesOf(page).filter({ has: page.getByRole("heading", { name, exact: true }) })).toBeInViewport();
+    await expect(placesOf(page).filter({ has: page.getByRole("heading", { name: new RegExp(`^${name}`) }) })).toBeInViewport();
   }
 });
 

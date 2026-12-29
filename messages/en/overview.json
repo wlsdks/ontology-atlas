@@ -26,6 +26,7 @@
       "alt": "The shop’s map in the Hex view. Payments and Customers each have one cell to look at again."
     },
     "architecture": {
+      "only": "Rule versions: Mac, Linux",
       "line": "Keep versions of the rules your agents read, and pick one for each model. On a Mac, it also finds branches that will conflict.",
       "alt": "A list that sets which rules each model reads when it starts, and two saved versions of the rules."
     },
@@ -34,6 +35,7 @@
       "alt": "The shipping fee page. Two reasons written in commits are joined by lines to the code that stands today."
     },
     "forYou": {
+      "only": "Claude Code sessions: Mac",
       "line": "Agents that stopped for you and questions to answer, in one place.",
       "alt": "One agent that waits for approval, and one question that the refunds document asks."
     },
@@ -95,7 +97,7 @@
     },
     "search": {
       "name": "⌘K search",
-      "line": "Find a concept on the map or a project by name, and open it."
+      "line": "Find a concept on the map, a project or a screen by name, and open it."
     }
   },
   "end": {
