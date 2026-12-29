@@ -33,7 +33,7 @@ export type RulesUnusable =
   /** A link stands where the copy would lie, or on the way there. */
   | 'throughLink'
   /** The repository has files of its own there. */
-  | 'placeTracked'
+  | 'placeTaken'
   /** Another agent still reads a copy there. */
   | 'placeInUse'
   | 'noRoom'

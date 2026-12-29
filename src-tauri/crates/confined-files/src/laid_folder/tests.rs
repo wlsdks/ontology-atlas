@@ -46,6 +46,7 @@ fn what_an_earlier_run_left_is_not_read_again() {
     let worktree = tempfile::tempdir().unwrap();
     let place = copy_in(worktree.path());
     fs::create_dir_all(place.join("old")).unwrap();
+    fs::write(place.join(".gitignore"), "*\n").unwrap();
     fs::write(place.join("old/rule.md"), "old").unwrap();
     let laid = lay(worktree.path()).unwrap();
     assert!(!place.join("old").exists());
@@ -55,6 +56,51 @@ fn what_an_earlier_run_left_is_not_read_again() {
     clear(worktree.path()).unwrap();
     clear(worktree.path()).unwrap();
     assert!(!place.exists());
+}
+
+#[test]
+fn one_that_was_only_begun_is_in_nobody_s_way() {
+    for begun in [None, Some(""), Some("*")] {
+        let worktree = tempfile::tempdir().unwrap();
+        let place = copy_in(worktree.path());
+        fs::create_dir_all(&place).unwrap();
+        if let Some(text) = begun {
+            fs::write(place.join(".gitignore"), text).unwrap();
+        }
+        drop(lay(worktree.path()).unwrap());
+        assert!(!place.exists());
+    }
+}
+
+#[test]
+fn a_folder_that_was_not_laid_here_stays_with_all_it_holds() {
+    for mark in [None, Some(""), Some("*.log\n"), Some("*\n!notes.md\n")] {
+        let worktree = tempfile::tempdir().unwrap();
+        let notes = copy_in(worktree.path()).join("notes.md");
+        fs::create_dir_all(notes.parent().unwrap()).unwrap();
+        fs::write(&notes, "mine").unwrap();
+        if let Some(text) = mark {
+            fs::write(notes.with_file_name(".gitignore"), text).unwrap();
+        }
+        assert_eq!(clear(worktree.path()), Err(NotLaid::NotOurs), "{mark:?}");
+        assert_eq!(lay(worktree.path()).unwrap_err(), NotLaid::NotOurs);
+        assert_eq!(fs::read_to_string(&notes).unwrap(), "mine");
+    }
+}
+
+#[test]
+fn a_removal_that_stops_half_way_leaves_the_mark() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let worktree = tempfile::tempdir().unwrap();
+    let laid = lay(worktree.path()).unwrap();
+    let closed = copy_in(worktree.path()).join("docs");
+    let mode = |mode| fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).unwrap();
+    mode(0o500);
+    drop(laid);
+    assert!(is_laid(worktree.path(), PLACE));
+    mode(0o700);
+    clear(worktree.path()).unwrap();
+    assert!(!copy_in(worktree.path()).exists());
 }
 
 #[test]

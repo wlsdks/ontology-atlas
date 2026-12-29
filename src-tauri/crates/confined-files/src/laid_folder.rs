@@ -10,13 +10,14 @@ use std::path::{Path, PathBuf};
 use rustix::fs::Mode;
 
 use crate::directory_handles::{
-    FolderOpening, Refusal, create_new_file_at, open_file_at, open_folder_at,
-    open_folder_no_follow, remove_folder_at,
+    FolderOpening, Refusal, create_new_file_at, entry_names, open_file_at, open_folder_at,
+    open_folder_no_follow, remove_entry_at, remove_folder_at,
 };
 use crate::real_paths::real_path;
 
-/// Keeps `git add -A` from taking the copy, this file included.
-const IGNORED: (&str, &str) = (".gitignore", "*\n");
+/// Keeps `git add -A` from taking the folder, this file included. It is written first and removed last, so
+/// what has files without it is somebody's own.
+const MARK: (&str, &str) = (".gitignore", "*\n");
 const FOLDER_MODE: u16 = 0o755;
 const FILE_MODE: u16 = 0o644;
 
@@ -27,6 +28,8 @@ pub enum NotLaid {
     NoRoom,
     /// This program or another still holds what lies there.
     InUse,
+    /// What lies there was not laid here, and stays.
+    NotOurs,
     Refused,
 }
 
@@ -42,13 +45,15 @@ pub struct LaidFolder {
 impl Drop for LaidFolder {
     fn drop(&mut self) {
         // What stays is for `clear_laid`.
-        let _ = remove(&self.root, self.place);
+        if is_laid(&self.root, self.place) {
+            let _ = remove(&self.root, self.place);
+        }
         let _ = self.locked.unlock();
     }
 }
 
 /// Lays `texts`, each at its path with `/` between the parts, into a new folder at `place` below `root`.
-/// Whoever calls knows that nothing there is anybody's own.
+/// Whoever calls knows that Git tracks nothing there.
 pub fn lay_folder<'a>(
     root: &Path,
     place: &'static [&'static str],
@@ -57,8 +62,10 @@ pub fn lay_folder<'a>(
     clear_laid(root, place)?;
     let root = real_path(root).map_err(|_| NotLaid::Refused)?;
     let folder = made_in(&root, place)?;
-    let locked = write_new(&folder, IGNORED.0, IGNORED.1)?;
+    let mut locked =
+        create_new_file_at(&folder, MARK.0, FILE_MODE).map_err(|error| not_laid(&error))?;
     let is_locked = locked.try_lock().is_ok();
+    let is_marked = locked.write_all(MARK.1.as_bytes());
     let laid = LaidFolder {
         root,
         place,
@@ -67,6 +74,7 @@ pub fn lay_folder<'a>(
     if !is_locked {
         return Err(NotLaid::Refused);
     }
+    is_marked.map_err(|error| not_laid(&error))?;
     for (path, text) in texts {
         let mut folder = folder.try_clone().map_err(|error| not_laid(&error))?;
         let mut parts = path.split('/').peekable();
@@ -86,37 +94,62 @@ pub fn is_laid(root: &Path, place: &[&str]) -> bool {
     let there = real_path(root)
         .ok()
         .and_then(|root| found(&root, place).ok()?);
-    let marks = there.and_then(|(_, folder)| open_file_at(&folder, IGNORED.0).ok());
-    let mut text = String::new();
-    let longest = IGNORED.1.len() as u64 + 1;
-    marks.is_some_and(|file| file.take(longest).read_to_string(&mut text).is_ok())
-        && text == IGNORED.1
+    let mark = there.and_then(|(_, folder)| mark_in(&folder).ok()?);
+    mark.is_some_and(|(_, text)| text == MARK.1)
 }
 
-/// Removes what lies at `place`, unless somebody holds it. The folders above it stay.
+/// Removes what was laid at `place`, unless somebody holds it. The folders above it stay, and so does what
+/// was not laid here.
 pub fn clear_laid(root: &Path, place: &[&str]) -> Result<(), NotLaid> {
     let root = real_path(root).map_err(|_| NotLaid::Refused)?;
     let Some((_, folder)) = found(&root, place)? else {
         return Ok(());
     };
-    let locked = match open_file_at(&folder, IGNORED.0) {
-        Ok(file) => match file.try_lock() {
-            Ok(()) => Some(file),
-            Err(TryLockError::WouldBlock) => return Err(NotLaid::InUse),
-            Err(TryLockError::Error(error)) => return Err(not_laid(&error)),
-        },
-        // It was cut off before it had one, or somebody took it away.
-        Err(_) => None,
+    let (locked, text) =
+        mark_in(&folder)?.map_or_else(|| (None, String::new()), |(file, text)| (Some(file), text));
+    // Cut off as it was begun, it holds no more than a part of its mark.
+    let is_begun = || Ok(MARK.1.starts_with(&text) && entries_beside_the_mark(&folder)?.is_empty());
+    if text != MARK.1 && !is_begun()? {
+        return Err(NotLaid::NotOurs);
+    }
+    if let Some(file) = &locked {
+        file.try_lock().map_err(|error| match error {
+            TryLockError::WouldBlock => NotLaid::InUse,
+            TryLockError::Error(error) => not_laid(&error),
+        })?;
+    }
+    remove(&root, place)
+}
+
+/// The mark of `folder` with as much of its text as tells it from another file by that name.
+fn mark_in(folder: &File) -> Result<Option<(File, String)>, NotLaid> {
+    let file = match open_file_at(folder, MARK.0) {
+        Ok(file) => file,
+        Err((Refusal::Missing, _)) => return Ok(None),
+        Err(_) => return Err(NotLaid::NotOurs),
     };
-    let removed = remove(&root, place);
-    drop(locked);
-    removed
+    let mut text = String::new();
+    let read = (&file)
+        .take(MARK.1.len() as u64 + 1)
+        .read_to_string(&mut text);
+    read.map_err(|_| NotLaid::NotOurs)?;
+    Ok(Some((file, text)))
+}
+
+fn entries_beside_the_mark(folder: &File) -> Result<Vec<CString>, NotLaid> {
+    let names = entry_names(folder).and_then(Iterator::collect::<io::Result<Vec<_>>>);
+    let mut names = names.map_err(|error| not_laid(&error))?;
+    names.retain(|name| name.as_bytes() != MARK.0.as_bytes());
+    Ok(names)
 }
 
 fn remove(root: &Path, place: &[&str]) -> Result<(), NotLaid> {
-    let Some(((parent, name), _)) = found(root, place)? else {
+    let Some(((parent, name), folder)) = found(root, place)? else {
         return Ok(());
     };
+    for entry in entries_beside_the_mark(&folder)? {
+        remove_entry_at(&folder, &entry).map_err(|error| not_laid(&error))?;
+    }
     let name = CString::new(name).map_err(|_| NotLaid::Refused)?;
     remove_folder_at(&parent, &name).map_err(|error| not_laid(&error))
 }

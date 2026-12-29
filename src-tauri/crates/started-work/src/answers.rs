@@ -185,8 +185,8 @@ pub enum RulesUnusable {
     Unreadable,
     /// A link stands where the copy would lie, or on the way there.
     ThroughLink,
-    /// The repository has files of its own there.
-    PlaceTracked,
+    /// Files lie there that Atlas did not put there.
+    PlaceTaken,
     /// Another agent still reads a copy there.
     PlaceInUse,
     NoRoom,

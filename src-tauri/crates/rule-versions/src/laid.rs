@@ -41,5 +41,5 @@ pub fn clear_left(worktree: &Path) -> Result<(), NotLaid> {
     clear_laid(worktree, &PLACE)
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests;

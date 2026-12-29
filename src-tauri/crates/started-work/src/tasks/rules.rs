@@ -186,6 +186,7 @@ impl From<NotLaid> for RulesUnusable {
             NotLaid::ThroughLink => Self::ThroughLink,
             NotLaid::NoRoom => Self::NoRoom,
             NotLaid::InUse => Self::PlaceInUse,
+            NotLaid::NotOurs => Self::PlaceTaken,
             NotLaid::Refused => Self::NotWritten,
         }
     }
@@ -274,7 +275,7 @@ impl StartedWork {
             .tracks_the_place(folder)
             .ok_or(RulesUnusable::NotWritten)?
         {
-            return Err(RulesUnusable::PlaceTracked);
+            return Err(RulesUnusable::PlaceTaken);
         }
         let leaves_out = files_to_leave_out(folder).ok_or(RulesUnusable::NotWritten)?;
         Ok(OtherRules {
@@ -292,11 +293,15 @@ impl StartedWork {
 
     /// An agent on its folder's own rules would read a copy that lies there as well.
     fn clears_the_way(&self, folder: &Path) -> Result<(), UnopenedAgent> {
-        if !has_copy(folder) || self.tracks_the_place(folder) == Some(true) {
+        if !has_copy(folder) {
             return Ok(());
         }
-        clear_in_turn(folder)
-            .map_err(|why| UnopenedAgent::Folder(refused(VersionNumber::new(0), why)))
+        let cleared = match self.tracks_the_place(folder) {
+            Some(true) => return Ok(()),
+            Some(false) => clear_in_turn(folder).map_err(RulesUnusable::from),
+            None => Err(RulesUnusable::NotWritten),
+        };
+        cleared.map_err(|why| UnopenedAgent::Folder(refused(VersionNumber::new(0), why)))
     }
 
     /// Has the task read its folder's own rules at every later start.
@@ -316,21 +321,23 @@ impl StartedWork {
 
     /// Takes away what a crash left of a task's copy, before the task is shown.
     pub(super) fn clear_left_rules(&self) {
-        let left: Vec<(Uuid, PathBuf, bool)> = {
+        let left: Vec<(Uuid, PathBuf)> = {
             let held = self.held();
             let tasks = held.tasks.iter();
             let may_have_left = tasks.filter(|task| task.may_have_left_rules());
             may_have_left
-                .map(|task| (task.id, task.folder.clone(), task.runs_with.rules.is_some()))
+                .map(|task| (task.id, task.folder.clone()))
                 .collect()
         };
-        for (id, folder, is_on_a_version) in left {
-            let is_ours = is_on_a_version
-                || (has_copy(&folder) && self.tracks_the_place(&folder) == Some(false));
-            // One that another Atlas uses is looked at again.
-            if (!is_ours || clear_left(&folder).is_ok())
-                && let Some(task) = self.held().find(id)
-            {
+        for (id, folder) in left {
+            // One that another Atlas uses, or that Git does not answer of, is looked at again.
+            let is_clear = !has_copy(&folder)
+                || match self.tracks_the_place(&folder) {
+                    Some(true) => true,
+                    Some(false) => clear_left(&folder).is_ok(),
+                    None => false,
+                };
+            if is_clear && let Some(task) = self.held().find(id) {
                 task.is_cleared_of_rules = true;
             }
         }

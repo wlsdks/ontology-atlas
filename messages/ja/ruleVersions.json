@@ -28,6 +28,7 @@
     "unreadable": "保存したルールのバージョンを今は読めません。ファイルをもう一度読んでみてください。"
   },
   "copyStillRead": "このワークツリーで別のエージェントがまだ保存したルールを読んでいるため、何も開始していません。そのエージェントを終了してから、もう一度試してください。",
+  "copyStays": "このワークツリーの.claude/rules/atlas-versionに保存したルールのコピーが残っていて、削除できませんでした。このままでは両方のルールを読むため、何も開始していません。そのフォルダを削除してから、もう一度試してください。",
   "onFolder": "自分のフォルダのルールで開始",
   "tryAgain": "もう一度試す",
   "keepAsk": "今後{model}にはルールv{number}を使いますか？",
@@ -47,7 +48,7 @@
     "writtenByNewerAtlas": "新しいAtlasが保存したものです。Atlasを更新すると使えます。",
     "unreadable": "保存したコピーを読めません。",
     "throughLink": "ワークツリーの.claude/rulesへの途中にリンクがあります。",
-    "placeTracked": "リポジトリが.claude/rules/atlas-versionに自分のファイルを置いています。",
+    "placeTaken": "Atlasが置いていないファイルが.claude/rules/atlas-versionにあります。",
     "placeInUse": "このワークツリーで別のエージェントがまだバージョンを読んでいます。",
     "noRoom": "ディスクがいっぱいです。",
     "notWritten": "ワークツリーにファイルを置けませんでした。",

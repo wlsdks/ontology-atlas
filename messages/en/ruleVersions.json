@@ -28,6 +28,7 @@
     "unreadable": "The saved rule versions cannot be read now. Read the files again to try once more."
   },
   "copyStillRead": "Another agent in this worktree still reads saved rules, so nothing was started. End it, then try again.",
+  "copyStays": "A copy of saved rules is still in .claude/rules/atlas-version of this worktree and could not be removed. The agent would read both sets of rules, so nothing was started. Delete that folder, then try again.",
   "onFolder": "Start with my folder's rules",
   "tryAgain": "Try again",
   "keepAsk": "Use rules v{number} for {model} from now on?",
@@ -47,7 +48,7 @@
     "writtenByNewerAtlas": "A newer Atlas saved it. Update Atlas to use it.",
     "unreadable": "Its saved copy cannot be read.",
     "throughLink": "A link stands on the way to .claude/rules in the worktree.",
-    "placeTracked": "The repository has its own files in .claude/rules/atlas-version.",
+    "placeTaken": "There are files in .claude/rules/atlas-version that Atlas did not put there.",
     "placeInUse": "Another agent still reads a version in this worktree.",
     "noRoom": "The disk is full.",
     "notWritten": "The files could not be put into the worktree.",

@@ -100,6 +100,15 @@ impl Desk {
         calls().pop().unwrap()
     }
 
+    /// A folder by the copy's name, tracked by Git.
+    fn has_its_own_in_the_place(&self) {
+        let place = self.at("shop").join(COPY);
+        fs::create_dir_all(&place).unwrap();
+        fs::write(place.join("own.md"), "of the project").unwrap();
+        git(&self.at("shop"), &["add", "-A", "-f"]);
+        git(&self.at("shop"), &["commit", "-qm", "own"]);
+    }
+
     fn calls_of_rules(&self) -> Vec<String> {
         let calls = self.said("calls").unwrap_or_default();
         calls.lines().map(str::to_owned).collect()
@@ -229,6 +238,7 @@ fn a_restart_keeps_model_and_version_and_clears_what_a_crash_left() {
     desk.leaves(task.id);
     let left = task.folder.join(COPY);
     fs::create_dir_all(&left).unwrap();
+    fs::write(left.join(".gitignore"), "*\n").unwrap();
     fs::write(left.join("CLAUDE.md"), "of a crash").unwrap();
     desk.restart();
     let row = desk.work.list().unwrap().remove(0);
@@ -251,25 +261,40 @@ fn another_atlas_takes_no_copy_away_from_a_running_agent() {
 }
 
 #[test]
+fn no_file_of_the_person_s_own_is_taken_for_a_copy() {
+    let mut desk = Desk::with_rules("first");
+    desk.saves();
+    desk.has_its_own_in_the_place();
+    desk.start_on(Some("opus"), Some(version(1)));
+    let task = desk.work.list().unwrap().remove(0);
+    let own = task.folder.join(COPY).join("own.md");
+    fs::write(&own, "edited").unwrap();
+    for mark in [None, Some("*\n")] {
+        if let Some(mark) = mark {
+            fs::write(own.with_file_name(".gitignore"), mark).unwrap();
+        }
+        desk.restart();
+        assert_eq!(desk.work.list().unwrap().len(), 1);
+        assert_eq!(fs::read_to_string(&own).unwrap(), "edited");
+    }
+}
+
+#[test]
 fn a_version_that_cannot_be_used_starts_nothing_until_the_person_takes_the_folder_s() {
     let desk = Desk::with_rules("first");
     desk.saves();
-    let place = desk.at("shop").join(COPY);
-    fs::create_dir_all(&place).unwrap();
-    fs::write(place.join("own.md"), "of the project").unwrap();
-    git(&desk.at("shop"), &["add", "-A", "-f"]);
-    git(&desk.at("shop"), &["commit", "-qm", "own"]);
+    desk.has_its_own_in_the_place();
     let answer = desk.start_on(Some("opus"), Some(version(1)));
     let StartAnswer::WithoutAgent { task, why } = answer else {
         panic!("{answer:?}")
     };
     let refused = Refusal::Rules {
         version: 1,
-        why: RulesUnusable::PlaceTracked,
+        why: RulesUnusable::PlaceTaken,
     };
     assert_eq!(why, UnopenedAgent::Folder(refused.clone()));
     let told = desk.row(task.id).rules.unwrap();
-    assert_eq!(told.refused, Some(RulesUnusable::PlaceTracked));
+    assert_eq!(told.refused, Some(RulesUnusable::PlaceTaken));
     assert_eq!(desk.work.continue_with(task.id, "", SIZE), Err(refused));
     assert!(desk.calls_of_rules().is_empty());
     assert!(task.folder.join(COPY).join("own.md").exists());

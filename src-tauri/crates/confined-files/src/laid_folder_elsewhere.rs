@@ -7,6 +7,7 @@ pub enum NotLaid {
     ThroughLink,
     NoRoom,
     InUse,
+    NotOurs,
     Refused,
 }
 

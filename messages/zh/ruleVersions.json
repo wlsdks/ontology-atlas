@@ -28,6 +28,7 @@
     "unreadable": "现在无法读取已保存的规则版本。请重新读取文件再试。"
   },
   "copyStillRead": "此工作树中另一个代理仍在读取已保存的规则，因此没有启动任何内容。请先结束它，然后重试。",
+  "copyStays": "此工作树的 .claude/rules/atlas-version 中仍有已保存规则的副本，且无法移除。这样启动会同时读取两套规则，因此没有启动任何内容。请删除该文件夹，然后重试。",
   "onFolder": "用我文件夹的规则开始",
   "tryAgain": "重试",
   "keepAsk": "以后 {model} 都用规则 v{number} 吗？",
@@ -47,7 +48,7 @@
     "writtenByNewerAtlas": "它由更新版的 Atlas 保存。更新 Atlas 后即可使用。",
     "unreadable": "无法读取保存的副本。",
     "throughLink": "工作树中通往 .claude/rules 的路径上有链接。",
-    "placeTracked": "仓库在 .claude/rules/atlas-version 中有自己的文件。",
+    "placeTaken": ".claude/rules/atlas-version 中有不是 Atlas 放入的文件。",
     "placeInUse": "此工作树中还有另一个智能体在读取某个版本。",
     "noRoom": "磁盘已满。",
     "notWritten": "无法把文件放入工作树。",
