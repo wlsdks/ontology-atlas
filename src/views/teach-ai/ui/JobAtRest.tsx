@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { useFocusIntent, type FocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { Button, LiveAnnouncer, Textarea } from '@/shared/ui';
+import { Area } from '@/shared/ui/surfaces/area';
 import { BAND_CELL, BAND_LEFT, BAND_LINE, BAND_PRESS, SECTION_WORD } from '@/shared/ui/surfaces/banded-body';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -26,6 +27,8 @@ const BAND = 'grid grid-cols-[18.75rem_minmax(0,1fr)] @max-fold/page:grid-cols-1
 /** The field is the cell itself, and its text has the size and the place a received text has in a letter. */
 const CELL = [
   BAND_CELL,
+  // Without a sentence over it the field stands in the area's corner, and its line follows it.
+  '[section:first-child>&]:rounded-tr-panel',
   'block cursor-text pt-4 pb-5 has-[textarea:focus-visible]:ring-[color:var(--color-indigo-focus-ring)]',
   '[&_textarea]:min-h-[7.1875rem] [&_textarea]:w-full [&_textarea]:leading-[1.4375rem] [&_textarea]:text-[color:var(--color-text-secondary)] @wide/page:[&_textarea]:min-h-[8.625rem]',
 ].join(' ');
@@ -53,34 +56,36 @@ export function JobAtRest({ folder, work, agent, signing, change, rules, onRun, 
   const isUnread = work.jobPath !== null && work.file === 'there' && work.rules === null;
   const leads = work.field.trim() === '';
   return (
-    <div ref={scroll} className="atlas-scroll-quiet min-h-0 overflow-y-auto" data-testid="teach-rest">
-      {sentence || isUnread ? (
-        <section className={BAND}>
-          <div className={cn(BAND_LEFT, BAND_LINE, 'pt-7 @min-[1536px]/page:pt-8')}>
-            <div className="flex w-full items-baseline justify-between gap-3">
-              <h3 className={SECTION_WORD}>{t('rules.first')}</h3>
-              {sentence && sentence.number === last?.rule ? <button type="button" onClick={undoLast} data-testid="teach-undo" className={cn(BAND_PRESS, '-my-1')}>{t('undo.press')}</button> : null}
+    <Area left="sheet" right="sheet" data-testid="teach-rest">
+      <div ref={scroll} className="atlas-scroll-quiet min-h-0 overflow-y-auto">
+        {sentence || isUnread ? (
+          <section className={BAND}>
+            <div className={cn(BAND_LEFT, BAND_LINE, 'pt-7 @min-[1536px]/page:pt-8')}>
+              <div className="flex w-full items-baseline justify-between gap-3">
+                <h3 className={SECTION_WORD}>{t('rules.first')}</h3>
+                {sentence && sentence.number === last?.rule ? <button type="button" onClick={undoLast} data-testid="teach-undo" className={cn(BAND_PRESS, '-my-1')}>{t('undo.press')}</button> : null}
+              </div>
+            </div>
+            <div className={cn(COLUMNS, BAND_LINE, 'py-6 @min-[1536px]/page:pt-7')}>
+              {sentence ? <JobSentence rule={sentence} work={work} signing={signing} change={change} keep={rules.keep} leads={leads} focus={focus} /> : <div className="h-6" />}
+            </div>
+          </section>
+        ) : null}
+        <Received folder={folder} work={work} agent={agent} change={change} onRun={onRun} onTalk={onTalk} />
+        <section aria-labelledby={RULES_HEADING_ID} data-testid="teach-rules" className={BAND}>
+          <div className={cn(BAND_LEFT, 'pt-5.5 pb-3.5')}>
+            <RulesName work={work} />
+            <AddRule work={work} change={change} focus={focus} isMarked className={cn(BAND_PRESS, 'mt-1.5 gap-1.5')} />
+          </div>
+          <div className={cn(COLUMNS, 'pt-1.5 pb-3.5')}>
+            <div className="min-w-0">
+              <Rules work={work} signing={signing} change={change} rules={rules} look="across" leads={leads} focus={focus} />
+              {isUnread ? null : <Finding folder={folder} work={work} agent={agent} focus={focus} />}
             </div>
           </div>
-          <div className={cn(COLUMNS, BAND_LINE, 'py-6 @min-[1536px]/page:pt-7')}>
-            {sentence ? <JobSentence rule={sentence} work={work} signing={signing} change={change} keep={rules.keep} leads={leads} focus={focus} /> : <div className="h-6" />}
-          </div>
         </section>
-      ) : null}
-      <Received folder={folder} work={work} agent={agent} change={change} onRun={onRun} onTalk={onTalk} />
-      <section aria-labelledby={RULES_HEADING_ID} data-testid="teach-rules" className={BAND}>
-        <div className={cn(BAND_LEFT, 'pt-5.5 pb-3.5')}>
-          <RulesName work={work} />
-          <AddRule work={work} change={change} focus={focus} isMarked className={cn(BAND_PRESS, 'mt-1.5 gap-1.5')} />
-        </div>
-        <div className={cn(COLUMNS, 'pt-1.5 pb-3.5')}>
-          <div className="min-w-0">
-            <Rules work={work} signing={signing} change={change} rules={rules} look="across" leads={leads} focus={focus} />
-            {isUnread ? null : <Finding folder={folder} work={work} agent={agent} focus={focus} />}
-          </div>
-        </div>
-      </section>
-    </div>
+      </div>
+    </Area>
   );
 }
 
