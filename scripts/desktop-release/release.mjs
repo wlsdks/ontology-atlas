@@ -164,6 +164,8 @@ function makeSteps(options) {
   const again = ({ ref, tag }) => `pnpm desktop:release -- ${options.ref ? `--ref=${ref}` : `--tag=${tag}`}`;
   const refused = (what, facts) => ({ stop: `${what} The reason stands above. Once it is put right, go on with:\n  ${again(facts)}` });
 
+  const holdsMainsWorkflows = ({ commit, mainSha }) => attempt(run, gitBin(), ["diff", "--quiet", commit, mainSha, "--", ".github/workflows"]).ok;
+
   return {
     check(facts) {
       const { pull, tag, commit } = facts;
@@ -181,7 +183,7 @@ function makeSteps(options) {
       && own(facts.commit, (cwd) => pnpm(["desktop:release-prepare", "--", `--repo=${repo}`, `--ref=${facts.ref}`], cwd)) ? null : refused(`${facts.ref} is not prepared.`, facts),
     /** Main's workflows run the release, so a commit with others is stopped while its pull request can still take them. */
     land(facts) {
-      if (!attempt(run, gitBin(), ["diff", "--quiet", facts.commit, facts.mainSha, "--", ".github/workflows"]).ok) {
+      if (!holdsMainsWorkflows(facts)) {
         return { stop: `main's .github/workflows changed since ${facts.commit}, and the release would refuse it. Merge origin/main into ${facts.ref}, push, then go on with:\n  ${again(facts)}` };
       }
       return pnpm(["pr:land", String(facts.pull.number)], home) ? null : refused(`#${facts.pull.number} did not land.`, facts);
@@ -189,6 +191,9 @@ function makeSteps(options) {
     /** Main's code asks of the commit what the release will ask of its tag; a prepared commit's checks are known. */
     prove(facts, done) {
       const { commit, tag, mainSha } = facts;
+      if (!holdsMainsWorkflows(facts)) {
+        return { stop: `main's .github/workflows changed while the pull request landed, so ${tag} on ${commit} would be refused. The version is on main and its number is free, so main's head can carry it: check out ${mainSha}, prepare it with\n  pnpm desktop:release-prepare -- --ref=main\nthen push ${tag} on it and go on with:\n  pnpm desktop:release -- --tag=${tag}${repo === DEFAULT_REPO ? "" : ` --repo=${repo}`}` };
+      }
       const tree = treeOf(commit);
       const commitAndTree = [`--repo=${repo}`, `--sha=${commit}`, `--tree=${tree}`];
       const questions = [

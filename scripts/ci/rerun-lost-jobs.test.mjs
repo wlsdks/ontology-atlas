@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
-import { LAST_ATTEMPT, SUMMING_JOBS, isBetweenAttempts, isOutdated, lostJobs } from "./rerun-lost-jobs.mjs";
+import { ADVISORY_JOBS, LAST_ATTEMPT, STEPS_ABOUT_OTHERS, isBetweenAttempts, isOutdated, lostJobs } from "./rerun-lost-jobs.mjs";
 
 const shard = (conclusion) => ({ name: `Browser suite (${conclusion})`, conclusion });
 
@@ -14,20 +14,26 @@ test("a run that failed only on a red job is not rerun", () => {
   assert.deepEqual(lostJobs({ conclusion: "failure", runAttempt: 1 }, [shard("success"), shard("failure")]), []);
 });
 
-test("a job that ran and failed keeps a lost one beside it from running again, and one that sums up the others does not", () => {
+test("a job that ran and failed keeps a lost one beside it from running again, and one that failed for the lost one does not", () => {
   const at = (...jobs) => lostJobs({ conclusion: "failure", runAttempt: 1 }, jobs);
-  assert.deepEqual(at(shard("cancelled"), { name: "Test Rust on Windows", conclusion: "failure" }), []);
-  assert.deepEqual(at(shard("cancelled"), { name: SUMMING_JOBS[0], conclusion: "failure" }), ["Browser suite (cancelled)"]);
+  const failedAt = (name) => ({ name: "Browser suite (1/4)", conclusion: "failure", steps: [{ name: "Set up job", conclusion: "success" }, { name, conclusion: "failure" }, { name: "Run browser evidence", conclusion: "skipped" }] });
+  const lost = { name: "Build browser artifact", conclusion: "cancelled" };
+  assert.deepEqual(at(lost, failedAt("Run browser evidence")), []);
+  assert.deepEqual(at(lost, { name: "no steps told", conclusion: "failure" }), []);
+  for (const step of STEPS_ABOUT_OTHERS) assert.deepEqual(at(lost, failedAt(step)), [lost.name], step);
+  assert.deepEqual(at({ ...lost, conclusion: "failure" }, failedAt(STEPS_ABOUT_OTHERS[1])), [], "a build that failed is no lost one");
+  assert.deepEqual(at(lost, { name: ADVISORY_JOBS[0], conclusion: "failure" }), [lost.name]);
 });
 
-test("this workspace: the summing jobs are those that start whatever became of the jobs they need, and do no work of their own", () => {
+test("this workspace: both lists name the steps that read what became of another job, and the jobs whose red fails no run", () => {
   const folder = ".github/workflows";
   const watched = /workflows: \[(.+)\]/.exec(readFileSync(`${folder}/rerun-lost-jobs.yml`, "utf8"))[1].match(/[^",]+(?=")/g).filter((name) => name.trim());
   const files = readdirSync(folder).map((name) => readFileSync(`${folder}/${name}`, "utf8")).filter((text) => watched.includes(/^name: "?([^"\n]+)"?$/m.exec(text)?.[1]));
   assert.equal(files.length, watched.length);
   const jobs = files.flatMap((text) => text.split(/^ {2}(?=[a-z][\w-]*:\n)/m).slice(1));
-  const summing = jobs.filter((job) => /^ {4}needs:/m.test(job) && !job.includes("uses: actions/") && /^ {4}if:.*(?:always\(\)|!cancelled\(\)|failure\(\))/m.test(job));
-  assert.deepEqual(summing.map((job) => /^ {4}name: (.+)$/m.exec(job)[1]), SUMMING_JOBS);
+  const steps = jobs.flatMap((job) => job.split(/^ {6}- /m).slice(1)).filter((step) => /needs\.[\w-]+\.result/.test(step) && /exit 1/.test(step));
+  assert.deepEqual([...new Set(steps.map((step) => /^name: (.+)$/m.exec(step)[1]))].sort(), [...STEPS_ABOUT_OTHERS].sort());
+  assert.deepEqual(jobs.filter((job) => /^ {4}continue-on-error: true$/m.test(job)).map((job) => /^ {4}name: (.+)$/m.exec(job)[1]), ADVISORY_JOBS);
 });
 
 test("a run someone cancelled is left alone", () => {

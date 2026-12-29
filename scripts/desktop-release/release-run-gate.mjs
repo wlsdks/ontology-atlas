@@ -61,7 +61,9 @@ const refuse = (message) => {
 };
 
 /** What `gh` says when GitHub, or the way to it, did not answer; any other failure is an answer. */
-export const UNANSWERED = /HTTP (?:429|5\d\d)|rate limit|timed? ?out|error connecting|connection (?:reset|refused)|no such host|TLS handshake|unexpected EOF/i;
+export const UNANSWERED = /HTTP (?:429|5\d\d)|rate limit|timed? ?out|error connecting|connection (?:reset|refused)|no such host|unreachable|no route to host|deadline exceeded|connection lost|TLS handshake|\bEOF\b|invalid JSON/i;
+/** GitHub no longer has one of the two commits, or they share no history. */
+const UNKNOWN_COMMIT = /HTTP (?:404|422)/;
 
 /** Answers of `laterChangeProblems` by both commits and the rule: two commits never differ in another way later. */
 const standing = new Map();
@@ -91,7 +93,7 @@ export function listWorkflowRuns({ repo, workflow, sha, tree = "", fail, isHarml
         isHarmless,
       }).length === 0;
     } catch (error) {
-      return UNANSWERED.test(error.message) ? fail(error.message) : false;
+      return UNKNOWN_COMMIT.test(error.message) ? false : fail(error.message);
     }
   };
   const stillStands = (from) => {

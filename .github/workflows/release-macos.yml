@@ -130,8 +130,9 @@ jobs:
     name: Require green checks on the release commit
     needs: admit-release
     runs-on: ubuntu-latest
-    # budget: 60s (a checkout and three lists of runs)
-    timeout-minutes: 3
+    # budget: 120s (a checkout and three lists of runs, whose older commits took 110 s to compare from
+    # a Mac, 2026-12-29)
+    timeout-minutes: 8
     permissions:
       actions: read
       contents: read
@@ -1037,8 +1038,8 @@ jobs:
     name: Publish Desktop Release
     runs-on: ubuntu-latest
     needs: [admit-release, take-release-files, stage-macos, attest-release]
-    # budget: 120s
-    timeout-minutes: 3
+    # budget: 180s (the browser gate asks about each older commit, 58 s from a Mac, 2026-12-29)
+    timeout-minutes: 8
     environment: release
     permissions:
       # The browser gate reads e2e.yml runs and their artifact names.

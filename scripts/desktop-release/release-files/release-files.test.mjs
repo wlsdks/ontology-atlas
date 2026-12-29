@@ -460,6 +460,8 @@ function answersAbout(over = {}) {
   return {
     "commits/release%2Fv9.8.7": { sha: built, commit: { tree: { sha: tree } } },
     "contents/.github?": [{ name: "workflows", sha: "e".repeat(40) }],
+    "releases/latest": { tag_name: "v9.8.6" },
+    "compare/v9.8.6...": { status: "ahead" },
     ...finished(...(files === null ? [] : [runOf(state(files))]), ...(macFiles === null ? [] : [macRunOf(state(macFiles))])),
     "--workflow checks.yml": row(1, "Checks: full set", checks),
     "--workflow e2e.yml": row(2, "Browser suite: whole run", browser),
@@ -520,6 +522,15 @@ test("main moving on costs nothing, except when its workflows are no longer the 
   for (const refused of [askedOf({}), askedOf({ macRust: "success", macFiles: "success" })]) {
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, /main's \.github\/workflows are not release\/v9\.8\.7's/);
+    assert.deepEqual(startedBy(refused), []);
+  }
+});
+
+test("a stable release published meanwhile stops the preparation before a macOS runner and before the landing", () => {
+  for (const over of [{}, { macRust: "success", macFiles: "success" }]) {
+    const refused = command("prepare-release.mjs", PREPARE, { ...answersAbout(over), "compare/v9.8.6...": { status: "diverged" } });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /release\/v9\.8\.7 does not contain v9\.8\.6, the newest stable release/);
     assert.deepEqual(startedBy(refused), []);
   }
 });

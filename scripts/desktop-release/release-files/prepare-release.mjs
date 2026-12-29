@@ -42,6 +42,13 @@ function requireMainsWorkflows({ repo, ref, sha }) {
   if (workflowsOf("main") !== workflowsOf(sha)) throw new Error(`main's .github/workflows are not ${ref}'s, and its release would be refused for it. Merge origin/main into it, push, and run this again.`);
 }
 
+/** Admission refuses a commit without the newest stable release, and one may be published during the preparation. */
+function requireNewestRelease({ repo, ref, sha }) {
+  const { tag_name: newest } = ghJson(["api", `repos/${repo}/releases/latest`]);
+  const { status } = ghJson(["api", `repos/${repo}/compare/${newest}...${sha}`]);
+  if (!["ahead", "identical"].includes(status)) throw new Error(`${ref} does not contain ${newest}, the newest stable release, and its release would be refused for it. Merge origin/main into it, push, and run this again.`);
+}
+
 function requireSameHead({ repo, ref, sha }) {
   const { sha: newest } = ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(ref)}`]);
   if (newest !== sha) throw new Error(`${ref} moved to ${newest} while ${sha} was prepared. Run this again for the newer commit.`);
@@ -113,6 +120,7 @@ async function main(argv) {
   const beforeStart = () => {
     requireSameHead(target);
     requireMainsWorkflows(target);
+    requireNewestRelease(target);
   };
   const stages = stagesOf(target);
   // A result of the first stage can fall away during the second, such as files whose pair was not built after all.

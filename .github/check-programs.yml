@@ -48,7 +48,6 @@ checks:
   e2e-sleeps-check: pnpm e2e:sleeps:check
   eslint-on-changed-files: eslint on the files this branch changed
   experiments-list: pnpm experiments:list
-  find-src-tauri-src-src-tauri-crates-path-operations-rs-579b9e65: find src-tauri/src src-tauri/crates -path */operations/*.rs -exec rustfmt --edition 2024 --check {} +
   knip: pnpm knip
   lib-prepush-fast-checks: node scripts/lib/prepush/fast-checks.mjs
   licenses-check: pnpm licenses:check
@@ -68,6 +67,7 @@ checks:
   playwright-test-tests-e2e-contextual-meaning-editor-spec-ts: playwright test tests/e2e/contextual-meaning-editor.spec.ts
   playwright-test-tests-e2e-web-surface-smoke-spec-ts: playwright test tests/e2e/web-surface-smoke.spec.ts
   release-verify-updater-signature: node scripts/release/verify-updater-signature.mjs
+  rustfmt-on-operation-files: rustfmt on the operation files a macro lists
   source-language: pnpm source:language
   test-architecture: pnpm test:architecture
   test-benchmark: pnpm test:benchmark
@@ -147,9 +147,6 @@ programs:
   - command: cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary
     checks:
       - cargo-test-manifest-path-src-tauri-cargo-toml-p-source-af1dd901
-  - command: find src-tauri/src src-tauri/crates -path */operations/*.rs -exec rustfmt --edition 2024 --check {} +
-    checks:
-      - find-src-tauri-src-src-tauri-crates-path-operations-rs-579b9e65
   - command: node scripts/ci/build-helper-programs.mjs
     checks: []
   - command: node scripts/ci/classify-change.mjs
@@ -411,3 +408,6 @@ programs:
   - command: xargs -0 pnpm exec node --test --
     checks:
       - node-test-on-reached-files
+  - command: xargs -0 rustfmt --edition 2024 --check --
+    checks:
+      - rustfmt-on-operation-files

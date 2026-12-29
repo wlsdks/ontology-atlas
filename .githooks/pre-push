@@ -205,7 +205,8 @@ if touched "$FAMILY_BOUNDARY_INPUTS"; then
 fi
 # `cargo fmt` cannot see a file a macro lists, so these were red in CI for five of six pull requests (2026-12-27 to 29); 0.3 s.
 if touched '^src-tauri/.*/operations/.*\.rs$' && command -v rustfmt >/dev/null 2>&1; then
-  lane format "find src-tauri/src src-tauri/crates -path '*/operations/*.rs' -exec rustfmt --edition 2024 --check {} +"
+  git ls-files -z -- ':(glob)src-tauri/**/operations/*.rs' >"$TMP/operation-files"
+  lane format "xargs -0 rustfmt --edition 2024 --check -- <'$TMP/operation-files'"
 fi
 if [ "$lane_count" -eq 0 ]; then
   echo '[pre-push] No type, lint, script or crate lane matches this change; CI runs the rest, unit tests included.'
