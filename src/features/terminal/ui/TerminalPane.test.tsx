@@ -508,6 +508,37 @@ describe('typing', () => {
     expect(heard, 'in the event itself').toHaveBeenCalledOnce();
   });
 
+  it('types a line that waits for the shell before what the person typed meanwhile', async () => {
+    render(pane());
+    const target = await field();
+    program.heard.awaitsLine = false;
+    const ran = terminal.run('claude');
+    input(target, 'insertText', 'fix');
+    // Answered at once: a shell may start only after it.
+    await said('\x1b[6n');
+    await typed('\x1b[1;1R');
+    key(target, { key: 'Enter', keyCode: 13 });
+    program.heard.awaitsLine = true;
+    expect(await ran).toBe(true);
+    await typed('\x1b[1;1Rclaude\rfix\r');
+  });
+
+  it('gives the keys back and says so where the shell never takes the line', async () => {
+    program.heard.awaitsLine = false;
+    render(pane());
+    const target = await field();
+    vi.useFakeTimers();
+    const ran = terminal.run('claude');
+    input(target, 'insertText', 'n');
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    vi.useRealTimers();
+    expect(await ran).toBe(false);
+    await typed('n');
+    screen.getByText(/“claude” was not typed/);
+    key(target, { key: 'Enter', keyCode: 13 });
+    expect(screen.queryByText(/“claude” was not typed/)).toBeNull();
+  });
+
   it('sends a space once, after the syllable before it', async () => {
     render(pane());
     const target = await field();

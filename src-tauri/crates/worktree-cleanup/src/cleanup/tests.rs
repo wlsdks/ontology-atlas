@@ -15,11 +15,11 @@ use machine_calls::processes::KernelProcesses;
 use machine_facts::{AgentTool, ProcessFacts, with_folders};
 
 /// Git cannot take a Windows verbatim path as an argument.
-fn arg(path: &Path) -> String {
+pub(super) fn arg(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-fn git_in(cwd: &Path, args: &[&str]) -> String {
+pub(super) fn git_in(cwd: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .args(args)
         .current_dir(cwd)
@@ -34,10 +34,10 @@ fn git_in(cwd: &Path, args: &[&str]) -> String {
 }
 
 /// A process with its working folder inside a worktree, ended when the test ends.
-struct Running(Child);
+pub(super) struct Running(Child);
 
 impl Running {
-    fn sleep_in(folder: &Path) -> Self {
+    pub(super) fn sleep_in(folder: &Path) -> Self {
         Self(
             Command::new("sleep")
                 .arg("120")
@@ -48,7 +48,7 @@ impl Running {
     }
 
     /// An idle shell, as a terminal tab leaves one: it waits on its input.
-    fn shell_in(folder: &Path) -> Self {
+    pub(super) fn shell_in(folder: &Path) -> Self {
         let shell = if Path::new("/bin/zsh").exists() {
             "/bin/zsh"
         } else {
@@ -72,14 +72,14 @@ impl Drop for Running {
     }
 }
 
-struct Repo {
-    dir: crate::test_folder::TestFolder,
-    main: PathBuf,
+pub(super) struct Repo {
+    pub(super) dir: crate::test_folder::TestFolder,
+    pub(super) main: PathBuf,
     origin: PathBuf,
 }
 
 impl Repo {
-    fn new(name: &str) -> Self {
+    pub(super) fn new(name: &str) -> Self {
         let dir = crate::test_folder::TestFolder::canonical(&format!("cleanup-{name}"));
         let origin = dir.join("origin.git");
         let main = dir.join("main");
@@ -103,7 +103,7 @@ impl Repo {
         Self { dir, main, origin }
     }
 
-    fn git(&self, args: &[&str]) -> String {
+    pub(super) fn git(&self, args: &[&str]) -> String {
         git_in(&self.main, args)
     }
 

@@ -126,6 +126,14 @@
       "tickets_rule_add": {
         "title": "Atlas closed before it recorded whether the ticket rule was added",
         "look": "Look at the end of AGENTS.md and CLAUDE.md in the project. A file that got the rule has a part called “Tickets” there."
+      },
+      "task_folder_tidy": {
+        "title": "Clearing a worktree away was cut off: {on}",
+        "look": "Open the task in Work. If it was cleared away you can bring it back, and its files are kept."
+      },
+      "task_folder_bring_back": {
+        "title": "Bringing a worktree back was cut off: {on}",
+        "look": "Open the task in Work and press Bring back. What was kept is still there."
       }
     },
     "about": "About",

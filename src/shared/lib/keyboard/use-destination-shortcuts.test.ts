@@ -70,7 +70,7 @@ describe("useDestinationShortcuts", () => {
   it("the leader then a letter no destination has does nothing", () => {
     renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     press("g");
-    press("x");
+    press("z");
     expect(navigate).not.toHaveBeenCalled();
   });
 

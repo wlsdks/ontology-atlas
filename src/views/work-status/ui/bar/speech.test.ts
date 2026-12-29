@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 
-import { sessionOf } from '../../model/monitor.fixture';
+import { sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { askedAbout, nextSpeech, SILENT } from './speech';
 
 const outside = (sinceMs: number | null, question: string | null = null): RunningAsk =>

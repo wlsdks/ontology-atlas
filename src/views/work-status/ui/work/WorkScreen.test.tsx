@@ -17,11 +17,12 @@ import type { WorktreeActivity, WorktreeRow } from '@/shared/lib/work-status/tau
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 
 import en from '../../../../../messages/en.json';
-import type { Monitor } from '../../model/monitor-view';
-import { monitorOf, sessionOf } from '../../model/monitor.fixture';
+import type { Monitor } from '@/widgets/work-monitor';
+import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import type { RowStanding } from '../../model/talk/row-standing';
+import { AGENT_IN_A_TAB } from '../../model/work/project-desk.fixture';
 import { endOf } from './came/came.fixture';
-import { workDesk } from './desk';
+import { projectDesk, workDesk } from './desk';
 import WorkScreen from './WorkScreen';
 import { talkBoxes } from '@/features/talk-box';
 
@@ -53,6 +54,7 @@ const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null
 vi.mock('./use-task-ends', () => ({ useTaskEnds: () => ({ ends: heard.ends, settle: async () => true }) }));
 vi.mock('./talk/use-agent-talk', async (original) => ({ ...(await original<object>()), useRowStanding: () => heard.stands }));
 vi.mock('./desk', async () => {
+  const { quietProjectDesk } = await import('../../model/work/project-desk.fixture');
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
   const link = scriptedStartedWork({
@@ -62,7 +64,7 @@ vi.mock('./desk', async () => {
     continueTask: async () => ({ is: 'refused', why: { is: 'folderGone' } }),
     takeOff: async () => ({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } }),
   });
-  return { workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true }) };
+  return { ...quietProjectDesk(() => focusOf.get('project')?.()), workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true }) };
 });
 
 afterEach(() => {
@@ -118,11 +120,41 @@ it.each(['finished', 'endedWithWork'] as const)('marks what ended in another ter
   expect(onSeen).toHaveBeenCalledWith('end-1');
 });
 
-const NOBODY = { groups: [], counts: { agents: 0, subagents: 0, worktrees: 1 } };
-
-it('stays on a session that ends while it is open, and hands the typing focus to no box', async () => {
+it('leads to the tab of an agent that waits in the project folder, from its row and from another screen', async () => {
   listed = [];
   onTestFinished(() => void (listed = [first, second]));
+  const focused = vi.fn();
+  focusOf.set('project', focused);
+  await workDesk.refresh();
+  const waits = elsewhereIn(1, { pid: AGENT_IN_A_TAB, terminal: 'atlas', group: 'needsYou', state: 'waitingApproval', ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', sinceMs: 0, folder: '/sample/repo', step: null, terminal: null, question: null, push: null } as unknown as RunningAgent['ask'] });
+  const [session] = waits.sessions;
+  const select = vi.fn();
+  const drawn = (selected: Monitor['selected']) => (
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={{ ...waits, selected, go: { ...waits.go, select } }} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>
+  );
+  const view = render(drawn(null));
+  await screen.findByRole('textbox', { name: 'terminal' });
+  await waitFor(() => expect(projectDesk.tabOf(AGENT_IN_A_TAB)).not.toBeNull());
+  focused.mockClear();
+  fireEvent.click(rowOf(session!.key));
+  expect(focused).toHaveBeenCalled();
+  expect(select).not.toHaveBeenCalledWith(session!.key);
+
+  view.rerender(drawn(session!));
+  await waitFor(() => expect(select).toHaveBeenLastCalledWith(null));
+  screen.getByText('Open in a terminal of Atlas');
+  expect(screen.queryByText('Open in a terminal outside Atlas')).toBeNull();
+});
+
+const NOBODY = { groups: [], counts: { agents: 0, subagents: 0, worktrees: 1 } };
+
+it('stays on a session that ends while it is open, and hands the typing focus to no terminal', async () => {
+  listed = [];
+  onTestFinished(() => void (listed = [first, second]));
+  const focusProject = vi.fn();
+  focusOf.set('project', focusProject);
   await workDesk.refresh();
   const drawn = (monitor: Monitor) => (
     <IntlProvider locale="en" messages={en}>
@@ -139,7 +171,9 @@ it('stays on a session that ends while it is open, and hands the typing focus to
   expect(rowOf('k1')).toHaveTextContent('ended 10 s ago');
   // Its address is let go, as after a reload.
   rerender(drawn({ ...open, board: NOBODY, sessions: [], selected: null }));
-  expect(await screen.findByTestId('work-box-text')).not.toHaveFocus();
+  await screen.findByTestId('work-project');
+  await screen.findByLabelText('terminal');
+  expect(focusProject).not.toHaveBeenCalled();
 });
 
 it('keeps a task open whose agent has just ended, though the board still tells of the agent', async () => {
@@ -278,20 +312,22 @@ it.each(['failed', 'ready'] as const)('names what earlier tries left, each once,
   Object.assign(first, before);
 });
 
-it('keeps the typing in the box as New is pressed on a screen without a task', async () => {
+it('opens a terminal in the folder of the project where there is no task, for whoever comes to type, and stands as it was left on coming back', async () => {
   listed = [];
+  onTestFinished(() => void (listed = [first, second]));
   await workDesk.refresh();
-  render(
-    <IntlProvider locale="en" messages={en}>
-      <WorkScreen isWhereArrived monitor={monitorOf({})} notice={null} onChooseFolder={vi.fn()} />
-    </IntlProvider>,
-  );
-  const box = await screen.findByTestId('work-box-text');
-  expect(box).toHaveFocus();
-  screen.getByTestId('work-new').focus();
-  fireEvent.click(screen.getByTestId('work-new'));
-  expect(box).toHaveFocus();
-  listed = [first, second];
+  const focusProject = vi.fn();
+  focusOf.set('project', focusProject);
+  const { unmount } = render(screenOf());
+  expect(await screen.findByRole('tab', { name: words.terminal })).toHaveAttribute('aria-selected', 'true');
+  expect(focusProject).toHaveBeenCalled();
+  expect(rowOf('new')).toHaveAttribute('aria-current', 'true');
+  fireEvent.click(screen.getByTestId('work-add-tab'));
+  fireEvent.click(await screen.findByTestId('work-add-terminal'));
+  expect(await screen.findByRole('tab', { name: `${words.terminal} 2` })).toHaveAttribute('aria-selected', 'true');
+  unmount();
+  render(screenOf());
+  expect(screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'true']);
 });
 
 const screenOf = (monitor: Monitor = monitorOf({}), unusable?: Parameters<typeof WorkScreen>[0]['unusable']) => (
@@ -348,14 +384,13 @@ it('stops saying the conversation was not found once the new one has an answer',
 it('numbers Claude Code only beside another of its own', async () => {
   const [left, live] = [{ ...ended, id: 't-left' }, { ...ended, id: 't-now', agent: { is: 'running' } }] as const;
   const inFront = () => screen.getByTestId('work-agent').querySelector('textarea')!.dataset.name;
-  const beside = () => screen.queryAllByTestId('work-tab').map(({ textContent }) => textContent);
+  const beside = () => screen.queryAllByTestId('work-tab').map((tab) => tab.getAttribute('aria-label'));
   listed = [{ ...first, terminals: [left, live] }];
   await workDesk.refresh();
   render(screenOf());
   fireEvent.click(rowOf('first'));
   await waitFor(() => expect(inFront()).toBe('first, Claude Code 2'));
-  fireEvent.click(screen.getByTestId('work-panel-result'));
-  expect(beside(), 'what it left stands beside it and says that it ended, in sight too').toEqual([`Claude Code${words.programFinished}`]);
+  expect(beside(), 'what it left stands beside it and says that it ended').toEqual([`Claude Code, ${words.programFinished}`]);
   listed = [{ ...first, terminals: [live] }];
   await workDesk.refresh();
   await waitFor(() => expect(inFront()).toBe('first, Claude Code'));
@@ -390,7 +425,7 @@ const drawKept = async (task: Partial<StartedTask> = {}, onChooseFolder = vi.fn(
       <WorkScreen isWhereArrived monitor={monitorOf({})} notice={null} onChooseFolder={onChooseFolder} />
     </IntlProvider>,
   );
-  fireEvent.click(document.querySelector('[data-row-button]')!);
+  fireEvent.click(document.querySelector('[data-testid="work-rows"] [data-row-button]')!);
   await screen.findByTestId('work-task');
 };
 
@@ -826,15 +861,20 @@ const drawWithResult = async (task: Partial<StartedTask>) => {
   localStorage.clear();
   await drawAnew(task);
   fireEvent.click(screen.getByTestId('work-panel-result'));
-  await screen.findByTestId('work-terminals');
+  await screen.findByTestId('work-result');
 };
 
 it('says while its agent runs that claude started by hand reads both sets of rules, and no longer once it ended', async () => {
-  await drawWithResult({ ...onV1, terminals: startedTask.terminals });
+  const plain = { ...startedTask.terminals[0]!, id: 't-plain', agent: null };
+  const openPlain = () => fireEvent.click(screen.getAllByRole('tab').at(-1)!);
+  await drawWithResult({ ...onV1, terminals: [...startedTask.terminals, plain] });
   expect(screen.getByTestId('work-rules')).toHaveTextContent('Rules v1');
+  expect(screen.queryByTestId('work-rules-both'), 'nobody types claude into the agent').toBeNull();
+  openPlain();
   expect(screen.getByTestId('work-rules-both')).toHaveTextContent('it reads your folder\'s rules as well');
   cleanup();
-  await drawWithResult({ ...onV1, terminals: [] });
+  await drawWithResult({ ...onV1, terminals: [plain] });
+  openPlain();
   expect(screen.getByTestId('work-rules')).toHaveTextContent('Rules v1');
   expect(screen.queryByTestId('work-rules-both')).toBeNull();
 });

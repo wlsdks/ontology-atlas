@@ -25,6 +25,9 @@ pub(crate) mod tests;
 mod unsupported;
 
 #[cfg(not(windows))]
+pub use plan::staying;
+
+#[cfg(not(windows))]
 use machine_calls::processes::KernelProcesses;
 
 /// The holders now, or none when the processes could not be read, which keeps every worktree.

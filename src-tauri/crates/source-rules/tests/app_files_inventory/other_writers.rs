@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 77] = [
+pub const NO_APP_FILE: [(&str, &str); 81] = [
     (
         "confined_files::laid_folder::lay_folder",
         "the .gitignore of that folder in a task's worktree, taken away with it",
@@ -159,6 +159,22 @@ pub const NO_APP_FILE: [(&str, &str); 77] = [
     (
         "ontology_atlas::app_shell::save_text_file::write_text",
         "the file the person chose in the save panel",
+    ),
+    (
+        "branch_acts::stashes::held_there::MadeWay::undo",
+        "that file, back at its own place where the held ones could not come",
+    ),
+    (
+        "branch_acts::stashes::held_there::put_beside",
+        "a file in a task's folder that was left half made, renamed beside its own place",
+    ),
+    (
+        "branch_acts::stashes::holding::make_room",
+        "a task's folder, given its own name again after a press that was cut off",
+    ),
+    (
+        "branch_acts::stashes::holding::remove_folder",
+        "a task's folder, renamed beside its place on the way to be deleted",
     ),
     (
         "branch_acts::stashes::making::copied_index",

@@ -11,13 +11,12 @@ import en from '../../../../../messages/en.json';
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { changesIn, counted, folder } from '../../model/work/task-changes.fixture';
-import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '../../model/monitor.fixture';
-import type { ListRow } from '../sessions/list-layout';
+import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
+import type { ListRow, WorkRow } from '@/widgets/work-monitor';
 import { endOf, none, NOW_MS, notSaid, reportOf } from './came/came.fixture';
 import { rowCameOf, type RowCame } from './came/what-came';
 import type { TaskSpell } from './TaskState';
 import { WorkList } from './WorkList';
-import type { WorkRow } from './work-rows';
 
 const rust = vi.hoisted(() => ({ reader: null as null | { onSnapshot: (snapshot: TaskAsksSnapshot) => void } }));
 vi.mock('./answer/page-asks', async () => {
@@ -41,6 +40,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         standsOf={() => open?.stands ?? null}
         cameOf={() => came}
         isNewShown={false}
+        project={null}
         continuesThere={continuesThere}
         state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
         spellOf={() => ({ doing: 'rests', isReopened: false, ...spell })}

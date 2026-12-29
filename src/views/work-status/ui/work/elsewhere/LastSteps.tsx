@@ -6,12 +6,9 @@ import type { StepTrailState } from '@/shared/lib/work-status/signals/step-trail
 import type { AgentStep } from '@/shared/lib/work-status/tauri-work-status';
 import { RUN_CLOCK_SPAN_S, stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
-import { stepsKnownFromMs } from '../../../model/steps-known';
-import type { ListRow } from '../../sessions/list-layout';
-import { heldInPlace, openedSteps, type OpenedStep } from '../../sessions/opened-facts';
 import { StepLine, type StepOnLine } from '@/shared/ui/step-line/step-line';
-import { useAgeWords } from '../../sessions/use-age';
-import { useFrozen } from '../../sessions/use-frozen';
+import { type ListRow, stepsKnownFromMs, useAgeWords, useFrozen } from '@/widgets/work-monitor';
+import { heldInPlace, openedSteps, type OpenedStep } from '../../sessions/opened-facts';
 import { FOCUS_CLASS } from '../work-classes';
 
 const SHOWN = 20;

@@ -4,7 +4,7 @@ import type { RunningAgent, RunningSubagent } from '@/shared/lib/work-status/sig
 import type { AgentStep } from '@/shared/lib/work-status/tauri-work-status';
 
 import { LiveStepLine } from '@/shared/ui/step-line/step-line';
-import { useAge } from '../../sessions/use-age';
+import { useAge } from '@/widgets/work-monitor';
 
 /** A lead whose last step ended this long ago, with subagents at work, is waiting for them. */
 const WAITS_AFTER_MS = 60_000;

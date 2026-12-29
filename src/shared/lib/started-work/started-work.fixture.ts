@@ -42,6 +42,7 @@ export const startedTask: StartedTask = {
   phase: { is: 'ready' },
   fromEarlierRun: null,
   place: { is: 'there' },
+  tidied: null,
   isKept: true,
   leftBefore: [],
   setUp: null,

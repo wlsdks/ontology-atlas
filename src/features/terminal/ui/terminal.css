@@ -123,7 +123,7 @@
 .xterm {
   box-sizing: border-box;
   height: 100%;
-  padding: 10px calc(var(--terminal-inset) - 8px) 10px var(--terminal-inset);
+  padding: var(--terminal-inset-y) calc(var(--terminal-inset) - 8px) var(--terminal-inset-y) var(--terminal-inset);
 }
 
 /*

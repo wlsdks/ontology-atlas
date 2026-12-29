@@ -8,7 +8,7 @@ import type { OpenTerminal } from '@/features/terminal';
 
 import en from '../../../../../../messages/en.json';
 import type { Sending } from '../../../model/work/task-asks';
-import { ANSWER_GUARD_MS } from '../../ask/use-answer-guard';
+import { ANSWER_GUARD_MS } from '@/widgets/work-monitor';
 import { TaskAnswer, useTaskAnswer } from './TaskAnswer';
 
 const rust = vi.hoisted(() => ({

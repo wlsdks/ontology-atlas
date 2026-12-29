@@ -7,8 +7,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 import { changesOf, createChangesReader, WRITING_REST_MS, type ChangesQuestion, type TaskChangesRead } from '../../model/work/changes-reader';
-import type { Monitor } from '../../model/monitor-view';
-import type { WorkRow } from './work-rows';
+import type { Monitor, WorkRow } from '@/widgets/work-monitor';
 
 /** This page's one reader: leaving Work and coming back finds the last answer. */
 const reader = createChangesReader(startedWorkChanges, Date.now);
