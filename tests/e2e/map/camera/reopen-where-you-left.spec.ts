@@ -166,6 +166,8 @@ async function expandOrder(page: Page): Promise<void> {
 
 /** Selects a drawn domain by clicking it, as a person does; returns its id. */
 async function clickADomain(page: Page): Promise<string> {
+  // An expansion moves every dot: a place read before it ends is not where the press lands.
+  await waitForMapStill(page);
   const target = await page.evaluate(() => {
     const box = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
     const nodes = (window as unknown as { __atlasMap: { nodes: () => { id: string; kind: string; x: number; y: number; hidden: boolean }[] } }).__atlasMap.nodes();

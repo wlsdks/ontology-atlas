@@ -154,6 +154,8 @@ for (const [locale, widths] of [["en", [1040]], ["ko", [1512]]] as const) {
       await seedBuiltinChoice(page);
       const harness = await startCheck(page, { locale });
       await goToMap(page);
+      // Moru's code comes once the first map is painted, and the card gives up his place in it as he stands.
+      await expect(card(page)).toHaveAttribute("data-moru-here", "");
       const sizes = new Map<string, string>();
       const record = async (name: string, phase: string) => {
         await expect(card(page)).toHaveAttribute("data-phase", phase);

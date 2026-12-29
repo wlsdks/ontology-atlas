@@ -83,6 +83,26 @@ describe('RouteFocusManager', () => {
     expect(screen.getByRole('heading', { name: '지도' })).not.toHaveFocus();
   }));
 
+  it('leaves the focus where the person writes, though the page put it there', () => withArrivalTimers(async (pastArrival) => {
+    const page = (title: string) => (
+      <>
+        <RouteFocusManager />
+        <Surface title={title} />
+        <aside><textarea aria-label="메시지" /></aside>
+      </>
+    );
+    route.pathname = '/ko/work/';
+    const view = render(page('작업'));
+    route.pathname = '/ko/topology/';
+    view.rerender(page('지도'));
+    const box = screen.getByRole('textbox', { name: '메시지' });
+    act(() => box.focus());
+    fireEvent.input(box, { target: { value: '이 저장소를' } });
+
+    await pastArrival();
+    expect(box).toHaveFocus();
+  }));
+
   it('restores an explicit route intent after the persistent shell remounts', async () => {
     route.pathname = '/ko/topology/';
     rememberRouteFocusIntent('/docs/');

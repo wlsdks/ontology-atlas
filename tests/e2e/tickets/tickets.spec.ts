@@ -18,6 +18,8 @@ async function openTickets(page: Page, search = "", change: (planted: PlantedTic
   await openMapOnApp(page, "/en/topology/?guides=off");
   await page.goto(`/en/tickets/${search}`);
   await expect(page.getByTestId("tickets")).toBeVisible();
+  // The launch cover holds the page inert while it names a slow opening, so a row under it takes no focus yet.
+  await expect(page.getByTestId("cold-start-cover")).toHaveCount(0);
   return tickets;
 }
 

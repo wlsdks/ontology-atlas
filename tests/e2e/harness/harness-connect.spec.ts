@@ -37,6 +37,8 @@ test("a map with no code folder reads its own agent files, and connecting one fr
   await expect(page.getByTestId("harness-map-answer")).toBeInViewport({ ratio: 1 });
 
   // The keyboard's order: the list, the way to a code folder, the file's head, its text.
+  // The offer to connect stands once the search for a repository has answered.
+  await expect(page.getByTestId("code-folder-use")).toBeVisible();
   await guide.focus();
   await page.keyboard.press("Tab");
   await expect(page.getByTestId("code-folder-use")).toBeFocused();
