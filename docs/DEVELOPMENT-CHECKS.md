@@ -519,8 +519,9 @@ minutes, the minutes it waited on each cause (`CI running`,
 outcome (`merged`, `not merged`). It stays on this machine and is
 never tracked.
 
-A `Release Desktop` run never holds `pnpm pr:land`: the release builds the
-commit its tag names, a commit `main` had, so `main` keeps merging while it
+A `Release Desktop` run never holds `pnpm pr:land`: the release takes the
+commit its tag names, the prepared head of the merged version branch, so `main`
+keeps merging while the release is prepared and while it
 runs (`docs/DESKTOP-MACOS.md`, "Release runbook").
 
 ## Lane budgets
@@ -634,6 +635,7 @@ What each contributor command answers, sorted by command.
 | `pnpm design:tokens -- [--prefix=<name>]` | The current token ramps, resolved from app/styles |
 | `pnpm desktop:app-folder` | Fails when the app folder holds a file only the website serves, a file nothing names, or an inline style in `index.html` (`--folder=<path>` checks another folder) |
 | `pnpm desktop:perf` | The app folder's size budgets: bundled assets in total, the largest chunk, and (with `--require-app`) the built `.app`; fails closed when no chunk can be measured |
+| `pnpm desktop:release -- --ref=<version branch>` | Carries a stable release from its version branch to publication, one step after another: cheap refusals, `desktop:release-prepare`, `pr:land`, the tag on the prepared commit, the admission, the release run, and after a person's approval the `/download` facts and `desktop:release-status`. It keeps no state file and goes on from what GitHub says when it is run again; `--tag=vX.Y.Z` goes on once the tag is pushed. It stops with exit 0 at the approval, which it never gives, and never moves a tag |
 | `pnpm desktop:release-browser-gate -- --sha=<commit> [--tree=<tree>] [--tag=vX.Y.Z]` | Whether a stable release of that commit may publish: only when the newest finished `e2e.yml` run on it, or a manual one on its exact Git tree, is a green whole run; a running, red, partial, expired or absent run refuses and prints the dispatch command for one |
 | `pnpm desktop:release-prepare -- --ref=<version branch>` | Starts on GitHub, before the version branch lands, the CI runs its Git tree still lacks and, once everything that needs no macOS runner is green, the release files, so the release takes them instead of building and waiting; waits for that up to `--wait-minutes` (90); refuses a branch that lacks commits of `main`, and one whose release facts the release's admission would refuse |
 | `pnpm desktop:release-promote -- --from=vX.Y.Z-beta.N --mode=<admit, stage or verify>` | Promote a published beta to `vX.Y.Z` with the same bytes: admit checks the two tags, the beta release and the browser gate; stage copies the beta's assets after checking each against its `.sha256` and writes `latest.json`; verify checks the public result |

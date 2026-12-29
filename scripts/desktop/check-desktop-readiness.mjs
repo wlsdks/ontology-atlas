@@ -131,7 +131,7 @@ const notaryCredentialsHelper = readText("scripts/lib/desktop-release/notary-cre
 const releaseTagScript = readText("scripts/desktop-release/check-macos-release-tag.mjs");
 const releaseSlotScript = readText("scripts/desktop-release/check-macos-release-slot.mjs");
 const releaseGithubScript = readText("scripts/desktop-release/check-macos-release-github.mjs");
-const releaseRunScript = readText("scripts/desktop-release/watch-macos-release-run.mjs");
+const releaseRunScript = readEntryWithModules("scripts/desktop-release/watch-macos-release-run.mjs", "scripts/desktop-release/release-run");
 const releaseStatusScript = readEntryWithModules("scripts/desktop-release/check-macos-release-status.mjs", "scripts/desktop-release/release-status");
 const goalAuditScript = readText("scripts/desktop-release/check-desktop-goal-audit.mjs");
 const macosReleaseNamesHelper = readText("scripts/lib/macos-release-names.mjs");
@@ -968,10 +968,10 @@ if (
   releaseSourceScript.includes('"--first-parent"') &&
   /RELEASE_SHA:\s*\$\{\{\s*needs\.admit-release\.outputs\.release_sha\s*\}\}/.test(releaseWorkflow)
 ) {
-  pass("desktop release source gate blocks tags from commits main never had before signing");
+  pass("desktop release source gate blocks tags from commits that main never had and merged from no branch head before signing");
 } else {
   fail(
-    "package.json and .github/workflows/release-macos.yml must run scripts/desktop-release/check-macos-release-source.mjs with shell environment expansion before signing so release artifacts only publish a commit on the default branch's first-parent history",
+    "package.json and .github/workflows/release-macos.yml must run scripts/desktop-release/check-macos-release-source.mjs with shell environment expansion before signing so release artifacts only publish a commit on the default branch's first-parent history or the exact head of a branch it merged",
   );
 }
 
@@ -1065,12 +1065,12 @@ if (
   releaseRunScript.includes("--exit-status") &&
   releaseRunScript.includes("attempts") &&
   releaseRunScript.includes("interval-ms") &&
-  releaseStatusScript.includes("desktop:release-run")
+  releaseStatusScript.includes("pnpm desktop:release -- ")
 ) {
   pass("desktop release run watcher dispatches the protected ref and watches its workflow_dispatch run");
 } else {
   fail(
-    "package.json must expose desktop:release-run, scripts/desktop-release/watch-macos-release-run.mjs must dispatch the protected ref then poll for that workflow_dispatch run before gh run watch, and desktop:release-status must route operators through that watcher",
+    "package.json must expose desktop:release-run, scripts/desktop-release/watch-macos-release-run.mjs must dispatch the protected ref then poll for that workflow_dispatch run before gh run watch, and desktop:release-status must route operators to desktop:release",
   );
 }
 
@@ -1111,9 +1111,7 @@ if (
   releaseStatusScript.includes("commands") &&
   releaseStatusScript.includes("gh pr view") &&
   releaseStatusScript.includes("desktop:release-github") &&
-  releaseStatusScript.includes("desktop:release-source") &&
-  releaseStatusScript.includes("git push origin") &&
-  releaseStatusScript.includes("desktop:release-run") &&
+  releaseStatusScript.includes("pnpm desktop:release -- ") &&
   releaseStatusScript.includes("desktop:verify-download") &&
   releaseStatusScript.includes("renderMarkdownChecklist") &&
   releaseStatusScript.includes("fs.writeFileSync") &&
