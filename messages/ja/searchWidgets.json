@@ -83,7 +83,7 @@
     "screens": {
       "heading": "画面",
       "names": {
-        "conflicts": "コンフリクト",
+        "conflicts": "競合",
         "unverified": "未検証",
         "workarounds": "その場しのぎ"
       },

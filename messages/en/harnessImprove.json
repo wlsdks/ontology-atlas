@@ -346,7 +346,6 @@
     "where": "Where it happened · {count, plural, one {# session} other {# sessions}}",
     "whereSome": "Where it happened · {count} of {total} sessions",
     "reads": "After Keep, your agent reads this every session",
-    "indexLine": "1 line at the end of the index",
     "raw": "Show the files as written",
     "see": "See where it happened",
     "files": "New file, one line in the index",
