@@ -47,7 +47,7 @@ import { DESTINATION_ADDRESS, destinationName, destinationsForVaultShape, EXAMPL
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isAllProjectsRoute, isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/agent-install";
-import { VaultSwitchChip } from "@/features/vault-switch";
+import { ProjectTabs, ProjectTabsProvider, VaultSwitchChip } from "@/features/vault-switch";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { TalkFrame } from "../talk/TalkFrame";
 import { PageTalk } from "../talk/page-talk/PageTalk";
@@ -142,9 +142,10 @@ function ShellColumn({ children }: { children: ReactNode }) {
   const closeNewFolder = useCallback(() => setNewFolderOpen(false), []);
   /* A code project's new map is where its first draft is written, as the picked-code confirm goes. */
   const landOnMap = useCallback(() => void navigate(DESTINATION_ADDRESS.map), [navigate]);
+  const isGit = resolveActiveNavDestination(pathname) === "git";
   const folderCrumb = useCallback(
-    (place: FolderCrumbPlace) => <FolderCrumb place={place} onNew={openNewFolder} />,
-    [openNewFolder],
+    (place: FolderCrumbPlace) => <FolderCrumb place={place} isGit={isGit} onNew={openNewFolder} />,
+    [isGit, openNewFolder],
   );
   const folderScope = useVaultSessionIdentityScope();
   const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
@@ -164,6 +165,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
   }), [pathname]);
 
   return (
+    <ProjectTabsProvider isShown={isGit}>
     <FolderCrumbContext.Provider value={folderCrumb}>
     <ColdStartCover pathname={pathname} />
     <ShellFrame
@@ -201,14 +203,15 @@ function ShellColumn({ children }: { children: ReactNode }) {
       </SilentSuspense>
     ) : null}
     </FolderCrumbContext.Provider>
+    </ProjectTabsProvider>
   );
 }
 
 /**
  * The open folder at the start of the title bar, or on a map's chrome; before a folder is open,
- * the way to choose one, which only a title bar offers.
+ * the way to choose one, which only a title bar offers. Git shows several as tabs.
  */
-function FolderCrumb({ place, onNew }: { place: FolderCrumbPlace; onNew: () => void }) {
+function FolderCrumb({ place, isGit, onNew }: { place: FolderCrumbPlace; isGit: boolean; onNew: () => void }) {
   const vault = useLocalVault("handle", "manifest", "partialTotal", "status");
   const hydrated = useHydrated();
   const opening = vault.status === "opening" || vault.status === "loading";
@@ -216,7 +219,7 @@ function FolderCrumb({ place, onNew }: { place: FolderCrumbPlace; onNew: () => v
   return (
     <>
       <SilentSuspense><AllProjectsCrumb place={place} /></SilentSuspense>
-      <VaultSwitchChip place={place} onNew={onNew} />
+      {isGit && place === "bar" ? <ProjectTabs onNew={onNew} /> : <VaultSwitchChip place={place} onNew={onNew} />}
     </>
   );
 }
@@ -263,9 +266,10 @@ function VaultRouteIdentityBoundary({
   const desktopWithoutVault = hydrated && workbenchDestination && !sourceOnlyDestination && !isAll && !vault.manifest && !vault.partialTotal;
 
   useEffect(() => {
-    if (!desktopWithoutVault || !vault.restoreAttempted) return;
+    // Another folder chosen before the last one had arrived leaves none held, with one on its way.
+    if (!desktopWithoutVault || localLoadPending || !vault.restoreAttempted) return;
     void navigate({ to: "/$locale/", replace: true });
-  }, [desktopWithoutVault, navigate, vault.restoreAttempted]);
+  }, [desktopWithoutVault, localLoadPending, navigate, vault.restoreAttempted]);
 
   if (!isAll && (localLoadPending || sourceRestorePending)) {
     return <VaultOpeningPane words={vaultOpeningWords(vault, pathname)} pathname={pathname} reserveRail={!vault.manifest && !vault.partialTotal} />;

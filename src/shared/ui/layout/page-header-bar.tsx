@@ -117,7 +117,7 @@ export function PageHeaderBar({
       <TitleBarFrame>
         <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-4.5', FOLDER_GIVES_WAY, columns ? BAR_START : BAR_ENDS)}>
           {/* Each part is centred by itself: aligned on a baseline, a taller fact would move the page's name. */}
-          <div data-page-header-crumbs className={cn('flex items-center gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only [&_[data-crumb-words]]:sr-only [&_[data-crumb-picture]]:inline-block' : 'shrink-0')}>
+          <div data-page-header-crumbs className={cn('flex items-center gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only [&_[data-crumb-words]]:sr-only [&_[data-crumb-picture]]:inline-block' : 'shrink-0', TABS_TAKE_THE_LINE)}>
             <Title data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap')}>{title}</Title>
             {crumb ? <FolderCrumbSeat crumb={crumb} /> : null}
             {list}
@@ -167,6 +167,9 @@ export function PageHeaderBar({
   );
 }
 
+/** Projects as tabs may use the whole line, and leave out those that do not fit. */
+const TABS_TAKE_THE_LINE = 'has-[[data-project-tabs]]:min-w-0 has-[[data-project-tabs]]:flex-1' as const;
+
 /** Without its name the folder keeps its picture, and the way to all projects its own. */
 const FOLDER_GIVES_WAY =
   'data-[folder-name-away]:[&_[data-folder-seat]_[data-chip-label]]:hidden data-[folder-name-away]:[&_[data-chip-picture]]:block data-[folder-name-away]:[&_[data-crumb-words]]:sr-only data-[folder-name-away]:[&_[data-crumb-picture]]:inline-block data-[folder-name-away]:[&_[data-open-folder-label]]:sr-only data-[fact-away]:[&_[data-page-header-meta]]:hidden' as const;
@@ -180,8 +183,8 @@ export function FolderTitleBar({ title }: { title: string | null }) {
   return (
     <TitleBarFrame>
       <div className={cn('flex h-full items-center', BAR_ENDS)}>
-        <div className="flex items-center gap-2">
-          {title === null ? null : <p className={cn(BAR_TITLE, 'whitespace-nowrap')}>{title}</p>}
+        <div className={cn('flex items-center gap-2', TABS_TAKE_THE_LINE)}>
+          {title === null ? null : <p className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap')}>{title}</p>}
           {crumb ? <FolderCrumbSeat crumb={crumb} /> : null}
         </div>
       </div>
@@ -203,5 +206,5 @@ function TitleBarFrame({ children }: { children: ReactNode }) {
 
 /** Below `lg` no chrome names the folder. The chip's own inset hangs into the gap, so its name stands 12 after the page's. */
 function FolderCrumbSeat({ crumb }: { crumb: ReactNode }) {
-  return <div data-folder-seat="" className="-ml-1 flex max-lg:hidden">{crumb}</div>;
+  return <div data-folder-seat="" className="-ml-1 flex min-w-0 max-lg:hidden">{crumb}</div>;
 }

@@ -832,5 +832,15 @@
     "moreBranches": "再显示 {count, number} 个分支",
     "nothing": "独立开始的分支",
     "unknown": "未找到分叉点的分支"
+  },
+  "projectTabs": {
+    "list": "项目",
+    "more": "另外 {count} 个",
+    "add": "添加项目",
+    "pick": "选择其他文件夹…",
+    "find": "查找项目",
+    "none": "没有匹配的项目",
+    "opening": "正在打开 {name}",
+    "moved": "{name}，第 {position} 个，共 {count} 个"
   }
 }

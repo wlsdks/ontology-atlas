@@ -832,5 +832,15 @@
     "moreBranches": "ブランチをさらに{count, number}件表示",
     "nothing": "独自に始まったブランチ",
     "unknown": "分岐点が見つからないブランチ"
+  },
+  "projectTabs": {
+    "list": "プロジェクト",
+    "more": "ほか{count}件",
+    "add": "プロジェクトを追加",
+    "pick": "別のフォルダを選ぶ…",
+    "find": "プロジェクトを探す",
+    "none": "一致するプロジェクトはありません",
+    "opening": "{name}を開いています",
+    "moved": "{name}、{count}件中{position}番目"
   }
 }
