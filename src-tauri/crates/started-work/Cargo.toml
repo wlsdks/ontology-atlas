@@ -19,6 +19,8 @@ stands_on = [
   "hardened-git",
   "machine-calls",
   "masked-words",
+  # The rules a task reads in place of its folder's own.
+  "rule-versions",
   "terminal-host",
   "uuid",
 ]
@@ -41,6 +43,7 @@ hardened-git = { path = "../hardened-git" }
 icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # What may be a secret in the words that are kept goes.
 masked-words = { path = "../masked-words" }
+rule-versions = { path = "../rule-versions" }
 secret-text = { path = "../secret-text" }
 # The answers as the page reads them; already in the graph.
 serde = { version = "1", features = ["derive"] }

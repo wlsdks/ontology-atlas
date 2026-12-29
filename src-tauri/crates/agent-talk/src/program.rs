@@ -81,6 +81,13 @@ pub trait TalkProgram: AgentProgram {
 
     fn goes_on(&self, session: &str) -> String;
 
+    /// What stands behind either of these for a run with `model`.
+    fn takes_model(&self, model: &ModelName) -> String;
+
+    /// The rules of a run that reads none of the instruction files `patterns` name, for its settings. `None`
+    /// where it cannot be told: such a run is not started.
+    fn leaves_out(&self, patterns: &[String]) -> Option<Map<String, Value>>;
+
     /// The status it leaves with where it refuses to go on with a conversation.
     fn refuses_with(&self) -> u8;
 

@@ -4,9 +4,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use agent_accounts::Account;
-use agent_talk::program::{AgentProgram, TalkProgram};
+use agent_talk::program::{AgentProgram, ModelName, TalkProgram};
 use terminal_host::{
-    AccountFolder, HearsTalk, Kind, Listed, MOST_TERMINALS, Opening, Program,
+    AccountFolder, HearsTalk, Kind, Listed, MOST_TERMINALS, Opening, OtherRules, Program,
     Refusal as HostRefusal, Size, State, StatusLine, TalkStart, Terminals,
 };
 use uuid::Uuid;
@@ -21,11 +21,13 @@ pub(crate) struct At<'a> {
     pub(crate) account: Option<&'a Account>,
 }
 
-/// Whom Claude Code tells how much of the plan is used, and what it says.
+/// Whom Claude Code tells how much of the plan is used and what it says, and what it is told itself.
 #[derive(Default)]
 pub(crate) struct Told {
     pub(crate) status_line: Option<StatusLine>,
     pub(crate) talk: Option<Arc<dyn HearsTalk>>,
+    pub(crate) model: Option<ModelName>,
+    pub(crate) other_rules: Option<OtherRules>,
 }
 
 /// What Claude Code is started for.
@@ -70,6 +72,9 @@ fn shown(listed: Listed) -> TaskTerminal {
         began_anew: listed.began_anew,
         is_spare: listed.is_spare,
         agent: listed.agent.map(|agent| match agent {
+            terminal_host::Agent::Left(_) if listed.takes_no_other_rules => {
+                Agent::TakesNoOtherRules
+            }
             terminal_host::Agent::Starting => Agent::Starting,
             terminal_host::Agent::Running => Agent::Running,
             terminal_host::Agent::Paused => Agent::Paused,
@@ -93,7 +98,7 @@ pub(crate) fn holds_agent(terminal: &TaskTerminal) -> bool {
 /// whatever the person's own `claude` makes of it.
 pub(crate) fn started_none(terminal: &TaskTerminal) -> bool {
     match terminal.agent {
-        Some(Agent::NotFound) => true,
+        Some(Agent::NotFound | Agent::TakesNoOtherRules) => true,
         Some(Agent::Starting) => !terminal.is_running,
         _ => false,
     }
@@ -163,6 +168,8 @@ fn open(
         account,
         status_line: told.status_line,
         talk: told.talk,
+        model: told.model,
+        other_rules: told.other_rules,
     };
     host.open(opening).map_err(|refusal| match refusal {
         HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {

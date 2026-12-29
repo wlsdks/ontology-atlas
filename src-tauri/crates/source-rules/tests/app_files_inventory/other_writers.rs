@@ -99,7 +99,11 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 66] = [
+pub const NO_APP_FILE: [(&str, &str); 67] = [
+    (
+        "rule_versions::laid::write_new",
+        "a rule file in the worktree of a task, taken away when its agent ends",
+    ),
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",

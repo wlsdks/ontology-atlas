@@ -995,6 +995,7 @@ pub fn run() {
                 let work = app.state::<started_work::StartedWork>();
                 work.keep_in(&store.join("started-work"));
                 work.keep_settings_in(&store);
+                work.keep_rules_in(&store);
                 let launched = app_shell::webview_verify::launch_folders();
                 let app_data = store.clone();
                 let launching = app.handle().clone();

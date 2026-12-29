@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 use agent_talk::Heard;
-use agent_talk::program::{AgentProgram, TalkProgram};
+use agent_talk::program::{AgentProgram, ModelName, TalkProgram};
 use uuid::Uuid;
 
 use crate::ruled_run::RuledRun;
@@ -37,6 +37,20 @@ pub struct Opening {
     pub status_line: Option<StatusLine>,
     /// Is told what the agent reports of the conversation. None leaves it to the terminal alone.
     pub talk: Option<Arc<dyn HearsTalk>>,
+    /// For [`Program::Talk`]. None leaves it to the person's own settings.
+    pub model: Option<ModelName>,
+    /// For [`Program::Talk`]. None has it read the folder's.
+    pub other_rules: Option<OtherRules>,
+}
+
+/// Rules that an agent reads in place of the folder's own. Where it is not certain that it reads these alone, it
+/// is not started.
+#[derive(Clone)]
+pub struct OtherRules {
+    /// The folder's own files, as patterns of whole paths.
+    pub leaves_out: Vec<String>,
+    /// Is held for as long as the agent may read them, and let go when it left.
+    pub laid: Arc<dyn Send + Sync>,
 }
 
 /// An account of the list. In a shell it holds for every such program that the person starts there.
@@ -226,6 +240,9 @@ pub struct Listed {
     /// The line went over to the spare of [`TalkStart::ContinueOrSpare`]. It stays so and can be
     /// forged alike.
     pub is_spare: bool,
+    /// What the person's shell opens for the agent's name may not take [`Opening::other_rules`], so no agent was
+    /// started. It can be forged alike.
+    pub takes_no_other_rules: bool,
 }
 
 /// Where a terminal's output goes: bytes to draw, then once an empty message for its end. `false`

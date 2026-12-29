@@ -1,0 +1,308 @@
+//! The files Claude Code reads at the root of a project, read whole.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::fs;
+use std::io;
+use std::path::{Component, Path, PathBuf};
+
+use confined_files::{
+    PlainParts, ProbeFolder, RepositoryFileRefusal, is_credential_name, is_within, real_path,
+    segments_below,
+};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::PLACE;
+use crate::brought_in::brought_in;
+
+/// As deep as Claude Code follows an `@` from the file it began in.
+const DEEPEST: usize = 4;
+const LONGEST_FILE: u64 = 4 * 1024 * 1024;
+pub(crate) const LONGEST_ALL: usize = 16 * 1024 * 1024;
+const MOST_FILES: usize = 2_000;
+const DEEPEST_FOLDER: usize = 16;
+
+/// Texts by their path below the root, with `/` between the parts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Rules(BTreeMap<String, String>);
+
+/// The file that keeps the whole from being saved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotRead {
+    /// Below the root.
+    pub file: String,
+    /// Where it names another file, counted from 1.
+    pub line: Option<usize>,
+    pub why: WhyNotRead,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhyNotRead {
+    /// A relative `@`, or a link, to what is outside the project: the copy would lose it without a word.
+    LeadsOutside,
+    /// It brings in a file named like a secret, which Atlas never copies.
+    NamesASecret,
+    TooLarge,
+    Unreadable,
+}
+
+impl Rules {
+    /// What a run that starts at `root` reads of the project's own. Nothing at all is an answer too.
+    pub fn read(root: &Path) -> Result<Self, NotRead> {
+        let mut reading = Reading::at(root)?;
+        reading.instruction_files()?;
+        reading.rule_files(&PLACE[..2], 0)?;
+        reading.follow()?;
+        Ok(Self(reading.texts))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn files(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0
+            .iter()
+            .map(|(path, text)| (path.as_str(), text.as_str()))
+    }
+
+    /// The same for the same files with the same texts, and for no other.
+    pub(crate) fn fingerprint(&self) -> String {
+        let mut hash = Sha256::new();
+        for (path, text) in &self.0 {
+            for part in [path, text] {
+                hash.update(part.len().to_be_bytes());
+                hash.update(part);
+            }
+        }
+        hash.finalize()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+}
+
+/// A file whose text is held and whose `@` are still to be followed.
+struct ToFollow {
+    file: String,
+    depth: usize,
+}
+
+struct Reading {
+    root: ProbeFolder,
+    texts: BTreeMap<String, String>,
+    to_follow: VecDeque<ToFollow>,
+    held: usize,
+}
+
+impl Reading {
+    fn at(root: &Path) -> Result<Self, NotRead> {
+        Ok(Self {
+            root: ProbeFolder::open(root).map_err(|_| unreadable(""))?,
+            texts: BTreeMap::new(),
+            to_follow: VecDeque::new(),
+            held: 0,
+        })
+    }
+
+    /// `AGENTS.md` by itself is read only where no `CLAUDE.md` stands.
+    fn instruction_files(&mut self) -> Result<(), NotRead> {
+        let mut stands = false;
+        for file in ["CLAUDE.md", ".claude/CLAUDE.md"] {
+            stands |= self.own_file(file)?;
+        }
+        if !stands {
+            self.own_file("AGENTS.md")?;
+        }
+        Ok(())
+    }
+
+    /// Whether it stands there.
+    fn own_file(&mut self, file: &str) -> Result<bool, NotRead> {
+        let Some(real) = self.leads_to(file)? else {
+            return Ok(false);
+        };
+        let Some(text) = self.text_at(&real, file)? else {
+            return Err(unreadable(file));
+        };
+        self.hold(file.to_owned(), text, 0)?;
+        Ok(true)
+    }
+
+    fn rule_files(&mut self, folder: &[&str], depth: usize) -> Result<(), NotRead> {
+        let shown = folder.join("/");
+        let Some(real) = self.leads_to(&shown)? else {
+            return Ok(());
+        };
+        if depth > DEEPEST_FOLDER {
+            return Err(unreadable(&shown));
+        }
+        let entries = match fs::read_dir(self.root.path().join(&real)) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotADirectory => return Ok(()),
+            Err(_) => return Err(unreadable(&shown)),
+        };
+        for entry in entries {
+            let name = entry.map_err(|_| unreadable(&shown))?.file_name();
+            let name = name.to_str().ok_or_else(|| unreadable(&shown))?;
+            let mut below = folder.to_vec();
+            below.push(name);
+            if below == PLACE {
+                continue;
+            }
+            let file = below.join("/");
+            let Some(real) = self.leads_to(&file)? else {
+                continue;
+            };
+            if self.root.path().join(&real).is_dir() {
+                self.rule_files(&below, depth + 1)?;
+            } else if Path::new(name).extension().is_some_and(|it| it == "md") {
+                let text = self.text_at(&real, &file)?;
+                let text = text.ok_or_else(|| unreadable(&file))?;
+                self.hold(file, text, 0)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn follow(&mut self) -> Result<(), NotRead> {
+        while let Some(ToFollow { file, depth }) = self.to_follow.pop_front() {
+            if depth == DEEPEST {
+                continue;
+            }
+            for named in brought_in(&self.texts[&file]) {
+                let refused = |why| NotRead {
+                    file: file.clone(),
+                    line: Some(named.line),
+                    why,
+                };
+                // These read the same from wherever they are named.
+                if named.path.starts_with("~/") || named.path.starts_with('/') {
+                    continue;
+                }
+                let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder);
+                let Some(below) = below_the_root(folder, &named.path) else {
+                    let there = self.root.path().join(folder).join(&named.path);
+                    if there.is_file() {
+                        return Err(refused(WhyNotRead::LeadsOutside));
+                    }
+                    continue;
+                };
+                if self.texts.contains_key(&below) || !self.root.path().join(&below).is_file() {
+                    continue;
+                }
+                if below.split('/').any(is_secret_name) {
+                    return Err(refused(WhyNotRead::NamesASecret));
+                }
+                let found = self.leads_to(&below).map_err(|found| refused(found.why))?;
+                let Some(real) = found else {
+                    continue;
+                };
+                let text = self.text_at(&real, &below);
+                // What is no text, as a picture, Claude Code does not bring in either.
+                if let Some(text) = text.map_err(|found| refused(found.why))? {
+                    self.hold(below, text, depth + 1)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The real path of `file` below the root, through every link. `None` where nothing stands.
+    fn leads_to(&self, file: &str) -> Result<Option<String>, NotRead> {
+        let real = match real_path(&self.root.path().join(file)) {
+            Ok(real) => real,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                ) =>
+            {
+                return Ok(None);
+            }
+            Err(_) => return Err(unreadable(file)),
+        };
+        if !is_within(self.root.path(), &real) {
+            return Err(NotRead {
+                file: file.to_owned(),
+                line: None,
+                why: WhyNotRead::LeadsOutside,
+            });
+        }
+        let parts = segments_below(self.root.path(), &real);
+        Ok(Some(parts.ok_or_else(|| unreadable(file))?.join("/")))
+    }
+
+    /// `None` where it is no text.
+    fn text_at(&self, real: &str, shown: &str) -> Result<Option<String>, NotRead> {
+        let refused = |why| NotRead {
+            file: shown.to_owned(),
+            line: None,
+            why,
+        };
+        let parts: Vec<&str> = real.split('/').collect();
+        let parts = PlainParts::new(&parts).map_err(|_| refused(WhyNotRead::Unreadable))?;
+        let is_private = |path: &str| path.split('/').any(is_secret_name);
+        let read = self
+            .root
+            .read_judged_file(&parts, LONGEST_FILE, &is_private);
+        let bytes = read
+            .map_err(|refusal| {
+                refused(match refusal {
+                    RepositoryFileRefusal::HiddenOrCredential => WhyNotRead::NamesASecret,
+                    RepositoryFileRefusal::TooLarge => WhyNotRead::TooLarge,
+                    _ => WhyNotRead::Unreadable,
+                })
+            })?
+            .bytes;
+        Ok(String::from_utf8(bytes)
+            .ok()
+            .filter(|text| !text.contains('\0')))
+    }
+
+    fn hold(&mut self, file: String, text: String, depth: usize) -> Result<(), NotRead> {
+        self.held += text.len();
+        if self.held > LONGEST_ALL || self.texts.len() == MOST_FILES {
+            return Err(NotRead {
+                file,
+                line: None,
+                why: WhyNotRead::TooLarge,
+            });
+        }
+        self.texts.insert(file.clone(), text);
+        self.to_follow.push_back(ToFollow { file, depth });
+        Ok(())
+    }
+}
+
+fn unreadable(file: &str) -> NotRead {
+    NotRead {
+        file: file.to_owned(),
+        line: None,
+        why: WhyNotRead::Unreadable,
+    }
+}
+
+fn is_secret_name(name: &str) -> bool {
+    is_credential_name(name) || name.to_ascii_lowercase().starts_with(".env")
+}
+
+/// `named` as `folder` reads it, below the root. `None` where it leaves the root, also to come back.
+fn below_the_root(folder: &str, named: &str) -> Option<String> {
+    let mut parts: Vec<String> = Vec::new();
+    for part in PathBuf::from(folder).join(named).components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                parts.pop()?;
+            }
+            Component::Normal(name) => parts.push(name.to_str()?.to_owned()),
+            Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+#[cfg(test)]
+mod tests;

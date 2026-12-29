@@ -1,0 +1,35 @@
+[package]
+name = "rule-versions"
+version = "0.1.0"
+description = "Saved copies of what Claude Code reads in a project, and one of them laid into a task's worktree"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "hosted-sessions"
+stands_on = ["confined-files", "rustix", "uuid"]
+
+[lib]
+doctest = false
+
+[dependencies]
+confined-files = { path = "../confined-files" }
+# The saved copies on the disk; already in the graph.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+# Whether two copies say the same, and whether one still says what was saved; already in the graph.
+sha2 = { version = "0.11.1", default-features = false }
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[target.'cfg(unix)'.dependencies]
+# A folder made below one that is held open; already in the graph.
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -94,16 +94,23 @@ impl HandedOver {
     /// The variable is for the shell whose line looks for the settings.
     pub(crate) fn new(
         program: &dyn TalkProgram,
+        leaves_out: Option<&[String]>,
         line: Option<&StatusLine>,
         hear: Option<impl FnOnce(&Path) -> io::Result<HookDoor>>,
         account: Option<&Path>,
         home: &Path,
     ) -> io::Result<(Self, (&'static str, OsString))> {
-        if line.is_none() && hear.is_none() {
+        if line.is_none() && hear.is_none() && leaves_out.is_none() {
             return Err(io::ErrorKind::NotFound.into());
         }
+        let rules = match leaves_out {
+            Some(files) => program
+                .leaves_out(files)
+                .ok_or(io::ErrorKind::Unsupported)?,
+            None => Map::new(),
+        };
         let own = Own {
-            rules: Map::new(),
+            rules,
             servers: None,
             instructions: None,
         };

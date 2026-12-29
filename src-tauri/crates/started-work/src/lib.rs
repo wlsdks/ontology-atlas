@@ -28,19 +28,21 @@ mod what_came;
 
 pub use answers::{
     AccountCheck, Agent, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
-    OtherConversation, Phase, PickedPlace, Place, Preview, Refusal, SetUp, SetUpEnd, StartAnswer,
-    StartedTask, StartingPoint, TaskAccount, TaskTerminal, TerminalKind, UnopenedAgent, WhyLost,
+    OtherConversation, Phase, PickedPlace, Place, Preview, Refusal, RulesUnusable, SetUp, SetUpEnd,
+    StartAnswer, StartedTask, StartingPoint, TaskAccount, TaskRules, TaskTerminal, TerminalKind,
+    UnopenedAgent, WhyLost,
 };
 pub use branch_name::kept_words;
 pub use destination::Makes;
 pub use git::{BaseLine, FindBase};
 pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
 pub use tasks::{
-    Ask, BranchToStartFrom, CheckedAccount, ChosenPlace, ChosenStart, EndedTask, ForThisTask,
-    KeptBranch, KeptFolder, KeptPlace, KeptStart, NewTaskChoices, NewTaskSetting, NotSettled,
-    Opens, OwnStatusLine, PlaceStands, SettingChange, SettingName, SettingNotKept, SettingUndo,
-    Settings, SettingsFile, Standing, StartedWork, Talks, TaskEnd, TaskFolder, TaskFolders,
-    signed_in,
+    Ask, BranchToStartFrom, CheckedAccount, ChosenPlace, ChosenRules, ChosenStart, EndedTask,
+    FolderRules, ForThisTask, KeptBranch, KeptFolder, KeptPlace, KeptStart, NewTaskChoices,
+    NewTaskSetting, NotSettled, Opens, OwnStatusLine, PlaceStands, RulesNotKept, SavedRules,
+    SavedRulesVersion, SettingChange, SettingName, SettingNotKept, SettingUndo, Settings,
+    SettingsFile, Standing, StartedWork, Talks, TaskEnd, TaskFolder, TaskFolders, UsualRules,
+    WhyRulesNotRead, signed_in,
 };
 pub use terminal_host::{
     Arrived, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,

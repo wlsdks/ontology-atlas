@@ -9,13 +9,14 @@ use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::epoch_milliseconds;
+use rule_versions::RuleVersions;
 use terminal_host::{Arrived, HearsTalk, NotTyped, OwnMessage, Sent, SignIns, Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    AccountCheck, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine, Phase,
-    Place, Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask, TaskAccount, TaskTerminal,
-    TerminalKind, UnopenedAgent,
+    AccountCheck, Agent, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
+    Phase, Place, Preview, Refusal, RulesUnusable, SetUp, SetUpEnd, StartAnswer, StartedTask,
+    TaskAccount, TaskRules, TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
 use crate::destination::{Destination, Makes, Occupied, uncommitted_in};
@@ -35,6 +36,7 @@ mod for_a_panel;
 mod new_tasks;
 mod on_an_account;
 mod program_is_there;
+mod rules;
 mod who_is_signed_in;
 use coming_back::Looked;
 use ends::OfTask;
@@ -43,6 +45,12 @@ pub use for_a_panel::CheckedAccount;
 use program_is_there::LONGEST_LOOK;
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
+
+use rules::RunsWith;
+pub use rules::{
+    ChosenRules, FolderRules, RulesNotKept, SavedRules, SavedRulesVersion, UsualRules,
+    WhyRulesNotRead,
+};
 
 pub use new_tasks::{
     BranchToStartFrom, ChosenPlace, ChosenStart, ForThisTask, KeptBranch, KeptFolder, KeptPlace,
@@ -144,6 +152,8 @@ struct Shared {
     a_start_ended: Condvar,
     /// What new tasks of each project start with, once the app says where that is kept.
     settings: OnceLock<ProjectSettings>,
+    /// The versions of rules a person saved, once the app says where they are kept.
+    rules: OnceLock<RuleVersions>,
     /// Where the lines are kept. Taken before `held`, never after it.
     lines: Mutex<Option<KeptLines>>,
 }
@@ -211,6 +221,10 @@ struct Task {
     branch: String,
     folder: PathBuf,
     account: Option<Account>,
+    runs_with: RunsWith,
+    rules_refused: Option<RulesUnusable>,
+    /// Nothing of a copy that an earlier run laid lies in its folder.
+    is_cleared_of_rules: bool,
     /// As it was looked at last.
     account_is_there: bool,
     /// Claude Code's file of a conversation of its was seen, in this run or an earlier one. `false` says
@@ -588,6 +602,7 @@ impl StartedWork {
             Destination::new_branch(&project, branch)
         };
         let is_new = destination.makes == Makes::BranchAndWorktree;
+        let runs_with = self.runs_with(&project.shared, &ask.own, destination.makes)?;
         let branch = destination.branch.clone();
         let opens = ask.own.opens;
         let left_before = held.find(ask.id).map_or_else(Vec::new, Task::all_left);
@@ -615,6 +630,9 @@ impl StartedWork {
             folder: destination.folder.clone(),
             branch,
             account,
+            runs_with,
+            rules_refused: None,
+            is_cleared_of_rules: true,
             account_is_there: true,
             has_begun: false,
             conversation: InTheAccount::NotSeen,
@@ -746,11 +764,12 @@ impl StartedWork {
     ) -> Result<String, UnopenedAgent> {
         let _opening = Opening { work: self, id };
         let with = self.check_who_is_signed_in(id)?;
+        let other_rules = self.lays_rules(id)?;
         let shown = terminals::all(&self.host).unwrap_or_default();
         let way = self.choose_way(id, says.is_some())?;
         // Its conversations are on the disk before Claude Code begins one.
         self.keep(id);
-        let (folder, account, session, message) = {
+        let (folder, account, model, session, message) = {
             let mut held = self.held();
             let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
             let message = task.message.as_deref().filter(|_| way.sends_message);
@@ -758,6 +777,7 @@ impl StartedWork {
             (
                 task.folder.clone(),
                 task.account.clone(),
+                task.runs_with.model.clone(),
                 match way.conversation {
                     Conversation::With => task.live_conversation(&shown),
                     _ => task.session,
@@ -785,6 +805,8 @@ impl StartedWork {
             Told {
                 status_line,
                 talk: self.talk_of(id, &folder),
+                model,
+                other_rules,
             },
         )?;
         let mut held = self.held();
@@ -883,6 +905,7 @@ impl StartedWork {
         self.forget_sent_messages();
         self.follow_accounts();
         self.look_at_folders();
+        self.clear_left_rules();
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         let held = self.held();
         Ok(held.tasks.iter().map(|task| task.row(&terminals)).collect())
@@ -1192,6 +1215,22 @@ impl Task {
         !was_given_it && last.is_some_and(|last| last.began_anew || last.is_spare)
     }
 
+    fn model_told(&self) -> Option<String> {
+        let model = self.runs_with.model.as_ref()?;
+        Some(model.as_str().to_owned())
+    }
+
+    fn rules_told(&self, all: &[TaskTerminal]) -> Option<TaskRules> {
+        let last = self.last_among(all);
+        let is_another = last.is_some_and(|one| one.agent == Some(Agent::TakesNoOtherRules));
+        Some(TaskRules {
+            version: self.runs_with.rules.as_ref()?.version.get(),
+            refused: self
+                .rules_refused
+                .or(is_another.then_some(RulesUnusable::OtherProgram)),
+        })
+    }
+
     fn row(&self, all: &[TaskTerminal]) -> StartedTask {
         let own = |id: &String| {
             let terminal = all.iter().find(|terminal| terminal.id == *id)?;
@@ -1221,6 +1260,8 @@ impl Task {
                 conversation: self.conversation,
                 check: self.account_check.clone(),
             }),
+            model: self.model_told(),
+            rules: self.rules_told(all),
             commit: self.commit.clone(),
             base_gone: self.base_gone.clone(),
             started_at: self.started_at,
