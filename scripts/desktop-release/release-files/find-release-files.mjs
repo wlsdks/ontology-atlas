@@ -17,6 +17,7 @@ import {
   REPO,
   expectedReleaseFiles,
   ghJson,
+  isAboutToRerun,
   parseOptions,
   readLaterChanges,
   runProblems,
@@ -37,10 +38,10 @@ function inTurn(runs, tree) {
 }
 
 /** The newest run that may supply the release, and whether one that still could is going. */
-export function chooseRun({ runs, repo, tree, sha, laterChanges, artifactsOf, log = () => {} }) {
+export function chooseRun({ runs, repo, tree, sha, laterChanges, artifactsOf, isRerunning = () => false, log = () => {} }) {
   let going = null;
   for (const run of inTurn(runs, tree)) {
-    const isGoing = run.status !== "completed";
+    const isGoing = run.status !== "completed" || isRerunning(run);
     const problems = runProblems(isGoing ? { ...run, status: "completed", conclusion: "success" } : run, { repo, tree });
     if (problems.length === 0 && run.head_sha !== sha) problems.push(...laterChanges(run.head_sha));
     if (isGoing) {
@@ -58,7 +59,7 @@ export function chooseRun({ runs, repo, tree, sha, laterChanges, artifactsOf, lo
   return { run: null, going };
 }
 
-/** What `chooseRun` asks GitHub: the workflow's manual runs, what changed up to `sha`, and a run's kept artifacts. */
+/** What `chooseRun` asks GitHub: the workflow's manual runs, what changed up to `sha`, a run's kept artifacts, and whether one is about to start again. */
 export function readRunsOfFiles({ repo, sha, channel }) {
   return {
     runs: ghJson(["api", `repos/${repo}/actions/workflows/${FILES_WORKFLOW}/runs?event=workflow_dispatch&per_page=100`]).workflow_runs ?? [],
@@ -67,6 +68,7 @@ export function readRunsOfFiles({ repo, sha, channel }) {
       (ghJson(["api", `repos/${repo}/actions/runs/${id}/artifacts?per_page=100`]).artifacts ?? [])
         .filter((artifact) => !artifact.expired)
         .map((artifact) => artifact.name),
+    isRerunning: (run) => isAboutToRerun(repo, run),
   };
 }
 

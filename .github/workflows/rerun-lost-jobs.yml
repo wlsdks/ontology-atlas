@@ -1,7 +1,7 @@
 # Reruns the jobs GitHub cancelled inside a run nobody cancelled: a macOS job left without a runner
 # ends `cancelled` while its run ends `failure` (`scripts/ci/rerun-lost-jobs.mjs`, which also counts
-# the attempts). It runs
-# main's copy of that one script, which reads the run's jobs and asks for a rerun, and nothing else.
+# the attempts). It runs main's copy of that one script, which reads the run's jobs and asks for a
+# rerun, and nothing else.
 name: Rerun lost jobs
 
 on:

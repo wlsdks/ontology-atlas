@@ -14,6 +14,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { LINUX_UPDATER_PACKAGES } from "../build-updater-manifest.mjs";
+import { isBetweenAttempts } from "../../ci/rerun-lost-jobs.mjs";
 import { UNTOUCHED_BY, laterChangeProblems } from "../later-changes.mjs";
 import { RELEASE_FILES_WORKFLOW_PATH, RELEASE_WORKFLOW_PATH } from "../../lib/release-workflows.mjs";
 import { windowsInstallerName } from "../../download/stage-windows-release-assets.mjs";
@@ -175,6 +176,10 @@ export function ghJson(args, { wait = sleep } = {}) {
 }
 
 export const readRun = (repo, id) => ghJson(["api", `repos/${repo}/actions/runs/${id}`]);
+
+/** Whether `rerun-lost-jobs.yml` is about to start `run` again, so its red is no verdict yet. */
+export const isAboutToRerun = (repo, run) =>
+  isBetweenAttempts(run, () => ghJson(["api", `repos/${repo}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`]).jobs ?? []);
 
 /**
  * What `laterChangeProblems` says of the commit a run built, asked of GitHub. A beta takes only files of

@@ -87,6 +87,6 @@ test("a push reuses a run that passed the portable tests, and a whole Rust run o
   assert.equal(search("schedule", { 8: listed([]) }, whole), 8);
   assert.equal(search("schedule", { 8: reusing, 9: listed([]) }, whole), 9, "the run that did the work is named");
   assert.equal(search("schedule", { 8: [plan] }, whole), null, "a green plan alone proves nothing");
-  assert.equal(search("schedule", { 8: listed(["Test Rust on Windows"]) }, whole), null);
+  assert.equal(search("schedule", { 8: listed(["Test Rust on Windows (2/4)"]) }, whole), null);
   assert.equal(search("pull_request", { 8: listed([]) }, whole), null);
 });

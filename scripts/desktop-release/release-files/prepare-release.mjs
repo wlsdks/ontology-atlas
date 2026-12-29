@@ -12,12 +12,12 @@
  * It starts nothing until the checks that could still refuse the tag pass on this checkout, which must
  * hold the branch's tree.
  *
- *   pnpm desktop:release-prepare -- --ref=<version branch> [--wait-minutes=<n>] [--repo=owner/name]
+ *   pnpm desktop:release-prepare -- --ref=<version branch> [--channel=stable|beta] [--wait-minutes=<n>] [--repo=owner/name]
  */
 import { spawnSync } from "node:child_process";
 
 import { chooseRun, readRunsOfFiles } from "./find-release-files.mjs";
-import { FILES_WORKFLOW, REPO, ghJson, parseOptions } from "./release-files.mjs";
+import { CHANNEL, FILES_WORKFLOW, REPO, ghJson, parseOptions } from "./release-files.mjs";
 import { readUntilSettled } from "../release-run-gate.mjs";
 import { readEarlyVerdicts, startBrowserSuite, startMissingGateRuns, startRun } from "./start-release-runs.mjs";
 
@@ -49,12 +49,14 @@ async function requireEarlyVerdicts(target, waitMinutes) {
 }
 
 async function main(argv) {
-  const { repo, ref, "wait-minutes": waitMinutes } = parseOptions(argv, {
+  const { repo, ref, channel, "wait-minutes": waitMinutes } = parseOptions(argv, {
     repo: REPO,
     ref: { pattern: /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]*$/ },
+    channel: CHANNEL,
     "wait-minutes": { pattern: /^\d+$/, fallback: "60" },
   });
-  const head = ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(ref)}`]);
+  const readHead = () => ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(ref)}`]);
+  const head = readHead();
   const { sha } = head;
   const tree = head.commit?.tree?.sha;
   const { behind_by: behind } = ghJson(["api", `repos/${repo}/compare/main...${sha}`]);
@@ -64,14 +66,16 @@ async function main(argv) {
   log(`${ref} is ${sha}, tree ${tree}`);
   requireAdmissible({ ref, tree });
   const target = { repo, ref, sha, tree, prefix: PREFIX };
-  const { run, going } = chooseRun({ ...readRunsOfFiles({ repo, sha }), repo, tree, sha, log });
+  const { run, going } = chooseRun({ ...readRunsOfFiles({ repo, sha, channel }), repo, tree, sha, log });
   startMissingGateRuns(target);
   startBrowserSuite(target);
   if (run ?? going) {
     log(`not starting ${FILES_WORKFLOW} on ${ref}: run ${(run ?? going).id} ${run ? "built" : "is building"} what this branch ships`);
   } else {
     await requireEarlyVerdicts(target, Number(waitMinutes));
-    startRun({ ...target, file: FILES_WORKFLOW, then: "the release takes its files" });
+    const { sha: newest } = readHead();
+    if (newest !== sha) throw new Error(`${ref} moved to ${newest} while its checks ran on ${sha}, and nothing checked the newer commit. Run this again.`);
+    if (!startRun({ ...target, file: FILES_WORKFLOW, then: "the release takes its files" })) throw new Error("the release has no files yet.");
   }
   log("land the branch, tag the commit that merged it, and dispatch the release; main may move on after that merge, and the release takes these runs while the tree is the same.");
 }

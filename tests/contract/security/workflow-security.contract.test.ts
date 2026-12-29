@@ -811,7 +811,7 @@ describe("workflow security contract", () => {
       "actions/download-artifact",
       "actions/attest-build-provenance",
     ]);
-    expect(jobHeader(release, "publish-macos")).toMatch(/needs: \[admit-release, stage-macos, attest-release\]/);
+    expect(jobHeader(release, "publish-macos")).toMatch(/needs: \[admit-release, take-release-files, stage-macos, attest-release\]/);
 
     // Pokes the helper itself so that a new job cannot slip past a check that only
     // knows the four existing names. The actual mapping assertions are just above.
@@ -1041,6 +1041,7 @@ const LINUX_JOB_STEPS: Record<string, [string, string[]][]> = {
     ["Checkout", ["name", "uses", "with"]],
     ["Let Git read the checkout as the container's root", ["name", "run"]],
     ["Setup Node.js", ["name", "uses", "with"]],
+    ["Empty the tests nothing ships from", ["name", "run"]],
     ["Enable Corepack pnpm", ["name", "run"]],
     ["Setup Rust", ["name", "uses", "with"]],
     ["Install dependencies", ["name", "run"]],
@@ -1345,7 +1346,7 @@ describe("Linux release jobs", () => {
     ["the glibc step is skipped by an if", linuxBuildProblems, (s) => plant(s, "      - name: Refuse a program that needs a glibc newer than 2.35\n        run: |", "      - name: Refuse a program that needs a glibc newer than 2.35\n        if: ${{ false }}\n        run: |")],
     ["the repack step is skipped by an if", linuxBuildProblems, (s) => plant(s, "      - name: Repack the AppImage to use the host's libwayland\n        env:", "      - name: Repack the AppImage to use the host's libwayland\n        if: ${{ false }}\n        env:")],
     ["the build fetches an unpinned tool in a new step", linuxBuildProblems, (s) => plant(s, "      - name: Build the Linux packages\n", "      - name: Extra\n        run: curl -fsSL https://example.invalid/t -o /opt/appimage-tools/tauri/x\n\n      - name: Build the Linux packages\n")],
-    ["the build drops the Git ownership fix", linuxBuildProblems, (s) => plant(s, /      # The container runs as root in a workspace[\s\S]*?(      - name: Setup Node\.js\n        uses: actions\/setup-node@\S+ # v\d+\n        with:\n          node-version: 24\n\n      - name: Enable Corepack pnpm)/, "$1")],
+    ["the build drops the Git ownership fix", linuxBuildProblems, (s) => plant(s, /      # The container runs as root in a workspace[\s\S]*?(      - name: Setup Node\.js\n        uses: actions\/setup-node@\S+ # v\d+\n        with:\n          node-version: 24\n\n      # So a release may take)/, "$1")],
     ["the repack's commit time is read inline again", linuxBuildProblems, (s) => plant(s, 'SOURCE_DATE_EPOCH="$epoch"', 'SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$SOURCE_SHA")"')],
     ["the build may write to the repository", linuxBuildProblems, (s) => plant(s, /(build-linux:\n(?:    .*\n|      .*\n)*?    permissions:\n      contents: )read/, "$1write")],
     ["signing gains repository read access", linuxSignProblems, (s) => plant(s, "    permissions: {}\n", "    permissions:\n      contents: read\n")],

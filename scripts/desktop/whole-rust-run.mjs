@@ -8,7 +8,7 @@
 export const PORTABLE_JOB = "Test portable Rust crates on Linux";
 /** The jobs no pull request starts, by their `name:`: a whole run starts all, a run by hand those of the systems it names. */
 export const JOBS_OF_SYSTEM = Object.freeze({
-  windows: ["Compare the MCP program with the goldens on Windows", "Lint Rust on Windows", "Test Rust on Windows"],
+  windows: ["Compare the MCP program with the goldens on Windows", "Lint Rust on Windows", "Build the Rust tests on Windows", ...[1, 2, 3, 4].map((part) => `Test Rust on Windows (${part}/4)`)],
   macos: ["Lint Rust on macOS", "Test Rust on macOS"],
   linux: ["Check and lint the app on Linux"],
 });

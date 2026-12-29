@@ -378,9 +378,14 @@ function workflowJobs(workflow) {
 
 test('a pull request and the hourly run start only Linux jobs, and the whole run starts every other one', () => {
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
-  const jobs = [...workflowJobs(workflow.slice(workflow.indexOf('\njobs:\n')))].map(([id, block]) => ({
-    id, name: /\n {4}name: (.+)\n/.exec(block)[1], starts: /\n {4}if: (.+)\n/.exec(block)[1], runner: /\n {4}runs-on: (.+)\n/.exec(block)[1],
-  }));
+  const namesOf = (block) => {
+    const name = /\n {4}name: (.+)\n/.exec(block)[1];
+    const parts = /\n {8}part: \[(.+)\]\n/.exec(block)?.[1].split(', ');
+    return parts ? parts.map((part) => name.replace('${{ matrix.part }}', part)) : [name];
+  };
+  const jobs = [...workflowJobs(workflow.slice(workflow.indexOf('\njobs:\n')))].flatMap(([id, block]) => namesOf(block).map((name) => ({
+    id, name, starts: /\n {4}if: (.+)\n/.exec(block)[1], runner: /\n {4}runs-on: (.+)\n/.exec(block)[1],
+  })));
   for (const [system, names] of Object.entries(JOBS_OF_SYSTEM)) {
     assert.deepEqual(jobs.filter(({ starts }) => starts === `github.event_name != 'pull_request' && needs.plan.outputs.${system} == 'true'`).map(({ name }) => name), names, system);
   }
@@ -417,4 +422,12 @@ test('the hourly run of main plans from its last green commit, and reuses a verd
   assert.equal(mayReuse(hourly(older)), false, "a pull request's run judged its own change alone, and the merge under it was never green");
   assert.equal(mayReuse(hourly()), false);
   assert.deepEqual(['schedule', 'workflow_dispatch', 'pull_request'].map((event) => mayReuse({ event })), [true, true, false]);
+});
+
+test('the Windows tests are shared by as many machines as the partition counts, none left out', () => {
+  const block = workflowJobs(readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8')).get('test-rust-windows');
+  const parts = /\n {8}part: \[(.+)\]\n/.exec(block)[1].split(', ').map(Number);
+  const count = Number(/--partition slice:\$\{\{ matrix\.part \}\}\/(\d+)/.exec(block)[1]);
+  assert.deepEqual(parts, Array.from({ length: count }, (_, index) => index + 1));
+  assert.ok(block.includes(`(\${{ matrix.part }}/${count})`), 'the name counts them too');
 });

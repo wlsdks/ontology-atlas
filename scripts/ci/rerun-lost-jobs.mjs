@@ -36,6 +36,19 @@ export function lostJobs(run, jobs) {
   return cancelled.map((job) => job.name);
 }
 
+/** A rerun begins within minutes of the end, so a run that stayed red longer was taken up by nobody. */
+const TAKEN_UP_WITHIN_MS = 10 * 60_000;
+
+/**
+ * Whether a finished run is only between two attempts: red for lost jobs alone, and only just.
+ * @param {{ status: string, conclusion: string | null, run_attempt: number, updated_at: string }} run as the GitHub API gives it
+ * @param {() => Parameters<typeof lostJobs>[1]} readJobs of its latest attempt
+ */
+export function isBetweenAttempts(run, readJobs, now = Date.now()) {
+  if (run.status !== "completed" || run.conclusion !== "failure" || now - Date.parse(run.updated_at) > TAKEN_UP_WITHIN_MS) return false;
+  return lostJobs({ conclusion: run.conclusion, runAttempt: run.run_attempt }, readJobs()).length > 0;
+}
+
 function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   const runId = process.argv.find((arg) => arg.startsWith("--run="))?.slice("--run=".length);

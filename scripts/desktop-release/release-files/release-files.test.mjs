@@ -459,6 +459,37 @@ test("preparing starts the checks the branch's tree lacks, and builds no app bef
   assert.ok(!startedBy(going).includes("build-release-files.yml"));
 });
 
+test("preparing waits for a second browser suite after a red one, and for a run that lost its runner", () => {
+  const args = ["--ref=release/v9.8.7", "--wait-minutes=0"];
+  const green = listed("success", "failure");
+  const suites = [...green["--workflow e2e.yml"], { ...green["--workflow e2e.yml"][0], databaseId: 3, conclusion: "", status: "in_progress", createdAt: "2026-12-29T05:00:00Z" }];
+  const again = command("prepare-release.mjs", args, { ...branch, ...green, "--workflow e2e.yml": suites });
+  assert.deepEqual(startedBy(again), ["windows-beta-check.yml"], "a third suite was started beside the second");
+  assert.match(again.stdout, /not starting e2e\.yml[^\n]*still in_progress/);
+
+  const lost = { "actions/runs/1/attempts/1/jobs": { jobs: [{ name: "macOS", conclusion: "cancelled", runner_name: "" }] } };
+  const readAt = (updated_at) => command("prepare-release.mjs", args, {
+    ...lost, "actions/runs/1": { id: 1, status: "completed", conclusion: "failure", run_attempt: 1, updated_at }, ...branch, ...listed("failure", "success"),
+  });
+  assert.match(readAt(new Date().toISOString()).stderr, /got no runner and is asked for again/);
+  assert.match(readAt("2026-12-29T01:00:00Z").stderr, /concluded failure|failed/);
+});
+
+test("preparing fails when GitHub refuses to start the files", () => {
+  const { "workflow run": _accepted, ...refusing } = branch;
+  const refused = command("prepare-release.mjs", ["--ref=release/v9.8.7", "--wait-minutes=0"], { ...refusing, ...listed("success", "success") });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /the release has no files yet/);
+  assert.doesNotMatch(refused.stdout, /land the branch/);
+});
+
+test("a run between two attempts is waited for like one that is going", () => {
+  const run = runOf({ conclusion: "failure" });
+  const chosen = (isRerunning) => chooseRun({ runs: [run], repo, tree, sha: run.head_sha, laterChanges: () => [], artifactsOf: () => [], isRerunning });
+  assert.deepEqual(chosen(() => true), { run: null, going: run });
+  assert.deepEqual(chosen(() => false), { run: null, going: null });
+});
+
 test("preparing first asks what the release's admission would refuse, and starts nothing after a refusal", () => {
   const answers = { "commits/release%2Fv9.8.7": { sha: built, commit: { tree: { sha: tree } } }, "compare/main...": { behind_by: 0 }, "run list": [], "/runs?event": { workflow_runs: [] }, "workflow run": "" };
   const prepare = (env) => command("prepare-release.mjs", ["--ref=release/v9.8.7", "--wait-minutes=0"], answers, env);

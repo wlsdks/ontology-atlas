@@ -9,7 +9,8 @@ import { spawnSync } from "node:child_process";
 import { RELEASE_CI_WORKFLOWS, inputFlags, judgeWorkflowRuns, nextStepFor as nextCiStepFor } from "../../desktop/check-release-ci-runs.mjs";
 import { WHOLE_RUN_TITLE, judgeBrowserRuns } from "../check-release-browser-gate.mjs";
 import { judgeFullChecksRuns, nextStepFor as nextFullChecksStepFor } from "../check-release-full-checks.mjs";
-import { listRunJobs, listWorkflowRuns } from "../release-run-gate.mjs";
+import { listRunJobs, listWorkflowRuns, newestCountedRuns } from "../release-run-gate.mjs";
+import { isAboutToRerun, readRun } from "./release-files.mjs";
 
 const BROWSER_WORKFLOW = "e2e.yml";
 const CHECKS_WORKFLOW = "checks.yml";
@@ -86,6 +87,17 @@ const artifactsOf = (repo) => (id) => {
 };
 
 /**
+ * The browser gate's verdict, except that a whole run started after a red one is waited for: the gate
+ * reads the newest finished run, which must refuse a publish and must not refuse a second try.
+ */
+function judgeSuite({ runs, repo }) {
+  const verdict = judgeBrowserRuns({ runs, artifactsOf: artifactsOf(repo) });
+  const { running } = newestCountedRuns(runs, (run) => run?.displayTitle === WHOLE_RUN_TITLE);
+  if (verdict.ok || !running || Date.parse(running.createdAt) < Date.parse(verdict.run?.createdAt ?? 0)) return verdict;
+  return { ok: false, state: "running", run: running, message: `the whole browser suite is still ${running.status}${running.url ? ` (${running.url})` : ""}.` };
+}
+
+/**
  * The whole browser suite. A stable release refuses to publish without a whole green run; a beta does
  * not wait for it. A standing green verdict is left alone: a second run only spends the runners the
  * release jobs need, and a flake in it would become the newest verdict and refuse the publish the
@@ -94,12 +106,27 @@ const artifactsOf = (repo) => (id) => {
 export function startBrowserSuite(target) {
   const { repo, ref, prefix } = target;
   const runs = orNull(() => listRuns(target, BROWSER_WORKFLOW));
-  const verdict = runs ? judgeBrowserRuns({ runs, artifactsOf: artifactsOf(repo) }) : null;
+  const verdict = runs ? judgeSuite({ runs, repo }) : null;
   if (verdict?.ok || (verdict?.state === "running" && verdict.run?.displayTitle === WHOLE_RUN_TITLE)) {
     console.log(`[${prefix}] not starting ${BROWSER_WORKFLOW} on ${ref}: ${verdict.message}`);
     return;
   }
   startRun({ ...target, file: BROWSER_WORKFLOW, then: "a stable release of this commit publishes only once it is green" });
+}
+
+const goingOn = (message) => ({ ok: false, state: "running", run: null, message });
+
+/** A verdict to act on: one that is absent, unread or red between two attempts is still to come. */
+function settled({ repo }, read) {
+  try {
+    const verdict = read();
+    if (verdict.state === "absent") return { ...verdict, state: "running" };
+    const isRed = verdict.state === "red" && verdict.run?.databaseId;
+    if (isRed && isAboutToRerun(repo, readRun(repo, verdict.run.databaseId))) return goingOn(`a job of run ${verdict.run.databaseId} got no runner and is asked for again.`);
+    return verdict;
+  } catch (error) {
+    return goingOn(error instanceof Error ? error.message : String(error));
+  }
 }
 
 /**
@@ -108,9 +135,8 @@ export function startBrowserSuite(target) {
  */
 export function readEarlyVerdicts(target) {
   const { repo } = target;
-  const verdicts = [
-    judgeFullChecksRuns({ runs: listRuns(target, CHECKS_WORKFLOW) }),
-    judgeBrowserRuns({ runs: listRuns(target, BROWSER_WORKFLOW), artifactsOf: artifactsOf(repo) }),
-  ];
-  return verdicts.map((verdict) => ({ verdict: verdict.state === "absent" ? { ...verdict, state: "running" } : verdict }));
+  return [
+    settled(target, () => judgeFullChecksRuns({ runs: listRuns(target, CHECKS_WORKFLOW) })),
+    settled(target, () => judgeSuite({ runs: listRuns(target, BROWSER_WORKFLOW), repo })),
+  ].map((verdict) => ({ verdict }));
 }

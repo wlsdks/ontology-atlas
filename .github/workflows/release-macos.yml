@@ -174,7 +174,7 @@ jobs:
     needs: admit-release
     runs-on: ubuntu-latest
     # Reading finished runs takes seconds; the rest is the wait for one still building.
-    timeout-minutes: 55
+    timeout-minutes: 115
     permissions:
       actions: read
       contents: read
@@ -196,7 +196,7 @@ jobs:
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
           RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
           RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}
-        run: node scripts/desktop-release/release-files/find-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --channel="$RELEASE_CHANNEL" --wait-minutes=50
+        run: node scripts/desktop-release/release-files/find-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --channel="$RELEASE_CHANNEL" --wait-minutes=110
 
       # The build below runs inside this run, which is main's head; it can build the tag's commit only
       # when that is main's head. `pnpm desktop:release-run` starts the build on the tag first.
@@ -224,8 +224,8 @@ jobs:
 
   # The one door for a built file, whichever run built it. It requires the exact list of files, each
   # with a provenance attestation signed by `build-release-files.yml` at the commit that run built, on
-  # a GitHub-hosted runner, in that run; the commit must have this release's Git tree and be in its
-  # history with only merge commits after it. A mismatch fails the release, it never builds again
+  # a GitHub-hosted runner, in that run; the commit must be in this release's history, with only
+  # merges and changes to tests nothing ships from after it (a beta: the same Git tree). A mismatch fails the release, it never builds again
   # over it. The jobs below read only what this job uploads, under the names it gives.
   # **When blocked**: the last line says which of two things to do. GitHub did not answer: rerun this
   # job. A named mismatch: delete the named run and dispatch the release again to build new files.
@@ -1112,7 +1112,7 @@ jobs:
     name: Publish Desktop Release
     runs-on: ubuntu-latest
     needs: [admit-release, take-release-files, stage-macos, attest-release]
-    if: ${{ !cancelled() && needs.admit-release.result == 'success' && needs.stage-macos.result == 'success' && needs.attest-release.result == 'success' }}
+    if: ${{ !cancelled() && needs.admit-release.result == 'success' && needs.take-release-files.result == 'success' && needs.stage-macos.result == 'success' && needs.attest-release.result == 'success' }}
     # budget: 120s
     timeout-minutes: 3
     environment: release

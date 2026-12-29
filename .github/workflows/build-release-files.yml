@@ -1,8 +1,9 @@
 # Builds every unsigned file a desktop release ships, from one commit, and records which run and
 # commit built each one. `release-macos.yml` takes them, so this can run before the tag: when the
 # version pull request is ready, `pnpm desktop:release-prepare` dispatches it on that branch, and
-# the release takes the files when main's head has the same Git tree. The tree holds this workflow, the
-# toolchain pin and the lock files, so an equal tree means equal inputs. A release that finds no such
+# the release takes the files while only tests nothing ships from changed since
+# (`scripts/desktop-release/later-changes.mjs`; the build empties those first), so this workflow, the
+# toolchain pin and the lock files are the same. A release that finds no such
 # run calls this workflow itself and builds the same way
 # (`docs/records/decisions/2026-12-19-release-files-before-the-tag-9a9afc20-62b0-48d8-a4b0-3ac148532101.md`).
 #
