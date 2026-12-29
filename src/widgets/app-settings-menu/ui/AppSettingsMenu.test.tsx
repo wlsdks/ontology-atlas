@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { TooltipProvider } from '@/shared/ui/hints/tooltip';
 import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen, requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { readMapView, writeMapView } from '@/shared/lib/preferences/map-view-preferences';
 import { Dialog } from '@/shared/ui/surfaces/dialog';
@@ -174,6 +174,13 @@ function openSheet(ui?: ReactNode, section?: string) {
 }
 
 /** The workspace link always goes to `/docs/`, where the folder is opened or read; it never offers the app's own download. */
+/** The sections come with the first sheet that opens; every test after it reads them at once. */
+beforeAll(async () => {
+  const { unmount } = render(<AppSettingsMenu mode="local" open />, { wrapper: TooltipProvider });
+  await screen.findByTestId('app-settings-pane-head');
+  unmount();
+});
+
 describe('AppSettingsMenu folder action', () => {
   beforeEach(() => {
     mocks.rememberRouteFocusIntent.mockClear();
