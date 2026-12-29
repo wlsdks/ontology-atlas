@@ -116,6 +116,8 @@ async function openOnConcept(page: Page) {
   await openConceptOnMap(page, CODE_CONCEPTS.current, "en", { probe: true });
   await page.getByTestId("topology-index-fold").click();
   await expect(page.getByTestId("topology-index-panel")).toHaveCount(0);
+  // The toolbar's chat button stands in for Moru until his code has come, and leaves then.
+  await expect(page.getByTestId("moru")).toBeVisible();
   // The toolbar slides into the folded list's place; its slide belongs to the fold, not to the reader.
   await waitForAnimationsDone(page.getByTestId("topology-top-toolbar"));
   await waitForMapStill(page, { what: "camera" });
