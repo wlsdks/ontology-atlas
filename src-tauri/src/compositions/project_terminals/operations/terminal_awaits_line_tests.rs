@@ -13,5 +13,8 @@ fn terminal_awaits_line_says_no_of_a_terminal_that_is_gone() {
     let budget = Budget::of(TerminalAwaitsLine::DEADLINE);
     let answer = Fetches::<TerminalAwaitsLine>::fetch(&desk.work, input, &budget);
     let answer = answer.unwrap_or_else(|_| panic!("it was late"));
-    assert_eq!(serde_json::to_value(answer).unwrap(), json!({ "awaits": false }));
+    assert_eq!(
+        serde_json::to_value(answer).unwrap(),
+        json!({ "awaits": false })
+    );
 }
