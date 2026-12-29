@@ -249,7 +249,7 @@ function OwnTerminal({ task, name, refused, desk, onLeave, file }: Pick<TaskStag
     <>
       {setUp}
       <div data-testid="work-own-terminal" data-terminal={terminal.id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="isolate flex min-h-0 flex-1 flex-col group-data-[result-beside]/stage:mr-4">
+        <div className="isolate flex min-h-0 flex-1 flex-col">
           <TerminalPane terminal={desk.terminal(terminal.id)} name={`${name}, ${t('terminal')}`} onLeave={onLeave} />
         </div>
         <div className="pointer-events-none absolute inset-0 z-1">{file?.(false)}</div>
@@ -301,7 +301,7 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
     <div data-testid="work-agent" data-terminal={id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* The library stacks its own layers; none may reach above the file. Under its conversation it stays as large as it is, so the program draws nothing anew. */}
       {/* Beside the result its ground ends 16 px before the cards, as they do before the page's edge. */}
-      <div inert={isTalkShown && offer === 'both'} className="isolate flex min-h-0 flex-1 flex-col group-data-[result-beside]/stage:mr-4" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
+      <div inert={isTalkShown && offer === 'both'} className="isolate flex min-h-0 flex-1 flex-col" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
         <TerminalPane terminal={terminal} name={name} isEndSaid={isEndSaid} onLeave={() => (titleRef.current ? titleRef.current.focus({ preventScroll: true }) : onLeave())} />
       </div>
       {isTalkShown ? null : (
