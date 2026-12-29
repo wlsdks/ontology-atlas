@@ -42,7 +42,8 @@ use crate::sending::{HeldFrom, NotTyped, OwnMessage, Sent};
 use crate::talk::{Hand, HookDesk, HookDoor, OfWhat, Offers, Reporter};
 use crate::work_folder::WorkFolder;
 use crate::{
-    Agent, Arrived, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
+    Agent, Arrived, Kind, Listed, MOST_TERMINALS, Opening, OtherRules, Page, Program, Refusal,
+    Size, State,
 };
 
 /// Terminals whose program ended are kept with their last output, the newest this many.
@@ -101,6 +102,8 @@ struct Terminal {
     size: Mutex<Size>,
     carried: Carried,
     handed_over: Option<HandedOver>,
+    /// What the agent reads in place of the folder's own rules, until it left.
+    other_rules: Mutex<Option<OtherRules>>,
 }
 
 impl Terminal {
@@ -113,6 +116,7 @@ impl Terminal {
         if let Some(handed_over) = &self.handed_over {
             handed_over.finish();
         }
+        self.lets_go_of_other_rules();
     }
 
     fn hooks(&self) -> Option<&HookDoor> {
@@ -146,6 +150,13 @@ impl Terminal {
             };
             hooks.agent_left(status);
         }
+        self.lets_go_of_other_rules();
+    }
+
+    fn lets_go_of_other_rules(&self) {
+        let held = self.other_rules.lock();
+        let other_rules = held.unwrap_or_else(PoisonError::into_inner).take();
+        drop(other_rules);
     }
 
     /// Under which everything in it runs. On Windows the agent is one, and the shell after it another.
@@ -321,6 +332,7 @@ impl Terminals {
             size: Mutex::new(opening.size),
             carried,
             handed_over,
+            other_rules: Mutex::new(opening.other_rules),
         });
         let carrying = Arc::clone(&terminal);
         thread::Builder::new()
@@ -359,29 +371,38 @@ impl Terminals {
         // Without it nothing is known of the plan and the conversation is on the terminal alone.
         Ok(match opening.program {
             Program::Shell => None,
-            Program::Talk(program, ref start) => HandedOver::new(
-                program,
-                line,
-                opening.talk.take().map(|talk| {
-                    let of = OfWhat {
-                        program,
-                        terminal: id.to_owned(),
-                        work: WorkFolder::of(&opening.folder),
-                        atlas_server: None,
-                        first_message: start.message().map(str::to_owned),
-                        first_written_by: None,
-                        begins: None,
-                        offers: Offers::AreLeftOut,
-                        limit_of_talk: TurnLimit::Follows,
-                        called_with: None,
-                        judge: None,
-                    };
-                    |folder: &Path| self.hook_desk()?.open(folder, reporter()?, of, talk)
-                }),
-                of_the_list,
-                &account.home,
-            )
-            .ok(),
+            Program::Talk(program, ref start) => {
+                let other_rules = opening.other_rules.as_ref();
+                let made = HandedOver::new(
+                    program,
+                    other_rules,
+                    line,
+                    opening.talk.take().map(|talk| {
+                        let of = OfWhat {
+                            program,
+                            terminal: id.to_owned(),
+                            work: WorkFolder::of(&opening.folder),
+                            atlas_server: None,
+                            first_message: start.message().map(str::to_owned),
+                            first_written_by: None,
+                            begins: None,
+                            offers: Offers::AreLeftOut,
+                            limit_of_talk: TurnLimit::Follows,
+                            called_with: None,
+                            judge: None,
+                        };
+                        |folder: &Path| self.hook_desk()?.open(folder, reporter()?, of, talk)
+                    }),
+                    of_the_list,
+                    &account.home,
+                );
+                match made {
+                    Err(error) if other_rules.is_some() => {
+                        return Err(Refusal::NotStarted(error));
+                    }
+                    made => made.ok(),
+                }
+            }
             // Its rules stand in what it is handed, so without that it does not start.
             Program::Ruled(ref run) => {
                 let of = OfWhat::ruled(id, &opening.folder, run);
@@ -616,6 +637,7 @@ impl Terminals {
                 agent: flow.agent(),
                 began_anew: flow.began_anew(),
                 is_spare: flow.is_spare(),
+                takes_no_other_rules: flow.took_no_other_rules(),
             }
         });
         Ok(listed.collect())

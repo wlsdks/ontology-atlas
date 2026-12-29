@@ -79,6 +79,7 @@ members = [
   "crates/hook-relay",
   "crates/terminal-host",
   "crates/standing-reasons",
+  "crates/rule-versions",
   "crates/started-work",
   "crates/task-changes",
   "crates/control-tower",
@@ -345,6 +346,7 @@ terminal-host = { path = "crates/terminal-host" }
 agent-accounts = { path = "crates/agent-accounts" }
 # What a person starts from a sentence: a folder and a branch with an agent in them
 # (`src/app_shell/started_work.rs`). A workspace crate whose dependencies are all linked here.
+rule-versions = { path = "crates/rule-versions" }
 started-work = { path = "crates/started-work" }
 # The conversations an earlier Atlas held through the adapter: `compositions/task_asks` lists them.
 session-reading = { path = "crates/session-reading" }

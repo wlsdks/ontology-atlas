@@ -6,6 +6,7 @@
 //! link is described by its own target text. Nothing here opens a file the probe was not asked
 //! about by name.
 
+use std::ffi::OsString;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -96,6 +97,13 @@ impl ProbeFolder {
             }
         }
         Ok(entries)
+    }
+
+    /// Every name directly below `relative`, links too, in no order.
+    pub fn names(&self, relative: &str) -> io::Result<Vec<OsString>> {
+        std::fs::read_dir(literal_path(&self.at(relative)))?
+            .map(|entry| Ok(entry?.file_name()))
+            .collect()
     }
 
     /// What `relative` is, a link being a link; `None` when nothing is there.

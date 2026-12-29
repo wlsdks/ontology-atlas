@@ -15,6 +15,7 @@ const REASONS: { [Is in Exclude<WithoutAgent['is'], 'ended'>]: Extract<WithoutAg
   noTerminal: { is: 'noTerminal', reason: 'no pty' },
   unknownProgramFile: { is: 'unknownProgramFile', file: 'C:\\tools\\claude.cmd' },
   account: { is: 'account', why: { is: 'notListed' } },
+  rules: { is: 'rules', version: 2, why: 'noRoom' },
   notGranted: { is: 'notGranted' },
   noRepository: { is: 'noRepository' },
   folderGone: { is: 'folderGone' },

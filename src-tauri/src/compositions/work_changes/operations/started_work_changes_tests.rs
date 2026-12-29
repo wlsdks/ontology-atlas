@@ -28,6 +28,7 @@ const SETTINGS: Settings = Settings {
     have_begun: |_, _| Vec::new(),
     holds_conversation: |_, _, _| false,
     own_status_line: |_, _| OwnStatusLine::None,
+    denied_reads: |_, _| Ok(Vec::new()),
 };
 
 /// A repository `shop` and what an earlier Atlas kept of two tasks started in it.
