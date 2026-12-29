@@ -828,5 +828,15 @@
     "moreBranches": "브랜치 {count, number}개 더 보기",
     "nothing": "따로 시작한 브랜치",
     "unknown": "갈라진 곳을 찾지 못한 브랜치"
+  },
+  "projectTabs": {
+    "list": "프로젝트",
+    "more": "{count}개 더",
+    "add": "프로젝트 추가",
+    "pick": "다른 폴더 고르기…",
+    "find": "프로젝트 찾기",
+    "none": "맞는 프로젝트가 없어요",
+    "opening": "{name} 여는 중",
+    "moved": "{name}, {count}개 중 {position}번째"
   }
 }

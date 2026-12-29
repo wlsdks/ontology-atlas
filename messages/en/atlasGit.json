@@ -828,5 +828,15 @@
     "moreBranches": "Show {count, plural, one {# more branch} other {# more branches}}",
     "nothing": "Branches with a start of their own",
     "unknown": "Branches whose start was not found"
+  },
+  "projectTabs": {
+    "list": "Projects",
+    "more": "{count} more",
+    "add": "Add a project",
+    "pick": "Choose another folder…",
+    "find": "Find a project",
+    "none": "No project has this name",
+    "opening": "Opening {name}",
+    "moved": "{name}, {position} of {count}"
   }
 }

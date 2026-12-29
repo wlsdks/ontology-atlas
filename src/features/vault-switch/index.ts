@@ -7,3 +7,5 @@ export { folderCountsLabel } from './ui/folder-counts-label';
 export { useForgetEverything, useForgetFolders } from './model/use-forget-folders';
 export { useRemovalNote } from './model/use-removal-notes';
 export { countsOfFolder, recentVaultRowKey } from './lib/recent-vault-row';
+export { ProjectTabsProvider } from './model/ProjectTabsProvider';
+export { ProjectTabs } from './ui/project-tabs/ProjectTabs';

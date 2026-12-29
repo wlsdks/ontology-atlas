@@ -31,9 +31,35 @@ everybody who has that folder as their remote reaches, so Atlas refuses to make 
 page offers *Pick a folder* instead. The page works only when the open folder lies inside the working tree Git reports, so a
 repository's settings cannot send it to another folder.
 
+## Project tabs
+
+Several projects stand as tabs in the title bar, where every other screen has the
+folder's chip. A press opens that project in the whole app, as the switcher does: Git
+has no folder of its own, so the map shows the same one. While it opens, the row
+stays and the pressed tab is marked. Each project opens on the place of Git it was
+left on.
+
+- **One project** keeps the chip, with `+` after it.
+- **`+`** lists the projects Atlas knows that have no tab, then *Choose another
+  folder…*, the picker of every other door with its own question for a code folder.
+  A project opened any other way while Git is shown gets a tab too.
+- **Closing**, by the cross or Delete, takes the tab away and never the folder.
+  Closing the open one opens its neighbour. A folder that was taken off Atlas's
+  list, or is not on the disk, has no tab.
+- **Order**: by dragging, or Option with the left and right arrows. The arrows alone
+  walk the tabs without opening one. Command O opens the switcher under the open tab.
+- **More than fit** stand behind *4 more*, whose field finds any known project. The
+  open tab always stands in the row.
+- **Names** are cut in the middle beyond 22 characters, and equal ones take the
+  folder above them. The hint is the path.
+
+The tabs and their order are a preference on this computer: the paths of folders
+Atlas lists already. A worktree opened as a folder is a project like any other,
+for the folder list does not say which repository it belongs to.
+
 ## The bar
 
-The title bar names the page and the folder. Under it, over the list and the page of
+The title bar names the page and the folder, or the [projects](#project-tabs). Under it, over the list and the page of
 every place, one bar holds what is done to the checked-out branch: Fetch, Pull and
 Push, then New branch and Stash, always in this order and at the same place. Each is
 an icon over its name, one height, and its count or its age stands beside the icon.
