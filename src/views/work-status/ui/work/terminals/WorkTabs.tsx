@@ -4,10 +4,8 @@ import { useTranslations } from 'use-intl';
 import { useIsNewWorktreeOpen } from '@/shared/lib/work-status/new-worktree-window';
 import { ToolTabs, type ToolTab, type ToolTabBy } from '@/shared/ui';
 
-import type { Startable } from '../../../model/work/started-programs';
 import { HeadQuestion } from '../head/HeadQuestion';
-import { AddMenu } from './AddMenu';
-import type { Startables } from './use-startables';
+import { AddMenu, type AddMenuProps } from './AddMenu';
 import { useTabKeys } from './use-tab-keys';
 
 export interface WorkTab extends Omit<ToolTab, 'close'> {
@@ -26,7 +24,7 @@ export interface WorkTabsProps {
   runsNothing: (key: string) => Promise<boolean>;
   onClose: (key: string) => Promise<void>;
   /** What `+` opens; `null` where nothing can open in the folder. */
-  add: { where: string; startables: Startables | null; onOpen: (program?: Startable) => void } | null;
+  add: AddMenuProps | null;
   /** Before the tabs, and what hangs from them. */
   children?: ReactNode;
   hanging?: ReactNode;

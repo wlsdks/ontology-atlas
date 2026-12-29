@@ -32,7 +32,16 @@ pub(crate) struct OwnFolder {
     /// Of `package.json`, three at most.
     commands: Vec<StartCommand>,
     /// Those that run there, in the order they were opened.
-    terminals: Vec<String>,
+    terminals: Vec<OwnTerminal>,
+    /// Which account the project's new tasks open on cannot be told: a terminal here is on the terminal's own.
+    is_account_unknown: bool,
+}
+
+#[wire(output)]
+pub(crate) struct OwnTerminal {
+    terminal: String,
+    /// A terminal opened now would be on the same account.
+    is_on_account: bool,
 }
 
 #[wire(output)]
@@ -42,7 +51,7 @@ pub(crate) struct OwnFolderId(String);
 pub(crate) struct StartCommand {
     /// What a press types.
     line: String,
-    /// The script's text without its secrets, to show.
+    /// The script's text without its secrets and with what it hides spelled out, to show.
     text: String,
 }
 
@@ -90,16 +99,26 @@ impl Fetches<ProjectStart> for StartedWork {
 
 impl From<ProjectFolder> for OwnFolder {
     fn from(project: ProjectFolder) -> Self {
-        let commands = project.commands.into_iter();
+        let terminals = project.terminals.into_iter();
         Self {
             id: OwnFolderId(project.id.to_string()),
             folder: project.folder.display().to_string(),
             branch: project.branch,
-            commands: commands
-                .map(|ProjectCommand { line, text }| StartCommand { line, text })
+            commands: project.commands.into_iter().map(Into::into).collect(),
+            terminals: terminals
+                .map(|one| OwnTerminal {
+                    terminal: one.id,
+                    is_on_account: one.is_on_account,
+                })
                 .collect(),
-            terminals: project.terminals,
+            is_account_unknown: project.is_account_unknown,
         }
+    }
+}
+
+impl From<ProjectCommand> for StartCommand {
+    fn from(ProjectCommand { line, text }: ProjectCommand) -> Self {
+        Self { line, text }
     }
 }
 
@@ -116,4 +135,4 @@ impl From<Refusal> for NoTerminalHere {
 #[cfg(test)]
 #[cfg(unix)]
 #[path = "project_start_tests.rs"]
-mod tests;
+pub(super) mod tests;

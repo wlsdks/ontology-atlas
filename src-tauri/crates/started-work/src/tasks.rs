@@ -45,7 +45,7 @@ pub use ends::{EndedTask, NotSettled, TaskEnd};
 pub use for_a_panel::CheckedAccount;
 use program_is_there::LONGEST_LOOK;
 use project_folder::OwnFolder;
-pub use project_folder::ProjectFolder;
+pub use project_folder::{OwnTerminal, ProjectFolder, RunningThere, TerminalPlace};
 use tidying::refused_for;
 pub use tidying::{FolderClaimed, TaskWorktree};
 use who_is_signed_in::OpensWith;

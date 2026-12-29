@@ -35,7 +35,7 @@ export interface TaskTabsProps {
   /** The terminal whose tab is chosen beside the agent's; `null` while that is. */
   shownPlain: string | null;
   state: Pick<DeskState, 'stopping' | 'seenEnds'>;
-  startables: Startables | null;
+  agents: Startables['agents'];
   idPrefix: string;
   /** The stage under it offers to take the task off, beside the reason. */
   isTakenOffBelow: boolean;
@@ -46,7 +46,7 @@ export interface TaskTabsProps {
 }
 
 /** The chosen task in the title bar: its agent, by the task's name, and the terminals beside it. Under the name is what is done once a task: its branch, another name, its end. */
-export function TaskTabs({ task, name, shownPlain, state, startables, idPrefix, isTakenOffBelow, onFocus, nameRef }: TaskTabsProps) {
+export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTakenOffBelow, onFocus, nameRef }: TaskTabsProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const { open, setOpen, ref: box } = useDismissibleMenu({ closeOnFocusAway: true });
@@ -71,7 +71,7 @@ export function TaskTabs({ task, name, shownPlain, state, startables, idPrefix, 
     const terminal = await desk.openTerminal(task.id);
     if (terminal === null || !program) return;
     startedPrograms.start(terminal, program);
-    desk.terminal(terminal).run(program.line);
+    if (!(await desk.terminal(terminal).run(program.line))) startedPrograms.forget(terminal);
   };
   return (
     <div ref={box} className="flex min-w-0">
@@ -111,7 +111,7 @@ export function TaskTabs({ task, name, shownPlain, state, startables, idPrefix, 
           startedPrograms.forget(id);
           await desk.closeTerminal(id);
         }}
-        add={task.phase.is === 'ready' && lostPlaceOf(task) === null ? { where: task.branch, startables, onOpen: (program) => void openTab(program) } : null}
+        add={task.phase.is === 'ready' && lostPlaceOf(task) === null ? { branch: task.branch, name, place: task.id, agents, onOpen: (program) => void openTab(program) } : null}
         hanging={
           <>
             {refusal ? <p role="alert" data-testid="work-name-refused" className={cn(HANGING_CLASS, 'left-0 top-full mt-2.5 px-3 py-2 text-body leading-body text-[color:var(--color-text-primary)]')}>{refusal.is === 'tooLong' ? t('nameTooLong', { max: refusal.most, count: refusal.count }) : wordsOf(refusal)}</p> : null}

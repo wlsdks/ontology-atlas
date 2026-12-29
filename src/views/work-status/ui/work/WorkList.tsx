@@ -75,7 +75,8 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
   const elsewhere = sessions
     .filter((session) => (held ? !keys.includes(session.key) : !waitsForPerson(session)))
     .toSorted((a, b) => a.number - b.number);
-  const [inAtlas, outside] = [elsewhere.filter(({ agent }) => agent.tool === 'atlas'), elsewhere.filter(({ agent }) => agent.tool !== 'atlas')];
+  const isInAtlas = ({ agent }: ListRow) => agent.tool === 'atlas' || agent.terminal === 'atlas';
+  const [inAtlas, outside] = [elsewhere.filter(isInAtlas), elsewhere.filter((session) => !isInAtlas(session))];
   const below = new Set(elsewhere.map(({ key }) => key));
   const rows = inHeldOrder([...list.rows.filter((row) => row.kind === 'task'), ...sessions.filter(({ key }) => !below.has(key)).map(sessionRow)], held ? keys : list.rows.map(({ key }) => key));
   useRowGlide(pane, [...rows, ...inAtlas, ...outside].map(({ key }) => `${key}:${inFull.includes(key)}`).join());
@@ -143,7 +144,7 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
             </ul>
           </Fragment>
         ))}
-        {/* Atlas's own chats stand in no terminal at all. */}
+        {/* Atlas's own chats stand in no terminal at all, and an agent in a tab in none outside. */}
         {inAtlas.length > 0 ? <ul className="mt-0.5 grid gap-0.5">{inAtlas.map((session) => item(sessionRow(session)))}</ul> : null}
         {outside.length > 0 ? (
           <section aria-labelledby={elsewhereId}>

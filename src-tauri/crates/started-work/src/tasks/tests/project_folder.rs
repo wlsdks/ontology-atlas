@@ -37,10 +37,15 @@ fn a_shell_opens_in_the_project_s_own_folder_and_is_found_again() {
     let shop = desk.at("shop").display().to_string();
     assert_eq!(desk.folder_of_shell(&terminal, "own-folder"), shop);
     let again = desk.work.project_folder(&desk.at("shop")).unwrap();
-    assert_eq!(
-        (again.id, again.terminals),
-        (project.id, vec![terminal.clone()])
-    );
+    assert_eq!((again.id, &again.terminals[0].id), (project.id, &terminal));
+    let there = desk.work.project_terminals();
+    assert_eq!(there[0].terminal, terminal);
+    let shell = there[0].programs[0];
+    let told = format!("echo $$ > '{}'\r", desk.at("home/said/pid").display());
+    desk.work.host.write(&terminal, &told).unwrap();
+    let pid = || fs::read_to_string(desk.at("home/said/pid")).unwrap_or_default();
+    until(|| pid().ends_with('\n'), pid);
+    assert_eq!(pid().trim(), shell.to_string());
     assert!(desk.work.list().unwrap().is_empty(), "it is no task");
     desk.work.host.end(&terminal).unwrap();
     let again = desk.work.project_folder(&desk.at("shop")).unwrap();
@@ -89,4 +94,24 @@ fn a_folder_inside_a_repository_leads_to_its_top_only_where_that_was_granted_too
     );
     desk.work.settings.is_granted = |folder| folder.ends_with("docs");
     assert_eq!(desk.work.project_folder(&docs).unwrap().folder, docs);
+}
+
+/// What a task's `+` offers is of its own worktree, which may hold other scripts than the project's folder.
+#[test]
+fn what_a_press_starts_is_read_in_the_folder_the_terminal_opens_in() {
+    let desk = Desk::new();
+    let package = |script: &str| format!(r#"{{"scripts":{{"{script}":"x"}}}}"#);
+    fs::write(desk.at("shop/package.json"), package("dev")).unwrap();
+    let project = desk.work.project_folder(&desk.at("shop")).unwrap();
+    let task = desk.started("fix login");
+    fs::write(task.folder.join("package.json"), package("test")).unwrap();
+    let place = |id| desk.work.terminal_place(id).unwrap();
+    let there = place(task.id);
+    assert_eq!(there.commands[0].line, "npm test");
+    assert_eq!(there.branch, Some(task.branch));
+    assert_eq!(place(project.id).commands[0].line, "npm run dev");
+    assert_eq!(
+        desk.work.terminal_place(Uuid::new_v4()),
+        Err(Refusal::Unknown)
+    );
 }

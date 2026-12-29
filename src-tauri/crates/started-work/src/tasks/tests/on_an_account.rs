@@ -116,6 +116,21 @@ fn a_shell_in_the_project_s_folder_is_on_the_account_its_new_tasks_open_on() {
 }
 
 #[test]
+fn a_shell_whose_project_changed_its_account_is_told_from_one_opened_now() {
+    let desk = Desk::new();
+    let read = || desk.work.project_folder(&desk.at("shop")).unwrap();
+    let is_on_account = || read().terminals.first().unwrap().is_on_account;
+    desk.work.open_terminal(read().id, SIZE).unwrap();
+    assert!(is_on_account() && !read().is_account_unknown);
+    let second = AccountId::Own(desk.account("second"));
+    let accounts = &desk.work.accounts;
+    accounts.use_in_project(second, &desk.at("shop")).unwrap();
+    assert!(!is_on_account());
+    fs::write(desk.at("home/accounts/accounts.json"), "{").unwrap();
+    assert!(read().is_account_unknown);
+}
+
+#[test]
 fn a_task_goes_on_with_its_own_account_and_never_with_another_in_its_place() {
     let mut desk = Desk::new();
     let (first, second) = (desk.account("first"), desk.account("second"));
