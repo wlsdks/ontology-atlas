@@ -545,17 +545,18 @@ fn a_board_ask_with_load_lists_the_processes_once() {
     );
 }
 
-/// The page names an app; only one the last reading told of has its files opened.
+/// The page names an app; macOS is asked only of one the last reading told of. The Finder stands
+/// in for it, since it always runs.
 #[cfg(target_os = "macos")]
 #[test]
 fn an_icon_is_drawn_only_of_an_app_the_last_reading_told_of() {
     let folder = repository();
-    let calculator = Path::new("/System/Applications/Calculator.app");
+    let finder = Path::new("/System/Library/CoreServices/Finder.app");
     let computer = measured_computer_with_codex_in(folder.path());
-    let mut program = process(50, 1, "Calculator", folder.path());
-    program.executable = Some(calculator.join("Contents/MacOS/Calculator"));
+    let mut program = process(50, 1, "Finder", folder.path());
+    program.executable = Some(finder.join("Contents/MacOS/Finder"));
     computer.start(program);
-    computer.has_app(calculator, "org.example.told");
+    computer.has_app(finder, "org.example.told");
     let use_of_it = ScriptedUse {
         usage: Some(Usage {
             memory_bytes: 7,
