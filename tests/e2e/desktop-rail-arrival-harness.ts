@@ -1581,8 +1581,6 @@ export async function installDesktopRailRuntime(
             const state = (input.runtimeResponses?.probed as { id: string; state: string }[] | undefined)?.find(({ id }) => id === `${String(args.tool)}-acp`)?.state;
             return slow(state === undefined ? { is: "noProgram" } : { is: "program", path: null, version: null, signIn: { is: state === "ready" ? "signedIn" : "signedOut", address: null }, before: null, sameAs: null });
           }
-          case "project_start":
-            return Promise.resolve({ kind: "unread", why: "not-supported-here" });
           case "started_work_list":
           case "started_work_lost":
             return Promise.resolve({ is: "done", value: [] });
@@ -1681,6 +1679,7 @@ export async function installDesktopRailRuntime(
     agent_work_year: answerWorkYear,
     // The folder is in no repository, so the Wiki opens on its pages and sources.
     wiki_recent: () => ({ kind: "unread", why: "no-repository" }),
+    project_start: () => ({ kind: "unread", why: "not-supported-here" }),
   });
   await answerWithoutMacHand(page);
   await pickedFolderOpens(page);

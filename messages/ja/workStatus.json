@@ -892,8 +892,8 @@
       "commands": "プロジェクトのコマンド",
       "newWorktree": "新しいワークツリー…",
       "signIn": "サインインが必要",
-      "fiveHour": "5時間の使用量 {percent, number}%",
-      "weekly": "週間の使用量 {percent, number}%",
+      "fiveHour": "5時間の使用量{percent, number}%",
+      "weekly": "週間の使用量{percent, number}%",
       "failed": "ターミナルを開けませんでした",
       "restart": "もう一度起動"
     }
