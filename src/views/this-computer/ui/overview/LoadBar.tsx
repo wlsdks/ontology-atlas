@@ -117,7 +117,7 @@ export function LoadBar({ measure, sample, sessions, dim }: { measure: Measure; 
                   initial={{ width: '0%' }} animate={{ width: `${(amount / total) * 100}%` }} exit={{ width: '0%' }} transition={slide}>
                   <div
                     className={cn('absolute inset-y-0 left-0 right-0.5 flex items-center gap-2 overflow-hidden rounded-chip', session ? (room === 1 ? 'justify-center' : 'pl-3') : 'bg-[color:var(--work-part-unheld)] pl-3')}
-                    style={session ? { background: `color-mix(in srgb, ${sessionColour(session.hue)} var(--work-part-tint), var(--color-canvas))`, boxShadow: `inset 0 -3px 0 ${sessionColour(session.hue)}` } : undefined}
+                    style={session ? { background: `color-mix(in srgb, ${sessionColour(session.hue)} var(--work-part-tint), var(--color-canvas))` } : undefined}
                   >
                     {session && room > 0 ? <SessionTile number={session.number} hue={session.hue} /> : null}
                     {!session && room > 1 ? <span>{words}</span> : null}

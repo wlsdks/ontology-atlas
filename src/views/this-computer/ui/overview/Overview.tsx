@@ -175,7 +175,7 @@ function LowerPart({ sample, facts, monitor, side, onSide }: { sample: LoadRead;
                       </Column>
                     );
                   })}
-                  <Ground left={0} top={drawn.heights.programsGround} width={drawn.widths.right.width} ink="var(--work-unheld)" />
+                  <Ground left={0} top={drawn.heights.programsGround} width={drawn.widths.right.width} />
                   {answerAt('programs')}
                   {facts.agents.length === 0 ? null : (
                     <>
@@ -198,7 +198,7 @@ function LowerPart({ sample, facts, monitor, side, onSide }: { sample: LoadRead;
                           </div>
                         );
                       })}
-                      <Ground left={0} top={drawn.heights.agentsGround} width={drawn.widths.agents} ink="var(--work-unheld)" />
+                      <Ground left={0} top={drawn.heights.agentsGround} width={drawn.widths.agents} />
                       {answerAt('agents')}
                     </>
                   )}

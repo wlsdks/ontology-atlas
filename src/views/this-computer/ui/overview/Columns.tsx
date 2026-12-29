@@ -22,8 +22,8 @@ export interface Inks {
 export const OUTSIDE_INKS: Inks = { cores: 'var(--color-text-secondary)', gb: 'var(--work-unheld-body)' };
 
 /** The line a row of columns stands on. */
-export const Ground = ({ left, top, width, ink }: { left: number; top: number; width: number; ink: string }) => (
-  <i aria-hidden className={cn('absolute h-0.75', SLIDE)} style={{ left, top, width, background: ink }} />
+export const Ground = ({ left, top, width }: { left: number; top: number; width: number }) => (
+  <i aria-hidden className={cn('absolute h-px bg-[color:var(--color-divider)]', SLIDE)} style={{ left, top, width }} />
 );
 
 function Bar({ of, amount, bar, full, ink }: { of: 'cores' | 'gb'; amount: number; bar: number; full: number; ink: string }) {

@@ -90,7 +90,7 @@ export function SessionColumns({ of, at, places, heights, nowMs, saysOf, onOpenS
           <button type="button" data-testid="computer-unfold" aria-expanded={false} aria-label={`${session.name}, ${rests}`} title={saysOf(session.name, total ?? { cores: 0, gb: 0 })} onClick={onUnfold} className={cn('absolute inset-x-0 bottom-3 top-3 rounded-chip', PRESS)} />
         </>
       )}
-      <Ground left={0} top={ground} width={at.width} ink={hue} />
+      <Ground left={0} top={ground} width={at.width} />
       {at.isOpen && commands.length > 0 ? (
         <div className={cn('absolute inset-x-0', SLIDE)} style={{ top: ground + 58 }}>
           <h3 className="flex h-6 items-center gap-2 font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
