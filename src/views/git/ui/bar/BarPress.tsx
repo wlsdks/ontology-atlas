@@ -19,12 +19,14 @@ const OPEN = "bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-pri
 const DUE = "border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-overlay-3)]";
 
 /** One act of the bar: its icon with the value it has now, and its name under them. */
-export function BarPress({ icon: Icon, value, label, spoken, hint, isDue = false, isWaiting = false, isOpen = false, isRunning = false, className, ...button }: {
+export function BarPress({ icon: Icon, value, label, narrowLabel, spoken, hint, isDue = false, isWaiting = false, isOpen = false, isRunning = false, className, ...button }: {
   /** `null` where the value stands alone. */
   icon: ComponentType<{ size?: number }> | null;
   /** Beside the icon: a count, an age or how it stands. */
   value?: ReactNode | null;
   label: string;
+  /** Drawn in place of `label` while the bar has no room for what stands beside this press. */
+  narrowLabel?: string;
   /** The value in words, for a screen reader. */
   spoken?: string | null;
   hint?: string;
@@ -46,7 +48,8 @@ export function BarPress({ icon: Icon, value, label, spoken, hint, isDue = false
         {value}
       </span>
       <span className="sr-only">{spoken ? `${label}, ${spoken}` : label}</span>
-      <span aria-hidden className={cn("max-w-full truncate @max-[44rem]/git:hidden", isDue && !isWaiting && "font-[var(--font-weight-strong)]")}>{label}</span>
+      <span aria-hidden className={cn("max-w-full truncate @max-[44rem]/git:hidden", isDue && !isWaiting && "font-[var(--font-weight-strong)]", narrowLabel !== undefined && "@max-[72rem]/git:hidden")}>{label}</span>
+      {narrowLabel === undefined ? null : <span aria-hidden className="hidden max-w-full truncate @max-[72rem]/git:inline @max-[44rem]/git:hidden">{narrowLabel}</span>}
     </button>
   );
   return (

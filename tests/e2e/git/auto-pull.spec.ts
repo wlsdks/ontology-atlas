@@ -191,3 +191,20 @@ test("what cannot be switched says why, and a switch that was not kept stays as 
   await expect(page.getByTestId("git-page")).toContainText("The switch could not be changed, so it stayed as it was.");
   await expect(toggle(page)).not.toBeChecked();
 });
+
+test("a narrow window keeps the switch by its name, and beside it the mark of what it waits for", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 760 });
+  const { becomes } = await pullsOn(page, AUTO_PULL_OFF);
+  await openGit(page);
+  await expect(toggle(page)).toContainText("Auto-pull");
+  await expect(press(page)).toBeHidden();
+  const left = () => page.getByTestId("git-sync").evaluate((one) => one.getBoundingClientRect().left);
+  const before = await left();
+
+  becomes(on({ kind: "files", files: 1, commits: 1 }, { askedAt: at(2) }));
+  await expect(press(page).locator("svg")).toBeVisible();
+  await expect(value(page)).toBeHidden();
+  expect(await left(), "the presses moved").toBe(before);
+  await press(page).click();
+  await expect(panel(page)).toBeVisible();
+});

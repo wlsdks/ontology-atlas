@@ -269,7 +269,7 @@ for (const width of [1040, 1100, 1440, 2400]) {
       const read = await page.evaluate(() => {
         const shown = (el: Element) => el.getClientRects().length > 0;
         const parts = [
-          ...document.querySelectorAll('[data-page-title], [data-testid="git-branch"], [data-testid="git-agent-here"], [data-fact="skips-hook"], [data-testid="git-sync"], [data-testid="git-branch-acts"]'),
+          ...document.querySelectorAll('[data-page-title], [data-testid="git-branch"], [data-testid="git-agent-here"], [data-fact="skips-hook"], [data-testid="git-sync"], [data-testid="git-branch-acts"], [data-testid="git-auto-pull"]'),
         ].filter(shown);
         const boxes = parts.map((el) => el.getBoundingClientRect());
         const covered = boxes.flatMap((one, at) =>
@@ -291,7 +291,7 @@ for (const width of [1040, 1100, 1440, 2400]) {
       expect(read.cut, "words are cut off").toEqual([]);
       expect(read.past, "parts past the window's edge").toBe(0);
       // A folded sidebar leaves the branch and its one fact to the bar, and the pre-push hook to the hint of Push.
-      expect(read.facts).toEqual(width < 1360 ? ["commits", "last-fetch"] : ["last-fetch", "skips-hook"]);
+      expect(read.facts).toEqual(width < 1360 ? ["commits", "last-fetch"] : ["last-fetch", "skips-hook", "auto-pull"]);
     });
   }
 }

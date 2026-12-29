@@ -83,11 +83,11 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
     onSee();
   };
   return (
-    <div ref={ref} role="group" aria-label={name} data-testid="git-auto-pull" data-state={state.kind} className="relative ml-3 flex shrink-0 items-center">
+    <div ref={ref} role="group" aria-label={name} data-testid="git-auto-pull" data-state={state.kind} className="relative ml-3 flex shrink-0 @max-[72rem]/git:ml-1 items-center">
       <BarPress
         data-testid="git-auto-pull-state"
         icon={MARK[words.tone]}
-        value={<span data-fact="auto-pull" className={cn("min-w-0 truncate text-label leading-body @max-[44rem]/git:hidden", words.tone === "needs-person" ? WARNS : QUIET)}>{words.value}</span>}
+        value={<span data-fact="auto-pull" className={cn("min-w-0 truncate text-label leading-body @max-[72rem]/git:hidden", words.tone === "needs-person" ? WARNS : QUIET)}>{words.value}</span>}
         label={name}
         spoken={words.value}
         hint={words.tone === "off" ? t("autoPull.hint", { branch: branch ?? "main" }) : words.title}
@@ -95,7 +95,9 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
         aria-expanded={open}
         aria-controls="git-auto-pull-panel"
         onClick={() => (open ? setOpen(false) : show())}
-        className="w-42 px-1"
+        // With no room for the words the mark alone stands here, and off has none: the switch beside it says it.
+        narrowLabel=""
+        className={cn("w-42 px-1 @max-[72rem]/git:w-7", words.tone === "off" && "@max-[72rem]/git:invisible")}
       />
       <BarPress
         data-testid="git-auto-pull-switch"
@@ -104,12 +106,13 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
         aria-label={name}
         icon={isOn ? SwitchedOn : SwitchedOff}
         label={t(isOn ? "autoPull.on" : "autoPull.off")}
+        narrowLabel={t("autoPull.nameAlone")}
         hint={canSwitch ? t("autoPull.hint", { branch: branch ?? "main" }) : words.title}
         isWaiting={!canSwitch || isSetting}
         isRunning={isSetting}
         // What cannot be switched says why.
         onClick={() => (canSwitch ? onSet(!isOn) : show())}
-        className="w-14"
+        className="w-14 @max-[72rem]/git:w-15"
       />
       {open ? (
         <div id="git-auto-pull-panel" data-testid="git-auto-pull-panel" className={cn(menuSurface("app"), "absolute top-full right-0 z-10 mt-1.5 w-[min(420px,calc(100vw-6rem))] p-1.5 text-left whitespace-normal")}>

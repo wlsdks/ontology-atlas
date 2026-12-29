@@ -4,13 +4,6 @@ import { askAutoPull, lookAutoPull, markAutoPullSeen, readAutoPull, setAutoPull,
 import { useAutoPullNews } from "@/shared/lib/git/auto-pull-news";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 
-export interface AutoPullReading {
-  /** The last answer; `null` before the first. */
-  now: AutoPullNow | null;
-  /** The newest read had no answer, so `now` may be old. */
-  isUnread: boolean;
-}
-
 /**
  * How Auto-pull stands in this repository. Read again whenever Rust says that some repository changed, and with
  * each `standing`, which names what the bar shows: the branch, its commits and the act that runs.
