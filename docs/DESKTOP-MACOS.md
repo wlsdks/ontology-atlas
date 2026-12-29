@@ -337,6 +337,8 @@ from, the tag's.
 environment. The owner or, by the owner's standing instruction of 2026-12-12,
 the agent running a release the owner asked for gives this approval. Before it:
 
+- for the first release with Atlas Hand, a beta too: an app signed by
+  `hand-trial.yml` was used on the owner's Mac (record `fa353794`);
 - every earlier job of the run succeeded, and the draft holds every asset of
   all three platforms with its checksum;
 - for a stable release, someone installed those exact bytes on a real Mac,
