@@ -101,9 +101,7 @@ impl Performs<MainForward> for AutoPull {
         let name = format!("refs/heads/{}", to.branch);
         let tip = || {
             let found = find_main(&asked.top).ok();
-            found.is_some_and(
-                |found| matches!(found, Found::Main(now) if now.commit == to.origins),
-            )
+            found.is_some_and(|found| matches!(found, Found::Main(now) if now.commit == to.origins))
         };
         let (ended, said) = if let Place::In(folder) = &to.place {
             // With no commit of its own nothing is merged, so what the person's settings say of a merge

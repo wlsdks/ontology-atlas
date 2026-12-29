@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::Scene;
 use super::branch_scenes::git;
+use crate::git_auto_pull::{AutoPull, register};
 use crate::test_folder::TestFolder;
 
 /// `act` on a repository whose origin has one commit more, and whose `main` no folder has open.
@@ -32,9 +33,9 @@ pub(super) fn pull_scene(act: &str, door: Door) -> Scene {
         std::fs::write(&switches, on.to_string()).unwrap();
     }
     let has_agent = Box::new(|_: &std::path::Path| false);
-    let pull = git_auto_pull::AutoPull::new(Some(&data), door.clone(), has_agent);
+    let pull = AutoPull::new(Some(&data), door.clone(), has_agent);
     let mut catalogue = CatalogueBuilder::with_door(door);
-    git_auto_pull::register(&mut catalogue, &pull);
+    register(&mut catalogue, &pull);
     let main = work.join(".git/refs/heads/main");
     Scene {
         catalogue,

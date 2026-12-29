@@ -75,8 +75,7 @@ impl Performs<AutoPullSet> for AutoPull {
             Some(branch) => line.name("branch", branch),
             None => line,
         };
-        line
-            .number("was-on", before.0.into())
+        line.number("was-on", before.0.into())
             .number("on", choice.is_on.into())
     }
 

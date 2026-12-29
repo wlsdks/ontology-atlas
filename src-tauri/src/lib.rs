@@ -18,6 +18,8 @@ use ::agent_setup::{connectors, detection, install, isolation, runtime};
 use ::branch_acts;
 #[cfg(test)]
 use ::confined_files::verbatim;
+#[cfg(test)]
+use ::git_auto_pull;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_programs::{
