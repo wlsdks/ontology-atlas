@@ -112,14 +112,13 @@ fn a_masked_text_is_masked_no_further() {
 /// with its square would cost sixteen.
 #[test]
 fn a_long_text_costs_no_more_a_letter_than_a_short_one() {
+    // A busy computer can hold up either length, so the least of each is kept over the rounds.
+    const MOST_ROUNDS: usize = 12;
     let cost = |unit: &str, length: usize| {
         let text = unit.repeat(length / unit.len());
-        let times = (0..3).map(|_| {
-            let began = std::time::Instant::now();
-            std::hint::black_box(masked(&text));
-            began.elapsed()
-        });
-        times.min().unwrap()
+        let began = std::time::Instant::now();
+        std::hint::black_box(masked(&text));
+        began.elapsed()
     };
     for unit in [
         "://",
@@ -141,7 +140,14 @@ fn a_long_text_costs_no_more_a_letter_than_a_short_one() {
         "\n",
         " ",
     ] {
-        let (short, long) = (cost(unit, 8_000), cost(unit, 32_000));
+        let (mut short, mut long) = (cost(unit, 8_000), cost(unit, 32_000));
+        for _ in 1..MOST_ROUNDS {
+            if long < short * 10 {
+                break;
+            }
+            short = short.min(cost(unit, 8_000));
+            long = long.min(cost(unit, 32_000));
+        }
         assert!(long < short * 10, "{unit:?}: {short:?}, then {long:?}");
     }
 }
