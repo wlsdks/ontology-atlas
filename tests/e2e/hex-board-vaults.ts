@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { parseFrontmatter } from "../../scripts/lib/frontmatter-codec.mjs";
+import { buildMarkdown, markdownBody, parseFrontmatter } from "../../scripts/lib/frontmatter-codec.mjs";
 import { codeMovedAfter } from "./code-moved-after";
 import type { StubPathChange } from "./desktop-rail-arrival-harness";
 
@@ -40,12 +40,29 @@ export interface DogfoodVault {
   domains: number;
 }
 
-export function dogfoodEvidenceVault(): DogfoodVault {
+/** `text` with no frontmatter list or relation note naming one of `slugs`: the board draws a named concept that has no document. */
+function withoutNamed(text: string, slugs: ReadonlySet<string>): string {
+  if (slugs.size === 0) return text;
+  const { frontmatter } = parseFrontmatter(text);
+  const isKept = (name: unknown) => typeof name !== "string" || !slugs.has(name);
+  const trimmed = Object.entries(frontmatter).map(([key, value]) => {
+    if (Array.isArray(value)) return [key, value.filter(isKept)];
+    if (value !== null && typeof value === "object") return [key, Object.fromEntries(Object.entries(value).filter(([name]) => isKept(name)))];
+    return [key, value];
+  });
+  return buildMarkdown({ frontmatter: Object.fromEntries(trimmed), body: markdownBody(text) });
+}
+
+/** `most` keeps the first capabilities by file name, so a board's size does not follow the vault's growth. */
+export function dogfoodEvidenceVault({ most = Infinity }: { most?: number } = {}): DogfoodVault {
   const files: Record<string, string> = {};
   const docs: { rel: string; kind: string; slug: string; path: string | null; elements: string[] }[] = [];
-  for (const abs of walk(VAULT)) {
-    const rel = path.relative(VAULT, abs);
-    const text = readFileSync(abs, "utf8");
+  const notes = walk(VAULT).map((abs) => path.relative(VAULT, abs)).sort();
+  const left = new Set(notes.filter((rel) => rel.startsWith("capabilities/")).slice(most));
+  const leftSlugs = new Set([...left].map((rel) => rel.replace(/\.md$/, "")));
+  for (const rel of notes) {
+    if (left.has(rel)) continue;
+    const text = withoutNamed(readFileSync(path.join(VAULT, rel), "utf8"), leftSlugs);
     files[rel] = text;
     const data = parseFrontmatter(text).frontmatter;
     if (typeof data.kind !== "string" || typeof data.slug !== "string") continue;
