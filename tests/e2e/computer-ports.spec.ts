@@ -13,9 +13,9 @@ test("a typed port names who has it, one yes sends one stop, and no port is trie
   const left = outsidePort(3748, null, { script: "serve.mjs", folder: ["sample"], stopPid: 12 });
   await openResources(page, { ...CALM, ports: [left, outsidePort(3749, null, { script: "serve.mjs", folder: ["sample"], stopPid: 13 })] });
   await page.getByTestId("monitor-see-all").click();
-  await expect(page.getByTestId("computer-ports-door")).toBeVisible();
+  await expect(page.getByTestId("computer-overview")).toBeVisible();
   expect(await tries(page)).toBe(0);
-  await page.getByTestId("computer-ports-door").click();
+  await page.getByRole("tab", { name: "Ports" }).click();
   await expect(page.getByTestId("ports-field")).toBeFocused();
   await expect(page.getByTestId("ports-server")).toHaveCount(2);
 
