@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 
-import { slideMsAt } from '@/features/moru';
+import { HIS_OWN, slideMsAt } from '@/features/moru';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { MOTION } from '@/shared/motion/tokens';
 
@@ -31,10 +31,15 @@ export function useYearArrival({ vaultPath, grid, fromX, toX, middleOf }: {
       const share = way > 0 ? (middleOf(cell) - start) / way : 0;
       return [cell.animate({ backgroundColor: [rest, getComputedStyle(cell).backgroundColor] }, { duration: MOTION.fast.duration * 1000, delay: slideMsAt(share), fill: 'backwards' })];
     });
+    const end = (event: Event) => {
+      // He would leave from under the hand that presses him.
+      const isOnHim = event.type === 'pointerdown' && event.target instanceof Element && event.target.closest(`[${HIS_OWN}]`) !== null;
+      if (!isOnHim) settle();
+    };
     const inputs = ['keydown', 'pointerdown', 'wheel'] as const;
-    for (const input of inputs) window.addEventListener(input, settle, { capture: true, passive: true });
+    for (const input of inputs) window.addEventListener(input, end, { capture: true, passive: true });
     return () => {
-      for (const input of inputs) window.removeEventListener(input, settle, { capture: true });
+      for (const input of inputs) window.removeEventListener(input, end, { capture: true });
       for (const animation of lit) animation.cancel();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the places are measured once, as he sets out

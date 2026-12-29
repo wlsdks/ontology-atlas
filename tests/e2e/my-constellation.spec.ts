@@ -49,6 +49,8 @@ test("the grid is one Tab stop at today, and the keys walk its days", async ({ p
   await page.keyboard.press("End");
   await expect(today).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Moru, at rest" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByTestId("ability-rows").locator("tbody tr").first()).toBeFocused();
 });
 
@@ -58,7 +60,7 @@ const middleX = async (part: Locator) => {
   const box = (await part.boundingBox())!;
   return box.x + box.width / 2;
 };
-const moru = (page: Page) => page.getByTestId("moru-on-ledge").locator("> span");
+const moru = (page: Page) => page.getByTestId("moru-on-ledge").locator("> [aria-hidden]");
 /** How far he stands from the middle of `day`. */
 const farFrom = async (page: Page, day: Locator) => Math.abs((await middleX(moru(page))) - (await middleX(day)));
 
@@ -101,6 +103,8 @@ test("with reduced motion he stands at the week at once", async ({ page }) => {
   await day.focus();
   await expect(shownDay(page)).toContainText("August 5");
   expect(await farFrom(page, day)).toBeLessThan(2);
+  await page.getByTestId("ability-rows").locator("tbody tr").first().focus();
+  await expect.poll(() => farFrom(page, page.locator(`[data-date="${TODAY}"]`))).toBeLessThan(20);
 });
 
 test("a pressed agent leaves its own days bright, and a second press all of them", async ({ page }) => {
@@ -215,4 +219,164 @@ test("a person who leaves while the year is read and returns finds the same read
   await tile.click();
   await expect(page.getByTestId("abilities")).toBeVisible();
   expect(asked()).toBe(1);
+});
+
+/** Lets the page draw `count` more frames. */
+const framesPass = (page: Page, count: number) =>
+  page.evaluate((left) => new Promise<void>((done) => {
+    const next = () => (left-- > 0 ? requestAnimationFrame(next) : done());
+    next();
+  }), count);
+const door = (page: Page) => page.getByRole("button", { name: "Moru, at rest" });
+const cornerMoru = (page: Page) => page.getByTestId("moru-figure");
+/** Where a Moru can be seen now: in the end exactly one place. */
+const drawnMorus = (page: Page) =>
+  page.evaluate(() => {
+    const places = { ledge: '[data-testid="moru-on-ledge"] > [aria-hidden]', corner: '[data-testid="moru-figure"]', panel: '[data-testid="moru-seated-figure"]', leaving: '[data-testid="moru-fades-out"]', flight: '[data-testid="moru-flight"] > *' };
+    const isDrawn = (figure: Element) => {
+      const box = figure.getBoundingClientRect();
+      const cut = figure.closest('[data-testid="day-grid-scroller"]')?.getBoundingClientRect();
+      if (cut && (box.right <= cut.left || box.left >= cut.right)) return false;
+      for (let part: Element | null = figure; part; part = part.parentElement) if (Number(getComputedStyle(part).opacity) < 0.05) return false;
+      return box.width > 0;
+    };
+    return Object.entries(places).flatMap(([place, selector]) => [...document.querySelectorAll(selector)].filter(isDrawn).map(() => place));
+  });
+const openTalk = (page: Page) => page.getByTestId("moru-seated");
+
+test("the Moru on the ledge is the one door to the talk, by a press as he walks and by the keyboard", async ({ page }) => {
+  await withMotion(page);
+  await openMyConstellation(page, () => WORK_YEARS.full);
+  await expect(page.getByTestId("day-grid")).not.toHaveAttribute("data-arriving", "true");
+  await expect(cornerMoru(page)).toHaveCount(0);
+  await expect(door(page)).toHaveCount(1);
+  await page.locator('[data-date="2026-08-05"]').hover();
+  await expect.poll(async () => (await farFrom(page, page.locator(`[data-date="${TODAY}"]`))) > 60).toBe(true);
+  expect(await drawnMorus(page)).toEqual(["ledge"]);
+  const him = (await door(page).boundingBox())!;
+  await page.mouse.move(him.x + him.width / 2, him.y + him.height / 2);
+  await page.mouse.down();
+  await framesPass(page, 5);
+  await page.mouse.up();
+  await expect(openTalk(page)).toBeVisible();
+  await expect(door(page)).toHaveCount(0);
+  await expect.poll(() => drawnMorus(page)).toEqual(["panel"]);
+  await page.keyboard.press("ControlOrMeta+j");
+  await expect(openTalk(page)).toHaveCount(0);
+  await expect.poll(() => drawnMorus(page)).toEqual(["ledge"]);
+  await expect.poll(() => farFrom(page, page.locator(`[data-date="${TODAY}"]`))).toBeLessThan(20);
+  await expect(door(page)).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator('[role="gridcell"][tabindex="0"]')).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(door(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(openTalk(page)).toBeVisible();
+});
+
+test("while the year is read he reads it and is the door, and keeps the focus as it comes in", async ({ page }) => {
+  let answer = (_: WorkYear) => {};
+  await openMyConstellation(page, () => new Promise<WorkYear>((resolve) => (answer = resolve)));
+  await expect(page.getByTestId("my-constellation-reading")).toBeVisible();
+  await expect.poll(() => drawnMorus(page)).toEqual(["ledge"]);
+  await door(page).focus();
+  answer(WORK_YEARS.full);
+  await expect(page.getByTestId("abilities")).toBeVisible();
+  await expect(door(page)).toBeFocused();
+  expect(await drawnMorus(page)).toEqual(["ledge"]);
+});
+
+test("with no day recorded he stands in the corner", async ({ page }) => {
+  await openMyConstellation(page, () => WORK_YEARS.noDay);
+  await expect(page.getByTestId("my-constellation-said")).toBeVisible();
+  await expect.poll(() => drawnMorus(page)).toEqual(["corner"]);
+  await expect(door(page)).toHaveCount(1);
+});
+
+test("scrolled out of view in a year that is cut, he is in the corner until he is back", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await openMyConstellation(page, () => WORK_YEARS.full);
+  await expect(page.getByRole("grid")).toBeVisible();
+  await expect(cornerMoru(page)).toHaveCount(0);
+  const year = page.getByTestId("day-grid-scroller");
+  await year.evaluate((box) => (box.scrollLeft = 0));
+  await expect.poll(() => drawnMorus(page)).toEqual(["corner"]);
+  await year.evaluate((box) => (box.scrollLeft = box.scrollWidth));
+  await expect(cornerMoru(page)).toHaveCount(0);
+  await door(page).click();
+  await expect(openTalk(page)).toBeVisible();
+  await expect(moru(page)).toBeInViewport();
+  await page.keyboard.press("ControlOrMeta+j");
+  await expect(door(page)).toBeFocused();
+  await expect(cornerMoru(page)).toHaveCount(0);
+});
+
+for (const next of ["git", "workStatus"] as const) {
+  test(`entering from Git and leaving to ${next}, no frame shows two of him at full strength`, async ({ page }) => {
+    await withMotion(page);
+    await openMyConstellation(page, () => WORK_YEARS.full);
+    await expect(door(page)).toHaveCount(1);
+    await page.getByTestId("app-nav-rail-item-git").click();
+    await expect(cornerMoru(page)).toBeVisible();
+    await expect(page.locator("html[data-route-crossfade]")).toHaveCount(0);
+    await page.evaluate(() => {
+      const strength = (selector: string) => {
+        let shown = 1;
+        let part: Element | null = document.querySelector(selector);
+        if (!part) return 0;
+        for (; part; part = part.parentElement) shown *= Number(getComputedStyle(part).opacity);
+        return shown;
+      };
+      const seen: [number, number][] = [];
+      Object.assign(window, { seenOfHim: seen });
+      const look = () => {
+        seen.push([Math.max(strength('[data-testid="moru-figure"]'), strength('[data-testid="moru-fades-out"]')), strength('[data-testid="moru-on-ledge"]')]);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.getByTestId("app-nav-rail-item-myConstellation").click();
+    await expect(page.getByTestId("day-grid")).toBeVisible();
+    await expect(page.locator("html[data-route-crossfade]")).toHaveCount(0);
+    await framesPass(page, 12);
+    await page.getByTestId(`app-nav-rail-item-${next}`).click();
+    await expect(page.getByTestId("my-constellation-page")).toHaveCount(0);
+    await expect(page.locator("html[data-route-crossfade]")).toHaveCount(0);
+    await framesPass(page, 12);
+    const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number][] }).seenOfHim);
+    expect(seen.filter(([corner, ledge]) => corner + ledge > 1.35)).toEqual([]);
+    const jumps = seen.slice(1).filter(([corner], at) => Math.abs(corner - seen[at]![0]) > 0.7);
+    expect(jumps).toEqual([]);
+  });
+}
+
+test("with the talk open already, no Moru walks the year from its first frame", async ({ page }) => {
+  await withMotion(page);
+  await page.addInitScript(() => localStorage.setItem("atlas.talk.open", "on"));
+  await openMyConstellation(page, () => WORK_YEARS.full);
+  await expect(openTalk(page)).toBeVisible();
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(page.getByTestId("my-constellation-page")).toHaveCount(0);
+  await page.evaluate(() => {
+    const seen = { count: 0, strongest: 0 };
+    Object.assign(window, { seenOnLedge: seen });
+    const look = () => {
+      const figure = document.querySelector('[data-testid="moru-on-ledge"] > [aria-hidden]');
+      if (figure) {
+        seen.count += 1;
+        seen.strongest = Math.max(seen.strongest, Number(getComputedStyle(figure).opacity));
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.getByTestId("app-nav-rail-item-myConstellation").click();
+  await expect(page.getByTestId("day-grid")).toBeVisible();
+  await page.locator('[data-date="2026-12-16"]').hover();
+  await expect(shownDay(page)).toBeVisible();
+  await framesPass(page, 12);
+  const seen = await page.evaluate(() => (window as unknown as { seenOnLedge: { count: number; strongest: number } }).seenOnLedge);
+  expect(seen.count).toBeGreaterThan(10);
+  expect(seen.strongest).toBe(0);
+  expect(await drawnMorus(page)).toEqual(["panel"]);
 });
