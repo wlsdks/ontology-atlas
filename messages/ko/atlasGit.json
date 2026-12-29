@@ -842,5 +842,114 @@
     "none": "맞는 프로젝트가 없어요",
     "opening": "{name} 여는 중",
     "moved": "{name}, {count}개 중 {position}번째"
+  },
+  "autoPull": {
+    "name": "{branch} 자동 Pull",
+    "nameAlone": "자동 Pull",
+    "on": "켜짐",
+    "off": "꺼짐",
+    "value": {
+      "off": "켜면 10분마다 받음",
+      "checking": "origin 확인하는 중",
+      "current": "최신",
+      "brought": "{time} 커밋 {count, number}개 받음",
+      "files": "대기: 커밋 안 한 파일 {count, number}개",
+      "agent": "대기: Claude Code",
+      "unfinished": "대기: {act}",
+      "unsent": "대기: Push할 커밋 {count, number}개",
+      "inWay": "대기: 겹치는 파일",
+      "moment": "대기: 방금 바뀜",
+      "noAnswer": "origin 응답 없음",
+      "signIn": "origin 로그인 필요",
+      "stopped": "Pull하지 못함",
+      "noOrigin": "origin 없음",
+      "noBranch": "로컬 {branch} 없음",
+      "unforeseen": "직접 Pull 필요",
+      "unread": "읽지 못함"
+    },
+    "panel": {
+      "off": {
+        "title": "꺼져 있어요",
+        "body": "10분마다 {branch}에 새 커밋을 받고, 커밋 안 한 파일이 있으면 기다려요."
+      },
+      "current": {
+        "title": "{branch} 최신",
+        "body": "{time}에 확인했어요."
+      },
+      "files": {
+        "title": "커밋 안 한 파일 {count, number}개 때문에 기다려요",
+        "body": "Commit하거나 Stash하면 커밋 {commits, number}개를 받아요."
+      },
+      "agent": {
+        "title": "Claude Code 작업이 끝나길 기다려요",
+        "body": "끝나면 커밋 {commits, number}개를 받아요."
+      },
+      "unfinished": {
+        "title": "끝나지 않은 {act} 때문에 기다려요",
+        "body": "마치거나 중단하면 커밋 {commits, number}개를 받아요."
+      },
+      "unsent": {
+        "title": "origin에 없는 커밋이 {branch}에 {count, number}개 있어요",
+        "body": "Pull을 누르면 양쪽을 합쳐요. 자동 Pull은 Merge 커밋을 만들지 않아요."
+      },
+      "inWay": {
+        "title": "같은 자리에 {name} 파일이 있어요",
+        "body": "Git이 관리하지 않는 파일이라 Pull하면 덮어써요. 먼저 옮겨 주세요."
+      },
+      "moment": {
+        "title": "{branch} 브랜치가 방금 바뀌었어요",
+        "body": "2분 동안 더 바뀌지 않으면 새 커밋을 받아요."
+      },
+      "noAnswer": {
+        "title": "{time}부터 origin이 응답하지 않아요",
+        "body": "10분마다 다시 확인해요."
+      },
+      "signIn": {
+        "title": "origin에 로그인하지 못했어요",
+        "body": "{time}부터 확인하지 못했어요. 터미널에서 로그인한 뒤 Fetch를 누르세요."
+      },
+      "stopped": {
+        "title": "새 커밋을 받지 못했어요"
+      },
+      "noOrigin": {
+        "title": "이 저장소에는 origin이 없어요",
+        "body": "먼저 원격 저장소를 연결하세요."
+      },
+      "noBranch": {
+        "title": "origin을 따르는 로컬 {branch} 브랜치가 없어요",
+        "body": "{branch} 브랜치로 한 번 Switch한 뒤 켜세요."
+      },
+      "inWayUnknown": {
+        "title": "받아도 되는지 미리 확인하지 못했어요",
+        "body": "Pull을 눌러 직접 받아 보세요."
+      },
+      "unread": {
+        "title": "지금 상태를 읽지 못했어요",
+        "body": "스위치에 보이는 것이 지금과 다를 수 있어요."
+      }
+    },
+    "place": {
+      "elsewhere": "{branch} 브랜치는 {folder} 폴더에 열려 있어요. 새 커밋은 거기로 들어가고, 지금 브랜치는 그대로예요.",
+      "nowhere": "{branch} 브랜치를 연 폴더가 없어요. 브랜치만 앞으로 가고 파일은 바뀌지 않아요."
+    },
+    "did": {
+      "row": "{branch}에 커밋 {count, number}개 받음",
+      "more": "{title} 외 {count, number}개",
+      "hint": "받기 전 {branch} 위치를 보여줘요"
+    },
+    "limits": "Atlas가 켜져 있는 동안 이 저장소만 확인해요. fast-forward만 하고, Push나 버리기는 하지 않아요.",
+    "hint": "10분마다 {branch}에 새 커밋을 받고, 커밋 안 한 파일이 있으면 기다려요.",
+    "merge": "Merge",
+    "stopped": {
+      "openTwice": "{branch} 브랜치가 폴더 두 곳에 열려 있어요: {folders}. 한 곳을 다른 브랜치로 Switch하세요.",
+      "folderGone": "{branch} 브랜치를 연 {folder} 폴더가 없어졌어요. 폴더를 되돌리거나 그 워크트리를 지우세요.",
+      "notRecorded": "Atlas가 기록을 먼저 남기지 못해서 바뀐 것은 없어요. 디스크가 찼는지 확인하세요.",
+      "gitRefused": "Git의 답: {said} 바뀐 것은 없어요. Pull을 눌러 직접 받아 보세요.",
+      "gitRefusedBare": "Git이 거절했어요. 바뀐 것은 없어요. Pull을 눌러 직접 받아 보세요.",
+      "repositorySettings": "이 저장소의 Git 설정이 다른 프로그램을 실행하게 되어 있어 Atlas가 알아서 하지 않아요. Pull을 눌러 직접 받아 보세요.",
+      "writesOverBranches": "여기서 Fetch하면 로컬 브랜치를 덮어써서 Atlas가 알아서 확인하지 않아요.",
+      "unread": "Git이 저장소 상태를 알려 주지 않았어요. Pull을 눌러 직접 받아 보세요."
+    },
+    "notSet": "스위치를 저장하지 못해서 그대로예요."
   }
 }

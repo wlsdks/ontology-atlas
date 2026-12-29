@@ -18,7 +18,7 @@ import { refreshChangedFileCount } from "@/widgets/git-repository";
 import { GitPage } from "./GitPage";
 
 const native = vi.hoisted(() => ({ available: true, invoke: vi.fn(), watchers: [] as Array<(event: { payload: unknown }) => void> }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: native.invoke, isTauri: () => native.available }));
+vi.mock("@tauri-apps/api/core", async (importOriginal) => ({ ...(await importOriginal<object>()), invoke: native.invoke, isTauri: () => native.available }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async (_name: string, handler: (event: { payload: unknown }) => void) => {
     native.watchers.push(handler);
@@ -99,6 +99,9 @@ const READS = [
   // One commit as it was made, for the page beside the list.
   "git_repository_commit",
   "git_agents_here",
+  // Whether main is pulled by itself, and that this changed.
+  "auto_pull_read",
+  "auto_pull_news",
   // Once for a repository: returns files that a stash cut short by a crash had left aside.
   "set_aside_found",
   // Lists the texts that can be put back, and returns a file that an act cut short had left aside.

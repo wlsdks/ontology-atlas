@@ -25,6 +25,7 @@ import { agentsOnBranches, CHANGES, GitSidebar, HereBand, HeadLine, SideOpener, 
 
 import { closePullNotice, pullNotices, standingOfPull } from "../model/pull-notice";
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
+import { useAutoPull } from "../model/use-auto-pull";
 import { useConnectRemote } from "../model/use-connect-remote";
 import { useGitInit } from "../model/use-git-init";
 import { useGitProbe } from "../model/use-git-probe";
@@ -34,6 +35,7 @@ import { usePastDefault, usePushSkipsHook, useRepositoryState } from "../model/u
 import { standingOf, useSyncActs } from "../model/use-sync-acts";
 import { BranchFinder } from "./bar/BranchFinder";
 import { AgentHere } from "./bar/AgentHere";
+import { AutoPull } from "./bar/AutoPull";
 import { BandWords, hasBandWords } from "./bar/BandWords";
 import { ConnectRemote } from "./bar/ConnectRemote";
 import { PullNoticeCard } from "./bar/PullNoticeCard";
@@ -231,6 +233,15 @@ export function GitPage({ search }: { search: GitSearch }) {
     stage === "ready" && status ? readSyncBar({ status, remoteState, lastFetchMs: state?.lastFetchMs, running, remoteAhead, commit: pushHeldBy(nextCommit) }) : null;
   const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);
 
+  const autoPull = useAutoPull({
+    vaultPath: stage === "ready" ? vaultPath : null,
+    // Fetch, Pull and Push may end what it waits for, a refused sign-in among it.
+    standing: `${standingOf(state)} ${running}`,
+    isOnScreen,
+    onMoved: () => void refreshAll(),
+  });
+  const { now: pulls } = autoPull;
+
   const lastFetchMs = state?.lastFetchMs ?? null;
   const neverFetched = remoteState === "tracking" && state?.lastFetchMs === null;
 
@@ -377,7 +388,23 @@ export function GitPage({ search }: { search: GitSearch }) {
           ) : null,
         }}
         stash={{ waits: stashWaits, onPress: () => (stashWaits === null ? void makeStash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
-      end={<AgentHere sessions={here} />}
+      end={
+        <>
+          <AgentHere sessions={here} />
+          {/* Without an origin the bar says so already. */}
+          {pulls === null || (pulls.state.kind === "no-origin" && !pulls.isOn) ? null : (
+            <AutoPull
+              now={pulls}
+              isUnread={autoPull.isUnread}
+              isSetting={autoPull.isSetting}
+              onSet={(isOn) => void autoPull.set(isOn).then((isDone) => isDone || tell({ tone: "failed", place: "line", text: t("autoPull.notSet") }, landed.current))}
+              onSee={() => void autoPull.see()}
+              onFetch={bar.presses?.fetch.waits === null ? () => press("fetch", null) : null}
+              onOpenMove={(move) => openInHistory({ hash: move.before, changedMeanwhile: [] })}
+            />
+          )}
+        </>
+      }
     />
   ) : null;
 

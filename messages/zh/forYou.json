@@ -9,12 +9,14 @@
       "cutOff": "{count} 项待检查的更改",
       "questions": "{count} 个问题",
       "harness": "{count} 个记忆提议",
-      "kept": "{count} 项待决定"
+      "kept": "{count} 项待决定",
+      "autoPull": "自动拉取"
     },
     "join": {
       "two": "{a} 和 {b}",
       "three": "{a}、{b} 和 {c}",
-      "four": "{a}、{b}、{c} 和 {d}"
+      "four": "{a}、{b}、{c} 和 {d}",
+      "five": "{a}、{b}、{c}、{d} 和 {e}"
     },
     "oldest": "最早的是 {age} 前",
     "none": "没有在等待的",
@@ -126,6 +128,14 @@
       "tickets_rule_add": {
         "title": "Atlas 在记录是否加入工单规则之前就关闭了",
         "look": "请查看项目中 AGENTS.md 和 CLAUDE.md 的末尾。加入了规则的文件里有名为“Tickets”的部分。"
+      },
+      "auto_pull_set": {
+        "title": "Atlas 在记录自动拉取的开关之前就关闭了",
+        "look": "Git 页面顶部会显示现在是否已打开。"
+      },
+      "main_forward": {
+        "title": "Atlas 在记录把新提交拉取到 main 的结果之前就关闭了",
+        "look": "请在 Git 中查看 main。它要么在原来的位置，要么在 origin 的最新提交上，没有提交丢失。"
       }
     },
     "about": "对象",
@@ -276,7 +286,8 @@
     "improve": "在改进中打开",
     "notNow": "暂不",
     "tickets": "在工单中查看",
-    "map": "在地图上查看"
+    "map": "在地图上查看",
+    "git": "打开 Git"
   },
   "keys": "↵ 保留 · N 暂不 · J/K 移动",
   "keysOpen": "↵ 在改进中打开 · N 暂不 · J/K 移动",
@@ -346,5 +357,12 @@
   "seeWork": "查看工作",
   "settled": {
     "on": "{date} 已回答"
+  },
+  "groupAutoPull": "自动拉取",
+  "autoPull": {
+    "signIn": "{branch} 的自动拉取无法登录 origin",
+    "stopped": "无法把新提交拉取到 {branch}",
+    "signInDoes": "请在终端中登录，然后在 Git 中按“获取”。在此之前不会检查。",
+    "stoppedDoes": "原因和可以做的事会显示在 Git 中。什么都没有改变。"
   }
 }

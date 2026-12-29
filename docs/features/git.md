@@ -80,6 +80,8 @@ On a page under 704 the names are only spoken.
 - **Presses.** One runs at a time. A press that cannot act stays in place and
   says why. It runs on when the person leaves the page, and they find it
   running, or its result, when they are back.
+- **Auto-pull main** stands at the right end: how it stands, then its switch
+  ([below](#auto-pull)).
 - **Connect a remote** appears only when the repository has none. It writes the
   address into the repository's settings and sends nothing.
 - **Agents.** When a Claude Code session started in this working copy is open,
@@ -154,6 +156,32 @@ branches at once, or a rename or `-X` option with a Git older than 2.38. The
 look runs no merge driver. A file with one counts as written, and the merge
 itself runs the person's driver once. The rules are in
 `src-tauri/crates/git-review/src/remote/in_way.rs` and `merge_terms.rs`.
+
+### Auto-pull
+
+A switch at the bar's right end brings new commits of `origin`'s default branch into
+the local one by itself. It is off until a person switches it on, for one repository,
+and carries the branch's own name: *Auto-pull main*. A repository without `origin`
+does not show it.
+
+- **On**, Atlas asks `origin` at once, then every 10 minutes while Atlas runs, with
+  its window open or closed. It only fast-forwards: it never pushes, merges, prunes
+  or discards. The branch the person is on never changes, unless it is that one.
+- **It waits**, and the bar says for what: an unfinished merge or rebase, commits
+  that are not pushed, any uncommitted file, a file in the way, a Claude Code session
+  at work in that folder, or a change less than two minutes old. Other agents are
+  not seen before they save a file. While it waits it looks again each minute
+  without the network.
+- **The panel**, by a press on the state, says what ends the wait, which folder the
+  branch is open in when it is another one, and the last moves. A press on a move
+  opens the commit the branch stood on before.
+- **It needs the person** when `origin` refuses the sign-in or a move failed. The bar
+  says so in amber and Needs you has a row, for the open folder's repository. After a
+  refused sign-in nothing is asked until a Fetch, Pull or Push goes through.
+- **A press never waits for it**: Fetch, Pull and Push end an automatic check.
+
+Each move is written to the act log before it is made. Settings lists the fetch among
+what leaves the computer. The rules are in `src-tauri/crates/git-auto-pull/`.
 
 ## The sidebar
 
@@ -630,9 +658,10 @@ same rule. The one check is `src-tauri/crates/hardened-git/src/replaced_filters.
 ## What writes, and when
 
 Opening the page only reads. Everything that changes a file, a commit, a setting
-or the remote is one press by the person. The one exception is a Discard or Put
-back that was cut off, by a crash for example: at the next visit the file is back
-or in the list of files that can be put back.
+or the remote is one press by the person, with two exceptions. A Discard or Put
+back that was cut off, by a crash for example, is finished at the next visit: the
+file is back or in the list of files that can be put back. And
+[Auto-pull](#auto-pull), where a person switched it on, moves the default branch forward.
 
 ## The map's comparison with committed history
 

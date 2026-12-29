@@ -9,12 +9,14 @@
       "cutOff": "{count, plural, one {# change to check} other {# changes to check}}",
       "questions": "{count, plural, one {# question} other {# questions}}",
       "harness": "{count, plural, one {# memory proposal} other {# memory proposals}}",
-      "kept": "{count, number} to decide"
+      "kept": "{count, number} to decide",
+      "autoPull": "Auto-pull"
     },
     "join": {
       "two": "{a} and {b}",
       "three": "{a}, {b} and {c}",
-      "four": "{a}, {b}, {c} and {d}"
+      "four": "{a}, {b}, {c} and {d}",
+      "five": "{a}, {b}, {c}, {d} and {e}"
     },
     "oldest": "the oldest from {age} ago",
     "none": "Nothing waiting",
@@ -126,6 +128,14 @@
       "tickets_rule_add": {
         "title": "Atlas closed before it recorded whether the ticket rule was added",
         "look": "Look at the end of AGENTS.md and CLAUDE.md in the project. A file that got the rule has a part called “Tickets” there."
+      },
+      "auto_pull_set": {
+        "title": "Atlas closed before it recorded your Auto-pull switch",
+        "look": "The bar in Git shows whether it is on now."
+      },
+      "main_forward": {
+        "title": "Atlas closed before it recorded how bringing new commits into main ended",
+        "look": "Look at main in Git. It is either where it was or at the newest commit of origin, and no commit is lost."
       }
     },
     "about": "About",
@@ -276,7 +286,8 @@
     "improve": "Open in Improve",
     "notNow": "Not now",
     "tickets": "See it in Tickets",
-    "map": "Show on the map"
+    "map": "Show on the map",
+    "git": "Open Git"
   },
   "keys": "↵ keep · N not now · J/K move",
   "keysOpen": "↵ open in Improve · N not now · J/K move",
@@ -346,5 +357,12 @@
   "seeWork": "See Work",
   "settled": {
     "on": "Answered {date}"
+  },
+  "groupAutoPull": "Auto-pull",
+  "autoPull": {
+    "signIn": "Auto-pull cannot sign in to origin for {branch}",
+    "stopped": "Auto-pull could not bring new commits into {branch}",
+    "signInDoes": "Sign in in a terminal, then press Fetch in Git. Nothing is checked until then.",
+    "stoppedDoes": "Git shows why, and what you can do. Nothing changed."
   }
 }

@@ -842,5 +842,114 @@
     "none": "一致するプロジェクトはありません",
     "opening": "{name}を開いています",
     "moved": "{name}、{count}件中{position}番目"
+  },
+  "autoPull": {
+    "name": "{branch}を自動プル",
+    "nameAlone": "自動プル",
+    "on": "オン",
+    "off": "オフ",
+    "value": {
+      "off": "10分ごとにプル",
+      "checking": "originを確認中",
+      "current": "最新",
+      "brought": "{time} {count, number}件を取得",
+      "files": "待機：未コミット{count, number}件",
+      "agent": "待機：Claude Code",
+      "unfinished": "待機：{act}",
+      "unsent": "待機：未プッシュ{count, number}件",
+      "inWay": "待機：重なるファイル",
+      "moment": "待機：変更の直後",
+      "noAnswer": "originの応答なし",
+      "signIn": "originにログイン",
+      "stopped": "プルできません",
+      "noOrigin": "originなし",
+      "noBranch": "ローカルに{branch}なし",
+      "unforeseen": "手動でプルが必要",
+      "unread": "読み取れません"
+    },
+    "panel": {
+      "off": {
+        "title": "オフです",
+        "body": "10分ごとに新しいコミットを{branch}に取り込みます。未コミットのファイルがある間は待ちます。"
+      },
+      "current": {
+        "title": "{branch}は最新です",
+        "body": "{time}に確認しました。"
+      },
+      "files": {
+        "title": "未コミットのファイル{count, number}件のため待っています",
+        "body": "コミットするかスタッシュすると、コミット{commits, number}件を取り込みます。"
+      },
+      "agent": {
+        "title": "Claude Codeの作業が終わるのを待っています",
+        "body": "終わると、コミット{commits, number}件を取り込みます。"
+      },
+      "unfinished": {
+        "title": "終わっていない{act}のため待っています",
+        "body": "完了するか中止すると、コミット{commits, number}件を取り込みます。"
+      },
+      "unsent": {
+        "title": "originにないコミットが{branch}に{count, number}件あります",
+        "body": "プルを押すと両方を合わせます。自動プルはマージコミットを作りません。"
+      },
+      "inWay": {
+        "title": "同じ場所に{name}があります",
+        "body": "Gitが管理していないファイルで、プルすると上書きされます。先に移動してください。"
+      },
+      "inWayUnknown": {
+        "title": "取り込めるかどうかを事前に確認できませんでした",
+        "body": "プルを押して取り込んでみてください。"
+      },
+      "moment": {
+        "title": "{branch}は変更されたばかりです",
+        "body": "2分間変更がなければ、新しいコミットを取り込みます。"
+      },
+      "noAnswer": {
+        "title": "{time}からoriginの応答がありません",
+        "body": "10分ごとにもう一度確認します。"
+      },
+      "signIn": {
+        "title": "originにログインできませんでした",
+        "body": "{time}から確認できていません。ターミナルでログインしてから、フェッチを押してください。"
+      },
+      "stopped": {
+        "title": "新しいコミットを取り込めませんでした"
+      },
+      "noOrigin": {
+        "title": "このリポジトリにはoriginがありません",
+        "body": "先にリモートを接続してください。"
+      },
+      "noBranch": {
+        "title": "originに追従するローカルの{branch}がありません",
+        "body": "一度{branch}に切り替えてから、オンにしてください。"
+      },
+      "unread": {
+        "title": "現在の状態を読み取れませんでした",
+        "body": "スイッチの表示が実際と違うことがあります。"
+      }
+    },
+    "place": {
+      "elsewhere": "{branch}は{folder}で開いています。新しいコミットはそこに入り、今のブランチはそのままです。",
+      "nowhere": "{branch}を開いているフォルダはありません。ブランチだけが進み、ファイルは変わりません。"
+    },
+    "did": {
+      "row": "{branch}にコミット{count, number}件を取得",
+      "more": "{title}ほか{count, number}件",
+      "hint": "取り込む前の{branch}の位置を表示します"
+    },
+    "limits": "Atlasが開いている間、このリポジトリだけを確認します。fast-forwardだけを行い、プッシュや破棄はしません。",
+    "hint": "10分ごとに新しいコミットを{branch}に取り込みます。未コミットのファイルがある間は待ちます。",
+    "merge": "マージ",
+    "stopped": {
+      "openTwice": "{branch}が2つのフォルダで開いています：{folders}。どちらかを別のブランチに切り替えてください。",
+      "folderGone": "{branch}を開いていたフォルダ{folder}がなくなりました。元に戻すか、そのワークツリーを削除してください。",
+      "notRecorded": "Atlasが先に記録を残せなかったため、何も変わっていません。ディスクの空きを確認してください。",
+      "gitRefused": "Gitの応答：{said}。何も変わっていません。プルを押して取り込んでみてください。",
+      "gitRefusedBare": "Gitが拒否しました。何も変わっていません。プルを押して取り込んでみてください。",
+      "repositorySettings": "このリポジトリのGit設定が別のプログラムを起動するため、Atlasは自動では行いません。プルを押して取り込んでみてください。",
+      "writesOverBranches": "ここでフェッチするとローカルブランチが上書きされるため、Atlasは自動では確認しません。",
+      "unread": "Gitからリポジトリの状態を得られませんでした。プルを押して取り込んでみてください。"
+    },
+    "notSet": "保存できなかったため、スイッチは元のままです。"
   }
 }

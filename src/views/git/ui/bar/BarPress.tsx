@@ -1,5 +1,5 @@
-import type { ComponentProps, ReactNode } from "react";
-import { LoaderCircle, type LucideIcon } from "lucide-react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
+import { LoaderCircle } from "lucide-react";
 
 import { cn } from "@/shared/lib/cn";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
@@ -20,8 +20,9 @@ const DUE = "border-[color:var(--color-border-strong)] bg-[color:var(--color-ove
 
 /** One act of the bar: its icon with the value it has now, and its name under them. */
 export function BarPress({ icon: Icon, value, label, spoken, hint, isDue = false, isWaiting = false, isOpen = false, isRunning = false, className, ...button }: {
-  icon: LucideIcon;
-  /** Beside the icon: a count or an age. */
+  /** `null` where the value stands alone. */
+  icon: ComponentType<{ size?: number }> | null;
+  /** Beside the icon: a count, an age or how it stands. */
   value?: ReactNode | null;
   label: string;
   /** The value in words, for a screen reader. */
@@ -40,12 +41,12 @@ export function BarPress({ icon: Icon, value, label, spoken, hint, isDue = false
   const look = cn(BOX, REST, className, isDue && !isWaiting && DUE, isOpen && OPEN);
   const press = (
     <button {...button} type="button" aria-disabled={isWaiting || undefined} aria-busy={isRunning || undefined} data-due={isDue && !isWaiting ? "" : undefined} className={isBusy ? cn(waitingClass(look), "text-[color:var(--color-text-primary)]") : isWaiting ? waitingClass(look) : look}>
-      <span aria-hidden className="flex h-4.5 items-center gap-1 tabular-nums">
-        {isBusy ? <LoaderCircle size={ICON_SIZE.lg} className="motion-safe:animate-spin" /> : <Icon size={ICON_SIZE.lg} />}
+      <span aria-hidden className="flex h-4.5 max-w-full items-center gap-1 tabular-nums [&>svg]:shrink-0">
+        {isBusy ? <LoaderCircle size={ICON_SIZE.lg} className="motion-safe:animate-spin" /> : Icon === null ? null : <Icon size={ICON_SIZE.lg} />}
         {value}
       </span>
       <span className="sr-only">{spoken ? `${label}, ${spoken}` : label}</span>
-      <span aria-hidden className={cn("@max-[44rem]/git:hidden", isDue && !isWaiting && "font-[var(--font-weight-strong)]")}>{label}</span>
+      <span aria-hidden className={cn("max-w-full truncate @max-[44rem]/git:hidden", isDue && !isWaiting && "font-[var(--font-weight-strong)]")}>{label}</span>
     </button>
   );
   return (

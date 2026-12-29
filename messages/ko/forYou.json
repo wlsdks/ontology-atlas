@@ -9,12 +9,14 @@
       "cutOff": "확인할 변경 {count}개",
       "questions": "질문 {count}개",
       "harness": "메모리 제안 {count}개",
-      "kept": "정할 것 {count}개"
+      "kept": "정할 것 {count}개",
+      "autoPull": "자동 Pull"
     },
     "join": {
       "two": "{a}와 {b}",
       "three": "{a}, {b}와 {c}",
-      "four": "{a}, {b}, {c}와 {d}"
+      "four": "{a}, {b}, {c}와 {d}",
+      "five": "{a}, {b}, {c}, {d}와 {e}"
     },
     "oldest": "가장 오래된 것은 {age} 전",
     "none": "기다리는 것 없음",
@@ -126,6 +128,14 @@
       "tickets_rule_add": {
         "title": "티켓 규칙을 더했는지 기록하기 전에 Atlas가 닫혔어요",
         "look": "프로젝트의 AGENTS.md와 CLAUDE.md 끝을 확인해 주세요. 규칙이 들어간 파일에는 “Tickets”라는 부분이 있어요."
+      },
+      "auto_pull_set": {
+        "title": "자동 Pull 스위치를 기록하기 전에 Atlas가 닫혔어요",
+        "look": "지금 켜져 있는지는 Git 화면 위쪽에 보여요."
+      },
+      "main_forward": {
+        "title": "새 커밋을 main에 받은 결과를 기록하기 전에 Atlas가 닫혔어요",
+        "look": "Git에서 main을 확인하세요. 원래 자리에 있거나 origin의 최신 커밋에 있고, 사라진 커밋은 없어요."
       }
     },
     "about": "대상",
@@ -276,7 +286,8 @@
     "improve": "개선에서 열기",
     "notNow": "지금은 말고",
     "tickets": "티켓에서 보기",
-    "map": "지도에서 보기"
+    "map": "지도에서 보기",
+    "git": "Git 열기"
   },
   "keys": "↵ 적용 · N 지금은 말고 · J/K 이동",
   "keysOpen": "↵ 개선에서 열기 · N 지금은 말고 · J/K 이동",
@@ -346,5 +357,12 @@
   "seeWork": "작업 화면 보기",
   "settled": {
     "on": "{date}에 답했어요"
+  },
+  "groupAutoPull": "자동 Pull",
+  "autoPull": {
+    "signIn": "{branch} 자동 Pull이 origin에 로그인하지 못했어요",
+    "stopped": "{branch} 브랜치에 새 커밋을 받지 못했어요",
+    "signInDoes": "터미널에서 로그인한 뒤 Git에서 Fetch를 누르세요. 그때까지 확인하지 않아요.",
+    "stoppedDoes": "이유와 할 수 있는 일이 Git에 나와요. 바뀐 것은 없어요."
   }
 }

@@ -842,5 +842,114 @@
     "none": "No project has this name",
     "opening": "Opening {name}",
     "moved": "{name}, {position} of {count}"
+  },
+  "autoPull": {
+    "name": "Auto-pull {branch}",
+    "nameAlone": "Auto-pull",
+    "on": "On",
+    "off": "Off",
+    "value": {
+      "off": "Pulls every 10 min",
+      "checking": "Checking origin",
+      "current": "Up to date",
+      "brought": "{time} · {count, plural, one {# commit} other {# commits}}",
+      "files": "Waiting: {count, number} uncommitted",
+      "agent": "Waiting: Claude Code",
+      "unfinished": "Waiting: {act}",
+      "unsent": "Waiting: {count, number} to push",
+      "inWay": "Waiting: file in the way",
+      "moment": "Waiting: just changed",
+      "noAnswer": "No answer from origin",
+      "signIn": "Sign in to origin",
+      "stopped": "Pull failed",
+      "noOrigin": "No origin",
+      "noBranch": "No local {branch}",
+      "unforeseen": "Needs your Pull",
+      "unread": "Could not read"
+    },
+    "panel": {
+      "off": {
+        "title": "Off",
+        "body": "Pulls new commits into {branch} every 10 minutes, and waits while it has uncommitted files."
+      },
+      "current": {
+        "title": "{branch} is up to date",
+        "body": "Last checked at {time}."
+      },
+      "files": {
+        "title": "Waiting for {count, plural, one {# uncommitted file} other {# uncommitted files}}",
+        "body": "Commit or stash, and {commits, plural, one {# commit comes} other {# commits come}} in."
+      },
+      "agent": {
+        "title": "Waiting for Claude Code",
+        "body": "When it is done, {commits, plural, one {# commit comes} other {# commits come}} in."
+      },
+      "unfinished": {
+        "title": "Waiting for an unfinished {act}",
+        "body": "Finish or abort it, and {commits, plural, one {# commit comes} other {# commits come}} in."
+      },
+      "unsent": {
+        "title": "{branch} has {count, plural, one {# commit} other {# commits}} that origin does not have",
+        "body": "Press Pull to join both sides. Auto-pull makes no merge commit."
+      },
+      "inWay": {
+        "title": "{name} is in the way",
+        "body": "Git does not track this file, and Pull would replace it. Move it first."
+      },
+      "moment": {
+        "title": "{branch} changed a moment ago",
+        "body": "New commits come in once nothing changes for 2 minutes."
+      },
+      "noAnswer": {
+        "title": "origin has not answered since {time}",
+        "body": "Atlas checks again every 10 minutes."
+      },
+      "signIn": {
+        "title": "origin did not accept the sign-in",
+        "body": "Not checked since {time}. Sign in in a terminal, then press Fetch."
+      },
+      "stopped": {
+        "title": "New commits could not be brought in"
+      },
+      "noOrigin": {
+        "title": "This repository has no origin",
+        "body": "Connect a remote first."
+      },
+      "noBranch": {
+        "title": "There is no local {branch} that follows origin",
+        "body": "Switch to {branch} once, then turn this on."
+      },
+      "inWayUnknown": {
+        "title": "Git could not foresee this merge",
+        "body": "Press Pull to try it yourself."
+      },
+      "unread": {
+        "title": "Atlas could not read how this stands",
+        "body": "What the switch says may be out of date."
+      }
+    },
+    "place": {
+      "elsewhere": "{branch} is open in {folder}. New commits go in there. The branch you are on stays as it is.",
+      "nowhere": "{branch} is open in no folder. Only the branch moves, and no file changes."
+    },
+    "did": {
+      "row": "{count, plural, one {# commit} other {# commits}} brought into {branch}",
+      "more": "{title} and {count} more",
+      "hint": "Shows where {branch} was before"
+    },
+    "limits": "Checks only this repository, while Atlas is open. Fast-forward only: never pushes or discards.",
+    "hint": "Pulls new commits into {branch} every 10 minutes, and waits while it has uncommitted files.",
+    "merge": "Merge",
+    "stopped": {
+      "openTwice": "{branch} is open in two folders: {folders}. Switch one of them to another branch.",
+      "folderGone": "The folder {folder}, where {branch} was open, is gone. Put it back or remove that worktree.",
+      "notRecorded": "Atlas could not write its own record first, so nothing changed. Look whether the disk is full.",
+      "gitRefused": "Git said: {said} Nothing changed. Press Pull to try it yourself.",
+      "gitRefusedBare": "Git refused. Nothing changed. Press Pull to try it yourself.",
+      "repositorySettings": "This repository's Git settings would start another program, so Atlas does nothing by itself. Press Pull to try it yourself.",
+      "writesOverBranches": "A fetch here would write over your local branches, so Atlas does not check by itself.",
+      "unread": "Git did not say how this repository stands. Press Pull to try it yourself."
+    },
+    "notSet": "The switch stayed as it was. Atlas could not save it."
   }
 }
