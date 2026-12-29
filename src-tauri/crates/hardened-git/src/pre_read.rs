@@ -224,7 +224,7 @@ where
 }
 
 /// `git config --get-regexp` ends with 1 when no key matches.
-const NO_MATCHING_KEY: i32 = 1;
+pub(crate) const NO_MATCHING_KEY: i32 = 1;
 
 /// One entry of the config, as `git config --show-scope --show-origin -z --get-regexp` prints it.
 pub(crate) struct ConfigEntry<'a> {

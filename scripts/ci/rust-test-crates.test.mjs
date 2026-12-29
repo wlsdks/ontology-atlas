@@ -109,9 +109,9 @@ test('the installed crates run only in a job that installs the JavaScript depend
     assert.ok(install < job.indexOf('--set=installed'), `${name} installs after testing the installed crates`);
   }
   for (const [name, job] of workflowJobs(workflow)) {
-    if (/cargo (?:test|nextest)/.test(job) && !job.includes('pnpm install --frozen-lockfile')) {
-      assert.ok(!job.includes('--set=installed') && !job.includes('--workspace'), `${name} cannot test the installed crates`);
-    }
+    if (job.includes('pnpm install --frozen-lockfile')) continue;
+    const tests = job.split('\n').filter((line) => /cargo (?:test|nextest)/.test(line));
+    assert.deepEqual(tests.filter((line) => /--set=installed|--workspace/.test(line)), [], `${name} cannot test the installed crates`);
   }
 });
 

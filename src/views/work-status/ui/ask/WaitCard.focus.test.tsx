@@ -7,7 +7,7 @@ import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import type { WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
 
 import en from '../../../../../messages/en.json';
-import { useMonitor } from '../../model/use-monitor';
+import { useMonitor } from '@/widgets/work-monitor';
 import { WaitCard } from './WaitCard';
 
 vi.mock('@/shared/lib/work-status/tauri-work-status', async original => ({

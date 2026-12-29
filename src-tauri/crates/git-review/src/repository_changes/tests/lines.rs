@@ -548,7 +548,13 @@ fn a_commit_whose_parent_is_not_here_has_no_lines() {
 fn an_id_that_is_no_commit_is_refused() {
     let planted = Planted::new("lines-no-commit", &[("a.txt", "1\n")]);
     for id in ["--all", "main", "0123456789", ""] {
-        let read = git_file_lines(planted.vault(), Some(id.into()), Vec::new(), Vec::new());
+        let read = file_lines(
+            &planted.vault(),
+            Some(id.into()),
+            Vec::new(),
+            &[],
+            &PageIndexes::default(),
+        );
         assert!(read.is_err(), "{id}");
     }
 }

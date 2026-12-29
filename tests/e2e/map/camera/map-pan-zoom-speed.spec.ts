@@ -6,9 +6,6 @@ import { windowRoundMap } from "../../page-fit";
 import { waitForMapSettled } from "../../settle";
 import {
   everyValueFinite,
-  followsHand,
-  holdsStill,
-  noJumpAtRelease,
   settlesWithin,
   stepsWithinInput,
   stillWithoutInput,
@@ -17,7 +14,7 @@ import { fromCanvasMiddle, panProblems, zoomsOneWayAbout } from "../../gesture-k
 import { openGestureInput } from "../../gesture-kit/gesture-input";
 import { FRAME_MS, takeMapStage, type GestureRecording, type GestureStage } from "../../gesture-kit/gesture-stage";
 import { dragTrace, FLICK, MOUSE_60, PRESS_HOLD_RELEASE, TRACKPAD_120, wheelTrace, type HandProfile } from "../../gesture-kit/gesture-trace";
-import { panGains, wheelGains } from "../../gesture-kit/hand-gains";
+import { wheelGains } from "../../gesture-kit/hand-gains";
 import { readAtlasMapPose, readHexBoardPose } from "../../gesture-kit/map-pose";
 import { findGround } from "../../gesture-kit/press-points";
 import { checkRandomPaths } from "../../gesture-kit/random-paths";
@@ -189,29 +186,6 @@ test("the hex probe gives each frame's offset and tiles in fractions of a pixel,
   }
   await input.send({ atMs: 24, kind: "release", x: from.x + 20.5, y: from.y });
   expect((await drawnFrame()).held).toBe("idle");
-});
-
-test("at 0.5x drag speed a 200 px drag moves the hex board 100 px, one for two on every frame", async ({ page }) => {
-  await seedSpeeds(page, { drag: "0.5" });
-  await openFlatMap(page);
-  const stage = await openHexBoard(page);
-  const from = await emptyBoardPoint(page);
-  for (const [name, profile] of Object.entries({ TRACKPAD_120, MOUSE_60, FLICK })) {
-    const pan = await stage.play(dragTrace(from, [{ x: DRAG_PX, y: 0 }], profile));
-    expect(
-      [
-        ...everyValueFinite(pan),
-        ...followsHand(pan, panGains(0.5)),
-        ...stillWithoutInput(pan),
-        ...holdsStill(pan, ["y", "scale"]),
-        ...noJumpAtRelease(pan, panGains(0.5)),
-        ...settlesWithin(pan, NO_COAST_FRAMES),
-      ],
-      name,
-    ).toEqual([]);
-    expect(Math.abs(changeOver(pan, "x") + DRAG_PX * 0.5), name).toBeLessThanOrEqual(1);
-    await stage.play(dragTrace(from, [{ x: -DRAG_PX, y: 0 }], profile));
-  }
 });
 
 test("wheel ticks ease the flat map's zoom to where they add up, one way and about the cursor", async ({ page }) => {

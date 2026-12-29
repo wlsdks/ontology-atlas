@@ -1,5 +1,4 @@
 {
-  "tileLabel": "Git",
   "title": "Git",
   "loading": "Checking this folder for changes…",
   "loadError": "Could not read this folder's changes",
@@ -188,7 +187,8 @@
     "context": {
       "ego": "This concept on the map"
     },
-    "broughtIn": "brought in by a merge"
+    "broughtIn": "brought in by a merge",
+    "fetchWritesOver": "Nothing was fetched: it would write over your local branches here. If you mean to, fetch in a terminal."
   },
   "monitorWorktrees": "{count, plural, one {# merged worktree left} other {# merged worktrees left}}. Clean up in Work",
   "tabs": {
@@ -196,17 +196,25 @@
     "documents": "Documents"
   },
   "calm": {
-    "clean": "Nothing to commit"
+    "clean": "Nothing to commit",
+    "lastCommit": "Last commit"
   },
   "turnWait": "Waiting: this starts as soon as {behind, select, commit {the commit under way ends} pull {the pull ends} push {the push ends} fetch {the fetch ends} file {the change to a file ends} merge {the merge is given up} settings {the change to the Git settings ends} recheck {Atlas has committed the checked concepts} fix {Atlas has made the worktree of a fix} other {Atlas ends a fix or a worktree cleanup}}.",
   "bar": {
+    "hint": {
+      "fetch": "Looks for new commits on the remote. Your files stay as they are.",
+      "pull": "Brings the new commits of {upstream} into this folder.",
+      "push": "Sends this branch's commits to {upstream}.",
+      "newBranch": "Makes a branch for new work and goes to it.",
+      "stash": "Puts your uncommitted files away for now. Stashes gives them back."
+    },
     "toPull": "{count, plural, one {# commit} other {# commits}} to pull",
-    "toPush": "{count, plural, one {# unpushed commit} other {# unpushed commits}}",
+    "toPush": "{count, plural, one {# commit} other {# commits}} to push",
+    "toBoth": "{pull, number} to pull, {push, number} to push",
     "lastFetch": "Last fetch {when}",
     "lastFetchJustNow": "Last fetch just now",
     "noFetch": "No fetch recorded",
     "noRemote": "Commits stay on this computer",
-    "noBranch": "No branch",
     "pushSkipsHook": "Atlas skips the pre-push hook.",
     "pullInWay": "Not pulled. First move {count, plural, one {the file} other {the files}} Pull would replace: {name}{more, plural, =0 {} other { and # more}}",
     "pullChanged": "Not pulled. First commit your changes to {count, plural, one {this file} other {these files}}: {name}{more, plural, =0 {} other { and # more}}",
@@ -219,6 +227,20 @@
       "merging": "Finish or abort the merge first."
     },
     "justNow": "now"
+  },
+  "pullNotice": {
+    "failed": "The pull did not go through",
+    "pulled": "Pulled",
+    "aside": "Your uncommitted changes were set aside",
+    "inStash": "Your uncommitted changes are in Stashes.",
+    "inStashOverlapped": "Your uncommitted changes overlap with what came in. The originals are in Stashes.",
+    "inCommit": "Your uncommitted changes are only in this commit: {commit}",
+    "earlierToo": "Edits from an earlier Pull that was cut off are in Stashes too.",
+    "earlierAlone": "Edits from an earlier Pull that was cut off are in Stashes.",
+    "earlierInCommit": "Edits from an earlier Pull that was cut off are only in this commit: {commit}",
+    "copy": "Copy commit hash",
+    "kept": "What could not go back to its place is here",
+    "more": "{count, number} more"
   },
   "merge": {
     "title": "Merge not finished",
@@ -306,6 +328,7 @@
     "row": {
       "waiting": "Waits",
       "working": "Working",
+      "changing": "Files changing",
       "open": "Open"
     }
   },
@@ -521,7 +544,6 @@
     "openIn": "Open in the worktree {folder}",
     "left": "Commit you left",
     "files": "{count, plural, one {# file} other {# files}}",
-    "lastCommit": "Last commit",
     "lastCommitAt": "Last commit {when}",
     "showMore": "Show {count, number} more",
     "notInYet": "Not in {branch} yet",
@@ -532,12 +554,17 @@
     "apart": "{count, plural, one {# commit} other {# commits}} with no link to {branch}",
     "agentWorks": "An agent is working",
     "agentWaits": "An agent waits for your answer",
+    "filesChange": "Files are changing there now",
     "alone": "On one commit, not on a branch",
     "aloneNote": "Commits made here need a branch to be kept.",
-    "heldElsewhere": "Can't switch: open in another worktree",
+    "heldElsewhere": "Can't switch: open in the worktree {folder}",
     "inside": "All its commits are in {branch}"
   },
   "act": {
+    "rowMenu": "What you can do with it",
+    "menuFrom": "from here",
+    "menuElsewhere": "open in another worktree",
+    "menuCopyHash": "Copy hash",
     "branchAndStash": "Branch and stash",
     "newBranch": "New branch",
     "stash": "Stash",
@@ -568,11 +595,23 @@
     "cancel": "Cancel",
     "close": "Close",
     "stashAndSwitch": "Stash and switch",
-    "createAndSwitch": "Create and switch",
     "branchName": "Name of the new branch",
-    "startsFrom": "Starts from <b>{from}</b>.{count, plural, =0 {} one { Your # uncommitted file comes along.} other { Your # uncommitted files come along.}}",
+    "branchNameHint": "name",
+    "prefix": "Begins with {prefix}",
+    "prefixes": "What the name begins with",
+    "noPrefix": "nothing",
+    "becomesCurrent": "becomes your branch",
+    "opensInWorktree": "opens in a new worktree",
+    "filesCome": "Your {count, plural, one {# uncommitted file comes} other {# uncommitted files come}} along",
+    "filesAsk": "Next you choose what happens to your {count, plural, one {# uncommitted file} other {# uncommitted files}}",
+    "startsAt": "Starts from {name}. Change",
+    "worktreeInstead": "An agent is working in this folder, so its branch cannot change now. In a new worktree both can go on.",
+    "create": "Create",
+    "createInWorktree": "Create in a new worktree…",
     "switched": "{count, plural, =0 {Switched.} one {Switched, with your # file.} other {Switched, with your # files.}}",
     "switchedStashed": "Switched. Your {count, plural, one {# file is} other {# files are}} in Stashes.",
+    "made": "{count, plural, =0 {Created and switched.} one {Created and switched, with your # file.} other {Created and switched, with your # files.}}",
+    "madeStashed": "Created and switched. Your {count, plural, one {# file is} other {# files are}} in Stashes.",
     "back": "{count, plural, =0 {Back.} one {Back, with your # file as it was.} other {Back, with your # files as they were.}}",
     "from": "You were on <b>{branch}</b>.",
     "hookLeftOut": "The repository's post-checkout did not run.",
@@ -632,7 +671,6 @@
     "seeChanges": "See Changes",
     "leftKept": "The commit you left is kept.",
     "leftKeep": "To keep it for long, put it in a new branch.",
-    "leftNewBranch": "New branch from that commit…",
     "newBranchAsks": "New branch…",
     "leftFacts": "<b>{commit}</b>, the commit you left",
     "backPopped": "{count, plural, =0 {Back.} one {Back. Your # file is back too.} other {Back. Your # files are back too.}}",
@@ -646,7 +684,80 @@
       "stashesAll": "All the changes are in Stashes.",
       "again": "Press again to go on.",
       "show": "Show the stash"
-    }
+    },
+    "blockedCommitBody": "This would overwrite {count, plural, one {this uncommitted file} other {these uncommitted files}}. Commit {count, plural, one {it} other {them}} first, then try again.",
+    "mergeAsk": {
+      "looking": "Checking for conflicts",
+      "counting": "Counting commits and files.",
+      "clean": "This merges without conflicts",
+      "clash": "{count, plural, one {# file conflicts} other {# files conflict}}",
+      "clashBody": "Merging stops at {count, plural, one {this file. Fix it} other {these files. Fix them}} in Changes and commit to finish.",
+      "blocked": "This merge can't be done now",
+      "unknown": "Could not check for conflicts",
+      "brings": "{commits, plural, one {# commit} other {# commits}} and {files, plural, one {# file} other {# files}} come in.",
+      "holds": "{commits, plural, one {# commit} other {# commits}}, {files, plural, one {# file} other {# files}}",
+      "here": "current branch",
+      "kept": "{count, plural, one {Your # uncommitted file stays as it is.} other {Your # uncommitted files stay as they are.}}",
+      "go": "Merge",
+      "goAndFix": "Merge and fix conflicts",
+      "drop": "Drop here to merge",
+      "commits": "{count, plural, one {# commit} other {# commits}}",
+      "again": "Check again",
+      "maybe": "You can merge this",
+      "maybeBody": "A merge program from your Git settings merges {count, plural, one {this file. It} other {these files. They}} may still conflict.",
+      "maybeToo": "A merge program from your Git settings merges {count, plural, one {# more file, which} other {# more files, which}} may conflict too.",
+      "uncommitted": "{count, plural, one {# uncommitted file} other {# uncommitted files}}",
+      "fillName": "Fill in name and email",
+      "band": {
+        "alreadyIn": "Its commits are all here already",
+        "unfinished": "Finish what Git stopped in first",
+        "onNoBranch": "You are on a commit, not a branch",
+        "noCommit": "There is no commit yet",
+        "branchGone": "This branch is gone",
+        "locked": "Another Git is writing",
+        "foundAside": "An earlier act was cut off",
+        "agentWorks": "An agent is working here",
+        "agentWaits": "An agent waits for your answer",
+        "stopped": "Finish what Git stopped in first",
+        "busy": "Another action is running",
+        "other": "This merge can't be done now"
+      },
+      "putAside": "Put in Stashes"
+    },
+    "merged": {
+      "here": "Merged",
+      "whole": "{count, plural, =0 {Merged.} one {Merged. # commit came in.} other {Merged. # commits came in.}}",
+      "undo": "Undo merge",
+      "undone": "Merge undone",
+      "onlyFiles": "The files are as before the merge, but the branch may still have it. You are on a commit, not on a branch. Pick your branch in the sidebar and switch to it.",
+      "takenBack": "Not merged. Everything is as it was.",
+      "notWritten": "Git could not change these files:",
+      "onlyStashed": "Not merged. Your changes to files Git already tracks are in Stashes.",
+      "stashedKept": "The text these files had before is kept here:",
+      "givenUp": "Git gave up the merge",
+      "asBefore": "Your uncommitted changes are as they were.",
+      "givenUpKept": "These files could not be put back. Their text from before is kept here:",
+      "noCommit": "Everything is merged, but the commit was not made. Settle what Git says below, then press Finish merge.",
+      "byPerson": "You stopped it. Everything is merged and waits for Finish merge.",
+      "pressName": "Merge {branch} into the current branch",
+      "menuInto": "into the current branch",
+      "menuOf": "Menu of {branch}",
+      "cutOffKept": "Text from a merge or Pull that was cut off earlier is kept here:",
+      "undoPress": "Undo",
+      "nothing": "Nothing was merged and nothing changed.",
+      "undoneBut": "The merge is undone, but these files did not go back",
+      "undoneUnseen": "The merge is undone, but Atlas could not check that every file went back",
+      "undonePartly": "The merge is only partly undone",
+      "branchMayStay": "The branch may still have the merge. You are on a commit, not on a branch. Pick your branch in the sidebar and switch to it.",
+      "notBack": "These files did not go back:",
+      "elsewhere": "{on, select, branch {The merge landed on another branch: {branch}} other {The merge landed on a commit, not on a branch}}",
+      "stoppedElsewhere": "{on, select, branch {The merge stopped on another branch: {branch}} other {The merge stopped on a commit, not on a branch}}",
+      "changedMeanwhile": "These files changed during the merge. They may be somebody's work, so they were left as they are:",
+      "leftBehind": "The merge that was given up left these files behind. They are not your work:"
+    },
+    "noteUnread": "The note of an earlier act that was cut off could not be read",
+    "keptNameless": "Only this file tells which file it was",
+    "leftByMergeBody": "{count, plural, one {An earlier merge wrote this file, and it was left behind as that merge wrote it. Nothing in it is your work, so discard it} other {An earlier merge wrote these files, and they were left behind as that merge wrote them. Nothing in them is your work, so discard them}} and check again."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { and # more}}",
@@ -686,7 +797,23 @@
     "beingWritten": "Nothing changed. Another program, such as an editor, saved {files} meanwhile. Look again, then press once more.",
     "marked": "Nothing was stashed. Git was told to ignore changes in {files}. Take that mark off in a terminal first.",
     "unmovable": "Nothing changed. The permissions of the folder keep {files} from being moved. Change them, then try again.",
-    "busy": "Another Stash or Switch is at work in this repository. Nothing was changed. Try again once it ends."
+    "busy": "Another Stash or Switch is at work in this repository. Nothing was changed. Try again once it ends.",
+    "otherMoved": "Nothing was changed. This branch changed since you looked: {branch}. Look again and press once more.",
+    "alreadyIn": "All its commits are here already: {branch}",
+    "onNoBranch": "You are on a commit, not on a branch. Switch to a branch first.",
+    "conflicts": "Nothing was changed. These files conflict: {files}.",
+    "onlyForward": "Nothing was changed. Your Git settings allow no merge commit, and both branches have commits of their own.",
+    "unrelated": "Nothing was changed. The two branches share no commit, so Atlas does not merge them.",
+    "ownMerge": "Nothing was changed. This repository merges these files with a program of its own, which Atlas does not run: {files}. Merge in a terminal.",
+    "noIdentity": "Git has no name or email for the commit. Fill them in, then merge.",
+    "setting": "A Git setting changes how this merge is made, so Atlas can't check it and does not start it: {setting}. Merge in a terminal.",
+    "gitTooOld": "This computer's Git is too old for Atlas to check first, so Atlas does not start the merge. Update Git, or merge in a terminal.",
+    "tooLong": "Checking took too long, so the merge was not started.",
+    "mergeNotFetched": "The contents of these files are not on this computer, so the merge was not started: {files}. Merge in a terminal, where Git can download them.",
+    "notTheLast": "This merge is no longer the last thing that happened to this branch, so it can't be undone here.",
+    "knownOnRemote": "This merge is on the remote already ({on}), so it can't be undone here.",
+    "leftByMerge": "An earlier merge wrote these files, and they were left behind: {files}. They are not your work.",
+    "editsAside": "Edits from a Pull or merge that was cut off are still only in a commit. Put them in Stashes first, then merge."
   },
   "finder": {
     "find": "Find a branch",
@@ -704,5 +831,169 @@
     "moreBranches": "Show {count, plural, one {# more branch} other {# more branches}}",
     "nothing": "Branches with a start of their own",
     "unknown": "Branches whose start was not found"
+  },
+  "projectTabs": {
+    "list": "Projects",
+    "more": "{count} more",
+    "add": "Add a project",
+    "pick": "Choose another folder…",
+    "find": "Find a project",
+    "none": "No project has this name",
+    "opening": "Opening {name}",
+    "moved": "{name}, {position} of {count}"
+  },
+  "autoPull": {
+    "name": "Auto-pull {branch}",
+    "nameAlone": "Auto-pull",
+    "value": {
+      "checking": "Checking origin",
+      "current": "Up to date",
+      "brought": "{time} · {count, plural, one {# commit} other {# commits}}",
+      "files": "Waiting: {count, number} uncommitted",
+      "agent": "Waiting: Claude Code",
+      "unfinished": "Waiting: {act}",
+      "unsent": "Waiting: {count, number} to push",
+      "inWay": "Waiting: file in the way",
+      "moment": "Waiting: just changed",
+      "noAnswer": "No answer from origin",
+      "signIn": "Sign in to origin",
+      "stopped": "Pull failed",
+      "noOrigin": "No origin",
+      "noBranch": "No local {branch}",
+      "unforeseen": "Needs your Pull",
+      "unread": "Could not read",
+      "agentAsks": "Waiting: your answer",
+      "notFollowing": "Not following origin",
+      "cannotAsk": "Cannot check origin",
+      "noOriginBranch": "No origin/{branch} yet"
+    },
+    "panel": {
+      "off": {
+        "title": "Off",
+        "body": "Pulls new commits into {branch} every 10 minutes, and waits while it has uncommitted files."
+      },
+      "current": {
+        "title": "{branch} is up to date",
+        "body": "Last checked at {time}."
+      },
+      "files": {
+        "title": "Waiting for {count, plural, one {# uncommitted file} other {# uncommitted files}}",
+        "body": "Stash them, and {commits, plural, one {# commit comes} other {# commits come}} in. If you commit them, press Pull afterwards.",
+        "titleThere": "Waiting for {count, plural, one {# uncommitted file} other {# uncommitted files}} in {folder}",
+        "bodyThere": "Stash them there, and {commits, plural, one {# commit comes} other {# commits come}} in. If you commit them, press Pull there afterwards."
+      },
+      "agent": {
+        "title": "Waiting for Claude Code",
+        "body": "When it is done, {commits, plural, one {# commit comes} other {# commits come}} in."
+      },
+      "unfinished": {
+        "title": "Waiting for an unfinished {act}",
+        "body": "Finish or abort it. If you finish it, press Pull afterwards.",
+        "titleThere": "Waiting for an unfinished {act} in {folder}",
+        "bodyThere": "Finish or abort it there. If you finish it, press Pull there afterwards."
+      },
+      "unsent": {
+        "title": "{branch} has {count, plural, one {# commit} other {# commits}} that origin does not have",
+        "body": "Press Pull to join both sides. Auto-pull makes no merge commit.",
+        "bodyThere": "Open {folder} and press Pull there to join both sides. Auto-pull makes no merge commit.",
+        "bodyNowhere": "Switch to {branch}, then press Pull to join both sides. Auto-pull makes no merge commit."
+      },
+      "inWay": {
+        "title": "{name} is in the way",
+        "body": "New commits would write over what this file holds, and Git does not list it as a change. Move it somewhere else first.",
+        "titleThere": "{name} is in the way in {folder}"
+      },
+      "moment": {
+        "title": "{branch} changed a moment ago",
+        "body": "New commits come in once nothing changes for 2 minutes."
+      },
+      "noAnswer": {
+        "title": "origin has not answered since {time}",
+        "body": "Atlas checks again every 10 minutes."
+      },
+      "signIn": {
+        "title": "origin did not accept the sign-in",
+        "body": "Not checked since {time}. Sign in in a terminal, then check again."
+      },
+      "stopped": {
+        "title": "New commits could not be brought in"
+      },
+      "noOrigin": {
+        "title": "This repository has no origin",
+        "body": "Connect a remote first."
+      },
+      "noBranch": {
+        "title": "There is no local {branch} that follows origin",
+        "body": "Switch to {branch} once, then turn this on."
+      },
+      "inWayUnknown": {
+        "title": "Git could not tell in advance whether it can pull",
+        "body": "{pull}"
+      },
+      "unread": {
+        "title": "Atlas could not read how this stands",
+        "body": "What the switch says may be out of date."
+      },
+      "agentAsks": {
+        "title": "Claude Code is waiting for your answer",
+        "body": "Answer it. When it is done, {commits, plural, one {# commit comes} other {# commits come}} in."
+      },
+      "notFollowing": {
+        "title": "Your {branch} does not follow origin/{branch}",
+        "body": "Run this in a terminal: git branch -u origin/{branch} {branch}"
+      },
+      "cannotAsk": {
+        "title": "Atlas cannot check origin here"
+      },
+      "noOriginBranch": {
+        "title": "No origin/{branch} since the last fetch",
+        "body": "Press Fetch to look again. If origin renamed it, run this in a terminal: git remote set-head origin -a"
+      }
+    },
+    "place": {
+      "elsewhere": "{branch} is open in {folder}. New commits go in there. The branch you are on stays as it is.",
+      "nowhere": "{branch} is open in no folder. Only the branch moves, and no file changes."
+    },
+    "did": {
+      "row": "{count, plural, one {# commit} other {# commits}} brought into {branch}",
+      "more": "{title} and {count} more",
+      "hint": "Shows where {branch} was before"
+    },
+    "limits": "Checks only this repository, while Atlas is open. Fast-forward only: never pushes or discards.",
+    "agentsSeen": "Of agents at work it sees Claude Code alone. For any other it waits once a file is saved.",
+    "agentsUnseen": "Session status is off in Settings, so it does not see Claude Code at work. It waits once a file is saved.",
+    "hint": "Pulls new commits into {branch} every 10 minutes, and waits while it has uncommitted files.",
+    "merge": "Merge",
+    "stopped": {
+      "openTwice": "{branch} is open in two folders: {folders}. Switch one of them to another branch.",
+      "folderGone": "The folder {folder}, where {branch} was open, is gone. Put it back or remove that worktree.",
+      "notRecorded": "Atlas could not write its own record first, so nothing changed. Look whether the disk is full.",
+      "gitRefused": "Git said: {said} Nothing changed. {pull}",
+      "gitRefusedBare": "Git refused. Nothing changed. {pull}",
+      "repositorySettings": "This repository's Git settings would start another program, so Atlas brought nothing in. Look at those settings first.",
+      "writesOverBranches": "This repository's fetch settings write what comes straight over local branches or tags. Atlas does not check it by itself.",
+      "unread": "Git did not say how this repository stands. {pull}",
+      "halfWritten": "Git stopped halfway. {files} came from origin and {count, plural, one {is} other {are}} not your change. Discard {count, plural, one {it} other {them}}, then press Pull.",
+      "halfWrittenThere": "Git stopped halfway. In {folder}, {files} came from origin and {count, plural, one {is} other {are}} not your change. Discard {count, plural, one {it} other {them}} there, then press Pull there.",
+      "filesMore": "{names} and {count, number} more",
+      "gitSaid": "Git said: {said}",
+      "lockLeft": "A Git that ended early left its lock at {file}. If no Git is running there, delete that file.",
+      "originRefused": "Asking origin failed. Git said: {said} Press Fetch to try it yourself.",
+      "originRefusedBare": "Asking origin failed. Press Fetch to try it yourself.",
+      "tooSlow": "Asking origin took longer than 10 minutes. Fetch once in a terminal, then check again.",
+      "otherAddress": "origin has another address than when you turned this on. Turn it off and on again to use the new one.",
+      "otherBranch": "The default branch of origin is now {other}. Turn this off and on again to pull that one.",
+      "branchGone": "origin no longer has {branch}. If it was renamed, turn this off, run this in a terminal and turn it on again: git remote set-head origin -a",
+      "cannotAsk": "This repository's Git settings name their own program to sign in or to check signatures, so Atlas does not ask origin. Fetch in a terminal, and new commits still come in. Or move that setting to your global Git config.",
+      "otherCase": "{folder} is on {other}, not {branch}. This disk takes both names for one branch, so new commits would leave the files there behind. Run this there: git checkout {branch}"
+    },
+    "notSet": "The switch could not be changed, so it stayed as it was.",
+    "ask": "Check again",
+    "waitsSince": "Waiting since {time}.",
+    "tryPull": {
+      "here": "Press Pull to try it yourself.",
+      "there": "Open {folder} and press Pull there to try it yourself.",
+      "nowhere": "Switch to {branch} and press Pull to try it yourself."
+    }
   }
 }

@@ -7,7 +7,7 @@ use std::fs;
 
 use crate::PageIndexes;
 use crate::document::git_document_diff;
-use crate::repository_changes::{git_file_lines, repository_changes};
+use crate::repository_changes::{file_lines, repository_changes};
 use git_history::commands::{git_commit_diff, git_diff};
 use shown_changes::test_support::Scratch;
 
@@ -65,7 +65,14 @@ fn nothing_is_shown_where_the_last_commit_cannot_be_read() {
     fs::rename(scratch.work.join(".env"), scratch.work.join("notes.md")).unwrap();
     let lines = || {
         let asked = serde_json::from_value(json!([{ "path": "notes.md" }])).unwrap();
-        git_file_lines(scratch.vault(), None, asked, vec!["notes.md".into()])
+        let open = ["notes.md".to_string()];
+        file_lines(
+            &scratch.vault(),
+            None,
+            asked,
+            &open,
+            &PageIndexes::default(),
+        )
     };
     assert_eq!(sent(lines().unwrap())[0]["content"]["why"], "secret");
     fs::write(scratch.work.join(".git/refs/heads/main"), "no commit\n").unwrap();

@@ -35,13 +35,13 @@ export function ConflictBody({ file, held, ours, theirs, columns, onEditor, onRe
   if (answer.form === "none") return <PaneSentence>{t(answer.why === "secret" ? "files.secret" : "files.noLines")}</PaneSentence>;
   return (
     <>
-      {answer.form === "sides" ? <Places places={answer.places} ours={ours} theirs={theirs} columns={columns} /> : <Plain from={1} lines={answer.lines} columns={columns} />}
+      <div className="py-1.5">
+        {answer.form === "sides" ? <Places places={answer.places} ours={ours} theirs={theirs} columns={columns} /> : <Plain from={1} lines={answer.lines} columns={columns} />}
+      </div>
       {answer.shown < answer.total ? (
-        <div className="pt-4">
-          <PaneSentence isUnderName={false} press={{ label: t("files.openEditor"), run: () => onEditor(file.path) }}>
-            {t("files.capped", { shown: answer.shown, total: answer.total })}
-          </PaneSentence>
-        </div>
+        <PaneSentence isUnderName={false} press={{ label: t("files.openEditor"), run: () => onEditor(file.path) }}>
+          {t("files.capped", { shown: answer.shown, total: answer.total })}
+        </PaneSentence>
       ) : null}
     </>
   );

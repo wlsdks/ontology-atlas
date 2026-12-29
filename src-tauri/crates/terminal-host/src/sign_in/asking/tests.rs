@@ -26,7 +26,6 @@ else
 fi
 "#;
 
-/// The tools that hang in it end with it.
 struct Home {
     folder: TempDir,
     shell: &'static str,
@@ -87,13 +86,6 @@ impl Home {
     }
 }
 
-impl Drop for Home {
-    fn drop(&mut self) {
-        let _ = fs::write(self.at("go"), "");
-        thread::sleep(Duration::from_millis(60));
-    }
-}
-
 const CLAUDE_ASKED: Question = Question {
     tool: &ClaudeCode,
     account: None,
@@ -120,9 +112,11 @@ fn at_work() -> SignIn {
     }
 }
 
-/// Holds a script until `gate` is there.
+/// Holds a script until `gate` is there, and only as long as this test runs: Atlas ends no tool that it
+/// asks, and a gate goes with its home before a busy computer looks at it.
 fn waits_for(gate: &str) -> String {
-    format!("while [ ! -e \"$HOME/{gate}\" ]; do /bin/sleep 0.02; done")
+    let test = std::process::id();
+    format!("while kill -0 {test} && [ ! -e \"$HOME/{gate}\" ]; do /bin/sleep 0.02; done")
 }
 
 #[track_caller]
@@ -132,6 +126,14 @@ fn until(what: &str, holds: impl Fn() -> bool) {
         assert!(Instant::now() < end, "it never came: {what}");
         thread::sleep(Duration::from_millis(10));
     }
+}
+
+/// Whether the program that wrote its number into `file` still runs.
+fn runs(file: &Path) -> bool {
+    let pid = fs::read_to_string(file).unwrap();
+    let mut look = Command::new("/bin/kill");
+    look.args(["-0", pid.trim()]).stderr(Stdio::null());
+    look.status().unwrap().success()
 }
 
 #[test]
@@ -467,22 +469,26 @@ fn one_question_runs_at_a_time_and_a_late_answer_still_comes() {
     assert!(sign_ins.ask(&CLAUDE_ASKED, Duration::ZERO).is_some());
 }
 
-/// It undoes the hangup its shell ignores, as Node.js does at its start, and tells what it is sent.
-const SLOW_CLAUDE: &str = r#"#!/usr/bin/perl
+/// It undoes the hangup its shell ignores, as Node.js does at its start, and tells what it is sent. It waits
+/// as [`waits_for`] does.
+fn slow_claude() -> String {
+    let script = r#"#!/usr/bin/perl
 if ($ARGV[0] eq "--version") { print "2.1.358\n"; exit 0 }
 for my $signal (qw(HUP TERM INT PIPE)) { $SIG{$signal} = sub { note("signal $signal"); exit 9 } }
 sub note { open(my $file, ">", "$ENV{HOME}/$_[0]") }
 note("begun");
-select(undef, undef, undef, 0.02) until -e "$ENV{HOME}/go";
+select(undef, undef, undef, 0.02) while kill(0, THE_TEST) && !-e "$ENV{HOME}/go";
 print "{\"loggedIn\": true, \"email\": \"sam\@work.example\"}\n";
 $| = 1;
 note("finished");
 "#;
+    script.replace("THE_TEST", &std::process::id().to_string())
+}
 
 #[test]
 fn a_question_past_every_limit_is_never_ended_and_holds_the_next_back_no_longer() {
     let home = Home::new("/bin/zsh");
-    home.tool("claude", SLOW_CLAUDE);
+    home.tool("claude", &slow_claude());
     home.tool("codex", "#!/bin/sh\n");
     let sign_ins = home.sign_ins(Limits {
         startup: Duration::from_secs(5),
@@ -624,11 +630,10 @@ fn startup_files_that_never_end_ask_no_tool() {
 
 #[test]
 fn a_shell_that_never_reads_its_startup_files_to_the_end_is_ended_by_force() {
+    let test = std::process::id();
     for shell in SHELLS {
-        for never_ends in [
-            "while :; do echo aaaaaaaaaaaaaaaaaaaa; done",
-            "while :; do :; done",
-        ] {
+        for does in ["echo aaaaaaaaaaaaaaaaaaaa", ":"] {
+            let never_ends = format!("while kill -0 {test}; do {does}; done");
             let home = Home::new(shell);
             home.tool("claude", CLAUDE);
             home.startup(&format!(
@@ -642,13 +647,8 @@ fn a_shell_that_never_reads_its_startup_files_to_the_end_is_ended_by_force() {
                 sign_ins.ask(&CLAUDE_ASKED, PATIENCE),
                 Some(Answered::NoShell)
             );
-            let pid = fs::read_to_string(home.at("pid")).unwrap();
-            let runs = || {
-                let mut look = Command::new("/bin/kill");
-                look.args(["-0", pid.trim()]).stderr(Stdio::null());
-                look.status().unwrap().success()
-            };
-            until(&format!("the end of {shell} in {never_ends}"), || !runs());
+            let the_end = format!("the end of {shell} in {never_ends}");
+            until(&the_end, || !runs(&home.at("pid")));
             assert_eq!(home.asked(), 0);
         }
     }
@@ -658,8 +658,7 @@ fn a_shell_that_never_reads_its_startup_files_to_the_end_is_ended_by_force() {
 fn a_shell_stuck_before_a_start_does_not_hold_back_the_next_press() {
     let home = Home::new("/bin/zsh");
     home.tool("claude", CLAUDE);
-    home.startup("trap '' HUP; while [ -e $HOME/stuck ]; do sleep 0.05; done");
-    fs::write(home.at("stuck"), "").unwrap();
+    home.startup(&format!("trap '' HUP; {}", waits_for("go")));
     let sign_ins = home.sign_ins(Limits {
         startup_before_a_start: Duration::from_secs(1),
         ..Limits::default()
@@ -670,7 +669,7 @@ fn a_shell_stuck_before_a_start_does_not_hold_back_the_next_press() {
     };
     let told = sign_ins.ask(&before_a_start, Duration::from_secs(10));
     assert_eq!(told, Some(Answered::NoShell));
-    fs::remove_file(home.at("stuck")).unwrap();
+    fs::write(home.at("go"), "").unwrap();
     sign_ins.forget_answered(&before_a_start);
     let told = sign_ins.ask(&before_a_start, Duration::from_secs(10));
     assert!(matches!(told, Some(Answered::Program { .. })), "{told:?}");
@@ -717,7 +716,8 @@ fn the_app_that_asks() {
 fn a_tool_that_is_being_asked_finishes_when_atlas_quits() {
     for shell in SHELLS {
         let home = Home::new(shell);
-        home.tool("claude", SLOW_CLAUDE);
+        home.startup("echo $$ > $HOME/pid");
+        home.tool("claude", &slow_claude());
         let mut app = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "sign_in::asking::tests::the_app_that_asks"])
             .env(HOME_OF_THE_APP, home.folder.path())
@@ -730,6 +730,7 @@ fn a_tool_that_is_being_asked_finishes_when_atlas_quits() {
         app.wait().unwrap();
         fs::write(home.at("go"), "").unwrap();
         until("the tool finishes", || home.at("finished").exists());
+        until("its shell ends with it", || !runs(&home.at("pid")));
         let has_a_signal = fs::read_dir(home.folder.path()).unwrap().any(|file| {
             file.unwrap()
                 .file_name()

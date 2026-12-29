@@ -1,11 +1,12 @@
-# Reruns, once, the jobs GitHub cancelled inside a run nobody cancelled: a macOS job left without a
-# runner ends `cancelled` while its run ends `failure` (`scripts/ci/rerun-lost-jobs.mjs`). It runs
-# main's copy of that one script, which reads the run's jobs and asks for a rerun, and nothing else.
+# Reruns the jobs GitHub cancelled inside a run nobody cancelled: a macOS job left without a runner
+# ends `cancelled` while its run ends `failure` (`scripts/ci/rerun-lost-jobs.mjs`, which also counts
+# the attempts). It runs main's copy of that one script, which reads the run's jobs and asks for a
+# rerun, and nothing else.
 name: Rerun lost jobs
 
 on:
   workflow_run:
-    workflows: ["Browser suite", "Release Desktop", "Release Files", "Checks", "Rust Checks", "Hand Trial"]
+    workflows: ["Browser suite", "Release Desktop", "Release Files", "Release Files for macOS", "Checks", "Rust Checks", "Hand Trial"]
     types: [completed]
 
 permissions: {}
@@ -17,7 +18,7 @@ concurrency:
 jobs:
   rerun:
     name: Rerun jobs GitHub cancelled
-    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    if: github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     permissions:
       actions: write

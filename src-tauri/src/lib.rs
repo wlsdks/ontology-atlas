@@ -18,6 +18,8 @@ use ::agent_setup::{connectors, detection, install, isolation, runtime};
 use ::branch_acts;
 #[cfg(test)]
 use ::confined_files::verbatim;
+#[cfg(test)]
+use ::git_auto_pull;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_programs::{
@@ -29,14 +31,13 @@ use connected_code::{code_reader, harness_source::connected_code_folder};
 use document_recheck::KeptDates;
 #[cfg(all(test, unix))]
 use git_calls::test_git;
-#[cfg(target_os = "macos")]
-use git_calls::worktree_places::worktree_folders;
 use git_calls::{
     base_line::base_line,
     code_sources::can_be_committed,
     kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
     repo::{RepositoryAround, find_repo_root, locate_repository, project_around},
     runner::{end_runs, environment_before_hardening, hardened_repository},
+    worktree_places::{resolve_as_far_as_it_exists, worktree_folders},
 };
 use git_history::ToolReplies;
 #[cfg(test)]
@@ -331,6 +332,65 @@ fn talks_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> compositions::task_
     talks
 }
 
+/// What keeps `main` up to date where a person switched that on, one for the app.
+fn auto_pull_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_auto_pull::AutoPull {
+    if let Some(pull) = app.try_state::<git_auto_pull::AutoPull>() {
+        return pull.inner().clone();
+    }
+    let running = app.clone();
+    let pull = git_auto_pull::AutoPull::new(
+        app.path().app_data_dir().ok().as_deref(),
+        app.state::<act_door::Door>().inner().clone(),
+        Box::new(move |folder| agent_there(&running, folder)),
+    );
+    app.manage(pull.clone());
+    pull
+}
+
+/// What Claude Code does in the worktree `folder`: of two, the one that works, for until it is done no answer
+/// lets `main` move. A list that is off or not read tells of none.
+#[cfg(target_os = "macos")]
+fn agent_there<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    folder: &std::path::Path,
+) -> Option<git_auto_pull::AgentThere> {
+    use agent_sessions::for_tickets::{AgentStands, agents_in_worktrees};
+    use git_auto_pull::AgentThere;
+
+    /// Another read of the list may run, for a second at most.
+    const TRIES: u8 = 3;
+    let running = work_status::running::Running::of(app);
+    let real = |folder: &std::path::Path| ::confined_files::verbatim::canonicalize(folder).ok();
+    let folder_at = real(folder);
+    for _ in 0..TRIES {
+        if let Some(agents) = agents_in_worktrees(&running, folder) {
+            let stands = |how: AgentStands| {
+                agents.iter().any(|agent| {
+                    agent.stands == how && folder_at.is_some() && real(&agent.worktree) == folder_at
+                })
+            };
+            let works = stands(AgentStands::Works).then_some(AgentThere::Works);
+            return works.or_else(|| {
+                stands(AgentStands::WaitsForThePerson).then_some(AgentThere::WaitsForAnswer)
+            });
+        }
+        if work_status::may_ask().is_err() {
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    None
+}
+
+/// Only on macOS does Atlas read a list of sessions.
+#[cfg(not(target_os = "macos"))]
+fn agent_there<R: tauri::Runtime>(
+    _: &tauri::AppHandle<R>,
+    _: &std::path::Path,
+) -> Option<git_auto_pull::AgentThere> {
+    None
+}
+
 #[cfg(target_os = "macos")]
 fn cleared_alone(app: &tauri::AppHandle) -> Option<app_shell::tray::Cleared> {
     const GIGABYTE: u64 = 1_000_000_000;
@@ -514,6 +574,7 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<started_work::StartedWork>().inner(),
     );
     branch_acts::register(catalogue, &branch_acts::BranchActs);
+    git_auto_pull::register(catalogue, &auto_pull_of(app));
     compositions::tickets::operations::register(
         catalogue,
         &compositions::tickets::reads::Reads::of(what_tickets_ask_of(app)),
@@ -525,7 +586,152 @@ fn register_operations<R: tauri::Runtime>(
             belongings: belongings_on_the_map(app),
         }),
     );
+    compositions::project_terminals::operations::register(
+        catalogue,
+        app.state::<started_work::StartedWork>().inner(),
+    );
+    compositions::task_folders::operations::register(
+        catalogue,
+        &compositions::task_folders::reads::Reads::of(
+            app.state::<started_work::StartedWork>().inner().clone(),
+            WHAT_CLEARS_A_FOLDER,
+        ),
+    );
 }
+
+/// What holds the files of a task's folder, takes that away and says why one stays.
+const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
+    use branch_acts::holding;
+    use compositions::task_folders::reads::{
+        ClearedAway, HeldAs, InTheFolder, Into, NamedPaths, Needs, Room, WhyItStays,
+    };
+
+    fn named(mut paths: Vec<String>) -> NamedPaths {
+        const NAMED: usize = 3;
+        let more = u32::try_from(paths.len().saturating_sub(NAMED)).unwrap_or(u32::MAX);
+        paths.truncate(NAMED);
+        NamedPaths { paths, more }
+    }
+
+    #[cfg(not(windows))]
+    fn why(why: work_screen::staying::Stays) -> WhyItStays {
+        use work_screen::staying::{Named, Stays};
+        let named = |Named { paths, more }| NamedPaths { paths, more };
+        match why {
+            Stays::Agent => WhyItStays::Agent,
+            Stays::Program => WhyItStays::Program,
+            Stays::Terminal => WhyItStays::Terminal,
+            Stays::Locked => WhyItStays::Locked,
+            Stays::Unfinished => WhyItStays::Unfinished,
+            Stays::Submodule => WhyItStays::Submodule,
+            Stays::HoldsWorktree(paths) => WhyItStays::HoldsWorktree {
+                named: named(paths),
+            },
+            Stays::Secret(paths) => WhyItStays::Secret {
+                named: named(paths),
+            },
+            Stays::TooMuch(paths) => WhyItStays::TooMuch {
+                named: named(paths),
+            },
+            Stays::Filtered(paths) | Stays::Repositories(paths) => WhyItStays::CannotHold {
+                named: named(paths),
+            },
+            Stays::NoWorktree | Stays::Untold => WhyItStays::Untold,
+        }
+    }
+
+    Needs {
+        is_opened: |folder| {
+            let chosen = granted_vault::chosen_folders();
+            chosen.iter().any(|it| it.starts_with(folder))
+        },
+        #[cfg(not(windows))]
+        ignored_files: |folder| work_screen::staying::ignored_files(folder).map_err(why),
+        #[cfg(not(windows))]
+        ignored_files_of_moved: |folder| {
+            work_screen::staying::ignored_files_of_moved(folder).map_err(why)
+        },
+        #[cfg(windows)]
+        ignored_files: |_| Err(WhyItStays::Untold),
+        #[cfg(windows)]
+        ignored_files_of_moved: |_| Err(WhyItStays::Untold),
+        in_the_folder: |folder| match holding::Holdable::read(folder) {
+            Ok(holds) => Ok(InTheFolder {
+                branch: holds.branch,
+                head: holds.head,
+                files: holds.files,
+                ignored: holds.ignored,
+            }),
+            Err(why) => Err(match why {
+                holding::NotHeld::Files(files) => WhyItStays::CannotHold {
+                    named: named(files),
+                },
+                holding::NotHeld::BeingWritten(files) => WhyItStays::BeingWritten {
+                    named: named(files),
+                },
+                holding::NotHeld::Unfinished => WhyItStays::Unfinished,
+                holding::NotHeld::NoBranch => WhyItStays::NoBranch,
+                holding::NotHeld::HoldsOthers
+                | holding::NotHeld::NotNoted
+                | holding::NotHeld::Stopped => WhyItStays::Untold,
+            }),
+        },
+        clear_away: |turn, what, is_noted, may_go| {
+            let seen = holding::Holdable {
+                branch: what.seen.branch.clone(),
+                head: what.seen.head.clone(),
+                files: what.seen.files.clone(),
+                ignored: what.seen.ignored.clone(),
+            };
+            let to_clear = holding::ToClear {
+                main: what.main,
+                folder: what.folder,
+                seen: &seen,
+                whose: what.whose,
+                earlier: what.earlier,
+            };
+            let is_noted = |held: Option<&holding::Held>| {
+                let held = held.map(|held| HeldAs {
+                    name: &held.name,
+                    changes: held.changes.as_deref(),
+                });
+                is_noted(held.as_ref())
+            };
+            match holding::clear_away(turn, &to_clear, &is_noted, may_go) {
+                Ok(holding::Removed::Gone) => ClearedAway::Gone,
+                Ok(holding::Removed::Left(folder)) => ClearedAway::Left(folder),
+                Err(holding::NotHeld::HoldsOthers) => ClearedAway::HoldsOthers,
+                Err(holding::NotHeld::NotNoted) => ClearedAway::NotNoted,
+                Ok(holding::Removed::NotBegun) | Err(_) => ClearedAway::NotBegun,
+            }
+        },
+        make_room: |turn, back| {
+            let known = holding::ToMakeAgain {
+                branch: back.branch,
+                head: back.head,
+                points_at: back.points_at,
+            };
+            match holding::make_room(turn, back.main, back.folder, &known) {
+                holding::Room::Back => Room::Back,
+                holding::Room::Free => Room::Free,
+                holding::Room::No => Room::No,
+            }
+        },
+        give_back: |turn, folder, tidied, into| {
+            let into = match into {
+                Into::Standing => holding::Into::Standing,
+                Into::New => holding::Into::New,
+                Into::HalfMade => holding::Into::HalfMade,
+            };
+            let (name, commit) = (tidied.name.as_str(), tidied.points_at());
+            holding::give_back(turn, folder, name, commit, into) == holding::GivenBack::Whole
+        },
+        let_go: holding::let_go,
+        later: |work| {
+            actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), work);
+        },
+    }
+};
 
 /// Where files and concepts stand on the map the main window holds.
 fn belongings_on_the_map<R: tauri::Runtime>(
@@ -1009,6 +1215,8 @@ pub fn run() {
                     compositions::hand_in_talks::clear_what_a_crash_left();
                     install::setup::commands::delete_replaced_node(&app_data);
                 });
+                // After the choice whether Atlas may ask for agents is read above.
+                tauri::async_runtime::spawn(auto_pull_of(app.handle()).watch());
                 harness_improve::runtime::commands::install(app.handle(), store);
             } else {
                 log::error!(
@@ -2006,7 +2214,13 @@ mod quit_tests {
 
         let vault = folder.to_string_lossy().into_owned();
         let one = serde_json::from_value(json!([{ "path": "one.md" }])).unwrap();
-        let shown = git_review::commands::git_file_lines(vault.clone(), None, one, Vec::new());
+        let shown = git_review::repository_changes::file_lines(
+            &vault,
+            None,
+            one,
+            &[],
+            &PageIndexes::default(),
+        );
         let shown = json!(shown.unwrap());
         let stamp = shown[0]["stamp"].as_str().expect("its stamp");
         let chosen = json!([{ "path": "one.md", "oldPath": null, "stamp": stamp }]);

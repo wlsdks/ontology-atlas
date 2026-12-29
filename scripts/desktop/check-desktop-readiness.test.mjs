@@ -529,7 +529,7 @@ test("desktop readiness names a tracked source file that disappeared and finishe
 // Git for Windows checks tracked YAML out with CRLF, and the workflow checks are anchored to line ends.
 test("desktop readiness reads a workflow checked out with Windows line endings", () => {
   const crlf = (source) => source.replaceAll("\n", "\r\n");
-  const result = readinessWith({ ".github/workflows/release-macos.yml": crlf, ".github/workflows/build-release-files.yml": crlf });
+  const result = readinessWith({ ".github/workflows/release-macos.yml": crlf, ".github/workflows/build-release-files.yml": crlf, ".github/workflows/build-release-files-macos.yml": crlf });
 
   assert.equal(result.status, 0, result.stderr);
 });

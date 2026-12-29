@@ -2,7 +2,7 @@
 //! room, and Atlas counts the changes per worktree. A notice's path is placed and judged, then
 //! dropped: no file is opened or stat'ed, no name or path reaches the page, a log or a file, and
 //! changes under `.git`, a build folder, or a path Git ignores are not counted. One watcher serves
-//! every room, and it lives only while Work status is visible and the pulse is on.
+//! every room, and it lives only while Work status or Git is on the screen and the pulse is on.
 
 #![cfg_attr(
     not(target_os = "macos"),
@@ -29,7 +29,7 @@ use notify_debouncer_full::notify::event::{CreateKind, ModifyKind, RemoveKind};
 use notify_debouncer_full::notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 
-use counts::{Others, Pulse, Verdict, VerdictBatch, WorktreePulse};
+use counts::{Pulse, Verdict, VerdictBatch, WorktreePulse};
 
 use agents_at_work::switch::Switch;
 
@@ -126,37 +126,6 @@ pub(crate) fn pulse_read(
     listed: Vec<(PathBuf, String)>,
     drawn: &[String],
     soft_open_file_limit: u64,
-    check: impl FnMut(&VerdictBatch) -> Result<Option<Verdict>, Late>,
-) -> Option<PulseRead> {
-    read_rooms(
-        listed,
-        drawn,
-        Others::Forgotten,
-        soft_open_file_limit,
-        check,
-    )
-}
-
-/// What the watcher tells of the one worktree `id`, for a screen that draws no other. The counts of
-/// the others wait for the screen that draws them.
-pub(crate) fn pulse_of(
-    listed: Vec<(PathBuf, String)>,
-    id: &str,
-    soft_open_file_limit: u64,
-    check: impl FnMut(&VerdictBatch) -> Result<Option<Verdict>, Late>,
-) -> Option<WorktreePulse> {
-    let drawn = [id.to_string()];
-    let others = Others::Resting;
-    read_rooms(listed, &drawn, others, soft_open_file_limit, check)?
-        .worktrees
-        .remove(id)
-}
-
-fn read_rooms(
-    listed: Vec<(PathBuf, String)>,
-    drawn: &[String],
-    others: Others,
-    soft_open_file_limit: u64,
     mut check: impl FnMut(&VerdictBatch) -> Result<Option<Verdict>, Late>,
 ) -> Option<PulseRead> {
     let _asking = held(&ASKING);
@@ -166,7 +135,7 @@ fn read_rooms(
             return None;
         }
         state.last_ask = Some(Instant::now());
-        state.pulse.set_rooms(listed, drawn, others);
+        state.pulse.set_rooms(listed, drawn);
         let batches = state.pulse.take_due_batches(Instant::now());
         (outermost(state.pulse.folders()), batches)
     };

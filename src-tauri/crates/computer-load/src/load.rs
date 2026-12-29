@@ -28,6 +28,7 @@ pub(super) mod shown;
 pub(super) mod stand_ins;
 #[cfg(test)]
 mod tests;
+pub(super) mod weights;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -43,6 +44,7 @@ use folders::FolderNames;
 use holder::{Holder, holder_of};
 use ports::{PortRow, ServerFacts, port_rows, servers};
 use programs::{OutsidePrograms, outside_programs};
+use weights::{Weight, Whole};
 
 use crate::process_signal::Surroundings;
 
@@ -160,6 +162,8 @@ pub(crate) struct LoadRead {
     pub(crate) ports: Option<Vec<PortRow>>,
     /// None: not read in this sample.
     pub(crate) outside_programs: Option<OutsidePrograms>,
+    /// Every session, agent and program above, the heaviest first.
+    pub(crate) weights: Vec<Weight>,
 }
 
 impl LoadRead {
@@ -170,6 +174,7 @@ impl LoadRead {
             mac: None,
             ports: None,
             outside_programs: None,
+            weights: vec![],
         }
     }
 }
@@ -299,11 +304,19 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
     });
     let measured = measure(&observed, &by_pid, asked);
     let credited_to_sessions = measured.iter().map(|process| process.pid).collect();
-    let elsewhere = agents_elsewhere(&observed, &by_pid, &names, &credited_to_sessions);
+    let mut elsewhere = agents_elsewhere(&observed, &by_pid, &names, &credited_to_sessions);
     let computer = load.computer;
+    let whole = Whole::of(&computer);
+    let mut sessions = session_loads(&measured, asked, load.has_rates);
+    let outside = elsewhere.iter_mut().map(|agent| &mut agent.load);
+    for tree in sessions.values_mut().chain(outside) {
+        whole.sort_groups(tree);
+    }
+    let outside_programs = outside_programs(&observed, elsewhere, whole);
     LoadRead {
         status: LoadStatus::Read,
-        sessions: session_loads(&measured, asked, load.has_rates),
+        weights: whole.weights(&sessions, outside_programs.as_ref()),
+        sessions,
         mac: Some(MacLoad {
             memory_used_bytes: computer.memory.used_bytes,
             memory_total_bytes: computer.memory.total_bytes,
@@ -317,7 +330,7 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
             load_average_1: computer.load_average.map(rounded),
         }),
         ports,
-        outside_programs: outside_programs(&observed, elsewhere),
+        outside_programs,
     }
 }
 

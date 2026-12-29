@@ -7,16 +7,16 @@ import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { Button, KeyMark } from '@/shared/ui';
-import { LeftCommands, useScreenWords, type AnswerSendResult, type AnswerTurn, type FolderAgents, type LeftCommand } from '@/widgets/agent-talk-panel';
+import { LastStep, LeftCommands, useScreenWords, type AnswerSendResult, type AnswerTurn, type FolderAgents, type LeftCommand } from '@/widgets/agent-talk-panel';
 import { AskedCard, AskMark, type DocumentAnswerMarks } from '@/widgets/docs-vault';
 
 import { answerStageOf, canLetGo, isPaired, isQuestionClosed, isQuestionGone, isResultHeld, isUnderWay } from '../../model/answer-turn';
 import { askedAndWhy } from '../../model/asked-and-why';
 import { conceptNameOf, forYouRowKey, type ForYouQuestionRow } from '../../model/for-you-row';
 import { settledDay } from '../../model/settled-day';
+import type { KeptAnswers } from '../../model/use-kept-answers';
 import { AskedSheet } from '../AskedSheet';
 import { KEYED, QUIET_BUTTON, STAGE_LINK, TERTIARY } from '../stage-parts';
-import { LastStep } from './LastStep';
 import { MoveAnswer } from './MoveAnswer';
 import { AgentActs, TurnCaption, TurnFound, type AgentActions } from './TurnResult';
 
@@ -25,6 +25,8 @@ export type SendRefusal = Exclude<AnswerSendResult, 'sent' | 'gone'>;
 
 /** Everything the page needs to answer a question from its own item. */
 export interface ForYouAnswers {
+  /** What the person writes into the documents kept for them. */
+  kept: KeptAnswers;
   /** The agent that writes the answer; `null` when none is connected. */
   agent: string | null;
   /** Atlas is still looking for an agent, so it offers neither sending nor connecting one. */
@@ -99,7 +101,7 @@ const NO_ROWS: readonly ForYouQuestionRow[] = [];
 const sameRows = (a: readonly ForYouQuestionRow[], b: readonly ForYouQuestionRow[]) => a.length === b.length && a.every((row, index) => row === b[index]);
 
 /** A line under the field: the button, what it does, and at the right the way on. Two lines stay free, so nothing moves as it changes. */
-const FOOT = 'mt-3.5 flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2';
+export const FOOT = 'mt-3.5 flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2';
 
 /**
  * A question where it is answered: inside its document, under the first paragraph. Its own line in the
@@ -227,7 +229,7 @@ export function QuestionStage({ row, answers, onLeaveField, onNext, onDone, onDi
       <>
         <div className="min-w-0 flex-1">
           {result}
-          <LastStep steps={turn.steps} />
+          <LastStep steps={turn.steps} testId="for-you-step" />
         </div>
         <AgentActs row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} className="ml-auto" />
       </>

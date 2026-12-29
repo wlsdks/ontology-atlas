@@ -5,10 +5,8 @@ import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import type { WorktreeLine } from '@/shared/lib/work-status/signals/worktree-groups';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
-import type { MonitorSession } from '../../model/monitor-view';
-import { BranchName } from '../BranchName';
-import { RunningChip } from '../sessions/StateWord';
-import { useCommitAge } from '../use-commit-age';
+import type { MonitorSession } from '@/widgets/work-monitor';
+import { BranchName, RunningChip, useCommitAge } from '@/widgets/work-monitor';
 import { justChanged } from './file-squares';
 import { FileSquares } from './FileSquares';
 

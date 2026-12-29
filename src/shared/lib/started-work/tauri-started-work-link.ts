@@ -1,4 +1,5 @@
 import type { AskedMap } from '@/shared/contract/work-changes';
+import type { NoTerminalHere, OwnFolder, StartCommand } from '@/shared/contract/project-terminals';
 import type { NewTaskSetting, UsualRules } from '@/shared/contract/new-tasks';
 import type { SettledAs } from '@/shared/contract/task-asks';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
@@ -34,6 +35,31 @@ export const startedWorkLink: StartedWorkLink = {
   putBack: (task) => command('started_work_put_back', { task }),
   takeOff: (task) => command('started_work_take_off', { task }),
 };
+
+const NO_TERMINAL_HERE = { 'not-supported-here': 'notSupportedHere', 'not-granted': 'notGranted', 'folder-gone': 'folderGone' } as const satisfies Record<NoTerminalHere, StartedWorkRefusal['is']>;
+
+/**
+ * The own folder of a project the person opened: its commands, and the terminals that run there. `openTerminal` takes its
+ * id as it takes a task's, and no path. Rejects only when the app itself fails.
+ */
+export async function projectFolder(folder: string): Promise<Told<OwnFolder>> {
+  if (!nativeInvoke()) return elsewhere;
+  const reply = await call('project_start', { folder });
+  if (reply.kind === 'failed') throw new Error(reply.failure.code);
+  return reply.value.kind === 'read' ? { is: 'done', value: reply.value.project } : { is: 'refused', why: { is: NO_TERMINAL_HERE[reply.value.why] } };
+}
+
+/** What a press can start where a terminal of this task or project folder opens, as it stands now; `null` where none can open. */
+export async function terminalPlace(id: string): Promise<{ branch: string | null; commands: StartCommand[] } | null> {
+  const reply = await call('terminal_place', { id });
+  return reply.kind === 'ok' && reply.value.kind === 'read' ? reply.value : null;
+}
+
+/** The numbers of the programs in each terminal of the projects' own folders. */
+export async function projectTerminalPrograms(): Promise<ReadonlyMap<string, readonly number[]>> {
+  const reply = await call('project_terminals', {});
+  return new Map(reply.kind === 'ok' ? reply.value.terminals.map(({ terminal, programs }) => [terminal, programs]) : []);
+}
 
 /**
  * What came of each task on the list when its agent last came to rest. An end is noted before the conversation

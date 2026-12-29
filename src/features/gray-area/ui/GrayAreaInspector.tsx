@@ -304,7 +304,7 @@ function Panel({
     <Surface
       ref={panelRef} open={open} onExited={onExited} as="aside" role="region" aria-labelledby="gray-area-title" origin="top right"
       data-testid="gray-area-inspector" data-fixed-surface-role="selected-node-inspector" data-topology-camera-obstacle="side-panel"
-      className="topology-ui-scale pointer-events-auto fixed inset-x-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] z-40 flex max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col overflow-hidden rounded-panel border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] shadow-[var(--shadow-elevation-dock-side)]"
+      className="topology-ui-scale pointer-events-auto fixed inset-x-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] z-40 flex max-h-[var(--map-panel-max-height)] w-[var(--map-panel-width)] flex-col overflow-hidden rounded-panel border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] shadow-[var(--shadow-elevation-dock-side)]"
     >
       <header className={cn('flex shrink-0 items-start gap-2 border-b p-4', DIVIDER)}>
         {page ? <IconButton ref={backRef} size="md" hoverInk="strong" hoverSurface="lift" className="-my-1 -ml-1.5" label={t('back')} onClick={toList}><ChevronLeft size={ICON_SIZE.lg} aria-hidden /></IconButton> : null}

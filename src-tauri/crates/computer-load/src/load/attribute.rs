@@ -96,7 +96,8 @@ pub(crate) struct LoadGroup {
 pub(crate) struct SessionLoad {
     pub(crate) memory_bytes: u64,
     pub(crate) cpu_cores: Option<f64>,
-    /// Every group with a process in the tree, heaviest by memory first.
+    /// Every group with a process in the tree, the one with the largest share of the cores or the memory
+    /// first.
     pub(crate) groups: Vec<LoadGroup>,
     /// Cores of the programs its step started: absent when the page sent no
     /// step starts, `null` for a session without a step or on the first sample.

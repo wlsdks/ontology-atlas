@@ -5,6 +5,8 @@ import { useEscapeLayer } from './escape-layers';
 export interface DismissibleMenuOptions {
   /** Also close when focus moves outside both regions, as Tab past an edge or a shortcut does. */
   closeOnFocusAway?: boolean;
+  /** Back closes it and leaves the page, as it does a dialog. */
+  closeOnBack?: boolean;
 }
 
 /**
@@ -12,7 +14,7 @@ export interface DismissibleMenuOptions {
  * to the control that opened it. One copy, so consumers cannot drift on what
  * `shared/ui/surfaces/transient-surface.ts` keeps uniform.
  */
-export function useDismissibleMenu({ closeOnFocusAway = false }: DismissibleMenuOptions = {}) {
+export function useDismissibleMenu({ closeOnFocusAway = false, closeOnBack = false }: DismissibleMenuOptions = {}) {
   const [open, setOpenInternal] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   /**
@@ -55,6 +57,7 @@ export function useDismissibleMenu({ closeOnFocusAway = false }: DismissibleMenu
       openerRef.current?.focus({ preventScroll: true });
     },
     within: [ref, surfaceRef],
+    closesOnBack: closeOnBack,
   });
 
   /* Closed any other way, the keyboard goes back only if it would be lost with the surface. */

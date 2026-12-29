@@ -81,6 +81,11 @@ vi.mock("@/features/vault-ontology", () => ({
   useOntologyInsight: () => ({ insight: null }),
 }));
 
+// The rail counts what Auto-pull needs a person for, over a stream only the app can open.
+vi.mock("@/shared/lib/git/auto-pull", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/git/auto-pull")>()),
+  followAutoPull: () => () => undefined,
+}));
 
 // No router mounts around the shell here; the screen on show is whatever the window's address names.
 vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
@@ -91,7 +96,9 @@ vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
-  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useRouterState: () => null, useNavigate: () => navigateRecorder({ push: vi.fn(), replace: shellMocks.replace }) };
+  // The project tabs listen to the history; one object, so that they do not listen anew at each render.
+  const router = { history: { subscribe: () => () => undefined } };
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useRouter: () => router, useRouterState: () => null, useNavigate: () => navigateRecorder({ push: vi.fn(), replace: shellMocks.replace }) };
 });
 
 beforeEach(() => {

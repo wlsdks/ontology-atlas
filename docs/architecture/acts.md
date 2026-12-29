@@ -120,6 +120,7 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
     fn recorded_after(did: &A::Did) -> Record { Record::default() }          // a fact there was none of before
     fn claims(targets: &[(Self::Target, Self::Seen)]) -> Vec<Claim> { vec![Claim::act::<A>()] }
     const REMOVES_REMADE: Option<EffectOf<A, Self, LineFollows>> = None;     // section 7, "A full disk"
+    const ONLY_MOVES_A_BRANCH_FORWARD: bool = false;                         // section 5, "A rule of a person"
 }
 ```
 
@@ -439,11 +440,19 @@ A **scope** is a named pure function in a rule crate, written once and table-tes
 **A rule of a person, built.** A person may set a rule that begins an act later with nobody there to press.
 It is no caller: nothing arrives over a transport, so there is no kind to forge and no cell to read. The code
 that watches for the rule calls `Door::by_rule`, which makes the offer and begins it in one step, through the
-same claims, second look and log. It compiles only for an act that declares `REMOVES_REMADE`, so a rule can
-remove nothing but what is made again. One act does, `build_output_clear`. Nobody
+same claims, second look and log. It compiles only for an act that declares one of two things, and never both:
+
+- `REMOVES_REMADE`: all it removes is made again by a tool. One act does, `build_output_clear`.
+- `ONLY_MOVES_A_BRANCH_FORWARD`: all it does is move a branch to a commit that its remote has and that holds
+  the branch's own. One act does, `main_forward` (`git-auto-pull`). Its line always stands before the move:
+  with this it may declare none of the forms whose line follows or is left out.
+
+A structure rule names both acts (`lines_afterwards.rs`), for the type cannot check what an act says of itself.
+Nobody
 watches, so the act's own look asks before each change whether the person still wants it: `build_output`
 reads the rule and the grant again, and refuses once the amount is free. A stop or a failure of one step
-ends the rule's clear; it never goes on to a larger one. Record: `7367e8e8`.
+ends the rule's clear; it never goes on to a larger one. `main_forward` reads the switch, the grant and all
+six waiting rules again, then which branch the folder is on, and any difference from the first look means no move. Records: `7367e8e8`, `1b5ed682`.
 
 **A press outside the page, built.** The small window that turns the hand off is drawn by Atlas itself, so no
 transport carries its press. It calls `Door::by_person`: the offer and its press in one step, by the person,

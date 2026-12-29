@@ -2,10 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { History } from "lucide-react";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { placeAnchoredPopover } from "@/shared/lib/overlays/anchored-popover";
+import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { focusWithoutTooltip } from "@/shared/ui/hints/tooltip";
 
 import {
-  ChromeChip,
   CompactCopyButton,
   Surface,
   OntologyMapKindGlyph,
@@ -193,7 +193,7 @@ export function TopologyTrailChip({
       // The toolbar reads this (`has-[[data-lane-popover=open]]`) to rise above INDEX.
       data-lane-popover={open ? "open" : undefined}
     >
-      <ChromeChip
+      <ChromeSegment
         ref={triggerRef}
         className="topology-chrome-in pointer-events-auto shrink-0 tabular-nums group-data-[toolbar-folded~=history-chip]/map-toolbar:hidden"
         icon={<History aria-hidden />}
@@ -207,7 +207,7 @@ export function TopologyTrailChip({
       >
         <span className="group-data-[toolbar-folded~=history-word]/map-toolbar:hidden">{label}</span>
         <span className="hidden group-data-[toolbar-folded~=history-word]/map-toolbar:inline">{entries.length}</span>
-      </ChromeChip>
+      </ChromeSegment>
       <Surface
         open={open}
         origin={place ? `${place.originX}px top` : "top left"}

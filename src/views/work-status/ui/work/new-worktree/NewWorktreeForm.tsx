@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -31,13 +31,11 @@ export interface NewWorktreeFormProps {
   onClose?: () => void;
   onChooseFolder?: () => void;
   uncommittedOf?: (folder: string) => number | null;
-  /** Under the form, and out of the way of the list of branches. */
-  below?: ReactNode;
   nowMs: number;
 }
 
 /** What a new worktree is for, the branch it stands on, and who works in it. The same form in its window and on Work's empty page. */
-export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = null, onPress, onClose, onChooseFolder, uncommittedOf, below, nowMs }: NewWorktreeFormProps) {
+export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = null, onPress, onClose, onChooseFolder, uncommittedOf, nowMs }: NewWorktreeFormProps) {
   const t = useTranslations('workStatus.startWork');
   const obstacleId = useId();
   const request = useRef<HTMLTextAreaElement>(null);
@@ -113,7 +111,6 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
             )}
           </RowDisclosure>
           <FormFoot form={form} isAgain={task?.phase.is === 'failed'} makingSinceMs={makingSinceMs} onAgentChosen={() => void (focusNext.current = 'request')} onPress={onPress} />
-          {below}
         </>
       )}
     </div>

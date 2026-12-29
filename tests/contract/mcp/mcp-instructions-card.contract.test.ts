@@ -11,7 +11,7 @@ const CONSTRUCTION_CARD_EN = serverGuides().card;
  *
  * Measured in a live Claude Code session: the instructions were 39,010
  * characters and arrived cut at exactly offset 2,048, mid-sentence inside the
- * tool inventory. The string is now the identity line, the construction card and
+ * tool inventory. The string is now the identity line, the ticket rule, the construction card and
  * one line to `connection_info({guide})`, and all of it fits inside the window:
  * `tools/list` already carries the tool inventory, and every long rule is a
  * guide topic. Growing the string past the window, or the card past its budget,
@@ -75,11 +75,13 @@ describe("construction card — it survives a truncating host", () => {
     expect(CONSTRUCTION_CARD_EN.length).toBeLessThanOrEqual(CONSTRUCTION_CARD_MAX_CHARS);
   });
 
-  it("only the first line precedes the card", () => {
-    const [identity] = RENDERED_INSTRUCTIONS.split("\n");
-    expect(RENDERED_INSTRUCTIONS.indexOf(CONSTRUCTION_CARD_EN)).toBeLessThanOrEqual(
-      identity.length + 2,
-    );
+  it("only the first line and the ticket rule precede the card", () => {
+    const before = RENDERED_INSTRUCTIONS.slice(0, RENDERED_INSTRUCTIONS.indexOf(CONSTRUCTION_CARD_EN));
+    const [identity, ticketRule, ...more] = before.trimEnd().split("\n\n");
+    expect(identity).not.toContain("\n");
+    // After the card it was passed over: 0 of 4 runs wrote a ticket, 4 of 4 with it here (decision 1853c887).
+    expect(ticketRule).toMatch(/^A task that changes files begins with `start_ticket`/);
+    expect(more).toEqual([]);
   });
 
 });

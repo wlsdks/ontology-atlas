@@ -102,3 +102,46 @@ fn a_commit_stopped_in_its_hook_leaves_no_process_no_lock_and_no_commit() {
 fn a_commit_stopped_after_it_was_made_is_still_there() {
     stops_in("post-commit", true);
 }
+
+/// A fetch nobody pressed that meets a remote which never answers.
+#[cfg(unix)]
+#[track_caller]
+fn fetch_of_a_silent_remote(
+    label: &str,
+    longest: Duration,
+    stop: &dyn Fn() -> bool,
+) -> (Result<StoppableRun, String>, Duration) {
+    let scratch = Scratch::new(label);
+    let programs = scratch.work.join(".git/stand-ins");
+    std::fs::create_dir_all(&programs).unwrap();
+    let real = std::env::var("PATH").unwrap();
+    let body = format!(
+        "PATH='{real}'\nfor word in \"$@\"; do [ \"$word\" = fetch ] && sleep 60; done\nexec git \"$@\""
+    );
+    test_git_settings::write_stand_in(&programs.join("git"), &body);
+    let _git = stand_in::install(&programs, Duration::from_mins(1));
+    let began = Instant::now();
+    let args = ["fetch", "origin"];
+    let run = run_network_git_until(&a_turn(), &scratch.work, &args, longest, stop);
+    (run, began.elapsed())
+}
+
+#[cfg(unix)]
+#[test]
+fn a_fetch_nobody_pressed_ends_when_it_is_told_to() {
+    let began = Instant::now();
+    let stop = || began.elapsed() > Duration::from_millis(500);
+    let (run, took) = fetch_of_a_silent_remote("fetch-stopped", Duration::from_mins(1), &stop);
+    assert!(matches!(run, Ok(StoppableRun::Stopped)), "{run:?}");
+    assert!(took < Duration::from_secs(20), "{took:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_fetch_nobody_pressed_is_given_up_at_its_time() {
+    let (run, took) =
+        fetch_of_a_silent_remote("fetch-given-up", Duration::from_millis(500), &|| false);
+    let error = run.expect_err("the remote never answered");
+    assert!(error.starts_with("git-network-timeout"), "{error}");
+    assert!(took < Duration::from_secs(20), "{took:?}");
+}

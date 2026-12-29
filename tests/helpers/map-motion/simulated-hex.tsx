@@ -136,6 +136,7 @@ export async function openSimulatedHexBoard({ graph, relief = false, reducedMoti
     canvasSize: { width: around().canvas.width, height: around().canvas.height },
     /** Where the board's canvas starts in the window, past the rail, px. */
     left,
+    top,
     /** The middle of the board, in window coordinates. */
     middle: { x: left + around().canvas.width / 2, y: top + around().canvas.height / 2 },
     /** Every tile's drawn centre is read on each frame; `cameraStage` reads the camera alone, for a board of thousands. */

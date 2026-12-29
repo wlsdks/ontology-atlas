@@ -15,7 +15,8 @@ import { hasMoved, isSettled, landFailure, landRead, layOver, NOTHING_READ, type
 import { readRepository } from "./read-repository";
 import { refreshChangedFileCount, useKnownChangedFileCount } from "./use-changed-file-count";
 
-const isInFront = () => document.visibilityState === "visible" && document.hasFocus();
+/** Beside a terminal in front it is still looked at; once other windows hide all of it the page calls itself hidden. */
+const isInSight = () => document.visibilityState === "visible";
 
 /** The bar's read of the same repository, not on the screen before `land`. */
 export interface ReadBeside {
@@ -48,6 +49,8 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   const hasActed = useRef(true);
   /** An act ended since the read under way began, so another follows before that settles. */
   const isOvertaken = useRef(false);
+  /** What a read has to wait for before it is shown: the words of the act it follows are still to be read. */
+  const showsAfter = useRef<Promise<void> | null>(null);
   const barRead = useLatestRef(readBar);
   const cancelNext = useRef<CancelDelay | null>(null);
   const isPulseOn = useFilePulseEnabled();
@@ -91,6 +94,9 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
         return { land: landBar };
       };
       const [files, bar] = await Promise.all([readRepository(vaultPath).catch(failed), withBar ? readBeside() : null]);
+      // One that an act has overtaken is read again now, and the wait is that read's.
+      if (isOvertaken.current) return true;
+      await showsAfter.current;
       if (isOvertaken.current) return true;
       if (files === null || files === "failed") {
         hasActed.current = isAfterAct;
@@ -131,11 +137,13 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
 
   /**
    * Reads the files and the bar as they are from now on, and settles once that is on the screen, so what
-   * an act came to is never said beside older rows. After an act it lands under the pointer too.
+   * an act came to is never said beside older rows. After an act it lands under the pointer too, and
+   * `notBefore` that has settled.
    */
   const refresh = useCallback(
-    (isAfterAct = false): Promise<void> => {
+    (isAfterAct = false, notBefore?: Promise<void>): Promise<void> => {
       if (isAfterAct) hasActed.current = true;
+      if (notBefore) showsAfter.current = notBefore;
       if (isAfterAct && running.current) {
         isOvertaken.current = true;
         return running.current;
@@ -166,15 +174,21 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   }, [land]);
   useEffect(() => {
     look();
-    const behind = () => {
+    const onVisibility = () => {
+      if (isInSight()) {
+        look(true);
+        return;
+      }
       cancelNext.current?.();
       worktree.rest();
-      // Whoever comes back by the keyboard has no pointer to wait for; one that moves counts again.
       leave();
     };
-    window.addEventListener("blur", behind);
+    document.addEventListener("visibilitychange", onVisibility);
+    // Whoever comes back by the keyboard has no pointer to wait for; one that moves counts again.
+    window.addEventListener("blur", leave);
     return () => {
-      window.removeEventListener("blur", behind);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", leave);
       cancelNext.current?.();
       worktree.rest();
     };
@@ -210,7 +224,7 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
     };
   });
   useEffect(() => {
-    if (!isInFront()) return undefined;
+    if (!isInSight()) return undefined;
     const cancel = isSettled(read) ? lookUntilDue(read) : pollAgain(() => look(), read.nextInMs);
     cancelNext.current = cancel;
     return cancel;

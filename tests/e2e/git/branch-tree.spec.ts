@@ -5,6 +5,7 @@ import type { DrawnTree } from "@/shared/contract/git-history";
 import { hashAt, treeCommit, treeWith, twigAt } from "../../helpers/branch-tree";
 import { branchLike, forkLike, refsWith } from "../../helpers/repository-refs";
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { fakeOperations } from "../fake-operations";
 import { goToPlace, installGitBridge, sideRow } from "./git-bridge";
 import { answerRepository, comeBackFromTerminal, recordedChanges, type RepositoryAnswers } from "./repository-answers";
 
@@ -26,7 +27,20 @@ const TREE = {
 } satisfies Parameters<typeof treeWith>[0];
 const run = (from: number, count: number) => Array.from({ length: count }, (_, i) => treeCommit(from + i));
 
-async function open(page: Page, tree: () => DrawnTree = () => treeWith(TREE), more: Partial<RepositoryAnswers> = {}): Promise<void> {
+/** Rust says that files of these worktrees change; the scripts before it have made what answers the page. */
+async function answerChanging(page: Page, changingWorktreeIds: string[]): Promise<void> {
+  await fakeOperations(page, { work_status_open_worktree: () => ({ stamp: "s", watchedSinceAt: new Date(0).toISOString(), lastChangeAt: null, changingWorktreeIds }) });
+  await page.addInitScript(() => {
+    const inside = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    const next = inside.invoke.bind(inside);
+    inside.invoke = (command, args) => {
+      if (command === "git_agents_here") return Promise.resolve({ readSerial: 1, openWorktreeId: "main", sessions: [] });
+      return /^work_status_(set|pause)_/.test(command) ? Promise.resolve(null) : next(command, args);
+    };
+  });
+}
+
+async function open(page: Page, tree: () => DrawnTree = () => treeWith(TREE), more: Partial<RepositoryAnswers> = {}, changing: readonly string[] = []): Promise<void> {
   await installGitBridge(page, { status: { branch: "fix/one", ahead: 1, behind: 0 } });
   await answerRepository(page, {
     changes: [{ ...recordedChanges("nothing changed"), head: hashAt(10) }], commits: run(10, 5), ownName: "Me", tree,
@@ -36,6 +50,7 @@ async function open(page: Page, tree: () => DrawnTree = () => treeWith(TREE), mo
     forks: { [hashAt(500)]: forkLike({ commits: 3, hash: hashAt(main(3)) }) },
     ...more,
   });
+  if (changing.length > 0) await answerChanging(page, [...changing]);
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
   await page.getByTestId("git-bar").waitFor({ timeout: 60_000 });
@@ -68,7 +83,7 @@ test("a row says its commit, its branch in full, how many commits it opens and w
   await open(page);
   const row = list(page).getByRole("button", { name: `change 100 Branch ${LONG}, 12 commits`, exact: true });
   await expect(row).toHaveAttribute("aria-expanded", "false");
-  await expect(twig(page, LONG).locator("[title][aria-hidden]")).toHaveText("say-what-e…-a-merge-is");
+  await expect(twig(page, LONG).locator("[data-branch-name]")).toHaveAttribute("title", LONG);
   await expect(row).toHaveAccessibleDescription("12 commits");
   await twig(page, LONG).hover();
   await twig(page, LONG).getByTestId("git-tree-toggle").click();
@@ -110,6 +125,7 @@ test("commits of the checked-out line and folded branches come with a press", as
   await open(page);
   await list(page).getByRole("button", { name: "Show 12 more commits" }).click();
   await expect(rowOf(page, 24)).toBeVisible();
+  await column(page).evaluate((el) => el.scrollTo(0, el.scrollHeight / 4));
   await list(page).getByRole("button", { name: "Show 4 more branches" }).click();
   await expect(twig(page, "feat/p-7")).toBeVisible();
 });
@@ -139,7 +155,7 @@ test("a new branch above does not move the row being read", async ({ page }) => 
   const before = await rowOf(page, main(8)).boundingBox();
   tree = treeWith({ ...TREE, places: [[{ kind: "mine", hash: hashAt(11) }, [twigAt("feat/new", 400)]], ...TREE.places] });
   await comeBackFromTerminal(page);
-  await expect.poll(() => column(page).evaluate((el) => el.scrollTop)).toBe(532);
+  await expect.poll(() => column(page).evaluate((el) => el.scrollTop)).toBe(562);
   expect((await rowOf(page, main(8)).boundingBox())!.y).toBeCloseTo(before!.y, 0);
 });
 
@@ -167,6 +183,16 @@ test("a search keeps the plain list, and clearing it brings the tree back", asyn
   await expect(list(page)).toHaveCount(0);
   await page.getByTestId("git-commit-search").fill("");
   await expect(list(page)).toBeVisible();
+});
+
+test("the first commit of each day on a line says the day, unless its heading does", async ({ page }) => {
+  const on = (n: number, day: string) => treeCommit(n, { isoTime: `${day}T03:00:00.000Z` });
+  await open(page, () => treeWith({ ...TREE, commits: [on(10, "2026-10-09"), on(11, "2026-10-09"), on(12, "2026-10-07")] }));
+  const day = (n: number) => rowOf(page, n).getByTestId("git-tree-day");
+  await expect(day(10)).toHaveText("October 9");
+  await expect(day(11)).toHaveCount(0);
+  await expect(day(12)).toHaveText("October 7");
+  await expect(day(main(1))).toHaveCount(0);
 });
 
 test("a branch inside another says which one holds it", async ({ page }) => {
@@ -211,8 +237,9 @@ async function expectApart(page: Page) {
     page.locator('[data-testid="git-tree-row"][data-branch]').evaluateAll((rows) => {
       const end = document.querySelector('[data-testid="git-column"]')!.getBoundingClientRect().right;
       return rows.length > 3 && rows.every((row) => {
-        const [title, name] = [row.querySelector('[id$="-title"]')!, row.querySelector("[title][aria-hidden]")!].map((el) => el.getBoundingClientRect());
-        return title!.width > 40 && title!.right <= name!.left && name!.right <= end && name!.height <= row.getBoundingClientRect().height;
+        const [title, name] = [row.querySelector('[id$="-title"]')!, row.querySelector("[data-branch-name]")!].map((el) => el.getBoundingClientRect());
+        const [middle, over] = [title!, name!].map(({ top, bottom }) => (top + bottom) / 2);
+        return title!.width > 40 && name!.width > 40 && over! < middle! && Math.max(title!.right, name!.right) <= end;
       });
     }),
   ).toBe(true);
@@ -227,4 +254,58 @@ test("the lines stay seen where the system picks the colours", async ({ page }) 
     return getComputedStyle(probe).color;
   });
   expect(new Set(inks)).toEqual(new Set([text]));
+});
+
+const inksOf = (page: Page, name: string) =>
+  page.evaluate((branch) => {
+    const colour = (el: Element | null | undefined) => (el ? getComputedStyle(el).color : null);
+    const row = document.querySelector(`[data-testid="git-tree-row"][data-branch="${branch}"]`)!;
+    return { name: colour(row.querySelector("[data-branch-name] > :last-child")), side: colour(document.querySelector(`[data-side="branch:${branch}"] [data-side-lane]`)) };
+  }, name);
+
+test("a branch wears one colour in the list and in the sidebar, and its neighbour another", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  const names = ["feat/one-commit", "feat/p-1"];
+  await open(page, () => treeWith(TREE), {
+    refs: refsWith({ head: { kind: "branch", name: "fix/one", hash: hashAt(10) }, branches: [branchLike("fix/one", hashAt(10), { isCurrent: true }), branchLike("main", hashAt(main(1))), ...names.map((name) => branchLike(name, hashAt(200)))] }),
+  });
+  await expect(page.locator("[data-side-lane]")).toHaveCount(3);
+  const [one, other] = await Promise.all(names.map((name) => inksOf(page, name)));
+  expect(one!.side).toBe(one!.name);
+  expect(other!.side).toBe(other!.name);
+  expect(one!.name).not.toBe(other!.name);
+});
+
+test("a branch whose files change moves in one place: in the sidebar, and in History once the sidebar draws no row of it", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 945 });
+  const name = "feat/one-commit";
+  await open(page, undefined, {
+    refs: refsWith({
+      head: { kind: "branch", name: "fix/one", hash: hashAt(10) },
+      branches: [branchLike("fix/one", hashAt(10), { isCurrent: true }), branchLike("main", hashAt(main(1))), branchLike(name, hashAt(200), { openIn: "/work/one", openInWorktreeId: "one" })],
+      worktrees: [
+        { id: "main", path: "/work/shop", folderName: "shop", branch: "fix/one", hash: hashAt(10), isThis: true, isMissing: false },
+        { id: "one", path: "/work/one", folderName: "one", branch: name, hash: hashAt(200), isThis: false, isMissing: false },
+      ],
+    }),
+  }, ["one"]);
+  const inHistory = list(page).locator("[data-agent-moves]");
+  const inSide = sideRow(page, `branch:${name}`).locator("[data-agent-moves]");
+  await expect(list(page)).toContainText("Files changing");
+  await expect(inSide).toHaveCount(1);
+  await expect(inHistory).toHaveCount(0);
+  await sideRow(page, "branches").click();
+  await expect(inSide).toHaveCount(0);
+  await expect(inHistory).toHaveCount(1);
+  await sideRow(page, "branches").click();
+  await expect(inHistory).toHaveCount(0);
+  await page.getByTestId("git-side-fold").click();
+  await expect(inHistory).toHaveCount(1);
+});
+
+test("the default branch's line is origin's by name while the local one stands on an older commit", async ({ page }) => {
+  const ahead = treeWith(TREE);
+  await open(page, () => ({ ...ahead, trunk: { ...ahead.trunk!, against: "origin/main", names: [] } }));
+  await expect(list(page)).toContainText("origin/main");
+  await expect(list(page).getByText("main", { exact: true })).toHaveCount(0);
 });

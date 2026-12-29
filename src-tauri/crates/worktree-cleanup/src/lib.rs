@@ -21,3 +21,5 @@ use test_git_settings as test_program;
 pub mod cleaning;
 mod cleanup;
 pub mod operations;
+#[cfg(not(windows))]
+pub use cleanup::staying;

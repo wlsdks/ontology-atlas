@@ -27,6 +27,7 @@ use crate::compositions::task_asks::tests::{
     panel::{talk_hold_scene, talk_open_scene},
     talk_picture_scene, talk_send_scene, talk_stop_scene,
 };
+use crate::compositions::task_folders::operations::{bring_back_scene, tidy_scene};
 use crate::compositions::tickets::shop_tests::crash::ticket_scene;
 use crate::mac_hand::planted::to_crash;
 use crate::test_folder::TestFolder;
@@ -38,8 +39,10 @@ use crate::workarounds::fix_worktree::deletion::Fixes;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
 mod branch_scenes;
+mod pull_scenes;
 
 use branch_scenes::branch_scene;
+use pull_scenes::pull_scene;
 
 /// One thing an act can change, ready to be offered.
 pub(crate) struct Scene {
@@ -56,7 +59,9 @@ type SceneBehind = fn(Door) -> Scene;
 /// Where each act has something to change. No suite can guess that, so an act that the app registers
 /// and that has no scene fails [`every_act_tells_the_truth_after_a_crash_at_each_step`] by its name.
 const SCENES: &[(&str, SceneBehind)] = &[
+    ("auto_pull_set", |door| pull_scene("auto_pull_set", door)),
     ("branch_create", |door| branch_scene("branch_create", door)),
+    ("branch_merge", |door| branch_scene("branch_merge", door)),
     ("branch_switch", |door| branch_scene("branch_switch", door)),
     #[cfg(target_os = "macos")]
     ("build_output_clear", clearing_scene),
@@ -83,6 +88,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("hand_turn_off", |door| hand_scene("hand_turn_off", door)),
     ("hand_turn_on", |door| hand_scene("hand_turn_on", door)),
     ("hand_unpick", |door| hand_scene("hand_unpick", door)),
+    ("main_forward", |door| pull_scene("main_forward", door)),
+    ("merge_undo", |door| branch_scene("merge_undo", door)),
     ("new_task_setting_keep", keep_scene),
     ("new_task_settings_start_over", start_over_scene),
     ("projects_folder_change", change_scene),
@@ -108,6 +115,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("task_ask_answer", ask_answer_scene),
     #[cfg(target_os = "macos")]
     ("task_end_settle", end_settle_scene),
+    ("task_folder_bring_back", bring_back_scene),
+    ("task_folder_tidy", tidy_scene),
     ("ticket_remove", |door| ticket_scene("ticket_remove", door)),
     ("ticket_settle", |door| ticket_scene("ticket_settle", door)),
     ("ticket_write", |door| ticket_scene("ticket_write", door)),

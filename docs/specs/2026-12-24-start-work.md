@@ -511,3 +511,13 @@ box shows the sentence.
   branch that is there, here or on origin alone, and in the worktree it already has where no task works; and it may open a
   terminal alone, with no agent. A branch open in the project's own checkout or in the open folder is refused, and one a task has
   leads to that task. A new branch is still the default, and a pull request, an issue or several at once still wait.
+- 2026-12-29: the owner opened Work and could not tell that it is a terminal, and chose direction B (`664982e2`), of which
+  this is the first slice. With no task chosen Work is a shell in the project's own folder, in place of the form. The title bar
+  has a row of tabs with `+`, for the folder and for a task alike, so a task's plain terminals left the result
+  panel, which is always the narrow one. The form's list of worktrees that are there went, as the window's own list has the same
+  branches. An agent started in the project's folder is a program in a terminal and no task. Not in this slice: the new
+  list, two panes side by side, sessions of other apps as tabs, source code and the browser.
+- 2026-12-29: the owner asked for settings of each worktree and chose the card beside its row (`61d34f31`). A press now
+  clears one task's folder away and another brings it back, which ends "a folder removed on a press" among what Work never does.
+  What is uncommitted is held in Git under a ref of Atlas's own. Not in this slice: clearing away by itself, a switch for it,
+  "keep this one", opening the folder in an editor, and worktrees that belong to no task.

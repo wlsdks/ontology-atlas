@@ -42,7 +42,6 @@
   "documentTitle": "地图",
   "srHeading": "地图",
   "selectionAnnouncement": "已选中 {name}。依赖 {deps, number} 个，被依赖 {referenced, number} 个。",
-  "mobileTagline": "概念地图。",
   "workspace": {
     "subtitle": "<b>{concepts}</b> 个概念 · <b>{relations}</b> 条关系 {growth}",
     "eyebrow": "{concepts} 个概念"
@@ -211,8 +210,6 @@
     "relayoutToast": "正在重新排列地图",
     "spotlightEmptyTooltip": "最近没有改动。编辑文档后会在这里显示",
     "spotlightLabel": "近期",
-    "switchToMyDataLabel": "打开本体文件夹",
-    "switchToMyDataTooltip": "打开本体文件夹：地图会显示其中的概念（{commandKey}O）",
     "close": "关闭",
     "shortcutsTooltip": "键盘快捷键 (?)",
     "documentsLabel": "以文档查看",

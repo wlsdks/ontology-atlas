@@ -13,6 +13,8 @@ export interface ChatWaitAsk {
   cwd?: string | null;
   /** What the card holds, for a card whose turn has already ended; `target` then names every file known. */
   card?: ChatWaitCard;
+  /** The agent program asks it in its own terminal, so no card stands for it. */
+  isInTerminal?: boolean;
 }
 
 export interface ChatWaitCard {

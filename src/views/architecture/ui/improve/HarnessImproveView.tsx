@@ -179,7 +179,7 @@ function ImproveBody({
 
   const column = useRef<HTMLDivElement>(null);
   // The list stands first: what is open here was chosen by the page, not by the person.
-  const list = useFoldedList(false, HARNESS_ROWS, true);
+  const list = useFoldedList(false, HARNESS_ROWS, { readsUnchosen: true });
   const listId = useId();
   const weeklyId = useId();
   const holdFocus = useFocusAfterWrite({ column, state, busy });

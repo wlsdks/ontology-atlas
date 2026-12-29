@@ -1,42 +1,29 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
-
 import { isReleaseTag, parseReleaseTag, RELEASE_TAG_SHAPES } from "../lib/release-tag.mjs";
-import { startBrowserSuite, startMissingGateRuns, startRun } from "./release-files/start-release-runs.mjs";
-import { chooseRun, readRunsOfFiles } from "./release-files/find-release-files.mjs";
-import { FILES_WORKFLOW } from "./release-files/release-files.mjs";
-import { RELEASE_FACTS_FILES } from "../download/release-facts-files.mjs";
+import { openDownloadFacts } from "./release-run/download-facts.mjs";
+import { createRun, gitBin, refuseRealProgramsUnderTest } from "./release-run/programs.mjs";
+import { RELEASE_WORKFLOW, dispatchRelease, findDispatchedRun, findReleaseRun } from "./release-run/release-workflow.mjs";
 import { ghBin } from "./release-status/command-runners.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
-const DEFAULT_WORKFLOW = "release-macos.yml";
 const PROMOTE_WORKFLOW = "promote-release.yml";
 const REGISTRY_WORKFLOW = "publish-mcp-registry.yml";
-/** A dispatched run's `createdAt` may trail the local clock by this much and still be ours. */
-const DISPATCH_CLOCK_SKEW_MS = 2 * 60 * 1000;
 const DEFAULT_REF = "main";
 const DEFAULT_ATTEMPTS = 30;
 const DEFAULT_INTERVAL_MS = 5000;
 
 function printHelp() {
-  console.log(`Usage: pnpm desktop:release-run -- --tag=vX.Y.Z|vX.Y.Z-beta.N [--repo=${DEFAULT_REPO}] [--sha=COMMIT] [--workflow=${DEFAULT_WORKFLOW}] [--ref=${DEFAULT_REF}] [--attempts=${DEFAULT_ATTEMPTS}] [--interval-ms=${DEFAULT_INTERVAL_MS}]
+  console.log(`Usage: pnpm desktop:release-run -- --tag=vX.Y.Z|vX.Y.Z-beta.N [--repo=${DEFAULT_REPO}] [--sha=COMMIT] [--workflow=${RELEASE_WORKFLOW}] [--ref=${DEFAULT_REF}] [--attempts=${DEFAULT_ATTEMPTS}] [--interval-ms=${DEFAULT_INTERVAL_MS}]
        pnpm desktop:release-run -- --tag=vX.Y.Z --promote-from=vX.Y.Z-beta.N [--repo=${DEFAULT_REPO}] [--ref=${DEFAULT_REF}]
 
 Dispatches the macOS release workflow from the protected ref with the requested
 tag as workflow_dispatch input, then watches that exact run to completion. The
 run is found by its title and dispatch time on the protected ref, since it runs
-main's head while the tag may name an older commit main had. First it starts, on
-the tag, each CI run the release waits for that the commit does not have yet: a
-full-set Checks run, the Windows check and the Linux check. A run already going,
-passed or failed is left alone, and a failed one is named. It also starts the
-whole browser suite (e2e.yml) on the tag, which a stable release
-must pass before it publishes, unless the tag's commit already passed a whole
-run: that verdict stands, and a second run would only compete for runners.
-It also starts the release files (${FILES_WORKFLOW}) on the tag when no run built
-its tree, and waits until GitHub lists that run: the release run can build only
-main's head itself. Runs that \`pnpm desktop:release-prepare\` started on the
-version branch count for all of this while the branch and the tag hold the same
-Git tree.
+main's head while the tag names the commit that is released. It starts nothing
+else: \`pnpm desktop:release-prepare\` starts and judges the checks and the files,
+and the release refuses a tag that lacks any of them. For a stable release,
+\`pnpm desktop:release -- --ref=<version branch>\` takes every step in order, this
+one included.
 
 A vX.Y.Z-beta.N tag cuts a beta release: a GitHub pre-release with no
 latest.json, which no installed app is offered and /download never names. The
@@ -57,9 +44,12 @@ dispatching another release.
 }
 
 function fail(message) {
-  console.error(`[desktop-release-run] ${message}`);
-  process.exit(1);
+  throw new Error(message);
 }
+
+const run = createRun(fail);
+const log = (line) => console.log(`[desktop-release-run] ${line}`);
+const io = { run, fail, log, note: (line) => console.error(`[desktop-release-run] ${line}`) };
 
 function parsePositiveInteger(raw, label) {
   const value = Number(raw);
@@ -74,7 +64,7 @@ function parseArgs(argv) {
     repo: DEFAULT_REPO,
     tag: "",
     sha: "",
-    workflow: DEFAULT_WORKFLOW,
+    workflow: RELEASE_WORKFLOW,
     ref: DEFAULT_REF,
     attempts: DEFAULT_ATTEMPTS,
     intervalMs: DEFAULT_INTERVAL_MS,
@@ -159,212 +149,25 @@ function parseArgs(argv) {
   return options;
 }
 
-function gitBin() {
-  return process.env.OATLAS_GIT_BIN || "git";
-}
-
-function pnpmBin() {
-  return process.env.OATLAS_PNPM_BIN || "pnpm";
-}
-
-/**
- * This command starts a release, commits and pushes. A test hands in a stand-in for each program it
- * runs; one that forgets any is refused here, before the real program is reached.
- */
-function refuseRealProgramsUnderTest() {
-  const standIns = ["OATLAS_GH_BIN", "OATLAS_GIT_BIN", "OATLAS_PNPM_BIN"];
-  const missing = standIns.filter((name) => !process.env[name]);
-  const underTest = process.env.NODE_TEST_CONTEXT !== undefined || missing.length < standIns.length;
-  if (underTest && missing.length > 0) {
-    fail(`this is a test run, and it would reach the real repository: ${missing.join(" and ")} not set. Hand in a stand-in for each of ${standIns.join(", ")}.`);
-  }
-}
-
-/* `maxBuffer` is raised because `gh run watch` streams for the whole build and overflows Node's 1 MB default (`spawnSync gh ENOBUFS`). */
-function run(bin, args, { parseJson = false, allowFailure = false } = {}) {
-  const result = spawnSync(bin, args, {
-    cwd: process.cwd(),
-    encoding: "utf8",
-    env: process.env,
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (result.error) {
-    fail(`failed to run ${bin} ${args.join(" ")}: ${result.error.message}`);
-  }
-  if (result.status !== 0) {
-    if (allowFailure) return result;
-    fail(`${bin} ${args.join(" ")} failed: ${(result.stderr || result.stdout).trim() || `exit ${result.status}`}`);
-  }
-  if (!parseJson) return result.stdout.trim();
-  try {
-    return JSON.parse(result.stdout);
-  } catch (error) {
-    fail(`${bin} ${args.join(" ")} returned invalid JSON: ${error.message}`);
-  }
-}
-
+/** The tag's commit, read before the dispatch so that a tag this clone lacks stops here. */
 function resolveTagSha(options) {
   if (options.sha) return options.sha;
   return run(gitBin(), ["rev-list", "-n", "1", options.tag]);
 }
 
-/** The Git tree of the tag's commit, or nothing when this clone does not hold it: then only the commit's own runs count. */
-function resolveTree(sha) {
-  const tree = run(gitBin(), ["rev-parse", "--verify", "--quiet", `${sha}^{tree}`], { allowFailure: true });
-  return typeof tree === "string" && /^[0-9a-f]{40}$/.test(tree) ? tree : "";
-}
-
-function sleep(ms) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-function dispatchRelease(options) {
-  run(ghBin(), [
-    "workflow",
-    "run",
-    options.workflow,
-    "--repo",
-    options.repo,
-    "--ref",
-    options.ref,
-    "-f",
-    `tag=${options.tag}`,
-  ]);
-}
-
-/** A release runs from the protected ref's head, not the tag's commit, so it is found by title and time. */
-function findReleaseRun(options, dispatchedAt) {
-  return findDispatchedRun(options, {
-    workflow: options.workflow,
-    title: `Release Desktop ${options.tag}`,
-    filter: ["--branch", options.ref],
-    matches: (candidate) => Date.parse(candidate?.createdAt ?? "") >= dispatchedAt - DISPATCH_CLOCK_SKEW_MS,
-    describe: options.tag,
-  });
-}
-
-/** A promotion, likewise, is found by title and time. */
+/** A promotion, like a release, is found by title and time. */
 function findPromotionRun(options, dispatchedAt) {
-  return findDispatchedRun(options, {
+  return findDispatchedRun(io, options, {
     workflow: PROMOTE_WORKFLOW,
     title: `Promote Desktop Beta ${options.promoteFrom}`,
-    filter: ["--branch", options.ref],
-    matches: (candidate) => Date.parse(candidate?.createdAt ?? "") >= dispatchedAt - DISPATCH_CLOCK_SKEW_MS,
     describe: `${options.promoteFrom} to ${options.tag}`,
+    dispatchedAt,
   });
 }
 
-function findDispatchedRun(options, { workflow, title, filter, matches, describe }) {
-  for (let attempt = 1; attempt <= options.attempts; attempt += 1) {
-    const runs = run(ghBin(), [
-      "run",
-      "list",
-      "--repo",
-      options.repo,
-      "--workflow",
-      workflow,
-      "--event",
-      "workflow_dispatch",
-      ...filter,
-      "--limit",
-      "20",
-      "--json",
-      "databaseId,displayTitle,headBranch,status,conclusion,url,headSha,event,workflowName,createdAt",
-    ], { parseJson: true });
-    if (!Array.isArray(runs)) {
-      fail("gh run list did not return an array.");
-    }
-    const runInfo = runs.find((candidate) => (
-      candidate?.event === "workflow_dispatch" &&
-      candidate?.headBranch === options.ref &&
-      candidate?.displayTitle === title &&
-      matches(candidate)
-    ));
-    if (runInfo?.databaseId) {
-      return runInfo;
-    }
-    if (attempt < options.attempts) {
-      console.error(`[desktop-release-run] waiting for ${workflow} workflow_dispatch run for ${describe}; attempt ${attempt}/${options.attempts}`);
-      sleep(options.intervalMs);
-    }
-  }
-  fail(
-    `no ${workflow} workflow_dispatch run appeared for ${options.repo} ${describe} after ${options.attempts} attempts. Check that the tag exists remotely and the workflow was dispatched from protected ref ${options.ref}.`,
-  );
-}
-
-/**
- * Opens the PR that refreshes `/download` for the published release, with the credentials that
- * pushed the tag. The generator reads the published release for real sizes and SHA-256 values.
- * Failure is reported, never fatal.
- */
-function refreshDownloadPage(options) {
-  const branch = `chore/download-facts-${options.tag}`;
-  console.log(`[desktop-release-run] refreshing /download for ${options.tag}`);
-
-  const generated = RELEASE_FACTS_FILES.join(" and ");
-  /* `run` answers with a string on success and the raw spawn result when a failure is allowed, so the shape is normalised once, here. */
-  const attempted = (bin, args) => {
-    const result = run(bin, args, { allowFailure: true });
-    return typeof result === "string"
-      ? { ok: true, output: result }
-      : { ok: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() };
-  };
-
-  const attempt = attempted(pnpmBin(), [
-    "download:release-facts",
-    "--",
-    `--tag=${options.tag}`,
-  ]);
-  if (!attempt.ok) {
-    console.log(`[desktop-release-run] could not regenerate ${generated}: ${attempt.output}`);
-    console.log(
-      `[desktop-release-run] run it yourself: pnpm download:release-facts -- --tag=${options.tag}`,
-    );
-    return;
-  }
-
-  const dirty = attempted(gitBin(), ["status", "--porcelain", "--", ...RELEASE_FACTS_FILES]);
-  if (!dirty.output) {
-    console.log(`[desktop-release-run] ${generated} already match ${options.tag}; nothing to open`);
-    return;
-  }
-
-  // ⚠️ Branch off the remote head, not the working tree: the tag was cut from origin/main and
-  // whatever else is checked out locally has no business riding along in a release-facts PR.
-  const steps = [
-    [gitBin(), ["fetch", "origin", "main", "--quiet"]],
-    [gitBin(), ["checkout", "-B", branch, "origin/main", "--quiet"]],
-    [pnpmBin(), ["download:release-facts", "--", `--tag=${options.tag}`]],
-    [gitBin(), ["add", "--", ...RELEASE_FACTS_FILES]],
-    [gitBin(), ["commit", "--quiet", "-m", `chore: point /download at ${options.tag}`]],
-    [gitBin(), ["push", "--quiet", "-u", "origin", branch]],
-  ];
-  for (const [bin, args, { optional = false } = {}] of steps) {
-    const step = attempted(bin, args);
-    if (!step.ok && optional) {
-      console.log(`[desktop-release-run] ${bin} ${args.join(" ")} skipped: ${step.output}`);
-      continue;
-    }
-    if (!step.ok) {
-      console.log(`[desktop-release-run] ${bin} ${args.join(" ")} failed: ${step.output}`);
-      console.log("[desktop-release-run] finish the /download refresh by hand; the release is fine.");
-      return;
-    }
-  }
-
-  const pr = attempted(ghBin(), [
-      "pr", "create", "--draft", "--repo", options.repo, "--head", branch, "--base", "main",
-      "--title", `chore: point /download at ${options.tag}`,
-      "--body",
-      `Regenerated by \`pnpm desktop:release-run\` after ${options.tag} published. Byte sizes and SHA-256 values are read from the published release, not typed.\n\nWithout this the download page keeps advertising the previous build.`,
-  ]);
-  if (!pr.ok) {
-    console.log(`[desktop-release-run] branch ${branch} is pushed; open its PR: ${pr.output}`);
-    return;
-  }
-  console.log(`[desktop-release-run] /download refresh PR: ${pr.output}`);
-  console.log("[desktop-release-run] it opens as a draft; landing it with `pnpm pr:land` is what moves the public download page.");
+function refreshDownloadPage({ repo, tag }) {
+  const { state } = openDownloadFacts(io, { repo, tag, home: process.cwd() });
+  if (state === "opened") log("it opens as a draft; landing it with `pnpm pr:land` is what moves the public download page.");
 }
 
 function watchRun(options, workflow, runInfo) {
@@ -391,57 +194,17 @@ function listInMcpRegistry(options) {
   );
 }
 
-const options = parseArgs(process.argv.slice(2));
-refuseRealProgramsUnderTest();
-
-if (options.refreshOnly) {
-  console.log(`[desktop-release-run] refresh only: skipping dispatch for ${options.tag}`);
-  refreshDownloadPage(options);
-} else if (options.promoteFrom) {
-  runPromotion(options);
-} else {
-  runRelease(options);
-}
-
-/**
- * The release run builds only main's head itself, so the tag's files are built on the tag unless a run
- * already built or is building its tree; the release waits for that run. Waits until GitHub lists a
- * started run, so the release finds it going. A problem is reported, never fatal: the release refuses.
- */
-function startReleaseFiles(target, options) {
-  const look = () => chooseRun({ ...readRunsOfFiles(target), ...target, log: () => {} });
-  try {
-    const { run: built, going } = look();
-    if (built ?? going) {
-      console.log(`[desktop-release-run] not starting ${FILES_WORKFLOW} on ${target.ref}: run ${(built ?? going).id} ${built ? "built" : "is building"} this tree`);
-      return;
-    }
-    if (!startRun({ ...target, file: FILES_WORKFLOW, then: "the release takes its files" })) return;
-    for (let attempt = 1; attempt <= options.attempts; attempt += 1) {
-      if (look().going) return;
-      sleep(options.intervalMs);
-    }
-    console.log(`[desktop-release-run] ${FILES_WORKFLOW} on ${target.ref} is not listed yet; if the release finds no build, dispatch it again once that run is going.`);
-  } catch (error) {
-    console.log(`[desktop-release-run] could not read ${FILES_WORKFLOW} runs (${error instanceof Error ? error.message : String(error)}); if the tree has none: gh workflow run ${FILES_WORKFLOW} --repo ${target.repo} --ref ${target.ref}`);
-  }
-}
-
 function runRelease(options) {
-  const sha = resolveTagSha(options);
-  const runs = { repo: options.repo, ref: options.tag, sha, tree: resolveTree(sha), prefix: "desktop-release-run" };
-  if (runs.tree) startReleaseFiles(runs, options);
-  else console.log(`[desktop-release-run] this clone does not hold ${sha}; start ${FILES_WORKFLOW} on ${options.tag} yourself if its tree has no build: gh workflow run ${FILES_WORKFLOW} --repo ${options.repo} --ref ${options.tag}`);
-  startMissingGateRuns(runs);
+  log(`${options.tag} names ${resolveTagSha(options)}`);
   const dispatchedAt = Date.now();
-  dispatchRelease(options);
-  startBrowserSuite(runs);
-  const runInfo = findReleaseRun(options, dispatchedAt);
+  dispatchRelease(io, options);
+  const runInfo = findReleaseRun(io, options, dispatchedAt);
   watchRun(options, options.workflow, runInfo);
   if (options.channel === "beta") {
     const { stableTag } = parseReleaseTag(options.tag);
     console.log(`[desktop-release-run] ${options.tag} is published as a beta release: a GitHub pre-release with no latest.json. No installed app is offered it and /download does not name it.`);
     console.log("[desktop-release-run] install it by hand from the release page. To promote these bytes to the stable release, once the browser suite on the tag is green:");
+    console.log(`  git switch --detach "${options.tag}^{commit}"   # the push hook refuses a commit that is not checked out`);
     console.log(`  git tag ${stableTag} "${options.tag}^{commit}" && git push origin ${stableTag}`);
     console.log(`  pnpm desktop:release-run -- --tag=${stableTag} --promote-from=${options.tag}`);
     return;
@@ -459,4 +222,24 @@ function runPromotion(options) {
   console.log(`[desktop-release-run] ${options.tag} is published with the bytes of ${options.promoteFrom}`);
   listInMcpRegistry(options);
   refreshDownloadPage(options);
+}
+
+function main() {
+  const options = parseArgs(process.argv.slice(2));
+  refuseRealProgramsUnderTest(fail);
+  if (options.refreshOnly) {
+    log(`refresh only: skipping dispatch for ${options.tag}`);
+    refreshDownloadPage(options);
+  } else if (options.promoteFrom) {
+    runPromotion(options);
+  } else {
+    runRelease(options);
+  }
+}
+
+try {
+  main();
+} catch (error) {
+  console.error(`[desktop-release-run] ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
 }

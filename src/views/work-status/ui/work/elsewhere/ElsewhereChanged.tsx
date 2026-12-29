@@ -6,14 +6,12 @@ import { useFileConcepts } from '@/features/vault-ontology';
 import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
-import type { Monitor } from '../../../model/monitor-view';
-import type { ListRow } from '../../sessions/list-layout';
+import type { ListRow, Monitor } from '@/widgets/work-monitor';
 import { heldInPlace, openedFiles, type OpenedFile } from '../../sessions/opened-facts';
-import { useAgeWords } from '../../sessions/use-age';
-import { useFrozen } from '../../sessions/use-frozen';
+import { useAgeWords, useFrozen } from '@/widgets/work-monitor';
 import { FilePath } from '../FilePath';
 import { useHandHold } from '../use-hand-hold';
-import { FOCUS_CLASS, RAISED_CLASS } from '../work-classes';
+import { FOCUS_CLASS, RAISED_CLASS, RESULT_GROUND_CLASS, RESULT_WIDTH_CLASS } from '../work-classes';
 
 const SHOWN = 12;
 const HEAD_CLASS = 'flex h-10 items-center px-4 text-body leading-body font-[var(--font-weight-emphasis)] tabular-nums';
@@ -37,7 +35,7 @@ export function ElsewhereChanged({ ref, monitor, session, form, commitsAsked }: 
   const commits = read.onBase ? [] : (read.commits ?? []);
   const latest = openedFiles(session.agent, read);
   return (
-    <aside ref={ref} aria-label={t('side.files')} data-testid="work-elsewhere-changed" className={form === 'beside' ? 'min-h-0 w-[var(--work-pane)] flex-none overflow-y-auto py-4 pr-4' : 'mt-6'}>
+    <aside ref={ref} aria-label={t('side.files')} data-testid="work-elsewhere-changed" className={form === 'beside' ? cn('min-h-0 flex-none overflow-y-auto', RESULT_GROUND_CLASS, RESULT_WIDTH_CLASS) : 'mt-6'}>
       <div ref={inner} className={cn('rounded-panel py-1', RAISED_CLASS)}>
         {count === null ? <p className={SAID_CLASS}>{t('computer.verdict.unread')}</p>
           : count === 0 ? <p className={SAID_CLASS}>{t('startWork.pane.none')}</p>

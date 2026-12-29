@@ -25,6 +25,7 @@ checks:
   desktop-check: pnpm desktop:check
   desktop-check-release-ci-runs: node scripts/desktop/check-release-ci-runs.mjs
   desktop-perf: pnpm desktop:perf
+  desktop-release-browser-gate: pnpm desktop:release-browser-gate
   desktop-release-check-release-full-checks: node scripts/desktop-release/check-release-full-checks.mjs
   desktop-release-recipient-certificate: node scripts/desktop-release/recipient-certificate.mjs
   desktop-release-release-files-bind-release-digests: node scripts/desktop-release/release-files/bind-release-digests.mjs
@@ -66,6 +67,7 @@ checks:
   playwright-test-tests-e2e-contextual-meaning-editor-spec-ts: playwright test tests/e2e/contextual-meaning-editor.spec.ts
   playwright-test-tests-e2e-web-surface-smoke-spec-ts: playwright test tests/e2e/web-surface-smoke.spec.ts
   release-verify-updater-signature: node scripts/release/verify-updater-signature.mjs
+  rustfmt-on-operation-files: rustfmt on the operation files a macro lists
   source-language: pnpm source:language
   test-architecture: pnpm test:architecture
   test-benchmark: pnpm test:benchmark
@@ -305,9 +307,14 @@ programs:
   - command: node scripts/desktop-release/check-macos-release-secrets.mjs
     checks:
       - desktop-release-secrets
+  - command: node scripts/desktop-release/check-release-browser-gate.mjs
+    checks:
+      - desktop-release-browser-gate
   - command: node scripts/desktop-release/check-release-full-checks.mjs
     checks:
       - desktop-release-check-release-full-checks
+  - command: node scripts/desktop-release/empty-unshipped-tests.mjs
+    checks: []
   - command: node scripts/desktop-release/make-hand-profile.mjs
     checks: []
   - command: node scripts/desktop-release/recipient-certificate.mjs
@@ -401,3 +408,6 @@ programs:
   - command: xargs -0 pnpm exec node --test --
     checks:
       - node-test-on-reached-files
+  - command: xargs -0 rustfmt --edition 2024 --check --
+    checks:
+      - rustfmt-on-operation-files

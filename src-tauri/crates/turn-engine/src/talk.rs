@@ -100,7 +100,8 @@ impl Talk {
         self.rows.view()
     }
 
-    /// Every change since they were last taken, in order.
+    /// Every change since they were last taken, in order. Of how it stood in between only the last is told:
+    /// what an agent before left behind is heard together with the one that goes on, and is not its end.
     pub fn changes(&mut self) -> Vec<TalkChange> {
         self.rows.changes()
     }

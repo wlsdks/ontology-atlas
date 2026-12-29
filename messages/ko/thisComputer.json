@@ -1,0 +1,36 @@
+{
+  "title": "이 컴퓨터",
+  "view": {
+    "overview": "한눈에",
+    "chart": "지난 15분"
+  },
+  "bar": {
+    "elsewhere": "다른 폴더",
+    "programs": "다른 프로그램",
+    "system": "macOS 등",
+    "left": "남음"
+  },
+  "commands": "백그라운드 명령",
+  "elsewhere": "다른 폴더의 에이전트",
+  "kind": {
+    "test": "테스트",
+    "build": "빌드",
+    "typecheck": "타입 검사",
+    "lint": "린트",
+    "install": "설치",
+    "compiling": "컴파일",
+    "browserTest": "브라우저 테스트",
+    "rustTest": "Rust 테스트",
+    "rustBuild": "Rust 빌드",
+    "preview": "화면 미리보기"
+  },
+  "heaviest": "지금 가장 많이 써요",
+  "openSession": "세션 열기",
+  "morePrograms": "{count}개 더",
+  "programCount": "{count}개",
+  "close": "닫기",
+  "quietFor": "{age}째 조용",
+  "commandCount": "명령 {count}",
+  "canClear": "{size} GB 비울 수 있어요",
+  "moreSessions": "세션 {count}개 더"
+}

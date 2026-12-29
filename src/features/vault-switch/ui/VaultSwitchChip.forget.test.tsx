@@ -35,7 +35,7 @@ const atlas: LocalFsHandleRecord = {
 
 async function pressForget() {
   vault.recentVaults = [atlas];
-  render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
+  render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip /></IntlProvider>);
   fireEvent.click(screen.getByTestId('vault-switch-chip'));
   const forget = screen.getByTestId('recent-vault-forget');
   await act(async () => { fireEvent.click(forget); });
@@ -73,7 +73,7 @@ describe('a folder the switcher could not take off the list', () => {
 
   const openMenu = () => {
     vault.recentVaults = [atlas];
-    render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
+    render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip /></IntlProvider>);
     fireEvent.click(screen.getByTestId('vault-switch-chip'));
     return screen.getByTestId('recent-vault-forget');
   };

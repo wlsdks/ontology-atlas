@@ -204,6 +204,9 @@ pub enum Filtered<'a> {
     /// Which of these are stored through any program, the person's own included: a caller that
     /// stores bytes without a filter must not store them.
     StoredByAny(&'a [String]),
+    /// Which files a move from the first commit to the second writes through any program, the person's own
+    /// included: such a program may ask a host the commit names.
+    MovedByAny(&'a str, &'a str),
 }
 
 /// The files the question asks for, in order of name. `options` are `git`'s own, which name the
@@ -239,6 +242,13 @@ pub fn filtered_files(
             let mut filters = claimed.filters_through_a_program(End::Clean);
             filters.extend(replaced()?.clean);
             git.carrying(&as_bytes(names), &filters, None)?
+        }
+        Filtered::MovedByAny(from, to) => {
+            let claimed =
+                ClaimedNames::read(&Place::of(cwd, &about), &environment, CONFIG_OUTPUT_LIMIT)?;
+            let mut filters = claimed.filters_through_a_program(End::Smudge);
+            filters.extend(replaced()?.smudge);
+            git.carried_by_move(from, to, &filters)?
         }
     };
     Ok(readable(&carrying))
@@ -432,6 +442,28 @@ impl Asked<'_> {
         }
         let args = ["ls-tree", "-r", "-z", "--name-only", "--full-tree", commit];
         self.carrying(&self.names(self.cwd, &args)?, filters, Some(commit))
+    }
+
+    /// The files of `to` that carry one of `filters` and differ from `from`.
+    fn carried_by_move(
+        &self,
+        from: &str,
+        to: &str,
+        filters: &BTreeSet<String>,
+    ) -> Result<Names, HardeningError> {
+        if filters.is_empty() {
+            return Ok(Names::new());
+        }
+        let args = [
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--diff-filter=d",
+            from,
+            to,
+        ];
+        self.carrying(&self.names(self.cwd, &args)?, filters, Some(to))
     }
 
     /// The files merging `commit` into `HEAD` would write through a filter that does not run, and

@@ -19,6 +19,7 @@ A document reserved with `review_state: human_decides` is one row with its own q
 
 ## Includes
 - An Atlas agent stopped at a permission card, a Claude Code session waiting for approval or an answer, reserved documents, questions, and Harness proposals.
+- Auto-pull of the open folder's repository, when `origin` refused the sign-in or a move failed (`src/views/for-you/model/use-for-you-sources.ts`).
 - Answering a question in place: the person's words go to their agent, which writes them into the document, with undo.
 - For a stopped agent, the page sends only allow once or reject once.
 

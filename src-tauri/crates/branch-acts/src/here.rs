@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use atlas_contract::{Text, wire};
 use git_calls::repo::{checked_out_ref, find_repo_root_or_refusal, read_head, unfinished};
 use git_calls::runner::{file_names, filtered_files, replaces_a_filter};
+use git_calls::side_by_side::side_by_side;
 use git_review::arriving::{Arriving, changed_on_disk, in_place_of_committed, passed_over, staged};
 use granted_vault::AskedVault;
 use hardened_git::Filtered;
@@ -93,9 +94,17 @@ pub(crate) fn require_nothing_unfinished(top: &Path) -> Result<(), Halted> {
         let operation = operation.into();
         return Err(BranchRefusal::Unfinished { operation }.into());
     }
-    let unmerged = ["diff", "--name-only", "-z", "--diff-filter=U", "--"];
-    let files = names(top, &unmerged)?;
-    unless_empty(files, |files| BranchRefusal::Unsettled { files })
+    unless_empty(unmerged(top)?, |files| BranchRefusal::Unsettled { files })
+}
+
+/// The files left in conflict. The index alone says so: `git diff` would look at every file on disk.
+fn unmerged(top: &Path) -> Result<Vec<String>, String> {
+    // One line for each side: `<mode> <id> <side>\t<name>`.
+    let sides = file_names(top, &["ls-files", "--unmerged", "-z"])?;
+    let name = |side: &Vec<u8>| side.splitn(2, |byte| *byte == b'\t').nth(1).map(readable);
+    let mut files: Vec<String> = sides.iter().filter_map(name).collect();
+    files.dedup();
+    Ok(files)
 }
 
 /// Refuses for files of `commits`, of the index and of `new` that pass through a program Atlas
@@ -136,19 +145,51 @@ pub(crate) struct Uncommitted {
 
 impl Uncommitted {
     pub(crate) fn read(top: &Path) -> Result<Self, String> {
-        let mut new = names(top, &["ls-files", "--others", "--exclude-standard", "-z"])?;
-        new.retain(|name| !name.ends_with('/'));
         Ok(Self {
-            new,
+            new: new_files(top)?,
             staged: staged(top)?,
             changed: changed_on_disk(top)?,
         })
     }
 
+    /// [`Self::read`] to hold beside a later one. The new files are listed beside the others, which are
+    /// asked no earlier than before: a file staged in that moment may be in neither, and then the two
+    /// are not alike. What an act decides by what is there goes by [`Self::read`].
+    pub(crate) fn to_compare(top: &Path) -> Result<Self, String> {
+        let others = || Ok::<_, String>((staged(top)?, changed_on_disk(top)?));
+        let (others, new) = side_by_side(others, || new_files(top));
+        let (new, (staged, changed)) = (new?, others?);
+        Ok(Self {
+            new,
+            staged,
+            changed,
+        })
+    }
+
     /// Each file once.
     pub(crate) fn into_names(self) -> Vec<String> {
-        let names = self.new.into_iter().chain(self.staged).chain(self.changed);
-        names.collect::<BTreeSet<_>>().into_iter().collect()
+        self.names().into_iter().collect()
+    }
+
+    pub(crate) fn names(&self) -> BTreeSet<String> {
+        let all = [&self.new, &self.staged, &self.changed];
+        all.into_iter().flatten().cloned().collect()
+    }
+
+    /// The files that are new, staged or changed in one of the two and not in the other.
+    pub(crate) fn not_alike(&self, other: &Self) -> BTreeSet<String> {
+        let pairs = [
+            (&self.new, &other.new),
+            (&self.staged, &other.staged),
+            (&self.changed, &other.changed),
+        ];
+        let mut found = BTreeSet::new();
+        for (one, other) in pairs {
+            let (one, other): (BTreeSet<_>, BTreeSet<_>) =
+                (one.iter().collect(), other.iter().collect());
+            found.extend(one.symmetric_difference(&other).map(|name| (*name).clone()));
+        }
+        found
     }
 
     pub(crate) fn is_any(&self) -> bool {
@@ -156,20 +197,18 @@ impl Uncommitted {
     }
 }
 
+fn new_files(top: &Path) -> Result<Vec<String>, String> {
+    let mut new = names(top, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    new.retain(|name| !name.ends_with('/'));
+    Ok(new)
+}
+
 /// Refuses for what a stash would lose or could never return.
 pub(crate) fn require_stashable(top: &Path) -> Result<(), Halted> {
-    // The index gets new entries of what a stash takes, and those have no mark.
-    let passed_over = passed_over(top)?;
-    let mut marked = Vec::new();
-    if !passed_over.is_empty() {
-        marked = Uncommitted::read(top)?.into_names();
-        marked.retain(|name| passed_over.contains(name));
-    }
     let hidden = unseen_edits(top, ".")?;
     let hidden = hidden.iter().map(|name| readable(name)).collect();
     for (because, files) in [
         (NotStashable::HiddenEdit, hidden),
-        (NotStashable::OnlyAnnounced, announced(top)?),
         (
             NotStashable::InPlaceOfCommitted,
             in_place_of_committed(top)?,
@@ -180,6 +219,23 @@ pub(crate) fn require_stashable(top: &Path) -> Result<(), Halted> {
             because,
         })?;
     }
+    require_plain_index(top)
+}
+
+/// Refuses for what the index alone says of a file: Git forgets it wherever it puts changes aside, as a
+/// merge of two sides does that it gives up.
+pub(crate) fn require_plain_index(top: &Path) -> Result<(), Halted> {
+    // The index gets new entries of what a stash takes, and those have no mark.
+    let passed_over = passed_over(top)?;
+    let mut marked = Vec::new();
+    if !passed_over.is_empty() {
+        marked = Uncommitted::read(top)?.into_names();
+        marked.retain(|name| passed_over.contains(name));
+    }
+    unless_empty(announced(top)?, |files| BranchRefusal::NotStashable {
+        files,
+        because: NotStashable::OnlyAnnounced,
+    })?;
     unless_empty(marked, |files| BranchRefusal::Marked { files })
 }
 

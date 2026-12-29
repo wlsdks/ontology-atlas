@@ -81,12 +81,13 @@ export interface ForYouViewProps {
 export function headLineOf(t: ForYouT, head: ForYouHead, locale: string): string {
   const parts = [
     head.cutOff ? t('head.part.cutOff', { count: head.cutOff }) : null,
+    head.autoPull ? t('head.part.autoPull') : null,
     head.questions ? t('head.part.questions', { count: head.questions }) : null,
     head.kept ? t('head.part.kept', { count: head.kept }) : null,
     head.harness ? t('head.part.harness', { count: head.harness }) : null,
   ].filter((part): part is string => part !== null);
-  const [a = '', b = '', c = '', d = ''] = parts;
-  const listed = parts.length === 4 ? t('head.join.four', { a, b, c, d }) : parts.length === 3 ? t('head.join.three', { a, b, c }) : parts.length === 2 ? t('head.join.two', { a, b }) : parts[0] ?? null;
+  const [a = '', b = '', c = '', d = '', e = ''] = parts;
+  const listed = parts.length === 5 ? t('head.join.five', { a, b, c, d, e }) : parts.length === 4 ? t('head.join.four', { a, b, c, d }) : parts.length === 3 ? t('head.join.three', { a, b, c }) : parts.length === 2 ? t('head.join.two', { a, b }) : parts[0] ?? null;
   const said = [
     head.stopped ? t('head.stopped', { count: head.stopped }) : null,
     listed ? t(head.stopped ? 'head.waitingToo' : 'head.waiting', { parts: listed }) : null,
@@ -106,6 +107,7 @@ export function groupsOfReads(reads: ForYouSourceReads, setAside: ReadonlySet<Ha
     kept: vault.flatMap((row) => (row.kind === 'kept' ? [row] : [])),
     questions: vault.flatMap((row) => (row.kind === 'question' ? [row] : [])),
     cutOff: reads.cutOff.status === 'ready' ? reads.cutOff.rows : [],
+    pulls: reads.pulls,
     proposals: rowsOf(reads.harness).filter((proposal) => !setAside.has(proposal.kind)),
   });
 }
@@ -457,16 +459,16 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
   const queueId = useId();
   // The queue's place while the item stands over it; a new visit starts at the top.
   const [visit] = useState(() => crypto.randomUUID());
-  const [shown, setShown] = useState({ stopped: GROUP_PAGE, cutOff: GROUP_PAGE, questions: QUESTIONS_FIRST, kept: QUESTIONS_FIRST, harness: GROUP_PAGE });
+  const [shown, setShown] = useState({ stopped: GROUP_PAGE, cutOff: GROUP_PAGE, autoPull: GROUP_PAGE, questions: QUESTIONS_FIRST, kept: QUESTIONS_FIRST, harness: GROUP_PAGE });
   const [selected, setSelected] = useState<{ key: string; index: number } | null>(initialKey);
   // Rows that arrive above the open one in its group never push it out of the queue, and one that holds
   // typed words is never behind "more": quitting asks about them, so they must be found.
-  const holdsWords = (row: ForYouRow) => row.kind === 'question' && answers.draftOf(row).trim() !== '';
+  const holdsWords = (row: ForYouRow) => (row.kind === 'question' ? answers.draftOf(row) : row.kind === 'kept' ? answers.kept.draftOf(row) : '').trim() !== '';
   const reach = (id: keyof typeof shown) => Math.max(shown[id], groups[id].findLastIndex((row) => forYouRowKey(row) === selected?.key || holdsWords(row)) + 1);
   const [stopped, cutOff, questions, kept, harness] = [reach('stopped'), reach('cutOff'), reach('questions'), reach('kept'), reach('harness')];
-  if (stopped > shown.stopped || cutOff > shown.cutOff || questions > shown.questions || kept > shown.kept || harness > shown.harness) setShown({ stopped, cutOff, questions, kept, harness });
+  if (stopped > shown.stopped || cutOff > shown.cutOff || questions > shown.questions || kept > shown.kept || harness > shown.harness) setShown({ ...shown, stopped, cutOff, questions, kept, harness });
   const drawn: QueueGroup[] = useMemo(() => {
-    const reached = { stopped, cutOff, questions, kept, harness };
+    const reached = { stopped, cutOff, autoPull: GROUP_PAGE, questions, kept, harness };
     return FOR_YOU_GROUP_ORDER.map((id) => ({ id, rows: groups[id].slice(0, reached[id]), rest: Math.max(0, groups[id].length - reached[id]) }));
   }, [groups, stopped, cutOff, questions, kept, harness]);
   const order = useMemo(() => drawn.flatMap((group) => group.rows), [drawn]);
@@ -621,6 +623,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
           if (row.document !== null || row.asSent || row.left) focusAnswer();
           else openDocument(row);
         }
+        // A kept document takes its answer here; one that could not be read is opened.
+        else if (row.kind === 'kept' && row.document !== null) focusAnswer();
         else if (row.kind === 'harness' && keep) {
           focusOnSelect.current = true;
           keep(row.proposal);
@@ -762,7 +766,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
                     group={group}
                     selectedKey={selectedKey}
                     nowMs={nowMs}
-                    markOf={(row) => rowMarkOf(answers.turnOf(row), answers.draftOf(row))}
+                    markOf={(row) => (row.kind === 'kept' ? (answers.kept.landedOf(row) ? 'written' : answers.kept.draftOf(row).trim() === '' ? null : 'draft') : rowMarkOf(answers.turnOf(row), answers.draftOf(row)))}
+                    answeredOn={(row) => answers.kept.landedOf(row)?.question ?? null}
                     answered={groups[group.id].filter(isAnsweredRow).length}
                     toCheck={groups[group.id].some((row) => row.kind === 'question' && questionStandingOf(row, answers.turnOf(row)) === 'check')}
                     onSelect={(key) => select(key, keys.indexOf(key))}

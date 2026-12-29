@@ -32,7 +32,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
   const t = useTranslations('forYou');
   const { card } = row;
   const subject = row.command ?? row.path ?? (card?.files.join('\n') || row.target);
-  const decide = card && !card.isWhole ? t('decide.changes', { count: card.changes }) : card && card.files.length > 1 ? t('decide.files', { count: card.files.length }) : t(`decide.${row.action}`);
+  const decide = row.isInTerminal ? t('decide.terminal') : card && !card.isWhole ? t('decide.changes', { count: card.changes }) : card && card.files.length > 1 ? t('decide.files', { count: card.files.length }) : t(`decide.${row.action}`);
   const there = row.answer === 'there';
   const does = consequenceKeyOf(row);
   const folder = row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd, row.root ?? null)}</span> : t('ask.folderUnsaid');
@@ -41,7 +41,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
     ...(runsIn && !subject ? [{ id: 'folder', label: t('fact.folder'), value: runsIn }] : []),
     ...(card && !card.isWhole ? [{ id: 'files', label: t('fact.files'), value: t('ask.filesUnsaid') }] : []),
     ...(row.request ? [{ id: 'task', label: t('fact.task'), value: row.request }] : []),
-    ...(there
+    ...(there && !row.isInTerminal
       ? [
           { id: 'allow', label: t(card ? 'consequence.apply.when' : 'consequence.allow.when'), value: t(card ? 'consequence.apply.then' : `consequence.allow.${does}`, { agent: row.agent }) },
           { id: 'reject', label: t(card ? 'consequence.cancel.when' : 'consequence.reject.when'), value: t(card ? 'consequence.cancel.then' : `consequence.reject.${does}`, { agent: row.agent }) },
@@ -84,7 +84,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
               </Button>
             }
           >
-            {t(card ? 'applyInCard' : row.command === null ? 'askInCard' : 'askNotWhole')}
+            {t(row.isInTerminal ? 'askInTerminal' : card ? 'applyInCard' : row.command === null ? 'askInCard' : 'askNotWhole')}
           </StageAct>
         ) : (
           <Answers row={row} requests={requests} />

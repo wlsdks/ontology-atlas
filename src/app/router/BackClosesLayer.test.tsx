@@ -16,13 +16,17 @@ function Map() {
   const [detail, setDetail] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [dock, setDock] = useState(false);
+  const [form, setForm] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   useUnsavedText(unsaved);
   useEscapeLayer({ open: dock, onEscape: () => setDock(false) });
+  useEscapeLayer({ open: form, onEscape: () => setForm(false), closesOnBack: true });
   return (
     <>
       <button type="button" onClick={() => setDetail(true)}>Open detail</button>
       <button type="button" onClick={() => setDock(true)}>Open dock</button>
+      <button type="button" onClick={() => setForm(true)}>Open form</button>
+      {form ? <p>A form</p> : null}
       <button type="button" onClick={() => setUnsaved(true)}>Type</button>
       <Dialog open={detail} onClose={() => setDetail(false)} aria-label="Detail">
         <button type="button" onClick={() => setConfirm(true)}>Delete</button>
@@ -91,5 +95,15 @@ describe('Back over what is open', () => {
     press('Open dock');
     await back();
     await screen.findByText('Wiki');
+  });
+
+  it('closes a form that asked for it, and the next Back leaves', async () => {
+    await openMap();
+    press('Open form');
+    await back();
+    await waitFor(() => expect(screen.queryByText('A form')).toBeNull());
+    await staysOnTheMap();
+    await back();
+    await waitFor(() => expect(window.location.pathname).toBe('/wiki'));
   });
 });

@@ -36,5 +36,5 @@ pub use store::{
 };
 pub use ticket::{
     AskedIs, Check, DoneWhen, Finding, Landed, Left, LeftLine, LineId, Met, Said, Settled,
-    SettledAs, SettledBy, Ticket, TicketNumber, Widened, WrittenBy,
+    SettledAs, SettledBy, Ticket, TicketNumber, WentOn, Widened, WrittenBy,
 };

@@ -8,7 +8,7 @@ const OTHER = 'Who signs the invoice?';
 const TODAY = "(a person's answer, 2026-12-22)";
 const EARLIER = "(a person's answer, 2026-12-01)";
 
-const passage = (text: string, extra: Partial<AnswerPassage> = {}): AnswerPassage => ({ line: 12, text, stamp: TODAY, under: null, ...extra });
+const passage = (text: string, extra: Partial<AnswerPassage> = {}): AnswerPassage => ({ line: 12, text, marks: [], stamp: TODAY, under: null, ...extra });
 const doc = (questions: string[], passages: AnswerPassage[] = []): DocumentAnswers => ({
   questions: questions.map((statement, index) => ({ line: 30 + index, statement })),
   passages,
@@ -108,5 +108,20 @@ describe('answerOutcome', () => {
     expect(outcome(doc([ASKED]), doc([ASKED], [{ ...bare, under: ASKED }])).outcome).toBe('notWritten');
     expect(outcome(doc([ASKED]), doc([ASKED], [bare]), { ended: 'failed', wrote: false })).toEqual({ outcome: 'partly', passage: null });
     expect(outcome(doc([ASKED], [bare]), doc([], [RETRY]))).toEqual({ outcome: 'written', passage: RETRY });
+  });
+
+  describe('for a correction, which answers no question', () => {
+    const correct = (after: DocumentAnswers, turn = {}) => outcome(doc([OTHER]), after, { subject: 'correction', statement: 'Pay', ...turn });
+
+    it('is written only with the corrected passage in the document', () => {
+      expect(correct(doc([OTHER], [RETRY]))).toEqual({ outcome: 'written', passage: RETRY });
+      expect(correct(doc([OTHER]))).toEqual({ outcome: 'partly', passage: null });
+      expect(correct(doc([OTHER]), { wrote: false })).toEqual({ outcome: 'notWritten', passage: null });
+    });
+
+    it.each(['cancelled', 'failed'] as const)('is never written by a %s turn', (ended) => {
+      expect(correct(doc([OTHER], [RETRY]), { ended })).toEqual({ outcome: 'partly', passage: RETRY });
+      expect(correct(doc([OTHER]), { ended, wrote: false })).toEqual({ outcome: 'unchanged', passage: null });
+    });
   });
 });

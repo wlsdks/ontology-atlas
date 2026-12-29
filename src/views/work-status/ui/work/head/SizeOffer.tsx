@@ -17,23 +17,21 @@ type Said = { of: OpenTerminal; size: number } & ({ is: 'here' | 'notSaved' } | 
  * After a terminal's text was made larger or smaller by its key: one press gives every terminal the size, and
  * the same place then takes that back. It leaves at the next key typed there, or once that terminal is out of sight.
  */
-export function SizeOffer({ agent, plain }: { agent: OpenTerminal | null; plain: OpenTerminal | null }) {
+export function SizeOffer({ terminal }: { terminal: OpenTerminal | null }) {
   const t = useTranslations('settingsGathered.terminal');
   const kept = useTranslations('settingsGathered.kept');
   const keep = useTranslations('workStatus.startWork.keep');
   const [said, setSaid] = useState<Said | null>(null);
-  if (said && said.of !== agent && said.of !== plain) setSaid(null);
+  if (said && said.of !== terminal) setSaid(null);
 
   useEffect(() => {
-    const stops = [agent, plain].flatMap((of) => {
-      if (!of) return [];
-      return [
-        of.onResizedText(() => setSaid(of.textSize() === terminalTextSize.read() ? null : { of, size: of.textSize(), is: 'here' })),
-        of.onKeyTyped(() => setSaid((now) => (now?.of === of ? null : now))),
-      ];
-    });
+    if (!terminal) return undefined;
+    const stops = [
+      terminal.onResizedText(() => setSaid(terminal.textSize() === terminalTextSize.read() ? null : { of: terminal, size: terminal.textSize(), is: 'here' })),
+      terminal.onKeyTyped(() => setSaid(null)),
+    ];
     return () => stops.forEach((stop) => stop());
-  }, [agent, plain]);
+  }, [terminal]);
   // Settings may give every terminal a size of its own while this stands.
   const size = terminalTextSize.use();
   if (said && (said.is === 'everywhere' ? size !== said.size : size === said.size)) setSaid(null);

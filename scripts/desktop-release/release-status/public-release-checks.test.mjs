@@ -11,8 +11,8 @@ test("a gh failure counts as not found only when it says 404 or names a missing 
 });
 
 test("the missing-release next step asks for a merge only while the pull request is open", () => {
-  assert.match(releaseMissingNext({ prMerged: false, tag: "v1.2.3" }), /^Merge the desktop PR, configure/);
-  assert.match(releaseMissingNext({ prMerged: true, tag: "v1.2.3" }), /^Configure the protected release-signing environment, create v1\.2\.3 /);
+  assert.match(releaseMissingNext({ prMerged: false, tag: "v1.2.3" }), /lands its pull request, puts v1\.2\.3 on the prepared commit/);
+  assert.match(releaseMissingNext({ prMerged: true, tag: "v1.2.3" }), /lands it, puts v1\.2\.3 on the prepared commit/);
 });
 
 test("the publish commands run in order and begin with the pull request lookup only when one is named", () => {

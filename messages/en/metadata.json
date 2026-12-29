@@ -33,7 +33,8 @@
     "flow": "One process of an organization folder drawn left to right: who does each step, what it uses, how long it takes, and where paper and practice part.",
     "organization": "See how a customer's organization really runs, from your notes and their documents, with who said each thing and when.",
     "measures": "For each goal in an organization folder, whether its number has moved toward its target, and how far the comparison can be trusted.",
-    "deliverables": "Read the weekly update, scope and note to the product team an agent drafted from the organization folder, with what each line rests on, before you send it."
+    "deliverables": "Read the weekly update, scope and note to the product team an agent drafted from the organization folder, with what each line rests on, before you send it.",
+    "thisComputer": "See on one page which sessions and programs use this Mac's CPU and memory, with its open ports and free disk space."
   },
   "guideDescriptions": {
     "whatIsAnOntology": "What an ontology is: concepts, kinds, relations and agreed meaning, how it differs from a taxonomy, schema or knowledge graph, and one for a codebase.",

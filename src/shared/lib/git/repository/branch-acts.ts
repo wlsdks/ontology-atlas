@@ -1,11 +1,17 @@
 import type {
+  AtConflict,
   BranchActOffer,
+  BranchMerged,
   BranchRefusal,
   BranchStart,
   BranchSwitched,
   ChangesGo,
   FoundAside,
   Here,
+  MergeFrom,
+  MergeLooked,
+  MergeUndone,
+  MergeUndoInput,
   StashDropped,
   StashMade,
   StashRestored,
@@ -13,10 +19,10 @@ import type {
   SwitchTo,
 } from "@/shared/contract/branch-acts";
 import { offer, press } from "@/shared/lib/atlas-client/act";
-import { call, type Acts } from "@/shared/lib/atlas-client/call";
+import { call, type Acts, type Sent } from "@/shared/lib/atlas-client/call";
 import { withinAppWriteWindow } from "@/shared/lib/edit-provenance/app-write-windows";
 
-export type { BranchRefusal, BranchStart, BranchSwitched, ChangesGo, FoundAside, Here, StashDropped, StashMade, StashRestored, StashReturned, SwitchTo };
+export type { AtConflict, BranchMerged, BranchRefusal, BranchStart, BranchSwitched, ChangesGo, FoundAside, Here, MergeFrom, MergeLooked, MergeUndone, StashDropped, StashMade, StashRestored, StashReturned, SwitchTo };
 
 /**
  * What became of one press. `refused` and `failed` changed nothing: the first names the files or the branch,
@@ -29,13 +35,42 @@ type Offered<Name extends BranchAct> = ReturnType<typeof offer<Name>>;
 type Did<Name extends BranchAct> = Acts[Name]["did"];
 type Answer<Name extends BranchAct> = BranchAnswer<Did<Name> | { kind: "refused"; why: BranchRefusal }>;
 
+/** An act that was looked at already. Nothing happens before it is called, and Rust looks again as it is. */
+export type Prepared<Answered> = () => Promise<Answered>;
+
 /** Makes a branch and goes to it. `seen` is what the page showed. */
-export const createBranch = (vaultPath: string, asked: { name: string; start: BranchStart; seen: Here }): Promise<BranchAnswer<BranchSwitched>> =>
-  act(vaultPath, () => offer("branch_create", { vaultPath, ...asked }));
+export const prepareCreate = (vaultPath: string, asked: { name: string; start: BranchStart; seen: Here }): Prepared<BranchAnswer<BranchSwitched>> =>
+  prepared(vaultPath, () => offer("branch_create", { vaultPath, ...asked }));
+export const createBranch = (...asked: Parameters<typeof prepareCreate>) => prepareCreate(...asked)();
 
 /** Goes to a local branch, or makes one of a remote here and follows it. */
-export const switchBranch = (vaultPath: string, asked: { to: SwitchTo; changes: ChangesGo; seen: Here }): Promise<BranchAnswer<BranchSwitched>> =>
-  act(vaultPath, () => offer("branch_switch", { vaultPath, ...asked }));
+export const prepareSwitch = (vaultPath: string, asked: { to: SwitchTo; changes: ChangesGo; seen: Here }): Prepared<BranchAnswer<BranchSwitched>> =>
+  prepared(vaultPath, () => offer("branch_switch", { vaultPath, ...asked }));
+export const switchBranch = (...asked: Parameters<typeof prepareSwitch>) => prepareSwitch(...asked)();
+
+/** What a branch has that the checked-out one lacks, in at most five seconds a count: for a drag, before `lookAtMerge` has looked for a clash. */
+export const countForMerge = (vaultPath: string, from: MergeFrom) => call("merge_count", { vaultPath, from });
+
+/** What a merge into the checked-out branch would bring, and where it would stop. It starts no hook and changes nothing. */
+export const lookAtMerge = (vaultPath: string, from: MergeFrom) => call("merge_look", { vaultPath, from });
+
+/**
+ * Merges as `git merge` does under the person's settings, hooks and signing included. `commit` and `seen` are those of
+ * the look; `atConflict` is `stop-there` only where the person saw the files it stops at.
+ */
+export const mergeBranch = (vaultPath: string, asked: { from: MergeFrom; commit: string; atConflict: AtConflict; seen: Here }): Promise<BranchAnswer<BranchMerged>> =>
+  act(vaultPath, () => offer("branch_merge", { vaultPath, ...asked }));
+
+type Merged = Sent<Omit<MergeUndoInput, "vaultPath">>;
+
+/**
+ * The merge that was the checked-out branch's last move, read from the repository, so also after a restart; `against`
+ * says why it cannot be taken back, and `null` that it can.
+ */
+export const lastMerge = (vaultPath: string) => call("merge_last", { vaultPath });
+
+/** Takes the branch back to `before`, while the merge that made `commit` is the last thing that happened to it. */
+export const undoMerge = (vaultPath: string, merged: Merged): Promise<BranchAnswer<MergeUndone>> => act(vaultPath, () => offer("merge_undo", { vaultPath, ...merged }));
 
 /** `null` leaves the name to Git: the branch and its commit. */
 export const makeStash = (vaultPath: string, message: string | null): Promise<BranchAnswer<StashMade>> => act(vaultPath, () => offer("stash_make", { vaultPath, message }));
@@ -53,6 +88,17 @@ export const restoreStash = (vaultPath: string, stash: string): Promise<BranchAn
  * work. For the first read of a repository after a start: each act looks for itself.
  */
 export const findSetAside = (vaultPath: string) => withinAppWriteWindow(vaultPath, () => call("set_aside_found", { vaultPath }));
+
+/** Looks at once, for a press that may be made before the answer is there. */
+function prepared<Name extends BranchAct>(vaultPath: string, look: () => Offered<Name>): Prepared<Answer<Name>> {
+  let first: Offered<Name> | null = look();
+  return () =>
+    act(vaultPath, () => {
+      const offered = first ?? look();
+      first = null;
+      return offered;
+    });
+}
 
 /** `look` offers the act: its name stands there, where the compiler holds it. */
 async function act<Name extends BranchAct>(vaultPath: string, look: () => Offered<Name>): Promise<Answer<Name>> {

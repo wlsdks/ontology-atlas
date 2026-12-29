@@ -65,8 +65,8 @@ export function ConflictList({ ref, files, inView, room, floor, scrollRef, onOpe
             data-path={file.path}
             data-settled={file.settled ?? undefined}
             className={cn(
-              "items-center",
-              isInView ? cn(GIT_ROW_OPEN, "-right-5 -left-3.5 pr-0") : "-right-2.5 -left-3.5 rounded-card hover:bg-[color:var(--color-overlay-1)]",
+              "-right-2.5 -left-3.5 items-center",
+              isInView ? GIT_ROW_OPEN : "rounded-card hover:bg-[color:var(--color-overlay-1)]",
             )}
           >
             <span aria-hidden className="flex w-10 shrink-0 pl-3.5">

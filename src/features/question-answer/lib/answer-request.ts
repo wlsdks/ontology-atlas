@@ -3,12 +3,14 @@ import { withAnswerLanguage } from '@/i18n/answer-language';
 import { dataBlock, oneLine, quotedLine } from '@/shared/lib/agent-request/data-block';
 import { untrustedTextNotice } from '@/shared/lib/agent-request/untrusted-text';
 
-/** A question a person answers, or a run a person made and reports. */
-export type AnswerSubject = 'question' | 'run';
+import { composeCorrectionRequest } from './correction-request';
+
+/** A question a person answers, a run a person made and reports, or a description that no longer holds. */
+export type AnswerSubject = 'question' | 'run' | 'correction';
 
 export interface AnswerRequestInput {
   slug: string;
-  /** The question, or the run to make, as the document writes it. */
+  /** The question, or the run to make, as the document writes it; for a correction, the concept's name. */
   question: string;
   /** `run` records what a Needs a run line's run showed; `question` by default. */
   subject?: AnswerSubject;
@@ -18,6 +20,8 @@ export interface AnswerRequestInput {
   today: string;
   vaultRoot: string;
   locale: string;
+  /** For a correction, the code its document cites. */
+  cited?: readonly string[];
 }
 
 /**
@@ -117,6 +121,9 @@ function composeRunResultRequest({ slug, question, answer, today, vaultRoot, loc
 
 function composeAnswerRequest(input: AnswerRequestInput): string {
   if (input.subject === 'run') return composeRunResultRequest(input);
+  if (input.subject === 'correction') {
+    return composeCorrectionRequest({ slug: input.slug, concept: input.question, cited: input.cited ?? [], answer: input.answer, stamp: answerStamp('correction', input.today), vaultRoot: input.vaultRoot, locale: input.locale });
+  }
   const { slug, question, answer, today, vaultRoot, locale } = input;
   const stamp = answerStamp('question', today);
   const done = answerDoneLine('question', today);

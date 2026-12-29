@@ -74,8 +74,9 @@ stays in this file.
 │ ├─ /changes                Review: to review ·         │
 │ │                          unverified · merged         │
 │ ├─ /work-status            Work: tasks · sessions ·    │
-│ │                          timeline · resources ·      │
 │ │                          worktrees                   │
+│ ├─ /this-computer          This computer: at a glance  │
+│ │                          · last 15 minutes           │
 │ ├─ /tickets                Tickets: what each agent    │
 │ │                          set out to do and left      │
 │ ├─ /agents                 Agent setup: chat · MCP ·   │
@@ -1497,11 +1498,17 @@ in a test browser that installs the faked app runtime). The bundled
                            work in the repository's other terminals, in one list that
                            never leaves; the bar at the foot of every screen opens
                            every worktree here, and the panel of this computer's load and ports
-                           (docs/specs/2026-12-24-start-work.md, 2026-12-22-work-monitor.md). `?view=` opens the chart
-                           or the worktrees beside the list, `resources` that panel, none the work; `session=` is the page's own
-                           key of the chosen session, never a pid, name or id; `unit=`, `span=`
-                           and `at=` hold the chart's picture. A key from before a restart is
-                           dropped. The Git screen links to `?view=worktrees`
+                           (docs/specs/2026-12-24-start-work.md, 2026-12-22-work-monitor.md). `?view=` opens
+                           the worktrees beside the list, `resources` that panel, none the work; `session=` is the page's own
+                           key of the chosen session, never a pid, name or id. A key from before a restart is
+                           dropped. The Git screen links to `?view=worktrees`. `?view=timeline`, the
+                           chart until 2026-12-29, redirects to `/this-computer?view=chart`
+/this-computer             This computer (tile and `g x`, on macOS): who uses its cores and memory
+                           now, and its last minutes. `?view=` is one closed list
+                           (`COMPUTER_VIEWS`): `overview` (with `table`, the programs listed, with
+                           `disk`, the disk opened) or `chart`, none the one left last; `session=`, `unit=`, `span=` and `at=` hold the chart's picture.
+                           Work, the panel over any screen and this page share one reader,
+                           `src/widgets/work-monitor`
 /tickets                   Tickets (tile and `g k`, a codebase folder's): the tickets agents write
                            in the repository, and beside the list the opened one
                            (docs/specs/2026-12-28-tickets-agents-write.md). `ticket=` is its number, such as
@@ -1586,7 +1593,7 @@ for observed read/completion events; it adds no polling or idle simulation.
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
 Domains and Wiki, then after a gap Needs you (`/for-you`), Work (`/work-status`), Tickets (`/tickets`), Review and Git, then
-after another gap Agents (`/agents`, agent setup) and, where the build has it, Atlas Hand (`/atlas-hand`), then after a last gap My constellation (`/my-constellation`) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile shows one label on hover and focus: its job, or its own name where the rail draws icons alone
+after another gap Agents (`/agents`, agent setup) and, where the build has it, Atlas Hand (`/atlas-hand`), on macOS This computer (`/this-computer`), then after a last gap My constellation (`/my-constellation`) (`DESTINATIONS`, whose `rail` gives each its group and place); each tile shows one label on hover and focus: its job, or its own name where the rail draws icons alone
 (`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;

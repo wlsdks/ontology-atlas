@@ -178,6 +178,7 @@ export interface GitFetchResult {
   /** Divergence re-measured **immediately after** the fetch. */
   ahead: number | null;
   behind: number | null;
+  /** What Git said, or with `ok: false` the code of why nothing was asked. */
   summary: string;
 }
 
@@ -205,7 +206,7 @@ export interface GitDiffResult {
 }
 
 /** Rust `GitPullResult`. */
-export type GitPullResult =
+export type GitPullResult = (
   | {
       ok: true;
       upstream: string;
@@ -220,9 +221,32 @@ export type GitPullResult =
       ok: false;
       inWay: string[];
       changed?: undefined;
+      failed?: undefined;
     }
   /** Nothing was merged over `changed`, files with changes in no commit. All of them, from the same top. */
-  | { ok: false; inWay?: undefined; changed: string[] };
+  | { ok: false; inWay?: undefined; changed: string[]; failed?: undefined }
+  /** The error it failed with, given this way only where one of the lists has something to tell. */
+  | { ok: false; inWay?: undefined; changed?: undefined; failed: string }
+) & {
+  /**
+   * Texts of the person's that are not at their place `name` but in `heldBy`, a file in Git's folder,
+   * whichever way this pull ended. Every pull names them until somebody takes them away. `name` is empty
+   * where the list of names was lost, and where `isNote`: then `heldBy` holds no text, but Atlas's note
+   * of where an earlier press left edits, which nobody can follow.
+   */
+  kept?: { name: string; heldBy: string; isNote: boolean }[];
+  /**
+   * Stashes new since this press, with edits of the person's that are not in the folder: a merge that
+   * failed took them, or they did not fit what came, also where `ok` is true.
+   */
+  stashes?: string[];
+  /** Commits that hold such edits, where they could not be put on that list. */
+  commits?: string[];
+  /** Stashes with the edits of an earlier press that was cut off. This one found them, and says so once. */
+  earlierStashes?: string[];
+  /** Commits that hold those, where they could not be put on that list. */
+  earlierCommits?: string[];
+};
 
 /** Rust `GitInitResult`. */
 export interface GitInitResult {

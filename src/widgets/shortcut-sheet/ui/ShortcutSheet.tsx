@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useTranslations } from "use-intl";
+import { useDestinationsOnThisSystem } from "@/shared/lib/navigation/use-destinations-on-this-system";
 import { isApplePlatform, keyName } from "@/shared/lib/keyboard/command-key";
 import {
   DESTINATION_IDS,
@@ -182,6 +183,12 @@ const SECTIONS: ShortcutSection[] = [
     ],
   },
   {
+    titleKey: "git",
+    surface: "git",
+    requiresOnScreen: '[data-testid="git-bar"]',
+    rows: [{ keys: ["⌘", "⇧", "B"], labelKey: "newBranch", appOnly: true }],
+  },
+  {
     titleKey: "searchPalette",
     surface: "global",
     rows: [
@@ -249,7 +256,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector, mapLines }: 
     },
     [vault.example, vault.manifest, vault.partialTotal],
   );
-  const shownDestinations = useDestinationsHere(folderDestinations);
+  const shownDestinations = useDestinationsOnThisSystem(useDestinationsHere(folderDestinations));
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 

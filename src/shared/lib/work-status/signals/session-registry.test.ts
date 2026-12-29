@@ -73,6 +73,17 @@ describe('registerSessions', () => {
     expect(endedAt(AT + 9000)).toEqual([AT + 600_000]);
   });
 
+  it('keeps the tool uses of a session that ended while the page was left, and of no later program of its pid', () => {
+    const uses = [{ atMs: AT, count: 2 }];
+    const working = registerSessions(EMPTY_SESSION_REGISTRY, [agent(1, { isListed: true, toolUsesPer20s: uses })], AT);
+    const ended = agent(1, { isListed: false, toolUsesPer20s: [], line: { kind: 'ended', endedAtMs: AT, files: null, sinceMs: null } });
+    const opened = registerSessions(numbersOnly(working), [ended], AT + 1000);
+    expect(opened.sessions).toMatchObject([{ key: 'k1', endedAtMs: AT, toolUsesPer20s: uses }]);
+    expect(registerSessions(opened, [ended], AT + 2000)).toBe(opened);
+    const later = registerSessions(opened, [agent(1, { startedAtMs: AT + 900_000, isListed: true, toolUsesPer20s: [] })], AT + 3000);
+    expect(later.sessions.map(({ toolUsesPer20s }) => toolUsesPer20s)).toEqual([uses, []]);
+  });
+
   it('takes a program that reuses a pid as another session', () => {
     const first = registerSessions(EMPTY_SESSION_REGISTRY, [agent(1)], AT);
     const second = registerSessions(first, [agent(1, { startedAtMs: AT + 900_000 })], AT + 900_001);
