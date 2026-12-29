@@ -89,9 +89,9 @@ export function PlaceHead({ kind, name, ink = LOOK.mark, beside = null, under = 
       </div>
       {under === null ? null : <p className={cn("min-h-5 truncate", LOOK.facts, inset)}>{under}</p>}
       {/* As high as its press, whether it has one or not yet. */}
-      <div className={cn("mt-0.5 flex min-h-8 items-center gap-x-3", under !== null && "@max-[1048px]/git:flex-wrap", inset)}>
+      <div className={cn("mt-0.5 flex min-h-8 items-center gap-x-3", under !== null && "flex-wrap", inset)}>
         {/* With nothing to say of it the press begins where the name does. */}
-        <p ref={factsRef} data-testid="git-place-facts" onPointerEnter={isAnswer ? undefined : sayWhole} role={isAnswer ? "status" : undefined} className={cn(facts === null ? "hidden" : "min-w-0 flex-1", under !== null && "@max-[1048px]/git:flex-auto", isAnswer ? LOOK.answer : cn("truncate", LOOK.facts))}>{facts}</p>
+        <p ref={factsRef} data-testid="git-place-facts" onPointerEnter={isAnswer ? undefined : sayWhole} role={isAnswer ? "status" : undefined} className={cn(facts === null ? "hidden" : "min-w-0 flex-1", under !== null && "flex-auto", isAnswer ? LOOK.answer : cn("truncate", LOOK.facts))}>{facts}</p>
         {press ? <div className="shrink-0">{press}</div> : null}
       </div>
       <div ref={notesRef} className={cn(KEPT[kept], inset)}>
