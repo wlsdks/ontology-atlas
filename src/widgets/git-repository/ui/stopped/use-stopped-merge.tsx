@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 
+import type { CommitName } from "@/features/commit-author";
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import type { GitStopped } from "@/shared/lib/git/repository/merge";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
@@ -11,7 +12,6 @@ import { abortDone, mergeActs } from "../../model/merge-acts";
 import { changeNextCommit, type NextCommit } from "../../model/next-commit";
 import { takenAlong } from "../../model/others-at-stop";
 import type { RepositoryRead } from "../../model/read-changes";
-import type { CommitName } from "../../model/use-commit-name";
 import { useMergeActs } from "../../model/use-merge-acts";
 import { MergeAborted } from "./MergeAborted";
 import { StoppedAct } from "./StoppedAct";

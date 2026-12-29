@@ -1,7 +1,7 @@
 //! What a repository's history tells: its commits and releases, what a remote holds that this computer
-//! does not, what was merged since a person looked, and the question a model answers about it. How the
-//! open folder stands in its repository is told here too, and so is the start of one: `git init` on a
-//! person's press is all this crate changes in a repository.
+//! does not, what GitHub's checks and deployments say of them, what was merged since a person looked, and
+//! the question a model answers about it. How the open folder stands in its repository is told here too,
+//! and so is the start of one: `git init` on a person's press is all this crate changes in a repository.
 //!
 //! It stands on what a change may show (`shown-changes`) and on the runs of Git (`git-calls`), and not on
 //! the code that commits, discards or pulls.
@@ -23,6 +23,7 @@ mod briefing;
 pub mod commands;
 mod commits;
 mod enclosing;
+mod github_checks;
 mod incoming;
 pub mod operations;
 pub mod reads;
@@ -34,7 +35,9 @@ mod status;
 #[cfg(test)]
 mod test_support;
 
-use git_calls::{base_line, bounded_read, classify, code_sources, repo, runner, turn};
+use git_calls::{
+    base_line, bounded_read, classify, code_sources, repo, runner, turn, worktree_places,
+};
 
 // What does a question about sources need of the agent's tools?
 

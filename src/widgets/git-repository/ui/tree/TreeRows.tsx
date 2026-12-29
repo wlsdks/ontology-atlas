@@ -16,6 +16,7 @@ import type { LivePlace } from "../../lib/tree/lanes";
 import { ROW_MENU_KEYS } from "../acts/RowMenuPress";
 import { NOT_IN_COLUMNS, RowFacts } from "../history/RowFacts";
 import { Subject } from "../history/Subject";
+import { CommitMarks } from "../github/CommitMarks";
 import { ListLine, STEPS_BACK } from "../ListLine";
 import { BRANCH_INK } from "../branch-ink";
 import { TITLE_UNDER_MENU, TitleMenu } from "../TitleMenu";
@@ -159,6 +160,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
               <span id={`${id}-beside`} title={beside.text} className={cn("max-w-2/5 shrink-0 truncate text-label", TERTIARY, beside.as === "words" && NOT_IN_COLUMNS)}>{beside.text}</span>
             )}
             {day === null ? null : <time id={`${id}-day`} data-testid="git-tree-day" dateTime={commit.isoTime} className={cn("shrink-0 text-label", TERTIARY, NOT_IN_COLUMNS)}>{day}</time>}
+            <CommitMarks hash={commit.hash} />
             <RowFacts commit={commit} otherAuthor={otherAuthor} />
           </span>
         ) : null}

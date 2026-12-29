@@ -7,7 +7,7 @@ import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Button } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
 
-import type { CommitName, NameWords } from "../../model/use-commit-name";
+import type { CommitName, NameWords } from "../model/use-commit-name";
 import { nameNotes } from "./CommitNameLine";
 import { FormSentence } from "./FormSentence";
 

@@ -13,7 +13,7 @@ const NOTHING_NAMED: GitSearch = {};
 
 /** A place as the address names it. */
 function fieldsOf(place: GitPlace): Pick<GitSearch, "tab" | "at"> {
-  if (place.kind === "changes" || place.kind === "history" || place.kind === "ontology") return { tab: place.kind, at: undefined };
+  if (place.kind === "changes" || place.kind === "history" || place.kind === "github" || place.kind === "ontology") return { tab: place.kind, at: undefined };
   return { tab: undefined, at: placeId(place) };
 }
 

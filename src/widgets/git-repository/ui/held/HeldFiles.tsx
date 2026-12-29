@@ -2,6 +2,7 @@ import { useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode, type Re
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 
+import { SentencePress } from "@/features/commit-author";
 import type { GitHeldAct, GitHeldFile } from "@/shared/lib/git/repository/discard";
 import { scrollEdgeMask, useScrollEdges } from "@/shared/lib/overlays/use-scroll-edges";
 import { holdFor } from "@/shared/lib/scheduling/delays";
@@ -13,7 +14,6 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { folderOf, nameOf } from "../../lib/file-names";
 import { partsThatDiffer } from "../../lib/folder-forms";
 import type { FileSaid } from "../../model/file-acts";
-import { SentencePress } from "../form/FormSentence";
 import { FileSentence, type FileSentencePresses } from "../pane/FileSentence";
 import { HeldName } from "./HeldName";
 

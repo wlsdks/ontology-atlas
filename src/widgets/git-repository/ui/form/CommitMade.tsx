@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { useTranslations } from "use-intl";
 
+import { FormSentence, SentencePress } from "@/features/commit-author";
 import type { GitCommitAnswer } from "@/shared/lib/git/repository/commit";
 import { failureCopy } from "@/shared/lib/failures/failure-code";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
@@ -8,7 +9,6 @@ import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import { namesOf } from "../../lib/file-names";
 import type { CommitStanding } from "../../model/commit-standing";
 import type { PushStanding } from "../../model/next-commit";
-import { FormSentence, SentencePress } from "./FormSentence";
 import { GitsWords } from "./GitsWords";
 import { FILES_NAMED } from "../use-file-names";
 import { StillStaged } from "./StillStaged";

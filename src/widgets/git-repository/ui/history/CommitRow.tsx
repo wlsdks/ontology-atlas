@@ -11,6 +11,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { besideTitle, type BesideTitle } from "../../lib/beside-title";
 import { canOpen, type LandedRow } from "../../lib/landed-rows";
 import { MERGED, mergedAlone, readSubject } from "../../lib/read-subject";
+import { CommitMarks } from "../github/CommitMarks";
 import { ListLine } from "../ListLine";
 import { ROW_MENU_KEYS } from "../acts/RowMenuPress";
 import { TagMark } from "../TagMark";
@@ -112,6 +113,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
           <Subject id={`${id}-title`} text={isFoundShort ? short : title} quiet={isFoundShort && short !== title ? MERGED : ""} whole={title} found={found} room={room} className={cn(TITLE_UNDER_MENU, inkOf(isOpen))} />
           <TitleMenu />
           {beside === null ? null : <Beside id={`${id}-beside`} beside={beside} found={found} label={beside.text === upstream ? t("history.upstreamHere", { upstream }) : undefined} />}
+          <CommitMarks hash={commit.hash} />
           <RowFacts commit={commit} otherAuthor={otherAuthor} />
         </span>
       </div>
@@ -146,6 +148,7 @@ export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, 
             <Subject id={`${id}-title`} text={title} found={found} room={room} className={cn(TITLE_UNDER_MENU, inkOf(isOpen))} />
             <TitleMenu />
             {scope === null ? null : <Beside id={`${id}-beside`} beside={{ text: scope, as: "words" }} found={found} />}
+            <CommitMarks hash={commit.hash} />
             <RowFacts commit={commit} otherAuthor={otherAuthor} />
           </span>
         </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo
 import { createPortal } from "react-dom";
 import { useFormatter, useTranslations } from "use-intl";
 
+import type { CommitName } from "@/features/commit-author";
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
 import { gitListColumn } from "@/shared/ui/tokens/git-frame";
@@ -30,7 +31,6 @@ import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit
 import { useIsRemoteAhead } from "../model/push-branch";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
 import { settleReadings } from "../model/read-files";
-import type { CommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
 import { NONE_MEANWHILE, type OpenedCommit } from "../model/use-opened-commit";
 import { usePastCommits } from "../model/use-past-commits";

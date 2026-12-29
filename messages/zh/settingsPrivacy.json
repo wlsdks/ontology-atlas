@@ -40,6 +40,7 @@
     "coding-tools": "编码智能体",
     "coding-tools-with-hand": "编码智能体读取的内容（包括你允许的 Mac 应用中的文字）",
     "git-pr-descriptions": "读取 GitHub PR 描述",
+    "git-ci-runs": "GitHub 上的 CI 运行和部署",
     "vector-model": "下载语义搜索模型",
     "plan-use": "Codex 用量查询"
   },

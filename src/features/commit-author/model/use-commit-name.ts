@@ -15,6 +15,9 @@ export type NameSaid =
   | ({ kind: "elsewhere" } & GitSettingsElsewhere)
   | { kind: "failed"; error: unknown };
 
+/** The commit form, the bar and Settings can stand at once, each with this name. */
+const standingElsewhere = new Set<(vaultPath: string, identity: GitIdentity) => void>();
+
 /** The name the next commit carries: read on arrival, on focus and whenever `HEAD` moves, since a terminal may set it. */
 export function useCommitName(vaultPath: string, head: string | null | undefined) {
   const [identity, setIdentity] = useArrivalMemory<GitIdentity | null>(`${vaultPath}:git-identity`, null);
@@ -45,6 +48,18 @@ export function useCommitName(vaultPath: string, head: string | null | undefined
     window.addEventListener("focus", inFront);
     return () => window.removeEventListener("focus", inFront);
   }, [vaultPath, head]);
+
+  useEffect(() => {
+    const hear = (vault: string, now: GitIdentity) => {
+      if (vault === vaultPath) setIdentity(now);
+    };
+    standingElsewhere.add(hear);
+    return () => void standingElsewhere.delete(hear);
+  }, [vaultPath, setIdentity]);
+  const land = (now: GitIdentity) => {
+    setIdentity(now);
+    for (const tell of standingElsewhere) tell(vaultPath, now);
+  };
 
   const act = async (run: () => Promise<NameSaid | null>): Promise<boolean> => {
     if (isSetting) return false;
@@ -82,7 +97,7 @@ export function useCommitName(vaultPath: string, head: string | null | undefined
         const answer = await gitIdentitySet(vaultPath, draft ?? standing);
         if (!answer) return null;
         if (answer.state === "elsewhere") return { kind: "elsewhere", file: answer.file, why: answer.why };
-        setIdentity(answer.identity);
+        land(answer.identity);
         setDraft(null);
         return { kind: "set", undo: answer.undo };
       }),
@@ -90,7 +105,7 @@ export function useCommitName(vaultPath: string, head: string | null | undefined
       act(async () => {
         try {
           const answer = await gitIdentityUndo(vaultPath, undo);
-          if (answer) setIdentity(answer);
+          if (answer) land(answer);
           return null;
         } catch (error) {
           return { kind: "set", undo, notUndone: error };

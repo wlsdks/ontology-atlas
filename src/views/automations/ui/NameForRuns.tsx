@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { CommitNameFields, useCommitName } from '@/widgets/git-repository';
+import { CommitNameFields, useCommitName } from '@/features/commit-author';
 
 /** The Git screen's name and email fields, under a run or an undo Git held back, for as long as the folder has none. */
 export function NameForRuns({ onNamed }: { onNamed?: () => void }) {

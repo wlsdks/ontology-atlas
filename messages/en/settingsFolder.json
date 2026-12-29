@@ -38,7 +38,8 @@
     "connectors": "mcp servers connections services",
     "schedules": "schedules scheduled checks automations runs",
     "git": "git repository remote branch history",
-    "projectSources": "code folder source code repository"
+    "projectSources": "code folder source code repository",
+    "commitAuthor": "commit author name email git user account"
   },
   "kept": {
     "title": "Saved in this folder",
