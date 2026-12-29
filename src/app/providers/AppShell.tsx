@@ -6,6 +6,7 @@ import { noteScreen } from '@/shared/lib/preferences/last-screen';
 import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { useDestinationsOnThisSystem } from "@/shared/lib/navigation/use-destinations-on-this-system";
 import { useBackspaceStays } from "@/shared/lib/keyboard/use-backspace-stays";
+import { useSelectAllStays } from "@/shared/lib/keyboard/use-select-all-stays";
 import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-shortcuts";
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
@@ -389,6 +390,7 @@ function AppNavRailSlot() {
   const tShortcutRows = useTranslations("searchWidgets.shortcuts.rows");
 
   useBackspaceStays();
+  useSelectAllStays();
   useDestinationShortcuts({
     navigate: (address, id) => {
       if (id === "map" && !isMapCanvasRoute(pathname)) {
