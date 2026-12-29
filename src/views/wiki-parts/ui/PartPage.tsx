@@ -11,20 +11,20 @@ import { DocumentPlaceMarks } from '@/widgets/docs-vault';
 
 import type { WikiPart } from '../model/parts';
 import type { WikiPartRead } from '../model/use-wiki';
-import { ChangeRow } from './ChangeRow';
-import { CodeBesideWords, type CodePiece } from './CodeBesideWords';
+import { ChangeRow, PART_COLUMNS, PART_LINES, PART_ROW_PRESS } from './ChangeRow';
 import { HistoryIsCut } from './HistoryIsCut';
 import { wrapOf, type WikiWords } from './use-wiki-words';
 
 const HEADING = 'text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 const QUIET = 'text-body leading-body text-[color:var(--color-text-tertiary)]';
+const TEXT_COLUMN = 'ml-40 @max-[900px]/wiki:ml-35';
 /** Rows that one press adds. */
 const ROWS_A_PRESS = 20;
 
 type Read = Extract<WikiPartRead, { kind: 'read' }>;
 
-/** A part of the code: what it is, and why it is as it is, each reason beside the code it wrote. */
-export function PartPage({ part, read, hasFailed, openedAt, isReturn, words }: { part: WikiPart; read: Read | undefined; hasFailed: boolean; openedAt: string | undefined; isReturn: () => boolean; words: WikiWords }) {
+/** A part of the code: what it is, and why it is as it is, each reason beside how many of its lines stand. */
+export function PartPage({ part, read, hasFailed, openedAt, newest, isReturn, words }: { part: WikiPart; read: Read | undefined; hasFailed: boolean; openedAt: string | undefined; newest: WikiChange | undefined; isReturn: () => boolean; words: WikiWords }) {
   const t = useTranslations('wikiParts.part');
   const failed = useTranslations('wikiParts.failed');
   return (
@@ -39,7 +39,7 @@ export function PartPage({ part, read, hasFailed, openedAt, isReturn, words }: {
       ) : read.isCut && read.reasons.length + read.repairs.length + read.rest.length === 0 ? (
         <HistoryIsCut className="mt-7 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]" />
       ) : (
-        <Reasons read={read} openedAt={openedAt} isReturn={isReturn} words={words} />
+        <Reasons read={read} openedAt={openedAt} newest={newest} isReturn={isReturn} words={words} />
       )}
     </article>
   );
@@ -66,30 +66,23 @@ function PartHead({ part }: { part: WikiPart }) {
   );
 }
 
-const linesOf = (changes: readonly WikiChange[]) => changes.reduce((sum, { lines }) => sum + lines, 0);
-
-function Reasons({ read, openedAt, isReturn, words }: { read: Read; openedAt: string | undefined; isReturn: () => boolean; words: WikiWords }) {
+function Reasons({ read, openedAt, newest, isReturn, words }: { read: Read; openedAt: string | undefined; newest: WikiChange | undefined; isReturn: () => boolean; words: WikiWords }) {
   const t = useTranslations('wikiParts.part');
   const focus = useFocusIntent();
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(openedAt ? [openedAt] : []));
-  const [pointed, setPointed] = useState<string | null>(null);
+  const [wanted, setWanted] = useState(openedAt);
   const [asked, setAsked] = useState(0);
   const { reasons, repairs, restCount, lines } = read;
   // A change that was asked for by its commit is told before the others that no reason names.
   const rest = useMemo(() => {
-    const wanted = read.rest.find(({ commit }) => commit === openedAt);
-    return wanted ? [wanted, ...read.rest.filter((one) => one !== wanted)] : read.rest;
-  }, [read.rest, openedAt]);
-  const more = rest.slice(0, Math.max(asked, rest[0] !== undefined && rest[0].commit === openedAt ? 1 : 0));
+    const first = read.rest.find(({ commit }) => commit === wanted);
+    return first ? [first, ...read.rest.filter((one) => one !== first)] : read.rest;
+  }, [read.rest, wanted]);
+  const more = rest.slice(0, Math.max(asked, rest[0] !== undefined && rest[0].commit === wanted ? 1 : 0));
   const left = restCount - more.length;
-  const pieces = useMemo((): CodePiece[] => {
-    const told = [...reasons, ...repairs, ...more];
-    const others = lines - linesOf(told);
-    const pieces: CodePiece[] = told.map(({ commit, lines, shapes }) => ({ key: commit, lines, shapes }));
-    return others > 0 ? [...pieces, { key: REST, lines: others, shapes: rest.slice(more.length).flatMap(({ shapes }) => shapes), isRest: true }] : pieces;
-    // `more` follows from `rest` and its length.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reasons, repairs, rest, more.length, lines]);
+  const told = [...reasons, ...repairs, ...more];
+  const most = Math.max(1, ...told.map((change) => change.lines));
+  const others = lines - told.reduce((sum, change) => sum + change.lines, 0);
 
   const rowsBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -107,9 +100,8 @@ function Reasons({ read, openedAt, isReturn, words }: { read: Read; openedAt: st
       key={change.commit}
       ref={focus.target(change.commit)}
       change={change}
-      total={lines}
+      most={most}
       isOpen={opened.has(change.commit)}
-      isPointed={pointed === change.commit}
       onTurn={() => turn(change.commit)}
       words={words}
     />
@@ -119,44 +111,50 @@ function Reasons({ read, openedAt, isReturn, words }: { read: Read; openedAt: st
     setAsked(more.length + ROWS_A_PRESS);
     if (next) focus.focus(next.commit);
   };
+  const showNewest = (commit: string) => {
+    setWanted(commit);
+    setOpened((before) => new Set([...before, commit]));
+    focus.focus(commit, { preventScroll: true, scroll: { block: 'center' } });
+  };
+  // The list marks a part with the day of this change, which seldom has the most lines.
+  const isNewestBelow = newest !== undefined && newest.commit !== told[0]?.commit && [...reasons, ...repairs, ...rest].some(({ commit }) => commit === newest.commit);
   // Without a reason in words anywhere the changes stand by their titles, and the page says so.
   const isTitlesOnly = reasons.every(({ lead }) => lead === '') && repairs.length === 0;
   const heading = isTitlesOnly ? t('titles') : reasons.length > 0 ? t('why') : t('wrong');
   const canShowMore = more.length < rest.length;
   return (
     <>
-      <div className="mt-6.5 flex items-baseline pb-2.5">
-        <span className={cn('w-[calc(var(--wiki-code-w)+var(--wiki-join-w))] flex-none', QUIET)}>{t('now')}</span>
-        <h2 className={cn('min-w-0 flex-1', HEADING)}>{heading}</h2>
-        <span className={cn('flex-none pl-4', QUIET)}>{t('order')}</span>
+      <div className={cn(PART_COLUMNS, 'mt-7 items-baseline pb-2.5')}>
+        <span className={QUIET}>{t('now', { total: lines })}</span>
+        <h2 className={HEADING}>{heading}</h2>
+        {isNewestBelow ? (
+          <button
+            type="button"
+            data-testid="wiki-newest"
+            onClick={() => showNewest(newest.commit)}
+            className="col-span-2 -mx-1.5 rounded-chip px-1.5 text-body leading-body text-[color:var(--color-indigo-accent)] outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+          >
+            {t('newest', { day: words.day(newest.committedAt) })}
+          </button>
+        ) : null}
       </div>
-      <CodeBesideWords pieces={pieces} pointed={pointed} onPoint={setPointed}>
-        <div ref={rowsBox} className="flex flex-col gap-2">
-          {isTitlesOnly ? <p data-testid="wiki-titles-only" className={cn('pb-1', QUIET)}>{t('titlesNote')}</p> : null}
-          {rows(reasons)}
-          {repairs.length > 0 && reasons.length > 0 ? <h2 className={cn('mt-4.5 pb-0.5', HEADING)}>{t('wrong')}</h2> : null}
-          {rows(repairs)}
-          {rows(more)}
-          {canShowMore ? (
-            <button
-              type="button"
-              data-beside={REST}
-              data-testid="wiki-rest"
-              onClick={showMore}
-              className={cn(
-                'rounded-r-card pb-3 pl-5 pr-3.5 pt-2.75 text-left text-body leading-body text-[color:var(--color-indigo-accent)] outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] @max-[900px]/wiki:pl-4',
-                pointed === REST ? 'bg-[color:var(--color-overlay-3)]' : 'bg-[color:var(--color-overlay-1)]',
-              )}
-            >
-              {more.length === 0 ? t('rest', { count: left }) : t('restMore', { count: left })}
+      <div ref={rowsBox}>
+        {isTitlesOnly ? <p data-testid="wiki-titles-only" className={cn('pb-3', TEXT_COLUMN, QUIET)}>{t('titlesNote')}</p> : null}
+        {rows(reasons)}
+        {repairs.length > 0 && reasons.length > 0 ? <h2 className={cn('pb-2.5 pt-6.5', TEXT_COLUMN, HEADING)}>{t('wrong')}</h2> : null}
+        {rows(repairs)}
+        {rows(more)}
+        {canShowMore ? (
+          <div className="border-t border-[color:var(--color-divider)]">
+            <button type="button" data-testid="wiki-rest" onClick={showMore} className={cn(PART_COLUMNS, PART_ROW_PRESS, 'items-baseline pb-4 pt-3.5')}>
+              <span className={PART_LINES}>{others > 0 ? t('lines', { count: others }) : null}</span>
+              <span className="text-body-lg leading-body-lg text-[color:var(--color-indigo-accent)]">{more.length === 0 ? t('rest', { count: left }) : t('restMore', { count: left })}</span>
             </button>
-          ) : null}
-        </div>
-      </CodeBesideWords>
+          </div>
+        ) : null}
+      </div>
       {read.isCut ? <HistoryIsCut className={cn('mt-4 max-w-160 text-pretty', QUIET)} /> : null}
       {read.filesUnread > 0 ? <p data-testid="wiki-files-unread" className={cn('mt-4', QUIET)}>{t('unread', { count: read.filesUnread })}</p> : null}
     </>
   );
 }
-
-const REST = 'rest';

@@ -15,11 +15,11 @@ relation_notes: { capabilities/ontology-map: Which part a file belongs to comes 
 
 Shows, for each part of the code, the reasons its commits gave, for as long as the lines they wrote stand. Nobody writes these pages.
 
-Git names the commit behind every line at HEAD; one where a shallow clone cuts the history is the reason of none (`src-tauri/crates/standing-reasons/src/standing.rs:L92-L108`). A commit whose body says fewer than eight words gives no reason (`src-tauri/crates/standing-reasons/src/said.rs:L38-L42`).
+Git names the commit behind every line at HEAD; one where a shallow clone cuts the history is the reason of none (`src-tauri/crates/standing-reasons/src/standing.rs:L88-L104`). A commit whose body says fewer than eight words gives no reason (`src-tauri/crates/standing-reasons/src/said.rs:L38-L42`).
 
 ## Includes
 - The newest reasons by day, each part once.
-- A part with today's code beside at most five reasons and three repairs, those with the most lines first.
+- A part with at most five reasons and three repairs, those with the most lines first, each with how many of today's lines it wrote.
 - A search of every commit's words, and what tickets decided, found and left there.
 
 ## Excludes

@@ -6,7 +6,7 @@ import { fakeOperations } from "../fake-operations";
 import { openMapOnApp } from "../map/open-map-on-app";
 import { waitForAnimationsDone } from "../settle";
 
-/** The Wiki that work writes, as a person uses it: what changed and why, a part, its code, and a search. */
+/** The Wiki that work writes, as a person uses it: what changed and why, a part, its reasons, and a search. */
 
 const DAY_MS = 86_400_000;
 const change = (letter: string, title: string, lines: number, daysAgo = 0): WikiChange => ({
@@ -18,7 +18,6 @@ const change = (letter: string, title: string, lines: number, daysAgo = 0): Wiki
   lines,
   files: [{ path: `src/checkout/${letter}.ts`, lines }],
   moreFiles: 0,
-  shapes: Array.from({ length: lines }, (_, at) => [(at % 4) * 2, 20 + ((at * 7) % 50)]).flat(),
 });
 const REASONS = ["a", "b", "c", "d", "e"].map((letter, at) => change(letter, `Reason ${letter}`, 200 - at * 30, at));
 const REPAIRS = [change("1", "Take the coupon once", 24, 9)];
@@ -43,7 +42,6 @@ async function openWiki(page: Page, width = 1440) {
 }
 
 const row = (page: Page, { commit }: WikiChange) => page.locator(`[data-testid="wiki-change"][data-commit="${commit}"]`);
-const codeOf = (page: Page) => page.getByTestId("wiki-code").locator("g > path:last-child").evaluateAll((strokes) => strokes.map((stroke) => stroke.getAttribute("d")!.length + stroke.getAttribute("transform")!));
 
 test("a change of the first screen opens its part with that change unfolded in sight, and Back returns", async ({ page }) => {
   await openWiki(page);
@@ -54,17 +52,31 @@ test("a change of the first screen opens its part with that change unfolded in s
   await expect(page.getByTestId("wiki-recent")).toBeVisible();
 });
 
-test("a row that opens moves the words and never the code", async ({ page }) => {
+test("a row says how many lines stand, stays in its place as it opens, and Escape closes it", async ({ page }) => {
   await openWiki(page);
   await page.getByTestId("wiki-row-part").first().click();
-  await expect(row(page, REASONS[0]!)).toBeVisible();
-  const before = await codeOf(page);
-  await row(page, REASONS[1]!).getByRole("button").click();
-  await expect(row(page, REASONS[1]!).getByTestId("wiki-change-said")).toBeVisible();
+  const second = row(page, REASONS[1]!);
+  await expect(second.getByTestId("wiki-change-lines")).toHaveText("170 lines");
+  const before = await second.getByTestId("wiki-change-lines").boundingBox();
+  await second.getByRole("button").click();
+  await expect(second.getByTestId("wiki-change-said")).toBeVisible();
   await waitForAnimationsDone(page.getByTestId("wiki-page"));
-  expect(await codeOf(page)).toEqual(before);
+  expect(await second.getByTestId("wiki-change-lines").boundingBox()).toEqual(before);
   await page.keyboard.press("Escape");
-  await expect(row(page, REASONS[1]!).getByRole("button")).toHaveAttribute("aria-expanded", "false");
+  await expect(second.getByRole("button")).toHaveAttribute("aria-expanded", "false");
+});
+
+test("the change that gave a part its day in the list is one press away on its page", async ({ page }) => {
+  await openWiki(page);
+  const part = page.getByTestId("wiki-row-part").filter({ has: page.getByTestId("wiki-row-day") });
+  const day = await part.getByTestId("wiki-row-day").innerText();
+  await part.click();
+  await expect(row(page, REASONS[0]!)).toBeVisible();
+  await expect(row(page, LAST)).toHaveCount(0);
+  await expect(page.getByTestId("wiki-newest")).toContainText(day);
+  await page.getByTestId("wiki-newest").click();
+  await expect(row(page, LAST).getByRole("button")).toBeFocused();
+  await expect(row(page, LAST).getByTestId("wiki-change-said")).toBeInViewport();
 });
 
 test("a search finds a reason of the whole history, and says so where there is none", async ({ page }) => {

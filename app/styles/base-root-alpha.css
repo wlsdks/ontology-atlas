@@ -455,10 +455,6 @@
     --docs-audit-modal-width: 680px;
     /* Document list aside expanded width — retract existing hardcoded w-[280px]. */
     --docs-list-width: 280px;
-    /* The Wiki draws a part's code as it stands in one column, and joins each piece of it to the row that says why
-       it was written. Both widths give way in a narrow pane (`src/views/wiki-parts/`). */
-    --wiki-code-w: 152px;
-    --wiki-join-w: 64px;
 
     /* **The pane height below which the Library's spine folds its finished steps.**
        The landing stacks three step cards over the saved questions, and below `lg` the

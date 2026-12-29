@@ -10,7 +10,7 @@ use std::process::Command;
 
 use hardened_git::{CommitId, RepoPath, Repository};
 use standing_reasons::{
-    At, Left, LineShape, Part, Purpose, Standing, folders_of_code, left_of, reasons_saying,
+    At, Left, Part, Purpose, Standing, folders_of_code, left_of, reasons_saying,
     recent_reasons, standing_at,
 };
 
@@ -82,12 +82,6 @@ fn a_reason_leaves_with_its_last_line_and_the_new_one_takes_its_place() {
         first.changes[0].said.paragraphs,
         ["Two doors let a guest leave while the bill was still open."]
     );
-
-    let first_line = LineShape {
-        indent: 0,
-        length: 14,
-    };
-    assert_eq!(first.changes[0].left.shapes, [first_line; 9]);
 
     let half = format!("{}{}", lines("door", 5), lines("gate", 4));
     let new = commit(
@@ -265,11 +259,8 @@ fn a_recent_reason_tells_what_is_left_of_it() {
         .map(|one| (one.commit, one.files))
         .collect();
     let left = left_of(&head, &asked).expect("what is left");
-    let counted: Vec<(u64, usize)> = left
-        .iter()
-        .map(|one| (one.lines, one.shapes.len()))
-        .collect();
-    assert_eq!(counted, [(9, 9), (2, 2)]);
+    let counted: Vec<u64> = left.iter().map(|one| one.lines).collect();
+    assert_eq!(counted, [9, 2]);
     let gone = [(
         asked[1].0.clone(),
         vec![RepoPath::new("src/b.ts").expect("a path")],

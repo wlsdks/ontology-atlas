@@ -72,7 +72,7 @@ Not in it: a model, a summary, a new file, a new tool for agents, text from pull
 
 - 2026-12-29: first draft, after the measurement and before any code.
 - 2026-12-29, built. What differs from the first draft:
-  - Repairs stand by lines like the reasons, not by day. The code of the changes not told is drawn in grey.
+  - Repairs stand by lines like the reasons, not by day.
   - The first screen tells the largest change of a part's newest day, each part once.
   - Search asks the whole history (`wiki_find`), not only what is on the screen: in the app "Codex" found
     nothing while hundreds of commits speak of it.
@@ -88,3 +88,11 @@ Not in it: a model, a summary, a new file, a new tool for agents, text from pull
     is a failure instead of an empty page. One large change takes at most one and a half times its row.
   - Not done: search does not follow a file that moved, and a part that Git cannot read in 60 seconds starts
     anew at the next look. No repository with a very long history was tried.
+- 2026-12-30, after the whole screen was drawn again and used on this repository:
+  - The drawing of a part's code is gone, and the small pictures of the first screen with it. A press on it did
+    nothing, and how much of the code a change wrote was hard to read. A row now says its lines, with a plain bar.
+  - A group of more than six parts shows the three that changed last, with their day; before, a map of up to 60
+    parts named them all by name. The order holds while the Wiki is on screen.
+  - A part marked with a day opened on older reasons, because its rows go by lines. "Newest reason" above the rows
+    names that day and leads to the change.
+  - The form of the lines that Rust answered for the drawing left with it.
