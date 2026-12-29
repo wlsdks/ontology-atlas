@@ -1,30 +1,19 @@
-import { backgroundParallaxOrigin } from "../../model/camera/background-parallax";
-import { DEPTH_DOT_LAYERS, draw as gridDraw } from "../../render/grid";
+import { draw as gridDraw } from "../../render/grid";
 import { drawRealmStars, drawStarDust } from "../../render/starfield";
 import { worldToScreen } from "../camera/topology-camera-math";
 import type { FrameInputs } from "./frame-begin";
 
 export function paintBackdrop(frame: FrameInputs): void {
-  const { viewportWidth, viewportHeight, farT, domeRamp, backgroundVariant, gridPattern,
-    paintAnimatedBackground, depthDotPatterns, reducedMotion, tokens, dustPoints,
-    realmDustParallax, wardingRing, realmStarPoints, camera, ctx, gridOrigin, bgOrigin } = frame;
+  const { viewportWidth, viewportHeight, farT, domeRamp, gridPattern,
+    reducedMotion, tokens, dustPoints,
+    realmDustParallax, wardingRing, realmStarPoints, camera, ctx, gridOrigin } = frame;
   gridDraw(ctx, {
     viewportWidth,
     viewportHeight,
     farT: Math.max(farT, domeRamp, 0),
-    variant: backgroundVariant,
     gridPattern,
-    paintAnimated: domeRamp > 0.001 ? null : paintAnimatedBackground,
-    depthLayersAlpha: 1 - domeRamp,
-    depthLayers: depthDotPatterns && domeRamp < 0.999
-      ? DEPTH_DOT_LAYERS.map((layer, i) => {
-        // Parallax comes from gridOrigin, not the already-parallaxed bgOrigin; doubling it collapses the layers.
-        const o = backgroundParallaxOrigin(gridOrigin, { width: viewportWidth, height: viewportHeight }, reducedMotion ? 1 : layer.parallax);
-        return { pattern: depthDotPatterns[i] ?? null, originX: o.x, originY: o.y, spacing: layer.spacing };
-      })
-      : undefined,
-    originX: bgOrigin.x,
-    originY: bgOrigin.y,
+    originX: gridOrigin.x,
+    originY: gridOrigin.y,
   }, {
     canvasBgNear: tokens.canvasBgNear,
     canvasBgFar: tokens.canvasBgFar,

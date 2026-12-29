@@ -5,7 +5,6 @@ import {
   type EdgePairFocus,
   type NodeEgoState,
 } from "../../model/visibility/focus-state";
-import { resolveBackgroundOrigin } from "../../model/camera/background-parallax";
 import { footprintScaleFor } from "@/shared/lib/map-canvas/footprint-glyph";
 import { depthParallaxOffsetFor, ZERO_PARALLAX } from "../../model/realm/realm-depth-parallax";
 import type { DomeNodeFrame } from "../../model/dome-view/runtime";
@@ -20,7 +19,7 @@ type DefaultedKey = "neuralRamp" | "panelInsets" | "devicePixelRatio" | "hoverRe
   | "captionFoldedIds" | "walkedEdgeKeys" | "walkedEdgeDirections" | "walkedEdgeArrivalStep"
   | "footprintStepColor" | "footprintNewestId" | "footprintAppear" | "trailStarInk"
   | "footprintNewestStep" | "trailLensOpenedAtMs" | "trailLensIds" | "tierReveal"
-  | "backgroundVariant" | "paintAnimatedBackground" | "clusterBarLabels" | "domeFrame" | "domeRamp"
+  | "clusterBarLabels" | "domeFrame" | "domeRamp"
   | "domeControlFor" | "domeLight"
   | "dial";
 
@@ -49,7 +48,6 @@ interface FrameLens {
   gridOrigin: { x: number; y: number };
   footprintScale: number;
   labelScale: number;
-  bgOrigin: { x: number; y: number };
 }
 
 export type FrameInputs = Readonly<Omit<FrameDrawParams, DefaultedKey> & ResolvedDefaults & FrameLens>;
@@ -57,13 +55,12 @@ export type FrameInputs = Readonly<Omit<FrameDrawParams, DefaultedKey> & Resolve
 export function beginFrame(params: FrameDrawParams): FrameInputs {
   const { world, camera, neuralRamp = 0, now, viewportWidth, viewportHeight, panelInsets = null,
     devicePixelRatio = 1, tokens, hoverReleasedNodeId = null, hoverStartedAt = null,
-    captionFoldedIds = null, colorFocusedNodeId, colorSelectedEdge, reducedMotion, realmDepthById,
+    captionFoldedIds = null, colorFocusedNodeId, colorSelectedEdge, realmDepthById,
     realmDepthParallax, walkedEdgeKeys = null, walkedEdgeDirections = null,
     walkedEdgeArrivalStep = null, footprintStepColor = "#ececf0",
     footprintNewestId = null, footprintAppear = 1, trailStarInk = null, footprintNewestStep = 1,
     trailLensOpenedAtMs = 0, trailLensIds = null, spotlightIds, mapLensKind, spotlightRamp,
-    tierReveal = DEFAULT_TIER_REVEAL, backgroundVariant = "dot",
-    paintAnimatedBackground = null, clusterBarLabels = null, domeFrame = null,
+    tierReveal = DEFAULT_TIER_REVEAL, clusterBarLabels = null, domeFrame = null,
     domeRamp = 0, domeControlFor = null, domeLight = null, trailLensRamp, dial = null } = params;
   const spotlightLensActive = spotlightIds !== null && spotlightRamp > 0.001 && colorFocusedNodeId === null && colorSelectedEdge === null;
   const spotlightRevealActive = spotlightLensActive && spotlightRevealsHidden(mapLensKind, spotlightIds.size);
@@ -119,17 +116,16 @@ export function beginFrame(params: FrameDrawParams): FrameInputs {
   const gridOrigin = worldToScreen(camera, viewportWidth, viewportHeight, 0, 0);
   const footprintScale = footprintScaleFor(camera.scale.value);
   const labelScale = Math.max(labelZoomScale(camera.scale.value), domeOn ? 1 + Math.min(1, domeRamp) * 0.3 : 1);
-  const bgOrigin = resolveBackgroundOrigin(gridOrigin, { width: viewportWidth, height: viewportHeight }, backgroundVariant, tokens.canvasBgParallax, reducedMotion);
   return {
     ...params,
     neuralRamp, panelInsets, devicePixelRatio, hoverReleasedNodeId, hoverStartedAt, captionFoldedIds,
     walkedEdgeKeys, walkedEdgeDirections, walkedEdgeArrivalStep,
     footprintStepColor, footprintNewestId, footprintAppear, trailStarInk, footprintNewestStep,
-    trailLensOpenedAtMs, trailLensIds, tierReveal, backgroundVariant, paintAnimatedBackground,
+    trailLensOpenedAtMs, trailLensIds, tierReveal,
     clusterBarLabels, domeFrame, domeRamp, domeControlFor, domeLight, dial,
     spotlightLensActive, spotlightRevealActive, pathLensActive, constellationLensActive, recentSpotlightActive, spotlightSink,
     trailLensKeepIds, trailLensActive, trailRamp, trailGlint, trailGlintLegs, isTrailKept,
     lensNodeEgoState, realmDepthOf, realmParallaxOffsetFor, domeOn, neural, domeFrameFor, nodeFrameAt,
-    gridOrigin, footprintScale, labelScale, bgOrigin,
+    gridOrigin, footprintScale, labelScale,
   };
 }

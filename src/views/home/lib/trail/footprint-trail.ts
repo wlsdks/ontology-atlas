@@ -104,6 +104,39 @@ export interface FootprintTrailEntry {
   kind: string;
   /** The vault slug (`capabilities/vault-graph-query`); null for a concept with no document. */
   slug: string | null;
+  /** The number the map draws on it: its latest step in the walk. */
+  step: number;
+  /** When it was last opened, epoch ms. */
+  at: number;
+  /** The domain it belongs to; null for a domain itself and for one under none. */
+  domain: string | null;
+  /** The walk came here from the entry before it, over a relation the folder holds. */
+  joinsPrevious: boolean;
+}
+
+/**
+ * The domain above each asked concept, through `contains` relations. One pass over the edges, then
+ * each chain once, a loop in them included: O(edges + asked × depth).
+ */
+export function domainsAbove(
+  ids: readonly string[],
+  edges: readonly TrailEdge[],
+  nodeOf: (id: string) => { label: string; kind: string } | undefined,
+): Map<string, string> {
+  const parentOf = new Map<string, string>();
+  for (const edge of edges) if (edge.type === "contains") parentOf.set(edge.to, edge.from);
+  const domains = new Map<string, string>();
+  for (const id of ids) {
+    const seen = new Set([id]);
+    for (let above = parentOf.get(id); above !== undefined && !seen.has(above); above = parentOf.get(above)) {
+      seen.add(above);
+      const node = nodeOf(above);
+      if (node?.kind !== "domain") continue;
+      domains.set(id, node.label);
+      break;
+    }
+  }
+  return domains;
 }
 
 export interface FootprintTrailPacketLabels {
@@ -120,7 +153,7 @@ export interface FootprintTrailPacketLabels {
  * One `get_concepts` call reads the whole walk; a concept without a document is named by title.
  */
 export function formatFootprintTrailAgentPacket(
-  entries: readonly FootprintTrailEntry[],
+  entries: readonly Pick<FootprintTrailEntry, "title" | "kind" | "slug">[],
   labels: FootprintTrailPacketLabels,
   captions: readonly (TrailStepCaption | null)[] = [],
 ): string {

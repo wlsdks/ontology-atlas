@@ -1,7 +1,6 @@
 import {
   useRef
 } from "react";
-import { type AnimatedBackground } from "../../render/animated-background";
 import type { DustPoint } from "../../render/starfield";
 
 /** Own the canvas, measured viewport, and viewport-dependent drawing buffers. */
@@ -42,25 +41,9 @@ export function useTopologySurfaceState() {
 
   const gridPatternRef = useRef<CanvasPattern | null>(null);
 
-  /**
-   * Particle state plus offscreen buffer for the animated backgrounds (flow,
-   * proximity web, gravity). A variant change rebuilds it outright: a particle
-   * means something different in each variant, so reusing state makes the first
-   * seconds look wrong.
-   */
-  const animatedBgRef = useRef<AnimatedBackground | null>(null);
-
-  /** Cursor position in canvas-screen coords, or null when off-canvas — which quietens the background. */
-  const bgPointerRef = useRef<{ x: number; y: number; } | null>(null);
-
-  /** Patterns for the three depth-dot layers — static, built once on mount and on resize. */
-  const depthDotPatternsRef = useRef<(CanvasPattern | null)[]>([]);
-
-  const depthDotCanvasRef = useRef<HTMLCanvasElement[]>([]);
   return {
     canvasRef, containerRef, gridCanvasRef, viewportRef, pendingViewportRef, viewportRebuildPendingRef,
     appliedDprScaleRef, viewportSettleFramesRef, commitViewportSizeRef, rebuildViewportLayersRef,
-    dustPointsRef, realmStarPointsRef, gridPatternRef, animatedBgRef, bgPointerRef, depthDotPatternsRef,
-    depthDotCanvasRef,
+    dustPointsRef, realmStarPointsRef, gridPatternRef,
   };
 }

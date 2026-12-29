@@ -29,7 +29,6 @@ interface Options {
   realmSlug: string | null;
   expandAllActive: boolean;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
-  setFitViewToken: React.Dispatch<React.SetStateAction<number>>;
   selectedSlug: string | null;
   projectsQuery: ReturnType<typeof useProjects>;
   toast: ReturnType<typeof useToast>;
@@ -40,7 +39,7 @@ const NO_NOTES: readonly string[] = [];
 const NO_DOCUMENTS: readonly VaultDoc[] = [];
 
 export function useTopologyVaultReadModel({
-  recentWindow, pathSourceSlug, pathTargetSlug, expandedParents, realmSlug, expandAllActive, setRouteState, setFitViewToken,
+  recentWindow, pathSourceSlug, pathTargetSlug, expandedParents, realmSlug, expandAllActive, setRouteState,
   selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
 }: Options) {
   const { selectedProject } = topologyRouteControls;
@@ -65,13 +64,11 @@ export function useTopologyVaultReadModel({
   // A numeric `?recent=` pins the window; "auto" and off use the adaptive ramp. Map and INDEX
   // share this hook.
   const spotlightOn = recentWindow !== null;
-  // Fits the camera only when the lens turns on or its window changes: the map
-  // reads `spotlightIds` every frame, so an event token is needed, or every frame steals the view.
-  // A counter, not `Date.now()`, keeps render pure.
+  // Fits the camera only on a new path or expand-all: the map reads `spotlightIds` every frame, so an
+  // event token is needed, or every frame steals the view. The recent changes light the map the person
+  // is looking at and move nothing.
   const spotlightFitToken = useSpotlightFitTransition(
     buildSpotlightFitSignature({
-      recentWindow,
-      spotlightOn,
       pathSourceSlug,
       pathTargetSlug,
       expandAllActive,
@@ -95,15 +92,6 @@ export function useTopologyVaultReadModel({
       recentWindow: current.recentWindow === null ? "auto" : null,
     }));
   }, [spotlightNeedsVault, setRouteState, setRecentNeedsVaultOpen]);
-  // On lens on, one full fit so all changed places fit one screen; once per off-to-on so manual
-  // exploration wins.
-  const previousSpotlightOnRef = useRef(spotlightOn);
-  useEffect(() => {
-    if (spotlightOn && !previousSpotlightOnRef.current) {
-      setFitViewToken((token) => token + 1);
-    }
-    previousSpotlightOnRef.current = spotlightOn;
-  }, [setFitViewToken, spotlightOn]);
   const [updatedAgoNowMs] = useState(() => Date.now());
   // A pinned baseline makes nodes changed since it pulse, matching the change panel during a
   // review.

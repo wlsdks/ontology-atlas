@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { nextLensView, LENS_STEP_MS, type MapLensMark } from "./lens-view";
-import { paintLensMarks, planLensMarks, type LensDisc, type LensName, type LensPaintTokens, type LensPlanInput } from "./paint-lens";
+import type { LensDisc } from "./rank-tag";
+import { paintLensMarks, planLensMarks, type LensName, type LensPaintTokens, type LensPlanInput } from "./paint-lens";
 
 const TOKENS: LensPaintTokens = {
   warning: "#f4b731", halo: "#07080c", ground: "#0b0c12", name: "#c9cdd8",

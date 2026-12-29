@@ -88,7 +88,7 @@ test("the lens, entered from Hex, ranks the same five on the canvas and in the l
     .slice(0, 5);
   const report = reportOn(concepts);
   await answerWorkarounds(page, report);
-  await expect(page.getByTestId("workarounds-chip")).toHaveText(/89 workarounds · \+23 since Oct 25/);
+  await expect(page.getByTestId("workarounds-chip")).toHaveText(/89 workarounds · 23 more in 8 weeks/);
 
   await page.getByTestId("topology-view-3d").click();
   await page.getByTestId("topology-view-3d-choice-hex").click();
@@ -106,7 +106,7 @@ test("the lens, entered from Hex, ranks the same five on the canvas and in the l
   expect(await rows.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-place")))).toEqual(ranked.map((entry) => entry.id));
 
   // The list says that one more place is counted, and a press shows it with no number.
-  await page.getByRole("button", { name: "1 more place" }).click();
+  await page.getByRole("button", { name: "2 more in 1 place" }).click();
   await expect(rows).toHaveCount(6);
   const sixth = report.places.find((entry) => entry.rank === null)!;
   await expect(rows.last()).toHaveAttribute("data-place", sixth.id);

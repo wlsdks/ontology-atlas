@@ -1,6 +1,7 @@
 {
   "keyProjectDomain": "Project · Domain",
   "keyCapability": "Capability · larger means more components",
+  "keyCapabilityInDomain": "Capability",
   "keyElement": "Component",
   "keyStale": "To review",
   "keyUnmarked": "{count, number} of them without a mark here",

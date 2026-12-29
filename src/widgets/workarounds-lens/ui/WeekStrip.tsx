@@ -1,11 +1,14 @@
 import { useRef, type KeyboardEvent } from 'react';
+import { RotateCcw, Square } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import type { WorkaroundWeek } from '@/shared/lib/workarounds';
 import { Chip } from '@/shared/ui';
+import { Tooltip } from '@/shared/ui/hints/tooltip';
 import { cn } from '@/shared/lib/cn';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { peakOf } from '../model/lens-model';
+import { changeOver, peakOf } from '../model/lens-model';
 import { REPLAY_TOGGLE_ATTRIBUTE, type WeekReplay } from '../model/use-week-replay';
 
 /** The strip always reads as twelve weeks; weeks not counted yet hold their place. */
@@ -57,12 +60,15 @@ export function WeekStrip({
   const large = size === 'large';
   const peak = peakOf(weeks.slice(0, -1));
 
+  const overall = counting || weeks.length < 2 ? null : changeOver(now, weeks[0]!.total);
   const headline =
     shown !== null
       ? weekLabel(shown)
       : large && !counting && peak && peak.total > now
         ? t('calmHeadline', { count: now, peak: peak.total, date: dateOf(peak) })
-        : t('strip.title');
+        : overall
+          ? t('strip.title', { direction: overall.direction, weeks: weeks.length, before: weeks[0]!.total, after: now })
+          : t('strip.label');
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (event.key === 'Escape' && shown !== null) {
@@ -98,21 +104,24 @@ export function WeekStrip({
           </Chip>
         ) : null}
         {!counting && weeks.length > 1 ? (
-          <Chip
-            size="sm"
-            hoverInk="strong"
-            hoverSurface="lift"
-            {...{ [REPLAY_TOGGLE_ATTRIBUTE]: '' }}
-            data-testid="workarounds-replay"
-            aria-pressed={replay.playing}
-            onClick={replay.playing ? replay.stop : replay.start}
-            className="shrink-0"
-          >
-            {replay.playing ? t('strip.stop') : t('strip.replay', { weeks: weeks.length })}
-          </Chip>
+          <Tooltip content={t('strip.countedWith')} side="top">
+            <Chip
+              size="sm"
+              hoverInk="strong"
+              hoverSurface="lift"
+              {...{ [REPLAY_TOGGLE_ATTRIBUTE]: '' }}
+              data-testid="workarounds-replay"
+              aria-pressed={replay.playing}
+              onClick={replay.playing ? replay.stop : replay.start}
+              className="shrink-0 gap-1.5"
+            >
+              {replay.playing ? <Square size={ICON_SIZE.sm} aria-hidden /> : <RotateCcw size={ICON_SIZE.sm} aria-hidden />}
+              {replay.playing ? t('strip.stop') : t('strip.replay', { weeks: weeks.length })}
+            </Chip>
+          </Tooltip>
         ) : null}
       </div>
-      <div role="group" aria-label={t('strip.title')} className={cn('grid grid-cols-12 items-end', large ? 'h-[120px] gap-1.5' : 'h-12 gap-1')}>
+      <div role="group" aria-label={t('strip.label')} className={cn('grid grid-cols-12 items-end', large ? 'h-[120px] gap-1.5' : 'h-12 gap-1')}>
         {counting ? null : waiting}
         {weeks.map((week, index) => {
           const isNow = !counting && index === last;
@@ -163,29 +172,28 @@ export function WeekStrip({
         {counting ? waiting : null}
       </div>
       {weeks.length > 0 ? (
-        <div aria-hidden className="flex items-baseline justify-between gap-3 text-caption">
+        <div aria-hidden className="flex items-baseline justify-between gap-3 text-caption tabular-nums">
           {/* Under the first bar; with too few weeks the two labels would meet, and the line below dates the start. */}
           {counting || weeks.length > WEEKS / 2 ? (
             <span className="text-[color:var(--map-panel-text-quaternary)]" style={counting ? undefined : { paddingLeft: `${(spare / WEEKS) * 100}%` }}>
-              <span className="font-mono tabular-nums">{format.number(weeks[0]!.total)}</span> · {dateOf(weeks[0]!)}
+              {t('strip.point', { date: dateOf(weeks[0]!), count: weeks[0]!.total })}
             </span>
           ) : null}
           {!counting ? (
             <span className="ml-auto text-right text-[color:var(--map-panel-text-primary)]">
               {fixedWaiting > 0 ? <span className="text-[color:var(--map-panel-text-secondary)]">{t('strip.fixed', { count: fixedWaiting })} · </span> : null}
               {mergedFewer > 0 ? <span className="text-[color:var(--map-panel-text-secondary)]">{t('result.merged', { count: mergedFewer })} · </span> : null}
-              <span className="whitespace-nowrap">{t('strip.thisWeek')} · <span className="font-mono tabular-nums">{format.number(now)}</span></span>
+              <span className="whitespace-nowrap">{t('strip.now', { count: now })}</span>
             </span>
           ) : null}
         </div>
       ) : null}
       {large && !counting ? <p className="text-label text-[color:var(--map-panel-text-secondary)]">{t('calmWatch')}</p> : null}
-      <p className="text-caption leading-caption text-[color:var(--map-panel-text-quaternary)]">
-        {historyStart && !counting && weeks.length < WEEKS
-          ? `${t('strip.shortHistory', { date: format.dateTime(localDay(historyStart), { dateStyle: 'medium' }) })} `
-          : null}
-        {t('strip.countedWith')}
-      </p>
+      {historyStart && !counting && weeks.length < WEEKS ? (
+        <p className="text-caption leading-caption text-[color:var(--map-panel-text-quaternary)]">
+          {t('strip.shortHistory', { date: format.dateTime(localDay(historyStart), { dateStyle: 'medium' }) })}
+        </p>
+      ) : null}
     </section>
   );
 }

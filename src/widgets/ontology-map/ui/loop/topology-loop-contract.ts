@@ -1,5 +1,4 @@
 import type { NeuralLabels } from "../frame-draw/neural/paint-neural";
-import type { CanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import type { RefObject } from "react";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
@@ -50,6 +49,10 @@ export interface UseTopologyLoopArgs {
   indexExpanded?: boolean;
   /** See the same name on `OntologyMapProps`. */
   lensOpen?: boolean;
+  /** What the open lens was asked to show (`OntologyMapProps.lensAsk`). */
+  lensAsk?: string | null;
+  /** The list of visits is open: the camera frames the walked concepts. */
+  visitsOpen?: boolean;
   /** See the same name on `OntologyMapProps`. */
   heldCamera?: HeldMapCamera | null;
   /** See the same name on `OntologyMapProps`. */
@@ -175,7 +178,7 @@ export interface UseTopologyLoopArgs {
    */
   visitedTrail?: readonly string[];
   /**
-   * Whether the trail lens is on, as a ref: true while the trail popover is open. Only the `visitedTrail` nodes keep their values and
+   * Whether the trail lens is on, as a ref: true while the list of visits is open. Only the `visitedTrail` nodes keep their values and
    * labels while everything else recedes to the dim values; it is no new mode or URL state but equivalent to the popover being open.
    * A ref because state re-renders the whole page tree on every toggle (the transition frame jumps to ~100 ms, measured); the loop reads
    * it every frame and the idle gate wakes by comparing against the lens state it last drew.
@@ -201,11 +204,6 @@ export interface UseTopologyLoopArgs {
    * which hides elements outright. Draw, hit-testing and pan clamping read this one value.
    */
   tierReveal?: TierRevealConfig;
-  /**
-   * Canvas background set — `"dot"` (default), `"web"` (relation mesh), or
-   * `"depth"` (perspective grid). All remain restrained, non-particle fields.
-   */
-  canvasBackground?: CanvasBackground;
   /**
    * Opt-in Neural view: the relation-driven cloud (`model/dome-view/`). Draw, hit testing, DOM
    * anchors and the inspection hook read the same frame map. Omitted keeps 2D.

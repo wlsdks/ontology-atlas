@@ -1,11 +1,9 @@
 import type { DialWorld } from '../../dial/dial-shapes';
 import type { PanelInsets } from "../../interaction/free-area";
-import type { CanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import {
   type RefObject
 } from "react";
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
-import { ambientSleepFactor } from "../../model/ambient/ambient-sleep";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
@@ -25,12 +23,10 @@ import {
 } from "../../model/realm/realm-depth-parallax";
 import { stepSpotlightPhase } from "../../model/ambient/spotlight-motion";
 import { type TierRevealConfig } from "../../model/visibility/tier-visibility";
-import { type AnimatedBackground } from "../../render/animated-background";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
 import type { DustPoint } from "../../render/starfield";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { OntologyMapProps } from "../OntologyMap";
-import { worldToScreen } from "../camera/topology-camera-math";
 import type { NeuralLabels } from "../frame-draw/neural/paint-neural";
 import type { NeuralSurface } from "../frame-draw/neural/neural-frame";
 import { drawTopologyFrame, lastDrawnNodeCount } from "../frame-draw/topology-frame-draw";
@@ -57,10 +53,6 @@ interface Dependencies {
   trailLensRampRef: RefObject<number>;
   view3dRef: RefObject<boolean>;
   neuralRampRef: RefObject<number>;
-    animatedBgRef: RefObject<AnimatedBackground | null>;
-  lastInputMsRef: RefObject<number>;
-  ambientSleepDelayRef: RefObject<number | undefined>;
-  bgPointerRef: RefObject<{ x: number; y: number; } | null>;
   ctx: CanvasRenderingContext2D;
   panelInsetsRef: RefObject<PanelInsets | null>;
   gridPatternRef: RefObject<CanvasPattern | null>;
@@ -94,10 +86,8 @@ interface Dependencies {
   mapLensKindRef: RefObject<TopologyMapLensKind>;
   pathEdgeIdsRef: RefObject<ReadonlySet<string> | null>;
   tierRevealRef: RefObject<TierRevealConfig>;
-  canvasBackgroundRef: RefObject<CanvasBackground>;
   domeEdgeControlForFrame: (edge: WorldEdge) => { x: number; y: number; } | null;
   nodeLayerRef: RefObject<((ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D) | null>;
-  depthDotPatternsRef: RefObject<(CanvasPattern | null)[]>;
   getClusterBarLabels: () => ClusterBarLabels | null;
   drawnTrailLensRef: RefObject<boolean>;
   drawnNodeCountRef: RefObject<number>;
@@ -124,7 +114,7 @@ export function createPresentationFrameStage({ domeRuntimeRef,
   trailLensOpenedAtRef,
   trailLensRampRef,
   view3dRef,
-  neuralRampRef, animatedBgRef, lastInputMsRef, ambientSleepDelayRef, bgPointerRef, ctx,
+  neuralRampRef, ctx,
   panelInsetsRef,
   gridPatternRef,
   dustPointsRef,
@@ -156,10 +146,8 @@ export function createPresentationFrameStage({ domeRuntimeRef,
   mapLensKindRef,
   pathEdgeIdsRef,
   tierRevealRef,
-  canvasBackgroundRef,
   domeEdgeControlForFrame,
   nodeLayerRef,
-  depthDotPatternsRef,
   getClusterBarLabels,
   drawnTrailLensRef,
   drawnNodeCountRef,
@@ -286,25 +274,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
         else {
             trailLensRampRef.current = stepFocusRamp(trailLensRampRef.current, trailLensActive, dt, tokens.focusDimTau);
         }
-        const ambientFactor = ambientSleepFactor(now, lastInputMsRef.current, ambientSleepDelayRef.current);
-        {
-            const bg = animatedBgRef.current;
-            if (bg) {
-                const origin = worldToScreen(camera, width, height, 0, 0);
-                bg.step({
-                    width,
-                    height,
-                    dpr,
-                    originX: origin.x,
-                    originY: origin.y,
-                    ambientFactor,
-                    pointerX: bgPointerRef.current?.x ?? null,
-                    pointerY: bgPointerRef.current?.y ?? null,
-                    dtMs: dt * 1000,
-                    reducedMotion: reducedMotionRef.current,
-                });
-            }
-        }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, width, height);
         drawTopologyFrame({
@@ -396,7 +365,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             spotlightRamp: spotlightRampRef.current,
             spotlightDashOffset: spotlightDashOffsetRef.current,
             tierReveal: tierRevealRef.current,
-            backgroundVariant: canvasBackgroundRef.current,
             domeFrame: domeRuntimeRef.current !== null && domeRuntimeRef.current.rampClock > 0
                 ? domeRuntimeRef.current.frame
                 : null,
@@ -408,11 +376,7 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             neuralLabels: neuralLabelsRef.current,
             neuralSurface,
             domeFitScale: domeRuntimeRef.current?.restFit?.tscale ?? domeRuntimeRef.current?.fitScale ?? null,
-            paintAnimatedBackground: animatedBgRef.current
-                ? (target, w, h) => animatedBgRef.current?.paint(target, w, h)
-                : null,
             nodeLayer: nodeLayerRef.current,
-            depthDotPatterns: canvasBackgroundRef.current === "depth" ? depthDotPatternsRef.current : undefined,
             clusterBarLabels: getClusterBarLabels(),
             dial: flatDialRef.current,
         });

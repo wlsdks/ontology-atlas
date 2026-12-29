@@ -1,10 +1,10 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   adoptSessionTrailScope,
   clearSessionTrail,
-  useSessionTrailSteps,
+  useSessionTrail,
   visitSessionTrail,
 } from "./session-trail-store";
 
@@ -16,26 +16,40 @@ describe("session trail store", () => {
     visitSessionTrail("folder-first", "B");
 
     expect(adoptSessionTrailScope("folder-second")).toBe("switched");
-    expect(renderHook(() => useSessionTrailSteps("folder-second")).result.current).toEqual([]);
+    expect(renderHook(() => useSessionTrail("folder-second")).result.current.steps).toEqual([]);
     adoptSessionTrailScope("folder-first");
-    expect(renderHook(() => useSessionTrailSteps("folder-first")).result.current).toEqual([]);
+    expect(renderHook(() => useSessionTrail("folder-first")).result.current.steps).toEqual([]);
   });
 
   it("shows nothing before the folder is known or for a folder it does not hold", () => {
     adoptSessionTrailScope("folder-held");
     visitSessionTrail("folder-held", "A");
-    expect(renderHook(() => useSessionTrailSteps(null)).result.current).toEqual([]);
-    expect(renderHook(() => useSessionTrailSteps("folder-other")).result.current).toEqual([]);
+    expect(renderHook(() => useSessionTrail(null)).result.current.steps).toEqual([]);
+    expect(renderHook(() => useSessionTrail("folder-other")).result.current.steps).toEqual([]);
+  });
+
+  it("dates a concept by its last visit", () => {
+    vi.useFakeTimers({ now: 1_000 });
+    try {
+      adoptSessionTrailScope("folder-dated");
+      visitSessionTrail("folder-dated", "A");
+      visitSessionTrail("folder-dated", "B");
+      vi.setSystemTime(9_000);
+      visitSessionTrail("folder-dated", "A");
+      expect([...renderHook(() => useSessionTrail("folder-dated")).result.current.visitedAt]).toEqual([["A", 9_000], ["B", 1_000]]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps revisits as steps, ignores an immediate repeat and clears to empty", () => {
     adoptSessionTrailScope("folder-steps");
-    const { result } = renderHook(() => useSessionTrailSteps("folder-steps"));
+    const { result } = renderHook(() => useSessionTrail("folder-steps"));
     act(() => {
       for (const id of ["A", "A", "B", "A"]) visitSessionTrail("folder-steps", id);
     });
-    expect(result.current).toEqual(["A", "B", "A"]);
+    expect(result.current.steps).toEqual(["A", "B", "A"]);
     act(() => clearSessionTrail("folder-steps"));
-    expect(result.current).toEqual([]);
+    expect(result.current.steps).toEqual([]);
   });
 });

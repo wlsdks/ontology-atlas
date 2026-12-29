@@ -5,6 +5,7 @@
  */
 import type { ActivityEntry } from "@/shared/contract/vault";
 import { toSlugTarget } from "./agent-activity-log";
+import { turnChangeGroups, type ChangeGroupKind } from "./turn-changes";
 
 /** Writing quiet for this long counts as the session having ended; rationale in the file header. */
 export const AGENT_TASK_IDLE_MS = 5 * 60 * 1000;
@@ -15,43 +16,33 @@ export const AGENT_TASK_IDLE_MS = 5 * 60 * 1000;
  */
 export const AGENT_TASK_VISIBLE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-type AgentWriteKind = "added" | "edited" | "removed";
+type WriteCounts = Record<"added" | "edited" | "removed", number>;
 
-export type AgentWriteCounts = Record<AgentWriteKind, number>;
+/** Each concept and each relation once, however often the task wrote it. */
+export interface AgentWriteCounts {
+  concepts: WriteCounts;
+  relations: WriteCounts;
+}
 
-/**
- * Tool → kind. **The tool name is the intent** — unlike a manifest diff, it never
- * misreads a rename as "removed + added" (`VaultDiffToaster` uses tool names for
- * the same reason).
- */
-const WRITE_KIND_BY_TOOL: Readonly<Record<string, AgentWriteKind>> = {
-  add_concept: "added",
-  add_concepts: "added",
-  add_relation: "added",
-  add_relations: "added",
-  absorb_document: "added",
-  patch_concept: "edited",
-  rename_concept: "edited",
-  reclassify_concept: "edited",
-  replace_relation: "edited",
-  merge_concepts: "edited",
-  delete_concept: "removed",
-  remove_relation: "removed",
+/** The tool name is the intent, so a rename is an edit, never "removed and added" as a manifest diff reads it. */
+const COUNTED_AS: Readonly<Record<ChangeGroupKind, readonly [keyof AgentWriteCounts, keyof WriteCounts]>> = {
+  relationsAdded: ["relations", "added"],
+  relationsReworded: ["relations", "edited"],
+  relationsChanged: ["relations", "edited"],
+  relationsRemoved: ["relations", "removed"],
+  conceptsAdded: ["concepts", "added"],
+  conceptsEdited: ["concepts", "edited"],
+  conceptsRenamed: ["concepts", "edited"],
+  conceptsRemoved: ["concepts", "removed"],
 };
 
-/** Batch tools — one line stands for several rows, and the row count exists only in the summary text. */
-const BATCH_TOOLS = new Set(["add_concepts", "add_relations"]);
-
-/**
- * Parses the MCP-owned summary text; if its wording changes the count falls back to 1, since an
- * undercount beats a notification that never appears.
- */
-export function entryWeight(entry: ActivityEntry): number {
-  if (!BATCH_TOOLS.has(entry.tool)) return 1;
-  const matched = /(\d+) rows written/.exec(entry.summary);
-  if (!matched) return 1;
-  const parsed = Number.parseInt(matched[1], 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+function countsOf(entries: readonly ActivityEntry[]): AgentWriteCounts {
+  const counts = emptyCounts();
+  for (const { kind, count } of turnChangeGroups(entries)) {
+    const [what, how] = COUNTED_AS[kind];
+    counts[what][how] += count;
+  }
+  return counts;
 }
 
 export interface AgentWorkSession {
@@ -59,9 +50,8 @@ export interface AgentWorkSession {
   id: string;
   startAt: number;
   endAt: number;
-  /** Log lines (a batch counts as 1) — how many times it wrote. */
-  entryCount: number;
-  /** Rows per kind (a batch counts as N) — what it did and how much. */
+  /** Its log lines, oldest first. */
+  entries: ActivityEntry[];
   counts: AgentWriteCounts;
   /** Candidate slug of the last thing touched; null for batches and document absorption. */
   lastTarget: string | null;
@@ -76,12 +66,12 @@ export interface AgentWorkSession {
 }
 
 function emptyCounts(): AgentWriteCounts {
-  return { added: 0, edited: 0, removed: 0 };
+  return { concepts: { added: 0, edited: 0, removed: 0 }, relations: { added: 0, edited: 0, removed: 0 } };
 }
 
-/** Is any kind non-zero — "added 0 · edited 0 · removed 0" is not information. */
-export function hasWrites(counts: AgentWriteCounts): boolean {
-  return counts.added > 0 || counts.edited > 0 || counts.removed > 0;
+/** All zeros is no write: a task that only read, or connected a source. */
+export function hasWrites({ concepts, relations }: AgentWriteCounts): boolean {
+  return [concepts, relations].some(({ added, edited, removed }) => added + edited + removed > 0);
 }
 
 /** Oldest first. Pure: `nowMs` only decides whether the last session ended. */
@@ -105,7 +95,7 @@ export function deriveAgentWorkSessions(
         id: `task:${at}`,
         startAt: at,
         endAt: at,
-        entryCount: 0,
+        entries: [],
         counts: emptyCounts(),
         lastTarget: null,
         lastTool: null,
@@ -115,9 +105,7 @@ export function deriveAgentWorkSessions(
       sessions.push(current);
     }
     current.endAt = at;
-    current.entryCount += 1;
-    const kind = WRITE_KIND_BY_TOOL[entry.tool];
-    if (kind) current.counts[kind] += entryWeight(entry);
+    current.entries.push(entry);
     current.lastTool = entry.tool.trim() || current.lastTool;
     // A trailing batch line carries no slug and must not erase the known target.
     current.lastTarget = toSlugTarget(entry.target) ?? current.lastTarget;
@@ -125,6 +113,7 @@ export function deriveAgentWorkSessions(
   }
 
   for (const session of sessions) {
+    session.counts = countsOf(session.entries);
     session.done = nowMs - session.endAt > idleMs;
   }
   return sessions;

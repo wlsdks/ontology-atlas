@@ -1,25 +1,21 @@
 import { useState } from 'react';
 
 export interface SpotlightFitSignatureInput {
-  recentWindow: string | number | null;
-  spotlightOn: boolean;
   pathSourceSlug: string | null;
   pathTargetSlug: string | null;
   expandAllActive: boolean;
 }
 
 export function buildSpotlightFitSignature({
-  recentWindow,
-  spotlightOn,
   pathSourceSlug,
   pathTargetSlug,
   expandAllActive,
 }: SpotlightFitSignatureInput): string {
-  return JSON.stringify([recentWindow, spotlightOn, pathSourceSlug, pathTargetSlug, expandAllActive]);
+  return JSON.stringify([pathSourceSlug, pathTargetSlug, expandAllActive]);
 }
 
 /**
- * Token 0 is a one-shot fit, so a deep-linked spotlight frames on mount. Later changes adjust
+ * Token 0 is a one-shot fit, so a deep-linked path frames on mount. Later changes adjust
  * during render, giving exactly one new token without an effect cascade.
  */
 export function useSpotlightFitTransition(signature: string): number {

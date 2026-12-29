@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LABEL_OFFSET } from "../../../render/labels";
 import { worldToScreen } from "../topology-camera-math";
-import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, domeFitFreeHalfSize, fitWorldTarget, pathCameraTarget } from "./fit-targets";
+import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, domeFitFreeHalfSize, fitClearOfLeftPanel, fitWorldTarget, pathCameraTarget } from "./fit-targets";
 
 const OVERVIEW_LABEL_BOTTOM_ALLOWANCE = Math.max(...Object.values(LABEL_OFFSET)) + 4;
 
@@ -240,5 +240,30 @@ describe("pathCameraTarget", () => {
 
   it("goes no nearer two neighbours than a selection does", () => {
     expect(pathCameraTarget({ minX: 0, maxX: 20, minY: 0, maxY: 20 }, width, height, tokens, 0.4, 1.8).tscale).toBeCloseTo(0.72);
+  });
+});
+
+describe("fitClearOfLeftPanel", () => {
+  const view = { width: 1000, height: 800, left: 300 };
+  const free = view.width - view.left;
+  /** Frames a box in the room right of the panel, no closer than one screen pixel to a world unit. */
+  const fit = (box: { minX: number; minY: number; maxX: number; maxY: number }) => {
+    const tscale = Math.min(1, free / Math.max(1, box.maxX - box.minX));
+    return { tx: (box.minX + box.maxX) / 2 - view.left / 2 / tscale, ty: (box.minY + box.maxY) / 2, tscale };
+  };
+  const ranked = { minX: 0, minY: 0, maxX: 700, maxY: 0 };
+  const screenX = (x: number, target: { tx: number; tscale: number }) => (x - target.tx) * target.tscale + view.width / 2;
+
+  it("widens the frame until no lit concept stands under the panel, one it uncovers later included", () => {
+    const lit = [{ x: -100, y: 0 }, { x: -420, y: 0 }, { x: 400, y: 0 }];
+    const target = fitClearOfLeftPanel(ranked, lit, fit, view);
+    for (const mark of lit) {
+      const x = screenX(mark.x, target);
+      expect(x < 0 || x >= view.left - 0.001, `${mark.x} stands at ${x}`).toBe(true);
+    }
+  });
+
+  it("keeps the ranked frame where the lit concepts are clear of the panel or off the canvas", () => {
+    expect(fitClearOfLeftPanel(ranked, [{ x: 350, y: 0 }, { x: -5000, y: 0 }], fit, view)).toEqual(fit(ranked));
   });
 });

@@ -19,7 +19,6 @@ import type { SelectionSource } from "../model/camera/flat-selection-camera";
 import {
   DEFAULT_MAP_NAVIGATION_SPEED,
 } from "@/shared/lib/preferences/map-navigation-speed-preferences";
-import type { CanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import { controlClass } from '@/shared/ui/control-class';
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
@@ -147,6 +146,10 @@ export interface OntologyMapProps {
   spotlightFitToken?: number;
   /** The workarounds lens is open, counted or not: it borrows the camera until it closes. */
   lensOpen?: boolean;
+  /** What the open lens was asked to show; a new value frames its ranked concepts once. */
+  lensAsk?: string | null;
+  /** The list of visits is open: the camera frames the walked concepts and gives its place back after. */
+  visitsOpen?: boolean;
   /** A surface over the map owns the keyboard: the map answers only keys pressed on its canvas. */
   keysBlocked?: boolean;
   /** Saved-set focus identity. The loop restores its pre-focus camera when this clears in the same vault. */
@@ -318,7 +321,7 @@ export interface OntologyMapProps {
    */
   visitedTrail?: readonly string[];
   /**
-   * A ref: whether the trail lens is on, true while the trail popover is open. Only the `visitedTrail` nodes keep their values and labels; every other
+   * A ref: whether the trail lens is on, true while the list of visits is open. Only the `visitedTrail` nodes keep their values and labels; every other
    * node, chip, label and edge recedes to the dim values. It equals the popover being open (a transient surface, no mode or URL state), and a ref so a
    * toggle does not re-render the page tree.
    */
@@ -348,12 +351,6 @@ export interface OntologyMapProps {
    * INDEX and the datasheet remain the accessible alternatives.
    */
   overlayOpen?: boolean;
-  /**
-   * The canvas background set — dots (default), relation web, or depth grid.
-   * HomePage reads it with `useCanvasBackground()` and passes it down. Omitted
-   * defaults to `"dot"`.
-   */
-  canvasBackground?: CanvasBackground;
   view3d?: boolean;
   /**
    * Node id to evidence state; sets how much light each node emits. An absent id, or null, is
@@ -402,7 +399,7 @@ export interface OntologyMapProps {
 const leaveToThePage = (event: { stopPropagation(): void }) => event.stopPropagation();
 
 export function OntologyMap(props: OntologyMapProps) {
-  const { nodes, edges, focus, minimal, emphasizedNeighborSlug, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine", fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0, constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken, onSelectEdge, onSelect, onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onZoomTierChange, onContextMenuNode, onContextMenuPane, agentFocusNodeId, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, onHoverEdge, selectedEdge = null, previewEdge = null, expandedParents, onToggleCluster, onHoverCluster, clusterHint, realmRootId = null, onEnterRealm, realmEnterLabel, realmEnterTooltip, realmCaption = null, clusterBarLabels = null, canvasLabel, walkNoticeLabel, visitedTrail, trailLensActiveRef, trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal, overlayOpen = false, canvasBackground = "dot", view3d = false, detailPanelVisible = false, navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs, onWalkDeadEnd = null } = props;
+  const { nodes, edges, focus, minimal, emphasizedNeighborSlug, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine", fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0, constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken, onSelectEdge, onSelect, onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onZoomTierChange, onContextMenuNode, onContextMenuPane, agentFocusNodeId, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, onHoverEdge, selectedEdge = null, previewEdge = null, expandedParents, onToggleCluster, onHoverCluster, clusterHint, realmRootId = null, onEnterRealm, realmEnterLabel, realmEnterTooltip, realmCaption = null, clusterBarLabels = null, canvasLabel, walkNoticeLabel, visitedTrail, trailLensActiveRef, trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal, overlayOpen = false, view3d = false, detailPanelVisible = false, navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs, onWalkDeadEnd = null } = props;
 
   const { isAside = false } = props;
   const standRef = useRef<HTMLDivElement | null>(null);
@@ -512,6 +509,8 @@ export function OntologyMap(props: OntologyMapProps) {
       roomFitToken: props.roomFitToken,
       indexExpanded: props.indexExpanded,
       lensOpen: props.lensOpen,
+      lensAsk: props.lensAsk,
+      visitsOpen: props.visitsOpen,
       heldCamera: props.heldCamera ?? null,
       onFreeCameraMove: props.onFreeCameraMove,
       growthReplayToken,
@@ -552,7 +551,6 @@ export function OntologyMap(props: OntologyMapProps) {
       panelHoverNodeIdRef,
       tierReveal,
       overviewFit,
-      canvasBackground,
       view3d,
       domeEvidence: props.domeEvidence ?? null,
       neuralLabels: props.neuralLabels ?? null,

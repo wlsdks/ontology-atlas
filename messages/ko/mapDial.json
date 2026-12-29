@@ -1,6 +1,7 @@
 {
   "keyProjectDomain": "프로젝트 · 도메인",
   "keyCapability": "기능 · 클수록 컴포넌트 많음",
+  "keyCapabilityInDomain": "기능",
   "keyElement": "컴포넌트",
   "keyStale": "리뷰할 것",
   "keyUnmarked": "그중 {count, number}개는 여기 표시 없음",

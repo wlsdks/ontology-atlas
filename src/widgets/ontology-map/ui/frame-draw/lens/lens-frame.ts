@@ -5,7 +5,9 @@ import { readFlatGraphTokens } from "../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../render/labels";
 import type { FrameInputs } from "../frame-begin";
 import { lensInkOf, lensRamp, type MapLensView } from "./lens-view";
-import { paintLensMarks, planLensMarks, type LensDisc, type LensName, type LensPaintTokens, type LensPlan } from "./paint-lens";
+import { lastVisitTags } from "./visit-tags";
+import type { LensDisc } from "./rank-tag";
+import { paintLensMarks, planLensMarks, type LensName, type LensPaintTokens, type LensPlan } from "./paint-lens";
 
 const measure = createMeasureText();
 type LensDialInput = Pick<DialFrameInput, "lensInk" | "lensDim" | "lensTails" | "lensNameInk" | "lensTagBoxes">;
@@ -61,7 +63,10 @@ function recentDialInput(frame: Pick<FrameInputs, "recentSpotlightActive" | "spo
  */
 export function lensDialInput(frame: FrameInputs): LensDialInput {
   const open = openLens(frame);
-  if (open === null || open.view.marks.size === 0) return recentDialInput(frame);
+  if (open === null || open.view.marks.size === 0) {
+    const visits = lastVisitTags();
+    return visits === null ? recentDialInput(frame) : { ...recentDialInput(frame), lensTagBoxes: visits.map(({ box }) => box) };
+  }
   const { view, ramp } = open;
   const rest = frame.tokens.pathRestAlpha;
   return { lensInk: (id) => lensInkOf(view, ramp, rest, id), lensDim: 1 - ramp * (1 - rest), lensTails: view.tails, lensNameInk: rest * ramp, lensTagBoxes: lastPlan?.tagBoxes };

@@ -1,20 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
-import { openMapOnApp } from "../open-map-on-app";
+import { installAgentTalks } from "../../agent-talks";
+import { openMapOnApp, READY_CLAUDE } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapStill } from "../../settle";
 
 type MapProbe = {
   selection: () => { nodeId: string | null };
+  visits: () => { step: number; box: { minX: number } }[] | null;
   nodes: () => Array<{ hidden: boolean; label: string; x: number; y: number }>;
 };
 
 const selection = (page: Page) =>
   page.evaluate(() => (window as unknown as { __atlasMap: MapProbe }).__atlasMap.selection().nodeId);
 
-async function openSampleMap(page: Page) {
+async function openSampleMap(page: Page, agent?: typeof READY_CLAUDE) {
   await page.setViewportSize({ width: 1512, height: 900 });
-  await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), agent, { replaceFixture: true });
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
   await page.evaluate(() => document.fonts.ready);
   await waitForMapStill(page);
@@ -59,19 +61,24 @@ test("the trail accumulates, lists correctly, jumps back, survives a trip to the
   await openSampleMap(page);
   await walkThreeConcepts(page);
   // The chip counts three steps
-  const chip = page.getByText(/방문 기록 · 3/);
-  await expect(chip, "the trail chip does not count steps").toBeVisible();
+  const chip = page.getByTestId("topology-trail-chip-trigger");
+  await expect(chip, "the trail chip does not count visits").toHaveText(/방문 기록 3/);
   await chip.click();
   // The rows below are `toBeVisible` assertions, which retry on their own — the
   // popover's reveal needs no sleep in front of them.
 
-  // The list — here now, one step back, two steps back
-  await expect(page.getByText("지금 여기")).toBeVisible();
-  await expect(page.getByText("1개 전")).toBeVisible();
-  await expect(page.getByText("2개 전")).toBeVisible();
+  // The list, newest first, and the map wear the same numbers, each clear of the list.
+  const panel = page.getByTestId("topology-visits-panel");
+  await expect(panel.getByTestId("topology-trail-step")).toHaveText(["3", "2", "1"]);
+  await expect(panel.getByTestId("topology-trail-when").first()).toHaveText("지금 여기");
+  await waitForMapStill(page);
+  const listRight = (await panel.boundingBox())!.x + (await panel.boundingBox())!.width - (await page.getByTestId("ontology-map-canvas").boundingBox())!.x;
+  const onMap = await page.evaluate(() => (window as unknown as { __atlasMap: MapProbe }).__atlasMap.visits() ?? []);
+  expect(onMap.map(({ step }) => step).sort()).toEqual([1, 2, 3]);
+  expect(onMap.filter(({ box }) => box.minX < listRight)).toEqual([]);
 
-  // Jump back — pressing the two-steps-back (orders) row returns the selection
-  await page.getByText("주문", { exact: true }).last().click();
+  // Jump back — pressing the oldest (orders) row returns the selection
+  await panel.getByTestId("topology-trail-row").last().click();
   await expect
     .poll(() => selection(page), { timeout: 15_000, message: "the trail row did not take us to that node" })
     .toBe("domain:order");
@@ -109,8 +116,28 @@ test("the trail accumulates, lists correctly, jumps back, survives a trip to the
    * then waited fifteen seconds for a chip that was never going to leave, so the failure read as
    * "clear is broken" when the product had grown a confirmation the walk did not answer.
    */
-  await page.getByText(/방문 기록 · \d/).click();
+  await chip.click();
   await page.getByText("지우기", { exact: true }).click();
   await page.getByText("한 번 더 누르면 지워요", { exact: true }).click();
-  await expect(page.getByText(/방문 기록 · \d/)).toHaveCount(0);
+  await expect(chip).toHaveCount(0);
+});
+
+test("the walk goes into the chat box and nothing is sent, and closing the list brings the open concept back", async ({ page }) => {
+  test.setTimeout(120_000);
+  const agents = await installAgentTalks(page);
+  await openSampleMap(page, READY_CLAUDE);
+  await walkThreeConcepts(page);
+  const panel = page.getByTestId("topology-visits-panel");
+  await page.getByTestId("topology-trail-chip-trigger").click();
+  await expect(panel).toBeVisible();
+  await expect(page.getByTestId("map-detail-panel")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(page.getByTestId("map-detail-panel")).toBeVisible();
+  await expect(page.getByTestId("topology-trail-chip-trigger")).toBeFocused();
+
+  await page.getByTestId("topology-trail-chip-trigger").click();
+  await panel.getByTestId("topology-visits-to-chat").click();
+  await expect(page.getByTestId("agent-talk-panel").getByRole("textbox")).toHaveValue(/domains\/order[\s\S]*capabilities\/checkout/);
+  expect(agents.talks.filter((talk) => talk.isWorking), "a press fills the box and asks nothing").toEqual([]);
 });

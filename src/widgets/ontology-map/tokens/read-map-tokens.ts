@@ -241,8 +241,6 @@ export interface OntologyMapTokens {
   /** `--map-dust-parallax-min/max`: the dust parallax depth range. */
   dustParallaxMin: number;
   dustParallaxMax: number;
-  /** Constellation background parallax factor — 1 = welded to the world, <1 = a distant layer. See `model/camera/background-parallax.ts`. */
-  canvasBgParallax: number;
 
   safeInsetLeft: number;
   safeInsetRight: number;
@@ -407,7 +405,6 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "radiusMagnitudeK", cssVar: "--map-radius-magnitude-k", kind: "number" },
   { key: "dustParallaxMin", cssVar: "--map-dust-parallax-min", kind: "number" },
   { key: "dustParallaxMax", cssVar: "--map-dust-parallax-max", kind: "number" },
-  { key: "canvasBgParallax", cssVar: "--map-canvas-bg-parallax", kind: "number" },
 
   { key: "safeInsetLeft", cssVar: "--map-safe-inset-left", kind: "number" },
   { key: "safeInsetRight", cssVar: "--map-safe-inset-right", kind: "number" },

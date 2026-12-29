@@ -34,6 +34,11 @@ export function lastDrawnDiscs(): readonly Disc[] {
   return framePlan.discs;
 }
 
+/** The domain discs the last Flat frame drew. */
+export function lastDomainDiscs(): readonly Disc[] {
+  return framePlan.domains;
+}
+
 /** The element dots the last Flat frame drew. */
 export function lastDrawnDots(): readonly { id: string; x: number; y: number; r: number; alpha: number }[] {
   return framePlan.dots;
