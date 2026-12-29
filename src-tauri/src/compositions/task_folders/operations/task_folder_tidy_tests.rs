@@ -425,3 +425,41 @@ fn a_repository_below_a_tracked_folder_keeps_the_task_s_folder() {
     assert_eq!(why["kind"], "cannot-hold", "{why}");
     assert_eq!(why["named"]["paths"], json!(["pkg/.git"]));
 }
+
+/// Every file came back, and Atlas ended before the line said so.
+#[test]
+fn a_press_cut_off_once_all_is_back_takes_nothing_out_again() {
+    let desk = Desk::new();
+    let exclude = desk.shop().join(".git/info");
+    fs::create_dir_all(&exclude).unwrap();
+    fs::write(exclude.join("exclude"), "gen/\n").unwrap();
+    let (acts, task) = (desk.acts(), desk.rests());
+    let made = task.folder.join("gen/mine.txt");
+    fs::create_dir(made.parent().unwrap()).unwrap();
+    fs::write(&made, "mine\n").unwrap();
+    let cut_off = || {
+        press(&acts, TIDY, &task);
+        let mut told = desk.work.task_worktree(task.id).unwrap().tidied.unwrap();
+        assert_eq!(press(&acts, BRING_BACK, &task)["did"]["kind"], "whole");
+        git(&desk.shop(), &["update-ref", &told.name, told.points_at()]);
+        told.comes_back = true;
+        desk.work.set_tidied(task.id, Some(told)).unwrap();
+    };
+    cut_off();
+    let before = changes(&task.folder);
+    assert_eq!(press(&acts, BRING_BACK, &task)["did"]["kind"], "whole");
+    assert_eq!(changes(&task.folder), before);
+    assert_eq!(fs::read_to_string(&made).unwrap(), "mine\n");
+    assert_eq!(desk.row(&task).tidied, None);
+
+    cut_off();
+    fs::write(task.folder.join("새 것.md"), "worked on since\n").unwrap();
+    for _ in 0..2 {
+        let ended = press(&acts, BRING_BACK, &task);
+        assert_eq!(ended["did"]["kind"], "files-held", "{ended}");
+        assert_eq!(changes(&task.folder), before);
+        let text = fs::read_to_string(task.folder.join("새 것.md")).unwrap();
+        assert_eq!(text, "worked on since\n");
+        assert_eq!(fs::read_to_string(&made).unwrap(), "mine\n");
+    }
+}

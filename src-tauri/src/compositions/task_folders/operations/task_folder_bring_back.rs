@@ -97,13 +97,6 @@ impl Performs<TaskFolderBringBack> for Reads {
             Ok(claimed) => claimed,
             Err(why) => return Became::NotDone(refused_as(&why)),
         };
-        let comes_back = |comes_back| {
-            let tidied = Tidied {
-                comes_back,
-                ..tidied.clone()
-            };
-            self.work.set_tidied(id, Some(tidied))
-        };
         let mut into = if tidied.comes_back {
             Into::HalfMade
         } else {
@@ -121,7 +114,11 @@ impl Performs<TaskFolderBringBack> for Reads {
                 Room::Back => Into::Standing,
                 Room::Free => {
                     // Written first: where this press is cut off, the next knows who made the folder.
-                    if comes_back(true).is_err() {
+                    let begun = Tidied {
+                        comes_back: true,
+                        ..tidied.clone()
+                    };
+                    if self.work.set_tidied(id, Some(begun)).is_err() {
                         return Became::NotDone(TaskFolderFailure::NotSaved);
                     }
                     // A set-up that did not end well is on the task's row; the folder is good.
@@ -136,9 +133,6 @@ impl Performs<TaskFolderBringBack> for Reads {
         if let Some(changes) = &tidied.changes
             && !(self.needs.give_back)(turn, &of.folder, tidied, into)
         {
-            // From here on what is in the folder is the person's. A line that says still that it is half made
-            // costs them nothing: whatever differs is put beside.
-            let _ = comes_back(false);
             let files = u32::try_from(changes.files).unwrap_or(u32::MAX);
             return Became::Done(TaskFolderBroughtBack::FilesHeld { files });
         }

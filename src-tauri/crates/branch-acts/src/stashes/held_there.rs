@@ -58,7 +58,7 @@ fn is_nothing_missing(top: &Path, stash: &Stash) -> Result<bool, String> {
     let staged = entries(top, &["ls-files", "-s", "-z"])?;
     let committed = entries(top, &["ls-tree", "-r", "-z", "--full-tree", "HEAD"])?;
     let names: BTreeSet<_> = wanted.iter().map(|it| it.name.as_slice()).collect();
-    let on_disk = texts_on_disk(top, &names)?;
+    let on_disk = texts_on_disk(top, &names, &[])?;
     let is_there = |it: &Wanted| match &it.is {
         None => !on_disk.contains_key(it.name.as_slice()) || !committed.contains_key(&it.name),
         Some(is) => {
@@ -111,10 +111,12 @@ fn entries(top: &Path, ask: &[&str]) -> Result<BTreeMap<Vec<u8>, Is>, String> {
     Ok(listed.iter().filter_map(entry).collect())
 }
 
-/// What Git would say of each file of `names` that stands in `top`.
+/// What Git would say of each file of `names` that stands in `top`: as it would store the text, or with
+/// `--no-filters` as the bytes are.
 fn texts_on_disk<'a>(
     top: &Path,
     names: &BTreeSet<&'a [u8]>,
+    as_asked: &[&str],
 ) -> Result<BTreeMap<&'a [u8], Is>, String> {
     let files = HeldFiles::of(top);
     let (mut regular, mut ids) = (Vec::new(), BTreeMap::new());
@@ -142,7 +144,8 @@ fn texts_on_disk<'a>(
     }
     let names: Vec<_> = regular.iter().map(|(name, _)| *name).collect();
     let asked = [names.join(&b'\n'), b"\n".to_vec()].concat();
-    let said = run_git_with_input(top, &["hash-object", "--stdin-paths"], &asked)?;
+    let ask = [&["hash-object", "--stdin-paths"], as_asked].concat();
+    let said = run_git_with_input(top, &ask, &asked)?;
     let hashed = readable(&said.stdout);
     let hashed: Vec<_> = hashed.lines().collect();
     if hashed.len() != regular.len() {
@@ -164,38 +167,67 @@ const fn is_program(_: &fs::Metadata) -> bool {
     false
 }
 
-/// Makes room for the new files of `stash` in a folder that a press made, where the repository's own hook
-/// wrote others of the same names. In a folder this very press made they go. In one that was left half
-/// made they may be a person's by now, so one that differs stays beside, under another name.
-pub(super) fn make_way(top: &Path, stash: &Stash, into: Into) -> Result<(), String> {
-    let Some(new) = &stash.new else {
-        return Ok(());
-    };
-    let committed = entries(top, &["ls-files", "-s", "-z"])?;
-    let held = entries(top, &["ls-tree", "-r", "-z", "--full-tree", new])?;
-    let files = HeldFiles::of(top);
-    let on_disk = if into == Into::HalfMade {
-        texts_on_disk(top, &held.keys().map(Vec::as_slice).collect())?
-    } else {
-        BTreeMap::new()
-    };
-    for (name, is) in &held {
-        let Some(in_the_way) = first_in_the_way(&files, name) else {
-            continue;
+/// Files moved out of the way of held ones, each beside its own place, until the held ones are back.
+pub(super) struct MadeWay {
+    moved: Vec<Moved>,
+}
+
+struct Moved {
+    place: PathBuf,
+    beside: PathBuf,
+    /// Nobody needs it once the held ones are there.
+    may_go: bool,
+}
+
+impl MadeWay {
+    /// Makes room for the new files of `stash` in a folder that a press made, where the repository's own
+    /// hook wrote others of the same names. In one that was left half made they may be a person's by now.
+    /// One that does not move is in the way, and all of the stash is held still.
+    pub(super) fn make(top: &Path, stash: &Stash, into: Into) -> Result<Self, String> {
+        let mut moved = Vec::new();
+        let Some(new) = stash.new.as_ref().filter(|_| into != Into::Standing) else {
+            return Ok(Self { moved });
         };
-        if committed.contains_key(in_the_way) {
-            continue;
+        let committed = entries(top, &["ls-files", "-s", "-z"])?;
+        let held = entries(top, &["ls-tree", "-r", "-z", "--full-tree", new])?;
+        let files = HeldFiles::of(top);
+        let names = held.keys().map(Vec::as_slice).collect();
+        let on_disk = texts_on_disk(top, &names, &["--no-filters"])?;
+        for (name, is) in &held {
+            let Some(in_the_way) = first_in_the_way(&files, name) else {
+                continue;
+            };
+            if committed.contains_key(in_the_way) {
+                continue;
+            }
+            let is_same = in_the_way == name.as_slice() && on_disk.get(in_the_way) == Some(is);
+            let place = files.path(in_the_way);
+            if let Some(beside) = put_beside(&place, &stash.hash) {
+                moved.push(Moved {
+                    place,
+                    beside,
+                    may_go: into == Into::New || is_same,
+                });
+            }
         }
-        let place = files.path(in_the_way);
-        let is_whole = in_the_way == name.as_slice() && on_disk.get(in_the_way) == Some(is);
-        // One that stays is in the way, and all of the stash is held still.
-        let _ = if into == Into::New || is_whole {
-            fs::remove_file(place)
-        } else {
-            put_beside(&place, &stash.hash)
-        };
+        Ok(Self { moved })
     }
-    Ok(())
+
+    /// The held ones are there: what nobody needs goes, and what differs stays beside.
+    pub(super) fn settle(self) {
+        for it in self.moved.into_iter().filter(|it| it.may_go) {
+            let _ = fs::remove_file(it.beside);
+        }
+    }
+
+    /// The held ones are not there: each file has its place again, unless Git wrote another by then.
+    pub(super) fn undo(self) {
+        for it in self.moved {
+            if fs::symlink_metadata(&it.place).is_err() {
+                let _ = fs::rename(it.beside, it.place);
+            }
+        }
+    }
 }
 
 /// The first part of the way to `name` that is no folder: the file itself, or a file or a link where a
@@ -208,12 +240,18 @@ fn first_in_the_way<'a>(files: &HeldFiles, name: &'a [u8]) -> Option<&'a [u8]> {
 }
 
 /// `words.json` becomes `words.json.before-1a2b3c4d5e6f`, and never takes the place of another.
-fn put_beside(place: &Path, commit: &str) -> std::io::Result<()> {
-    let mut beside = place.as_os_str().to_os_string();
-    beside.push(format!(".before-{}", commit.get(..12).unwrap_or(commit)));
-    let beside = PathBuf::from(beside);
-    if fs::symlink_metadata(&beside).is_ok() {
-        return Err(std::io::ErrorKind::AlreadyExists.into());
-    }
-    fs::rename(place, beside)
+fn put_beside(place: &Path, commit: &str) -> Option<PathBuf> {
+    let named = |more: &str| {
+        let mut beside = place.as_os_str().to_os_string();
+        beside.push(format!(
+            ".before-{}{more}",
+            commit.get(..12).unwrap_or(commit)
+        ));
+        PathBuf::from(beside)
+    };
+    let beside = ["", "-2", "-3", "-4"]
+        .map(named)
+        .into_iter()
+        .find(|beside| fs::symlink_metadata(beside).is_err())?;
+    fs::rename(place, &beside).ok().map(|()| beside)
 }

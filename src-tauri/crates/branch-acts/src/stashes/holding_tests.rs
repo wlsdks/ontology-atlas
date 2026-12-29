@@ -431,3 +431,26 @@ fn a_program_that_lost_its_mode_is_not_all_there() {
     fs::set_permissions(&script, fs::Permissions::from_mode(0o644)).unwrap();
     assert_eq!(own.give_back(&held), GivenBack::StillHeld);
 }
+
+/// A tracked edit is in the way as well, which no room is made for.
+#[test]
+fn what_cannot_come_back_moves_nothing() {
+    let own = worktree("hold-undone");
+    let held = own.tidied();
+    own.add_again();
+    own.write("dist/out.js", "written since\n");
+    own.write("b.md", "edited since\n");
+    own.write(NOTE, "another note\n");
+    let (before, status) = (
+        own.changes(),
+        own.git(&["status", "--porcelain", "--ignored"]),
+    );
+    let changes = held.changes.as_deref().unwrap();
+    for into in [Into::HalfMade, Into::New, Into::HalfMade] {
+        let given = give_back(&a_turn(), &own.folder, &held.name, changes, into);
+        assert_eq!(given, GivenBack::StillHeld);
+        assert_eq!(own.changes(), before);
+        let now = own.git(&["status", "--porcelain", "--ignored"]);
+        assert_eq!(now, status, "nothing is left beside");
+    }
+}

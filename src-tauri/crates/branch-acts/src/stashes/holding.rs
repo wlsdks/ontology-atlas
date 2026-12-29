@@ -12,7 +12,7 @@ use git_calls::repo::valid_hash;
 use shown_changes::held_files::{HeldFiles, alike};
 
 use super::file_bytes::{FileBytes, Stands};
-use super::held_there::{has_all_of, make_way};
+use super::held_there::{MadeWay, has_all_of};
 use super::making::{FLUSHED, make, staged_now};
 use super::returning::{can_return, is_returned};
 use super::set_aside::is_any;
@@ -257,15 +257,19 @@ pub fn give_back(turn: &Turn, top: &Path, name: &str, commit: &str, into: Into) 
     let Ok(Some(stash)) = Stash::read(top, commit) else {
         return GivenBack::StillHeld;
     };
-    if into != Into::Standing && make_way(top, &stash, into).is_err() {
-        return GivenBack::StillHeld;
+    // A press that was cut off may have given all of it back already, and nothing is moved for that.
+    if has_all_of(top, &stash) {
+        return GivenBack::Whole;
     }
+    let Ok(way) = MadeWay::make(top, &stash, into) else {
+        return GivenBack::StillHeld;
+    };
     let returnable = can_return(top.to_path_buf(), stash);
-    let is_there = returnable.is_ok_and(|returnable| is_returned(turn, &returnable))
-        || matches!(Stash::read(top, commit), Ok(Some(stash)) if has_all_of(top, &stash));
-    if is_there {
+    if returnable.is_ok_and(|returnable| is_returned(turn, &returnable)) {
+        way.settle();
         GivenBack::Whole
     } else {
+        way.undo();
         GivenBack::StillHeld
     }
 }
