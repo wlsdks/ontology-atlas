@@ -21,7 +21,7 @@ import { monitorOf, sessionOf } from '../../model/monitor.fixture';
 import type { RowStanding } from '../../model/talk/row-standing';
 import { AGENT_IN_A_TAB } from '../../model/work/project-desk.fixture';
 import { endOf } from './came/came.fixture';
-import { workDesk } from './desk';
+import { projectDesk, workDesk } from './desk';
 import WorkScreen from './WorkScreen';
 import { talkBoxes } from '@/features/talk-box';
 
@@ -132,8 +132,7 @@ it('leads to the tab of an agent that waits in the project folder, from its row 
   );
   const view = render(drawn(null));
   await screen.findByRole('textbox', { name: 'terminal' });
-  // The tabs' programs are known from the first look on.
-  await act(() => new Promise((done) => setTimeout(done, 20)));
+  await waitFor(() => expect(projectDesk.tabOf(AGENT_IN_A_TAB)).not.toBeNull());
   focused.mockClear();
   fireEvent.click(rowOf(session!.key));
   expect(focused).toHaveBeenCalled();

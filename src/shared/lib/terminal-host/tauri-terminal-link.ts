@@ -1,6 +1,6 @@
 import { Channel } from '@tauri-apps/api/core';
 
-import { call as ask } from '@/shared/lib/atlas-client/call';
+import { call } from '@/shared/lib/atlas-client/call';
 import type { Attached } from '@/shared/contract/terminal';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
@@ -9,11 +9,11 @@ import { codedFailure } from '@/shared/lib/failures/failure-code';
 import type { TerminalLink } from './terminal-link';
 
 /** Calls one command of `src-tauri/src/app_shell/terminal.rs`; a refusal rejects with its code. */
-async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
+async function command<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const invoke = nativeInvoke();
   if (!invoke) throw codedFailure('terminal-not-supported');
   try {
-    return await invoke<T>(command, args);
+    return await invoke<T>(name, args);
   } catch (error) {
     const { code, detail } = parseNativeError(error);
     throw code ? codedFailure(code, detail) : error;
@@ -25,7 +25,7 @@ async function call<T>(command: string, args: Record<string, unknown>): Promise<
  * Null when it cannot be told: ask the person then too. A no comes at once, the rest after 0.3 s.
  */
 export const terminalRunsProgram = (id: string): Promise<boolean | null> =>
-  call('terminal_runs_program', { id });
+  command('terminal_runs_program', { id });
 
 /** The terminal `id` that Rust holds. It lives on when nothing listens. */
 export function terminalLink(id: string): TerminalLink {
@@ -44,7 +44,7 @@ export function terminalLink(id: string): TerminalLink {
           const gathered = waiting;
           waiting = '';
           next = null;
-          return call<void>('terminal_write', { id, text: gathered });
+          return command<void>('terminal_write', { id, text: gathered });
         };
         next = sent.then(send, send);
         sent = next;
@@ -52,14 +52,14 @@ export function terminalLink(id: string): TerminalLink {
       return next;
     },
     async awaitsLine() {
-      const reply = await ask('terminal_awaits_line', { terminal: id });
+      const reply = await call('terminal_awaits_line', { terminal: id });
       return reply.kind === 'ok' && reply.value.awaits;
     },
     resize(cols, rows) {
-      call('terminal_resize', { id, cols, rows }).catch(tell);
+      command('terminal_resize', { id, cols, rows }).catch(tell);
     },
     drawn(bytes) {
-      if (listener) call('terminal_drawn', { id, bytes }).catch(tell);
+      if (listener) command('terminal_drawn', { id, bytes }).catch(tell);
     },
     listen(onSize, onBytes, onProblem) {
       const own = { onProblem };
@@ -72,7 +72,7 @@ export function terminalLink(id: string): TerminalLink {
         if (early) early.push(bytes);
         else onBytes(bytes);
       });
-      const attached = call<Attached>('terminal_attach', { id, output });
+      const attached = command<Attached>('terminal_attach', { id, output });
       attached.then(
         ({ cols, rows }) => {
           if (listener !== own) return;
@@ -89,11 +89,11 @@ export function terminalLink(id: string): TerminalLink {
         if (listener === own) listener = null;
         // By its own number, so a listener that came since is not cut. Without an attach there is
         // nothing to leave, and `onProblem` was told why.
-        attached.then(({ attach }) => call('terminal_detach', { id, attach })).catch(tell);
+        attached.then(({ attach }) => command('terminal_detach', { id, attach })).catch(tell);
       };
     },
   };
 }
 
 /** Ends the terminal and what runs in it. */
-export const endTerminal = (id: string): Promise<void> => call('terminal_end', { id });
+export const endTerminal = (id: string): Promise<void> => command('terminal_end', { id });
