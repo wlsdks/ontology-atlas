@@ -72,6 +72,7 @@ it('counts programs and not processes past the named ones, and says no figure fo
 it('names nobody as using the most while the cores are not read', () => {
   const { rerender } = render(<Page openTab={() => undefined} />);
   expect(screen.getByTestId('computer-heaviest')).toBeVisible();
-  rerender(<Page openTab={() => undefined} sample={{ ...SAMPLE, mac: { ...SAMPLE.mac!, cpuCores: null } }} />);
+  const sessions: LoadRead['sessions'] = { 301: { cpuCores: null, memoryBytes: GB, groups: [{ tool: 'rust', count: 2, cpuCores: null, memoryBytes: GB }] } };
+  rerender(<Page openTab={() => undefined} sample={{ ...SAMPLE, sessions }} />);
   expect(screen.queryByTestId('computer-heaviest')).toBeNull();
 });

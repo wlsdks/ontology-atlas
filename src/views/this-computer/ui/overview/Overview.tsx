@@ -25,7 +25,6 @@ const FOLDER_LINE = 26;
 /** What the right side shows: the columns, the programs as a list, or the disk. */
 export type Side = 'columns' | 'programs' | 'disk';
 
-
 const ANSWER_WITH_BUTTON = 60;
 const ANSWER_ALONE = 24;
 /** The lower part never gets lower than its columns need; the page scrolls instead. */
@@ -47,7 +46,7 @@ function answerOf(held: Held, facts: Facts, { widths, heights }: Stage, stays: b
       return { left: shift + left, unit, bar, ...(of.find((each) => each.key === key)?.uses ?? UNUSED) };
     });
   // Memory alone does not tell who uses the most.
-  if (!facts.isWhole) return null;
+  const isUnread = (columns: readonly Neighbour[], index: number) => columns[index]!.cores === null;
   for (const { session, kinds, total } of facts.sessions) {
     if (!held.lead?.startsWith(`session:${session.key}:`)) continue;
     const at = widths.sessions.find(({ key }) => key === session.key);
@@ -56,11 +55,13 @@ function answerOf(held: Held, facts: Facts, { widths, heights }: Stage, stays: b
     const index = at.isOpen ? places.findIndex(({ key }) => leadOf.session(session.key, key) === held.lead) : 0;
     if (index < 0) return null;
     const columns = at.isOpen ? row(at.width, places, kinds, at.left) : [{ ...columnAt(at.width, 1, 0), left: at.left, ...(total ?? UNUSED) }];
+    if (isUnread(columns, index)) return null;
     return { area: 'sessions', session: session.key, place: answerPlace(columns, index, { full, ground: heights.sessionsGround, edge: at.left + at.width + widths.gap / 2, height: ANSWER_WITH_BUTTON, stays }) };
   }
   const outside = (area: 'programs' | 'agents', width: number, ground: number): Answer | null => {
     const index = held[area].findIndex(({ key }) => leadOf[area === 'programs' ? 'program' : 'agent'](key) === held.lead);
-    return index < 0 ? null : { area, session: null, place: answerPlace(row(width, held[area], facts[area]), index, { full, ground, edge: width, height: ANSWER_ALONE, stays }) };
+    const columns = row(width, held[area], facts[area]);
+    return index < 0 || isUnread(columns, index) ? null : { area, session: null, place: answerPlace(columns, index, { full, ground, edge: width, height: ANSWER_ALONE, stays }) };
   };
   return outside('programs', widths.right.width, heights.programsGround) ?? outside('agents', widths.agents, heights.agentsGround);
 }
