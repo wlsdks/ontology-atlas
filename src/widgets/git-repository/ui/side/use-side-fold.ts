@@ -53,8 +53,10 @@ function useSideGlide(pageRef: RefObject<HTMLElement | null>, sideRef: RefObject
     const before = stood.current;
     stood.current = null;
     const page = pageRef.current;
-    if (before === null || !page) return;
+    // Also where the page's width brought it back: the end of a slide away holds it out of the page.
     for (const animation of running.current) animation.cancel();
+    running.current = [];
+    if (before === null || !page) return;
     const side = sideRef.current;
     const moved: Animation[] = [];
     const slide = (part: Element, from: number, to = 0) => {

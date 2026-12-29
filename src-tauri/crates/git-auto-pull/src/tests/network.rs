@@ -4,8 +4,14 @@ use std::os::unix::fs::PermissionsExt;
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
 
-use super::origin_answers::{UNIX, refuses, web_server};
+use super::origin_answers::{refuses, web_server};
 use super::*;
+
+#[expect(non_snake_case, reason = "it reads as the clock it stands for")]
+fn UNIX(at: Moment) -> SystemTime {
+    let since = Duration::from_millis(u64::try_from(at.epoch_ms()).unwrap());
+    SystemTime::UNIX_EPOCH + since
+}
 
 /// A folder with a `git` that notes each fetch, and is else the real one.
 fn listening(world: &World, then: &str) -> (PathBuf, PathBuf) {
@@ -322,7 +328,6 @@ fn a_slow_origin_holds_up_no_other_repository() {
     assert!(began.elapsed() < Duration::from_secs(10));
 }
 
-/// The fetch is refused, and one in a terminal still brings `main` along.
 /// Another Git took the index as the merge started.
 #[test]
 fn a_lock_met_on_the_way_is_no_refusal() {

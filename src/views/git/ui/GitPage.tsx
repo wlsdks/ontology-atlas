@@ -448,6 +448,8 @@ export function GitPage({ search }: { search: GitSearch }) {
         <div className="relative flex min-h-0 flex-1">
           {side.isShown || side.isLeaving ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} {...band!} dropped={branchActs.dropped} left={branchActs.left} changes={changedFiles} reading={reading} place={place} fold={side} picker={picker} onOpen={goTo} onNewBranch={() => askNewBranch({ name: "", start: null })} /> : null}
           {side.isOver ? <div aria-hidden data-testid="git-side-outside" onPointerDown={side.close} className="absolute inset-0 z-9" /> : null}
+          {/* The second press of a double one would else reach the list under it. */}
+          {side.isLeaving && side.isNarrow ? <div aria-hidden data-testid="git-side-leaving" className="absolute inset-y-0 left-0 z-9 w-(--git-side-w)" /> : null}
           <div inert={side.isOver} className={cn("flex min-h-0 min-w-0 flex-1 flex-col transition-opacity duration-(--motion-settle)", side.isLeaving && !side.isNarrow && "relative", side.isOver && "opacity-(--opacity-stepped-back)")}>
             {syncBar}
             <div data-side-glides="" className="flex min-h-0 min-w-0 flex-1 flex-col">
