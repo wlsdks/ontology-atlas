@@ -423,7 +423,7 @@ jobs:
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
   # Built once and tested by four machines. Three machines that each built everything took 11.2 minutes
-  # apiece on 2026-12-24; one that did it all was cut off at 40 minutes on 2026-12-29, 13 of them building.
+  # apiece on 2026-12-24; one that did it all took 39.8 of its 40 minutes on 2026-12-29, 13 of them building.
   build-rust-tests-windows:
     name: Build the Rust tests on Windows
     needs: plan

@@ -4,16 +4,16 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-29
-result: "23 minutes from start to end in place of more than 40"
+result: "23 minutes from start to end in place of 40"
 ---
 
 # The Windows tests are built once and run by four machines
 
 ## The problem
 
-The Rust tests ran on one Windows machine with a limit of 40 minutes. By 29 December 2026 building and
-running them took longer, so the run was cut off (run 52446009885) and two real failures were seen only
-by chance.
+The Rust tests ran on one Windows machine with a limit of 40 minutes. On 29 December 2026 one
+run of a branch took 39.8 of them (run 52443654934): a slower machine or a few more tests, and it would
+have been cut off without an answer.
 
 An earlier attempt had shared the tests over three machines, and each built every test again. That cost
 three builds for one answer, so it was taken back.
@@ -26,9 +26,9 @@ failed (run 52453139666).
 
 ## What it saved
 
-23 minutes from start to end, where one machine was cut off at 40 (run 52455890574, 29 December). The
+23 minutes from start to end (run 52455890574, 29 December), where one machine took 39.8. The
 build took 881 seconds and the four parts 378 to 506 seconds each; all 6,492 tests passed. The machine
-time of the old way is not known, since that run never finished.
+time did not fall: 15 minutes and four parts of about 7, 44 in all.
 
 ## What we compared it with
 
