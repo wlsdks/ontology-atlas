@@ -245,3 +245,17 @@ test("a check that has not reached origin is said as one, and never as up to dat
   becomes(on({ kind: "checking", before: { kind: "files", files: 1, commits: 2 } }, { askedAt: at(12) }));
   await expect(panel(page), "what holds it back stays said").toContainText("Waiting for 1 uncommitted file");
 });
+
+test("beside a chat of any width the switch ends whole within the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await pullsOn(page, on({ kind: "current" }));
+  await openGit(page);
+  // Pages of 800 to 940: about 840 the sidebar's band still kept the width of the list.
+  for (const width of [860, 900, 916, 930, 1000]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => page.evaluate(() => {
+      const ends = [...document.querySelectorAll('[data-testid="git-auto-pull"], [data-testid="git-auto-pull"] *')].map((part) => part.getBoundingClientRect().right);
+      return Math.max(...ends) <= document.querySelector('[data-testid="git-page"]')!.getBoundingClientRect().right;
+    }), `a window of ${width}`).toBe(true);
+  }
+});

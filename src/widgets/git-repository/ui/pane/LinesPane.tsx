@@ -171,11 +171,13 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
     },
   }), [jump, intent, virtual, places, paneHeight]);
   /** To the file before or after, with the focus on the same press there, or on the other at an end. */
+  /** One that a person put away leaves a sentence in its place, and is no file to count or to step to. */
+  const standing = files.filter((file) => !file.isGone);
   const stepFile = (index: number, by: 1 | -1) => {
-    const next = files[index + by];
+    const next = standing[index + by];
     if (!next) return;
     jump(next.path);
-    const isEnd = files[index + 2 * by] === undefined;
+    const isEnd = standing[index + 2 * by] === undefined;
     const press = by === 1 !== isEnd ? "next" : "previous";
     intent.focus(() => paneRef.current?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(next.path)}"] [data-focus="${press}"]`), { preventScroll: true });
   };
@@ -321,7 +323,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
                       tick={tick}
                       onRenew={stale && !acts?.saysStale(file) ? lines.renew : null}
                       press={acts?.press(file)}
-                      place={files.length > 1 ? { at: item.index + 1, of: files.length, isPinned: !isInWords && item.index === atTop?.index, onStep: (by) => stepFile(item.index, by) } : null}
+                      place={standing.length > 1 ? { at: standing.indexOf(file) + 1, of: standing.length, isPinned: !isInWords && item.index === atTop?.index, onStep: (by) => stepFile(standing.indexOf(file), by) } : null}
                     >
                       {acts?.under(file)}
                     </FileHeading>
