@@ -52,9 +52,11 @@ test("anything GitHub did not list whole is refused", () => {
   assert.match(judge({ commits: many }), /41 commits came after/);
 });
 
-test("only a browser spec leaves the Rust tests' verdict as it was", () => {
+test("only a browser spec or a workflow that runs none of them leaves the Rust tests' verdict as it was", () => {
   const isHarmless = UNTOUCHED_BY.rustTests;
   assert.equal(judge({ isHarmless }), "");
+  assert.equal(judge({ isHarmless, files: { e: [{ filename: ".github/workflows/release-macos.yml" }] } }), "");
+  assert.match(judge({ isHarmless, files: { e: [{ filename: ".github/workflows/windows-beta-check.yml" }] } }), /windows-beta-check/);
   assert.match(judge({ isHarmless, files: { e: [{ filename: "tests/e2e/organization/fixture-map.json" }] } }), /fixture-map/);
   assert.match(judge({ isHarmless, files: { e: [{ filename: "src-tauri/crates/git-calls/tests/locks.rs" }] } }), /locks\.rs/);
 });

@@ -11,11 +11,12 @@ const ASKED_COMMITS = 40;
 
 /** Tests nothing that ships is built from. The build reads `tests/fixtures`, so that folder is not here. */
 const isUnshippedTest = (file) => /^(?:tests\/(?:contract|e2e)|src-tauri\/(?:crates\/[a-z0-9-]+\/)?tests)\/./.test(file);
-/** Browser specs: no Rust crate reads one. */
-const isBrowserSpec = (file) => /^tests\/e2e\/.+\.spec\.ts$/.test(file);
+/** Browser specs and the workflows that run no Rust test: no crate reads one (`rust-impact.test.mjs`). */
+const isUnreadByRust = (file) => /^tests\/e2e\/.+\.spec\.ts$/.test(file)
+  || (/^\.github\/workflows\/[\w-]+\.yml$/.test(file) && file !== ".github/workflows/windows-beta-check.yml");
 
 /** What a result was made from, as the files a later commit may change without touching it. */
-export const UNTOUCHED_BY = Object.freeze({ releaseFiles: isUnshippedTest, rustTests: isBrowserSpec });
+export const UNTOUCHED_BY = Object.freeze({ releaseFiles: isUnshippedTest, rustTests: isUnreadByRust });
 
 /** Why this list of changed files could change the result, or nothing. A rename counts by both its names. */
 function fileProblems(files, isHarmless, where) {
