@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { StateMark } from "@/shared/ui/marks/state-mark";
+import { GIT_HEAD_LINE } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { CopyTranslate } from "../lib/translator";
 import { ConceptGlyph } from "./ConceptGlyph";
@@ -46,7 +47,7 @@ export function PullScopePane({
   const toPush = ahead + (pendingCount > 0 ? 1 : 0);
   return (
     <div data-testid="atlas-git-pull-scope" className="git-fade-in flex min-h-0 flex-1 flex-col">
-      <header className="grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 border-b border-[color:var(--color-divider)] px-5 pt-3.5 pb-3.5">
+      <header className={cn(GIT_HEAD_LINE, "grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 px-5 pt-3.5 pb-3.5")}>
         <h2 className="flex min-w-0 items-center gap-2.5 text-display leading-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           <StateMark shape="diamond" size={16} />
           <span className="min-w-0 truncate">

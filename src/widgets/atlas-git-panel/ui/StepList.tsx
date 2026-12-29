@@ -104,7 +104,7 @@ export function StepListScroller({
       data-edge-bottom={edge.bottom ? "true" : undefined}
       onScroll={readEdge}
       style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-      className={cn("-ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 [scrollbar-width:none]", className)}
+      className={cn("-ml-(--git-row-out) min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 [scrollbar-width:none]", className)}
     >
       {children}
     </div>
@@ -124,7 +124,7 @@ export interface PendingRow {
 /** One row of the timeline: the open one wears the ground of the page beside it. */
 function rowClass(isOpen: boolean): string {
   return cn(
-    "relative grid grid-cols-[minmax(0,1fr)_auto] w-[calc(100%-0.625rem)] items-start py-1.5 pr-2.5 pl-3.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
+    "relative grid grid-cols-[minmax(0,1fr)_auto] w-[calc(100%-0.375rem)] items-start py-1.5 pr-3.5 pl-(--git-row-out) text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
     isOpen ? GIT_ROW_OPEN : "rounded-card transition-colors hover:bg-[color:var(--color-overlay-1)]",
   );
 }
@@ -216,7 +216,7 @@ export function StepList({
         data-section={section}
         className={cn(
           "flex min-w-0 items-center gap-2",
-          isFirst ? "h-10 items-end pr-5 pb-1.5 pl-3" : "mr-5 ml-3 border-t border-[color:var(--color-border-soft)]",
+          isFirst ? "h-10 items-end pr-5 pb-1.5 pl-(--git-row-out)" : "mr-5 ml-(--git-row-out) border-t border-[color:var(--color-border-soft)]",
           // The days under them already head the commits: a line is enough.
           !isFirst && (section === "commits" ? "mt-4 h-1" : "mt-5 h-11"),
         )}
@@ -244,7 +244,7 @@ export function StepList({
             <li
               key={`day-${item.bucket.key}`}
               aria-hidden
-              className="flex h-10 items-end gap-2 pr-5 pb-1.5 pl-3 text-body text-[color:var(--color-text-tertiary)]"
+              className="flex h-10 items-end gap-2 pr-5 pb-1.5 pl-(--git-row-out) text-body text-[color:var(--color-text-tertiary)]"
             >
               {item.bucket.relation === "today" || item.bucket.relation === "yesterday" ? (
                 <>
@@ -283,7 +283,7 @@ export function StepList({
             <li
               key="outside-row"
               data-testid="atlas-git-outside-row"
-              className="flex min-h-9 items-center py-1.5 pr-5 pl-3"
+              className="flex min-h-9 items-center py-1.5 pr-5 pl-(--git-row-out)"
             >
               {/* Wraps rather than cuts: the sentence is the whole fact. */}
               <span className="min-w-0 text-body leading-body text-[color:var(--color-text-secondary)]">
@@ -372,12 +372,12 @@ export function StepList({
         );
       })}
       {!hasCommits && history.length === 0 ? (
-        <li className="flex flex-col gap-1 py-3 pr-5 pl-3">
+        <li className="flex flex-col gap-1 py-3 pr-5 pl-(--git-row-out)">
           <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("historyEmpty")}</p>
           <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("historyEmptyHint")}</p>
         </li>
       ) : hasMore ? (
-        <li className="py-2 pr-5 pl-3">
+        <li className="py-2 pr-5 pl-(--git-row-out)">
           <button
             type="button"
             data-testid="atlas-git-history-more"
@@ -399,7 +399,7 @@ export function StepList({
       ) : (
         <li
           data-testid="atlas-git-history-end"
-          className="py-3 pr-5 pl-3 text-label leading-label text-[color:var(--color-text-tertiary)]"
+          className="py-3 pr-5 pl-(--git-row-out) text-label leading-label text-[color:var(--color-text-tertiary)]"
         >
           {t("historyEnd")}
         </li>

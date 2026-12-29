@@ -2,9 +2,11 @@ import type { ReactNode } from "react";
 import { Check, Clock, Copy, GitPullRequest, User, type LucideIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 
+import { cn } from "@/shared/lib/cn";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import type { GitRepositoryCommit } from "@/shared/lib/git/repository/history";
 import { controlClass } from "@/shared/ui";
+import { GIT_HEAD_LINE } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { asParagraphs } from "../../lib/commit-body";
@@ -37,7 +39,7 @@ export function CommitHeading({ vaultPath, commit, takesBack, onOpen }: {
   const body = asParagraphs(commit.body);
   const Copied = state === "copied" ? Check : Copy;
   return (
-    <header data-testid="git-commit-heading" className="@container/head border-b border-[color:var(--color-divider)] px-5 pt-3.5 pb-4 @max-fold/page:px-(--git-edge)">
+    <header data-testid="git-commit-heading" className={cn("@container/head", GIT_HEAD_LINE, "px-5 pt-3.5 pb-4 @max-fold/page:px-(--git-edge)")}>
       <div className="flex flex-col gap-x-7 gap-y-2.5 @min-[700px]/head:flex-row @min-[700px]/head:justify-between">
         <div className="min-w-0 max-w-(--git-measure) flex-1">
           <h2 className="text-title font-[var(--font-weight-strong)] break-words text-[color:var(--color-text-primary)]">{title}</h2>

@@ -197,10 +197,10 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                     className: cn(
                       'group/tab relative select-none',
                       TAB_BOX,
-                      isOpen && 'bg-[color:var(--git-list-ground)] font-[var(--font-weight-emphasis)]',
+                      isOpen && 'bg-[color:var(--color-elevated)] font-[var(--font-weight-emphasis)]',
                       isBusy && 'cursor-progress',
                       isHidden && 'invisible absolute left-0',
-                      draggedKey !== null && (draggedKey === tab.key ? 'z-1 cursor-grabbing bg-[color:var(--git-list-ground)]' : 'transition-transform duration-(--motion-fast) motion-reduce:transition-none'),
+                      draggedKey !== null && (draggedKey === tab.key ? 'z-1 cursor-grabbing bg-[color:var(--color-elevated)]' : 'transition-transform duration-(--motion-fast) motion-reduce:transition-none'),
                     ),
                   })}
                 >
