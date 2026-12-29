@@ -291,7 +291,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
   contiguous region of tiles around its title tile, the project sits at the centre
   with the folder's concept count (the map INDEX's rule),
   and empty cells between regions keep them apart. A concept no domain holds has no
-  tile: the legend says how many there are, and names the chosen one. A chosen
+  tile: the legend says how many there are, and names the chosen one. The board, its legend and
+  its switches stand beside the talk's panel and never under it. Every domain and the project are
+  named at rest, one text step smaller where the tile is small. A chosen
   component lights the tile of the capability that holds it. At rest a tile says one of
   three things: its code matches its description (neutral grey), the code changed
   after the description (amber), or it was not compared (hatched, dashed rim), by

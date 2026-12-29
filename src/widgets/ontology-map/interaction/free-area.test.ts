@@ -144,12 +144,12 @@ describe("measureCanvasInsets", () => {
    * fallen into once).
    */
   const fakeCanvas = (
-    panels: (Omit<Rect, "cameraObstacle"> & { hidden?: boolean; cameraObstacle?: "side-panel" | "none"; modal?: boolean })[],
+    panels: (Omit<Rect, "cameraObstacle"> & { hidden?: boolean; cameraObstacle?: "side-panel" | "room" | "none"; modal?: boolean })[],
   ) => {
     const make = (
       r: Omit<Rect, "cameraObstacle">,
       hidden?: boolean,
-      cameraObstacle?: "side-panel" | "none",
+      cameraObstacle?: "side-panel" | "room" | "none",
       modal?: boolean,
     ) => {
       const divElement = document.createElement("div");

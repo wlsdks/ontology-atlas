@@ -37,10 +37,10 @@ export function hexMapChrome(canvas: HTMLCanvasElement | null, board: Element | 
   const canvasRect = { x: r.x, y: r.y, width: r.width, height: r.height };
   const own = board ?? canvas;
   const panels = collectCanvasObstacles(own, canvasRect);
-  const free = computeFreeArea(canvasRect, pastInspector ? panels.filter((panel) => sidePanelSide(panel, canvasRect) !== "right") : panels);
+  const free = computeFreeArea(canvasRect, pastInspector ? panels.filter((panel) => panel.cameraObstacle === "room" || sidePanelSide(panel, canvasRect) !== "right") : panels);
   const small = collectCanvasObstacles(own, canvasRect, { minSide: 12 });
   const lane = small.filter(
-    (b) => b.cameraObstacle !== "side-panel" && b.height < canvasRect.height * 0.6 && b.width < canvasRect.width * 0.6,
+    (b) => b.cameraObstacle === undefined && b.height < canvasRect.height * 0.6 && b.width < canvasRect.width * 0.6,
   );
   let left = free.x;
   const top = free.y;

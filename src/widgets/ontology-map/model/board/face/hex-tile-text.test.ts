@@ -77,6 +77,18 @@ describe("hex board labels", () => {
     });
   }
 
+  it("writes a region's bare name one step smaller where its own size spills, and whole", () => {
+    const domain = { kind: "domain", name: "에이전트 접근" } as const;
+    const sizes = Array.from({ length: 30 }, (_, i) => 30 + i).map((R) => ({ R, lines: hexTileLines(domain, R, measure) }));
+    const smaller = sizes.filter(({ lines }) => lines[0]!.role === "capabilityStrong");
+    expect(smaller.length).toBeGreaterThan(0);
+    for (const { R, lines } of smaller) {
+      expect(hexLineSpills(lines, R, measure)).toEqual([]);
+      expect(lines.map((line) => line.text).join(" ")).toBe(domain.name);
+    }
+    expect(sizes.at(-1)!.lines[0]!.role).toBe("domain");
+  });
+
   it("truncates a file name in the middle, keeping its extension", () => {
     const t = middleTruncate("server/registry-inventory.mjs", 80, (s) => s.length * 6.7);
     expect(t.endsWith(".mjs")).toBe(true);

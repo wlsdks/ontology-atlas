@@ -12,8 +12,9 @@ export interface Rect {
   readonly width: number;
   readonly height: number;
   /** A product-owned inspector may be a camera obstacle even when its content
-   * is shorter than the generic side-panel height heuristic. */
-  readonly cameraObstacle?: "side-panel";
+   * is shorter than the generic side-panel height heuristic. `"room"` is a side given to something
+   * beside the map, such as the talk, which stays whatever is chosen. */
+  readonly cameraObstacle?: "side-panel" | "room";
 }
 
 /** A rectangle taking at least this share of the canvas height is a side panel (an edge-attached product inspector may declare the role): the measured popover is 0.83, the top toolbar never exceeds 0.1. */
@@ -42,7 +43,7 @@ export function computeFreeArea(canvas: Rect, obstacles: readonly Rect[]): Rect 
   for (const panel of obstacles) {
     if (!intersects(panel, canvas)) continue;
 
-    const explicitSidePanel = panel.cameraObstacle === "side-panel";
+    const explicitSidePanel = panel.cameraObstacle !== undefined;
     const wideEnough = panel.width >= canvas.width * TOP_BAR_WIDTH_RATIO;
     /*
      * The declaration cannot decide which edge: below `lg` the inspector is a full-width bottom sheet,
@@ -161,7 +162,8 @@ export function collectCanvasObstacles(
     const style = getComputedStyle(domElement);
     if (style.visibility === 'hidden' || style.display === 'none') continue;
     if (Number(style.opacity) < 0.05) continue;
-    const cameraObstacle = domElement.getAttribute("data-topology-camera-obstacle") === "side-panel" ? "side-panel" as const : undefined;
+    const declared = domElement.getAttribute("data-topology-camera-obstacle");
+    const cameraObstacle = declared === "side-panel" || declared === "room" ? declared : undefined;
     // Keep outer geometry without losing an explicit panel's role.
     if (out.some((r) => (!cameraObstacle || r.cameraObstacle === cameraObstacle) && r.x <= box.x && r.y <= box.y && r.x + r.width >= box.right && r.y + r.height >= box.bottom)) {
       continue;
@@ -191,7 +193,7 @@ export interface CanvasInsets {
 
 /** The canvas side a covering box stands on as a side panel, or null for a bar, a sheet or an island. */
 export function sidePanelSide(panel: Rect, canvasRect: Rect): "left" | "right" | null {
-  const explicitSidePanel = panel.cameraObstacle === "side-panel";
+  const explicitSidePanel = panel.cameraObstacle !== undefined;
   const tall =
     explicitSidePanel || panel.height >= canvasRect.height * SIDE_PANEL_HEIGHT_RATIO;
   const wide = panel.width >= canvasRect.width * TOP_BAR_WIDTH_RATIO;
