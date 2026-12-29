@@ -523,7 +523,7 @@ tauri-plugin-opener = "2.7.3"
 # CI retains the matching dSYM UUID; without it, stripped crash addresses cannot resolve to
 # source files and lines.
 [profile.release]
-codegen-units = 1
+codegen-units = 16
 lto = "thin"
 debug = "line-tables-only"
 split-debuginfo = "packed"
