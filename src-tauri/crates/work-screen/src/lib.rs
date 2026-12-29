@@ -27,3 +27,6 @@ use test_git_settings as test_program;
 
 pub mod harness_conflicts;
 pub mod work_status;
+
+#[cfg(not(windows))]
+pub use worktree_cleanup::staying;

@@ -31,6 +31,8 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   build_output_clear: { ...RESOURCES, isUnnamed: true },
   build_output_rule_set: { ...RESOURCES, isUnnamed: true },
   task_ask_answer: { ...MONITOR, address: DESTINATION_ADDRESS.workStatus, isUnnamed: true },
+  task_folder_tidy: { ...MONITOR, address: DESTINATION_ADDRESS.workStatus },
+  task_folder_bring_back: { ...MONITOR, address: DESTINATION_ADDRESS.workStatus },
   fix_worktree_delete: { address: withSearch(DESTINATION_ADDRESS.map, { lens: 'workarounds' }), button: 'map', shows: 'inOpenFolder' },
   ticket_write: TICKETS,
   ticket_settle: TICKETS,

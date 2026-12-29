@@ -6,6 +6,10 @@ export const FOCUS_CLASS = 'focus-visible:outline-hidden focus-visible:ring-2 fo
 export const NAME_CLASS = 'h-7 min-w-24 max-w-80 px-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 /** What came of a task or of a session outside Atlas, beside it. */
 export const RESULT_WIDTH_CLASS = 'w-[clamp(20rem,22vw,23.75rem)]';
+/** The box the agent, its terminal or a page stands in: on the one ground, as the list's rows and the result's blocks beside it do. */
+export const STAGE_CLASS = 'my-3 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel bg-[color:var(--color-elevated)]';
+/** The ground of both panels that fold, the list and the result. */
+export const RESULT_GROUND_CLASS = 'bg-[color:var(--color-canvas)] px-2 py-3';
 /** What stands above the ground of the list or of a page: a button, a group, a card. */
 export const RAISED_CLASS = 'bg-[color:var(--color-overlay-2)] shadow-[inset_0_1px_0_var(--color-overlay-2)]';
 /** A group of a place from the list's foot. */

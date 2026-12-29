@@ -93,7 +93,8 @@ on the right, under
   the same repository, or in a worktree of it, stays. Where the window cannot open the project, which was chosen for
   its code alone or has no map, the open one stays too. Work shows the session's own repository, whatever code the
   open map is connected to. A session that ended meanwhile leaves Work as it opens by itself.
-- **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
+- **Fold.** The list, the agent and the right panel stand on one ground, the agent and its terminal in a
+  rounded box as the blocks on either side of it are. `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
   buttons in the title bar. In a window under 1316 px one of them stands at a
   time, and with large text neither stands by itself where it would leave the middle too narrow to read. Folded, the title bar still names who waits longest and what ended in a
@@ -281,6 +282,30 @@ it. From the top:
 
 One row is open at a time, and its name stands in the title bar. An agent that waits stands first among
 the tasks, whatever is open.
+
+### The card of a worktree
+
+A right-click on a task (`Shift+F10` or the menu key on its row) opens a card beside the row. It says whose
+work it is and since when it rests, and gives its branch and its folder: copy either, or show the folder in
+Finder. **Rename** gives the task another name there.
+
+| The worktree | What the card says and offers |
+|---|---|
+| Its agent or a terminal runs | it stays while they do; **End agent**, which asks first where a program would be cut off |
+| It rests | how many files will be kept, what stays and what goes; **Clear away now** |
+| Something in it would be lost | why it stays, with the files' names, and no press |
+| It was cleared away | when, and what is kept; **Bring back** |
+| It is back, and other content stood in the way of kept files | how many are kept still; **Put files back**, and **Copy Git name** for an agent to get them by where the press cannot |
+
+**Clear away now** removes the folder alone. The branch stays, and what is not committed is kept in this
+computer's Git first: changed files, new ones, and those Git ignores, such as notes or generated files. Only
+what a package manager or a build makes again goes for good: `node_modules`, Cargo's `target` and any cache
+marked as one. **Bring back** makes the same folder again at the same place, with those files as they were,
+also after a restart of Atlas; the task goes on in it. A folder stays while anything in it could not be
+kept: an ignored file whose name may hold a secret, more than 200 MB of ignored files, another
+repository inside it, or an edit that Git was told to pass over. The project's own folder and one on Atlas's list are never cleared away, and nothing is
+without a press. While files are kept the task cannot be taken off the list. Not on Windows, where Atlas
+cannot tell which programs work in a folder.
 
 ## The bar at the foot of the window
 

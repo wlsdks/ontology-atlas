@@ -26,6 +26,7 @@ import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
 import { namesOf } from './left-behind';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords, useRulesRefusalWords } from './use-refusal-words';
+import { BringBack } from './worktree-card/BringBack';
 import { useSecondsSince } from './use-seconds-since';
 import { PlainTerminal } from './terminals/PlainTerminal';
 import { STAGE_TAB } from './terminals/TaskTabs';
@@ -171,6 +172,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const place = lost && placeWords(task, lost);
   const placeAction = !place ? null : place.next === 'copy' ? <CopyWords text={place.lines[0]!.text} word={t('copyCommand')} />
     : place.next === 'chooseFolder' ? <Button size="xs" variant="primary" data-testid="work-choose-folder" className="flex-none" onClick={onChooseFolder}>{t('chooseFolder')}</Button>
+    : place.next === 'bringBack' ? <BringBack task={task.id} />
     // While a terminal of it is open, End comes first.
     : offersTakeOff(place) && !isOpen(task) ? <Button size="xs" variant={place.next === 'takeOff' ? 'primary' : 'outline'} data-testid="work-take-off-lost" className="flex-none" onClick={() => void desk.takeOff(task.id)}>{t('takeOff')}</Button> : null;
 
@@ -263,7 +265,7 @@ function OwnTerminal({ task, name, refused, desk, onLeave, file }: Pick<TaskStag
     <>
       {setUp}
       <div data-testid="work-own-terminal" data-terminal={terminal.id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="isolate flex min-h-0 flex-1 flex-col group-data-[result-beside]/stage:mr-4">
+        <div className="isolate flex min-h-0 flex-1 flex-col">
           <TerminalPane terminal={desk.terminal(terminal.id)} name={`${name}, ${t('terminal')}`} onLeave={onLeave} />
         </div>
         <div className="pointer-events-none absolute inset-0 z-1">{file?.(false)}</div>
@@ -315,7 +317,7 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
     <div data-testid="work-agent" data-terminal={id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* The library stacks its own layers; none may reach above the file. Under its conversation it stays as large as it is, so the program draws nothing anew. */}
       {/* Beside the result its ground ends 16 px before the cards, as they do before the page's edge. */}
-      <div inert={isTalkShown && offer === 'both'} className="isolate flex min-h-0 flex-1 flex-col group-data-[result-beside]/stage:mr-4" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
+      <div inert={isTalkShown && offer === 'both'} className="isolate flex min-h-0 flex-1 flex-col" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
         <TerminalPane terminal={terminal} name={name} isEndSaid={isEndSaid} onLeave={() => (titleRef.current ? titleRef.current.focus({ preventScroll: true }) : onLeave())} />
       </div>
       {isTalkShown ? null : (

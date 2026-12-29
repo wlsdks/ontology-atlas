@@ -7,6 +7,7 @@ pub(crate) mod plans_used;
 pub(crate) mod project_terminals;
 pub(crate) mod projects_folder;
 pub(crate) mod task_asks;
+pub(crate) mod task_folders;
 pub(crate) mod tickets;
 pub(crate) mod wiki;
 pub(crate) mod work_changes;

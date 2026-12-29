@@ -9,6 +9,7 @@ import { openTerminal, type OpenTerminal } from '@/features/terminal';
 import { reportPreference } from '@/shared/lib/preferences/report-preference';
 import { createProjectDesk } from '../../model/work/project-desk';
 import { createStartedPrograms } from '../../model/work/started-programs';
+import { createTaskFolders, pressFolder } from '../../model/work/task-folders';
 import { createWorkDesk, endsWithAtlas } from '../../model/work/work-desk';
 
 /** What was started by a press in a terminal of either desk. */
@@ -26,6 +27,9 @@ export const workDesk = createWorkDesk<OpenTerminal>({
   onForgotten: talkBoxes.forget,
   onAnswered: readSavedRulesAgain,
 });
+
+/** The presses on the folders of the tasks: clearing one away, and making it again. */
+export const taskFolders = createTaskFolders({ press: pressFolder, refresh: () => workDesk.refresh() });
 
 /** The terminals in the projects' own folders, held as those of the tasks are. */
 export const projectDesk = createProjectDesk<OpenTerminal>({

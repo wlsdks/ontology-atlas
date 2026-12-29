@@ -7,7 +7,7 @@ import type { ListRow } from '../sessions/list-layout';
 import { rowCameOf, type RowCame } from './came/what-came';
 import type { RowGlyph } from './StateGlyph';
 import type { TaskSpell } from './TaskState';
-import { isFolderAway, lostPlaceOf } from './use-place-words';
+import { isFolderAway, isTidiedAway, lostPlaceOf } from './use-place-words';
 import { runsElsewhere } from './work-rows';
 
 /** A longer command is read where it is asked: a part of it here would look like the whole. */
@@ -32,6 +32,7 @@ export function glyphOf(task: StartedTask | null, session: ListRow | null, { doi
   const agent = session?.agent;
   if (task?.phase.is === 'making') return 'works';
   if (task?.phase.is === 'failed') return 'stopped';
+  if (task && isTidiedAway(task)) return 'idle';
   if (task && isFolderAway(task)) return 'stopped';
   // Its account is asked whether it may start.
   if (task?.account?.check?.is === 'running') return 'works';

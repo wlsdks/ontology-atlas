@@ -40,7 +40,7 @@ impl Asked {
     fn of(task: &Task) -> Self {
         Self {
             id: task.id,
-            repository: task.repository.clone(),
+            repository: task.asked_in(),
             folder: task.folder.clone(),
             branch: task.branch.clone(),
         }
@@ -273,7 +273,9 @@ impl StartedWork {
                 task.folder = own;
             }
         }
-        if seen.is_over {
+        let is_told = matches!(seen.place, Place::There | Place::Gone { .. });
+        let is_tidied = is_told && self.follow_tidied(asked.id, seen.place == Place::There);
+        if seen.is_over && !is_tidied {
             self.forget_line(asked.id);
         } else if is_spelled_anew {
             self.keep_on(asked.id);
@@ -285,6 +287,16 @@ impl StartedWork {
 impl Shared {
     fn lines(&self) -> MutexGuard<'_, Option<KeptLines>> {
         self.lines.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether a line can be written at all.
+    pub(super) fn keeps_lines(&self) -> bool {
+        self.lines().is_some()
+    }
+
+    /// The line of a work as the disk has it now.
+    pub(super) fn standing(&self, first: Uuid) -> Option<KeptLine> {
+        self.lines().as_ref()?.standing(first).ok()?
     }
 
     /// [`IsSaved::No`] where the disk does not have the work as it is now; an older line of it may stand.
@@ -382,11 +394,14 @@ fn line_stays(error: &confined_files::StoredError) -> Refusal {
 
 impl Task {
     fn may_be_taken_off(&self, all: &[crate::TaskTerminal]) -> Result<(), Refusal> {
-        if self.is_on_its_way() {
+        if self.is_on_its_way() || self.is_folder_claimed {
             return Err(Refusal::Busy);
         }
         if self.row(all).terminals.iter().any(|one| one.is_running) {
             return Err(Refusal::TerminalsRun);
+        }
+        if self.tidied.as_ref().is_some_and(|it| it.changes.is_some()) {
+            return Err(Refusal::HoldsFiles);
         }
         Ok(())
     }
@@ -471,6 +486,9 @@ impl Task {
             is_kept: true,
             was_taken_off: false,
             line_taken_out: None,
+            tidied: line.tidied,
+            let_go: None,
+            is_folder_claimed: false,
             left_before: Vec::new(),
             set_up: None,
             terminals: Vec::new(),
@@ -503,6 +521,8 @@ impl Task {
         line.without_agent = self.is_without_agent();
         line.last_turn = self.last_turn.clone().map(AsKept::Known);
         line.what_came = self.came.clone().map(AsKept::Known);
+        line.tidied.clone_from(&self.tidied);
+        line.let_go.clone_from(&self.let_go);
         line
     }
 

@@ -25,13 +25,14 @@ mod report;
 mod secrets_tests;
 mod tasks;
 mod terminals;
+mod tidied;
 mod what_came;
 
 pub use answers::{
-    AccountCheck, Agent, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
-    OtherConversation, Phase, PickedPlace, Place, Preview, Refusal, RulesUnusable, SetUp, SetUpEnd,
-    StartAnswer, StartedTask, StartingPoint, TaskAccount, TaskRules, TaskTerminal, TerminalKind,
-    UnopenedAgent, WhyLost,
+    AccountCheck, Agent, BaseGone, EarlierRun, EndAnswer, FolderTidied, InTheAccount, Left,
+    LeftOut, LostLine, OtherConversation, Phase, PickedPlace, Place, Preview, Refusal,
+    RulesUnusable, SetUp, SetUpEnd, StartAnswer, StartedTask, StartingPoint, TaskAccount,
+    TaskRules, TaskTerminal, TerminalKind, UnopenedAgent, WhyLost,
 };
 pub use branch_name::kept_words;
 pub use destination::Makes;
@@ -40,15 +41,17 @@ pub use project_commands::ProjectCommand;
 pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
 pub use tasks::{
     Ask, BranchToStartFrom, CheckedAccount, ChosenPlace, ChosenRules, ChosenStart, EndedTask,
-    FolderRules, ForThisTask, KeptBranch, KeptFolder, KeptPlace, KeptStart, NewTaskChoices,
-    NewTaskSetting, NotSettled, Opens, OwnStatusLine, OwnTerminal, PlaceStands, ProjectFolder,
-    RulesListUnread, RulesNotKept, RunningThere, SavedRules, SavedRulesVersion, SettingChange,
-    SettingName, SettingNotKept, SettingUndo, Settings, SettingsFile, Standing, StartedWork, Talks,
-    TaskEnd, TaskFolder, TaskFolders, TerminalPlace, UsualRules, WhyRulesNotRead, signed_in,
+    FolderClaimed, FolderRules, ForThisTask, KeptBranch, KeptFolder, KeptPlace, KeptStart,
+    NewTaskChoices, NewTaskSetting, NotSettled, Opens, OwnStatusLine, OwnTerminal, PlaceStands,
+    ProjectFolder, RulesListUnread, RulesNotKept, RunningThere, SavedRules, SavedRulesVersion,
+    SettingChange, SettingName, SettingNotKept, SettingUndo, Settings, SettingsFile, Standing,
+    StartedWork, Talks, TaskEnd, TaskFolder, TaskFolders, TaskWorktree, TerminalPlace, UsualRules,
+    WhyRulesNotRead, signed_in,
 };
 pub use terminal_host::{
     Arrived, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,
 };
+pub use tidied::{HeldChanges, Tidied};
 pub use what_came::{
     EndId, HowItEnded, ReportAsked, Settled, Since, StillRuns, WhatCame, WhyStopped,
 };
