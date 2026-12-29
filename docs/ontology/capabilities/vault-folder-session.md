@@ -3,8 +3,8 @@ uid: 92925ef6-26b9-4b93-8001-5e6298cc90b8
 slug: capabilities/vault-folder-session
 kind: capability
 title: Vault folder session
-display_en: Vault folder session
-display_ko: 온톨로지 폴더 세션
+display_en: Opening and switching folders
+display_ko: 폴더 열기와 바꾸기
 domain: domains/human-workbench
 elements: [elements/recent-vault-reachability]
 path: src/features/vault-switch/ui/RecentVaultList.tsx

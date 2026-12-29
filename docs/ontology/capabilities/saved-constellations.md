@@ -3,8 +3,8 @@ uid: a54818d1-169d-44f8-ae36-7d5ced88ae9c
 slug: capabilities/saved-constellations
 kind: capability
 title: Saved constellations
-display_en: Saved constellations
-display_ko: 저장된 별자리
+display_en: Concept sets
+display_ko: 개념 묶음
 domain: domains/human-workbench
 elements: []
 path: src/features/saved-constellations/model/use-saved-constellations.ts

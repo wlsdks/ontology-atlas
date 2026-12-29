@@ -3,8 +3,8 @@ uid: 327af46e-0bf1-4b5e-9617-2b1b50d4436c
 slug: capabilities/agent-work-visibility
 kind: capability
 title: Agent work visibility
-display_en: Agent work visibility
-display_ko: 에이전트 작업 가시성
+display_en: Seeing what agents did
+display_ko: 에이전트가 한 일 보기
 domain: domains/human-workbench
 elements: []
 path: src/features/agent-activity/model/use-agent-activity-feed.ts
