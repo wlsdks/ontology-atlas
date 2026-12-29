@@ -56,11 +56,13 @@ terminals on the right, under
   worktree that is there. Before anything is saved the window is as it was, and so is the line that starts Claude
   Code. The version is laid into the task's own worktree as `.claude/rules/atlas-version/`, which Git ignores, as
   the agent opens; the folder's own rule files are left out of that run, and the copy goes when the agent ends.
+  The agent may not edit it. Should somebody change it all the same, it stays and the task says so.
+  A file that the settings keep the agent from reading is in no version and in no copy.
   Every later start of the task takes the same model and version. While the agent runs, the title bar names the
   version, and a line over the task's terminals says that `claude` started by hand there reads the folder's rules as
   well. A version that cannot be used starts no agent, on no other rules: the task says why, with **Try again** and
   **Start with my folder's rules**. An alias or another program under the name `claude` is such a reason, since it
-  could drop the settings that go with a version. After the first answer of a task on a version that is not the
+  could drop the settings that go with a version, and so is a Claude Code before 2.1.239. After the first answer of a task on a version that is not the
   usual one of its model, one question asks whether that model takes it from now on; either answer ends it.
 - **For good.** The branch prefix, the starting point and the folder of every new worktree of a project are kept in
   [Settings › New worktree](./cross-cutting/app-settings-menu.md) alone. The window

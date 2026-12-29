@@ -375,7 +375,7 @@ impl Terminals {
                 let other_rules = opening.other_rules.as_ref();
                 let made = HandedOver::new(
                     program,
-                    other_rules.map(|rules| rules.leaves_out.as_slice()),
+                    other_rules,
                     line,
                     opening.talk.take().map(|talk| {
                         let of = OfWhat {

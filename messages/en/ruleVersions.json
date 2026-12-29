@@ -29,6 +29,7 @@
   },
   "copyStillRead": "Another agent in this worktree still reads saved rules, so nothing was started. End it, then try again.",
   "copyStays": "A copy of saved rules is still in .claude/rules/atlas-version of this worktree and could not be removed. The agent would read both sets of rules, so nothing was started. Try again, and if it stays, see what is in that folder.",
+  "copyChanged": "The agent, or someone else, changed the saved rules in .claude/rules/atlas-version of this worktree, so Atlas did not delete that folder. Move what you need into your own rule files, delete the folder, then try again.",
   "onFolder": "Start with my folder's rules",
   "tryAgain": "Try again",
   "keepAsk": "Use rules v{number} for {model} from now on?",
@@ -52,7 +53,8 @@
     "placeInUse": "Another agent still reads a version in this worktree.",
     "noRoom": "The disk is full.",
     "notWritten": "The files could not be put into the worktree.",
-    "otherProgram": "In your shell, claude is an alias or another program, or your startup files name another account folder, so Atlas cannot pass the version on. Change that, then try again."
+    "settingsUnread": "Your Claude Code settings or the project's cannot be read, so Atlas cannot tell which files the agent may not read. Fix the settings file, then try again.",
+    "otherProgram": "In your shell, claude is an alias, another program or a version before 2.1.239, or your startup files name another account folder, so Atlas cannot pass the version on. Change that, then try again."
   },
   "usualFolder": "The usual one",
   "models": "What a task reads when you pick its model",

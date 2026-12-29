@@ -120,7 +120,11 @@ impl TalkProgram for Codex {
     }
 
     /// It reads `AGENTS.md` whatever its settings say.
-    fn leaves_out(&self, _: &[String]) -> Option<Map<String, Value>> {
+    fn leaves_out(&self, _: &[String], _: &[String]) -> Option<Map<String, Value>> {
+        None
+    }
+
+    fn leaves_out_since(&self) -> Option<[u16; 3]> {
         None
     }
 

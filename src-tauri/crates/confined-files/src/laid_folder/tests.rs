@@ -45,9 +45,9 @@ fn a_copy_keeps_its_tree_and_goes_with_its_holder() {
 fn what_an_earlier_run_left_is_not_read_again() {
     let worktree = tempfile::tempdir().unwrap();
     let place = copy_in(worktree.path());
-    fs::create_dir_all(place.join("old")).unwrap();
-    fs::write(place.join(".gitignore"), "*\n").unwrap();
-    fs::write(place.join("old/rule.md"), "old").unwrap();
+    let old = lay_folder(worktree.path(), PLACE, [("old/rule.md", "old")]).unwrap();
+    old.locked.unlock().unwrap();
+    std::mem::forget(old);
     let laid = lay(worktree.path()).unwrap();
     assert!(!place.join("old").exists());
     // As a crash leaves it: no lock, and nobody who removes it.
@@ -145,4 +145,57 @@ fn a_copy_an_agent_reads_is_removed_by_nobody_else() {
         !is_laid(worktree.path(), PLACE),
         "a folder of the project's own"
     );
+}
+
+#[test]
+fn what_somebody_wrote_in_a_copy_stays() {
+    type Write = fn(&Path);
+    let writes: [(&str, Write); 5] = [
+        ("changed", |copy| {
+            fs::write(copy.join("docs/a.md"), "mine").unwrap();
+        }),
+        ("replaced", |copy| {
+            fs::write(copy.join("new"), "a").unwrap();
+            fs::rename(copy.join("new"), copy.join("docs/a.md")).unwrap();
+        }),
+        ("added", |copy| {
+            fs::write(copy.join("docs/new.md"), "").unwrap();
+        }),
+        ("linked", |copy| {
+            symlink("docs/a.md", copy.join("link.md")).unwrap();
+        }),
+        ("own folder", |copy| {
+            fs::remove_dir_all(copy).unwrap();
+            fs::create_dir(copy).unwrap();
+            fs::write(copy.join(".gitignore"), "*\n").unwrap();
+            fs::write(copy.join("notes.md"), "mine").unwrap();
+        }),
+    ];
+    for (what, write) in writes {
+        let worktree = tempfile::tempdir().unwrap();
+        let place = copy_in(worktree.path());
+        let laid = lay(worktree.path()).unwrap();
+        write(&place);
+        let holds = || walk(&place);
+        let before = holds();
+        drop(laid);
+        assert_eq!(clear(worktree.path()), Err(NotLaid::WrittenIn), "{what}");
+        assert_eq!(lay(worktree.path()).unwrap_err(), NotLaid::WrittenIn);
+        assert_eq!(holds(), before, "{what}");
+    }
+}
+
+fn walk(folder: &Path) -> Vec<(PathBuf, String)> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(walk(&path));
+        } else {
+            let text = fs::read_to_string(&path).unwrap();
+            found.push((path, text));
+        }
+    }
+    found.sort();
+    found
 }

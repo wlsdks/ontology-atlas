@@ -8,18 +8,19 @@ use agent_talk::program::ModelName;
 use atlas_contract::{Millis, wire};
 use confined_files::epoch_milliseconds;
 use rule_versions::{
-    IS_SUPPORTED_HERE, NotKept, NotLaid, NotRead, OfAProject, PLACE, RuleVersions, Rules,
-    SavedVersion, Unusable, UsualAnswer, VersionNumber, WhyNotRead, clear_in_turn, clear_left,
-    files_to_leave_out, has_copy, lay,
+    IS_SUPPORTED_HERE, NotKept, NotLaid, NotRead, OfAProject, PLACE, ReadLocks, RuleVersions,
+    Rules, SavedVersion, Unusable, UsualAnswer, VersionNumber, WhyNotRead, clear_in_turn,
+    clear_left, files_of_the_copy, files_to_leave_out, has_copy, lay,
 };
 use terminal_host::OtherRules;
 
 use super::{ForThisTask, Opens, StartedWork, Task, Uuid};
-use crate::answers::{Phase, Place, Refusal, RulesUnusable, UnopenedAgent};
+use crate::answers::{Phase, Place, Refusal, RulesUnusable, TaskTerminal, UnopenedAgent};
 use crate::destination::Makes;
 use crate::git::Git;
 use crate::kept_lines::KeptRules;
 use crate::project::Checkout;
+use crate::terminals;
 
 /// Which rules one task reads. A person who picks none has the usual ones of the model.
 #[wire(input)]
@@ -187,6 +188,7 @@ impl From<NotLaid> for RulesUnusable {
             NotLaid::NoRoom => Self::NoRoom,
             NotLaid::InUse => Self::PlaceInUse,
             NotLaid::NotOurs => Self::PlaceTaken,
+            NotLaid::WrittenIn => Self::CopyChanged,
             NotLaid::Refused => Self::NotWritten,
         }
     }
@@ -243,17 +245,20 @@ impl StartedWork {
 
     /// Lays the task's version into its folder, where it has one. Its caller is opening the agent.
     pub(super) fn lays_rules(&self, id: Uuid) -> Result<Option<OtherRules>, UnopenedAgent> {
-        let (folder, rules) = {
+        let (folder, account, rules) = {
             let mut held = self.held();
             let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
             task.rules_refused = None;
-            (task.folder.clone(), task.runs_with.rules.clone())
+            task.is_cleared_of_rules = false;
+            let account = task.account.as_ref();
+            let account = account.map(|one| PathBuf::from(&one.folder));
+            (task.folder.clone(), account, task.runs_with.rules.clone())
         };
         let Some(KeptRules { project, version }) = rules else {
             self.clears_the_way(&folder)?;
             return Ok(None);
         };
-        let laid = self.laid_in(&folder, &project, version);
+        let laid = self.laid_in(&folder, account.as_deref(), &project, version);
         if let Err(why) = laid
             && let Some(task) = self.held().find(id)
         {
@@ -266,6 +271,7 @@ impl StartedWork {
     fn laid_in(
         &self,
         folder: &Path,
+        account: Option<&Path>,
         project: &Path,
         version: VersionNumber,
     ) -> Result<OtherRules, RulesUnusable> {
@@ -278,10 +284,32 @@ impl StartedWork {
             return Err(RulesUnusable::PlaceTaken);
         }
         let leaves_out = files_to_leave_out(folder).ok_or(RulesUnusable::NotWritten)?;
+        let unwritten = files_of_the_copy(folder).ok_or(RulesUnusable::NotWritten)?;
+        let locks = self.read_locks(folder, account);
+        let locks = locks.map_err(|_| RulesUnusable::SettingsUnread)?;
+        let rules = rules.that_may_be_read(folder, &locks);
         Ok(OtherRules {
             leaves_out,
+            unwritten,
             laid: Arc::new(lay(folder, &rules)?),
         })
+    }
+
+    /// `Err` names the settings that could not be read.
+    fn read_locks(&self, folder: &Path, account: Option<&Path>) -> Result<ReadLocks, String> {
+        let denied = (self.settings.denied_reads)(folder, account)?;
+        Ok(ReadLocks::of(denied.iter().map(String::as_str)))
+    }
+
+    /// What stands in the folder of the project now.
+    fn rules_in(&self, checkout: &Checkout) -> Result<Rules, NotRead> {
+        let locks = self.read_locks(&checkout.top, None);
+        let locks = locks.map_err(|file| NotRead {
+            file,
+            line: None,
+            why: WhyNotRead::Unreadable,
+        })?;
+        Rules::read(&checkout.top, &locks)
     }
 
     /// None where Git does not answer.
@@ -304,13 +332,19 @@ impl StartedWork {
         cleared.map_err(|why| UnopenedAgent::Folder(refused(VersionNumber::new(0), why)))
     }
 
-    /// Has the task read its folder's own rules at every later start.
+    /// Has the task read its folder's own rules at every later start, where one can begin now.
     pub fn reads_the_folders_rules(&self, id: Uuid) -> Result<(), Refusal> {
+        self.check_folder(id)?;
+        self.check_account(id)?;
         {
             let mut held = self.held();
+            let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
             let task = held.find(id).ok_or(Refusal::Unknown)?;
             if task.is_opening {
                 return Err(Refusal::Busy);
+            }
+            if !task.row(&terminals).can_continue {
+                return Err(Refusal::AgentRuns);
             }
             task.runs_with.rules = None;
             task.rules_refused = None;
@@ -319,26 +353,42 @@ impl StartedWork {
         Ok(())
     }
 
-    /// Takes away what a crash left of a task's copy, before the task is shown.
+    /// Takes away what a run or a crash left of a task's copy, before the task is shown. Where somebody wrote in
+    /// it, the task tells.
     pub(super) fn clear_left_rules(&self) {
+        let Some(terminals) = terminals::all(&self.host) else {
+            return;
+        };
         let left: Vec<(Uuid, PathBuf)> = {
             let held = self.held();
             let tasks = held.tasks.iter();
-            let may_have_left = tasks.filter(|task| task.may_have_left_rules());
+            let may_have_left = tasks.filter(|task| task.may_have_left_rules(&terminals));
             may_have_left
                 .map(|task| (task.id, task.folder.clone()))
                 .collect()
         };
         for (id, folder) in left {
             // One that another Atlas uses, or that Git does not answer of, is looked at again.
-            let is_clear = !has_copy(&folder)
-                || match self.tracks_the_place(&folder) {
-                    Some(true) => true,
-                    Some(false) => clear_left(&folder).is_ok(),
-                    None => false,
-                };
-            if is_clear && let Some(task) = self.held().find(id) {
+            let left = if has_copy(&folder) {
+                match self.tracks_the_place(&folder) {
+                    Some(true) => Ok(()),
+                    Some(false) => clear_left(&folder),
+                    None => continue,
+                }
+            } else {
+                Ok(())
+            };
+            let is_changed = left == Err(NotLaid::WrittenIn);
+            if !is_changed && left.is_err() {
+                continue;
+            }
+            if let Some(task) = self.held().find(id)
+                && !task.is_opening
+            {
                 task.is_cleared_of_rules = true;
+                if is_changed && task.runs_with.rules.is_some() {
+                    task.rules_refused = Some(RulesUnusable::CopyChanged);
+                }
             }
         }
     }
@@ -354,7 +404,7 @@ impl StartedWork {
             version: 0,
             why: why.into(),
         })?;
-        let folder = match Rules::read(&checkout.top) {
+        let folder = match self.rules_in(&checkout) {
             Err(found) => found.into(),
             Ok(rules) if rules.is_empty() => FolderRules::Nothing {},
             Ok(rules) => match versions.and_then(|all| all.same_as(&project, &rules)) {
@@ -406,7 +456,9 @@ impl StartedWork {
     /// The number a save of the folder's rules would answer with.
     pub fn next_rules(&self, asked: &Path) -> Result<u32, RulesNotKept> {
         let (checkout, versions) = self.rules_of(asked)?;
-        let rules = Rules::read(&checkout.top).map_err(|_| RulesNotKept::NotReadable)?;
+        let rules = self
+            .rules_in(&checkout)
+            .map_err(|_| RulesNotKept::NotReadable)?;
         if rules.is_empty() {
             return Err(RulesNotKept::NothingToSave);
         }
@@ -460,7 +512,9 @@ impl StartedWork {
     /// Saves the rules that stand in the folder now, and answers with their number.
     pub fn save_rules(&self, asked: &Path) -> Result<u32, RulesNotKept> {
         let (checkout, versions) = self.rules_of(asked)?;
-        let rules = Rules::read(&checkout.top).map_err(|_| RulesNotKept::NotReadable)?;
+        let rules = self
+            .rules_in(&checkout)
+            .map_err(|_| RulesNotKept::NotReadable)?;
         let now = epoch_milliseconds(SystemTime::now());
         Ok(versions.save(checkout.shared(), &rules, now)?.get())
     }
@@ -493,11 +547,11 @@ impl StartedWork {
 }
 
 impl Task {
-    fn may_have_left_rules(&self) -> bool {
-        self.is_of_earlier_run
-            && !self.is_cleared_of_rules
+    fn may_have_left_rules(&self, all: &[TaskTerminal]) -> bool {
+        let mut own = all.iter().filter(|one| self.terminals.contains(&one.id));
+        !self.is_cleared_of_rules
             && !self.is_opening
-            && self.last_agent.is_none()
+            && !own.any(terminals::holds_agent)
             && self.phase == Phase::Ready
             && matches!(&self.looked, Some(looked) if looked.place == Place::There)
     }

@@ -68,8 +68,9 @@ const OF_THE_COPY = { placeInUse: 'copyStillRead', notWritten: 'copyStays', plac
 /** Why a version of the rules could not be used, so that nothing was started. */
 export function useRulesRefusalWords(): (version: number, why: RulesUnusable) => string {
   const t = useTranslations('ruleVersions');
-  // Of version 0 the list itself could not be read, or the task is on its folder's rules beside a copy.
-  return (version, why) => version === 0 ? t(why in OF_THE_COPY ? OF_THE_COPY[why as keyof typeof OF_THE_COPY] : 'listUnread') : t('layFailed', { number: version, reason: t(`reason.${why}`) });
+  // Of version 0 the list itself could not be read, or the task is on its folder's rules beside a copy. A changed
+  // copy is told as the agent ends too, when nothing failed to start.
+  return (version, why) => why === 'copyChanged' ? t(why) : version === 0 ? t(why in OF_THE_COPY ? OF_THE_COPY[why as keyof typeof OF_THE_COPY] : 'listUnread') : t('layFailed', { number: version, reason: t(`reason.${why}`) });
 }
 
 /** Why nothing was started or changed, and what the person can do about it. */

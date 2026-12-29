@@ -36,9 +36,13 @@ export type RulesUnusable =
   | 'placeTaken'
   /** Another agent still reads a copy there. */
   | 'placeInUse'
+  /** Somebody wrote in the copy of an earlier run, so it stays. A task may say so as its agent ends. */
+  | 'copyChanged'
+  /** Settings of the person or the project could not be read, so it is not known what the agent may not read. */
+  | 'settingsUnread'
   | 'noRoom'
   | 'notWritten'
-  /** What the person's shell opens for `claude` may not take them: an alias, a function, another program, or one on another account's folder. */
+  /** What the person's shell opens for `claude` may not take them: an alias, a function, another program, an older version, or one on another account's folder. */
   | 'otherProgram';
 
 /** Why nothing was made or changed. */

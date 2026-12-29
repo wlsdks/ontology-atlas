@@ -5,6 +5,7 @@ use super::*;
 const TELLS_ITS_CALL: &str = r#"#!/usr/bin/env node
 use strict;
 $| = 1;
+if ("@ARGV" eq "--version") { print "2.1.239 (Claude Code)\n"; exit 0 }
 my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
 my $text = "nothing";
 if (defined $settings) { open(my $file, "<", $settings) or die; $text = join "", <$file>; }
@@ -30,6 +31,7 @@ impl Desk {
         let lies = Arc::new(AtomicBool::new(true));
         self.other_rules = Some(OtherRules {
             leaves_out: vec!["/work/CLAUDE.md".into()],
+            unwritten: vec!["/work/copy/**".into()],
             laid: Arc::new(Laid(Arc::clone(&lies))),
         });
         lies
@@ -81,7 +83,7 @@ fn every_start_names_the_same_model_and_rules_and_lets_go_of_them_as_the_agent_l
             let started = starts(&desk).join("\n");
             assert!(started.starts_with(how), "{started}");
             assert!(started.contains(" --model opus --settings"), "{started}");
-            let rules = r#"{"claudeMdExcludes":["/work/CLAUDE.md"]}"#;
+            let rules = r#"{"claudeMdExcludes":["/work/CLAUDE.md"],"permissions":{"deny":["Edit(//work/copy/**)"]}}"#;
             assert!(started.ends_with(&format!("|{rules}")), "{started}");
             desk.run(&id, "");
             screen.wait_for("ready> ");
@@ -127,6 +129,33 @@ fn a_claude_that_may_not_take_other_rules_is_not_started_and_the_person_keeps_a_
                 screen.wait_for("left[]");
             }
         }
+    }
+}
+
+#[test]
+fn a_claude_older_than_the_first_that_keeps_to_them_is_not_started() {
+    for (says, starts_it) in [
+        ("2.1.238 (Claude Code)", false),
+        ("2.0.999", false),
+        ("1.9.999", false),
+        ("", false),
+        ("no version", false),
+        ("2.1.1000", true),
+        ("2.2.0", true),
+        ("3.0.0-beta.1", true),
+    ] {
+        let mut desk = Desk::with("/bin/zsh");
+        desk.draws_as("claude");
+        desk.program(
+            "claude",
+            &TELLS_ITS_CALL.replace("2.1.239 (Claude Code)", says),
+        );
+        let (id, _) = desk.open_with_other_rules(a_start());
+        let screen = desk.watch(&id);
+        screen.wait_for(if starts_it { "it runs" } else { "ready> " });
+        assert_eq!(starts(&desk).len(), usize::from(starts_it), "{says}");
+        assert_eq!(desk.listed(&id).takes_no_other_rules, !starts_it, "{says}");
+        desk.terminals.end(&id).unwrap();
     }
 }
 

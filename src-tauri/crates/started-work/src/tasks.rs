@@ -91,6 +91,9 @@ pub struct Settings {
     /// The person's own status line of Claude Code in a task's folder, on an account's folder or the
     /// terminal's own.
     pub own_status_line: fn(&Path, Option<&Path>) -> OwnStatusLine,
+    /// What a run in a folder on an account is kept from reading, as patterns of a `.gitignore` below it. `Err`
+    /// names the settings that could not be read.
+    pub denied_reads: fn(&Path, Option<&Path>) -> Result<Vec<String>, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

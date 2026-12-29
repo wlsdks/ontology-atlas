@@ -13,7 +13,12 @@ fn project(files: &[(&str, &str)]) -> tempfile::TempDir {
 }
 
 fn read(around: &tempfile::TempDir) -> Result<Rules, NotRead> {
-    Rules::read(&around.path().join("project"))
+    read_under(around, &[])
+}
+
+fn read_under(around: &tempfile::TempDir, locks: &[&str]) -> Result<Rules, NotRead> {
+    let locks = ReadLocks::of(locks.iter().copied());
+    Rules::read(&around.path().join("project"), &locks)
 }
 
 fn names(rules: &Rules) -> Vec<&str> {
@@ -126,4 +131,60 @@ fn the_fingerprint_tells_a_moved_letter() {
     };
     assert_eq!(one("a", "bc"), one("a", "bc"));
     assert_ne!(one("a", "bc"), one("ab", "c"));
+}
+
+#[test]
+fn what_the_settings_keep_from_being_read_is_in_no_version() {
+    let project = project(&[
+        ("CLAUDE.md", "@docs/plan.md @docs/open.md @.env.local"),
+        ("AGENTS.md", "agents"),
+        ("docs/plan.md", "THE-PLAN @deeper.md"),
+        ("docs/deeper.md", "deeper"),
+        ("docs/open.md", "open"),
+        (".env.local", "THE-KEY"),
+        (".claude/rules/a.md", "a"),
+        (".claude/rules/b.md", "b"),
+    ]);
+    let locks = ["docs/plan.md", ".claude/rules/b.md", ".env*"];
+    let rules = read_under(&project, &locks).unwrap();
+    assert_eq!(
+        names(&rules),
+        [".claude/rules/a.md", "CLAUDE.md", "docs/open.md"]
+    );
+    let rules = read_under(&project, &["CLAUDE.md"]).unwrap();
+    assert_eq!(
+        names(&rules),
+        [".claude/rules/a.md", ".claude/rules/b.md", "AGENTS.md"],
+        "as Claude Code falls back"
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn a_lock_put_on_after_a_save_holds_for_the_copy_also_behind_a_link() {
+    let project = project(&[
+        ("CLAUDE.md", "@docs/plan.md"),
+        ("docs/plan.md", "THE-PLAN"),
+        ("docs/linked.md", "LINKED"),
+        (".claude/rules/a.md", "a"),
+    ]);
+    let root = project.path().join("project");
+    std::os::unix::fs::symlink("../../docs/linked.md", root.join(".claude/rules/l.md")).unwrap();
+    let saved = read(&project).unwrap();
+    assert_eq!(names(&saved).len(), 4);
+    let real = root.canonicalize().unwrap();
+    let whole = format!("/{}/docs/**", real.display());
+    for lock in ["/docs/**", "docs/**", &whole] {
+        let locks = ReadLocks::of([lock]);
+        assert_eq!(
+            names(&saved.clone().that_may_be_read(&root, &locks)),
+            [".claude/rules/a.md", "CLAUDE.md"],
+            "{lock}"
+        );
+        assert_eq!(
+            names(&Rules::read(&root, &locks).unwrap()),
+            [".claude/rules/a.md", "CLAUDE.md"],
+            "{lock}"
+        );
+    }
 }

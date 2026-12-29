@@ -8,6 +8,7 @@ use crate::{ChosenRules, FolderRules, RulesNotKept, UsualRules, WhyRulesNotRead}
 /// in its folder, as it finds them when it starts.
 const READS_RULES: &str = r#"#!/usr/bin/env node
 . "$HOME/bin/says-who"
+[ "$1" != --version ] || { echo "2.1.358 (Claude Code)"; exit 0; }
 case "$*" in *--session-id*|*--resume*) ;; *) exit 0 ;; esac
 said="$HOME/said"
 [ "$1" != --resume ] || [ -e "$said/began-$2" ] || exit 1
@@ -76,9 +77,24 @@ impl Desk {
         self.said("read").unwrap()
     }
 
-    fn leaves(&self, id: Uuid) {
+    /// A copy in `folder` that nobody holds, as a crash leaves it.
+    fn crashes_in(&self, folder: &Path) {
+        let copy = folder.join(COPY);
+        let no_locks = rule_versions::ReadLocks::default();
+        let rules = rule_versions::Rules::read(&self.at("shop"), &no_locks).unwrap();
+        let laid = rule_versions::lay(folder, &rules).unwrap();
+        fs::rename(&copy, self.at("away")).unwrap();
+        drop(laid);
+        fs::rename(self.at("away"), &copy).unwrap();
+    }
+
+    fn ends(&self, id: Uuid) {
         self.press_enter(id);
         self.wait_for_agent(id, Agent::Ended { status: 0 });
+    }
+
+    fn leaves(&self, id: Uuid) {
+        self.ends(id);
         let copy = self.row(id).folder.join(COPY);
         until(|| !copy.exists(), || copy.display().to_string());
     }
@@ -237,9 +253,7 @@ fn a_restart_keeps_model_and_version_and_clears_what_a_crash_left() {
     let task = desk.runs_with(Some("opus"), Some(version(1)));
     desk.leaves(task.id);
     let left = task.folder.join(COPY);
-    fs::create_dir_all(&left).unwrap();
-    fs::write(left.join(".gitignore"), "*\n").unwrap();
-    fs::write(left.join("CLAUDE.md"), "of a crash").unwrap();
+    desk.crashes_in(&task.folder);
     desk.restart();
     let row = desk.work.list().unwrap().remove(0);
     assert!(!left.exists());
@@ -319,7 +333,8 @@ fn the_folder_s_rules_are_never_read_beside_a_copy_that_lies_there() {
     desk.saves();
     let task = desk.runs_with(Some("opus"), Some(version(1)));
     desk.leaves(task.id);
-    let saved = rule_versions::Rules::read(&desk.at("shop")).unwrap();
+    let no_locks = rule_versions::ReadLocks::default();
+    let saved = rule_versions::Rules::read(&desk.at("shop"), &no_locks).unwrap();
     let of_another = rule_versions::lay(&task.folder, &saved).unwrap();
     desk.work.reads_the_folders_rules(task.id).unwrap();
     let still_read = Refusal::Rules {
@@ -328,19 +343,14 @@ fn the_folder_s_rules_are_never_read_beside_a_copy_that_lies_there() {
     };
     assert_eq!(desk.work.continue_with(task.id, "", SIZE), Err(still_read));
     let copy = task.folder.join(COPY);
-    let leaves_behind = || {
-        fs::create_dir_all(&copy).unwrap();
-        fs::write(copy.join(".gitignore"), "*\n").unwrap();
-        fs::write(copy.join("CLAUDE.md"), "of a crash").unwrap();
-    };
     drop(of_another);
-    leaves_behind();
+    desk.crashes_in(&task.folder);
     desk.work.continue_with(task.id, "", SIZE).unwrap();
     desk.wait_for_agent(task.id, Agent::Running);
     assert!(!copy.exists());
     desk.press_enter(task.id);
     desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
-    leaves_behind();
+    desk.crashes_in(&task.folder);
     desk.restart();
     desk.work.list().unwrap();
     assert!(!copy.exists());
@@ -431,4 +441,100 @@ fn what_is_saved_is_told_with_who_uses_it_and_how_the_folder_stands() {
     };
     assert_eq!(told().folder, not_readable);
     assert_eq!(desk.work.save_rules(&shop), Err(RulesNotKept::NotReadable));
+}
+
+#[test]
+fn a_file_the_settings_keep_from_the_agent_is_in_no_version_and_in_no_copy() {
+    let desk = Desk::with_rules("first");
+    let shop = desk.at("shop");
+    desk.saves();
+    let denies = |text: &str| {
+        fs::write(shop.join(".claude/denied"), text).unwrap();
+        git(&shop, &["add", "-A"]);
+        git(&shop, &["commit", "-qm", "deny"]);
+    };
+    denies("docs/**");
+    let told = || desk.work.saved_rules(&shop).unwrap().folder;
+    assert_eq!(
+        told(),
+        FolderRules::New {},
+        "without the file it is another"
+    );
+    let task = desk.runs_with(Some("opus"), Some(version(1)));
+    let read = desk.read();
+    assert!(
+        read.contains("web first") && !read.contains("style first"),
+        "{read}"
+    );
+    desk.leaves(task.id);
+
+    denies("?");
+    let unread = FolderRules::NotReadable {
+        file: ".claude/denied".into(),
+        line: None,
+        why: WhyRulesNotRead::Unreadable,
+    };
+    assert_eq!(told(), unread);
+    assert_eq!(desk.work.save_rules(&shop), Err(RulesNotKept::NotReadable));
+    let StartAnswer::WithoutAgent { why, .. } = desk.start_on(Some("opus"), Some(version(1)))
+    else {
+        panic!("what is denied is not known")
+    };
+    let refused = Refusal::Rules {
+        version: 1,
+        why: RulesUnusable::SettingsUnread,
+    };
+    assert_eq!(why, UnopenedAgent::Folder(refused));
+}
+
+#[test]
+fn what_was_written_in_a_copy_stays_and_the_task_says_so_until_it_is_gone() {
+    let desk = Desk::with_rules("first");
+    desk.saves();
+    let task = desk.runs_with(Some("opus"), Some(version(1)));
+    let copy = task.folder.join(COPY);
+    fs::write(copy.join("CLAUDE.md"), "what the agent learned").unwrap();
+    desk.work.list().unwrap();
+    assert_eq!(desk.row(task.id).rules.unwrap().refused, None, "it runs");
+    desk.ends(task.id);
+    let told = || {
+        let tasks = desk.work.list().unwrap();
+        tasks[0].rules.as_ref().unwrap().refused
+    };
+    until(
+        || told() == Some(RulesUnusable::CopyChanged),
+        || format!("{:?}", told()),
+    );
+    let refused = |version| Refusal::Rules {
+        version,
+        why: RulesUnusable::CopyChanged,
+    };
+    assert_eq!(desk.work.continue_with(task.id, "", SIZE), Err(refused(1)));
+    desk.work.reads_the_folders_rules(task.id).unwrap();
+    assert_eq!(desk.work.continue_with(task.id, "", SIZE), Err(refused(0)));
+    assert_eq!(
+        fs::read_to_string(copy.join("CLAUDE.md")).unwrap(),
+        "what the agent learned"
+    );
+    fs::remove_dir_all(&copy).unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
+    desk.wait_for_agent(task.id, Agent::Running);
+}
+
+#[test]
+fn a_task_keeps_its_version_where_no_agent_can_begin() {
+    let desk = Desk::with_rules("first");
+    desk.saves();
+    let task = desk.runs_with(Some("opus"), Some(version(1)));
+    assert_eq!(
+        desk.work.reads_the_folders_rules(task.id),
+        Err(Refusal::AgentRuns)
+    );
+    assert_eq!(desk.row(task.id).rules.unwrap().version, 1);
+    desk.leaves(task.id);
+    let away = desk.at("away");
+    fs::rename(&task.folder, &away).unwrap();
+    assert!(desk.work.reads_the_folders_rules(task.id).is_err());
+    fs::rename(&away, &task.folder).unwrap();
+    assert_eq!(desk.row(task.id).rules.unwrap().version, 1);
 }

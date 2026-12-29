@@ -8,6 +8,7 @@ pub enum NotLaid {
     NoRoom,
     InUse,
     NotOurs,
+    WrittenIn,
     Refused,
 }
 

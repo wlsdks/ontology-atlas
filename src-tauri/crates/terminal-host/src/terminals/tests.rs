@@ -103,7 +103,10 @@ impl Drop for Desk {
 
 impl Desk {
     fn with(shell: &str) -> Self {
-        let folder = tempfile::tempdir().unwrap();
+        Self::within(tempfile::tempdir().unwrap(), shell)
+    }
+
+    fn within(folder: tempfile::TempDir, shell: &str) -> Self {
         let home = folder.path().join("home");
         fs::create_dir_all(home.join("bin")).unwrap();
         fs::create_dir(folder.path().join("work")).unwrap();

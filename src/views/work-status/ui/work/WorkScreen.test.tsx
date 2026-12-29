@@ -847,6 +847,7 @@ it('says nothing of rules on a task that reads its folder\'s own', async () => {
 
 it.each<[RulesUnusable, string[]]>([
   ['otherProgram', ['work-continue', 'work-on-folder-rules']],
+  ['settingsUnread', ['work-continue', 'work-on-folder-rules']],
   ['noRoom', ['work-continue', 'work-on-folder-rules']],
   ['damaged', ['work-on-folder-rules']],
   ['gone', ['work-on-folder-rules']],
@@ -856,6 +857,15 @@ it.each<[RulesUnusable, string[]]>([
   expect(stage).toHaveTextContent(ofRules.reason[why]);
   expect([...stage.querySelectorAll<HTMLElement>('button')].map(({ dataset }) => dataset.testid)).toEqual(presses);
   expect(screen.getAllByTestId('work-task-state')[0]).toHaveTextContent(words.notStarted);
+});
+
+it('tells of a changed copy as the agent ends, and not that nothing was started', async () => {
+  await drawAnew({ ...onV1, rules: { version: 1, refused: 'copyChanged' }, terminals: [] });
+  const stage = screen.getByTestId('work-resting');
+  expect(stage).toHaveTextContent(ofRules.copyChanged);
+  expect(stage).not.toHaveTextContent('could not be used');
+  expect([...stage.querySelectorAll<HTMLElement>('button')].map(({ dataset }) => dataset.testid)).toEqual(['work-continue', 'work-on-folder-rules']);
+  expect(screen.getAllByTestId('work-task-state')[0]).not.toHaveTextContent(words.notStarted);
 });
 
 it.each([['yes', 'version'], ['no', 'not-this-one']])('asks once after the first answer of a task on a version that is not the usual one (%s)', async (press, kind) => {

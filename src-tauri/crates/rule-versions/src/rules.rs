@@ -13,6 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::PLACE;
 use crate::brought_in::brought_in;
+use crate::read_locks::ReadLocks;
 
 /// As deep as Claude Code follows an `@` from the file it began in.
 const DEEPEST: usize = 4;
@@ -47,13 +48,27 @@ pub enum WhyNotRead {
 }
 
 impl Rules {
-    /// What a run that starts at `root` reads of the project's own. Nothing at all is an answer too.
-    pub fn read(root: &Path) -> Result<Self, NotRead> {
-        let mut reading = Reading::at(root)?;
+    /// What a run that starts at `root` reads of the project's own, under `locks`. Nothing at all is an answer
+    /// too.
+    pub fn read(root: &Path, locks: &ReadLocks) -> Result<Self, NotRead> {
+        let mut reading = Reading::at(root, locks)?;
         reading.instruction_files()?;
         reading.rule_files(&PLACE[..2], 0)?;
         reading.follow()?;
         Ok(Self(reading.texts))
+    }
+
+    /// Without what `locks` keep from being read at `root` by now: from the copy it could be read.
+    #[must_use]
+    pub fn that_may_be_read(mut self, root: &Path, locks: &ReadLocks) -> Self {
+        let real = real_path(root).unwrap_or_else(|_| root.to_owned());
+        self.0.retain(|file, _| {
+            let leads_to = real_path(&root.join(file)).ok();
+            let leads_to = leads_to.and_then(|to| segments_below(&real, &to));
+            let mut names = std::iter::once(file.clone()).chain(leads_to.map(|to| to.join("/")));
+            !names.any(|name| is_locked(locks, [root, &real], &name))
+        });
+        self
     }
 
     pub fn is_empty(&self) -> bool {
@@ -88,40 +103,53 @@ struct ToFollow {
     depth: usize,
 }
 
-struct Reading {
+struct Reading<'a> {
     root: ProbeFolder,
+    /// As the caller names it.
+    named: &'a Path,
+    locks: &'a ReadLocks,
     texts: BTreeMap<String, String>,
     to_follow: VecDeque<ToFollow>,
     held: usize,
 }
 
-impl Reading {
-    fn at(root: &Path) -> Result<Self, NotRead> {
+impl<'a> Reading<'a> {
+    fn at(root: &'a Path, locks: &'a ReadLocks) -> Result<Self, NotRead> {
         Ok(Self {
             root: ProbeFolder::open(root).map_err(|_| unreadable(""))?,
+            named: root,
+            locks,
             texts: BTreeMap::new(),
             to_follow: VecDeque::new(),
             held: 0,
         })
     }
 
-    /// `AGENTS.md` by itself is read only where no `CLAUDE.md` stands.
+    /// `AGENTS.md` by itself is read only where no `CLAUDE.md` is.
     fn instruction_files(&mut self) -> Result<(), NotRead> {
-        let mut stands = false;
+        let mut is_one_read = false;
         for file in ["CLAUDE.md", ".claude/CLAUDE.md"] {
-            stands |= self.own_file(file)?;
+            is_one_read |= self.own_file(file)?;
         }
-        if !stands {
+        if !is_one_read {
             self.own_file("AGENTS.md")?;
         }
         Ok(())
     }
 
-    /// Whether it stands there.
+    fn is_locked(&self, file: &str, real: &str) -> bool {
+        let roots = [self.named, self.root.path()];
+        is_locked(self.locks, roots, file) || is_locked(self.locks, roots, real)
+    }
+
+    /// Whether it is read there.
     fn own_file(&mut self, file: &str) -> Result<bool, NotRead> {
         let Some(real) = self.leads_to(file)? else {
             return Ok(false);
         };
+        if self.is_locked(file, &real) {
+            return Ok(false);
+        }
         let Some(text) = self.text_at(&real, file)? else {
             return Err(unreadable(file));
         };
@@ -155,7 +183,9 @@ impl Reading {
             };
             if self.is_folder(&real) {
                 self.rule_files(&below, depth + 1)?;
-            } else if Path::new(name).extension().is_some_and(|it| it == "md") {
+            } else if Path::new(name).extension().is_some_and(|it| it == "md")
+                && !self.is_locked(&file, &real)
+            {
                 let text = self.text_at(&real, &file)?;
                 let text = text.ok_or_else(|| unreadable(&file))?;
                 self.hold(file, text, 0)?;
@@ -197,11 +227,14 @@ impl Reading {
                 {
                     continue;
                 }
+                if is_locked(self.locks, [self.named, self.root.path()], &below) {
+                    continue;
+                }
                 if below.split('/').any(is_secret_name) {
                     return Err(refused(WhyNotRead::NamesASecret));
                 }
                 let found = self.leads_to(&below).map_err(|found| refused(found.why))?;
-                let Some(real) = found else {
+                let Some(real) = found.filter(|real| !self.is_locked(&below, real)) else {
                     continue;
                 };
                 let text = self.text_at(&real, &below);
@@ -279,6 +312,10 @@ impl Reading {
         self.to_follow.push_back(ToFollow { file, depth });
         Ok(())
     }
+}
+
+fn is_locked(locks: &ReadLocks, roots: [&Path; 2], file: &str) -> bool {
+    roots.iter().any(|root| locks.keep(root, file))
 }
 
 fn unreadable(file: &str) -> NotRead {

@@ -95,6 +95,11 @@ const SETTINGS: Settings = Settings {
         began.any(|one| folder.join(one).exists())
     },
     own_status_line: |_, _| OwnStatusLine::Unknown,
+    denied_reads: |folder, _| match std::fs::read_to_string(folder.join(".claude/denied")) {
+        Ok(text) if text.starts_with('?') => Err(".claude/denied".into()),
+        Ok(text) => Ok(text.lines().map(str::to_owned).collect()),
+        Err(_) => Ok(Vec::new()),
+    },
 };
 fn sign_ins(home: &Path) -> SignIns {
     SignIns::for_account("tester", home, Path::new("/bin/zsh"))

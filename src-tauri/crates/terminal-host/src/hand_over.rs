@@ -17,7 +17,7 @@ use agent_talk::program::{FilesOfRun, Handed, StatusLineOf, TalkProgram, ToHandO
 use confined_files::real_path;
 use serde_json::{Map, Value};
 
-use crate::opening::{Limit, StatusLine, Tell, Usage};
+use crate::opening::{Limit, OtherRules, StatusLine, Tell, Usage};
 use crate::own_folder::{OwnFolder, new_file, open_as_it_stands};
 use crate::pictures;
 use crate::ruled_run::RuledRun;
@@ -94,18 +94,18 @@ impl HandedOver {
     /// The variable is for the shell whose line looks for the settings.
     pub(crate) fn new(
         program: &dyn TalkProgram,
-        leaves_out: Option<&[String]>,
+        other_rules: Option<&OtherRules>,
         line: Option<&StatusLine>,
         hear: Option<impl FnOnce(&Path) -> io::Result<HookDoor>>,
         account: Option<&Path>,
         home: &Path,
     ) -> io::Result<(Self, (&'static str, OsString))> {
-        if line.is_none() && hear.is_none() && leaves_out.is_none() {
+        if line.is_none() && hear.is_none() && other_rules.is_none() {
             return Err(io::ErrorKind::NotFound.into());
         }
-        let rules = match leaves_out {
-            Some(files) => program
-                .leaves_out(files)
+        let rules = match other_rules {
+            Some(rules) => program
+                .leaves_out(&rules.leaves_out, &rules.unwritten)
                 .ok_or(io::ErrorKind::Unsupported)?,
             None => Map::new(),
         };

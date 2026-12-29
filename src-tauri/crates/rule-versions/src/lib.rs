@@ -14,12 +14,14 @@
 mod brought_in;
 mod laid;
 mod left_out;
+mod read_locks;
 mod rules;
 mod store;
 
 pub use confined_files::{LaidFolder, NotLaid};
 pub use laid::{clear_in_turn, clear_left, has_copy, lay};
-pub use left_out::files_to_leave_out;
+pub use left_out::{files_of_the_copy, files_to_leave_out};
+pub use read_locks::ReadLocks;
 pub use rules::{NotRead, Rules, WhyNotRead};
 pub use store::{
     NotKept, OfAProject, RuleVersions, SavedVersion, Unusable, UsualAnswer, VersionNumber,

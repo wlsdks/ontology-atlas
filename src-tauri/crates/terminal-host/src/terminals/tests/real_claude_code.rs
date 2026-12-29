@@ -28,6 +28,10 @@ fn uses(word: &str) -> Option<Value> {
         "WRITE-C" => {
             Some(json!({ "name": "Write", "input": { "file_path": "c", "content": "x" } }))
         }
+        "LAY-MORE" => Some(json!({
+            "name": "Write",
+            "input": { "file_path": ".claude/rules/atlas-version/new.md", "content": "new" },
+        })),
         "READ-SECRET" => Some(json!({ "name": "Read", "input": { "file_path": "secret.txt" } })),
         "READ-PAGE" => Some(json!({ "name": "Read", "input": { "file_path": "web/page.ts" } })),
         "CHOOSE" => Some(json!({ "name": "AskUserQuestion", "input": choice })),
@@ -136,6 +140,7 @@ impl Model {
             "WRITE-C",
             "PLAN-A",
             "CHOOSE",
+            "LAY-MORE",
             "READ-SECRET",
             "READ-PAGE",
         ]
@@ -526,22 +531,31 @@ fn write_rules(folder: &Path, mark: &str) {
 #[test]
 #[ignore = "runs the installed Claude Code"]
 fn a_run_on_a_version_reads_that_alone_and_the_folder_s_locks_hold() {
-    let mut desk = Desk::with("/bin/zsh");
+    // Letters that a pattern reads as others.
+    let odd = tempfile::Builder::new().prefix("a (b) [c]+@!").tempdir();
+    let mut desk = Desk::within(odd.unwrap(), "/bin/zsh");
     let work = desk.work();
     write_rules(&work, "SAVED");
-    let saved = rule_versions::Rules::read(&work).unwrap();
+    fs::write(work.join("docs/hidden.md"), "HIDDEN-SAVED").unwrap();
+    let root = fs::read_to_string(work.join("CLAUDE.md")).unwrap();
+    fs::write(work.join("CLAUDE.md"), format!("{root}\n@docs/hidden.md\n")).unwrap();
+    let none = rule_versions::ReadLocks::default();
+    let saved = rule_versions::Rules::read(&work, &none).unwrap();
     write_rules(&work, "OF-NOW");
     fs::create_dir_all(work.join("web")).unwrap();
     fs::write(work.join("web/page.ts"), "export {};").unwrap();
     fs::write(work.join("secret.txt"), "THE-SECRET").unwrap();
     let refuses = "echo HOOK-SAID-NO >&2; exit 2";
     let locks = json!({
-        "permissions": { "allow": ["Bash", "Read"], "deny": ["Read(./secret.txt)"] },
+        "permissions": { "allow": ["Bash", "Read"], "deny": ["Read(./secret.txt)", "Read(docs/hidden.md)"] },
         "hooks": { "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": refuses }] }] },
     });
     fs::write(work.join(".claude/settings.json"), locks.to_string()).unwrap();
+    let locks = rule_versions::ReadLocks::of(["docs/hidden.md"]);
+    let saved = saved.that_may_be_read(&work, &locks);
     desk.other_rules = Some(OtherRules {
         leaves_out: rule_versions::files_to_leave_out(&work).unwrap(),
+        unwritten: rule_versions::files_of_the_copy(&work).unwrap(),
         laid: Arc::new(rule_versions::lay(&work, &saved).unwrap()),
     });
     let talk = Talk::begin_at(desk, "default", "READ-PAGE", Questions::told);
@@ -566,6 +580,7 @@ fn a_run_on_a_version_reads_that_alone_and_the_folder_s_locks_hold() {
         assert!(read().contains(&format!("{place}-SAVED")), "{place}");
         assert!(!read().contains(&format!("{place}-OF-NOW")), "{place}");
     }
+    assert!(!read().contains("HIDDEN-SAVED"));
     talk.say("READ-SECRET");
     let denied = talk.wait_for_results(2);
     assert!(!denied.contains("THE-SECRET"), "{denied}");
@@ -573,4 +588,8 @@ fn a_run_on_a_version_reads_that_alone_and_the_folder_s_locks_hold() {
     let of_the_hook = talk.wait_for_results(3);
     assert!(of_the_hook.contains("HOOK-SAID-NO"), "{of_the_hook}");
     assert_eq!(talk.ran("a"), 0);
+    talk.say("LAY-MORE");
+    let kept_out = talk.wait_for_results(4);
+    assert!(kept_out.contains("denied"), "{kept_out}");
+    assert!(!work.join(".claude/rules/atlas-version/new.md").exists());
 }

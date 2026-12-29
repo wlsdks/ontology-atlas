@@ -84,9 +84,13 @@ pub trait TalkProgram: AgentProgram {
     /// What stands behind either of these for a run with `model`.
     fn takes_model(&self, model: &ModelName) -> String;
 
-    /// The rules of a run that reads none of the instruction files `patterns` name, for its settings. `None`
-    /// where it cannot be told: such a run is not started.
-    fn leaves_out(&self, patterns: &[String]) -> Option<Map<String, Value>>;
+    /// The rules of a run that reads none of the instruction files `files` name and writes in none of
+    /// `unwritten`, for its settings: patterns of whole paths. `None` where it cannot be told: such a run is
+    /// not started.
+    fn leaves_out(&self, files: &[String], unwritten: &[String]) -> Option<Map<String, Value>>;
+
+    /// The first version that keeps to [`leaves_out`](Self::leaves_out).
+    fn leaves_out_since(&self) -> Option<[u16; 3]>;
 
     /// The status it leaves with where it refuses to go on with a conversation.
     fn refuses_with(&self) -> u8;

@@ -121,6 +121,14 @@ pub(crate) fn named_folder(program: &dyn TalkProgram, folder: &str) -> String {
     variable.map_or_default(|variable| format!(r#"export {variable}="{folder}"; "#))
 }
 
+/// Whether what `call` starts says that it is of the version `since` or a later one.
+fn is_since(call: &str, since: [u16; 3]) -> String {
+    let [major, minor, patch] = since;
+    format!(
+        r#"{call} --version </dev/null 2>/dev/null | command awk -F'[^0-9]+' 'NR == 1 {{ is = $1 > {major} || ($1 == {major} && ($2 > {minor} || ($2 == {minor} && $3 >= {patch}))) }} END {{ exit !is }}'"#
+    )
+}
+
 /// What the line does with the settings of the run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HandsOver {
@@ -217,8 +225,10 @@ pub(crate) fn agent_line(
     let account = account.unwrap_or_default();
     let afterwards = afterwards(marks, program.name(), Then::TheirShell);
     let or_nothing = if hands_over == HandsOver::OrStartsNothing {
+        let since = program.leaves_out_since();
+        let since = since.map_or_else(|| "false".to_owned(), |since| is_since(&call, since));
         format!(
-            r#"[ -n "${SETTINGS_OF_THE_LINE}" ] || {{ {}; atlas_left=126; {afterwards}; exit; }}; "#,
+            r#"{{ [ -n "${SETTINGS_OF_THE_LINE}" ] && {since}; }} || {{ {}; atlas_left=126; {afterwards}; exit; }}; "#,
             marks.takes_no_other_rules()
         )
     } else {

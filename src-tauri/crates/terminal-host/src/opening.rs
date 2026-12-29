@@ -49,6 +49,8 @@ pub struct Opening {
 pub struct OtherRules {
     /// The folder's own files, as patterns of whole paths.
     pub leaves_out: Vec<String>,
+    /// All of `laid`, in the same way: it goes when the agent left, and with it whatever was written there.
+    pub unwritten: Vec<String>,
     /// Is held for as long as the agent may read them, and let go when it left.
     pub laid: Arc<dyn Send + Sync>,
 }

@@ -29,6 +29,7 @@
   },
   "copyStillRead": "此工作树中另一个代理仍在读取已保存的规则，因此没有启动任何内容。请先结束它，然后重试。",
   "copyStays": "此工作树的 .claude/rules/atlas-version 中仍有已保存规则的副本，且无法移除。这样启动会同时读取两套规则，因此没有启动任何内容。请重试；如果仍然如此，请查看该文件夹中的内容。",
+  "copyChanged": "代理或其他人更改了此工作树 .claude/rules/atlas-version 中已保存的规则，因此 Atlas 没有删除该文件夹。请把需要的内容移到你自己的规则文件中，删除该文件夹，然后重试。",
   "onFolder": "用我文件夹的规则开始",
   "tryAgain": "重试",
   "keepAsk": "以后 {model} 都用规则 v{number} 吗？",
@@ -52,7 +53,8 @@
     "placeInUse": "此工作树中还有另一个智能体在读取某个版本。",
     "noRoom": "磁盘已满。",
     "notWritten": "无法把文件放入工作树。",
-    "otherProgram": "你的 shell 中 claude 是别名或其他程序，或者启动文件指定了另一个账户文件夹，因此 Atlas 无法传入该版本。修改后请重试。"
+    "settingsUnread": "无法读取你的 Claude Code 设置或项目设置，因此无法得知代理不能读取哪些文件。请修复设置文件，然后重试。",
+    "otherProgram": "你的 shell 中 claude 是别名、其他程序或早于 2.1.239 的版本，或者启动文件指定了另一个账户文件夹，因此 Atlas 无法传入该版本。修改后请重试。"
   },
   "usualFolder": "常用规则",
   "models": "选择模型启动时读取的规则",
