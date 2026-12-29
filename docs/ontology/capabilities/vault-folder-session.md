@@ -4,7 +4,7 @@ slug: capabilities/vault-folder-session
 kind: capability
 title: Vault folder session
 display_en: Opening and switching folders
-display_ko: 폴더 열기와 바꾸기
+display_ko: 폴더 열기·전환
 domain: domains/human-workbench
 elements: [elements/recent-vault-reachability]
 path: src/features/vault-switch/ui/RecentVaultList.tsx
