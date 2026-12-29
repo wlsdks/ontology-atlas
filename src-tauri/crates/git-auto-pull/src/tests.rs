@@ -77,7 +77,7 @@ fn commit_in(folder: &Path, files: &[(&str, &str)], title: &str) -> String {
 impl World {
     /// The clock stands an hour after everything the test makes, so no folder moved lately.
     fn new(label: &str) -> Self {
-        let dir = TestFolder::canonical(label);
+        let dir = TestFolder::plain(label);
         let (others, origin) = (dir.join("others"), dir.join("origin.git"));
         test_git_settings::repository(&others, &test_git_settings::TESTER);
         commit_in(
