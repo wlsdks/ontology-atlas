@@ -241,7 +241,12 @@ impl OfRepository {
     pub(crate) fn state(&self) -> AutoPullState {
         let before = self.at_rest();
         let is_unknown = self.unasked_since.is_some() || self.unread > 0;
-        let is_due = is_unknown && before == Some(AutoPullState::Current);
+        // Both say that `main` holds what origin has.
+        let says_all_is_here = matches!(
+            before,
+            Some(AutoPullState::Current | AutoPullState::Brought { .. })
+        );
+        let is_due = is_unknown && says_all_is_here;
         if self.is_asking || is_due || before.is_none() {
             let before = before.map(Box::new);
             return AutoPullState::Checking { before };
