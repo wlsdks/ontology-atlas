@@ -13,7 +13,8 @@
     "checks": "钩子·CI",
     "improve": "改进",
     "conflicts": "冲突",
-    "experiments": "实验记录"
+    "experiments": "实验记录",
+    "versions": "规则版本"
   },
   "retry": "重新读取",
   "toolsSource": "来源",

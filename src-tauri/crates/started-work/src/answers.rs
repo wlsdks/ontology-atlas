@@ -147,6 +147,12 @@ pub enum Refusal {
     FolderUnfinished,
     /// See [`Place::Unknown`].
     FolderUnknown,
+    /// The version of the rules it is to read cannot be used, so nothing was started. Version 0 is none: the
+    /// usual one could not be looked up, or the task reads its folder's rules and a copy still lies there.
+    Rules {
+        version: u32,
+        why: RulesUnusable,
+    },
     /// Its account of Claude Code cannot be opened.
     Account {
         why: AccountRefusal,
@@ -169,6 +175,41 @@ pub enum Refusal {
     /// The person ended the task before its agent opened.
     Ended,
     Quitting,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RulesUnusable {
+    /// It was deleted.
+    Gone,
+    Damaged,
+    WrittenByNewerAtlas,
+    Unreadable,
+    /// A link stands where the copy would lie, or on the way there.
+    ThroughLink,
+    /// Files lie there that Atlas did not put there.
+    PlaceTaken,
+    /// Another agent still reads a copy there.
+    PlaceInUse,
+    /// Somebody wrote in the copy of an earlier run, so it stays with what they wrote.
+    CopyChanged,
+    /// Settings of the person or the project could not be read, so it is not known which files the agent is
+    /// kept from reading.
+    SettingsUnread,
+    NoRoom,
+    NotWritten,
+    /// What the person's shell opens for `claude` may not take them: an alias, a function, another program, an
+    /// older version, or one on another account's folder.
+    OtherProgram,
+}
+
+/// What the task is started with at every start.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskRules {
+    pub version: u32,
+    /// Why the last start with them started nothing.
+    pub refused: Option<RulesUnusable>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -283,6 +324,10 @@ pub struct StartedTask {
     pub folder: PathBuf,
     /// The account of Claude Code it runs on for good. `None` for the terminal's own.
     pub account: Option<TaskAccount>,
+    /// The model it is started with. `None` leaves that to the person's own settings.
+    pub model: Option<String>,
+    /// `None` for the folder's own.
+    pub rules: Option<TaskRules>,
     /// The commit the branch began at; after a restart as Git's history of the branch still has it.
     pub commit: Option<String>,
     /// `None` after a restart too.
@@ -485,6 +530,8 @@ pub enum Agent {
     Paused,
     /// The person's shell knows no `claude`.
     NotFound,
+    /// It knows one that may not take the rules the task is to read, and none was started.
+    TakesNoOtherRules,
     Ended {
         status: u8,
     },
@@ -514,6 +561,11 @@ mod tests {
                 check: Some(AccountCheck::Refused {
                     why: AccountRefusal::NotKnown,
                 }),
+            }),
+            model: Some("opus".into()),
+            rules: Some(TaskRules {
+                version: 2,
+                refused: Some(RulesUnusable::NoRoom),
             }),
             commit: None,
             base_gone: Some(BaseGone {
@@ -578,6 +630,8 @@ mod tests {
                 "conversation": "notSeen",
                 "check": { "is": "refused", "why": { "is": "notKnown" } },
             },
+            "model": "opus",
+            "rules": { "version": 2, "refused": "noRoom" },
             "commit": null,
             "baseGone": { "branch": "develop", "base": "main" },
             "startedAt": 1,

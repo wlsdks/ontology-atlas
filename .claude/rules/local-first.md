@@ -14,18 +14,19 @@
      preferences, its index;
    - each folder's last place: map, Merged; lost without harm;
    - agent chats or their lines, kept by Remove and Reconnect;
-   - the agent undo store: a turn's files, only to restore them, never
-     read as the ontology, pruned to the last chats, deleted with
+   - the agent undo store: a turn's files, to restore, never read
+     as the ontology, pruned to last chats, gone with
      an unlisted folder's state;
-   - a started work's worktree and branch, until a person removes them,
-     a fix's (`atlas/fix-*`) until Discard or Remove;
+   - a started work's worktree and branch, until removed, a
+     fix's (`atlas/fix-*`) by Discard or Remove;
    - work tickets in the repository's Git folder;
+   - saved rule versions, until deleted;
    - a line per started work (repository, worktree, branch, gist, end,
-     typed name, tool, account, talks, start, files held) until
-     off the list, or gone from disk and Git;
+     typed name, tool, account, model, rules, talks, start, files held)
+     until off the list or gone from disk and Git;
    - a Claude account's name, folder, address, uses, plan use, until
      taken off, and in tasks and chats;
-   - the act log: what each press changed;
+   - the act log: what presses changed;
    - what `surface-exceptions.md` names.
 4. **Single-person first.** One person's folder before any team.
 

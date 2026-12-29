@@ -154,6 +154,27 @@ newer_case = "a_newer_project_settings_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "rule-versions/versions.json"
+owner = "rule_versions::store"
+written_by = ["RuleVersions::change"]
+kind = "record"
+consent = true
+format = 1
+cap = "a line a saved version and one a model, until the person deletes the version"
+newer_case = "a_newer_list_of_rules_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "rule-versions/<copy>.json"
+owner = "rule_versions::store"
+written_by = ["write_copy"]
+kind = "record"
+format = 1
+cap = "one a saved version, of the size its rules are read up to, until the person deletes it"
+newer_case = "a_newer_copy_of_rules_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "agent-undo/<vault key>/conversations/<conversation>.json"
 owner = "agent_undo::undo_store"
 written_by = ["UndoStore::write_record"]

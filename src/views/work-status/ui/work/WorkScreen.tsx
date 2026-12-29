@@ -11,6 +11,7 @@ import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import { useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
+import { useSavedRules, versionToAskAbout } from '@/shared/lib/started-work/saved-rules';
 import { newWorktreeWindow, useIsNewWorktreeOpen } from '@/shared/lib/work-status/new-worktree-window';
 import { useTellTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
@@ -30,6 +31,7 @@ import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { projectDesk, startedPrograms, workDesk } from './desk';
 import { useRowWords } from './came/use-came-words';
 import { WhatCameBlock } from './came/WhatCameBlock';
+import { KeepRulesAsk } from './result/KeepRulesAsk';
 import { PlaceName } from './computer/PlaceName';
 import { PlaceStage } from './computer/PlaceStage';
 import { ElsewhereChanged } from './elsewhere/ElsewhereChanged';
@@ -379,6 +381,12 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const hasCame = end && !(isBack && end.came.told.kind === 'nothing' && headOf(end.came).is === 'left');
   const came = hasCame ? <WhatCameBlock end={end} isBack={isBack} agentName={tool('claudeCode')} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
+  const ofRules = useTranslations('ruleVersions');
+  // An answer was seen to end on it: a version that began nothing was not tried.
+  const tried = task?.rules && hasCame && headOf(end.came).is === 'finished' ? task : null;
+  const askedVersion = versionToAskAbout(useSavedRules(tried?.repository ?? null, tried?.id), tried);
+  const keepRules = tried?.model && askedVersion !== null ? <KeepRulesAsk key={tried.id} project={tried.repository} model={tried.model} version={askedVersion} /> : null;
+
   // Work draws the window itself, over its own list, and where the form is the page already the key goes to its field.
   const isUnusable = unusable !== undefined && !projects && !state.tasks?.length;
   useClaimShellKey('newWorktree', !isUnusable);
@@ -440,6 +448,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           />
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isProjectShown ? <ProjectTabs key={root} project={root} name={projectName} tabs={projectTabs} startables={startables} idPrefix={TABS} /> : null}
         {task ? <span title={task.folder} data-testid="work-branch" className="-ml-1 flex min-w-0 max-w-80 shrink-9 items-center gap-1.5 text-[color:var(--color-text-tertiary)]"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span> : null}
+        {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
         {elsewhere ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{elsewhere.agent.tool === 'atlas' ? tool('atlas') : t(elsewhere.agent.terminal === 'atlas' ? 'openInAtlas' : 'openElsewhere')}</span> : null}
         {place ? <PlaceName name={tabWords(place)} onClose={() => go.openTab('sessions')} /> : null}
         {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
@@ -526,7 +535,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             ) : null}
           </div>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} form="beside" commitsAsked={commitsAsked} /> : null}
-          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={came} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
+          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>

@@ -13,7 +13,8 @@
     "checks": "훅·CI",
     "improve": "개선",
     "conflicts": "충돌",
-    "experiments": "실험 기록"
+    "experiments": "실험 기록",
+    "versions": "규칙 버전"
   },
   "retry": "다시 읽기",
   "toolsSource": "출처",

@@ -541,6 +541,11 @@ pub(crate) fn facts_at(path: &Path) -> io::Result<FileFacts> {
     platform::facts_at(path)
 }
 
+/// Whether a regular file is at `path`, also where a link leads to it.
+pub fn leads_to_file(path: &Path) -> bool {
+    facts_at(path).is_ok_and(|facts| facts.regular)
+}
+
 /// [`facts_at`], of a link itself where one stands.
 pub(crate) fn facts_of_name(path: &Path) -> io::Result<FileFacts> {
     platform::facts_of_name(path)

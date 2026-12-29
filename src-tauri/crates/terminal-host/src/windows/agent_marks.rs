@@ -44,6 +44,11 @@ impl AgentMarks {
         self.is_spare
     }
 
+    /// No version is laid on Windows, so none is refused.
+    pub(crate) const fn took_no_other_rules(&self) -> bool {
+        false
+    }
+
     pub(crate) fn take_from(&mut self, output: &[u8]) -> Vec<u8> {
         output.to_vec()
     }

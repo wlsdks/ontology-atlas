@@ -23,6 +23,9 @@ const ANEW: &str = "anew";
 /// The line goes over to the spare conversation.
 const SPARE: &str = "next";
 
+/// No agent runs, since what would open may not take the rules it is to read.
+const BARE: &str = "bare";
+
 /// The two stops, by Ctrl+Z and from outside, as a shell tells them: 128 and the signal, whose number
 /// is each system's own.
 pub(crate) const PAUSED: [u8; 2] = if cfg!(target_os = "macos") {
@@ -40,6 +43,7 @@ pub(crate) struct AgentMarks {
     agent: Agent,
     began_anew: bool,
     is_spare: bool,
+    takes_no_other_rules: bool,
 }
 
 impl AgentMarks {
@@ -52,6 +56,7 @@ impl AgentMarks {
             agent: Agent::Starting,
             began_anew: false,
             is_spare: false,
+            takes_no_other_rules: false,
         }
     }
 
@@ -73,6 +78,11 @@ impl AgentMarks {
     /// What it runs as it is about to go over to the spare.
     pub(crate) fn turns_to_the_spare(&self) -> String {
         self.draw(SPARE)
+    }
+
+    /// What it runs in place of an agent that may not take the rules it is to read.
+    pub(crate) fn takes_no_other_rules(&self) -> String {
+        self.draw(BARE)
     }
 
     /// What it runs when the agent left with `status`, which the shell reads.
@@ -98,6 +108,10 @@ impl AgentMarks {
 
     pub(crate) fn is_spare(&self) -> bool {
         self.is_spare
+    }
+
+    pub(crate) fn took_no_other_rules(&self) -> bool {
+        self.takes_no_other_rules
     }
 
     /// `output` without the marks in it. The start of one waits here for its rest.
@@ -133,6 +147,10 @@ impl AgentMarks {
                     self.is_spare = true;
                     self.held.clear();
                 }
+                Step::TakesNoOtherRules => {
+                    self.takes_no_other_rules = true;
+                    self.held.clear();
+                }
             }
         }
         kept
@@ -165,6 +183,7 @@ impl AgentMarks {
             Some(step) if step == RUNS.as_bytes() => Step::Is(Agent::Running),
             Some(step) if step == ANEW.as_bytes() => Step::BeginsAnew,
             Some(step) if step == SPARE.as_bytes() => Step::TurnsToTheSpare,
+            Some(step) if step == BARE.as_bytes() => Step::TakesNoOtherRules,
             Some(step) => match std::str::from_utf8(step)
                 .ok()
                 .and_then(|it| it.parse().ok())
@@ -183,6 +202,7 @@ enum Step {
     Is(Agent),
     BeginsAnew,
     TurnsToTheSpare,
+    TakesNoOtherRules,
 }
 
 #[cfg(test)]
@@ -245,6 +265,17 @@ mod tests {
             marks.take_from(drawn(name, step).as_bytes());
             assert!(marks.began_anew() && marks.is_spare(), "{step}");
         }
+    }
+
+    #[test]
+    fn rules_that_were_not_taken_are_told_beside_the_status() {
+        let mut marks = AgentMarks::new();
+        let name = marks.name;
+        assert!(!marks.took_no_other_rules());
+        assert_eq!(marks.take_from(drawn(name, "bare").as_bytes()), b"");
+        marks.take_from(drawn(name, "126").as_bytes());
+        assert!(marks.took_no_other_rules());
+        assert_eq!(marks.agent(), Agent::Left(126));
     }
 
     #[test]

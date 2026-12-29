@@ -1,5 +1,8 @@
 //! What a work keeps on the disk, and how it is found again after a restart.
 
+use agent_talk::program::ModelName;
+
+use super::rules::RunsWith;
 use super::{
     FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Opens, Path, PathBuf, Phase, PoisonError, Shared,
     StartedWork, Task, Uuid, title_of,
@@ -469,6 +472,12 @@ impl Task {
             conversation: InTheAccount::NotSeen,
             account_check: None,
             account: line.account,
+            runs_with: RunsWith {
+                model: line.model.as_deref().and_then(ModelName::read),
+                rules: line.rules,
+            },
+            rules_refused: None,
+            is_cleared_of_rules: false,
             commit: None,
             base_gone: None,
             started_at: line.started_at,
@@ -500,6 +509,9 @@ impl Task {
         line.work.clone_from(&self.work);
         line.name.clone_from(&self.name);
         line.account.clone_from(&self.account);
+        let model = self.runs_with.model.as_ref();
+        line.model = model.map(|model| model.as_str().to_owned());
+        line.rules.clone_from(&self.runs_with.rules);
         if self.is_agent_opened {
             line.conversations = self.conversations().collect();
         }

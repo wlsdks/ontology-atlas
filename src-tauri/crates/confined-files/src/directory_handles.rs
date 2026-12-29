@@ -292,13 +292,18 @@ pub fn remove_folder_at(parent: &impl AsFd, name: &CStr) -> io::Result<()> {
         open_folder_at(parent, name, FolderOpening::Listable).map_err(|(_, error)| error)?;
     let names = entry_names(&folder)?.collect::<io::Result<Vec<_>>>()?;
     for name in names {
-        if entry_facts_at(&folder, name.as_c_str())?.kind == FileType::Directory {
-            remove_folder_at(&folder, &name)?;
-        } else {
-            remove_file_at(&folder, &name)?;
-        }
+        remove_entry_at(&folder, &name)?;
     }
     rustix::fs::unlinkat(parent, name, AtFlags::REMOVEDIR).map_err(io::Error::from)
+}
+
+/// [`remove_file_at`] or [`remove_folder_at`], as `name` is one or the other.
+pub fn remove_entry_at(parent: &impl AsFd, name: &CStr) -> io::Result<()> {
+    if entry_facts_at(parent, name)?.kind == FileType::Directory {
+        remove_folder_at(parent, name)
+    } else {
+        remove_file_at(parent, name)
+    }
 }
 
 /// Moves `from` to the free name `to` in the same folder; an entry already there answers

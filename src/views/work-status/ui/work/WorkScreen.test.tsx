@@ -2,11 +2,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
-import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
+import { startedTask, twoVersions } from '@/shared/lib/started-work/started-work.fixture';
+import type { SavedRules } from '@/shared/contract/new-tasks';
 import type { Opened } from '@/shared/contract/projects-folder';
 import type { TaskEnd } from '@/shared/contract/task-asks';
 import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
-import type { LostLine, StartedTask, TaskAccount } from '@/shared/lib/started-work/started-work-link';
+import type { LostLine, RulesUnusable, StartedTask, TaskAccount } from '@/shared/lib/started-work/started-work-link';
 import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window';
@@ -39,6 +40,8 @@ vi.mock('@/entities/vault-session', async (original) => ({
   useOpenFolderManifest: () => ({ docs: [] }),
   useLocalVaultState: () => ({ handle: null }),
 }));
+const saved = vi.hoisted(() => ({ rules: undefined as SavedRules | undefined, taken: [] as unknown[] }));
+vi.mock('@/shared/lib/started-work/saved-rules', async (original) => ({ ...(await original<object>()), useSavedRules: (project: string | null) => (project === null ? null : saved.rules), takeRulesFor: async (...asked: unknown[]) => { saved.taken.push(asked); return true; } }));
 const focusOf = vi.hoisted(() => new Map<string, () => void>());
 // The stage's own words and the desk are what counts here, not the drawing of a terminal.
 vi.mock('@/features/terminal', async (original) => ({ ...(await original<object>()), TerminalPane: ({ name }: { name: string }) => <textarea aria-label="terminal" data-name={name} /> }));
@@ -70,6 +73,7 @@ afterEach(() => {
   localStorage.clear();
   unreadLines = BESIDE;
   disk.read = null;
+  saved.rules = undefined;
   Object.assign(open, { projects: null, isOverAll: false });
   Object.assign(heard, { ends: new Map(), stands: null });
 });
@@ -848,4 +852,77 @@ it('means the project the person came from, and none where they came from all of
   expect(offered.map(({ title }) => title)).toEqual(['/dev/shop', '/dev/blog']);
   fireEvent.click(offered[1]!);
   expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
+});
+
+const onV1: Partial<StartedTask> = { model: 'opus', rules: { version: 1, refused: null }, fromEarlierRun: null, canContinue: true };
+const ofRules = en.ruleVersions;
+/** The test's window holds one panel at a time. */
+const drawWithResult = async (task: Partial<StartedTask>) => {
+  localStorage.clear();
+  await drawAnew(task);
+  fireEvent.click(screen.getByTestId('work-panel-result'));
+  await screen.findByTestId('work-result');
+};
+
+it('says while its agent runs that claude started by hand reads both sets of rules, and no longer once it ended', async () => {
+  const plain = { ...startedTask.terminals[0]!, id: 't-plain', agent: null };
+  const openPlain = () => fireEvent.click(screen.getAllByRole('tab').at(-1)!);
+  await drawWithResult({ ...onV1, terminals: [...startedTask.terminals, plain] });
+  expect(screen.getByTestId('work-rules')).toHaveTextContent('Rules v1');
+  expect(screen.queryByTestId('work-rules-both'), 'nobody types claude into the agent').toBeNull();
+  openPlain();
+  expect(screen.getByTestId('work-rules-both')).toHaveTextContent('it reads your folder\'s rules as well');
+  cleanup();
+  await drawWithResult({ ...onV1, terminals: [plain] });
+  openPlain();
+  expect(screen.getByTestId('work-rules')).toHaveTextContent('Rules v1');
+  expect(screen.queryByTestId('work-rules-both')).toBeNull();
+});
+
+it('says nothing of rules on a task that reads its folder\'s own', async () => {
+  saved.rules = twoVersions;
+  await drawWithResult({ model: 'opus', rules: null, fromEarlierRun: null, terminals: startedTask.terminals });
+  for (const part of ['work-rules', 'work-rules-both', 'work-keep-rules', 'work-on-folder-rules']) expect(screen.queryByTestId(part)).toBeNull();
+});
+
+it.each<[Exclude<RulesUnusable, 'copyChanged'>, string[]]>([
+  ['otherProgram', ['work-continue', 'work-on-folder-rules']],
+  ['settingsUnread', ['work-continue', 'work-on-folder-rules']],
+  ['noRoom', ['work-continue', 'work-on-folder-rules']],
+  ['damaged', ['work-on-folder-rules']],
+  ['gone', ['work-on-folder-rules']],
+])('says why a version began nothing and what goes on (%s)', async (why, presses) => {
+  await drawAnew({ ...onV1, rules: { version: 1, refused: why }, terminals: [] });
+  const stage = screen.getByTestId('work-resting');
+  expect(stage).toHaveTextContent(ofRules.reason[why]);
+  expect([...stage.querySelectorAll<HTMLElement>('button')].map(({ dataset }) => dataset.testid)).toEqual(presses);
+  expect(screen.getAllByTestId('work-task-state')[0]).toHaveTextContent(words.notStarted);
+});
+
+it('tells of a changed copy as the agent ends, and not that nothing was started', async () => {
+  await drawAnew({ ...onV1, rules: { version: 1, refused: 'copyChanged' }, terminals: [] });
+  const stage = screen.getByTestId('work-resting');
+  expect(stage).toHaveTextContent(ofRules.copyChanged);
+  expect(stage).not.toHaveTextContent('could not be used');
+  expect([...stage.querySelectorAll<HTMLElement>('button')].map(({ dataset }) => dataset.testid)).toEqual(['work-continue', 'work-on-folder-rules']);
+  expect(screen.getAllByTestId('work-task-state')[0]).not.toHaveTextContent(words.notStarted);
+});
+
+it.each([['yes', 'version'], ['no', 'not-this-one']])('asks once after the first answer of a task on a version that is not the usual one (%s)', async (press, kind) => {
+  Object.assign(saved, { rules: twoVersions, taken: [] });
+  await drawWithResult({ ...onV1, terminals: [] });
+  expect(screen.queryByTestId('work-keep-rules'), 'no answer on it was heard').toBeNull();
+  cleanup();
+  const next = `account-${drawn + 1}`;
+  heard.ends = new Map([[next, { ...endOf(), task: next }]]);
+  // Claude Code answered, and waits in its terminal for the next message.
+  await drawWithResult({ ...onV1, terminals: startedTask.terminals });
+  expect(screen.getByTestId('work-keep-rules')).toHaveTextContent('Use rules v1 for Opus from now on?');
+  fireEvent.click(screen.getByTestId(`work-keep-rules-${press}`));
+  await waitFor(() => expect(saved.taken).toEqual([[listed[0]!.repository, 'opus', { kind, number: 1 }]]));
+  cleanup();
+  const [newest, oldest] = twoVersions.versions as [SavedRules['versions'][number], SavedRules['versions'][number]];
+  saved.rules = { ...twoVersions, versions: [newest, { ...oldest, answeredFor: ['opus'] }] };
+  await drawWithResult({ ...onV1, terminals: [] });
+  expect(screen.queryByTestId('work-keep-rules')).toBeNull();
 });

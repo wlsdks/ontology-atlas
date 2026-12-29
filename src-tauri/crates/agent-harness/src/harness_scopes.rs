@@ -9,6 +9,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+mod denied_reads;
 mod git;
 mod open;
 mod parse;
@@ -23,6 +24,7 @@ mod tests;
 
 use crate::harness_improve::contract::SystemConfigFs;
 use connected_code::harness_source::authorized_source_root;
+pub use denied_reads::denied_reads;
 use open::{OpenFailure, read_settings_below};
 use parse::{
     PermissionCounts, ScopeHook, inline_hook_events, parse_claude_settings, parse_codex_hooks,

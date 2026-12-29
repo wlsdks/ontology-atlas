@@ -22,6 +22,7 @@ A file is read by its name alone against a fixed list: a denied name is refused 
 - Conflicts: lines two worktrees both changed. Experiments: the repository's own records of what was tested.
 
 ## Excludes
+- Saving the rules as versions and choosing which a model reads: `capabilities/rule-versions`.
 - Changing those files. Findings from past sessions and what Keep writes: `capabilities/harness-self-improvement`.
 - Installing or connecting an agent: `capabilities/agent-program-setup`, `capabilities/agent-connector-setup`.
 

@@ -6,6 +6,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use agent_programs::ClaudeCode;
+use agent_talk::program::ModelName;
 use agent_talk::{Heard, ItemKey, Leave, RightToAnswer, Said, Wanted};
 use machine_calls::processes::Processes;
 use tempfile::TempDir;
@@ -89,6 +90,8 @@ struct Desk {
     chosen: Option<PathBuf>,
     status_line: Option<StatusLine>,
     talk: Option<Arc<dyn HearsTalk>>,
+    model: Option<ModelName>,
+    other_rules: Option<OtherRules>,
     terminals: Terminals,
 }
 
@@ -100,7 +103,10 @@ impl Drop for Desk {
 
 impl Desk {
     fn with(shell: &str) -> Self {
-        let folder = tempfile::tempdir().unwrap();
+        Self::within(tempfile::tempdir().unwrap(), shell)
+    }
+
+    fn within(folder: tempfile::TempDir, shell: &str) -> Self {
         let home = folder.path().join("home");
         fs::create_dir_all(home.join("bin")).unwrap();
         fs::create_dir(folder.path().join("work")).unwrap();
@@ -119,6 +125,8 @@ impl Desk {
             chosen: None,
             status_line: None,
             talk: None,
+            model: None,
+            other_rules: None,
             terminals: Terminals::default(),
         }
     }
@@ -149,6 +157,8 @@ impl Desk {
             }),
             status_line: self.status_line.clone(),
             talk: self.talk.clone(),
+            model: self.model.clone(),
+            other_rules: self.other_rules.clone(),
         };
         self.terminals.open_as(&self.account, opening)
     }
@@ -770,6 +780,8 @@ fn terminals_for_another_crate_s_tests_open_in_the_home_they_are_given() {
             account: None,
             status_line: None,
             talk: None,
+            model: None,
+            other_rules: None,
         })
         .unwrap();
     let screen = Screen::default();
@@ -790,6 +802,8 @@ fn what_cannot_start_says_so_and_takes_no_place() {
         account: None,
         status_line: None,
         talk: None,
+        model: None,
+        other_rules: None,
     };
     for folder in ["/no/such/folder", "/etc/hosts"] {
         let refused = desk.terminals.open_as(&desk.account, opening(folder));
@@ -2016,6 +2030,7 @@ mod codex;
 mod codex_talk;
 mod codex_typing;
 mod ending;
+mod other_rules;
 mod real_claude_code;
 mod ruled;
 mod typing;
