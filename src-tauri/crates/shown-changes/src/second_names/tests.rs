@@ -196,6 +196,8 @@ fn a_note_that_says_nothing_any_more_is_told() {
     names.note_edits("0123").unwrap();
     let folder = names.folder.as_ref().unwrap().path.clone();
     drop(names);
+    // As Git tells it: on macOS the temporary folder stands behind a link.
+    let folder = confined_files::verbatim::canonicalize(folder).unwrap();
     assert_eq!(fs::read_to_string(folder.join(EDITS)).unwrap(), "0123");
     assert!(!folder.join(UNNAMED).exists());
     let note = folder.join(EDITS).display().to_string();

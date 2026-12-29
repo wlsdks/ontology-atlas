@@ -314,8 +314,10 @@ fn of_nobody(owner: &Path) -> Option<File> {
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
-        // There a lock is not its Git's as well, but an open file is told.
-        options.share_mode(0);
+        const FILE_SHARE_DELETE: u32 = 4;
+        // There a lock is not its Git's as well, but an open file is told. Only who ends the step may
+        // delete the file meanwhile.
+        options.share_mode(FILE_SHARE_DELETE);
     }
     let owner = options.open(owner).ok()?;
     owner.try_lock().ok()?;
