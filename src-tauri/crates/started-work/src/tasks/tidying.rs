@@ -236,6 +236,7 @@ impl super::Task {
         (files > 0 || !stands).then_some(FolderTidied {
             at: tidied.at,
             files,
+            name: tidied.name.clone(),
         })
     }
 }

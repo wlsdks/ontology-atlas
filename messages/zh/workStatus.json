@@ -977,6 +977,8 @@
     "bringingBack": "正在取回…",
     "held": "还有 {count} 个文件没有放回",
     "heldText": "它们仍由本机的 Git 保管。如果文件夹里有重复的文件，请移开后再按。",
+    "heldName": "如果放不回来，请把这个名称告诉智能体。",
+    "copyHeldName": "复制 Git 名称",
     "giveBack": "放回文件",
     "stays": "现在无法清理",
     "stay": {

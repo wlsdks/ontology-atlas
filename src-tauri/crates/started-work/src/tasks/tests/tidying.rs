@@ -59,7 +59,9 @@ fn a_work_whose_folder_was_cleared_away_stays_listed_over_a_restart_and_goes_on_
     clear_away(&desk, &task, 2);
     desk.restart();
     let row = listed(&desk, task.session);
-    assert_eq!(row.tidied.map(|it| (it.at, it.files)), Some((5, 2)));
+    let name = format!("refs/atlas/tidied/x/{COMMIT}");
+    let told = row.tidied.map(|it| (it.at, it.files, it.name));
+    assert_eq!(told, Some((5, 2, name)));
     assert_eq!(
         row.place,
         Some(Place::Gone {

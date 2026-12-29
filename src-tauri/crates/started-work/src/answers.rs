@@ -396,12 +396,14 @@ pub enum Place {
 }
 
 /// The person had the folder cleared away, and one press makes it again.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderTidied {
     pub at: i64,
     /// Changed and new files that Git holds until then.
     pub files: usize,
+    /// What Git holds them under, for a person or their agent to get them by where a press cannot.
+    pub name: String,
 }
 
 /// A conversation of the work that Continue does not go on with now. `claude --resume <session>` in

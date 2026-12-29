@@ -235,9 +235,10 @@ export interface StartedTask {
   place: FolderPlace | null;
   /**
    * A person cleared the folder away at `at`, and `files` changed or new files of it are held in Git. With `place`
-   * at `there` the folder stands again and those files do not. Null while nothing of the folder is held.
+   * at `there` the folder stands again and those files do not. `name` is what Git holds them under. Null while
+   * nothing of the folder is held.
    */
-  tidied: { at: number; files: number } | null;
+  tidied: { at: number; files: number; name: string } | null;
   /** Whether the work is listed again after a restart of Atlas. */
   isKept: boolean;
   /** What earlier failed tries of the same box made and could not clear away; each names something. */

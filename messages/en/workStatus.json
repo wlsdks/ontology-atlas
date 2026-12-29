@@ -977,6 +977,8 @@
     "bringingBack": "Bringing back…",
     "held": "{count, plural, one {# file is not back yet} other {# files are not back yet}}",
     "heldText": "Git keeps them on this computer. If files in the folder stand in their way, move those and press again.",
+    "heldName": "If they stay away, give your agent this name.",
+    "copyHeldName": "Copy Git name",
     "giveBack": "Put files back",
     "stays": "It cannot be cleared away now",
     "stay": {

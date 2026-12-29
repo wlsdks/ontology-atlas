@@ -193,7 +193,11 @@ function Body({ task, isWorking, isStopping, nowMs, onSeeFiles }: Pick<WorktreeC
     return (
       <>
         <Head title={t('held', { count: tidied.files })} text={t('heldText')} said={press?.is === 'filesHeld' ? t('stillHeld') : said}>{bringBack(t('giveBack'))}</Head>
-        <Band isRaised>{branch}{folder()}</Band>
+        <Band isRaised>
+          <Fact icon={FileText} name={t('files', { count: tidied.files })} note={t('heldName')} acts={<Copy text={tidied.name} testId="worktree-card-copy-held">{t('copyHeldName')}</Copy>} />
+          {branch}
+          {folder()}
+        </Band>
       </>
     );
   }

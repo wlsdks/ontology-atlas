@@ -13,14 +13,16 @@ import type { RowStanding } from '../../../model/talk/row-standing';
 import type { FolderPress } from '../../../model/work/task-folders';
 import { WorktreeCard } from './WorktreeCard';
 
-const told = vi.hoisted(() => ({ press: new Map<string, unknown>(), tidy: vi.fn(), bringBack: vi.fn(), forget: vi.fn(), endTask: vi.fn(), runsNothing: vi.fn(async () => false) }));
+const told = vi.hoisted(() => ({ press: new Map<string, unknown>(), tidy: vi.fn(), bringBack: vi.fn(), forget: vi.fn(), endTask: vi.fn(), runsNothing: vi.fn(async () => false), copy: vi.fn(async (_text: string) => true) }));
 const invoke = vi.hoisted(() => ({ now: (_command: string, _input?: unknown): Promise<unknown> => Promise.reject(new Error('nothing answers')) }));
 vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), isTauri: () => true, invoke: (command: string, input?: unknown) => invoke.now(command, input) }));
+vi.mock('@/shared/lib/clipboard/copy-text', () => ({ copyText: told.copy }));
 vi.mock('../desk', () => ({
   taskFolders: { subscribe: () => () => undefined, read: () => told.press, tidy: told.tidy, bringBack: told.bringBack, forget: told.forget },
   workDesk: { endTask: told.endTask, runsNothing: told.runsNothing, rename: vi.fn(async () => null) },
 }));
 
+const HELD = 'refs/atlas/tidied/one/two';
 const none = { paths: [], more: 0 };
 const read = vi.fn((_task: string): TaskFolderFactsOutput => ({ uncommitted: { files: 0, named: none }, goes: { kind: 'folder', ignored: 0 } }));
 const rests: StartedTask = { ...startedTask, terminals: [], canContinue: true };
@@ -87,15 +89,17 @@ it('says of an agent what its row says: one that answered is open, and works no 
 });
 
 it('brings back what was cleared away, and says what is held while others stand in the way', () => {
-  const { unmount } = show({ ...rests, place: { is: 'gone', branchIsThere: true }, tidied: { at: Date.now(), files: 2 } });
+  const { unmount } = show({ ...rests, place: { is: 'gone', branchIsThere: true }, tidied: { at: Date.now(), files: 2, name: HELD } });
   expect(card()).toHaveTextContent('2 kept files');
   fireEvent.click(screen.getByTestId('worktree-card-bring-back'));
   expect(told.bringBack).toHaveBeenCalledWith(rests.id);
   unmount();
   told.press = new Map<string, FolderPress>([[rests.id, { is: 'filesHeld', files: 2 }]]);
-  show({ ...rests, tidied: { at: Date.now(), files: 2 } });
+  show({ ...rests, tidied: { at: Date.now(), files: 2, name: HELD } });
   expect(card()).toHaveTextContent('2 files are not back yet');
   expect(screen.getByRole('alert')).toHaveTextContent('They could not be put back this time');
+  fireEvent.click(screen.getByTestId('worktree-card-copy-held'));
+  expect(told.copy).toHaveBeenCalledWith(HELD);
   expect(read).not.toHaveBeenCalled();
 });
 

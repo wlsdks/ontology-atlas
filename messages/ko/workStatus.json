@@ -977,6 +977,8 @@
     "bringingBack": "다시 꺼내는 중…",
     "held": "파일 {count}개를 아직 돌려놓지 못했어요",
     "heldText": "이 컴퓨터의 Git에 그대로 보관돼 있어요. 폴더에 겹치는 파일이 있으면 옮긴 뒤 다시 눌러 주세요.",
+    "heldName": "안 돌아오면 에이전트에게 이 이름을 주세요.",
+    "copyHeldName": "Git 이름 복사",
     "giveBack": "파일 돌려놓기",
     "stays": "지금은 정리할 수 없어요",
     "stay": {

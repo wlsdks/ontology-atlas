@@ -276,7 +276,7 @@ Finder. **Rename** gives the task another name there.
 | It rests | how many files will be kept, what stays and what goes; **Clear away now** |
 | Something in it would be lost | why it stays, with the files' names, and no press |
 | It was cleared away | when, and what is kept; **Bring back** |
-| It is back, and other content stood in the way of kept files | how many are kept still; **Put files back** |
+| It is back, and other content stood in the way of kept files | how many are kept still; **Put files back**, and **Copy Git name** for an agent to get them by where the press cannot |
 
 **Clear away now** removes the folder alone. The branch stays, and what is not committed is kept in this
 computer's Git first: changed files, new ones, and those Git ignores, such as notes or generated files. Only
