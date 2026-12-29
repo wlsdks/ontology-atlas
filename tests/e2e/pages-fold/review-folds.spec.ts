@@ -4,6 +4,7 @@ import { installMapCheckBridge, PAY, recheckCommits } from "../automations-map-c
 import { fakeOperations } from "../fake-operations";
 import { navigateInApp } from "../navigate-in-app";
 import { openFolderFromFirstRun } from "../open-folder";
+import { AREA_INSET } from "../page-fit";
 import { expectPressable, giveRoomBack, narrowPageTo, NARROWEST_PAGE, pastThePage } from "./narrow-page";
 
 /** Review beside the agent's panel: the question, its code, its commits and its document in one column, and the answers always at the page's foot. */
@@ -43,7 +44,7 @@ for (const [width, window] of [[NARROWEST_PAGE, { width: 1040, height: 720 }], [
       expect(await pastThePage(page)).toEqual([]);
 
       const bar = (await page.getByTestId("review-answers").boundingBox())!;
-      expect(Math.round(bar.y + bar.height), "the answers stand on the page's foot").toBe(await page.getByTestId("app-shell-body-slot").evaluate((slot) => Math.round(slot.getBoundingClientRect().bottom)));
+      expect(Math.round(bar.y + bar.height), "the answers stand on the area's foot").toBe(-AREA_INSET + await page.getByTestId("app-shell-body-slot").evaluate((slot) => Math.round(slot.getBoundingClientRect().bottom)));
       const tops = await page.evaluate(() => ["review-asked", "review-code", "review-evidence", "review-document"].map((id) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top));
       expect(tops, "question, code, commits, document").toEqual([...tops].sort((one, other) => one - other));
 

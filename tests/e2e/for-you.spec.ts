@@ -556,10 +556,10 @@ test.describe('the Undo toast', () => {
       await expect(async () => {
         const box = (await toast.boundingBox())!;
         const sheet = (await page.getByTestId('for-you-stage').boundingBox())!;
-        // Centred on the sheet, less the step aside it takes when a control stands within its gap
+        // Centred between the list and the sheet's side, which the area ends a gap before, less the step aside it takes when a control stands within its gap
         // (`toast-clearance.ts`): the queue's rows are taller in some systems' Korean type.
         const aside = await page.evaluate((name) => Number.parseFloat(document.documentElement.style.getPropertyValue(name)) || 0, TOAST_SHIFT_VAR);
-        expect(Math.abs(box.x - aside + box.width / 2 - (sheet.x + sheet.width / 2))).toBeLessThanOrEqual(2);
+        expect(Math.abs(box.x - aside + box.width / 2 - (sheet.x + (sheet.width + AREA_GAP) / 2))).toBeLessThanOrEqual(2);
         const buttons = await stage.getByRole('button').all();
         expect(buttons.length).toBeGreaterThan(0);
         for (const button of buttons) {
