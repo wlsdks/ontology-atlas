@@ -209,13 +209,16 @@ test("a name stays drawn while its capability stays in the free map: zooming in 
   expect(capabilityNames(panned).has(id), `${id} keeps its name below INDEX`).toBe(true);
   await page.clock.resume();
 
-  // The owner's walk: the dock open, a domain and then its first member pressed, Escape, then the wheel.
+  // The owner's walk: the dock closed by Escape, a domain and then its first member pressed, then the wheel.
   await openDogfoodFlat(page, { width: 1512, height: 900 }, true);
+  await page.keyboard.press("Escape");
+  // The canvas grows back, and the camera with it.
+  await waitForBoxStill(page.getByTestId("ontology-map-canvas"));
+  await waitForMapStill(page);
   const opened = await readDial(page);
   const { domainId, capabilityIds } = opened.clusters[0]!;
   await pressAt(page, domainId, discOf(opened, domainId));
   await pressAt(page, capabilityIds[0]!, discOf(await readDial(page), capabilityIds[0]!));
-  await page.keyboard.press("Escape");
   await settleSelection(page);
 
   const inFree = (dial: DialProbe, of: string) => {
@@ -223,7 +226,6 @@ test("a name stays drawn while its capability stays in the free map: zooming in 
     const r = dial.freeRect;
     return d !== undefined && d.x - d.r >= r.minX && d.x + d.r <= r.maxX && d.y - d.r >= r.minY && d.y + d.r <= r.maxY;
   };
-  // Escape closes the dock too: the canvas grows back, and the camera with it, before the wheel turns.
   await waitForBoxStill(page.getByTestId("ontology-map-canvas"));
   await waitForMapStill(page);
   const wide = await canvasBox(page);
@@ -233,13 +235,25 @@ test("a name stays drawn while its capability stays in the free map: zooming in 
   const anchor = await fromCanvasMiddle(page, CANVAS, pointer);
   const wideStage = await takeMapStage(page, readAtlasMapPose);
   let before = capabilityNames(await readDial(page));
+  let discsBefore = (await readDial(page)).discs;
   const dropped = new Set<string>();
+  // A neighbour's name carried past the free map's edge has no place left; the chosen one's moves to another side.
+  const isPlaceFree = (dial: DialProbe, of: string) => {
+    if (of === capabilityIds[0]) return true;
+    const was = discsBefore.find((mark) => mark.id === of)!;
+    const is = discOf(dial, of);
+    const box = before.get(of)!;
+    const r = dial.freeRect;
+    return box.minX + is.x - was.x >= r.minX && box.maxX + is.x - was.x <= r.maxX && box.minY + is.y - was.y >= r.minY && box.maxY + is.y - was.y <= r.maxY;
+  };
   const keepsNames = async () => {
     const now = await readDial(page);
     const named = capabilityNames(now);
-    for (const shown of before.keys()) if (!named.has(shown) && inFree(now, shown)) dropped.add(`${shown} at zoom ${now.zoomRatio.toFixed(2)}`);
+    for (const shown of before.keys()) if (!named.has(shown) && inFree(now, shown) && isPlaceFree(now, shown)) dropped.add(`${shown} at zoom ${now.zoomRatio.toFixed(2)}`);
     before = named;
+    discsBefore = now.discs;
   };
+  expect(before.has(capabilityIds[0]!), "the chosen capability is named before the wheel turns").toBe(true);
   let zoomed = 0;
   for (let step = 0; step < 3; step += 1) {
     const zoom = await wideStage.play(wheelTrace(pointer, [-80, -80, -80], MOUSE_60.reportEveryMs), keepsNames);

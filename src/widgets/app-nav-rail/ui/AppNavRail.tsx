@@ -302,10 +302,15 @@ export function AppNavRail({
                       // Warning tone for unrecorded changes. It stands on the icon's top edge, which begins
                       // two of the glyph's twenty units down, so no count covers a stroke whatever its width.
                       // `99+` is the widest it draws; the spoken name keeps the whole number.
+                      // In a short window the name above stands right on the tile, so there the count goes beside the icon.
                       <span
                         data-testid={`app-nav-rail-badge-${id}`}
                         aria-hidden
-                        className="absolute -right-1 bottom-[calc(50%+var(--app-nav-rail-icon-size)*0.4)] grid h-[15px] min-w-[15px] place-items-center rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:color-mix(in_srgb,var(--color-status-warning)_14%,var(--color-canvas))] px-[3px] text-caption font-[var(--font-weight-strong)] leading-display-tight tabular-nums text-[color:var(--color-status-warning)]"
+                        className={cn(
+                          "absolute -right-1 bottom-[calc(50%+var(--app-nav-rail-icon-size)*0.4)] grid h-[15px] min-w-[15px] place-items-center rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:color-mix(in_srgb,var(--color-status-warning)_14%,var(--color-canvas))] px-[3px] text-caption font-[var(--font-weight-strong)] leading-display-tight tabular-nums text-[color:var(--color-status-warning)]",
+                          isNamed && "[@media(max-height:47.99rem)]:bottom-[calc(50%-2px)]",
+                          isNamed && badgeCount > 9 && "[@media(max-height:47.99rem)]:-right-2.5",
+                        )}
                       >
                         {badgeCount > BADGE_CAP ? `${BADGE_CAP}+` : badgeCount}
                       </span>
@@ -317,7 +322,7 @@ export function AppNavRail({
                       // leading.
                       // Without names it is still what a screen reader hears.
                       !isNamed && "sr-only",
-                      "text-[length:var(--app-nav-rail-label-size)] leading-caption transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease)]",
+                      "text-center text-[length:var(--app-nav-rail-label-size)] leading-[var(--app-nav-rail-label-leading)] transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease)]",
                       isShownActive
                         ? "font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]"
                         : "text-[color:var(--color-text-tertiary)] group-hover:text-[color:var(--color-text-secondary)]",
@@ -331,7 +336,7 @@ export function AppNavRail({
             );
             const opensGroup = groupStarts.has(index);
             return (
-              <li key={id} data-rail-group-start={opensGroup ? "" : undefined} className={cn("flex basis-[var(--app-nav-rail-entry-height)] flex-col", opensGroup && "mt-3")}>
+              <li key={id} data-rail-group-start={opensGroup ? "" : undefined} className={cn("flex basis-[var(--app-nav-rail-entry-height)] flex-col", opensGroup && "mt-3", opensGroup && isNamed && "[@media(max-height:47.99rem)]:mt-1.5")}>
                 {!isNamed ? (
                   <RailTileLabel
                     name={label}

@@ -62,6 +62,7 @@
      */
     /* With names: the cap keeps "Atlas Hand" on one line of the rail with larger text. */
     --app-nav-rail-label-size: calc(min(var(--text-caption), 12.5px) * var(--topology-ui-scale-factor));
+    --app-nav-rail-label-leading: var(--leading-caption);
     --app-nav-rail-entry-gap: 2px;
     --app-nav-rail-label-gap: 4px;
     --app-nav-rail-tile-width: calc(36px * var(--topology-ui-scale-factor));
