@@ -4,7 +4,7 @@ pub(crate) use server_stop::{ServerStop, ServerStopFailure, ServerStopInput, Ser
 
 act_door::operations! {
     pub register_typed for ThisComputer;
-    cue airplay_settings_open::AirplaySettingsOpen;
+    fetch airplay_settings_open::AirplaySettingsOpen;
     act server_stop::ServerStop;
     fetch work_status_app_icon::WorkStatusAppIcon;
     fetch work_status_load::WorkStatusLoad;

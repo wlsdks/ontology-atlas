@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { CALM, openResources, outsidePort } from "./monitor-resources-fixture";
-import { bridgeCalls, failOnConsoleNoise, setStop } from "./work-status-bridge";
+import { askedOf, bridgeCalls, failOnConsoleNoise, setStop } from "./work-status-bridge";
 
 /** The ports of This computer: one server without a session, found by its port and stopped once. */
 
 failOnConsoleNoise();
 
-const tries = async (page: Page) => (await bridgeCalls(page)).invoked.filter(({ command }: { command: string }) => command === "work_status_ports_free").length;
+const tries = async (page: Page) => (await askedOf(page, "work_status_ports_free")).length;
 
 test("a typed port names who has it, one yes sends one stop, and no port is tried off the tab", async ({ page }) => {
   const left = outsidePort(3748, null, { script: "serve.mjs", folder: ["sample"], stopPid: 12 });

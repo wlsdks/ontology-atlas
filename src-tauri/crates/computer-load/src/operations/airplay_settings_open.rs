@@ -1,4 +1,8 @@
-use atlas_contract::{Cue, FailureClass, FailureCode, Gives, Operation, lists_codes, wire};
+use std::time::Duration;
+
+use atlas_contract::{
+    Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, lists_codes, wire,
+};
 
 use crate::this_computer::ThisComputer;
 
@@ -34,16 +38,22 @@ impl Operation for AirplaySettingsOpen {
         "Opens the page of macOS's settings that holds the switch of its AirPlay receiver.";
 }
 
-impl Cue for AirplaySettingsOpen {
-    const NEVER_WAITS: &'static str = "macOS takes the request and starts its settings by itself";
+/// It changes nothing, and its page says when macOS did not take the request, so it is asked as a read is.
+impl Fetch for AirplaySettingsOpen {
+    const DEADLINE: Duration = Duration::from_secs(5);
     type Input = AirplaySettingsOpenInput;
+    type Output = ();
     type Failure = AirplaySettingsOpenFailure;
 }
 
-impl Gives<AirplaySettingsOpen> for ThisComputer {
-    fn give(&self, _: AirplaySettingsOpenInput) -> Result<(), AirplaySettingsOpenFailure> {
+impl Fetches<AirplaySettingsOpen> for ThisComputer {
+    fn fetch(
+        &self,
+        _: AirplaySettingsOpenInput,
+        _: &Budget,
+    ) -> Result<(), Halt<AirplaySettingsOpenFailure>> {
         machine_calls::settings_page::open_airplay()
             .then_some(())
-            .ok_or(AirplaySettingsOpenFailure::NotOpened)
+            .ok_or(Halt::Refused(AirplaySettingsOpenFailure::NotOpened))
     }
 }

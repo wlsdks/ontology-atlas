@@ -6,7 +6,7 @@ import type { Reading } from './reading';
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** Opens the page of macOS's settings that holds the switch of its AirPlay receiver. */
-    airplay_settings_open: { kind: 'cue'; input: AirplaySettingsOpenInput; output: null; code: 'settings-not-opened' };
+    airplay_settings_open: { kind: 'fetch'; input: AirplaySettingsOpenInput; output: null; code: 'settings-not-opened' };
     /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
     build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
     /** What Atlas cleared of build output by itself, and whether a disk runs out all the same. */
