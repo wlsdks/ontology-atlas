@@ -32,7 +32,7 @@ export { ComputerPanelApart } from './ui/resources/ComputerPanelApart';
 export { useProgramName } from './ui/resources/use-program-name';
 export { useComputerFolder, useNamedMonitor } from './model/use-computer-read';
 export { useShownReading } from './ui/bar/use-shown-reading';
-export { type Command, type Facts, factsOf, leadOf, NOTHING, type ProgramFacts, programKey, readsOneOrMore, type SessionFacts, shareOf, sumOf, type Uses } from './ui/resources/computer-use';
+export { type Command, type Facts, factsOf, leadOf, NOTHING, type ProgramFacts, readsOneOrMore, type SessionFacts, shareOf, sumOf, type Uses } from './ui/resources/computer-use';
 export { DiskBlock, FREE_INK } from './ui/resources/DiskBlock';
 export { useToldFacts } from './ui/resources/use-told-facts';
 export { diskFiguresOf, nextStep } from './ui/resources/disk-row';
