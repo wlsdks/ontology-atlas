@@ -12,7 +12,7 @@ import { NewWorktreeApart } from './NewWorktreeApart';
 
 const BANK = '/code/bank';
 vi.mock('@tanstack/react-router', async (original) => ({ ...(await original<object>()), useNavigate: () => vi.fn() }));
-vi.mock('../../../model/use-work-repository', () => ({ useWorkRepository: () => ({ root: BANK, isRootKnown: true, choose: vi.fn() }) }));
+vi.mock('@/widgets/work-monitor', async (original) => ({ ...(await original<object>()), useWorkRepository: () => ({ root: BANK, isRootKnown: true, choose: vi.fn() }) }));
 vi.mock('../../../model/work/task-projects', () => ({ useTaskProjects: () => ({ open: [], meant: BANK, nameOf: () => 'bank' }) }));
 vi.mock('./use-asking-tasks', () => ({ useAskingTasks: () => new Set() }));
 vi.mock('./DeskForm', () => ({
