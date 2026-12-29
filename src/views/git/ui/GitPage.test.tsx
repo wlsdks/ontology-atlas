@@ -1064,7 +1064,8 @@ describe("before a folder can be recorded", () => {
     const steps = [...screen.getByTestId("atlas-git-ladder").querySelectorAll("li")];
     // The remote is optional, so the ladder has no step for it.
     expect(steps.map((step) => step.getAttribute("data-step-state"))).toEqual(["done", "current", "todo"]);
-    expect(native.invoke.mock.calls.map(([name]) => name).filter((name) => name !== "auto_pull_news")).toEqual([]);
+    // The news of Auto-pull is listened to whatever is open; it asks Git nothing.
+    expect([...new Set(native.invoke.mock.calls.map(([name]) => name))]).toEqual(["auto_pull_news"]);
     expect(native.watchers).toHaveLength(0);
   });
 
