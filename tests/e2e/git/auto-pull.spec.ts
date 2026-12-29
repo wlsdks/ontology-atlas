@@ -232,3 +232,16 @@ test("which agents it sees stands in the panel, and beside the switch while sess
   await toggle(page).hover();
   await expect(page.getByRole("tooltip"), "said before it is pressed").toContainText("it does not see Claude Code at work");
 });
+
+test("a check that has not reached origin is said as one, and never as up to date", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  const { becomes } = await pullsOn(page, on({ kind: "checking", before: { kind: "current" } }, { askedAt: at(12) }));
+  await openGit(page);
+  await expect(value(page)).toHaveText("Checking origin");
+  await press(page).click();
+  await expect(panel(page)).toContainText("Checking origin");
+  await expect(panel(page)).toContainText("Last checked at");
+  await expect(panel(page)).not.toContainText("up to date");
+  becomes(on({ kind: "checking", before: { kind: "files", files: 1, commits: 2 } }, { askedAt: at(12) }));
+  await expect(panel(page), "what holds it back stays said").toContainText("Waiting for 1 uncommitted file");
+});
