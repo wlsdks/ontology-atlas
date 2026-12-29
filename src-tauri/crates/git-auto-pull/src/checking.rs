@@ -131,8 +131,8 @@ impl Check<'_> {
         let because = match asked {
             _ if standing != Standing::Current => return Ok(standing),
             None => AutoPullStopped::WritesOverBranches,
-            Some(Some(Asked::BySettings)) => AutoPullStopped::RepositorySettings,
-            Some(None) if self.is_stopped_by_settings() => AutoPullStopped::RepositorySettings,
+            Some(Some(Asked::BySettings)) => AutoPullStopped::CannotAsk,
+            Some(None) if self.is_stopped_by_settings() => AutoPullStopped::CannotAsk,
             Some(_) => return Ok(standing),
         };
         Ok(Standing::Stopped(because, 0))
@@ -140,7 +140,7 @@ impl Check<'_> {
 
     /// Asked for in vain, and not due again yet.
     fn is_stopped_by_settings(&self) -> bool {
-        let settings = AutoPullStopped::RepositorySettings;
+        let settings = AutoPullStopped::CannotAsk;
         self.known().standing == Some(Standing::Stopped(settings, 0))
     }
 

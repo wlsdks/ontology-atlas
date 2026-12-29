@@ -19,15 +19,11 @@ pub(crate) enum AutoPullState {
         /// How it stood before; `null` where nothing is known yet.
         before: Option<Box<AutoPullState>>,
     },
-    Current {
-        /// When origin was last asked, by Atlas or another program; `null` where nobody ever did.
-        asked_at: Option<Moment>,
-    },
+    Current,
     /// The newest move, until the page says that it was seen or `main` moves again.
     Brought {
         at: Moment,
         commits: u32,
-        asked_at: Option<Moment>,
     },
     Unfinished {
         act: UnfinishedAct,
@@ -43,12 +39,14 @@ pub(crate) enum AutoPullState {
         commits: u32,
     },
     InWay {
-        /// From the top of the repository. `null` where Atlas cannot foresee what the move would write.
+        /// From the top of the repository. `null` where Atlas cannot foresee what the move would write: a
+        /// file that comes passes through a filter program, as with Git LFS, or its text is not here yet.
         file: Option<String>,
         commits: u32,
     },
-    /// Claude Code works there or waits for an answer.
     Agent {
+        /// Claude Code waits for the person's answer there, and does not work.
+        is_waiting: bool,
         commits: u32,
     },
     /// The folder's `HEAD` moved less than two minutes ago, or a Git is at work there.
@@ -69,8 +67,10 @@ pub(crate) enum AutoPullState {
         commits: u32,
     },
     NoOrigin,
-    /// No local branch of origin's default name follows it.
+    /// There is no local branch of the name of origin's default one.
     NoBranch,
+    /// There is one, and it follows another branch or none.
+    NotFollowing,
 }
 
 /// Why a move did not happen that no rule holds back.
@@ -85,8 +85,28 @@ pub(crate) enum AutoPullStopped {
     NotRecorded,
     /// Git refused the move; `said` is the first line it wrote, in English.
     GitRefused { said: Option<String> },
-    /// The repository's own settings name a program for this run, or a condition nobody read.
+    /// It stopped halfway: `files`, from the top of the repository, hold origin's text or are missing, and
+    /// `main` stands where it stood. They are none of the person's own edits.
+    HalfWritten {
+        files: Vec<String>,
+        said: Option<String>,
+    },
+    /// This lock of Git has stood for ten minutes. Atlas deletes none.
+    LockLeft { file: String },
+    /// The repository's own settings name a program for the move, so it was not made.
     RepositorySettings,
+    /// They name one for the fetch, so Atlas asks nothing. A fetch in a terminal still brings `main` along.
+    CannotAsk,
+    /// Origin or Git answered the fetch with an error that is neither the network nor the sign-in.
+    OriginRefused { said: Option<String> },
+    /// The longest try to fetch ran out of time.
+    TooSlow,
+    /// `origin` leads to another address than when the switch was pressed.
+    OtherAddress,
+    /// Origin's default branch is another than when it was pressed: `branch`.
+    OtherBranch { branch: String },
+    /// Origin no longer has the branch.
+    BranchGone,
     /// What origin sends would land on local branches, as in a mirror, so it is not asked.
     WritesOverBranches,
     /// Git did not say how the repository stands, three times in a row.
@@ -127,6 +147,10 @@ pub(crate) struct AutoPullNow {
     /// `null` without a local `main` that follows origin.
     pub(crate) place: Option<MainPlace>,
     pub(crate) state: AutoPullState,
+    /// When origin last answered Atlas or another program; `null` where nobody ever asked.
+    pub(crate) asked_at: Option<Moment>,
+    /// Since when this wait or stop holds, as far as Atlas saw since it started; `null` for any other state.
+    pub(crate) waits_since_at: Option<Moment>,
     /// The newest first, ten at most.
     pub(crate) moves: Vec<AutoPullMove>,
 }
@@ -135,11 +159,12 @@ pub(crate) struct AutoPullNow {
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AutoPullNeed {
-    /// The folder of the repository that Atlas has on its list.
-    pub(crate) folder: String,
+    /// Its folders on Atlas's list, each as a page spelled it.
+    pub(crate) folders: Vec<String>,
     pub(crate) branch: String,
-    /// `sign-in` or `stopped`.
+    /// `sign-in`, `stopped`, or a wait that only a person ends and that has held for long.
     pub(crate) state: AutoPullState,
+    pub(crate) waits_since_at: Option<Moment>,
 }
 
 /// For whoever shows Auto-pull anywhere: a higher number says that some repository's state changed.

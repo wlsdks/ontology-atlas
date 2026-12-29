@@ -75,6 +75,8 @@ impl AutoPull {
             branch,
             place,
             state,
+            asked_at: known.asked_at,
+            waits_since_at: None,
             moves: self.moves(&asked.top),
         })
     }

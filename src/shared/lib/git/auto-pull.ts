@@ -28,3 +28,12 @@ export const markAutoPullSeen = (vaultPath: string) => call('auto_pull_seen', { 
 export function followAutoPull(onNews: (now: AutoPullNewsNow) => void, onFailed: () => void): () => void {
   return openStream('auto_pull_news', {}, { onSnapshot: onNews, onItem: onNews, onFailed });
 }
+
+/**
+ * The person's own ask: it ends the pause after a refused sign-in or a failed fetch, and asks origin now,
+ * whatever branch is open. It answers at once; what came of it is told by `followAutoPull`.
+ */
+export const askAutoPull = (vaultPath: string) => call('auto_pull_ask', { vaultPath });
+
+/** After an act of the page that changed this repository, so that the state is not a minute old. No network. */
+export const lookAutoPull = (vaultPath: string) => call('auto_pull_look', { vaultPath });
