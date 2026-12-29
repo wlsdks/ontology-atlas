@@ -39,6 +39,8 @@ const WEBVIEW_VERIFY_AGENT_TURN_POLL_MS: u64 = 250;
 const WEBVIEW_VERIFY_ROUTE_ATTEMPTS: usize = 20;
 const WEBVIEW_VERIFY_ROUTE_INTERVAL_MS: u64 = 400;
 const WEBVIEW_VERIFY_FIXTURE_SETTLE_MS: u64 = 1200;
+const WEBVIEW_VERIFY_PLANT_TRIES: usize = 5;
+const WEBVIEW_VERIFY_PLANT_LOOKS: usize = 10;
 // Every driver ends the app at its first passing snapshot, so attempts lengthen only a failing run.
 // Measured: a software-rendered map first drew in the 12th of 12 snapshots on a loaded Fedora 45 container.
 const WEBVIEW_VERIFY_MARKER_ATTEMPTS: usize = 60;
@@ -234,6 +236,42 @@ fn grant_and_build_verify_vault_bootstrap(raw: &str, grant: GrantLaunchRoot) -> 
         write_verify_line(&format!("[ontology-atlas-verify-vault] {verdict}"));
     }
     build_webview_verify_vault_bootstrap_script(raw)
+}
+
+/// Runs the bootstrap until the page that is there after its reload says the folder is planted. On a
+/// slow computer the script can meet a page that is still to load, or lose its page to the next step
+/// before the store has written.
+fn plant_verify_vault(window: &tauri::WebviewWindow, raw: &str, bootstrap: &str) -> bool {
+    let probe = build_webview_verify_planted_probe(raw);
+    for _ in 0..WEBVIEW_VERIFY_PLANT_TRIES {
+        let _ = window.eval(bootstrap);
+        for _ in 0..WEBVIEW_VERIFY_PLANT_LOOKS {
+            std::thread::sleep(Duration::from_millis(WEBVIEW_VERIFY_ROUTE_INTERVAL_MS));
+            let (tell, told) = std::sync::mpsc::channel();
+            let _ = window.eval_with_callback(probe.as_str(), move |result| {
+                let _ = tell.send(result.trim() == "true");
+            });
+            let answer = told.recv_timeout(Duration::from_millis(WEBVIEW_VERIFY_ROUTE_INTERVAL_MS));
+            if answer == Ok(true) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn build_webview_verify_planted_probe(raw: &str) -> String {
+    let primary = js_string_literal(verify_vault_roots(raw).first().copied().unwrap_or(raw));
+    format!(
+        r#"(() => {{
+  try {{
+    return document.readyState === "complete"
+      && window.localStorage.getItem("ontology-atlas:verify-fixture-vault") === {primary};
+  }} catch (_err) {{
+    return false;
+  }}
+}})()"#,
+    )
 }
 
 /// The first folder opens and all are planted in the recent list, because the
@@ -504,7 +542,10 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow, grant: GrantLa
     tauri::async_runtime::spawn(async move {
         if let Some(vault_path) = verify_vault {
             let bootstrap_script = grant_and_build_verify_vault_bootstrap(&vault_path, grant);
-            let _ = verify_window.eval(&bootstrap_script);
+            let is_planted = plant_verify_vault(&verify_window, &vault_path, &bootstrap_script);
+            write_verify_line(&format!(
+                "[ontology-atlas-verify-planted] planted={is_planted}"
+            ));
             std::thread::sleep(Duration::from_millis(WEBVIEW_VERIFY_FIXTURE_SETTLE_MS));
         }
         if let Some(route) = verify_route {
@@ -779,6 +820,14 @@ mod tests {
     }
 
     /// Several folders are the only way a desktop check reaches the chooser.
+    #[test]
+    fn webview_verify_planted_probe_asks_for_the_first_folder_after_the_page_loaded() {
+        let probe = build_webview_verify_planted_probe("/one::/two");
+        assert!(probe.contains("=== \"/one\""), "{probe}");
+        assert!(!probe.contains("/two"));
+        assert!(probe.contains("document.readyState === \"complete\""));
+    }
+
     #[test]
     fn webview_verify_vault_bootstrap_plants_every_named_folder_in_the_recent_list() {
         let script = build_webview_verify_vault_bootstrap_script(
