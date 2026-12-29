@@ -257,6 +257,13 @@ fn why(refusal: &Refusal) -> Why {
         | Refusal::Doubtful
         | Refusal::CannotPress
         | Refusal::CannotWrite
+        | Refusal::CannotSelect
+        | Refusal::CannotScroll
+        | Refusal::CannotRead { .. }
+        | Refusal::ReaderNotReady
+        | Refusal::LookOnly
+        | Refusal::NotAgreed { .. }
+        | Refusal::WouldLand
         | Refusal::WouldLose
         | Refusal::NoMenu
         | Refusal::NoSuchOption { .. } => Why::NotOffered,

@@ -1,6 +1,8 @@
 {
   "label": "Status bar",
   "usage": "Claude usage",
+  "usageSignIn": "Sign in to Claude to see your usage",
+  "usageAfterWork": "Claude usage shows once you start work",
   "worktrees": "Worktrees",
   "computer": "This computer",
   "cpu": "CPU",

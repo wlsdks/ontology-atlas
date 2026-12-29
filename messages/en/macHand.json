@@ -23,7 +23,7 @@
     "unknown": "macOS permission not checked yet",
     "setUp": {
       "title": "Allow Atlas Hand in macOS once and you are done",
-      "detail": "It then applies to every app. Atlas Hand is a small program inside Atlas that presses only the apps you allow."
+      "detail": "It then applies to every app. Atlas Hand is a small program inside Atlas. A command an agent runs in a terminal could still change your picked apps or turn Mac control back on, so use it with agents you trust."
     },
     "gone": {
       "title": "Atlas Hand was switched off in macOS",
@@ -85,9 +85,9 @@
   "switch": {
     "on": "Mac control",
     "off": "Mac control off",
-    "onDetail": "Turned off, every agent stops at once and stays off until you turn it on.",
-    "offDetail": "No agent can look at or press a Mac app until you turn it on.",
-    "offDetailAfter": "No agent can look at or press a Mac app until you turn it on. {last}",
+    "onDetail": "Turned off, every agent stops at once.",
+    "offDetail": "Agents cannot look at or press a Mac app now.",
+    "offDetailAfter": "Agents cannot look at or press a Mac app now. {last}",
     "notKept": "Atlas could not save that it is off",
     "notKeptDetail": "It may be on when you open Atlas again.",
     "onNotKept": "Atlas could not save that it is on",

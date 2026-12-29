@@ -100,7 +100,7 @@ test('the line under the bar starts under the page’s name', async ({ page }) =
   const lefts = await page.evaluate(() => {
     return {
       name: document.querySelector('[data-page-title]')!.getBoundingClientRect().left,
-      meta: document.querySelector('[data-testid="project-selector-count"]')!.getBoundingClientRect().left,
+      meta: document.querySelector('[data-page-header-meta]')!.firstElementChild!.getBoundingClientRect().left,
     };
   });
   expect(Math.abs(lefts.meta - lefts.name), 'the fact starts under the name').toBeLessThanOrEqual(1);

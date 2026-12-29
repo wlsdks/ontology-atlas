@@ -308,11 +308,11 @@ the build switch `ATLAS_MAC_HAND`:
 |---|---|
 | Read | names, identifiers, icons and declared kinds of the app bundles in `/Applications`, `/System/Applications` and `~/Applications`, two folders deep, and of the apps that run in the Dock |
 | When | the Atlas Hand screen, Settings › Agents or a chat panel shows, or an agent names an app |
-| Keep | the picks, of this Mac, with each app's identifier, place and signing requirement, which the running app has to meet before each look and act, and whether every app is allowed; without that word it is not: one item of the data protection keychain, in a group only an app with Atlas's signature is let into; in a trial or a walk, which is not signed for it, of the login Keychain |
+| Keep | the picks, of this Mac, with each app's identifier, place and signing requirement, which the running app has to meet before each look and act, and whether every app is allowed; without that word it is not: one item of the login Keychain; where Atlas is signed with a provisioning profile, which releases are not, of the data protection keychain, in a group only an app with Atlas's signature is let into |
 | Never | an app's own files or data; a list of apps given to an agent; a pick, or the yes for every app, through a tool an agent has; a Keychain item of another program |
-| Limit | in a trial or a walk another program of the person, an agent's shell too, can write over the item, and Atlas cannot always tell. So a workflow's build that is not signed for the group offers no hand, and the release does not sign one. Not tried yet with a real profile, nor checked whether macOS guards the keychain's own file against a delete or an older copy |
+| Limit | without a profile another program of the person, an agent's shell too, can write over the item, and so allow an app nobody picked, and Atlas cannot always tell. The shut list, the signatures and the turn still hold. Not tried yet with a real profile, nor checked whether macOS guards the keychain's own file against a delete or an older copy |
 | Gate | the tests of `picks.rs` and `picks_item.rs` in `mac-hand` |
-| Record | `965e1e0e`; the place of the picks: `40771278`; every app: `44b705f2` |
+| Record | `965e1e0e`; the place of the picks: `40771278`, in a release `fa353794`; every app: `44b705f2` |
 
 ## Mac apps: looking at and pressing an allowed app
 
@@ -326,11 +326,11 @@ The twenty-seventh:
 | Wait | while the person uses that app |
 | Off | the person's switch on the Atlas Hand screen, in the small window on the screen or by Control-Command-Period: every call of every agent is refused before the helper hears of it, what runs is stopped, open questions close and the helper ends; only a press in Atlas turns it on. Every app off again holds before the keychain or the act log is asked, and the page says where it was not kept |
 | Keep | in the app's folder: `hand/record.jsonl`, what was pressed and what was seen after it, 30 days and 1 MiB at most; `hand/turned-off`, there while the switch is off, and whatever stands there counts as off; `hand/app-picked` (an app was picked or every app allowed) and `hand/control-hidden`, whether that window is there. Where Atlas is signed for the group of the picks, a second item there says off as well; one that cannot be read, or is missing while there are picks, counts as off |
-| Limit | with every app allowed, text read in one app can lead an agent to look into any other that is not shut, unasked; an act there is asked about first. Another program of the person, the shell of the refused agent too, can change every file named here: the record proves nothing against one, and it can hide or show that window. Removing `turned-off` turns nothing on where the item says off. In a trial or a walk the file alone says it, so there "only a press in Atlas turns it on" holds until Atlas starts again; so it does where the item did not take Off, which the page says |
+| Limit | with every app allowed, text read in one app can lead an agent to look into any other that is not shut, unasked; an act there is asked about first. Another program of the person, the shell of the refused agent too, can change every file named here: the record proves nothing against one, and it can hide or show that window. Removing `turned-off` turns nothing on where the item says off. Without a profile, as in a release, the file alone says it, so there "only a press in Atlas turns it on" holds until Atlas starts again; so it does where the item did not take Off, which the page says |
 | Never | an app of `hand-rules`' shut list (terminals, code editors, passwords, System Settings, AI apps, Finder, browsers, Atlas), picked or not and with every app allowed; an app with no valid signature; a password field; the person's own pointer, keyboard or front window (a part without an action gets a click sent to that app's window alone, where the app says the part lies); an act twice; an act that cannot be written down |
 | Window | reads no window list and, of the keyboard, those keys alone, given by macOS while it stands |
 | Gate | `presses_tests.rs`, `calls_tests.rs`, `switch_tests.rs` and `every_app_tests.rs` in `mac-hand` |
-| Record | `965e1e0e`; Stop and Off without the act log: `be40f8a7`; Off out of reach: `40771278`; every app: `44b705f2` |
+| Record | `965e1e0e`; Stop and Off without the act log: `be40f8a7`; Off out of reach: `40771278`, in a release `fa353794`; every app: `44b705f2` |
 
 ## Mac apps: the helper Atlas Hand
 

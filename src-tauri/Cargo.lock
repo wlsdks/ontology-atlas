@@ -4850,6 +4850,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-vision"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bfc194758a2d5d7540b1ad283bfb9ca318ec608991892326e95b428230b2689b"
+dependencies = [
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-web-kit"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5541,8 +5552,8 @@ dependencies = [
 
 [[package]]
 name = "quiet-hand"
-version = "0.0.3"
-source = "git+https://github.com/wlsdks/quiet-hand?rev=ff2a07369ee2e6b876cfc3a8f387e3fb60d89b7c#ff2a07369ee2e6b876cfc3a8f387e3fb60d89b7c"
+version = "0.0.9"
+source = "git+https://github.com/wlsdks/quiet-hand?rev=f898b3a947c0616fef6a9e8500fa70e1168d5c6e#f898b3a947c0616fef6a9e8500fa70e1168d5c6e"
 dependencies = [
  "libc",
  "objc2",
@@ -5552,6 +5563,7 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "objc2-quartz-core",
+ "objc2-vision",
  "serde",
  "serde_json",
 ]

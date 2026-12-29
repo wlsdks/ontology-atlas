@@ -18,6 +18,9 @@ export interface PlanUsage {
   usage: Extract<ShownUsage, { is: 'figures' }>;
 }
 
+/** What the person does to see a figure where no account has one. */
+export type UsageNeeds = 'signIn' | 'work';
+
 async function listedAccounts(): Promise<readonly AccountRow[]> {
   try {
     const list = await agentAccountsLink.list();
@@ -27,11 +30,19 @@ async function listedAccounts(): Promise<readonly AccountRow[]> {
   }
 }
 
+/** Null where nothing the person does here would bring one: no list, or accounts the shell decides. */
+function needsOf(rows: readonly AccountRow[]): UsageNeeds | null {
+  const usable = rows.filter(({ shellDecides, folderIsThere }) => !shellDecides && folderIsThere);
+  if (usable.length === 0) return null;
+  return usable.every(({ isSignedOut }) => isSignedOut) ? 'signIn' : 'work';
+}
+
 /**
  * How much of each Claude account's plan is used, for a line that stands on every screen: from Atlas's own list
- * alone, so no tool is asked who is signed in. The account new tasks open with comes first. Those without a figure are left out.
+ * alone, so no tool is asked who is signed in. The account new tasks open with comes first. Those without a figure are left out,
+ * and `needs` says what is missing when none has one.
  */
-export function usePlanUsage(): { accounts: PlanUsage[]; nowMs: number } {
+export function usePlanUsage(): { accounts: PlanUsage[]; needs: UsageNeeds | null; nowMs: number } {
   const nowMs = useVisibleClock(READ_MS);
   const [rows, setRows] = useState<readonly AccountRow[]>([]);
   useEffect(() => {
@@ -46,5 +57,5 @@ export function usePlanUsage(): { accounts: PlanUsage[]; nowMs: number } {
       const shown = shellDecides || isSignedOut || !folderIsThere ? null : usageOf(usage, nowMs);
       return shown?.is === 'figures' ? [{ id, name, usage: shown }] : [];
     });
-  return { accounts, nowMs };
+  return { accounts, needs: accounts.length > 0 ? null : needsOf(rows), nowMs };
 }

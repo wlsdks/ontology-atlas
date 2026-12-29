@@ -654,7 +654,7 @@ test("a branch switched while the hooks run is never pushed for the commit", asy
   await alsoPush(page).check();
   await title(page).fill("fix(shop): count refunds");
   await commit(page).click();
-  await expect(page.getByTestId("git-commit-running").filter({ visible: true })).toBeVisible();
+  await expect.poll(() => sent(page)).toHaveLength(1);
   // Git answers a moment later than the commit, so the branch is another by the time the page reads it.
   await page.evaluate((status) => {
     const { __repository: repository } = window as unknown as { __repository: { status: object } };

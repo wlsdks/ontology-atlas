@@ -6,7 +6,7 @@
 pub(crate) enum Place {
     /// The data protection keychain, in the group only an app with Atlas's signature is let into.
     OutOfReach { group: String },
-    /// The login keychain, whose items any program of the account can write over. A trial or a walk only.
+    /// The login keychain, whose items any program of the account can write over: an app signed without the group.
     Login,
 }
 
@@ -18,27 +18,15 @@ pub(crate) enum Signed {
     NotTold,
 }
 
-/// Whether a workflow built this program, which is how every release is built. It is kept in the binary, so
-/// the environment Atlas is started with does not change it.
-#[cfg(target_os = "macos")]
-pub(crate) const IS_FROM_A_WORKFLOW: bool = option_env!("GITHUB_ACTIONS").is_some();
-
-/// Why this build offers no hand.
+/// How this Atlas is signed cannot be told, or it is let into another group than its own: it offers no hand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum NoPlace {
-    /// A release that is not signed to keep the choices out of reach.
-    ReleasedWithoutGroup,
-    /// How this Atlas is signed cannot be told, or it is let into another group than its own.
-    SignatureNotTold,
-}
+pub(crate) struct SignatureNotTold;
 
-/// A release never falls back to the login keychain, and no build does where the signature cannot be told.
-pub(crate) fn place_of(signed: Signed, is_released: bool) -> Result<Place, NoPlace> {
+pub(crate) fn place_of(signed: Signed) -> Result<Place, SignatureNotTold> {
     match signed {
         Signed::InGroup(group) => Ok(Place::OutOfReach { group }),
-        Signed::WithoutGroup if is_released => Err(NoPlace::ReleasedWithoutGroup),
         Signed::WithoutGroup => Ok(Place::Login),
-        Signed::NotTold => Err(NoPlace::SignatureNotTold),
+        Signed::NotTold => Err(SignatureNotTold),
     }
 }
 
@@ -47,20 +35,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_release_that_is_not_signed_for_it_has_no_place_and_so_no_hand() {
-        let without = |is_released| place_of(Signed::WithoutGroup, is_released);
-        assert_eq!(without(true), Err(NoPlace::ReleasedWithoutGroup));
-        assert_eq!(without(false), Ok(Place::Login));
-        for is_released in [true, false] {
-            let group = String::from("TEAM123456.atlas.hand-choices");
-            assert_eq!(
-                place_of(Signed::InGroup(group.clone()), is_released),
-                Ok(Place::OutOfReach { group })
-            );
-            assert_eq!(
-                place_of(Signed::NotTold, is_released),
-                Err(NoPlace::SignatureNotTold)
-            );
-        }
+    fn only_a_signature_that_cannot_be_told_leaves_the_choices_without_a_place() {
+        let group = String::from("TEAM123456.atlas.hand-choices");
+        assert_eq!(
+            place_of(Signed::InGroup(group.clone())),
+            Ok(Place::OutOfReach { group })
+        );
+        assert_eq!(place_of(Signed::WithoutGroup), Ok(Place::Login));
+        assert_eq!(place_of(Signed::NotTold), Err(SignatureNotTold));
     }
 }

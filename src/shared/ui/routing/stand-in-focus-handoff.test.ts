@@ -30,6 +30,17 @@ describe('installStandInFocusHandoff', () => {
     expect(document.activeElement).toBe(page);
   });
 
+  it('hands it on from the stand-in through a screen that may give way to the one that stays', async () => {
+    mountStandIn().focus();
+    const between = replaceStandIn();
+    between.setAttribute('data-may-give-way', 'true');
+    await mutationsDelivered();
+    expect(document.activeElement).toBe(between);
+    const page = replaceStandIn();
+    await mutationsDelivered();
+    expect(document.activeElement).toBe(page);
+  });
+
   it('leaves focus a person moved elsewhere before the swap', async () => {
     mountStandIn().focus();
     document.getElementById('other')!.focus();
