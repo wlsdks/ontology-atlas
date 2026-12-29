@@ -96,6 +96,13 @@ impl Standings {
         }
     }
 
+    pub(crate) fn asks_anew(&mut self, folder: &str) {
+        let repository = self.named.get(folder);
+        if let Some(of) = repository.and_then(|repository| self.of.get_mut(repository)) {
+            (of.sign_in_since, of.tried_at) = (None, None);
+        }
+    }
+
     pub(crate) fn keep_only(&mut self, is_checked: impl Fn(&Path) -> bool) {
         self.of.retain(|repository, _| is_checked(repository));
     }
@@ -110,7 +117,7 @@ impl Standings {
         self.told = states;
         self.changes = self.changes.wrapping_add(1);
         let mut needs_person: Vec<_> = self.of.values().filter_map(OfRepository::need).collect();
-        needs_person.sort_by(|one, other| one.folder.cmp(&other.folder));
+        needs_person.sort_by(|one, other| one.folders.cmp(&other.folders));
         Some(AutoPullNewsNow {
             changes: self.changes,
             needs_person,
@@ -158,17 +165,12 @@ impl OfRepository {
     }
 
     fn with_nothing_to_bring(&self) -> AutoPullState {
-        let asked_at = self.asked_at;
         if let Some(since) = self.no_answer_since {
             AutoPullState::NoAnswer { since_at: since }
         } else if let Some((at, commits)) = self.brought {
-            AutoPullState::Brought {
-                at,
-                commits,
-                asked_at,
-            }
+            AutoPullState::Brought { at, commits }
         } else {
-            AutoPullState::Current { asked_at }
+            AutoPullState::Current
         }
     }
 
@@ -179,7 +181,8 @@ impl OfRepository {
             AutoPullState::SignIn { .. } | AutoPullState::Stopped { .. }
         );
         needs.then(|| AutoPullNeed {
-            folder: self.folder.clone(),
+            folders: vec![self.folder.clone()],
+            waits_since_at: None,
             branch: self.branch.clone().unwrap_or_default(),
             state,
         })
@@ -201,7 +204,10 @@ fn waiting(what: &WaitsFor, commits: u32) -> AutoPullState {
             },
             commits,
         },
-        WaitsFor::Agent => AutoPullState::Agent { commits },
+        WaitsFor::Agent => AutoPullState::Agent {
+            is_waiting: false,
+            commits,
+        },
         WaitsFor::Quiet => AutoPullState::Moment { commits },
     }
 }

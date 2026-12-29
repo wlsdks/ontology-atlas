@@ -3,6 +3,10 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** Auto-pull asks origin now, also after a refused sign-in or a fetch that failed, whatever branch is open. */
+    auto_pull_ask: { kind: 'cue'; input: AutoPullAskInput; output: null; code: never };
+    /** The page changed this repository: Auto-pull looks at it now, without asking origin sooner. */
+    auto_pull_look: { kind: 'cue'; input: AutoPullLookInput; output: null; code: never };
     /** Whether main is brought up to date by itself, what that waits for and the last moves it made. */
     auto_pull_read: { kind: 'fetch'; input: AutoPullReadInput; output: AutoPullNow; code: 'auto-pull-no-branch' | 'auto-pull-no-origin' | 'auto-pull-not-kept' | 'auto-pull-nothing-to-move' | 'git-command-failed' | 'git-repo-missing' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** The person saw the newest move of main in this repository. */
@@ -27,6 +31,10 @@ declare module '@/shared/lib/atlas-client/call' {
  */
 export type AskedVault = string;
 
+export type AutoPullAskInput = { vaultPath: AskedVault, };
+
+export type AutoPullLookInput = { vaultPath: AskedVault, };
+
 /**
  * One move of `main` that Atlas made by itself.
  */
@@ -45,13 +53,13 @@ title: string | null, };
  */
 export type AutoPullNeed = {
 /**
- * The folder of the repository that Atlas has on its list.
+ * Its folders on Atlas's list, each as a page spelled it.
  */
-folder: string, branch: string,
+folders: Array<string>, branch: string,
 /**
- * `sign-in` or `stopped`.
+ * `sign-in`, `stopped`, or a wait that only a person ends and that has held for long.
  */
-state: AutoPullState, };
+state: AutoPullState, waitsSinceAt: Moment | null, };
 
 export type AutoPullNewsInput = Record<symbol, never>;
 
@@ -69,6 +77,14 @@ branch: string | null,
  * `null` without a local `main` that follows origin.
  */
 place: MainPlace | null, state: AutoPullState,
+/**
+ * When origin last answered Atlas or another program; `null` where nobody ever asked.
+ */
+askedAt: Moment | null,
+/**
+ * Since when this wait or stop holds, as far as Atlas saw since it started; `null` for any other state.
+ */
+waitsSinceAt: Moment | null,
 /**
  * The newest first, ten at most.
  */
@@ -88,15 +104,16 @@ export type AutoPullState = { "kind": "off" } | { "kind": "checking",
 /**
  * How it stood before; `null` where nothing is known yet.
  */
-before: AutoPullState | null, } | { "kind": "current",
+before: AutoPullState | null, } | { "kind": "current" } | { "kind": "brought", at: Moment, commits: number, } | { "kind": "unfinished", act: UnfinishedAct, commits: number, } | { "kind": "unsent", own: number, commits: number, } | { "kind": "files", files: number, commits: number, } | { "kind": "in-way",
 /**
- * When origin was last asked, by Atlas or another program; `null` where nobody ever did.
+ * From the top of the repository. `null` where Atlas cannot foresee what the move would write: a
+ * file that comes passes through a filter program, as with Git LFS, or its text is not here yet.
  */
-askedAt: Moment | null, } | { "kind": "brought", at: Moment, commits: number, askedAt: Moment | null, } | { "kind": "unfinished", act: UnfinishedAct, commits: number, } | { "kind": "unsent", own: number, commits: number, } | { "kind": "files", files: number, commits: number, } | { "kind": "in-way",
+file: string | null, commits: number, } | { "kind": "agent",
 /**
- * From the top of the repository. `null` where Atlas cannot foresee what the move would write.
+ * Claude Code waits for the person's answer there, and does not work.
  */
-file: string | null, commits: number, } | { "kind": "agent", commits: number, } | { "kind": "moment", commits: number, } | { "kind": "no-answer",
+isWaiting: boolean, commits: number, } | { "kind": "moment", commits: number, } | { "kind": "no-answer",
 /**
  * The first ask without an answer.
  */
@@ -108,12 +125,12 @@ sinceAt: Moment, } | { "kind": "stopped", because: AutoPullStopped,
 /**
  * `0` where origin is what could not be asked.
  */
-commits: number, } | { "kind": "no-origin" } | { "kind": "no-branch" };
+commits: number, } | { "kind": "no-origin" } | { "kind": "no-branch" } | { "kind": "not-following" };
 
 /**
  * Why a move did not happen that no rule holds back.
  */
-export type AutoPullStopped = { "kind": "open-twice", folders: Array<string>, } | { "kind": "folder-gone", folder: string, } | { "kind": "not-recorded" } | { "kind": "git-refused", said: string | null, } | { "kind": "repository-settings" } | { "kind": "writes-over-branches" } | { "kind": "unread" };
+export type AutoPullStopped = { "kind": "open-twice", folders: Array<string>, } | { "kind": "folder-gone", folder: string, } | { "kind": "not-recorded" } | { "kind": "git-refused", said: string | null, } | { "kind": "half-written", files: Array<string>, said: string | null, } | { "kind": "lock-left", file: string, } | { "kind": "repository-settings" } | { "kind": "cannot-ask" } | { "kind": "origin-refused", said: string | null, } | { "kind": "too-slow" } | { "kind": "other-address" } | { "kind": "other-branch", branch: string, } | { "kind": "branch-gone" } | { "kind": "writes-over-branches" } | { "kind": "unread" };
 
 export type MainForwardInput = { vaultPath: AskedVault, };
 

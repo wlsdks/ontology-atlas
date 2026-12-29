@@ -90,6 +90,17 @@ impl AutoPull {
         }))
     }
 
+    /// The person asks: what paused the asking ends, and `origin` is asked at once.
+    fn asks_now(&self, folder: &str) {
+        self.standings().asks_anew(folder);
+        self.0.wake.notify_one();
+    }
+
+    /// Something of the page's own changed the repository of `folder`.
+    fn looks_now(&self, _folder: &str) {
+        self.0.wake.notify_one();
+    }
+
     fn clock(&self) -> Moment {
         (self.0.clock)()
     }
