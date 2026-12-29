@@ -474,6 +474,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           return [{ kind: "done", did: { keepsFree: pickedAmount } }];
         },
       },
+      work_status_cleanup_put_back: {
+        offer: () => ({ shown: { keys: (cleanUp?.found ?? cleanUp?.plan ?? cleanupPlan()).remove.map(({ key }) => key).reverse() } }),
+        press: () => (cleanUp?.found ?? cleanUp?.plan ?? cleanupPlan()).remove.map(() => ({ kind: "done", did: "whole" }) as const),
+      },
       build_output_clear: {
         offer: ({ step }) => {
           pressedStep = step;

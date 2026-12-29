@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import type { FolderTurn } from '@/shared/lib/work-status/tauri-build-output';
-import { freeOnceSettled, pressClear, removeShown } from '@/widgets/work-monitor';
+import { followCleanup, freeOnceSettled, IDLE_CLEANUP, pressClear, removeShown, rereadWorktrees, type CleanupState } from '@/widgets/work-monitor';
 
 import { mergedKeys, type CleanUpRows } from './clean-up-rows';
 import { turnsAgain, turnsEndAs, waitingTurns, withTurn, type CacheTurns } from './clean-up-turns';
@@ -12,8 +12,8 @@ export interface CleanUpRun {
   /** As they stood at the press: nothing changes place while it clears. */
   rows: CleanUpRows;
   phase: 'removing' | 'clearing' | 'settling' | 'ended';
-  /** Whether this press asked for what is merged. */
-  hasRemoval: boolean;
+  /** The removal of this press as it was told last, whoever lets it go meanwhile; `null` where nothing merged was asked for. */
+  removal: CleanupState | null;
   turns: CacheTurns;
   /** `null` where the disk is not told. */
   freeBeforeBytes: number | null;
@@ -52,6 +52,7 @@ const isUnderWay = () => kept.run !== null && kept.run.phase !== 'ended';
 
 async function clearCache(root: string): Promise<void> {
   change({ phase: 'clearing' });
+  const worktreeIds = [...(kept.run?.turns ?? [])].flatMap(([id, { status }]) => (status === 'waiting' ? [id] : []));
   let offered: readonly string[] = [];
   const onTurn = (turn: FolderTurn) => {
     offered = turn.worktreeIds;
@@ -61,30 +62,38 @@ async function clearCache(root: string): Promise<void> {
     const freeBytes = told ?? run.freeBytes;
     change({ freeBytes, turns: withTurn(run.turns, run.rows.cache, turn, (freeBytes ?? 0) - (run.freeBytes ?? 0)) });
   };
-  const came = await pressClear('whole-profile', { root, onTurn });
+  const came = await pressClear('whole-profile', { root, worktreeIds, onTurn });
   if (!kept.run) return;
   const { turns } = kept.run;
   // A row without a folder in the offer can no longer be cleared.
   if (came === 'began') change({ turns: turnsEndAs(turns, 'stays', (id) => !offered.includes(id)) });
-  else if (came !== 'stopped') change({ turns: turnsEndAs(turns, came === 'nothing' ? 'stays' : 'failed') });
+  else if (came === 'nothing' || came === 'refused') change({ turns: turnsEndAs(turns, came === 'nothing' ? 'stays' : 'failed') });
 }
 
 async function settle(root: string): Promise<void> {
   change({ phase: 'settling' });
   const free = await freeOnceSettled(root);
   const { run } = kept;
+  rereadWorktrees();
   if (!run) return;
   const freeBytes = free ?? run.freeBytes;
   change({ phase: 'ended', freeBytes, gainedBytes: Math.max(0, (freeBytes ?? 0) - (run.freeBeforeBytes ?? 0)) });
 }
+
+let unfollow = () => {};
 
 /** The page is the plan: one press removes the merged it shows, and clears the build cache it shows. */
 export async function pressCleanUp(root: string, rows: CleanUpRows, freeBytes: number | null): Promise<void> {
   if (isUnderWay()) return;
   const keys = mergedKeys(rows);
   const hasRemoval = keys.size > 0;
-  set({ foundMoreIn: null, run: { root, rows, phase: 'removing', hasRemoval, turns: waitingTurns(rows.cache), freeBeforeBytes: freeBytes, freeBytes, gainedBytes: null } });
+  unfollow();
+  set({ foundMoreIn: null, run: { root, rows, phase: 'removing', removal: hasRemoval ? IDLE_CLEANUP : null, turns: waitingTurns(rows.cache), freeBeforeBytes: freeBytes, freeBytes, gainedBytes: null } });
   if (hasRemoval) {
+    // Work may close the one cleanup there is, or begin another: those are not this one.
+    unfollow = followCleanup((now) => {
+      if (now.isOnPage && now.root === root) change({ removal: now });
+    });
     const removal = await removeShown(root, keys);
     if (removal.came !== 'over') {
       set({ run: null, foundMoreIn: removal.came === 'foundMore' ? root : null, planChanges: kept.planChanges + 1 });
@@ -108,6 +117,7 @@ export async function pressAgain(): Promise<void> {
 /** The page is left: what ended is over, and what goes on is told when the person comes back. */
 export function leaveCleanUp(): void {
   if (isUnderWay()) return;
+  unfollow();
   if (kept.run || kept.foundMoreIn) set({ run: null, foundMoreIn: null, planChanges: kept.planChanges + 1 });
 }
 

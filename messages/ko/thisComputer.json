@@ -99,6 +99,8 @@
     "failed": "지우지 못했어요",
     "server": "서버가 켜져 있어요",
     "stopPort": "<figure>{port}</figure> 끄기",
+    "branchLeft": "브랜치는 남아 있어요",
+    "fetchFailed": "origin에 연결하지 못했어요",
     "why": {
       "main": "메인 체크아웃",
       "notInBase": "아직 {base}에 없음",
@@ -108,6 +110,16 @@
       "program": "프로그램이 돌고 있음",
       "inUse": "쓰는 중",
       "justUsed": "빌드한 지 1시간 안 됨",
+      "files": "여기만 있는 파일이 있음",
+      "secret": "비밀 파일이 있음",
+      "terminalOnly": "터미널에서만 지울 수 있음",
+      "originAhead": "origin에 새 커밋이 있음",
+      "putBack": "되돌려 놓음",
+      "noWork": "아직 커밋이 없음",
+      "inProgress": "Git 작업이 안 끝남",
+      "holdsWorktree": "안에 다른 워크트리가 있음",
+      "liveLock": "세션이 잠가 둠",
+      "base": "{base} 브랜치",
       "needsLook": "확인이 필요해요"
     }
   }

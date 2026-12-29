@@ -27,7 +27,7 @@ describe('which group a worktree stands in', () => {
     expect(rows.merged.map(({ id }) => id)).toEqual(['large', 'detached', 'small']);
     expect(rows.cache.map(({ id }) => id)).toEqual(['cached']);
     expect(rows.kept.map(({ id, line }) => [id, line?.kind === 'word' && line.word])).toEqual([['main', 'main'], ['kept', 'uncommitted']]);
-    expect(mergedKeys(rows)).toEqual(new Set(['branch:feat/large', 'worktree:detached', 'branch:feat/small', 'branch:old']));
+    expect(mergedKeys(rows)).toEqual(new Map([['branch:feat/large', true], ['worktree:detached', true], ['branch:feat/small', true], ['branch:old', false]]));
   });
 
   it('never calls a worktree merged that the plan does not name', () => {
@@ -47,6 +47,21 @@ describe('which group a worktree stands in', () => {
   it('names the folder a worktree outside the repository lies in', () => {
     const rows = rowsOf([MAIN, tree('away', { path: '/Users/probe/elsewhere/away' })], [disk('away', 9, 8)], plan([], [[item('branch:feat/away', 'feat/away', 'away'), { kind: 'terminal' }]]));
     expect(rows.cache[0]!.line).toEqual({ kind: 'folder', path: '/Users/probe/elsewhere' });
+  });
+});
+
+describe('what a worktree says beside a build cache that goes', () => {
+  const NONE = { paths: [], more: 0 };
+  const lineBeside = (reason: KeptReason) => rowsOf([MAIN, tree('done', { standing: 'merged' })], [disk('done', 9, 8)], plan([], [[item('branch:feat/done', 'feat/done', 'done'), reason]])).cache[0]!.line;
+
+  it.each<[KeptReason, string]>([
+    [{ kind: 'files', ...NONE }, 'files'], [{ kind: 'filtered', ...NONE }, 'terminalOnly'], [{ kind: 'put-back' }, 'putBack'], [{ kind: 'unchecked' }, 'needsLook'],
+  ])('is why its folder stays: %o', (reason, word) => {
+    expect(lineBeside(reason)).toEqual({ kind: 'word', word, reason });
+  });
+
+  it.each(['agent', 'terminal', 'program'] as const)('is nothing of the %s at work there', (kind) => {
+    expect(lineBeside({ kind })).toBeNull();
   });
 });
 

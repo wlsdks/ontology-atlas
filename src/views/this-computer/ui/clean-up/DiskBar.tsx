@@ -4,12 +4,7 @@ import { useTranslations } from 'use-intl';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { MOTION } from '@/shared/motion/tokens';
 
-export interface DiskPart {
-  id: string;
-  /** What it was to give. */
-  wholeGb: number;
-  leftGb: number;
-}
+import type { DiskPart } from '../../model/clean-up-turns';
 
 function Label({ word, gb }: { word: string; gb: number }) {
   return (

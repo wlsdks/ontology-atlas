@@ -1,4 +1,4 @@
-export { canPutBack, isCleanupBusy, putBackAsked, putBackCount, putBackRemoved, removeShown, useCleanup, useCutOffRemoval, type CleanupState } from './model/cleanup-run';
+export { canPutBack, fetchCleanupPlan, followCleanup, IDLE_CLEANUP, isCleanupBusy, putBackAsked, putBackCount, putBackRemoved, removeShown, useCleanup, useCutOffRemoval, type CleanupState } from './model/cleanup-run';
 export { PLAIN_ADDRESS, searchWith } from './model/monitor-address';
 export { type AskAnswer, type Monitor, type MonitorActions, type MonitorAddress, type MonitorGo, type MonitorSession, type SessionHue } from './model/monitor-view';
 export { sessionListLine, type SessionListLine } from './model/session-list-line';
@@ -40,5 +40,5 @@ export { useComputerFolder, useNamedMonitor } from './model/use-computer-read';
 export { useLastSamples } from './ui/bar/use-last-samples';
 export { diskFiguresOf, gainedGb, type OfferedDisk } from './ui/resources/disk-row';
 export { DiskRuleRow } from './ui/resources/DiskRuleRow';
-export { diskNow, freeOnceSettled, pressClear, pressStop, useDiskRun } from './ui/resources/disk-run';
+export { diskNow, freeOnceSettled, pressClear, pressStop, rereadWorktrees, useDiskRun } from './ui/resources/disk-run';
 export { gigabytes } from './ui/resources/units';

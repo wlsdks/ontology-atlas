@@ -16,7 +16,7 @@ export function readBuildOutput(repositoryPath: string, reads: DiskReads): Promi
   return call('build_output_read', { repositoryPath, readsFigure: reads !== 'space', readsWorktrees: reads === 'worktrees' });
 }
 
-const offerClear = (repositoryPath: string, step: BuildOutputStep) => offer('build_output_clear', { repositoryPath, step });
+const offerClear = (repositoryPath: string, step: BuildOutputStep, worktreeIds: string[] | null) => offer('build_output_clear', { repositoryPath, step, worktreeIds });
 type Offered = Extract<Awaited<ReturnType<typeof offerClear>>, { kind: 'ok' }>['value'];
 type NameOf<Made> = Made extends Offer<infer Name> ? Name : never;
 
@@ -32,10 +32,10 @@ export interface FolderTurn {
  * Clears one step, folder by folder, and answers when the last one is done. The button says it all, so the
  * offer is pressed at once. What it came to is read with
  * `readBuildOutput`, which also tells a page that was reloaded meanwhile. `onTurn` hears how each folder
- * ended, also where only the answer said it.
+ * ended, also where only the answer said it. `only`: the ids of the worktrees it may clear; `null` for every one.
  */
-export async function clearBuildOutput(repositoryPath: string, step: BuildOutputStep, onTurn?: (turn: FolderTurn) => void) {
-  const offered = await offerClear(repositoryPath, step);
+export async function clearBuildOutput(repositoryPath: string, step: BuildOutputStep, only: string[] | null = null, onTurn?: (turn: FolderTurn) => void) {
+  const offered = await offerClear(repositoryPath, step, only);
   if (offered.kind !== 'ok') return offered;
   if (!onTurn) return press(offered.value);
   const { worktreeIds } = offered.value.shown;

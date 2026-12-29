@@ -25,20 +25,30 @@ export interface HeaderActions {
   again: () => void;
   stop: () => void;
   putBack: () => void;
+  fetch: () => void;
 }
 
 function Presses({ state, actions }: { state: HeaderState; actions: HeaderActions }) {
   const t = useTranslations('thisComputer.cleanUp');
   const status = useTranslations('workStatus');
-  if (state.kind === 'ready') {
-    return <Button size="md" variant="primary" data-testid="clean-up-press" onClick={actions.press}>{state.sizeGb > 0 ? t('press', { size: state.sizeGb }) : status(state.hasMerged ? 'cleanup.button' : 'disk.clear')}</Button>;
+  const git = useTranslations('atlasGit');
+  const putBack = <Button size="md" variant="fill" data-testid="clean-up-put-back" onClick={actions.putBack}><Undo2 aria-hidden className="size-4" />{status('cleanup.putBack.button')}</Button>;
+  if (state.kind === 'measuring') return state.canPutBack ? putBack : null;
+  if (state.kind === 'ready' || state.kind === 'nothing') {
+    return (
+      <>
+        {state.canPutBack ? putBack : null}
+        {state.canFetch ? <Button size="md" variant="fill" data-testid="clean-up-fetch" onClick={actions.fetch}>{git('remoteFetch')}</Button> : null}
+        {state.kind === 'ready' ? <Button size="md" variant="primary" data-testid="clean-up-press" onClick={actions.press}>{state.sizeGb > 0 ? t('press', { size: state.sizeGb }) : status(state.hasMerged ? 'cleanup.button' : 'disk.clear')}</Button> : null}
+      </>
+    );
   }
   if (state.kind === 'working' && state.canStop) return <Button size="md" variant="fill" data-testid="clean-up-stop" onClick={actions.stop}>{status('disk.stop')}</Button>;
   if (state.kind !== 'ended') return null;
   const { left, canPutBack } = state;
   return (
     <>
-      {canPutBack ? <Button size="md" variant="fill" data-testid="clean-up-put-back" onClick={actions.putBack}><Undo2 aria-hidden className="size-4" />{status('cleanup.putBack.button')}</Button> : null}
+      {canPutBack ? putBack : null}
       {left ? <Button size="md" variant="fill" data-testid="clean-up-again" onClick={actions.again}>{left.sizeGb === 0 ? status('disk.clear') : t(left.why === 'failed' ? 'again' : 'press', { size: left.sizeGb })}</Button> : null}
     </>
   );

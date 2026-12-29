@@ -196,12 +196,23 @@ function set(next: CleanupState) {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => void listeners.delete(listener);
 }
 
 /** What the cleanup dialog shows. It lives beyond the page, so a run hidden or left keeps counting. */
 export function useCleanup(): CleanupState {
   return useSyncExternalStore(subscribe, () => state, () => IDLE_CLEANUP);
+}
+
+/** Hears each change until it is let go, also where no page shows. */
+export function followCleanup(listener: (now: CleanupState) => void): () => void {
+  return subscribe(() => listener(state));
+}
+
+/** What a cleanup would remove, judged after a fetch; it removes nothing. */
+export async function fetchCleanupPlan(repositoryPath: string): Promise<CleanupPlan | null> {
+  const answer = await offerRemoval(repositoryPath);
+  return answer.kind === 'ok' ? answer.value.shown : null;
 }
 
 const REMOVALS: Partial<Record<Removal, true>> = { work_status_cleanup: true };
@@ -239,7 +250,6 @@ export function useCutOffRemoval(repositoryPath: string, enabled: boolean): bool
 }
 
 async function startRun(offered: Offer<Removal>, answersFor: readonly CutOffAct[] = []): Promise<void> {
-  cleanupPlanSeen.write('seen');
   set({ ...state, phase: 'removing', open: !state.isOnPage, plan: offered.shown, rows: rowsOf(offered.shown) });
   const answer = await press(offered, step => set(applyRemoval(state, step, Date.now())));
   if (answer.kind === 'failed') {
@@ -310,16 +320,17 @@ const removalOver = (): Promise<void> => new Promise((resolve) => {
 });
 
 /**
- * Removes what is merged for a page that showed each by its key in `shown`, whose press is the yes. An offer is pressed
- * whole, so `foundMore`, where the fetch found one the page did not show, removes nothing. `left`: the
+ * Removes what is merged for a page that showed each in `shown`, by its key with whether it had a worktree, and
+ * whose press is the yes. An offer is pressed whole, so `foundMore`, where the fetch found one the page did not show
+ * or not so, removes nothing. `left`: the
  * question about a cut-off removal was let go, or another cleanup goes on.
  */
-export async function removeShown(repositoryPath: string, shown: ReadonlySet<string>): Promise<{ came: 'over'; free: CleanupState['free'] } | { came: 'foundMore' | 'left' }> {
+export async function removeShown(repositoryPath: string, shown: ReadonlyMap<string, boolean>): Promise<{ came: 'over'; free: CleanupState['free'] } | { came: 'foundMore' | 'left' }> {
   if (isCleanupBusy(state)) return { came: 'left' };
   const over = () => ({ came: 'over' as const, free: state.free });
   const offered = await offerFor(repositoryPath, { isOnPage: true });
   if (offered === null) return over();
-  if (offered.offer.shown.remove.some(({ key }) => !shown.has(key))) {
+  if (offered.offer.shown.remove.some(({ key, worktree }) => shown.get(key) !== (worktree !== null))) {
     closeCleanupDialog();
     return { came: 'foundMore' };
   }
@@ -334,6 +345,7 @@ export async function removeShown(repositoryPath: string, shown: ReadonlySet<str
 
 export function confirmCleanup() {
   if (state.phase !== 'confirm' || !held) return;
+  cleanupPlanSeen.write('seen');
   void startRun(held, asksOf.filter(({ inCodeFolder }) => inCodeFolder === true));
 }
 

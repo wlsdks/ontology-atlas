@@ -30,7 +30,9 @@ export function useHeaderWords(base: string, removalFailure: string | null) {
       case 'puttingBack':
         return cleanup('title.puttingBack');
       case 'ready':
-        return state.hasFoundMore ? t('foundMore') : null;
+        return state.hasFoundMore ? t('foundMore') : state.hasFetchFailed ? t('fetchFailed') : null;
+      case 'nothing':
+        return t(state.hasFetchFailed ? 'fetchFailed' : 'nothing');
       case 'working':
         return t(state.act);
       case 'ended':

@@ -15,10 +15,11 @@ const NOTHING: CleanUpRows = { merged: [], branches: [], cache: [], kept: [row('
 const clearing = (phase: BuildOutputClearing['phase']): BuildOutputClearing => ({ phase, step: 'whole-profile' });
 const turn = (status: CacheStatus): CacheTurn => ({ status, wentBytes: status === 'cleared' ? GB : 0, hasCleared: status === 'cleared', hasFailed: status === 'failed' });
 const run = (phase: CleanUpRun['phase'], large: CacheStatus = 'waiting', small: CacheStatus = 'waiting'): CleanUpRun => ({
-  root: '/shop', rows: ROWS, phase, hasRemoval: true, turns: new Map([['large', turn(large)], ['small', turn(small)]]), freeBeforeBytes: 0, freeBytes: 0, gainedBytes: 12.7 * GB,
+  root: '/shop', rows: ROWS, phase, removal: IDLE_CLEANUP, turns: new Map([['large', turn(large)], ['small', turn(small)]]), freeBeforeBytes: 0, freeBytes: 0, gainedBytes: 12.7 * GB,
 });
-const removed = { ...IDLE_CLEANUP, phase: 'done' as const, rows: [{ item: { key: 'branch:done' }, status: 'removed' } as unknown as CleanupRow] };
-const state = (patch: Partial<HeaderFacts> = {}) => headerStateOf({ isAnswered: true, isMeasuring: false, rows: ROWS, run: null, isElsewhere: false, cleanup: IDLE_CLEANUP, clearing: null, isRuleOn: false, hasFoundMore: false, ...patch });
+const removed = { ...IDLE_CLEANUP, root: '/shop', phase: 'done' as const, rows: [{ item: { key: 'branch:done' }, status: 'removed' } as unknown as CleanupRow] };
+/** `run` tells of the cleanup in the slot unless it says another. */
+const state = ({ run: pressed = null, ...patch }: Partial<HeaderFacts> = {}) => headerStateOf({ isAnswered: true, isMeasuring: false, rows: ROWS, isElsewhere: false, cleanup: IDLE_CLEANUP, clearing: null, isRuleOn: false, hasFoundMore: false, root: '/shop', hasOrigin: true, fetch: 'none', ...patch, run: pressed?.removal === IDLE_CLEANUP ? { ...pressed, removal: patch.cleanup ?? IDLE_CLEANUP } : pressed });
 
 it('offers the sum of the rows, each rounded down, and nothing while it measures or where nothing can go', () => {
   expect(state()).toMatchObject({ kind: 'ready', sizeGb: 37 });
@@ -49,5 +50,28 @@ it('says what the disk gained and offers again only what is left', () => {
 });
 
 it('claims no space where nothing was deleted', () => {
-  expect(state({ run: { ...run('ended', 'failed', 'failed'), hasRemoval: false } })).toMatchObject({ gainedGb: null, failed: 'cache', left: { sizeGb: 28 } });
+  expect(state({ run: { ...run('ended', 'failed', 'failed'), removal: null } })).toMatchObject({ gainedGb: null, failed: 'cache', left: { sizeGb: 28 } });
+});
+
+it('offers Put back only while the one cleanup there is is still that of this press', () => {
+  const pressed = { ...run('ended', 'cleared', 'cleared'), removal: removed };
+  const others = { ...removed, root: '/other' };
+  expect(state({ run: pressed, cleanup: removed })).toMatchObject({ gainedGb: 12, canPutBack: true });
+  expect(state({ run: pressed, cleanup: others })).toMatchObject({ gainedGb: 12, canPutBack: false });
+  expect(state({ run: pressed, cleanup: IDLE_CLEANUP })).toMatchObject({ gainedGb: 12, canPutBack: false });
+});
+
+it('still offers Put back of a cleanup of this repository once its run was left', () => {
+  expect(state({ rows: NOTHING, cleanup: removed })).toMatchObject({ kind: 'nothing', canPutBack: true });
+  expect(state({ isMeasuring: true, cleanup: removed })).toEqual({ kind: 'measuring', canPutBack: true });
+  expect(state({ cleanup: { ...removed, root: '/other' } })).toMatchObject({ kind: 'ready', canPutBack: false });
+});
+
+it('offers Fetch while nothing merged stands and there is an origin, and says when that failed', () => {
+  expect(state({ rows: NOTHING })).toMatchObject({ kind: 'nothing', canFetch: true, hasFetchFailed: false });
+  expect(state({ rows: { ...ROWS, merged: [] } })).toMatchObject({ kind: 'ready', canFetch: true });
+  expect(state()).toMatchObject({ canFetch: false });
+  expect(state({ rows: NOTHING, hasOrigin: false })).toMatchObject({ canFetch: false });
+  expect(state({ rows: NOTHING, fetch: 'running' })).toEqual({ kind: 'checking' });
+  expect(state({ rows: NOTHING, fetch: 'failed' })).toMatchObject({ kind: 'nothing', hasFetchFailed: true });
 });

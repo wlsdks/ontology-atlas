@@ -5,13 +5,13 @@ import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-
 import type { WorktreeOnDisk } from '@/shared/contract/work-status';
 import { MOTION } from '@/shared/motion/tokens';
 import { LiveAnnouncer } from '@/shared/ui';
-import { basesOf, CleanupSeat, diskFiguresOf, diskNow, DiskRuleRow, leaveQuestion, portLinesOf, pressStop, putBackRemoved, useCleanup, useDiskRun, useLastSamples, useServerStops, type Monitor } from '@/widgets/work-monitor';
+import { basesOf, CleanupSeat, diskFiguresOf, diskNow, DiskRuleRow, leaveQuestion, portLinesOf, pressStop, putBackRemoved, rereadWorktrees, useCleanup, useDiskRun, useLastSamples, useServerStops, type Monitor } from '@/widgets/work-monitor';
 
 import { headerStateOf } from '../../model/clean-up-header';
 import { cleanUpLayoutOf } from '../../model/clean-up-layout';
-import { cleanUpRowsOf, gbOf, sumGb, type CleanUpRows } from '../../model/clean-up-rows';
+import { cleanUpRowsOf, type CleanUpRows } from '../../model/clean-up-rows';
 import { leaveCleanUp, pressAgain, pressCleanUp, useCleanUpRun } from '../../model/clean-up-run';
-import { cacheStanding, mergedStanding } from '../../model/clean-up-turns';
+import { cacheStanding, diskPart, mergedStanding, staysGbOf } from '../../model/clean-up-turns';
 import { useBox } from '../chart/Drawing';
 import { CleanUpHeader } from './CleanUpHeader';
 import { DiskBar } from './DiskBar';
@@ -46,32 +46,35 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
 
   // What the plan is judged from: the heads, the sizes' time, the servers that ended and what a press found.
   const madeOf = [planChanges, offered?.figure?.readAt, stops.announced, ...worktrees.map(({ id, head, standing }) => `${id} ${head} ${standing}`)].join('\n');
-  const { isAnswered, plan: told } = useCleanupPlan(root, visible && run === null, madeOf);
+  const { isAnswered, plan: told, fetch, fetchPlan } = useCleanupPlan(root, visible && run === null, madeOf);
   const held = isUntold ? worktrees.map(({ id }) => unread(id)) : disk.worktrees;
+  // One made or put back since what they hold was read has no size there yet.
+  const unreadIds = run || disk.worktrees === null ? '' : worktrees.filter(({ id, missing }) => !missing && !disk.worktrees!.some(({ worktreeId }) => worktreeId === id)).map(({ id }) => id).join('\n');
+  useEffect(() => { if (unreadIds !== '') rereadWorktrees(); }, [unreadIds]);
   const { servers } = stops;
   const now = cleanUpRowsOf({ worktrees, held, plan: told, servers: servers ?? [] });
   const isMeasuring = run === null && (held === null || !isAnswered);
   const rows = run?.rows ?? (isMeasuring ? allKept(now) : now);
-  const ownCleanup = run?.hasRemoval ? cleanup : null;
+  const ownCleanup = run?.removal ?? null;
   const plan = ownCleanup?.plan ?? told;
 
-  const state = headerStateOf({ isAnswered: disk.isAnswered, isMeasuring, rows, run, isElsewhere, cleanup, clearing: offered?.clearing ?? null, isRuleOn: offered?.rule?.keepsFree != null, hasFoundMore });
-  const wordsOf = useHeaderWords(basesOf(plan).base, cleanup.failure);
+  const state = headerStateOf({ isAnswered: disk.isAnswered, isMeasuring, rows, run, isElsewhere, cleanup, clearing: offered?.clearing ?? null, isRuleOn: offered?.rule?.keepsFree != null, hasFoundMore, root, hasOrigin: told !== null && told.fetch !== 'no-remote', fetch });
+  const wordsOf = useHeaderWords(basesOf(plan).base, (ownCleanup ?? cleanup).failure);
   const words = wordsOf(state);
-  const isTold = state.kind === 'working' || state.kind === 'ended' || state.kind === 'stopping' || (state.kind === 'ready' && state.hasFoundMore);
+  const isTold = state.kind === 'working' || state.kind === 'ended' || state.kind === 'stopping' || (state.kind === 'ready' && state.hasFoundMore) || ((state.kind === 'ready' || state.kind === 'nothing') && state.hasFetchFailed);
 
   const figures = offered && diskFiguresOf(offered);
   const isRunning = run !== null && run.phase !== 'ended';
   const freeGb = isRunning && offered && run.freeBytes !== null ? diskFiguresOf({ ...offered, freeBytes: run.freeBytes }).freeGb : (figures?.freeGb ?? 0);
   const freeAtPressGb = run && offered && run.freeBeforeBytes !== null ? diskFiguresOf({ ...offered, freeBytes: run.freeBeforeBytes }).freeGb : freeGb;
-  const goesGb = sumGb(rows.merged) + sumGb(rows.cache);
   const parts = useMemo(() => [
-    ...rows.merged.map((row) => ({ id: row.id, wholeGb: gbOf(row), leftGb: mergedStanding(row, ownCleanup).leftGb })),
-    ...rows.cache.map((row) => ({ id: row.id, wholeGb: gbOf(row), leftGb: cacheStanding(row, run?.turns.get(row.id)).leftGb })),
+    ...rows.merged.map((row) => diskPart(row, mergedStanding(row, ownCleanup))),
+    ...rows.cache.map((row) => diskPart(row, cacheStanding(row, run?.turns.get(row.id)))),
   ], [rows, ownCleanup, run]);
 
   const sheet = box && { width: Math.max(0, box.width - SIDES), height: box.height };
-  const diskHeight = sheet ? cleanUpLayoutOf(rows, { ...sheet, isMeasuring, isUnfolded: false }).diskHeight : 0;
+  const { diskHeight, isWithoutBars } = cleanUpLayoutOf(rows, { ...(sheet ?? { width: 0, height: 0 }), isMeasuring, isUnfolded: false });
+  const rule = offered?.rule ? <DiskRuleRow rule={offered.rule} isRefused={disk.isRuleRefused} /> : null;
   const isKnown = disk.isAnswered && worktrees.length > 0;
   return (
     <div ref={page} data-testid="computer-clean-up" data-state={state.kind} className="flex min-h-0 flex-1 flex-col pb-5 pt-5 text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">
@@ -80,9 +83,10 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
           press: () => void pressCleanUp(root, rows, offered?.freeBytes ?? null),
           again: () => void pressAgain(),
           stop: () => void pressStop(),
-          putBack: () => putBackRemoved(),
+          putBack: () => void putBackRemoved(),
+          fetch: () => void fetchPlan(),
         }} />
-        {figures && sheet ? <DiskBar height={diskHeight} totalGb={figures.totalGb} staysGb={Math.max(0, figures.totalGb - freeAtPressGb - goesGb)} freeGb={freeGb} parts={parts} /> : null}
+        {figures && sheet ? <DiskBar height={diskHeight} totalGb={figures.totalGb} staysGb={staysGbOf(parts, { totalGb: figures.totalGb, freeGb, freeAtPressGb, isRunning })} freeGb={freeGb} parts={parts} /> : null}
       </div>
       <div className="relative mt-6 min-h-0 flex-1 border-t border-[color:var(--color-divider)]">
         <AnimatePresence initial={false}>
@@ -90,11 +94,12 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
             <motion.div key={isMeasuring ? 'measuring' : 'known'} layoutScroll initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={isReduced ? MOTION.fast : MOTION.slow}
               className="scrollbar-subtle absolute inset-0 overflow-y-auto px-8 pt-4">
               <Groups rows={rows} box={sheet} isMeasuring={isMeasuring} plan={plan} run={run} cleanup={ownCleanup} stops={run ? null : stops} />
+              {isWithoutBars ? <div className="mt-7">{rule}</div> : null}
             </motion.div>
           ) : null}
         </AnimatePresence>
       </div>
-      <div className="mt-5 h-7 flex-none px-8">{offered?.rule ? <DiskRuleRow rule={offered.rule} isRefused={disk.isRuleRefused} /> : null}</div>
+      {isWithoutBars ? null : <div className="mt-5 h-7 flex-none px-8">{rule}</div>}
       <LiveAnnouncer message={isTold && words ? words : stops.announced} />
       <CleanupSeat />
     </div>

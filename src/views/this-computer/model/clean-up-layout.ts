@@ -12,6 +12,8 @@ const NARROW_CONTENT = 1000;
 const LEAST_KEPT_WIDTH = 272;
 const MOST_KEPT_IN_A_LINE = 4;
 const MOST_WHILE_FEW = { tiles: 12, inALine: 3 };
+/** Of a tile on a page without a single bar, where height would hold nothing. */
+const ROW_WITHOUT_BARS = 56;
 /** Rows lower than this give the kept worktrees one line alone. */
 const EASY_ROW = 80;
 const MOST_BAR = 60;
@@ -20,7 +22,7 @@ const LEAST_SCALE = 0.8;
 /** Of the 12 px mono letters a branch is written in, and what stands around each name. */
 const LETTER = 7.6;
 const AROUND_BRANCH = 44;
-const MORE_BRANCHES = 72;
+const MORE_BRANCHES = 120;
 
 /** All that stands over the first heading, the row of the rule and its distances, but the drawn disk. */
 const FIXED = 185 - 48;
@@ -66,6 +68,8 @@ export interface CleanUpLayout {
   kept: readonly KeptPlace[];
   /** The kept worktrees that stand behind the toggle. */
   keptBehind: number;
+  /** Nothing on the page is drawn as a bar: its lines are low, and what follows them comes at once. */
+  isWithoutBars: boolean;
 }
 
 const barOf = (row: CleanUpRow, scale: number) => (gbOf(row) > 0 ? Math.max(LEAST_BAR, gbOf(row) * scale) : 0);
@@ -86,7 +90,7 @@ function branchesTile(branches: readonly CleanUpBranch[], nameWidth: number, wid
     count += 1;
   }
   const more = branches.length - count;
-  return { kind: 'branches', shown: branches.slice(0, count), more, width: 0, need: Math.min(width, need + (more > 0 ? MORE_BRANCHES : 0)) };
+  return { kind: 'branches', shown: branches.slice(0, count), more, width: 0, need: more > 0 ? width : Math.min(width, need) };
 }
 
 /** Cut and not rounded: a line that is a hair too wide would break. */
@@ -107,6 +111,15 @@ function packed(tiles: readonly Tile[], width: number): Tile[][] {
     const share = (width - GAP * (line.tiles.length - 1)) / (line.taken - GAP * (line.tiles.length - 1));
     return line.tiles.map((tile) => ({ ...tile, width: wholeHundredths(tile.need * share) }));
   });
+}
+
+const evenWidth = (count: number, width: number) => wholeHundredths((width - GAP * (count - 1)) / count);
+
+/** The merged worktrees on a page without bars, spread evenly, and the branches on a line of their own. */
+function mergedWithoutBars({ merged, branches }: CleanUpRows, width: number, nameWidth: number): Tile[][] {
+  const inALine = Math.max(1, Math.floor((width + GAP) / (nameWidth + NO_BAR + TILE_END + GAP)));
+  const lines: Tile[][] = evenRows(merged, inALine).map((line) => line.map((row) => ({ ...rowTile(row, 0, nameWidth), width: evenWidth(line.length, width) })));
+  return branches.length === 0 ? lines : [...lines, [{ ...branchesTile(branches, nameWidth, width), width }]];
 }
 
 /** The groups on one scale of pixels a GB, in the fewest lines a slightly shorter bar allows. O(steps × tiles × lines). */
@@ -159,15 +172,20 @@ export function cleanUpLayoutOf(rows: CleanUpRows, { width, height, isMeasuring,
   const nameWidth = width < NARROW_CONTENT ? 176 : 208;
   const inALine = Math.max(1, Math.min(MOST_KEPT_IN_A_LINE, Math.floor((width + GAP) / (LEAST_KEPT_WIDTH + GAP))));
   const canNothingGo = rows.merged.length + rows.branches.length + rows.cache.length === 0;
-  const areKeptRows = canNothingGo && !isMeasuring;
-  const lines = onOneScale({ ...rows, kept: areKeptRows ? [...rows.kept].sort(byBytes) : [] }, width, nameWidth);
+  const drawn = [...rows.merged, ...rows.cache, ...(canNothingGo ? rows.kept : [])];
+  const isWithoutBars = !isMeasuring && drawn.every((row) => gbOf(row) === 0);
+  const areKeptRows = canNothingGo && !isMeasuring && !isWithoutBars;
+  const lines = isWithoutBars ? { merged: mergedWithoutBars(rows, width, nameWidth), cache: [], keptRows: [] } : onOneScale({ ...rows, kept: areKeptRows ? [...rows.kept].sort(byBytes) : [] }, width, nameWidth);
   const rowLines = lines.merged.length + lines.cache.length + lines.keptRows.length;
   const goingGroups = Number(lines.merged.length > 0) + Number(lines.cache.length > 0);
-  const heights = (keptLines: number) => heightsOf({ rows: rowLines, keptLines, groups: Math.max(1, goingGroups + Number(keptLines > 0 || areKeptRows)), isMeasuring }, height);
+  const heights = (keptLines: number) => {
+    const filled = heightsOf({ rows: rowLines, keptLines, groups: Math.max(1, goingGroups + Number(keptLines > 0 || areKeptRows)), isMeasuring }, height);
+    return isWithoutBars ? { ...filled, rowHeight: ROW_WITHOUT_BARS, keptHeight: ROW_WITHOUT_BARS } : filled;
+  };
   const tiles = areKeptRows ? [] : rows.kept;
   const mostInALine = isMeasuring && tiles.length <= MOST_WHILE_FEW.tiles ? Math.min(inALine, MOST_WHILE_FEW.inALine) : inALine;
   const whole = evenRows(tiles, mostInALine);
-  const canUnfold = !isMeasuring && whole.length > 1 && heights(whole.length).rowHeight < EASY_ROW;
+  const canUnfold = !isMeasuring && !isWithoutBars && whole.length > 1 && heights(whole.length).rowHeight < EASY_ROW;
   const first = tiles.slice(0, inALine - 1);
   const keptLines: (CleanUpRow | 'toggle')[][] = !canUnfold ? whole : isUnfolded ? evenRows<CleanUpRow | 'toggle'>([...tiles, 'toggle'], inALine) : [[...first, 'toggle']];
   const { rowHeight, ...rest } = heights(keptLines.length);
@@ -176,8 +194,9 @@ export function cleanUpLayoutOf(rows: CleanUpRows, { width, height, isMeasuring,
     merged: lines.merged.flat(),
     cache: lines.cache.flat(),
     keptRows: lines.keptRows.flat(),
-    kept: keptLines.flatMap((line) => line.map((of) => ({ of, width: wholeHundredths((width - GAP * (line.length - 1)) / line.length) }))),
+    kept: keptLines.flatMap((line) => line.map((of) => ({ of, width: evenWidth(line.length, width) }))),
     barHeight: Math.min(MOST_BAR, Math.round(rowHeight / 4) * 2),
     keptBehind: tiles.length - first.length,
+    isWithoutBars,
   };
 }

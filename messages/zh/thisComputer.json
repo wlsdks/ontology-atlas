@@ -99,6 +99,8 @@
     "failed": "无法删除",
     "server": "服务器正在运行",
     "stopPort": "<figure>{port}</figure> 停止",
+    "branchLeft": "分支仍然保留",
+    "fetchFailed": "无法连接 origin",
     "why": {
       "main": "主检出",
       "notInBase": "尚未进入 {base}",
@@ -108,6 +110,16 @@
       "program": "程序正在运行",
       "inUse": "使用中",
       "justUsed": "1 小时内构建过",
+      "files": "有仅在此处的文件",
+      "secret": "包含机密文件",
+      "terminalOnly": "只能在终端中删除",
+      "originAhead": "origin 有新提交",
+      "putBack": "已放回",
+      "noWork": "还没有提交",
+      "inProgress": "Git 操作未完成",
+      "holdsWorktree": "包含另一个工作树",
+      "liveLock": "已被会话锁定",
+      "base": "在 {base} 分支上",
       "needsLook": "需要查看"
     }
   }

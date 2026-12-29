@@ -6,7 +6,8 @@ const BYTES_PER_GB = 1_000_000_000;
 export const wholeGb = (bytes: number): number => Math.floor(bytes / BYTES_PER_GB);
 
 /** Why a worktree stays, in the short words of this page. */
-export type StayWord = 'main' | 'notInBase' | 'uncommitted' | 'agent' | 'terminal' | 'program' | 'inUse' | 'justUsed' | 'needsLook';
+export type StayWord = 'main' | 'notInBase' | 'uncommitted' | 'agent' | 'terminal' | 'program' | 'inUse' | 'justUsed'
+  | 'files' | 'secret' | 'terminalOnly' | 'originAhead' | 'putBack' | 'noWork' | 'inProgress' | 'holdsWorktree' | 'liveLock' | 'base' | 'needsLook';
 
 export type StayLine =
   | { kind: 'branch'; branch: string }
@@ -88,16 +89,19 @@ function saidOf(plan: CleanupPlan | null) {
 
 const WORDS: Partial<Record<KeptReason['kind'], StayWord>> = {
   main: 'main', 'not-in-base': 'notInBase', 'in-other': 'notInBase', uncommitted: 'uncommitted', agent: 'agent', terminal: 'terminal', program: 'program',
+  files: 'files', secret: 'secret', filtered: 'terminalOnly', settings: 'terminalOnly', submodule: 'terminalOnly', 'git-stopped': 'terminalOnly',
+  'origin-ahead': 'originAhead', 'put-back': 'putBack', 'no-work': 'noWork', 'in-progress': 'inProgress', 'holds-worktree': 'holdsWorktree', 'live-lock': 'liveLock', base: 'base',
 };
-/** What a worktree says of itself while its build cache goes; the rest would not stop that. */
-const SAID_BESIDE_CACHE: ReadonlySet<StayWord> = new Set(['main', 'notInBase', 'uncommitted']);
+export const lineOf = (reason: KeptReason | null): StayLine => ({ kind: 'word', word: (reason && WORDS[reason.kind]) ?? 'needsLook', reason });
+/** Somebody at work there does not stop its build cache, so it is not said beside one that goes. */
+const NOT_SAID_BESIDE_CACHE: ReadonlySet<StayWord> = new Set(['agent', 'terminal', 'program']);
 
 const parentOf = (path: string) => path.slice(0, Math.max(1, path.lastIndexOf('/')));
 
 function folderLine({ path }: WorktreeRow, reason: KeptReason | null, repository: string): StayLine {
   const isOutside = repository !== '' && path !== repository && !path.startsWith(`${repository}/`);
   if (isOutside && reason?.kind !== 'uncommitted') return { kind: 'folder', path: parentOf(path) };
-  return { kind: 'word', word: (reason && WORDS[reason.kind]) ?? 'needsLook', reason };
+  return lineOf(reason);
 }
 
 /**
@@ -137,7 +141,7 @@ export function cleanUpRowsOf({ worktrees, held, plan, servers }: { worktrees: r
     }
     const line: StayLine = server ? { kind: 'server' } : folderLine(worktree, told?.reason ?? null, repository);
     if (disk && disk.wholeProfileBytes > 0) {
-      cache.push({ ...row, bytes: disk.wholeProfileBytes, line: line.kind === 'word' && !SAID_BESIDE_CACHE.has(line.word) ? null : line });
+      cache.push({ ...row, bytes: disk.wholeProfileBytes, line: line.kind === 'word' && (line.reason === null || NOT_SAID_BESIDE_CACHE.has(line.word)) ? null : line });
       return;
     }
     const busy = disk?.outputStays === 'in-use' ? 'inUse' : disk?.outputStays === 'just-used' ? 'justUsed' : null;
@@ -158,5 +162,6 @@ export function cleanUpRowsOf({ worktrees, held, plan, servers }: { worktrees: r
 
 export const gbOf = ({ bytes }: Pick<CleanUpRow, 'bytes'>): number => (bytes == null ? 0 : wholeGb(bytes));
 export const sumGb = (rows: readonly CleanUpRow[]): number => rows.reduce((sum, row) => sum + gbOf(row), 0);
-/** Everything the cleanup may remove: what the page showed as going. */
-export const mergedKeys = ({ merged, branches }: CleanUpRows): Set<string> => new Set([...merged.flatMap(({ planKey }) => (planKey === null ? [] : [planKey])), ...branches.map(({ planKey }) => planKey)]);
+/** Everything the cleanup may remove, by its key with whether it stood with a worktree. */
+export const mergedKeys = ({ merged, branches }: CleanUpRows): Map<string, boolean> =>
+  new Map([...merged.flatMap(({ planKey }) => (planKey === null ? [] : [[planKey, true] as const])), ...branches.map(({ planKey }) => [planKey, false] as const)]);

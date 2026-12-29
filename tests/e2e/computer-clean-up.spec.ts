@@ -37,4 +37,5 @@ test("one press sends both acts once and in order, the rows become outlines, and
   await page.getByRole("tab", { name: "Clean up" }).click();
   await expect(cleanUp).not.toHaveAttribute("data-state", "ended");
   await expect(page.locator('[data-testid="clean-up-row"][data-gone]')).toHaveCount(0);
+  await expect(page.getByTestId("clean-up-put-back")).toBeVisible();
 });

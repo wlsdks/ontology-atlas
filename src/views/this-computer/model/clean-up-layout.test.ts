@@ -78,6 +78,30 @@ describe('the kept worktrees', () => {
   });
 });
 
+describe('a page on which nothing is drawn as a bar', () => {
+  const small = (count: number) => Array.from({ length: count }, (_, index) => row(`small-${index}`, 0.5));
+
+  it('has low lines, and spreads its tiles evenly over them', () => {
+    const { kept, keptHeight, isWithoutBars } = cleanUpLayoutOf(rowsOf({ kept: small(7) }), SHEET);
+    expect([isWithoutBars, keptHeight]).toEqual([true, 56]);
+    const [first, last] = [kept[0]!.width, kept[6]!.width];
+    expect(kept.map(({ width }) => width)).toEqual([first, first, first, first, last, last, last]);
+    expect(4 * first + 3 * GAP).toBeCloseTo(3 * last + 2 * GAP, 0);
+  });
+
+  it('spreads small merged worktrees the same, with the branches on their own line', () => {
+    const { merged, rowHeight } = cleanUpLayoutOf(rowsOf({ merged: small(5), branches: [{ planKey: 'branch:a', name: 'a' }] }), SHEET);
+    expect(rowHeight).toBe(56);
+    for (const line of linesOf(merged, SHEET.width)) expect(SHEET.width - line).toBeLessThan(0.1);
+    expect(merged.at(-1)).toMatchObject({ kind: 'branches', width: SHEET.width });
+  });
+
+  it('is no page with one bar, nor one that is still measured', () => {
+    expect(cleanUpLayoutOf(rowsOf({ kept: [...small(6), row('large', 4)] }), SHEET).isWithoutBars).toBe(false);
+    expect(cleanUpLayoutOf(rowsOf({ kept: small(7) }), { ...SHEET, isMeasuring: true }).isWithoutBars).toBe(false);
+  });
+});
+
 it('says how many branches found no room', () => {
   const branches = Array.from({ length: 20 }, (_, index) => ({ planKey: `branch:${index}`, name: `feat/a-long-branch-name-${index}` }));
   const [tile] = cleanUpLayoutOf(rowsOf({ branches }), SHEET).merged;

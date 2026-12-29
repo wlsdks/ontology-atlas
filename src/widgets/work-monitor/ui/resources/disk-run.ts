@@ -18,6 +18,7 @@ export interface DiskRun {
   read: BuildOutputRead | null;
   /** What each worktree held when that was read last, through later readings that did not ask for it; `null` once a clear made it untrue. */
   worktrees: readonly WorktreeOnDisk[] | null;
+  worktreesReadAtMs: number;
   /**
    * The clear this page pressed last. `sent`: no answer yet; `settled`: over, and not read since;
    * `told`: read since. A refused one never began, so the read does not tell of it. `isStopWanted`:
@@ -34,7 +35,7 @@ export interface DiskRun {
   isRuleRefused: boolean;
 }
 
-export const idleDisk = (root: string): DiskRun => ({ root, isAnswered: false, read: null, worktrees: null, press: null, endings: 0, said: 0, hasFreed: false, isRuleRefused: false });
+export const idleDisk = (root: string): DiskRun => ({ root, isAnswered: false, read: null, worktrees: null, worktreesReadAtMs: 0, press: null, endings: 0, said: 0, hasFreed: false, isRuleRefused: false });
 
 /** The answer with the press Rust has not told of yet; `null` until there is a disk to draw. */
 export function diskNow({ read, press }: DiskRun): OfferedDisk | null {
@@ -54,7 +55,8 @@ export function withAnswer(run: DiskRun, read: BuildOutputRead | 'failed'): Disk
   const press = run.press === null || run.press.state === 'sent' ? run.press : { ...run.press, state: 'told' as const, isRefused: run.press.isRefused && !isClearing };
   const figure = read.kind === 'offered' ? read.figure : null;
   const worktrees = figure === null ? null : (figure.worktrees ?? run.worktrees);
-  const next: DiskRun = { ...run, isAnswered: true, read, worktrees, press, hasFreed: false };
+  const worktreesReadAtMs = figure?.worktrees ? Date.parse(figure.readAt) : run.worktreesReadAtMs;
+  const next: DiskRun = { ...run, isAnswered: true, read, worktrees, worktreesReadAtMs, press, hasFreed: false };
   const now = diskNow(next);
   if (before === null || now === null || before.clearing === null) return next;
   return { ...next, endings: run.endings + (now.clearing === null ? 1 : 0), hasFreed: now.freeBytes > before.freeBytes };
@@ -94,6 +96,12 @@ const lacking = (): DiskReads => {
   if (isWanted('worktrees') && needsWorktrees(run)) return 'worktrees';
   return isWanted('output') && needsFigure(run) ? 'output' : 'space';
 };
+const WORKTREES_STAND_MS = 5 * 60_000;
+/** When something last changed what the worktrees hold. */
+let changedAtMs = 0;
+/** Every file of every worktree is not read again for a window that only comes back. */
+const isWorktreesFresh = ({ worktrees, worktreesReadAtMs }: DiskRun) =>
+  worktrees !== null && worktreesReadAtMs > changedAtMs && Date.now() - worktreesReadAtMs < WORKTREES_STAND_MS;
 /** Only the last ask is taken: one that began before a press or its end would tell of the time before. */
 let lastAsk = 0;
 /** The ask whose answer `run` holds. */
@@ -115,7 +123,7 @@ function watch(root: string, reads: DiskReads) {
   if (run.root !== root) set(idleDisk(root));
   const watcher = { reads };
   watchers.add(watcher);
-  void ask(reads);
+  void ask(reads === 'worktrees' && isWorktreesFresh(run) ? 'space' : reads);
   return () => {
     watchers.delete(watcher);
     // Whoever still shows it goes on from what is true now.
@@ -125,6 +133,12 @@ function watch(root: string, reads: DiskReads) {
   };
 }
 
+/** What the worktrees hold changed: it is read again, at once where it shows and else as it is shown next. */
+export function rereadWorktrees(): void {
+  changedAtMs = Date.now();
+  if (isWanted('worktrees')) void ask('worktrees');
+}
+
 /** The clear this page began last, beside `run`: it goes on when the page turns to another repository. */
 let begun: { root: string; isOver: boolean } | null = null;
 
@@ -132,15 +146,18 @@ let begun: { root: string; isOver: boolean } | null = null;
 type ClearCame = 'began' | 'nothing' | 'stopped' | 'refused' | 'busy';
 const REFUSALS: Partial<Record<string, ClearCame>> = { 'build-output-nothing-to-clear': 'nothing', 'build-output-stopped': 'stopped' };
 
-/** Clears one step of the repository shown. A second press while one is under way does nothing, nor one meant for `on.root` once another is shown. */
-export async function pressClear(step: BuildOutputStep, on?: { root: string; onTurn: (turn: FolderTurn) => void }): Promise<ClearCame> {
+/**
+ * Clears one step of the repository shown, in the worktrees `on.worktreeIds` alone where they are named. A second press
+ * while one is under way does nothing, nor one meant for `on.root` once another is shown.
+ */
+export async function pressClear(step: BuildOutputStep, on?: { root: string; worktreeIds: string[]; onTurn: (turn: FolderTurn) => void }): Promise<ClearCame> {
   const { root } = run;
   if (diskNow(run)?.clearing !== null || (on && on.root !== root)) return 'busy';
   const clear = { root, isOver: false };
   begun = clear;
   set({ ...run, press: { step, state: 'sent', isRefused: false, isStopWanted: false } });
   void ask('space');
-  const reply = await clearBuildOutput(root, step, on?.onTurn);
+  const reply = await clearBuildOutput(root, step, on?.worktreeIds, on?.onTurn);
   clear.isOver = true;
   const came: ClearCame = reply.kind === 'failed' ? (REFUSALS[reply.failure.code] ?? 'refused') : 'began';
   if (begun !== clear || run.root !== root || run.press === null) return came;
@@ -208,7 +225,7 @@ export function markSaid(endings: number): void {
 
 /**
  * The disk of `root`, asked for while `isWatching`, by one ask at a time whoever shows it. More than `space` is read
- * again each time the screen comes into view.
+ * again each time the screen comes into view, what the worktrees hold only once it is five minutes old or changed.
  */
 export function useDiskRun(root: string, isWatching: boolean, reads: DiskReads = 'output'): DiskRun {
   const now = useSyncExternalStore(subscribe, current, current);

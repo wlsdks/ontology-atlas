@@ -8,6 +8,8 @@ import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 import { monitorOf } from '@/widgets/work-monitor/model/monitor.fixture';
 
+import { closeCleanupDialog } from '@/widgets/work-monitor/model/cleanup-run';
+
 import en from '../../../../../messages/en.json';
 import { CleanUpTab } from './CleanUpTab';
 
@@ -46,18 +48,31 @@ const NOT_DELETED: Cleared = { kind: 'not-done', failure: { code: 'build-output-
 /** What Rust says; a press ends each of its targets as listed. */
 const saying = () => ({ disk: measured, plan: planOf('done'), found: planOf('done'), removes: [REMOVED] as Removed[], clears: [CLEARED, CLEARED] as Cleared[] });
 let says = saying();
+/** The worktrees each clear was asked for. */
+let clearedOnly: (string[] | null | undefined)[] = [];
+let worktreeReads = 0;
+const STOPPED: Cleared = { kind: 'not-done', failure: { code: 'build-output-stopped', class: 'not-now', retry: { kind: 'ask' } } };
 
 beforeEach(() => {
   says = saying();
+  clearedOnly = [];
+  worktreeReads = 0;
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 1400 });
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, value: 860 });
+  closeCleanupDialog();
   native.invoke.mockReset();
   native.invoke.mockImplementation(invokeOf({
-    build_output_read: () => says.disk,
+    build_output_read: ({ readsWorktrees }) => {
+      worktreeReads += Number(readsWorktrees);
+      return says.disk;
+    },
     work_status_cleanup_plan: () => says.plan,
     acts_cut_off: () => [],
     work_status_cleanup: { offer: () => ({ shown: says.found }), press: () => says.removes },
-    build_output_clear: { offer: () => ({ shown: { worktreeIds: ['large', 'small'] } }), press: () => says.clears },
+    build_output_clear: { offer: ({ worktreeIds }) => {
+      clearedOnly.push(worktreeIds);
+      return { shown: { worktreeIds: ['large', 'small'].filter((id) => worktreeIds?.includes(id)) } };
+    }, press: () => says.clears },
   }));
 });
 afterEach(cleanup);
@@ -112,4 +127,74 @@ it('shows a merged worktree that was refused at its turn as one that stays, and 
   expect(within(row('done')).getByTestId('clean-up-bar')).toHaveAttribute('data-tone', 'stays');
   expect(within(row('done')).getByText(words.why.needsLook).parentElement).toHaveAttribute('title', en.workStatus.cleanup.kept.changed);
   expect(row('large')).toHaveAttribute('data-gone', 'true');
+});
+
+const ended = () => waitFor(() => expect(screen.getByTestId('computer-clean-up')).toHaveAttribute('data-state', 'ended'));
+
+it('names the worktrees whose build cache may go, and the next time only those left', async () => {
+  says.clears = [NOT_DELETED, CLEARED];
+  await open();
+  await pressAll();
+  says.clears = [CLEARED];
+  await act(async () => { fireEvent.click(await screen.findByTestId('clean-up-again')); });
+  await waitFor(() => expect(row('large')).toHaveAttribute('data-gone', 'true'));
+  expect(clearedOnly).toEqual([['large', 'small'], ['large']]);
+});
+
+it('calls a stop before the first folder no failure, and offers the rest', async () => {
+  says.clears = [STOPPED, STOPPED];
+  await open();
+  await pressAll();
+  await ended();
+  expect(screen.queryByText(words.failed)).toBeNull();
+  expect(screen.getByTestId('clean-up-again')).toHaveTextContent(words.press.replace('{size}', '28'));
+});
+
+it('keeps what it told of the removal once Work let that go, without the Put back that is gone', async () => {
+  await open();
+  await pressAll();
+  await ended();
+  expect(screen.getByTestId('clean-up-put-back')).toBeVisible();
+  act(() => closeCleanupDialog());
+  expect(row('done')).toHaveAttribute('data-gone', 'true');
+  expect(screen.queryByTestId('clean-up-put-back')).toBeNull();
+});
+
+it('says why a branch did not go, and opens the tile to every name', async () => {
+  const branches = Array.from({ length: 30 }, (_, index) => ({ ...item(`old-${index}`), worktree: null, place: null }));
+  says.plan = { ...planOf(), remove: branches };
+  says.found = says.plan;
+  says.removes = [CHANGED, ...branches.slice(1).map(() => REMOVED)];
+  await open();
+  const tile = screen.getByTestId('clean-up-branches');
+  expect(within(tile).queryByText('feat/old-29')).toBeNull();
+  fireEvent.click(within(tile).getByTestId('clean-up-more-branches'));
+  expect(within(tile).getByText('feat/old-29')).toBeVisible();
+  await pressAll();
+  await ended();
+  expect(within(tile).getByText(words.why.needsLook).parentElement).toHaveAttribute('title', en.workStatus.cleanup.kept.changed);
+  expect(within(tile).getByText('feat/old-0').parentElement).toHaveAttribute('title', en.workStatus.cleanup.kept.changed);
+});
+
+it('fetches at a press while nothing merged stands, removes nothing, and shows what that found', async () => {
+  says.plan = planOf();
+  says.found = { ...planOf(), fetch: 'failed' };
+  await open();
+  await act(async () => { fireEvent.click(screen.getByTestId('clean-up-fetch')); });
+  expect(screen.getByTestId('clean-up-says')).toHaveTextContent(words.fetchFailed);
+  says.found = planOf('done');
+  await act(async () => { fireEvent.click(screen.getByTestId('clean-up-fetch')); });
+  await waitFor(() => expect(row('done')).toBeDefined());
+  expect(screen.queryByTestId('clean-up-fetch')).toBeNull();
+  expect(pressed('work_status_cleanup')).toBe(0);
+});
+
+it('reads the sizes again where a worktree stands that the last reading did not know', async () => {
+  const page = (...ids: string[]) => <IntlProvider locale="en" messages={en}><CleanUpTab monitor={monitorOf({ root: '/again', worktrees: ids.map(tree) })} /></IntlProvider>;
+  const { rerender } = render(page('done', 'large'));
+  await act(async () => undefined);
+  const before = worktreeReads;
+  rerender(page('done', 'large', 'made'));
+  await act(async () => undefined);
+  expect(worktreeReads).toBe(before + 1);
 });

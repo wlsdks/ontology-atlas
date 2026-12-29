@@ -51,18 +51,22 @@ beforeEach(() => {
 afterEach(() => act(() => closeCleanupDialog()));
 
 describe('a press on a page that showed every row', () => {
-  const both = new Set(items.map((item) => item.key));
+  const both = new Map(items.map((item) => [item.key, true]));
 
   it('removes without the dialog, also the first time on this Mac', async () => {
     cleanupPlanSeen.write('unseen');
     rust(removal(() => [removed, removed]));
     await act(async () => expect(await removeShown(REPOSITORY, both)).toEqual({ came: 'over', free: { before: 10, after: 20 } }));
     expect(shown()).toMatchObject({ open: false, phase: 'done' });
+    expect(cleanupPlanSeen.read(), 'no plan was read in the dialog').toBe('unseen');
   });
 
-  it('removes nothing once the plan holds one it did not show', async () => {
+  it.each([
+    ['one it did not show', new Map([['branch:one', true]])],
+    ['a worktree where it showed a branch alone', new Map([['branch:one', true], ['branch:two', false]])],
+  ])('removes nothing once the plan holds %s', async (_, showed) => {
     rust(removal(() => [removed, removed]));
-    await act(async () => expect(await removeShown(REPOSITORY, new Set(['branch:one']))).toEqual({ came: 'foundMore' }));
+    await act(async () => expect(await removeShown(REPOSITORY, showed)).toEqual({ came: 'foundMore' }));
     expect(asked('work_status_cleanup', 'press')).toBe(0);
   });
 

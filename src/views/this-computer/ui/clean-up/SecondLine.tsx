@@ -24,6 +24,8 @@ export function SecondLine({ line, says = null, detail, plan }: { line: StayLine
     const words = says === 'puttingBack' ? cleanup('puttingBack') : t(says);
     return <p className={`${LINE} text-[color:var(--color-text-primary)]`}>{words}</p>;
   }
+  if (says === 'putBack') return text(t('why.putBack'), detail ?? t('why.putBack'));
+  if (says === 'branchLeft') return text(t('branchLeft'), detail ?? t('branchLeft'));
   if (line === null) return null;
   if (line.kind === 'server') return text(t('server'), t('server'));
   if (line.kind === 'word') {

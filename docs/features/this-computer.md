@@ -182,11 +182,16 @@ Each worktree of the repository stands once, in the first group that fits:
 | **Worktrees that stay** | the rest, each with the reason and all it holds | nothing |
 
 A worktree outside the repository is never removed; its folder stands under its name.
+Each says in a few words why its folder stays, with the whole reason as its tooltip. Somebody at work there is
+not said beside a build cache that goes, since that does not stop it.
 Where a server is the one thing that keeps a merged worktree whose build cache can go,
 its row has the stop of the Ports view.
 
 The view reads the size of every file of every worktree as it opens and shows no press
-before that ended. What is merged is judged from `origin` as last fetched. **Clean
+before that ended. A window that comes back within five minutes keeps those sizes, unless a
+run ended since. Opening fetches nothing: what is merged is judged from `origin` as last
+fetched, and while nothing merged stands **Fetch** asks `origin` and shows what that found,
+removing nothing. **Clean
 up** fetches, removes what is merged and then clears the build cache, one folder after
 another; the row in turn says so. **Stop** ends the clear after the folder it is at; a removal has
 none. Where the fetch finds merged work that no row showed, that press removes nothing:
@@ -195,8 +200,11 @@ that a quit cut off keeps its own question.
 
 The amount at the end is what the disk gained, never the sum of the rows. A folder that
 could not be deleted keeps its bar, and **Try N GB again** clears those alone. One that
-came into use meanwhile turns grey. The run goes on when the page is left, and
-is told on return; once it ended, leaving the view starts it anew.
+came into use meanwhile turns grey. The clear is told which worktrees stood there with a cache that
+goes, so nothing goes from one that stood grey. A stop is no failure: what is left has its
+turn at the next press. The run goes on when the page is left, and
+is told on return; once it ended, leaving the view starts it anew, and **Put back** stays in the first line until that cleanup is closed or another one begins.
+A worktree put back has no size, since its build output did not come back.
 
 ## States
 
@@ -208,7 +216,8 @@ is told on return; once it ended, leaving the view starts it anew.
 | A sample failed, or none came for 15 seconds | the last figures dim, with a word that they were not read; the chart breaks its line |
 | No server runs | **No server is running** in the place of the rows |
 | The worktrees are being measured | every worktree with an empty place for its size, and no press |
-| Nothing can go | **Nothing to clean up now**, with what holds the disk and why it stays |
+| Nothing can go | **Nothing to clean up now** with **Fetch**, and what holds the disk and why it stays; low rows where none holds 1 GB |
+| The fetch failed | **Could not reach origin**, and the page as it was |
 | The disk is not told | what is merged and what stays, without figures; no build cache to clear |
 | The ports were not read | the rows say so; the common ports are still tried |
 | Windows, Linux | no tile; the address says that load is not read there |
