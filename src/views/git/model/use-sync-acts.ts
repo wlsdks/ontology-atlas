@@ -98,7 +98,8 @@ export function useSyncActs({
         const answer = await gitFetch(vaultPath);
         forgetRefusedPush(vaultPath);
         if (!answer) return null;
-        return answer.ok ? said(t("remoteDoneFetch")) : failed(t("autoPull.panel.noOrigin.title"));
+        if (answer.ok) return said(t("remoteDoneFetch"));
+        return failed(t(answer.summary === "remote-writes-over-branches" ? "track.fetchWritesOver" : "autoPull.panel.noOrigin.title"));
       }
       if (kind === "pull") {
         const top = state.status.repoRoot ?? vaultPath;

@@ -751,3 +751,16 @@ test("a past commit left open is found where it was read, and opened again begin
   await expect(page.locator("[data-pane-file] [data-line]").first()).toBeAttached();
   await expect.poll(scrolled).toBe(0);
 });
+
+test("with nothing to commit Changes shows the last commit, and its row opens it in History", async ({ page }) => {
+  const past = commits(3);
+  const head = past[0]!.hash;
+  await openRepository(page, { changes: [{ ...recordedChanges("nothing changed"), head }], commits: past, opened: [commitLike(head, past[0]!)] });
+  await goToPlace(page, "changes");
+  const last = page.getByTestId("git-last-commit");
+  await expect(page.getByText("Nothing to commit")).toBeVisible();
+  await expect(page.getByTestId("git-commit-heading")).toBeVisible();
+  await last.getByRole("button").click();
+  await expect(page.locator(`[data-testid="git-commit-row"][data-commit="${head}"] [aria-current="true"]`)).toBeVisible();
+  await expect(last).toHaveCount(0);
+});

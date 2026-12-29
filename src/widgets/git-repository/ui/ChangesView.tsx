@@ -31,7 +31,7 @@ import { useIsRemoteAhead } from "../model/push-branch";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
 import type { CommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
-import type { OpenedCommit } from "../model/use-opened-commit";
+import { NONE_MEANWHILE, type OpenedCommit } from "../model/use-opened-commit";
 import { usePastCommits } from "../model/use-past-commits";
 import type { RepositoryChanges } from "../model/use-repository-changes";
 import { FileList } from "./files/FileList";
@@ -51,6 +51,8 @@ import { useConflicts } from "./stopped/use-conflicts";
 import { useStoppedFiles } from "./stopped/use-stopped-files";
 import type { MergeCame } from "./stopped/StoppedMerge";
 import { useStoppedMerge } from "./stopped/use-stopped-merge";
+import { LastCommit } from "./history/LastCommit";
+import { CommitPane } from "./pane/CommitPane";
 import { MarkedWords } from "./MarkedWords";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { useDiscards } from "./use-discards";
@@ -160,6 +162,10 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   const keptScroll = useKeptScroll(`${vaultPath}:git-repository`, scrollRef);
   const room = useWidth(scrollRef);
   const isClean = shown !== null && shown.total === 0 && operation === null;
+  /** With nothing to commit the page is of what was committed last, so it is never an empty window. */
+  const lastCommit = isClean ? (past.plain?.commits.find(({ hash }) => hash === shown.head) ?? null) : null;
+  const lastRef = useRef<HTMLButtonElement | null>(null);
+  const openLast = (hash: string) => onOpenCommit({ hash, changedMeanwhile: NONE_MEANWHILE });
   const lines = useFileLines(vaultPath, null, read.shownAtMs);
   const stalePaths = useMemo(
     () => new Set(rows.filter((row) => (lines.state.seen.has(row.path) || lines.state.held.has(row.path)) && isStale(fileOfRow(row), lines.state)).map((row) => row.path)),
@@ -565,6 +571,9 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
               <p role="status" className="pt-3.5 pr-3 text-body text-[color:var(--color-text-secondary)]">{t(shown?.head === null ? "history.nothingYet" : "calm.clean")}</p>
             ) : null}
           </div>
+          {lastCommit === null ? null : <LastCommit ref={lastRef} commit={lastCommit} room={room} onOpen={openLast} />}
+          <div className={LIST_END}>
+          </div>
         </div>
       </div>
       <div className={cn("flex min-w-0 flex-1 @max-fold/page:min-h-0", list.isShown && FOLDED_AWAY, isAbortAsked && STEPS_BACK)}>
@@ -588,6 +597,8 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
               for (const list of [filesRef, restRef, ownRef]) list.current?.focus(inView);
             }}
           />
+        ) : lastCommit !== null ? (
+          <CommitPane vaultPath={vaultPath} hash={lastCommit.hash} changedMeanwhile={NONE_MEANWHILE} takesBack={false} onOpen={openLast} onEscape={() => lastRef.current?.focus({ preventScroll: true })} onGone={NO_HEARER} />
         ) : (
           <div className={EMPTY_PAGE} />
         )}

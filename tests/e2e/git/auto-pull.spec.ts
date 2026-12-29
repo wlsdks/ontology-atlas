@@ -15,7 +15,7 @@ const moved = (): AutoPullNow["moves"] => [{ at: at(3), before: BEFORE, after: A
 
 const press = (page: Page) => page.getByTestId("git-auto-pull-state");
 const toggle = (page: Page) => page.getByRole("switch", { name: "Auto-pull main" });
-const value = (page: Page) => page.locator('[data-fact="auto-pull"]');
+const value = (page: Page) => press(page).locator("[data-press-label]");
 const panel = (page: Page) => page.getByTestId("git-auto-pull-panel");
 
 /** Rust's side: what it holds now, and telling the page that it changed. */
@@ -71,7 +71,7 @@ test("a person switches it on, sees what it brought, opens where main was, and s
   const { rust, becomes } = await pullsOn(page, AUTO_PULL_OFF);
   await openGit(page);
   await expect(toggle(page)).not.toBeChecked();
-  await expect(value(page)).toHaveText("Every 10 min when on");
+  await expect(press(page), "off is said by the switch alone").toBeHidden();
 
   await toggle(page).click();
   await expect(toggle(page)).toBeChecked();

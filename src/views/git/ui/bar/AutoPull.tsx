@@ -62,7 +62,7 @@ function useTimes() {
 
 /**
  * That new commits of origin's `main` come into it by themselves: how that stands now, which opens what it waits
- * for and what it brought, and beside it the switch. Both have the form of the bar's other presses.
+ * for and what it brought, and beside it the switch. Both have the form of the bar's other presses: a mark over its words.
  */
 export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpenMove }: {
   now: AutoPullNow;
@@ -89,21 +89,20 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
     onSee();
   };
   return (
-    <div ref={ref} role="group" aria-label={name} data-testid="git-auto-pull" data-state={state.kind} className="relative ml-3 flex shrink-0 @max-[72rem]/git:ml-1 items-center">
+    <div ref={ref} role="group" aria-label={name} data-testid="git-auto-pull" data-state={state.kind} className="relative ml-3 flex shrink-0 @max-[76rem]/git:ml-1 items-center">
       <BarPress
         data-testid="git-auto-pull-state"
         icon={MARK[words.tone]}
-        value={<span data-fact="auto-pull" className={cn("min-w-0 truncate text-label leading-body @max-[72rem]/git:hidden", words.tone === "needs-person" ? WARNS : QUIET)}>{words.value}</span>}
-        label={name}
-        spoken={words.value}
-        hint={words.tone === "off" ? t("autoPull.hint", { branch: branch ?? "main" }) : words.title}
+        label={words.value}
+        aria-label={`${name}, ${words.value}`}
+        hint={words.title}
         isOpen={open}
         aria-expanded={open}
         aria-controls="git-auto-pull-panel"
         onClick={() => (open ? setOpen(false) : show())}
-        // With no room for the words the mark alone stands here, level with the other icons, and off has none: the switch beside it says it.
+        // With no room for the words the mark alone stands here, level with the other icons. Off says nothing: the switch does.
         narrowLabel={"\u00a0"}
-        className={cn("w-42 px-1 @max-[72rem]/git:w-7", words.tone === "off" && "@max-[72rem]/git:invisible")}
+        className={cn("w-42 px-1 @max-[76rem]/git:w-7", words.tone === "off" && "invisible", words.tone === "needs-person" && WARNS)}
       />
       <BarPress
         data-testid="git-auto-pull-switch"
@@ -111,17 +110,17 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
         aria-checked={isOn}
         aria-label={name}
         icon={isOn ? SwitchedOn : SwitchedOff}
-        label={t(isOn ? "autoPull.on" : "autoPull.off")}
+        label={name}
         narrowLabel={t("autoPull.nameAlone")}
         hint={canSwitch ? t("autoPull.hint", { branch: branch ?? "main" }) : words.title}
         isWaiting={!canSwitch || isSetting}
         isRunning={isSetting}
         // What cannot be switched says why.
         onClick={() => (canSwitch ? onSet(!isOn) : show())}
-        className="w-14 @max-[72rem]/git:w-15"
+        className="w-28 @max-[76rem]/git:w-16"
       />
       {open ? (
-        <div id="git-auto-pull-panel" data-testid="git-auto-pull-panel" className={cn(menuSurface("app"), "absolute top-full right-0 z-10 mt-1.5 w-[min(420px,calc(100vw-6rem))] p-1.5 text-left whitespace-normal")}>
+        <div id="git-auto-pull-panel" data-testid="git-auto-pull-panel" className={cn(menuSurface("app"), "absolute top-full right-0 z-10 mt-3.5 w-[min(420px,calc(100vw-6rem))] p-1.5 text-left whitespace-normal")}>
           <div className="flex items-start gap-3 px-2.5 py-2">
             <div role="status" className="min-w-0 flex-1 text-pretty break-keep">
               <p className={cn("text-body leading-body font-[var(--font-weight-emphasis)] [overflow-wrap:anywhere]", words.tone === "needs-person" ? WARNS : "text-[color:var(--color-text-primary)]")}>{words.title}</p>
@@ -141,7 +140,7 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
           </div>
           {moves.length > 0 ? (
             <>
-              <div className={menuRule("app")} aria-hidden />
+              <div className={cn(menuRule("app"), "-mx-1.5")} aria-hidden />
               <ul data-testid="git-auto-pull-moves" className="max-h-[min(288px,40vh)] overflow-y-auto [scrollbar-width:thin]">
                 {moves.map((move) => (
                   <li key={move.at}>
@@ -165,7 +164,7 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
               </ul>
             </>
           ) : null}
-          <div className={menuRule("app")} aria-hidden />
+          <div className={cn(menuRule("app"), "-mx-1.5")} aria-hidden />
           <p className={cn("px-2.5 py-2 text-label leading-body text-pretty break-keep", QUIET)}>{t("autoPull.limits")}</p>
         </div>
       ) : null}

@@ -9,13 +9,12 @@ export const INK = {
   waiting: "text-[color:var(--color-status-warning)]",
 } as const;
 
-/** `--side-inset` is where a line's ground starts: the field's and a card's in the well, further out for the places and the foot. */
-export const SIDE_INSET = "[--side-inset:calc(var(--git-name)-2.375rem)]" as const;
-export const OUTER_INSET = "[--side-inset:0.5rem]" as const;
+/** `--side-inset` is where every line's ground starts, and the field and the cards with it. */
+export const SIDE_INSET = "[--side-inset:0.5rem]" as const;
 /** One strip with the bar beside it: its ground, and the line under both. The colour is in the mark alone. */
 export const BAND_STRIP = "shadow-[inset_0_-1px_0_var(--color-divider)]" as const;
-/** It gives up its room before the foot does, down to its least height. */
-export const WELL = "flex-[0_1000_auto] bg-[color:var(--color-overlay-recessed)] pt-3 pb-2.5" as const;
+/** The branches, between two lines. It gives up its room before the foot does, down to its least height. */
+export const WELL = "flex-[0_1000_auto] border-y border-[color:var(--color-divider)] pt-3 pb-2.5" as const;
 
 /** Before a name: a mark of 14 starts 28 before the names, and one of 16 has the same middle. */
 export const MARK_SEAT = "absolute left-[calc(var(--git-name)-var(--side-inset)-1.8125rem)] flex w-4 items-center justify-center";

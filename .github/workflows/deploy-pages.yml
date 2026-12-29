@@ -58,7 +58,7 @@ jobs:
       - name: Ask whether the described release is offered
         id: described
         env:
-          DESCRIBED_RELEASE: 2.18.0
+          DESCRIBED_RELEASE: 2.21.0
         run: |
           offered=$(sed -nE 's/^ *tag: "v([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' src/views/download/model/macos-release.generated.ts | head -n 1)
           test -n "$offered"

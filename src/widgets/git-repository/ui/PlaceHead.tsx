@@ -78,7 +78,7 @@ export function PlaceHead({ kind, name, ink = LOOK.mark, beside = null, under = 
   const [factsRef, notesRef] = useFadeOnce(answer);
   return (
     <header data-testid="git-place-head" className={cn(LOOK.frame, opener !== null && "pt-3", className)}>
-      <div className={cn("flex h-6 items-center", opener === null ? "gap-2" : cn("gap-1", UNDER_SEARCH, kind !== "stash" && "pr-7"))}>
+      <div className={cn("flex h-6 items-center", opener === null ? "gap-2" : cn("gap-1.75", UNDER_SEARCH, kind !== "stash" && "pr-7"))}>
         {opener ?? <Glyph aria-hidden size={ICON_SIZE.md} className={cn("shrink-0", ink)} />}
         <h2 className="flex min-w-0 flex-1 items-center gap-2">
           <CutName name={name} keepEnd={KEPT_END} className={HEAD_NAME} />

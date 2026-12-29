@@ -64,29 +64,28 @@ for the folder list does not say which repository it belongs to.
 The title bar names the page and the folder, or the [projects](#project-tabs). Under it, over the list and the page of
 every place, one bar holds what is done to the checked-out branch: Fetch, Pull and
 Push, then New branch and Stash, always in this order and at the same place. Each is
-an icon over its name, one height, and its count or its age stands beside the icon.
+an icon over the middle of its name, one height, and its count stands beside the icon.
 On a page under 704 the names are only spoken.
 
 - **What to do next.** Pull and Push hold the number of commits they would bring
   or send. At most one press wears a box, the one that is due: Pull where there is
   something to pull, else Push. The numbers are from the last fetch, so the remote
-  may have moved since; how long ago it was stands on Fetch and goes on while the
-  page is open.
-- **The branch** stands in the blue band at the top of the sidebar, with the commits
+  may have moved since; the hint of Fetch says how long ago it was.
+- **The branch** stands in the band at the top of the sidebar, with the commits
   to pull and to push in words under it, or that it is all in the default branch, that
   it has no remote branch yet, or the merge or rebase Git stopped in. While the
-  sidebar is folded the band is the first thing in the bar. It opens the list of
+  sidebar is folded the band heads the list, as wide as it. It opens the list of
   branches ([below](#branches-and-stashes)), and its hint names the remote branch.
 - **Presses.** One runs at a time. A press that cannot act stays in place and
   says why. It runs on when the person leaves the page, and they find it
   running, or its result, when they are back.
-- **Auto-pull main** stands at the right end: how it stands, then its switch
+- **Auto-pull main** stands at the right end: while on, how it stands, then its switch
   ([below](#auto-pull)).
 - **Connect a remote** appears only when the repository has none. It writes the
   address into the repository's settings and sends nothing.
 - **Agents.** When a Claude Code session started in this working copy is open,
-  a line says whether it is working or waiting for the person, and opens
-  Work. Other tools are not seen, and none seen is not proof of none. It
+  its mark and a word say whether it is working or waiting for the person, and
+  a press opens Work. Other tools are not seen, and none seen is not proof of none. It
   follows Work's own switch.
 
 ### Push
@@ -367,6 +366,9 @@ in their place; a press on a row brings the lines back. The branch is cut in
 its middle, never away. Every press of the bar keeps its place and its count, under 704
 as an icon alone, and an answer stands on the line under the bar. Every place folds the
 same way.
+
+With nothing to commit the list names the last commit and the page shows it; a
+press on its row opens it in History.
 
 A document's row leads with its name on the map, in the reader's language, and
 its file name stands beside it.

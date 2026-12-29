@@ -188,7 +188,8 @@
     "context": {
       "ego": "这个概念的邻居"
     },
-    "broughtIn": "通过合并引入"
+    "broughtIn": "通过合并引入",
+    "fetchWritesOver": "在这里获取会覆盖本地分支，所以没有获取。确实需要时，请在终端中获取。"
   },
   "monitorWorktrees": "还有 {count} 个已合并的工作树。在工作页面中清理",
   "tabs": {
@@ -196,7 +197,8 @@
     "documents": "文档"
   },
   "calm": {
-    "clean": "没有要提交的更改"
+    "clean": "没有要提交的更改",
+    "lastCommit": "最近一次提交"
   },
   "turnWait": "正在等待：{behind, select, commit {当前提交} pull {拉取} push {推送} fetch {获取} file {文件更改} merge {中止合并} settings {Git 设置更改} recheck {已核对概念的提交} fix {创建修复用工作树} other {修复或工作树清理}}结束后立即开始。",
   "bar": {
@@ -219,7 +221,6 @@
       "detached": "切换到分支后即可操作",
       "merging": "请先完成或中止合并。"
     },
-    "justNow": "刚刚",
     "hint": {
       "fetch": "查看远程是否有新提交。你的文件不会改变。",
       "pull": "把 {upstream} 的新提交带入此文件夹。",
@@ -846,10 +847,7 @@
   "autoPull": {
     "name": "自动拉取 {branch}",
     "nameAlone": "自动拉取",
-    "on": "开",
-    "off": "关",
     "value": {
-      "off": "打开后每 10 分钟",
       "checking": "正在检查 origin",
       "current": "已是最新",
       "brought": "{time} 取得 {count, number} 个提交",

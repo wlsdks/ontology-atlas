@@ -35,9 +35,9 @@ const LEAVING = "pointer-events-none motion-safe:animate-[overlayFadeOut_calc(va
 const HOVER = "hover:bg-[color:var(--color-overlay-1)] in-data-menu-open:bg-[color:var(--color-overlay-1)]";
 const TERTIARY = "text-[color:var(--color-text-tertiary)]";
 /** Where every title starts, right of three lines. */
-const TITLE = "pl-[calc(2*var(--git-lane-step)+--spacing(4.5))]";
+const TITLE = "pl-[calc(2*var(--git-lane-step)+--spacing(3.25))]";
 /** The same in a row, whose ground starts `3.5` further left. */
-const TITLE_IN_ROW = "pl-[calc(2*var(--git-lane-step)+--spacing(8))]";
+const TITLE_IN_ROW = "pl-[calc(2*var(--git-lane-step)+--spacing(6.75))]";
 /** A row's ground starts this far left of the lines. */
 const ROW_EDGE = 14;
 /** The name of a branch over its newest commit: 20 high, 10 under what stands over it. */

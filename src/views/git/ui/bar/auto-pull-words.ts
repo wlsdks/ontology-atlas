@@ -12,7 +12,7 @@ export type AutoPullTone = "off" | "checks" | "done" | "waits" | "needs-person";
 
 export interface AutoPullWords {
   tone: AutoPullTone;
-  /** Over the name in the bar. */
+  /** Under its mark in the bar; empty while it is off. */
   value: string;
   title: string;
   /** What ends it, or what the person can do. */
@@ -105,7 +105,7 @@ export function autoPullWords(t: T, { branch: named, state, place, askedAt }: Pi
   const wordsOf = (of: AutoPullState): AutoPullWords => {
     switch (of.kind) {
       case "off":
-        return { tone: "off", value: t("autoPull.value.off"), title: t("autoPull.panel.off.title"), body: t("autoPull.panel.off.body", { branch }) };
+        return { tone: "off", value: "", title: t("autoPull.panel.off.title"), body: t("autoPull.panel.off.body", { branch }) };
       case "checking": {
         const value = t("autoPull.value.checking");
         return { ...(of.before === null ? { title: value, body: null } : wordsOf(of.before)), tone: "checks", value };

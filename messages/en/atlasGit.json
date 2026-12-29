@@ -188,7 +188,8 @@
     "context": {
       "ego": "This concept on the map"
     },
-    "broughtIn": "brought in by a merge"
+    "broughtIn": "brought in by a merge",
+    "fetchWritesOver": "Nothing was fetched: it would write over your local branches here. If you mean to, fetch in a terminal."
   },
   "monitorWorktrees": "{count, plural, one {# merged worktree left} other {# merged worktrees left}}. Clean up in Work",
   "tabs": {
@@ -196,7 +197,8 @@
     "documents": "Documents"
   },
   "calm": {
-    "clean": "Nothing to commit"
+    "clean": "Nothing to commit",
+    "lastCommit": "Last commit"
   },
   "turnWait": "Waiting: this starts as soon as {behind, select, commit {the commit under way ends} pull {the pull ends} push {the push ends} fetch {the fetch ends} file {the change to a file ends} merge {the merge is given up} settings {the change to the Git settings ends} recheck {Atlas has committed the checked concepts} fix {Atlas has made the worktree of a fix} other {Atlas ends a fix or a worktree cleanup}}.",
   "bar": {
@@ -225,8 +227,7 @@
       "unnamed": "First check in Changes what else was committed.",
       "detached": "Available once you are on a branch",
       "merging": "Finish or abort the merge first."
-    },
-    "justNow": "now"
+    }
   },
   "pullNotice": {
     "failed": "The pull did not go through",
@@ -846,10 +847,7 @@
   "autoPull": {
     "name": "Auto-pull {branch}",
     "nameAlone": "Auto-pull",
-    "on": "On",
-    "off": "Off",
     "value": {
-      "off": "Every 10 min when on",
       "checking": "Checking origin",
       "current": "Up to date",
       "brought": "{time} · {count, plural, one {# commit} other {# commits}}",

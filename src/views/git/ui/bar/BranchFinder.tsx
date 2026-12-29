@@ -8,7 +8,7 @@ import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Input } from "@/shared/ui/fields/input";
 import { menuRow, menuSurface } from "@/shared/ui/surfaces/menu-surface";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { CutName, folderNameOf, LaneMark, BRANCH_INK, newestFirst, useCommitAge, type LaneInk } from "@/widgets/git-repository";
+import { CutName, folderNameOf, LaneMark, PlainBranchMark, BRANCH_INK, newestFirst, useCommitAge, type LaneInk } from "@/widgets/git-repository";
 
 /** More branches than this of one kind are found by typing. */
 const ROWS_OF_A_KIND = 50;
@@ -17,7 +17,7 @@ const QUIET = "text-[color:var(--color-text-tertiary)]";
 /** Names stand on one edge, behind the seat of the tick. */
 const TICK_SEAT = "flex w-5 shrink-0 justify-center";
 
-const LineOf = ({ ink }: { ink: LaneInk | undefined }) => (ink === undefined ? null : <LaneMark ink={BRANCH_INK[ink]} />);
+const LineOf = ({ ink }: { ink: LaneInk | undefined }) => (ink === undefined ? <PlainBranchMark /> : <LaneMark ink={BRANCH_INK[ink]} />);
 
 /**
  * The branches under a press: a field, the checked-out one, those used last, those other worktrees have open, and

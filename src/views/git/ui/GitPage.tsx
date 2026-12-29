@@ -236,8 +236,8 @@ export function GitPage({ search }: { search: GitSearch }) {
     onMoved: () => void refreshAll(),
   });
   const { now: pulls } = autoPull;
-  // Auto-pull asks origin too, and writes no FETCH_HEAD that would tell of it.
-  const pullAskedMs = pulls?.isOn && pulls.askedAt !== null && status?.upstream?.startsWith("origin/") ? Date.parse(pulls.askedAt) : null;
+  // Auto-pull asks origin too, for its own branch alone, and writes no FETCH_HEAD that would tell of it.
+  const pullAskedMs = pulls?.isOn && pulls.askedAt !== null && status?.upstream === `origin/${pulls.branch}` ? Date.parse(pulls.askedAt) : null;
   const fetchedMs = state?.lastFetchMs ?? null;
   const lastFetchMs = pullAskedMs === null ? fetchedMs : Math.max(pullAskedMs, fetchedMs ?? 0);
   const remoteAhead = useIsRemoteAhead(vaultPath, status);

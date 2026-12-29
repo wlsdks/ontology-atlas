@@ -188,7 +188,8 @@
     "context": {
       "ego": "이 개념의 이웃"
     },
-    "broughtIn": "Merge로 들여옴"
+    "broughtIn": "Merge로 들여옴",
+    "fetchWritesOver": "여기서 Fetch하면 로컬 브랜치를 덮어써서 받지 않았어요. 꼭 필요하면 터미널에서 Fetch하세요."
   },
   "monitorWorktrees": "Merge된 워크트리 {count}개가 남아 있어요. 작업 화면에서 정리",
   "tabs": {
@@ -196,7 +197,8 @@
     "documents": "문서"
   },
   "calm": {
-    "clean": "커밋할 변경 없음"
+    "clean": "커밋할 변경 없음",
+    "lastCommit": "마지막 커밋"
   },
   "turnWait": "기다리는 중: {behind, select, commit {진행 중인 커밋이} pull {Pull이} push {Push가} fetch {Fetch가} file {파일 변경이} merge {Merge 취소가} settings {Git 설정 변경이} recheck {확인한 개념의 커밋이} fix {수정 작업용 워크트리 만들기가} other {수정 작업이나 워크트리 정리가}} 끝나면 바로 시작해요.",
   "bar": {
@@ -225,8 +227,7 @@
       "unnamed": "함께 커밋된 파일을 Changes에서 먼저 확인하세요.",
       "detached": "브랜치를 열면 할 수 있어요",
       "merging": "먼저 Merge를 마치거나 중단하세요."
-    },
-    "justNow": "방금"
+    }
   },
   "pullNotice": {
     "failed": "Pull하지 못했어요",
@@ -846,10 +847,7 @@
   "autoPull": {
     "name": "{branch} 자동 Pull",
     "nameAlone": "자동 Pull",
-    "on": "켜짐",
-    "off": "꺼짐",
     "value": {
-      "off": "켜면 10분마다 받음",
       "checking": "origin 확인하는 중",
       "current": "최신",
       "brought": "{time} 커밋 {count, number}개 받음",

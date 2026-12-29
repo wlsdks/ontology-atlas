@@ -12,8 +12,8 @@ import type { SyncMessage } from "../../model/use-sync-acts";
 import { BarPress } from "./BarPress";
 
 const ICON: Readonly<Record<RemoteAction, LucideIcon>> = { fetch: RefreshCw, pull: ArrowDownToLine, push: ArrowUpFromLine };
-/** Each keeps its width whatever stands in it, so no press moves another. */
-const WIDTH: Readonly<Record<RemoteAction, string>> = { fetch: "w-21", pull: "w-14", push: "w-15" };
+/** Fetch, Pull, Push and Stash, one width whatever stands in them, so no press moves another. */
+const WIDTH = "w-17";
 const COUNT = "font-[var(--font-weight-strong)]";
 const QUIET = "text-[color:var(--color-text-tertiary)]";
 
@@ -64,21 +64,19 @@ export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, sk
   const press = (kind: RemoteAction, label: string) => {
     if (!presses) return null;
     const { waits, calls, count } = presses[kind];
-    const spoken = kind === "fetch" ? (fetched?.whole ?? (neverFetched ? t("bar.noFetch") : null)) : count > 0 ? t(kind === "pull" ? "bar.toPull" : "bar.toPush", { count }) : null;
-    const value =
-      kind !== "fetch" ? (count > 0 ? <span className={COUNT}>{count}</span> : null) : fetched === null ? null : <span data-fact="last-fetch" className={cn("text-label leading-body @max-[44rem]/git:hidden", QUIET)}>{fetched.age}</span>;
+    const spoken = kind === "fetch" ? (fetched ?? (neverFetched ? t("bar.noFetch") : null)) : count > 0 ? t(kind === "pull" ? "bar.toPull" : "bar.toPush", { count }) : null;
     return (
       <BarPress
         data-testid={`git-${kind}`}
         icon={ICON[kind]}
-        value={value}
+        value={count > 0 ? <span className={COUNT}>{count}</span> : null}
         label={label}
         spoken={spoken}
         hint={waits === null || waits === "running" ? hints[kind] : whyItWaits(waits)}
         isDue={calls}
         isWaiting={waits !== null}
         isRunning={running === kind}
-        className={WIDTH[kind]}
+        className={WIDTH}
         onClick={() => onPress(kind, waits)}
       />
     );
@@ -87,8 +85,6 @@ export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, sk
     <TooltipProvider delayDuration={300}>
       <div data-testid="git-bar" className={cn("relative flex h-16 shrink-0 items-center pr-5 shadow-[inset_0_-1px_0_var(--color-divider)]", GIT_EDGE, GIT_PAGE_GROUND)}>
         {band}
-        {/* No column below it ends where the band does, so a line parts it from the presses and not a ground. */}
-        {band === null ? null : <span aria-hidden data-bar-divider="" className="h-6 w-px shrink-0 bg-[color:var(--color-divider)]" />}
         <div className="flex shrink-0 items-center pl-3">
           {presses ? (
             <div role="group" aria-label={t("track.remoteBare")} data-testid="git-sync" className="flex items-center">
@@ -105,7 +101,7 @@ export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, sk
               <BarPress data-testid="git-new-branch" icon={GitBranchPlus} label={t("act.newBranch")} hint={t("bar.hint.newBranch")} isOpen={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className="w-25" />
               {newBranch.form}
             </div>
-            <BarPress data-testid="git-stash-press" icon={Archive} label={t("act.stash")} hint={stash.waits ?? t("bar.hint.stash")} isWaiting={stash.waits !== null} onClick={stash.onPress} className="w-16" />
+            <BarPress data-testid="git-stash-press" icon={Archive} label={t("act.stash")} hint={stash.waits ?? t("bar.hint.stash")} isWaiting={stash.waits !== null} onClick={stash.onPress} className={WIDTH} />
           </div>
         </div>
         <div className="flex min-w-0 flex-1 items-center gap-4 pl-3">
