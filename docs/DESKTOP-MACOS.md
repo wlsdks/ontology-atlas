@@ -224,9 +224,12 @@ release was published meanwhile or its version is older.
 The unsigned files come from a second workflow,
 `.github/workflows/build-release-files.yml`, which can finish before the tag
 (step 2). `take-release-files` is the one door they pass: it requires a run of
-that workflow on this release's exact Git tree, in the release's history with
-only merge commits after it, and for every file an attestation GitHub signed
-for that workflow, commit and run over the whole list of files. Before signing,
+that workflow on a commit in the release's history, after which only merges and
+changes to tests nothing ships from came
+(`scripts/desktop-release/later-changes.mjs`; a beta takes only its exact tree),
+and for every file an attestation GitHub signed for that workflow, commit and
+run over the whole list of files. The programs name the tree they were built
+from, and so does `latest.json`. Before signing,
 `bind-release-digests` lets each build job name only the files it builds. It verifies files the release builds itself
 the same way. Files that fail are never signed; a release that finds no
 prepared run builds them, which takes about 40 minutes longer. Before staging, each
@@ -267,16 +270,20 @@ A run that fails is dispatched again with the same tag at the same commit; a fix
 it needs lands on `main` and is cut as the next version or `-beta.N`.
 
 Prepare the version branch as soon as it contains all of `main` and its own last
-commit is pushed. This starts, on the branch, the release files, a full-set
-`checks.yml`, the Windows and Linux checks and the whole browser suite; the
-slowest takes about 40 minutes. It refuses a branch that lacks commits of
-`main`, and starts nothing until the release facts pass
-the check that admission repeats on the tag; it reads your checkout, which
-must hold the branch as pushed. The release then takes the files and counts those runs, because the
-merge commit holds the same Git tree. Land nothing between the preparation and
-the version branch's merge: one more merge before it changes the tree, and the
-release builds everything again. Merges after it change nothing, since the tag
-names the merge commit. Prepared files are kept three days.
+commit is pushed, and leave it running in the background. This starts, on the
+branch, a full-set `checks.yml`, a whole Rust run and the whole browser suite,
+and once `checks.yml` and the browser suite are green, the release files: a tree
+those two refuse builds no app. The slowest run takes about 40 minutes. It
+refuses a branch that lacks commits of `main`, and starts nothing until the
+release facts pass the check that admission repeats on the tag; it reads your
+checkout, which must hold the branch as pushed. The release then takes the files
+and counts those runs, because the merge commit holds the same Git tree. A red
+test repaired in `tests/e2e`, `tests/contract` or a crate's own `tests/` folder
+keeps the built files; only the checks run again, and the Rust run stands when
+only browser specs changed. Anything else that lands before the version branch's
+merge makes the release build everything again. Merges after it change nothing,
+since the tag names the merge commit. Prepared files are kept three days. A job
+that no runner took is asked for again up to six times (`rerun-lost-jobs.yml`).
 
 ```bash
 pnpm desktop:release-prepare -- --ref=<version branch>   # then land it with pnpm pr:land
@@ -288,7 +295,7 @@ pnpm desktop:release-source -- --mode=admit --tag=<tag> --main-sha="$(git rev-pa
 ```
 
 **3. Dispatch and watch.** This first starts, on the tag, the release files
-(`build-release-files.yml`) when no run built the tag's tree, and waits until
+(`build-release-files.yml`) when no run built what the tag ships, and waits until
 GitHub lists that run: the release run itself can build only `main`'s head. It
 starts the CI runs the release waits for and the commit's tree lacks: a
 full-set `checks.yml` and a whole run of `windows-beta-check.yml`. A failed

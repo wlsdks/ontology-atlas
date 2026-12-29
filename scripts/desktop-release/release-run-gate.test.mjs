@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { newestCountedRuns, parseGateArgs, readUntilSettled, rerunOrWaitStep, sameTreeRuns } from "./release-run-gate.mjs";
+import { earlierRuns, newestCountedRuns, parseGateArgs, readUntilSettled, rerunOrWaitStep, sameTreeRuns } from "./release-run-gate.mjs";
 
 const sha = "a".repeat(40);
 const refuse = (message) => {
@@ -124,3 +124,17 @@ for (const [script, title] of [
     assert.match(red.stderr, /concluded failure/);
   });
 }
+
+test("an older commit's manual run counts only while its verdict still stands, and never one of a fork or a pull request", () => {
+  const repo = "owner/name";
+  const run = (id, over = {}) => ({
+    id, event: "workflow_dispatch", status: "completed", conclusion: "success", head_sha: String(id).repeat(40),
+    head_commit: { tree_id: "d".repeat(40) }, head_repository: { full_name: repo }, html_url: `https://run/${id}`, ...over,
+  });
+  const runs = [run(1), run(2), run(3, { event: "pull_request" }), run(4, { head_repository: { full_name: "someone/name" } }), run(5, { head_commit: { tree_id: "c".repeat(40) } })];
+  const asked = [];
+  const taken = earlierRuns({ runs, repo, sha, tree: "c".repeat(40), stillStands: (from) => asked.push(from) && from.startsWith("1") });
+  assert.deepEqual(taken.map(({ databaseId }) => databaseId), [1]);
+  assert.match(taken[0].url, /^https:\/\/run\/1 on 1{12}, which the release differs from only in files this check does not read$/);
+  assert.equal(asked.length, 2);
+});

@@ -12,6 +12,7 @@ import { judgeFullChecksRuns, nextStepFor as nextFullChecksStepFor } from "../ch
 import { listRunJobs, listWorkflowRuns } from "../release-run-gate.mjs";
 
 const BROWSER_WORKFLOW = "e2e.yml";
+const CHECKS_WORKFLOW = "checks.yml";
 
 function gh(args) {
   const result = spawnSync(process.env.OATLAS_GH_BIN || "gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -45,8 +46,8 @@ function orNull(read) {
 }
 
 /** One workflow's runs on the commit and its tree; throws when GitHub did not answer with a list. */
-function listRuns({ repo, sha, tree }, workflow) {
-  const runs = listWorkflowRuns({ repo, workflow, sha, tree, fields: "databaseId,status,conclusion,createdAt,url,event,displayTitle", fail: refuse });
+function listRuns({ repo, sha, tree }, workflow, isHarmless = null) {
+  const runs = listWorkflowRuns({ repo, workflow, sha, tree, isHarmless, fields: "databaseId,status,conclusion,createdAt,url,event,displayTitle", fail: refuse });
   return Array.isArray(runs) ? runs : refuse(`the runs of ${workflow} are no list`);
 }
 
@@ -58,16 +59,17 @@ function listRuns({ repo, sha, tree }, workflow) {
 export function startMissingGateRuns(target) {
   const { repo, ref, prefix } = target;
   const gates = [
-    { file: "checks.yml", judge: (runs) => judgeFullChecksRuns({ runs }), nextStep: nextFullChecksStepFor },
+    { file: CHECKS_WORKFLOW, judge: (runs) => judgeFullChecksRuns({ runs }), nextStep: nextFullChecksStepFor },
     ...RELEASE_CI_WORKFLOWS.map((workflow) => ({
       file: workflow.file,
       inputs: workflow.inputs,
+      isHarmless: workflow.isHarmless,
       judge: (runs) => judgeWorkflowRuns({ runs, workflow, jobsOf: (id) => listRunJobs({ repo, id, fail: refuse }) }),
       nextStep: (input) => nextCiStepFor({ ...input, workflow }),
     })),
   ];
-  for (const { file, inputs, judge, nextStep } of gates) {
-    const verdict = orNull(() => judge(listRuns(target, file)));
+  for (const { file, inputs, isHarmless, judge, nextStep } of gates) {
+    const verdict = orNull(() => judge(listRuns(target, file, isHarmless)));
     if (!verdict) {
       console.log(`[${prefix}] could not read ${file} runs on ${ref}; if it has none, start one: gh workflow run ${file} --repo ${repo} --ref ${ref}${inputFlags(inputs)}`);
       continue;
@@ -78,6 +80,11 @@ export function startMissingGateRuns(target) {
   }
 }
 
+const artifactsOf = (repo) => (id) => {
+  const listed = gh(["api", `repos/${repo}/actions/runs/${id}/artifacts?per_page=100`, "--jq", ".artifacts[].name"]);
+  return listed.ok ? listed.output.split("\n").filter(Boolean) : [];
+};
+
 /**
  * The whole browser suite. A stable release refuses to publish without a whole green run; a beta does
  * not wait for it. A standing green verdict is left alone: a second run only spends the runners the
@@ -87,14 +94,23 @@ export function startMissingGateRuns(target) {
 export function startBrowserSuite(target) {
   const { repo, ref, prefix } = target;
   const runs = orNull(() => listRuns(target, BROWSER_WORKFLOW));
-  const artifactsOf = (id) => {
-    const listed = gh(["api", `repos/${repo}/actions/runs/${id}/artifacts?per_page=100`, "--jq", ".artifacts[].name"]);
-    return listed.ok ? listed.output.split("\n").filter(Boolean) : [];
-  };
-  const verdict = runs ? judgeBrowserRuns({ runs, artifactsOf }) : null;
+  const verdict = runs ? judgeBrowserRuns({ runs, artifactsOf: artifactsOf(repo) }) : null;
   if (verdict?.ok || (verdict?.state === "running" && verdict.run?.displayTitle === WHOLE_RUN_TITLE)) {
     console.log(`[${prefix}] not starting ${BROWSER_WORKFLOW} on ${ref}: ${verdict.message}`);
     return;
   }
   startRun({ ...target, file: BROWSER_WORKFLOW, then: "a stable release of this commit publishes only once it is green" });
+}
+
+/**
+ * The verdicts of the full-set Checks run and the whole browser suite, which end long before the Rust
+ * run does. One that was just started is not listed at once, so an absent one counts as going.
+ */
+export function readEarlyVerdicts(target) {
+  const { repo } = target;
+  const verdicts = [
+    judgeFullChecksRuns({ runs: listRuns(target, CHECKS_WORKFLOW) }),
+    judgeBrowserRuns({ runs: listRuns(target, BROWSER_WORKFLOW), artifactsOf: artifactsOf(repo) }),
+  ];
+  return verdicts.map((verdict) => ({ verdict: verdict.state === "absent" ? { ...verdict, state: "running" } : verdict }));
 }

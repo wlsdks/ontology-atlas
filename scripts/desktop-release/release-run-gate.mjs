@@ -4,6 +4,8 @@
  */
 import { spawnSync } from "node:child_process";
 
+import { laterChangeProblems } from "./later-changes.mjs";
+
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 const RUN_LIMIT = 30;
@@ -52,11 +54,19 @@ function readGhJson(args, fail) {
   }
 }
 
+const refuse = (message) => {
+  throw new Error(message);
+};
+
+/** Runs of another tree cost questions to GitHub each, and a repair follows its run within a few. */
+const ASKED_RUNS = 10;
+
 /**
  * The runs of `workflow` on `sha` with the `fields` the gate reads, through `gh` or `OATLAS_GH_BIN`.
- * With `tree`, also the manual runs on other commits that hold that tree (`sameTreeRuns`).
+ * With `tree`, also the manual runs on other commits that hold that tree (`sameTreeRuns`), and with
+ * `isHarmless` those the release differs from only in files it accepts (`laterChangeProblems`).
  */
-export function listWorkflowRuns({ repo, workflow, sha, tree = "", fields, fail }) {
+export function listWorkflowRuns({ repo, workflow, sha, tree = "", fields, fail, isHarmless = null }) {
   const onCommit = readGhJson(
     ["run", "list", "--repo", repo, "--workflow", workflow, "--commit", sha, "--limit", String(RUN_LIMIT), "--json", fields],
     fail,
@@ -66,8 +76,44 @@ export function listWorkflowRuns({ repo, workflow, sha, tree = "", fields, fail 
     ["api", `repos/${repo}/actions/workflows/${workflow}/runs?event=workflow_dispatch&per_page=100`],
     fail,
   );
-  return [...onCommit, ...sameTreeRuns({ runs: listed?.workflow_runs, repo, sha, tree })];
+  const runs = listed?.workflow_runs;
+  const sameTree = sameTreeRuns({ runs, repo, sha, tree });
+  if (!isHarmless) return [...onCommit, ...sameTree];
+  const stillStands = (from) => {
+    try {
+      return laterChangeProblems(readGhJson(["api", `repos/${repo}/compare/${from}...${sha}`], refuse), {
+        filesOf: (commit) => readGhJson(["api", `repos/${repo}/commits/${commit}`], refuse)?.files,
+        isHarmless,
+      }).length === 0;
+    } catch {
+      return false;
+    }
+  };
+  return [...onCommit, ...sameTree, ...earlierRuns({ runs, repo, sha, tree, stillStands })];
 }
+
+/** Manual runs of this repository on an older commit whose verdict `stillStands` for the release. */
+export function earlierRuns({ runs, repo, sha, tree, stillStands }) {
+  return (Array.isArray(runs) ? runs : [])
+    .filter((run) => isOwnDispatch(run, repo) && run.head_commit?.tree_id !== tree && run.head_sha !== sha)
+    .slice(0, ASKED_RUNS)
+    .filter((run) => stillStands(run.head_sha))
+    .map((run) => asListed(run, "which the release differs from only in files this check does not read"));
+}
+
+const isOwnDispatch = (run, repo) => run?.event === "workflow_dispatch" && run.head_repository?.full_name === repo;
+
+/** A run of the GitHub API in the shape of `gh run list`; a person reads `url`, so it says which commit it was on. */
+const asListed = (run, why) => ({
+  databaseId: run.id,
+  status: run.status,
+  conclusion: run.conclusion ?? "",
+  createdAt: run.created_at,
+  url: `${run.html_url} on ${String(run.head_sha).slice(0, 12)}, ${why}`,
+  event: run.event,
+  displayTitle: run.display_title,
+  headSha: run.head_sha,
+});
 
 /**
  * Manual runs of this repository on another commit whose Git tree is the release's, in the shape of
@@ -77,20 +123,8 @@ export function listWorkflowRuns({ repo, workflow, sha, tree = "", fields, fail 
  */
 export function sameTreeRuns({ runs, repo, sha, tree }) {
   return (Array.isArray(runs) ? runs : [])
-    .filter((run) =>
-      run?.event === "workflow_dispatch" && run.head_repository?.full_name === repo &&
-      run.head_commit?.tree_id === tree && run.head_sha !== sha)
-    .map((run) => ({
-      databaseId: run.id,
-      status: run.status,
-      conclusion: run.conclusion ?? "",
-      createdAt: run.created_at,
-      // Read by a person in the verdict, so it says which commit the run was on.
-      url: `${run.html_url} on ${String(run.head_sha).slice(0, 12)}, the same Git tree`,
-      event: run.event,
-      displayTitle: run.display_title,
-      headSha: run.head_sha,
-    }));
+    .filter((run) => isOwnDispatch(run, repo) && run.head_commit?.tree_id === tree && run.head_sha !== sha)
+    .map((run) => asListed(run, "the same Git tree"));
 }
 
 /** The jobs of run `id` on its latest attempt, each with its steps. */

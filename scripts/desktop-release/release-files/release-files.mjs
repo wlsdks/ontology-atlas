@@ -3,8 +3,8 @@
  * asks it of a run, `take-release-files.mjs` asks it again of the run and of every file.
  *
  * The argument: `build-release-files.yml` takes no input, so its commit alone decides its files. A
- * Git tree id names every file of a commit, this workflow, the toolchain pin and the lock files
- * included, so a run on a commit with this release's tree had this release's inputs. GitHub signs, in
+ * later commit that changed only tests no shipped file is built from (`later-changes.mjs`) left every
+ * input as it was, this workflow, the toolchain pin and the lock files included. GitHub signs, in
  * each file's attestation, the workflow, commit, trigger, runner and run that built it; no step of
  * that run can change those fields, so a file from any other run, branch or workflow is refused.
  */
@@ -14,6 +14,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { LINUX_UPDATER_PACKAGES } from "../build-updater-manifest.mjs";
+import { UNTOUCHED_BY, laterChangeProblems } from "../later-changes.mjs";
 import { RELEASE_FILES_WORKFLOW_PATH, RELEASE_WORKFLOW_PATH } from "../../lib/release-workflows.mjs";
 import { windowsInstallerName } from "../../download/stage-windows-release-assets.mjs";
 
@@ -94,25 +95,11 @@ export function runProblems(run, { repo, tree, thisRun = "" }) {
   if (run?.repository?.full_name !== repo || run?.head_repository?.full_name !== repo) {
     problems.push(`its source is ${run?.head_repository?.full_name ?? "unknown"}, not ${repo}`);
   }
-  if (run?.head_commit?.tree_id !== tree) problems.push(`it built tree ${run?.head_commit?.tree_id ?? "unknown"}, not ${tree}`);
+  if (own && run?.head_commit?.tree_id !== tree) problems.push(`it built tree ${run?.head_commit?.tree_id ?? "unknown"}, not ${tree}`);
   if (!own && (run?.status !== "completed" || run?.conclusion !== "success")) {
     problems.push(`it is ${run?.status === "completed" ? run?.conclusion : run?.status ?? "unknown"}, not a success`);
   }
   return problems;
-}
-
-/**
- * Why the built commit's history may not stand for the release's, or nothing. The app's documents show
- * the dates Git history gives them, so the built commit must be in the release's history with only merge
- * commits after it. `compare` is GitHub's comparison from the built commit to the release.
- */
-export function historyProblems(compare) {
-  if (compare?.status === "identical") return [];
-  const commits = compare?.commits ?? [];
-  if (compare?.status !== "ahead") return [`the release does not contain the built commit (${compare?.status ?? "unknown"})`];
-  if (commits.length === 0 || commits.length !== compare.total_commits) return ["the commits after the built one could not all be read"];
-  const changes = commits.filter((commit) => (commit?.parents ?? []).length < 2).map((commit) => String(commit?.sha).slice(0, 12));
-  return changes.length === 0 ? [] : [`commits that are no merge came after the built one: ${changes.join(", ")}`];
 }
 
 /** Files missing from the folder, and files nobody asked for. */
@@ -188,7 +175,16 @@ export function ghJson(args, { wait = sleep } = {}) {
 }
 
 export const readRun = (repo, id) => ghJson(["api", `repos/${repo}/actions/runs/${id}`]);
-export const readComparison = (repo, from, to) => ghJson(["api", `repos/${repo}/compare/${from}...${to}`]);
+
+/**
+ * What `laterChangeProblems` says of the commit a run built, asked of GitHub. A beta takes only files of
+ * its own tree: the stable promoted from it names that tree as the one inside its programs.
+ */
+export const readLaterChanges = ({ repo, from, to, channel }) =>
+  laterChangeProblems(ghJson(["api", `repos/${repo}/compare/${from}...${to}`]), {
+    filesOf: (sha) => ghJson(["api", `repos/${repo}/commits/${sha}`]).files,
+    isHarmless: channel === "beta" ? () => false : UNTOUCHED_BY.releaseFiles,
+  });
 
 /** `--name=value` arguments, each required unless it has a default and each matching its pattern. */
 export function parseOptions(argv, shapes) {
@@ -206,4 +202,5 @@ export function parseOptions(argv, shapes) {
 }
 
 export const REPO = { pattern: /^[\w.-]+\/[\w.-]+$/, fallback: "wlsdks/ontology-atlas" };
+export const CHANNEL = { pattern: /^(?:stable|beta)$/, fallback: "stable" };
 export const OBJECT_ID = { pattern: /^[0-9a-f]{40}$/ };

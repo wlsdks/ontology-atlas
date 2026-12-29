@@ -36,7 +36,7 @@ const runOf = (over = {}) => ({
   head_repository: { full_name: repo },
   ...over,
 });
-const mergeOnly = { status: "ahead", total_commits: 1, commits: [{ sha, parents: [{}, {}] }] };
+const mergeOnly = { status: "ahead", total_commits: 1, commits: [{ sha, parents: [{}, {}] }], files: [] };
 
 /** What `gh attestation verify --format json` answers for a file this run built: one statement about all of them. */
 function attestationFor(file, over = {}) {
@@ -71,7 +71,7 @@ function withFiles(body) {
 
 const judge = (dir, over = {}) =>
   judgeReleaseFiles({
-    repo, sha, tree, runId: "77", thisRun: "500", version, dir, run: runOf(), compare: () => mergeOnly, verify: (file) => attestationFor(file), ...over,
+    repo, sha, tree, runId: "77", thisRun: "500", version, dir, run: runOf(), laterChanges: () => [], verify: (file) => attestationFor(file), ...over,
   });
 
 test("files one dispatched run built from the release's tree are taken, with the digests the signing jobs check", () => {
@@ -79,7 +79,8 @@ test("files one dispatched run built from the release's tree are taken, with the
     const { problems, digests } = judge(dir);
     assert.deepEqual(problems, []);
     assert.equal(Object.keys(digests).length, 10);
-    const outputs = takenOutputs(digests, version);
+    const outputs = takenOutputs(digests, version, tree);
+    assert.match(outputs, new RegExp(`^built_tree=${tree}$`, "m"));
     assert.match(outputs, new RegExp(`^macos_sha256=${sha256Of(path.join(dir, "release-files-macos/macos-unsigned.tar"))}$`, "m"));
     // Every file leaves under some output, or the job that downloads it has nothing to compare it with.
     const reported = [...outputs.matchAll(/^([0-9a-f]{64}) {2}(\S+)$/gm)].map(([, sha256, name]) => [name, sha256]);
@@ -92,7 +93,7 @@ test("the staging job refuses a file that changed after it was verified or signe
   withFiles((dir) => {
     const { jobs } = parse(readFileSync(".github/workflows/release-macos.yml", "utf8"));
     const run = (script, cwd, env) => spawnSync("bash", ["-euo", "pipefail", "-c", script], { cwd, env: { PATH: process.env.PATH, ...env }, encoding: "utf8" });
-    const taken = takenOutputs(judge(dir).digests, version);
+    const taken = takenOutputs(judge(dir).digests, version, tree);
     // What the two signing jobs upload; each reports its digests with its own step.
     const signed = { "sign-macos": "signed/release-upload", "sign-macos-mcp-program": "signed/mcp-program" };
     const macosFiles = [`ontology-atlas_${version}_aarch64.dmg`, `ontology-atlas_${version}_aarch64.dmg.sha256`, `ontology-atlas_${version}_aarch64.app.tar.gz`, `ontology-atlas_${version}_aarch64.app.tar.gz.sig`, `Ontology-Atlas-${version}-aarch64.dSYM.zip`];
@@ -155,18 +156,16 @@ test("the release's own run supplies its files while it is still going", () => {
 
 /** Each planted mismatch, and the words its refusal must name it with. */
 const PLANTED = {
-  "another tree": [{ run: runOf({ head_commit: { tree_id: "d".repeat(40) } }) }, /it built tree d{40}, not c{40}/],
+  "its own run of another tree": [
+    { thisRun: "77", run: runOf({ path: ".github/workflows/release-macos.yml", head_commit: { tree_id: "d".repeat(40) } }) },
+    /it built tree d{40}, not c{40}/,
+  ],
   "another workflow": [{ run: runOf({ path: ".github/workflows/windows-beta-check.yml" }) }, /it ran \.github\/workflows\/windows-beta-check\.yml/],
   "a pull request's run": [{ run: runOf({ event: "pull_request" }) }, /started by pull_request/],
   "a fork's run": [{ run: runOf({ head_repository: { full_name: "someone/ontology-atlas" } }) }, /its source is someone\/ontology-atlas/],
   "a failed run": [{ run: runOf({ conclusion: "failure" }) }, /it is failure, not a success/],
   "an answer about another run": [{ run: runOf({ id: 78 }) }, /answered about run 78, not 77/],
-  "a commit outside the release's history": [{ compare: () => ({ status: "diverged" }) }, /does not contain the built commit \(diverged\)/],
-  "a change after the built commit": [
-    { compare: () => ({ status: "ahead", total_commits: 1, commits: [{ sha: "e".repeat(40), parents: [{}] }] }) },
-    /no merge came after the built one: e{12}/,
-  ],
-  "commits GitHub did not list": [{ compare: () => ({ ...mergeOnly, total_commits: 300 }) }, /could not all be read/],
+  "a later change that ships": [{ laterChanges: () => ["commit eeeeeeeeeeee changed src/app.ts"] }, /commit e{12} changed src\/app\.ts/],
   "no attestation": [{ verify: () => [] }, /macos-unsigned\.tar: no verified attestation/],
   "an attestation gh refused": [
     { verify: () => { throw new Error("gh attestation verify failed: HTTP 404"); } },
@@ -266,11 +265,15 @@ test("gh is asked for this workflow at the built commit, as source and as signer
 test("the newest finished run of the tree is found, and each unfit one is passed over with its reason", () => {
   const said = [];
   const ask = (runs, over = {}) =>
-    chooseRun({ runs, repo, tree, sha, compare: () => mergeOnly, artifactsOf: () => Object.keys(expected), log: (line) => said.push(line), ...over });
+    chooseRun({ runs, repo, tree, sha, laterChanges: () => [], artifactsOf: () => Object.keys(expected), log: (line) => said.push(line), ...over });
   const older = runOf({ id: 1, created_at: "2026-12-18T10:00:00Z" });
   assert.equal(ask([older, runOf()]).run.id, 77);
   assert.equal(ask([older, runOf({ conclusion: "failure" })]).run.id, 1);
-  assert.equal(ask([runOf({ head_commit: { tree_id: "d".repeat(40) } })]).run, null);
+  const otherTree = runOf({ id: 2, created_at: "2026-12-20T10:00:00Z", head_commit: { tree_id: "d".repeat(40) } });
+  assert.equal(ask([otherTree]).run.id, 2);
+  assert.equal(ask([otherTree, runOf()]).run.id, 77, "a run of the exact tree comes before a newer one of another");
+  assert.equal(ask([otherTree], { laterChanges: () => ["commit e changed src/app.ts"] }).run, null);
+  assert.equal(ask([{ ...otherTree, status: "in_progress", conclusion: null }], { laterChanges: () => ["commit e changed src/app.ts"] }).going, null);
   assert.equal(ask([runOf()], { artifactsOf: () => ["release-files-macos"] }).run, null);
   assert.match(said.join("\n"), /run 77 is not taken: it is failure[\s\S]*no longer keeps release-files-linux/);
   const going = ask([runOf({ status: "in_progress", conclusion: null })]);
@@ -423,30 +426,42 @@ test("the taking command exits 1 and reports no digest when no attestation answe
   });
 });
 
-test("preparing starts every run the branch's tree lacks, the release files first", () => {
-  const head = { sha: built, commit: { tree: { sha: tree } } };
-  const answers = { "commits/release%2Fv9.8.7": head, "compare/main...": { behind_by: 0 }, "run list": [], "/runs?event": { workflow_runs: [] }, "workflow run": "" };
-  const started = command("prepare-release.mjs", ["--", "--ref=release/v9.8.7"], answers);
-  assert.equal(started.status, 0, started.stderr);
-  assert.deepEqual(
-    started.calls.filter((line) => line.startsWith("workflow run")).map((line) => line.split(" ")[2]),
-    ["build-release-files.yml", "checks.yml", "windows-beta-check.yml", "e2e.yml"],
-  );
+/** `gh run list` as it answers for each workflow, the two early ones with these conclusions. */
+const listed = (checks, browser) => {
+  const row = (databaseId, displayTitle, conclusion) => [{ databaseId, displayTitle, conclusion, status: conclusion ? "completed" : "in_progress", createdAt: "2026-12-29T04:00:00Z", event: "workflow_dispatch" }];
+  return { "--workflow checks.yml": row(1, "Checks: full set", checks), "--workflow e2e.yml": row(2, "Browser suite: whole run", browser), "run list": [] };
+};
+const branch = { "commits/release%2Fv9.8.7": { sha: built, commit: { tree: { sha: tree } } }, "compare/main...": { behind_by: 0 }, "/runs?event": { workflow_runs: [] }, "workflow run": "" };
+const startedBy = ({ calls }) => calls.filter((line) => line.startsWith("workflow run")).map((line) => line.split(" ")[2]);
+
+test("preparing starts the checks the branch's tree lacks, and builds no app before Checks and the browser suite are green", () => {
+  const args = ["--", "--ref=release/v9.8.7", "--wait-minutes=0"];
+  const first = command("prepare-release.mjs", args, { ...branch, "run list": [] });
+  assert.deepEqual(startedBy(first), ["checks.yml", "windows-beta-check.yml", "e2e.yml"]);
+  assert.equal(first.status, 1);
+  assert.match(first.stderr, /build-release-files\.yml is not started on release\/v9\.8\.7/);
   // The version branch is no `main`, so its whole run has to be asked for, and `rust-impact.mjs` takes these words.
-  const [rust] = started.calls.filter((line) => line.startsWith("workflow run windows-beta-check.yml"));
+  const [rust] = first.calls.filter((line) => line.startsWith("workflow run windows-beta-check.yml"));
   assert.match(rust, / --ref release\/v9\.8\.7 -f systems=all$/);
   assert.equal(systemsByHand({ systems: "all", ref: "refs/heads/release/v9.8.7" }).length, 3);
-  const going = command("prepare-release.mjs", ["--ref=release/v9.8.7"], {
-    "build-release-files.yml/runs": { workflow_runs: [runOf({ status: "in_progress", conclusion: null })] },
-    ...answers,
-  });
-  assert.match(going.stdout, /not starting build-release-files\.yml on release\/v9\.8\.7: run 77 is building this tree/);
-  assert.ok(!going.calls.some((line) => line.startsWith("workflow run build-release-files.yml")));
+
+  const green = command("prepare-release.mjs", args, { ...branch, ...listed("success", "success") });
+  assert.equal(green.status, 0, green.stderr);
+  assert.deepEqual(startedBy(green), ["windows-beta-check.yml", "build-release-files.yml"]);
+  for (const [checks, browser] of [["failure", "success"], ["success", "failure"], ["success", ""]]) {
+    const held = command("prepare-release.mjs", args, { ...branch, ...listed(checks, browser) });
+    assert.equal(held.status, 1);
+    assert.ok(!startedBy(held).includes("build-release-files.yml"), `an app was built with Checks ${checks} and the browser suite ${browser || "going"}`);
+  }
+  const going = command("prepare-release.mjs", args, { "build-release-files.yml/runs": { workflow_runs: [runOf({ status: "in_progress", conclusion: null })] }, ...branch, "run list": [] });
+  assert.equal(going.status, 0, going.stderr);
+  assert.match(going.stdout, /not starting build-release-files\.yml on release\/v9\.8\.7: run 77 is building what this branch ships/);
+  assert.ok(!startedBy(going).includes("build-release-files.yml"));
 });
 
 test("preparing first asks what the release's admission would refuse, and starts nothing after a refusal", () => {
   const answers = { "commits/release%2Fv9.8.7": { sha: built, commit: { tree: { sha: tree } } }, "compare/main...": { behind_by: 0 }, "run list": [], "/runs?event": { workflow_runs: [] }, "workflow run": "" };
-  const prepare = (env) => command("prepare-release.mjs", ["--ref=release/v9.8.7"], answers, env);
+  const prepare = (env) => command("prepare-release.mjs", ["--ref=release/v9.8.7", "--wait-minutes=0"], answers, env);
   const passed = prepare({}).calls;
   const firstStart = passed.findIndex((line) => line.startsWith("workflow run"));
   const check = "download:release-facts:check";

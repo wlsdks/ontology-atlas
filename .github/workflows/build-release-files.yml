@@ -62,6 +62,10 @@ jobs:
         with:
           node-version: 24
 
+      # So a release may take these files after a commit that repaired only a test.
+      - name: Empty the tests nothing ships from
+        run: node scripts/desktop-release/empty-unshipped-tests.mjs
+
       - name: Enable Corepack pnpm
         run: |
           corepack enable
@@ -124,6 +128,10 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
+
+      # So a release may take these files after a commit that repaired only a test.
+      - name: Empty the tests nothing ships from
+        run: node scripts/desktop-release/empty-unshipped-tests.mjs
 
       - name: Enable Corepack pnpm
         run: |
@@ -191,6 +199,10 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
+
+      # So a release may take these files after a commit that repaired only a test.
+      - name: Empty the tests nothing ships from
+        run: node scripts/desktop-release/empty-unshipped-tests.mjs
 
       - name: Enable Corepack pnpm
         run: |
@@ -386,6 +398,10 @@ jobs:
         with:
           node-version: 24
 
+      # So a release may take these files after a commit that repaired only a test.
+      - name: Empty the tests nothing ships from
+        run: node scripts/desktop-release/empty-unshipped-tests.mjs
+
       - name: Enable Corepack pnpm
         shell: pwsh
         run: |
@@ -576,6 +592,10 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
+
+      # So a release may take these files after a commit that repaired only a test.
+      - name: Empty the tests nothing ships from
+        run: node scripts/desktop-release/empty-unshipped-tests.mjs
 
       - name: Enable Corepack pnpm
         run: |

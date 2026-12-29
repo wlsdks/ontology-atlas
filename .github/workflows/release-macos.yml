@@ -165,8 +165,9 @@ jobs:
           RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
         run: node scripts/desktop-release/check-release-full-checks.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG" --wait-minutes=30
 
-  # Files `build-release-files.yml` already built from this exact Git tree, or an empty answer. A run
-  # still going on the tree is waited for, since starting again would finish later. An empty answer
+  # Files `build-release-files.yml` already built from this Git tree, or from an older one that only
+  # tests changed since (`scripts/desktop-release/later-changes.mjs`), or an empty answer. A run
+  # still going on such a tree is waited for, since starting again would finish later. An empty answer
   # makes `build-release-files` build them here; that job is skipped otherwise.
   find-release-files:
     name: Find the release files built for this tree
@@ -194,7 +195,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
           RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
-        run: node scripts/desktop-release/release-files/find-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --wait-minutes=50
+          RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}
+        run: node scripts/desktop-release/release-files/find-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --channel="$RELEASE_CHANNEL" --wait-minutes=50
 
       # The build below runs inside this run, which is main's head; it can build the tag's commit only
       # when that is main's head. `pnpm desktop:release-run` starts the build on the tag first.
@@ -241,6 +243,8 @@ jobs:
     env:
       FILES_RUN: ${{ needs.find-release-files.outputs.run || github.run_id }}
     outputs:
+      # The tree the programs name inside, older than the release's when only tests changed since.
+      built_tree: ${{ steps.take.outputs.built_tree }}
       macos_sha256: ${{ steps.take.outputs.macos_sha256 }}
       linux_sha256sums: ${{ steps.take.outputs.linux_sha256sums }}
       windows_sha256sums: ${{ steps.take.outputs.windows_sha256sums }}
@@ -270,8 +274,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
           RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
+          RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}
           RELEASE_VERSION: ${{ needs.admit-release.outputs.release_version }}
-        run: node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files --version="$RELEASE_VERSION"
+        run: node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --channel="$RELEASE_CHANNEL" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files --version="$RELEASE_VERSION"
 
       - name: Hand over the unsigned macOS app
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -812,6 +817,7 @@ jobs:
       RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
       RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
       RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
+      BUILT_TREE: ${{ needs.take-release-files.outputs.built_tree }}
       RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}
     steps:
       - name: Checkout
@@ -940,7 +946,7 @@ jobs:
         run: |
           node scripts/desktop-release/build-updater-manifest.mjs \
             --dir=release-assets --out=release-assets/latest.json \
-            --tag="${RELEASE_TAG}" --tree="${RELEASE_TREE}" --repo="${GITHUB_REPOSITORY}"
+            --tag="${RELEASE_TAG}" --tree="${BUILT_TREE}" --repo="${GITHUB_REPOSITORY}"
 
       - name: Build the MCP ecosystem bundle
         # The MCPB artifact is what makes Atlas publishable to the official MCP
@@ -1029,7 +1035,7 @@ jobs:
 
       - name: Verify draft release assets
         if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
-        run: pnpm desktop:verify-download -- --tag="${RELEASE_TAG}" --allow-draft --require-updater --tree="${RELEASE_TREE}"
+        run: pnpm desktop:verify-download -- --tag="${RELEASE_TAG}" --allow-draft --require-updater --tree="${BUILT_TREE}"
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -1105,7 +1111,7 @@ jobs:
   publish-macos:
     name: Publish Desktop Release
     runs-on: ubuntu-latest
-    needs: [admit-release, stage-macos, attest-release]
+    needs: [admit-release, take-release-files, stage-macos, attest-release]
     if: ${{ !cancelled() && needs.admit-release.result == 'success' && needs.stage-macos.result == 'success' && needs.attest-release.result == 'success' }}
     # budget: 120s
     timeout-minutes: 3
@@ -1120,6 +1126,7 @@ jobs:
       RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
       RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
       RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
+      BUILT_TREE: ${{ needs.take-release-files.outputs.built_tree }}
       RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}
     steps:
       # fetch-depth: 0 — the generated manifest's determinism contract needs the full history
@@ -1218,7 +1225,7 @@ jobs:
 
       - name: Verify public download assets
         if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
-        run: pnpm desktop:verify-download -- --tag="${RELEASE_TAG}" --require-updater --tree="${RELEASE_TREE}"
+        run: pnpm desktop:verify-download -- --tag="${RELEASE_TAG}" --require-updater --tree="${BUILT_TREE}"
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

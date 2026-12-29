@@ -18,9 +18,10 @@ that had been ready for an hour.
 ## What we did
 
 `pnpm desktop:release-prepare` builds the files earlier, on the branch of the new version. The
-release takes a file only if two things hold. The built state has exactly the same Git tree, which
-names every source, tool version and workflow. And GitHub's signed record names the workflow, the
-commit and the run that built it. A building job may report only the files it builds. Checks that
+release takes a file only if two things hold. Since the built state, only merges came and tests
+nothing ships from changed (until 2026-12-29: exactly the same Git tree). And GitHub's signed record
+names the workflow, the commit and the run that built it. The build empties those tests first, so
+their words cannot reach a file. A building job may report only the files it builds. Checks that
 already passed on the same tree count too.
 
 ## What it saved
@@ -36,12 +37,12 @@ were refused.
 A build store that the release reads, refused: any job on main can write to it. The same commit in
 place of the same tree, refused: the merge makes a new commit each time. The faster way of linking,
 left for a decision of its own since it changes the program (one run each): the app 504 s in place
-of 681 and 55.2 MB in place of 52.1.
+of 681 and 55.2 MB in place of 52.1. It was taken on 2026-12-29 (`how-the-program-is-linked.md`).
 
 ## What it can miss, and when to go back
 
 A build step that downloads something without a fixed version can give another result from the same
-tree. One more merge after the preparation makes it useless.
+tree. A merge after the preparation that brings more than such tests makes it useless.
 
 ## Where the idea came from
 

@@ -55,6 +55,7 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/desktop-release/make-hand-profile.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/recipient-certificate.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/release-files/bind-release-digests.mjs', runs: 'itself' },
+  { command: 'node scripts/desktop-release/empty-unshipped-tests.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/release-files/find-release-files.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/release-files/take-release-files.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/release-rehearsal.mjs --check-versions', runs: 'itself' },

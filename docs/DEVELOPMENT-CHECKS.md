@@ -238,7 +238,8 @@ one: GitHub fires a schedule best-effort and once fired none for five weeks
 (`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).
 It holds no merge. Every landing and `pnpm main:health` name a red one with its
 failed jobs and what merged since the last green one, and a release waits for a
-green one of its exact Git tree. A green run counts as whole only when each of its
+green one of its exact Git tree, or of an older commit that only browser specs
+changed since. A green run counts as whole only when each of its
 jobs passed, in it or in the run it reused (`scripts/desktop/whole-rust-run.mjs`).
 
 Clippy runs per OS, because it lints only the `cfg` branches its host
@@ -556,7 +557,7 @@ shows each lane's last time and the range of its recent passes from it.
 | Release files · macOS app, Windows installer, Linux packages (`build-release-files.yml`) | 1800, 2100 and 1200 s | 1742, 2080 and 1140 s (run 50382102373) | the unsigned files a release takes build, install and open the map, and each is attested |
 | Release files · macOS smoke | 120 s | estimated from the release's `sign-macos` job; the wait for a runner comes on top | the map renders in the unsigned macOS app |
 | Release files · bind each digest to its job | 20 s | estimated; a sparse checkout and one script | no build job reports another job's file |
-| Release · take the verified release files | 150 s | estimated from 350 MB down and up | every built file came from this release's exact Git tree |
+| Release · take the verified release files | 150 s | estimated from 350 MB down and up | every built file came from this release's sources: its Git tree, or an older one only tests changed since |
 | Hand Trial · profile, build, sign (by hand, on `main`) | 90, 900 and 180 s | estimated; never run yet; the first two run side by side | one Atlas with the hand is signed as a release is, or with a profile that fits where one is asked for; nothing is published |
 | Check main · start main's checks | 20 s | not yet measured; three API calls and up to a minute's wait for GitHub to list the run | nothing by itself: it starts main's checks at most once an hour |
 | Dependency audit (main's hourly checks; a pull request changing a manifest or lockfile) | 40 s | not yet measured; reads lockfiles, installs nothing | a high production advisory in the app or the bundled MCP server |
@@ -630,7 +631,7 @@ What each contributor command answers, sorted by command.
 | `pnpm desktop:app-folder` | Fails when the app folder holds a file only the website serves, a file nothing names, or an inline style in `index.html` (`--folder=<path>` checks another folder) |
 | `pnpm desktop:perf` | The app folder's size budgets: bundled assets in total, the largest chunk, and (with `--require-app`) the built `.app`; fails closed when no chunk can be measured |
 | `pnpm desktop:release-browser-gate -- --sha=<commit> [--tree=<tree>] [--tag=vX.Y.Z]` | Whether a stable release of that commit may publish: only when the newest finished `e2e.yml` run on it, or a manual one on its exact Git tree, is a green whole run; a running, red, partial, expired or absent run refuses and prints the dispatch command for one |
-| `pnpm desktop:release-prepare -- --ref=<version branch>` | Starts on GitHub, before the version branch lands, the release files and the CI runs its Git tree still lacks, so the release takes them instead of building and waiting; refuses a branch that lacks commits of `main`, and one whose release facts the release's admission would refuse |
+| `pnpm desktop:release-prepare -- --ref=<version branch>` | Starts on GitHub, before the version branch lands, the CI runs its Git tree still lacks and, once Checks and the browser suite are green, the release files, so the release takes them instead of building and waiting; waits for those two up to `--wait-minutes` (60); refuses a branch that lacks commits of `main`, and one whose release facts the release's admission would refuse |
 | `pnpm desktop:release-promote -- --from=vX.Y.Z-beta.N --mode=<admit, stage or verify>` | Promote a published beta to `vX.Y.Z` with the same bytes: admit checks the two tags, the beta release and the browser gate; stage copies the beta's assets after checking each against its `.sha256` and writes `latest.json`; verify checks the public result |
 | `pnpm desktop:sign:local` | Signs the built app for this Mac: the helper Atlas Hand, the MCP program and then the app, each with the hardened runtime. `ATLAS_LOCAL_SIGNING_IDENTITY` names the certificate; without it the signature is ad hoc, and Atlas and its helper then refuse each other. An app built with `ATLAS_MAC_HAND=1` also gets the entitlement for its own keychain group where `ATLAS_HAND_PROFILE` names a provisioning profile that fits the certificate; without one the hand keeps its choices in the login keychain, as in a release. `pnpm desktop:deploy:app` runs it |
 | `pnpm desktop:smoke` | After `pnpm build`: the app folder holds `index.html` with its boot frame, each screen's marker in the chunks its route loads (lazy ones included), the license texts and only what the app uses; the site folder holds the download page's title, copy and marker in every language and the crawler files |

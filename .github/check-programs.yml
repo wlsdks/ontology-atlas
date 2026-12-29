@@ -308,6 +308,8 @@ programs:
   - command: node scripts/desktop-release/check-release-full-checks.mjs
     checks:
       - desktop-release-check-release-full-checks
+  - command: node scripts/desktop-release/empty-unshipped-tests.mjs
+    checks: []
   - command: node scripts/desktop-release/make-hand-profile.mjs
     checks: []
   - command: node scripts/desktop-release/recipient-certificate.mjs

@@ -6,7 +6,8 @@
  * reads their verdict instead of running them again (`docs/records/decisions/2026-11-30-release-reads-ci-verdicts-2b2600a6-f317-4dc5-9291-04ad46bb220e.md`).
  *
  * A manual run on another commit with the release's exact Git tree counts like one on the commit
- * (`--tree`, `release-run-gate.mjs`).
+ * (`--tree`, `release-run-gate.mjs`), and so does one on an older commit when only browser specs, which
+ * no crate reads, changed since: its macOS jobs wait for the scarcest runner.
  *
  * Only runs this repository started count, as in `desktop:release-browser-gate`. `Checks` has a gate of
  * its own, `check-release-full-checks.mjs`: a full-set run holds every lane one of main's hourly runs
@@ -23,6 +24,7 @@ import {
   readUntilSettled,
   rerunOrWaitStep,
 } from "../desktop-release/release-run-gate.mjs";
+import { UNTOUCHED_BY } from "../desktop-release/later-changes.mjs";
 import { WHOLE_RUN_EVENTS, countsAsWhole } from "./whole-rust-run.mjs";
 
 /** Each workflow whose verdict a release needs, and the events whose runs speak for the whole workflow. */
@@ -35,6 +37,7 @@ export const RELEASE_CI_WORKFLOWS = Object.freeze([
     counts: countsAsWhole,
     // A branch has to ask for a whole run (`scripts/ci/rust-impact.mjs`).
     inputs: Object.freeze(["systems=all"]),
+    isHarmless: UNTOUCHED_BY.rustTests,
   }),
 ]);
 
@@ -97,7 +100,7 @@ async function main() {
     read: () => RELEASE_CI_WORKFLOWS.map((workflow) => ({
       workflow,
       verdict: judgeWorkflowRuns({
-        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, fields, fail }),
+        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, fields, fail, isHarmless: workflow.isHarmless }),
         workflow,
         jobsOf: (id) => listRunJobs({ repo: options.repo, id, fail }),
       }),

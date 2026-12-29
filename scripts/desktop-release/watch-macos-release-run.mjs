@@ -429,7 +429,7 @@ function startReleaseFiles(target, options) {
 
 function runRelease(options) {
   const sha = resolveTagSha(options);
-  const runs = { repo: options.repo, ref: options.tag, sha, tree: resolveTree(sha), prefix: "desktop-release-run" };
+  const runs = { repo: options.repo, ref: options.tag, sha, tree: resolveTree(sha), channel: options.channel, prefix: "desktop-release-run" };
   if (runs.tree) startReleaseFiles(runs, options);
   else console.log(`[desktop-release-run] this clone does not hold ${sha}; start ${FILES_WORKFLOW} on ${options.tag} yourself if its tree has no build: gh workflow run ${FILES_WORKFLOW} --repo ${options.repo} --ref ${options.tag}`);
   startMissingGateRuns(runs);

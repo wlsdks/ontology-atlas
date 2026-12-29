@@ -59,6 +59,12 @@ function filesProblems(source: string): string[] {
     check(same(uploadsOf(name).sort(), Object.values(outputs).flat().sort()), `${name} uploads ${uploadsOf(name).join(", ")}, not the files it reports`);
     for (const output of Object.keys(outputs)) check(output in (builds[name].outputs ?? {}), `${name} has no ${output} output to bind`);
   }
+  for (const name of Object.keys(reported)) {
+    const runs = stepsOf(builds[name]).map((step) => step.run?.trim() ?? "");
+    const emptiedAt = runs.indexOf("node scripts/desktop-release/empty-unshipped-tests.mjs");
+    const builtAt = runs.findIndex((run) => /\b(?:pnpm install|pnpm mcp:build-binary|pnpm tauri build|desktop:build|desktop:release-artifact)/.test(run));
+    check(emptiedAt > -1 && builtAt > emptiedAt, `${name} can read a test that may change without a new build`);
+  }
   check(same(Object.values(reported).flatMap((outputs) => Object.values(outputs).flat()).sort(), Object.keys(expectedReleaseFiles("1.2.3")).sort()), "a file the release takes is reported by no job");
 
   // The one path from a build job's report to the signature: a job of this repository's own code checks it.
@@ -119,12 +125,12 @@ function releaseProblems(source: string): string[] {
   check(steps.every((step) => step.if === undefined && step["continue-on-error"] === undefined) && take["continue-on-error"] === undefined, "the verification may be skipped or ignored");
   check(
     steps[verifyAt]?.run?.trim() ===
-      'node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files --version="$RELEASE_VERSION"',
+      'node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --channel="$RELEASE_CHANNEL" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files --version="$RELEASE_VERSION"',
     "the verification command changed",
   );
   check(
-    steps[verifyAt]?.env?.RELEASE_SHA === "${{ needs.admit-release.outputs.release_sha }}" && steps[verifyAt]?.env?.RELEASE_TREE === "${{ needs.admit-release.outputs.release_tree }}",
-    "the files are verified against something other than the admitted commit and its tree",
+    steps[verifyAt]?.env?.RELEASE_SHA === "${{ needs.admit-release.outputs.release_sha }}" && steps[verifyAt]?.env?.RELEASE_TREE === "${{ needs.admit-release.outputs.release_tree }}" && steps[verifyAt]?.env?.RELEASE_CHANNEL === "${{ needs.admit-release.outputs.release_channel }}",
+    "the files are verified against something other than the admitted commit, its tree and its channel",
   );
   check(
     (take.env as Record<string, string>)?.FILES_RUN === "${{ needs.find-release-files.outputs.run || github.run_id }}" && steps[downloadAt]?.with?.["run-id"] === "${{ env.FILES_RUN }}",
@@ -199,6 +205,7 @@ describe("release files built before the tag", () => {
     ["a pull request can start the build", filesProblems, "  workflow_dispatch:\n", "  workflow_dispatch:\n  pull_request:\n"],
     ["the dispatch takes an input", filesProblems, "  workflow_dispatch:\n", "  workflow_dispatch:\n    inputs:\n      ref:\n        type: string\n"],
     ["a build reads a secret", filesProblems, '          ATLAS_BUILD_SKIP_TYPECHECK: "1"\n', '          ATLAS_BUILD_SKIP_TYPECHECK: "1"\n          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n'],
+    ["a build can read a test", filesProblems, /( {2}build-windows:\n[\s\S]*?) {6}- name: Empty the tests nothing ships from\n.*\n/, "$1"],
     ["a build enters the signing environment", filesProblems, "    runs-on: windows-2022\n", "    runs-on: windows-2022\n    environment: release-signing\n"],
     ["a build checks out another ref", filesProblems, "          ref: ${{ github.sha }}\n", "          ref: main\n"],
     ["a build gains a write token", filesProblems, "    runs-on: windows-2022\n", "    runs-on: windows-2022\n    permissions:\n      contents: write\n"],
@@ -217,6 +224,7 @@ describe("release files built before the tag", () => {
     ["the Defender scan may fail", filesProblems, "      - name: Scan installer with Microsoft Defender\n", "      - name: Scan installer with Microsoft Defender\n        continue-on-error: true\n"],
     ["the verification may fail", releaseProblems, "        id: take\n", "        id: take\n        continue-on-error: true\n"],
     ["the verification reads the branch's tree", releaseProblems, /( {8}id: take\n[\s\S]*?RELEASE_TREE: )\$\{\{ needs\.admit-release\.outputs\.release_tree \}\}/, "$1${{ github.sha }}"],
+    ["a beta is verified as a stable, which takes an older tree", releaseProblems, /( {8}id: take\n[\s\S]*?RELEASE_CHANNEL: )\$\{\{ needs\.admit-release\.outputs\.release_channel \}\}/, "$1stable"],
     ["files come from a run that is not verified", releaseProblems, "          run-id: ${{ env.FILES_RUN }}\n", "          run-id: 1\n"],
     ["the release builds main's head for an older tag", releaseProblems, " && needs.admit-release.outputs.release_sha == github.sha }}", " }}"],
     ["files are taken after a failed build", releaseProblems, "(needs.build-release-files.result == 'success' || ", "(needs.build-release-files.result != 'cancelled' || "],

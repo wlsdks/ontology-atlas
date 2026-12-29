@@ -931,7 +931,7 @@ describe("workflow security contract", () => {
       ["a third-party action", rerun.replace("uses: actions/checkout@", "uses: example-org/checkout@")],
       ["a secret as the token", rerun.replace("GH_TOKEN: ${{ github.token }}", "GH_TOKEN: ${{ secrets.X }}")],
       ["no sparse checkout", rerun.replace("          sparse-checkout: scripts/ci\n", "")],
-      ["a run attempt past the first", rerun.replace(" && github.event.workflow_run.run_attempt == 1", "")],
+      ["a run that did not fail", rerun.replace("    if: github.event.workflow_run.conclusion == 'failure'\n", "")],
       ["a run title in the command", rerun.replace("RUN_ID: ${{ github.event.workflow_run.id }}", "RUN_ID: ${{ github.event.workflow_run.display_title }}")],
     ];
     expect(planted.filter(([, source]) => source === rerun).map(([label]) => label), "a plant that changed nothing").toEqual([]);
@@ -954,7 +954,8 @@ function rerunLostJobsProblems(source: string): string[] {
   check(JSON.stringify(writePermissionsByJob(source)) === JSON.stringify({ rerun: ["actions"] }), "a job other than rerun writes, or rerun writes more than runs");
   const header = jobHeader(source, "rerun");
   check(/^    permissions:\n      actions: write\n      contents: read\n    timeout/m.test(header), "rerun holds more than actions: write and contents: read");
-  check(/^    if: github\.event\.workflow_run\.conclusion == 'failure' && github\.event\.workflow_run\.run_attempt == 1$/m.test(header), "rerun runs on something other than a failed first attempt");
+  // The script counts the attempts (`LAST_ATTEMPT`), so a lasting outage ends there.
+  check(/^    if: github\.event\.workflow_run\.conclusion == 'failure'$/m.test(header), "rerun runs on something other than a failed run");
   const block = jobBlock(source, "rerun");
   check(/^\s+persist-credentials: false$/m.test(block), "the checkout keeps the token in git config");
   check(JSON.stringify(shellScripts(block)) === JSON.stringify(['node scripts/ci/rerun-lost-jobs.mjs --run="$RUN_ID"']), "rerun runs more than the one script");

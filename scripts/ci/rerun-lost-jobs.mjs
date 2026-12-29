@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
- * Reruns, once, the jobs GitHub cancelled inside a run nobody cancelled: a macOS job that waited
- * without a runner, or lost its runner, ends `cancelled` while its run ends `failure`. A run a
- * person or a newer push cancelled ends `cancelled` and is left alone, and so is every later attempt.
+ * Reruns the jobs GitHub cancelled inside a run nobody cancelled: a macOS job that waited without a
+ * runner, or lost its runner, ends `cancelled` while its run ends `failure`. A run a person or a newer
+ * push cancelled ends `cancelled` and is left alone. A job that lost its runner is rerun once; one no
+ * runner ever took ran nothing, so it is asked for again up to `LAST_ATTEMPT`.
  * A newer push can also leave the older run ended `failure`, by a job that sums up the others; a
  * rerun of it would cancel the newer push's own run, so a run of an outdated head is left alone.
  */
 import { execFileSync } from "node:child_process";
 
-/** Attempts after the first that this script may start, so a lasting outage stops after one. */
-export const AUTOMATIC_RERUNS = 1;
+/** GitHub gives up on a job after 15 minutes without a runner, so an outage ends after about 90. */
+export const LAST_ATTEMPT = 6;
 
 /**
  * Whether a pull request the run was for has moved on to another head since.
@@ -20,14 +21,19 @@ export function isOutdated(run) {
 }
 
 /**
- * Names the jobs to rerun, or none.
+ * Names the jobs to rerun, or none. After the first attempt it reruns only when every red job is one no
+ * runner took: a rerun starts all of them, and a job that ran and failed twice is a person's to read.
  * @param {{ conclusion: string | null, runAttempt: number }} run
- * @param {Array<{ name: string, conclusion: string | null }>} jobs
+ * @param {Array<{ name: string, conclusion: string | null, runner_name?: string | null }>} jobs
  * @returns {string[]}
  */
 export function lostJobs(run, jobs) {
-  if (run.conclusion !== "failure" || run.runAttempt > AUTOMATIC_RERUNS) return [];
-  return jobs.filter((job) => job.conclusion === "cancelled").map((job) => job.name);
+  if (run.conclusion !== "failure" || run.runAttempt >= LAST_ATTEMPT) return [];
+  const cancelled = jobs.filter((job) => job.conclusion === "cancelled");
+  const isWithoutRunner = (job) => job.conclusion === "cancelled" && !job.runner_name;
+  const red = jobs.filter((job) => !["success", "skipped"].includes(job.conclusion));
+  if (run.runAttempt > 1 && !red.every(isWithoutRunner)) return [];
+  return cancelled.map((job) => job.name);
 }
 
 function main() {
@@ -46,7 +52,7 @@ function main() {
     console.log(`[rerun-lost-jobs] run ${runId} (attempt ${run.run_attempt}, ${run.conclusion}): nothing GitHub cancelled to rerun`);
     return;
   }
-  console.log(`[rerun-lost-jobs] run ${runId}: GitHub cancelled ${lost.join(", ")}; rerunning the failed jobs once`);
+  console.log(`[rerun-lost-jobs] run ${runId}: GitHub cancelled ${lost.join(", ")}; rerunning the failed jobs`);
   execFileSync("gh", ["api", "-X", "POST", `repos/${repo}/actions/runs/${runId}/rerun-failed-jobs`], { stdio: "inherit" });
 }
 

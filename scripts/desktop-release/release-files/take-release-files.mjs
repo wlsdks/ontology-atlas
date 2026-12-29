@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 /**
- * Refuses a release file that `build-release-files.yml` did not build from this release's Git tree in
+ * Refuses a release file that `build-release-files.yml` did not build from this release's sources in
  * the run it was downloaded from, then reports the digests the signing jobs check. It asks GitHub about
  * the run again instead of trusting the job that found it, and it verifies files this release built
  * itself the same way. Any doubt exits 1: nothing is signed, and nothing is built again over it.
  *
  *   node scripts/desktop-release/release-files/take-release-files.mjs --sha=<commit> --tree=<tree>
+ *     [--channel=stable|beta]
  *     --run=<id> --dir=<downloaded artifacts> [--this-run=<id>] [--version=X.Y.Z]
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
+  CHANNEL,
   OBJECT_ID,
   REPO,
   attestationArgs,
@@ -19,9 +21,8 @@ import {
   expectedReleaseFiles,
   folderProblems,
   ghJson,
-  historyProblems,
   parseOptions,
-  readComparison,
+  readLaterChanges,
   readRun,
   runProblems,
   sha256Of,
@@ -30,10 +31,10 @@ import {
 const RUN_ID = /^[1-9]\d*$/;
 
 /** Every reason to refuse the folder, whether all of them are questions GitHub left unanswered, and each file's digest. */
-export function judgeReleaseFiles({ repo, sha, tree, runId, thisRun, version, dir, run, compare, verify }) {
+export function judgeReleaseFiles({ repo, sha, tree, runId, thisRun, version, dir, run, laterChanges, verify }) {
   const problems = runProblems(run, { repo, tree, thisRun }).map((problem) => `run ${runId}: ${problem}`);
   if (String(run?.id) !== String(runId)) problems.push(`GitHub answered about run ${run?.id}, not ${runId}`);
-  if (problems.length === 0 && run.head_sha !== sha) problems.push(...historyProblems(compare(run.head_sha)));
+  if (problems.length === 0 && run.head_sha !== sha) problems.push(...laterChanges(run.head_sha));
   const expected = expectedReleaseFiles(version);
   problems.push(...folderProblems(dir, expected));
   if (problems.length > 0) return { problems, unanswered: false, digests: {} };
@@ -67,8 +68,11 @@ export function refusalAdvice({ unanswered, runId, thisRun }) {
     : `A named mismatch: delete run ${runId}, then dispatch the release again so it builds new files.`;
 }
 
-/** The outputs the signing and staging jobs compare their bytes with. */
-export function takenOutputs(digests, version) {
+/**
+ * The outputs the signing and staging jobs compare their bytes with, and the tree the programs name
+ * inside, which the updater's feed has to repeat or an installed app is offered its own version.
+ */
+export function takenOutputs(digests, version, builtTree) {
   const expected = expectedReleaseFiles(version);
   const sums = (output, ...artifacts) => [
     `${output}<<SHA256SUMS`,
@@ -76,6 +80,7 @@ export function takenOutputs(digests, version) {
     "SHA256SUMS",
   ];
   return [
+    `built_tree=${builtTree}`,
     `macos_sha256=${digests["macos-unsigned.tar"]}`,
     ...sums("linux_sha256sums", "release-files-linux"),
     ...sums("windows_sha256sums", "release-files-windows"),
@@ -92,12 +97,14 @@ function main() {
     repo: REPO,
     sha: OBJECT_ID,
     tree: OBJECT_ID,
+    channel: CHANNEL,
     run: { pattern: RUN_ID },
     "this-run": { pattern: /^(?:[1-9]\d*)?$/, fallback: "" },
     dir: { pattern: /./ },
     version: { pattern: /^\d+\.\d+\.\d+$/, fallback: packaged },
   });
   const { repo, sha, tree, run: runId, dir, version } = options;
+  const run = readRun(repo, runId);
   const { problems, unanswered, digests } = judgeReleaseFiles({
     repo,
     sha,
@@ -106,16 +113,16 @@ function main() {
     thisRun: options["this-run"],
     version,
     dir,
-    run: readRun(repo, runId),
-    compare: (from) => readComparison(repo, from, sha),
+    run,
+    laterChanges: (from) => readLaterChanges({ repo, from, to: sha, channel: options.channel }),
     verify: (file, commit) => ghJson(attestationArgs({ file, repo, commit })),
   });
   if (problems.length > 0) {
     throw new Error(`these files may not be released:\n${problems.map((problem) => `  ${problem}`).join("\n")}\n${refusalAdvice({ unanswered, runId, thisRun: options["this-run"] })}`);
   }
   for (const [name, digest] of Object.entries(digests)) console.log(`[take-release-files] ${digest}  ${name}`);
-  console.log(`[take-release-files] run ${runId} built all ${Object.keys(digests).length} files from tree ${tree}`);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, takenOutputs(digests, version));
+  console.log(`[take-release-files] run ${runId} built all ${Object.keys(digests).length} files from tree ${run.head_commit.tree_id}`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, takenOutputs(digests, version, run.head_commit.tree_id));
 }
 
 if (import.meta.main) {
