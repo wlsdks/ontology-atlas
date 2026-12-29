@@ -18,7 +18,8 @@ impl Operation for AutoPullAsk {
 }
 
 impl Cue for AutoPullAsk {
-    const NEVER_WAITS: &'static str = "it forgets a pause in memory and wakes the check, which asks";
+    const NEVER_WAITS: &'static str =
+        "it forgets a pause in memory and wakes the check, which asks";
     type Input = AutoPullAskInput;
     type Failure = Infallible;
 }
