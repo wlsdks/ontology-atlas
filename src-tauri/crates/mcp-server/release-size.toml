@@ -3,6 +3,10 @@
 # `docs/improvements/release/the-server-crate-is-built-for-size.md`. A crate that hashes, scans source
 # or searches text stays out. `strip` is said again for the reason in `src-tauri/Cargo.toml`.
 
+[profile.release]
+codegen-units = 1
+lto = "fat"
+
 [profile.release.package.analysis-archive-format]
 opt-level = "s"
 strip = true
