@@ -493,7 +493,7 @@ lead to join and stays a run under its own short session id. It sends nothing, a
 
 **Conflicts names the branches that will collide before either is merged**
 (2026-12-12, `docs/specs/2026-12-12-harness-conflicts.md` slice 1, record `ded93434`). App only,
-macOS. The app tries the merge of every two branches checked out in the repository's worktrees, and
+macOS and Linux: Windows cannot read the connected code folder it starts from. The app tries the merge of every two branches checked out in the repository's worktrees, and
 of each with the base branch, at most 200 in one read, and the tab lists only the pairs Git stops on.
 
 - **The tab.** Drawn only once the first answer says there are two or more worktrees, so the tab

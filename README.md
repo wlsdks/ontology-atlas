@@ -98,14 +98,16 @@ For a forward deployed engineer, or anyone placed in a customer's organization. 
 
 | | macOS (Apple Silicon) | Linux (x64) | Windows (x64, beta) |
 |---|---|---|---|
-| Tasks in Work, with Claude Code | Yes | Yes | Yes, new |
-| Chat with your Claude Code or Codex | Yes | Yes | Yes, new |
-| Status in the menu bar | Yes | No | No |
-| Map, Review, Git, and your agent over MCP | Yes | Yes | Yes |
+| Tasks in Work, with Claude Code | Yes | Yes | Yes, but not tried with the real one yet |
+| Chat with your Claude Code or Codex | Yes | Yes | Yes, but not tried with the real ones yet |
+| Status in the menu bar, and waiting Claude Code sessions from outside Atlas | Yes | No | No |
+| Map, Git, and your agent over MCP | Yes | Yes | Yes |
+| Review and Map reading a connected code folder | Yes | Yes | No |
+| Several Claude accounts, plan use, and rule versions | Yes | Yes | No |
 | Signed | Signed and notarized by Apple | Checksums and an update signature | Unsigned |
 | Updates itself | Yes | AppImage yes; `.deb` and `.rpm` show one command | No |
 
-Linux needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). There is no app for an Intel Mac or Arm Linux: [run the MCP server from source](mcp/README.md#1-register-with-an-agent) to connect a coding agent. [Releases](https://github.com/wlsdks/ontology-atlas/releases) lists every file and checksum; a release marked **Pre-release** is a beta that the app never offers by itself.
+The [download page](https://ontologyatlas.com/en/download/) compares every part. Linux needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). There is no app for an Intel Mac or Arm Linux: [run the MCP server from source](mcp/README.md#1-register-with-an-agent) to connect a coding agent. [Releases](https://github.com/wlsdks/ontology-atlas/releases) lists every file and checksum; a release marked **Pre-release** is a beta that the app never offers by itself.
 
 ## How it works
 
