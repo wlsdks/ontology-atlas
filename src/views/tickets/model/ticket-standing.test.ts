@@ -9,7 +9,7 @@ it.each([
   ['works', { state: 'working', agentNow: 'works' }],
   ['works', { state: 'not-begun', agentNow: 'works' }],
   ['rests', { state: 'at-rest', agentNow: 'nobody-seen' }],
-  ['not-begun', { state: 'not-begun', agentNow: 'nobody-seen' }],
+  ['rests', { state: 'not-begun', agentNow: 'nobody-seen' }],
   ['waits', { state: 'waits-for-you', agentNow: 'waits-for-you' }],
   ['done', { state: 'at-rest', agentNow: 'nobody-seen', report: closed }],
   ['merged', { state: 'merged', agentNow: 'nobody-seen', report: closed }],

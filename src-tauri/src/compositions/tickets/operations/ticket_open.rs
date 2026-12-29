@@ -13,7 +13,7 @@ use work_tickets::{Left, LeftLine, Scope, SettledAs, Ticket, TicketNumber};
 
 use crate::compositions::tickets::agents::TalkNow;
 use crate::compositions::tickets::belongs::{
-    asks_the_map, count_in, count_outside, grouped, place_of,
+    asks_the_map, count_outside, grouped, kept, place_of,
 };
 use crate::compositions::tickets::git_reads::{Changed, committed_at};
 use crate::compositions::tickets::held::Read;
@@ -409,6 +409,7 @@ fn text_of(path: &Path, most: u64) -> Option<(String, bool)> {
 
 /// An opened ticket before the map was asked.
 struct Draft {
+    worktree: Option<String>,
     tops: Tops,
     stands: Stands,
     /// The open ones it may meet, itself not among them.
@@ -460,7 +461,9 @@ impl Reads {
             base,
             newest,
         };
+        let own = present.own_worktree_of(ticket);
         Draft {
+            worktree: own.and_then(|place| worktree_id(&place.folder)),
             files: self.files_of(asked, present, ticket, &stands, &commits),
             tops: present.tops(&asked.store),
             others,
@@ -616,13 +619,15 @@ impl Draft {
             files => files,
         };
         let missing = map.missing;
-        let added = ticket.scope_added();
-        let must_not_changed =
-            |scope: &Scope| count_in(scope, &added, &missing, files.as_ref().ok()?);
-        let must_not = ticket.must_not_change.iter().map(|scope| MustNot::Place {
-            place: place_of(scope),
-            changed: must_not_changed(scope).map(count),
-            widened_at: ticket.widened_into(scope),
+        let must_not = ticket.must_not_change.iter().map(|scope| {
+            let files = files.as_ref().ok();
+            let kept = files.and_then(|files| kept(scope, &ticket.widened, &missing, files));
+            let taken_in = kept.as_ref().and_then(|kept| kept.taken_in);
+            MustNot::Place {
+                place: place_of(scope),
+                changed: kept.map(|kept| count(kept.changed)),
+                widened_at: taken_in.or_else(|| ticket.widened_into(scope)),
+            }
         });
         let words = ticket.must_not.iter().cloned();
         let must_not = must_not.chain(words.map(|words| MustNot::Words { words }));
@@ -648,7 +653,7 @@ impl Draft {
             asked: ticket.asked.clone(),
             asked_is: ticket.asked_is.into(),
             from: self.from,
-            worktree: ticket.folder.as_deref().and_then(worktree_id),
+            worktree: self.worktree,
             folder: ticket
                 .folder
                 .as_ref()

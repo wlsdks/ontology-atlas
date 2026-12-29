@@ -7,6 +7,7 @@ import { buttonVariants } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 
 import type { Question } from '../../model/task-asks';
+import { isWorkedOn } from '../../model/ticket-groups';
 import { standingOf } from '../../model/ticket-standing';
 import type { TicketsRead } from '../../model/use-is-there';
 import { useStepsOfTicket } from '../../model/use-steps-of-ticket';
@@ -57,7 +58,7 @@ export function OpenedTicket({ list, question, onSeeAll, onOpen, onAgain, ...alo
   const { ticket, root, words } = alone;
   const { row } = ticket;
   const isTearing = useTears(row.state);
-  const steps = useStepsOfTicket(root, ticket.worktree, row.agentNow === 'works');
+  const steps = useStepsOfTicket(root, ticket.worktree, isWorkedOn(row) && row.agentNow === 'works');
   const { open, settled } = leftOf(ticket, list);
   return (
     <>

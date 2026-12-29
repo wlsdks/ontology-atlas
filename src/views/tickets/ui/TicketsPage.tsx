@@ -25,7 +25,7 @@ import { ReadFailedStage, type ReadFailedAction } from '@/shared/ui/status/read-
 import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
 import { questionOf } from '../model/task-asks';
-import { firstTicketOf, numberOfRead, ticketGroups } from '../model/ticket-groups';
+import { firstTicketOf, isWorkedOn, numberOfRead, ticketGroups } from '../model/ticket-groups';
 import { isShownRepository, useShownRepository } from '../model/shown-repository';
 import type { TicketsRead } from '../model/use-is-there';
 import { useTaskAsks } from '../model/use-task-asks';
@@ -235,7 +235,7 @@ function OpenedPane({ root, number, map, list, asks, words, onSeeAll, onOpen, on
   const t = useTranslations('tickets');
   const [attempt, setAttempt] = useState(0);
   const listed = rowOf(list.rows.find((read) => numberOfRead(read) === number));
-  const { value, hasFailed } = useOpenTicket(root, number, map, { attempt, isAtWork: listed?.agentNow === 'works' });
+  const { value, hasFailed } = useOpenTicket(root, number, map, { attempt, isAtWork: listed != null && isWorkedOn(listed) && listed.agentNow === 'works' });
   if (value === undefined && !hasFailed) return <div className="relative h-[60dvh]"><WaitStage mark="reading" delayed data-testid="ticket-reading" title={t('reading')} /></div>;
   if (value?.kind === 'damaged' || value?.kind === 'newer') return <Unreadable number={number} read={value} root={root} onReadAgain={() => setAttempt(attempt + 1)} />;
   if (value?.kind !== 'open') return <p role="status" data-testid="ticket-not-shown" className="mx-auto max-w-md py-16 text-center text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t(value?.kind === 'gone' ? 'opened.gone' : 'opened.unread')}</p>;

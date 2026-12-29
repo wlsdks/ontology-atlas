@@ -5,7 +5,7 @@ import { endedUnmergedAt, isWorkedOn } from './ticket-groups';
 /** The one word a ticket's state is told with. Nobody types it: it follows from Git, from what runs and from the agent's last word. */
 export type TicketStanding = 'not-begun' | 'works' | 'waits' | 'rests' | 'done' | 'merged' | 'gone' | 'not-known';
 
-/** `done`: its agent said that the work is over, and main does not have it. */
+/** `not-begun`: nobody has taken it. `done`: its agent said that the work is over, and main does not have it. */
 export function standingOf(row: TicketRow): TicketStanding {
   switch (row.state) {
     case 'merged':
@@ -17,6 +17,6 @@ export function standingOf(row: TicketRow): TicketStanding {
     case 'waits-for-you':
       return 'waits';
     default:
-      return endedUnmergedAt(row) !== null ? 'done' : isWorkedOn(row) ? 'works' : row.state === 'not-begun' ? 'not-begun' : 'rests';
+      return endedUnmergedAt(row) !== null ? 'done' : isWorkedOn(row) ? 'works' : 'rests';
   }
 }

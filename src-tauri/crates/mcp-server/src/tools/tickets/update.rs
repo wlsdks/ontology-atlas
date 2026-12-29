@@ -137,7 +137,7 @@ fn answered(
         );
         let found: Vec<String> = changed
             .iter()
-            .filter(|it| added_later.is_empty() || it.outside(&added_later, &map).is_some())
+            .filter(|it| !it.is_surely_in(&added_later, &map))
             .filter_map(|it| it.inside(must_not, &map))
             .collect();
         let is_known = !found.is_empty() || map.not_known(must_not).is_empty();
@@ -260,6 +260,13 @@ impl Changed {
             .iter()
             .all(|(name, marks)| lies_in(scopes, name, marks, map, true));
         (!is_inside).then(|| self.name_now()).flatten()
+    }
+
+    /// Whether each name of it lies in one of `scopes`; a file that only lies near a concept's does not.
+    fn is_surely_in(&self, scopes: &[Scope], map: &ConceptPlaces) -> bool {
+        self.names
+            .iter()
+            .all(|(name, marks)| lies_in(scopes, name, marks, map, false))
     }
 
     fn inside(&self, scopes: &[Scope], map: &ConceptPlaces) -> Option<String> {

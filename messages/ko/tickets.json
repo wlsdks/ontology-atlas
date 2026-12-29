@@ -280,6 +280,7 @@
   "metOf": "{of}개 중 {met}개",
   "noConditions": "정한 조건이 없어요",
   "unchanged": "{places}에는 바뀐 파일이 없어요",
+  "stillPlaces": "아직 그대로인 곳",
   "scopeIs": "범위: {places}",
   "standing": {
     "not-begun": "시작 전",

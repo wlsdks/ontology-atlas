@@ -280,6 +280,7 @@
   "metOf": "{of} 个中 {met} 个",
   "noConditions": "没有设定条件",
   "unchanged": "{places} 没有改动的文件",
+  "stillPlaces": "没有改动的位置",
   "scopeIs": "范围：{places}",
   "standing": {
     "not-begun": "未开始",

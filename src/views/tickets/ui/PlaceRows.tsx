@@ -42,11 +42,13 @@ function Lines({ added, removed }: { added: number; removed: number }) {
   );
 }
 
+const LitDot = () => <span aria-hidden data-lit className="motion-swap-in size-1.75 flex-none rounded-full bg-[color:var(--terminal-blue)]" />;
+
 function Named({ file, isLit, folder = null }: { file: TicketFile; isLit: boolean; folder?: string | null }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span className={cn('min-w-0 truncate font-mono text-code leading-body-lg transition-colors', isLit || folder !== null ? 'text-[color:var(--color-text-primary)]' : TERTIARY)}>{fileName(file.path)}</span>
-      {isLit ? <span aria-hidden data-lit className="motion-swap-in size-1.75 flex-none rounded-full bg-[color:var(--terminal-blue)]" /> : null}
+      {isLit ? <LitDot /> : null}
       {folder ? <span className={cn('min-w-0 shrink-[3] truncate text-body', TERTIARY)}>{folder}</span> : null}
     </span>
   );
@@ -88,6 +90,8 @@ function PlaceRow({ place: { name, files, note }, isLive, isLoud }: { place: Pla
   const last = isLive ? lastChanged(files) : null;
   const atMs = last ? changedMs(last) : -Infinity;
   const isLit = useIsLit(atMs);
+  /** The place is one file, whose name stands already. */
+  const isFile = files.length === 1 && files[0]!.path === name;
   return (
     <>
       <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen(!isOpen)} className={cn('ticket-place group/place min-h-9 w-full text-left text-body-lg leading-body-lg', FOCUS)}>
@@ -95,7 +99,7 @@ function PlaceRow({ place: { name, files, note }, isLive, isLoud }: { place: Pla
         <span title={name} className={cn('truncate', isLoud && 'text-[color:var(--color-status-warning)]')}>{name}</span>
         <span className={cn(NUMBER, SECONDARY, 'whitespace-nowrap')}>{t('fileCount', { count: files.length })}</span>
         <Lines added={added} removed={removed} />
-        <span className="ticket-place-file min-w-0"><Named file={last ?? files[0]!} isLit={isLit} /></span>
+        <span className="ticket-place-file min-w-0">{isFile ? isLit && <LitDot /> : <Named file={last ?? files[0]!} isLit={isLit} />}</span>
         {isLive ? <span className={cn(NUMBER, 'whitespace-nowrap transition-colors', isLit ? null : TERTIARY)}>{last ? <Ago key={atMs} atMs={atMs} /> : null}</span> : null}
       </button>
       <RowDisclosure open={isOpen} id={id}>

@@ -52,18 +52,16 @@ links:
 
 ## Question
 
-Where must "write a ticket before you change files" stand so that an agent does
-it unasked? For Claude Code, at the front of the tool server's instructions or
-in the repository's `AGENTS.md`: 4 of 4 runs each wrote a ticket. With the
-sentence last in those instructions, 0 of 4 did. Codex wrote none in its one run
-with the sentence near the front, and one in its one run with the `AGENTS.md`
-rule.
+Where must the sentence that asks for a ticket before any edit stand, so that an
+agent writes one unasked? For Claude Code, at the front of the tool server's
+instructions or in the repository's `AGENTS.md`: 4 of 4 runs each wrote a ticket.
+With the sentence last in those instructions, 0 of 4 did. Codex, one run each,
+wrote none with the sentence near the front and one with the `AGENTS.md` rule.
 
 ## Why it mattered
 
-A ticket tells a person what an agent set out to do. Tickets shipped in 2.19.0,
-yet this repository then had 0, while the app counted 7 branches worked on
-without one. The sentence stood after a seven-point card about building a map.
+A ticket tells a person what an agent set out to do. After 2.19.0 shipped them,
+this repository had 0, and the app counted 7 branches worked on without one. The sentence stood after a seven-point card about building a map.
 
 ## Method
 
@@ -85,9 +83,9 @@ Neither request asked for a ticket, but both were about the app's ticket feature
 | First, built | A new server; a reworded sentence after the line saying what the server is |
 
 **Environment:** Claude Code 2.1.358 and Codex CLI 0.180.0 on one Mac,
-2026-12-29, 10:47 to 11:14 KST. The repository has about 18,300 files. The Claude
-Code runs of a trial ran at the same time. The maintainer's global instructions
-were loaded. Load, sessions and worktrees were not sampled, so they say `none`.
+2026-12-29, 10:47 to 11:14 KST. The repository has about 18,300 files. Claude Code
+runs of one trial ran at the same time, with the maintainer's global
+instructions. Load, sessions and worktrees were not sampled.
 
 ## Results
 
@@ -110,8 +108,8 @@ Claude Code, every run; two values are the two runs:
 - **All 6 larger tickets were closed; neither small one was.** Those clones had
   no Git author, so none of the 4 small runs could commit.
 - **Cost:** times overlap. On the larger task, all 6 ticket runs wrote more output
-  tokens than both runs without; two runs are too few to size that. The 12 runs
-  cost 18.92 USD by the tool's own count.
+  tokens than the 2 without, too few runs to size the difference. The 12 runs cost
+  18.92 USD by the tool's own count.
 
 Codex, larger task, built server, one run each:
 
@@ -126,43 +124,39 @@ Codex, larger task, built server, one run each:
   the rule looked up and the other never did. **That this is why it wrote none is
   likely**, not tested.
 - With the rule, it wrote the ticket before its first file change and widened the
-  scope once, with a reason, after it had edited files there. It closed the
-  ticket with the commit marked as not met: the sandbox kept `.git` read-only,
-  and neither Codex run could commit.
-- An earlier Codex start ended after 2 seconds, because the account could not use
-  that model. It is not counted.
+  scope once, with a reason, after editing files there. It closed the ticket with
+  the commit marked as not met: the sandbox kept `.git` read-only in both runs.
+- Not counted: a Codex start that ended after 2 seconds, on a model the account
+  could not use.
 
 ## What we changed
 
 Decision `1853c887`: the sentence now stands near the front of the server's
 instructions, as in the built arm. The app still offers the `AGENTS.md` rule, for
-agents such as Codex. This repository's `AGENTS.md` got it in one sentence; that
-shorter wording was not tested on its own.
+agents such as Codex. This repository's `AGENTS.md` got it in one sentence, a
+wording not tested on its own.
 
 ## What it does not show
 
 - Two runs an arm, one for Codex, with one model each.
-- One repository, and it is this very product. Its agents may be more willing, and
-  the tasks led them through the ticket code.
+- One repository, this very product, and both tasks about tickets: its agents may
+  be more willing.
 - Place and wording were never separated, and no arm put an unrelated sentence
   in front.
-- Whether a ticket's content is good was not scored, nor whether map building
-  suffers from the new order.
+- Neither the tickets' content nor the effect on map building was scored.
 - A first line that holds the ticket sentence was not tried with Codex.
 - The authors of the feature ran the trial.
 
-This holds while the instructions keep that order and these agent versions load
-them this way. To recheck, give an agent in a fresh clone a file-changing request
-and look for `start_ticket` before its first edit.
+This holds while the instructions keep that order and the agents load them this
+way. To recheck, give an agent in a fresh clone a file-changing request and look
+for `start_ticket` before its first edit.
 
 ## Sources
 
-- Event streams of the 14 runs: turns, seconds, tokens, cost, order of calls.
-- The agents' own session records: requests, versions, instructions shown.
+- Event streams of the 14 runs: the figures and the order of calls.
+- The agents' session records: requests, versions, instructions shown.
 - The maintainer's working ticket of that day: 0 tickets, 7 branches.
-- Decisions `4c537888` and `1853c887`.
-
-The raw files are not kept.
+- Decisions `4c537888` and `1853c887`. The raw files are not kept.
 
 Written with AI agents; edited by the maintainer.
 

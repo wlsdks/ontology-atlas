@@ -66,6 +66,23 @@ function PlaceToKeep({ kept, words }: { kept: Extract<MustNot, { kind: 'place' }
   );
 }
 
+/** As many names as one sentence carries. */
+const IN_A_SENTENCE = 3;
+
+/** Places of the scope that hold no changed file: a sentence of a few, a list of more. */
+function StillPlaces({ sentence, head, names }: { sentence: 'scopeIs' | 'unchanged'; head: string; names: readonly string[] }) {
+  const t = useTranslations('tickets');
+  if (names.length <= IN_A_SENTENCE) return <p className={cn('mt-2', QUIET)}>{t(sentence, { places: names.join(', ') })}</p>;
+  return (
+    <div className={cn('mt-3', QUIET)}>
+      <p>{head} <span className="tabular-nums">{names.length}</span></p>
+      <ul className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-6">
+        {names.map((name) => <li key={name} title={name} className="truncate py-1 text-[color:var(--color-text-secondary)]">{name}</li>)}
+      </ul>
+    </div>
+  );
+}
+
 /** The promise: when the work counts as done, and what stays as it is. */
 function Promised({ conditions, mustNot, isEnded, words }: { conditions: readonly Condition[]; mustNot: readonly MustNot[]; isEnded: boolean; words: TicketWords }) {
   const t = useTranslations('tickets');
@@ -108,7 +125,7 @@ function Result({ ticket, isEnded, words }: { ticket: OpenedTicket; isEnded: boo
     note: later ? <>{t('widenedAt', { time: words.clock(later.widenedAt) })}. {later.why}<ByAgent agent={later.by} /></> : null,
   }] : [])));
   const still = places.filter(({ files }) => !files?.length);
-  const names = (set: typeof still) => set.map(({ place }) => words.place(place)).join(', ');
+  const names = (set: typeof still) => set.map(({ place }) => words.place(place));
   const known = still.filter(({ place }) => words.isOnMap(place));
   const offMap = places.filter(({ place }) => !words.isOnMap(place));
   return (
@@ -123,8 +140,8 @@ function Result({ ticket, isEnded, words }: { ticket: OpenedTicket; isEnded: boo
         )}
       </Head>
       {changed.length > 0 ? <div className="mt-1.5"><PlaceRows label={t('placesChanged')} places={changed} isLive={isLive} /></div> : null}
-      {known.length > 0 ? <p className={cn('mt-2', QUIET)}>{t(all.length === 0 ? 'scopeIs' : 'unchanged', { places: names(known) })}</p> : null}
-      {offMap.length > 0 ? <p className={cn('mt-2', QUIET)}>{t('notOnMap', { places: names(offMap) })}</p> : null}
+      {known.length > 0 ? <StillPlaces sentence={all.length === 0 ? 'scopeIs' : 'unchanged'} head={t(all.length === 0 ? 'scope' : 'stillPlaces')} names={names(known)} /> : null}
+      {offMap.length > 0 ? <p className={cn('mt-2', QUIET)}>{t('notOnMap', { places: names(offMap).join(', ') })}</p> : null}
       {places.length === 0 ? <p className={cn('mt-2', QUIET)}>{t('noScope')}</p> : null}
       {outside.length > 0 ? (
         <div className="mt-5">

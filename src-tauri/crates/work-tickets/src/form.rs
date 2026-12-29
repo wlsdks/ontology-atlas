@@ -80,6 +80,8 @@ const UNNAMED: &str = "another agent";
 
 const DONE_WHEN: &str = "Done when";
 const WENT_ON: &str = "Went on";
+/// Between the branch it went on in and the one it came from.
+const BEFORE: &str = ", before ";
 const LEFT_OUT: &str = "Left out";
 const NOT_CHECKED: &str = "Not checked";
 const NOT_NEEDED: &str = "not needed";
@@ -263,14 +265,16 @@ fn widened_of(line: &str) -> Option<Widened> {
     })
 }
 
-/// ``2026-12-29T01:55:00Z `feat/b`, before `feat/a` ``.
+/// `2026-12-29T01:55:00Z "feat/b", before "feat/a"`: a branch may have any quote mark in its name.
 fn went_on_of(line: &str) -> Option<WentOn> {
     let (at, rest) = dated(line)?;
-    let mut names = rest.split('`').skip(1).step_by(2).map(str::to_string);
+    let mut names = serde_json::Deserializer::from_str(rest).into_iter::<String>();
+    let branch = names.next()?.ok().filter(|name| !name.is_empty())?;
+    let from = rest.get(names.byte_offset()..)?.strip_prefix(BEFORE);
     Some(WentOn {
         at,
-        branch: names.next().filter(|name| !name.is_empty())?,
-        from: names.next(),
+        branch,
+        from: from.and_then(|name| serde_json::from_str(name.trim()).ok()),
     })
 }
 
@@ -496,8 +500,9 @@ pub(crate) fn add(
                 .as_ref()
                 .filter(|now| before.as_ref() != Some(*now))
             {
-                let from = before.map_or_default(|before| format!(", before `{before}`"));
-                page.add(WENT_ON, &format!("- {at} `{branch}`{from}"));
+                let quoted = |name: &str| serde_json::Value::from(name).to_string();
+                let from = before.map_or_default(|name| format!("{BEFORE}{}", quoted(&name)));
+                page.add(WENT_ON, &format!("- {at} {}{from}", quoted(branch)));
             }
             stand_at(page, place);
         }

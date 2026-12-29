@@ -280,6 +280,7 @@
   "metOf": "{of}件中 {met}件",
   "noConditions": "決めた条件はありません",
   "unchanged": "{places}には変更されたファイルがありません",
+  "stillPlaces": "変更のない場所",
   "scopeIs": "範囲: {places}",
   "standing": {
     "not-begun": "開始前",

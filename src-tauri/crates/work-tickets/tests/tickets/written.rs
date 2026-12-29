@@ -187,6 +187,26 @@ fn a_full_ticket_takes_no_finding_and_still_a_report() {
 }
 
 #[test]
+fn a_branch_with_a_quote_mark_in_its_name_is_read_back_as_it_was_written() {
+    let shop = Shop::new();
+    shop.begin(&shop.main());
+    let odd = "feat/a`b\",\n## Settled\n- x";
+    for branch in [odd, "till"] {
+        let mut place = shop.store().place_of(&shop.till()).expect("a worktree");
+        place.branch = Some(branch.to_string());
+        let moved = shop.store().add(number(1), &[Addition::Place(place)]);
+        assert!(moved.expect("moved").settled.is_empty());
+    }
+    let ticket = ticket(&shop.store(), 1);
+    let went_on: Vec<_> = ticket
+        .went_on
+        .iter()
+        .map(|it| (it.branch.as_str(), it.from.as_deref()))
+        .collect();
+    assert_eq!(went_on, [(odd, Some("main")), ("till", Some(odd))]);
+}
+
+#[test]
 fn work_that_moves_to_another_worktree_takes_its_ticket_along() {
     let shop = Shop::new();
     shop.begin(&shop.main());

@@ -119,7 +119,7 @@
     align-items: center;
   }
   .ticket-place {
-    grid-template-columns: 14px minmax(0, 1.15fr) 3.5rem 3.75rem 3.5rem minmax(0, 1fr) var(--time);
+    grid-template-columns: 14px minmax(0, 1.6fr) 3.5rem 3.75rem 3.5rem minmax(0, 1fr) var(--time);
   }
   .ticket-file {
     grid-template-columns: minmax(0, 1fr) 3.75rem 3.5rem var(--time);

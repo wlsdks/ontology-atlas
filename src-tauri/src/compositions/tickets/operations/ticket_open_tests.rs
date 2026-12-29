@@ -128,6 +128,52 @@ fn a_place_the_scope_was_widened_into_breaks_no_promise_and_says_when() {
 }
 
 #[test]
+fn a_file_moved_out_of_a_place_to_keep_breaks_the_promise_though_its_new_place_was_added() {
+    let shop = Shop::new();
+    shop.commit("shop", "src/legacy/old.ts", "one\ntwo\nthree\nfour\n");
+    shop.worktree("pay");
+    let plan = work_tickets::Plan {
+        must_not_change: scopes(&["src/legacy/"]),
+        ..work_tickets::Plan::default()
+    };
+    let number = shop.begin_with("pay", &["tests/"], plan);
+    let widen = Addition::Widen {
+        may_change: scopes(&["src/pay/"]),
+        why: "the card is wrong".into(),
+    };
+    shop.store().add(number, &[widen]).unwrap();
+    std::fs::create_dir_all(shop.at("pay").join("src/pay")).unwrap();
+    shop.git("pay", &["mv", "src/legacy/old.ts", "src/pay/old.ts"]);
+    shop.git("pay", &["commit", "-qm", "move"]);
+    shop.look();
+    let kept = opened(&shop, number)["mustNot"][0].take();
+    assert_eq!((&kept["changed"], &kept["widenedAt"]), (&json!(1), &json!(null)));
+}
+
+#[test]
+fn a_concept_added_later_takes_in_its_files_of_a_folder_to_keep_and_says_when() {
+    let shop = Shop::new();
+    shop.worktree("pay");
+    let plan = work_tickets::Plan {
+        must_not_change: scopes(&["src/"]),
+        ..work_tickets::Plan::default()
+    };
+    let number = shop.begin_with("pay", &["tests/"], plan);
+    shop.commit("pay", "src/pay/card.ts", "1\n");
+    shop.commit("pay", "src/legacy/old.ts", "1\n");
+    let widen = Addition::Widen {
+        may_change: scopes(&["capabilities/pay"]),
+        why: "the card is wrong".into(),
+    };
+    shop.store().add(number, &[widen]).unwrap();
+    shop.look();
+    let ticket = opened(&shop, number);
+    let kept = &ticket["mustNot"][0];
+    assert_eq!(kept["changed"], 1);
+    assert_eq!(kept["widenedAt"], ticket["widened"][0]["widenedAt"]);
+}
+
+#[test]
 fn merged_work_shows_its_own_files_after_its_branch_is_gone() {
     let shop = Shop::new();
     shop.worktree("pay");

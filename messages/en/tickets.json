@@ -280,6 +280,7 @@
   "metOf": "{met} of {of}",
   "noConditions": "No condition was set",
   "unchanged": "Nothing changed in {places}",
+  "stillPlaces": "Nothing changed in",
   "scopeIs": "Scope: {places}",
   "standing": {
     "not-begun": "Not begun",
