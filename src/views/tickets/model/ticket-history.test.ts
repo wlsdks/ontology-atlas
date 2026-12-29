@@ -19,6 +19,12 @@ describe('ticketHistory', () => {
     expect(told).toEqual(['began', 'went-on', 'c2 c1', 'found', 'c3', 'closed', 'merged']);
   });
 
+  it('keeps the newest of two commits of one second first', () => {
+    const commits = { base: 'x', newest: 'c2', newestAt: at(1), landed: null, made: [commit('c2', 1), commit('c1', 1)] };
+    const told = ticketHistory(openedOf({ row: rowOf('T-1', { beganAt: at(0) }), commits }));
+    expect(told.flatMap((event) => (event.kind === 'committed' ? event.commits.map((each) => each.commit) : []))).toEqual(['c2', 'c1']);
+  });
+
   it('tells what one agent found within a minute as one thing, in the order it was written', () => {
     const found = [{ foundAt: at(2), by: null, text: 'one' }, { foundAt: at(2), by: null, text: 'two' }, { foundAt: at(2), by: 'codex', text: 'three' }, { foundAt: at(3), by: 'codex', text: 'four' }];
     const told = ticketHistory(openedOf({ row: rowOf('T-1', { beganAt: at(0) }), found }));
