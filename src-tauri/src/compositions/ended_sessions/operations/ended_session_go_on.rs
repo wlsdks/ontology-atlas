@@ -1,13 +1,12 @@
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turns};
-use agent_accounts::AccountId;
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 use session_reading::agent_sessions::EndedSession;
-use started_work::{Ask, ForThisTask, LinkedWorktree, Opens, ReportAsked, StartAnswer};
+use started_work::{Ask, EarlierConversation, ForThisTask, LinkedWorktree, Opens, ReportAsked, StartAnswer};
 use terminal_host::Size;
 use uuid::Uuid;
 
 use crate::compositions::ended_sessions::failure::EndedSessionFailure;
-use crate::compositions::ended_sessions::reads::Reads;
+use crate::compositions::ended_sessions::reads::{ItsAccount, Reads};
 
 #[cfg(unix)]
 #[cfg(test)]
@@ -44,7 +43,7 @@ pub(crate) struct Wanted {
 pub(crate) struct ToGoOnWith {
     ended: EndedSession,
     worktree: LinkedWorktree,
-    account: AccountId,
+    account: ItsAccount,
 }
 
 impl Operation for EndedSessionGoOn {
@@ -115,6 +114,12 @@ impl Performs<EndedSessionGoOn> for Reads {
         let Some(branch) = Text::of(seen.worktree.branch.clone()) else {
             return Became::NotDone(EndedSessionFailure::WorktreeGone);
         };
+        // Asked at the press alone, as the person's shell starts for it.
+        match self.work.opens_by(seen.account.id, &seen.worktree.top) {
+            Ok(by) if by == seen.account.by => {}
+            Ok(_) => return Became::NotDone(EndedSessionFailure::OtherSignIn),
+            Err(why) => return Became::NotDone(EndedSessionFailure::of_account(&why)),
+        }
         let ask = Ask {
             id: wanted.task,
             repository: seen.worktree.main.clone(),
@@ -125,9 +130,12 @@ impl Performs<EndedSessionGoOn> for Reads {
                 opens: Opens::Agent,
                 ..ForThisTask::default()
             },
-            conversation: Some(seen.ended.session),
+            conversation: Some(EarlierConversation {
+                id: seen.ended.session,
+                ran_in: seen.worktree.top.clone(),
+            }),
             report: ReportAsked::No,
-            account: seen.account,
+            account: seen.account.id,
             size: wanted.size,
         };
         // No turn is taken for it: the worktree is there, so nothing of the repository is made.

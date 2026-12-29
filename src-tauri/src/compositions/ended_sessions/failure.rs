@@ -1,3 +1,4 @@
+use agent_accounts::Refusal as AccountRefusal;
 use atlas_contract::{FailureClass, FailureCode, lists_codes};
 use session_reading::agent_sessions::NotEnded;
 use started_work::Refusal;
@@ -11,12 +12,19 @@ pub(crate) enum EndedSessionFailure {
     Runs,
     /// Whether it runs cannot be told now.
     NotTold,
+    /// A Claude Code that no list tells of runs in the same folder.
+    AnotherThere,
     NotGranted,
     /// It ran in the project's main checkout, in which no task works.
     MainCheckout,
     /// It ran with an account that is not on Atlas's list. On another one, what was said would be sent with
     /// that one's sign-in.
     OtherAccount,
+    /// What opens now signs in otherwise than the session did, or the person's shell decides it.
+    OtherSignIn,
+    /// The session's file, or Claude Code itself, does not say by what sign-in it opens.
+    SignInNotTold,
+    SignedOut,
     /// It ran below the top of its worktree, or its conversation is gone.
     NoConversation,
     /// The worktree is gone, or has no branch checked out.
@@ -34,11 +42,26 @@ impl EndedSessionFailure {
             NotEnded::NotKnown => Self::NotKnown,
             NotEnded::Runs => Self::Runs,
             NotEnded::NotTold => Self::NotTold,
+            NotEnded::AnotherThere => Self::AnotherThere,
+        }
+    }
+
+    pub(super) const fn of_account(why: &AccountRefusal) -> Self {
+        match why {
+            AccountRefusal::KeyUsed { .. }
+            | AccountRefusal::ShellDecides
+            | AccountRefusal::OtherAccount { .. }
+            | AccountRefusal::SignInChanged { .. } => Self::OtherSignIn,
+            AccountRefusal::NotKnown | AccountRefusal::TooOld => Self::SignInNotTold,
+            AccountRefusal::NotSignedIn => Self::SignedOut,
+            AccountRefusal::NotListed | AccountRefusal::FolderGone => Self::OtherAccount,
+            _ => Self::NotOpened,
         }
     }
 
     pub(super) const fn of_start(why: &Refusal) -> Self {
         match why {
+            Refusal::Account { why } => Self::of_account(why),
             Refusal::NotGranted => Self::NotGranted,
             Refusal::BranchOpenHere { .. } => Self::MainCheckout,
             Refusal::BranchHasTask { .. } | Refusal::AlreadyStarting => Self::HasTask,
@@ -61,9 +84,13 @@ impl FailureCode for EndedSessionFailure {
             Self::NotKnown => "ended-session-not-known",
             Self::Runs => "ended-session-runs",
             Self::NotTold => "ended-session-not-told",
+            Self::AnotherThere => "ended-session-another-there",
             Self::NotGranted => "ended-session-not-granted",
             Self::MainCheckout => "ended-session-main-checkout",
             Self::OtherAccount => "ended-session-other-account",
+            Self::OtherSignIn => "ended-session-other-sign-in",
+            Self::SignInNotTold => "ended-session-sign-in-not-told",
+            Self::SignedOut => "ended-session-signed-out",
             Self::NoConversation => "ended-session-no-conversation",
             Self::WorktreeGone => "ended-session-worktree-gone",
             Self::HasTask => "ended-session-has-task",
@@ -77,8 +104,15 @@ impl FailureCode for EndedSessionFailure {
             Self::NotKnown | Self::NoConversation | Self::WorktreeGone | Self::HasTask => {
                 FailureClass::Changed
             }
-            Self::NotGranted | Self::MainCheckout | Self::OtherAccount => FailureClass::NotAllowed,
-            Self::Runs | Self::NotTold | Self::TooManyTerminals => FailureClass::NotNow,
+            Self::NotGranted
+            | Self::MainCheckout
+            | Self::OtherAccount
+            | Self::OtherSignIn
+            | Self::SignInNotTold
+            | Self::SignedOut => FailureClass::NotAllowed,
+            Self::Runs | Self::NotTold | Self::AnotherThere | Self::TooManyTerminals => {
+                FailureClass::NotNow
+            }
             Self::NotOpened => FailureClass::Outside,
         }
     }

@@ -2,6 +2,11 @@
 //! open. They are held in memory for 10 s after the page's last ask and go to nobody but that page: `Debug` says how
 //! long a text is and never what it says.
 
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, reason = "only macOS reads a session's file")
+)]
+
 use atlas_contract::wire;
 use unicode_segmentation::UnicodeSegmentation;
 

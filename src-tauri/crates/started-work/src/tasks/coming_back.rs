@@ -440,6 +440,7 @@ impl Task {
         Self {
             id: session,
             session,
+            goes_on_only: false,
             spare: line.conversations.get(1).copied(),
             begun: Vec::new(),
             is_of_earlier_run: true,

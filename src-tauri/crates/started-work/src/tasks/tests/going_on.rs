@@ -322,7 +322,10 @@ fn an_ended_conversation_goes_on_in_its_own_worktree_and_again_after_a_restart()
 
     let ask = |reference: &str| Ask {
         own: on(reference),
-        conversation: Some(conversation),
+        conversation: Some(EarlierConversation {
+            id: conversation,
+            ran_in: there.clone(),
+        }),
         ..desk.ask("")
     };
     desk.branch_with_work("free");

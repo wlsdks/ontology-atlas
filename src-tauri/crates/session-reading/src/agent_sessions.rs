@@ -72,6 +72,8 @@ use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionKey, SessionState};
 use session_facts::SessionFacts;
 #[cfg(target_os = "macos")]
+pub use session_files::ran_with::ran_with;
+#[cfg(target_os = "macos")]
 use session_files::{Follower, Target, words::WordsFile};
 
 /// No task has an account on this system.
@@ -98,10 +100,29 @@ pub fn conversation_file(_: &[PathBuf], _: &Path, _: uuid::Uuid) -> Option<PathB
     None
 }
 
+/// As above: no session is gone on with.
+#[cfg(not(unix))]
+pub fn conversation_found_with(_: &Path, _: &Path, _: uuid::Uuid) -> Option<PathBuf> {
+    None
+}
+
+/// As above.
+#[cfg(not(target_os = "macos"))]
+pub fn ran_with(_: &Path) -> Option<RanWith> {
+    None
+}
+
 /// As above: no kept talk is looked for.
 #[cfg(not(unix))]
 pub fn conversations_in(_: &Path, _: &Path) -> Vec<(uuid::Uuid, PathBuf)> {
     Vec::new()
+}
+
+/// What a session's requests were sent with, as Claude Code writes it into the session's file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RanWith {
+    ASignIn,
+    AKey,
 }
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
@@ -241,6 +262,8 @@ struct Reader {
     /// The files were forgotten since the last ask, so the next one reads them again at once.
     files_forgotten: bool,
     status: ReadStatus,
+    /// Every config home gave its list at the last read.
+    is_read_whole: bool,
     held: HeldList,
     /// The sessions listed since the read was switched on, those that ended too, the newest last.
     listed_before: Vec<ListedBefore>,
@@ -543,15 +566,35 @@ impl Reader {
         }
         let is_due = self.pace.take_turn(now, sessions);
         if is_due {
-            let names_wanted = self
-                .names_asked
-                .is_some_and(|asked| now.saturating_duration_since(asked) < STEADY_GAP);
-            let list = read(names_wanted && self.names_switch.is_on());
-            // A long read counts from its end, so the next one never follows it at once.
-            self.pace.read_ended(Instant::now());
-            self.take(list);
+            self.read_the_list(now, read);
         }
         Some(is_due)
+    }
+
+    /// Whether the list, read anew where it is a second old, tells of every session that runs.
+    fn list_for_press(
+        &mut self,
+        now: Instant,
+        sessions: &[SeenSession],
+        read: impl FnOnce(bool) -> ListRead,
+    ) -> bool {
+        if !self.list_switch.is_on() {
+            return false;
+        }
+        if self.pace.take_press_turn(now, sessions) {
+            self.read_the_list(now, read);
+        }
+        sessions.is_empty() || self.is_read_whole
+    }
+
+    fn read_the_list(&mut self, now: Instant, read: impl FnOnce(bool) -> ListRead) {
+        let names_wanted = self
+            .names_asked
+            .is_some_and(|asked| now.saturating_duration_since(asked) < STEADY_GAP);
+        let list = read(names_wanted && self.names_switch.is_on());
+        // A long read counts from its end, so the next one never follows it at once.
+        self.pace.read_ended(Instant::now());
+        self.take(list);
     }
 
     /// Whether the files are read with steps at this ask: a steps ask, which names its repository,
@@ -635,6 +678,10 @@ impl Reader {
     fn transcript_of_ended(&self, pid: u32, worktrees: &[(PathBuf, String)]) -> Option<PathBuf> {
         let mut before = self.listed_before.iter();
         let before = before.find(|before| before.pid == pid)?;
+        let runs = |listed: &ListedSession| listed.pid == pid;
+        if self.held.sessions().into_iter().any(runs) {
+            return None;
+        }
         worktree_of(&before.folder, worktrees)?;
         let session = before.key.file_stem().parse().ok()?;
         conversation_found_with(&before.home, &before.folder, session)
@@ -651,6 +698,8 @@ impl Reader {
 
     /// Holds a read's status and lists, raising the serial when either changed.
     fn take(&mut self, ListRead { status, homes }: ListRead) {
+        self.is_read_whole =
+            status == ReadStatus::Read && homes.iter().all(|home| home.sessions.is_ok());
         let has_changed = self.held.take(homes, now_ms());
         self.remember_listed();
         if has_changed || status != self.status {

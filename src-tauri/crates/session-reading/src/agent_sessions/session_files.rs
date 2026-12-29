@@ -5,6 +5,7 @@
 //! every path stay in Rust.
 
 mod file_read;
+pub(super) mod ran_with;
 mod records;
 mod steps;
 mod subagents;

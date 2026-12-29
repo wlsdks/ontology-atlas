@@ -520,8 +520,8 @@ A Claude Code session at rest in a worktree says that it can go on here once it 
 has ended, the guide has a button, **Continue here**: Atlas makes a task of that worktree and opens the same conversation in
 its terminal with Claude Code's own `--resume`, under the account it ran with; from then on it is a task like any other. The
 other app's window and commands that ran there do not come along. The sentence under the button says why where it cannot:
-the session still runs somewhere (two programs in one conversation would lose messages), it ran with an account
-that is not on Atlas's list, its worktree has a task already or is gone, or Atlas did not see the session while it ran. One in the
+the session still runs somewhere or may (two programs in one conversation would lose messages), it ran with an account
+that is not on Atlas's list, Claude Code would open with another sign-in than the session's or does not tell, its worktree has a task already or is gone, or Atlas did not see the session while it ran. One in the
 project's main folder and other agents than Claude Code have no button. On macOS alone, as the list is read there.
 
 Then one sentence says what it does, and whether it needs the person. One at rest is said to have answered, never to be done, as an agent that asks in plain words rests

@@ -24,13 +24,15 @@ act-door = { path = "../act-door" }
 agents-at-work = { path = "../agents-at-work" }
 atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
-connected-code = { path = "../connected-code" }
 git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
 hardened-git = { path = "../hardened-git" }
 machine-calls = { path = "../machine-calls" }
 machine-facts = { path = "../machine-facts" }
 tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+
+[target.'cfg(not(windows))'.dependencies]
+connected-code = { path = "../connected-code" }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }

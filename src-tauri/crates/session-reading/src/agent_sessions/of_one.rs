@@ -2,6 +2,8 @@
 //! as the pages': nothing is asked that they would not ask.
 
 use std::path::PathBuf;
+use std::sync::{MutexGuard, TryLockError};
+use std::time::{Duration, Instant};
 
 use agents_at_work::agent_processes::{self, AgentProcess};
 use agents_at_work::running::Running;
@@ -10,7 +12,9 @@ use machine_calls::process_key::{KeyError, StartTime};
 use machine_facts::AgentTool;
 use uuid::Uuid;
 
-use super::{Folders, READER, Reader, SeenSession, claude_sessions, read_held, still_runs};
+use super::{
+    Folders, READER, Reader, SeenSession, claude_sessions, read_held, read_list, still_runs,
+};
 use crate::operations::WorkStatusAgentSessions;
 
 /// `false` also where nobody can tell: the read is switched off or under way, or the list names no such session.
@@ -34,30 +38,53 @@ pub enum NotEnded {
     NotKnown,
     /// Its own program or another one has the conversation open.
     Runs,
-    /// The read is switched off or under way, so whether it runs cannot be told.
+    /// The read is switched off or did not reach every config home, so whether it runs cannot be told.
     NotTold,
+    /// A Claude Code that no list tells of runs in that folder, so it may have the conversation open.
+    AnotherThere,
 }
 
 /// The conversation of the session that ran as the process `pid`, for a person who goes on with it here.
 /// Two programs in one conversation would write over each other, so it is given only once none has it.
 pub fn ended_session(running: &Running, pid: u32) -> Result<EndedSession, NotEnded> {
-    let agents = agents_after_a_read(running).ok_or(NotEnded::NotTold)?;
-    let reader = READER.try_lock();
-    let reader = reader.as_ref().ok().and_then(|reader| reader.as_ref());
+    let budget = Budget::of(<WorkStatusAgentSessions as Fetch>::DEADLINE);
+    let agents = agents_now(running, &budget).ok_or(NotEnded::NotTold)?;
+    let working_folder = running.data_folder.as_deref().ok_or(NotEnded::NotTold)?;
+    let mut held = once_free(&budget).ok_or(NotEnded::NotTold)?;
+    let reader = held.get_or_insert_with(Reader::default);
+    let sessions = claude_sessions(&agents);
+    let is_told = reader.list_for_press(Instant::now(), &sessions, |keep_names| {
+        read_list(working_folder, keep_names)
+    });
     let has_ended = |pid| matches!(StartTime::of(pid), Err(KeyError::Gone));
-    reader
-        .ok_or(NotEnded::NotTold)?
-        .ended(pid, &agents, has_ended)
+    let ended = reader.ended(pid, &agents, has_ended);
+    ended.and_then(|ended| is_told.then_some(ended).ok_or(NotEnded::NotTold))
+}
+
+/// The reader once the read under way is over: a press waits where a page's ask comes again by itself.
+fn once_free(budget: &Budget) -> Option<MutexGuard<'static, Option<Reader>>> {
+    const LOOKS_AGAIN: Duration = Duration::from_millis(50);
+    loop {
+        match READER.try_lock() {
+            Ok(held) => return Some(held),
+            Err(TryLockError::Poisoned(held)) => return Some(held.into_inner()),
+            Err(TryLockError::WouldBlock) => std::thread::sleep(budget.at_most(LOOKS_AGAIN).ok()?),
+        }
+    }
+}
+
+fn agents_now(running: &Running, budget: &Budget) -> Option<Vec<AgentProcess>> {
+    if !super::list_is_on() {
+        return None;
+    }
+    let agents = running.agents(budget);
+    agents.ok().and_then(agent_processes::of_now)
 }
 
 /// Every agent program that runs now, once the list was read on its pace. `None` where that cannot be told.
 fn agents_after_a_read(running: &Running) -> Option<Vec<AgentProcess>> {
-    if !super::list_is_on() {
-        return None;
-    }
     let budget = Budget::of(<WorkStatusAgentSessions as Fetch>::DEADLINE);
-    let agents = running.agents(&budget);
-    let agents = agents.ok().and_then(agent_processes::of_now)?;
+    let agents = agents_now(running, &budget)?;
     read_held(
         &Folders::default(),
         &agents,
@@ -99,7 +126,6 @@ impl Reader {
         if !has_ended(pid) || in_it.any(|listed| !has_ended(listed.pid)) {
             return Err(NotEnded::Runs);
         }
-        // One that began since the last read may have this very conversation open.
         let is_listed = |pid| self.held.sessions().iter().any(|listed| listed.pid == pid);
         let is_new_there = |agent: &AgentProcess| {
             agent.tool == AgentTool::ClaudeCode
@@ -107,7 +133,7 @@ impl Reader {
                 && !is_listed(agent.pid)
         };
         if agents.iter().any(is_new_there) {
-            return Err(NotEnded::NotTold);
+            return Err(NotEnded::AnotherThere);
         }
         Ok(EndedSession {
             session: before
@@ -179,10 +205,38 @@ mod tests {
             terminal: None,
         };
         let not_listed_yet = reader.ended(41, &[begins], |pid| pid != 52);
-        assert_eq!(not_listed_yet, Err(NotEnded::NotTold));
+        assert_eq!(not_listed_yet, Err(NotEnded::AnotherThere));
         takes(&mut reader, &list(52));
         let elsewhere = reader.ended(41, &[], |pid| pid != 52);
         assert_eq!(elsewhere, Err(NotEnded::Runs), "it is open in another app");
+    }
+
+    #[test]
+    fn a_press_goes_by_no_list_older_than_a_second_and_by_none_that_a_home_did_not_give() {
+        let now = Instant::now();
+        let seen = [(41, Some(9))];
+        let list = || ListRead::of_one_home(parse_sessions("[]", false).unwrap());
+        let mut reader = Reader::switched_on();
+        let mut reads = 0;
+        let mut press = |reader: &mut Reader, at: Instant, gives: ListRead| {
+            reader.list_for_press(at, &seen, |_| {
+                reads += 1;
+                gives
+            })
+        };
+        assert!(press(&mut reader, now, list()));
+        assert!(press(&mut reader, now, list()), "the press after its offer");
+        let later = Instant::now() + Duration::from_secs(1);
+        assert!(press(&mut reader, later, list()));
+        let mut half = list();
+        half.homes.push(crate::agent_sessions::held_list::HomeRead {
+            home: "/other".into(),
+            sessions: Err(crate::agent_sessions::ReadStatus::Failed),
+        });
+        let after = Instant::now() + Duration::from_secs(2);
+        assert!(!press(&mut reader, after, half));
+        assert!(!press(&mut reader, after, list()), "still the half one");
+        assert_eq!(reads, 3);
     }
 
     #[cfg(target_os = "macos")]
@@ -208,8 +262,10 @@ mod tests {
         };
         let mut reader = Reader::switched_on();
         reader.take(read(&listed));
-        reader.take(read("[]"));
         let here = [("/code/shop".into(), "shop".to_string())];
+        // Running, its file is read once it is known to be its own, and never by its name.
+        assert_eq!(reader.last_words(41, &here), LastWords::NotRead);
+        reader.take(read("[]"));
         let LastWords::Read {
             request: Some(request),
             ..

@@ -49,7 +49,7 @@ pub use project_folder::ProjectFolder;
 use tidying::refused_for;
 pub use tidying::{FolderClaimed, TaskWorktree};
 use who_is_signed_in::OpensWith;
-pub use who_is_signed_in::signed_in;
+pub use who_is_signed_in::{OpensBy, signed_in};
 
 pub use new_tasks::{
     BranchToStartFrom, ChosenPlace, ChosenStart, ForThisTask, KeptBranch, KeptFolder, KeptPlace,
@@ -112,14 +112,21 @@ pub struct Ask {
     /// proposed name, or the next free one like it.
     pub branch: Option<String>,
     pub own: ForThisTask,
-    /// A conversation of the worktree it goes on in, which no program has open. The task's agent opens it in
-    /// place of a new one.
-    pub conversation: Option<Uuid>,
+    /// A conversation the task's agent opens in place of a new one.
+    pub conversation: Option<EarlierConversation>,
     /// Whether the box showed the sentence [`Preview::Would`] gives, which then stands behind the message.
     pub report: ReportAsked,
     /// The account the box showed. The task keeps it for good.
     pub account: AccountId,
     pub size: Size,
+}
+
+/// A conversation that no program has open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EarlierConversation {
+    pub id: Uuid,
+    /// The worktree it ran in. Claude Code finds it by that folder.
+    pub ran_in: PathBuf,
 }
 
 /// What the agents of the tasks say, one conversation for each terminal, held for whoever shows them.
@@ -197,6 +204,8 @@ struct Task {
     id: Uuid,
     /// The id Claude Code knows its conversation by.
     session: Uuid,
+    /// It is of a session that ran elsewhere, so none begins in its place while Atlas runs.
+    goes_on_only: bool,
     /// A second conversation, for when Claude Code neither goes on with the first nor begins it. The
     /// first is still tried before it each time: it may only have been out of reach.
     spare: Option<Uuid>,
@@ -602,19 +611,19 @@ impl StartedWork {
             let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
             Destination::new_branch(&project, branch)
         };
-        stands_where_it_ran(ask, &destination)?;
+        let earlier = earlier_one(ask, &destination)?;
         let is_new = destination.makes == Makes::BranchAndWorktree;
-        let branch = destination.branch.clone();
-        let opens = ask.own.opens;
+        let (branch, opens) = (destination.branch.clone(), ask.own.opens);
         let left_before = held.find(ask.id).map_or_else(Vec::new, Task::all_left);
         let work = kept_words(&message);
         let task = Task {
             id: ask.id,
-            session: ask.conversation.unwrap_or_else(Uuid::new_v4),
+            session: earlier.unwrap_or_else(Uuid::new_v4),
+            goes_on_only: earlier.is_some(),
             spare: None,
             begun: Vec::new(),
             is_of_earlier_run: false,
-            is_agent_opened: ask.conversation.is_some(),
+            is_agent_opened: earlier.is_some(),
             repository: project.top.clone(),
             shared: project.shared.clone(),
             title: title_of(&work, &branch),
@@ -632,7 +641,7 @@ impl StartedWork {
             branch,
             account,
             account_is_there: true,
-            has_begun: ask.conversation.is_some(),
+            has_begun: earlier.is_some(),
             conversation: InTheAccount::NotSeen,
             account_check: None,
             // Where one that was there began is asked of its history.
@@ -651,7 +660,7 @@ impl StartedWork {
             set_up: None,
             terminals: Vec::new(),
             last_agent: None,
-            may_have_sent: ask.conversation.is_some(),
+            may_have_sent: earlier.is_some(),
             is_opening: false,
             is_ending: false,
         };
@@ -749,7 +758,7 @@ impl StartedWork {
         let sends_message = task.message.is_some() && !task.may_have_sent;
         let conversation = match task.spare {
             _ if !was_opened => Conversation::First,
-            _ if says && !sends_message => Conversation::With,
+            _ if task.goes_on_only || (says && !sends_message) => Conversation::With,
             Some(spare) => Conversation::OrSpare(spare),
             None => Conversation::Continue,
         };
@@ -995,13 +1004,18 @@ fn proposed_in(project: &Project, reserved: &Reserved, message: &str) -> String 
     project.free_name(prefix, &proposed(message), reserved)
 }
 
-/// A shell is given no message, so none is too long for it.
-/// Claude Code finds a conversation by the folder it ran in, so none goes on in a folder made for it.
-fn stands_where_it_ran(ask: &Ask, destination: &Destination) -> Result<(), Refusal> {
-    let is_there = ask.conversation.is_none() || destination.makes == Makes::Nothing;
-    is_there.then_some(()).ok_or(Refusal::FolderGone)
+/// The conversation to go on with. Claude Code finds it by the folder it ran in, so none goes on in another one.
+fn earlier_one(ask: &Ask, destination: &Destination) -> Result<Option<Uuid>, Refusal> {
+    let Some(earlier) = &ask.conversation else {
+        return Ok(None);
+    };
+    let is_there = destination.makes == Makes::Nothing && destination.folder == earlier.ran_in;
+    is_there
+        .then_some(Some(earlier.id))
+        .ok_or(Refusal::FolderGone)
 }
 
+/// A shell is given no message, so none is too long for it.
 fn checked_for(opens: Opens, message: &str, report: ReportAsked) -> Result<(), Refusal> {
     match opens {
         Opens::Agent => checked_message(message, report),
