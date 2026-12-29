@@ -7,8 +7,10 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, List, Moment, Operation, Subj
 use hardened_git::GitReadError;
 use standing_reasons::{folders_of_code, recent_reasons};
 
-use crate::compositions::wiki::reads::{Asked, RecentAsked, Reads};
-use crate::compositions::wiki::row::{LONGEST_PATH, MOST_CONCEPTS, RecentChange, WikiPlace, WikiUnread};
+use crate::compositions::wiki::reads::{Asked, Reads, RecentAsked};
+use crate::compositions::wiki::row::{
+    LONGEST_PATH, MOST_CONCEPTS, RecentChange, WikiPlace, WikiUnread,
+};
 use crate::compositions::wiki::told::Told;
 use crate::compositions::work_changes::operations::AskedMap;
 
@@ -51,8 +53,7 @@ pub(crate) enum WikiRecentOutput {
 
 impl Operation for WikiRecent {
     const NAME: &'static str = "wiki_recent";
-    const SUMMARY: &'static str =
-        "The newest commits that said why and still stand, each at the part of the code it wrote most of.";
+    const SUMMARY: &'static str = "The newest commits that said why and still stand, each at the part of the code it wrote most of.";
 }
 
 impl Fetch for WikiRecent {
@@ -135,7 +136,13 @@ fn once_for_each_part(
     mut told: Vec<Told>,
     day_at: impl Fn(usize) -> Option<i64>,
 ) -> Vec<RecentChange> {
-    told.sort_by_key(|one| (Reverse(day_at(one.reason)), Reverse(one.lines()), one.reason));
+    told.sort_by_key(|one| {
+        (
+            Reverse(day_at(one.reason)),
+            Reverse(one.lines()),
+            one.reason,
+        )
+    });
     let mut seen: HashSet<WikiPlace> = HashSet::new();
     told.retain(|one| seen.insert(one.change.part.clone()));
     told.into_iter().map(|one| one.change).collect()

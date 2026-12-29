@@ -100,8 +100,7 @@ impl Reads {
     fn part_of(&self, asked: &Asked, named: &PartNamed) -> Option<Part> {
         match named {
             PartNamed::Folder { path } => Some(
-                RepoPath::new(path.as_str())
-                    .map_or_else(|| Part::Below(Vec::new()), Part::Folder),
+                RepoPath::new(path.as_str()).map_or_else(|| Part::Below(Vec::new()), Part::Folder),
             ),
             PartNamed::Concept { slug, map } => {
                 let slug = slug.as_str().to_string();

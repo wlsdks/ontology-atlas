@@ -31,16 +31,19 @@ pub(crate) struct WikiFindInput {
 #[derive(Debug, Clone)]
 pub(crate) enum WikiFindOutput {
     /// The newest first.
-    Read { found: Vec<RecentChange> },
+    Read {
+        found: Vec<RecentChange>,
+    },
     /// The folder is held at another revision by now, so the page asks again.
     MapMoved,
-    Unread { why: WikiUnread },
+    Unread {
+        why: WikiUnread,
+    },
 }
 
 impl Operation for WikiFind {
     const NAME: &'static str = "wiki_find";
-    const SUMMARY: &'static str =
-        "The newest commits whose title or reason has the words and whose lines still stand, each at its part.";
+    const SUMMARY: &'static str = "The newest commits whose title or reason has the words and whose lines still stand, each at its part.";
 }
 
 impl Fetch for WikiFind {
