@@ -36,7 +36,7 @@ rustix = { version = "1", default-features = false, features = ["std", "fs", "pr
 # What an app is called and how its icon looks; the copies `mac-hand` and Tauri already link.
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSRunningApplication", "NSWorkspace", "libc", "objc2-core-graphics"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSDictionary", "NSGeometry", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSData", "NSDictionary", "NSGeometry", "NSString", "NSURL"] }
 # Who signed a running program, as macOS judges it; the copies the app already links.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFData", "CFDictionary", "CFNumber", "CFString", "CFURL"] }
 objc2-security = { version = "0.3", default-features = false, features = ["std", "CSCommon", "SecBase", "SecCertificate", "SecCode", "SecRequirement", "SecStaticCode"] }
