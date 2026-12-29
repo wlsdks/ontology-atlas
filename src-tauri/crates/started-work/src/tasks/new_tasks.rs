@@ -12,7 +12,7 @@ use crate::answers::{PickedPlace, Refusal};
 use crate::branch_name::prefix;
 use crate::chosen_place::{Stands, stands};
 use crate::git::Git;
-use crate::place::is_worktree_of;
+use crate::place::is_the_worktree_named;
 use crate::project::{
     Checkout, absolute, is_of_a_remote, is_something_at, main_checkout, newest_branches, own_place,
     short_name, starting_point,
@@ -302,19 +302,17 @@ impl StartedWork {
             let folder = top.to_path_buf();
             return Err(Refusal::BranchOpenHere { folder });
         }
-        if !is_worktree_of(top, checkout.shared()) {
+        if !is_the_worktree_named(top, checkout.shared()) {
             return Err(Refusal::FolderReplaced);
         }
         let branch = listed.branch.as_ref().ok_or(Refusal::BranchGone)?;
-        // The task's project has to stay one the person opened.
+        // The task's project has to stay one the person opened, and no task works in its own checkout.
         let main = checkout.main(&self.settings);
-        let repository = if (self.settings.is_granted)(&main) {
-            main
-        } else if is_same_folder(&checkout.top, top) {
+        let is_open = (self.settings.is_granted)(&main);
+        let repository = if is_open { main } else { checkout.top };
+        if is_same_folder(&repository, top) {
             return Err(Refusal::NotGranted);
-        } else {
-            checkout.top
-        };
+        }
         Ok(LinkedWorktree {
             repository,
             branch: format!("refs/heads/{branch}"),

@@ -305,9 +305,10 @@ test.describe("Work's agents", () => {
       await expect(page.getByTestId("work-doing-now")).toBeVisible();
       const lines = await page.getByTestId("work-doing-now").getByTestId("monitor-step").evaluate((element) => Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)));
       expect(lines, `at ${width}`).toBe(1);
-      expect(await stage(page).evaluate((pane) => pane.scrollWidth - pane.clientWidth), `at ${width}`).toBe(0);
+      // Read before the next frame, the columns of the wider window still stand.
+      await expect.poll(() => stage(page).evaluate((pane) => pane.scrollWidth - pane.clientWidth), `at ${width}`).toBe(0);
       const file = page.getByTestId("monitor-opened-file").first();
-      expect(await file.evaluate((row) => row.scrollWidth - row.clientWidth), `at ${width}`).toBe(0);
+      await expect.poll(() => file.evaluate((row) => row.scrollWidth - row.clientWidth), `at ${width}`).toBe(0);
       await expect(file.getByText("rows.ts", { exact: true })).toBeVisible();
     }
   });

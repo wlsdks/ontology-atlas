@@ -10,9 +10,9 @@ date: 2026-12-29
 - By Claude Code's documented `claude --resume <id>`, on a person's press alone; Atlas touches no sign-in.
 - Refused while any program has the conversation, or may have it: Claude Code's page says two would lose messages. No empty one begins in its place.
 - Only with the config home it ran with, and where its file names an account's sign-in and Claude Code opens with one now. A key, another provider and not told are refused.
-- Worktrees only, and sessions listed while Atlas ran: their ids and folders stay in memory, 256 at most.
+- Only worktrees Git lists for the opened project, wherever they lie, and sessions seen while Atlas ran: in memory, 256 at most.
 - The id then stands in the task's line and command, as any task's does; the page never gets it.
-**Dissent**: Nothing tells who was signed in to a home before, or that a shell sends elsewhere by `ANTHROPIC_BASE_URL`. A person whose terminal app keeps an account of its own is refused until they add it in Settings. Whether an app that opens the person's own Claude Code needs Anthropic's Commercial Terms is still unanswered, here as for every terminal of Work (`docs/research/2026-12-25-agent-accounts-without-credentials.md`).
+**Dissent**: Nothing tells who was signed in to a home before, or that a shell sends elsewhere by `ANTHROPIC_BASE_URL`. An account of a terminal app's own is refused until added in Settings. Whether an app that opens the person's own Claude Code needs Anthropic's Commercial Terms is still unanswered, here as for every terminal of Work (`docs/research/2026-12-25-agent-accounts-without-credentials.md`).
 **Falsifier**: Any one of these:
 - one conversation open in two programs after a press;
 - a conversation that goes on under another account than its own;

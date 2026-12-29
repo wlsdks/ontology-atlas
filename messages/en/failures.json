@@ -324,7 +324,7 @@
   "ended-session-runs": "This session still runs in another app. Open in two places, a conversation can lose messages, so it was not opened. End it there, then press again.",
   "ended-session-not-told": "Atlas cannot tell now whether this session has ended. Press again in a moment.",
   "ended-session-another-there": "Another Claude Code runs in this folder. Atlas cannot tell whether it has this conversation open, so it was not opened. End that Claude Code, then press again.",
-  "ended-session-not-granted": "Atlas may not open this folder. Choose the folder again, then retry.",
+  "ended-session-not-granted": "Atlas may not open the main folder of this project. Open that folder in Atlas, then press again.",
   "ended-session-main-checkout": "This session ended in the project’s main folder. Continue here works in worktrees only.",
   "ended-session-other-account": "This session ran with an account that is not on Atlas’s list. It was not opened, so that nothing said is sent with another account. Add that account in Settings, then press again.",
   "ended-session-ran-with-a-key": "This session ran with an API key or another server. No record says which key it was, so it was not opened: what was said could be sent with another account. Go on in the app it ran in.",

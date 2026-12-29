@@ -9,12 +9,12 @@ export type WentOn = { is: 'opened'; task: string } | { is: 'failed'; failure: u
 
 /**
  * The program whose conversation may go on in a terminal of Atlas once it has ended; `null` where that
- * cannot be: only Claude Code's own list names a conversation, and a task works in a worktree beside the
- * main checkout alone. Rust asks all of it again at the press.
+ * cannot be: only Claude Code's own list names a conversation, and a task works in a worktree with a
+ * branch beside the main checkout alone. Rust asks all of it again at the press.
  */
 export function goesOnHereOf({ tool, key, isVisitor, worktreeId }: RunningAgent, worktrees: readonly WorktreeRow[], isListRead: boolean): number | null {
   const worktree = worktrees.find(({ id }) => id === worktreeId);
-  const isBeside = worktree !== undefined && !worktree.mainCheckout && !worktree.missing;
+  const isBeside = worktree !== undefined && !worktree.mainCheckout && !worktree.missing && worktree.branch !== null;
   return tool === 'claudeCode' && isListRead && !isVisitor && isBeside ? pidOfAgentKey(key) : null;
 }
 

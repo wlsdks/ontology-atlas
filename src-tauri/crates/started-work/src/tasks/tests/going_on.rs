@@ -369,6 +369,15 @@ fn a_worktree_outside_what_was_opened_is_found_by_its_project_alone() {
     }
     assert_eq!(found(&there, &there), Err(Refusal::NotGranted));
 
+    let second = desk.at("second");
+    let place = second.to_str().unwrap();
+    git(&shop, &["worktree", "add", "-qb", "fix/other", place]);
+    let entry = fs::read_to_string(there.join(".git")).unwrap();
+    fs::copy(second.join(".git"), there.join(".git")).unwrap();
+    assert_eq!(found(&shop, &there), Err(Refusal::FolderReplaced));
+    fs::write(there.join(".git"), entry).unwrap();
+    assert!(found(&shop, &there).is_ok());
+
     let other = below.join("vendored");
     test_git_settings::repository(&other, &test_git_settings::TESTER);
     assert_eq!(found(&shop, &other), Err(Refusal::FolderGone));
@@ -379,4 +388,19 @@ fn a_worktree_outside_what_was_opened_is_found_by_its_project_alone() {
     )
     .unwrap();
     assert_eq!(found(&shop, &there), Err(Refusal::FolderReplaced));
+}
+
+#[test]
+fn a_worktree_opened_without_its_main_folder_takes_no_task_itself() {
+    let mut desk = Desk::new();
+    desk.work.settings.is_granted = |folder| folder.ends_with("beside");
+    let (shop, there, second) = (desk.at("shop"), desk.at("beside"), desk.at("second"));
+    for (branch, folder) in [("fix/login", &there), ("fix/other", &second)] {
+        let folder = folder.to_str().unwrap();
+        git(&shop, &["worktree", "add", "-qb", branch, folder]);
+    }
+    let found = |folder: &Path| desk.work.worktree_of(&there, folder);
+    assert_eq!(found(&there), Err(Refusal::NotGranted));
+    assert_eq!(found(&second).unwrap().repository, there);
+    assert!(matches!(found(&shop), Err(Refusal::BranchOpenHere { .. })));
 }

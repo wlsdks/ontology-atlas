@@ -111,12 +111,14 @@ describe('workRowsOf', () => {
     const at = (sample: number) => ({ worktreeId: `feat-sample-${sample}`, folder: `/sample/repo/.claude/worktrees/feat-sample-${sample}` });
     const runs = sessionOf(1);
     const ended = [sessionOf(2, {}, over(9000)), sessionOf(3, at(2), over(5000)), sessionOf(4, at(1), over(5000)), sessionOf(5, { tool: 'codex' }, over(5000)), sessionOf(6, { terminal: 'atlas' }, over(5000)), sessionOf(7, {}, over(5000))];
-    const worktrees = [1, 2, 5, 6].map((sample) => ({ id: `feat-sample-${sample}`, path: at(sample).folder, mainCheckout: false, missing: false }) as WorktreeRow);
-    const monitor = { ...read([runs]), sessions: [runs, ...ended], worktrees: [...worktrees, { id: 'feat-sample-7', path: '/sample/repo', mainCheckout: true, missing: false } as WorktreeRow] };
+    const worktrees = [1, 2, 5, 6].map((sample) => ({ id: `feat-sample-${sample}`, path: at(sample).folder, mainCheckout: false, missing: false, branch: `feat/sample-${sample}` }) as WorktreeRow);
+    const monitor = { ...read([runs]), sessions: [runs, ...ended], worktrees: [...worktrees, { id: 'feat-sample-7', path: '/sample/repo', mainCheckout: true, missing: false, branch: 'main' } as WorktreeRow] };
     const elsewhere = (tasks: StartedTask[], over = {}) => workRowsOf(tasks, { ...monitor, ...over }, {}).elsewhere;
     expect(elsewhere([])).toMatchObject([{ key: 'k1' }, { key: 'k3', group: 'idle', agent: { line: { kind: 'ended', endedAtMs: FIXTURE_NOW_MS - 5000 } } }]);
     const visits = sessionOf(8, { ...at(2), isVisitor: true });
     expect(elsewhere([], { ...read([runs, visits]), worktrees, sessions: [runs, visits, ...ended] }).map(({ key }) => key), 'one that only ran a command there').toEqual(['k1', 'k8', 'k3']);
+    expect(elsewhere([], { selected: ended[0] }).map(({ key }) => key), 'an older one is open').toEqual(['k1', 'k2', 'k3']);
+    expect(elsewhere([], { selected: ended[1] }).map(({ key }) => key), 'itself is open').toEqual(['k1', 'k3']);
     expect(elsewhere([task('two', 2, 10)]).map(({ key }) => key), 'it went on as a task').toEqual(['k1']);
     expect(elsewhere([], { switches: { ...monitor.switches, list: false } }).map(({ key }) => key)).toEqual(['k1']);
   });

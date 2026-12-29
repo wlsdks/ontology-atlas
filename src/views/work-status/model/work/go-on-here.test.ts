@@ -9,7 +9,7 @@ type Answer = Awaited<ReturnType<typeof pressGoOn>>;
 const pressing = (answer: Answer) => vi.fn(async (_pid: number, _repository: string, _task: string) => answer);
 
 const { agent } = sessionOf(1);
-const beside = { id: agent.worktreeId, mainCheckout: false, missing: false } as WorktreeRow;
+const beside = { id: agent.worktreeId, mainCheckout: false, missing: false, branch: 'feat/sample-1' } as WorktreeRow;
 
 it('names the program of a session that can go on here, also after it ended', () => {
   expect(goesOnHereOf({ ...agent, pid: null }, [beside], true)).toBe(301);
@@ -20,6 +20,7 @@ it.each([
   ['one that only ran a command here', { isVisitor: true }, [beside], true],
   ['the main checkout', {}, [{ ...beside, mainCheckout: true }], true],
   ['a worktree that is gone', {}, [{ ...beside, missing: true }], true],
+  ['a worktree on no branch', {}, [{ ...beside, branch: null }], true],
   ['a list that is switched off', {}, [beside], false],
 ])('offers nothing for %s', (_, patch, worktrees, isListRead) => {
   expect(goesOnHereOf({ ...agent, ...patch }, worktrees, isListRead)).toBeNull();

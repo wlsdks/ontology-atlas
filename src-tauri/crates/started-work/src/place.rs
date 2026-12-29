@@ -4,7 +4,9 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use confined_files::{ProbeFacts, ProbeFolder, composed_name, is_same_folder, real_path};
+use confined_files::{
+    ProbeFacts, ProbeFolder, composed_name, is_checkout_of, is_same_folder, real_path,
+};
 
 use crate::answers::{Place, Refusal};
 use crate::project::{Checkout, is_something_at};
@@ -194,16 +196,19 @@ fn gone(checkout: &Checkout, branch: &str) -> Place {
 /// The repository that the `.git` file of a worktree names, read as text: Git runs in no folder of
 /// which nobody knows yet whose it is.
 fn repository_named_by(folder: &Path) -> Option<PathBuf> {
+    let entry = entry_named_by(folder)?;
+    let entries = entry.parent().filter(|above| above.ends_with(ENTRIES))?;
+    entries.parent().map(Path::to_path_buf)
+}
+
+/// What the repository keeps of the worktree, by the `.git` file of that.
+fn entry_named_by(folder: &Path) -> Option<PathBuf> {
     let text = ProbeFolder::open(folder)
         .and_then(|folder| folder.read_prefix(".git", LONGEST_FILE))
         .ok()?;
     let text = String::from_utf8(text).ok()?;
-    let entry = folder.join(
-        text.strip_prefix("gitdir: ")?
-            .trim_end_matches(['\n', '\r']),
-    );
-    let entries = entry.parent().filter(|above| above.ends_with(ENTRIES))?;
-    entries.parent().map(Path::to_path_buf)
+    let entry = text.strip_prefix("gitdir: ")?;
+    Some(folder.join(entry.trim_end_matches(['\n', '\r'])))
 }
 
 /// `Checkout::granted` asks Git whether it is one. A submodule's repository names its checkout.
@@ -225,6 +230,11 @@ fn main_checkout_named_by(folder: &Path) -> Option<PathBuf> {
 /// Git goes on listing a folder that was replaced by hand.
 pub(crate) fn is_worktree_of(folder: &Path, shared: &Path) -> bool {
     repository_named_by(folder).is_some_and(|named| is_same_folder(&named, shared))
+}
+
+/// Whether `folder` and what the repository `shared` keeps of it name each other. No Git runs.
+pub(crate) fn is_the_worktree_named(folder: &Path, shared: &Path) -> bool {
+    entry_named_by(folder).is_some_and(|entry| is_checkout_of(folder, &entry, shared, None))
 }
 
 /// What the disk alone says of the folder and its repository. Git is asked again once it changes.

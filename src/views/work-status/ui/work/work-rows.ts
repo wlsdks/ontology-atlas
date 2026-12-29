@@ -34,7 +34,8 @@ const asEnded = (session: Monitor['sessions'][number], endedAtMs: number): ListR
  * come. The newest of a worktree, and none where a task or another agent is by now.
  */
 function endedToGoOnWith({ sessions, worktrees, switches }: Pick<Monitor, 'sessions' | 'worktrees' | 'switches'>, listed: readonly ListRow[], hasTask: (worktree: string) => boolean): ListRow[] {
-  const taken = new Set(listed.filter(({ agent }) => !agent.isVisitor).map(({ agent }) => agent.worktreeId));
+  const taken = new Set(listed.filter(({ agent, endedAtMs }) => !agent.isVisitor && endedAtMs === null).map(({ agent }) => agent.worktreeId));
+  const shown = new Set(listed.map(({ key }) => key));
   const newest = new Map<string, ListRow & { endedAtMs: number }>();
   for (const session of sessions) {
     const { agent, endedAtMs } = session;
@@ -42,7 +43,7 @@ function endedToGoOnWith({ sessions, worktrees, switches }: Pick<Monitor, 'sessi
     if (endedAtMs === null || at === null || taken.has(at) || hasTask(at) || agent.terminal === 'atlas' || goesOnHereOf(agent, worktrees, switches.list) === null) continue;
     if ((newest.get(at)?.endedAtMs ?? -Infinity) < endedAtMs) newest.set(at, { ...asEnded(session, endedAtMs), endedAtMs });
   }
-  return [...newest.values()];
+  return [...newest.values()].filter(({ key }) => !shown.has(key));
 }
 
 /** The sessions of a task: the one its row tells of, and those that ended in its folder, which the board soon drops and the charts still draw. */
