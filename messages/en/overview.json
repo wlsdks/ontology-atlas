@@ -71,7 +71,7 @@
     },
     "thisComputer": {
       "only": "Mac",
-      "line": "See what each task takes, and stop a server left running.",
+      "line": "See what each task takes, stop forgotten servers, and clear merged worktrees and build cache.",
       "alt": "A table of the CPU and memory each task uses. Search orders by phone takes 2.6 cores and 2.7 GB; Warn when stock runs low takes 1.2 cores and 1.9 GB."
     },
     "myConstellation": {
