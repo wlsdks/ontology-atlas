@@ -18,6 +18,8 @@ use hardened_git::{
     worktree_listing,
 };
 
+pub mod staying;
+
 /// A kept row names at most this many paths; the rest are counted.
 const PATHS_SHOWN: usize = 3;
 /// More ignored entries than this in one worktree are not checked one by one: it is kept.
@@ -36,7 +38,8 @@ pub(super) struct FetchOutcome {
     pub(super) at: Option<u64>,
 }
 
-/// The checks that keep an item. Tests switch one off to prove it is the one that holds.
+/// The checks that keep an item. Tests switch one off to prove it is the one that holds, and [`staying`]
+/// those that ask what a person's own press does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Guard {
     InBase,
@@ -264,7 +267,6 @@ impl Census {
         })
     }
 
-    #[cfg(test)]
     pub(super) fn without(mut self, guard: Guard) -> Self {
         self.off.insert(guard);
         self
