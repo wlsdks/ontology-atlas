@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import type { Amount, BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
+import type { Amount, BuildOutputRead, BuildOutputStep, WorktreeOnDisk } from '@/shared/contract/work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { clearBuildOutput, readBuildOutput, setBuildOutputRule, stopClearingBuildOutput } from '@/shared/lib/work-status/tauri-build-output';
+import { clearBuildOutput, readBuildOutput, setBuildOutputRule, stopClearingBuildOutput, type DiskReads, type FolderTurn } from '@/shared/lib/work-status/tauri-build-output';
 
 import type { OfferedDisk } from './disk-row';
 
@@ -16,6 +16,8 @@ export interface DiskRun {
   isAnswered: boolean;
   /** The last answer that was no failure. */
   read: BuildOutputRead | null;
+  /** What each worktree held when that was read last, through later readings that did not ask for it; `null` once a clear made it untrue. */
+  worktrees: readonly WorktreeOnDisk[] | null;
   /**
    * The clear this page pressed last. `sent`: no answer yet; `settled`: over, and not read since;
    * `told`: read since. A refused one never began, so the read does not tell of it. `isStopWanted`:
@@ -32,7 +34,7 @@ export interface DiskRun {
   isRuleRefused: boolean;
 }
 
-export const idleDisk = (root: string): DiskRun => ({ root, isAnswered: false, read: null, press: null, endings: 0, said: 0, hasFreed: false, isRuleRefused: false });
+export const idleDisk = (root: string): DiskRun => ({ root, isAnswered: false, read: null, worktrees: null, press: null, endings: 0, said: 0, hasFreed: false, isRuleRefused: false });
 
 /** The answer with the press Rust has not told of yet; `null` until there is a disk to draw. */
 export function diskNow({ read, press }: DiskRun): OfferedDisk | null {
@@ -50,7 +52,9 @@ export function withAnswer(run: DiskRun, read: BuildOutputRead | 'failed'): Disk
   const before = diskNow(run);
   const isClearing = read.kind === 'offered' && read.clearing !== null;
   const press = run.press === null || run.press.state === 'sent' ? run.press : { ...run.press, state: 'told' as const, isRefused: run.press.isRefused && !isClearing };
-  const next: DiskRun = { ...run, isAnswered: true, read, press, hasFreed: false };
+  const figure = read.kind === 'offered' ? read.figure : null;
+  const worktrees = figure === null ? null : (figure.worktrees ?? run.worktrees);
+  const next: DiskRun = { ...run, isAnswered: true, read, worktrees, press, hasFreed: false };
   const now = diskNow(next);
   if (before === null || now === null || before.clearing === null) return next;
   return { ...next, endings: run.endings + (now.clearing === null ? 1 : 0), hasFreed: now.freeBytes > before.freeBytes };
@@ -58,6 +62,9 @@ export function withAnswer(run: DiskRun, read: BuildOutputRead | 'failed'): Disk
 
 /** From the end of a clear until its figure is asked for, there is none and none is on its way. */
 const needsFigure = ({ read }: DiskRun) => read?.kind === 'offered' && read.clearing === null && read.figure === null && !read.isMeasuring;
+
+/** The last reading was of build output alone, as the panel asks for it. */
+const needsWorktrees = ({ read }: DiskRun) => read?.kind === 'offered' && read.clearing === null && !read.isMeasuring && read.figure?.worktrees == null;
 
 /** The rule was set and has not asked the disk yet. */
 const awaitsRule = ({ read }: DiskRun) => read?.kind === 'offered' && read.rule != null && read.rule.keepsFree !== null && read.rule.checkedAt === null;
@@ -78,33 +85,41 @@ const subscribe = (listener: () => void) => {
 };
 const current = () => run;
 
-/** Who shows the disk now, the bar and the panel over it at once among them: whether each shows what could be cleared, for which alone every build is read. */
-const watchers = new Set<{ withFigure: boolean }>();
+/** Who shows the disk now, the bar and the panel over it at once among them, and what of it each shows. */
+const watchers = new Set<{ reads: DiskReads }>();
 const isWatched = () => watchers.size > 0;
-const readsFigures = () => [...watchers].some(({ withFigure }) => withFigure);
+const isWanted = (reads: DiskReads) => [...watchers].some((watcher) => watcher.reads === reads);
+/** What the next ask reads: each figure once for whoever shows it. */
+const lacking = (): DiskReads => {
+  if (isWanted('worktrees') && needsWorktrees(run)) return 'worktrees';
+  return isWanted('output') && needsFigure(run) ? 'output' : 'space';
+};
 /** Only the last ask is taken: one that began before a press or its end would tell of the time before. */
 let lastAsk = 0;
+/** The ask whose answer `run` holds. */
+let lastAnswer = 0;
 let cancelNext: CancelDelay | null = null;
 
-async function ask(readsFigure: boolean): Promise<void> {
+async function ask(reads: DiskReads): Promise<void> {
   const mine = ++lastAsk;
   cancelNext?.();
-  const reply = await readBuildOutput(run.root, readsFigure);
+  const reply = await readBuildOutput(run.root, reads);
   if (mine !== lastAsk) return;
   const wasClearing = diskNow(run)?.clearing != null;
+  lastAnswer = mine;
   set(withAnswer(run, reply.kind === 'ok' && reply.value !== null ? reply.value : 'failed'));
-  cancelNext = pollAgain(() => void ask(readsFigures() && needsFigure(run)), isBusy(run, wasClearing) ? BUSY_ASK_MS : REST_ASK_MS);
+  cancelNext = pollAgain(() => void ask(lacking()), isBusy(run, wasClearing) || lacking() === 'worktrees' ? BUSY_ASK_MS : REST_ASK_MS);
 }
 
-function watch(root: string, withFigure: boolean) {
+function watch(root: string, reads: DiskReads) {
   if (run.root !== root) set(idleDisk(root));
-  const watcher = { withFigure };
+  const watcher = { reads };
   watchers.add(watcher);
-  void ask(withFigure);
+  void ask(reads);
   return () => {
     watchers.delete(watcher);
     // Whoever still shows it goes on from what is true now.
-    if (isWatched()) return void ask(false);
+    if (isWatched()) return void ask('space');
     lastAsk += 1;
     cancelNext?.();
   };
@@ -113,22 +128,43 @@ function watch(root: string, withFigure: boolean) {
 /** The clear this page began last, beside `run`: it goes on when the page turns to another repository. */
 let begun: { root: string; isOver: boolean } | null = null;
 
-/** Clears one step. A second press while one is under way does nothing. */
-export async function pressClear(step: BuildOutputStep): Promise<void> {
+/** `began`: folders had their turn. `nothing`: none can go now. `stopped`: ended before the first. `refused`: none was cleared. `busy`: another clear goes on. */
+type ClearCame = 'began' | 'nothing' | 'stopped' | 'refused' | 'busy';
+const REFUSALS: Partial<Record<string, ClearCame>> = { 'build-output-nothing-to-clear': 'nothing', 'build-output-stopped': 'stopped' };
+
+/** Clears one step of the repository shown. A second press while one is under way does nothing, nor one meant for `on.root` once another is shown. */
+export async function pressClear(step: BuildOutputStep, on?: { root: string; onTurn: (turn: FolderTurn) => void }): Promise<ClearCame> {
   const { root } = run;
-  if (diskNow(run)?.clearing !== null) return;
+  if (diskNow(run)?.clearing !== null || (on && on.root !== root)) return 'busy';
   const clear = { root, isOver: false };
   begun = clear;
   set({ ...run, press: { step, state: 'sent', isRefused: false, isStopWanted: false } });
-  void ask(false);
-  const reply = await clearBuildOutput(root, step);
+  void ask('space');
+  const reply = await clearBuildOutput(root, step, on?.onTurn);
   clear.isOver = true;
-  if (begun !== clear || run.root !== root || run.press === null) return;
+  const came: ClearCame = reply.kind === 'failed' ? (REFUSALS[reply.failure.code] ?? 'refused') : 'began';
+  if (begun !== clear || run.root !== root || run.press === null) return came;
   // That nothing was left to clear is an answer, and the figure read again says it. After an answer that was
   // lost, folders may have gone: what the read tells of the clear stands.
-  const isRefused = reply.kind === 'failed' && reply.failure.code !== 'build-output-nothing-to-clear' && reply.failure.code !== 'build-output-stopped';
-  set({ ...run, press: { ...run.press, state: 'settled', isRefused } });
-  if (isWatched()) void ask(reply.kind === 'failed');
+  set({ ...run, press: { ...run.press, state: 'settled', isRefused: came === 'refused' } });
+  if (isWatched()) void ask(reply.kind === 'failed' ? 'output' : 'space');
+  return came;
+}
+
+/** What is free once no clear goes on and the disk was asked since; `null` where the page turned to another repository. */
+export function freeOnceSettled(root: string): Promise<number | null> {
+  const isTold = run.press === null || run.press.state === 'told';
+  const since = isTold ? lastAsk + 1 : lastAsk;
+  if (isTold && isWatched()) void ask('space');
+  return new Promise(resolve => {
+    const leave = subscribe(() => {
+      const isHere = run.root === root;
+      const isSettled = lastAnswer >= since && (run.press === null || run.press.state === 'told') && diskNow(run)?.clearing == null;
+      if (isHere && !isSettled) return;
+      leave();
+      resolve(isHere ? (diskNow(run)?.freeBytes ?? null) : null);
+    });
+  });
 }
 
 /** Ends the clear after the folder that goes now. */
@@ -139,7 +175,7 @@ export async function pressStop(): Promise<void> {
     if (run.press !== null) set({ ...run, press: { ...run.press, isStopWanted: true } });
     await stopOnceHeard(clear);
   }
-  if (isWatched()) void ask(false);
+  if (isWatched()) void ask('space');
 }
 
 /**
@@ -148,7 +184,7 @@ export async function pressStop(): Promise<void> {
  */
 async function stopOnceHeard(clear: { root: string; isOver: boolean }): Promise<void> {
   while (!clear.isOver) {
-    const reply = await readBuildOutput(clear.root, false);
+    const reply = await readBuildOutput(clear.root, 'space');
     const isClearing = reply.kind === 'ok' && reply.value?.kind === 'offered' && reply.value.clearing !== null;
     if (isClearing && (await stopClearingBuildOutput()).kind === 'ok') return;
     await new Promise<void>(next => { pollAgain(next, BUSY_ASK_MS); });
@@ -162,7 +198,7 @@ export async function pressRule(amount: Amount | null): Promise<void> {
   if (run.root !== root) return;
   const isKept = reply.kind === 'ok' && reply.value.every(({ kind }) => kind === 'done');
   set({ ...run, isRuleRefused: !isKept });
-  if (isWatched()) await ask(false);
+  if (isWatched()) await ask('space');
 }
 
 /** The endings up to this one were told: none is told again when the tab is opened later. */
@@ -171,11 +207,11 @@ export function markSaid(endings: number): void {
 }
 
 /**
- * The disk of `root`, asked for while `isWatching`, by one ask at a time whoever shows it. `withFigure` reads what could
- * be cleared again each time the screen comes into view.
+ * The disk of `root`, asked for while `isWatching`, by one ask at a time whoever shows it. More than `space` is read
+ * again each time the screen comes into view.
  */
-export function useDiskRun(root: string, isWatching: boolean, withFigure = true): DiskRun {
+export function useDiskRun(root: string, isWatching: boolean, reads: DiskReads = 'output'): DiskRun {
   const now = useSyncExternalStore(subscribe, current, current);
-  useEffect(() => (isWatching ? watch(root, withFigure) : undefined), [root, isWatching, withFigure]);
+  useEffect(() => (isWatching ? watch(root, reads) : undefined), [root, isWatching, reads]);
   return now.root === root ? now : idleDisk(root);
 }

@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+
+import { IDLE_CLEANUP, type CleanupRow } from '@/widgets/work-monitor/model/cleanup-run';
+
+import type { CleanUpRow } from './clean-up-rows';
+import { cacheStanding, mergedStanding, turnsAgain, waitingTurns, withTurn, type CacheTurns } from './clean-up-turns';
+
+const GB = 1_000_000_000;
+const row = (id: string, gb: number): CleanUpRow => ({ id, planKey: `branch:${id}`, name: id, path: `/${id}`, bytes: gb * GB, line: null, server: null });
+const [A, B] = [row('a', 20), row('b', 10)] as [CleanUpRow, CleanUpRow];
+const worktreeIds = ['a', 'a', 'b'];
+const done = { kind: 'done', did: { extent: 'whole', freeBytes: null } } as const;
+const refused = (code: 'build-output-delete-failed' | 'build-output-stays') => ({ kind: 'not-done', failure: { code, class: 'not-now', retry: { kind: 'ask' } } }) as never;
+const turn = (turns: CacheTurns, n: number, became: typeof done | null, freedGb = 0) => withTurn(turns, [A, B], { worktreeIds, n, became }, freedGb * GB);
+
+describe('the build cache of a worktree through the clear', () => {
+  it('stays whole until its last folder went, and then is gone whatever the disk shows', () => {
+    const first = turn(turn(waitingTurns([A, B]), 0, null), 0, done, 5);
+    expect(cacheStanding(A, first.get('a'))).toMatchObject({ says: 'clearing', isGone: false, leftGb: 15 });
+    expect(cacheStanding(A, turn(first, 1, done).get('a'))).toMatchObject({ isGone: true, leftGb: 0 });
+    expect(cacheStanding(B, first.get('b'))).toMatchObject({ says: null, leftGb: 10 });
+  });
+
+  it('keeps what a failed folder left, and has a turn again', () => {
+    const failed = turn(turn(waitingTurns([A, B]), 0, done, 5), 1, refused('build-output-delete-failed'));
+    expect(cacheStanding(A, failed.get('a'))).toMatchObject({ says: 'failed', isGone: false, leftGb: 15 });
+    expect(turnsAgain(failed).get('a')!.status).toBe('waiting');
+  });
+
+  it('is said to be in use where it was refused at its turn', () => {
+    expect(cacheStanding(B, turn(waitingTurns([A, B]), 2, refused('build-output-stays')).get('b'))).toMatchObject({ tone: 'stays', says: 'refused' });
+  });
+});
+
+describe('a merged worktree', () => {
+  const after = (status: CleanupRow['status']) => mergedStanding(A, { ...IDLE_CLEANUP, phase: 'done', rows: [{ item: { key: 'branch:a' }, status, code: null } as unknown as CleanupRow] });
+
+  it.each([['removed', true], ['gone', true], ['kept', false], ['folderLeft', false], ['unknown', false], ['putBack', false]] as const)('after %s is shown as gone: %s', (status, isGone) => {
+    expect(after(status).isGone).toBe(isGone);
+  });
+
+  it('that the fetch no longer lists stays', () => {
+    expect(mergedStanding(A, { ...IDLE_CLEANUP, phase: 'done' })).toMatchObject({ tone: 'stays', isGone: false });
+  });
+});

@@ -6,41 +6,12 @@ import type { FetchState, KeptReason } from '@/shared/contract/work-status';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { RunPulse } from '@/shared/motion/status-glyphs/RunPulse';
 import { Button, Dialog } from '@/shared/ui';
-import { canPutBack, cleanupStanding, freedBytes, keptGroups, putBackAsked, putBackCount, remainingMinutes, removedCount, type CleanupRow, type CleanupState } from '../model/cleanup-run';
+import { canPutBack, cleanupStanding, freedBytes, keptGroups, putBackAsked, putBackCount, remainingMinutes, removedCount, type CleanupState } from '../model/cleanup-run';
 import { BranchName } from './BranchName';
+import { basesOf, useReasonText, useRowWords } from './cleanup-words';
 
-const SHORT_SHA = 7;
-const PATHS_SHOWN = 3;
 /** Another worktree holds the same branch, so the folder is what tells this one. */
 const BY_FOLDER: ReadonlySet<KeptReason['kind']> = new Set(['base', 'unmatched']);
-/** The words of each reason, under `kept`. */
-const KEPT_WORDS = {
-  'not-in-base': 'notInBase',
-  'in-other': 'inOther',
-  uncommitted: 'uncommitted',
-  agent: 'agent',
-  terminal: 'terminal',
-  program: 'program',
-  'live-lock': 'liveLock',
-  files: 'files',
-  secret: 'secret',
-  filtered: 'filtered',
-  'holds-worktree': 'holdsWorktree',
-  submodule: 'submodule',
-  unchecked: 'unchecked',
-  'in-progress': 'inProgress',
-  settings: 'settings',
-  'origin-ahead': 'originAhead',
-  outside: 'outside',
-  changed: 'changed',
-  'git-stopped': 'gitStopped',
-  main: 'main',
-  base: 'base',
-  'no-work': 'noWork',
-  'put-back': 'putBack',
-  'folder-gone': 'folderGone',
-  unmatched: 'unmatched',
-} as const satisfies Record<KeptReason['kind'], string>;
 const FETCH_WORDS = { fetched: 'done', failed: 'failed', 'no-remote': 'noRemote' } as const satisfies Record<Exclude<FetchState, 'not-fetched'>, string>;
 const STANDING_WORDS = { removed: 'done', puttingBack: 'puttingBack', partlyBack: 'partlyBack', back: 'back' } as const satisfies Record<ReturnType<typeof cleanupStanding>, string>;
 const TEXT_SECONDARY = 'text-body leading-body text-[color:var(--color-text-secondary)]';
@@ -61,74 +32,6 @@ function WorkingMark({ working }: { working: boolean }) {
       <circle cx={7} cy={7} r={3} fill="none" stroke="var(--color-overlay-3)" strokeWidth={1.5} />
     </svg>
   );
-}
-
-function useReasonText(base: string, comparedWith: string) {
-  const t = useTranslations('workStatus.cleanup');
-  const paths = (list: string[], more: number) => {
-    const shown = list.slice(0, PATHS_SHOWN).join(', ');
-    return more > 0 ? t('kept.morePaths', { paths: shown, more }) : shown;
-  };
-  return (reason: KeptReason): string => {
-    switch (reason.kind) {
-      case 'in-other':
-        return t('kept.inOther', { branch: reason.branch, base: comparedWith });
-      case 'not-in-base':
-        return t('kept.notInBase', { base: comparedWith });
-      case 'files':
-      case 'secret':
-      case 'filtered':
-      case 'holds-worktree':
-        return t(`kept.${KEPT_WORDS[reason.kind]}`, { paths: paths(reason.paths, reason.more) });
-      default:
-        return t(`kept.${KEPT_WORDS[reason.kind]}`, { base });
-    }
-  };
-}
-
-/** What a row says after its name, or on a line of its own where the person has something to do. */
-function useRowWords(): (row: CleanupRow) => { text: string; needsRead: boolean } {
-  const t = useTranslations('workStatus.cleanup');
-  const failure = useFailureLookup();
-  return row => {
-    const { item, status } = row;
-    const says = (text: string) => ({ text, needsRead: false });
-    const warns = (text: string) => ({ text, needsRead: true });
-    const name = item.branch ?? item.worktree ?? '';
-    const place = item.place ?? item.worktree ?? '';
-    switch (status) {
-      case 'removed':
-        return says(t('row.removed', { sha: item.sha.slice(0, SHORT_SHA) }));
-      case 'waiting':
-      case 'removing':
-      case 'gone':
-      case 'puttingBack':
-      case 'putBack':
-      case 'stillStands':
-        return says(t(`row.${status}`));
-      case 'kept':
-        return warns(row.code === 'cleanup-changed' || row.code === 'target-changed' ? t('kept.changed') : (failure(row.code ?? '') ?? t('failed')));
-      case 'notPutBack':
-        return warns(
-          row.code === 'cleanup-branch-taken' ? t('putBack.partly', { name })
-            : row.code === 'cleanup-folder-taken' ? t('putBack.partly', { name: place })
-              : (failure(row.code ?? '') ?? t('failed')),
-        );
-      case 'branchLeft':
-        return warns(t('row.branchLeft'));
-      case 'folderLeft':
-        return warns(t('row.folderLeft', { place }));
-      case 'folderTaken':
-      case 'folderStopped':
-        return warns(t(`putBack.${status}`, { place }));
-      case 'settingsStopped':
-        return warns(t('putBack.settingsStopped'));
-      case 'unknown':
-        return warns(item.worktree === null ? t('row.unknownBranch') : t('row.unknown', { place }));
-      case 'leftUnknown':
-        return warns(item.worktree === null ? t('putBack.unknownBranch') : t('putBack.unknown', { place }));
-    }
-  };
 }
 
 function ItemName({ branch, worktree }: { branch: string | null; worktree: string | null }) {
@@ -152,10 +55,8 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
   const locale = useLocale();
   const titleId = useId();
   const plan = state.plan;
-  const base = plan?.baseBranch ?? 'main';
-  // The local branch of the same name may hold more than what the work was compared with.
-  const comparedWith = plan?.fetch === 'no-remote' ? base : `origin/${base}`;
-  const reasonText = useReasonText(base, comparedWith);
+  const { base, comparedWith } = basesOf(plan);
+  const reasonText = useReasonText(plan);
   const rowWords = useRowWords();
   const failure = useFailureLookup();
   const { phase } = state;

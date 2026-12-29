@@ -66,11 +66,33 @@ it('says that a refused clear failed, and leaves one whose answer was lost to wh
 it('goes on being read for the bar once the panel over it is closed', async () => {
   let told: BuildOutputRead = answers.clearing;
   native.invoke.mockImplementation(invokeOf({ build_output_read: () => told }));
-  const bar = renderHook(() => useDiskRun('/both', true, false));
+  const bar = renderHook(() => useDiskRun('/both', true, 'space'));
   const panel = renderHook(() => useDiskRun('/both', true));
   await seconds(1);
   panel.unmount();
   told = answers.endedWithNothingMore;
   await seconds(2);
   expect(diskNow(bar.result.current)?.clearing).toBeNull();
+});
+
+it('asks for what each worktree holds where the last reading left it out, and keeps the last until the next has it', async () => {
+  const worktrees = [{ worktreeId: 'one', heldBytes: 9, wholeProfileBytes: 5, outputStays: null }];
+  const asked: boolean[] = [];
+  let told: BuildOutputRead = { ...answers.somethingToClear, figure: { incrementalBytes: 0, wholeProfileBytes: 5, hasOutput: true, readAt: '', worktrees } };
+  native.invoke.mockImplementation(invokeOf({
+    build_output_read: ({ readsWorktrees }) => {
+      asked.push(readsWorktrees === true);
+      return told;
+    },
+  }));
+  const { result, unmount } = renderHook(() => useDiskRun('/held', true, 'worktrees'));
+  await seconds(0);
+  expect(result.current.worktrees).toEqual(worktrees);
+  told = answers.somethingToClear;
+  await seconds(120);
+  asked.length = 0;
+  await seconds(2);
+  expect(asked).toContain(true);
+  expect(result.current.worktrees).toEqual(worktrees);
+  unmount();
 });

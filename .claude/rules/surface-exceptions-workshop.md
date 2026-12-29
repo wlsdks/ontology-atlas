@@ -234,7 +234,7 @@ Another folder, another file's text, an act or a timer needs a record.
 ## Monitor: names of the repository's files
 
 The twentieth, `monitor-file-names`, for the page at `/work-status` and, for
-its last 15 minutes and its disk, never at a glance, the one at `/this-computer`
+its last 15 minutes alone, the one at `/this-computer`
 (`docs/specs/2026-12-22-work-monitor.md`):
 
 | | |

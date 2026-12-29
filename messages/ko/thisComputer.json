@@ -3,7 +3,8 @@
   "view": {
     "overview": "한눈에",
     "chart": "지난 15분",
-    "ports": "포트"
+    "ports": "포트",
+    "cleanUp": "정리"
   },
   "bar": {
     "elsewhere": "다른 폴더",
@@ -29,7 +30,6 @@
   "openSession": "세션 열기",
   "morePrograms": "{count}개 더",
   "programCount": "{count}개",
-  "close": "닫기",
   "quietFor": "{age}째 조용",
   "commandCount": "명령 {count}",
   "canClear": "{size} GB 비울 수 있어요",
@@ -66,5 +66,49 @@
       "day": "{date}부터"
     },
     "sessionGoesOn": "세션은 계속 일해요"
+  },
+  "cleanUp": {
+    "disk": "디스크",
+    "free": "<figure>{free}</figure> / {total} GB 남음",
+    "stays": "그대로",
+    "used": "사용 중",
+    "press": "{size} GB 정리하기",
+    "nothing": "지금은 비울 것이 없어요",
+    "foundMore": "새로 머지된 것이 있어요",
+    "checking": "{base} 확인하는 중",
+    "removing": "지우는 중",
+    "clearing": "비우는 중",
+    "turn": "{at} / {of}",
+    "stopping": "이 폴더까지만 비워요",
+    "awaiting": "공간이 돌아오는 중",
+    "freed": "{size} GB 비웠어요",
+    "again": "{size} GB 다시 비우기",
+    "merged": "머지된 워크트리와 브랜치",
+    "mergedNote": "되돌리기로 다시 만들 수 있어요",
+    "cache": "빌드 캐시",
+    "cacheNote": "폴더와 코드는 그대로 둬요. 다음 빌드는 처음부터 해요.",
+    "kept": "그대로 두는 워크트리",
+    "worktrees": "워크트리",
+    "branches": "브랜치 {count}개",
+    "noWorktree": "워크트리 없음",
+    "more": "{count}개 더",
+    "fold": "접기",
+    "gb": "{size} GB",
+    "small": "1 GB 미만",
+    "unknownSize": "크기를 모름",
+    "failed": "지우지 못했어요",
+    "server": "서버가 켜져 있어요",
+    "stopPort": "<figure>{port}</figure> 끄기",
+    "why": {
+      "main": "메인 체크아웃",
+      "notInBase": "아직 {base}에 없음",
+      "uncommitted": "커밋하지 않은 변경",
+      "agent": "에이전트가 작업 중",
+      "terminal": "터미널이 열려 있어요",
+      "program": "프로그램이 돌고 있음",
+      "inUse": "쓰는 중",
+      "justUsed": "빌드한 지 1시간 안 됨",
+      "needsLook": "확인이 필요해요"
+    }
   }
 }

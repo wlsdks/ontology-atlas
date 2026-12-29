@@ -15,7 +15,7 @@ import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import "../../src/shared/contract/ended-sessions";
-import type { Became } from "../../src/shared/lib/atlas-client/act";
+import type { Became, Step } from "../../src/shared/lib/atlas-client/act";
 import type { Acts } from "../../src/shared/lib/atlas-client/call";
 import type { ListedRefs } from "../../src/shared/contract/git-history";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
@@ -144,6 +144,25 @@ export interface BridgeCalls {
 /** One command reduced as Rust's `work_status_command_line` answers it, shown whole. */
 export type CommandLineAnswer = Pick<CommandLineRead, "line" | "push">;
 
+/** What a cleanup and a clear do, step by step, each folder in `stepMs`. */
+export interface CleanUpFake {
+  /** What the plan says without a fetch. */
+  plan: CleanupPlan;
+  /** What the fetch finds, where that differs. */
+  found?: CleanupPlan;
+  /** The bytes each removed worktree gives back; a branch gives none. */
+  removedBytes: number[];
+  /** The worktree of each folder the clear turns to. */
+  worktreeIds: string[];
+  /** The bytes each of those gives back. */
+  bytes: number[];
+  /** The worktree whose build output cannot be deleted. */
+  failsAt?: string;
+  /** The clear stays at this folder for a look. */
+  holdsAt?: number;
+  stepMs?: number;
+}
+
 export interface OpenOptions {
   /** The first answer of the file-change pulse; `null` answers as a system without one. */
   pulse?: FilePulseRead | null;
@@ -155,6 +174,8 @@ export interface OpenOptions {
   agentProcessesRead?: { kind: "known" } | { kind: "unknown"; why: "no-source" | "refused" };
   /** What `build_output_read` answers first, one of `buildOutputAnswers`; as another system than macOS by default. */
   buildOutput?: BuildOutputRead;
+  /** The cleanup of merged worktrees and the clear of build output, which end as said here; without it both go on for a look. */
+  cleanUp?: CleanUpFake;
   /** What the session list says from the first read. */
   sessions?: AgentSessionRow[];
   /** How the read of the session list went; `read` by default, and `unsupported` is every answer on Linux. */
@@ -212,6 +233,7 @@ interface InitArgs {
   load: LoadAnswer | null;
   agentProcessesRead: NonNullable<OpenOptions["agentProcessesRead"]>;
   buildOutput: BuildOutputRead;
+  cleanUp: CleanUpFake | null;
   sessions: AgentSessionRow[];
   sessionsRead: AgentSessionsReadStatus;
   tasks: StartedTask[];
@@ -255,6 +277,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     load: options.load !== undefined ? options.load : { status: "read", sessions: {}, mac: null, ports: null, outsidePrograms: null, weights: [] },
     agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
     buildOutput: options.buildOutput ?? { kind: "not-offered", why: "system" },
+    cleanUp: options.cleanUp ?? null,
     sessions: options.sessions ?? [],
     sessionsRead: options.sessionsRead ?? "read",
     tasks: options.tasks ?? [],
@@ -276,7 +299,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, goesOnAs, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, goesOnAs, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -378,6 +401,40 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       if (pressed) state.buildOutput = { ...state.buildOutput, clearing: { phase, step: pressed } };
     };
 
+    const waitFor = (ms: number) => new Promise<void>((next) => { setTimeout(next, ms); });
+    const removeAsSaid = async ({ plan, removedBytes, stepMs = 40 }: CleanUpFake, tell: (step: Step<"work_status_cleanup">) => void) => {
+      const ends: Became<"work_status_cleanup">[] = [];
+      for (const n of plan.remove.keys()) {
+        tell({ n, became: null });
+        await waitFor(stepMs);
+        const freeBeforeBytes = state.buildOutput.kind === "offered" ? state.buildOutput.freeBytes : 0;
+        const freeAfterBytes = freeBeforeBytes + (removedBytes[n] ?? 0);
+        if (state.buildOutput.kind === "offered") state.buildOutput = { ...state.buildOutput, freeBytes: freeAfterBytes };
+        const became = { kind: "done", did: { left: "nothing", freeBeforeBytes, freeAfterBytes } } as const;
+        tell({ n, became });
+        ends.push(became);
+      }
+      return ends;
+    };
+    const clearAsSaid = async ({ worktreeIds, bytes, failsAt, holdsAt, stepMs = 40 }: CleanUpFake, tell: (step: Step<"build_output_clear">) => void) => {
+      const ends: Became<"build_output_clear">[] = [];
+      for (const [n, id] of worktreeIds.entries()) {
+        if (state.buildOutput.kind !== "offered") break;
+        tell({ n, became: null });
+        if (n === holdsAt) return new Promise<never>(() => {});
+        await waitFor(stepMs);
+        const freeBytes = state.buildOutput.freeBytes + (id === failsAt ? 0 : bytes[n]!);
+        state.buildOutput = { ...state.buildOutput, freeBytes };
+        const became: Became<"build_output_clear"> = id === failsAt
+          ? { kind: "not-done", failure: { code: "build-output-delete-failed", class: "not-now", retry: { kind: "ask" } } }
+          : { kind: "done", did: { freeBytes, extent: "whole" } };
+        tell({ n, became });
+        ends.push(became);
+      }
+      if (state.buildOutput.kind === "offered") state.buildOutput = { ...state.buildOutput, clearing: null, figure: null };
+      return ends;
+    };
+
     let wantedTask = "";
     const acts: ActFakes = {
       ended_session_go_on: {
@@ -393,9 +450,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         },
       },
       work_status_cleanup: {
-        offer: () => ({ shown: cleanupPlan() }),
+        offer: () => ({ shown: cleanUp?.found ?? cleanUp?.plan ?? cleanupPlan() }),
         // Three removed, the fourth removing, and the run holds there for a look.
-        press: (tell) => {
+        press: async (tell) => {
+          if (cleanUp) return removeAsSaid(cleanUp, tell);
           const became = { kind: "done", did: { left: "nothing", freeBeforeBytes: null, freeAfterBytes: null } } as const;
           const steps = [0, 1, 2].flatMap((n) => [{ n, became: null }, { n, became }]);
           [...steps, { n: 3, became: null }].forEach((step, index) => setTimeout(() => tell(step), 20 * (index + 1)));
@@ -419,10 +477,11 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       build_output_clear: {
         offer: ({ step }) => {
           pressedStep = step;
-          return { shown: { worktreeIds: [] } };
+          return { shown: { worktreeIds: cleanUp?.worktreeIds ?? [] } };
         },
-        press: () => {
+        press: async (tell) => {
           clearing("clearing", pressedStep);
+          if (cleanUp) return clearAsSaid(cleanUp, tell);
           return [{ kind: "done", did: { freeBytes: null, extent: "whole" } }];
         },
       },
@@ -562,6 +621,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         },
       }),
       build_output_read: () => structuredClone(state.buildOutput),
+      work_status_cleanup_plan: () => cleanUp?.plan ?? cleanupPlan(),
       build_output_rule_news: () => ({ isOn: false, shortFreeBytes: null, gainedBytes: 0 }),
       build_output_stop: () => {
         clearing("stopping");
