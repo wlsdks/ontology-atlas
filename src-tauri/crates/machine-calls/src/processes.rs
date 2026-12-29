@@ -1,6 +1,7 @@
 //! Which processes run now. Whatever keeps a system from telling is an [`Unlisted`], so no caller
 //! can take it for a computer on which nothing runs.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::process_key::{ProcessKey, StartTime};
@@ -101,6 +102,8 @@ pub trait Processes {
     /// The program file of every process that tells it, other users' included.
     fn programs(&self) -> Result<Listed<PathBuf>, Unlisted>;
     fn executable(&self, pid: u32) -> Option<PathBuf>;
+    /// The identifier of every app that runs, by the folder it is packed in.
+    fn running_apps(&self) -> HashMap<PathBuf, String>;
     fn working_folder(&self, pid: u32) -> Option<PathBuf>;
     /// The parent of `pid`, when that is a `login` this person started. It runs as root, so
     /// [`own`](Self::own) leaves it out, and a shell's terminal is known only across it.
@@ -152,6 +155,10 @@ impl Processes for KernelProcesses {
 
     fn executable(&self, pid: u32) -> Option<PathBuf> {
         system::executable(pid)
+    }
+
+    fn running_apps(&self) -> HashMap<PathBuf, String> {
+        crate::running_app::identifiers()
     }
 
     fn working_folder(&self, pid: u32) -> Option<PathBuf> {

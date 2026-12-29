@@ -136,6 +136,14 @@
       "main_forward": {
         "title": "Atlas closed before it recorded how bringing new commits into main ended",
         "look": "Look at main in Git. It is either where it was or at the newest commit of origin, and no commit is lost. If files changed there that you did not touch, they came from origin."
+      },
+      "task_folder_tidy": {
+        "title": "Clearing a worktree away was cut off: {on}",
+        "look": "Open the task in Work. If it was cleared away you can bring it back, and its files are kept."
+      },
+      "task_folder_bring_back": {
+        "title": "Bringing a worktree back was cut off: {on}",
+        "look": "Open the task in Work and press Bring back. What was kept is still there."
       }
     },
     "about": "About",

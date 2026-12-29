@@ -83,7 +83,7 @@ if (args[0] === "pr:land") {
   }
   const merged = head(pull.headRefName);
   // Another branch landed during the preparation: the merge holds other files than the prepared head.
-  const files = state.mainMoved ? "main^{tree}" : merged + "^{tree}";
+  const files = state.workflowsMoved ? state.workflowsMoved : state.mainMoved ? "main^{tree}" : merged + "^{tree}";
   pull.mergeCommit = origin("commit-tree", files, "-p", head("main"), "-p", merged, "-m", "merge");
   origin("update-ref", "refs/heads/main", pull.mergeCommit);
   origin("update-ref", "-d", "refs/heads/" + pull.headRefName);
@@ -250,6 +250,24 @@ test("workflows that changed on main stop the command while the pull request can
     assert.equal(result.status, 1);
     assert.match(result.stderr, /main's \.github\/workflows changed[\s\S]*Merge origin\/main/);
     assert.deepEqual(result.steps, ["desktop:release-github", "pr:ci", "desktop:release-prepare"]);
+    assert.equal(onOrigin(`refs/tags/${TAG}`), "");
+  });
+});
+
+test("workflows that changed during the landing leave no tag, and the command names main's head as the way on", () => {
+  withRelease(({ git, home, release, setState, onOrigin }) => {
+    git("switch", "-q", "-c", "other");
+    mkdirSync(join(home, ".github/workflows"), { recursive: true });
+    writeFileSync(join(home, ".github/workflows/release-macos.yml"), "name: other\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "ci: other");
+    git("push", "-q", "origin", "other");
+    setState({ workflowsMoved: git("rev-parse", "other^{tree}") });
+    git("switch", "-q", REF);
+    const result = release();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, new RegExp(`changed while the pull request landed[\\s\\S]*check out ${onOrigin("refs/heads/main")}[\\s\\S]*--ref=main[\\s\\S]*--tag=${TAG}`));
+    assert.deepEqual(result.steps, ["desktop:release-github", "pr:ci", "desktop:release-prepare", "pr:land 9"]);
     assert.equal(onOrigin(`refs/tags/${TAG}`), "");
   });
 });

@@ -29,7 +29,8 @@
     "git": "未提交的文件，以及提交、推送和拉取",
     "workStatus": "把任务交给智能体，并查看哪一个在等我",
     "tickets": "每个智能体打算做什么，又留下了什么",
-    "forYou": "等你允许、回答或决定的事。Atlas 之外的 Claude Code 会话只在打开此页时计入。"
+    "forYou": "等你允许、回答或决定的事。Atlas 之外的 Claude Code 会话只在打开此页时计入。",
+    "thisComputer": "查看 CPU、内存、端口和磁盘被什么占用"
   },
   "usage": {
     "agentFallback": "智能体",
@@ -45,5 +46,6 @@
   "flow": "流程",
   "today": "今天",
   "forYou": "等你决定",
-  "needsInputBadge": "{count} 项等你决定"
+  "needsInputBadge": "{count} 项等你决定",
+  "thisComputer": "这台电脑"
 }

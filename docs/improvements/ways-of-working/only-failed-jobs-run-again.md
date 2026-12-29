@@ -22,6 +22,7 @@ is not repeated: such a check gives the same answer every time.
 
 Since 2026-12-29 a lost job is not repeated beside a check that ran and failed: GitHub repeats every
 failed job of a run, so the failure ran again too, and its answer came up to 56 machine minutes later.
+A job that failed only because the lost one gave it nothing to work with does not count as a failure.
 The formatting of the files a macro lists is checked before a push, where it takes 0.3 seconds.
 
 ## What it saved

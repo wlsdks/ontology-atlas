@@ -7,7 +7,7 @@ import { Button, Textarea } from '@/shared/ui';
 import { answeredIn, type Draft } from '@/shared/lib/agent-chat/choice-draft';
 
 import { choiceOf } from '../../../model/work/task-asks';
-import type { AnswerGuard } from '../../ask/use-answer-guard';
+import type { AnswerGuard } from '@/widgets/work-monitor';
 import { FIELD, MOST_LETTERS } from './Questions';
 
 const SAID = 'text-body leading-body text-[color:var(--color-status-warning)]';

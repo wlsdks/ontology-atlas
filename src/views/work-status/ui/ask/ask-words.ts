@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 import type { StepLine } from '@/shared/lib/work-status/tauri-work-status';
 
-import type { AskAnswer } from '../../model/monitor-view';
+import type { AskAnswer } from '@/widgets/work-monitor';
 
 export type AtlasAsk = Extract<RunningAsk, { kind: 'atlas' }>;
 export type OutsideAsk = Extract<RunningAsk, { kind: 'outside' }>;

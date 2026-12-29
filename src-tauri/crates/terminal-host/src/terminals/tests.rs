@@ -604,6 +604,31 @@ fn a_program_beside_the_shell_is_told_wherever_it_runs_and_a_prompt_is_none() {
 }
 
 #[test]
+fn a_line_is_awaited_only_by_a_shell_that_edits_it() {
+    for (shell, question) in [
+        ("/bin/zsh", "read -r -k 1 'a?update? '"),
+        ("/bin/zsh", "read -rs -k 1 'a?update? '"),
+        ("/bin/zsh", "read -r 'a?update? '"),
+        ("/bin/bash", "read -rsn 1 -p 'update? ' a"),
+        ("/bin/bash", "/bin/bash -c 'read -rp \"update? \" a'"),
+    ] {
+        let desk = Desk::with(shell);
+        add_to_startup_files(&desk, question);
+        let id = desk.open(Program::Shell);
+        let screen = desk.watch(&id);
+        let awaits = || desk.terminals.awaits_a_line(&id).unwrap();
+        screen.wait_for("update? ");
+        assert_eq!(awaits(), Some(false), "{shell}, {question}");
+        desk.run(&id, "n");
+        until(question, || awaits() == Some(true), || screen.text());
+        desk.run(&id, "sleep 60");
+        until("sleep", || awaits() == Some(false), || screen.text());
+        desk.terminals.end(&id).unwrap();
+        assert_eq!(awaits(), Some(false), "{shell}, ended");
+    }
+}
+
+#[test]
 fn what_cannot_be_told_from_a_waiting_shell_is_not_called_a_no() {
     let desk = Desk::with("/bin/zsh");
     desk.program(

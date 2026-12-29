@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
-import { PROBE } from '../../sessions/use-code-advance';
+import { PROBE } from '@/widgets/work-monitor';
 
 /** Letters a line holds before it was measured. */
 const UNMEASURED = 80;

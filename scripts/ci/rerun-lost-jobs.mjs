@@ -20,21 +20,25 @@ export function isOutdated(run) {
   return (run.pull_requests ?? []).some((pullRequest) => pullRequest.head.sha !== run.head_sha);
 }
 
-/** Jobs that only sum up the others, so a lost one makes them red (`rerun-lost-jobs.test.mjs` holds the list to the workflows). */
-export const SUMMING_JOBS = ["Required checks"];
+/** Steps that fail only for what became of another job (`rerun-lost-jobs.test.mjs` holds both lists to the workflows). */
+export const STEPS_ABOUT_OTHERS = ["Require impact plan", "Require browser artifact", "Require the source text program", "Require every machine"];
+/** Jobs whose red fails no run. */
+export const ADVISORY_JOBS = ["Quarantined specs"];
+
+const failedForAnother = (job) => job.conclusion === "failure" && STEPS_ABOUT_OTHERS.includes(job.steps?.find((step) => step.conclusion === "failure")?.name);
 
 /**
  * Names the jobs to rerun, or none. A rerun starts every red job, so beside one that ran and failed it
  * would repeat that failure and keep its answer back. A job cut off twice is a person's to read.
  * @param {{ conclusion: string | null, runAttempt: number }} run
- * @param {Array<{ name: string, conclusion: string | null, runner_name?: string | null }>} jobs
+ * @param {Array<{ name: string, conclusion: string | null, runner_name?: string | null, steps?: Array<{ name: string, conclusion: string | null }> }>} jobs
  * @returns {string[]}
  */
 export function lostJobs(run, jobs) {
   if (run.conclusion !== "failure" || run.runAttempt >= LAST_ATTEMPT) return [];
   const cancelled = jobs.filter((job) => job.conclusion === "cancelled");
   const isWithoutRunner = (job) => job.conclusion === "cancelled" && !job.runner_name;
-  const red = jobs.filter((job) => !["success", "skipped"].includes(job.conclusion) && !SUMMING_JOBS.includes(job.name));
+  const red = jobs.filter((job) => !["success", "skipped"].includes(job.conclusion) && !ADVISORY_JOBS.includes(job.name) && !failedForAnother(job));
   if (!red.every(run.runAttempt > 1 ? isWithoutRunner : (job) => job.conclusion === "cancelled")) return [];
   return cancelled.map((job) => job.name);
 }

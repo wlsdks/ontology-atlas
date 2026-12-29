@@ -112,7 +112,8 @@
         "conflicts": "合并冲突|重叠|工作树",
         "unverified": "未确认|不确定",
         "workarounds": "临时代码|技术债",
-        "computer": "构建缓存|自动清除|磁盘|剩余空间|CPU|内存|端口"
+        "computer": "构建缓存|自动清除|磁盘|剩余空间|CPU|内存|端口",
+        "thisComputer": "CPU|内存|端口|磁盘|程序"
       }
     },
     "askAgent": "询问智能体"
@@ -225,6 +226,7 @@
       "toggleTaskResult": "收起或展开已更改的文件和终端",
       "stepChangedFiles": "阅读已更改的文件时，打开上一个或下一个",
       "closeChangedFile": "关闭正在阅读的已更改文件",
+      "goTo_thisComputer": "前往这台电脑",
       "newBranch": "新建分支"
     },
     "keys": {

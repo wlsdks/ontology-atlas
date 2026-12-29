@@ -172,6 +172,7 @@ export async function openNewTask(page: Page, world: NewTaskWorld = {}, { locale
   if (!isWithProjects) return;
   await page.getByTestId('first-run-open').click();
   await page.getByTestId('app-nav-rail').locator('a[href*="/work-status"]').click();
+  await page.getByTestId('work-new').click();
   const name = chosen.split('/').at(-1)!;
   const choice = page.getByTestId('work-box-project');
   await choice.click();
@@ -179,7 +180,11 @@ export async function openNewTask(page: Page, world: NewTaskWorld = {}, { locale
   await expect(choice).toContainText(name);
 }
 
+/** The window for a new worktree closes first: it lets no press past it, and keeps what was typed. */
 export async function openNewTaskSettings(page: Page): Promise<void> {
+  const box = page.getByTestId('new-worktree');
+  if (await box.isVisible()) await page.keyboard.press('Escape');
+  await expect(box).toBeHidden();
   await page.getByTestId('app-settings-trigger').locator('visible=true').first().click();
   await page.getByTestId('app-settings-nav-newTask').click();
 }

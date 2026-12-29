@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../messages/en.json';
 
-import { monitorOf } from '../../model/monitor.fixture';
-import type { MonitorActions } from '../../model/monitor-view';
+import { monitorOf } from '@/widgets/work-monitor/model/monitor.fixture';
+import type { MonitorActions } from '@/widgets/work-monitor';
 import type { AtlasAsk } from './ask-words';
-import { ANSWER_GUARD_MS } from './use-answer-guard';
+import { ANSWER_GUARD_MS } from '@/widgets/work-monitor';
 import { WaitCard } from './WaitCard';
 
 const PUSH = ['git', 'push', '--force', 'origin', 'main'];

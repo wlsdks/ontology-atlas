@@ -1,4 +1,4 @@
-import type { WorkRow } from './work-rows';
+import type { WorkRow } from '@/widgets/work-monitor';
 
 export interface ProjectRows {
   /** The repository its tasks work in. */

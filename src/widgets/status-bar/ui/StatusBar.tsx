@@ -17,7 +17,10 @@ const HEIGHT_PX = 32;
 const HEIGHT_VAR = '--app-status-bar-height';
 
 export interface StatusBarProps {
+  /** The panel stands over the screen. */
   isComputerOpen: boolean;
+  /** The screen is the computer's own page, where no panel opens. */
+  isOnComputer: boolean;
   isOnTrees: boolean;
   onComputer: () => void;
   onTrees: () => void;
@@ -30,7 +33,7 @@ const once = (press: () => void) => (event: MouseEvent) => {
 };
 
 /** Along the foot of the window on every screen of the app: how much of the plans is used, and what this computer does. */
-export function StatusBar({ isComputerOpen, isOnTrees, onComputer, onTrees, onUsage }: StatusBarProps) {
+export function StatusBar({ isComputerOpen, isOnComputer, isOnTrees, onComputer, onTrees, onUsage }: StatusBarProps) {
   const t = useTranslations('statusBar');
   const isLoadOn = useLoadReadEnabled();
   const computer = useThisComputer(isLoadOn);
@@ -53,7 +56,7 @@ export function StatusBar({ isComputerOpen, isOnTrees, onComputer, onTrees, onUs
           {t('worktrees')}
         </button>
         {computer === 'none' || isUnreadLinux ? null : (
-          <button type="button" data-testid="work-computer" data-place="computer" aria-expanded={isComputerOpen} aria-haspopup="dialog" onClick={once(onComputer)} className={cn(BAR_ITEM_CLASS, 'gap-3.5')}>
+          <button type="button" data-testid="work-computer" data-place="computer" {...(isOnComputer ? { 'aria-current': 'page' as const } : { 'aria-expanded': isComputerOpen, 'aria-haspopup': 'dialog' as const })} onClick={once(onComputer)} className={cn(BAR_ITEM_CLASS, 'gap-3.5')}>
             <span className="flex items-center gap-1.5"><Monitor aria-hidden size={13} />{t('computer')}</span>
             {isLoadOn ? <Figures computer={computer} /> : <span>{t('off')}</span>}
           </button>

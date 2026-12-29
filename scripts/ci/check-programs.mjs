@@ -116,6 +116,7 @@ const WRAPPERS = Object.freeze(['node scripts/ci/run-with-retry.mjs']);
 /** Hook lanes that read a file list the hook wrote, so the list's checks cannot be read off the line. */
 export const FILE_LIST_LANES = Object.freeze([
   { command: 'xargs -0 pnpm exec eslint --max-warnings=0 --no-warn-ignored --', id: 'eslint-on-changed-files', name: 'eslint on the files this branch changed' },
+  { command: 'xargs -0 rustfmt --edition 2024 --check --', id: 'rustfmt-on-operation-files', name: 'rustfmt on the operation files a macro lists' },
   { command: 'xargs -0 pnpm exec node --test --', id: 'node-test-on-reached-files', name: 'node --test on the script tests the change reaches' },
 ]);
 

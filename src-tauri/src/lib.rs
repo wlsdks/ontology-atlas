@@ -576,7 +576,152 @@ fn register_operations<R: tauri::Runtime>(
             belongings: belongings_on_the_map(app),
         }),
     );
+    compositions::project_terminals::operations::register(
+        catalogue,
+        app.state::<started_work::StartedWork>().inner(),
+    );
+    compositions::task_folders::operations::register(
+        catalogue,
+        &compositions::task_folders::reads::Reads::of(
+            app.state::<started_work::StartedWork>().inner().clone(),
+            WHAT_CLEARS_A_FOLDER,
+        ),
+    );
 }
+
+/// What holds the files of a task's folder, takes that away and says why one stays.
+const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
+    use branch_acts::holding;
+    use compositions::task_folders::reads::{
+        ClearedAway, HeldAs, InTheFolder, Into, NamedPaths, Needs, Room, WhyItStays,
+    };
+
+    fn named(mut paths: Vec<String>) -> NamedPaths {
+        const NAMED: usize = 3;
+        let more = u32::try_from(paths.len().saturating_sub(NAMED)).unwrap_or(u32::MAX);
+        paths.truncate(NAMED);
+        NamedPaths { paths, more }
+    }
+
+    #[cfg(not(windows))]
+    fn why(why: work_screen::staying::Stays) -> WhyItStays {
+        use work_screen::staying::{Named, Stays};
+        let named = |Named { paths, more }| NamedPaths { paths, more };
+        match why {
+            Stays::Agent => WhyItStays::Agent,
+            Stays::Program => WhyItStays::Program,
+            Stays::Terminal => WhyItStays::Terminal,
+            Stays::Locked => WhyItStays::Locked,
+            Stays::Unfinished => WhyItStays::Unfinished,
+            Stays::Submodule => WhyItStays::Submodule,
+            Stays::HoldsWorktree(paths) => WhyItStays::HoldsWorktree {
+                named: named(paths),
+            },
+            Stays::Secret(paths) => WhyItStays::Secret {
+                named: named(paths),
+            },
+            Stays::TooMuch(paths) => WhyItStays::TooMuch {
+                named: named(paths),
+            },
+            Stays::Filtered(paths) | Stays::Repositories(paths) => WhyItStays::CannotHold {
+                named: named(paths),
+            },
+            Stays::NoWorktree | Stays::Untold => WhyItStays::Untold,
+        }
+    }
+
+    Needs {
+        is_opened: |folder| {
+            let chosen = granted_vault::chosen_folders();
+            chosen.iter().any(|it| it.starts_with(folder))
+        },
+        #[cfg(not(windows))]
+        ignored_files: |folder| work_screen::staying::ignored_files(folder).map_err(why),
+        #[cfg(not(windows))]
+        ignored_files_of_moved: |folder| {
+            work_screen::staying::ignored_files_of_moved(folder).map_err(why)
+        },
+        #[cfg(windows)]
+        ignored_files: |_| Err(WhyItStays::Untold),
+        #[cfg(windows)]
+        ignored_files_of_moved: |_| Err(WhyItStays::Untold),
+        in_the_folder: |folder| match holding::Holdable::read(folder) {
+            Ok(holds) => Ok(InTheFolder {
+                branch: holds.branch,
+                head: holds.head,
+                files: holds.files,
+                ignored: holds.ignored,
+            }),
+            Err(why) => Err(match why {
+                holding::NotHeld::Files(files) => WhyItStays::CannotHold {
+                    named: named(files),
+                },
+                holding::NotHeld::BeingWritten(files) => WhyItStays::BeingWritten {
+                    named: named(files),
+                },
+                holding::NotHeld::Unfinished => WhyItStays::Unfinished,
+                holding::NotHeld::NoBranch => WhyItStays::NoBranch,
+                holding::NotHeld::HoldsOthers
+                | holding::NotHeld::NotNoted
+                | holding::NotHeld::Stopped => WhyItStays::Untold,
+            }),
+        },
+        clear_away: |turn, what, is_noted, may_go| {
+            let seen = holding::Holdable {
+                branch: what.seen.branch.clone(),
+                head: what.seen.head.clone(),
+                files: what.seen.files.clone(),
+                ignored: what.seen.ignored.clone(),
+            };
+            let to_clear = holding::ToClear {
+                main: what.main,
+                folder: what.folder,
+                seen: &seen,
+                whose: what.whose,
+                earlier: what.earlier,
+            };
+            let is_noted = |held: Option<&holding::Held>| {
+                let held = held.map(|held| HeldAs {
+                    name: &held.name,
+                    changes: held.changes.as_deref(),
+                });
+                is_noted(held.as_ref())
+            };
+            match holding::clear_away(turn, &to_clear, &is_noted, may_go) {
+                Ok(holding::Removed::Gone) => ClearedAway::Gone,
+                Ok(holding::Removed::Left(folder)) => ClearedAway::Left(folder),
+                Err(holding::NotHeld::HoldsOthers) => ClearedAway::HoldsOthers,
+                Err(holding::NotHeld::NotNoted) => ClearedAway::NotNoted,
+                Ok(holding::Removed::NotBegun) | Err(_) => ClearedAway::NotBegun,
+            }
+        },
+        make_room: |turn, back| {
+            let known = holding::ToMakeAgain {
+                branch: back.branch,
+                head: back.head,
+                points_at: back.points_at,
+            };
+            match holding::make_room(turn, back.main, back.folder, &known) {
+                holding::Room::Back => Room::Back,
+                holding::Room::Free => Room::Free,
+                holding::Room::No => Room::No,
+            }
+        },
+        give_back: |turn, folder, tidied, into| {
+            let into = match into {
+                Into::Standing => holding::Into::Standing,
+                Into::New => holding::Into::New,
+                Into::HalfMade => holding::Into::HalfMade,
+            };
+            let (name, commit) = (tidied.name.as_str(), tidied.points_at());
+            holding::give_back(turn, folder, name, commit, into) == holding::GivenBack::Whole
+        },
+        let_go: holding::let_go,
+        later: |work| {
+            actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), work);
+        },
+    }
+};
 
 /// Where files and concepts stand on the map the main window holds.
 fn belongings_on_the_map<R: tauri::Runtime>(

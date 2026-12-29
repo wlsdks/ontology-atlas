@@ -5,7 +5,7 @@ import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import { repositoryAsked, useAskedWorktree, useIsNewWorktreeOpen } from '@/shared/lib/work-status/new-worktree-window';
 
 import { useTaskProjects } from '../../../model/work/task-projects';
-import { useWorkRepository } from '../../../model/use-work-repository';
+import { useWorkRepository } from '@/widgets/work-monitor';
 import { NewWorktreeDialog } from './NewWorktreeDialog';
 import { useAskingTasks } from './use-asking-tasks';
 

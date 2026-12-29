@@ -6,7 +6,7 @@ import enMessages from '../../../../../messages/en.json';
 import type { CleanupPlan } from '@/shared/contract/work-status';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
-import { cleanupPlanSeen, closeCleanupDialog, hideCleanup, pressCleanup, putBackRemoved } from '../../model/cleanup-run';
+import { cleanupPlanSeen, closeCleanupDialog, hideCleanup, pressCleanup, putBackRemoved } from '@/widgets/work-monitor';
 import { CleanupButton } from './WorktreesTab';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));

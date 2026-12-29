@@ -14,10 +14,10 @@ import { readGlobalCss } from "../../../scripts/lib/design/global-css.mjs";
  */
 
 const ROOT = process.cwd();
-const WORKSHOP_ROOTS = ["src/views/work-status", "src/shared/ui/measure"];
+const WORKSHOP_ROOTS = ["src/views/work-status", "src/views/this-computer", "src/widgets/work-monitor", "src/shared/ui/measure"];
 const WORKSHOP_PREFIXES = [{ parent: "src/widgets", prefix: "workshop-" }, { parent: "src/features", prefix: "workshop-" }];
 /** Folders whose drawing must paint only tokens: the forms, the toolbar and the worktrees' squares. */
-const FORM_ROOTS = ["src/shared/ui/measure", "src/views/work-status/ui/bar", "src/views/work-status/ui/worktrees"];
+const FORM_ROOTS = ["src/shared/ui/measure", "src/views/work-status/ui/bar", "src/widgets/work-monitor/ui/bar", "src/views/work-status/ui/worktrees"];
 /** Utilities that paint a mark, where quaternary ink is allowed. */
 const MARK_UTILITIES = new Set(["fill", "stroke", "bg", "border", "outline", "divide"]);
 /** The global danger text's value, which this work must not change. */

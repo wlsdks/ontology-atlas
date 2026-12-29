@@ -3,17 +3,14 @@ import { useTranslations } from 'use-intl';
 
 import { Button } from '@/shared/ui';
 
-import type { AskAnswer, Monitor, MonitorActions } from '../../../model/monitor-view';
+import type { AskAnswer, ListRow, Monitor, MonitorActions } from '@/widgets/work-monitor';
 import { useAnswerSaid } from '../../ask/ask-words';
 import { WaitCard } from '../../ask/WaitCard';
-import { BranchName } from '../../BranchName';
-import type { ListRow } from '../../sessions/list-layout';
-import { StateWord, WaitWord } from '../../sessions/StateWord';
+import { BranchName, PROBE, StateWord, WaitWord } from '@/widgets/work-monitor';
 import { BackgroundSteps, LastSteps } from './LastSteps';
 import { DoingNow, Subagents, stepNowOf } from './DoingNow';
 import { hasChanges } from './has-changes';
 import { useLettersAcross } from './use-letters-across';
-import { PROBE } from '../../sessions/use-code-advance';
 
 /** Before and after a step's command: its time, how long it took, and their gaps. */
 const STEP_SIDES_PX = 144;
@@ -62,7 +59,7 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
     own !== null && !hasChanges(own) ? t(own.uncommitted === null ? 'computer.verdict.unread' : 'startWork.pane.none') : null,
   ].filter((each) => each !== null);
   return (
-    <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="motion-swap-in min-h-0 min-w-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)] motion-reduce:[animation:none]">
+    <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="motion-swap-in min-h-0 min-w-0 flex-1 overflow-y-auto motion-reduce:[animation:none]">
       <div className="px-5 py-6">
         <div ref={box} data-testid="monitor-opened" className="relative max-w-220">
           <span ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-terminal text-code">{PROBE}</span>

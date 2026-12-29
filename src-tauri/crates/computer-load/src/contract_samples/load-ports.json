@@ -31,19 +31,24 @@
     ],
     "programs": [
       {
+        "app": "org.example.browser",
         "count": 9,
         "cpuCores": 0.75,
         "memoryBytes": 4294967296,
-        "name": "Sample Browser"
+        "name": "Sample Browser",
+        "plain": null
       },
       {
+        "app": "org.example.database",
         "count": 1,
         "cpuCores": null,
         "memoryBytes": 268435456,
-        "name": "Sample Database"
+        "name": "Sample Database",
+        "plain": null
       }
     ],
     "rest": {
+      "programs": 12,
       "count": 31,
       "cpuCores": 0.25,
       "memoryBytes": 1073741824
@@ -51,6 +56,7 @@
   },
   "ports": [
     {
+      "app": null,
       "folder": [
         "feat-export-csv",
         "web"
@@ -59,6 +65,7 @@
         "kind": "session",
         "pid": 301
       },
+      "isServer": true,
       "memoryBytes": 536870912,
       "name": null,
       "ports": [
@@ -70,10 +77,12 @@
       "tool": "node"
     },
     {
+      "app": "org.example.database",
       "folder": [],
       "holder": {
         "kind": "outside"
       },
+      "isServer": false,
       "memoryBytes": null,
       "name": "Sample Database",
       "ports": [
@@ -86,12 +95,14 @@
       "tool": "other"
     },
     {
+      "app": null,
       "folder": [
         "sample-shop"
       ],
       "holder": {
         "kind": "outsideAgent"
       },
+      "isServer": true,
       "memoryBytes": 134217728,
       "name": null,
       "ports": [
@@ -119,5 +130,32 @@
       "stepCpuCores": 1.75
     }
   },
-  "status": "read"
+  "status": "read",
+  "weights": [
+    {
+      "share": 0.1875,
+      "who": {
+        "kind": "session",
+        "pid": 301
+      }
+    },
+    {
+      "share": 0.125,
+      "who": {
+        "app": "org.example.browser",
+        "kind": "program",
+        "name": "Sample Browser"
+      }
+    },
+    {
+      "share": 0.125,
+      "who": {
+        "folder": [
+          "sample-warehouse"
+        ],
+        "kind": "agent",
+        "tool": "codex"
+      }
+    }
+  ]
 }

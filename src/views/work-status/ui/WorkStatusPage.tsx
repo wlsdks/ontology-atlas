@@ -15,16 +15,8 @@ import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 
-import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
-import { useArrivingSession } from '../model/use-arriving-session';
-import { sessionListLine } from '../model/session-list-line';
+import { ComputerPanel, forgetPorts, type MonitorRead, PLAIN_ADDRESS, searchWith, sessionListLine, useAge, useArrivingSession, useMonitor, useWorkRepository, useWorkStatus } from '@/widgets/work-monitor';
 import { useKeptSession } from '../model/use-kept-session';
-import { useMonitor, type MonitorRead } from '../model/use-monitor';
-import { useWorkRepository } from '../model/use-work-repository';
-import { useWorkStatus } from '../model/use-work-status';
-import { ComputerPanel } from './resources/ComputerPanel';
-import { forgetPorts } from './resources/stop-run';
-import { useAge } from './sessions/use-age';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WorkStatusStage } from './WorkStatusStage';
 import type { UnusableFolder } from './work/WorkScreen';
@@ -62,7 +54,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
 
   const readyRoot = snapshot?.status === 'ready' ? snapshot.root : null;
 
-  // Another repository starts from the plain address: its sessions, moment and unit were the last one's.
+  // Another repository starts from the plain address: its sessions were the last one's.
   const replaceSearch = useReplaceSearch<MonitorSearch>();
   // A notice of the disk or a link names this computer: its panel opens over Work, and the address is Work's own again.
   const asksComputer = search.view === 'resources';
@@ -156,9 +148,9 @@ function StartedTasks({ unusable, showsWork, isWhereArrived, onChooseFolder, ...
   const { isGranted } = unusable;
   const isComputerOpen = useIsComputerPanelOpen();
   // Nothing is sampled for what does not stand.
-  const isComputerShown = isGranted && (isComputerOpen || read.search.view === 'timeline');
+  const isComputerShown = isGranted && isComputerOpen;
   const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false, computerRoot: isComputerShown ? read.root : null });
-  if (!showsWork) return <>{unusable.withoutTasks}<ComputerPanel monitor={monitor} onTimeline={() => monitor.go.openTab('timeline')} onChooseFolder={isGranted ? undefined : onChooseFolder} /></>;
+  if (!showsWork) return <>{unusable.withoutTasks}<ComputerPanel monitor={monitor} onChooseFolder={isGranted ? undefined : onChooseFolder} /></>;
   return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} onChooseFolder={onChooseFolder} unusable={unusable} isWhereArrived={isWhereArrived} /></Suspense>;
 }
 

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, it } from 'vitest';
 
-import type { MonitorAddress } from '../monitor-view';
+import type { MonitorAddress } from '@/widgets/work-monitor';
 import { useTaskAddress } from './use-task-address';
 
 type Address = Pick<MonitorAddress, 'tab' | 'task'>;
