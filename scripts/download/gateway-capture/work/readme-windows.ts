@@ -27,7 +27,7 @@ interface Shot { baseUrl: string; locale: CaptureLocale; words: CaptureWords }
 
 async function shopFolder(browser: Browser, { baseUrl, locale, words }: Shot): Promise<Page> {
   const page = await appPage(browser, { baseUrl, locale, scale: 2, window: WINDOW });
-  speakOf(page, [[VAULT_ROOT, SHOP_ROOT], [PAY.path, PRICES], [FIXTURE_SUBJECT, SUBJECT]]);
+  speakOf(page, [[VAULT_ROOT, SHOP_ROOT], [PAY.path, PRICES], [FIXTURE_SUBJECT, SUBJECT], ["2026-12-10T09:00:00.000Z", "2026-12-27T08:56:00.000Z"]]);
   const { title, says } = words.review;
   const note = (lines: string[]) => ["---", ...lines, "---", ""].join("\n");
   await installMapCheckBridge(page, {
@@ -56,15 +56,16 @@ async function shopFolder(browser: Browser, { baseUrl, locale, words }: Shot): P
 }
 
 /** The whole window on the task named `task`: the list, its conversation, its report if it gave one, and its changed files. */
-async function shootTaskWindow(browser: Browser, shot: Shot, name: string, task: string, promised: readonly string[]): Promise<Buffer> {
+async function shootTaskWindow(browser: Browser, shot: Shot, name: string, task: string, promised: readonly string[], { isShipDone = true, height = WINDOW.height } = {}): Promise<Buffer> {
   const page = await shopFolder(browser, shot);
-  const work = shopWork(shot.locale, shot.words.shop, CAPTURED_AT);
+  await page.setViewportSize({ width: WINDOW.width, height });
+  const work = shopWork(shot.locale, shot.words.shop, CAPTURED_AT, isShipDone);
   await installWorkStatusBridge(page, work.rows, work.activity, { ...work.options, over: true });
   await openFolderFromFirstRun(page, shot.locale);
   await navigateInApp(page, `/${shot.locale}/work-status/`);
   await workRows(page).filter({ hasText: task }).getByRole("button").first().click();
   await settle(page);
-  const picture = await shoot(page, `${name}.${shot.locale}`, WHOLE, promised);
+  const picture = await shoot(page, `${name}.${shot.locale}`, { ...WHOLE, height }, promised);
   await page.context().close();
   return picture;
 }
@@ -73,6 +74,17 @@ const shootReportWindow = (browser: Browser, shot: Shot) => {
   const { ship, shipAsked, shipDone, leftOutSeen, payments, search } = shot.words.shop;
   return shootTaskWindow(browser, shot, "work-report", ship, [shipAsked, shipDone, leftOutSeen, payments, "coupon.mjs", search, "shop"]);
 };
+
+/** The first window of the website, before and after the task ends; lower, for its conversation is short. */
+export async function shootFirstWindow(browser: Browser, { baseUrl, locale }: Omit<Shot, "words">): Promise<Record<"work-running" | "work-done", Buffer>> {
+  const shot = { baseUrl, locale, words: wordsOf(locale) };
+  const { ship, shipAsked, shipDone, leftOutSeen } = shot.words.shop;
+  const [running, done] = await Promise.all([
+    shootTaskWindow(browser, shot, "work-running", ship, [shipAsked, "pnpm test"], { isShipDone: false, height: 720 }),
+    shootTaskWindow(browser, shot, "work-done", ship, [shipAsked, shipDone, leftOutSeen], { height: 720 }),
+  ]);
+  return { "work-running": running, "work-done": done };
+}
 
 /** The task that changed the same part as the finished one, which its list of files says. */
 export const shootOverlapWindow = (browser: Browser, { baseUrl, locale }: Omit<Shot, "words">) => {
