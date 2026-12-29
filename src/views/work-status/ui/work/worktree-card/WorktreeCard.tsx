@@ -164,7 +164,7 @@ function Body({ task, isStopping, nowMs, onSeeFiles }: Pick<WorktreeCardProps, '
   const isThere = lost === null;
   // Asked again once an agent or a terminal ended, or the folder is back.
   const facts = useFolderFacts(task.id, isThere && tidied === null && !isOpen(task) ? `${press?.is ?? ''}` : null);
-  const bringBack = (word: string) => <Button size="sm" variant="primary" data-testid="worktree-card-bring-back" busy={press?.is === 'bringsBack'} busyLabel={t('bringingBack')} onClick={() => void taskFolders.bringBack(task.id)}>{word}</Button>;
+  const bringBack = (word: string) => <Button size="sm" variant="outline" data-testid="worktree-card-bring-back" busy={press?.is === 'bringsBack'} busyLabel={t('bringingBack')} onClick={() => void taskFolders.bringBack(task.id)}>{word}</Button>;
   const branch = <Fact icon={GitBranch} name={task.branch} isCode acts={<Copy text={task.branch} testId="worktree-card-copy-branch">{t('copy')}</Copy>} />;
   const folder = (note?: string) => <Fact icon={Folder} name={folderName(task.folder)} isCode note={note} acts={<><Act testId="worktree-card-show" onPress={() => void call('task_folder_show', { task: task.id })}>{t(`fileManager.${fileManager()}`)}</Act><Copy text={task.folder} testId="worktree-card-copy-folder">{t('copyPath')}</Copy></>} />;
 
@@ -182,7 +182,7 @@ function Body({ task, isStopping, nowMs, onSeeFiles }: Pick<WorktreeCardProps, '
   if (tidied && isThere) {
     return (
       <>
-        <Head title={t('held', { count: tidied.files })} text={t('heldText')} said={said}>{bringBack(t('giveBack'))}</Head>
+        <Head title={t('held', { count: tidied.files })} text={t('heldText')} said={press?.is === 'filesHeld' ? t('stillHeld') : said}>{bringBack(t('giveBack'))}</Head>
         <Band isRaised>{branch}{folder()}</Band>
       </>
     );
@@ -256,12 +256,21 @@ function TidiedAgo({ atMs, nowMs }: { atMs: number; nowMs: number }) {
 function Why({ why }: { why: WhyItStays }) {
   const t = useTranslations('workStatus.worktreeCard.stay');
   if (!('named' in why)) return t(why.kind);
-  return <>{t(why.kind)}<span className="mt-1 block"><Names of={why.named} /></span></>;
+  return (
+    <>
+      {t(why.kind)}
+      <span className="mt-2 grid grid-cols-[0.875rem_minmax(0,1fr)] gap-x-2">
+        <FileText aria-hidden size={14} className="mt-0.5 text-[color:var(--color-text-tertiary)]" />
+        <span className="text-[color:var(--color-text-primary)]"><Names of={why.named} isWhole /></span>
+      </span>
+    </>
+  );
 }
 
-function Names({ of: { paths, more } }: { of: NamedPaths }) {
+/** Files by their last name, or `isWhole` where the person has to go and find them. */
+function Names({ of: { paths, more }, isWhole = false }: { of: NamedPaths; isWhole?: boolean }) {
   const t = useTranslations('workStatus.worktreeCard');
-  return <><span className="font-terminal text-code text-[color:var(--color-text-secondary)] wrap-anywhere">{paths.map((path) => folderName(path)).join(', ')}</span>{more > 0 ? ` ${t('more', { count: more })}` : ''}</>;
+  return <><span className="font-terminal text-code leading-code wrap-anywhere">{(isWhole ? paths : paths.map((path) => folderName(path))).join(', ')}</span>{more > 0 ? ` ${t('more', { count: more })}` : ''}</>;
 }
 
 function Head({ title, text, said, children }: { title: string; text: ReactNode; said?: string | null; children?: ReactNode }) {
@@ -288,11 +297,11 @@ function Band({ label, isRaised = false, children }: { label?: string; isRaised?
 /** One thing of the worktree, what can be done with it at the right, and a quieter line under its name. */
 function Fact({ icon: Icon, name, isCode = false, note, acts }: { icon: LucideIcon; name: string; isCode?: boolean; note?: ReactNode; acts?: ReactNode }) {
   return (
-    <div className="grid min-h-7 grid-cols-[0.875rem_minmax(0,1fr)_auto] items-center gap-x-2">
+    <div className="grid grid-cols-[0.875rem_minmax(0,1fr)_auto] grid-rows-[1.75rem_auto] items-center gap-x-2">
       <Icon aria-hidden size={14} className="text-[color:var(--color-text-tertiary)]" />
       <span title={name} className={cn('truncate text-[color:var(--color-text-primary)]', isCode ? 'font-terminal text-code leading-code' : 'text-body leading-body')}>{name}</span>
       <span className="-mr-1.5 flex flex-none items-center">{acts}</span>
-      {note ? <span className="col-start-2 -col-end-1 pb-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{note}</span> : null}
+      {note ? <span className="col-start-2 -col-end-1 -mt-0.5 pb-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{note}</span> : null}
     </div>
   );
 }

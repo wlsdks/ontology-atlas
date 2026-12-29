@@ -3,7 +3,9 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
 use crate::compositions::task_folders::failure::TaskFolderFailure;
-use crate::compositions::task_folders::reads::{NamedPaths, Reads, WhyItStays, task_of};
+use crate::compositions::task_folders::reads::{
+    NamedPaths, Reads, WhyItStays, refused_as, task_of,
+};
 
 const NAMED: usize = 3;
 
@@ -34,8 +36,12 @@ pub(crate) struct Uncommitted {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum WhatGoes {
     /// The folder may be cleared away. `for_good` is ignored by Git and in the project's own folder too.
-    Folder { for_good: NamedPaths },
-    Nothing { why: WhyItStays },
+    Folder {
+        for_good: NamedPaths,
+    },
+    Nothing {
+        why: WhyItStays,
+    },
 }
 
 impl Operation for TaskFolderFacts {
@@ -66,7 +72,7 @@ impl Fetches<TaskFolderFacts> for Reads {
         let of = self
             .work
             .task_worktree(id)
-            .map_err(|why| refused(why.into()))?;
+            .map_err(|why| refused(refused_as(&why)))?;
         if !of.is_there {
             return Err(refused(TaskFolderFailure::NotThere));
         }

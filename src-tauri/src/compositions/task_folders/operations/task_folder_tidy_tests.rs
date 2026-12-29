@@ -81,7 +81,9 @@ impl Desk {
     }
 
     fn end(&self, task: &StartedTask) {
-        self.work.end(&Turns::shared_with_nobody(), task.id).unwrap();
+        self.work
+            .end(&Turns::shared_with_nobody(), task.id)
+            .unwrap();
     }
 
     fn rests(&self) -> StartedTask {

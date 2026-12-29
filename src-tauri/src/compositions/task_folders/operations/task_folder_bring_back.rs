@@ -1,11 +1,10 @@
-
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 use started_work::TaskWorktree;
 use uuid::Uuid;
 
 use crate::compositions::task_folders::failure::TaskFolderFailure;
-use crate::compositions::task_folders::reads::{Reads, ToMakeAgain, task_of};
+use crate::compositions::task_folders::reads::{Reads, ToMakeAgain, refused_as, task_of};
 
 pub(crate) struct TaskFolderBringBack;
 
@@ -19,7 +18,9 @@ pub(crate) struct TaskFolderBringBackInput {
 pub(crate) enum TaskFolderBroughtBack {
     Whole,
     /// The folder stands, and Git still holds this many files: others stand in their way there.
-    FilesHeld { files: u32 },
+    FilesHeld {
+        files: u32,
+    },
 }
 
 impl Operation for TaskFolderBringBack {
@@ -53,7 +54,10 @@ impl Performs<TaskFolderBringBack> for Reads {
     }
 
     fn look(&self, id: &Uuid) -> Result<TaskWorktree, TaskFolderFailure> {
-        let of = self.work.task_worktree(*id)?;
+        let of = self
+            .work
+            .task_worktree(*id)
+            .map_err(|why| refused_as(&why))?;
         if of.tidied.is_none() {
             return Err(TaskFolderFailure::NotThere);
         }
@@ -89,7 +93,7 @@ impl Performs<TaskFolderBringBack> for Reads {
         };
         let _claimed = match self.work.claim_folder(id) {
             Ok(claimed) => claimed,
-            Err(why) => return Became::NotDone(why.into()),
+            Err(why) => return Became::NotDone(refused_as(&why)),
         };
         if !of.is_there {
             let back = ToMakeAgain {

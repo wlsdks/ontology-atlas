@@ -43,14 +43,14 @@ afterEach(() => {
 });
 
 it('names what stays and what goes before the press, and presses only once that is read', async () => {
-  read.mockReturnValueOnce({ uncommitted: { files: 12, named: { paths: ['src/apps.rs', 'src/ax.rs'], more: 10 } }, goes: { kind: 'folder', forGood: { paths: ['node_modules'], more: 0 } } });
+  read.mockReturnValueOnce({ uncommitted: { files: 12, named: { paths: ['src/apps.rs', 'src/ax.rs'], more: 10 } }, goes: { kind: 'folder', forGood: { paths: ['config.local'], more: 0 } } });
   show(rests);
   expect(screen.getByTestId('worktree-card-tidy')).toBeDisabled();
-  await screen.findByText('12 uncommitted files will be kept');
+  await screen.findByText('12 files stay when you clear this away');
   const [stays, goes] = [screen.getByRole('region', { name: 'Stays' }), screen.getByRole('region', { name: 'Goes' })];
   expect(stays).toHaveTextContent('apps.rs, ax.rs and 10 more');
   expect(stays).toHaveTextContent(rests.branch);
-  expect(goes).toHaveTextContent('node_modules');
+  expect(goes).toHaveTextContent('config.local');
   fireEvent.click(screen.getByTestId('worktree-card-see'));
   expect(onSeeFiles).toHaveBeenCalled();
   fireEvent.click(screen.getByTestId('worktree-card-tidy'));
@@ -83,8 +83,8 @@ it('brings back what was cleared away, and says what is held while others stand 
   unmount();
   told.press = new Map<string, FolderPress>([[rests.id, { is: 'filesHeld', files: 2 }]]);
   show({ ...rests, tidied: { at: Date.now(), files: 2 } });
-  expect(card()).toHaveTextContent('2 files are still kept in Git');
-  expect(screen.getByRole('alert')).toHaveTextContent('Other content stands in the same place');
+  expect(card()).toHaveTextContent('2 files are not back yet');
+  expect(screen.getByRole('alert')).toHaveTextContent('They could not be put back this time');
   expect(read).not.toHaveBeenCalled();
 });
 

@@ -133,17 +133,15 @@ pub(super) fn task_of(id: &str) -> Result<Uuid, TaskFolderFailure> {
     Uuid::parse_str(id).map_err(|_| TaskFolderFailure::NotThere)
 }
 
-impl From<Refusal> for TaskFolderFailure {
-    fn from(why: Refusal) -> Self {
-        match why {
-            Refusal::Busy | Refusal::AgentRuns | Refusal::TerminalsRun | Refusal::Quitting => {
-                Self::InUse
-            }
-            Refusal::FolderMoved { .. } => Self::BranchElsewhere,
-            Refusal::BranchOpenHere { .. } => Self::Stays,
-            Refusal::NotSaved => Self::NotSaved,
-            Refusal::NotGranted => Self::NotGranted,
-            _ => Self::NotThere,
+pub(super) fn refused_as(why: &Refusal) -> TaskFolderFailure {
+    match why {
+        Refusal::Busy | Refusal::AgentRuns | Refusal::TerminalsRun | Refusal::Quitting => {
+            TaskFolderFailure::InUse
         }
+        Refusal::FolderMoved { .. } => TaskFolderFailure::BranchElsewhere,
+        Refusal::BranchOpenHere { .. } => TaskFolderFailure::Stays,
+        Refusal::NotSaved => TaskFolderFailure::NotSaved,
+        Refusal::NotGranted => TaskFolderFailure::NotGranted,
+        _ => TaskFolderFailure::NotThere,
     }
 }

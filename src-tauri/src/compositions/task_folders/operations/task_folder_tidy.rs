@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::compositions::task_folders::failure::TaskFolderFailure;
 use crate::compositions::task_folders::reads::{
-    ClearedAway, HeldAs, InTheFolder, Reads, ToClear, task_of,
+    ClearedAway, HeldAs, InTheFolder, Reads, ToClear, refused_as, task_of,
 };
 
 pub(crate) struct TaskFolderTidy;
@@ -37,7 +37,9 @@ pub(crate) struct FolderSeen {
 pub(crate) enum TaskFolderTidied {
     Whole,
     /// The worktree is gone, and the disk did not let these files of it go.
-    LeftOnDisk { folder: String },
+    LeftOnDisk {
+        folder: String,
+    },
 }
 
 impl Operation for TaskFolderTidy {
@@ -78,12 +80,14 @@ impl Performs<TaskFolderTidy> for Reads {
     }
 
     fn look(&self, id: &Uuid) -> Result<FolderSeen, TaskFolderFailure> {
-        let of = self.work.task_worktree(*id)?;
+        let of = self
+            .work
+            .task_worktree(*id)
+            .map_err(|why| refused_as(&why))?;
         if !of.is_there {
             return Err(TaskFolderFailure::NotThere);
         }
-        let holds =
-            (self.needs.in_the_folder)(&of.folder).map_err(|_| TaskFolderFailure::Stays)?;
+        let holds = (self.needs.in_the_folder)(&of.folder).map_err(|_| TaskFolderFailure::Stays)?;
         self.may_go(&of)?;
         Ok(FolderSeen { of, holds })
     }
@@ -111,7 +115,7 @@ impl Performs<TaskFolderTidy> for Reads {
         let (id, FolderSeen { of, holds }) = (*cleared.target(), cleared.seen());
         let _claimed = match self.work.claim_folder(id) {
             Ok(claimed) => claimed,
-            Err(why) => return Became::NotDone(why.into()),
+            Err(why) => return Became::NotDone(refused_as(&why)),
         };
         let is_noted = |held: &HeldAs<'_>| {
             // The log has it before the line does, and both before anything leaves the folder.
