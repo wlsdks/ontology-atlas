@@ -98,11 +98,14 @@ const heldCard = (page: Page) => page.getByTestId('talk-folder-busy');
 async function goToMap(page: Page) {
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page).toHaveURL(/\/topology\//);
+  await expect(page.getByTestId('ontology-map-canvas')).toBeVisible();
 }
 
 async function openLibraryChat(page: Page) {
   await page.getByTestId('app-nav-rail-item-library').click();
   await expect(page).toHaveURL(/\/library\//);
+  // The address changes before the screen: Moru pressed over the map still on show opens the map's chat.
+  await expect(page.getByTestId('library-page')).toBeVisible();
   await page.getByTestId('moru').click();
 }
 
