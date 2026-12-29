@@ -15,7 +15,7 @@ export function LastCommit({ ref, commit, room, onOpen }: { ref: Ref<HTMLButtonE
   return (
     <section data-testid="git-last-commit" className="mt-6">
       <h2 className="text-label text-[color:var(--color-text-tertiary)]">{t("calm.lastCommit")}</h2>
-      <RowButton ref={ref} aria-current="true" onClick={() => onOpen(commit.hash)} className={cn(GIT_ROW_OPEN, "mt-1.5 -ml-3.5 h-8 w-[calc(100%+--spacing(3.5))] py-0 pl-3.5")}>
+      <RowButton ref={ref} aria-current="true" onClick={() => onOpen(commit.hash)} className={cn(GIT_ROW_OPEN, "mt-1.5 -ml-3.5 h-8 w-[calc(100%+--spacing(1))] py-0 pr-2.5 pl-3.5")}>
         <Subject text={readSubject(commit).title} found={null} room={room} className="text-[color:var(--color-text-primary)]" />
       </RowButton>
     </section>

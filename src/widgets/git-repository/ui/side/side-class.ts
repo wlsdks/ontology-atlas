@@ -23,8 +23,8 @@ const NAME_EDGE = "pl-[calc(var(--git-name)-var(--side-inset))]";
 export const NAME_STEP: Readonly<Record<SideLevel, string>> = { 0: "", 1: "", 2: "pl-2" };
 
 export const LINE = `relative ml-(--side-inset) h-full min-h-0 w-auto min-w-0 flex-1 gap-0 py-0 text-body whitespace-nowrap ${NAME_EDGE}`;
-/** The open line takes the ground of the list beside it and runs into it. */
-export const LINE_OPEN = "rounded-l-card rounded-r-none bg-[color:var(--git-list-ground)] pr-5 font-[var(--font-weight-emphasis)]";
+/** The open line wears the ground of the list beside it, and ends where the others do. */
+export const LINE_OPEN = "mr-2.5 rounded-card bg-[color:var(--git-list-ground)] pr-2.5 font-[var(--font-weight-emphasis)]";
 /** The two together end every line's words at one edge, 20 from the list. */
 export const LINE_REST = "mr-2.5 rounded-card pr-2.5 hover:bg-[color:var(--color-overlay-1)] in-data-menu-open:bg-[color:var(--color-overlay-1)]";
 export const LINE_CARD = "mr-2.5 rounded-card bg-[color:var(--color-elevated)] pr-2.5 shadow-lit hover:bg-[color:var(--git-list-ground)] in-data-menu-open:bg-[color:var(--git-list-ground)]";

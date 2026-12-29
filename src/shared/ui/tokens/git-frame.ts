@@ -9,10 +9,7 @@ export const GIT_EDGE =
 export const GIT_PAGE_GROUND = "bg-[color:var(--color-canvas)]" as const;
 /** The list between them. */
 export const GIT_LIST_GROUND = "bg-[color:var(--git-list-ground)]" as const;
-/**
- * The line at a column's right edge. A shadow under what the column holds, so the open row, which takes
- * the ground of the column beside it, runs over the line into it.
- */
+/** The line at a column's right edge, whole from the bar to the foot. */
 export const GIT_COLUMN_LINE = "shadow-[inset_-1px_0_0_var(--color-border-strong)]" as const;
 
 /** The list's width, which the head over it takes too while no sidebar stands beside them. */
@@ -23,5 +20,5 @@ export const GIT_LIST_WIDTH =
 export const GIT_LIST_COLUMN =
   `flex shrink-0 flex-col bg-[color:var(--git-list-ground)] pl-5 shadow-[inset_-1px_0_0_var(--color-border-strong)] ${GIT_LIST_WIDTH} @max-fold/page:w-full @max-fold/page:pl-(--git-edge) @max-fold/page:shadow-none` as const;
 
-/** The open row of the list: the page's ground, over the column's line and into the page. */
-export const GIT_ROW_OPEN = "rounded-l-card rounded-r-none bg-[color:var(--color-canvas)] pr-5" as const;
+/** The open row of the list: a box of the page's ground, whole inside its column like every other row, so the line beside it runs on. */
+export const GIT_ROW_OPEN = "rounded-card bg-[color:var(--color-canvas)]" as const;

@@ -227,7 +227,8 @@
       "push": "把此分支的提交发送到 {upstream}。",
       "newBranch": "为新工作创建分支并切换过去。",
       "stash": "先收起未提交的文件，可从贮藏中取回。"
-    }
+    },
+    "justNow": "刚刚"
   },
   "pullNotice": {
     "failed": "未能拉取",

@@ -227,7 +227,8 @@
       "unnamed": "함께 커밋된 파일을 Changes에서 먼저 확인하세요.",
       "detached": "브랜치를 열면 할 수 있어요",
       "merging": "먼저 Merge를 마치거나 중단하세요."
-    }
+    },
+    "justNow": "방금"
   },
   "pullNotice": {
     "failed": "Pull하지 못했어요",

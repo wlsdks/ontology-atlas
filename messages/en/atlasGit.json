@@ -227,7 +227,8 @@
       "unnamed": "First check in Changes what else was committed.",
       "detached": "Available once you are on a branch",
       "merging": "Finish or abort the merge first."
-    }
+    },
+    "justNow": "now"
   },
   "pullNotice": {
     "failed": "The pull did not go through",

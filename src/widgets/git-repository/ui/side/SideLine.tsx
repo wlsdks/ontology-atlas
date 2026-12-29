@@ -57,7 +57,7 @@ export function SideHeading({ line, isLeaving }: { line: DrawnLine; isLeaving: b
   );
 }
 
-/** One line of the sidebar. The open one takes the ground of the list beside it and touches it. */
+/** One line of the sidebar. The open one wears the ground of the list beside it. */
 export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, reading, against, ageOf, inks, tabIndex, onFocus, onPress, onNewBranch }: {
   line: DrawnLine;
   /** Its part was folded, and it fades where it stood. */
@@ -225,7 +225,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
                   </>}
                 </>)}
           </Tooltip>
-          {withMenu ? <RowMenuPress className={cn("right-2.5", row.isCard ? "top-0.5" : "inset-y-0 my-auto", isOpen && "right-3.5")} /> : null}
+          {withMenu ? <RowMenuPress className={cn("right-2.5", row.isCard ? "top-0.5" : "inset-y-0 my-auto")} /> : null}
         </ListLine>
       );
     }

@@ -163,7 +163,7 @@ function StashFiles({ ref, files, inView, scrollRef, happened, onOpen, onRead }:
         const isInView = file.path === inView;
         const words = happened(file);
         return (
-          <ListLine key={key} top={top} height={item.height} data-path={file.path} className={cn("items-center", isInView ? cn(GIT_ROW_OPEN, "-right-5 -left-3.5 pr-0") : "-right-2.5 -left-3.5 rounded-card hover:bg-[color:var(--color-overlay-1)]")}>
+          <ListLine key={key} top={top} height={item.height} data-path={file.path} className={cn("-right-2.5 -left-3.5 items-center", isInView ? GIT_ROW_OPEN : "rounded-card hover:bg-[color:var(--color-overlay-1)]")}>
             <RowButton
               size="sm"
               data-row-index={item.index}
@@ -176,7 +176,7 @@ function StashFiles({ ref, files, inView, scrollRef, happened, onOpen, onRead }:
                 event.preventDefault();
                 read(item.index);
               }}
-              className={cn("h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-3.5", isInView ? "pr-5" : "pr-2.5")}
+              className="h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-3.5 pr-2.5"
             >
               <FileName path={file.path} folder={folders.get(file.path) ?? ""} documentName={null} isNameUnique={times.get(nameOf(file.path)) === 1} isStrong room={room} reason={null} shortReason={null} />
               <span className="flex shrink-0 items-baseline gap-4">
