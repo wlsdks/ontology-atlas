@@ -792,13 +792,12 @@ impl BranchMove {
 
 impl DoneWhen {
     /// `on_disk`: when each file of the work last changed there; none once the work is off the disk.
-    fn of(
-        point: &work_tickets::DoneWhen,
-        closed: Option<Moment>,
-        on_disk: &[Moment],
-    ) -> Self {
+    fn of(point: &work_tickets::DoneWhen, closed: Option<Moment>, on_disk: &[Moment]) -> Self {
         let check = point.last_check();
-        let earlier = point.checks.split_last().map_or_default(|(_, before)| before);
+        let earlier = point
+            .checks
+            .split_last()
+            .map_or_default(|(_, before)| before);
         // A close says it of each point once more, also where the same words are not written again.
         let said = check.map(|check| check.at).max(closed);
         let is_met = point.met == work_tickets::Met::Met;

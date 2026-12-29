@@ -374,7 +374,11 @@ fn a_point_seen_met_says_how_many_files_changed_since() {
     let moved = |file: &str, seconds: i64| {
         let moment = std::time::SystemTime::now();
         let by = std::time::Duration::from_secs(seconds.unsigned_abs());
-        let moment = if seconds < 0 { moment - by } else { moment + by };
+        let moment = if seconds < 0 {
+            moment - by
+        } else {
+            moment + by
+        };
         let file = std::fs::File::options()
             .write(true)
             .open(shop.at("pay").join(file));
