@@ -9,7 +9,8 @@ import type { PortLine } from './port-lines';
 export interface StopQuestion {
   line: PortLine;
   server: ShownServer;
-  sessionNumber: number;
+  /** `null`: it runs for no session. */
+  sessionNumber: number | null;
   /** The command the session was running. */
   step: string | null;
   /** The code of why a yes sent nothing: the question stands again, and a second yes is a new decision. */

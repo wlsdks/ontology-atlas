@@ -312,6 +312,7 @@
   "hand-turned-off-again": "Mac control was turned off again meanwhile, so it stays off.",
   "round-over-time": "Stopped after 20 minutes, before it finished. Pages it already changed stand as they are. Run it again.",
   "round-asks-in-the-terminal": "The agent asked something that only its own terminal shows, so nobody could answer and the run ended. Run it again.",
+  "settings-not-opened": "macOS's settings did not open. Turn off AirPlay Receiver under AirDrop & Handoff in System Settings.",
   "task-folder-not-there": "The folder of this task is not at its place, or the task is off the list. See the list for how it stands.",
   "task-folder-not-granted": "Atlas may not open this repository any more. Choose its folder again, then retry.",
   "task-folder-in-use": "Something still runs in this worktree, so nothing changed. End it, then press again.",

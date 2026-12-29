@@ -16,8 +16,8 @@ pub(crate) struct ServerStopInput {
     /// The second since the epoch in which it started.
     pub(crate) start_second: u32,
     pub(crate) ports: AskedPorts,
-    /// The agent session it runs for.
-    pub(crate) session_pid: u32,
+    /// The agent session it runs for; `null` for one no agent is above.
+    pub(crate) session_pid: Option<u32>,
 }
 
 /// What became of a server that got the signal.
@@ -36,7 +36,8 @@ pub(crate) enum ServerStopped {
         /// What it holds then.
         memory_bytes: Option<ByteSize>,
     },
-    /// It ended, and its session started another that listens on these of its ports.
+    /// It ended, and another like it, started by its session or by what keeps it running, listens on
+    /// these of its ports.
     Again { ports: Vec<u16> },
     /// It ended, and another program listens on these of its ports, such as a child it left behind.
     PortHeld { ports: Vec<u16> },
@@ -75,7 +76,8 @@ impl FailureCode for ServerStopFailure {
 
 impl Operation for ServerStop {
     const NAME: &'static str = "server_stop";
-    const SUMMARY: &'static str = "Asks one development server that an agent session started to end, and says whether it did.";
+    const SUMMARY: &'static str =
+        "Asks one development server of a repository to end, and says whether it did.";
 }
 
 impl Act for ServerStop {

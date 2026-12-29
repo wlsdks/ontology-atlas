@@ -17,7 +17,7 @@ const stop = vi.mocked(stopServer);
 
 const ROOT = '/sample/repo';
 const server = (pid: number) => ({ pid, startSecond: 41, ports: [3000], sessionPid: 7 });
-const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, ports: [port], session: sessionOf(number), holder: 'session', isServer: true, tool: 'node', name: null, app: null, script: null, folder: `sample-${number}`, startedAtMs: FIXTURE_NOW_MS - 41 * 60_000, memoryBytes: 0.4 * 1024 ** 3, server: server(id) });
+const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, ports: [port], session: sessionOf(number), holder: 'session', isServer: true, isAirplay: false, tool: 'node', name: null, app: null, script: null, folder: `sample-${number}`, startedAtMs: FIXTURE_NOW_MS - 41 * 60_000, memoryBytes: 0.4 * 1024 ** 3, server: server(id) });
 const LINES = [line(3000, 1, 11), line(5173, 2, 12)];
 const list = (lines = LINES, offersStand = true, begunAfterMs: number | null = null) => (
   <IntlProvider locale="en" messages={en}>
@@ -52,7 +52,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const outside = (ports: number[], patch: Partial<PortLine> = {}): PortLine => ({ key: `${ports[0]}:outside`, ports, session: null, holder: 'outside', isServer: true, tool: 'node', name: null, app: null, script: null, folder: null, startedAtMs: null, memoryBytes: null, server: null, ...patch });
+const outside = (ports: number[], patch: Partial<PortLine> = {}): PortLine => ({ key: `${ports[0]}:outside`, ports, session: null, holder: 'outside', isServer: true, isAirplay: false, tool: 'node', name: null, app: null, script: null, folder: null, startedAtMs: null, memoryBytes: null, server: null, ...patch });
 const words = () => screen.getAllByTestId('monitor-port').map(row => row.textContent);
 
 describe('a row', () => {
@@ -64,8 +64,8 @@ describe('a row', () => {
       outside([3000], { holder: 'outsideAgent', folder: 'storefront', ...ago(hour + 8 * 60_000) }),
       outside([3001], { holder: 'agent', ...ago(12_000) }),
       outside([3110, 3111], { script: 'serve-built-folder.mjs', folder: 'needs-context', ...ago(2 * hour) }),
-      outside([5000, 7000], { holder: 'macos', isServer: false, tool: 'other', name: 'AirPlay Receiver', ...ago(49 * hour) }),
-      outside([11434], { isServer: false, tool: 'other', name: 'Ollama', ...ago(24 * hour) }),
+      outside([5000, 7000], { holder: 'macos', isServer: false, isAirplay: false, tool: 'other', name: 'AirPlay Receiver', ...ago(49 * hour) }),
+      outside([11434], { isServer: false, isAirplay: false, tool: 'other', name: 'Ollama', ...ago(24 * hour) }),
       outside([9229]),
     ]));
     expect(words()).toEqual([

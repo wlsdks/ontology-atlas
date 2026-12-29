@@ -112,6 +112,8 @@ test("each kind of file says what the press does and what came of it", async ({ 
   await expect(question(page)).toContainText("Move new.ts to the Trash?");
   await question(page).getByRole("button", { name: "Move to Trash" }).click();
   await expect(said(page)).toContainText("Moved new.ts to the Trash.");
+  const steps = await page.getByTestId("git-file-step").allTextContents();
+  expect(steps[0], "the sentence it left is no file to step to").toBe(`1 / ${await page.getByTestId("git-file-row").count()}`);
   await said(page).getByRole("button", { name: "Show in Trash" }).click();
   expect(await repositoryCalls(page, "git_show_trashed")).toEqual([{ vaultPath: expect.any(String), trashed: 1 }]);
 

@@ -135,6 +135,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 started_at: Some(NOW_MS / 1000 - 2_460),
                 memory_bytes: Some(512 * MIB),
                 stop_pid: Some(311),
+                is_airplay: false,
             },
             PortRow {
                 is_server: false,
@@ -148,6 +149,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 started_at: None,
                 memory_bytes: None,
                 stop_pid: None,
+                is_airplay: false,
             },
             PortRow {
                 is_server: true,
@@ -161,6 +163,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 started_at: Some(NOW_MS / 1000 - 4_080),
                 memory_bytes: Some(128 * MIB),
                 stop_pid: None,
+                is_airplay: false,
             },
         ]),
         outside_programs: Some(outside_programs()),

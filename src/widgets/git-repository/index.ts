@@ -16,7 +16,7 @@ export type { LaneInk } from "./lib/tree/inks";
 export { CutName } from "./ui/CutName";
 export { folderNameOf, lookedAt } from "./lib/looked-at";
 export { keepOpenedCommit, type NameCommit, type OpenedCommit } from "./model/use-opened-commit";
-export { GithubProvider, useGithub, useGithubAnswer } from "./model/github/use-github";
+export { GithubProvider, useGithub } from "./model/github/use-github";
 export { useCommitAge } from "./model/use-commit-age";
 export { forgetRefusedPush, pushBranch, useIsRemoteAhead } from "./model/push-branch";
 export { pushHeldBy, useNextCommit } from "./model/next-commit";

@@ -4,7 +4,6 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
-import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { Button } from '@/shared/ui';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
@@ -12,6 +11,7 @@ import { CleanupSeat, factsOf, leadOf, sumOf, useProgramName, useRoundAge, useSh
 
 import { holdGlance, NOTHING_HELD, sessionGroupsOf, type Held } from '../../model/glance';
 import { splitOf } from '../../model/split';
+import { LoadOff } from '../LoadOff';
 import { DiskBar, DiskLine } from './DiskBar';
 import { LoadBar } from './LoadBar';
 import { ProgramIcon } from './program-icon';
@@ -192,15 +192,7 @@ export function Overview({ monitor, disk, side, onSide }: { monitor: Monitor; di
   const now = shown && facts ? holdGlance(held, shown.sample, facts, nowMs) : held;
   if (now !== held) setHeld(now);
 
-  if (load.status === 'off') {
-    return (
-      <div data-testid="computer-off" className="px-8 pt-5 text-body leading-body">
-        <p className="text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('load.off')}</p>
-        <p className="mt-1.5 text-[color:var(--color-text-secondary)]">{t('reads.load.caption')}</p>
-        <Button size="md" variant="primary" className="mt-4" onClick={() => writeLoadRead(true)}>{t('reads.turnOn')}</Button>
-      </div>
-    );
-  }
+  if (load.status === 'off') return <LoadOff />;
   const hasFailed = load.status === 'failed' || (isStale && leftReadAtMs === null);
   const dim = shown !== null && (hasFailed || load.namesGone || leftReadAtMs !== null);
   const splitAt = (from: Facts | null, measure: 'cores' | 'gb') => from && splitOf(from, sessionGroupsOf(from.sessions, nowMs), measure);

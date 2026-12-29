@@ -454,7 +454,7 @@
     "close": "커밋 닫기"
   },
   "messageLabel": "커밋 제목",
-  "confirmButton": "커밋",
+  "confirmButton": "Commit",
   "pushOptIn": "Commit하고 Push",
   "identity": {
     "line": "작성자 {name} · {email}",

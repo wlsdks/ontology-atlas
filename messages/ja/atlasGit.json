@@ -5,7 +5,7 @@
   "loadErrorNext": "フォルダが残っているか確認して、もう一度お試しください。",
   "notInitialized": "このフォルダはまだGitリポジトリではありません",
   "notInitializedHint": "Gitリポジトリにすると、コミットするたびに、何がいつ誰によって変更されたかが記録に残ります。",
-  "neverSent": "リモートブランチはまだありません",
+  "neverSent": "リモートブランチなし",
   "sendBranchHint": "このブランチのコミットをorigin/{branch}にプッシュします。以降のプッシュとプルもそこに対して行います。",
   "upstreamUnknown": "このブランチのプッシュ先は未設定です",
   "statusAdded": "追加{count}件",

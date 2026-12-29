@@ -54,7 +54,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
   );
   const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5 @max-[30rem]/git:pr-1" : "pr-12 @max-[30rem]/git:pr-10");
   return (
-    <div ref={ref} data-testid="git-band" className={cn("relative h-16", isInBar ? cn("shrink-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5 @max-fold/page:min-w-0 @max-fold/page:shrink", SIDE_INSET) : "shrink-0")}>
+    <div ref={ref} data-testid="git-band" className={cn("relative h-16", isInBar ? cn("min-w-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5", SIDE_INSET) : "shrink-0")}>
       {picker === null ? (
         <div className={cn("flex", seat)}>{words}</div>
       ) : (
@@ -68,7 +68,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
               aria-controls={open ? listId : undefined}
               aria-disabled={!isReady || undefined}
               onClick={() => isReady && setOpen(!open)}
-              className={cn(seat, "min-h-0 gap-0 rounded-none hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-inset")}
+              className={cn(seat, "isolate min-h-0 gap-0 rounded-none hover:bg-transparent focus-visible:ring-0 before:absolute before:inset-y-1.5 before:right-2.5 before:left-(--side-inset) before:-z-1 before:rounded-card before:transition-colors hover:before:bg-[color:var(--color-overlay-1)] focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-[color:var(--color-indigo-focus-ring)]")}
             >
               {words}
             </RowButton>
