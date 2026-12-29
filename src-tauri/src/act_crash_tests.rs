@@ -36,8 +36,10 @@ use crate::workarounds::fix_worktree::deletion::Fixes;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
 mod branch_scenes;
+mod pull_scenes;
 
 use branch_scenes::branch_scene;
+use pull_scenes::pull_scene;
 
 /// One thing an act can change, ready to be offered.
 pub(crate) struct Scene {
@@ -54,6 +56,7 @@ type SceneBehind = fn(Door) -> Scene;
 /// Where each act has something to change. No suite can guess that, so an act that the app registers
 /// and that has no scene fails [`every_act_tells_the_truth_after_a_crash_at_each_step`] by its name.
 const SCENES: &[(&str, SceneBehind)] = &[
+    ("auto_pull_set", |door| pull_scene("auto_pull_set", door)),
     ("branch_create", |door| branch_scene("branch_create", door)),
     ("branch_merge", |door| branch_scene("branch_merge", door)),
     ("branch_switch", |door| branch_scene("branch_switch", door)),
@@ -82,6 +85,7 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("hand_turn_off", |door| hand_scene("hand_turn_off", door)),
     ("hand_turn_on", |door| hand_scene("hand_turn_on", door)),
     ("hand_unpick", |door| hand_scene("hand_unpick", door)),
+    ("main_forward", |door| pull_scene("main_forward", door)),
     ("merge_undo", |door| branch_scene("merge_undo", door)),
     ("new_task_setting_keep", keep_scene),
     ("new_task_settings_start_over", start_over_scene),
