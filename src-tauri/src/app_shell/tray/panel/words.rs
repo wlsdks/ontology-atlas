@@ -149,7 +149,7 @@ impl Said<'_> {
             ]),
             Self::Calm => same([
                 "No session needs you",
-                "내 차례인 세션이 없어요",
+                "답을 기다리는 세션이 없어요",
                 "確認待ちのセッションはありません",
                 "没有等你决定的会话",
             ]),
@@ -161,13 +161,13 @@ impl Said<'_> {
             ]),
             Self::Unknown => same([
                 "Cannot tell if a session waits",
-                "내 차례인 세션이 있는지 알 수 없어요",
+                "답을 기다리는 세션이 있는지 알 수 없어요",
                 "確認待ちの有無が分かりません",
                 "无法知道是否有会话在等你",
             ]),
             Self::UnknownBesides => same([
                 "Cannot tell if more wait",
-                "내 차례인 세션이 더 있는지 알 수 없어요",
+                "답을 기다리는 세션이 더 있는지 알 수 없어요",
                 "ほかの確認待ちは分かりません",
                 "无法知道是否还有会话在等你",
             ]),
