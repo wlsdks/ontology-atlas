@@ -135,7 +135,7 @@
       },
       "main_forward": {
         "title": "Atlas 在记录把新提交拉取到 main 的结果之前就关闭了",
-        "look": "请在 Git 中查看 main。它要么在原来的位置，要么在 origin 的最新提交上，没有提交丢失。"
+        "look": "请在 Git 中查看 main。它要么在原来的位置，要么在 origin 的最新提交上，没有提交丢失。如果那里有你没有动过的文件发生了更改，它们来自 origin。"
       }
     },
     "about": "对象",
@@ -362,7 +362,9 @@
   "autoPull": {
     "signIn": "{branch} 的自动拉取无法登录 origin",
     "stopped": "无法把新提交拉取到 {branch}",
-    "signInDoes": "请在终端中登录，然后在 Git 中按“获取”。在此之前不会检查。",
-    "stoppedDoes": "原因和可以做的事会显示在 Git 中。什么都没有改变。"
+    "signInDoes": "请在终端中登录，然后在 Git 的自动拉取中按“再次检查”。在此之前不会检查。",
+    "stoppedDoes": "原因和可以做的事会显示在 Git 中。",
+    "waits": "{branch} 的新提交已等待超过一天",
+    "waitsDoes": "Git 会显示自动拉取在等什么，以及怎样结束等待。"
   }
 }

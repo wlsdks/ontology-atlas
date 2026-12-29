@@ -135,7 +135,7 @@
       },
       "main_forward": {
         "title": "새 커밋을 main에 받은 결과를 기록하기 전에 Atlas가 닫혔어요",
-        "look": "Git에서 main을 확인하세요. 원래 자리에 있거나 origin의 최신 커밋에 있고, 사라진 커밋은 없어요."
+        "look": "Git에서 main을 확인하세요. 원래 자리에 있거나 origin의 최신 커밋에 있고, 사라진 커밋은 없어요. 직접 고치지 않은 파일이 바뀌어 있다면 origin에서 온 파일이에요."
       }
     },
     "about": "대상",
@@ -362,7 +362,9 @@
   "autoPull": {
     "signIn": "{branch} 자동 Pull이 origin에 로그인하지 못했어요",
     "stopped": "{branch} 브랜치에 새 커밋을 받지 못했어요",
-    "signInDoes": "터미널에서 로그인한 뒤 Git에서 Fetch를 누르세요. 그때까지 확인하지 않아요.",
-    "stoppedDoes": "이유와 할 수 있는 일이 Git에 나와요. 바뀐 것은 없어요."
+    "signInDoes": "터미널에서 로그인한 뒤 Git의 자동 Pull에서 다시 확인을 누르세요. 그때까지 확인하지 않아요.",
+    "stoppedDoes": "이유와 할 수 있는 일이 Git에 나와요.",
+    "waits": "{branch}에 받을 새 커밋이 하루 넘게 기다리고 있어요",
+    "waitsDoes": "무엇을 기다리는지와 끝내는 방법이 Git에 나와요."
   }
 }

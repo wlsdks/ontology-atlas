@@ -135,7 +135,7 @@
       },
       "main_forward": {
         "title": "Atlas closed before it recorded how bringing new commits into main ended",
-        "look": "Look at main in Git. It is either where it was or at the newest commit of origin, and no commit is lost."
+        "look": "Look at main in Git. It is either where it was or at the newest commit of origin, and no commit is lost. If files changed there that you did not touch, they came from origin."
       }
     },
     "about": "About",
@@ -362,7 +362,9 @@
   "autoPull": {
     "signIn": "Auto-pull cannot sign in to origin for {branch}",
     "stopped": "Auto-pull could not bring new commits into {branch}",
-    "signInDoes": "Sign in in a terminal, then press Fetch in Git. Nothing is checked until then.",
-    "stoppedDoes": "Git shows why, and what you can do. Nothing changed."
+    "signInDoes": "Sign in in a terminal, then press Check again at Auto-pull in Git. Nothing is checked until then.",
+    "stoppedDoes": "Git shows why, and what you can do.",
+    "waits": "New commits for {branch} have waited for more than a day",
+    "waitsDoes": "Git shows what Auto-pull waits for, and what ends it."
   }
 }

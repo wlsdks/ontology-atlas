@@ -849,7 +849,7 @@
     "on": "On",
     "off": "Off",
     "value": {
-      "off": "Pulls every 10 min",
+      "off": "Every 10 min when on",
       "checking": "Checking origin",
       "current": "Up to date",
       "brought": "{time} · {count, plural, one {# commit} other {# commits}}",
@@ -865,7 +865,9 @@
       "noOrigin": "No origin",
       "noBranch": "No local {branch}",
       "unforeseen": "Needs your Pull",
-      "unread": "Could not read"
+      "unread": "Could not read",
+      "agentAsks": "Waiting: your answer",
+      "notFollowing": "Not following origin"
     },
     "panel": {
       "off": {
@@ -878,7 +880,9 @@
       },
       "files": {
         "title": "Waiting for {count, plural, one {# uncommitted file} other {# uncommitted files}}",
-        "body": "Commit or stash, and {commits, plural, one {# commit comes} other {# commits come}} in."
+        "body": "Stash them, and {commits, plural, one {# commit comes} other {# commits come}} in. If you commit them, press Pull afterwards.",
+        "titleThere": "Waiting for {count, plural, one {# uncommitted file} other {# uncommitted files}} in {folder}",
+        "bodyThere": "Stash them there, and {commits, plural, one {# commit comes} other {# commits come}} in. If you commit them, press Pull there afterwards."
       },
       "agent": {
         "title": "Waiting for Claude Code",
@@ -886,15 +890,20 @@
       },
       "unfinished": {
         "title": "Waiting for an unfinished {act}",
-        "body": "Finish or abort it, and {commits, plural, one {# commit comes} other {# commits come}} in."
+        "body": "Finish or abort it. If you finish it, press Pull afterwards.",
+        "titleThere": "Waiting for an unfinished {act} in {folder}",
+        "bodyThere": "Finish or abort it there. If you finish it, press Pull there afterwards."
       },
       "unsent": {
         "title": "{branch} has {count, plural, one {# commit} other {# commits}} that origin does not have",
-        "body": "Press Pull to join both sides. Auto-pull makes no merge commit."
+        "body": "Press Pull to join both sides. Auto-pull makes no merge commit.",
+        "bodyThere": "Open {folder} and press Pull there to join both sides. Auto-pull makes no merge commit.",
+        "bodyNowhere": "Switch to {branch}, then press Pull to join both sides. Auto-pull makes no merge commit."
       },
       "inWay": {
         "title": "{name} is in the way",
-        "body": "Git does not track this file, and Pull would replace it. Move it first."
+        "body": "Git does not track this file, and Pull would replace it. Move it first.",
+        "titleThere": "{name} is in the way in {folder}"
       },
       "moment": {
         "title": "{branch} changed a moment ago",
@@ -906,7 +915,7 @@
       },
       "signIn": {
         "title": "origin did not accept the sign-in",
-        "body": "Not checked since {time}. Sign in in a terminal, then press Fetch."
+        "body": "Not checked since {time}. Sign in in a terminal, then check again."
       },
       "stopped": {
         "title": "New commits could not be brought in"
@@ -921,11 +930,19 @@
       },
       "inWayUnknown": {
         "title": "Git could not foresee this merge",
-        "body": "Press Pull to try it yourself."
+        "body": "{pull}"
       },
       "unread": {
         "title": "Atlas could not read how this stands",
         "body": "What the switch says may be out of date."
+      },
+      "agentAsks": {
+        "title": "Claude Code is waiting for your answer",
+        "body": "Answer it. When it is done, {commits, plural, one {# commit comes} other {# commits come}} in."
+      },
+      "notFollowing": {
+        "title": "Your {branch} does not follow origin/{branch}",
+        "body": "Run this in a terminal: git branch -u origin/{branch} {branch}"
       }
     },
     "place": {
@@ -944,12 +961,31 @@
       "openTwice": "{branch} is open in two folders: {folders}. Switch one of them to another branch.",
       "folderGone": "The folder {folder}, where {branch} was open, is gone. Put it back or remove that worktree.",
       "notRecorded": "Atlas could not write its own record first, so nothing changed. Look whether the disk is full.",
-      "gitRefused": "Git said: {said} Nothing changed. Press Pull to try it yourself.",
-      "gitRefusedBare": "Git refused. Nothing changed. Press Pull to try it yourself.",
-      "repositorySettings": "This repository's Git settings would start another program, so Atlas does nothing by itself. Press Pull to try it yourself.",
+      "gitRefused": "Git said: {said} Nothing changed. {pull}",
+      "gitRefusedBare": "Git refused. Nothing changed. {pull}",
+      "repositorySettings": "This repository's Git settings would start another program, so Atlas brought nothing in. Look at those settings first.",
       "writesOverBranches": "A fetch here would write over your local branches, so Atlas does not check by itself.",
-      "unread": "Git did not say how this repository stands. Press Pull to try it yourself."
+      "unread": "Git did not say how this repository stands. {pull}",
+      "halfWritten": "Git stopped halfway. {files} came from origin and {count, plural, one {is} other {are}} not your change. Discard {count, plural, one {it} other {them}}, then press Pull.",
+      "halfWrittenThere": "Git stopped halfway. In {folder}, {files} came from origin and {count, plural, one {is} other {are}} not your change. Discard {count, plural, one {it} other {them}} there, then press Pull there.",
+      "filesMore": "{names} and {count, number} more",
+      "gitSaid": "Git said: {said}",
+      "lockLeft": "A Git that ended early left its lock at {file}. If no Git is running there, delete that file.",
+      "originRefused": "Asking origin failed. Git said: {said} Press Fetch to try it yourself.",
+      "originRefusedBare": "Asking origin failed. Press Fetch to try it yourself.",
+      "tooSlow": "Asking origin took longer than 10 minutes. Fetch once in a terminal, then check again.",
+      "otherAddress": "origin has another address than when you turned this on. Turn it off and on again to use the new one.",
+      "otherBranch": "The default branch of origin is now {other}. Turn this off and on again to pull that one.",
+      "branchGone": "origin no longer has {branch}. Look whether it was renamed.",
+      "cannotAsk": "This repository signs in with a program of its own, so Atlas does not ask origin. Fetch in a terminal, and new commits still come in. Or move that setting to your global Git config."
     },
-    "notSet": "The switch stayed as it was. Atlas could not save it."
+    "notSet": "The switch stayed as it was. Atlas could not save it.",
+    "ask": "Check again",
+    "waitsSince": "Waiting since {time}.",
+    "tryPull": {
+      "here": "Press Pull to try it yourself.",
+      "there": "Open {folder} and press Pull there to try it yourself.",
+      "nowhere": "Switch to {branch} and press Pull to try it yourself."
+    }
   }
 }

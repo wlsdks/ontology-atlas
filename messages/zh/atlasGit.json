@@ -849,7 +849,7 @@
     "on": "开",
     "off": "关",
     "value": {
-      "off": "每 10 分钟拉取",
+      "off": "打开后每 10 分钟",
       "checking": "正在检查 origin",
       "current": "已是最新",
       "brought": "{time} 取得 {count, number} 个提交",
@@ -865,7 +865,9 @@
       "noOrigin": "没有 origin",
       "noBranch": "本地没有 {branch}",
       "unforeseen": "需要手动拉取",
-      "unread": "无法读取"
+      "unread": "无法读取",
+      "agentAsks": "等待：你的回答",
+      "notFollowing": "未跟踪 origin"
     },
     "panel": {
       "off": {
@@ -878,7 +880,9 @@
       },
       "files": {
         "title": "正在等待 {count, number} 个未提交的文件",
-        "body": "提交或贮藏后，会拉取 {commits, number} 个提交。"
+        "body": "贮藏后，会拉取 {commits, number} 个提交。如果选择提交，之后请按“拉取”。",
+        "titleThere": "正在等待 {folder} 中 {count, number} 个未提交的文件",
+        "bodyThere": "在那个文件夹中贮藏后，会拉取 {commits, number} 个提交。如果选择提交，之后请在那里按“拉取”。"
       },
       "agent": {
         "title": "正在等 Claude Code 完成工作",
@@ -886,19 +890,24 @@
       },
       "unfinished": {
         "title": "正在等待未完成的 {act}",
-        "body": "完成或中止后，会拉取 {commits, number} 个提交。"
+        "body": "请完成或中止它。如果选择完成，之后请按“拉取”。",
+        "titleThere": "正在等待 {folder} 中未完成的 {act}",
+        "bodyThere": "请在那个文件夹中完成或中止它。如果选择完成，之后请在那里按“拉取”。"
       },
       "unsent": {
         "title": "{branch} 有 {count, number} 个 origin 没有的提交",
-        "body": "按“拉取”合并两边。自动拉取不会创建合并提交。"
+        "body": "按“拉取”合并两边。自动拉取不会创建合并提交。",
+        "bodyThere": "打开 {folder} 并在那里按“拉取”，合并两边。自动拉取不会创建合并提交。",
+        "bodyNowhere": "切换到 {branch}，再按“拉取”合并两边。自动拉取不会创建合并提交。"
       },
       "inWay": {
         "title": "同一位置已有 {name}",
-        "body": "Git 没有跟踪这个文件，拉取会覆盖它。请先把它移走。"
+        "body": "Git 没有跟踪这个文件，拉取会覆盖它。请先把它移走。",
+        "titleThere": "{folder} 的同一位置已有 {name}"
       },
       "inWayUnknown": {
-        "title": "无法预先确认能否拉取",
-        "body": "请按“拉取”自己试一次。"
+        "title": "Git 无法预先确认能否拉取",
+        "body": "{pull}"
       },
       "moment": {
         "title": "{branch} 刚刚有更改",
@@ -910,7 +919,7 @@
       },
       "signIn": {
         "title": "origin 没有接受登录",
-        "body": "从 {time} 起没有检查。请在终端中登录，然后按“获取”。"
+        "body": "从 {time} 起没有检查。请在终端中登录，然后再次检查。"
       },
       "stopped": {
         "title": "无法拉取新提交"
@@ -926,6 +935,14 @@
       "unread": {
         "title": "无法读取当前状态",
         "body": "开关显示的内容可能与实际不同。"
+      },
+      "agentAsks": {
+        "title": "Claude Code 正在等你回答",
+        "body": "回答后，等它完成工作，会拉取 {commits, number} 个提交。"
+      },
+      "notFollowing": {
+        "title": "本地的 {branch} 没有跟踪 origin/{branch}",
+        "body": "请在终端中运行：git branch -u origin/{branch} {branch}"
       }
     },
     "place": {
@@ -944,12 +961,31 @@
       "openTwice": "{branch} 在两个文件夹中打开：{folders}。请把其中一个切换到其他分支。",
       "folderGone": "打开 {branch} 的文件夹 {folder} 不见了。请把它放回去，或删除那个工作树。",
       "notRecorded": "Atlas 无法先写下自己的记录，所以什么都没有改变。请检查磁盘是否已满。",
-      "gitRefused": "Git 的回应：{said} 什么都没有改变。请按“拉取”自己试一次。",
-      "gitRefusedBare": "Git 拒绝了。什么都没有改变。请按“拉取”自己试一次。",
-      "repositorySettings": "这个仓库的 Git 设置会启动其他程序，所以 Atlas 不会自动操作。请按“拉取”自己试一次。",
+      "gitRefused": "Git 的回应：{said} 什么都没有改变。{pull}",
+      "gitRefusedBare": "Git 拒绝了。什么都没有改变。{pull}",
+      "repositorySettings": "这个仓库的 Git 设置会启动其他程序，所以 Atlas 没有拉取任何内容。请先查看这些设置。",
       "writesOverBranches": "在这里获取会覆盖本地分支，所以 Atlas 不会自动检查。",
-      "unread": "Git 没有说明仓库的状态。请按“拉取”自己试一次。"
+      "unread": "Git 没有说明仓库的状态。{pull}",
+      "halfWritten": "Git 中途停止了。{files} 来自 origin，不是你的更改。请放弃这些更改，然后按“拉取”。",
+      "halfWrittenThere": "Git 中途停止了。{folder} 中的 {files} 来自 origin，不是你的更改。请在那里放弃这些更改，然后在那里按“拉取”。",
+      "filesMore": "{names} 等，另有 {count, number} 个",
+      "gitSaid": "Git 的回应：{said}",
+      "lockLeft": "提前结束的 Git 留下了锁文件：{file}。如果那里没有正在运行的 Git，请删除这个文件。",
+      "originRefused": "无法检查 origin。Git 的回应：{said} 请按“获取”自己试一次。",
+      "originRefusedBare": "无法检查 origin。请按“获取”自己试一次。",
+      "tooSlow": "检查 origin 超过了 10 分钟。请在终端中获取一次，然后再次检查。",
+      "otherAddress": "origin 的地址与打开时不同。要使用新地址，请关闭后再打开。",
+      "otherBranch": "origin 的默认分支现在是 {other}。要拉取那个分支，请关闭后再打开。",
+      "branchGone": "origin 已经没有 {branch}。请看看它是否改了名字。",
+      "cannotAsk": "这个仓库用自己的程序登录，所以 Atlas 不会检查 origin。在终端中获取后，新提交仍会进来。也可以把这个设置移到全局 Git 配置。"
     },
-    "notSet": "无法保存，开关保持原样。"
+    "notSet": "无法保存，开关保持原样。",
+    "ask": "再次检查",
+    "waitsSince": "从 {time} 起一直在等待。",
+    "tryPull": {
+      "here": "请按“拉取”自己试一次。",
+      "there": "请打开 {folder}，在那里按“拉取”自己试一次。",
+      "nowhere": "请切换到 {branch}，再按“拉取”自己试一次。"
+    }
   }
 }
