@@ -172,12 +172,19 @@ does not show it.
   at work in that folder, or a change less than two minutes old. Other agents are
   not seen before they save a file. While it waits it looks again each minute
   without the network.
-- **The panel**, by a press on the state, says what ends the wait, which folder the
-  branch is open in when it is another one, and the last moves. A press on a move
-  opens the commit the branch stood on before.
+- **The panel**, by a press on the state, says what ends the wait, since when it lasts
+  once that is an hour, and the last moves. Where the branch is open in another
+  folder it names that folder, because Pull, Commit and Stash act on the open one. A
+  press on a move opens the commit the branch stood on before.
+- **A commit does not end the wait** for uncommitted files: the branch then has a commit
+  that `origin` lacks, and only a Pull joins the two. A stash ends it.
 - **It needs the person** when `origin` refuses the sign-in or a move failed. The bar
-  says so in amber and Needs you has a row, for the open folder's repository. After a
-  refused sign-in nothing is asked until a Fetch, Pull or Push goes through.
+  says so in amber and Needs you has a row, for the open folder's repository. A wait
+  that only the person can end gets a row too, once it has held for an hour and the
+  oldest commit that waits is older than a day.
+- **Check again**, in the panel after a refused sign-in or an ask that failed, asks
+  `origin` whatever branch is open. After a refused sign-in nothing is asked until
+  this press, or until a Fetch, Pull or Push reaches `origin`.
 - **A press never waits for it**: Fetch, Pull and Push end an automatic check.
 
 Each move is written to the act log before it is made. Settings lists the fetch among
