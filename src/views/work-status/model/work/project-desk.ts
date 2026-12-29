@@ -163,7 +163,7 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
       const left = tabs.filter((tab) => tab.id !== id);
       const next = shown === id ? ((left[at] ?? left.at(-1))?.id ?? null) : shown;
       programs.forget(id);
-      set(project, { tabs: left, shown: next, startsIn: startsIn === id ? null : startsIn });
+      set(project, { tabs: left, shown: next, startsIn: startsIn === id ? null : startsIn, refusal: null });
       terminals.get(id)?.close();
       terminals.delete(id);
       if (next === null) {
@@ -181,5 +181,3 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     running: (): string[] => Object.values(state).flatMap(({ tabs }) => tabs.map(({ id }) => id)).filter((id) => !terminal(id).status().hasEnded),
   };
 }
-
-export type ProjectDesk<Shown extends ProjectTerminal> = ReturnType<typeof createProjectDesk<Shown>>;

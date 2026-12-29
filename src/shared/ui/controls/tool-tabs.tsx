@@ -69,8 +69,11 @@ export function ToolTabs({ tabs, shown, onChoose, label, idPrefix, testId }: { t
 
   const measure = useCallback(() => {
     const box = strip.current;
-    if (!box) return;
-    const [left, right] = [box.scrollLeft > 1, box.scrollLeft < box.scrollWidth - box.clientWidth - 1];
+    const last = box?.lastElementChild as HTMLElement | null | undefined;
+    if (!box || !last) return;
+    // Not `scrollWidth`, which counts a tab where its glide draws it.
+    const end = last.offsetLeft + last.offsetWidth;
+    const [left, right] = [box.scrollLeft > 1, box.scrollLeft < end - box.clientWidth - 1];
     setHidden((before) => (before.left === left && before.right === right ? before : { left, right }));
   }, []);
   const bringInSight = useCallback(() => {

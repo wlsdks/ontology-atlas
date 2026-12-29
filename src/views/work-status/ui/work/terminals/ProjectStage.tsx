@@ -16,10 +16,10 @@ export function ProjectStage({ project, name, tabs: { tabs, shown, startsIn, ref
   const t = useTranslations('workStatus.startWork');
   const wordsOf = useRefusalWords();
   useEffect(() => void projectDesk.arrive(project), [project]);
-  // What is pasted or dropped there is no key.
+  // What is dictated, pasted or dropped there is no key.
   const takeLines = () => projectDesk.takeStartLines(project);
   return (
-    <section aria-label={name} data-testid="work-project" className="flex min-h-0 min-w-0 flex-1 flex-col bg-(--terminal-ground)" onPasteCapture={takeLines} onDropCapture={takeLines}>
+    <section aria-label={name} data-testid="work-project" className="flex min-h-0 min-w-0 flex-1 flex-col bg-(--terminal-ground)" onInputCapture={takeLines} onPasteCapture={takeLines} onDropCapture={takeLines}>
       {shown !== null && tabs.some(({ id }) => id === shown) ? (
         <PlainTerminal key={shown} id={shown} terminal={projectDesk.terminal(shown)} name={`${name}, ${nameOf(shown)}`} idPrefix={idPrefix} onLeave={onLeave} className="[--terminal-inset-y:20px] [--terminal-inset:28px]">
           {startsIn === shown ? <StartLines terminal={projectDesk.terminal(shown)} startables={startables} onStart={(program) => projectDesk.startHere(project, program)} /> : null}

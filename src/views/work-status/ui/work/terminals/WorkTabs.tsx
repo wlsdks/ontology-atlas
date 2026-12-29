@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useIsNewWorktreeOpen } from '@/shared/lib/work-status/new-worktree-window';
 import { ToolTabs, type ToolTab, type ToolTabBy } from '@/shared/ui';
 
 import type { Startable } from '../../../model/work/started-programs';
@@ -36,6 +37,7 @@ export function WorkTabs({ label, idPrefix, tabs, shown, onChoose, onFocus, runs
   const t = useTranslations('workStatus.startWork');
   const row = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<{ key: string; left: number } | null>(null);
+  if (useIsNewWorktreeOpen() && asking) setAsking(null);
   // The tab that was chosen or came forward has its panel only once it is drawn.
   const [wantsFocus, setWantsFocus] = useState(0);
   const focus = useRef(onFocus);
