@@ -1,10 +1,12 @@
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
-use started_work::TaskWorktree;
+use started_work::{TaskWorktree, Tidied};
 use uuid::Uuid;
 
 use crate::compositions::task_folders::failure::TaskFolderFailure;
-use crate::compositions::task_folders::reads::{Reads, Room, ToMakeAgain, refused_as, task_of};
+use crate::compositions::task_folders::reads::{
+    Into, Reads, Room, ToMakeAgain, refused_as, task_of,
+};
 
 pub(crate) struct TaskFolderBringBack;
 
@@ -95,7 +97,18 @@ impl Performs<TaskFolderBringBack> for Reads {
             Ok(claimed) => claimed,
             Err(why) => return Became::NotDone(refused_as(&why)),
         };
-        let mut is_new = false;
+        let comes_back = |comes_back| {
+            let tidied = Tidied {
+                comes_back,
+                ..tidied.clone()
+            };
+            self.work.set_tidied(id, Some(tidied))
+        };
+        let mut into = if tidied.comes_back {
+            Into::HalfMade
+        } else {
+            Into::Standing
+        };
         if !of.is_there {
             let back = ToMakeAgain {
                 main: &of.main,
@@ -104,19 +117,28 @@ impl Performs<TaskFolderBringBack> for Reads {
                 head: &tidied.head,
                 points_at: tidied.points_at(),
             };
-            is_new = match (self.needs.make_room)(turn, &back) {
-                Room::Back => false,
-                // A set-up that did not end well is on the task's row; the folder is good.
-                Room::Free => match self.work.make_again(turn, of) {
-                    Ok(_) => true,
-                    Err(_) => return Became::NotDone(TaskFolderFailure::GitStopped),
-                },
+            into = match (self.needs.make_room)(turn, &back) {
+                Room::Back => Into::Standing,
+                Room::Free => {
+                    // Written first: where this press is cut off, the next knows who made the folder.
+                    if comes_back(true).is_err() {
+                        return Became::NotDone(TaskFolderFailure::NotSaved);
+                    }
+                    // A set-up that did not end well is on the task's row; the folder is good.
+                    if self.work.make_again(turn, of).is_err() {
+                        return Became::NotDone(TaskFolderFailure::GitStopped);
+                    }
+                    Into::New
+                }
                 Room::No => return Became::NotDone(TaskFolderFailure::GitStopped),
             };
         }
         if let Some(changes) = &tidied.changes
-            && !(self.needs.give_back)(turn, &of.folder, tidied, is_new)
+            && !(self.needs.give_back)(turn, &of.folder, tidied, into)
         {
+            // From here on what is in the folder is the person's. A line that says still that it is half made
+            // costs them nothing: whatever differs is put beside.
+            let _ = comes_back(false);
             let files = u32::try_from(changes.files).unwrap_or(u32::MAX);
             return Became::Done(TaskFolderBroughtBack::FilesHeld { files });
         }

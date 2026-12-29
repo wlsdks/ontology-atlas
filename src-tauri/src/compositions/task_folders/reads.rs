@@ -111,6 +111,16 @@ pub(crate) enum Room {
     No,
 }
 
+/// The folder that held files come back into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Into {
+    Standing,
+    /// This press made it.
+    New,
+    /// An earlier press made it and was cut off.
+    HalfMade,
+}
+
 pub(crate) type Later = Box<dyn FnOnce() + Send>;
 
 /// What others know and do. Each is described where it is written.
@@ -127,7 +137,7 @@ pub(crate) struct Needs {
     pub(crate) clear_away: ClearAway,
     pub(crate) make_room: fn(&Turn, &ToMakeAgain<'_>) -> Room,
     /// Whether all is in the folder again. It is held still.
-    pub(crate) give_back: fn(&Turn, &Path, &Tidied, is_new: bool) -> bool,
+    pub(crate) give_back: fn(&Turn, &Path, &Tidied, Into) -> bool,
     pub(crate) let_go: fn(&Turn, &Path, name: &str, commit: &str),
     /// Does it on a thread that nobody waits for.
     pub(crate) later: fn(Later),

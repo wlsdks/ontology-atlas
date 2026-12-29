@@ -18,6 +18,9 @@ pub struct Tidied {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changes: Option<HeldChanges>,
+    /// A press began to make the folder again, and did not yet come to its end.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub comes_back: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 68] = [
+pub const NO_APP_FILE: [(&str, &str); 69] = [
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -151,6 +151,10 @@ pub const NO_APP_FILE: [(&str, &str); 68] = [
     (
         "ontology_atlas::app_shell::save_text_file::write_text",
         "the file the person chose in the save panel",
+    ),
+    (
+        "branch_acts::stashes::held_there::put_beside",
+        "a file in a task's folder that was left half made, renamed beside its own place",
     ),
     (
         "branch_acts::stashes::holding::make_room",

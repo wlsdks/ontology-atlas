@@ -131,6 +131,7 @@ impl Performs<TaskFolderTidy> for Reads {
                     commit: commit.to_string(),
                     files: holds.count(),
                 }),
+                comes_back: false,
             };
             cleared.also_recorded(&found).is_ok() && self.work.set_tidied(id, Some(tidied)).is_ok()
         };

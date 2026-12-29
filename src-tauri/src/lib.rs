@@ -542,7 +542,7 @@ fn register_operations<R: tauri::Runtime>(
 const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
     use branch_acts::holding;
     use compositions::task_folders::reads::{
-        ClearedAway, HeldAs, InTheFolder, NamedPaths, Needs, Room, WhyItStays,
+        ClearedAway, HeldAs, InTheFolder, Into, NamedPaths, Needs, Room, WhyItStays,
     };
 
     fn named(mut paths: Vec<String>) -> NamedPaths {
@@ -572,7 +572,7 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
             Stays::TooMuch(paths) => WhyItStays::TooMuch {
                 named: named(paths),
             },
-            Stays::Filtered(paths) => WhyItStays::CannotHold {
+            Stays::Filtered(paths) | Stays::Repositories(paths) => WhyItStays::CannotHold {
                 named: named(paths),
             },
             Stays::NoWorktree | Stays::Untold => WhyItStays::Untold,
@@ -656,9 +656,14 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
                 holding::Room::No => Room::No,
             }
         },
-        give_back: |turn, folder, tidied, is_new| {
+        give_back: |turn, folder, tidied, into| {
+            let into = match into {
+                Into::Standing => holding::Into::Standing,
+                Into::New => holding::Into::New,
+                Into::HalfMade => holding::Into::HalfMade,
+            };
             let (name, commit) = (tidied.name.as_str(), tidied.points_at());
-            holding::give_back(turn, folder, name, commit, is_new) == holding::GivenBack::Whole
+            holding::give_back(turn, folder, name, commit, into) == holding::GivenBack::Whole
         },
         let_go: holding::let_go,
         later: |work| {

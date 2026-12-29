@@ -16,6 +16,7 @@ import { Button, InlineEditable, Surface } from '@/shared/ui';
 import { menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
+import type { RowStanding } from '../../../model/talk/row-standing';
 import { isOpen, runsAgent } from '../../../model/work/work-desk';
 import { useAge } from '../../sessions/use-age';
 import { AgentMark } from '../AgentMark';
@@ -36,6 +37,8 @@ export interface WorktreeCardProps {
   /** Where its row stands in the window. */
   beside: DOMRect;
   state: RunningAgent['state'] | null;
+  /** What its conversation says of it, which its row goes by before `state`. */
+  stands: RowStanding | null;
   /** When its agent came to rest, as far as that is known. */
   endedAtMs: number | null;
   isStopping: boolean;
@@ -45,7 +48,7 @@ export interface WorktreeCardProps {
 }
 
 /** The worktree of one task, beside its row: what stays and what goes when its folder is cleared away, and the press for it. */
-export function WorktreeCard({ task, name, beside, state, endedAtMs, isStopping, nowMs, onSeeFiles, onClose }: WorktreeCardProps) {
+export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isStopping, nowMs, onSeeFiles, onClose }: WorktreeCardProps) {
   const t = useTranslations('workStatus.worktreeCard');
   const card = useRef<HTMLElement | null>(null);
   const [top, setTop] = useState(beside.top);
@@ -127,23 +130,30 @@ export function WorktreeCard({ task, name, beside, state, endedAtMs, isStopping,
         ) : (
           <div className="flex h-7 items-center gap-2 text-label leading-label text-[color:var(--color-text-secondary)]">
             {task.isWithoutAgent ? <SquareTerminal aria-hidden size={14} className="flex-none" /> : <AgentMark tool="claudeCode" />}
-            <span className="min-w-0 flex-1 truncate tabular-nums"><Doing task={task} state={state} endedAtMs={endedAtMs} nowMs={nowMs} /></span>
+            <span className="min-w-0 flex-1 truncate tabular-nums"><Doing task={task} state={state} stands={stands} endedAtMs={endedAtMs} nowMs={nowMs} /></span>
             <span className="-mr-1.5"><Act testId="worktree-card-rename-press" onPress={() => setIsRenaming(true)}>{work('rename')}</Act></span>
           </div>
         )}
         {refusal ? <p role="alert" className="mt-1 text-body leading-body text-[color:var(--color-text-primary)]">{refusal.is === 'tooLong' ? work('nameTooLong', { max: refusal.most, count: refusal.count }) : refusalWords(refusal)}</p> : null}
       </div>
-      <Body task={task} isStopping={isStopping} nowMs={nowMs} onSeeFiles={onSeeFiles} />
+      <Body task={task} isWorking={isWorking(state, stands)} isStopping={isStopping} nowMs={nowMs} onSeeFiles={onSeeFiles} />
     </Surface>
   );
 }
 
+/** An agent that answered stays open and rests, which Claude Code's own list may tell later than the conversation does. */
+const isWorking = (state: WorktreeCardProps['state'], stands: RowStanding | null): boolean => (stands ? stands.is === 'works' : state === 'working');
+
 /** Whose work it is, and since when it rests. */
-function Doing({ task, state, endedAtMs, nowMs }: Pick<WorktreeCardProps, 'task' | 'state' | 'endedAtMs' | 'nowMs'>) {
+function Doing({ task, state, stands, endedAtMs, nowMs }: Pick<WorktreeCardProps, 'task' | 'state' | 'stands' | 'endedAtMs' | 'nowMs'>) {
   const t = useTranslations('workStatus');
   const who = t(task.isWithoutAgent ? 'startWork.terminalOnly' : 'tool.claudeCode');
   if (task.isWithoutAgent) return who;
-  if (task.terminals.some(runsAgent) && state !== 'finished') return t('worktreeCard.doing', { who, what: t(state === 'working' ? 'group.working' : 'startWork.runs') });
+  if (stands?.is === 'done') return <Ended who={who} sinceMs={stands.atMs} nowMs={nowMs} />;
+  if (stands?.is === 'waits') return t('worktreeCard.doing', { who, what: t('group.needsYou') });
+  if (stands?.is === 'failed') return t('worktreeCard.doing', { who, what: t('state.failed') });
+  if (stands?.is === 'stopped') return t('worktreeCard.doing', { who, what: t('startWork.stopped') });
+  if (task.terminals.some(runsAgent) && state !== 'finished') return t('worktreeCard.doing', { who, what: t(isWorking(state, stands) ? 'group.working' : 'startWork.runs') });
   return endedAtMs === null ? who : <Ended who={who} sinceMs={endedAtMs} nowMs={nowMs} />;
 }
 
@@ -152,7 +162,7 @@ function Ended({ who, sinceMs, nowMs }: { who: string; sinceMs: number; nowMs: n
   return t('worktreeCard.doing', { who, what: t('row.finished', { age: useAge(sinceMs, nowMs).words }) });
 }
 
-function Body({ task, isStopping, nowMs, onSeeFiles }: Pick<WorktreeCardProps, 'task' | 'isStopping' | 'nowMs' | 'onSeeFiles'>) {
+function Body({ task, isWorking, isStopping, nowMs, onSeeFiles }: Pick<WorktreeCardProps, 'task' | 'isStopping' | 'nowMs' | 'onSeeFiles'> & { isWorking: boolean }) {
   const t = useTranslations('workStatus.worktreeCard');
   const placeWords = usePlaceWords();
   const pressWords = usePressWords();
@@ -199,7 +209,7 @@ function Body({ task, isStopping, nowMs, onSeeFiles }: Pick<WorktreeCardProps, '
   if (isOpen(task)) {
     return (
       <>
-        <Running task={task} isStopping={isStopping} />
+        <Running task={task} isWorking={isWorking} isStopping={isStopping} />
         <Band isRaised>{branch}{folder()}</Band>
       </>
     );
@@ -234,7 +244,7 @@ function Body({ task, isStopping, nowMs, onSeeFiles }: Pick<WorktreeCardProps, '
 }
 
 /** An agent or a shell runs in it: the way to clear it away begins with ending that. */
-function Running({ task, isStopping }: { task: StartedTask; isStopping: boolean }) {
+function Running({ task, isWorking, isStopping }: { task: StartedTask; isWorking: boolean; isStopping: boolean }) {
   const t = useTranslations('workStatus.worktreeCard');
   const work = useTranslations('workStatus.startWork');
   const [asks, setAsks] = useState(false);
@@ -245,7 +255,7 @@ function Running({ task, isStopping }: { task: StartedTask; isStopping: boolean 
     setAsks(true);
   };
   return (
-    <Head title={t('running', { what })} text={asks ? work('endAsk') : t('runningText', { what })}>
+    <Head title={t('running', { what: what === 'agent' && !isWorking && task.phase.is !== 'making' ? 'resting' : what })} text={asks ? work('endAsk') : t('runningText', { what })}>
       <Button size="sm" variant="outline" data-testid="worktree-card-end" busy={isStopping} busyLabel={work('stopping')} onClick={() => void end()}>{asks ? work('endNow') : t('end', { what })}</Button>
     </Head>
   );

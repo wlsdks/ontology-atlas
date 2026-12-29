@@ -117,7 +117,7 @@ impl Beside {
 
     fn give_back(&self, held: &Held) -> GivenBack {
         let changes = held.changes.as_deref().unwrap();
-        let given = give_back(&a_turn(), &self.folder, &held.name, changes, false);
+        let given = give_back(&a_turn(), &self.folder, &held.name, changes, Into::Standing);
         if given == GivenBack::Whole {
             let_go(&a_turn(), &self.repo.work, &held.name, changes);
         }
@@ -345,13 +345,89 @@ fn files_a_hook_made_in_the_new_folder_give_way() {
     own.write("dist/out.js", "made by the hook\n");
     own.write("dist/more.js", "made by the hook\n");
     let changes = held.changes.as_deref().unwrap();
-    let given = |is_new| give_back(&a_turn(), &own.folder, &held.name, changes, is_new);
-    assert_eq!(given(false), GivenBack::StillHeld);
+    let given = |into| give_back(&a_turn(), &own.folder, &held.name, changes, into);
+    assert_eq!(given(Into::Standing), GivenBack::StillHeld);
     assert_eq!(
         own.text("dist/out.js").as_deref(),
         Some("made by the hook\n")
     );
-    assert_eq!(given(true), GivenBack::Whole);
+    assert_eq!(given(Into::New), GivenBack::Whole);
     assert_eq!(own.changes(), before);
     assert!(own.text("dist/more.js").is_some());
+}
+
+/// A hook wrote the ignored file again and linked a folder, and a person went on in one of the files
+/// before they pressed again.
+#[test]
+fn a_folder_left_half_made_takes_the_files_and_loses_none() {
+    let own = worktree("hold-half-made");
+    let shared = own.repo.dir.join("shared");
+    fs::create_dir_all(&shared).unwrap();
+    let link = || std::os::unix::fs::symlink(&shared, own.folder.join("venv")).unwrap();
+    link();
+    let before = own.changes();
+    let held = own.tidied();
+    own.add_again();
+    link();
+    own.write("dist/out.js", "written since\n");
+    let changes = held.changes.as_deref().unwrap();
+    let given = |into| give_back(&a_turn(), &own.folder, &held.name, changes, into);
+    assert_eq!(given(Into::Standing), GivenBack::StillHeld);
+    assert_eq!(given(Into::HalfMade), GivenBack::Whole);
+    assert_eq!(own.changes(), before);
+    assert!(own.folder.join("venv").is_symlink());
+    let beside = format!("dist/out.js.before-{}", &changes[..12]);
+    assert_eq!(own.text(&beside).as_deref(), Some("written since\n"));
+}
+
+#[test]
+fn a_link_the_hook_makes_where_a_file_was_gives_way_in_a_new_folder() {
+    let own = worktree("hold-hook-link");
+    let shared = own.repo.dir.join("shared");
+    fs::create_dir_all(&shared).unwrap();
+    fs::write(shared.join("out.js"), "of all worktrees\n").unwrap();
+    let before = own.changes();
+    let held = own.tidied();
+    own.add_again();
+    std::os::unix::fs::symlink(&shared, own.folder.join("dist")).unwrap();
+    let changes = held.changes.as_deref().unwrap();
+    let given = give_back(&a_turn(), &own.folder, &held.name, changes, Into::New);
+    assert_eq!(given, GivenBack::Whole);
+    assert_eq!(own.changes(), before);
+    let kept = fs::read_to_string(shared.join("out.js")).unwrap();
+    assert_eq!(
+        kept, "of all worktrees\n",
+        "nothing is changed through a link"
+    );
+}
+
+#[test]
+fn an_ignored_file_is_held_however_its_name_is_spelled() {
+    let own = worktree("hold-spelled");
+    let info = own.repo.work.join(".git/info");
+    fs::create_dir_all(&info).unwrap();
+    fs::write(info.join("exclude"), "*.log\n").unwrap();
+    own.write("\u{1112}\u{1161}\u{11ab}.log", "x\n");
+    let listed = own.git(&["status", "--porcelain", "--ignored", "-z"]);
+    let name = listed.split('\0').find(|it| it.ends_with(".log")).unwrap();
+    let mut seen = own.seen();
+    seen.ignored.push(name[3..].to_string());
+    let held = Held::make(&a_turn(), &own.folder, &seen, WHOSE).unwrap();
+    assert!(held.is_all_of(&own.folder));
+    seen.ignored.push("never there.log".into());
+    let refused = Held::make(&a_turn(), &own.folder, &seen, WHOSE);
+    assert!(refused.is_err(), "{refused:?}");
+}
+
+#[test]
+fn a_program_that_lost_its_mode_is_not_all_there() {
+    use std::os::unix::fs::PermissionsExt;
+    let own = worktree("hold-mode");
+    let script = own.folder.join("run.sh");
+    own.write("run.sh", "#!/bin/sh\n");
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let held = own.holds();
+    assert_eq!(own.give_back(&held), GivenBack::Whole);
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(own.give_back(&held), GivenBack::StillHeld);
 }

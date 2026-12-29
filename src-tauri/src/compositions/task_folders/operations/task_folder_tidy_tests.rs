@@ -377,3 +377,51 @@ fn a_branch_taken_elsewhere_and_a_line_nobody_can_write_stop_the_press() {
         Err("task-folder-branch-elsewhere")
     );
 }
+
+/// Atlas ended right after Git made the folder again and the repository's hook wrote in it.
+#[test]
+fn a_press_cut_off_while_the_folder_was_made_ends_well_at_the_next() {
+    let desk = Desk::new();
+    let exclude = desk.shop().join(".git/info");
+    fs::create_dir_all(&exclude).unwrap();
+    fs::write(exclude.join("exclude"), "gen/\n").unwrap();
+    let hook = desk.shop().join(".git/hooks/post-checkout");
+    fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    fs::write(&hook, "#!/bin/sh\nmkdir -p gen; echo hook > gen/out.js\n").unwrap();
+    fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let (acts, task) = (desk.acts(), desk.rests());
+    let made = task.folder.join("gen/out.js");
+    fs::write(&made, "mine\n").unwrap();
+    let before = changes(&task.folder);
+    assert_eq!(press(&acts, TIDY, &task)["did"]["kind"], "whole");
+    assert_eq!(press(&acts, BRING_BACK, &task)["did"]["kind"], "whole");
+    assert_eq!(fs::read_to_string(&made).unwrap(), "mine\n");
+
+    assert_eq!(press(&acts, TIDY, &task)["did"]["kind"], "whole");
+    let mut told = desk.work.task_worktree(task.id).unwrap().tidied.unwrap();
+    told.comes_back = true;
+    desk.work.set_tidied(task.id, Some(told)).unwrap();
+    let at = task.folder.to_string_lossy();
+    git(&desk.shop(), &["worktree", "add", "-q", &at, &task.branch]);
+    assert_eq!(fs::read_to_string(&made).unwrap(), "hook\n");
+    assert_eq!(press(&acts, BRING_BACK, &task)["did"]["kind"], "whole");
+    assert_eq!(fs::read_to_string(&made).unwrap(), "mine\n");
+    assert_eq!(changes(&task.folder), before);
+    assert_eq!(desk.row(&task).tidied, None);
+}
+
+#[test]
+fn a_repository_below_a_tracked_folder_keeps_the_task_s_folder() {
+    let desk = Desk::new();
+    let (acts, task) = (desk.acts(), desk.rests());
+    let pkg = task.folder.join("pkg");
+    fs::create_dir(&pkg).unwrap();
+    fs::write(pkg.join("a.txt"), "a\n").unwrap();
+    git(&task.folder, &["add", "-A"]);
+    git(&task.folder, &["commit", "-qm", "pkg"]);
+    test_git_settings::repository(&pkg, &test_git_settings::TESTER);
+    assert_eq!(acts.offer(TIDY, &asked(&task)), Err("task-folder-stays"));
+    let why = desk.facts(&task)["goes"]["why"].clone();
+    assert_eq!(why["kind"], "cannot-hold", "{why}");
+    assert_eq!(why["named"]["paths"], json!(["pkg/.git"]));
+}

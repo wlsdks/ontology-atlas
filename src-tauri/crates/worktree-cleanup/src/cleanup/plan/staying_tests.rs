@@ -80,12 +80,48 @@ fn every_ignored_file_is_named_but_what_is_made_again() {
     assert_eq!(ignored_files(&folder), secret);
     fs::remove_file(folder.join("notes/.env.local")).unwrap();
 
+    for name in [
+        "notes/.vault-token",
+        "notes/cookies.txt",
+        "notes/local.properties",
+    ] {
+        write(name, "opens a door\n");
+        assert_eq!(ignored_files(&folder), Err(Stays::Secret(named(&[name]))));
+        fs::remove_file(folder.join(name)).unwrap();
+    }
+    for name in ["notes/token.css", "notes/take-out-a-secret.md"] {
+        write(name, "opens nothing\n");
+        assert!(ignored_files(&folder).is_ok(), "{name}");
+        fs::remove_file(folder.join(name)).unwrap();
+    }
+
     let big = fs::File::create(folder.join("notes/film")).unwrap();
     big.set_len(MOST_BYTES + 1).unwrap();
     assert_eq!(
         ignored_files(&folder),
         Err(Stays::TooMuch(named(&["notes"])))
     );
+}
+
+/// Git lists the first in no way at all, and takes the second for a cache.
+#[test]
+fn a_repository_of_its_own_keeps_it_wherever_it_lies() {
+    let repo = Repo::new("stay-own-repository");
+    let folder = task(&repo);
+    fs::create_dir(folder.join("pkg")).unwrap();
+    fs::write(folder.join("pkg/a.txt"), "a\n").unwrap();
+    git_in(&folder, &["add", "pkg"]);
+    git_in(&folder, &["commit", "-qm", "pkg"]);
+    git_in(&folder.join("pkg"), &["init", "-q"]);
+    let kept = Err(Stays::Repositories(named(&["pkg/.git"])));
+    assert_eq!(ignored_files(&folder), kept);
+    assert_eq!(ignored_files_of_moved(&folder), kept);
+    fs::remove_dir_all(folder.join("pkg/.git")).unwrap();
+    assert_eq!(ignored_files(&folder), Ok(vec![]));
+
+    fs::create_dir_all(folder.join("node_modules/x/.git")).unwrap();
+    let kept = Err(Stays::Repositories(named(&["node_modules/x/.git"])));
+    assert_eq!(ignored_files(&folder), kept);
 }
 
 #[test]

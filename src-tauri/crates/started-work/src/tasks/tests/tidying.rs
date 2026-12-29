@@ -13,6 +13,7 @@ fn tidied(desk: &Desk, files: usize) -> Tidied {
             commit: COMMIT.into(),
             files,
         }),
+        comes_back: false,
     }
 }
 

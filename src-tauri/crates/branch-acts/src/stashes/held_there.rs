@@ -2,19 +2,38 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use git_calls::runner::{file_names, run_git_with_input};
 use shown_changes::held_files::{HeldFiles, bytes_of, readable};
 
 use super::Stash;
+use super::holding::Into;
 
 const NOTHING: &str = "000000";
 
-/// A name with the text it has in one of the held trees; `None` where it is deleted there.
+const FILE: &str = "100644";
+const PROGRAM: &str = "100755";
+const LINK: &str = "120000";
+
+/// A name with what it is in one of the held trees; `None` where it is deleted there.
 struct Wanted {
     name: Vec<u8>,
-    id: Option<String>,
+    is: Option<Is>,
+}
+
+/// The id of a text, and whether it is a program or a link, as Git writes that.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Is {
+    mode: String,
+    id: String,
+}
+
+impl Is {
+    fn new(mode: &str, id: &str) -> Self {
+        let (mode, id) = (mode.to_string(), id.trim().to_string());
+        Self { mode, id }
+    }
 }
 
 /// Whether nothing of `stash` is missing in the worktree `top`: each text it holds is in the file of that
@@ -33,19 +52,19 @@ fn is_nothing_missing(top: &Path, stash: &Stash) -> Result<bool, String> {
         let new = entries(top, &["ls-tree", "-r", "-z", "--full-tree", new])?;
         wanted.extend(
             new.into_iter()
-                .map(|(name, id)| Wanted { name, id: Some(id) }),
+                .map(|(name, is)| Wanted { name, is: Some(is) }),
         );
     }
     let staged = entries(top, &["ls-files", "-s", "-z"])?;
     let committed = entries(top, &["ls-tree", "-r", "-z", "--full-tree", "HEAD"])?;
     let names: BTreeSet<_> = wanted.iter().map(|it| it.name.as_slice()).collect();
     let on_disk = texts_on_disk(top, &names)?;
-    let is_there = |it: &Wanted| match &it.id {
+    let is_there = |it: &Wanted| match &it.is {
         None => !on_disk.contains_key(it.name.as_slice()) || !committed.contains_key(&it.name),
-        Some(id) => {
-            on_disk.get(it.name.as_slice()) == Some(id)
-                || staged.get(&it.name) == Some(id)
-                || committed.get(&it.name) == Some(id)
+        Some(is) => {
+            on_disk.get(it.name.as_slice()) == Some(is)
+                || staged.get(&it.name) == Some(is)
+                || committed.get(&it.name) == Some(is)
         }
     };
     Ok(wanted.iter().all(is_there))
@@ -68,48 +87,52 @@ fn changed_between(top: &Path, base: &str, tree: &str) -> Result<Vec<Wanted>, St
         // `:<old mode> <new mode> <old id> <new id> <status>`
         let facts = readable(facts);
         let mut facts = facts.split(' ').skip(1);
-        let (mode, id) = (facts.next(), facts.nth(1));
-        Wanted {
+        let (mode, id) = (facts.next()?, facts.nth(1)?);
+        Some(Wanted {
             name: name.clone(),
-            id: id.filter(|_| mode != Some(NOTHING)).map(String::from),
-        }
+            is: (mode != NOTHING).then(|| Is::new(mode, id)),
+        })
     });
-    Ok(wanted.collect())
+    let wanted: Option<Vec<_>> = wanted.collect();
+    wanted.ok_or_else(|| "a change was not read".into())
 }
 
-/// The names of a tree or of the index, each with the id of its text.
-fn entries(top: &Path, ask: &[&str]) -> Result<BTreeMap<Vec<u8>, String>, String> {
+/// The names of a tree or of the index, each with what it is.
+fn entries(top: &Path, ask: &[&str]) -> Result<BTreeMap<Vec<u8>, Is>, String> {
     let listed = file_names(top, ask)?;
     let entry = |line: &Vec<u8>| {
         // `<mode> <kind> <id>` or `<mode> <id> <stage>`, a tab, and the name, which may hold a tab itself.
         let mut parts = line.splitn(2, |byte| *byte == b'\t');
         let facts = readable(parts.next()?);
+        let mode = facts.split(' ').next()?;
         let id = facts.split(' ').find(|part| part.len() >= 40)?;
-        Some((parts.next()?.to_vec(), id.to_string()))
+        Some((parts.next()?.to_vec(), Is::new(mode, id)))
     };
     Ok(listed.iter().filter_map(entry).collect())
 }
 
-/// The id Git would give the text of each file of `names` that stands in `top`.
+/// What Git would say of each file of `names` that stands in `top`.
 fn texts_on_disk<'a>(
     top: &Path,
     names: &BTreeSet<&'a [u8]>,
-) -> Result<BTreeMap<&'a [u8], String>, String> {
+) -> Result<BTreeMap<&'a [u8], Is>, String> {
     let files = HeldFiles::of(top);
     let (mut regular, mut ids) = (Vec::new(), BTreeMap::new());
     for name in names {
         let place = files.path(name);
         match fs::symlink_metadata(&place) {
             // Git is given one name a line.
-            Ok(found) if found.is_file() && !name.contains(&b'\n') => regular.push(*name),
+            Ok(found) if found.is_file() && !name.contains(&b'\n') => {
+                regular.push((*name, if is_program(&found) { PROGRAM } else { FILE }));
+            }
             Ok(found) if found.is_symlink() => {
                 let leads = fs::read_link(&place).map_err(|error| error.to_string())?;
                 let asked = ["hash-object", "--stdin"];
                 let said = run_git_with_input(top, &asked, &bytes_of(leads.as_os_str()))?;
-                ids.insert(*name, readable(&said.stdout).trim().to_string());
+                ids.insert(*name, Is::new(LINK, &readable(&said.stdout)));
             }
             Ok(_) => {
-                ids.insert(*name, String::new());
+                ids.insert(*name, Is::new(NOTHING, ""));
             }
             Err(_) => {}
         }
@@ -117,40 +140,80 @@ fn texts_on_disk<'a>(
     if regular.is_empty() {
         return Ok(ids);
     }
-    let asked = [regular.join(&b'\n'), b"\n".to_vec()].concat();
+    let names: Vec<_> = regular.iter().map(|(name, _)| *name).collect();
+    let asked = [names.join(&b'\n'), b"\n".to_vec()].concat();
     let said = run_git_with_input(top, &["hash-object", "--stdin-paths"], &asked)?;
     let hashed = readable(&said.stdout);
     let hashed: Vec<_> = hashed.lines().collect();
     if hashed.len() != regular.len() {
         return Err("a file was not read".into());
     }
-    ids.extend(
-        regular
-            .into_iter()
-            .zip(hashed.into_iter().map(String::from)),
-    );
+    let regular = regular.into_iter().zip(hashed);
+    ids.extend(regular.map(|((name, mode), id)| (name, Is::new(mode, id))));
     Ok(ids)
 }
 
-/// Takes away the new files of a folder made in this very press where `stash` has files of the same name:
-/// the repository's own hook wrote them a moment ago, and the held ones are the person's.
-pub(super) fn make_way(top: &Path, stash: &Stash) -> Result<(), String> {
+#[cfg(unix)]
+fn is_program(found: &fs::Metadata) -> bool {
+    std::os::unix::fs::PermissionsExt::mode(&found.permissions()) & 0o100 != 0
+}
+
+/// Windows has no such mark on a file.
+#[cfg(not(unix))]
+const fn is_program(_: &fs::Metadata) -> bool {
+    false
+}
+
+/// Makes room for the new files of `stash` in a folder that a press made, where the repository's own hook
+/// wrote others of the same names. In a folder this very press made they go. In one that was left half
+/// made they may be a person's by now, so one that differs stays beside, under another name.
+pub(super) fn make_way(top: &Path, stash: &Stash, into: Into) -> Result<(), String> {
     let Some(new) = &stash.new else {
         return Ok(());
     };
     let committed = entries(top, &["ls-files", "-s", "-z"])?;
+    let held = entries(top, &["ls-tree", "-r", "-z", "--full-tree", new])?;
     let files = HeldFiles::of(top);
-    for name in entries(top, &["ls-tree", "-r", "-z", "--full-tree", new])?.keys() {
-        let place = files.path(name);
-        let is_below_a_link = place
-            .ancestors()
-            .skip(1)
-            .take_while(|above| *above != top)
-            .any(Path::is_symlink);
-        if !committed.contains_key(name) && !is_below_a_link && !place.is_dir() {
-            // One that stays is in the way, and all of the stash is held still.
-            let _ = fs::remove_file(place);
+    let on_disk = if into == Into::HalfMade {
+        texts_on_disk(top, &held.keys().map(Vec::as_slice).collect())?
+    } else {
+        BTreeMap::new()
+    };
+    for (name, is) in &held {
+        let Some(in_the_way) = first_in_the_way(&files, name) else {
+            continue;
+        };
+        if committed.contains_key(in_the_way) {
+            continue;
         }
+        let place = files.path(in_the_way);
+        let is_whole = in_the_way == name.as_slice() && on_disk.get(in_the_way) == Some(is);
+        // One that stays is in the way, and all of the stash is held still.
+        let _ = if into == Into::New || is_whole {
+            fs::remove_file(place)
+        } else {
+            put_beside(&place, &stash.hash)
+        };
     }
     Ok(())
+}
+
+/// The first part of the way to `name` that is no folder: the file itself, or a file or a link where a
+/// folder has to be.
+fn first_in_the_way<'a>(files: &HeldFiles, name: &'a [u8]) -> Option<&'a [u8]> {
+    let ends = (0..name.len()).filter(|at| name.get(*at) == Some(&b'/'));
+    ends.chain([name.len()])
+        .filter_map(|end| name.get(..end))
+        .find(|part| fs::symlink_metadata(files.path(part)).is_ok_and(|found| !found.is_dir()))
+}
+
+/// `words.json` becomes `words.json.before-1a2b3c4d5e6f`, and never takes the place of another.
+fn put_beside(place: &Path, commit: &str) -> std::io::Result<()> {
+    let mut beside = place.as_os_str().to_os_string();
+    beside.push(format!(".before-{}", commit.get(..12).unwrap_or(commit)));
+    let beside = PathBuf::from(beside);
+    if fs::symlink_metadata(&beside).is_ok() {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    fs::rename(place, beside)
 }

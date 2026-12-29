@@ -9,6 +9,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../../messages/en.json';
+import type { RowStanding } from '../../../model/talk/row-standing';
 import type { FolderPress } from '../../../model/work/task-folders';
 import { WorktreeCard } from './WorktreeCard';
 
@@ -25,12 +26,12 @@ const read = vi.fn((_task: string): TaskFolderFactsOutput => ({ uncommitted: { f
 const rests: StartedTask = { ...startedTask, terminals: [], canContinue: true };
 const onClose = vi.fn();
 const onSeeFiles = vi.fn();
-const show = (task: StartedTask) =>
+const show = (task: StartedTask, stands: RowStanding | null = null) =>
   render(
     <IntlProvider locale="en" messages={en}>
       <button type="button" data-row-button={task.id}>row</button>
       <button type="button">elsewhere</button>
-      <WorktreeCard task={task} name="Fix login" beside={new DOMRect(60, 100, 264, 56)} state={null} endedAtMs={null} isStopping={false} nowMs={Date.now()} onSeeFiles={onSeeFiles} onClose={onClose} />
+      <WorktreeCard task={task} name="Fix login" beside={new DOMRect(60, 100, 264, 56)} state={stands && 'working'} stands={stands} endedAtMs={null} isStopping={false} nowMs={Date.now()} onSeeFiles={onSeeFiles} onClose={onClose} />
     </IntlProvider>,
   );
 const card = () => screen.getByTestId('worktree-card');
@@ -74,6 +75,15 @@ it('offers to end what runs, asks where a program would be cut off, and reads no
   fireEvent.click(screen.getByTestId('worktree-card-end'));
   await waitFor(() => expect(told.endTask).toHaveBeenCalledWith(startedTask.id));
   expect(read).not.toHaveBeenCalled();
+});
+
+it('says of an agent what its row says: one that answered is open, and works no more', () => {
+  const { unmount } = show(startedTask, { is: 'done', atMs: Date.now() });
+  expect(card()).toHaveTextContent('An agent is open in it');
+  expect(card()).not.toHaveTextContent(en.workStatus.group.working);
+  unmount();
+  show(startedTask, { is: 'works' });
+  expect(card()).toHaveTextContent('It stays while the agent works');
 });
 
 it('brings back what was cleared away, and says what is held while others stand in the way', () => {

@@ -9,7 +9,7 @@ use act_door::Turn;
 use confined_files::is_same_folder;
 use git_calls::hidden_edits::edits_hidden_from_status;
 use git_calls::repo::valid_hash;
-use shown_changes::held_files::HeldFiles;
+use shown_changes::held_files::{HeldFiles, alike};
 
 use super::file_bytes::{FileBytes, Stands};
 use super::held_there::{has_all_of, make_way};
@@ -157,8 +157,7 @@ impl Held {
             let made = make(turn, top, &here, None, &seen.ignored)?;
             let places = made.places.into_iter();
             let places: Vec<_> = places.map(|place| (place.name, place.mine)).collect();
-            let held: BTreeSet<_> = places.iter().map(|(name, _)| name.as_slice()).collect();
-            if !seen.ignored.iter().all(|it| held.contains(it.as_bytes())) {
+            if !has_every_name(&places, &seen.ignored) {
                 return Err(NotHeld::Stopped);
             }
             (Some(made.hash), places, made.staged)
@@ -207,6 +206,20 @@ impl Held {
     }
 }
 
+/// Git may spell a name apart that the disk has composed, or the other way round: a
+/// syllable of Hangul is one letter there and three here.
+fn has_every_name(places: &[(Vec<u8>, Option<FileBytes>)], ignored: &[String]) -> bool {
+    let held: BTreeSet<_> = places.iter().map(|(name, _)| name.as_slice()).collect();
+    let asked: BTreeSet<_> = ignored.iter().map(String::as_bytes).collect();
+    let others: BTreeSet<_> = held.difference(&asked).map(|name| alike(name)).collect();
+    let mut found = BTreeSet::new();
+    asked.difference(&held).all(|name| {
+        let name = alike(name);
+        // Two names that are one by this rule need two files.
+        others.contains(&name) && found.insert(name)
+    })
+}
+
 fn is_one_name(whose: &str) -> bool {
     !whose.is_empty()
         && whose
@@ -223,9 +236,20 @@ pub enum GivenBack {
     StillHeld,
 }
 
+/// The folder that held changes come back into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Into {
+    /// It stood there, and what is in it is somebody's.
+    Standing,
+    /// This press made it: what stands in the way is the work of the repository's own hook.
+    New,
+    /// An earlier press made it and was cut off. A person may have worked in it since.
+    HalfMade,
+}
+
 /// Puts the changes `commit` back into the folder `top`. They are held still: once the caller has written
-/// down that all are there it lets go of them. `is_new` says that this press made the folder.
-pub fn give_back(turn: &Turn, top: &Path, name: &str, commit: &str, is_new: bool) -> GivenBack {
+/// down that all are there it lets go of them.
+pub fn give_back(turn: &Turn, top: &Path, name: &str, commit: &str, into: Into) -> GivenBack {
     if !is_own_name(name, commit) {
         return GivenBack::StillHeld;
     }
@@ -233,7 +257,7 @@ pub fn give_back(turn: &Turn, top: &Path, name: &str, commit: &str, is_new: bool
     let Ok(Some(stash)) = Stash::read(top, commit) else {
         return GivenBack::StillHeld;
     };
-    if is_new && make_way(top, &stash).is_err() {
+    if into != Into::Standing && make_way(top, &stash, into).is_err() {
         return GivenBack::StillHeld;
     }
     let returnable = can_return(top.to_path_buf(), stash);

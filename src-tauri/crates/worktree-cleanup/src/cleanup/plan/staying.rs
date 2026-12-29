@@ -5,6 +5,8 @@
 
 use std::path::{Path, PathBuf};
 
+use hardened_git::{ENTRIES_LOOKED_AT, repositories_inside};
+
 use super::{
     Census, FilesNow, OperationInProgress, held_by, is_made_folder, names_a_secret, normalize,
     shortened, submodules,
@@ -36,6 +38,8 @@ pub enum Stays {
     Unfinished,
     HoldsWorktree(Named),
     Submodule,
+    /// These are repositories of their own, whose history Git takes no notice of.
+    Repositories(Named),
     /// Git ignores these and their names say that they hold a secret.
     Secret(Named),
     /// Git ignores these, and they are more than is held.
@@ -97,7 +101,44 @@ pub fn ignored_files_of_moved(folder: &Path) -> Result<Vec<String>, Stays> {
     }
 }
 
+/// Names that end so open something, beside those no agent may read. A mirror of the repository takes along
+/// what Atlas holds in it, so such a file never gets there.
+const OF_A_SECRET: [&str; 9] = [
+    "cookie",
+    "cookies",
+    "credential",
+    "credentials",
+    "password",
+    "passwords",
+    "secret",
+    "secrets",
+    "token",
+];
+/// What such a value is kept in. A page or a program may well be named after a token and hold none.
+const KEEPS_A_VALUE: [&str; 8] = ["", "cfg", "conf", "ini", "json", "toml", "txt", "yaml"];
+const FILES_WITH_SECRETS: [&str; 2] = ["local.properties", "session.sqlite"];
+
+fn says_secret(name: &Path) -> bool {
+    let file = name.file_name().unwrap_or_default().to_string_lossy();
+    let file = file.to_lowercase();
+    // `.token` is a name with no kind.
+    let (stem, kind) = match file.rsplit_once('.') {
+        Some((stem, kind)) if !stem.is_empty() => (stem, kind),
+        _ => (file.as_str(), ""),
+    };
+    let last = stem.rsplit(|letter: char| !letter.is_alphanumeric()).next();
+    names_a_secret(name)
+        || FILES_WITH_SECRETS.contains(&file.as_str())
+        || (KEEPS_A_VALUE.contains(&kind) && last.is_some_and(|word| OF_A_SECRET.contains(&word)))
+}
+
 fn ignored_in(worktree: &Path) -> Result<Vec<String>, Stays> {
+    // Git lists none that lies below a folder it tracks.
+    let own = repositories_inside(worktree, ENTRIES_LOOKED_AT).map_err(|_| Stays::Untold)?;
+    if !own.is_empty() {
+        let own = own.iter().map(|it| it.display().to_string());
+        return Err(Stays::Repositories(some(own.collect())));
+    }
     let entries = FilesNow::read(worktree).ok_or(Stays::Untold)?.ignored;
     let (mut files, mut secret, mut sizes) = (Vec::new(), Vec::new(), Vec::new());
     for entry in entries {
@@ -111,7 +152,7 @@ fn ignored_in(worktree: &Path) -> Result<Vec<String>, Stays> {
                 continue;
             }
             let told = name.to_str().ok_or(Stays::Untold)?.to_string();
-            if name.ends_with(".git") || names_a_secret(&name) {
+            if says_secret(&name) {
                 secret.push(told);
             } else if found.is_dir() {
                 for inside in std::fs::read_dir(&place).map_err(|_| Stays::Untold)? {

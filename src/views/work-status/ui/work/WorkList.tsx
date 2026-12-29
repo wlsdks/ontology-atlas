@@ -160,6 +160,7 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
           name={nameOf(cardRow)}
           beside={card.beside}
           state={cardRow.session?.agent.state ?? null}
+          stands={standsOf(cardRow)}
           endedAtMs={cameOf(cardRow)?.ageOfMs ?? state.endedAtMs[card.task] ?? null}
           isStopping={state.stopping.has(card.task)}
           nowMs={nowMs}

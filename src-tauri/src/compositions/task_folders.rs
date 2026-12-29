@@ -4,4 +4,11 @@
 
 mod failure;
 pub(crate) mod operations;
+#[cfg_attr(
+    windows,
+    expect(
+        dead_code,
+        reason = "no folder is cleared away on Windows yet, so most reasons are not told"
+    )
+)]
 pub(crate) mod reads;
