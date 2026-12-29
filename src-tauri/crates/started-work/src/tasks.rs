@@ -26,6 +26,7 @@ use crate::project::{Project, Reserved, left_out};
 use crate::project_settings::{ProjectSettings, Told as Settled};
 use crate::report::{length_of_request, request_behind, with_request};
 use crate::terminals::{self, At, Conversation, Told};
+use crate::tidied::Tidied;
 use crate::what_came::{KeptEnd, KeptTurn, ReportAsked};
 
 mod coming_back;
@@ -36,6 +37,7 @@ mod new_tasks;
 mod on_an_account;
 mod program_is_there;
 mod project_folder;
+mod tidying;
 mod who_is_signed_in;
 use coming_back::Looked;
 use ends::OfTask;
@@ -44,6 +46,8 @@ pub use for_a_panel::CheckedAccount;
 use program_is_there::LONGEST_LOOK;
 use project_folder::OwnFolder;
 pub use project_folder::ProjectFolder;
+use tidying::refused_for;
+pub use tidying::{FolderClaimed, TaskWorktree};
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
 
@@ -233,6 +237,12 @@ struct Task {
     was_taken_off: bool,
     /// Its line while the row waits to be put back: whatever ends Atlas meanwhile brings no work back.
     line_taken_out: Option<KeptLine>,
+    /// Its folder was cleared away, or stands again without all that was held of it.
+    tidied: Option<Tidied>,
+    /// The name of what was given back last, so that no line another Atlas wrote brings it back.
+    let_go: Option<String>,
+    /// Its folder is being cleared away or made again.
+    is_folder_claimed: bool,
     left_before: Vec<Left>,
     set_up: Option<SetUp>,
     terminals: Vec<String>,
@@ -554,10 +564,8 @@ impl StartedWork {
         self.held().check_box(ask.id)?;
         checked_for(ask.own.opens, &ask.message, ask.report)?;
         if terminals::is_full(&running) {
-            return Err(Refusal::TooManyTerminals {
-                most: terminal_host::MOST_TERMINALS,
-            }
-            .into());
+            let most = terminal_host::MOST_TERMINALS;
+            return Err(Refusal::TooManyTerminals { most }.into());
         }
         let account = self.accounts.to_open(ask.account);
         let account = account.map_err(|why| Refusal::Account { why })?;
@@ -632,6 +640,9 @@ impl StartedWork {
             is_kept: false,
             was_taken_off: false,
             line_taken_out: None,
+            tidied: None,
+            let_go: None,
+            is_folder_claimed: false,
             left_before,
             set_up: None,
             terminals: Vec::new(),
@@ -815,7 +826,13 @@ impl StartedWork {
 
     /// The folder of a task that can go on, by what Git and the disk say now.
     fn check_folder(&self, id: Uuid) -> Result<PathBuf, Refusal> {
-        match self.held().find(id).ok_or(Refusal::Unknown)?.phase {
+        let (phase, is_claimed) = {
+            let mut held = self.held();
+            let task = held.find(id).ok_or(Refusal::Unknown)?;
+            (task.phase.clone(), task.is_folder_claimed)
+        };
+        match phase {
+            Phase::Ready if is_claimed => return Err(Refusal::Busy),
             Phase::Ready => {}
             Phase::Making => return Err(Refusal::Busy),
             Phase::Failed { .. } => return Err(Refusal::FolderGone),
@@ -825,13 +842,7 @@ impl StartedWork {
                 let mut held = self.held();
                 Ok(held.find(id).ok_or(Refusal::Unknown)?.folder.clone())
             }
-            Place::Gone { .. } => Err(Refusal::FolderGone),
-            Place::Moved { to } => Err(Refusal::FolderMoved { to }),
-            Place::NotItsCheckout => Err(Refusal::FolderReplaced),
-            Place::Unfinished => Err(Refusal::FolderUnfinished),
-            Place::Unknown => Err(Refusal::FolderUnknown),
-            Place::RepositoryNotFound => Err(Refusal::NoRepository),
-            Place::NotGranted => Err(Refusal::NotGranted),
+            other => Err(refused_for(other)),
         }
     }
 
@@ -1238,6 +1249,7 @@ impl Task {
                 EarlierRun::NoAgentOpened
             }),
             place: self.looked.as_ref().map(|looked| looked.place.clone()),
+            tidied: self.told_as_tidied(),
             is_kept: self.is_kept,
             left_before: self.left_before.clone(),
             set_up: self.set_up.clone(),

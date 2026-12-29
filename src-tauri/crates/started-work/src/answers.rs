@@ -155,6 +155,8 @@ pub enum Refusal {
     LineStays {
         reason: String,
     },
+    /// Its folder was cleared away with changes that no commit has, which only its line finds again.
+    HoldsFiles,
     /// The disk did not take the change, so nothing changed.
     NotSaved,
     NoTerminal {
@@ -291,6 +293,8 @@ pub struct StartedTask {
     pub from_earlier_run: Option<EarlierRun>,
     /// Where its folder stands. `None` until Git made one; the list has always looked.
     pub place: Option<Place>,
+    /// `None` while the folder stands and has everything.
+    pub tidied: Option<FolderTidied>,
     /// Whether the work is listed again after a restart of Atlas.
     pub is_kept: bool,
     /// What earlier failed tries of the same box made and could not take away.
@@ -389,6 +393,15 @@ pub enum Place {
     RepositoryNotFound,
     /// The person took the repository off Atlas's folders, so nothing is asked about it.
     NotGranted,
+}
+
+/// The person had the folder cleared away, and one press makes it again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderTidied {
+    pub at: i64,
+    /// Changed and new files that Git holds until then.
+    pub files: usize,
 }
 
 /// A conversation of the work that Continue does not go on with now. `claude --resume <session>` in
@@ -510,6 +523,7 @@ mod tests {
                 branch_is_there: true,
             }),
             from_earlier_run: Some(EarlierRun::NoAgentOpened),
+            tidied: None,
             is_kept: true,
             other_conversation: Some(OtherConversation {
                 session: Uuid::nil(),
@@ -550,6 +564,7 @@ mod tests {
             "session": "ffffffff-ffff-ffff-ffff-ffffffffffff",
             "repository": "/shop",
             "title": "fix",
+            "tidied": null,
             "name": "Login",
             "branch": "fix",
             "folder": "/shop-worktrees/fix",

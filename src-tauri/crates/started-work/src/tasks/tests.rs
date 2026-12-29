@@ -29,6 +29,7 @@ mod going_on;
 mod new_tasks;
 mod on_an_account;
 mod project_folder;
+mod tidying;
 
 const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
