@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-export const RELEASE_WORKFLOW_PATH = '.github/workflows/release-macos.yml';
+const RELEASE_WORKFLOW_PATH = '.github/workflows/release-macos.yml';
 export const RELEASE_FILES_WORKFLOW_PATH = '.github/workflows/build-release-files.yml';
 export const MACOS_RELEASE_FILES_WORKFLOW_PATH = '.github/workflows/build-release-files-macos.yml';
 

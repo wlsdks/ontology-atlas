@@ -20,7 +20,7 @@ export const isPrepared = ({ commit, pull }, { prepared }) => Boolean(prepared) 
 const stop = (say) => ({ step: "stop", ok: false, say });
 
 /** What a person does at the approval, which no command does for them. */
-export function approvalText({ repo, tag, run, environmentId }) {
+function approvalText({ repo, tag, run, environmentId }) {
   const api = `repos/${repo}/actions/runs/${run.databaseId}/pending_deployments`;
   return [
     `The draft of ${tag} is ready and waits for a person. Nothing is public yet, and this command never approves.`,
