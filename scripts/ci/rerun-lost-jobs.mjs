@@ -20,9 +20,12 @@ export function isOutdated(run) {
   return (run.pull_requests ?? []).some((pullRequest) => pullRequest.head.sha !== run.head_sha);
 }
 
+/** Jobs that only sum up the others, so a lost one makes them red (`rerun-lost-jobs.test.mjs` holds the list to the workflows). */
+export const SUMMING_JOBS = ["Required checks"];
+
 /**
- * Names the jobs to rerun, or none. After the first attempt it reruns only when every red job is one no
- * runner took: a rerun starts all of them, and a job that ran and failed twice is a person's to read.
+ * Names the jobs to rerun, or none. A rerun starts every red job, so beside one that ran and failed it
+ * would repeat that failure and keep its answer back. A job cut off twice is a person's to read.
  * @param {{ conclusion: string | null, runAttempt: number }} run
  * @param {Array<{ name: string, conclusion: string | null, runner_name?: string | null }>} jobs
  * @returns {string[]}
@@ -31,8 +34,8 @@ export function lostJobs(run, jobs) {
   if (run.conclusion !== "failure" || run.runAttempt >= LAST_ATTEMPT) return [];
   const cancelled = jobs.filter((job) => job.conclusion === "cancelled");
   const isWithoutRunner = (job) => job.conclusion === "cancelled" && !job.runner_name;
-  const red = jobs.filter((job) => !["success", "skipped"].includes(job.conclusion));
-  if (run.runAttempt > 1 && !red.every(isWithoutRunner)) return [];
+  const red = jobs.filter((job) => !["success", "skipped"].includes(job.conclusion) && !SUMMING_JOBS.includes(job.name));
+  if (!red.every(run.runAttempt > 1 ? isWithoutRunner : (job) => job.conclusion === "cancelled")) return [];
   return cancelled.map((job) => job.name);
 }
 

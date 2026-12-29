@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
-import { LAST_ATTEMPT, isBetweenAttempts, isOutdated, lostJobs } from "./rerun-lost-jobs.mjs";
+import { LAST_ATTEMPT, SUMMING_JOBS, isBetweenAttempts, isOutdated, lostJobs } from "./rerun-lost-jobs.mjs";
 
 const shard = (conclusion) => ({ name: `Browser suite (${conclusion})`, conclusion });
 
@@ -11,6 +12,22 @@ test("a failed first attempt with a job GitHub cancelled reruns that job", () =>
 
 test("a run that failed only on a red job is not rerun", () => {
   assert.deepEqual(lostJobs({ conclusion: "failure", runAttempt: 1 }, [shard("success"), shard("failure")]), []);
+});
+
+test("a job that ran and failed keeps a lost one beside it from running again, and one that sums up the others does not", () => {
+  const at = (...jobs) => lostJobs({ conclusion: "failure", runAttempt: 1 }, jobs);
+  assert.deepEqual(at(shard("cancelled"), { name: "Test Rust on Windows", conclusion: "failure" }), []);
+  assert.deepEqual(at(shard("cancelled"), { name: SUMMING_JOBS[0], conclusion: "failure" }), ["Browser suite (cancelled)"]);
+});
+
+test("this workspace: the summing jobs are those that start whatever became of the jobs they need, and do no work of their own", () => {
+  const folder = ".github/workflows";
+  const watched = /workflows: \[(.+)\]/.exec(readFileSync(`${folder}/rerun-lost-jobs.yml`, "utf8"))[1].match(/[^",]+(?=")/g).filter((name) => name.trim());
+  const files = readdirSync(folder).map((name) => readFileSync(`${folder}/${name}`, "utf8")).filter((text) => watched.includes(/^name: "?([^"\n]+)"?$/m.exec(text)?.[1]));
+  assert.equal(files.length, watched.length);
+  const jobs = files.flatMap((text) => text.split(/^ {2}(?=[a-z][\w-]*:\n)/m).slice(1));
+  const summing = jobs.filter((job) => /^ {4}needs:/m.test(job) && !job.includes("uses: actions/") && /^ {4}if:.*(?:always\(\)|!cancelled\(\)|failure\(\))/m.test(job));
+  assert.deepEqual(summing.map((job) => /^ {4}name: (.+)$/m.exec(job)[1]), SUMMING_JOBS);
 });
 
 test("a run someone cancelled is left alone", () => {

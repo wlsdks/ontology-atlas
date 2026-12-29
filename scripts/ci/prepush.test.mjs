@@ -197,6 +197,17 @@ describe('the pre-push hook', { concurrency: 4 }, () => {
     assert.match(red.stdout, /FAIL\s+crates/);
   });
 
+  test('a badly formatted file a macro lists blocks the push, and one elsewhere is left to cargo fmt', async (t) => {
+    const listed = 'src-tauri/crates/probe/src/operations/probe_read.rs';
+    const fixture = hookFixture(t, { [listed]: 'pub fn probe( ) {}\n' });
+    writeFileSync(join(fixture.cwd, 'bin/rustfmt'), `#!${process.execPath}\nconst fs = require('node:fs');\nprocess.exit(process.argv.slice(2).some((file) => file.endsWith('.rs') && fs.readFileSync(file, 'utf8').includes('( )')) ? 1 : 0);\n`, { mode: 0o755 });
+    const red = await fixture.run();
+    assert.equal(red.status, 1, red.stdout + red.stderr);
+    assert.match(red.stdout, /FAIL\s+format/);
+    const elsewhere = hookFixture(t, { 'src-tauri/crates/probe/src/lib.rs': 'pub fn probe( ) {}\n' });
+    assert.doesNotMatch((await elsewhere.run()).stdout, /format/);
+  });
+
   test('a change outside the contract inputs starts no cargo', async (t) => {
     const fixture = hookFixture(t, { 'src-tauri/crates/probe/src/lib.rs': 'pub fn probe() {}\n', 'src-tauri/Cargo.lock': 'version = 4\n' });
     const cargo = cargoShim(fixture);

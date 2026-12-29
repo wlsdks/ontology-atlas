@@ -544,6 +544,7 @@ shows each lane's last time and the range of its recent passes from it.
 |---|---|---|---|
 | **pre-push, whole hook** | 90 s | 2026-12-20, 89 pushes: 4,059 s of lane time, 3,247 s of it the unit lane (p90 105 s), which left the hook that day; re-measure from `atlas-push-times.tsv` | the common failure, found before CI |
 | pre-push `crates` | — | 7.8 s from an empty build folder, 0.6 s warm (2026-12-14) | the crate-boundary contract, which a crate manifest's new dependency turned red in CI twice |
+| pre-push `format` | — | 0.3 s (2026-12-29) | the formatting of operation files a macro lists, which `cargo fmt` does not see and which failed 5 of 6 red pull-request Rust runs |
 | pre-push `typecheck` · `lint` · `scripts` | — | 2-8 s · 2-3 s · 14 s for this branch's script tests (2026-11-30) | types, ESLint on the changed files, the Node tests a changed script maps |
 | **PR CI, wall clock** | 8 min | the plan, then the slowest machine | — |
 | Checks · Check impact plan | 60 s, plus a program build | estimated from the steps it joins: 16 s to start, 2 s to plan, 23 s to fetch two stored programs; a missing layout program took 148 s to build | a missing plan is RED; the programs the machines start |
