@@ -429,9 +429,9 @@ jobs:
     needs: plan
     if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
     runs-on: windows-2022
-    # budget: 1560s (estimated: the sum above; the three parts of 2026-12-24 took 11.2 minutes each on
-    # average, which sums to about 20 on one machine)
-    timeout-minutes: 40
+    # budget: 2520s (measured on 2026-12-29: 13 minutes to build, 22 for 6492 tests, and the key store
+    # after them; a limit of 40 minutes cut that off)
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
