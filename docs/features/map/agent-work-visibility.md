@@ -21,7 +21,7 @@ routes: [/topology]
   is positioned `--chrome-tile-size + 8px` away from the right map tool column, so tool icons behind the translucent surface do not mix with the work row.
 - **The status is a segment of the bell's control, in the toolbar row (2026-09-24).** It no
   longer hangs under the row: the dot, the agent and step, and the elapsed time sit left of
-  the bell inside one outline. Where the lane is compact (a docked panel beside it, a focus)
+  the bell in the title bar, behind one hairline. Where the lane is compact (a docked panel beside it, a focus)
   or narrower than `xl`, it folds to the dot and the elapsed time, and its accessible name
   keeps the whole sentence. While the conversation panel is open, an in-app turn's status
   leaves the toolbar, because the panel is already streaming it; another agent's heartbeat

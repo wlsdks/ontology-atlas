@@ -8,12 +8,10 @@
   }
 
   /*
-   * Below 880px the top keeps the tool lane plus one chip row and the bottom the readout plus one
-   * name; camera and label cull read the same numbers.
+   * Below 880px the bottom keeps the readout plus one name; camera and label cull read the same number.
    */
   @media (max-height: 880px) {
     :root {
-      --map-safe-inset-top: 112;
       --map-safe-inset-bottom: 72;
     }
   }

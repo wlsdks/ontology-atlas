@@ -1,5 +1,4 @@
 {
-  "tileLabel": "Git",
   "title": "Git",
   "loading": "正在检查此文件夹的更改…",
   "loadError": "无法读取此文件夹的更改",

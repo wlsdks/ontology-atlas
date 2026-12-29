@@ -1,5 +1,4 @@
 {
-  "tileLabel": "Git",
   "title": "Git",
   "loading": "Checking this folder for changes…",
   "loadError": "Could not read this folder's changes",

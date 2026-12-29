@@ -16,9 +16,8 @@ import { MAP_CHAT_DOOR } from "../map-chat-door";
  * The installed app draws no native title bar, so the top `--app-title-bar-height` of the window is
  * its grip. Tauri's drag script (`tauri` 2.11, `src/window/scripts/drag.js`) moves the window on a
  * press whose target carries `data-tauri-drag-region` and zooms it on a double click; a page's
- * `PageHeaderBar` is such a region. The code map and the organization map draw no page bar, and
- * their band was the map's own ground: at 1512x949 none of 61 points across the code map's band
- * moved the window, while every other tab's band moved it everywhere but its controls.
+ * title bar is such a region, the maps' too: when their band was the map's own ground, at 1512x949 none
+ * of 61 points across the code map's band moved the window.
  *
  * The faked runtime carries no drag script. `installWindowMoveProbe` lays one in front of the page
  * that applies the same rule to the press a person makes and counts the moves it would start.
@@ -186,7 +185,7 @@ test("the code map's title band moves the window between its controls, and the m
   await waitForMapStill(page);
   const GROUND = '[data-testid="topology-map-view"]';
 
-  const resting = await test.step("at rest the band moves the window everywhere but the toolbar, the concept list and the agent button", () =>
+  const resting = await test.step("at rest the band moves the window everywhere but its tools and Moru", () =>
     expectBandMovesWindow(page, GROUND));
 
   await test.step("a press dragged from the band moves the window and leaves the map where it was", async () => {

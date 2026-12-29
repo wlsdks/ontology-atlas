@@ -11,13 +11,12 @@ import { projectReliefPoint, RELIEF_PITCH_REST, type ReliefView } from "../board
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 import type { OntologyMapEdge, OntologyMapNode } from "../ui/OntologyMap";
 
-const ROOM_TOP = 96;
-const ROOM_UNDER_TOOLBAR = 24;
+/** Air over the board and over its footer. The map's tools stand in the title bar, so nothing else is above it. */
+const ROOM_AIR = 24;
 /** The board's footer, toggles over a three-line legend, standing one chrome tile above the map's bottom row. */
 const ROOM_BOTTOM = 168;
 const ROOM_RIGHT = 72;
 const ROOM_LEFT_PAD = 16;
-const TOP_LANE_REACH = 48;
 const EDGE_REACH = 8;
 
 export interface HexCamera {
@@ -44,13 +43,10 @@ export function hexMapChrome(canvas: HTMLCanvasElement | null, board: Element | 
     (b) => b.cameraObstacle !== "side-panel" && b.height < canvasRect.height * 0.6 && b.width < canvasRect.width * 0.6,
   );
   let left = free.x;
-  let top = free.y;
+  const top = free.y;
   const right = free.x + free.width;
   const bottom = free.y + free.height;
   const floor = Math.min(bottom, r.y + r.height - ROOM_BOTTOM);
-  for (const b of lane) {
-    if (b.y <= canvasRect.y + TOP_LANE_REACH) top = Math.max(top, b.y + b.height);
-  }
   for (const b of lane) {
     if (b.y + b.height <= top || b.y >= floor) continue;
     if (b.x <= left + EDGE_REACH && b.x + b.width > left) left = Math.max(left, b.x + b.width);
@@ -85,9 +81,9 @@ export function roomMovesRest(previous: Rect | null, next: Rect): boolean {
 export function readHexRoom(canvas: HTMLCanvasElement | null, width: number, height: number, board: Element | null = canvas): Rect {
   const free = hexMapChrome(canvas, board, true)?.free ?? { x: 0, y: 0, width, height };
   const x = free.x + ROOM_LEFT_PAD;
-  const y = Math.max(free.y + ROOM_UNDER_TOOLBAR, ROOM_TOP);
+  const y = free.y + ROOM_AIR;
   const right = Math.min(free.x + free.width, width - ROOM_RIGHT);
-  const bottom = Math.min(free.y + free.height, height - ROOM_BOTTOM - ROOM_UNDER_TOOLBAR);
+  const bottom = Math.min(free.y + free.height, height - ROOM_BOTTOM - ROOM_AIR);
   return { x: Math.round(x), y: Math.round(y), width: Math.max(80, Math.round(right - x)), height: Math.max(80, Math.round(bottom - y)) };
 }
 

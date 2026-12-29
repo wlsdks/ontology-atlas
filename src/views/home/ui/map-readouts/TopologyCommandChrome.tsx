@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { MapFeatureAction } from "@/shared/lib/features/map-seat";
-import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { docsVaultAddress } from "@/entities/docs-vault";
@@ -10,7 +9,6 @@ import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
 import { SwitcherHeaderFactContext } from "@/features/vault-switch";
 import { isFixConversation, seatConversation } from "@/features/workarounds-fix";
-import { Link } from '@/shared/ui/routing/link';
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
@@ -19,19 +17,14 @@ import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { useToast } from "@/shared/ui";
-import { ChromeChip } from "@/shared/ui";
-import { ChromeGroup, ChromeSegment } from "@/shared/ui/controls/chrome-group";
-import { CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from "@/shared/ui/control-class";
-import { AtlasSymbol } from "@/shared/ui/marks/brand-mark";
+import { CHROME_GROUP_ON_BAR, ChromeGroup, ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { useWorkingConversation } from "@/widgets/agent-talk-panel";
-import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
-import { ChevronDown, FolderOpen, History as HistoryIcon, MessageCircle } from "lucide-react";
+import { ChevronDown, MessageCircle } from "lucide-react";
 import { lazy, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
-import { useMapToolbarTopReserve } from "../../model/map-canvas/use-map-toolbar-top-reserve";
 import type { useMoruOfMap } from "../../model/moru/use-moru-of-map";
 import type { useTopologyAgentActivity } from "../../model/agent/use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
@@ -40,7 +33,6 @@ import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-foc
 import type { useTopologyCreateIntent } from "../../model/authoring/use-topology-create-intent";
 import type { useTopologyExplorationLenses } from "../../model/map-canvas/use-topology-exploration-lenses";
 import type { useTopologyGraphProjection } from "../../model/map-canvas/use-topology-graph-projection";
-import type { useTopologyIndexPresentation } from "../../model/index-panel/use-topology-index-presentation";
 import type { useTopologyInspectorState } from "../../model/inspector/use-topology-inspector-state";
 import type { useTopologyNavigationActions } from "../../model/use-topology-navigation-actions";
 import type { useTopologyPreferences } from "../../model/use-topology-preferences";
@@ -53,6 +45,7 @@ import { MapRecheckLine } from "./MapRecheckLine";
 import type { ProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
 import { recentConceptSets } from "./recent-concept-sets";
 import { useFolderCrumb } from "@/shared/ui/layout/folder-crumb";
+import { ToolTitleBar } from "@/shared/ui/layout/page-header-bar";
 import { TopologyPathChip } from "./TopologyPathChip";
 import { TopologyRealmChip } from "./TopologyRealmChip";
 import { TopologyTrailChip, type TrailOpener } from "./TopologyTrailChip";
@@ -90,9 +83,7 @@ interface TopologyCommandChromeProps {
   handleFootprintLens: (active: boolean) => void;
   handleFootprintBrush: (id: string | null) => void;
   agentDockTouchedRef: React.RefObject<boolean>;
-  noFolderSettled: boolean;
   restoreKnown: boolean;
-  requestVaultOpen: () => void;
   topologyAgentActivity: Pick<ReturnType<typeof useTopologyAgentActivity>, "agentLiveWork" | "workingConversation">;
   moru: Pick<ReturnType<typeof useMoruOfMap>, "isHere" | "isInApp" | "isOff" | "ownTalk" | "facts" | "press" | "wasSentOff">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
@@ -134,7 +125,7 @@ interface TopologyCommandChromeProps {
     | "activityInboxOpen"
     | "setActivityInboxOpen"
   >;
-  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "tAtlasGit">;
+  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t">;
   topologyExplorationLenses: Pick<
     ReturnType<typeof useTopologyExplorationLenses>,
     | "constellationCandidates"
@@ -142,7 +133,6 @@ interface TopologyCommandChromeProps {
     | "setActiveConstellation"
     | "setConstellationFitToken"
   >;
-  topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "renderedIndexState">;
   topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "topologyBlockingOverlayState" | "createNodePending" | "topologyBlockingOverlayActive">;
   /** The workarounds lens's chip and View menu row. */
   workaroundsLens: Pick<WorkaroundsLensWiring, "open" | "toggle" | "chip" | "offered">;
@@ -154,32 +144,31 @@ export function TopologyCommandChrome({
   growthReplaying, toast,
   expandAllActive, analysisMode, footprintTrailEntries,
   footprintTrailStepCaptions, footprintPacketCopied, copyFootprintPacket, clearFootprintTrail,
-  handleFootprintLens, handleFootprintBrush, agentDockTouchedRef, noFolderSettled, restoreKnown, requestVaultOpen,
+  handleFootprintLens, handleFootprintBrush, agentDockTouchedRef, restoreKnown,
   topologyPreferences, topologyInspectorState, topologyAuthoring, topologyCanvasFocus,
   topologyVaultReadModel, topologyGraphProjection, topologyAgentOrchestration, topologySceneControls,
   topologyRouteControls, topologyNavigationActions, topologyAgentActivity, moru,
-  topologyCreateIntent, topologyIndexPresentation, topologyExplorationLenses, workaroundsLens
+  topologyCreateIntent, topologyExplorationLenses, workaroundsLens
 }: TopologyCommandChromeProps) {
   const { topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive } = topologyCreateIntent;
-  const { renderedIndexState } = topologyIndexPresentation;
   const { constellationCandidates, routedConstellation, setActiveConstellation, setConstellationFitToken } = topologyExplorationLenses;
 
-  const { t, tAtlasGit } = topologyPreferences;
+  const { t } = topologyPreferences;
   const {
     topologyUtilityChromeState, topologyUtilityChromeCompact, topologyUtilityLaneSuppressionContract,
-    searchLaneCrowded, inspectorOwnsRightRail, activityInboxOpen,
+    searchLaneCrowded, activityInboxOpen,
     setActivityInboxOpen
   } = topologyInspectorState;
   const { createNodeOpen, setSelectedEdge } = topologyAuthoring;
   const { selectedRelationActive, setSelectedRelationActive } = topologyCanvasFocus;
   const {
     vault, tAgent, spotlightOn, recentChanges, handleToggleSpotlight,
-    spotlightNeedsVault, changedSlugs, ontologyInsight, gitVaultPath
+    spotlightNeedsVault, ontologyInsight, gitVaultPath
   } = topologyVaultReadModel;
   const { canvasSelectedSlug, resolvedRealmSlug, realmTitle } = topologyGraphProjection;
   const { openVaultAgent, showTalk, agentDockOpen, hideTalk, agentChatUsesRuntime, directProvider } = topologyAgentOrchestration;
   const { topologyOverlayState, handleToggleExpandAll, pathChipLabel, pathChipOutcome, pathChipState, pathPacketCopied, copyPathPacket, handleClearPath } = topologySceneControls;
-  const { handleExitRealm, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
+  const { handleExitRealm } = topologyRouteControls;
   const { handleSelect } = topologyNavigationActions;
   const { agentLiveWork, workingConversation } = topologyAgentActivity;
   const keptAtWork = useWorkingConversation(gitVaultPath);
@@ -190,7 +179,7 @@ export function TopologyCommandChrome({
   };
   const navigate = useNavigate({ from: "/$locale" });
   const domainsAddress = useProjectsDoorAddress() ?? DESTINATION_ADDRESS.projects;
-  const folderSegment = useFolderCrumb("segment");
+  const folderSegment = useFolderCrumb();
   const tSets = useTranslations("constellations");
   const conceptSetStore = useSavedConstellations(vault.status === 'loaded' ? vault.handle : null);
   const [conceptSetListOpen, setConceptSetListOpen] = useState(false);
@@ -220,52 +209,13 @@ export function TopologyCommandChrome({
   };
   const recentDisabled = !spotlightNeedsVault && !spotlightOn && !recentChanges.reading && recentChanges.recentNodeIds.size === 0;
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
-  useMapToolbarTopReserve(toolbarElement);
-  /** In the app a panel at the right starts under Moru, so the row above it stays. */
-  const rowRecedes = inspectorOwnsRightRail && !moru.isInApp;
-  useToolbarFold(toolbarElement, inspectorOwnsRightRail);
+  useToolbarFold(toolbarElement);
   const [trailOpener, setTrailOpener] = useState<TrailOpener | null>(null);
   // A cleared history takes its list with it, so the next visit does not open it again.
   if (trailOpener !== null && footprintTrailEntries.length === 0) setTrailOpener(null);
   const workaroundsChip = useKeptWorkaroundsChip((vault.handle && getTauriVaultRootPath(vault.handle)) ?? null, workaroundsLens.chip);
-  const [rightChromeReceded, setRightChromeReceded] = useState(false);
-  if (rowRecedes && !rightChromeReceded) setRightChromeReceded(true);
-  const rightChromeMotion = (arrival: string) =>
-    rowRecedes ? "map-chrome-recede-out pointer-events-none" : `${rightChromeReceded ? "map-overlay-in" : arrival} pointer-events-auto`;
 
   return (<SwitcherHeaderFactContext.Provider value={mapAnalysis && coverageHidden && hasCoverageFact(mapAnalysis) ? <MapCoverageFactLine model={mapAnalysis} /> : null}>
-    <div
-      data-testid="topology-phone-brand"
-      className={cn(
-        "pointer-events-none absolute left-4 top-[22px] z-10 -translate-y-1/2 hidden",
-        renderedIndexState === "expanded" && "hidden",
-      )}
-    >
-      <div className="flex items-center gap-2">
-        <AtlasSymbol
-          size={26}
-          alt=""
-          aria-hidden="true"
-          className="h-[26px] w-[26px] shrink-0 rounded-chip border border-[color:var(--color-border-soft)] object-cover"
-        />
-        <div
-          className="min-w-0 overflow-hidden"
-          // The utility lane (about 236px of content at `right-4`) and this label are separate
-          // absolute overlays that `flex-wrap` cannot separate, so a vw-based cap keeps them apart.
-          style={{ maxWidth: "max(0px, calc(100vw - 310px))" }}
-        >
-          <span
-            translate="no"
-            className="block truncate text-label text-[color:var(--color-text-quaternary)]"
-          >
-            ontology-atlas
-          </span>
-          <p className="mt-0.5 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
-            {t('mobileTagline')}
-          </p>
-        </div>
-      </div>
-    </div>
     <div
       data-testid="topology-command-chrome"
       data-command-chrome-state={topologyUtilityChromeState}
@@ -298,68 +248,26 @@ export function TopologyCommandChrome({
       }
       className="contents"
     >
-      {!selectedRelationActive ? (
-        <>
-          {/* Below `md` the utility lane hides while expanded INDEX owns the surface; settings
-             stays reachable here. */}
-          {!inspectorOwnsRightRail && renderedIndexState === "expanded" ? (
-            <div
-              className="pointer-events-auto absolute right-4 top-4 z-[var(--z-map-scrim)] hidden"
-              data-testid="topology-mobile-settings"
-            >
-              <AppSettingsMenu
-                mode={vault.status === 'loaded' ? 'local' : 'no-folder'}
-                triggerVariant="chrome-tile"
-                screenControls={{
-                  indexCollapsed: indexPanelCollapsedStored,
-                  onIndexCollapsedChange: handleChangeIndexDefaultCollapsed,
-                }}
-              />
-            </div>
-          ) : null}
+      <ToolTitleBar
+        title={t('srHeading')}
+        end={moru.isOff ? (
+          /* Off, he leaves his door where he stood. */
+          <ChromeGroup aria-label={t('controls.activityGroupAriaLabel')} data-chrome-group="talk-door" className="empty:hidden">
+            <SilentSuspense><MoruTile facts={moru.facts} isTalkOpen={agentDockOpen} takesFocus={moru.wasSentOff} onPress={moru.press} /></SilentSuspense>
+          </ChromeGroup>
+        ) : null}
+      >
           <div
-            className={cn(
-              // One line at every width: the command bar at the free map's left, the activity group at its
-              // right. What stands between them gives way by measure (`use-toolbar-fold.ts`).
-              "group/map-toolbar topology-ui-scale pointer-events-none absolute flex gap-4 right-[var(--chrome-inset)] top-[var(--chrome-inset)] flex-row items-start",
-              // The free map starts one inset past INDEX, open or folded, or the first search tile
-              // slides under the tab.
-              renderedIndexState === "expanded"
-                ? "left-[calc(var(--topology-index-width)+var(--topology-index-inset)*2)]"
-                : "left-[calc(var(--topology-index-tab-width)+var(--topology-index-inset))]",
-              // A lane popover lives in this stacking context, so while one shows the box rises
-              // above INDEX (z-20, later in the DOM).
-              activityInboxOpen ? "z-30" : "z-20 has-[[data-lane-popover=open]]:z-30",
-            )}
+            // One line at every width. What stands between its two ends gives way by measure (`use-toolbar-fold.ts`).
+            className="group/map-toolbar flex h-full min-w-0 flex-1 items-center gap-4"
             ref={setToolbarElement}
             data-testid="topology-top-toolbar"
-            data-map-name-obstacle="controls"
-            // Lane popovers clamp to this box, which already reserves INDEX, the inspector and the
-            // dock seam.
-            data-popover-boundary="free-map"
-            data-agent-dock-adjacent-rail="true"
-            data-right-inspector-reserve={
-              inspectorOwnsRightRail ? "recenter-in-remaining-map" : undefined
-            }
-            data-left-index-reserve={
-              renderedIndexState === "expanded" ? "recenter-in-remaining-map" : undefined
-            }
+            data-lane-popover={activityInboxOpen ? "open" : undefined}
+            // Lane popovers clamp to this box.
+            data-popover-boundary="map-bar"
           >
           <SearchHint
-            className="self-start"
             folderSegment={folderSegment}
-            openFolderSegment={noFolderSettled ? (
-              <ChromeSegment
-                onClick={requestVaultOpen}
-                title={t('controls.switchToMyDataTooltip', { commandKey: commandKey() })}
-                data-testid="topology-switch-to-my-data"
-                icon={<FolderOpen aria-hidden className="text-[color:var(--color-indigo-accent)]" />}
-                kbd={`${commandKey()}O`}
-                tone="secondary"
-              >
-                {t('controls.switchToMyDataLabel')}
-              </ChromeSegment>
-            ) : undefined}
             recentSegment={
               // The seat the Recent lens held: the lens is a View menu row, and this line answers what to recheck.
               // The bundled example has no handle; the line still reads it, read only.
@@ -400,8 +308,6 @@ export function TopologyCommandChrome({
               onOpenDomains: () => void navigate(domainsAddress),
             }}
             growthReplaying={growthReplaying}
-            // No auto margin: from `md` this lane holds the free map's left edge and the activity
-            // group's `ml-auto` the right, and it stays put while the inspector owns the right rail.
             density={topologyUtilityChromeCompact || searchLaneCrowded ? "compact-focus" : "default"}
             conceptSetChip={(
               <>
@@ -434,7 +340,7 @@ export function TopologyCommandChrome({
                 } : undefined}
               />
               {routedConstellation ? featureActions?.map(({ id, testId, label, icons, onOpen }) => (
-                <ChromeChip
+                <ChromeSegment
                   key={id}
                   className="pointer-events-auto shrink-0 whitespace-nowrap group-data-[toolbar-folded~=set-check-word]/map-toolbar:[&>[data-chip-label]]:hidden"
                   onClick={onOpen}
@@ -442,13 +348,10 @@ export function TopologyCommandChrome({
                   aria-label={label}
                   title={label}
                   data-testid={`${testId}-set-entry`}
-                >{label}</ChromeChip>
+                >{label}</ChromeSegment>
               )) : null}
               </>
             )}
-            // Below `md` expanded INDEX is a full-bleed sheet, so the top chrome column is demoted
-            // like the activity group.
-            phoneSheetSuppressed={renderedIndexState === "expanded"}
             lensChip={
               workaroundsChip ? (
                 <TopologyWorkaroundsChip chip={workaroundsChip} open={workaroundsLens.open} onToggle={workaroundsLens.toggle} />
@@ -530,56 +433,11 @@ export function TopologyCommandChrome({
               ) : undefined
             }
           />
-          <div data-toolbar-right-column className={cn("relative flex shrink-0 flex-col items-end gap-4 transition-none ml-auto", !restoreKnown && "invisible")}>
-              <div
-                inert={rowRecedes}
-                className={`${rightChromeMotion(restoreKnown ? "topology-chrome-in" : "")} shrink-0 flex-col items-end gap-2 ${renderedIndexState === "expanded" ? "flex" : "flex"}`}
-                data-phone-sheet-utility-contract={
-                  renderedIndexState === "expanded"
-                    ? "hidden-below-md-while-index-sheet-owns-surface"
-                    : undefined
-                }
-                data-testid="topology-utility-action-lane"
-                data-utility-lane-density={
-                  topologyUtilityChromeCompact ? "compact-focus" : "default"
-                }
-              >
-                <div
-                  className="relative flex items-center gap-[var(--topology-utility-lane-gap)]"
-                  data-testid="topology-utility-action-row"
-                >
-                  {/* Below `lg` this tile leads to the same history destination the rail owns
-                     at `lg+`, for every audience. */}
-                  <Link
-                    to="/$locale/git/"
-                    aria-label={tAtlasGit('tileLabel')}
-                    title={tAtlasGit('tileLabel')}
-                    data-testid="topology-git-lg-tile"
-                    className={`relative hidden size-[var(--chrome-tile-size)] items-center justify-center rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)] hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--color-canvas)] ${CONTROL_TRANSITION} ${CONTROL_PRESS_TRAVEL}`}
-                  >
-                    <HistoryIcon className="size-[var(--topology-chrome-icon-size)]" aria-hidden />
-                    {changedSlugs.size > 0 ? (
-                      <span
-                        aria-hidden="true"
-                        data-testid="topology-git-lg-tile-dot"
-                        className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]"
-                      />
-                    ) : null}
-                  </Link>
-                  <div className="hidden">
-                    <AppSettingsMenu
-                      mode={vault.status === 'loaded' ? 'local' : 'no-folder'}
-                      triggerVariant="chrome-tile"
-                      screenControls={{
-                        indexCollapsed: indexPanelCollapsedStored,
-                        onIndexCollapsedChange: handleChangeIndexDefaultCollapsed,
-                      }}
-                    />
-                  </div>
+          <div data-toolbar-right-column data-testid="topology-utility-action-lane" className={cn("relative ml-auto flex shrink-0 items-center", restoreKnown ? "topology-chrome-in" : "invisible")}>
                   {/* The activity group: the agent, then what it is doing and what it left. One
                      component owns both feeds, outside click and Escape. */}
                   <AgentActivityChip
-                    className="pointer-events-auto"
+                    className={CHROME_GROUP_ON_BAR}
                     groupLabel={t('controls.activityGroupAriaLabel')}
                     // Moru tells of the map's own talk alone; a fix at work and an agent outside are the chip's.
                     toldElsewhere={moru.isHere && !isFixConversation(keptAtWork) ? moru.ownTalk : null}
@@ -612,10 +470,6 @@ export function TopologyCommandChrome({
                         {form === "entry" ? tAgent('title') : null}
                       </ChromeSegment>
                     )}
-                    // Recedes with its row while an inspector owns the rail, but not from under an
-                    // open notification panel: pressing a row there focuses its node, which raises
-                    // the inspector.
-                    suppressed={rowRecedes && !activityInboxOpen}
                     liveWork={agentLiveWork}
                     conversationOpen={agentDockOpen}
                     compact={topologyUtilityChromeCompact}
@@ -624,20 +478,9 @@ export function TopologyCommandChrome({
                     onOpenConversation={openVaultAgent}
                     onOpenWork={keptAtWork === null ? undefined : openConversationAtWork}
                   />
-                </div>
-              </div>
-              {/* Off, he leaves his door where he stood. */}
-              {moru.isOff ? (
-                <div className="pointer-events-auto absolute top-11 right-0">
-                  <ChromeGroup aria-label={t('controls.activityGroupAriaLabel')} data-chrome-group="talk-door" className="empty:hidden">
-                    <SilentSuspense><MoruTile facts={moru.facts} isTalkOpen={agentDockOpen} takesFocus={moru.wasSentOff} onPress={moru.press} /></SilentSuspense>
-                  </ChromeGroup>
-                </div>
-              ) : null}
           </div>
           </div>
-        </>
-      ) : null}
+      </ToolTitleBar>
     </div>
   </SwitcherHeaderFactContext.Provider>);
 }

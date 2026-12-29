@@ -209,7 +209,7 @@ float on it. At the top left a list says in one sentence what the Map is for,
 holds Find, and under it lists the units as a short tree (each unit's name,
 the swatch of its family's light and how many documents its subtree holds,
 with a locate mark); pressing a unit moves the camera to its hub and the
-documents whose home it is. Add floats at the top right (left of the panel while one is open), the zoom tiles at
+documents whose home it is. Add stands at the title bar's end, the zoom tiles at
 the bottom right above the key, and the key sits in one row at the bottom
 centre of the ground the list and the panel leave, on no ground of its own.
 The camera fits and reveals in that free ground, clear of the list and the
@@ -358,7 +358,7 @@ press does. A choice by keyboard (that list or a line in the panel) moves the
 focus to the panel's title, so Tab walks the panel's own controls next;
 closing the panel from inside it returns the focus to the document's button,
 or to the canvas once the document is gone. The panel grows with the
-text size, and Add, the zoom tiles and the key stand clear of its real width.
+text size, and the zoom tiles and the key stand clear of its real width.
 Where the window is too small for the list and the panel (below 1280 px, more
 at a larger text size) an open document folds the list, as on the code map: a
 tile at the top left or `/` opens it again for that document, in the key's
@@ -432,7 +432,7 @@ a third, on Measures, adds a measure's value the same way ("Adding a value
 by hand"), and a fourth says how a promise ended ("Recording how a promise
 ended").
 
-- **Add** at the stage's top right (Add by hand on the empty stage), or
+- **Add** at the title bar's end (Add by hand on the empty stage), or
   a double press on empty ground, opens a compact form at the pressed place
   (centred from Add): the seven types as tiles with the list's glyphs
   and names, starting on the last type made this session or a role, one line

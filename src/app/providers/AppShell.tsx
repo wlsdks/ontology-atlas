@@ -8,7 +8,7 @@ import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-s
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { PaneNavigationContext, type PaneNavigation } from "@/shared/lib/navigation/pane-link";
-import { FolderCrumbContext, type FolderCrumbPlace } from "@/shared/ui/layout/folder-crumb";
+import { FolderCrumbContext } from "@/shared/ui/layout/folder-crumb";
 import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
 import { FolderTitleBar } from "@/shared/ui/layout/page-header-bar";
 import { FolderOpen } from "lucide-react";
@@ -142,10 +142,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
   const closeNewFolder = useCallback(() => setNewFolderOpen(false), []);
   /* A code project's new map is where its first draft is written, as the picked-code confirm goes. */
   const landOnMap = useCallback(() => void navigate(DESTINATION_ADDRESS.map), [navigate]);
-  const folderCrumb = useCallback(
-    (place: FolderCrumbPlace) => <FolderCrumb place={place} onNew={openNewFolder} />,
-    [openNewFolder],
-  );
+  const folderCrumb = useMemo(() => <FolderCrumb onNew={openNewFolder} />, [openNewFolder]);
   const folderScope = useVaultSessionIdentityScope();
   const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
   const shownSlug = useCommittedSearchText('slug');
@@ -204,19 +201,16 @@ function ShellColumn({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The open folder at the start of the title bar, or on a map's chrome; before a folder is open,
- * the way to choose one, which only a title bar offers.
- */
-function FolderCrumb({ place, onNew }: { place: FolderCrumbPlace; onNew: () => void }) {
+/** The open folder at the start of the title bar; before a folder is open, the way to choose one. */
+function FolderCrumb({ onNew }: { onNew: () => void }) {
   const vault = useLocalVault("handle", "manifest", "partialTotal", "status");
   const hydrated = useHydrated();
   const opening = vault.status === "opening" || vault.status === "loading";
-  if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return place === "bar" ? <NoFolderCrumb /> : null;
+  if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return <NoFolderCrumb />;
   return (
     <>
-      <SilentSuspense><AllProjectsCrumb place={place} /></SilentSuspense>
-      <VaultSwitchChip place={place} onNew={onNew} />
+      <SilentSuspense><AllProjectsCrumb /></SilentSuspense>
+      <VaultSwitchChip onNew={onNew} />
     </>
   );
 }
@@ -293,8 +287,8 @@ function VaultRouteIdentityBoundary({
  */
 function VaultOpeningPane({ words, reserveRail, pathname }: { words: VaultOpeningWords; reserveRail: boolean; pathname: string }) {
   const tRail = useTranslations("navRail");
-  // The page to come is named where its own bar will name it; a map has none.
-  const destination = isMapCanvasRoute(pathname) ? null : resolveActiveNavDestination(pathname);
+  // The page to come is named where its own bar will name it.
+  const destination = resolveActiveNavDestination(pathname);
   return (
     <div
       data-testid="vault-route-identity-pending"
