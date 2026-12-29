@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,standing-reasons,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-auto-pull,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,standing-reasons,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -297,6 +297,24 @@ its landing 1a; until a command stands, nothing here runs:
 | Record | `208cc002`; the name and email: `8b5cfddc`; branches and stashes: `7e2f7689`; merge: `d8a4b162` |
 
 Signing in with a chosen key, or a Git command not named here, needs a record.
+
+## Git: `main` moved with nobody there
+
+Built (`docs/specs/2026-12-29-git-auto-pull.md`), off until a person switches Auto-pull on for a repository:
+
+| | |
+|---|---|
+| Run | through `runner.rs`: `fetch --no-write-fetch-head --no-prune --no-prune-tags --no-recurse-submodules origin` with no prompt and `credential.interactive=false`; the reads the rules need: `worktree list`, `for-each-ref`, `rev-list`, `status`, `merge-tree` and Pull's look at files in the way. To move: `merge --ff-only --no-autostash --no-overwrite-ignore` of the commit looked at, or `update-ref` with the old commit where no folder has `main` open. No hook of the repository runs |
+| Read | in every worktree of the repository: Git's own files of an unfinished act. In the one that has `main` open, whether or not Atlas shows it: `git status`, its reflog's last entry, `index.lock`, the time and the `main` line of `FETCH_HEAD`, and, only when there is something to bring in and under the list's own switch, whether a Claude Code session works or waits there |
+| When | at the press, at a start, then every 10 minutes for the fetch; each minute without the network. The fetch is left out for 10 minutes after another program's, ends after 60 s or once a press waits for the remote, and stops after a refused sign-in until a fetch of the person's went through |
+| Write | what `origin`'s `main` has and `main` lacks: its files, index and branch in the worktree that has it open, or the branch alone. A line with `"by":"rule"` stands in `<app data>/acts.log` first; no line, no move |
+| Keep | `<app data>/git-auto-pull.json`: the real path of the shared Git folder and the folder open at the press; missing, damaged or a newer Atlas's allows nothing, and Off removes the entry. The rest in memory |
+| Never | a move that is no fast-forward; one while a rule of the spec holds, or while what was looked at differs at the second look; another branch; a stash, merge commit, push or prune; `FETCH_HEAD` written; a mirror fetched; a folder off Atlas's list; a file's text or a path from the page beside the granted repository |
+| Not proved | that a credential helper which ignores `credential.interactive` and a missing prompt opens no window |
+| Gate | `src-tauri/crates/git-auto-pull/src/tests/` |
+| Record | `1b5ed682`, in place of "on a press" of `208cc002` and `7e2f7689` for this one act |
+
+Another branch, another Git command or a seventh thing it looks at needs a record.
 
 ## Mac apps: the apps of this Mac and the picked ones
 
