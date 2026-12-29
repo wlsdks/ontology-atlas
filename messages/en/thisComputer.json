@@ -39,14 +39,14 @@
     "find": "Type a blocked port number to see who uses it",
     "cell": {
       "free": "Free",
-      "taken": "Used by another user or the system",
+      "taken": "Used, not known by what",
       "unsure": "Could not check"
     },
     "answer": {
       "free": "Nothing uses it",
-      "taken": "Another user or the system uses it",
+      "taken": "In use, but Atlas cannot tell by what",
       "unsure": "Could not check whether it is free",
-      "alone": "Running without a session",
+      "alone": "No session found that started it",
       "agent": "Started by another agent",
       "away": "Started by an agent in another folder",
       "app": "{name} uses it",

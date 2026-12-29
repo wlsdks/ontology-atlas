@@ -50,6 +50,7 @@ fn target(mac: &FakeMac, pid: u32) -> Option<StopTarget> {
             let file = mac.executables.get(&pid);
             file.is_some_and(|file| Program::is_a_persons_own(file))
         },
+        is_a_checkout: &|folder| folder.ends_with("vendor/other"),
     }
     .stop_target(pid)
 }
@@ -236,9 +237,31 @@ fn a_server_without_a_session_is_a_target_only_when_a_person_started_it_in_the_r
     assert_eq!(found.session_pid(), None);
     assert!(is_as_offered(&alone, &found, &worktrees()));
 
-    let changes: [Case; 10] = [
+    let changes: [Case; 15] = [
         ("another project", false, |mac| {
             mac.folders.insert(VITE, "/elsewhere".into());
+        }),
+        ("another project inside this one", false, |mac| {
+            mac.folders.insert(VITE, "/repo/vendor/other/web".into());
+        }),
+        ("a folder beside it", true, |mac| {
+            mac.folders.insert(VITE, "/repo/vendor".into());
+        }),
+        ("a Java build at work, which listens too", false, |mac| {
+            mac.process(VITE).name = "java".into();
+        }),
+        (
+            "an agent Atlas started, of a kind it does not know",
+            false,
+            |mac| {
+                mac.process(NPM).parent = ATLAS_PID;
+                mac.add(SH, NPM, "bash", None, "/repo", 1);
+                mac.process(VITE).parent = SH;
+            },
+        ),
+        ("a shell in a terminal of Atlas", true, |mac| {
+            mac.add(SH, ATLAS_PID, "zsh", None, "/repo", 1);
+            mac.process(NPM).parent = SH;
         }),
         ("its folder is refused", false, |mac| {
             mac.folders.remove(&VITE);

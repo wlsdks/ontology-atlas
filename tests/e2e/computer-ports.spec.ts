@@ -23,7 +23,7 @@ test("a typed port names who has it, one yes sends one stop, and no port is trie
   await expect(page.getByTestId("ports-answer")).toHaveText("Nothing uses it");
   await page.keyboard.press("Escape");
   await page.keyboard.type("3748");
-  await expect(page.getByTestId("ports-answer")).toHaveText("Running without a session");
+  await expect(page.getByTestId("ports-answer")).toHaveText("No session found that started it");
   await setStop(page, { kind: "still-running", ports: [3748] });
   await page.getByTestId("ports-answer-stop").click();
   await expect(page.getByTestId("ports-stop-cancel")).toBeFocused();

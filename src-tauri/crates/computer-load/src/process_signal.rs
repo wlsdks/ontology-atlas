@@ -57,14 +57,20 @@ pub(crate) struct Surroundings<'a> {
     pub(crate) ports_of: &'a dyn Fn(u32) -> Option<Vec<u16>>,
     /// Whether its program is known to be neither an app's nor the system's.
     pub(crate) is_a_persons_own: &'a dyn Fn(u32) -> bool,
+    /// Whether a folder is the top of a checkout of its own.
+    pub(crate) is_a_checkout: &'a dyn Fn(&Path) -> bool,
+}
+
+pub(crate) fn holds_a_git_entry(folder: &Path) -> bool {
+    folder.join(".git").exists()
 }
 
 impl Surroundings<'_> {
-    /// Process `pid` as a dev server that may be stopped: Node.js, Python or Java, listening on
-    /// a port. Under an agent program: run by a shell the nearest one started, and one of the two works in
-    /// the repository. Under none: it works there itself, and neither it nor what stands between it and
-    /// its nearest shell is an app's, the system's or Atlas. Never an agent program, Atlas or what Atlas
-    /// runs under. O(ancestor chain).
+    /// Process `pid` as a dev server that may be stopped, listening on a port. Under an agent program:
+    /// Node.js, Python or Java, run by a shell the nearest one started, and one of the two works in the
+    /// repository. Under none: Node.js or Python, as a Java build at work looks like a server; it works
+    /// there itself and in no checkout inside it, and a person started it. Never an agent program, Atlas or
+    /// what Atlas runs under. O(ancestor chain + folder depth).
     pub(crate) fn stop_target(&self, pid: u32) -> Option<StopTarget> {
         let process = *self.by_pid.get(&pid)?;
         let chain: Vec<&ProcessFacts> = self_and_ancestors(process, self.by_pid).collect();
@@ -86,7 +92,7 @@ impl Surroundings<'_> {
                 birth: *self.births.get(&session.pid)?,
             })
         } else {
-            if !is_here(&folder) || !self.was_started_by_a_person(&chain) {
+            if !self.is_of_this_repository(&folder) || !self.was_started_by_a_person(&chain) {
                 return None;
             }
             None
@@ -94,8 +100,11 @@ impl Surroundings<'_> {
         let kind = group_for(&process.name, process.tool);
         let ports: BTreeSet<u16> = (self.ports_of)(pid)?.into_iter().collect();
 
-        let is_dev_server = matches!(kind, ToolGroup::Node | ToolGroup::Python | ToolGroup::Java)
-            && !is_gradle_daemon_folder(&folder);
+        let is_dev_server = match kind {
+            ToolGroup::Node | ToolGroup::Python => true,
+            ToolGroup::Java => session.is_some() && !is_gradle_daemon_folder(&folder),
+            _ => false,
+        };
         let may_be_stopped = pid > LAUNCHD_PID
             && is_dev_server
             && !self.is_atlas_or_above_it(pid)
@@ -112,12 +121,28 @@ impl Surroundings<'_> {
         })
     }
 
-    /// `chain` runs from a server upwards.
+    /// Not of a checkout that lies inside a listed worktree, which is another project.
+    fn is_of_this_repository(&self, folder: &Path) -> bool {
+        deepest_worktree(folder, self.worktrees).is_some_and(|top| {
+            !folder
+                .ancestors()
+                .take_while(|inside| *inside != top)
+                .any(|inside| (self.is_a_checkout)(inside))
+        })
+    }
+
+    /// `chain` runs from a server upwards. What Atlas starts itself is a shell of a terminal, or an agent,
+    /// also one [`machine_facts::AgentTool`] does not know.
     fn was_started_by_a_person(&self, chain: &[&ProcessFacts]) -> bool {
-        chain
-            .iter()
-            .take_while(|above| !SHELLS.contains(&above.name.as_str()))
-            .all(|above| above.pid != self.atlas && (self.is_a_persons_own)(above.pid))
+        let is_shell = |process: &ProcessFacts| SHELLS.contains(&process.name.as_str());
+        let is_started_by_atlas = chain.windows(2).any(
+            |pair| matches!(pair, [below, above] if above.pid == self.atlas && !is_shell(below)),
+        );
+        !is_started_by_atlas
+            && chain
+                .iter()
+                .take_while(|above| !is_shell(above))
+                .all(|above| above.pid != self.atlas && (self.is_a_persons_own)(above.pid))
     }
 
     fn is_atlas_or_above_it(&self, pid: u32) -> bool {
@@ -191,6 +216,7 @@ pub(super) fn target_now(
             let file = computer.executable(pid);
             file.is_some_and(|file| Program::is_a_persons_own(&file))
         },
+        is_a_checkout: &holds_a_git_entry,
     };
     surroundings.stop_target(pid)
 }

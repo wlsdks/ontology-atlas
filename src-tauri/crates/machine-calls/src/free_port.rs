@@ -11,7 +11,9 @@ pub enum PortState {
 }
 
 /// Binds `port` at the four addresses a development server takes, one after another, and lets each go at
-/// once. It never listens, so nobody can connect and macOS asks the person nothing.
+/// once. It never listens, so nobody can connect and macOS asks the person nothing. The open addresses
+/// come first and the first one in use ends it: a loopback bound beside a server that listens on all
+/// addresses would take that server's visitors meanwhile.
 #[cfg(unix)]
 pub fn state(port: u16) -> PortState {
     use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -22,25 +24,21 @@ pub fn state(port: u16) -> PortState {
         return PortState::Unsure;
     }
     let addresses: [SocketAddr; 4] = [
-        (Ipv4Addr::LOCALHOST, port).into(),
+        (Ipv6Addr::UNSPECIFIED, port).into(),
         (Ipv4Addr::UNSPECIFIED, port).into(),
         (Ipv6Addr::LOCALHOST, port).into(),
-        (Ipv6Addr::UNSPECIFIED, port).into(),
+        (Ipv4Addr::LOCALHOST, port).into(),
     ];
-    let tries = addresses.map(binds);
-    if tries.contains(&Err(Errno::ADDRINUSE)) {
-        return PortState::Taken;
+    let mut state = PortState::Free;
+    for address in addresses {
+        match binds(address) {
+            Ok(()) => {}
+            Err(Errno::ADDRINUSE) => return PortState::Taken,
+            Err(Errno::AFNOSUPPORT | Errno::ADDRNOTAVAIL) if address.is_ipv6() => {}
+            Err(_) => state = PortState::Unsure,
+        }
     }
-    let is_without_ipv6 = |why: &Errno| matches!(*why, Errno::AFNOSUPPORT | Errno::ADDRNOTAVAIL);
-    let has_ipv4 = tries.iter().take(2).all(Result::is_ok);
-    let rest_is_fine = tries
-        .iter()
-        .all(|tried| tried.as_ref().err().is_none_or(is_without_ipv6));
-    if has_ipv4 && rest_is_fine {
-        PortState::Free
-    } else {
-        PortState::Unsure
-    }
+    state
 }
 
 #[cfg(not(unix))]
@@ -50,6 +48,7 @@ pub fn state(_: u16) -> PortState {
 
 #[cfg(unix)]
 fn binds(address: std::net::SocketAddr) -> rustix::io::Result<()> {
+    use rustix::io::{FdFlags, fcntl_setfd};
     use rustix::net::{AddressFamily, SocketType, bind, socket, sockopt};
 
     let family = if address.is_ipv4() {
@@ -58,6 +57,8 @@ fn binds(address: std::net::SocketAddr) -> rustix::io::Result<()> {
         AddressFamily::INET6
     };
     let socket = socket(family, SocketType::STREAM, None)?;
+    // A program Atlas starts in this moment would hold the port for as long as it runs.
+    fcntl_setfd(&socket, FdFlags::CLOEXEC)?;
     // As servers do, or a port whose last visitor has just left reads as taken.
     sockopt::set_socket_reuseaddr(&socket, true)?;
     if address.is_ipv6() {

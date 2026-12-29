@@ -136,10 +136,10 @@ in the same places, and a press on one asks for it.
 
 | Who has the port | What it says | What a press does |
 |---|---|---|
-| A server of this project | its session, or **Running without a session** | **Stop**, asked in its row |
+| A server of this project | its session, or **No session found that started it** | **Stop**, asked in its row |
 | macOS's AirPlay receiver, on 5000 or 7000 | that it is | opens the setting that turns it off |
 | Another app, or macOS | its name | nothing |
-| Somebody Atlas cannot name | **Another user or the system uses it** | nothing |
+| Somebody Atlas cannot name | **In use, but Atlas cannot tell by what** | nothing |
 | Nobody | **Nothing uses it** | nothing |
 
 That a port is free is found by trying it, since the list of who listens holds the
@@ -152,7 +152,10 @@ one row, since a stop ends one process.
 
 **Stop** is offered for a server a session of this page started, and for one that no agent
 is behind when it runs from a folder of this project and neither an app nor macOS
-started it. The question stands in its row, with **Cancel** under the keyboard. A yes looks
+started it. Without a session it is offered for Node.js and Python alone, never in another
+Git checkout inside the project, and never under an agent Atlas started. Atlas knows
+Claude Code and Codex by their programs; a server of another agent in a terminal reads as one
+without a session. The question stands in its row, with **Cancel** under the keyboard. A yes looks
 again and sends one `SIGTERM`; the row then says that it stopped, that it still runs and where
 to end it, that it started again, that another program took the port, or that nothing
 was stopped and why. It never sends a second one by itself, and offers none while it says so.

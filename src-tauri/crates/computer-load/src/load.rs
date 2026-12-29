@@ -46,7 +46,7 @@ use ports::{PortRow, ServerFacts, port_rows, servers};
 use programs::{OutsidePrograms, outside_programs};
 use weights::{Weight, Whole};
 
-use crate::process_signal::Surroundings;
+use crate::process_signal::{Surroundings, holds_a_git_entry};
 
 /// Session pids one ask may send; the page shows far fewer, and the rest are dropped.
 const MAX_SESSION_PIDS: usize = 64;
@@ -297,6 +297,7 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
         },
         ports_of: &|pid| Some(ports_of.get(&pid)?.to_vec()),
         is_a_persons_own: &|pid| persons_own.contains(&pid),
+        is_a_checkout: &holds_a_git_entry,
     };
     let names = FolderNames {
         worktrees: asked.worktrees,
