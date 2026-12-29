@@ -551,6 +551,7 @@ impl Task {
         let mut own = all.iter().filter(|one| self.terminals.contains(&one.id));
         !self.is_cleared_of_rules
             && !self.is_opening
+            && !self.is_folder_claimed
             && !own.any(terminals::holds_agent)
             && self.phase == Phase::Ready
             && matches!(&self.looked, Some(looked) if looked.place == Place::There)
