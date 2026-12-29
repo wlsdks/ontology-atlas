@@ -37,6 +37,10 @@
     "diskCleared": {
       "message": "ビルドキャッシュを自動削除し{size} GB確保しました",
       "open": "表示"
+    },
+    "autoClearOffer": {
+      "message": "ビルドキャッシュが{size} GBたまっています",
+      "open": "自動削除を設定"
     }
   },
   "settings": {

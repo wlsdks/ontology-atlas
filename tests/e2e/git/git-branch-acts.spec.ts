@@ -602,3 +602,40 @@ test("New branch shows what it will do, starts from another branch on a press, a
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId("new-worktree").getByTestId("work-box-branch-field")).toHaveValue("docs/apart-now");
 });
+
+test("a branch that is made late leads nobody back from the screen they went to, and its answer waits on Git", async ({ page }) => {
+  const { holdSwitch } = await open(page);
+  let end: () => void = () => {};
+  holdSwitch(new Promise<void>((resolve) => (end = resolve)));
+  await page.keyboard.press("Meta+Shift+b");
+  await page.getByTestId("git-new-branch-form").getByRole("textbox").fill("late");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("git-new-branch-create")).toHaveAttribute("aria-busy", "true");
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(page.getByTestId("git-page")).toHaveCount(0);
+  const paths: string[] = [];
+  page.on("framenavigated", (frame) => paths.push(new URL(frame.url()).pathname));
+  const reads = () => page.evaluate(() => (window as unknown as { __repository: { calls: { command: string }[] } }).__repository.calls.length);
+  const before = await reads();
+  end();
+  // The repository is read again before anybody would be led to what the act came to.
+  await expect.poll(reads).toBeGreaterThan(before);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 300)))));
+  expect(paths.filter((path) => path.includes("/git"))).toEqual([]);
+  expect(new URL(page.url()).pathname).toBe("/en/topology/");
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(branchPress(page)).toContainText("docs/late");
+  await openOwnBranch(page);
+  await expect(head(page)).toContainText("Created and switched.");
+});
+
+test("a name with several slashes stands whole behind the beginning that is offered", async ({ page }) => {
+  const { pressed } = await open(page);
+  await page.keyboard.press("Meta+Shift+b");
+  const form = page.getByTestId("git-new-branch-form");
+  await expect(form.getByTestId("git-new-branch-prefix")).toContainText("docs/");
+  await form.getByRole("textbox").pressSequentially("ui/button");
+  await page.keyboard.press("Enter");
+  await expect(form).toHaveCount(0);
+  expect(pressed.map(({ act, input }) => [act, "name" in input && input.name])).toEqual([["branch_create", "docs/ui/button"]]);
+});

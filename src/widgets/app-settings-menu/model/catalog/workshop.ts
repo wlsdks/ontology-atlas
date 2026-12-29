@@ -6,11 +6,19 @@ import {
 } from '@/shared/lib/preferences/work-status-preferences';
 import { stepsRead } from '@/shared/lib/work-status/use-steps-read';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
+import { withSearch } from '@/shared/lib/navigation/app-address';
 import { definedSettingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
 import { switchName } from '@/shared/lib/settings/value-names';
 
 const onOff = switchName('settingsGathered.on', 'settingsGathered.off');
+
+/** Work with the panel of this computer over it, where the amount is picked. */
+export const THIS_COMPUTER_ADDRESS = withSearch(DESTINATION_ADDRESS.workStatus, { view: 'resources' });
+
+/** Atlas clears build cache on a Mac alone. */
+export const clearsBuildCache = (): boolean => hostPlatformFrom(navigator.userAgent) === 'macos';
 
 export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
   {
@@ -19,6 +27,14 @@ export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsGathered.workshop.openLabel',
     keywordsKey: 'settingsGathered.workshop.openKeywords',
     address: DESTINATION_ADDRESS.workStatus,
+  },
+  {
+    id: 'workshop-auto-clear',
+    section: 'workshop',
+    labelKey: 'settingsGathered.workshop.autoClear.label',
+    keywordsKey: 'settingsGathered.workshop.autoClear.keywords',
+    address: THIS_COMPUTER_ADDRESS,
+    available: clearsBuildCache,
   },
   {
     id: 'workshop-read-sessions',

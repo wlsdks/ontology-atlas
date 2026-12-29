@@ -1,6 +1,8 @@
 {
   "label": "ステータスバー",
   "usage": "Claudeの使用量",
+  "usageSignIn": "Claudeにログインすると使用量が表示されます",
+  "usageAfterWork": "Claudeで作業を始めると使用量が表示されます",
   "worktrees": "ワークツリー",
   "computer": "このコンピュータ",
   "cpu": "CPU",

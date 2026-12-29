@@ -37,6 +37,10 @@
     "diskCleared": {
       "message": "已自动清除构建缓存，多出 {size} GB",
       "open": "查看"
+    },
+    "autoClearOffer": {
+      "message": "构建缓存已累积 {size} GB",
+      "open": "设置自动清除"
     }
   },
   "settings": {

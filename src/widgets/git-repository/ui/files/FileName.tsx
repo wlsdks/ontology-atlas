@@ -13,7 +13,7 @@ type FolderShown = "whole" | "last" | "none" | "document-alone";
  * A file's name and, beside it, the part of its folder the heading does not say. A document leads with
  * what its reader calls it, and its file name stands quiet beside that. The folder gives way
  * first: to its last part, then altogether unless another file here has the same name; then a document's
- * file name goes, and any other name is cut in its middle. `room` is the column's width, whose change starts the fitting again.
+ * file name goes, and any other name is cut in its middle. `room` is the column's width: its change, or another reason, starts the fitting again.
  */
 export function FileName({ path, folder, documentName, isNameUnique, isStrong, room, reason, shortReason, warns = false }: {
   path: string;
@@ -28,7 +28,7 @@ export function FileName({ path, folder, documentName, isNameUnique, isStrong, r
   warns?: boolean;
 }) {
   const boxRef = useRef<HTMLSpanElement | null>(null);
-  const fits = `${path}|${folder}|${documentName}|${room}`;
+  const fits = `${path}|${folder}|${documentName}|${reason}|${shortReason}|${room}`;
   const [fitted, setFitted] = useState<{ fits: string; shown: FolderShown }>({ fits, shown: "whole" });
   if (fitted.fits !== fits) setFitted({ fits, shown: "whole" });
   const { shown } = fitted;
@@ -54,7 +54,7 @@ export function FileName({ path, folder, documentName, isNameUnique, isStrong, r
   return (
     <span ref={boxRef} className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
       {documentName !== null ? (
-        <span title={documentName} data-testid="git-document-name" className={cn("truncate text-body leading-body", hasFileName || reason !== null ? "max-w-3/5 shrink-0" : "min-w-0", ink)}>{documentName}</span>
+        <span title={documentName} data-testid="git-document-name" className={cn("max-w-3/5 shrink-0 truncate text-body leading-body", ink)}>{documentName}</span>
       ) : null}
       {hasFileName ? (
         <MiddleCutName

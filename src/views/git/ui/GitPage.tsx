@@ -379,7 +379,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                 isWorkStatusAvailable()
                   ? (branch, startsFrom) => {
                       form.setOpen(false);
-                      newWorktreeWindow.openWith({ branch, startsFrom });
+                      newWorktreeWindow.openWith({ folder: vaultPath ?? top, top, branch, startsFrom });
                     }
                   : null
               }

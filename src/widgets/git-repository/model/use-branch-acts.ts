@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslations } from "use-intl";
 
 import type { Stash } from "@/shared/contract/git-history";
@@ -105,6 +105,15 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const knownFiles = useKnownChangedFileCount(vaultPath);
   const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice }, change] = branchActs.use(folder);
   const waits = actWaitOf(here, status, isBusy);
+  /** Whether the page the act was pressed on still stands. One that has gone leads nobody anywhere: the person went to another screen, or to another project. */
+  const isStanding = useRef(false);
+  useEffect(() => {
+    isStanding.current = true;
+    return () => void (isStanding.current = false);
+  }, []);
+  const lead = (place: GitPlace) => {
+    if (isStanding.current && isOnScreen()) onOpen(place);
+  };
   /** An agent may begin while the question stands. */
   const waitsNow = useLatestRef(waits);
   const hasOpenAgent = here.some((session) => session.state === "open");
@@ -130,7 +139,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const open = async (next: BranchSaid) => {
     await refresh();
     change({ said: next });
-    if (isOnScreen()) onOpen(placeOfSaid(next));
+    lead(placeOfSaid(next));
   };
   const refuse = async (answer: { kind: "refused"; why: BranchRefusal } | { kind: "failed"; code: string } | { kind: "unknown" }) => {
     await refresh();
@@ -292,7 +301,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
             if (because.kind !== "conflicts") return open({ kind: "merge-stopped", because: because.kind, said: because.kind === "no-commit" ? because.said : [] });
             change({ said: null });
             await refresh();
-            if (isOnScreen()) onOpen(CHANGES);
+            lead(CHANGES);
             return;
           }
           case "taken-back":

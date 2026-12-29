@@ -1,7 +1,8 @@
 /**
- * What an app with the hand is signed with beyond the rest: the entitlement for the group of the data
- * protection keychain its choices are kept in, and the provisioning profile that allows it. An app without
- * the hand gets neither, since macOS starts no app that names such an entitlement without a profile for it.
+ * What an app with the hand may be signed with beyond the rest: the entitlement for a group of the data
+ * protection keychain, which keeps its choices out of reach of other programs, and the provisioning profile
+ * that allows it. Without a profile it gets neither and its choices lie in the login keychain, since macOS
+ * starts no app that names such an entitlement without a profile for it.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -113,11 +114,9 @@ export function profileProblems(profile, identifier, now = new Date()) {
 }
 
 /**
- * How an app is signed: `{ profilePath }` with the entitlement, `{}` as before, or `{ problem }`.
- * `isTrial` is a signature for this Mac alone, which may have the hand without the entitlement and then
- * keeps the choices in the login keychain. What is released never may.
+ * How an app is signed: `{ profilePath }` with the entitlement, `{}` without one, or `{ problem }`.
  */
-export function handSigning({ isInApp, env, isAdhoc, isTrial }) {
+export function handSigning({ isInApp, env, isAdhoc }) {
   const profilePath = env[PROFILE_VARIABLE];
   if (!isInApp) {
     return env.ATLAS_MAC_HAND === "1"
@@ -125,13 +124,7 @@ export function handSigning({ isInApp, env, isAdhoc, isTrial }) {
       : {};
   }
   if (profilePath && isAdhoc) return { problem: `an app signed ad hoc does not start with the profile ${PROFILE_VARIABLE} names; sign with a certificate of its team` };
-  if (profilePath) return { profilePath };
-  if (isTrial && !env.GITHUB_ACTIONS) return {};
-  return {
-    problem:
-      `the app was built with the hand, and what is released with it has to keep the person's choices out of reach of other programs; ` +
-      `name the provisioning profile in ${PROFILE_VARIABLE}, or build without ATLAS_MAC_HAND`,
-  };
+  return profilePath ? { profilePath } : {};
 }
 
 /** The entitlements of the app, from `src-tauri/atlas-with-hand.entitlements`. */
@@ -147,12 +140,13 @@ export function signedProblems({ isInApp, identifier, app, inner, profile, now }
   for (const { name, entitlements } of inner) {
     if (GROUPS in entitlements || APP_ID in entitlements) problems.push(`${name} has the entitlement that is the app's alone`);
   }
-  if (!isInApp) {
-    if (GROUPS in app.entitlements || APP_ID in app.entitlements) problems.push("the app has the entitlement of the hand, and was built without it");
-    if (profile) problems.push("the app holds a provisioning profile, and was built without the hand");
+  if (!isInApp && profile) problems.push("the app holds a provisioning profile, and was built without the hand");
+  if (!isInApp || !profile) {
+    if (GROUPS in app.entitlements || APP_ID in app.entitlements) {
+      problems.push(`the app has the entitlement of the hand, and ${isInApp ? "holds no provisioning profile" : "was built without it"}`);
+    }
     return problems;
   }
-  if (!profile) return [...problems, "the app was built with the hand and holds no provisioning profile"];
   problems.push(...profileProblems(profile, identifier, now));
   const team = teamOf(profile);
   if (app.identifier !== identifier) problems.push(`the app is signed as ${app.identifier}, not as ${identifier}`);

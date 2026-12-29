@@ -13,15 +13,16 @@
    - where Auto-pull is on (git-auto-pull.json);
    - each folder's last place: map, Merged; lost without harm;
    - agent chats or their lines, kept by Remove and Reconnect;
-   - the agent undo store: a turn's files, only to restore them, never
-     read as the ontology, pruned to the last chats, deleted with
+   - the agent undo store: a turn's files, to restore, never read
+     as the ontology, pruned to last chats, gone with
      an unlisted folder's state;
-   - a started work's worktree and branch, until a person removes them,
-     a fix's (`atlas/fix-*`) until Discard or Remove;
+   - a started work's worktree and branch, until removed, a
+     fix's (`atlas/fix-*`) by Discard or Remove;
    - work tickets in the repository's Git folder;
-   - a line per started work (repository, worktree, branch, its gist, how
-     it ended, a typed name, tool, account, talks, start) until
-     off the list, or gone from disk and Git;
+   - saved rule versions, until deleted;
+   - a line per started work (repository, worktree, branch, gist, end,
+     typed name, tool, account, model, rules, talks, start) until
+     off the list or gone from disk and Git;
    - a Claude account's name, folder, address, uses, plan use, until
      taken off, and in tasks and chats;
    - the act log: what each press or rule changed;
