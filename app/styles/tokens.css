@@ -512,7 +512,7 @@
   /*
    * Git's three columns, by the window's width. The code matters most, so each takes what its rows need:
    * the sidebar is `-wide` from 1728; the list is `-narrow` below 1100, where the sidebar is folded, `-mid`
-   * below 1600 and `-wide` from 1900. `files`: the files of an opened commit beside its lines.
+   * below 1600 and `-wide` from 1728 too. `files`: the files of an opened commit beside its lines.
    */
   --git-side-w: 288px;
   --git-side-w-wide: 320px;
@@ -528,11 +528,26 @@
   --git-lane-step: 14px;
   --git-lane-turn: 24px;
   /*
-   * Changed lines. They start `inset` inside the page; the gutter holds a line's number and its sign. The
+   * The hue of a branch that is neither checked out nor the default one: its line, its name in History and its mark
+   * in the sidebar (`lib/tree/inks.ts`). Each clears 4.5:1 on the list, the page and the sidebar's well, stays apart
+   * from the four others for a colour-blind reader too, and is no status tone. `tag`: the one form a tag wears.
+   */
+  --git-branch-1: #48d9db;
+  --git-branch-2: #d294bc;
+  --git-branch-3: #b2d45e;
+  --git-branch-4: #b296ff;
+  --git-branch-5: #da9f76;
+  --git-tag: #d8cfb4;
+  --git-tag-ground: color-mix(in srgb, #bdb59c 22%, transparent);
+  /*
+   * Changed lines. The gutter holds a line's number and its sign. What stood before lies under the page and what
+   * stands now over it: twelve steps of lightness apart, so they are told apart without their hues too. Solid, as
+   * an alpha over another ground would lose the step. The
    * measure keeps a commit's own words readable where the lines beside them run to the window's edge.
    */
   --git-code-line-h: 22px;
-  --git-code-inset: 12px;
+  --git-code-before: #2c2121;
+  --git-code-now: #334138;
   --git-code-gutter: 52px;
   --git-measure: 720px;
   /*
@@ -813,10 +828,12 @@
 /*
  * The list between Git's sidebar and page, both on the canvas: halfway between `elevated` and `frame`,
  * so it stands apart from each even when blurred. Mixed again on the page's sheet, which names its own steps.
+ * A press that lies over the end of a title there is solid, as light as `overlay-3` over the row under the pointer.
  */
 @layer base {
   :root,
   [data-page-sheet] {
     --git-list-ground: color-mix(in srgb, var(--color-elevated), var(--color-frame));
+    --git-row-press: color-mix(in srgb, var(--git-list-ground), var(--color-text-primary) 14%);
   }
 }

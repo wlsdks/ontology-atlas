@@ -51,8 +51,9 @@ export type BranchSaid =
   /**
    * `leftCommit` is on no branch now. `from` is where *Go back* leads; `null` from no branch. `files` came along,
    * `stash` holds them otherwise. `isUnseen`: nobody could look whether the folder's files are the branch's.
+   * `isNew`: the same press made the branch.
    */
-  | { kind: "switched"; branch: string; from: string | null; files: number; stash: string | null; isHookLeftOut: boolean; isUnseen: boolean; leftCommit: LeftCommit | null }
+  | { kind: "switched"; branch: string; isNew: boolean; from: string | null; files: number; stash: string | null; isHookLeftOut: boolean; isUnseen: boolean; leftCommit: LeftCommit | null }
   /** `returned` is what brought the files out of their stash; `null` where they came along. */
   | { kind: "back"; branch: string; files: number; returned: Returned | null }
   | { kind: "stashed"; stash: string; files: number; ended: StashEnd }
@@ -128,8 +129,8 @@ interface BranchActsState {
   left: readonly LeftCommit[];
   /** A changed file to open in Changes, once. */
   toSee: string | null;
-  /** The commit a merge just made or moved to, from before it is read, and the one it stood on. */
-  landing: { before: string; commit: string; how: MergeWay } | null;
+  /** The commit a merge just made or moved to, from before it is read, the one it stood on and the branch that came in. */
+  landing: { before: string; commit: string; how: MergeWay; theirs: string } | null;
   mergeNotice: MergeNotice | null;
 }
 

@@ -3,19 +3,21 @@ import { useCallback, useState, type RefObject } from "react";
 import { MOTION } from "@/shared/motion/tokens";
 
 import { ROW_HEIGHT } from "../../lib/list-items";
+import type { LaneInk } from "../../lib/tree/inks";
 import { TIMING, useFoldMotion, type Line } from "../side/use-fold-motion";
 
 /** The hook that the merged branch hung on: where the new commit's mark stands, and how far that has to go. */
 export interface LandedHook {
   middle: number;
   by: number;
+  ink: LaneInk;
 }
 
 /**
  * After a merge the new commit takes its row on top and the branch that came in gives its own up, so nothing
  * under that one moves. The marks and turns beside the rows go with them, and a straight line with both its ends.
  */
-export function useLandingMotion<L extends Line & { height: number }>(listRef: RefObject<HTMLElement | null>, drawn: readonly L[], landed: { key: string; isMerge: boolean } | null) {
+export function useLandingMotion<L extends Line & { height: number }>(listRef: RefObject<HTMLElement | null>, drawn: readonly L[], landed: { key: string; isMerge: boolean; /** Of the branch that came in. */ ink: LaneInk } | null) {
   const [hook, setHook] = useState<LandedHook | null>(null);
   const onMoved = useCallback(
     (moves: ReadonlyMap<string, number>, lines: readonly L[]) => {
@@ -35,7 +37,7 @@ export function useLandingMotion<L extends Line & { height: number }>(listRef: R
         const scale = isStraight && to > from ? (to + last - from - first) / (to - from) : 1;
         part.animate?.([{ transform: `translate(0px, ${from + first - scale * from}px) scale(1, ${scale})` }, { transform: "translate(0px, 0px) scale(1, 1)" }], TIMING(MOTION.settle));
       }
-      if (landed?.isMerge && line && under) setHook({ middle: line.top + ROW_HEIGHT / 2, by: pushed });
+      if (landed?.isMerge && line && under) setHook({ middle: line.top + ROW_HEIGHT / 2, by: pushed, ink: landed.ink });
     },
     [listRef, landed],
   );

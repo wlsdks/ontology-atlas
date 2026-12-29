@@ -82,6 +82,7 @@ export const ACCEPTED = {
       'atlasGit.remoteFetch': 'a Git command name, shown as developers type it',
       'atlasGit.remotePush': 'a Git command name, shown as developers type it',
       'atlasGit.track.pullLabel': 'a Git command name, shown as developers type it',
+      'searchWidgets.shortcuts.rows.newBranch': 'a Git name, in English in every language as developers know it',
       'atlasGit.act.newBranch': 'a Git name, in English in every language as developers know it',
       'atlasGit.act.newBranchAsks': 'a Git name, in English in every language as developers know it',
       'atlasGit.act.stash': 'a Git name, in English in every language as developers know it',

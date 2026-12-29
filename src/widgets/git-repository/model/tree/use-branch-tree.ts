@@ -5,14 +5,14 @@ import type { ListedRefs } from "@/shared/contract/git-history";
 import { branchTrees, readBranchTree } from "./branch-tree";
 
 /**
- * The branches of the folder as they were read last, read again with each new `refs` and after each act while
- * `isAsked`. `isRefused` with no `read` leaves the plain list to stand in.
+ * The branches of the folder as they were read last, read again with each new `refs` and after each act, wherever
+ * the person is: the sidebar draws its marks from them. `isRefused` with no `read` leaves the plain list to stand in.
  */
-export function useBranchTree(vaultPath: string, { isAsked, refs, acts }: { isAsked: boolean; refs: ListedRefs | null; acts: number }) {
+export function useBranchTree(vaultPath: string, { refs, acts }: { refs: ListedRefs | null; acts: number }) {
   const [{ read, isRefused }] = branchTrees.use(vaultPath);
   useEffect(() => {
-    if (isAsked) void readBranchTree(vaultPath);
-  }, [vaultPath, isAsked, refs, acts]);
+    void readBranchTree(vaultPath);
+  }, [vaultPath, refs, acts]);
   const again = useCallback(() => void readBranchTree(vaultPath), [vaultPath]);
   return { read, isRefused, again };
 }

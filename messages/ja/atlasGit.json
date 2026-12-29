@@ -202,6 +202,7 @@
   "bar": {
     "toPull": "プルするコミット{count, number}件",
     "toPush": "未プッシュのコミット{count, number}件",
+    "toBoth": "プル{pull, number}件、プッシュ{push, number}件",
     "lastFetch": "最後のフェッチ：{when}",
     "lastFetchJustNow": "最後のフェッチ：たった今",
     "noFetch": "フェッチの記録なし",
@@ -218,7 +219,14 @@
       "detached": "ブランチに切り替えるとできます",
       "merging": "先にマージを完了するか中止してください。"
     },
-    "justNow": "たった今"
+    "justNow": "たった今",
+    "hint": {
+      "fetch": "リモートに新しいコミットがあるか調べます。ファイルは変わりません。",
+      "pull": "{upstream}の新しいコミットをこのフォルダーに取り込みます。",
+      "push": "このブランチのコミットを{upstream}に送ります。",
+      "newBranch": "新しい作業のブランチを作り、そこへ移ります。",
+      "stash": "未コミットのファイルをいったん片付けます。スタッシュから戻せます。"
+    }
   },
   "pullNotice": {
     "failed": "プルできませんでした",
@@ -320,7 +328,8 @@
     "row": {
       "waiting": "返答待ち",
       "working": "作業中",
-      "open": "開いています"
+      "open": "開いています",
+      "changing": "ファイル変更中"
     }
   },
   "files": {
@@ -535,7 +544,6 @@
     "openIn": "ワークツリー{folder}で開いています",
     "left": "離れたコミット",
     "files": "ファイル{count, number}件",
-    "lastCommit": "最後のコミット",
     "lastCommitAt": "最後のコミット{when}",
     "showMore": "ほか{count, number}件を表示",
     "notInYet": "まだ{branch}に入っていないブランチ",
@@ -548,8 +556,9 @@
     "agentWaits": "エージェントが返答を待っています",
     "alone": "ブランチではなく1つのコミット上にあります",
     "aloneNote": "ここで作ったコミットを残すにはブランチが必要です。",
-    "heldElsewhere": "別のワークツリーで開いているため、切り替えられません",
-    "inside": "コミットはすべて{branch}にあります"
+    "heldElsewhere": "ワークツリー{folder}で開いているため、切り替えられません",
+    "inside": "コミットはすべて{branch}にあります",
+    "filesChange": "今そこでファイルが変わっています"
   },
   "act": {
     "branchAndStash": "ブランチとスタッシュ",
@@ -582,11 +591,23 @@
     "cancel": "キャンセル",
     "close": "閉じる",
     "stashAndSwitch": "スタッシュして切り替え",
-    "createAndSwitch": "作成して切り替え",
     "branchName": "新しいブランチの名前",
-    "startsFrom": "<b>{from}</b>から始まります。{count, plural, =0 {} other {未コミットのファイル#件も一緒に移ります。}}",
+    "branchNameHint": "名前",
+    "prefix": "先頭：{prefix}",
+    "prefixes": "ブランチ名の先頭",
+    "noPrefix": "なし",
+    "becomesCurrent": "作成すると現在のブランチになります",
+    "opensInWorktree": "新しいワークツリーで開きます",
+    "filesCome": "未コミットのファイル{count, number}件も一緒に移ります",
+    "filesAsk": "未コミットのファイル{count, number}件をどうするか、次に選びます",
+    "startsAt": "{name}から開始。変更",
+    "worktreeInstead": "このフォルダーでエージェントが作業中のため、ここではブランチを変えられません。新しいワークツリーに作れば、どちらも続けられます。",
+    "create": "作成",
+    "createInWorktree": "新しいワークツリーに作成…",
     "switched": "{count, plural, =0 {切り替えました。} other {切り替えました。ファイル#件も持ってきました。}}",
     "switchedStashed": "切り替えました。ファイル{count, number}件はStashesにあります。",
+    "made": "{count, plural, =0 {作成して切り替えました。} other {作成して切り替えました。ファイル#件も持ってきました。}}",
+    "madeStashed": "作成して切り替えました。ファイル{count, number}件はStashesにあります。",
     "back": "{count, plural, =0 {戻りました。} other {戻りました。ファイル#件も元のままです。}}",
     "from": "前のブランチは<b>{branch}</b>です。",
     "hookLeftOut": "リポジトリのpost-checkoutは実行していません。",
@@ -733,7 +754,11 @@
     },
     "noteUnread": "以前に途中で切れた操作の記録を読み取れませんでした",
     "keptNameless": "どのファイルだったかは、このファイルを開くと分かります",
-    "leftByMergeBody": "以前のマージが書いたファイルが残っています。そのとき書かれた内容のままで、自分の変更は入っていないため、破棄してからもう一度確認してください。"
+    "leftByMergeBody": "以前のマージが書いたファイルが残っています。そのとき書かれた内容のままで、自分の変更は入っていないため、破棄してからもう一度確認してください。",
+    "rowMenu": "できること",
+    "menuFrom": "ここから開始",
+    "menuElsewhere": "別のワークツリーで使用中",
+    "menuCopyHash": "ハッシュをコピー"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {ほか#件}}",
@@ -807,5 +832,15 @@
     "moreBranches": "ブランチをさらに{count, number}件表示",
     "nothing": "独自に始まったブランチ",
     "unknown": "分岐点が見つからないブランチ"
+  },
+  "projectTabs": {
+    "list": "プロジェクト",
+    "more": "ほか{count}件",
+    "add": "プロジェクトを追加",
+    "pick": "別のフォルダを選ぶ…",
+    "find": "プロジェクトを探す",
+    "none": "一致するプロジェクトはありません",
+    "opening": "{name}を開いています",
+    "moved": "{name}、{count}件中{position}番目"
   }
 }

@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslations } from "use-intl";
 
 import type { Stash } from "@/shared/contract/git-history";
@@ -51,7 +51,7 @@ export interface BranchActs {
   merge: (asked: { source: MergeSource; looked: MergeLooked; atConflict: AtConflict }) => Promise<MergeRefused | null>;
   /** Takes the merge that was said last back. */
   undoMerge: () => Promise<void>;
-  landing: { before: string; commit: string; how: "forward" | "merge" } | null;
+  landing: { before: string; commit: string; how: "forward" | "merge"; theirs: string } | null;
   mergeNotice: MergeNotice | null;
   closeMergeNotice: () => void;
   /** Closes what a press or the page found of a stash that was cut off. */
@@ -67,6 +67,8 @@ const FILES_NAMED = 5;
 const BOTH: SwitchOffer = { kind: "both" };
 
 interface SwitchTry {
+  /** The press made the branch; else the goal says so. */
+  isNew?: boolean;
   goal: SwitchGoal | null;
   from: Here;
   way: ChangesGo;
@@ -103,6 +105,15 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const knownFiles = useKnownChangedFileCount(vaultPath);
   const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice }, change] = branchActs.use(folder);
   const waits = actWaitOf(here, status, isBusy);
+  /** Whether the page the act was pressed on still stands. One that has gone leads nobody anywhere: the person went to another screen, or to another project. */
+  const isStanding = useRef(false);
+  useEffect(() => {
+    isStanding.current = true;
+    return () => void (isStanding.current = false);
+  }, []);
+  const lead = (place: GitPlace) => {
+    if (isStanding.current && isOnScreen()) onOpen(place);
+  };
   /** An agent may begin while the question stands. */
   const waitsNow = useLatestRef(waits);
   const hasOpenAgent = here.some((session) => session.state === "open");
@@ -128,7 +139,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const open = async (next: BranchSaid) => {
     await refresh();
     change({ said: next });
-    if (isOnScreen()) onOpen(placeOfSaid(next));
+    lead(placeOfSaid(next));
   };
   const refuse = async (answer: { kind: "refused"; why: BranchRefusal } | { kind: "failed"; code: string } | { kind: "unknown" }) => {
     await refresh();
@@ -145,14 +156,14 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const countFiles = async () => (await gitRepositoryChanges(folder))?.total ?? 0;
 
   /** `before` is what the question offered as the person answered it; `null` where none can be asked. */
-  const landSwitch = async (answer: BranchAnswer<BranchSwitched>, { goal, from, way, files, before }: SwitchTry): Promise<void> => {
+  const landSwitch = async (answer: BranchAnswer<BranchSwitched>, { goal, from, way, files, before, isNew = goal?.kind === "create" }: SwitchTry): Promise<void> => {
     if (answer.kind === "switched") {
       const leftCommit = answer.leftCommit === null ? null : { hash: answer.leftCommit, title: (await commitOf(answer.leftCommit))?.subject ?? "" };
       const madeAt = goal?.kind === "create" ? goal.commit : null;
       const others = branchActs.of(folder).left.filter(({ hash }) => hash !== leftCommit?.hash && hash !== madeAt);
       change({ left: leftCommit === null ? others : [leftCommit, ...others] });
       const { notWritten } = answer;
-      await open({ kind: "switched", branch: answer.branch, from: from.branch, files: files.total, stash: answer.stash, isHookLeftOut: answer.isHookLeftOut, isUnseen: notWritten === null, leftCommit });
+      await open({ kind: "switched", branch: answer.branch, isNew, from: from.branch, files: files.total, stash: answer.stash, isHookLeftOut: answer.isHookLeftOut, isUnseen: notWritten === null, leftCommit });
       if (notWritten !== null && notWritten.length > 0) onRefused(t("notWritten", { name: notWritten.slice(0, FILES_NAMED).join(", "), more: Math.max(0, notWritten.length - FILES_NAMED) }));
       return;
     }
@@ -231,7 +242,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       await run("create", async () => {
         const answer = await createBranch(folder, { name, start: { kind: "here" }, seen });
         if (answer.kind === "refused" && (answer.why.kind === "name-taken" || answer.why.kind === "name-not-allowed")) taken = wordsOf(answer.why, name);
-        else await landSwitch(answer, { goal: null, from: seen, way: "bring", files: { files: [], total: files }, before: null });
+        else await landSwitch(answer, { goal: null, from: seen, way: "bring", files: { files: [], total: files }, before: null, isNew: true });
       });
       return taken;
     },
@@ -278,7 +289,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
         switch (answer.kind) {
           case "merged": {
             const { how, before, commit, elsewhere, notWritten, kept } = answer;
-            change({ landing: { before, commit, how }, mergeNotice: null });
+            change({ landing: { before, commit, how, theirs: source.name }, mergeNotice: null });
             // What was counted before the press is of the branch the person saw.
             await open({ kind: "merged", branch: (elsewhere ?? looked.here).branch ?? "", theirs: source.name, commits: elsewhere === null ? looked.commits : null, before, commit });
             if (elsewhere !== null || notWritten === null || notWritten.length > 0 || kept.length > 0) notice({ ended: "merged", elsewhere, notWritten, kept });
@@ -290,7 +301,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
             if (because.kind !== "conflicts") return open({ kind: "merge-stopped", because: because.kind, said: because.kind === "no-commit" ? because.said : [] });
             change({ said: null });
             await refresh();
-            if (isOnScreen()) onOpen(CHANGES);
+            lead(CHANGES);
             return;
           }
           case "taken-back":

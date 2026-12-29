@@ -200,8 +200,16 @@
   },
   "turnWait": "기다리는 중: {behind, select, commit {진행 중인 커밋이} pull {Pull이} push {Push가} fetch {Fetch가} file {파일 변경이} merge {Merge 취소가} settings {Git 설정 변경이} recheck {확인한 개념의 커밋이} fix {수정 작업용 워크트리 만들기가} other {수정 작업이나 워크트리 정리가}} 끝나면 바로 시작해요.",
   "bar": {
+    "hint": {
+      "fetch": "원격 저장소에 새 커밋이 있는지 확인해요. 파일은 그대로예요.",
+      "pull": "{upstream}의 새 커밋을 이 폴더로 받아요.",
+      "push": "이 브랜치의 커밋을 {upstream}에 올려요.",
+      "newBranch": "새 작업을 할 브랜치를 만들고 그리로 옮겨가요.",
+      "stash": "커밋 안 한 파일을 잠시 치워 둬요. Stashes에서 다시 꺼내요."
+    },
     "toPull": "Pull할 커밋 {count, number}개",
-    "toPush": "Push 안 한 커밋 {count, number}개",
+    "toPush": "Push할 커밋 {count, number}개",
+    "toBoth": "Pull할 커밋 {pull, number}개, Push할 커밋 {push, number}개",
     "lastFetch": "마지막 Fetch {when}",
     "lastFetchJustNow": "마지막 Fetch 방금",
     "noFetch": "Fetch 기록 없음",
@@ -320,6 +328,7 @@
     "row": {
       "waiting": "답 필요",
       "working": "작업 중",
+      "changing": "파일 바뀌는 중",
       "open": "열림"
     }
   },
@@ -535,7 +544,6 @@
     "openIn": "워크트리 {folder}에 열려 있어요",
     "left": "떠나온 커밋",
     "files": "파일 {count, number}개",
-    "lastCommit": "마지막 커밋",
     "lastCommitAt": "마지막 커밋 {when}",
     "showMore": "{count, number}개 더 보기",
     "notInYet": "아직 {branch}에 안 들어간 브랜치",
@@ -546,12 +554,17 @@
     "apart": "커밋 {count, number}개, {branch}에서 갈라진 브랜치가 아니에요",
     "agentWorks": "에이전트가 작업 중이에요",
     "agentWaits": "에이전트가 답을 기다려요",
+    "filesChange": "지금 파일이 바뀌고 있어요",
     "alone": "브랜치가 아니라 커밋 하나에 있어요",
     "aloneNote": "여기서 만든 커밋을 남기려면 브랜치가 필요해요.",
-    "heldElsewhere": "다른 워크트리에 열려 있어 Switch할 수 없어요",
+    "heldElsewhere": "워크트리 {folder}에서 쓰는 중이라 Switch할 수 없어요",
     "inside": "{branch}에 모두 있어요"
   },
   "act": {
+    "rowMenu": "할 수 있는 것",
+    "menuFrom": "여기서 시작",
+    "menuElsewhere": "다른 워크트리에 열림",
+    "menuCopyHash": "해시 복사",
     "branchAndStash": "브랜치와 Stash",
     "newBranch": "New branch",
     "stash": "Stash",
@@ -582,11 +595,23 @@
     "cancel": "취소",
     "close": "닫기",
     "stashAndSwitch": "Stash하고 Switch",
-    "createAndSwitch": "만들고 Switch",
     "branchName": "새 브랜치 이름",
-    "startsFrom": "<b>{from}</b>에서 시작해요.{count, plural, =0 {} other { 커밋 안 한 파일 #개도 함께 가요.}}",
+    "branchNameHint": "이름",
+    "prefix": "앞부분: {prefix}",
+    "prefixes": "브랜치 이름의 앞부분",
+    "noPrefix": "앞부분 없이",
+    "becomesCurrent": "만들면 지금 브랜치가 돼요",
+    "opensInWorktree": "새 워크트리에 열려요",
+    "filesCome": "커밋 안 한 파일 {count, number}개도 함께 와요",
+    "filesAsk": "커밋 안 한 파일 {count, number}개를 어떻게 할지 다음에 골라요",
+    "startsAt": "{name}에서 시작. 바꾸기",
+    "worktreeInstead": "이 폴더에서 에이전트가 작업 중이라 여기서는 브랜치를 바꿀 수 없어요. 새 워크트리에 만들면 둘 다 계속할 수 있어요.",
+    "create": "만들기",
+    "createInWorktree": "새 워크트리에 만들기…",
     "switched": "{count, plural, =0 {Switch했어요.} other {Switch했어요. 파일 #개도 가져왔어요.}}",
     "switchedStashed": "Switch했어요. 파일 {count, number}개는 Stashes에 있어요.",
+    "made": "{count, plural, =0 {만들고 Switch했어요.} other {만들고 Switch했어요. 파일 #개도 가져왔어요.}}",
+    "madeStashed": "만들고 Switch했어요. 파일 {count, number}개는 Stashes에 있어요.",
     "back": "{count, plural, =0 {돌아왔어요.} other {돌아왔어요. 파일 #개도 그대로예요.}}",
     "from": "이전 브랜치: <b>{branch}</b>",
     "hookLeftOut": "저장소의 post-checkout은 실행하지 않았어요.",
@@ -807,5 +832,15 @@
     "moreBranches": "브랜치 {count, number}개 더 보기",
     "nothing": "따로 시작한 브랜치",
     "unknown": "갈라진 곳을 찾지 못한 브랜치"
+  },
+  "projectTabs": {
+    "list": "프로젝트",
+    "more": "{count}개 더",
+    "add": "프로젝트 추가",
+    "pick": "다른 폴더 고르기…",
+    "find": "프로젝트 찾기",
+    "none": "맞는 프로젝트가 없어요",
+    "opening": "{name} 여는 중",
+    "moved": "{name}, {count}개 중 {position}번째"
   }
 }

@@ -15,7 +15,8 @@ import { hasMoved, isSettled, landFailure, landRead, layOver, NOTHING_READ, type
 import { readRepository } from "./read-repository";
 import { refreshChangedFileCount, useKnownChangedFileCount } from "./use-changed-file-count";
 
-const isInFront = () => document.visibilityState === "visible" && document.hasFocus();
+/** Beside a terminal in front it is still looked at; once other windows hide all of it the page calls itself hidden. */
+const isInSight = () => document.visibilityState === "visible";
 
 /** The bar's read of the same repository, not on the screen before `land`. */
 export interface ReadBeside {
@@ -173,15 +174,21 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   }, [land]);
   useEffect(() => {
     look();
-    const behind = () => {
+    const onVisibility = () => {
+      if (isInSight()) {
+        look(true);
+        return;
+      }
       cancelNext.current?.();
       worktree.rest();
-      // Whoever comes back by the keyboard has no pointer to wait for; one that moves counts again.
       leave();
     };
-    window.addEventListener("blur", behind);
+    document.addEventListener("visibilitychange", onVisibility);
+    // Whoever comes back by the keyboard has no pointer to wait for; one that moves counts again.
+    window.addEventListener("blur", leave);
     return () => {
-      window.removeEventListener("blur", behind);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", leave);
       cancelNext.current?.();
       worktree.rest();
     };
@@ -217,7 +224,7 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
     };
   });
   useEffect(() => {
-    if (!isInFront()) return undefined;
+    if (!isInSight()) return undefined;
     const cancel = isSettled(read) ? lookUntilDue(read) : pollAgain(() => look(), read.nextInMs);
     cancelNext.current = cancel;
     return cancel;

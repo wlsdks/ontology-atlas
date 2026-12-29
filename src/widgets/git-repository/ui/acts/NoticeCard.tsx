@@ -2,9 +2,7 @@ import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { ArchiveRestore } from "lucide-react";
 
-import { cn } from "@/shared/lib/cn";
 import { CloseButton } from "@/shared/ui";
-import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 /**
@@ -37,7 +35,7 @@ export function NoticeCard({
   });
   useEffect(() => take(), [about]);
   return (
-    <div className={cn("shrink-0 border-b border-[color:var(--color-divider)] py-3", PAGE_HEADER_FRAMES.panes)}>
+    <div className={"shrink-0 border-b border-[color:var(--color-divider)] px-5 py-3"}>
       <section
         role="status"
         data-testid={testId}

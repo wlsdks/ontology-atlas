@@ -213,14 +213,16 @@ test("the keyboard alone merges from the row's menu, and from the branch's page"
   const menu = page.getByRole("menu", { name: `Menu of ${THEIRS}` });
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
   await expect(twig(page), "the row it is of is marked while it stands").toHaveAttribute("data-menu-open", "");
-  await expect(menu.getByRole("menuitem")).toHaveText([/^Merge/, /^Switch/]);
-  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem")).toHaveText([/^Switch/, /^Merge/, /^New branch/, /^Copy hash/]);
   await expect(menu.getByRole("menuitem", { name: "Switch" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: /^Merge/ })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(page.locator("[data-menu-open]")).toHaveCount(0);
   await expect(row, "the row has the keyboard again").toBeFocused();
   await page.keyboard.press("Shift+F10");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(question(page)).toBeVisible();
   await page.keyboard.press("Escape");
