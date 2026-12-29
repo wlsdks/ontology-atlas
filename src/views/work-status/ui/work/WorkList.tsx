@@ -13,7 +13,7 @@ import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import type { Monitor } from '../../model/monitor-view';
 import { NEW_TASK, type DeskState } from '../../model/work/work-desk';
-import type { ListRow } from '../sessions/list-layout';
+import { isOnlyRunning, type ListRow } from '../sessions/list-layout';
 import { useFrozen } from '../sessions/use-frozen';
 import type { RowCame } from './came/what-came';
 import { TakenOffRow } from './TakenOffRow';
@@ -159,7 +159,8 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
           task={cardRow.task}
           name={nameOf(cardRow)}
           beside={card.beside}
-          state={cardRow.session?.agent.state ?? null}
+          // Its row calls one that is open, with nothing known of its work, no more than running.
+          state={cardRow.session && !isOnlyRunning(cardRow.session.agent) ? cardRow.session.agent.state : null}
           stands={standsOf(cardRow)}
           endedAtMs={cameOf(cardRow)?.ageOfMs ?? state.endedAtMs[card.task] ?? null}
           isStopping={state.stopping.has(card.task)}

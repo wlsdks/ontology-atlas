@@ -575,6 +575,7 @@
       "now": "刚刚",
       "deleted": "已删除",
       "none": "还没有文件更改",
+      "tidied": "取回后即可查看更改的文件",
       "noneFound": "未发现更改，可能有 Atlas 看不到的更改",
       "total": "已更改的文件 {count, number}",
       "atLeast": "已更改的文件至少 {count, number} 个",

@@ -575,6 +575,7 @@
       "now": "방금",
       "deleted": "삭제",
       "none": "아직 바뀐 파일이 없어요",
+      "tidied": "다시 꺼내면 바뀐 파일이 보여요",
       "noneFound": "바뀐 파일을 찾지 못했어요. Atlas가 못 본 것이 있을 수 있어요",
       "total": "바뀐 파일 {count, number}",
       "atLeast": "바뀐 파일 {count, number}개 이상",

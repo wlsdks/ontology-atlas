@@ -60,7 +60,7 @@ import { ProjectStage } from './terminals/ProjectStage';
 import { ProjectTabs, useTerminalTab } from './terminals/ProjectTabs';
 import { TaskTabs } from './terminals/TaskTabs';
 import { useStartables } from './terminals/use-startables';
-import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
+import { isFolderAway, isTidiedAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { cameInRow } from './row-line';
 import { headOf } from './came/what-came';
 import { useTaskAddress } from '../../model/work/use-task-address';
@@ -504,7 +504,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
               </NewWorktreeStage>
             ) : null}
             {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} form="beside" commitsAsked={commitsAsked} /> : null}
-            {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={came} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
+            {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={came} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
           </div>
         </div>
       </div>

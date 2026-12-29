@@ -169,18 +169,21 @@ export interface ChangedFilesProps {
   /** `read`'s files in the order they stand in; `null` where there are none. */
   arranged: PanelOrder | null;
   file: FilePresses;
+  /** A person cleared its worktree away, so there is nothing to read until it is back. */
+  isTidied?: boolean;
 }
 
 /** The files a task changed, or why they are not known. */
-export function ChangedFiles({ read, arranged, ...names }: ChangedFilesProps) {
+export function ChangedFiles({ read, arranged, isTidied = false, ...names }: ChangedFilesProps) {
   const t = useTranslations('workStatus.startWork');
+  if (isTidied) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.tidied')}</p>;
   if (read === null) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.reading')}</p>;
   if (read.kind === 'read') return arranged === null ? <p data-testid="work-changes-said" className={SAID_CLASS}>{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p> : <Files read={read} arranged={arranged} {...names} />;
   const said = read.kind === 'not-read' ? t(`pane.unread.${read.why}`) : read.why === 'not-granted' ? t('place.notGranted') : read.why === 'no-repository' ? t('place.repositoryNotFound') : t('pane.unread.unreadable');
   return <p data-testid="work-changes-said" className={SAID_CLASS}>{said}</p>;
 }
 
-function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, file: presses }: Omit<ChangedFilesProps, 'read' | 'arranged'> & { read: ReadChanges; arranged: PanelOrder }) {
+function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, file: presses }: Omit<ChangedFilesProps, 'read' | 'arranged' | 'isTidied'> & { read: ReadChanges; arranged: PanelOrder }) {
   const t = useTranslations('workStatus.startWork.pane');
   // The largest part is open until the person presses one; a press on the open one closes it.
   const [pressed, setPressed] = useState<{ key: string | null } | null>(null);
