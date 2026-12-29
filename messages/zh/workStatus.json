@@ -432,6 +432,7 @@
   },
   "disk": {
     "line": "可清除的构建缓存约 {size} GB",
+    "firstOfMore": "先清除的构建缓存约 {size} GB",
     "measuring": "正在测量构建缓存",
     "clear": "清除",
     "clearMore": "再清除 {size} GB",

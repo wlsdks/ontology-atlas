@@ -432,6 +432,7 @@
   },
   "disk": {
     "line": "削除できるビルドキャッシュ 約{size} GB",
+    "firstOfMore": "先に削除するビルドキャッシュ 約{size} GB",
     "measuring": "ビルドキャッシュを計測中",
     "clear": "削除",
     "clearMore": "さらに{size} GB削除",

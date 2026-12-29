@@ -9,6 +9,8 @@ export type DiskLine =
   | { key: 'measuring' | 'clearing' | 'noGain' | 'failed' | 'partly' | 'nothing' | 'none' | 'ruleChecked' }
   | { key: 'ruleMissed'; sinceMs: number }
   | { key: 'line'; sizeGb: number }
+  /** More can go after this step: Clean up says the whole amount. */
+  | { key: 'firstOfMore'; sizeGb: number }
   | { key: 'result' | 'resultShort' | 'ruleResult'; sizeGb: number; endedAt: string };
 
 export type DiskNote = 'slower' | 'ruled' | 'startsOver' | 'stays' | 'inUse' | 'inUseMerged' | 'noGain';
@@ -135,6 +137,7 @@ export function diskRowOf(disk: OfferedDisk, canCleanUp: boolean, nowMs = Date.n
   if (ended) return ended;
   if (figure === null) return { line: { key: 'measuring' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: disk.isLow } };
   const next = nextStep(disk);
-  if (next) return { line: { key: 'line', sizeGb: next.sizeGb }, note: costOf(next.step), button: { kind: 'clear', step: next.step, isPrimary: disk.isLow } };
+  const hasMore = next?.step === 'incremental' && clearableGb(figure.wholeProfileBytes) > next.sizeGb;
+  if (next) return { line: { key: hasMore ? 'firstOfMore' : 'line', sizeGb: next.sizeGb }, note: costOf(next.step), button: { kind: 'clear', step: next.step, isPrimary: disk.isLow } };
   return nothingRow(canCleanUp);
 }

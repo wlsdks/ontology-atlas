@@ -304,7 +304,7 @@ for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, 
       await expect(disk(page)).toHaveAttribute("data-line", line);
     };
     const lines = {
-      measuring: "measuring", somethingToClear: "line", measuringAgain: "line", clearing: "clearing", clearingAll: "clearing", stopping: "clearing", awaitingSpace: "clearing", endedAndMeasuring: "result",
+      measuring: "measuring", somethingToClear: "firstOfMore", measuringAgain: "firstOfMore", clearing: "clearing", clearingAll: "clearing", stopping: "clearing", awaitingSpace: "clearing", endedAndMeasuring: "result",
       endedWithMore: "resultShort", endedWithNothingMore: "result", freeSpaceDidNotGrow: "noGain", failed: "failed", nothingToClear: "nothing",
       ruleChecked: "ruleChecked", ruleCleared: "ruleResult", ruleClearing: "clearing", ruleMissed: "ruleMissed", ruleRunsOut: "nothing", ruleFailed: "failed", ruleGainedNothing: "noGain",
     } satisfies Record<keyof typeof offered, string>;
@@ -342,7 +342,7 @@ test("the panel ends lower when the disk's block goes, and the ports stay where 
 
 test("a clear pressed twice is one, goes on while something else is open, and its result is told once", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
-  await expect(diskLine(page)).toHaveText("About 80 GB of build cache to clear");
+  await expect(diskLine(page)).toHaveText("About 80 GB of build cache to clear first");
   await guardOver(page);
   await diskAct(page).dblclick();
   await expect(diskAct(page)).toHaveAttribute("data-act", "stop");
