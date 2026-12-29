@@ -62,12 +62,12 @@ export function shopTickets(nowMs: number): PlantedTickets {
       "T-24": open(waiting, {
         asked: "When I cancel one thing from an order, the points I used for it are gone.",
         mustNot: [{ kind: "words", words: "How many points an order earns" }],
-        doneWhen: [{ text: "Cancelling one of three lines gives back its share of the points", met: "not-checked", how: null, by: null, checkedAt: null }],
+        doneWhen: [{ text: "Cancelling one of three lines gives back its share of the points", met: "not-checked", how: null, by: null, checkedAt: null, changedSince: null, earlier: [] }],
         found: [{ foundAt: ago(30), by: null, text: "Points are kept for the order, not for each line." }],
         changes: { kind: "read", total: 6, outside: 1, places: [{ of: { kind: "scope", place: waiting.places[0]! }, files: partial }, { of: { kind: "scope", place: waiting.places[1]! }, files: points }, { of: { kind: "outside", place: owned("capabilities/order-lookup", "Order Lookup") }, files: [file("src/orders/order-row.tsx", 6, 2)] }] },
       }),
       "T-23": open(working, {
-        doneWhen: [{ text: "A seat stays taken for ten minutes after checkout opens", met: "not-checked", how: null, by: null, checkedAt: null }, { text: "It is free again when the buyer leaves", met: "not-checked", how: null, by: null, checkedAt: null }],
+        doneWhen: [{ text: "A seat stays taken for ten minutes after checkout opens", met: "met", how: "`hold.test.ts` passes with the clock moved ten minutes", by: null, checkedAt: ago(9), changedSince: 2, earlier: [{ lookedAt: ago(26), how: "`hold.test.ts` passes", by: null }] }, { text: "It is free again when the buyer leaves", met: "not-checked", how: null, by: null, checkedAt: null, changedSince: null, earlier: [] }],
         changes: { kind: "read", total: 4, outside: 0, places: [{ of: { kind: "scope", place: working.places[0]! }, files: [fresh("src/checkout/hold.ts", 96, 0, ago(0.2)), fresh("src/checkout/hold.test.ts", 58, 0, ago(3)), file("src/checkout/checkout.ts", 21, 8)] }, { of: { kind: "scope", place: spec }, files: [fresh(spec.path, 34, 0, ago(41))] }] },
       }),
       "T-19": open(rows.find(({ number }) => number === "T-19")!, { left: [left("L1", "Not tried signed out on a phone", { about: "Not tried in the shop itself", alsoLeftBy: 2 })] }),
@@ -77,9 +77,9 @@ export function shopTickets(nowMs: number): PlantedTickets {
         widened: [{ widenedAt: ago(160), by: "codex", places: [done.places[1]!], why: "The mail that confirms the cancellation says the reason too." }],
         mustNot: [{ kind: "place", place: concept("capabilities/payment-cancel"), changed: 0, widenedAt: null }],
         doneWhen: [
-          { text: "The reason is asked before the order is cancelled", met: "met", how: "`cancel.test.ts` passes", by: null, checkedAt: ago(134) },
-          { text: "An order can be cancelled without one", met: "met", how: null, by: null, checkedAt: ago(134) },
-          { text: "The support team sees the reason", met: "not-checked", how: null, by: "codex", checkedAt: ago(134) },
+          { text: "The reason is asked before the order is cancelled", met: "met", how: "`cancel.test.ts` passes", by: null, checkedAt: ago(134), changedSince: null, earlier: [] },
+          { text: "An order can be cancelled without one", met: "met", how: null, by: null, checkedAt: ago(134), changedSince: null, earlier: [] },
+          { text: "The support team sees the reason", met: "not-checked", how: null, by: "codex", checkedAt: ago(134), changedSince: null, earlier: [] },
         ],
         did: [{ by: null, text: "The cancel page asks for a reason and keeps it with the order." }],
         decided: [{ by: null, text: "Five reasons and a free line, because the support team sorts by them." }],

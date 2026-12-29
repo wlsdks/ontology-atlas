@@ -120,7 +120,7 @@ fn a_point_without_a_word_on_how_it_was_checked_is_read() {
     shop.write(1, BY_HAND);
     let points = ticket(&shop.store(), 1).done_when;
     assert_eq!((points[0].met, points[1].met), (Met::Met, Met::NotMet));
-    assert_eq!((&points[0].check, &points[1].check), (&None, &None));
+    assert!(points.iter().all(|point| point.checks.is_empty()));
 }
 
 #[test]
@@ -134,14 +134,59 @@ fn a_word_on_how_a_point_was_checked_is_kept_with_its_time_and_the_newest_counts
         let closed = store.add(number(1), &[Addition::Close(close)]);
         closed.expect("closed").done_when
     };
-    let how = |points: &[work_tickets::DoneWhen]| points[0].check.clone().expect("checked").how;
+    let how =
+        |points: &[work_tickets::DoneWhen]| points[0].last_check().cloned().expect("checked").how;
     assert_eq!(how(&close(None)), None);
     let told = close(Some("rail-icons.spec.ts passes"));
     assert_eq!(how(&told).as_deref(), Some("rail-icons.spec.ts passes"));
     // Closed again without a word, it says no less than before.
     let again = close(None);
     assert_eq!(again, told);
-    assert_eq!(again[1].check, None);
+    assert_eq!(again[1].last_check(), None);
+}
+
+#[test]
+fn a_point_is_checked_while_the_work_goes_on_and_each_look_at_it_is_kept() {
+    let shop = Shop::new();
+    shop.begin(&shop.till());
+    let store = shop.store();
+    let check = |point: usize, met: Met, how: &str| {
+        let checked = checked(met, Some(how));
+        store.add(number(1), &[Addition::Check { point, checked }])
+    };
+    let hows = |ticket: &work_tickets::Ticket, at: usize| -> Vec<String> {
+        let checks = ticket.done_when[at].checks.iter();
+        checks.filter_map(|check| check.how.clone()).collect()
+    };
+    let first = check(2, Met::Met, "seen on a fanless Mac").expect("checked");
+    assert_eq!(first.closed, None);
+    assert_eq!(
+        (first.done_when[0].met, first.done_when[1].met),
+        (Met::NotMet, Met::Met)
+    );
+    assert!(first.done_when[0].checks.is_empty());
+
+    check(2, Met::NotMet, "the last change broke it").expect("taken back");
+    // The same words once more are a new look, at what stands now.
+    check(2, Met::Met, "seen on a fanless Mac").expect("checked again");
+    let last = check(1, Met::Met, "seen in the app").expect("the other point");
+    assert_eq!(
+        hows(&last, 1),
+        [
+            "seen on a fanless Mac",
+            "the last change broke it",
+            "seen on a fanless Mac"
+        ]
+    );
+    assert_eq!(hows(&last, 0), ["seen in the app"]);
+    assert!(last.done_when.iter().all(|point| point.met == Met::Met));
+
+    let before = shop.text(1);
+    for past in [0, 3] {
+        let refused = check(past, Met::Met, "there is none");
+        assert!(matches!(refused, Err(NotWritten::NoSuchPoint(2))));
+    }
+    assert_eq!(shop.text(1), before);
 }
 
 #[test]
