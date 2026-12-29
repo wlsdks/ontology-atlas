@@ -166,8 +166,6 @@ export interface ChangedFilesProps {
   /** The title of a concept by its note. */
   titleOf: (note: string) => string;
   nowMs: number;
-  /** With a terminal below, the files give way to what came of the task sooner. */
-  isOverTerminal: boolean;
   /** `read`'s files in the order they stand in; `null` where there are none. */
   arranged: PanelOrder | null;
   file: FilePresses;
@@ -182,7 +180,7 @@ export function ChangedFiles({ read, arranged, ...names }: ChangedFilesProps) {
   return <p data-testid="work-changes-said" className={SAID_CLASS}>{said}</p>;
 }
 
-function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isOverTerminal, file: presses }: Omit<ChangedFilesProps, 'read' | 'arranged'> & { read: ReadChanges; arranged: PanelOrder }) {
+function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, file: presses }: Omit<ChangedFilesProps, 'read' | 'arranged'> & { read: ReadChanges; arranged: PanelOrder }) {
   const t = useTranslations('workStatus.startWork.pane');
   // The largest part is open until the person presses one; a press on the open one closes it.
   const [pressed, setPressed] = useState<{ key: string | null } | null>(null);
@@ -227,7 +225,7 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isO
   }, []);
   const isJustNow = (file: ChangedFile) => file === newest && nowMs - Date.parse(file.changedAt!) < JUST_NOW_MS;
   return (
-    <section data-testid="work-changes" aria-label={t('total', { count: total.files })} ref={section} className={cn('flex shrink-1000 flex-col', CARD_CLASS, isOverTerminal ? 'min-h-[min(var(--files-need,8.5rem),8.5rem)]' : 'min-h-[min(var(--files-need,13.5rem),13.5rem)]')}>
+    <section data-testid="work-changes" aria-label={t('total', { count: total.files })} ref={section} className={cn('flex min-h-[min(var(--files-need,13.5rem),13.5rem)] shrink-1000 flex-col', CARD_CLASS)}>
       <div data-testid="work-changes-total" className={cn(ROW_CLASS, 'h-10')}>
         <span className="truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(total.extent === 'whole' ? 'total' : 'atLeast', { count: total.files })}</span>
         <Figures sum={total} />

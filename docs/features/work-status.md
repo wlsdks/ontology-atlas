@@ -28,12 +28,28 @@ rules for a waiting row come from
 
 ## Tasks handed to an agent
 
-The list stands on the left, the chosen task's agent in the middle and its other
-terminals on the right, under
+The list stands on the left, what is open in the middle, and what a task changed
+on the right, under
 [the Start work spec](../specs/2026-12-24-start-work.md), which holds every state.
 
+- **A terminal at once.** With no task chosen Work is the person's shell in the project's own folder, the cursor at
+  its prompt. Under the first prompt stand the installed agents, with how much of the plan is used where Atlas knows
+  it, and up to three commands of `package.json`. A press runs one there; the first key typed takes the lines away.
+  What is typed before the shell is ready goes behind the line; a shell that asks something at its start gets no line,
+  and the terminal says so. Claude Code opens in a new tab where the project's account was changed since.
+  An agent started so is an ordinary program: no worktree, and no task in the list. The first row under
+  **New worktree** in the list leads back to this folder.
+- **Tabs and +.** The title bar holds the terminals of that folder, or of the chosen task, whose agent comes first
+  under the task's name. **+** opens a terminal, an installed agent, a command of the project, or the window for a new
+  worktree. `⌘T` opens a terminal, `⌘W` closes the tab, `⌃Tab` and `⌘1` to `⌘9` choose one (on Linux
+  `Ctrl+Shift+T`, `Ctrl+Shift+W` and `Ctrl+Tab`). A terminal that may still run something asks before it closes. A tab is named by what was
+  started in it from Atlas for as long as that runs. Leaving Work and coming back finds every tab as it was.
+  All terminals together are twelve at most. Quitting asks where a program runs in one of them, and not for a shell
+  at its prompt in the project's folder. **+** shows the branch and the commands of the folder it opens in. An agent
+  that waits in a tab leads there from its row.
+
 - **New worktree.** `⌘N` (`Ctrl+Shift+N` elsewhere) opens one window over any screen, and in Work the first row
-  of the list does; where nothing was started yet the same form is Work's page. One sentence and Enter: Atlas makes
+  of the list and **+** do; where the project's folder cannot be used the same form is Work's page. One sentence and Enter: Atlas makes
   a branch and a worktree at `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
   Code with the sentence. It copies and installs nothing. Where the person's
   shell finds no `claude`, nothing is made: the box says so with **Set up an agent**,

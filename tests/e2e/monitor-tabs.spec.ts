@@ -32,7 +32,7 @@ test.describe("Moving about in Work", () => {
 
   test("keeps the list beside the worktrees and the chart, and walks back through them", async ({ page }) => {
     await openMonitorFour(page);
-    await expect(openRow(page)).toContainText("New worktree");
+    await expect(openRow(page)).toHaveText("repo");
     await openView(page, "worktrees");
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 }), "the page is still Work").toHaveText("Work");
@@ -46,7 +46,7 @@ test.describe("Moving about in Work", () => {
     await page.goBack();
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await page.goBack();
-    await expect(openRow(page)).toContainText("New worktree");
+    await expect(openRow(page)).toHaveText("repo");
     await expect(place(page)).toHaveCount(0);
   });
 
@@ -123,6 +123,8 @@ test.describe("Moving about in Work", () => {
 
   test("keeps the chart as it was left, and hands Escape's focus to the bar", async ({ page }) => {
     await openMonitorFour(page);
+    // Beside a terminal the focus goes back to that instead.
+    await elsewhereRowOf(page, "Export as CSV").click();
     await openView(page, "timeline");
     await page.getByTestId("timeline-unit").getByRole("radio").nth(1).click();
     await expect.poll(() => query(page)).toContain("unit=memory");
@@ -134,7 +136,7 @@ test.describe("Moving about in Work", () => {
     await expect.poll(() => query(page)).toContain("unit=memory");
   });
 
-  test("opens the session that was open again after another screen, and New task once that was chosen", async ({ page }) => {
+  test("opens the session that was open again after another screen, and the project's terminal once that was left", async ({ page }) => {
     await openMonitorFour(page);
     const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
     const leaveAndReturn = async () => {
@@ -149,7 +151,7 @@ test.describe("Moving about in Work", () => {
     }
     await page.keyboard.press("Escape");
     await leaveAndReturn();
-    await expect(openRow(page)).toContainText("New worktree");
+    await expect(openRow(page)).toHaveText("repo");
   });
 
   test("holds the list and the words in it in one place whatever is opened, and the name over each place too", async ({ page }) => {
@@ -253,9 +255,8 @@ test.describe("Moving about in Work", () => {
       const invoke = internals.invoke.bind(internals);
       internals.invoke = (command, args) => (command === "pick_source_directory" ? Promise.resolve(other) : invoke(command, args));
     }, `${REPO_ROOT}-two`);
-    await page.getByTestId("work-new").click();
     await chooseOtherFolder(page);
-    await expect(page.getByTestId("work-new-task")).toBeVisible();
+    await expect(page.getByTestId("work-project")).toBeVisible();
     expect(query(page)).toBe("?task=new");
     await openView(page, "worktrees");
     await sessionButton(page, "chore-lint-rules").click();

@@ -31,6 +31,7 @@ export { StaggeredFadeIn } from './surfaces/staggered-fade-in';
 export { HighlightedText } from './status/highlighted-text';
 export { OntologyMapKindGlyph } from './ontology-node/map-kind-glyph';
 export { TabBar } from './controls/tab-bar';
+export { ToolTabs, type ToolTab, type ToolTabBy } from './controls/tool-tabs';
 export { HEADER_CONTROL, HeaderDoor } from './layout/header-door';
 export { PageHeaderBar } from './layout/page-header-bar';
 export { ChromeTile } from './controls/chrome-tile';

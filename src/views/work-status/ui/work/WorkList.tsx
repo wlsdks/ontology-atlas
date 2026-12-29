@@ -1,5 +1,5 @@
 import { Fragment, useId, useRef, type ReactNode, type RefObject } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -12,7 +12,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import type { Monitor } from '../../model/monitor-view';
-import type { DeskState } from '../../model/work/work-desk';
+import { NEW_TASK, type DeskState } from '../../model/work/work-desk';
 import type { ListRow } from '../sessions/list-layout';
 import { useFrozen } from '../sessions/use-frozen';
 import type { RowCame } from './came/what-came';
@@ -21,7 +21,7 @@ import { lostPlaceOf } from './use-place-words';
 import type { TaskSpell } from './TaskState';
 import { useHandHold } from './use-hand-hold';
 import { rowsByProject } from './rows-by-project';
-import { RAISED_CLASS, rowPressClass } from './work-classes';
+import { RAISED_CLASS, rowClass, rowPressClass } from './work-classes';
 import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
 
@@ -35,6 +35,8 @@ export interface WorkListProps {
   /** What came of a task, for its row. */
   cameOf: (row: WorkRow) => RowCame | null;
   isNewShown: boolean;
+  /** The project's own folder, whose terminals stand beside no task; `null` where none can open there. */
+  project: { name: string; isOpen: boolean; onOpen: () => void } | null;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
   state: Pick<DeskState, 'endedAtMs' | 'refusal' | 'stopping' | 'takenOffAtMs'>;
@@ -58,7 +60,7 @@ export interface WorkListProps {
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
 /** The tasks, who waits first; the agents started elsewhere. */
-export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, project, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
@@ -72,7 +74,8 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
   const elsewhere = sessions
     .filter((session) => (held ? !keys.includes(session.key) : !waitsForPerson(session)))
     .toSorted((a, b) => a.number - b.number);
-  const [inAtlas, outside] = [elsewhere.filter(({ agent }) => agent.tool === 'atlas'), elsewhere.filter(({ agent }) => agent.tool !== 'atlas')];
+  const isInAtlas = ({ agent }: ListRow) => agent.tool === 'atlas' || agent.terminal === 'atlas';
+  const [inAtlas, outside] = [elsewhere.filter(isInAtlas), elsewhere.filter((session) => !isInAtlas(session))];
   const below = new Set(elsewhere.map(({ key }) => key));
   const rows = inHeldOrder([...list.rows.filter((row) => row.kind === 'task'), ...sessions.filter(({ key }) => !below.has(key)).map(sessionRow)], held ? keys : list.rows.map(({ key }) => key));
   useRowGlide(pane, [...rows, ...inAtlas, ...outside].map(({ key }) => `${key}:${inFull.includes(key)}`).join());
@@ -116,6 +119,14 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
           <span aria-hidden className="ml-auto text-label leading-label font-normal text-[color:var(--color-text-tertiary)]">{newWorktreeKeyWords()}</span>
         </button>
       </div>
+      {project ? (
+        <div className={cn('flex-none', rowClass(project.isOpen))}>
+          <button type="button" data-testid="work-project-row" data-row-button={NEW_TASK} aria-current={project.isOpen || undefined} title={project.name} onClick={project.onOpen} className={cn('flex h-9 items-center gap-2.5 text-body leading-body text-[color:var(--color-text-primary)]', rowPressClass)}>
+            <SquareTerminal size={14} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
+            <span className="truncate">{project.name}</span>
+          </button>
+        </div>
+      ) : null}
       <div ref={pane} data-testid="work-rows" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 pt-1 [scrollbar-width:none]">
         {(projectNameOf ? rowsByProject(rows, monitor.root) : [{ repository: '', rows }]).map((project, index) => (
           <Fragment key={project.repository}>
@@ -129,7 +140,7 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
             </ul>
           </Fragment>
         ))}
-        {/* Atlas's own chats stand in no terminal at all. */}
+        {/* Atlas's own chats stand in no terminal at all, and an agent in a tab in none outside. */}
         {inAtlas.length > 0 ? <ul className="mt-0.5 grid gap-0.5">{inAtlas.map((session) => item(sessionRow(session)))}</ul> : null}
         {outside.length > 0 ? (
           <section aria-labelledby={elsewhereId}>

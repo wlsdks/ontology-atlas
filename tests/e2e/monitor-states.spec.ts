@@ -164,10 +164,10 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("work-status-cleanup")).toHaveCount(0);
   });
 
-  test("Windows: opens on the tasks, Worktrees is whole, and this computer says what is not read", async ({ page }) => {
+  test("Windows: opens on a terminal, Worktrees is whole, and this computer says what is not read", async ({ page }) => {
     const { rows } = monitorFour(Date.now());
     await openFour(page, { agentProcessesRead: NO_SOURCE, load: NO_SOURCE, pulse: null });
-    await expect(page.getByTestId("work-new-task").getByTestId("work-box-text")).toBeVisible();
+    await expect(page.getByTestId("work-project").getByTestId("work-terminal")).toBeVisible();
     await openView(page, "worktrees");
     await expect(page.getByTestId("worktree-line")).toHaveCount(rows.length);
     await expect(computer(page)).toHaveText("This computerNot read");
@@ -215,9 +215,9 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("timeline-band")).toHaveCount(0);
   });
 
-  test("no session: Work offers a new task and lists no agent", async ({ page }) => {
+  test("no session: Work is a terminal in the project and lists no agent", async ({ page }) => {
     await openWorkStatus(page, [main], {}, { width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
-    await expect(page.getByTestId("work-new-task").getByTestId("work-box-text")).toBeVisible();
+    await expect(page.getByTestId("work-project").getByTestId("work-terminal")).toBeVisible();
     await expect(page.getByTestId("work-elsewhere")).toHaveCount(0);
     await expect(workRows(page)).toHaveCount(0);
   });

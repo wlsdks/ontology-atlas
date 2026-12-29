@@ -9,7 +9,7 @@ import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { talkBoxes } from '@/features/talk-box';
 import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
-import { agentTerminalOf, hasEnded, isLeftOut, isOpen, stageTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
+import { agentTerminalOf, hasEnded, isLeftOut, isOpen, runsAgent, stageTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { AgentsLink } from './AgentsLink';
 import { pageAsks } from './answer/page-asks';
 import { TaskAnswer, useTaskAnswer } from './answer/TaskAnswer';
@@ -27,6 +27,8 @@ import { namesOf } from './left-behind';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords, useRulesRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
+import { PlainTerminal } from './terminals/PlainTerminal';
+import { STAGE_TAB } from './terminals/TaskTabs';
 
 const TaskConversation = lazy(() => import('./talk/TaskConversation'));
 const EarlierConversation = lazy(() => import('./talk/EarlierConversation'));
@@ -35,6 +37,9 @@ const NOBODY: ReadonlySet<string> = new Set();
 
 export interface TaskStageProps {
   task: StartedTask;
+  /** The terminal whose tab is chosen in place of the agent's. */
+  plain: { id: string; name: string } | null;
+  idPrefix: string;
   name: string;
   desk: WorkDesk<OpenTerminal>;
   state: DeskState;
@@ -71,19 +76,38 @@ const FAULTS_OF_THE_COPY: ReadonlySet<RulesUnusable> = new Set(['gone', 'damaged
 /** Whether its stage is a terminal, and not words about it. */
 export const holdsTerminal = (task: StartedTask): boolean => task.phase.is === 'ready' && stageTerminalOf(task) !== null;
 
-/** One task's agent: its terminal and nothing over it but what the screen has to say about it. */
-export function TaskStage({ name, task, ...rest }: TaskStageProps) {
+/** The chosen tab of one task: its agent's terminal and nothing over it but what the screen has to say about it, or one the person opened beside it. */
+export function TaskStage({ name, task, plain, idPrefix, ...rest }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
+  const ofRules = useTranslations('ruleVersions');
+  const wordsOf = useRefusalWords();
+  const { desk, state, onLeave } = rest;
+  const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
+  const ended = plain && task.terminals.some(({ id, isRunning }) => id === plain.id && !isRunning) ? plain.id : null;
+  useEffect(() => {
+    if (ended) desk.sawEnd(ended);
+  }, [desk, ended]);
   return (
     <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
       {isLeftOut(task) ? <StageStrip testId="work-not-kept" text={t('notKept')} /> : null}
-      {holdsTerminal(task) ? null : rest.file?.(false)}
-      <StageBody key={stageTerminalOf(task)?.id ?? 'none'} task={task} name={name} {...rest} />
+      {plain ? (
+        <>
+          {/* The copy stands in the folder while the agent runs, for whatever claude a person starts there. */}
+          {task.rules && task.terminals.some(runsAgent) ? <StageStrip testId="work-rules-both" text={ofRules('readsBoth')} /> : null}
+          <PlainTerminal key={plain.id} id={plain.id} terminal={desk.terminal(plain.id)} name={`${name}, ${plain.name}`} idPrefix={idPrefix} onLeave={onLeave} />
+          {refusal ? <StageStrip testId="work-refused" text={wordsOf(refusal)} /> : null}
+        </>
+      ) : (
+        <div role="tabpanel" id={`${idPrefix}-tabpanel-${STAGE_TAB}`} aria-labelledby={`${idPrefix}-tab-${STAGE_TAB}`} className="flex min-h-0 flex-1 flex-col">
+          {holdsTerminal(task) ? null : rest.file?.(false)}
+          <StageBody key={stageTerminalOf(task)?.id ?? 'none'} task={task} name={name} {...rest} />
+        </div>
+      )}
     </section>
   );
 }
 
-function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave, file, filePath, goesOn, sessionsReadAtMs, focusFile, agentTalk }: TaskStageProps) {
+function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave, file, filePath, goesOn, sessionsReadAtMs, focusFile, agentTalk }: Omit<TaskStageProps, 'plain' | 'idPrefix'>) {
   const t = useTranslations('workStatus.startWork');
   const ofAccount = useTranslations('workStatus.taskAccount');
   const ofTalk = useTranslations('workStatus.conversation');

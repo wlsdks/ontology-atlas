@@ -18,6 +18,7 @@ mod last_lines;
 mod making;
 mod place;
 mod project;
+mod project_commands;
 mod project_settings;
 mod report;
 #[cfg(test)]
@@ -35,14 +36,15 @@ pub use answers::{
 pub use branch_name::kept_words;
 pub use destination::Makes;
 pub use git::{BaseLine, FindBase};
+pub use project_commands::ProjectCommand;
 pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
 pub use tasks::{
     Ask, BranchToStartFrom, CheckedAccount, ChosenPlace, ChosenRules, ChosenStart, EndedTask,
     FolderRules, ForThisTask, KeptBranch, KeptFolder, KeptPlace, KeptStart, NewTaskChoices,
-    NewTaskSetting, NotSettled, Opens, OwnStatusLine, PlaceStands, RulesListUnread, RulesNotKept,
-    SavedRules, SavedRulesVersion, SettingChange, SettingName, SettingNotKept, SettingUndo,
-    Settings, SettingsFile, Standing, StartedWork, Talks, TaskEnd, TaskFolder, TaskFolders,
-    UsualRules, WhyRulesNotRead, signed_in,
+    NewTaskSetting, NotSettled, Opens, OwnStatusLine, OwnTerminal, PlaceStands, ProjectFolder,
+    RulesListUnread, RulesNotKept, RunningThere, SavedRules, SavedRulesVersion, SettingChange,
+    SettingName, SettingNotKept, SettingUndo, Settings, SettingsFile, Standing, StartedWork, Talks,
+    TaskEnd, TaskFolder, TaskFolders, TerminalPlace, UsualRules, WhyRulesNotRead, signed_in,
 };
 pub use terminal_host::{
     Arrived, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,

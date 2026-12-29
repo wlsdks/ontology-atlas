@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use machine_calls::process_key::{ProcessKey, StartTime};
 use machine_calls::processes::{Processes, SessionTerminal};
-use rustix::termios::LocalModes;
+use rustix::termios::{InputModes, LocalModes};
 
 use crate::pseudo_terminal::AtlasSide;
 
@@ -60,6 +60,19 @@ pub(crate) fn runs_beside_the_shell(
     // A shell that waits for a line edits it itself. One that does not may be in a loop of its own.
     let edits_a_line = !settings.local_modes.contains(LocalModes::ICANON);
     (is_the_shell && edits_a_line).then_some(false)
+}
+
+/// Whether the shell itself is in front and edits its line, so that what is typed becomes a command. A question
+/// of a startup file may read one key without an echo too, but it leaves Enter as every terminal has it, while a
+/// line editor tells it from the key for a new line: bash and fish take it as it is, zsh swaps the two.
+pub(crate) fn awaits_a_line(side: &AtlasSide, root: ProcessKey) -> Option<bool> {
+    let foreground = in_front(side)?;
+    let settings = rustix::termios::tcgetattr(&side.file).ok()?;
+    let reads_keys = !settings
+        .local_modes
+        .intersects(LocalModes::ICANON | LocalModes::ECHO);
+    let enter = settings.input_modes & (InputModes::ICRNL | InputModes::INLCR);
+    Some(foreground == root.pid() && reads_keys && enter != InputModes::ICRNL)
 }
 
 /// The program that the shell `root` put in front of itself. `None` as well for a shell that stays there and

@@ -525,6 +525,10 @@ fn register_operations<R: tauri::Runtime>(
             belongings: belongings_on_the_map(app),
         }),
     );
+    compositions::project_terminals::operations::register(
+        catalogue,
+        app.state::<started_work::StartedWork>().inner(),
+    );
 }
 
 /// Where files and concepts stand on the map the main window holds.
