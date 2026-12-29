@@ -27,11 +27,14 @@ function deskOver(running: string[] = []) {
     return { is: 'done', value: id };
   });
   const end = vi.fn(() => Promise.resolve());
+  const runsProgram = vi.fn(async (id: string) => runs.get(id) ?? (runs.has(id) ? null : false));
+  const window = { isHidden: false };
   const desk = createProjectDesk({
     read: () => Promise.resolve({ is: 'done', value: { ...folder, terminals: folder.terminals.filter(({ terminal }) => !ended.has(terminal)) } }),
     openShell,
     end,
-    runsProgram: async (id) => runs.get(id) ?? (runs.has(id) ? null : false),
+    runsProgram,
+    isHidden: () => window.isHidden,
     programsThere: async () => new Map([['new-1', [70, 71]]]),
     programs: createStartedPrograms(() => Promise.resolve(null), () => 0),
     open: (id) => {
@@ -49,7 +52,7 @@ function deskOver(running: string[] = []) {
     },
   });
   const ids = () => desk.of(ROOT).tabs.map(({ id }) => id);
-  return { desk, openShell, end, typed, sent, terminals, ids, runs, ended, folder };
+  return { desk, openShell, end, typed, sent, terminals, ids, runs, runsProgram, window, ended, folder };
 }
 
 describe('the terminals of a project folder', () => {
@@ -134,6 +137,20 @@ describe('the terminals of a project folder', () => {
     runs.set('new-1', false);
     await vi.advanceTimersByTimeAsync(5000);
     expect(desk.running(), 'it ended by itself').toEqual([]);
+  });
+
+  it('asks nothing while the window is hidden, and at Quit all the same', async () => {
+    const { desk, runs, runsProgram, window } = deskOver();
+    runs.set('new-1', true);
+    await desk.arrive(ROOT);
+    await vi.advanceTimersByTimeAsync(1000);
+    window.isHidden = true;
+    runsProgram.mockClear();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runsProgram).not.toHaveBeenCalled();
+    runs.set('new-1', false);
+    await desk.askWhatRuns();
+    expect(desk.running()).toEqual([]);
   });
 
   it('finds the tab an agent runs in by the number of its program', async () => {

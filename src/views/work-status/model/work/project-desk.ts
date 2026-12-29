@@ -23,6 +23,8 @@ export interface ProjectDeskParts<Shown extends ProjectTerminal> {
   /** The numbers of the programs in each terminal of any project's own folder. */
   programsThere: () => Promise<ReadonlyMap<string, readonly number[]>>;
   programs: StartedPrograms;
+  /** With nobody looking nothing is asked at rest: `askWhatRuns` is called as the window shows again, and at Quit. */
+  isHidden: () => boolean;
 }
 
 export interface ProjectTab {
@@ -54,7 +56,7 @@ const ASKED_AGAIN_MS = 5000;
 const NOTHING: ProjectTabs = { start: null, tabs: [], shown: null, startsIn: null, isOpening: false, refusal: null };
 
 /** The terminals in the own folders of the projects, as this page holds them: leaving the screen or choosing another project ends none. */
-export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShell, open, end, runsProgram, programsThere, programs }: ProjectDeskParts<Shown>) {
+export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShell, open, end, runsProgram, programsThere, programs, isHidden }: ProjectDeskParts<Shown>) {
   let state: Readonly<Record<string, ProjectTabs>> = {};
   const terminals = new Map<string, Shown>();
   const listeners = new Set<() => void>();
@@ -83,7 +85,9 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
 
   function askLater(afterMs: number) {
     cancelAsk?.();
-    cancelAsk = afterRest(() => void askWhatRuns(), afterMs);
+    cancelAsk = afterRest(() => {
+      if (!isHidden()) void askWhatRuns();
+    }, afterMs);
   }
 
   /** Asks each terminal whether a program runs in it. */

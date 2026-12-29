@@ -23,6 +23,7 @@ export function quietProjectDesk(onFocus: (terminal: string) => void = () => und
     // In the newest one.
     programsThere: async () => new Map([[`shell-${opened}`, [AGENT_IN_A_TAB]]]),
     programs: startedPrograms,
+    isHidden: () => false,
   });
   return { projectDesk, startedPrograms };
 }

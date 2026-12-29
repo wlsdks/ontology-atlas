@@ -34,6 +34,7 @@ export const projectDesk = createProjectDesk<OpenTerminal>({
   runsProgram: terminalRunsProgram,
   programsThere: projectTerminalPrograms,
   programs: startedPrograms,
+  isHidden: () => document.hidden,
 });
 
 // Atlas ends every terminal and forgets every sentence that no agent was given, so quitting asks first.
@@ -48,3 +49,4 @@ for (const { subscribe } of [workDesk, projectDesk, startedPrograms]) subscribe(
 followRunning(workDesk.refresh);
 followRunning(startedPrograms.look);
 followRunning(projectDesk.askWhatRuns);
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => void (document.hidden || projectDesk.askWhatRuns()));
