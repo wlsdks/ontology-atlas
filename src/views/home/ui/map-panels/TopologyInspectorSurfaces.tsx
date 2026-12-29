@@ -373,6 +373,7 @@ export function TopologyInspectorSurfaces({
       data-testid="topology-create-node-panel"
       data-toast-wall={createNodeOpen ? "right" : undefined}
       data-placement-contract="selected-inspector-aligns-to-right-inset"
+      data-fixed-surface-role="selected-node-inspector"
       data-topology-camera-obstacle="side-panel"
       className="topology-ui-scale pointer-events-auto fixed z-30 justify-center inset-x-auto bottom-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] block"
     >

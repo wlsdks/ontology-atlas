@@ -431,7 +431,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const topologyInspectorState = useTopologyInspectorState({
     setExpandAllActive, setRouteState, nodeFocus, datasheetModel, conceptIndex, mapModel, analysisMode, selectedSlug,
     topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
-    topologyIndexPresentation
+    topologyIndexPresentation, talkWidthPx: chatWidth.width
   });
   const topologyAgentOrchestration = useTopologyAgentOrchestration({
     setOntologySearchOpen, setVaultAgentPrefill, routeState, agentDockTouchedRef, setRouteState,
@@ -544,7 +544,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   // the list's place below the row.
   const placeReplacesList = usePlaceReplacesList(agentDockOpen || runtimeChatOpen ? chatWidth.width : 0);
   const cardOwnsRightRail =
-    (workaroundsLens.lensProps?.selectedPlaceId != null && !placeReplacesList) || (topologyAuthoring.createNodeOpen && !talkDockFrameOpen);
+    (workaroundsLens.lensProps?.selectedPlaceId != null && !placeReplacesList) || topologyAuthoring.createNodeOpen;
   const chromeInspectorState = useMemo(
     () =>
       cardOwnsRightRail && !topologyInspectorState.inspectorOwnsRightRail
