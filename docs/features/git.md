@@ -236,7 +236,8 @@ less often.
   wears a moving dot and says *Files changing*, there and in History, whatever program wrote
   it: another agent, a terminal or the person. It keeps its place, and one that would be
   folded takes the last place in sight. History's dot stands still while the sidebar moves one. An agent seen
-  working or waiting there says so instead. It follows Work's *Watch file changes* switch, on
+  working or waiting there says so instead. At the head of the sidebar what the branch
+  itself has to say comes first, and *Files changing* gives way to it. It follows Work's *Watch file changes* switch, on
   macOS, and it goes on beside a terminal that has the
   keyboard. Nothing is watched once other windows hide all of Atlas,
   or while Ontology is open.
@@ -252,10 +253,11 @@ less often.
   under them says how many more there are.
 - Its rows are one stop of the keyboard: Up and Down move through all parts, Right
   and Left unfold and fold, Enter opens.
-- A press in the band folds the sidebar. In a window under 1360 it starts folded, and a
-  press before the name over the list brings it over the list until something is
-  chosen, Escape is pressed or the page beside it is. The search for a commit is
-  then an icon in that line and opens over it.
+- A press at the right end of the band folds the sidebar and brings it back: while it is
+  folded the band stands on over the list, with the press where it was. In a window under
+  1360 it starts folded, and the press brings the sidebar over the list until something is
+  chosen, Escape is pressed or the page beside it is. The name over the list keeps its
+  mark, and the search for a commit is then an icon in that line and opens over it.
 
 **A press on a name reads and changes nothing on disk.** A branch, a remote's
 branch, a tag or a worktree opens its commits under a head that names it and says
@@ -524,17 +526,23 @@ macOS; elsewhere the page shows the file in its folder.
 
 ## History
 
+The list has the whole page until a commit is opened, and there each row also says its kind
+and scope, its author, its time and its short hash, each in a column. A press on a commit
+opens it beside the list; its cross, or Escape, closes it and gives the list the page back.
+Coming back to the screen finds a commit that was open still open.
+
 Without a search, History draws the repository's branches. The checked-out branch
 stands on top with its own line in the accent, the default branch under it, and one
 curve joins the two where they part. Every other open branch with commits of its
 own is one row over the commit it leaves from: its name, and under it its newest commit.
 The newest commit of each day on a line says the day at its right.
-Each has a colour of its own, the same on its line, its name and its mark in the sidebar, and
-keeps it while Atlas is open; a tag has a shape of its own. Where an agent works on a branch, its
+Each has a colour of its own, the same on its line, its name, its mark in the sidebar and, faintly,
+on the ground under its name and its commits, so that where a branch begins and ends is seen; the
+default branch has no ground. It keeps that colour while Atlas is open; a tag has a shape of its own. Where an agent works on a branch, its
 mark stands over the newest commit, where the next one will come, and a branch without a commit
 of its own is drawn while an agent is at it. A ring says that opening the row shows more commits, a dot that it
-does not. The chevron, or Right and Left, opens a branch or a merge in place to eight
-commits, with a row for the others. Of more than four branches at one commit three
+does not. The number of its commits stands at the right of a branch's name; a press on it, on a
+merge's chevron, or Right and Left opens the branch or the merge in place to eight commits, with a row for the others. Of more than four branches at one commit three
 stand and a row brings the rest. Branches whose start is on neither line, or was not
 found, stand under a short heading of their own after the default branch's first 30
 commits; its older ones follow as the list is scrolled.
@@ -580,9 +588,11 @@ from where it was left. The address names it (`?commit=<hash>`). Coming to the
 screen from the rail gives back the place and the commit that were open last.
 The commits of another branch, a tag or a worktree are read the same way.
 
-An opened commit is a page of its own beside the list: what it did, its kind and scope,
-its reason, and at the right who made it, when, its pull request and its hash, each behind its
-own icon. Under a line stand its files against its first parent, each in a box of its own.
+An opened commit is a page of its own beside the list: what it did, on one line under it its kind
+and scope, who made it, when, its pull request and its hash, then its reason. Under a line stand
+its files against its first parent, each in a box of its own. A press on a file's heading folds its
+lines away and brings them back, in Changes and in a stash too; one press beside the number of files
+does so for all of them.
 Lines from before lie darker than the page in quiet letters, lines of now lie over it. A merge without words of
 its own shows those of the one commit it brought; one that brought more says
 how many and lists them on a press, each a press away. A long reason shows its

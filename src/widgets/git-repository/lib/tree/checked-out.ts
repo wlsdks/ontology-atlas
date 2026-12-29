@@ -11,7 +11,7 @@ export function checkedOutCommits(tree: DrawnTree): GitPastCommit[] {
   return [...own, ...(from === -1 ? [] : shared.slice(from))].flatMap((hash) => tree.commits[hash] ?? []);
 }
 
-/** The commit that stands open until a person opens another. */
+/** The commit made here last, where the keyboard enters the tree. */
 export const newestInTree = (tree: DrawnTree): string | null => checkedOutCommits(tree)[0]?.hash ?? tree.mine?.hash ?? null;
 
 /**

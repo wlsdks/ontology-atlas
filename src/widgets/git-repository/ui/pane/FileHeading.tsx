@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { ChevronDown, ChevronUp, TriangleAlert } from "lucide-react";
+import type { MouseEvent, ReactNode } from "react";
+import { ChevronDown, ChevronRight, ChevronUp, TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
@@ -17,13 +17,19 @@ import { PaneSentence } from "./PaneSentence";
 /** What is said of the file beside its folder: why it stays out, what happened to it, its kind and size. */
 const BESIDE = "shrink-0 text-label text-[color:var(--color-text-secondary)]";
 
+/** A press on the strip folds the file, but one on a control of it, or that ends a choice of its text. */
+const isOnStrip = ({ target }: MouseEvent) => (target as Element).closest("button, input, label, a") === null && window.getSelection()?.isCollapsed !== false;
+
 /**
  * Over a file's lines: its tick, name and whole folder, what its row says of it, and at the right edge how
  * many lines changed and its one press. Stays while they are read.
  */
-export function FileHeading({ file, words, tick, onRenew, press, place = null, children }: {
+export function FileHeading({ file, words, isAway, onToggle, tick, onRenew, press, place = null, children }: {
   file: PaneFile;
   words: RowWords;
+  /** Its lines are folded away. */
+  isAway: boolean;
+  onToggle: () => void;
   /** `null` for a file that has no tick. */
   tick: { ticked: boolean; onTick: (path: string, on: boolean) => void } | null;
   /** Set while its lines are out of date. The sentence stays with the heading, wherever the reading is. */
@@ -42,7 +48,11 @@ export function FileHeading({ file, words, tick, onRenew, press, place = null, c
   const saysItBelow = isRefused || file.isSecret;
   return (
     <div className={cn("sticky top-0 z-1", GIT_PAGE_GROUND)}>
-      <div className={cn("flex h-9 items-center gap-3 px-[11px] forced-colors:border-b", GIT_LIST_GROUND)}>
+      {/* A larger place to press for the pointer; the keyboard has the press in it. */}
+      <div onClick={(event) => (isOnStrip(event) ? onToggle() : undefined)} className={cn("flex h-9 cursor-pointer items-center gap-3 pr-[11px] pl-1 forced-colors:border-b", GIT_LIST_GROUND)}>
+        <IconButton label={t(isAway ? "files.showFile" : "files.foldFile", { name: file.path })} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="git-file-fold" aria-expanded={!isAway} onClick={onToggle} className="-mr-2.5 size-6 shrink-0">
+          <ChevronRight aria-hidden size={ICON_SIZE.sm} className={cn("transition-transform", !isAway && "rotate-90")} />
+        </IconButton>
         {tick ? (
           <Checkbox
             tone="quiet"

@@ -550,6 +550,8 @@
   --git-code-now: #334138;
   --git-code-gutter: 52px;
   --git-measure: 720px;
+  /* Under a branch's commits in History; `currentColor` is the ink of its line. */
+  --git-branch-ground: color-mix(in srgb, currentColor 9%, transparent);
   /*
    * Row height is a token, not a content byproduct: container dimensions are design decisions
    * (design.md dimension regularity).

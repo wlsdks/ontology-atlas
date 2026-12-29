@@ -70,13 +70,43 @@ test.afterEach(async ({ page }) => {
   expect(await page.locator("body").innerHTML()).not.toContain("atlasGit.");
 });
 
-test("the newest commit made here is open and is the keyboard's first stop, under a branch that goes on from it", async ({ page }) => {
+test("the newest commit made here is the keyboard's first stop, under a branch that goes on from it, and none is open", async ({ page }) => {
   await open(page);
   const tops = await Promise.all([rowOf(page, 90), rowOf(page, 10)].map(async (row) => (await row.boundingBox())!.y));
   expect(tops[0]).toBeLessThan(tops[1]!);
-  await expect(press(page, 10)).toHaveAttribute("aria-current", "true");
+  await expect(list(page).locator('[aria-current="true"]')).toHaveCount(0);
+  await expect(page.getByTestId("git-commit-facts")).toHaveCount(0);
   await expect(list(page).locator('[data-row-index][tabindex="0"]')).toHaveCount(1);
   await expect(press(page, 10)).toHaveAttribute("tabindex", "0");
+});
+
+test("the list has the page to itself until a commit is opened, and again once it is closed", async ({ page }) => {
+  await open(page);
+  const widthOf = async () => (await column(page).boundingBox())!.width;
+  const whole = await widthOf();
+  await expect(rowOf(page, 10).getByTestId("git-row-facts")).toBeVisible();
+  await press(page, 10).click();
+  await expect(page.getByTestId("git-commit-facts")).toBeVisible();
+  expect(await widthOf()).toBeLessThan(whole / 2);
+  await expect(rowOf(page, 10).getByTestId("git-row-facts")).toBeHidden();
+  await page.getByTestId("git-commit-close").click();
+  await expect.poll(widthOf).toBe(whole);
+  await expect.poll(() => focusedCommit(page)).toBe(10);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("git-commit-facts")).toBeVisible();
+  await press(page, 10).focus();
+  await page.keyboard.press("Escape");
+  await expect.poll(widthOf).toBe(whole);
+});
+
+test("each branch lies on a ground of its own colour from its name to its last commit", async ({ page }) => {
+  await open(page);
+  const ground = (top: number) => page.evaluate((y) => [...document.querySelectorAll<HTMLElement>('[data-testid="git-branch-ground"]')].find((one) => { const box = one.getBoundingClientRect(); return box.top <= y && y <= box.bottom; })?.dataset.ink ?? null, top);
+  const middleOf = async (n: number) => { const box = (await press(page, n).boundingBox())!; return box.y + box.height / 2; };
+  const [one, mine, trunk] = [await ground(await middleOf(90)), await ground(await middleOf(10)), await ground(await middleOf(main(1)))];
+  expect(one).toMatch(/^\d$/);
+  expect(mine).toBe("mine");
+  expect(trunk).toBeNull();
 });
 
 test("a row says its commit, its branch in full, how many commits it opens and whether it is open", async ({ page }) => {
@@ -206,7 +236,7 @@ test("a branch inside another says which one holds it", async ({ page }) => {
 test("a branch with nothing of its own leads to the commit it stands on", async ({ page }) => {
   await open(page, () => treeWith({ ...TREE, mine: [], below: 0, head: main(3), meets: main(3), places: [] }));
   await expect(page.getByTestId("git-tree-held")).toHaveText("All its commits are in main");
-  await expect(press(page, main(3))).toHaveAttribute("aria-current", "true");
+  await expect(press(page, main(3))).toHaveAttribute("tabindex", "0");
   await expect(list(page).locator('[data-lane-mark="mine"]')).toHaveCount(1);
 });
 

@@ -1,38 +1,29 @@
-import { createContext, use, type ReactNode, type Ref } from "react";
-import { PanelLeft } from "lucide-react";
-import { useTranslations } from "use-intl";
+import { createContext, use } from "react";
 
 import { cn } from "@/shared/lib/cn";
-import { IconButton } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-/** While the sidebar is folded, the press that brings it back; `null` while it stands. */
-const Opener = createContext<ReactNode>(null);
-export const SideOpenerOver = Opener.Provider;
-export const useSideOpener = (): ReactNode => use(Opener);
+import type { GitPlace } from "../lib/git-place";
+import { PLACE_GLYPH } from "./side/place-glyph";
+
+const Folded = createContext(false);
+/** Over the open place: the sidebar that would name it is folded, or lies over the page. */
+export const SideFoldedOver = Folded.Provider;
+export const useIsSideFolded = (): boolean => use(Folded);
 
 /** The name over the list, wherever it stands. */
 export const HEAD_NAME = "text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]";
 /** The search lies over this line while it is open, so nothing under it is seen or takes the keyboard. */
 export const UNDER_SEARCH = "in-data-searching:invisible";
 
-/** Stands before the name, in the place of the mark that says what the name is of. */
-export function SideOpener({ ref, onOpen }: { ref: Ref<HTMLButtonElement>; onOpen: () => void }) {
-  const t = useTranslations("atlasGit.side");
-  return (
-    <IconButton ref={ref} label={t("unfold")} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="git-side-open" aria-controls="git-side" aria-expanded={false} onClick={onOpen} className="ml-1.5 size-7 shrink-0">
-      <PanelLeft aria-hidden size={ICON_SIZE.md} />
-    </IconButton>
-  );
-}
-
 /** Over a list that has no head of its own, while the sidebar that would name it is folded: what the list is of. */
-export function HeadLine({ name, className }: { name: string; className?: string | null }) {
-  const opener = useSideOpener();
-  if (opener === null) return null;
+export function HeadLine({ kind, name, className }: { kind: GitPlace["kind"]; name: string; className?: string | null }) {
+  const isFolded = useIsSideFolded();
+  if (!isFolded) return null;
+  const Glyph = PLACE_GLYPH[kind];
   return (
-    <div data-testid="git-head-line" className={cn("flex h-11 shrink-0 items-center gap-1.75 pt-1", UNDER_SEARCH, className)}>
-      {opener}
+    <div data-testid="git-head-line" className={cn("flex h-11 shrink-0 items-center pt-1", UNDER_SEARCH, className)}>
+      <Glyph aria-hidden size={ICON_SIZE.md} className="mr-4.75 ml-1.5 shrink-0 text-[color:var(--color-text-secondary)]" />
       <h2 className={cn("truncate", HEAD_NAME)}>{name}</h2>
     </div>
   );

@@ -8,6 +8,9 @@ export const LIST_AND_PAGE = cn(
   GIT_EDGE,
 );
 
+/** The list while no commit is open: it has the whole page, and its rows say more. */
+export const LIST_ALONE = "w-auto min-w-0 flex-1 shadow-none @max-[1036px]/git:w-auto @min-[1036px]/git:@max-[1536px]/git:w-auto @min-[1664px]/git:w-auto";
+
 /** The room at the right of what stands over the list; on a narrow page the column has the page's edge. */
 export const LIST_END = "pr-5 @max-fold/page:pr-0";
 

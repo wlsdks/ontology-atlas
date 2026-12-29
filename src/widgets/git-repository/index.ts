@@ -6,7 +6,7 @@ export { CHANGES, placeId, placeOfId, type GitPlace } from "./lib/git-place";
 export { agentsOnBranches } from "./lib/agents-on-branches";
 export { useChangingWorktrees } from "./model/open-worktree-look";
 export { newestFirst } from "./lib/branches-by-need";
-export { HeadLine, SideOpener, SideOpenerOver } from "./ui/HeadLine";
+export { HeadLine, SideFoldedOver } from "./ui/HeadLine";
 export { BRANCH_INK } from "./ui/branch-ink";
 export { AgentMark, LaneMark, PlainBranchMark } from "./ui/side/side-marks";
 export { readSubject } from "./lib/read-subject";

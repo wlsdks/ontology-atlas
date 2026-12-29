@@ -21,7 +21,8 @@ export function showsLines(file: PaneFile, state: LinesState): boolean {
 }
 
 /** How high a file will stand in the pane, before it is laid out there. */
-export function fileHeight(file: PaneFile, state: LinesState, columns: number): number {
+export function fileHeight(file: PaneFile, state: LinesState, columns: number, isPutAway = false): number {
+  if (isPutAway) return FILE_HEADING_HEIGHT + BORDERS + FILE_GAP;
   // A conflict's height is known only once its sides are laid out.
   if (file.isGone || (file.conflict && !file.hasLines)) return FILE_HEADING_HEIGHT + BORDERS + FILE_GAP;
   if (!showsLines(file, state)) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
@@ -21,10 +21,10 @@ import { ListNotice } from "./files/ListNotice";
 import { CommitList } from "./history/CommitList";
 import { CommitSearch, FoldedSearch } from "./history/CommitSearch";
 import type { SearchReturn } from "./history/use-return";
-import { HeadLine, useSideOpener } from "./HeadLine";
+import { HeadLine, useIsSideFolded } from "./HeadLine";
 import { CommitPane } from "./pane/CommitPane";
 import { readingPlace } from "./pane/reading-place";
-import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
+import { LIST_ALONE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { BranchTree } from "./tree/BranchTree";
 import { useWidth } from "./use-width";
 
@@ -92,10 +92,8 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
     },
     [vaultPath, setOpened],
   );
-  /** The newest, until the person opens another. */
-  const newest = isPlain ? past.newest : drawnTree && newestInTree(drawnTree);
-  // The commit a person reads as they merge stays open; the new row says what came.
-  const commitShown = opened?.hash ?? (!isPlain && landing?.isMerge && landing.commit === newest ? landing.before : newest);
+  /** Until the person opens one, the commits have the whole page. */
+  const commitShown = opened?.hash ?? null;
   /** While a search is typed and not answered, what stood before it stays. */
   const isTreeShown = !isPlain && (search.trim() === "" || (past.shown?.query ?? null) === null);
 
@@ -123,6 +121,11 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
     }
     setSearch(text);
   };
+  const closeCommit = () => {
+    if (commitShown === null) return;
+    flushSync(() => setOpened(null));
+    commitListRef.current?.focus(commitShown);
+  };
   const onOpenFirst = () =>
     past.whenFound((found) => {
       const first = found.commits[0];
@@ -130,7 +133,7 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
       openCommit(first.hash);
       showContent();
     });
-  const isSideFolded = useSideOpener() !== null;
+  const isSideFolded = useIsSideFolded();
   const [isSearchOpen, setSearchOpen] = useState(false);
   const isSearching = isSearchOpen || search !== "";
   const searching = {
@@ -157,11 +160,11 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
         id={listId}
         onClickCapture={list.onClickCapture}
         data-git-list=""
-        className={cn(GIT_LIST_COLUMN, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0")}
+        className={cn("@container/list", GIT_LIST_COLUMN, commitShown === null && LIST_ALONE, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0")}
       >
         {isSideFolded ? (
           <div data-searching={isSearching ? "" : undefined} className={cn("relative shrink-0", away)}>
-            {head ?? <HeadLine name={t("side.history")} />}
+            {head ?? <HeadLine kind="history" name={t("side.history")} />}
             {of.head === null ? null : <FoldedSearch {...searching} isOpen={isSearching} onOpen={setSearchOpen} />}
           </div>
         ) : (
@@ -172,7 +175,14 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
             </div>
           </>
         )}
-        <div ref={keptScroll} data-testid="git-column" className={cn("relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3.5 [scrollbar-width:none]", away)}>
+        <div
+          ref={keptScroll}
+          data-testid="git-column"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") closeCommit();
+          }}
+          className={cn("relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3.5 [scrollbar-width:none]", away)}
+        >
           <div className={LIST_END}>
             {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}
             {isTreeShown && tree?.isRefused ? <ListNotice live onAgain={tree.again}>{t("stale.commits")}</ListNotice> : null}
@@ -222,24 +232,20 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
           </div>
         </div>
       </div>
-      <div className={cn("flex min-w-0 flex-1 @max-fold/page:min-h-0", list.isShown && FOLDED_AWAY)}>
-        {commitShown === null ? (
-          <div className={EMPTY_PAGE} />
-        ) : (
+      {commitShown === null ? null : (
+        <div className={cn("git-fade-in flex min-w-0 flex-1 @max-fold/page:min-h-0", list.isShown && FOLDED_AWAY)}>
           <CommitPane
             vaultPath={vaultPath}
             hash={commitShown}
             changedMeanwhile={opened?.changedMeanwhile ?? NONE_MEANWHILE}
             takesBack={of.id === null && canTakeBack(opened?.hash ?? null, status, isPlain ? (past.plain?.commits ?? []) : drawnTree === null ? [] : checkedOutCommits(drawnTree))}
             onOpen={openCommit}
-            onEscape={() => {
-              showList();
-              commitListRef.current?.focus(commitShown);
-            }}
+            onEscape={closeCommit}
+            onClose={closeCommit}
             onGone={() => setOpened(null, { replace: true })}
           />
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

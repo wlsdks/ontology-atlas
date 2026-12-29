@@ -15,8 +15,8 @@ export interface SideFold {
   isOver: boolean;
   /** The page has no room for three columns. */
   isNarrow: boolean;
-  /** The press that brings it back is there, in the first line of the list. */
-  hasOpener: boolean;
+  /** No sidebar stands beside the page, so its band heads the bar. */
+  isAway: boolean;
   toggle: () => void;
   /** Takes away one that lies over the list; one beside the list stays. */
   close: () => void;
@@ -51,19 +51,18 @@ export function useSideFold(pageRef: RefObject<HTMLElement | null>): { side: Sid
       else setFolded(!next);
       // The press that was used is gone, or under the sidebar.
       intent.step(() => {
-        const to = next ? sideRef.current?.querySelector<HTMLElement>('[data-row-index][tabindex="0"]') : openerRef.current?.offsetParent ? openerRef.current : pageRef.current?.querySelector<HTMLElement>('[data-testid="page-list-button"]');
-        // On the narrowest page the opener is away with the list, and the press that brings the list leads on.
+        const to = next ? sideRef.current?.querySelector<HTMLElement>('[data-row-index][tabindex="0"]') : openerRef.current;
         // The opener's hint would lie over the name of what was just chosen.
         focusWithoutTooltip(to, { preventScroll: true });
         return to != null && document.activeElement === to;
       });
     },
-    [isNarrow, setFolded, intent, pageRef],
+    [isNarrow, setFolded, intent],
   );
   const toggle = useCallback(() => show(!isShown), [show, isShown]);
   const isOver = isNarrow && isLaidOver;
   const close = useCallback(() => {
     if (isOver) show(false);
   }, [isOver, show]);
-  return { side: { isShown, isOver, isNarrow, hasOpener: isNarrow || isFolded, toggle, close }, sideRef, openerRef };
+  return { side: { isShown, isOver, isNarrow, isAway: isNarrow || isFolded, toggle, close }, sideRef, openerRef };
 }

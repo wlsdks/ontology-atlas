@@ -389,7 +389,11 @@
     "noLines": "表示できる行がありません",
     "find": "ファイル名で検索",
     "previous": "前のファイル",
-    "next": "次のファイル"
+    "next": "次のファイル",
+    "foldFile": "{name}を折りたたむ",
+    "showFile": "{name}を開く",
+    "foldAll": "すべてのファイルを折りたたむ",
+    "unfoldAll": "すべてのファイルを開く"
   },
   "history": {
     "title": "コミット履歴",
@@ -446,7 +450,8 @@
     "copyHash": "ハッシュ全体をコピー",
     "brought": "マージされたコミット{count}件",
     "moreBody": "説明をもっと見る",
-    "lessBody": "説明を閉じる"
+    "lessBody": "説明を閉じる",
+    "close": "コミットを閉じる"
   },
   "messageLabel": "コミットの件名",
   "confirmButton": "コミット",
@@ -619,7 +624,7 @@
       "staging-not-restored": "ファイルはすべて戻りましたが、ステージの状態は戻っていません。スタッシュはStashesに残っています。",
       "not-dropped": "ファイルはすべて戻りました。スタッシュを一覧から外せず、Stashesに残っています。"
     },
-    "dropAsk": "{count, plural, =0 {このスタッシュを削除しますか？} other {ファイル#件のこのスタッシュを削除しますか？}}",
+    "dropAsk": "{count, plural, =0 {削除しますか？} other {削除しますか？ファイル#件が入っています}}",
     "dropAskNote": "Atlasを閉じるまで元に戻せます。",
     "dropYes": "削除",
     "dropped": "スタッシュを削除しました。",

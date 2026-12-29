@@ -389,7 +389,11 @@
     "noLines": "No lines to show for this file",
     "find": "Find by file name",
     "previous": "Previous file",
-    "next": "Next file"
+    "next": "Next file",
+    "foldFile": "Hide the lines of {name}",
+    "showFile": "Show the lines of {name}",
+    "foldAll": "Fold every file",
+    "unfoldAll": "Unfold every file"
   },
   "history": {
     "title": "Commit history",
@@ -446,7 +450,8 @@
     "copyHash": "Copy the full hash",
     "brought": "{count} merged commits",
     "moreBody": "More of the description",
-    "lessBody": "Less of the description"
+    "lessBody": "Less of the description",
+    "close": "Close the commit"
   },
   "messageLabel": "Commit subject",
   "confirmButton": "Commit",
@@ -623,7 +628,7 @@
       "staging-not-restored": "All files are back, but not what was staged. The stash stays in Stashes.",
       "not-dropped": "All files are back. The stash could not be taken off the list and is still in Stashes."
     },
-    "dropAsk": "{count, plural, =0 {Delete this stash?} one {Delete this stash of # file?} other {Delete this stash of # files?}}",
+    "dropAsk": "{count, plural, =0 {Delete it?} one {Delete it, with its # file?} other {Delete it, with its # files?}}",
     "dropAskNote": "You can put it back until you close Atlas.",
     "dropYes": "Delete",
     "dropped": "Stash deleted.",

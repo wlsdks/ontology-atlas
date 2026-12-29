@@ -14,8 +14,10 @@ import { MERGED, mergedAlone, readSubject } from "../../lib/read-subject";
 import type { LaneInk } from "../../lib/tree/inks";
 import type { LivePlace } from "../../lib/tree/lanes";
 import { ROW_MENU_KEYS } from "../acts/RowMenuPress";
+import { NOT_IN_COLUMNS, RowFacts } from "../history/RowFacts";
 import { Subject } from "../history/Subject";
 import { ListLine, STEPS_BACK } from "../ListLine";
+import { BRANCH_INK } from "../branch-ink";
 import { TITLE_UNDER_MENU, TitleMenu } from "../TitleMenu";
 import { TagMark } from "../TagMark";
 import { AgentWords, BranchName, LiveMark } from "./BranchName";
@@ -60,7 +62,7 @@ export interface TwigWords {
 }
 
 /** One commit of the tree, wherever it stands. A branch's row says its name, and under it the newest commit on it; `live` has none yet. */
-export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, commit, index, top, height, tabIndex, room, isOpen, twig, beside, day, openable, isUnfolded, onOpen, onFocus, onToggle, isLeaving = false }: RowPlace & {
+export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, commit, index, top, height, tabIndex, room, isOpen, twig, beside, otherAuthor = null, day, openable, isUnfolded, onOpen, onFocus, onToggle, isLeaving = false }: RowPlace & {
   /** Its branch was merged, and it fades where it stood. */
   isLeaving?: boolean;
   kind: "commit" | "twig" | "inner" | "live";
@@ -72,6 +74,8 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
   twig: TwigWords | null;
   /** The one thing beside a commit's title. */
   beside: BesideTitle | null;
+  /** Who made it, where that is not the person here. */
+  otherAuthor?: string | null;
   /** On the newest commit of each day, where nothing over it says the day. */
   day: string | null;
   /** What Right opens, said in words; `null` where nothing stands under the row. */
@@ -101,7 +105,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
           onClick={() => onOpen(commit.hash)}
           className="absolute inset-0 rounded-[inherit]"
         />
-        {openable === null ? null : (
+        {openable === null || twig !== null ? null : (
           <button
             type="button"
             id={`${id}-toggle`}
@@ -130,6 +134,21 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
               {others.length === 0 ? null : <span className={cn("shrink-0 text-label", TERTIARY)}>+{others.length}</span>}
             </span>
             {twig.agent === null ? null : <span id={`${id}-agent`} className="shrink-0"><AgentWords state={twig.agent.state} /></span>}
+            {openable === null ? null : (
+              <button
+                type="button"
+                id={`${id}-toggle`}
+                data-testid="git-tree-toggle"
+                aria-expanded={isUnfolded}
+                tabIndex={tabIndex}
+                onFocus={() => onFocus(index)}
+                onClick={() => onToggle(index, !isUnfolded)}
+                className={controlClass({ shape: "link", tone: "secondary", hoverInk: "strong", className: "pointer-events-auto z-1 -mb-0.5 ml-auto h-6 shrink-0 gap-1 text-label tabular-nums" })}
+              >
+                {openable}
+                <ChevronRight aria-hidden size={ICON_SIZE.sm} className={cn("transition-transform", isUnfolded && "rotate-90")} />
+              </button>
+            )}
           </span>
         )}
         {hasTitle ? (
@@ -139,9 +158,10 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
             {beside === null ? null : beside.as === "tag" ? (
               <TagMark id={`${id}-beside`} title={commit.tags.join("\n")} more={beside.more} className="max-w-2/5">{beside.text}</TagMark>
             ) : (
-              <span id={`${id}-beside`} title={beside.text} className={cn("max-w-2/5 shrink-0 truncate text-label", TERTIARY)}>{beside.text}</span>
+              <span id={`${id}-beside`} title={beside.text} className={cn("max-w-2/5 shrink-0 truncate text-label", TERTIARY, beside.as === "words" && NOT_IN_COLUMNS)}>{beside.text}</span>
             )}
-            {day === null ? null : <time id={`${id}-day`} data-testid="git-tree-day" dateTime={commit.isoTime} className={cn("shrink-0 text-label", TERTIARY)}>{day}</time>}
+            {day === null ? null : <time id={`${id}-day`} data-testid="git-tree-day" dateTime={commit.isoTime} className={cn("shrink-0 text-label", TERTIARY, NOT_IN_COLUMNS)}>{day}</time>}
+            <RowFacts commit={commit} otherAuthor={otherAuthor} />
           </span>
         ) : null}
       </div>
@@ -204,6 +224,13 @@ export function TreeHeading({ line, top, height, ...words }: { line: string; top
       <HeadingLine {...words} />
       {words.agent === null ? null : <LiveMark {...words.agent} />}
     </ListLine>
+  );
+}
+
+/** The ground under a branch's name and its commits, in the ink of its line, so that where it begins and ends is seen. */
+export function BranchGround({ top, height, ink }: { top: number; height: number; ink: LaneInk }) {
+  return (
+    <li aria-hidden role="presentation" data-testid="git-branch-ground" data-ink={ink} style={{ height, transform: `translateY(${top}px)` }} className={cn("pointer-events-none absolute top-0 right-2.5 -left-3.5 rounded-card transition-none", STEPS_BACK, BRANCH_INK[ink], "bg-[color:var(--git-branch-ground)]")} />
   );
 }
 

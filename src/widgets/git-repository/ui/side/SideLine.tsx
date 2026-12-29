@@ -34,14 +34,22 @@ function useHeldWords() {
   return (commits: number, branch: string) => (commits === 0 ? t("inside", { branch }) : t("notHeld", { count: commits, branch }));
 }
 
-/** What an agent does on a branch, then how many of its commits the default branch does not have. */
+/** What an agent does on a branch and how many of its commits the default branch does not have. That files change comes last: it is what may be cut. */
 export function BranchFacts({ agent, commits, against, quiet = INK.quiet }: { agent: AgentState | null; commits: number | null; against: string; quiet?: string }) {
   const t = useTranslations("atlasGit");
   const heldWords = useHeldWords();
+  const count = commits === null ? null : heldWords(commits, against);
+  if (agent === "changing" && count !== null)
+    return (
+      <>
+        <span data-side-count="" className={cn("mr-2 max-w-full shrink-0 truncate", quiet)}>{count}</span>
+        <span data-side-agent={agent} className={cn("min-w-0 truncate font-[var(--font-weight-emphasis)]", INK.strong)}>{t("agent.row.changing")}</span>
+      </>
+    );
   return (
     <>
       {agent === null ? null : <span data-side-agent={agent} className={cn("mr-2 shrink-0 font-[var(--font-weight-emphasis)]", agent === "waiting" ? INK.waiting : INK.strong)}>{t(`agent.row.${agent}`)}</span>}
-      {commits === null ? null : <span data-side-count="" className={cn("truncate", quiet)}>{heldWords(commits, against)}</span>}
+      {count === null ? null : <span data-side-count="" className={cn("truncate", quiet)}>{count}</span>}
     </>
   );
 }

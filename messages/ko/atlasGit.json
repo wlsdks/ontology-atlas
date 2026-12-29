@@ -389,7 +389,11 @@
     "noLines": "보여 줄 줄이 없는 파일이에요",
     "find": "파일 이름으로 찾기",
     "previous": "이전 파일",
-    "next": "다음 파일"
+    "next": "다음 파일",
+    "foldFile": "{name} 접기",
+    "showFile": "{name} 펴기",
+    "foldAll": "파일 모두 접기",
+    "unfoldAll": "파일 모두 펴기"
   },
   "history": {
     "title": "커밋 기록",
@@ -446,7 +450,8 @@
     "copyHash": "전체 해시 복사",
     "brought": "Merge된 커밋 {count}개",
     "moreBody": "설명 더 보기",
-    "lessBody": "설명 접기"
+    "lessBody": "설명 접기",
+    "close": "커밋 닫기"
   },
   "messageLabel": "커밋 제목",
   "confirmButton": "커밋",
@@ -623,7 +628,7 @@
       "staging-not-restored": "파일은 모두 돌아왔지만 스테이징은 돌아오지 않았어요. Stash는 Stashes에 남아 있어요.",
       "not-dropped": "파일은 모두 돌아왔어요. Stash를 목록에서 뺄 수 없어서 Stashes에 남아 있어요."
     },
-    "dropAsk": "{count, plural, =0 {이 Stash를 지울까요?} other {파일 #개가 든 이 Stash를 지울까요?}}",
+    "dropAsk": "{count, plural, =0 {지울까요?} other {지울까요? 파일 #개가 들어 있어요}}",
     "dropAskNote": "Atlas를 닫기 전까지 되돌릴 수 있어요.",
     "dropYes": "Delete",
     "dropped": "Stash를 지웠어요.",

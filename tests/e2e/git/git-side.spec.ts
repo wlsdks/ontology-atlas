@@ -373,7 +373,7 @@ test("in a small window the search lies folded in its icon, opens over the name,
   const first = (await commitRow(page).first().boundingBox())!;
   await icon.click();
   await expect(field).toBeFocused();
-  await expect(page.getByTestId("git-side-open"), "nothing under the search takes the keyboard").toBeHidden();
+  await expect(page.getByTestId("git-side-open"), "the press that brings the sidebar back keeps its place").toBeVisible();
   expect((await commitRow(page).first().boundingBox())!, "opening it moves no row").toEqual(first);
   await field.fill("here");
   await expect(commitRow(page)).toHaveCount(3);

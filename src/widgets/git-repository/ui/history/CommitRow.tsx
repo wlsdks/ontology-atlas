@@ -15,6 +15,7 @@ import { ListLine } from "../ListLine";
 import { ROW_MENU_KEYS } from "../acts/RowMenuPress";
 import { TagMark } from "../TagMark";
 import { TITLE_UNDER_MENU, TitleMenu } from "../TitleMenu";
+import { NOT_IN_COLUMNS, RowFacts } from "./RowFacts";
 import { Found, Subject } from "./Subject";
 
 /** What a row hears and says in either of its forms. */
@@ -43,7 +44,7 @@ function Beside({ id, beside, found, label }: { id?: string; beside: BesideTitle
     <span
       id={id}
       title={label ?? text}
-      className={cn("max-w-3/5 shrink-0 truncate", as === "remote" ? cn("font-mono text-label", SECONDARY) : TERTIARY)}
+      className={cn("max-w-3/5 shrink-0 truncate", as === "words" && found === null && NOT_IN_COLUMNS, as === "remote" ? cn("font-mono text-label", SECONDARY) : TERTIARY)}
     >
       <Found text={text} found={found} />
     </span>
@@ -111,6 +112,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
           <Subject id={`${id}-title`} text={isFoundShort ? short : title} quiet={isFoundShort && short !== title ? MERGED : ""} whole={title} found={found} room={room} className={cn(TITLE_UNDER_MENU, inkOf(isOpen))} />
           <TitleMenu />
           {beside === null ? null : <Beside id={`${id}-beside`} beside={beside} found={found} label={beside.text === upstream ? t("history.upstreamHere", { upstream }) : undefined} />}
+          <RowFacts commit={commit} otherAuthor={otherAuthor} />
         </span>
       </div>
     </ListLine>
@@ -121,7 +123,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
 const INSET = "mr-2.5 ml-2 min-w-0 flex-1 bg-[color:var(--color-overlay-1)]";
 
 /** One commit that a merge brought. */
-export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, height, isOpen, tabIndex, room, found, onOpen, onFocus }: RowPlace & { row: LandedRow & { kind: "merged" } }) {
+export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, height, isOpen, tabIndex, room, found, otherAuthor, onOpen, onFocus }: RowPlace & { row: LandedRow & { kind: "merged" }; otherAuthor: string | null }) {
   const { commit, isFirst, isLast } = row;
   const { scope, title } = readSubject(commit);
   const id = useId();
@@ -144,6 +146,7 @@ export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, 
             <Subject id={`${id}-title`} text={title} found={found} room={room} className={cn(TITLE_UNDER_MENU, inkOf(isOpen))} />
             <TitleMenu />
             {scope === null ? null : <Beside id={`${id}-beside`} beside={{ text: scope, as: "words" }} found={found} />}
+            <RowFacts commit={commit} otherAuthor={otherAuthor} />
           </span>
         </div>
       </div>
