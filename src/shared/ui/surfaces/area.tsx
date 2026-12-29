@@ -22,10 +22,10 @@ const TOP = {
   bar: 'mt-0',
 } as const;
 
-/** What stands on one side: the sheet's edge; a pane that ends a gap before the area; or one that folds away on a narrow page. */
-type Side = 'sheet' | 'pane' | 'fold';
-const LEFT: Record<Side, string> = { sheet: 'ml-(--area-gap)', pane: 'ml-0', fold: 'ml-0 @max-fold/page:ml-(--area-gap)' };
-const RIGHT: Record<Side, string> = { sheet: 'mr-(--area-gap)', pane: 'mr-0', fold: 'mr-0 @max-fold/page:mr-(--area-gap)' };
+/** What stands on one side: the sheet's edge; a pane that ends a gap before the area; or one that folds away on a narrow page, `foldWide` where the list needs more room. */
+type Side = 'sheet' | 'pane' | 'fold' | 'foldWide';
+const LEFT: Record<Side, string> = { sheet: 'ml-(--area-gap)', pane: 'ml-0', fold: 'ml-0 @max-fold/page:ml-(--area-gap)', foldWide: 'ml-0 @max-wide/page:ml-(--area-gap)' };
+const RIGHT: Record<Side, string> = { sheet: 'mr-(--area-gap)', pane: 'mr-0', fold: 'mr-0 @max-fold/page:mr-(--area-gap)', foldWide: 'mr-0 @max-wide/page:mr-(--area-gap)' };
 
 interface AreaPlace {
   top?: keyof typeof TOP;

@@ -16,6 +16,7 @@ import { newWorktreeWindow, useIsNewWorktreeOpen } from '@/shared/lib/work-statu
 import { useTellTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
+import { Area } from '@/shared/ui/surfaces/area';
 
 import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
 import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow, listRowsOf, rowNameOf, runsAgent, runsElsewhere, seenDoing, taskNamesOf, useLowDisk, useOpenArrivingTask, waitsForPerson, withNames, type WorkRow, workRowsOf, WorkStatusReads } from '@/widgets/work-monitor';
@@ -63,7 +64,7 @@ import { useTaskAddress } from '../../model/work/use-task-address';
 import { useTaskChanges } from './use-task-changes';
 import { useTaskEnds } from './use-task-ends';
 import { useTreesWords } from './use-trees-words';
-import { NAME_CLASS, STAGE_CLASS } from './work-classes';
+import { NAME_CLASS } from './work-classes';
 import { WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
 
@@ -499,7 +500,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           />
         ) : null}
         <div className="flex min-w-0 flex-1">
-          <div className={cn(STAGE_CLASS, !stands.list && 'ml-2', !isResultBeside && 'mr-2')}>
+          <Area left={stands.list ? 'pane' : 'sheet'} right={isResultBeside ? 'pane' : 'sheet'} className="flex-1">
             {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
             {place ? (
               <PlaceStage monitor={renamed} conflicts={conflicts} notice={stands.list ? null : notice} />
@@ -524,7 +525,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 <DeskForm {...newWorktree} presses={presses === null ? Number(work.rows.length === 0) : presses && presses + 1} nowMs={nowMs} />
               </NewWorktreeStage>
             ) : null}
-          </div>
+          </Area>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} form="beside" commitsAsked={commitsAsked} /> : null}
           {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>

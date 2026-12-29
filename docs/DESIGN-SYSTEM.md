@@ -79,11 +79,11 @@ The page's sheet is the only ground. Lists, sidebars, tab rows and plain pages l
 | Open row | `areaRowClass`: what is open in a list or a tab row is a whole box, `rounded-card` on `--color-raised`, inside its own column. It ends 10px before the area, as every other row does, and never runs into it. |
 | Never boxed | A canvas, a page with nothing opened beside it, a dialog, the chat. |
 
-Needs you, Harness, Review, the Wiki, Documents and the MCP tab of Agents stand so; that tab's area lies in the page's own column, so it takes no space around it. Still to come: the other tabs of Agents, Tickets, Git, Work, This computer, the organization's work and Teach the AI.
+Needs you, Harness, Review, the Wiki, Documents, Tickets and the MCP tab of Agents stand so; that tab's area lies in the page's own column, so it takes no space around it. Still to come: the other tabs of Agents, Git, Work, This computer, the organization's work and Teach the AI.
 
 ### A list and its opened page
 
-For a screen where a person picks one thing from a list and reads or works on it. Used by Documents (`DocsVaultPage.tsx`), the Wiki (`LibraryPage.tsx`, `WikiParts.tsx`) and Tickets (`TicketsPage.tsx`, which still joins its open row to its page with `src/shared/ui/page-ground.ts` until it is moved). Git has a sidebar before its list and a page of code, so there the list is the lighter one of the three ("Column existence promises content existence").
+For a screen where a person picks one thing from a list and reads or works on it. Used by Documents (`DocsVaultPage.tsx`), the Wiki (`LibraryPage.tsx`, `WikiParts.tsx`) and Tickets (`TicketsPage.tsx`). Git has a sidebar before its list and a page of code, so there the list is the lighter one of the three ("Column existence promises content existence").
 
 | Part | Rule |
 |---|---|

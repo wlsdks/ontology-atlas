@@ -17,7 +17,6 @@ const SOURCE = 'src/shared/ui/surfaces/area.tsx';
 const STILL_BY_HAND: readonly string[] = [
   'src/views/organization/ui/OrganizationPage.tsx',
   'src/views/teach-ai/ui/TeachPage.tsx',
-  'src/views/tickets/ui/TicketsPage.tsx',
 ];
 
 const GROUND = /bg-\[color:var\(--color-elevated\)\]|bg-\(--terminal-ground\)|\bPAGE_GROUND\b/;
