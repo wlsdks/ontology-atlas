@@ -29,7 +29,7 @@ pub use on_hold::{AgentInTerminal, StartsOnHold};
 
 use crate::account::Account;
 use crate::beside_shell::{
-    BeforeTheFirstLine, files_in, programs_in, put_in_front, runs_beside_the_shell,
+    BeforeTheFirstLine, awaits_a_line, files_in, programs_in, put_in_front, runs_beside_the_shell,
 };
 use crate::carrier::{After, Carried, carry};
 use crate::flow::Life;
@@ -576,6 +576,17 @@ impl Terminals {
             }
             thread::sleep(LOOK_GAP);
         }
+    }
+
+    /// Whether a line typed now goes to the shell as a command, and not to a question of its startup files or to
+    /// another program. None when it cannot be told.
+    pub fn awaits_a_line(&self, id: &str) -> Result<Option<bool>, Refusal> {
+        let terminal = self.find(id)?;
+        if terminal.has_ended() {
+            return Ok(Some(false));
+        }
+        let side = terminal.side.upgrade();
+        Ok(side.and_then(|side| awaits_a_line(&side, side.root(terminal.root))))
     }
 
     /// The programs that run in this terminal now, by their numbers. Empty where Atlas cannot ask.

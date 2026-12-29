@@ -3,12 +3,14 @@
 
 use std::path::{Path, PathBuf};
 
+use agent_accounts::{Account, Refusal as AccountRefusal};
 use confined_files::{ProbeFolder, real_path};
 use terminal_host::Size;
 use uuid::Uuid;
 
 use super::StartedWork;
 use crate::answers::Refusal;
+use crate::git::Git;
 use crate::project::Checkout;
 use crate::project_commands::{ProjectCommand, commands_of};
 use crate::terminals::{self, At};
@@ -17,7 +19,31 @@ use crate::terminals::{self, At};
 pub(super) struct OwnFolder {
     id: Uuid,
     folder: PathBuf,
-    terminals: Vec<String>,
+    terminals: Vec<Opened>,
+}
+
+struct Opened {
+    terminal: String,
+    account: OnAccount,
+}
+
+/// What a shell was told of the account, by its folder.
+#[derive(PartialEq, Eq)]
+enum OnAccount {
+    /// It is on the terminal's own, as Atlas could not read which one was chosen.
+    Unknown,
+    Terminals,
+    Own(PathBuf),
+}
+
+impl OnAccount {
+    fn of(told: &Result<Option<Account>, AccountRefusal>) -> Self {
+        match told {
+            Err(_) => Self::Unknown,
+            Ok(None) => Self::Terminals,
+            Ok(Some(account)) => Self::Own(PathBuf::from(&account.folder)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,7 +55,30 @@ pub struct ProjectFolder {
     pub branch: Option<String>,
     pub commands: Vec<ProjectCommand>,
     /// Those that run, in the order they were opened.
-    pub terminals: Vec<String>,
+    pub terminals: Vec<OwnTerminal>,
+    /// Which account the project's new tasks open on cannot be told, so a terminal here is on the terminal's own.
+    pub is_account_unknown: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnTerminal {
+    pub id: String,
+    /// A terminal opened now would be on the same account.
+    pub is_on_account: bool,
+}
+
+/// What a press can start in a folder, read as it is asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TerminalPlace {
+    pub branch: Option<String>,
+    pub commands: Vec<ProjectCommand>,
+}
+
+/// The programs that run in one terminal of a project's own folder, by their numbers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunningThere {
+    pub terminal: String,
+    pub programs: Vec<u32>,
 }
 
 impl StartedWork {
@@ -42,7 +91,7 @@ impl StartedWork {
         }
         let (folder, branch) = match Checkout::granted(asked, &self.settings) {
             Ok(Checkout { top, git, .. }) => {
-                let branch = git.line(&["symbolic-ref", "--quiet", "--short", "HEAD"]);
+                let branch = branch_of(&git);
                 (top, branch)
             }
             Err(_) => (asked.to_path_buf(), None),
@@ -50,27 +99,79 @@ impl StartedWork {
         let folder = self.stands_granted(&folder)?;
         let probe = ProbeFolder::open(&folder).map_err(|_| Refusal::FolderGone)?;
         let commands = commands_of(&probe);
+        let account = OnAccount::of(&self.account_of_a_new_talk(&folder));
         let mut held = self.held();
-        let known = held.own_folders.iter().find(|one| one.folder == folder);
-        let (id, terminals) = if let Some(own) = known {
-            (own.id, own.terminals.clone())
-        } else {
-            let id = Uuid::new_v4();
+        let known = held.own_folders.iter().position(|one| one.folder == folder);
+        let own = known.unwrap_or_else(|| {
             held.own_folders.push(OwnFolder {
-                id,
+                id: Uuid::new_v4(),
                 folder: folder.clone(),
                 terminals: Vec::new(),
             });
-            (id, Vec::new())
+            held.own_folders.len() - 1
+        });
+        let own = &held.own_folders[own];
+        let runs = |one: &&Opened| {
+            let mut listed = listed.iter();
+            listed.any(|listed| listed.id == one.terminal && listed.is_running)
         };
-        let runs = |id: &String| listed.iter().any(|one| one.id == *id && one.is_running);
+        let terminals = own.terminals.iter().filter(runs).map(|one| OwnTerminal {
+            id: one.terminal.clone(),
+            is_on_account: one.account == account,
+        });
         Ok(ProjectFolder {
-            id,
-            terminals: terminals.into_iter().filter(runs).collect(),
+            id: own.id,
+            terminals: terminals.collect(),
             folder,
             branch,
             commands,
+            is_account_unknown: account == OnAccount::Unknown,
         })
+    }
+
+    /// Of the folder in which [`StartedWork::open_terminal`] would open a terminal by this id.
+    pub fn terminal_place(&self, id: Uuid) -> Result<TerminalPlace, Refusal> {
+        let (folder, git) = if let Some(folder) = self.own_folder(id) {
+            if self.stands_granted(&folder)? != folder {
+                return Err(Refusal::FolderReplaced);
+            }
+            let checkout = Checkout::granted(&folder, &self.settings).ok();
+            (folder, checkout.map(|checkout| checkout.git))
+        } else {
+            let folder = self.check_folder(id)?;
+            let git = Git::at(&folder, (self.settings.environment)());
+            (folder, Some(git))
+        };
+        let probe = ProbeFolder::open(&folder).map_err(|_| Refusal::FolderGone)?;
+        Ok(TerminalPlace {
+            branch: git.as_ref().and_then(branch_of),
+            commands: commands_of(&probe),
+        })
+    }
+
+    /// Every terminal in a project's own folder, with what runs there.
+    pub fn project_terminals(&self) -> Vec<RunningThere> {
+        let terminals: Vec<String> = {
+            let held = self.held();
+            let opened = held.own_folders.iter().flat_map(|own| &own.terminals);
+            opened.map(|one| one.terminal.clone()).collect()
+        };
+        let there = terminals.into_iter().map(|terminal| RunningThere {
+            programs: self.host.programs_in(&terminal),
+            terminal,
+        });
+        there.filter(|one| !one.programs.is_empty()).collect()
+    }
+
+    /// Whether a line typed in this terminal now goes to its shell as a command. `None` where it cannot be told.
+    pub fn awaits_a_line(&self, terminal: &str) -> Option<bool> {
+        self.host.awaits_a_line(terminal).unwrap_or(Some(false))
+    }
+
+    fn own_folder(&self, id: Uuid) -> Option<PathBuf> {
+        let held = self.held();
+        let own = held.own_folders.iter().find(|one| one.id == id)?;
+        Some(own.folder.clone())
     }
 
     /// `None` where `id` is no project's. The shell is on the account that new tasks of the project open on, as
@@ -80,11 +181,7 @@ impl StartedWork {
         id: Uuid,
         size: Size,
     ) -> Option<Result<String, Refusal>> {
-        let folder = {
-            let held = self.held();
-            let own = held.own_folders.iter().find(|one| one.id == id)?;
-            own.folder.clone()
-        };
+        let folder = self.own_folder(id)?;
         Some(self.open_shell_at(id, &folder, size))
     }
 
@@ -93,7 +190,9 @@ impl StartedWork {
         if self.stands_granted(folder)? != folder {
             return Err(Refusal::FolderReplaced);
         }
-        let account = self.account_of_a_new_talk(folder).ok().flatten();
+        let account = self.account_of_a_new_talk(folder);
+        let on = OnAccount::of(&account);
+        let account = account.ok().flatten();
         let at = At {
             folder,
             account: account.as_ref(),
@@ -101,7 +200,10 @@ impl StartedWork {
         let terminal = terminals::open_shell(self.settings.program, &self.host, at, size)?;
         let mut held = self.held();
         if let Some(own) = held.own_folders.iter_mut().find(|one| one.id == id) {
-            own.terminals.push(terminal.clone());
+            own.terminals.push(Opened {
+                terminal: terminal.clone(),
+                account: on,
+            });
         }
         Ok(terminal)
     }
@@ -115,4 +217,9 @@ impl StartedWork {
             Err(Refusal::NotGranted)
         }
     }
+}
+
+/// `None` while no branch is checked out.
+fn branch_of(git: &Git) -> Option<String> {
+    git.line(&["symbolic-ref", "--quiet", "--short", "HEAD"])
 }

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use super::{ProjectStart, ProjectStartInput};
 use crate::compositions::new_tasks::operations::Desk;
 
-fn told(desk: &Desk, folder: &str) -> Value {
+pub(crate) fn told(desk: &Desk, folder: &str) -> Value {
     let input: ProjectStartInput =
         serde_json::from_value(json!({ "folder": desk.at(folder) })).unwrap();
     let budget = Budget::of(ProjectStart::DEADLINE);
@@ -26,6 +26,7 @@ fn project_start_tells_the_folder_its_branch_and_its_commands() {
         json!([{ "line": "npm test", "text": "vitest" }])
     );
     assert_eq!(project["terminals"], json!([]));
+    assert_eq!(project["isAccountUnknown"], false);
     assert_eq!(project["id"], told(&desk, "shop")["project"]["id"]);
 }
 
