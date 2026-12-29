@@ -92,7 +92,7 @@ export function PlaceHead({ kind, name, ink = LOOK.mark, beside = null, under = 
       <div className={cn("mt-0.5 flex min-h-8 items-center gap-x-3", under !== null && "flex-wrap", inset)}>
         {/* With nothing to say of it the press begins where the name does. */}
         <p ref={factsRef} data-testid="git-place-facts" onPointerEnter={isAnswer ? undefined : sayWhole} role={isAnswer ? "status" : undefined} className={cn(facts === null ? "hidden" : "min-w-0 flex-1", under !== null && "flex-auto", isAnswer ? LOOK.answer : cn("truncate", LOOK.facts))}>{facts}</p>
-        {press ? <div className="ml-auto shrink-0">{press}</div> : null}
+        {press ? <div className={cn("shrink-0", under !== null && "ml-auto")}>{press}</div> : null}
       </div>
       <div ref={notesRef} className={cn(KEPT[kept], inset)}>
         {agent ? <p data-testid="git-place-agent" className={agent.state === "waiting" ? LOOK.waiting : LOOK.facts}>{agent.words}</p> : null}

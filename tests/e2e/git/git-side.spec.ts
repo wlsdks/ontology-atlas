@@ -428,3 +428,30 @@ test("the page slides over the sidebar as it folds and opens, and in a small win
   expect(between(away.map(({ side }) => side), start - width, start)).toBeGreaterThan(2);
   expect(away.at(-1)).toEqual({ side: null, beside: start });
 });
+
+test("a sidebar on its way out of a small window takes the second press, and stands again where the page widens meanwhile", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await open(page);
+  const start = (await page.getByTestId("git-page").boundingBox())!.x;
+  await page.getByTestId("git-side-open").click();
+  await expect(page.getByTestId("git-side")).toBeVisible();
+  const under = await page.evaluate(async (left) => {
+    const at = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+    at("git-side-fold").click();
+    await new Promise(requestAnimationFrame);
+    const hit = document.elementFromPoint(left + 120, 300)?.closest("[data-testid]")?.getAttribute("data-testid");
+    // As a window made larger before the slide has ended.
+    at("git-page").style.width = "1400px";
+    return hit;
+  }, start);
+  expect(under, "no row of the list takes it").toBe("git-side-leaving");
+  await expect(page.getByTestId("git-side-leaving")).toHaveCount(0);
+  const stands = await page.getByTestId("git-side").evaluate(async (side) => {
+    await Promise.allSettled(side.getAnimations().map((animation) => animation.finished));
+    return side.getBoundingClientRect().x;
+  });
+  expect(stands, "the end of the slide holds it nowhere").toBe(start);
+  await page.getByTestId("git-side-fold").click();
+  await expect(page.getByTestId("git-side")).toHaveCount(0);
+});
