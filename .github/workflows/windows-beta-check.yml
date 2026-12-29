@@ -427,7 +427,7 @@ jobs:
     needs: plan
     if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
     runs-on: windows-2022
-    # budget: 1200s (estimated: 13 minutes to build on 2026-12-29, and the archive)
+    # budget: 780s (10 minutes in run 52453139666, 490 s of them building; 13 to build on another machine)
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -483,7 +483,7 @@ jobs:
       - name: Build the tests of the app and platform crates into one archive
         shell: bash
         run: >-
-          cargo nextest archive --manifest-path src-tauri/Cargo.toml --locked --archive-file rust-tests-windows.tar.zst
+          cargo nextest archive --manifest-path src-tauri/Cargo.toml --locked --profile ci --archive-file rust-tests-windows.tar.zst
           $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
       - name: Upload the built tests
@@ -500,7 +500,7 @@ jobs:
     needs: [plan, build-rust-tests-windows]
     if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
     runs-on: windows-2022
-    # budget: 600s (estimated: a quarter of the 23 minutes the tests took on 2026-12-29, and the setup)
+    # budget: 540s (6 to 7 minutes in run 52453139666)
     timeout-minutes: 20
     strategy:
       fail-fast: false
