@@ -49,6 +49,18 @@ terminals on the right, under
   says so.
 - **Terminal only.** Chosen in the place of the agent, it opens the worktree and a plain terminal. The sentence
   then only names the branch.
+- **A model and its rules.** Once the project has a saved [version of its rules](harness.md), the window has two
+  more choices beside the agent: the model, which begins with the person's own settings, and the rules, which begin
+  with the usual ones of that model. They are for this task alone, and show neither for a terminal alone nor for a
+  worktree that is there. Before anything is saved the window is as it was, and so is the line that starts Claude Code.
+  The version is laid into the task's own worktree as `.claude/rules/atlas-version/`, which Git ignores, as the agent
+  opens; the folder's own rule files are left out of that run, and the copy goes when the agent ends. Every later start of
+  the task takes the same model and version. While the agent runs, the title bar names the version, and a line over
+  the task's terminals says that `claude` started by hand there reads the folder's rules as well. A version that cannot be
+  used starts no agent, on no other rules: the task says why, with **Try again** and **Start with my folder's rules**.
+  An alias or another program under the name `claude` is such a reason, since it could drop the settings that go with a
+  version. After the first task on a version that is not the usual one of its model, one question asks whether that model
+  takes it from now on; either answer ends it.
 - **For good.** The branch prefix, the starting point and the folder of every new worktree of a project are kept in
   [Settings › New worktree](./cross-cutting/app-settings-menu.md) alone. The window
   says when a kept branch or folder is gone, or what was kept cannot be read, with the way there.

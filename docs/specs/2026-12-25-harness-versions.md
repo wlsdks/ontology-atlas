@@ -169,18 +169,18 @@ Website: none.
 
 ## Copy
 
-New keys under `harness.versions`. Korean drafts stand beside this file, outside `docs/`.
+The words stand in `messages/<locale>/ruleVersions.json`, which Work reads too. Korean drafts stand beside this file, outside `docs/`.
 
 | Key | Where it appears | English |
 |---|---|---|
-| `save` / `same` / `tab` | Context / Harness | Save as {version} / Same as {version} / Rule versions |
-| `rules` / `folder` / `usual` / `usedBy` | the window and the tab | Rules {version} / My folder / The usual one / In use by {models} |
+| `save` / `same` / `tab` | Context / Harness | Save rules as {version} / Same as rules {version} / Rule versions |
+| `rules` / `folder` / `usual` / `usedBy` | the window and the tab | Rules {version} / My folder's rules / The usual one / In use by {models} |
 | `guards` | under the choice | Permissions and hooks, such as blocking secret files, stay the same in any version. |
 | `whileRuns` | the running task | Works with rules {version}. If you start claude yourself in this folder, it reads your folder's rules as well. |
 | `keepAsk` / `keepYes` / `keepNo` | the task's card, once | Use {version} for {model} from now on? / Use {version} from now on / Just this once |
 | `goBack` | Rule versions | Put {model} back on {version} |
 | `onlyHere` / `onlyOne` | Rule versions | Only in Atlas so far. Teammates and other terminals do not read it. / Only {version} so far. Change a rule and save again. |
-| `layFailed` / `onFolder` | the task | Rules {version} could not be used: {reason}. Nothing was started. / Start with my folder's rules |
+| `layFailed` / `onFolder` | the task | Rules {version} could not be used, so nothing was started. {reason} / Start with my folder's rules |
 
 Slice 2 and 3 keep their words for later: `intoFolder` (Put into my folder), `others` (Change other models), `noPlace` (No place on
 the map), `caveat` (One dot is one task. Tasks differ in size, so this does not say which version is better.), `tryNext` (Try it on
@@ -254,3 +254,6 @@ Asked and answered on 2026-12-25, all four as recommended (record `eac1fff5`). I
   `agent_line.rs`; one settings file per run; the new worktree window in place of the start box; the models of the sheet beside Send;
   no start where settings cannot be passed; the copy goes when the agent ends; files brought in with `@` belong to a version; macOS
   and Linux first. The tab comes with slice 1 as a list, without comparing, since going back needs a place.
+- 2026-12-29: slice 1 built. "My folder" became "My folder's rules", since the choice stands beside a model and a folder is no
+  rule; the save names the rules, since Context holds more than them. `whileRuns` stands over the task's terminals for as long as
+  the agent runs, also with no terminal open there, since a person may start claude in one of their own.

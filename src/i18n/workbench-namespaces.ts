@@ -59,7 +59,7 @@ export const TALK_NAMESPACES = ['agentSetup', 'analysisWorkbench', 'moru', 'save
 export const COMPUTER_NAMESPACES = ['codeFolder', 'workStatus'] as const;
 
 /** What the window for a new worktree reads beyond the layout on a screen that is not Work, brought at its first press (`src/app/providers/NewWorktreeSeat.tsx`). */
-export const NEW_WORKTREE_NAMESPACES = ['codeFolder', 'workStatus'] as const;
+export const NEW_WORKTREE_NAMESPACES = ['codeFolder', 'ruleVersions', 'workStatus'] as const;
 
 const MAP_NAMESPACES = [
   'analysisWorkbench',
@@ -95,7 +95,7 @@ const MAP_NAMESPACES = [
 export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agentSetup', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'termHints'],
   '/$locale/_app/all-projects': ['metadata'],
-  '/$locale/_app/architecture': ['codeFolder', 'conceptSections', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'pageList', 'previewStage', 'vaultWidgets'],
+  '/$locale/_app/architecture': ['codeFolder', 'conceptSections', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'pageList', 'previewStage', 'ruleVersions', 'vaultWidgets'],
   '/$locale/_app/atlas-hand': ['macHand', 'metadata'],
   '/$locale/_app/automations': ['atlasGit', 'automations', 'changeBriefing', 'codeFolder', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'askedDocument', 'atlasGit', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'conceptReach', 'conceptSections', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'prBriefing', 'releases', 'vaultWidgets'],
@@ -118,7 +118,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/tickets': ['codeFolder', 'metadata', 'pageList', 'tickets'],
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/topology': MAP_NAMESPACES,
-  '/$locale/_app/work-status': ['atlasGit', 'codeFolder', 'metadata', 'previewStage', 'vaultWidgets', 'workStatus'],
+  '/$locale/_app/work-status': ['atlasGit', 'codeFolder', 'metadata', 'previewStage', 'ruleVersions', 'vaultWidgets', 'workStatus'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The layout's namespaces and those of every screen among the matched routes. */

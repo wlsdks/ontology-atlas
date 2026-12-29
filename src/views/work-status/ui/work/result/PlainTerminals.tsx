@@ -32,6 +32,7 @@ function useProgramSaid(): (state: ProgramState) => string | null {
 export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTerminalsProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
+  const ofRules = useTranslations('ruleVersions');
   const saidOf = useProgramSaid();
   const [asking, setAsking] = useState<string | null>(null);
   const pressed = useRef<string | null>(null);
@@ -104,6 +105,8 @@ export function PlainTerminals({ task, name, desk, state, onLeave }: PlainTermin
           <HeadQuestion key={asking} testId="work-close-ask" className="left-1.5 top-full mt-1" yes={t('closeNow')} onYes={() => { setAsking(null); void desk.closeTerminal(asking); }} onStay={() => { setAsking(null); focusShown(); }}>{t('closeAsk')}</HeadQuestion>
         ) : null}
       </div>
+      {/* The copy stands in the folder while the agent runs, for whatever claude a person starts there. */}
+      {task.rules && task.terminals.some(runsAgent) ? <p data-testid="work-rules-both" className="flex-none break-keep px-4 pb-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{ofRules('whileRuns', { number: task.rules.version })}</p> : null}
       {shown ? (
         <div key={shown.id} role="tabpanel" data-terminal={shown.id} id={`${idPrefix}-tabpanel-${shown.id}`} aria-labelledby={`${idPrefix}-tab-${shown.id}`} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-panel [--terminal-inset:16px]">
           <TerminalPane terminal={desk.terminal(shown.id)} name={`${name}, ${nameOf(shown)}`} onLeave={onLeave} />

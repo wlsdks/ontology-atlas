@@ -21,6 +21,7 @@ import { cn } from '@/shared/lib/cn';
 
 import { HARNESS_VIEWS, harnessSearch } from '@/shared/lib/navigation/screen-searches';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
+import { useSavedRules } from '@/shared/lib/started-work/saved-rules';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
 import {
@@ -70,6 +71,8 @@ import { HarnessExperimentsView } from './experiments/HarnessExperimentsView';
 import { HarnessImproveView, ImproveStatusStrip } from './improve/HarnessImproveView';
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
 import { ImproveHeaderActions } from './improve/ImproveHeaderActions';
+import { RuleVersionsView } from './rule-versions/RuleVersionsView';
+import { SaveRules } from './rule-versions/SaveRules';
 import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
 import { holdFor } from '@/shared/lib/scheduling/delays';
 
@@ -221,12 +224,21 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   }, leftOn);
   const holdsOwn = (id: HarnessView) =>
     id === 'context' || ((id === 'guardrails' || id === 'checks') && model !== null && (sectionArea(model, id)?.categories ?? []).concat(sectionArea(model, id)?.aside ?? []).some((group) => !group.absent));
-  const view = isOwnFolder && !holdsOwn(askedView) ? 'context' : askedView;
+  /* A map without a connection is read by the project it stands in, and so are its rules. */
+  const readRulesRoot = readRoot === null && reportState.status === 'ready' && harnessImproveAvailable() ? vaultRoot : readRoot;
+  const [rulesRoot, setRulesRoot] = useState<string | null>(null);
+  if (readRulesRoot !== undefined && readRulesRoot !== rulesRoot) setRulesRoot(readRulesRoot);
+  /* Asked again with every read of the folder, since what stands in its rule files decides what a save would keep. */
+  const rules = useSavedRules(rulesRoot, reportState.status === 'ready' ? reportState.report : null);
+  const holdsVersions = !!rules && rules.versions.length > 0;
+  /* Until the first answer the address stands: nothing is known to be missing. */
+  const lacksVersions = askedView === 'versions' && !holdsVersions && (rulesRoot === null ? readRulesRoot !== undefined : rules !== undefined);
+  const view = lacksVersions || (isOwnFolder && askedView !== 'versions' && !holdsOwn(askedView)) ? 'context' : askedView;
   useEffect(() => {
     if (address.view !== undefined && address.view === view) setLeftOn(view);
   }, [address.view, setLeftOn, view]);
   const scrollerRef = useKeptScroll<HTMLDivElement>(vaultRoot && `${vaultRoot}:harness:${view}`, setScroller);
-  const section: HarnessSectionTab | null = view === 'improve' || view === 'conflicts' || view === 'experiments' ? null : view;
+  const section: HarnessSectionTab | null = view === 'improve' || view === 'conflicts' || view === 'experiments' || view === 'versions' ? null : view;
   /* One line at the top of the section tabs until the first check ends; Improve's first-check panel is its own. */
   const showFirstNotice =
     improveState !== null &&
@@ -280,7 +292,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     (reportState.status === 'failed' &&
       (leavesNoReadableRoot(reportState.code) || reportState.code === 'harness-unsupported-platform'));
   const views = HARNESS_VIEWS.filter((id) =>
-    isOwnFolder ? holdsOwn(id) : id === 'improve' ? improveRoot !== null : id === 'conflicts' ? conflicts.drawn : id !== 'experiments' || experiments.drawn,
+    id === 'versions' ? holdsVersions : isOwnFolder ? holdsOwn(id) : id === 'improve' ? improveRoot !== null : id === 'conflicts' ? conflicts.drawn : id !== 'experiments' || experiments.drawn,
   );
   /*
    * A tab counts what there is to act on, only above zero: Improve its proposals waiting, in the
@@ -304,7 +316,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       return count > 0 ? { key: id, label, count, warning: true, ariaLabel: t('tabs.conflictsAria', { label, count }) } : { key: id, label };
     }
     /* Experiments carries no number: a record is evidence to read, not work to act on. */
-    if (!model || id === 'checks' || id === 'experiments') return { key: id, label };
+    if (!model || id === 'checks' || id === 'experiments' || id === 'versions') return { key: id, label };
     const problems = sectionProblemCount(model, id);
     return problems > 0 ? { key: id, label, count: problems, warning: true, ariaLabel: t('tabs.problemsAria', { label, problems }) } : { key: id, label };
   };
@@ -347,6 +359,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       </span>
     );
 
+  const saveRules = rules && rulesRoot !== null ? <SaveRules key={rulesRoot} project={rulesRoot} rules={rules} /> : null;
   const firstNotice = showFirstNotice ? (
     <ImproveFirstCheckNotice onRendered={reportNotice} onOpen={() => replaceSearch((previous) => withHarnessView(previous, 'improve'))} />
   ) : null;
@@ -375,6 +388,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         renderDocument={renderAgentFile}
         codeRepository={<HarnessCodeRepository vaultHandle={localVault.handle} projectSlugs={projectSlugs} docs={docs} onConnected={connected} />}
         prelude={<HarnessSkippedLine skipped={reportState.report.skipped} />}
+        headAction={saveRules}
         scrollScope={vaultRoot}
         listSeat={listSeat}
         onAskAgent={askAgent}
@@ -383,6 +397,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       <div className="architecture-result-arrive flex min-h-0 flex-1 flex-col">
         <HarnessSectionView
           tab={tab}
+          headAction={tab === 'context' ? saveRules : null}
           scrollScope={vaultRoot}
           renderDocument={renderAgentFile}
           listSeat={listSeat}
@@ -475,7 +490,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       : null;
   const paned =
     !door &&
-    (view === 'conflicts' || view === 'experiments' || (section === null && improveRoot !== null) || (section !== null && reportState.status === 'ready'));
+    (view === 'conflicts' || view === 'experiments' || view === 'versions' || (section === null && improveRoot !== null) || (section !== null && reportState.status === 'ready'));
   const contextArea = model ? sectionArea(model, 'context') : undefined;
 
   return (
@@ -548,6 +563,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
             doorBody
           ) : view === 'conflicts' ? (
             <HarnessConflictsView listSeat={listSeat} key={improveRoot} repoRoot={improveRoot} conflicts={conflicts} />
+          ) : view === 'versions' ? (
+            rules && rulesRoot !== null ? <RuleVersionsView key={rulesRoot} project={rulesRoot} rules={rules} /> : null
           ) : view === 'experiments' ? (
             <HarnessExperimentsView
               listSeat={listSeat}

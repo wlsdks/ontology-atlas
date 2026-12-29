@@ -96,7 +96,7 @@ export function TaskState({ task, session, ask, chosen, isStopping, stayedListed
       if (elsewhere) return elsewhere.agent.state === 'working' ? <SessionLine session={elsewhere} ink={ink} nowMs={nowMs} /> : t('startWork.runs');
       const check = task.account?.check;
       if (check?.is === 'running') return t('taskAccount.checking');
-      if ((check?.is === 'refused' && task.holdsMessage) || task.fromEarlierRun === 'noAgentOpened') return <Red>{t('startWork.notStarted')}</Red>;
+      if ((check?.is === 'refused' && task.holdsMessage) || task.rules?.refused || task.fromEarlierRun === 'noAgentOpened') return <Red>{t('startWork.notStarted')}</Red>;
       return endedAtMs === null ? t('startWork.stopped') : <Sentence text={(age) => t('row.finished', { age })} sinceMs={endedAtMs} nowMs={nowMs} />;
     }
     if (task && spell.doing === 'starts') return t('startWork.starting');
