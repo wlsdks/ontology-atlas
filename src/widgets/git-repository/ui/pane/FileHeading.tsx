@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
 import { Checkbox, IconButton } from "@/shared/ui";
-import { GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
+import { GIT_LIST_GROUND, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 
@@ -42,7 +42,7 @@ export function FileHeading({ file, words, tick, onRenew, press, place = null, c
   const saysItBelow = isRefused || file.isSecret;
   return (
     <div className={cn("sticky top-0 z-1", GIT_PAGE_GROUND)}>
-      <div className="flex h-11 items-center gap-3 px-5 @max-fold/page:px-(--git-edge)">
+      <div className={cn("flex h-9 items-center gap-3 px-[11px] forced-colors:border-b", GIT_LIST_GROUND)}>
         {tick ? (
           <Checkbox
             tone="quiet"

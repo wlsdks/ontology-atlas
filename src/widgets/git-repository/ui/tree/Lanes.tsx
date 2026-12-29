@@ -3,21 +3,13 @@ import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/shared/lib/cn";
 import { MOTION } from "@/shared/motion/tokens";
 
-import { LANE_STEP, RING_RADIUS, strokesBetween, type LaneInk, type LaneMark, type Stroke } from "../../lib/tree/lanes";
+import { LANE_STEP, RING_RADIUS, strokesBetween, type LaneMark, type Stroke } from "../../lib/tree/lanes";
 import { ROW_HEIGHT } from "../../lib/list-items";
+import { BRANCH_INK } from "../branch-ink";
 import { TIMING } from "../side/use-fold-motion";
 import type { LandedHook } from "./use-landing-motion";
 
-const STROKE: Record<LaneInk, string> = {
-  mine: "stroke-[color:var(--color-indigo-accent)] stroke-2",
-  /** On whole pixels of the screen: two of a plain one, three of one twice as fine, whose middle lies a quarter off. */
-  quiet: "stroke-[color:var(--color-text-quaternary)] stroke-2 [@media(min-resolution:1.5dppx)]:translate-x-[0.25px] [@media(min-resolution:1.5dppx)]:stroke-[1.5]",
-};
-const MARK: Record<LaneInk, string> = {
-  mine: "fill-[color:var(--color-indigo-accent)]",
-  quiet: "fill-[color:var(--color-text-tertiary)]",
-};
-const DOT_RADIUS: Record<LaneInk, number> = { mine: 3.5, quiet: 3 };
+const DOT_RADIUS = 3.5;
 
 function pathOf(stroke: Stroke): string {
   if (stroke.kind === "line") return `M${stroke.x} ${stroke.from}V${stroke.to}`;
@@ -47,14 +39,14 @@ export function Lanes({ strokes, marks, from, to, hook, onHookGone }: { strokes:
               data-lane={stroke.ink}
               data-from={stroke.from}
               data-to={stroke.kind === "line" ? stroke.to : undefined}
-              className={cn("fill-none [stroke-linecap:round] forced-colors:stroke-[CanvasText]", STROKE[stroke.ink])}
+              className={cn("fill-none stroke-current stroke-2 [stroke-linecap:round] forced-colors:stroke-[CanvasText]", BRANCH_INK[stroke.ink])}
             />
           ))}
         {marks.map(({ key, middle, x, ink, isRing }) =>
           isRing ? (
-            <circle key={key} data-lane-mark="ring" data-from={middle} cx={x} cy={middle} r={RING_RADIUS} className="fill-none stroke-[color:var(--color-text-tertiary)] stroke-[1.5] forced-colors:stroke-[CanvasText]" />
+            <circle key={key} data-lane-mark="ring" data-lane={ink} data-from={middle} cx={x} cy={middle} r={RING_RADIUS} className={cn("fill-none stroke-current stroke-2 forced-colors:stroke-[CanvasText]", BRANCH_INK[ink])} />
           ) : (
-            <circle key={key} data-lane-mark={ink} data-from={middle} cx={x} cy={middle} r={DOT_RADIUS[ink]} className={cn("forced-colors:fill-[CanvasText]", MARK[ink])} />
+            <circle key={key} data-lane-mark={ink} data-from={middle} cx={x} cy={middle} r={DOT_RADIUS} className={cn("fill-current forced-colors:fill-[CanvasText]", BRANCH_INK[ink])} />
           ),
         )}
         {hook === null ? null : <Hook {...hook} onGone={onHookGone} />}
@@ -64,7 +56,7 @@ export function Lanes({ strokes, marks, from, to, hook, onHookGone }: { strokes:
 }
 
 /** What the branch hung on as it came in: it goes down with the rows, then draws itself into the line. */
-function Hook({ middle, by, onGone }: LandedHook & { onGone: () => void }) {
+function Hook({ middle, by, ink, onGone }: LandedHook & { onGone: () => void }) {
   const root = useRef<SVGGElement>(null);
   useLayoutEffect(() => {
     const [line, ring] = root.current?.children ?? [];
@@ -78,9 +70,9 @@ function Hook({ middle, by, onGone }: LandedHook & { onGone: () => void }) {
     return undefined;
   }, [by, onGone]);
   return (
-    <g ref={root} data-testid="git-landed-hook">
-      <path d={pathOf({ kind: "turn", ink: "quiet", isDotted: false, x: 0, toX: LANE_STEP, from: middle + 2, to: middle + ROW_HEIGHT - RING_RADIUS })} vectorEffect="non-scaling-stroke" className={cn("fill-none", STROKE.quiet)} />
-      <circle cx={LANE_STEP} cy={middle + ROW_HEIGHT} r={RING_RADIUS} className="fill-[color:var(--git-list-ground)] stroke-[color:var(--color-text-tertiary)] stroke-[1.5]" />
+    <g ref={root} data-testid="git-landed-hook" className={BRANCH_INK[ink]}>
+      <path d={pathOf({ kind: "turn", ink, isDotted: false, x: 0, toX: LANE_STEP, from: middle + 2, to: middle + ROW_HEIGHT - RING_RADIUS })} vectorEffect="non-scaling-stroke" className="fill-none stroke-current stroke-2" />
+      <circle cx={LANE_STEP} cy={middle + ROW_HEIGHT} r={RING_RADIUS} className="fill-[color:var(--git-list-ground)] stroke-current stroke-2" />
     </g>
   );
 }

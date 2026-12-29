@@ -6,7 +6,10 @@ import type { LinesState } from "../model/file-lines";
 import type { PaneFile } from "../model/pane-file";
 import { FILE_GAP, FILE_HEADING_HEIGHT, fileHeight } from "./pane-height";
 
-const FRAME = FILE_HEADING_HEIGHT + FILE_GAP;
+/** The heading, the box's two borders and the way to the next one. */
+const BOX = FILE_HEADING_HEIGHT + 2 + FILE_GAP;
+/** With the room over and under the lines. */
+const FRAME = BOX + 12;
 const file = (more: Partial<PaneFile> = {}): PaneFile => ({
   path: "a.ts", oldPath: null, change: "modified", stamp: "1", added: 3, removed: 1, folded: false, hasLines: true, isSecret: false, row: null, ...more,
 });
@@ -21,10 +24,10 @@ it("guesses a file's height from its counts until its lines are here, then goes 
   expect(fileHeight(file(), state({ form: "lines", lines: [line, line] }), 80)).toBe(FRAME + 4 * 22);
 });
 
-it("gives a file without lines its heading, and one sentence where it says why, with no ground under it", () => {
+it("gives a file without lines its heading, and one sentence where it says why", () => {
   const sentence = fileHeight(file({ folded: true, added: 12_480 }), state(), 80);
-  expect(sentence).toBe(FILE_HEADING_HEIGHT + 36);
+  expect(sentence).toBe(BOX + 36);
   expect(fileHeight(file({ hasLines: false, isSecret: true }), state(), 80)).toBe(sentence);
   expect(fileHeight(file(), state({ form: "none", why: "unreadable" }), 80)).toBe(sentence);
-  expect(fileHeight(file({ hasLines: false }), state(), 80)).toBe(FILE_HEADING_HEIGHT);
+  expect(fileHeight(file({ hasLines: false }), state(), 80)).toBe(BOX);
 });

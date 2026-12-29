@@ -72,3 +72,9 @@ it("says in one line that the checked-out branch has nothing of its own", () => 
   expect(items.map(({ kind }) => kind)).toEqual(["section", "held", "gap", "section", "row", "row"]);
   expect(rows).toHaveLength(2);
 });
+
+it("stands the name of a line directly over its own newest commit, under the branches that go on from it", () => {
+  const tree = treeWith({ checkedOut: "main", trunk: [1, 2], places: [[{ kind: "trunk", hash: hashAt(1) }, [twigAt("a", 20), twigAt("b", 21)]]] });
+  const { items } = treeItems(treeSections(readOf(tree), CLOSED));
+  expect(items.map(({ kind, height }) => `${kind} ${height}`)).toEqual(["row 62", "row 62", "section 30", "row 32", "row 32"]);
+});

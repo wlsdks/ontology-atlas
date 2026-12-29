@@ -68,7 +68,7 @@ test("a row says its commit, its branch in full, how many commits it opens and w
   await open(page);
   const row = list(page).getByRole("button", { name: `change 100 Branch ${LONG}, 12 commits`, exact: true });
   await expect(row).toHaveAttribute("aria-expanded", "false");
-  await expect(twig(page, LONG).locator("[title][aria-hidden]")).toHaveText("say-what-e…-a-merge-is");
+  await expect(twig(page, LONG).locator("[data-branch-name]")).toHaveAttribute("title", LONG);
   await expect(row).toHaveAccessibleDescription("12 commits");
   await twig(page, LONG).hover();
   await twig(page, LONG).getByTestId("git-tree-toggle").click();
@@ -110,6 +110,7 @@ test("commits of the checked-out line and folded branches come with a press", as
   await open(page);
   await list(page).getByRole("button", { name: "Show 12 more commits" }).click();
   await expect(rowOf(page, 24)).toBeVisible();
+  await column(page).evaluate((el) => el.scrollTo(0, el.scrollHeight / 4));
   await list(page).getByRole("button", { name: "Show 4 more branches" }).click();
   await expect(twig(page, "feat/p-7")).toBeVisible();
 });
@@ -139,7 +140,7 @@ test("a new branch above does not move the row being read", async ({ page }) => 
   const before = await rowOf(page, main(8)).boundingBox();
   tree = treeWith({ ...TREE, places: [[{ kind: "mine", hash: hashAt(11) }, [twigAt("feat/new", 400)]], ...TREE.places] });
   await comeBackFromTerminal(page);
-  await expect.poll(() => column(page).evaluate((el) => el.scrollTop)).toBe(532);
+  await expect.poll(() => column(page).evaluate((el) => el.scrollTop)).toBe(562);
   expect((await rowOf(page, main(8)).boundingBox())!.y).toBeCloseTo(before!.y, 0);
 });
 
@@ -211,8 +212,9 @@ async function expectApart(page: Page) {
     page.locator('[data-testid="git-tree-row"][data-branch]').evaluateAll((rows) => {
       const end = document.querySelector('[data-testid="git-column"]')!.getBoundingClientRect().right;
       return rows.length > 3 && rows.every((row) => {
-        const [title, name] = [row.querySelector('[id$="-title"]')!, row.querySelector("[title][aria-hidden]")!].map((el) => el.getBoundingClientRect());
-        return title!.width > 40 && title!.right <= name!.left && name!.right <= end && name!.height <= row.getBoundingClientRect().height;
+        const [title, name] = [row.querySelector('[id$="-title"]')!, row.querySelector("[data-branch-name]")!].map((el) => el.getBoundingClientRect());
+        const [middle, over] = [title!, name!].map(({ top, bottom }) => (top + bottom) / 2);
+        return title!.width > 40 && name!.width > 40 && over! < middle! && Math.max(title!.right, name!.right) <= end;
       });
     }),
   ).toBe(true);
@@ -227,4 +229,24 @@ test("the lines stay seen where the system picks the colours", async ({ page }) 
     return getComputedStyle(probe).color;
   });
   expect(new Set(inks)).toEqual(new Set([text]));
+});
+
+const inksOf = (page: Page, name: string) =>
+  page.evaluate((branch) => {
+    const colour = (el: Element | null | undefined) => (el ? getComputedStyle(el).color : null);
+    const row = document.querySelector(`[data-testid="git-tree-row"][data-branch="${branch}"]`)!;
+    return { name: colour(row.querySelector("[data-branch-name] > :last-child")), side: colour(document.querySelector(`[data-side="branch:${branch}"] [data-side-lane]`)) };
+  }, name);
+
+test("a branch wears one colour in the list and in the sidebar, and its neighbour another", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  const names = ["feat/one-commit", "feat/p-1"];
+  await open(page, () => treeWith(TREE), {
+    refs: refsWith({ head: { kind: "branch", name: "fix/one", hash: hashAt(10) }, branches: [branchLike("fix/one", hashAt(10), { isCurrent: true }), branchLike("main", hashAt(main(1))), ...names.map((name) => branchLike(name, hashAt(200)))] }),
+  });
+  await expect(page.locator("[data-side-lane]")).toHaveCount(3);
+  const [one, other] = await Promise.all(names.map((name) => inksOf(page, name)));
+  expect(one!.side).toBe(one!.name);
+  expect(other!.side).toBe(other!.name);
+  expect(one!.name).not.toBe(other!.name);
 });

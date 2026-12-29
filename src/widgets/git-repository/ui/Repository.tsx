@@ -142,7 +142,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
       />
     );
   }
-  const landing = branchActs.landing && { before: branchActs.landing.before, commit: branchActs.landing.commit, isMerge: branchActs.landing.how === "merge" };
+  const landing = branchActs.landing && { before: branchActs.landing.before, commit: branchActs.landing.commit, isMerge: branchActs.landing.how === "merge", theirs: branchActs.landing.theirs };
   const alone = isHere && refs?.head.kind === "detached" ? refs.head.hash.slice(0, 7) : null;
   const named = "name" in place || "path" in place ? place : null;
   const headOf = () => {
@@ -183,6 +183,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
       vaultPath={vaultPath}
       of={isHere ? { id: null, head: headNow } : { id, head: commits === null ? undefined : commits.start }}
       tree={isHere ? tree : null}
+      agents={agents}
       fork={fork}
       isBranch={isHere ? shown?.branch != null : place.kind !== "worktree" || commits?.branch != null}
       status={status}

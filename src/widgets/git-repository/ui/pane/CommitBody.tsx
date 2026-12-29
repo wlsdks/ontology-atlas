@@ -23,7 +23,7 @@ export function CommitBody({ text }: { text: string }) {
     return () => observer.disconnect();
   }, [text, isWhole]);
   return (
-    <div className="mt-2 max-w-(--git-measure)">
+    <div className="mt-2.5">
       <p ref={ref} data-testid="git-commit-body" className={cn("text-body-lg text-pretty break-words whitespace-pre-wrap text-[color:var(--color-text-secondary)]", !isWhole && "line-clamp-3")}>{isWhole ? text : first}</p>
       {hasMore ? (
         <button type="button" aria-expanded={isWhole} onClick={() => setWhole(!isWhole)} className={controlClass({ shape: "link", size: "lg", tone: "secondary", underline: "rest", hoverInk: "strong", className: "mt-0.5" })}>

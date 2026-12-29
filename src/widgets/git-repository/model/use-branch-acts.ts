@@ -51,7 +51,7 @@ export interface BranchActs {
   merge: (asked: { source: MergeSource; looked: MergeLooked; atConflict: AtConflict }) => Promise<MergeRefused | null>;
   /** Takes the merge that was said last back. */
   undoMerge: () => Promise<void>;
-  landing: { before: string; commit: string; how: "forward" | "merge" } | null;
+  landing: { before: string; commit: string; how: "forward" | "merge"; theirs: string } | null;
   mergeNotice: MergeNotice | null;
   closeMergeNotice: () => void;
   /** Closes what a press or the page found of a stash that was cut off. */
@@ -278,7 +278,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
         switch (answer.kind) {
           case "merged": {
             const { how, before, commit, elsewhere, notWritten, kept } = answer;
-            change({ landing: { before, commit, how }, mergeNotice: null });
+            change({ landing: { before, commit, how, theirs: source.name }, mergeNotice: null });
             // What was counted before the press is of the branch the person saw.
             await open({ kind: "merged", branch: (elsewhere ?? looked.here).branch ?? "", theirs: source.name, commits: elsewhere === null ? looked.commits : null, before, commit });
             if (elsewhere !== null || notWritten === null || notWritten.length > 0 || kept.length > 0) notice({ ended: "merged", elsewhere, notWritten, kept });

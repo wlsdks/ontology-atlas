@@ -73,7 +73,7 @@ export function FileBody({ file, state, stale, ticked, columns, onOpen, onRenew,
       {lines.length === 0 ? (
         file.oldPath !== null ? <PaneSentence>{t("files.onlyRenamed", { path: file.oldPath })}</PaneSentence> : null
       ) : (
-        <div className={cn("pl-(--git-code-inset)", stale && "opacity-(--opacity-stale)")}>
+        <div className={cn("py-1.5", stale && "opacity-(--opacity-stale)")}>
           <ChangedLines
             lines={lines}
             path={file.path}
@@ -84,7 +84,7 @@ export function FileBody({ file, state, stale, ticked, columns, onOpen, onRenew,
         </div>
       )}
       {answer.changed !== null && answer.shown < answer.changed ? (
-        <div className="pt-4">
+        <div className="pt-2.5">
           <PaneSentence isUnderName={false} press={file.row ? { label: t("files.openEditor"), run: () => onEditor(file.path) } : null}>
             {t("files.capped", { shown: answer.shown, total: answer.changed })}
           </PaneSentence>

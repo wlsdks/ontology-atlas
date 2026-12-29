@@ -9,7 +9,9 @@ import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { holdFor } from "@/shared/lib/scheduling/delays";
 
 import type { ActWait } from "../../../model/branch-acts";
+import { branchTrees } from "../../../model/tree/branch-tree";
 import type { MergeSource } from "../../../model/use-merge";
+import { BRANCH_INK } from "../../branch-ink";
 import { INK } from "../../side/side-class";
 import { HereMark } from "../../side/side-marks";
 import { SideName } from "../../side/SideName";
@@ -85,6 +87,7 @@ export function MergeDrag({ page, vaultPath, mine, sourceOf, waits, onDrop }: {
   onDrop: (source: MergeSource, counts: MergeCounts | null) => void;
 }) {
   const t = useTranslations("atlasGit.act.mergeAsk");
+  const [{ hues }] = branchTrees.use(vaultPath);
   const [lifted, setLifted] = useState<Lifted | null>(null);
   const [counts, setCounts] = useState<MergeCounts | null>(null);
   const [isOver, setOver] = useState(false);
@@ -219,7 +222,7 @@ export function MergeDrag({ page, vaultPath, mine, sourceOf, waits, onDrop }: {
         </div>
       </div>
       <div ref={plate} data-testid="git-merge-plate" className="absolute top-0 left-0 flex max-w-80 gap-2.5 rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] py-2 pr-3 pl-2.75 text-body leading-body will-change-transform">
-        <svg aria-hidden width={9} height={9} className="mt-1.5 shrink-0 text-[color:var(--color-text-tertiary)]">
+        <svg aria-hidden width={9} height={9} className={cn("mt-1.5 shrink-0", BRANCH_INK[hues.get(source.name) ?? "trunk"])}>
           <circle cx={4.5} cy={4.5} r={3.75} fill="none" stroke="currentColor" strokeWidth={1.5} />
         </svg>
         <div className="min-w-0">

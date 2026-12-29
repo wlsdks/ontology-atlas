@@ -10,11 +10,13 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { AgentState } from "../../lib/agents-on-branches";
 import { folderNameOf } from "../../lib/looked-at";
 import { behindOf, type SideRow } from "../../lib/side-rows";
+import type { LaneInk } from "../../lib/tree/inks";
 import { BRANCH_MENU_KEYS } from "../acts/BranchMenu";
+import { BRANCH_INK } from "../branch-ink";
 import { ListLine } from "../ListLine";
 import { PLACE_GLYPH, SECTION_GLYPH } from "./place-glyph";
 import { BESIDE, INK, LINE, LINE_CARD, LINE_OPEN, LINE_REST, LINE_STILL, MARK_SEAT, NAME_STEP } from "./side-class";
-import { AgentMark, HereMark } from "./side-marks";
+import { AgentMark, HereMark, LaneMark } from "./side-marks";
 import { isNameCut, SideName } from "./SideName";
 import type { DrawnLine } from "./SideList";
 
@@ -54,7 +56,7 @@ export function SideHeading({ line, isLeaving }: { line: DrawnLine; isLeaving: b
 }
 
 /** One line of the sidebar. The open one takes the ground of the list beside it and touches it. */
-export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, reading, against, ageOf, tabIndex, onFocus, onPress }: {
+export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, reading, against, ageOf, inks, tabIndex, onFocus, onPress }: {
   line: DrawnLine;
   /** Its part was folded, and it fades where it stood. */
   isLeaving?: boolean;
@@ -67,6 +69,8 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
   /** What the commits are measured against. */
   against: string | null;
   ageOf: (isoTime: string) => string;
+  /** Of each branch that has a line in History, by its name. */
+  inks: ReadonlyMap<string, LaneInk>;
   tabIndex: number;
   onFocus: (index: number) => void;
   onPress: () => void;
@@ -181,7 +185,9 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
       const name = <SideName name={row.name} hasPrefix={row.section === "branches" && !row.isLeft} className={cn("flex-1", row.isCard && !isOpen && "font-[var(--font-weight-emphasis)]")} />;
       const beside = row.isDropped ? t("side.dropped") : row.isLeft ? t("side.left") : age;
       const end = beside === null ? null : <span data-side-beside="" className={cn(BESIDE, INK.quiet)}>{beside}</span>;
-      const mark = agent !== null ? <AgentMark state={agent} /> : branch?.isCurrent ? <HereMark /> : isFlat ? <SectionMark section={row.section} /> : null;
+      const lane = row.section === "branches" && row.isLeft !== true ? inks.get(row.name) : undefined;
+      const ink = lane === undefined ? undefined : BRANCH_INK[lane];
+      const mark = agent !== null ? <AgentMark state={agent} ink={ink} /> : branch?.isCurrent ? <HereMark /> : ink !== undefined ? <LaneMark ink={ink} /> : isFlat ? <SectionMark section={row.section} /> : null;
       return (
         <ListLine {...frame}>
           <Tooltip

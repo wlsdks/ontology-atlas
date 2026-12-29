@@ -7,7 +7,7 @@ export type AgentState = AgentHere["state"];
 export const PRESSING: readonly AgentState[] = ["waiting", "working", "open"];
 
 /** Of several sessions the state that asks for the person soonest; `null` without one. */
-const mostPressing = (states: readonly AgentState[]): AgentState | null => PRESSING.find((state) => states.includes(state)) ?? null;
+export const mostPressing = (states: readonly AgentState[]): AgentState | null => PRESSING.find((state) => states.includes(state)) ?? null;
 
 /**
  * The state of the agents seen on each branch, by the branch's name, joined by the worktree's id and never by its

@@ -128,8 +128,8 @@ interface BranchActsState {
   left: readonly LeftCommit[];
   /** A changed file to open in Changes, once. */
   toSee: string | null;
-  /** The commit a merge just made or moved to, from before it is read, and the one it stood on. */
-  landing: { before: string; commit: string; how: MergeWay } | null;
+  /** The commit a merge just made or moved to, from before it is read, the one it stood on and the branch that came in. */
+  landing: { before: string; commit: string; how: MergeWay; theirs: string } | null;
   mergeNotice: MergeNotice | null;
 }
 

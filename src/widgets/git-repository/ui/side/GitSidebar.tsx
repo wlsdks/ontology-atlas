@@ -18,7 +18,9 @@ import type { AgentState } from "../../lib/agents-on-branches";
 import { branchesByNeed } from "../../lib/branches-by-need";
 import { placeId, type GitPlace } from "../../lib/git-place";
 import { foldsOver, namesIn, NAMES_AT_A_LOOK, PLACE_HEIGHT, rowOver, SIDE_ROW_HEIGHT, sideItems, sideParts, sideRows, type SideRow } from "../../lib/side-rows";
+import { branchInks, liveBranches, type LaneInk } from "../../lib/tree/inks";
 import type { DroppedStash, LeftCommit } from "../../model/branch-acts";
+import { branchTrees } from "../../model/tree/branch-tree";
 import { useCommitAge } from "../../model/use-commit-age";
 import { INK, OUTER_INSET, SIDE_INSET, WELL } from "./side-class";
 import { SideBand, type BranchPicker } from "./SideBand";
@@ -29,6 +31,7 @@ import { useHeldWhileAimed } from "./use-held-while-aimed";
 import type { SideFold } from "./use-side-fold";
 
 const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
+const NO_INKS: ReadonlyMap<string, LaneInk> = new Map();
 /** The room over and under the foot's lines. */
 const FOOT_ROOM = 18;
 /** The well keeps this much of its lines however much of the foot is unfolded. */
@@ -85,6 +88,9 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
   const latest = useMemo<Known>(() => ({ refs: latestRefs, past: latestPast, agents: latestAgents }), [latestRefs, latestPast, latestAgents]);
   const [{ refs, past, agents }, aim] = useHeldWhileAimed(latest, isSameStand);
   const need = useMemo(() => (refs === null ? null : branchesByNeed(refs, past, agents)), [refs, past, agents]);
+
+  const [{ read, hues }] = branchTrees.use(vaultPath);
+  const inks = useMemo(() => (read === null ? NO_INKS : branchInks(read.tree, hues, liveBranches(read, agents))), [read, hues, agents]);
 
   const openId = placeId(place);
   const checkedOut = latestRefs?.head.kind === "branch" ? latestRefs.head.name : null;
@@ -206,7 +212,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
     // The checked-out branch has no row, and History holds its commits.
     const isOpen = row.key === openId || (isHereOpen && row.key === "history" && !isLooking);
     return (
-      <SideLine key={isLeaving ? `leaving ${line.key}` : line.key} line={line} isLeaving={isLeaving} row={row} index={isLeaving ? -1 : index} isOpen={!isLeaving && isOpen} isFlat={isLooking} reading={reading} against={against} ageOf={ageOf} tabIndex={tabIndex} onFocus={onFocus} onPress={() => press(row)} />
+      <SideLine key={isLeaving ? `leaving ${line.key}` : line.key} line={line} isLeaving={isLeaving} row={row} index={isLeaving ? -1 : index} isOpen={!isLeaving && isOpen} isFlat={isLooking} reading={reading} against={against} ageOf={ageOf} inks={inks} tabIndex={tabIndex} onFocus={onFocus} onPress={() => press(row)} />
     );
   };
   const drawLine = (line: DrawnLine, tabIndex: number, isLeaving: boolean) =>

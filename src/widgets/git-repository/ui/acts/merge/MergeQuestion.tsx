@@ -10,6 +10,8 @@ import { KEPT_BRANCH_END, QUESTION } from "../question-look";
 import { QuestionFiles } from "../QuestionFiles";
 import { QuestionWindow } from "../QuestionWindow";
 import { QUESTION_ACTS, useFirstPress } from "../use-first-press";
+import { branchTrees } from "../../../model/tree/branch-tree";
+import { BRANCH_INK } from "../../branch-ink";
 import { MergeDrawing } from "./MergeDrawing";
 import type { MergeAsked } from "./merge-asked";
 import { MergeName } from "./MergeName";
@@ -49,6 +51,7 @@ function Asked({ vaultPath, titleId, asked, onMerge, onCancel, onAgain, onStop, 
   const stops = useTranslations("atlasGit.commit");
   const { theirs, mine, isTheirsFromMine, brings, uncommitted, answer, isMerging = false } = asked;
   const { kind } = answer;
+  const [{ hues }] = branchTrees.use(vaultPath);
   const root = useRef<HTMLDivElement>(null);
   useFirstPress(root, theirs);
   const needsName = kind === "blocked" && answer.needsName === true;
@@ -69,7 +72,7 @@ function Asked({ vaultPath, titleId, asked, onMerge, onCancel, onAgain, onStop, 
     <div ref={root}>
       {/* Without a line under their name the two names stand closer. */}
       <div className={cn("merge-lanes relative pl-16", bringsWords === null && "[--merge-lanes-apart:48px]")}>
-        <MergeDrawing kind={kind} isTheirsFromMine={isTheirsFromMine} />
+        <MergeDrawing kind={kind} isTheirsFromMine={isTheirsFromMine} theirs={BRANCH_INK[hues.get(theirs) ?? "trunk"]} />
         <div ref={box} className={count > 0 ? "pb-9" : "pb-7"}>
           <div ref={words}>
             <div aria-live="polite">

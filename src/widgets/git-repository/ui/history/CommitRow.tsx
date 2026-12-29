@@ -12,6 +12,7 @@ import { besideTitle, type BesideTitle } from "../../lib/beside-title";
 import { canOpen, type LandedRow } from "../../lib/landed-rows";
 import { MERGED, mergedAlone, readSubject } from "../../lib/read-subject";
 import { ListLine } from "../ListLine";
+import { TagMark } from "../TagMark";
 import { Found, Subject } from "./Subject";
 
 /** What a row hears and says in either of its forms. */
@@ -34,12 +35,13 @@ const SECONDARY = "text-[color:var(--color-text-secondary)]";
 
 /** What a row says beside its title, whole: the title gives way to it, and only a very long name is cut. */
 function Beside({ id, beside, found, label }: { id?: string; beside: BesideTitle; found: string | null; label?: string }) {
-  const { text, isMark } = beside;
+  const { text, as, more } = beside;
+  if (as === "tag") return <TagMark id={id} title={text} more={more} className="max-w-3/5"><Found text={text} found={found} /></TagMark>;
   return (
     <span
       id={id}
       title={label ?? text}
-      className={cn("max-w-3/5 shrink-0 truncate", isMark ? cn("font-mono text-label", SECONDARY) : TERTIARY)}
+      className={cn("max-w-3/5 shrink-0 truncate", as === "remote" ? cn("font-mono text-label", SECONDARY) : TERTIARY)}
     >
       <Found text={text} found={found} />
     </span>
@@ -131,7 +133,7 @@ export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, 
           className={cn("h-8 min-w-0 gap-3.5 py-0 pl-3.5 text-body", isOpen ? cn(GIT_ROW_OPEN, "rounded-l-chip") : cn("rounded-chip pr-2.5", HOVER))}
         >
           <Subject text={title} found={found} room={room} className={inkOf(isOpen)} />
-          {scope === null ? null : <Beside beside={{ text: scope, isMark: false }} found={found} />}
+          {scope === null ? null : <Beside beside={{ text: scope, as: "words" }} found={found} />}
         </RowButton>
       </div>
     </ListLine>

@@ -425,8 +425,11 @@ macOS; elsewhere the page shows the file in its folder.
 Without a search, History draws the repository's branches. The checked-out branch
 stands on top with its own line in the accent, the default branch under it, and one
 curve joins the two where they part. Every other open branch with commits of its
-own is one row over the commit it leaves from: its newest commit, and the branch's name
-at the right. A ring says that opening the row shows more commits, a dot that it
+own is one row over the commit it leaves from: its name, and under it its newest commit.
+Each has a colour of its own, the same on its line, its name and its mark in the sidebar, and
+keeps it while Atlas is open; a tag has a shape of its own. Where an agent works on a branch, its
+mark stands over the newest commit, where the next one will come, and a branch without a commit
+of its own is drawn while an agent is at it. A ring says that opening the row shows more commits, a dot that it
 does not. The chevron, or Right and Left, opens a branch or a merge in place to eight
 commits, with a row for the others. Of more than four branches at one commit three
 stand and a row brings the rest. Branches whose start is on neither line, or was not
@@ -473,8 +476,10 @@ from where it was left. The address names it (`?commit=<hash>`). Coming to the
 screen from the rail gives back the place and the commit that were open last.
 The commits of another branch, a tag or a worktree are read the same way.
 
-An opened commit is a page of its own beside the list: what it did, the facts of
-it, its reason, and its files against its first parent. A merge without words of
+An opened commit is a page of its own beside the list: what it did, its kind and scope,
+its reason, and at the right who made it, when, its pull request and its hash, each behind its
+own icon. Under a line stand its files against its first parent, each in a box of its own.
+Lines from before lie darker than the page in quiet letters, lines of now lie over it. A merge without words of
 its own shows those of the one commit it brought; one that brought more says
 how many and lists them on a press, each a press away. A long reason shows its
 beginning, and the rest on a press. The short hash copies the whole one. From two files on, the files

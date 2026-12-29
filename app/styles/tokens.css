@@ -528,11 +528,26 @@
   --git-lane-step: 14px;
   --git-lane-turn: 24px;
   /*
-   * Changed lines. They start `inset` inside the page; the gutter holds a line's number and its sign. The
+   * The hue of a branch that is neither checked out nor the default one: its line, its name in History and its mark
+   * in the sidebar (`lib/tree/inks.ts`). Each clears 4.5:1 on the list, the page and the sidebar's well, stays apart
+   * from the four others for a colour-blind reader too, and is no status tone. `tag`: the one form a tag wears.
+   */
+  --git-branch-1: #48d9db;
+  --git-branch-2: #d294bc;
+  --git-branch-3: #b2d45e;
+  --git-branch-4: #b296ff;
+  --git-branch-5: #da9f76;
+  --git-tag: #d8cfb4;
+  --git-tag-ground: color-mix(in srgb, #bdb59c 22%, transparent);
+  /*
+   * Changed lines. The gutter holds a line's number and its sign. What stood before lies under the page and what
+   * stands now over it: twelve steps of lightness apart, so they are told apart without their hues too. Solid, as
+   * an alpha over another ground would lose the step. The
    * measure keeps a commit's own words readable where the lines beside them run to the window's edge.
    */
   --git-code-line-h: 22px;
-  --git-code-inset: 12px;
+  --git-code-before: #2c2121;
+  --git-code-now: #334138;
   --git-code-gutter: 52px;
   --git-measure: 720px;
   /*
