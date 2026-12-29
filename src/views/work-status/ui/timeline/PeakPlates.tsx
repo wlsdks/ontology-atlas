@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { SessionTile } from '../SessionTile';
-import { StepLine } from '../sessions/StepLine';
+import { StepLine } from '@/shared/ui/step-line/step-line';
 import { PLATE_HEIGHT, type PlacedPlate } from './timeline-layout';
 import type { Holder } from './timeline-series';
 import type { SessionStep } from './timeline-work';

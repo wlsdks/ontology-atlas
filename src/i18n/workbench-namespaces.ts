@@ -115,7 +115,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
   '/$locale/_app/projects': ['metadata', 'openVaultCta', 'projectPages'],
   '/$locale/_app/teach': ['agentSetup', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta', 'pageList', 'teachAi'],
-  '/$locale/_app/tickets': ['codeFolder', 'metadata', 'pageList', 'tickets'],
+  '/$locale/_app/tickets': ['codeFolder', 'metadata', 'pageList', 'tickets', 'workStatus'],
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/topology': MAP_NAMESPACES,
   '/$locale/_app/work-status': ['atlasGit', 'codeFolder', 'metadata', 'previewStage', 'vaultWidgets', 'workStatus'],

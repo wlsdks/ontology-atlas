@@ -11,6 +11,8 @@ import { readTicket, readTickets, readTicketsStamp } from './tauri-tickets';
 const LOOK_MS = 1_500;
 /** What Git and the agents do moves no ticket, so an answer stands only this long. */
 const BEAT_MS = 10_000;
+/** While the agent of the opened ticket works, so its files are seen to change; a read of one worktree takes about 0.2 s. */
+const BEAT_AT_WORK_MS = 3_000;
 
 /** Of a clock nobody can set back. */
 const nowMs = () => performance.now();
@@ -25,10 +27,10 @@ async function stampOf(repository: string): Promise<Stamp> {
  * the last answer beside a failure. Coming back to the window reads whatever the stamp says, since a ticket
  * edited in place moves none.
  */
-function useStampedFact<Answer>(name: string | null, repository: string | null, read: (repository: string, before: Answer | null) => Promise<Answer>): LiveFact<Answer> {
+function useStampedFact<Answer>(name: string | null, repository: string | null, read: (repository: string, before: Answer | null) => Promise<Answer>, beatMs = BEAT_MS): LiveFact<Answer> {
   const stamped = useMemo(
-    () => (repository === null ? null : createStampedRead<Answer>({ readStamp: () => stampOf(repository), read: (before) => read(repository, before), beatMs: BEAT_MS, now: nowMs })),
-    [repository, read],
+    () => (repository === null ? null : createStampedRead<Answer>({ readStamp: () => stampOf(repository), read: (before) => read(repository, before), beatMs, now: nowMs })),
+    [repository, read, beatMs],
   );
   useEffect(() => {
     if (!stamped) return undefined;
@@ -65,8 +67,8 @@ export function useTickets(repository: string | null, map: AskedMap | null, atte
   return useStampedFact(`tickets ${attempt}`, repository, read);
 }
 
-/** One ticket of a repository with all that is written in it, kept current in the same way. */
-export function useOpenTicket(repository: string | null, number: string | null, map: AskedMap | null, attempt = 0): LiveFact<TicketOpenOutput> {
+/** One ticket of a repository with all that is written in it, kept current in the same way, and sooner while `isAtWork`. */
+export function useOpenTicket(repository: string | null, number: string | null, map: AskedMap | null, { attempt = 0, isAtWork = false }: { attempt?: number; isAtWork?: boolean } = {}): LiveFact<TicketOpenOutput> {
   const steadyMap = useSteadyMap(map);
   const read = useMemo(
     () => async (at: string) => {
@@ -76,5 +78,5 @@ export function useOpenTicket(repository: string | null, number: string | null, 
     },
     [number, steadyMap],
   );
-  return useStampedFact(number === null ? null : `ticket ${number} ${attempt}`, repository, read);
+  return useStampedFact(number === null ? null : `ticket ${number} ${attempt}`, repository, read, isAtWork ? BEAT_AT_WORK_MS : BEAT_MS);
 }

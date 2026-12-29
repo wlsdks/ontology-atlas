@@ -84,16 +84,17 @@ Beside a document's title stand its kind's shape (26px) and, above it, the shape
 
 ### A promise beside its result
 
-For what somebody set out to do against what came of it. Used by Tickets (`src/shared/ui/paper-ticket/`, `app/styles/paper-ticket.css`, whose `--ticket-*` and `--file-block-*` hold its measures).
+For what somebody set out to do against what came of it. Used by Tickets (`src/shared/ui/paper-ticket/`, `app/styles/paper-ticket.css`, whose `--ticket-*` hold its measures).
 
 | Part | Rule |
 |---|---|
-| Paper | Two halves on `--color-frame`, the promise `--ticket-stub-w` wide and the result the rest, on one set of rows: a result stands on the line of what it answers, whatever wraps. |
-| Joined or torn | Work that goes on is one paper with a dotted seam; work that is over is two, `--ticket-tear` apart. The state is the shape, so no badge repeats it, and no line moves when it changes. |
+| Paper | Two halves on `--color-frame`, the promise `--ticket-stub-w` wide and the result the rest, each with its own lines. They were tied line for line once: a place with fifty files left its opposite half empty. |
+| Joined or torn | Work that goes on is one paper with a dotted seam; work that is over is two, `--ticket-tear` apart. No line moves when it changes. |
+| State | One word with a small ticket as its mark (`Standing.tsx`), the same in a row and at the head; a row of one line keeps the mark. Blue works, amber waits for the person, green is what Git says is merged, the rest take text ink: also *To merge*, which only the agent says. The arc turns beside a step that runs and nowhere else. |
 | Shadow | On the pair, `--ticket-shadow` in `--color-shadow-a18`, because the notches are cut by a mask, which would cut a half's own shadow too. |
 | A half that is missing | A dashed outline in its place, with why, and no shadow. |
-| In a list | The same paper small: a whole slip where work goes on, the numbered stub alone before anybody begins, plain words once it is over. Its stub is `--ticket-slip-stub-w`, wider in languages whose times are longer than Korean's. |
-| Files | A block each, as long as its changed lines, on one scale for the whole ticket (`blockScale`); past what fits they are equal squares, and the line that explains length goes. Neutral ink; `--color-status-warning` only for a file known to lie outside. |
+| In a list | The same paper small: a whole slip where work goes on, one line with the mark of its state otherwise. Its stub is `--ticket-slip-stub-w`, wider in languages whose words are longer than Korean's. |
+| Places | A row each (`PlaceRows.tsx`): name, files, lines, one file by its name, and its files at a press. Numbers and not bars, which a person has to point at to read. `--color-status-warning` only for a place known to lie outside. While work goes on, the file that changed in the last 30 s has a dot in `--terminal-blue`. |
 
 ### Answers across, dates down
 

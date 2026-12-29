@@ -758,7 +758,7 @@
     "jsdom:src/views/work-status/model/use-kept-tab.test.tsx": 0.756,
     "jsdom:src/views/work-status/model/use-monitor-names.test.tsx": 1.4,
     "jsdom:src/views/work-status/model/use-monitor-refused.test.tsx": 2.295,
-    "jsdom:src/views/work-status/model/use-step-trail.test.tsx": 0.722,
+    "jsdom:src/shared/lib/work-status/use-step-trail.test.tsx": 0.722,
     "jsdom:src/views/work-status/model/use-work-status.test.ts": 0.697,
     "jsdom:src/views/work-status/model/use-worktree-activity.test.tsx": 0.707,
     "jsdom:src/views/work-status/model/use-worktree-load.test.ts": 1.002,

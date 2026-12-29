@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { heldAfter } from '@/shared/lib/work-status/signals/step-trail';
-import { createJudge } from '@/shared/lib/work-status/late-read';
-import { isWorkStatusAvailable, readStepTrail } from '@/shared/lib/work-status/tauri-work-status';
-import type { StepTrailState } from './monitor-view';
-import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
+import { heldAfter, type StepTrailState } from './signals/step-trail';
+import { createJudge } from './late-read';
+import { isWorkStatusAvailable, readStepTrail } from './tauri-work-status';
+import { HIDDEN_KEEP_MS } from './use-agent-sessions';
 
 /** The pace at which Rust reads the session files; an ask itself reads memory only. */
 export const TRAIL_ASK_MS = 5000;

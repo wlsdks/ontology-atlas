@@ -1,11 +1,12 @@
 //! The name an agent goes by in a ticket.
 
 /// What a program calls itself where it connects, and its agent.
-const KNOWN: [(&str, &str); 4] = [
+const KNOWN: [(&str, &str); 5] = [
     ("codex-mcp-client", "codex"),
     ("codex-acp", "codex"),
     ("claude-mcp-client", "claude-code"),
     ("claude-acp", "claude-code"),
+    ("gemini-cli-mcp-client", "gemini"),
 ];
 
 /// A name that is not known stays as it is.
