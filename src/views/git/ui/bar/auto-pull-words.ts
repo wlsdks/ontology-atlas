@@ -110,7 +110,10 @@ export function autoPullWords(t: T, { branch: named, state, place, askedAt }: Pi
         return { tone: "off", value: "", title: t("autoPull.panel.off.title"), body: t("autoPull.panel.off.body", { branch }) };
       case "checking": {
         const value = t("autoPull.value.checking");
-        return { ...(of.before === null ? { title: value, body: null } : wordsOf(of.before)), tone: "checks", value };
+        // A check can also be one that has not reached origin yet, so the panel does not say "up to date" beside it.
+        const { before } = of;
+        const isAllHere = before === null || before.kind === "current" || before.kind === "brought";
+        return { ...(isAllHere ? { title: value, body: upToDate.body } : wordsOf(before)), tone: "checks", value };
       }
       case "current":
         return { tone: "done", value: t("autoPull.value.current"), ...upToDate };
