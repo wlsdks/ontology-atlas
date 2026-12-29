@@ -79,7 +79,7 @@ The page's sheet is the only ground. Lists, sidebars, tab rows and plain pages l
 | Open row | `areaRowClass`: what is open in a list or a tab row is a whole box, `rounded-card` on `--color-raised`, inside its own column. It ends 10px before the area, as every other row does, and never runs into it. |
 | Never boxed | A canvas, a page with nothing opened beside it, a dialog, the chat. |
 
-Needs you, Harness, Review, the Wiki, Documents, Tickets and the MCP tab of Agents stand so; that tab's area lies in the page's own column, so it takes no space around it. Still to come: the other tabs of Agents, Git, Work, This computer, the organization's work and Teach the AI.
+Needs you, Harness, Review, the Wiki, Documents, Tickets, Work, This computer (the steps beside its chart) and the MCP tab of Agents stand so; that tab's area lies in the page's own column, so it takes no space around it. Still to come: the other tabs of Agents, Git, the organization's work and Teach the AI.
 
 ### A list and its opened page
 
