@@ -258,8 +258,8 @@ pub(crate) fn hardened_git_argv<S: AsRef<str>>(
         command_line.extend(HOOKS_HARDENING.iter().map(OsString::from));
         command_line.extend(overrides.hooks_off.iter().map(OsString::from));
     }
-    // A merge writes the files a pull does.
-    if is_network || is_persons_merge(args) {
+    // A merge writes the files a pull does, whoever began it.
+    if is_network || subcommand == Some("merge") {
         command_line.extend(NETWORK_HARDENING.iter().map(OsString::from));
     }
     command_line.extend(overrides.every_verb.iter().map(OsString::from));
