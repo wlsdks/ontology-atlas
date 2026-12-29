@@ -37,6 +37,12 @@ export interface StopOutcome {
 }
 
 /** What stands in the row of a server. */
+/** Nothing the person chose has the keyboard: WebKit gives a pressed button none, but what stands around it. */
+export const isKeyboardFree = (list: HTMLElement | null): boolean => {
+  const active = document.activeElement;
+  return active === null || active === document.body || (active !== list && list !== null && active.contains(list));
+};
+
 export interface ServerStanding {
   asked: StopQuestion | null;
   isStopping: boolean;
@@ -109,7 +115,7 @@ export function useServerStops({ root, list, lines, begunAfterMs, offersStand, n
     if (returnTo.current === null) return;
     const row = rowOf(returnTo.current);
     const button = row?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-    const personMovedOn = document.activeElement !== row && document.activeElement !== document.body;
+    const personMovedOn = document.activeElement !== row && !isKeyboardFree(list.current);
     if (!personMovedOn) (button ?? row)?.focus({ preventScroll: true });
     if (personMovedOn || button || offersStand) returnTo.current = null;
   });
@@ -125,16 +131,13 @@ export function useServerStops({ root, list, lines, begunAfterMs, offersStand, n
     if (stoppingKey !== null && before === null) rowOf(stoppingKey)?.focus({ preventScroll: true });
     if (before === null || stoppingKey !== null || answered?.question.line.key !== before || !hasEnded(answered.outcome)) return;
     const row = rowOf(before);
-    if (document.activeElement !== row && document.activeElement !== document.body) return;
+    if (document.activeElement !== row && !isKeyboardFree(list.current)) return;
     const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-port-line]') ?? [])];
     const place = row ? rows.indexOf(row) : -1;
     const next = rows.slice(place + 1).concat(rows.slice(0, Math.max(0, place)).reverse()).find(each => !each.querySelector(ENDED_ROW));
     (next ?? list.current?.querySelector<HTMLElement>('[data-ports-heading]'))?.focus({ preventScroll: true });
   });
-  const takesFocus = () => {
-    const active = document.activeElement;
-    return active === null || active === document.body || Boolean(list.current?.contains(active));
-  };
+  const takesFocus = () => isKeyboardFree(list.current) || Boolean(list.current?.contains(document.activeElement));
 
   return {
     servers: shown?.filter(({ isServer }) => isServer) ?? null,

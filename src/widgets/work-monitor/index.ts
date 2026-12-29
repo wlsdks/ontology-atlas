@@ -20,6 +20,7 @@ export { ComputerPanel } from './ui/resources/ComputerPanel';
 export { appPortsOf, portLinesOf, portsText, type PortLine } from './ui/resources/port-lines';
 export { confirmStop, forgetPorts, leaveQuestion, type StopQuestion } from './ui/resources/stop-run';
 export { useOpenFor } from './ui/resources/use-open-for';
+export { hasEnded as hasServerEnded } from './ui/resources/stop-run';
 export { useServerStops, type ServerStanding, type ServerStops } from './ui/resources/use-server-stops';
 export { useLowDisk } from './ui/resources/use-low-disk';
 export { isOnlyRunning, listRowsOf, type ListRow } from './ui/sessions/list-layout';

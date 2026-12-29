@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button } from '@/shared/ui';
-import { confirmStop, leaveQuestion, portsText, sessionColour, SessionTile, useAnswerGuard, useOpenFor, type PortLine, type ServerStanding, type ServerStops, type StopQuestion } from '@/widgets/work-monitor';
+import { confirmStop, hasServerEnded, leaveQuestion, portsText, sessionColour, SessionTile, useAnswerGuard, useOpenFor, type PortLine, type ServerStanding, type ServerStops, type StopQuestion } from '@/widgets/work-monitor';
 
 import { hourMarksOf, shareOfDay, sinceOf } from '../../model/ports';
 import { AWAY, STEPS } from './PortCells';
@@ -52,10 +52,10 @@ function TimeBar({ line, nowMs, width, isLast }: { line: PortLine; nowMs: number
   );
 }
 
-function Place({ line }: { line: PortLine }) {
+function Place({ line, isLead = false }: { line: PortLine; isLead?: boolean }) {
   const t = useTranslations('workStatus.load.tool');
   const words = [line.folder, line.script].filter(Boolean).join('/') || (line.name ?? t(line.tool));
-  return <span className="truncate font-mono" title={words}>{words}</span>;
+  return <span className={cn('truncate font-mono', isLead && cn('text-body-lg', STRONG))} title={words}>{words}</span>;
 }
 
 /** The question in the row itself: Cancel has the focus, and one press sends one signal. */
@@ -103,10 +103,10 @@ function Resting({ line, standing, isHeld, nowMs, timeWidth, isLast }: { line: P
       <div className={cn('flex min-w-0 flex-col gap-1.5 pr-6', timeWidth > 0 && !said ? 'w-75 flex-none' : 'flex-1')}>
         {said ? <p data-testid={isStopping ? undefined : 'ports-outcome'} data-status={outcome?.outcome.kind} className={cn('break-keep text-body-lg', STRONG)}>{said}</p> : (
           <p className={cn('flex min-w-0 items-center gap-2.5 text-body-lg', STRONG)}>
-            {session ? <><SessionTile number={session.number} hue={session.hue} size={24} /><span className="truncate" title={session.name}>{session.name}</span></> : <span className="truncate" title={who}>{who}</span>}
+            {session ? <><SessionTile number={session.number} hue={session.hue} size={24} /><span className="truncate" title={session.name}>{session.name}</span></> : <Place line={line} isLead />}
           </p>
         )}
-        <p className="flex min-w-0"><Place line={line} /></p>
+        {outcome && hasServerEnded(outcome.outcome) ? null : <p className="flex min-w-0">{session || said ? <Place line={line} /> : <span className="truncate" title={who}>{who}</span>}</p>}
       </div>
       {said ? null : timeWidth > 0 ? <TimeBar line={line} nowMs={nowMs} width={timeWidth} isLast={isLast} /> : startedAtMs === null ? null : <span className="flex-none pr-4">{sinceWords(startedAtMs, nowMs)}</span>}
       <div className={cn('flex items-center justify-end gap-4', PRESS_WIDTH, said && 'w-auto')}>
