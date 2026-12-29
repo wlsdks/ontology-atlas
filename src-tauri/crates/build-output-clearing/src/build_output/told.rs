@@ -144,11 +144,11 @@ pub(crate) struct WorktreeOnDisk {
 pub(crate) enum WhyOutputStays {
     /// A build or a program uses it now.
     InUse,
-    /// Cargo compiled in it within the last hour.
+    /// Cargo compiled in it within the last hour, and it holds 1 GB or more.
     JustUsed,
     /// Whether anything uses it, or how much it holds, could not be told.
     Untold,
-    /// It would give back under 1 GB.
+    /// It would give back under 1 GB, whenever it was used.
     TooSmall,
 }
 

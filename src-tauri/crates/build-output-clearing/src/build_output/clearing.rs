@@ -94,12 +94,13 @@ impl LeftAlone {
 type Folders = Offered<BuildOutputToClear, Folder, SystemTime>;
 
 impl BuildOutput {
-    /// Every folder that `step` may clear now, the longest unused first. How much each returns is read
+    /// Every folder that `step` may clear now in a worktree whose id `is_asked`, the longest unused first. How much each returns is read
     /// at its turn.
     pub(crate) fn offer_folders(
         &self,
         root: &Path,
         step: BuildOutputStep,
+        is_asked: &dyn Fn(&str) -> bool,
         budget: &Budget,
     ) -> Result<Folders, Halt<FolderNotCleared>> {
         let not_offered = Halt::Refused(FolderNotCleared::NotOffered);
@@ -111,7 +112,8 @@ impl BuildOutput {
         let step = Step::from(step);
         let surroundings = Surroundings::of(root, &*computer);
         let mut found = Vec::new();
-        for (worktree, id) in surroundings.worktrees_with_ids() {
+        let worktrees = surroundings.worktrees_with_ids().iter();
+        for (worktree, id) in worktrees.filter(|(_, id)| is_asked(id)) {
             found.extend(
                 places_of(worktree, budget)?
                     .into_iter()

@@ -216,7 +216,12 @@ export type AskedRepository = string;
  */
 export type AskedVault = string;
 
-export type BuildOutputClearInput = { repositoryPath: AskedRepository, step: BuildOutputStep, };
+export type BuildOutputClearInput = { repositoryPath: AskedRepository, step: BuildOutputStep,
+/**
+ * Only the build output of these worktrees goes; `null` for that of every one. One that cannot be
+ * cleared now stays all the same.
+ */
+worktreeIds?: Array<string> | null, };
 
 /**
  * A clear under way.

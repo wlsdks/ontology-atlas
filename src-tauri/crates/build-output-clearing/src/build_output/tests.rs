@@ -979,6 +979,16 @@ fn a_worktree_says_why_build_output_of_it_stays() {
     *desk.computer.other_volume.lock().unwrap() = Some(elsewhere);
     assert_eq!(stays(), "untold");
 
+    let cleared = desk.main().join("target/cleared");
+    fs::create_dir_all(cleared.join("deps")).unwrap();
+    fs::write(cleared.join(".cargo-lock"), "").unwrap();
+    fs::write(cleared.join("deps/app.d"), "app").unwrap();
+    fs::remove_dir_all(desk.main().join("target/elsewhere")).unwrap();
+    for unused in [HOUR / 60, HOUR / 2] {
+        age(&cleared, unused);
+        assert_eq!(stays(), "too-small", "used {unused:?} ago");
+    }
+
     let used = built(&desk.main().join("target/used"), HOUR / 2);
     assert_eq!(stays(), "just-used", "too short for a whole folder");
     age(&used, HOUR / 60);
@@ -1022,12 +1032,31 @@ fn an_offer_names_the_worktree_of_each_folder_in_the_order_they_go() {
     );
 }
 
+#[test]
+fn a_clear_of_named_worktrees_takes_nothing_from_another() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 4 * HOUR);
+    built(&desk.other().join("target/debug"), 3 * HOUR);
+    let offer = |ids: &Value| {
+        let input =
+            json!({ "repositoryPath": desk.main(), "step": "whole-profile", "worktreeIds": ids });
+        let asked = json!({ "ask": "offer", "input": input });
+        desk.ask("build_output_clear", &asked)
+    };
+    let other = offer(&json!(["other", "gone"])).unwrap();
+    assert_eq!(other["shown"]["worktreeIds"], json!(["other"]));
+    let all = offer(&Value::Null).unwrap();
+    assert_eq!(all["shown"]["worktreeIds"], json!(["main", "other"]));
+    let none = offer(&json!([])).unwrap_err();
+    assert_eq!(none["code"], "build-output-nothing-to-clear");
+}
+
 /// How many folders a clear from `root` offers.
 fn offered_from(desk: &Desk, root: &Path) -> usize {
     let budget = Budget::of(Duration::from_secs(20));
-    let offer = desk
-        .build_output
-        .offer_folders(root, BuildOutputStep::Incremental, &budget);
+    let offer =
+        desk.build_output
+            .offer_folders(root, BuildOutputStep::Incremental, &|_| true, &budget);
     offer.map_or(0, |offer| offer.targets.len())
 }
 
@@ -1074,7 +1103,9 @@ fn a_map_reaches_the_builds_around_it_only_while_the_repository_is_granted() {
     let found = {
         let _grant = granted_vault::EnforcedScope::as_the_app(&map, &[&desk.main()]);
         let step = BuildOutputStep::Incremental;
-        let found = desk.build_output.offer_folders(&map, step, &budget);
+        let found = desk
+            .build_output
+            .offer_folders(&map, step, &|_| true, &budget);
         let found = found.ok().unwrap();
         assert!(found.targets[0].0.look().is_ok());
         found
@@ -1342,7 +1373,7 @@ fn a_rule_switched_off_or_a_grant_withdrawn_while_folders_are_looked_for_clears_
         let budget = Budget::of(Duration::from_secs(20));
         let step = BuildOutputStep::Incremental;
         ruled
-            .offer_folders(&desk.main(), step, &budget)
+            .offer_folders(&desk.main(), step, &|_| true, &budget)
             .ok()
             .unwrap()
     };

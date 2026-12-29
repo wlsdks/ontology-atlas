@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use atlas_contract::{Budget, ByteSize};
-use build_output::{Candidate, Step, Tool, clearable};
+use build_output::{Candidate, Kept, Step, Tool, clearable};
 use confined_files::repository_folder;
 use machine_calls::disk::Held;
 
@@ -145,6 +145,12 @@ pub(super) fn figure_of(
                     left_out.extend(place.parts(Step::WholeProfile));
                     parts.push((Arc::clone(&of_one), Part::Profile(place, last_used)));
                 }
+                // Little that was used just now stays because it is little: a clear leaves such a folder.
+                Err(Kept::RecentlyUsed) if is_read_whole => {
+                    left_out.extend(place.parts(Step::WholeProfile));
+                    let just_now = SystemTime::now();
+                    parts.push((Arc::clone(&of_one), Part::Profile(place, just_now)));
+                }
                 Err(kept) => locked(&of_one).stays.push(kept.into()),
             }
         }
@@ -236,16 +242,13 @@ impl WorktreeRead<'_> {
     fn told(&self, now: SystemTime) -> WorktreeOnDisk {
         let step = Step::WholeProfile;
         let stays = self.candidates.iter().filter_map(|candidate| {
-            let is_small = || {
-                clearable(step, slice::from_ref(candidate), now)
-                    .next()
-                    .is_none()
-            };
-            match step.unused(candidate.last_used, now) {
-                // A clear leaves the folder with its lock file.
-                _ if candidate.whole == Some(0) => None,
-                Err(kept) => Some(kept.into()),
-                Ok(_) => is_small().then_some(WhyOutputStays::TooSmall),
+            // A clear leaves the folder with its lock file.
+            if candidate.whole == Some(0) {
+                None
+            } else if candidate.is_too_small(step) {
+                Some(WhyOutputStays::TooSmall)
+            } else {
+                step.unused(candidate.last_used, now).err().map(Into::into)
             }
         });
         WorktreeOnDisk {
