@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
@@ -9,6 +9,7 @@ import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
 import { GIT_STORE_LEFT_OUT, makeGitStore } from './git-store.mjs';
 import { organizationAnswers, organizationFolder } from './organization-folder.mjs';
 import { makeBridge } from './native-bridge.mjs';
+import { loadSitePictures } from './work/load-capture-scenes.mjs';
 import wireCases from '../../../tests/fixtures/map-wire-cases.json' with { type: 'json' };
 import { changeEntry, gitHistory, relativeTime } from './repo-history.mjs';
 import { STORE_CODE_FIRST } from './store-code.mjs';
@@ -214,5 +215,17 @@ describe('the Git picture', () => {
 
   it("never lists this repository's own uncommitted files", async () => {
     assert.equal(await makeBridge(new Map(), new Set())('git_changed_file_count'), 0);
+  });
+});
+
+describe("the website's Overview pictures", () => {
+  it('are the ones the capture makes, in both languages, each with its size', async () => {
+    const { SITE_LOCALES, SITE_SCENES } = await loadSitePictures();
+    const folder = path.join(REPO, 'public/gateway/overview');
+    const names = SITE_SCENES.flatMap(({ pictures }) => Object.keys(pictures)).sort();
+    assert.equal(new Set(names).size, names.length);
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(folder, 'sizes.json'), 'utf8'))).sort(), names);
+    const files = names.flatMap((name) => SITE_LOCALES.map((locale) => `${name}.${locale}.webp`));
+    assert.deepEqual(readdirSync(folder).filter((file) => file.endsWith('.webp')).sort(), files.sort());
   });
 });
