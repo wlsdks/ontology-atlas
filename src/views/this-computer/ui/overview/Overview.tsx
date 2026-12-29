@@ -6,12 +6,14 @@ import { cn } from '@/shared/lib/cn';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
+import { useThisComputer } from '@/shared/lib/work-status/this-computer';
 import { Button } from '@/shared/ui';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { CleanupSeat, DiskBlock, diskNow, DiskMeter, useDiskRun, useLastSamples, useProgramName, type Monitor } from '@/widgets/work-monitor';
 
 import { agentsAtTurn, factsOf, holdGlance, leadOf, NOTHING_HELD, stageOf, UNUSED, usesOf, type Facts, type Held, type Stage, type Uses } from '../../model/glance';
 import { ANSWER_WIDTH, NO_REACH, answerPlace, columnAt, type AnswerPlace, type Neighbour } from '../../model/glance-layout';
+import { withToldCores } from '../../model/split';
 import { useBox } from '../chart/Drawing';
 import { Column, Ground, OUTSIDE_INKS, PRESS, ProgramIcon, SLIDE } from './Columns';
 import { DiskDoor } from './DiskDoor';
@@ -234,6 +236,7 @@ export function Overview({ monitor, side, onSide }: { monitor: Monitor; side: Si
   const t = useTranslations('workStatus');
   const { load } = monitor;
   const { latest, withCores, isStale } = useLastSamples(monitor);
+  const told = useThisComputer(false);
   const sessions = useMemo(() => monitor.sessions.filter((session) => session.endedAtMs === null), [monitor.sessions]);
   const facts = useMemo(() => latest && factsOf(latest, sessions), [latest, sessions]);
 
@@ -252,7 +255,7 @@ export function Overview({ monitor, side, onSide }: { monitor: Monitor; side: Si
     <div data-testid="computer-overview" className="scrollbar-subtle flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="relative flex-none px-8 pt-5">
         {hasFailed ? <p className="absolute right-8 top-5 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('tower.failed')}</p> : null}
-        <LoadBar measure="cores" sample={latest?.mac?.cpuCores === null ? (withCores ?? latest) : latest} sessions={sessions} dim={dim} />
+        <LoadBar measure="cores" sample={latest?.mac?.cpuCores === null ? (withCores ?? withToldCores(latest, told)) : latest} sessions={sessions} dim={dim} />
         <LoadBar measure="gb" sample={latest} sessions={sessions} dim={dim} />
       </div>
       <div className={cn('flex flex-1 flex-col', dim && 'opacity-55')}>

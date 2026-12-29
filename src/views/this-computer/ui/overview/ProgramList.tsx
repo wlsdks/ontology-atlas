@@ -8,7 +8,8 @@ import { AppPicture, useAppIcon } from '@/shared/ui/app-icon/app-icon';
 
 import { useProgramName } from '@/widgets/work-monitor';
 
-import { keepPlaces, NOTHING, type Place, type ProgramFacts, type Uses } from '../../model/glance';
+import { keepPlaces, type Place, type ProgramFacts, type Uses } from '../../model/glance';
+import { NOTHING } from '../../model/glance-layout';
 import { OUTSIDE_INKS } from './Columns';
 import { askProgramIcon } from './program-icon';
 

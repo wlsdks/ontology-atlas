@@ -1,7 +1,7 @@
 import type { AgentElsewhere, LoadGroup, LoadRead, OutsideProgram } from '@/shared/lib/work-status/tauri-work-status';
 import { gigabytes, type MonitorSession } from '@/widgets/work-monitor';
 
-import { heightsOf, NO_REACH, openSessionsOf, reachAfter, shareOf, widthsOf, type Heights, type Reach, type Widths } from './glance-layout';
+import { heightsOf, NO_REACH, NOTHING, openSessionsOf, reachAfter, shareOf, widthsOf, type Heights, type Reach, type Widths } from './glance-layout';
 
 export interface Uses {
   /** `null`: not read, as in the first sample after the page was hidden. Never told as 0. */
@@ -13,8 +13,6 @@ export interface Uses {
 }
 export const UNUSED: Uses = { cores: 0, gb: 0, coresShare: 0, gbShare: 0 };
 
-/** Below this a figure reads 0.0. */
-export const NOTHING = 0.05;
 const QUIET_AFTER_MS = 10 * 60_000;
 /** The scale comes down, and an empty place is taken, only after this long. */
 const HOLD_MS = 60_000;

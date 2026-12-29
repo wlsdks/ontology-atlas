@@ -6,8 +6,8 @@ import { AppPicture, useAppIcon } from '@/shared/ui/app-icon/app-icon';
 
 import { useProgramName } from '@/widgets/work-monitor';
 
-import { NOTHING, type Uses } from '../../model/glance';
-import { shareOf } from '../../model/glance-layout';
+import type { Uses } from '../../model/glance';
+import { barsOf, shareOf } from '../../model/glance-layout';
 import { askProgramIcon } from './program-icon';
 
 /** One slide per reading: every place, width and height of the lower part. */
@@ -29,10 +29,10 @@ export const Ground = ({ left, top, width }: { left: number; top: number; width:
 );
 
 /** Nothing stands for an amount that was not read. */
-function Bar({ of, amount, share, bar, full, ink, foot }: { foot: number; of: 'cores' | 'gb'; amount: number | null; share: number | null; bar: number; full: number; ink: string }) {
-  if (amount === null || share === null || amount < NOTHING) return null;
+function Bar({ of, amount, share, from, bar, full, ink, foot }: { foot: number; of: 'cores' | 'gb'; amount: number | null; share: number | null; from: number | null; bar: number; full: number; ink: string }) {
+  if (amount === null || share === null || from === null) return null;
   return (
-    <span data-testid={`computer-column-${of}`} className={cn('absolute rounded-t-micro', SLIDE)} style={{ bottom: foot, width: bar, height: share * full, background: ink, ...(of === 'cores' ? { right: 'calc(50% + 1px)' } : { left: 'calc(50% + 1px)' }) }}>
+    <span data-testid={`computer-column-${of}`} className={cn('absolute rounded-t-micro', SLIDE)} style={{ bottom: foot, left: `calc(50% + ${from}px)`, width: bar, height: share * full, background: ink }}>
       <b className={cn('absolute -top-[22px] left-1/2 -translate-x-1/2 font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', amount < 1 && 'opacity-0 transition-opacity duration-[var(--motion-fast)] group-hover/column:opacity-100 group-focus-visible/column:opacity-100')}>
         {amount.toFixed(1)}
       </b>
@@ -67,10 +67,11 @@ export function Column({ id, left, width, bar, ground, full, uses, inks, says, o
     className: cn('group/column absolute block text-center', SLIDE, (onPress || isStop) && 'rounded-chip', (onPress || isStop) && PRESS),
     style: { left, width, top: ground - highest, height: highest + UNDER + below },
   };
+  const from = barsOf(uses, bar);
   const drawn = (
     <>
-      <Bar of="cores" amount={uses.cores} share={uses.coresShare} bar={bar} full={full} ink={inks.cores} foot={UNDER + below} />
-      <Bar of="gb" amount={uses.gb} share={uses.gbShare} bar={bar} full={full} ink={inks.gb} foot={UNDER + below} />
+      <Bar of="cores" amount={uses.cores} share={uses.coresShare} from={from.cores} bar={bar} full={full} ink={inks.cores} foot={UNDER + below} />
+      <Bar of="gb" amount={uses.gb} share={uses.gbShare} from={from.gb} bar={bar} full={full} ink={inks.gb} foot={UNDER + below} />
       <span className="absolute inset-x-0 flex h-9 items-center justify-center gap-1.5 px-1" style={{ bottom: below }}>{children}</span>
     </>
   );
