@@ -36,10 +36,8 @@ const HOVER = "hover:bg-[color:var(--color-overlay-1)] in-data-menu-open:bg-[col
 const TERTIARY = "text-[color:var(--color-text-tertiary)]";
 /** Where every title starts, right of three lines. */
 const TITLE = "pl-[calc(2*var(--git-lane-step)+--spacing(3.25))]";
-/** The same in a row, whose ground starts `3.5` further left. */
-const TITLE_IN_ROW = "pl-[calc(2*var(--git-lane-step)+--spacing(6.75))]";
-/** A row's ground starts this far left of the lines. */
-const ROW_EDGE = 14;
+/** The same in a row, whose box starts `--git-row-out` further left. */
+const TITLE_IN_ROW = "pl-[calc(var(--git-row-out)+2*var(--git-lane-step)+--spacing(3.25))]";
 /** The name of a branch over its newest commit: 20 high, 10 under what stands over it. */
 const NAME_LINE = "flex h-[30px] min-w-0 shrink-0 items-end gap-2";
 
@@ -87,8 +85,8 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
   const [name = "", ...others] = twig?.names ?? [];
   const hasTitle = kind !== "live";
   return (
-    <ListLine top={top} height={height} {...(isLeaving ? { "aria-hidden": true, inert: true } : { "data-line": line, "data-testid": "git-tree-row", "data-kind": kind, "data-commit": commit.hash, "data-branch": twig === null ? undefined : name })} className={cn("-left-3.5 right-0", isLeaving && LEAVING)}>
-      <div className={cn("group relative flex min-w-0 flex-1 flex-col text-body", TITLE_IN_ROW, "mr-2.5 pr-2.5", isOpen ? GIT_ROW_OPEN : cn("rounded-card", HOVER))}>
+    <ListLine top={top} height={height} {...(isLeaving ? { "aria-hidden": true, inert: true } : { "data-line": line, "data-testid": "git-tree-row", "data-kind": kind, "data-commit": commit.hash, "data-branch": twig === null ? undefined : name })} className={cn("-left-(--git-row-out) right-0", isLeaving && LEAVING)}>
+      <div className={cn("group relative flex min-w-0 flex-1 flex-col text-body", TITLE_IN_ROW, "mr-1.5 pr-3.5", isOpen ? GIT_ROW_OPEN : cn("rounded-card", HOVER))}>
         <RowButton
           data-row-index={index}
           tabIndex={tabIndex}
@@ -145,7 +143,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
           </span>
         ) : null}
       </div>
-      {twig?.agent ? <LiveMark {...twig.agent} edge={ROW_EDGE} /> : null}
+      {twig?.agent ? <LiveMark {...twig.agent} isInRow /> : null}
     </ListLine>
   );
 });
@@ -153,8 +151,8 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
 /** Commits or branches that wait for a press. */
 export function TreeMoreRow({ name, index, top, height, tabIndex, words, onPress, onFocus }: RowPlace & { words: string; onPress: () => void }) {
   return (
-    <ListLine top={top} height={height} data-line={name} data-testid="git-tree-more" className="-left-3.5 right-0">
-      <RowButton size="sm" data-row-index={index} tabIndex={tabIndex} onFocus={() => onFocus(index)} onClick={onPress} className={cn("mr-2.5 h-full min-h-0 rounded-card py-0 pr-2.5 text-body", TITLE_IN_ROW, TERTIARY, HOVER)}>
+    <ListLine top={top} height={height} data-line={name} data-testid="git-tree-more" className="-left-(--git-row-out) right-0">
+      <RowButton size="sm" data-row-index={index} tabIndex={tabIndex} onFocus={() => onFocus(index)} onClick={onPress} className={cn("mr-1.5 h-full min-h-0 rounded-card py-0 pr-3.5 text-body", TITLE_IN_ROW, TERTIARY, HOVER)}>
         {/* No role: what a status says is left out of its button's name. */}
         <span aria-live="polite">{words}</span>
       </RowButton>
@@ -210,9 +208,9 @@ export function TreeHeading({ line, top, height, ...words }: { line: string; top
 /** Stays over the list: of which branch the first line in view is. */
 export function StayingBranch({ height, ...words }: { height: number } & HeadingWords) {
   return (
-    <li data-testid="git-history-place" style={{ height }} className={cn("sticky top-0 z-1 mr-px -ml-3.5 flex pr-5", GIT_LIST_GROUND, HEADING, TITLE_IN_ROW)}>
+    <li data-testid="git-history-place" style={{ height }} className={cn("sticky top-0 z-1 -ml-(--git-row-out) flex pr-5", GIT_LIST_GROUND, HEADING, TITLE_IN_ROW)}>
       <span className={cn("flex min-w-0 flex-1 items-end gap-2", STEPS_BACK)}><HeadingLine {...words} /></span>
-      {words.agent === null ? null : <LiveMark {...words.agent} edge={ROW_EDGE} />}
+      {words.agent === null ? null : <LiveMark {...words.agent} isInRow />}
     </li>
   );
 }

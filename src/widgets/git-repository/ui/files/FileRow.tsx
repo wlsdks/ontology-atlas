@@ -66,13 +66,13 @@ export const FileRow = memo(function FileRow({
       aria-hidden={isLeaving || undefined}
       data-ticked={ticked || undefined}
       className={cn(
-        "-right-2.5 -left-3.5 items-center",
+        "-right-3.5 -left-(--git-row-out) items-center",
         isInView ? GIT_ROW_OPEN : "rounded-card hover:bg-[color:var(--color-overlay-1)]",
         isLeaving && "pointer-events-none motion-safe:animate-[overlayFadeOut_var(--motion-fast)_var(--motion-ease)_both]",
       )}
     >
       {!canTick ? (
-        <span aria-hidden className="flex w-10 shrink-0 pl-3.5">
+        <span aria-hidden className="flex w-[calc(var(--git-row-out)+--spacing(6.5))] shrink-0 pl-(--git-row-out)">
           {row.change === "conflict" ? (
             <span className="flex w-4 justify-center text-[color:var(--color-status-warning)]">
               <TriangleAlert size={ICON_SIZE.md} />
@@ -88,7 +88,7 @@ export const FileRow = memo(function FileRow({
           // The list is one stop: Space on the row ticks it.
           tabIndex={-1}
           onChange={(event) => onTick?.(row.path, event.target.checked)}
-          className="h-8 w-10 shrink-0 pl-3.5"
+          className="h-8 w-[calc(var(--git-row-out)+--spacing(6.5))] shrink-0 pl-(--git-row-out)"
         />
       )}
       <RowButton
@@ -105,7 +105,7 @@ export const FileRow = memo(function FileRow({
           else if (event.key !== " ") return;
           event.preventDefault();
         }}
-        className="h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-0 pr-2.5"
+        className="h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-0 pr-3.5"
       >
         <FileName path={row.path} folder={folder} documentName={documentName} isNameUnique={isNameUnique} isStrong={ticked || row.change === "conflict"} room={room} reason={words.reason} shortReason={words.shortReason} warns={stale} />
         <span className={cn("flex shrink-0 items-baseline gap-4", words.instead?.whole && "max-w-1/2")}>

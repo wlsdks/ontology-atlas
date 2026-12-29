@@ -10,7 +10,7 @@ import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { Input } from "@/shared/ui/fields/input";
 import { TooltipProvider } from "@/shared/ui/hints/tooltip";
-import { GIT_COLUMN_LINE, GIT_EDGE, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
+import { GIT_EDGE, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import type { AgentState } from "../../lib/agents-on-branches";
@@ -34,7 +34,7 @@ const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
 const FOOT_ROOM = 18;
 /** The well keeps this much of its lines however much of the foot is unfolded. */
 const LEAST_WELL = 144;
-const WELL_ROOM = 24;
+const WELL_ROOM = 22;
 const FIELD_HEIGHT = 32;
 
 const isFolding = (row: SideRow) => row.kind === "section" || row.kind === "folder" || row.kind === "fold";
@@ -232,7 +232,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
           SIDE_INSET,
           GIT_PAGE_GROUND,
           "flex w-(--git-side) shrink-0 flex-col",
-          fold.isNarrow ? "absolute inset-y-0 left-0 z-10 border-r border-[color:var(--color-border-strong)] shadow-elevation-1" : cn(GIT_COLUMN_LINE, fold.isLeaving && "absolute inset-y-0 left-0"),
+          fold.isNarrow ? "absolute inset-y-0 left-0 z-10 border-r border-[color:var(--color-border-strong)] shadow-elevation-1" : fold.isLeaving && "absolute inset-y-0 left-0",
         )}
       >
         <HereBand status={status} refs={latestRefs} past={latestPast} agents={latestAgents} said={said} picker={picker} isOpen={isHereOpen} fold={fold} />

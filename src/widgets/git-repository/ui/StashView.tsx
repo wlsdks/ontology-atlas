@@ -9,7 +9,7 @@ import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-l
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { RowButton } from "@/shared/ui";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
-import { GIT_LIST_COLUMN, GIT_ROW_OPEN } from "@/shared/ui/tokens/git-frame";
+import { gitListColumn, GIT_ROW_OPEN } from "@/shared/ui/tokens/git-frame";
 
 import { foldersBeside, nameOf } from "../lib/file-names";
 import { fileItems } from "../lib/list-items";
@@ -21,6 +21,7 @@ import { ListNotice } from "./files/ListNotice";
 import { useFileRows, type ListHandle } from "./files/use-file-rows";
 import { NO_WORDS, type RowWords } from "./files/use-row-words";
 import { ListLine } from "./ListLine";
+import { useSideOpener } from "./HeadLine";
 import { LinesPane, type PaneHandle } from "./pane/LinesPane";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { useWidth } from "./use-width";
@@ -79,16 +80,17 @@ export function StashView({ vaultPath, hash, head, result, listSeat }: {
   const list = useFoldedList(files.length > 0, "[data-row-index]", { result });
   const listId = useId();
   const { showList, showContent } = list;
+  const isSideFolded = useSideOpener() !== null;
   return (
     <section data-testid="git-stash" className={LIST_AND_PAGE}>
       {listSeat ? createPortal(<PageListButton list={list} controls={listId} name="files" count={stash ? files.length : null} />, listSeat) : null}
       <div
         id={listId}
         onClickCapture={list.onClickCapture}
-        className={cn(GIT_LIST_COLUMN, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : FOLDED_AWAY)}
+        className={cn(gitListColumn(isSideFolded), list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-[calc(var(--git-edge)-var(--area-gap))]" : FOLDED_AWAY)}
       >
         {head(stash ? files : null)}
-        <div ref={scrollRef} className="relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 pl-3.5 [scrollbar-width:none]">
+        <div ref={scrollRef} className="relative -ml-(--git-row-out) min-h-0 flex-1 @max-fold/page:-mr-3.5 @max-fold/page:pr-3.5 overflow-y-auto overscroll-contain pb-4 pl-(--git-row-out) [scrollbar-width:none]">
           <div className={LIST_END}>
             {hasFailed ? <ListNotice live onAgain={() => setTries(tries + 1)}>{t("stale.commits")}</ListNotice> : null}
             <StashFiles
@@ -165,7 +167,7 @@ function StashFiles({ ref, files, inView, scrollRef, happened, onOpen, onRead }:
         const isInView = file.path === inView;
         const words = happened(file);
         return (
-          <ListLine key={key} top={top} height={item.height} data-path={file.path} className={cn("-right-2.5 -left-3.5 items-center", isInView ? GIT_ROW_OPEN : "rounded-card hover:bg-[color:var(--color-overlay-1)]")}>
+          <ListLine key={key} top={top} height={item.height} data-path={file.path} className={cn("-right-3.5 -left-(--git-row-out) items-center", isInView ? GIT_ROW_OPEN : "rounded-card hover:bg-[color:var(--color-overlay-1)]")}>
             <RowButton
               size="sm"
               data-row-index={item.index}
@@ -178,7 +180,7 @@ function StashFiles({ ref, files, inView, scrollRef, happened, onOpen, onRead }:
                 event.preventDefault();
                 read(item.index);
               }}
-              className="h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-3.5 pr-2.5"
+              className="h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-(--git-row-out) pr-3.5"
             >
               <FileName path={file.path} folder={folders.get(file.path) ?? ""} documentName={null} isNameUnique={times.get(nameOf(file.path)) === 1} isStrong room={room} reason={null} shortReason={null} />
               <span className="flex shrink-0 items-baseline gap-4">

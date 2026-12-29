@@ -163,7 +163,7 @@ export function HeldFiles({ vaultPath, acts, isOpen, onOpen, said, room, presses
         data-testid="git-held-line"
         data-closes-up=""
         style={column ? { bottom: column.foot } : undefined}
-        className={cn("flex shrink-0 items-end", column ? "sticky z-1 mt-5 h-9 border-t border-[color:var(--color-border-soft)] bg-[color:var(--git-list-ground)]" : "mt-3")}
+        className={cn("flex shrink-0 items-end", column ? "sticky z-1 mt-5 h-9 border-t border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]" : "mt-3")}
       >
         <button
           type="button"

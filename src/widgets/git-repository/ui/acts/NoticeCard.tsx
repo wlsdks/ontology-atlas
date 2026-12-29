@@ -35,7 +35,7 @@ export function NoticeCard({
   });
   useEffect(() => take(), [about]);
   return (
-    <div className={"shrink-0 border-b border-[color:var(--color-divider)] px-5 py-3"}>
+    <div className="shrink-0 px-5 pb-3">
       <section
         role="status"
         data-testid={testId}

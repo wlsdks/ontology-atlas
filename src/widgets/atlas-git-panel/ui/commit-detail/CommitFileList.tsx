@@ -1,3 +1,5 @@
+import { GIT_HEAD_LINE } from "@/shared/ui/tokens/git-frame";
+import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui";
 import type { GitChangeEntry } from "@/shared/lib/git/tauri-git";
 import { statusMark } from "../../lib/commit-documents";
@@ -15,7 +17,7 @@ export function CommitFileList({
   return (
     <ul
       data-testid="atlas-git-file-list"
-      className="flex flex-none flex-col border-b border-[color:var(--color-divider)]"
+      className={cn(GIT_HEAD_LINE, "flex flex-none flex-col")}
     >
       {files.map((file) => (
         <li key={file.path}>
