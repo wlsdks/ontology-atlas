@@ -169,7 +169,8 @@ does not show it.
 - **It waits**, and the bar says for what: an unfinished merge or rebase, commits
   that are not pushed, any uncommitted file, a file in the way, a Claude Code session
   at work in that folder, or a change less than two minutes old. Other agents are
-  not seen before they save a file. While it waits it looks again each minute
+  not seen before they save a file. With *Session status* off in Settings, Claude Code is not seen
+  either, and the panel and the switch's hint say so. While it waits it looks again each minute
   without the network.
 - **The panel**, by a press on the state, says what ends the wait, since when it lasts
   once that is an hour, and the last moves. Where the branch is open in another
@@ -177,6 +178,9 @@ does not show it.
   press on a move opens the commit the branch stood on before.
 - **A commit does not end the wait** for uncommitted files: the branch then has a commit
   that `origin` lacks, and only a Pull joins the two. A stash ends it.
+- **Signing in** never asks through Atlas: Git is told that nobody is there to answer.
+  A program of the person's own that ignores this, such as an SSH agent that wants each
+  use approved, can still show its own window.
 - **It needs the person** when `origin` refuses the sign-in or a move failed. The bar
   says so in amber and Needs you has a row, for the open folder's repository. A wait
   that only the person can end gets a row too, once it has held for an hour and the

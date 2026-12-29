@@ -900,7 +900,7 @@
       },
       "inWay": {
         "title": "같은 자리에 {name} 파일이 있어요",
-        "body": "Git이 관리하지 않는 파일이라 Pull하면 덮어써요. 먼저 옮겨 주세요.",
+        "body": "받으면 이 파일의 내용을 덮어써요. Git이 변경으로 보여 주지 않는 파일이니 먼저 다른 곳에 옮겨 두세요.",
         "titleThere": "{folder} 폴더의 같은 자리에 {name} 파일이 있어요"
       },
       "moment": {
@@ -947,7 +947,7 @@
       },
       "noOriginBranch": {
         "title": "마지막 Fetch 때 origin/{branch}가 없었어요",
-        "body": "Fetch를 눌러 다시 확인한 뒤 켜세요."
+        "body": "Fetch를 눌러 다시 확인하세요. origin에서 이름이 바뀌었다면 터미널에서 실행하세요: git remote set-head origin -a"
       }
     },
     "place": {
@@ -960,6 +960,8 @@
       "hint": "받기 전 {branch} 위치를 보여줘요"
     },
     "limits": "Atlas가 켜져 있는 동안 이 저장소만 확인해요. fast-forward만 하고, Push나 버리기는 하지 않아요.",
+    "agentsSeen": "작업 중인 에이전트는 Claude Code만 알아봐요. 다른 에이전트는 파일을 저장한 뒤부터 기다려요.",
+    "agentsUnseen": "설정에서 세션 상태 읽기를 꺼서, Claude Code가 작업 중이어도 알아보지 못해요. 파일을 저장한 뒤부터 기다려요.",
     "hint": "10분마다 {branch}에 새 커밋을 받고, 커밋 안 한 파일이 있으면 기다려요.",
     "merge": "Merge",
     "stopped": {
@@ -969,7 +971,7 @@
       "gitRefused": "Git의 답: {said} 바뀐 것은 없어요. {pull}",
       "gitRefusedBare": "Git이 거절했어요. 바뀐 것은 없어요. {pull}",
       "repositorySettings": "이 저장소의 Git 설정이 다른 프로그램을 실행하게 되어 있어 새 커밋을 받지 않았어요. 그 설정을 먼저 확인하세요.",
-      "writesOverBranches": "이 저장소는 미러라서 Fetch가 브랜치를 바로 덮어써요. 그래서 Atlas가 알아서 확인하지 않아요.",
+      "writesOverBranches": "이 저장소의 Fetch 설정은 가져온 것을 로컬 브랜치나 태그에 바로 덮어써요. 그래서 Atlas가 알아서 확인하지 않아요.",
       "unread": "Git이 저장소 상태를 알려 주지 않았어요. {pull}",
       "halfWritten": "Git이 받다가 중간에 멈췄어요. {files}: 직접 고친 파일이 아니라 origin에서 온 파일이에요. 버리기를 누른 뒤 Pull을 누르세요.",
       "halfWrittenThere": "Git이 받다가 중간에 멈췄어요. {folder} 폴더의 {files}: 직접 고친 파일이 아니라 origin에서 온 파일이에요. 그 폴더에서 버리기를 누른 뒤 Pull을 누르세요.",
@@ -981,7 +983,7 @@
       "tooSlow": "origin 확인이 10분 넘게 걸려서 멈췄어요. 터미널에서 한 번 Fetch한 뒤 다시 확인하세요.",
       "otherAddress": "켤 때와 origin 주소가 달라졌어요. 새 주소에서 받으려면 껐다가 다시 켜세요.",
       "otherBranch": "origin의 기본 브랜치가 바뀌었어요: {other}. 그 브랜치를 받으려면 껐다가 다시 켜세요.",
-      "branchGone": "origin에 {branch} 브랜치가 더는 없어요. 이름이 바뀌었는지 확인하세요.",
+      "branchGone": "origin에 {branch} 브랜치가 더는 없어요. 이름이 바뀌었다면 이 스위치를 끄고, 터미널에서 실행한 뒤 다시 켜세요: git remote set-head origin -a",
       "cannotAsk": "이 저장소의 Git 설정에 로그인이나 서명에 쓸 프로그램이 따로 있어서 Atlas가 origin을 확인하지 않아요. 터미널에서 Fetch하면 새 커밋은 그대로 받아요. 그 설정을 전역 Git 설정으로 옮겨도 돼요.",
       "otherCase": "{folder} 폴더가 {branch} 대신 {other} 이름으로 열려 있어요. 이 디스크에서는 두 이름이 같은 브랜치라, 새 커밋을 받으면 그 폴더의 파일만 예전 그대로 남아요. 그 폴더에서 실행하세요: git checkout {branch}"
     },

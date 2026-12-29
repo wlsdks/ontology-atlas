@@ -216,3 +216,19 @@ test("a narrow window keeps the switch by its name, and beside it the mark of wh
   await press(page).click();
   await expect(panel(page)).toBeVisible();
 });
+
+test("which agents it sees stands in the panel, and beside the switch while sessions are not read", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  const { rust } = await pullsOn(page, on({ kind: "current" }, { askedAt: at(1) }));
+  await openGit(page);
+  await press(page).click();
+  await expect(panel(page)).toContainText("it sees Claude Code alone");
+  await page.addInitScript(() => localStorage.setItem("atlas.workStatus.sessionListRead", "off"));
+  await page.reload();
+  await press(page).click();
+  await expect(panel(page)).toContainText("it does not see Claude Code at work");
+  rust.now = AUTO_PULL_OFF;
+  await page.reload();
+  await toggle(page).hover();
+  await expect(page.getByRole("tooltip"), "said before it is pressed").toContainText("it does not see Claude Code at work");
+});
