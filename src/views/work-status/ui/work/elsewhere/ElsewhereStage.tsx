@@ -9,10 +9,12 @@ import { useAnswerSaid } from '../../ask/ask-words';
 import { WaitCard } from '../../ask/WaitCard';
 import type { ListRow } from '../../sessions/list-layout';
 import { BackgroundSteps, LastSteps } from './LastSteps';
-import { DoingNow, Subagents, stepNowOf } from './DoingNow';
+import { DoingNow, stepNowOf } from './DoingNow';
 import { hasChanges } from './has-changes';
 import { OutsideAsk } from './OutsideAsk';
-import { StateSentence, useTerminalName } from './StateSentence';
+import { OutsideGuide, OutsideLight } from './OutsideGuide';
+import { StateSentence } from './StateSentence';
+import { SubagentLanes } from './SubagentLanes';
 import { useLettersAcross } from './use-letters-across';
 import { PROBE } from '../../sessions/use-code-advance';
 
@@ -35,7 +37,6 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
   const [isScrolled, setIsScrolled] = useState(false);
   const [answered, setAnswered] = useState<AskAnswer | null>(null);
   const answerSaid = useAnswerSaid();
-  const terminalName = useTerminalName();
   const { box, probe, letters } = useLettersAcross<HTMLDivElement>(STEP_SIDES_PX);
   const { nowMs, activity, trail, sessions } = monitor;
   const { agent } = session;
@@ -56,14 +57,17 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
   const names = new Map(sessions.map((each) => [each.agent.key, each.name]));
   const sharedWith = agent.sharesWith.map((key) => names.get(key) ?? key);
   const isOutside = agent.tool !== 'atlas';
+  const works = agent.state === 'working' && agent.line.kind !== 'ended';
   const files = own !== null && !hasChanges(own) ? t(own.uncommitted === null ? 'computer.verdict.unread' : 'startWork.pane.none') : null;
   return (
-    <div className="motion-swap-in flex min-h-0 min-w-0 flex-1 flex-col motion-reduce:[animation:none]">
-      <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="min-h-0 flex-1 overflow-y-auto">
+    <div className="motion-swap-in relative flex min-h-0 min-w-0 flex-1 flex-col rounded-[inherit] motion-reduce:[animation:none]">
+      {isOutside && works ? <OutsideLight /> : null}
+      <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="relative min-h-0 flex-1 overflow-y-auto">
         <div ref={box} data-testid="monitor-opened" className="relative mx-auto grid max-w-172 grid-cols-[minmax(0,1fr)] gap-8 px-6 pb-8 pt-12">
           <span ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-terminal text-code">{PROBE}</span>
+          {isOutside ? <OutsideGuide terminal={agent.terminal} works={works} /> : null}
           {isAsking ? (
-            <div data-testid="work-elsewhere-ask" className={cn('motion-swap-in -mx-4 -mt-5 rounded-panel bg-[color:var(--color-amber-source-a12)] shadow-[inset_0_0_0_1px_var(--color-amber-source-a42)] motion-reduce:[animation:none]', ask.kind === 'outside' ? 'px-4 pb-5 pt-5' : 'px-1 pt-3')}>
+            <div data-testid="work-elsewhere-ask" className={cn('motion-swap-in -mx-4 rounded-card bg-[color:var(--color-amber-source-a12)] shadow-[inset_0_0_0_1px_var(--color-amber-source-a42)] motion-reduce:[animation:none]', ask.kind === 'outside' ? 'px-4 pb-5 pt-5' : 'px-1 pt-3')}>
               {ask.kind === 'outside' ? <OutsideAsk ask={ask} nowMs={nowMs} /> : (
                 <WaitCard
                   ask={ask}
@@ -78,7 +82,7 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
           )}
           {!isAsking && answered ? <p role="status" data-testid="work-answered" className="motion-swap-in text-body leading-body text-[color:var(--color-text-secondary)] motion-reduce:[animation:none]">{answerSaid(answered)}</p> : null}
           {isAsking ? null : <DoingNow agent={agent} nowMs={nowMs} letters={letters} />}
-          <Subagents subagents={agent.allSubagents} nowMs={nowMs} />
+          <SubagentLanes subagents={agent.allSubagents} nowMs={nowMs} />
           {changed}
           <LastSteps key={trail.status} row={session} trail={trail} nowMs={nowMs} isScrolled={isScrolled} isAsking={isAsking} above={isAsking ? null : stepNowOf(agent, nowMs)} letters={letters} />
           <BackgroundSteps steps={agent.background.map(({ step }) => step)} letters={letters} />
@@ -90,7 +94,6 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
           ) : null}
         </div>
       </section>
-      {isOutside ? <p data-testid="work-elsewhere-look-only" className="mx-auto w-full max-w-172 flex-none px-6 pb-5 pt-3 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('outside.lookOnly', { terminal: terminalName(agent.terminal) })}</p> : null}
     </div>
   );
 }

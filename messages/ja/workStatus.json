@@ -303,7 +303,9 @@
     "warp": "Warp",
     "wezterm": "WezTerm",
     "kitty": "kitty",
-    "alacritty": "Alacritty"
+    "alacritty": "Alacritty",
+    "orca": "Orca",
+    "cmux": "cmux"
   },
   "side": {
     "files": "ファイル",
@@ -550,7 +552,7 @@
     "agentEnded": "Claude Codeが終わりました。「続ける」を押すと会話を続けます。",
     "terminal": "ターミナル",
     "closeTerminal": "このターミナルを閉じる",
-    "elsewhere": "Atlas外のターミナル",
+    "elsewhere": "ほかのアプリで開いたセッション",
     "computer": "このコンピュータ",
     "end": "ワークツリーとブランチを残して終了",
     "endAsk": "まだ実行中のものがあります。セッションを終了しますか？ワークツリー、ブランチ、保存したファイルは残ります。",
@@ -1021,7 +1023,22 @@
     "running": "{age}実行中",
     "before": "その前にしたこと",
     "took": "{age}かかりました",
-    "lookOnly": "ここでは見るだけです。話しかけたり止めたりするのは{terminal, select, none {ターミナル} other {{terminal}}}で行います。",
-    "lately": "最近したこと"
+    "lately": "最近したこと",
+    "terminalIsThere": "{terminal, select, none {このセッションのターミナルは別のアプリにあります。} other {このセッションのターミナルは{terminal}にあります。}}",
+    "seeHere": "ここでは作業の様子だけが見えます。話しかけたり止めたりするのは{terminal, select, none {そのアプリ} other {{terminal}}}で行います。",
+    "does": {
+      "reads": "コードを読む",
+      "edits": "コードの編集",
+      "tests": "テスト",
+      "builds": "ビルドと検査",
+      "web": "ウェブ検索",
+      "runs": "コマンドの実行"
+    },
+    "stop": {
+      "stopped": "停止中",
+      "maybeStopped": "停止した可能性",
+      "failed": "失敗",
+      "ended": "終了"
+    }
   }
 }

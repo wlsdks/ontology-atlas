@@ -303,7 +303,9 @@
     "warp": "Warp",
     "wezterm": "WezTerm",
     "kitty": "kitty",
-    "alacritty": "Alacritty"
+    "alacritty": "Alacritty",
+    "orca": "Orca",
+    "cmux": "cmux"
   },
   "side": {
     "files": "Files",
@@ -550,7 +552,7 @@
     "agentEnded": "Claude Code ended. Continue goes on with the conversation.",
     "terminal": "Terminal",
     "closeTerminal": "Close this terminal",
-    "elsewhere": "Terminals outside Atlas",
+    "elsewhere": "Sessions in other apps",
     "computer": "This computer",
     "end": "End, keep the worktree and branch",
     "endAsk": "Something is still running here. End the session? The worktree, the branch and saved files stay.",
@@ -1021,7 +1023,22 @@
     "running": "running {age}",
     "before": "Before that",
     "took": "took {age}",
-    "lookOnly": "You can only look here. Talk to it or stop it in {terminal, select, none {its terminal} other {{terminal}}}.",
-    "lately": "Lately"
+    "lately": "Lately",
+    "terminalIsThere": "{terminal, select, none {This session’s terminal is in another app.} other {This session’s terminal is in {terminal}.}}",
+    "seeHere": "Here you see what it does. Talk to it or stop it in {terminal, select, none {that app} other {{terminal}}}.",
+    "does": {
+      "reads": "Reading code",
+      "edits": "Editing code",
+      "tests": "Tests",
+      "builds": "Build and checks",
+      "web": "Web search",
+      "runs": "Running a command"
+    },
+    "stop": {
+      "stopped": "Stopped",
+      "maybeStopped": "May have stopped",
+      "failed": "Failed",
+      "ended": "Ended"
+    }
   }
 }

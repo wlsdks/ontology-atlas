@@ -37,8 +37,8 @@ export function ElsewhereChanged({ ref, monitor, session, form, commitsAsked }: 
   const commits = read.onBase ? [] : (read.commits ?? []);
   const latest = openedFiles(session.agent, read);
   return (
-    <aside ref={ref} aria-label={t('side.files')} data-testid="work-elsewhere-changed" className={form === 'beside' ? cn('min-h-0 flex-none overflow-y-auto', RESULT_GROUND_CLASS, RESULT_WIDTH_CLASS) : undefined}>
-      <div ref={inner} className={cn('rounded-panel py-1', RAISED_CLASS)}>
+    <aside ref={ref} aria-label={t('side.files')} data-testid="work-elsewhere-changed" className={form === 'beside' ? cn('min-h-0 flex-none overflow-y-auto', RESULT_GROUND_CLASS, RESULT_WIDTH_CLASS) : '-mx-4'}>
+      <div ref={inner} className={cn(form === 'beside' ? 'rounded-panel' : 'rounded-card', 'py-1', RAISED_CLASS)}>
         {count === null ? <p className={SAID_CLASS}>{t('computer.verdict.unread')}</p>
           : count === 0 ? <p className={SAID_CLASS}>{t('startWork.pane.none')}</p>
             : (

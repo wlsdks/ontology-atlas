@@ -20,6 +20,8 @@ const RUNS_ONLY_DURING_WORK: Record<string, string> = {
   "motion-work-hop": "run light along an automation's chain, mounted only while the automation runs",
   "motion-run-pulse": "Workshop cleanup dialog mark, mounted only while it fetches and on the row being removed or put back, unmounted when the run ends or the dialog hides",
   "motion-run-orbit": "rail run ring light, mounted only while the destination's run works",
+  "outside-glint": "glint on the ring of a session in another app, mounted only while its agent works",
+  "outside-cursor": "cursor of that session's small terminal, mounted only while its agent works",
   "motion-writing-dot": "dot on an agent's chip and on a fix, mounted only while that agent writes",
 };
 

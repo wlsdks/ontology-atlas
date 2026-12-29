@@ -303,7 +303,9 @@
     "warp": "Warp",
     "wezterm": "WezTerm",
     "kitty": "kitty",
-    "alacritty": "Alacritty"
+    "alacritty": "Alacritty",
+    "orca": "Orca",
+    "cmux": "cmux"
   },
   "side": {
     "files": "文件",
@@ -550,7 +552,7 @@
     "agentEnded": "Claude Code 已结束。点“继续”会接着对话。",
     "terminal": "终端",
     "closeTerminal": "关闭此终端",
-    "elsewhere": "Atlas 之外的终端",
+    "elsewhere": "在其他应用中打开的会话",
     "computer": "这台电脑",
     "end": "结束，保留工作树和分支",
     "endAsk": "这里还有正在运行的内容。要结束会话吗？工作树、分支和已保存的文件会保留。",
@@ -1021,7 +1023,22 @@
     "running": "已运行 {age}",
     "before": "在那之前做的事",
     "took": "用时 {age}",
-    "lookOnly": "这里只能查看。要对话或停止，请到{terminal, select, none {终端} other { {terminal} }}中操作。",
-    "lately": "最近做的事"
+    "lately": "最近做的事",
+    "terminalIsThere": "{terminal, select, none {这个会话的终端在另一个应用中。} other {这个会话的终端在 {terminal} 中。}}",
+    "seeHere": "这里只显示它在做什么。要对话或停止，请到{terminal, select, none {那个应用} other { {terminal} }}中操作。",
+    "does": {
+      "reads": "阅读代码",
+      "edits": "修改代码",
+      "tests": "测试",
+      "builds": "构建和检查",
+      "web": "网页搜索",
+      "runs": "运行命令"
+    },
+    "stop": {
+      "stopped": "已停止",
+      "maybeStopped": "可能已停止",
+      "failed": "失败",
+      "ended": "已结束"
+    }
   }
 }

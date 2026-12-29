@@ -259,7 +259,7 @@ it. From the top:
 |---|---|
 | **New worktree** | the window for a new worktree, over what is open |
 | Each task, and each conversation in Atlas's own chat | its conversation or terminal, and its result |
-| **Terminals outside Atlas**: each agent the person started in a terminal of their own | [what it does now](#an-agent-in-another-terminal), to look at |
+| **Sessions in other apps**: each agent the person started in a terminal of their own | [what it does now](#an-agent-in-another-terminal), to look at |
 
 One row is open at a time, and its name stands in the title bar. An agent that waits stands first among
 the tasks, whatever is open.
@@ -504,21 +504,27 @@ iTerm**, and the folder, with no button.
 
 ## An agent in another terminal
 
-Every agent the person started outside Atlas is a row under **Terminals outside Atlas**, always in
+Every agent the person started outside Atlas is a row under **Sessions in other apps**, always in
 sight, by its session number, so no row changes place as they work. The row holds its name (the
 session's, else its branch), its state as a shape that turns only while it works and stands still once it is quiet, the command it runs now, and for how long, or since when that uses no CPU. Where no list tells what its session
 does, the row says **Running**, as its program is, and never Working; one closed at rest stays as it was
 while its program ends. One that waits
 stands among the tasks instead, and its request says where to answer.
 
-A press opens it beside the list, and one sentence comes first: what it does, and whether it needs the
-person. One at rest is said to have answered, never to be done, as an agent that asks in plain words rests
+A press opens it beside the list. Where a task has its terminal, a guide says first in which app this
+session's terminal is, by name where Atlas knows the app, and that it can only be looked at here. While the
+agent works the whole middle stands in a teal ring with a light running along its top; at rest there is no
+light, and a mark says **Stopped**, **May have stopped** (quiet), **Failed** or **Ended**.
+
+Then one sentence says what it does, and whether it needs the person. One at rest is said to have answered, never to be done, as an agent that asks in plain words rests
 too. Under it stands what it does **now**: the words the agent gave the step where it gave any, and the
-command on one line. Work handed to subagents is a list of their tasks, each with how long it has run, and
-with the step it is at once that takes over a minute; the session's own earlier steps are left out
+command on one line. Work handed to subagents is a lane for each task: a mark
+and a word for what it is at (reading, editing, tests, build and checks, web search, a command), and a bar
+from when it began until now, the longest over the whole row; a step that takes over a minute says for how
+long; the session's own earlier steps are left out
 meanwhile. Otherwise its last five steps stand there with the time of each, the rest a press away, and how
 long one took from a minute up, then its background jobs. One that waits shows its question and whole
-command first. The foot says that it can only be looked at here, and where to talk to it. Its
+command first. Its
 files not committed, the map concepts that cite them and its commits stand at the right where the window
 has room for both, else over its last steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
 

@@ -295,7 +295,7 @@
   },
   "terminal": {
     "atlas": "Atlas",
-    "terminal": "터미널",
+    "terminal": "터미널 앱",
     "iterm": "iTerm",
     "ghostty": "Ghostty",
     "vscode": "VS Code",
@@ -303,7 +303,9 @@
     "warp": "Warp",
     "wezterm": "WezTerm",
     "kitty": "kitty",
-    "alacritty": "Alacritty"
+    "alacritty": "Alacritty",
+    "orca": "Orca",
+    "cmux": "cmux"
   },
   "side": {
     "files": "파일",
@@ -550,7 +552,7 @@
     "agentEnded": "Claude Code가 끝났어요. 이어서를 누르면 대화를 계속해요.",
     "terminal": "터미널",
     "closeTerminal": "이 터미널 닫기",
-    "elsewhere": "Atlas 밖 터미널",
+    "elsewhere": "다른 앱에서 켠 세션",
     "computer": "이 컴퓨터",
     "end": "워크트리와 브랜치는 두고 끝내기",
     "endAsk": "아직 실행 중인 것이 있어요. 세션을 끝낼까요? 워크트리와 브랜치, 저장한 파일은 남아요.",
@@ -1021,7 +1023,22 @@
     "running": "{age}째 실행 중",
     "before": "그 전에 한 일",
     "took": "{age} 걸림",
-    "lookOnly": "여기서는 보기만 해요. 말하거나 멈추는 건 {terminal, select, none {터미널} other {{terminal}}}에서 해요.",
-    "lately": "최근에 한 일"
+    "lately": "최근에 한 일",
+    "terminalIsThere": "{terminal, select, none {이 세션의 터미널은 다른 앱에 있어요.} other {이 세션의 터미널은 {terminal}에 있어요.}}",
+    "seeHere": "여기서는 하는 일만 보여요. 말하거나 멈추는 건 {terminal, select, none {그 앱} other {{terminal}}}에서 해요.",
+    "does": {
+      "reads": "코드 읽기",
+      "edits": "코드 고치기",
+      "tests": "테스트",
+      "builds": "빌드와 검사",
+      "web": "웹 검색",
+      "runs": "명령 실행"
+    },
+    "stop": {
+      "stopped": "멈춤",
+      "maybeStopped": "멈춘 듯함",
+      "failed": "실패",
+      "ended": "꺼짐"
+    }
   }
 }

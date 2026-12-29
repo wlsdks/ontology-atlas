@@ -127,7 +127,7 @@ it('names each subagent by its task, and by its kind only where no task was read
   const allSubagents = [subagent(1, 'Build the tabs'), subagent(2, 'Review the tabs'), subagent(3, null)] as unknown as RunningAgent['allSubagents'];
   render(staged({ allSubagents, line: { kind: 'waitsForSubagents', count: 3, sinceMs: FIXTURE_NOW_MS } }));
   expect(says()).toBe('3 subagents share the work.');
-  expect(screen.getAllByTestId('monitor-subagent').map((row) => row.textContent)).toEqual(['Build the tabs10 min', 'Review the tabs10 min', 'implementer10 min']);
+  expect(screen.getAllByTestId('monitor-subagent').map((row) => row.textContent)).toEqual(['Build the tabsimplementer10 min', 'Review the tabsimplementer10 min', 'implementer10 min']);
 });
 
 it('puts the words the agent gave a step before its command, and makes none up', () => {
@@ -146,5 +146,23 @@ it.each([
   render(staged({ terminal: 'ghostty', ...agent } as unknown as Partial<RunningAgent>));
   expect(says()).toBe(sentence);
   expect(screen.getByText(more)).toBeVisible();
-  expect(screen.getByTestId('work-elsewhere-look-only')).toHaveTextContent('in Ghostty');
+  expect(screen.getByTestId('work-elsewhere-guide')).toHaveTextContent('This session’s terminal is in Ghostty.');
+});
+
+it.each([
+  ['works', {}, null],
+  ['answered', { state: 'finished', line: { kind: 'finished', endedAtMs: minutesAgo(8) } }, 'Stopped'],
+  ['quiet', { state: 'quiet', lastSignAtMs: minutesAgo(12) }, 'May have stopped'],
+  ['failed', { state: 'failed', lastSignAtMs: minutesAgo(2) }, 'Failed'],
+  ['ended', { line: { kind: 'ended', endedAtMs: minutesAgo(1) } }, 'Ended'],
+])('is lit only while its agent works, and says that it stopped: %s', (_, agent, mark) => {
+  render(staged(agent as unknown as Partial<RunningAgent>));
+  expect(screen.queryByTestId('work-elsewhere-light') === null).toBe(mark !== null);
+  expect(screen.queryByTestId('work-elsewhere-stop')?.textContent ?? null).toBe(mark);
+});
+
+it('draws each lane from when its work began, the longest over the whole row', () => {
+  const allSubagents = [subagent(1, 'Long', { startedAtMs: minutesAgo(40) }), subagent(2, 'Short'), subagent(3, 'Waits', { state: 'waiting' })] as unknown as RunningAgent['allSubagents'];
+  render(staged({ allSubagents, line: { kind: 'waitsForSubagents', count: 3, sinceMs: FIXTURE_NOW_MS } }));
+  expect(screen.getAllByTestId('monitor-subagent-lane').map(({ style }) => style.width)).toEqual(['100%', '25%']);
 });

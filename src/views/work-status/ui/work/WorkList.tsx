@@ -1,5 +1,5 @@
 import { Fragment, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Plus, SquareTerminal } from 'lucide-react';
+import { AppWindow, Plus, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -8,6 +8,7 @@ import { newWorktreeKeyWords } from '@/shared/lib/keyboard/new-worktree-key';
 
 import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
@@ -147,7 +148,7 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
         {inAtlas.length > 0 ? <ul className="mt-0.5 grid gap-0.5">{inAtlas.map((session) => item(sessionRow(session)))}</ul> : null}
         {outside.length > 0 ? (
           <section aria-labelledby={elsewhereId}>
-            <h3 id={elsewhereId} className="truncate px-5 pb-2 pt-5 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('elsewhere')}</h3>
+            <h3 id={elsewhereId} className="flex items-center gap-1.5 px-5 pb-2 pt-5 text-label leading-label text-[color:var(--color-text-secondary)]"><AppWindow aria-hidden size={ICON_SIZE.sm} className="flex-none text-[color:var(--outside-light)]" /><span className="truncate">{t('elsewhere')}</span></h3>
             <ul data-testid="work-elsewhere" className="grid gap-0.5">{outside.map((session) => item(sessionRow(session)))}</ul>
           </section>
         ) : null}
