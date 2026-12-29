@@ -10,14 +10,9 @@ export interface SettingsSearchItem {
   keywords: string;
   sectionLabel: string;
   scopeLabel: string;
+  /** Whose value it is, where that is narrower than its section's scope, such as one project. */
+  ownerName?: string;
   opensLabel?: string;
-}
-
-export interface SettingsSearchGroup {
-  section: SettingsSectionId;
-  sectionLabel: string;
-  scopeLabel: string;
-  items: SettingsSearchItem[];
 }
 
 function fold(value: string): string {
@@ -82,20 +77,4 @@ export function listSettings(
   if (!changedOnly) return searchSettings(items, query);
   const changed = items.filter((item) => changedOnly.has(item.id));
   return query.trim() === '' ? changed : searchSettings(changed, query);
-}
-
-export function groupSettingsResults(results: readonly SettingsSearchItem[]): SettingsSearchGroup[] {
-  const groups = new Map<SettingsSectionId, SettingsSearchGroup>();
-  for (const item of results) {
-    const group = groups.get(item.section);
-    if (group) group.items.push(item);
-    else
-      groups.set(item.section, {
-        section: item.section,
-        sectionLabel: item.sectionLabel,
-        scopeLabel: item.scopeLabel,
-        items: [item],
-      });
-  }
-  return [...groups.values()];
 }

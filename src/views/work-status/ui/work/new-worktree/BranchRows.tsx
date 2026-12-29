@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -9,12 +9,11 @@ import { useStandWords } from './StandWords';
 import type { BranchList, ListRow } from './use-branch-list';
 import { useWhen } from './use-when';
 
-/** Four rows and a part of the fifth, which says that there is more. */
-const HEIGHT = 199;
+/** Six rows and a part of the seventh, which says that there is more. */
+const HEIGHT = 287;
 const LEAST_HEIGHT = 116;
-const BELOW = 24;
 const EDGE = 1;
-const ABOVE_ROWS = 8;
+const ABOVE_ROWS = 4;
 const ROW = 44;
 
 export interface BranchRowsProps {
@@ -25,20 +24,16 @@ export interface BranchRowsProps {
   fetchedAtMs: number | null;
   /** The changed files in a worktree, by its folder, as far as the screen around knows them. */
   uncommittedOf?: (folder: string) => number | null;
+  /** What is left of the window under them. */
+  room: number;
   nowMs: number;
 }
 
-/** The branches, in the place of the window's foot and out to its edges. */
-export function BranchRows({ list, base, remote, fetchedAtMs, uncommittedOf, nowMs }: BranchRowsProps) {
+/** The branches under the field that finds one. */
+export function BranchRows({ list, base, remote, fetchedAtMs, uncommittedOf, room, nowMs }: BranchRowsProps) {
   const t = useTranslations('workStatus.startWork');
   const box = useRef<HTMLUListElement>(null);
-  const [height, setHeight] = useState(HEIGHT);
-  useLayoutEffect(() => {
-    const measure = () => setHeight(Math.max(LEAST_HEIGHT, Math.min(HEIGHT, window.innerHeight - BELOW - (box.current?.getBoundingClientRect().top ?? 0))));
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, []);
+  const height = Math.max(LEAST_HEIGHT, Math.min(HEIGHT, room, 2 * ABOVE_ROWS + EDGE + list.rows.length * ROW));
   const inSight = height - EDGE;
   // The first row in sight is always a whole one, also at the end of the list.
   const below = ABOVE_ROWS + list.rows.length * ROW > inSight ? inSight % ROW : 0;
@@ -59,7 +54,7 @@ export function BranchRows({ list, base, remote, fetchedAtMs, uncommittedOf, now
       style={{ height, paddingBottom: below }}
       // A press on a row keeps the caret where the name is typed.
       onMouseDown={(event) => event.preventDefault()}
-      className="motion-swap-in -mx-7 -mb-7 mt-3 overflow-y-auto overscroll-contain rounded-b-panel border-t border-[color:var(--color-divider)] px-4 pt-2 motion-reduce:[animation:none]"
+      className="-mx-1 -mb-1 mt-2 overflow-y-auto overscroll-contain rounded-b-card border-t border-[color:var(--color-divider)] px-1 pt-1"
     >
       {list.rows.map((row, index) => (
         <Row key={row.is === 'branch' ? row.choice.reference : row.is} id={list.rowId(index)} row={row} isActive={index === list.active} onPoint={() => list.point(index)} onPress={() => list.press(index)}>
@@ -87,7 +82,7 @@ function Row({ id, row, isActive, onPoint, onPress, children }: { id: string; ro
       data-testid="new-worktree-branch-row"
       onMouseMove={canPress && !isActive ? onPoint : undefined}
       onClick={canPress ? onPress : undefined}
-      className={cn('flex h-11 items-center gap-3 rounded-chip px-3 [contain-intrinsic-size:auto_44px] [content-visibility:auto]', isActive && 'bg-[color:var(--color-overlay-3)]', canPress ? 'cursor-pointer' : 'cursor-default opacity-55')}
+      className={cn('flex h-11 items-center gap-3 rounded-chip px-2.5 [contain-intrinsic-size:auto_44px] [content-visibility:auto]', isActive && 'bg-[color:var(--color-overlay-3)]', canPress ? 'cursor-pointer' : 'cursor-default opacity-55')}
     >
       {children}
     </li>

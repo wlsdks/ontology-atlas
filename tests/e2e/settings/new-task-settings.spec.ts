@@ -5,6 +5,8 @@ import { BLOG, newTasksKept, openNewTask, openNewTaskSettings, SHOP } from './ne
 test('starts one worktree from another branch, and goes back to the automatic one, and keeps neither', async ({ page }) => {
   await openNewTask(page);
   await page.getByTestId('work-box-text').fill('Fix the cart total');
+  const branch = page.getByTestId('new-worktree-choose');
+  await branch.click();
   const base = page.getByTestId('work-box-other-branch');
   await expect(base).toHaveAccessibleName(/^Base branch: origin\/main/);
   await base.click();
@@ -16,11 +18,11 @@ test('starts one worktree from another branch, and goes back to the automatic on
   expect(newTasksKept(page).sent, 'only Settings keeps one').toEqual([]);
 });
 
-test('shows in the window, opened again, what Settings changed since its words were typed', async ({ page }) => {
+test('shows in the box, seen again, what Settings changed since its words were typed', async ({ page }) => {
   await openNewTask(page);
   await page.getByTestId('work-box-text').fill('Fix the cart total');
-  const name = page.getByTestId('work-box-branch-field');
-  await expect(name).toHaveValue('fix-the-cart-total');
+  const branch = page.getByTestId('new-worktree-choose');
+  await expect(branch).toHaveAccessibleDescription(/fix-the-cart-total/);
   await openNewTaskSettings(page);
   await page.getByTestId('new-task-prefix').fill('fix/');
   await page.getByTestId('new-task-prefix').press('Enter');
@@ -31,7 +33,8 @@ test('shows in the window, opened again, what Settings changed since its words w
     await expect(page.getByTestId('app-settings-overlay')).toHaveCount(0, { timeout: 500 });
   }).toPass();
   await page.getByTestId('work-new').click();
-  await expect(name).toHaveValue('fix/fix-the-cart-total');
+  await branch.click();
+  await expect(page.getByTestId('work-box-branch-field')).toHaveValue('fix/fix-the-cart-total');
 });
 
 test('shows what the next task gets, for one project at a time, and puts back that project alone', async ({ page }) => {
@@ -59,7 +62,7 @@ test('shows what the next task gets, for one project at a time, and puts back th
 
   await page.getByTestId('app-settings-changed-only').click();
   await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toContainText('fix/');
-  await expect(page.getByTestId('app-settings-changed-open-new-task-prefix')).toContainText('New worktree · shop');
+  await expect(page.getByTestId('app-settings-changed-open-new-task-prefix')).toContainText('New task · shop');
   await expect(page.getByTestId('app-settings-changed-value-new-task-starting-point')).toHaveCount(0);
   await page.getByTestId('app-settings-changed-reset-new-task-prefix').click();
   await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toHaveCount(0);
@@ -111,7 +114,7 @@ test('says what the next task gets where the kept branch and folder are gone', a
   await openNewTask(page, { kept: { [SHOP]: { startingPoint: 'develop', place: '/Volumes/Work/trees' } }, gone: ['starting-point', 'place'] });
   await page.getByTestId('work-box-text').fill('Fix the cart total');
   await expect(page.getByTestId('work-box-start')).toBeDisabled();
-  await expect(page.getByTestId('work-box-branch-field')).toHaveValue('fix-the-cart-total');
+  await expect(page.getByTestId('new-worktree-choose')).toHaveAccessibleDescription(/fix-the-cart-total/);
 
   await openNewTaskSettings(page);
   await expect(page.getByTestId('new-task-starting-point-result')).toHaveText('origin/main');

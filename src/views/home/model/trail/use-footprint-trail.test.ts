@@ -98,7 +98,7 @@ describe("useFootprintTrail", () => {
     expect(view.result.current.footprintVisitedIds).toEqual(["capability:auth"]);
   });
 
-  it("captions only the moves the walk made after a revisit (A→B→C→B)", () => {
+  it("numbers a revisit by its latest step and joins only the moves the walk made (A→B→C→B)", () => {
     const { result } = walk("folder-captions", [
       "domain:identity",
       "capability:auth",
@@ -111,11 +111,25 @@ describe("useFootprintTrail", () => {
       "Auth",
     ]);
     // Login form was reached from Auth, not from Identity, so it claims no move.
-    expect(result.current.footprintTrailStepCaptions).toEqual([
-      null,
-      null,
-      { relationLabel: "depends_on", reason: null },
+    expect(result.current.footprintTrailEntries.map(({ step, joinsPrevious }) => ({ step, joinsPrevious }))).toEqual([
+      { step: 1, joinsPrevious: false },
+      { step: 3, joinsPrevious: false },
+      { step: 4, joinsPrevious: true },
     ]);
+  });
+
+  it("names the domain above each concept, however deep, and none for a domain or a concept under none", () => {
+    const { result } = walk("folder-domains", ["domain:identity", "capability:auth", "element:login-form"]);
+    const domains = () => result.current.footprintTrailEntries.map(({ domain }) => domain);
+    expect(domains()).toEqual([null, "Identity", null]);
+    const nested = renderHook(() => useFootprintTrail(args("folder-domains", {
+      canvasSelectedSlug: "element:login-form",
+      insightEdges: [
+        { from: "domain:identity", to: "capability:auth", type: "contains" },
+        { from: "capability:auth", to: "element:login-form", type: "contains" },
+      ],
+    })));
+    expect(nested.result.current.footprintTrailEntries.map(({ domain }) => domain)).toEqual([null, "Identity", "Identity"]);
   });
 
   it("drops a concept the live graph no longer has, in memory only", () => {

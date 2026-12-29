@@ -37,25 +37,24 @@ type CutEdges = { start: boolean; end: boolean };
 const fadeOf = ({ start, end }: CutEdges) =>
   start || end ? `linear-gradient(to right, transparent 0, black ${start ? EDGE_FADE : '0px'}, black calc(100% - ${end ? EDGE_FADE : '0px'}), transparent 100%)` : undefined;
 
-/** A year that no longer fits opens at today, and fades where more of it lies. */
+/** A year that no longer fits opens at today, stays there as its room changes, and fades where more of it lies. */
 function useYearScroller() {
   const scroller = useRef<HTMLDivElement | null>(null);
+  const isAtToday = useRef(true);
   const [cut, setCut] = useState<CutEdges>({ start: false, end: false });
   const measure = useCallback(() => {
     const box = scroller.current;
     if (!box) return;
     const start = box.scrollLeft > 1;
     const end = box.scrollLeft < box.scrollWidth - box.clientWidth - 1;
+    isAtToday.current = !end;
     setCut((was) => (was.start === start && was.end === end ? was : { start, end }));
   }, []);
   useLayoutEffect(() => {
     const box = scroller.current;
     if (!box) return;
-    let didFit = true;
     const showToday = () => {
-      const fits = box.scrollWidth <= box.clientWidth;
-      if (didFit && !fits) box.scrollLeft = box.scrollWidth;
-      didFit = fits;
+      if (isAtToday.current) box.scrollLeft = box.scrollWidth;
       measure();
     };
     showToday();

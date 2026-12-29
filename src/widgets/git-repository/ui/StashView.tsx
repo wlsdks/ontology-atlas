@@ -9,7 +9,8 @@ import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-l
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { RowButton } from "@/shared/ui";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
-import { gitListColumn, GIT_ROW_OPEN } from "@/shared/ui/tokens/git-frame";
+import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
+import { GIT_ROW_OPEN } from "@/shared/ui/tokens/git-frame";
 
 import { foldersBeside, nameOf } from "../lib/file-names";
 import { fileItems } from "../lib/list-items";

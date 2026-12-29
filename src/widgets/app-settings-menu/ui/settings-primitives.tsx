@@ -4,6 +4,7 @@ import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import type { AtlasIconName } from '@/shared/ui/atlas-icon/atlas-glyphs';
 import { useNavigate } from '@tanstack/react-router';
 import { MOTION, MOTION_EASE } from '@/shared/motion';
+import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -19,6 +20,8 @@ import type { SettingId } from '@/shared/lib/settings/settings-entry';
 
 export { DETAIL_TOGGLE_CHIP, ProductMark, SETTINGS_SECTION_LABEL, SettingsGroup, SettingsGroupHeading } from '@/shared/ui/settings/settings-rows';
 
+export const PANE_CHIP =
+  'shrink-0 border-[color:var(--color-border-soft)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 export const RESET_LINK_INK = 'justify-self-start hover:text-[color:var(--color-text-primary)]';
 
 const LANDING_HOLD_MS = MOTION.choreography.duration * 1000;
@@ -159,7 +162,7 @@ export function SettingsDoorRow({
         tone: 'muted',
         hoverInk: 'strong',
         hoverSurface: 'lift',
-        className: 'min-h-14 gap-3 px-4 py-3',
+        className: cn('gap-3 rounded-none px-4', caption ? 'min-h-16 py-2.5' : 'min-h-12 py-1.75'),
       })}
     >
       {typeof Icon === 'string' ? (

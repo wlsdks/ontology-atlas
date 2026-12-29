@@ -1,21 +1,17 @@
-import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { cn } from '@/shared/lib/cn';
-import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { FormFoot } from './FormFoot';
-import { BranchRows } from './BranchRows';
+import { AgentsLink } from '../AgentsLink';
 import { PickProject, ProjectInHead } from './ProjectChoice';
-import { RequestField } from './RequestField';
-import { StartTiles } from './StartTiles';
-import { useBranchList } from './use-branch-list';
+import { SentenceBox } from './SentenceBox';
 import { useObstacle } from './use-obstacle';
+import { useStartNote } from './use-start-note';
 import type { WorktreeForm } from './use-worktree-form';
 
 export interface NewWorktreeFormProps {
@@ -28,39 +24,23 @@ export interface NewWorktreeFormProps {
   /** Since when it is made, while it is. */
   makingSinceMs?: number | null;
   onPress: () => void;
+  /** Closes the window it stands in; without one it is the page. */
   onClose?: () => void;
   onChooseFolder?: () => void;
   uncommittedOf?: (folder: string) => number | null;
+  /** What the page shows under the form. */
+  below?: (form: WorktreeForm) => ReactNode;
   nowMs: number;
 }
 
-/** What a new worktree is for, the branch it stands on, and who works in it. The same form in its window and on Work's empty page. */
-export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = null, onPress, onClose, onChooseFolder, uncommittedOf, nowMs }: NewWorktreeFormProps) {
+const TITLE_CLASS = 'text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)] break-keep';
+
+/** What a new task is for, the branch it stands on, and who works on it. The same form in its window and as Work's first page. */
+export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = null, onPress, onClose, onChooseFolder, uncommittedOf, below, nowMs }: NewWorktreeFormProps) {
   const t = useTranslations('workStatus.startWork');
   const obstacleId = useId();
   const request = useRef<HTMLTextAreaElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
-  /** Who takes the focus once the list, or the menu of agents, is gone. */
-  const focusNext = useRef<'request' | 'opener' | null>(null);
-  const { box, edit, isMaking, place, projects, branches } = form;
-
-  // The rows come in the foot's place, and the window grows or shrinks around them.
-  const [isListOpen, setIsListOpen] = useState(false);
-  const { hostRef, capture } = useSwapHeight(isListOpen);
-  const list = useBranchList({
-    branches,
-    chosen: form.there?.reference ?? null,
-    onTurn: capture,
-    onChoose: (goesOnWith) => edit({ goesOnWith, preview: null }),
-    onMakeNew: (branch) => edit({ goesOnWith: null, branch, preview: null }),
-    onClosed: (by) => void (focusNext.current = by === 'choice' ? 'request' : 'opener'),
-  });
-  if (list.isOpen !== isListOpen) setIsListOpen(list.isOpen);
-  useLayoutEffect(() => {
-    if (isListOpen || focusNext.current === null) return;
-    (focusNext.current === 'request' ? request : opener).current?.focus({ preventScroll: true });
-    focusNext.current = null;
-  }, [isListOpen, box.opensTerminalOnly]);
+  const { isMaking, place, projects } = form;
 
   useEffect(() => {
     const element = request.current;
@@ -70,49 +50,48 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
   }, [presses]);
 
   const obstacle = useObstacle(form, { task, onChooseFolder });
-  const from = box.newBranch?.from ?? null;
-  const onEnter = () => {
-    if (!form.isWordless && form.canPress && !isMaking) onPress();
-  };
+  const note = useStartNote(form, makingSinceMs !== null);
+  const isUnplaced = projects !== null && place === null;
+  const projectInHead = isUnplaced ? null : <ProjectInHead place={place} name={form.name} projects={projects} isLocked={isMaking} onChoose={form.chooseProject} onChooseFolder={onChooseFolder} className={onClose ? undefined : '-mr-3'} />;
   return (
-    <div ref={hostRef} data-testid="work-box" aria-busy={isMaking || undefined} className="p-7">
-      <div className={cn('mb-4.5 flex h-8 items-center justify-between gap-4', isMaking && '[&>h2]:opacity-55')}>
-        <h2 id={titleId} className="flex-none text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">{t('new')}</h2>
-        <span className="flex min-w-0 items-center gap-1">
-          {projects && place === null ? null : <ProjectInHead place={place} name={form.name} projects={projects} isLocked={isMaking} onChoose={form.chooseProject} onChooseFolder={onChooseFolder} className={onClose ? undefined : '-mr-3'} />}
-          {onClose ? <CloseButton label={t('closeWindow')} data-testid="new-worktree-close" className="-mr-2 flex-none" onClick={onClose} /> : null}
-        </span>
-      </div>
-      <div className={cn(isMaking && 'opacity-55')}>
-        <RequestField
-          field={request}
-          text={box.text}
-          isLocked={isMaking}
-          isUnread={box.opensTerminalOnly}
-          onWrite={(text) => edit({ text })}
-          onEnter={onEnter}
-        />
-      </div>
-      {projects && place === null ? <PickProject projects={projects} onChoose={form.chooseProject} /> : <StartTiles form={form} list={list} request={request} opener={opener} onEnter={onEnter} nowMs={nowMs} />}
-      {list.isOpen ? (
-        <BranchRows list={list} base={from?.name ?? null} remote={branches.remote} fetchedAtMs={from?.fetchedAt ?? null} uncommittedOf={uncommittedOf} nowMs={nowMs} />
+    <div data-testid="work-box" aria-busy={isMaking || undefined}>
+      {onClose ? (
+        <div className="mb-4.5 flex h-8 items-center justify-between gap-4">
+          <h2 id={titleId} className={TITLE_CLASS}>{t('new')}</h2>
+          <span className="flex min-w-0 items-center gap-1">
+            {projectInHead}
+            <CloseButton label={t('closeWindow')} data-testid="new-worktree-close" className="-mr-2 flex-none" onClick={onClose} />
+          </span>
+        </div>
       ) : (
-        <>
-          <RowDisclosure id={obstacleId} open={obstacle !== null} className="pt-4">
-            {obstacle === null ? null : (
-              <div data-testid="work-box-says" className="flex items-start gap-2.5 text-body leading-body">
-                {obstacle.isFault ? <TriangleAlert size={ICON_SIZE.lg} aria-hidden className="mt-0.5 flex-none text-[color:var(--color-danger-text)]" /> : null}
-                <div className="min-w-0 flex-1 break-keep">
-                  <p role={obstacle.isFault ? 'alert' : undefined} className="text-[color:var(--color-text-primary)]">{obstacle.says}</p>
-                  {obstacle.detail ? <div className="pt-1 text-[color:var(--color-text-secondary)]">{obstacle.detail}</div> : null}
-                </div>
-                {obstacle.door}
-              </div>
-            )}
-          </RowDisclosure>
-          <FormFoot form={form} isAgain={task?.phase.is === 'failed'} makingSinceMs={makingSinceMs} onAgentChosen={() => void (focusNext.current = 'request')} onPress={onPress} />
-        </>
+        <div className="mb-5">
+          <h2 id={titleId} className={TITLE_CLASS}>{place === null || form.name === '' ? t(isUnplaced ? 'start.pick' : 'new') : t('start.heading', { project: form.name })}</h2>
+          <div className="mt-1.5 flex min-h-6 items-center justify-between gap-4">
+            <p className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t(isUnplaced ? 'start.pickLead' : form.goesOn ? 'start.leadThere' : 'start.lead')}</p>
+            {projects ? <span className="flex-none">{projectInHead}</span> : null}
+          </div>
+        </div>
       )}
+      <SentenceBox form={form} field={request} isAgain={task?.phase.is === 'failed'} makingSinceMs={makingSinceMs} uncommittedOf={uncommittedOf} onPress={onPress} nowMs={nowMs} />
+      <RowDisclosure id={obstacleId} open={obstacle !== null} className="pt-3">
+        {obstacle === null ? null : (
+          <div data-testid="work-box-says" className="flex items-start gap-2.5 px-1 text-body leading-body">
+            {obstacle.isFault ? <TriangleAlert size={ICON_SIZE.lg} aria-hidden className="mt-0.5 flex-none text-[color:var(--color-danger-text)]" /> : null}
+            <div className="min-w-0 flex-1 break-keep">
+              <p role={obstacle.isFault ? 'alert' : undefined} className="text-[color:var(--color-text-primary)]">{obstacle.says}</p>
+              {obstacle.detail ? <div className="pt-1 text-[color:var(--color-text-secondary)]">{obstacle.detail}</div> : null}
+            </div>
+            {obstacle.door}
+          </div>
+        )}
+      </RowDisclosure>
+      {note === null ? null : (
+        <div className="flex items-center gap-2.5 break-keep px-1 pt-3 text-body leading-body text-[color:var(--color-text-secondary)]">
+          <div data-testid="new-worktree-note">{note}</div>
+          {form.lacksAgent && !isMaking ? <AgentsLink door="setUp" /> : null}
+        </div>
+      )}
+      {isUnplaced ? <PickProject projects={projects} onChoose={form.chooseProject} /> : below?.(form)}
     </div>
   );
 }

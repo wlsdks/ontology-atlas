@@ -56,7 +56,6 @@ test.describe("Monitor's states", () => {
   for (const [status, action] of [
     ["ungranted", "work-status-choose"],
     ["unreadable", "work-status-choose"],
-    ["not-repository", "work-status-choose"],
     ["git-refused", "work-status-read-again"],
     ["git-missing", null],
   ] as const) {
@@ -67,6 +66,13 @@ test.describe("Monitor's states", () => {
       if (action) await expect(page.getByTestId(action)).toBeVisible();
     });
   }
+
+  test("a folder that is no repository starts no task, says why, and has its terminal", async ({ page }) => {
+    await openFour(page, { readStatus: "not-repository" });
+    await expect(page.getByTestId("work-new-task").getByRole("alert")).toBeVisible();
+    await expect(page.getByTestId("work-box-start")).toBeDisabled();
+    await expect(page.getByTestId("work-project").getByRole("textbox")).toBeAttached();
+  });
 
   test("a folder that is no repository still tells of this computer beside the tasks", async ({ page }) => {
     const nowMs = Date.now();

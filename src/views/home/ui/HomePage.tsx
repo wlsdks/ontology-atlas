@@ -55,7 +55,6 @@ import { MapEntryLoadingVisual } from "@/shared/ui/fallbacks/map-entry-loading-v
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { TITLE_BAR_END_ROOM_VAR } from "@/shared/lib/overlays/right-dock-reserve";
 import { ROOM_ON_THE_TITLE_BAR } from "@/features/moru";
-import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { useTranslations } from "use-intl";
 import { lazy, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -65,6 +64,9 @@ import { useAppTalk, type VaultAgentPrefill } from "@/widgets/agent-talk-panel";
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useLastPlaceWrites, useMapLeftAt } from "../model/route-state/use-last-place";
+import { useAgentChanges, useAgentChangesPanel } from "../model/agent/use-agent-changes";
+import { AgentChangesPanel } from "./map-readouts/AgentChangesPanel";
+import { nodesByDocument } from "../lib/workarounds/lens-marks";
 import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-press";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
 import { usePlaceReplacesList } from "../model/workarounds/use-place-replaces-list";
@@ -80,6 +82,8 @@ import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { refreshIndexDependentTokens, resolveContainsParents } from "@/widgets/ontology-map";
 import { type IndexPanelState } from "@/widgets/topology-index-panel";
 import { useFootprintTrail } from "../model/trail/use-footprint-trail";
+import { useVisitsPanel } from "../model/trail/use-visits-panel";
+import { VisitsPanel } from "./map-panels/VisitsPanel";
 import { TopologyBlockingOverlays } from "./map-overlays/TopologyBlockingOverlays";
 import { readStoredText, removeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
 
@@ -88,6 +92,7 @@ import { readStoredText, removeStoredText } from "@/shared/lib/preferences/prefe
 const WorkaroundsLens = lazy(() => import("@/widgets/workarounds-lens").then((module) => ({ default: module.WorkaroundsLens })));
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
+const keepConceptOpen = () => {};
 const LEFT_PANEL_COLLAPSED_KEY = "demo:left-panel-collapsed:v2";
 /**
  * Boot render gate: the first client commit renders the server fallback's `MapEntryLoadingVisual`
@@ -180,15 +185,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     removeStoredText("demo:open-search", "session");
     return true;
   });
-  const [shortcutsOpen, setShortcutsOpen] = useState(() => {
-    if (readStoredText("demo:open-shortcuts", "session") !== "1") return false;
-    removeStoredText("demo:open-shortcuts", "session");
-    return true;
-  });
-  useSurfaceRequest(OPEN_SHORTCUTS_EVENT, () => {
-    setShortcutsOpen(true);
-    return true;
-  });
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [docsDrawerOpen, setDocsDrawerOpen] = useState(false);
   // Not read in a `useState` initializer, which mismatches hydration on the className;
   // `useSyncExternalStore` applies the stored value after mount.
@@ -225,7 +222,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const { selectedProject, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
   const topologyVaultReadModel = useTopologyVaultReadModel({
-    recentWindow, pathSourceSlug, pathTargetSlug, expandedParents: expandedParentSlugs, realmSlug, expandAllActive, setRouteState, setFitViewToken,
+    recentWindow, pathSourceSlug, pathTargetSlug, expandedParents: expandedParentSlugs, realmSlug, expandAllActive, setRouteState,
     selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
   });
   const {
@@ -309,7 +306,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
 
   const {
     footprintTrailEntries,
-    footprintTrailStepCaptions,
+    footprintPacket,
     footprintVisitedIds,
     footprintPacketCopied,
     copyFootprintPacket,
@@ -375,8 +372,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   useEffect(() => (shownDocument === null ? undefined : showDocument(shownDocument)), [shownDocument]);
   const topologySourceReadiness = useTopologySourceReadiness({ topologyVaultReadModel, topologyPreferences });
   const { projectSourceReadiness } = topologySourceReadiness;
-  // Ambient chrome yields to a surface being read: the datasheet or the agent dock.
-  const readoutStepsAside = Boolean(datasheetModel) || talkDockFrameOpen;
   const codeReaderRoom = useCodeReaderRoom();
   const topologyIndexPresentation = useTopologyIndexPresentation({
     datasheetModel, analysisMode, setRouteState, routeState, meaningEditorIntent, indexState,
@@ -409,17 +404,31 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         { state: renderedIndexState, exiting: false },
       ];
   const selectedSlugRef = useLatestRef(selectedSlug);
+  const agentChangesPanel = useAgentChangesPanel({ folder: topologyVaultReadModel.gitVaultPath, routeLens: routeState.lens, setRouteState });
+  const { close: closeAgentChanges } = agentChangesPanel;
+  const isLensRouted = routeState.lens !== null && topologyVaultReadModel.gitVaultPath !== null;
+  const visits = useVisitsPanel({
+    hasVisits: footprintTrailEntries.length > 1,
+    isAnotherListOpen: agentChangesPanel.isOpen || isLensRouted,
+    closeOtherLists: useCallback(() => {
+      closeAgentChanges();
+      setRouteState({ lens: null });
+    }, [closeAgentChanges, setRouteState]),
+    selectedConcept: canvasSelectedSlug,
+  });
+  // A list stands in the concept index's seat, so the map keeps the same room clear for it from its first fit.
+  const leftSeatState = agentChangesPanel.isOpen || visits.isOpen || isLensRouted ? "expanded" : renderedIndexState;
   // Before the panel's movement tells the map its new room (`follow-panel.ts`), which it measures with these tokens.
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.dataset.topologyIndex = renderedIndexState;
+    root.dataset.topologyIndex = leftSeatState;
     // Refreshes only `--map-safe-inset-left`: a blanket cache drop on every selection forces a
     // costly style recalc.
     refreshIndexDependentTokens(root);
     return () => {
       delete root.dataset.topologyIndex;
     };
-  }, [renderedIndexState]);
+  }, [leftSeatState]);
   useEffect(() => {
     // The fit is asked for here, after the tokens above have resized the free map, so the map
     // measures the new space in the render this state starts. A selection keeps its camera: an
@@ -427,7 +436,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     if (!neural && !talkDockFrameOpen && selectedSlugRef.current === null) {
       setRoomFitToken((count) => count + 1);
     }
-  }, [renderedIndexState, neural, talkDockFrameOpen, selectedSlugRef]);
+  }, [leftSeatState, neural, talkDockFrameOpen, selectedSlugRef]);
+  // Ambient chrome yields to a surface being read: the datasheet or the agent dock.
+  const readoutStepsAside = (Boolean(datasheetModel) && !visits.isOpen) || talkDockFrameOpen;
   const topologyInspectorState = useTopologyInspectorState({
     setExpandAllActive, setRouteState, nodeFocus, datasheetModel, conceptIndex, mapModel, analysisMode, selectedSlug,
     topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
@@ -531,13 +542,18 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   // With the lens open, a counted concept picked on the canvas opens its place, not the concept panel.
   const { selectConcept: selectLensConcept } = workaroundsLens;
+  // The walk is read without a chosen concept, whose panel and star would stand over it.
+  const canvasProjection = useMemo(() => (visits.isOpen ? { ...topologyGraphProjection, canvasSelectedSlug: null } : topologyGraphProjection), [topologyGraphProjection, visits.isOpen]);
   const canvasNavigationActions = useMemo(() => ({
     ...topologyNavigationActions,
     handleSelect: (slug: string, options?: Parameters<typeof topologyNavigationActions.handleSelect>[1]) => {
       if (selectLensConcept(slug)) return;
-      topologyNavigationActions.handleSelect(slug, options);
+      if (visits.isOpen && slug === canvasSelectedSlug) visits.close();
+      else topologyNavigationActions.handleSelect(slug, options);
     },
-  }), [topologyNavigationActions, selectLensConcept]);
+    // The concept the list of visits stands in front of stays open behind it.
+    handleClose: visits.isOpen ? keepConceptOpen : topologyNavigationActions.handleClose,
+  }), [canvasSelectedSlug, topologyNavigationActions, selectLensConcept, visits]);
   // The lens's place inspector and the card that adds a concept stand where the concept panel does, so
   // each takes the right rail as that panel does: the top row recentres in the map left over and the
   // right-hand tiles step aside. The lens's place stands there beside an open dock too, unless it takes
@@ -547,7 +563,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     (workaroundsLens.lensProps?.selectedPlaceId != null && !placeReplacesList) || topologyAuthoring.createNodeOpen;
   const chromeInspectorState = useMemo(
     () =>
-      cardOwnsRightRail && !topologyInspectorState.inspectorOwnsRightRail
+      visits.isOpen && !cardOwnsRightRail
+        ? { ...topologyInspectorState, inspectorOwnsRightRail: false, selectedNodeFocusActive: false, selectedEdgeOwnsRightRail: false, topologyUtilityChromeState: "visible" as const, topologyUtilityLaneSuppressionContract: undefined }
+        : cardOwnsRightRail && !topologyInspectorState.inspectorOwnsRightRail
         ? {
             ...topologyInspectorState,
             inspectorOwnsRightRail: true,
@@ -555,9 +573,14 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             topologyUtilityLaneSuppressionContract: "selected-node-inspector-owns-right-rail" as const,
           }
         : topologyInspectorState,
-    [cardOwnsRightRail, topologyInspectorState],
+    [cardOwnsRightRail, topologyInspectorState, visits.isOpen],
   );
   const { pageRef, ...moru } = useMoruOfMap({ isPanelOpen: agentDockOpen, restoreKnown, vaultStatus: topologyVaultReadModel.vault.status, topologyAgentOrchestration, agentDockTouchedRef });
+  const agentChanges = useAgentChanges({
+    panel: agentChangesPanel, folder: gitVaultPath, liveWork: topologyAgentActivity.agentLiveWork, moru,
+    nodes: ontologyInsight?.nodes ?? NO_NODES, openConceptId: topologyVaultReadModel.selectedOntologyNode?.id ?? null,
+  });
+  const conceptIdByDocument = useMemo(() => nodesByDocument(ontologyInsight?.nodes ?? NO_NODES), [ontologyInsight?.nodes]);
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
@@ -621,13 +644,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         toast={toast}
         expandAllActive={expandAllActive}
         analysisMode={analysisMode}
-        footprintTrailEntries={footprintTrailEntries}
-        footprintTrailStepCaptions={footprintTrailStepCaptions}
-        footprintPacketCopied={footprintPacketCopied}
-        copyFootprintPacket={copyFootprintPacket}
-        clearFootprintTrail={clearFootprintTrail}
-        handleFootprintLens={handleFootprintLens}
-        handleFootprintBrush={handleFootprintBrush}
+        visitCount={footprintTrailEntries.length}
+        visits={visits}
         agentDockTouchedRef={agentDockTouchedRef}
         restoreKnown={restoreKnown}
         topologyPreferences={topologyPreferences}
@@ -645,6 +663,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         topologyCreateIntent={topologyCreateIntent}
         topologyExplorationLenses={topologyExplorationLenses}
         workaroundsLens={workaroundsLens}
+        agentChanges={agentChanges}
       />
       <div className="flex min-h-0 flex-1">
       {/* The map's column carries the map's own ground from the page's first frame: the map view
@@ -671,7 +690,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             createNodePending={Boolean(createNodePending)} openDocsDrawer={() => setDocsDrawerOpen(true)}
           />
           {/* The lens's list takes the concept list's seat while it is open. */}
-          {workaroundsLens.open ? null : <TopologyIndexSlot
+          {workaroundsLens.open || agentChanges.isOpen || visits.isOpen ? null : <TopologyIndexSlot
             conceptIndex={conceptIndex}
             indexSlotFrames={indexSlotFrames}
             setRouteState={setRouteState}
@@ -726,18 +745,20 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyVaultReadModel={topologyVaultReadModel}
           topologyAgentOrchestration={topologyAgentOrchestration}
           topologyPreferences={topologyPreferences}
-          topologyGraphProjection={topologyGraphProjection}
+          topologyGraphProjection={canvasProjection}
           mapRelationCaptions={mapRelationCaptions}
           topologyNavigationActions={canvasNavigationActions}
           topologyRouteControls={topologyRouteControls}
-          topologyInspectorState={topologyInspectorState}
+          topologyInspectorState={chromeInspectorState}
           topologyCreateIntent={topologyCreateIntent}
           topologyIndexPresentation={topologyIndexPresentation}
           topologyExplorationLenses={topologyExplorationLenses}
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
-          lensMarks={workaroundsLens.lensMarks}
-          lensOpen={workaroundsLens.open}
+          lensMarks={workaroundsLens.lensMarks ?? agentChanges.marks}
+          lensOpen={workaroundsLens.open || agentChanges.isOpen}
+          lensAsk={workaroundsLens.open ? "workarounds" : agentChanges.isOpen ? agentChanges.turnId : null}
+          visitsOpen={visits.isOpen}
           census={conceptIndex?.census ?? null}
           keysBlocked={shouldSuppressGlobalShortcuts({
             createNodeOpen: topologyAuthoring.createNodeOpen,
@@ -747,7 +768,40 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         />
         {/* Every panel a press on the map can open: the second press of a double click passes through them. */}
         <div ref={letsSecondPressThrough} className={`contents ${SECOND_PRESS_CLASS}`}>
+        <VisitsPanel
+          open={visits.isOpen}
+          entries={footprintTrailEntries}
+          currentId={canvasSelectedSlug}
+          copied={footprintPacketCopied}
+          onGo={canvasNavigationActions.handleSelect}
+          onClose={visits.close}
+          onPutInChat={agentChatUsesRuntime || directProvider ? () => askAgentFromSource(footprintPacket()) : undefined}
+          onCopy={() => void copyFootprintPacket()}
+          onClear={() => {
+            visits.close();
+            clearFootprintTrail();
+          }}
+          onLensChange={handleFootprintLens}
+          onHoverEntry={handleFootprintBrush}
+        />
         {workaroundsLens.lensProps ? <SilentSuspense><WorkaroundsLens {...workaroundsLens.lensProps} placeReplacesList={placeReplacesList} /></SilentSuspense> : null}
+        <AgentChangesPanel
+          isOpen={agentChanges.isOpen}
+          feed={agentChanges.feed}
+          turnId={agentChanges.turnId}
+          onChooseTurn={agentChanges.chooseTurn}
+          onOpenConcept={(slug) => {
+            const node = conceptIdByDocument.get(slug);
+            if (node) topologyNavigationActions.handleSelect(node.id);
+          }}
+          onOpenConversation={topologyAgentOrchestration.openVaultAgent}
+          onOpenTidyList={() => {
+            agentChanges.close();
+            setRouteState({ indexState: "expanded" });
+          }}
+          onClose={agentChanges.close}
+        />
+        <div className={visits.isOpen ? "hidden" : "contents"}>
         <TopologyInspectorSurfaces
           topologyKeyboard={topologyKeyboard}
           featurePanelOpen={mapFeatures.open}
@@ -774,6 +828,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyCreateIntent={topologyCreateIntent}
           codeReaderRoom={codeReaderRoom}
         />
+        </div>
         </div>
         {/* Node and project selections go through `handleSelect`, since the palette's
            default would leave the map for `/ontology/?node=`. The hotkeys come from

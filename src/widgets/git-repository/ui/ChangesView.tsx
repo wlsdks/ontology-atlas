@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from "use-intl";
 import type { CommitName } from "@/features/commit-author";
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
-import { gitListColumn } from "@/shared/ui/tokens/git-frame";
+import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
 import { gitOpenInEditor, type GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";

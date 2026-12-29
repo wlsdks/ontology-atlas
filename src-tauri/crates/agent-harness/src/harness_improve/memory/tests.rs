@@ -121,17 +121,17 @@ fn without_comments(source: &str) -> String {
     out
 }
 
-/// The entries of `const RULE_KEY ... = { kind: 'rule', ... };` in For you's TypeScript, by kind.
+/// The entries of `const IMPROVE_RULE_KEY ... = { kind: 'rule', ... };` in Improve's TypeScript, by kind.
 fn rule_key_table(source: &str) -> BTreeMap<String, String> {
     let code = without_comments(source);
     let declared = code
-        .split("const RULE_KEY")
+        .split("const IMPROVE_RULE_KEY")
         .nth(1)
-        .expect("RULE_KEY is declared");
+        .expect("IMPROVE_RULE_KEY is declared");
     let body = declared
         .split_once("= {")
         .and_then(|(_, after)| after.split_once('}'))
-        .expect("RULE_KEY is an object literal")
+        .expect("IMPROVE_RULE_KEY is an object literal")
         .0;
     body.split(',')
         .map(str::trim)
@@ -146,12 +146,12 @@ fn rule_key_table(source: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Needs you quotes `rules.<key>.body` through the page's message formatter, by For you's own
-/// kind-to-rule table, then presses Keep with the kind and the locale alone. The note Keep writes
-/// must end with exactly that text in every kind and language, whichever screen pressed it.
+/// Improve quotes `rules.<key>.body` through the page's message formatter, by its own kind-to-rule
+/// table, then presses Keep with the kind and the locale alone. The note Keep writes must end with
+/// exactly that text in every kind and language.
 #[test]
-fn the_note_your_turn_quotes_is_the_note_keep_writes() {
-    let table = include_str!("../../../../../../src/views/for-you/ui/harness-text.ts");
+fn the_note_improve_quotes_is_the_note_keep_writes() {
+    let table = include_str!("../../../../../../src/views/architecture/lib/improve-format.ts");
     let catalogues = [
         (
             "en",
@@ -183,7 +183,7 @@ fn the_note_your_turn_quotes_is_the_note_keep_writes() {
     assert_eq!(
         rule_key_table(table),
         expected,
-        "For you's RULE_KEY is Rust's rule_key"
+        "Improve's IMPROVE_RULE_KEY is Rust's rule_key"
     );
     for (locale, catalogue) in catalogues {
         let catalogue: serde_json::Value = serde_json::from_str(catalogue).unwrap();

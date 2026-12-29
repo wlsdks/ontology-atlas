@@ -23,7 +23,7 @@ export async function openOwnerState(page: Page, width = 1512) {
     await page.goto("/ko/topology/?guides=off&e2e=1&mode=path&pathFrom=capabilities/checkout&p=capabilities/checkout", {
         waitUntil: "domcontentloaded",
     });
-    await expect(page.getByTestId("topology-trail-chip")).toBeVisible({ timeout: 30000 });
+    await expect(page.getByTestId("topology-trail-chip-trigger")).toBeVisible({ timeout: 30000 });
     await waitForMapStill(page).catch(() => { });
     const canvasBox = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
     const target = await page.evaluate(() => {
@@ -41,5 +41,5 @@ export async function openOwnerState(page: Page, width = 1512) {
     expect(target, "the path target is not on the map").not.toBeNull();
     await page.mouse.click(canvasBox.x + target!.x, canvasBox.y + target!.y);
     await expect(page.getByTestId("topology-path-chip-copy-packet")).toBeVisible();
-    await expect(page.getByTestId("agent-activity-bell")).toHaveCount(1, { timeout: 30000 });
+    await expect(page.getByTestId("agent-changes-chip")).toHaveCount(1, { timeout: 30000 });
 }

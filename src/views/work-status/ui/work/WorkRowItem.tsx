@@ -32,8 +32,10 @@ export interface WorkRowItemProps {
   isAskedInFull: boolean;
   /** The person's hand is in the list, so the row keeps the height it has. */
   held: boolean;
-  /** Another repository than the one this screen reads. */
-  repository: string | null;
+  /** The project it works in, where the rows of several stand together. */
+  project: string | null;
+  /** Its agent's account, or what the agent is called; `null` where no agent works on it. */
+  agentName: string | null;
   isStopping: boolean;
   /** It was to be taken off the list, and could not be. */
   stayedListed: boolean;
@@ -57,7 +59,7 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, chosen, isAskedInFull, held, project, agentName, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const { session } = row;
   const task = row.kind === 'task' ? row.task : null;
@@ -97,18 +99,19 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         type="button"
         data-row-button={row.key}
         aria-current={chosen || undefined}
-        title={repository ? `${name}, ${repository}` : name}
+        title={project ? `${name}, ${project}` : name}
         onClick={onChoose}
         onKeyDown={onCard && ((event) => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); onCard(line.current!); } })}
-        className={cn('grid min-h-14 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-2', rowPressClass)}
+        className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass)}
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
-        <span className={cn('truncate text-body-lg leading-body-lg', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
-        <span className={cn('max-w-30 truncate text-label leading-label tabular-nums', waits ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]')}>{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : row.kind === 'session' ? <StepAge session={row.session} nowMs={nowMs} /> : repository}</span>
+        <span className={cn('truncate text-body leading-body', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
+        <span className={cn('max-w-30 truncate text-label leading-label tabular-nums', waits ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]')}>{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : row.kind === 'session' ? <StepAge session={row.session} nowMs={nowMs} /> : project}</span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'pr-14')}>
           {isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-1.5">
               {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
+              {agentName === null ? null : <span data-testid="work-row-agent" title={agentName} className="max-w-20 flex-none truncate text-label leading-label text-[color:var(--color-text-secondary)]">{agentName}</span>}
               <span className="min-w-0 flex-1">{cameWords !== null ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
               {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>

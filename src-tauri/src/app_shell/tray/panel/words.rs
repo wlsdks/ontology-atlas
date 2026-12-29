@@ -191,7 +191,7 @@ impl Said<'_> {
             ]),
             Self::NoFolderWhy => same([
                 "Open one to see who waits",
-                "폴더를 열면 내 차례가 보여요",
+                "폴더를 열면 답할 것이 보여요",
                 "開くと確認待ちが分かります",
                 "打开后可查看谁在等你",
             ]),

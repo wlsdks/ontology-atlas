@@ -89,7 +89,7 @@ a second. A press on a row opens [This computer](this-computer.md), which says m
   [an amount to keep free](work-status.md) set, when clearing cannot keep it.
 - **The name stays** until another session or program takes a core or a GB more, so two alike do not take turns.
 - **It is read every five seconds while the panel is open**, and not at all once it closes. Nothing of it is
-  kept or sent. With **Settings › Work › Memory, CPU, GPU, ports** switched off, none of it is read or shown, and before Atlas's window was opened
+  kept or sent. With **Settings › Privacy · data › Memory, CPU, GPU, ports** switched off, none of it is read or shown, and before Atlas's window was opened
   once after this came, neither.
 - **No port is stopped here.** This computer does that.
 - **Not known is said.** What macOS does not tell reads *Could not be read*; one reading that fails keeps the
@@ -223,7 +223,7 @@ waits, for what, and how many more do.
 - **Long work** is what **Settings › Notifications › Finished** says, or 15 minutes where any length is chosen.
 - **What he leaves alone.** Your keyboard, the program in front, and an app in full screen. With Reduce Motion he
   appears in his place and stands still. While he stands before you, no notice says the same.
-- **His switch** is **Settings › Notifications › Moru on the screen**, on at first. Each of the three moments also
+- **His switch** is **Settings › Notifications › Moru from the menu bar**, on at first. Each of the three moments also
   has to be on there. **Moru brings other news** under it is the switch for the table below.
 - **Not told apart yet.** He takes the screen whose menu bar is in use, and one session at a time.
 

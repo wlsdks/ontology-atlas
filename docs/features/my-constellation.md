@@ -35,6 +35,12 @@ nothing, and shows no name, address or commit subject.
   ends it. While the year is read he reads at its start. Resting he moves as the standing Moru does, unless Rest
   movements are off. He stops while the window is hidden or the year is off screen; with reduced motion he stands at the week at once.
   Code: `src/features/moru/ledge/`.
+- **The door to the conversation.** There is one Moru: while he stands on the ledge the one at the end of the title bar
+  is not drawn, and he is that button, with its name, its words, its dot and its card for a request. A press or Enter
+  opens the conversation, also while he walks. While it is open he sits in its panel and the ledge is empty; as it closes
+  he is back on the ledge, one fading as the other comes. His menu has no size and no place there. Where no year is drawn,
+  or once he is scrolled out of view, he stands at the end of the title bar as on every page. The focus goes with him. A page that draws him says so through
+  `src/features/moru/model/page-place.ts`; the talk (`src/app/talk/moru/`) asks nothing about which page it is.
 - **Agents.** With two or more agents in the year their names stand beside the title, each with its days. A press dims the
   days that do not name that agent, and a second press brings them back. Nothing keeps the choice.
 - **Abilities.** Splitting work, reaching wide, teaching, few words, growing the map and long runs, each with its first

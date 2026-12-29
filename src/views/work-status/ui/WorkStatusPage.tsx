@@ -90,8 +90,8 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   );
 
   /** A folder that cannot be read takes the place of a new task alone: the tasks started before stay in reach. */
-  const beside = (page: ReactNode, says: string, isGranted = true) =>
-    <StartedTasks showsWork={search.view === undefined || asksComputer || (isGranted && search.view !== 'worktrees')} isWhereArrived={isWhereArrived} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void choose()} unusable={{ says, isGranted, withoutTasks: page, unknown: stagePage(null) }} />;
+  const beside = (page: ReactNode, says: string, { isGranted = true, opensTerminal = false } = {}) =>
+    <StartedTasks showsWork={search.view === undefined || asksComputer || (isGranted && search.view !== 'worktrees')} isWhereArrived={isWhereArrived} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void choose()} unusable={{ says, isGranted, opensTerminal, withoutTasks: page, unknown: stagePage(null) }} />;
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
@@ -100,7 +100,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
     return beside(
       stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={() => void choose()} onChooseOther={() => void choose()} onConnected={readAgain} />),
       root ? t('startWork.cannot.ungranted', { folder: folderName(snapshot?.root || root) }) : t('startWork.cannot.none'),
-      false,
+      { isGranted: false },
     );
   }
   const folder = folderName(snapshot?.root || root);
@@ -122,7 +122,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
     return beside(stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={() => void choose()} onChooseOther={() => void choose()} onConnected={readAgain} />), t('startWork.cannot.none'));
   }
   if (status === 'not-repository') {
-    return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />), t('startWork.cannot.notRepository', { folder }));
+    return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />), t('startWork.cannot.notRepository', { folder }), { opensTerminal: true });
   }
 
   return (

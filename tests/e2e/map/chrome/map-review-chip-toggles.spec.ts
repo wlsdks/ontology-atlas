@@ -42,7 +42,7 @@ test("the agent chip states its own state, closes when pressed again, and the ma
   await expect.poll(mapWidth, { message: "the map did not regain its width after closing" }).toBe(wide);
 });
 
-/** One finished job, which gives the corner its bell. */
+/** One finished job, which gives the toolbar its agent changes. */
 const CART_ADDED = `${JSON.stringify({
   v: 1, at: new Date(Date.now() - 20 * 60_000).toISOString(), tool: "add_concept", target: "capabilities/cart", summary: "add_concept", agent: "claude-code", why: null,
 })}\n`;
@@ -57,17 +57,17 @@ test("the corner tiles stay in reach above a concept's panel, and folding it kee
   await openMapOnApp(page, "/en/topology/?e2e=1&guides=off&view=neural&p=capability%3Acart", { waitUntil: "domcontentloaded" });
 
   const panel = page.getByTestId("map-detail-panel");
-  const bell = page.getByTestId("agent-activity-bell");
-  const inbox = page.getByTestId("agent-activity-inbox");
+  const chip = page.getByTestId("agent-changes-chip");
+  const changes = page.getByTestId("agent-changes-panel");
   await expect(panel).toBeVisible();
-  await expect(bell).toBeVisible();
+  await expect(chip).toBeVisible();
   await waitForAnimationsDone(panel);
   const tiles = (await page.getByTestId("topology-utility-action-lane").boundingBox())!;
   expect(tiles.y + tiles.height, "the panel starts under the tiles").toBeLessThanOrEqual((await panel.boundingBox())!.y);
-  await bell.click();
-  await expect(inbox, "the tiles take a press while the panel stands").toBeVisible();
-  await bell.click();
-  await expect(inbox).toBeHidden();
+  await chip.click();
+  await expect(changes, "the toolbar takes a press while the panel stands").toBeVisible();
+  await chip.click();
+  await expect(changes).toBeHidden();
   await expect(panel).toBeVisible();
 
   await page.getByTestId("map-detail-panel-close").click();

@@ -269,12 +269,12 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
 
   it('keeps doors out of the left list and draws them in the Agents pane', () => {
     openSheet();
-    expect(screen.queryByTestId('app-settings-door-mcp')).toBeNull();
+    expect(screen.queryByTestId('app-settings-door-coding-tools')).toBeNull();
     fireEvent.click(screen.getByTestId('app-settings-nav-agents'));
     routerPush.mockClear();
-    fireEvent.click(screen.getByTestId('app-settings-door-mcp'));
+    fireEvent.click(screen.getByTestId('app-settings-door-coding-tools'));
     expect(routerPush).toHaveBeenCalledTimes(1);
-    expect(String(routerPush.mock.calls[0][0])).toContain('/agents/?tab=mcp');
+    expect(String(routerPush.mock.calls[0][0])).toContain('/agents/');
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -618,11 +618,11 @@ describe('AppSettingsMenu appearance pickers', () => {
     const groups = ['computer', 'folder', 'app'].map((scope) =>
       screen.getByTestId(`app-settings-nav-group-${scope}`),
     );
-    expect(groups.map((group) => group.querySelectorAll('button').length)).toEqual([7, 1, 2]);
+    expect(groups.map((group) => group.querySelectorAll('button').length)).toEqual([6, 1, 1]);
     for (const [index, scope] of ['computer', 'folder', 'app'].entries()) {
       expect(groups[index]!.querySelector('p')).toHaveTextContent(`nav.settingsMenu.scope.${scope}`);
     }
-    for (const item of ['screen', 'map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
+    for (const item of ['screen', 'agents', 'notify', 'map', 'shortcuts', 'privacy', 'workspace', 'about']) {
       const svgs = screen.getByTestId(`app-settings-nav-${item}`).querySelectorAll('svg');
       expect(svgs.length, `the ${item} item needs one icon`).toBe(1);
     }
@@ -657,18 +657,7 @@ describe('AppSettingsMenu appearance pickers', () => {
   it('opens on the Screen section without rendering other sections', () => {
     openSheet();
     expect(screen.getByTestId('app-settings-pane-screen')).toBeInTheDocument();
-    expect(screen.queryByTestId('app-settings-canvas-background')).toBeNull();
     expect(screen.queryByTestId('app-settings-walked-path')).toBeNull();
-  });
-
-  it('persists a canvas-background choice and reflects it in aria-checked', () => {
-    openSection('map');
-    expect(screen.getByTestId('app-settings-canvas-bg-depth')).toBeInTheDocument();
-    expect(screen.getByTestId('app-settings-canvas-bg-dot')).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByTestId('app-settings-canvas-bg-web'));
-    expect(screen.getByTestId('app-settings-canvas-bg-web')).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByTestId('app-settings-canvas-bg-dot')).toHaveAttribute('aria-checked', 'false');
-    expect(window.localStorage.getItem('ontology-atlas:canvas-background:v1')).toBe('web');
   });
 
   it('turns the walked path off and on with one switch', () => {
@@ -746,11 +735,11 @@ describe('AppSettingsMenu search and requests', () => {
 
   it('opens a setting result on its pane and focuses its control', async () => {
     openSheet();
-    type('nav.settingsMenu.canvasBgLabel');
+    type('settingsGathered.mapView.viewLabel');
     fireEvent.keyDown(screen.getByTestId('app-settings-search'), { key: 'Enter' });
     expect(screen.getByTestId('app-settings-pane-map')).toBeInTheDocument();
     await waitFor(() =>
-      expect(document.activeElement?.closest('[data-setting-id="canvas-background"]')).not.toBeNull(),
+      expect(document.activeElement?.closest('[data-setting-id="map-view"]')).not.toBeNull(),
     );
   });
 
@@ -802,17 +791,22 @@ describe('AppSettingsMenu search and requests', () => {
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('reopens a retired pane id on the pane that replaced it', async () => {
+  it.each([
+    ['background', 'map'],
+    ['workshop', 'privacy'],
+    ['library', 'agents'],
+    ['advanced', 'about'],
+  ])('reopens the retired pane %s on %s', async (retired, pane) => {
     window.sessionStorage.setItem(
       'ontology-atlas:settings-locale-focus',
-      JSON.stringify({ locale: 'en', triggerVariant: 'header-pill', section: 'background', createdAt: Date.now() }),
+      JSON.stringify({ locale: 'en', triggerVariant: 'header-pill', section: retired, createdAt: Date.now() }),
     );
     const spy = vi
       .spyOn(HTMLElement.prototype, 'offsetParent', 'get')
       .mockImplementation(() => document.body);
     render(<AppSettingsMenu mode="no-folder" />);
     reportTriggerLayout();
-    await waitFor(() => expect(screen.getByTestId('app-settings-pane-map')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId(`app-settings-pane-${pane}`)).toBeInTheDocument());
     spy.mockRestore();
   });
 
@@ -931,7 +925,7 @@ describe('AppSettingsMenu changed settings and deep links', () => {
     act(() => {
       expect(requestSettingsOpen({ settingId: 'frame-meter' })).toBe(true);
     });
-    expect(screen.getByTestId('app-settings-pane-advanced')).toBeInTheDocument();
+    expect(screen.getByTestId('app-settings-pane-about')).toBeInTheDocument();
     const row = document.querySelector('[data-setting-id="frame-meter"]');
     await waitFor(() => expect(row).toHaveAttribute('data-setting-landed'));
     expect(row?.contains(document.activeElement)).toBe(true);

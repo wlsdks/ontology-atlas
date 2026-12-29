@@ -151,7 +151,7 @@ export function resolveEdgeEgoStateWithPair(
 }
 
 /**
- * While the trail popover is open the kept set swaps from 1-hop neighbours to visited
+ * While the list of visits is open the kept set swaps from 1-hop neighbours to visited
  * nodes instead of adding a path line, because on this map a line is a relation. Visited
  * nodes read `normal`, not `neighbor`, since the footprint ring already marks them and a
  * second indigo ring would braid with it; the focused node stays `center`.

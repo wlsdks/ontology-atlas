@@ -59,7 +59,7 @@ export interface ViewMenuActions {
     /** Why the row cannot be pressed: nothing changed in those days. */
     blockedReason?: string;
   };
-  /** The concepts visited this session, opened as the History chip opens them; none before the first visit. */
+  /** The concepts visited this session, opened as the Visited chip opens them; none before the second visit. */
   history?: { label: string; count: number; onOpen: () => void };
   /** The workarounds lens, in the app with a folder open; it switches the map to Flat. */
   workarounds?: ViewMenuToggle;

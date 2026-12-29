@@ -177,12 +177,14 @@ const DOMAIN_SELECTION_SHAPES = [
  * null before the map has drawn, when the resting lines are what it will show. `links` is the
  * resting lines' budget, which the scope line states beside the map's other numbers.
  */
-export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds, links, agentMarksFolder }: {
+export function TopologyFlatKey({ evidence, nodes, concepts, selected, isInDomain, lineKinds, links, agentMarksFolder }: {
   evidence: MapEvidence;
   nodes: readonly { id: string; kind: string }[];
   /** Every concept of the folder, which the toolbar counts what to review from. */
   concepts: readonly KnowledgeGraphNode[] | null | undefined;
   selected: boolean;
+  /** A domain is chosen: its capabilities open into the room between them, so their size says nothing. */
+  isInDomain: boolean;
   lineKinds: number | null;
   links: { shown: number; total: number } | null;
   /** The folder whose agents' marks stand on the map. */
@@ -217,7 +219,7 @@ export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds
           <span data-legend-key data-key-shape="domain" className={key}><KeySample shape="hub" />{t("keyDomain")}</span>
         </>
       ) : <span data-legend-key className={key}><KeySample shape="hub" />{t("keyProjectDomain")}</span>}
-      <span data-legend-key className={key}><KeySample shape="capability" />{t("keyCapability")}</span>
+      <span data-legend-key className={key}><KeySample shape="capability" />{t(isInDomain ? "keyCapabilityInDomain" : "keyCapability")}</span>
       <span data-legend-key className={key}><KeySample shape="element" />{t("keyElement")}</span>
       {restLines ? (
         <span data-legend-key data-key-shape="rest" className={key}>

@@ -42,8 +42,8 @@ test("saves the rules twice, gives a model the newer one, and puts it back in on
   expect(disk.taken).toEqual([["opus", { kind: "version", number: 2 }], ["opus", { kind: "version", number: 1 }]]);
 });
 
-/** The window for a new worktree, over a repository with one task. */
-async function openWindow(page: Page, disk: RulesOnDisk | null) {
+/** The page for a new task, of a repository with one task. */
+async function openStart(page: Page, disk: RulesOnDisk | null) {
   const now = Date.now();
   const world = monitorWorld(now, [inAtlas(FIVE[0]!)]);
   await openWorkStatus(page, world.rows, world.activity, { system: "macos", locale: "en", width: 1512, height: 949, sessions: world.sessions, tasks: [taskOf(now, inAtlas(FIVE[0]!))] });
@@ -57,23 +57,24 @@ async function openWindow(page: Page, disk: RulesOnDisk | null) {
 }
 
 test("offers a model and its rules beside the agent, and nothing new to a person who saved none", async ({ page }) => {
-  const window = page.getByTestId("new-worktree");
   const disk = rulesOnDisk(NONE);
-  await openWindow(page, disk);
-  const before = await window.boundingBox();
+  await openStart(page, disk);
+  await page.getByTestId("new-worktree-agent").click();
+  await expect(page.getByTestId("new-worktree-terminal-only")).toBeVisible();
   await expect(page.getByTestId("new-worktree-model")).toHaveCount(0);
 
   disk.rules = { ...NONE, versions: [2, 1].map((number) => ({ number, savedAtMs: Date.now(), canBeRead: true, usualOf: number === 2 ? ["opus"] : [], answeredFor: [], inUseBy: null })), next: 3 };
   await page.reload();
   await page.getByTestId("work-new").click();
   await page.keyboard.type("Fix the coupon that is applied twice");
+  await page.getByTestId("new-worktree-agent").click();
   await expect(page.getByTestId("new-worktree-rules")).toHaveText("My folder's rules");
   await page.getByTestId("new-worktree-model").click();
   await page.getByRole("option", { name: "Opus" }).click();
   await expect(page.getByTestId("new-worktree-rules")).toHaveText("Rules v2");
-  await expect(page.getByTestId("new-worktree-note")).toHaveText(en.guards);
-  expect((await window.boundingBox())!.width).toBe(before!.width);
+  await expect(page.getByTestId("new-worktree-rules-note")).toHaveText(en.guards);
+  await page.getByTestId("new-worktree-terminal-only").click();
+  await expect(page.getByTestId("work-box-text")).toBeFocused();
   await page.getByTestId("new-worktree-agent").click();
-  await page.getByRole("option").last().click();
   await expect(page.getByTestId("new-worktree-model")).toHaveCount(0);
 });

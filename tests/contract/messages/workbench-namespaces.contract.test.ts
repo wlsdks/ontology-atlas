@@ -30,8 +30,8 @@ const NAMED_ELSEWHERE = {
   'src/widgets/app-settings-menu/ui/FeatureSettings.tsx': FEATURES.flatMap(({ settings }) => settings?.rows.map((row) => row.labelKey) ?? []),
   // The words of each listed feature's action on the map, which start with its id too.
   'src/views/home/model/map-features/use-map-features.tsx': FEATURES.flatMap(({ map }) => map?.action.labelKey ?? []),
-  // The changed list names values by the keys each entry's value names give; every value shares its default's namespace.
-  'src/widgets/app-settings-menu/ui/settings-changed-list.tsx': SETTINGS_CATALOG.flatMap((entry) => {
+  // The changed list and the search name values by the keys each entry's value names give; every value shares its default's namespace.
+  'src/widgets/app-settings-menu/ui/use-value-text.ts': SETTINGS_CATALOG.flatMap((entry) => {
     const name = entry.preference?.value ? entry.valueName?.(entry.preference.value.fallback) : null;
     return name && 'key' in name ? [name.key] : [];
   }),

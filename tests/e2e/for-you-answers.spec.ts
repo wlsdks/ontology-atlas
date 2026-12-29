@@ -113,7 +113,7 @@ async function leave(page: Page) {
   await expect(page.getByTestId('for-you')).toHaveCount(0);
 }
 
-const rowOf = (page: Page, asked: AnswerTrial) => page.locator('[data-testid="for-you-row"][data-row-kind="question"]').filter({ hasText: asked.question });
+const rowOf = (page: Page, asked: AnswerTrial) => page.locator(`[data-testid="for-you-row"][data-row-key^="question:${asked.slug}:"][data-row-key*=${JSON.stringify(asked.question)}]`);
 const stageOf = (page: Page) => page.locator('[data-stage-phase]:not([data-stage-phase="leave"])');
 const field = (page: Page) => stageOf(page).getByTestId('answer-field');
 /** The written answer where it stands in the document's own text. */
@@ -315,6 +315,7 @@ test.describe('a question answered where it is read', () => {
       const opened = await openNeedsYou(page, [trial]);
       await send(page, opened, trial);
       await finish(page, opened, trial);
+      await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
       await stageOf(page).getByTestId('for-you-open-document').click();
       await expect(page.getByTestId('docs-reading-pane').getByText(trial.written)).toBeInViewport({ ratio: 1 });
     });
@@ -323,13 +324,13 @@ test.describe('a question answered where it is read', () => {
   test('strikes the line it answers out once words are typed, and holds what is above the field still', async ({ page }) => {
     const opened = await openNeedsYou(page, [LONG]);
     const sheet = stageOf(page).getByTestId('for-you-sheet');
-    const opening = sheet.getByText('Keeps how a customer');
+    const ask = stageOf(page).getByTestId('for-you-quote');
     const struck = sheet.locator('[data-asked-line]');
-    await expect(opening).toBeVisible();
+    await expect(sheet.getByText('Keeps how a customer')).toBeVisible();
     await waitForAnimationsDone(page.locator('body'));
     await expect(struck, 'the card asks it, so the text does not ask again').toHaveCount(0);
     await expect(sheet.getByText(LONG.question)).toHaveCount(1);
-    const top = async () => (await opening.boundingBox())?.y;
+    const top = async () => (await ask.boundingBox())?.y;
     // The document is drawn once more when the folder's own read lands, and between the two it stands nowhere.
     let start: number | undefined;
     await expect.poll(async () => (start = await top())).toBeDefined();
@@ -339,7 +340,7 @@ test.describe('a question answered where it is read', () => {
     await expect(sheet.locator('[data-asked-note]')).toHaveText('Recording the answer removes this line');
     await page.keyboard.type(', none.');
     await expect(field(page), 'the text is drawn again under the cursor').toHaveValue('No, none.');
-    await field(page).fill(`${LONG.typed} `.repeat(8));
+    await field(page).fill(`${LONG.typed} `.repeat(14));
     await field(page).press(END_OF_TEXT);
     await field(page).pressSequentially('And one last line.');
     expect(await top()).toBe(start);
@@ -395,7 +396,7 @@ test.describe('a question answered where it is read', () => {
     const said = stageOf(page).getByTestId('for-you-said');
     await expect(said).toContainText('어긋나는 점:');
     await expect(said).not.toContainText('**');
-    for (const id of ['for-you-undo', 'for-you-see-conversation', 'asked-head']) await expect(stageOf(page).getByTestId(id)).toBeInViewport();
+    for (const id of ['for-you-undo', 'for-you-see-conversation', 'for-you-document-head']) await expect(stageOf(page).getByTestId(id)).toBeInViewport();
     await expect(rowOf(page, UNDER_ITS_QUESTION).getByTestId('for-you-mark')).toHaveText('Still open');
   });
 
@@ -412,7 +413,7 @@ test.describe('a question answered where it is read', () => {
       await expect(turnLine(page)).toHaveAttribute('data-answer-stage', stage);
       await expect(stageOf(page)).not.toContainText('Written into the document');
       await expect(rowOf(page, LONG)).toBeVisible();
-      await expect(page.getByTestId('for-you-group-questions')).toContainText(counted ? 'Questions to answer' : 'Questions to check');
+      await expect(page.getByTestId('for-you-group-questions')).toContainText(counted ? 'Questions in documents' : 'Questions to check');
       await expect(page.getByTestId('for-you-head')).toContainText(counted ? '1 question waiting' : 'Nothing');
       if (counted) await expect(badge(page)).toHaveText('1');
       else await expect(badge(page)).toHaveCount(0);
@@ -607,7 +608,7 @@ test.describe('a question answered where it is read', () => {
     await finish(page, opened, LONG);
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
-    await expect(rowOf(page, LONG).getByTestId('for-you-mark')).toHaveText('Written');
+    await expect(rowOf(page, LONG).getByTestId('for-you-mark')).toHaveText('Written into the document');
   });
 
   test('keeps the run card off its own item, and shows it beside any other', async ({ page }) => {
@@ -728,7 +729,7 @@ test.describe('a question answered where it is read', () => {
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'writing');
     await finish(page, opened, LONG);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
-    await expect(stageOf(page).getByTestId('for-you-done')).toHaveText('DoneJ');
+    await expect(stageOf(page).getByTestId('for-you-done')).toHaveText('Done');
     await expect(stageOf(page)).toContainText('You can undo it here until you press Done.');
     await page.keyboard.press('j');
     await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');

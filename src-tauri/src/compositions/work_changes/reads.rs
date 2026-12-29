@@ -9,6 +9,7 @@ use started_work::StartedWork;
 use task_changes::Kept;
 
 use super::operations::AskedMap;
+use crate::compositions::tickets::reads::FindBelongings;
 
 /// Where each file stands on that map, by the absolute paths it has and had; `None` when the folder
 /// is not held at that revision any more.
@@ -20,6 +21,7 @@ pub(crate) type FindPlaces =
 pub(crate) struct Reads {
     pub(super) work: StartedWork,
     pub(super) places: Arc<FindPlaces>,
+    pub(super) belongings: Arc<FindBelongings>,
     pub(super) secret: SecretRules<'static>,
     /// Whether a name is that of a picture.
     pub(super) is_picture: fn(&str) -> bool,
@@ -34,6 +36,7 @@ impl Reads {
     pub(crate) fn of(
         work: StartedWork,
         places: Arc<FindPlaces>,
+        belongings: Arc<FindBelongings>,
         secret: SecretRules<'static>,
         is_picture: fn(&str) -> bool,
         environment: fn() -> Vec<(OsString, OsString)>,
@@ -41,6 +44,7 @@ impl Reads {
         Self {
             work,
             places,
+            belongings,
             secret,
             is_picture,
             environment,

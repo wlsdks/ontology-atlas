@@ -1,31 +1,23 @@
 import { useEffect, useId, useState } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 import { Newspaper } from 'lucide-react';
 
-import { useLocalVaultState } from '@/entities/vault-session';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
-import { revealAppLogFolder } from '@/shared/lib/desktop-shell/tauri-app-logs';
-import { requestShortcutSheet } from '@/shared/lib/keyboard/surface-requests';
-import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
-import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
-import { contentsOfFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { Chip } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { Dialog } from '@/shared/ui/surfaces/dialog';
 import { DialogBody, DialogFooter } from '@/shared/ui/surfaces/dialog-sections';
 
-import { useRunningVersion } from '../../model/use-running-version';
 import { AppUpdateSettings } from '../pane-settings/AppUpdateSettings';
-import { SettingsDoorRow, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { TroubleshootingSettings } from '../pane-settings/TroubleshootingSettings';
+import { PANE_CHIP, SettingsDoorRow, SettingsGroup, SettingsRow } from '../settings-primitives';
 
 const LICENSES_PATH = '/third-party-licenses.txt';
-const PANE_CHIP =
-  'shrink-0 border-[color:var(--color-border-soft)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 
 export function AboutPane({ onLeave }: { onLeave: () => void }) {
   const t = useTranslations('settingsAbout');
   return (
-    <div className="grid min-w-0 gap-4" data-testid="app-settings-about">
+    <div className="grid min-w-0 gap-6" data-testid="app-settings-about">
       <AppUpdateSettings />
       <SettingsGroup label={t('groups.help')}>
         <SettingsDoorRow
@@ -36,28 +28,6 @@ export function AboutPane({ onLeave }: { onLeave: () => void }) {
           address={{ to: '/$locale/changelog/' }}
           onLeave={onLeave}
           testId="app-settings-about-whats-new"
-        />
-        <SettingsRow
-          settingId="keyboard-shortcuts"
-          label={t('rows.keyboardShortcuts')}
-          caption={t('shortcutsCaption')}
-          testId="app-settings-about-shortcuts"
-          control={
-            <Chip
-              size="lg"
-              tone="secondary"
-              data-testid="app-settings-about-shortcuts-open"
-              onClick={() => {
-                onLeave();
-                requestShortcutSheet();
-              }}
-              hoverInk="strong"
-              hoverBorder="strong"
-              className={PANE_CHIP}
-            >
-              {t('shortcutsOpen')}
-            </Chip>
-          }
         />
         <SettingsRow
           settingId="source"
@@ -87,6 +57,7 @@ export function AboutPane({ onLeave }: { onLeave: () => void }) {
         />
         <LicencesRow />
       </SettingsGroup>
+      <TroubleshootingSettings />
     </div>
   );
 }
@@ -173,134 +144,5 @@ function LicencesRow() {
         </DialogFooter>
       </Dialog>
     </>
-  );
-}
-
-export function DiagnosticsRow() {
-  const t = useTranslations('settingsAbout');
-  const [open, setOpen] = useState(false);
-  const feedback = useCopyFeedback();
-  return (
-    <>
-      <SettingsRow
-        settingId="diagnostics"
-        label={t('rows.diagnostics')}
-        caption={t('diagnosticsCaption')}
-        testId="app-settings-about-diagnostics"
-        control={
-          <Chip
-            size="lg"
-            tone="secondary"
-            aria-expanded={open}
-            data-testid="app-settings-about-diagnostics-preview"
-            onClick={() => setOpen((value) => !value)}
-            hoverInk="strong"
-              hoverBorder="strong"
-              className={PANE_CHIP}
-          >
-            {open ? t('diagnosticsHide') : t('diagnosticsPreview')}
-          </Chip>
-        }
-      />
-      {open ? <DiagnosticsPreview feedback={feedback} /> : null}
-    </>
-  );
-}
-
-function DiagnosticsPreview({ feedback }: { feedback: ReturnType<typeof useCopyFeedback> }) {
-  const t = useTranslations('settingsAbout');
-  const text = useDiagnosticsText();
-  return (
-    <div className="grid min-w-0 gap-2 px-3 py-2" data-testid="app-settings-about-diagnostics-text">
-      <pre className="whitespace-pre-wrap font-mono text-label leading-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
-        {text}
-      </pre>
-      <div className="flex items-center gap-2">
-        <Chip
-          size="lg"
-          tone="secondary"
-          data-testid="app-settings-about-diagnostics-copy"
-          onClick={() => void feedback.copy(text)}
-          hoverInk="strong"
-              hoverBorder="strong"
-              className={PANE_CHIP}
-        >
-          {t('diagnosticsCopy')}
-        </Chip>
-        <span role="status" aria-live="polite" className="text-label text-[color:var(--color-text-tertiary)]">
-          {feedback.state === 'copied'
-            ? t('diagnosticsCopied')
-            : feedback.state === 'failed'
-              ? t('diagnosticsCopyFailed')
-              : ''}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function useDiagnosticsText(): string {
-  const t = useTranslations('settingsAbout.diagnostic');
-  const locale = useLocale();
-  const reducedMotion = usePrefersReducedMotion();
-  const { version } = useRunningVersion();
-  const localVault = useLocalVaultState('manifest', 'status');
-
-  const build = t('buildApp', { version: version || t('buildUnknown') });
-  const manifest = localVault.status === 'loaded' ? localVault.manifest : null;
-  const { conceptCount, shape } = contentsOfFolder(manifest);
-  const folder = manifest
-    ? t('folderValue', {
-        count: conceptCount,
-        map: shape.map ? t('yes') : t('no'),
-        wiki: shape.wiki ? t('yes') : t('no'),
-      })
-    : t('folderNone');
-  const windowSize =
-    typeof window === 'undefined'
-      ? ''
-      : `${window.innerWidth}×${window.innerHeight} @${window.devicePixelRatio}x`;
-  const textSize =
-    typeof document === 'undefined'
-      ? ''
-      : (document.documentElement.getAttribute('data-text-size') ?? 'default');
-  const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-
-  return [
-    `${t('build')}: ${build}`,
-    `${t('surface')}: ${t('surfaceDesktop')}`,
-    `${t('userAgent')}: ${userAgent}`,
-    `${t('language')}: ${locale}`,
-    `${t('textSize')}: ${textSize}`,
-    `${t('reduceMotion')}: ${reducedMotion ? t('yes') : t('no')}`,
-    `${t('window')}: ${windowSize}`,
-    `${t('folder')}: ${folder}`,
-  ].join('\n');
-}
-
-export function LogsRow() {
-  const t = useTranslations('settingsAbout');
-  const feedback = useCopyFeedback();
-  return (
-    <SettingsRow
-      settingId="logs"
-      label={t('rows.logs')}
-      caption={feedback.state === 'failed' ? t('logsFailed') : t('logsCaption')}
-      captionTone={feedback.state === 'failed' ? 'warning' : 'neutral'}
-      testId="app-settings-about-logs"
-      control={
-        <Chip
-          size="lg"
-          tone="secondary"
-          data-testid="app-settings-about-logs-open"
-          onClick={() => void feedback.run(revealAppLogFolder)}
-          hoverInk="strong"
-              hoverBorder="strong"
-              className={PANE_CHIP}
-        >
-          {t('logsOpen')}
-        </Chip>
-      }
-    />
   );
 }

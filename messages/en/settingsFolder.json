@@ -37,13 +37,13 @@
     "import": "import blocks concepts",
     "connectors": "mcp servers connections services",
     "schedules": "schedules scheduled checks automations runs",
-    "git": "git repository remote branch history",
+    "git": "git repository remote branch history auto-pull pull commit author email",
     "projectSources": "code folder source code repository",
     "commitAuthor": "commit author name email git user account"
   },
   "kept": {
     "title": "Saved in this folder",
-    "caption": "MCP servers and code folder links live in .ontology-atlas/ inside the folder, and automations are in the folder too. They move with the folder, and Git leaves .ontology-atlas/ out by default. Git keeps its own history in .git/.",
+    "caption": "In this folder, MCP servers and code folder links live in .ontology-atlas/ and automations in automations/. They move with the folder, and Git leaves only .ontology-atlas/ out by default. Git keeps its own history in .git/.",
     "connectors": "MCP servers added for chats in this app",
     "connectorsCount": "{count, plural, =0 {None added} one {# in this folder} other {# in this folder}}",
     "connectorsAllowed": "{total} in this folder · {count} allowed here",

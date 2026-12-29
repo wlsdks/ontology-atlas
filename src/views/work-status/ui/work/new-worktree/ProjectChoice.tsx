@@ -10,17 +10,17 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { TaskProjects } from '../../../model/work/task-projects';
 import { FOCUS_CLASS } from '../work-classes';
 
-/** More would not fit in the tiles' place, so from here on they stand in a list. */
+/** From here on they stand in a list. */
 const MOST_TILES = 4;
 const OTHER = 'other';
 const folderIcon = <Folder size={ICON_SIZE.lg} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />;
 
-/** In the place of the tiles, where several projects are open and none was chosen. */
+/** Under the sentence, where several projects are open and none was chosen. */
 export function PickProject({ projects: { open }, onChoose }: { projects: TaskProjects; onChoose: (path: string) => void }) {
   const t = useTranslations('workStatus.startWork');
   const labelId = useId();
   return (
-    <div data-testid="work-box-projects" className="mt-4 h-31.5">
+    <div data-testid="work-box-projects" className="mt-7">
       <p id={labelId} className="pb-2 pt-0.5 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('project')}</p>
       {open.length > MOST_TILES ? (
         <Select size="lg" icon={folderIcon} ariaLabelledby={labelId} data-testid="work-box-project" value="" placeholder={t('pickProject')} options={open.map(({ path, name }) => ({ value: path, label: name }))} onChange={onChoose} />

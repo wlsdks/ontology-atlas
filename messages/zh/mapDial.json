@@ -1,6 +1,7 @@
 {
   "keyProjectDomain": "项目 · 领域",
   "keyCapability": "能力 · 越大组件越多",
+  "keyCapabilityInDomain": "能力",
   "keyElement": "组件",
   "keyStale": "待审阅",
   "keyUnmarked": "其中 {count, number} 项在此没有标记",

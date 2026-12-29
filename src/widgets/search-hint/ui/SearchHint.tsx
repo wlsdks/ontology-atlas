@@ -102,7 +102,7 @@ export function SearchHint({
           data-chrome-group="identity-find-draw"
           // Only the folder's name shrinks, once everything beside it has folded. At the last fold the bare
           // icons stand closer, for the smallest window at the larger text.
-          className={cn(CHROME_GROUP_ON_BAR, "min-w-0 shrink gap-1.5 group-data-[toolbar-folded~=bell-word]/map-toolbar:gap-0 group-data-[toolbar-folded~=bell-word]/map-toolbar:[&_[data-chrome-segment]]:px-2")}
+          className={cn(CHROME_GROUP_ON_BAR, "min-w-0 shrink gap-1.5 group-data-[toolbar-folded~=bar-air]/map-toolbar:gap-0 group-data-[toolbar-folded~=bar-air]/map-toolbar:[&_[data-chrome-segment]]:px-2")}
         >
           {folderSegment ? (
             // Below `lg` no chrome names the folder, as in a page's title bar.

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type {
   MouseEvent as ReactMouseEvent,
   ReactNode,
@@ -40,7 +40,6 @@ const getServerRuntimeSnapshot = (): boolean | null => null;
 import type { NavRailContextAddresses } from "../model/shell-slot-context";
 import { controlClass } from '@/shared/ui/control-class';
 import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
-import { useHarnessImproveCount } from "../model/use-harness-improve-count";
 import { useAudienceFolderBinding } from "../model/use-audience-folder-binding";
 import { RailTileLabel } from "@/shared/ui/controls/rail-tile-label";
 import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
@@ -58,9 +57,8 @@ export interface AppNavRailProps {
   gitDirtyCount?: number;
   agentsNoticeCount?: number;
   /**
-   * What waits for a person, before Harness: Atlas asks open in this folder's docks and the
-   * documents' rows. The rail adds Improve's proposals, so the Needs you tile carries the one
-   * count.
+   * What waits for a person on Needs you: Atlas asks open in this folder's docks and the
+   * documents' rows. Memory proposals wait in Harness and are in no count here.
    */
   forYouCount?: number;
   /**
@@ -137,12 +135,7 @@ export function AppNavRail({
     isTauriVaultRuntime,
     getServerRuntimeSnapshot,
   );
-  // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs you tile.
-  const [harnessImproveCount, setHarnessImproveCount] = useState(0);
-
   const isNamed = useRailNames() === "names";
-
-  const waitingCount = forYouCount + harnessImproveCount;
 
   const activeId = resolveActiveNavRailItem(pathname);
   const mapEntryPending = useMapNavigationPending() !== null;
@@ -161,7 +154,7 @@ export function AppNavRail({
   const badges: Record<BadgedDestinationId, RailBadge> = {
     agents: { count: agentsNoticeCount },
     git: { count: gitDirtyCount },
-    forYou: { count: waitingCount, spoken: waitingCount > 0 ? t("needsInputBadge", { count: waitingCount }) : undefined },
+    forYou: { count: forYouCount, spoken: forYouCount > 0 ? t("needsInputBadge", { count: forYouCount }) : undefined },
   };
   const badgeOf: Partial<Record<RailDestinationId, RailBadge>> = badges;
   const contextAddressOf: Partial<Record<RailDestinationId, AppAddress>> = { map: contextAddresses?.map, library: contextAddresses?.docs };
@@ -372,7 +365,6 @@ export function AppNavRail({
         data-testid="app-nav-rail-utility-tier"
         className="mt-auto flex w-full shrink-0 flex-col items-center gap-1 pt-2"
       >
-        {desktopRuntime === true ? <HarnessImproveCount onCount={setHarnessImproveCount} /> : null}
         {/* Only the app's folders have an absolute path to keep a view mode under. */}
         {desktopRuntime === true ? <AudienceFolderBinding /> : null}
         {settingsSlot}
@@ -443,13 +435,6 @@ function RunRing({ id, fraction, still = false }: { id: RailDestinationId; fract
       ) : null}
     </>
   );
-}
-
-/** Reads Improve's count where the app's vault session exists, and hands it to the rail. */
-function HarnessImproveCount({ onCount }: { onCount: (count: number) => void }) {
-  const count = useHarnessImproveCount();
-  useEffect(() => onCount(count), [count, onCount]);
-  return null;
 }
 
 /** Points the view mode at the open folder (`useAudienceFolderBinding`). */

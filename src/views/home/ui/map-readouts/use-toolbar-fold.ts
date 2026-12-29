@@ -3,15 +3,16 @@ import { useLayoutEffect } from "react";
 /**
  * What the map's toolbar gives up when its one row runs out of room, first to last: the words of the
  * chosen set's check, whose icon says what it does, and the end of the set's name; then where you have
- * been, then Search, whose place and key people know, then View's own word; what to review keeps
- * its word past those, since a bare number says nothing. The conversation never folds. The last ones
- * leave View, the folder and the bell their icons alone, for a map left between a list and a panel.
+ * been, then Search, whose place and key people know, then View's own word, then the agent changes' word;
+ * what to review keeps its word past those, since a bare number says nothing. The conversation never
+ * folds. The last ones leave View and the folder their icons alone and take the air between the
+ * pieces, for a map left between a list and a panel.
  * Each piece reads its own name in the toolbar's `data-toolbar-folded`.
  */
 export const TOOLBAR_FOLDS = [
   "set-check-word", "set-name",
-  "history-word", "workaround-detail", "workaround-word", "search-key", "search-word", "view-word", "recheck-word",
-  "history-chip", "workaround-chip", "view-name", "folder-word", "menu-mark", "bell-word",
+  "history-word", "workaround-detail", "workaround-word", "search-key", "search-word", "view-word", "changes-word", "recheck-word",
+  "history-chip", "workaround-chip", "view-name", "folder-word", "menu-mark", "bar-air",
 ] as const;
 
 /** The folder's name stays readable down to this many rem, about eight characters. */
@@ -27,7 +28,7 @@ const SET_CHIP_FLOOR_REM = 7;
 export const SET_CHIP_FOLD_CLASS =
   "group-data-[toolbar-folded~=set-name]/map-toolbar:max-w-max group-data-[toolbar-folded~=set-name]/map-toolbar:min-w-0 group-data-[toolbar-folded~=set-name]/map-toolbar:shrink-0 group-data-[toolbar-folded~=set-name]/map-toolbar:grow group-data-[toolbar-folded~=set-name]/map-toolbar:basis-28";
 
-/** The History chip folded to its icon and a two-digit count, in rem: its place while nothing was visited yet. */
+/** The Visited chip folded to its icon and a two-digit count, in rem: its place while nothing but one concept was visited yet. */
 const HISTORY_SEAT_REM = 4.25;
 
 /**

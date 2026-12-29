@@ -350,11 +350,11 @@
     "see": "查看发生位置",
     "files": "新文件，目录加一行",
     "lead": {
-      "wideSubagent": "一个子智能体调用了 <b>{figure} 次</b>工具。超过 {limit} 次，Atlas 就认为任务范围过宽。",
+      "wideSubagent": "一个子智能体调用了 <b>{figure}</b> 次工具。超过 {limit} 次，Atlas 就认为任务范围过宽。",
       "longSession": "一个会话的上下文增长到 <b>{figure} 个 token</b>。超过 {limit}，Atlas 就认为过长。",
-      "bigOutput": "一次 {tool} 结果有 <b>{figure} 个字符</b>。超过 {limit}，Atlas 就认为过大。",
+      "bigOutput": "一次 {tool} 结果有 <b>{figure}</b> 个字符。超过 {limit}，Atlas 就认为过大。",
       "longCall": "一条命令占用会话 <b>{figure}</b>。超过 {limit}，Atlas 就认为过长。",
-      "waitTurns": "一个会话有 <b>{figure} 轮</b>只是在等待或检查。"
+      "waitTurns": "一个会话有 <b>{figure}</b> 轮只是在等待或检查。"
     },
     "week": {
       "wideSubagent": "最近 7 天有 {count} 个子智能体超过 {limit} 次，用掉了 {share} 的上下文。",
@@ -370,7 +370,7 @@
         "wideSubagent": "{limit} 次以内",
         "longSession": "{limit} 以内",
         "bigOutput": "{limit} 个以内",
-        "longCall": "{limit}以内",
+        "longCall": "{limit} 以内",
         "waitTurns": "{limit} 轮以内"
       },
       "over": {

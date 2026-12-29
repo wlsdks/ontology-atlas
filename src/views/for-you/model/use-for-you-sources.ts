@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'use-intl';
 
-import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { cutOffActs, isSameProject, type CutOffActs, type CutOffProject } from '@/shared/lib/acts/tauri-cut-off-acts';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
@@ -24,68 +23,27 @@ import { useWholeCommands } from '@/shared/lib/work-status/use-whole-commands';
 import { withAnsweredRows, withGoneQuestions, type ConceptLabels, type DraftedQuestion, type InHand } from './answered-rows';
 import { useSayListedSessions } from './listed-sessions';
 import { useFolderAnswers, type FolderAnswers } from './sent-answers';
+import { useTaskNamesByFolder } from './started-task-names';
 import { withCommandReads } from './with-command-reads';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
-import type {
-  HarnessImproveDismissed,
-  HarnessImproveKeptRow,
-  HarnessImproveKind,
-  HarnessImproveProposal,
-  HarnessImproveState,
-} from '@/shared/lib/harness-improve/tauri-harness-improve';
 
 /** One source's read: `pending` before its first answer, `failed` when it could not be read. `isLate`: these rows are from before a read that gave none. `refused`: the system did not tell which programs run. */
 export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[]; isLate?: boolean; refused?: boolean } | { status: 'failed'; refused?: boolean };
-
-/** What Improve already decided, for the calm page: its kept changes, its Not now and never, its last check. */
-export interface ForYouLedger {
-  kept: readonly HarnessImproveKeptRow[];
-  /** Proposals put off (Not now) or stopped (never); kept as decided, not as rows. */
-  dismissed: readonly HarnessImproveDismissed[];
-  checkedAtMs: number | null;
-  /** Claude Code's memory folder, which a Keep writes its new note into; `null` when unknown. */
-  memoryPath: string | null;
-  /** Whether Improve would offer Keep on its proposals now (`improveOffersKeep`). */
-  keepOffered: boolean;
-}
 
 export interface ForYouSourceReads {
   asks: readonly ForYouAskRow[];
   sessions: SourceRead<ForYouSessionRow>;
   vault: SourceRead<ForYouKeptRow | ForYouQuestionRow>;
-  harness: SourceRead<HarnessImproveProposal>;
   /** Changes of Atlas with no recorded ending. */
   cutOff: CutOffActs;
   /** Auto-pull of the open folder's repository, where it needs the person. */
   pulls?: readonly AutoPullNeed[];
   /** The worktree names of the Claude Code sessions working now; `null` while the list is not read. */
   working: readonly string[] | null;
-  /** Improve's decisions; `null` until Improve has read. */
-  ledger: ForYouLedger | null;
   /** What Review lists, asked only while nothing waits here: none until then, `null` while it is read. */
   toReview: ToReviewCounts | null;
   /** The answers its documents hold, asked only while nothing waits here; `null` while they are read. */
   settled: readonly SettledAnswer[] | null;
-}
-
-/** Keep and Not now with their undos, all Improve's own commands, which re-read Improve when they end. */
-export interface ForYouHarnessActions {
-  notNow: (kind: HarnessImproveKind) => Promise<void>;
-  restore: (kind: HarnessImproveKind) => Promise<void>;
-  /** Improve's Keep: Rust builds the note from the kind and the locale alone. */
-  keep: (kind: HarnessImproveKind, locale: string) => Promise<HarnessImproveKeptRow>;
-  undo: (keepId: string) => Promise<void>;
-}
-
-/**
- * Whether Improve itself shows Keep on a proposal, by its own conditions: after its first check on a
- * supported Mac (`HarnessImproveView`'s early returns), with a memory folder chosen when there are
- * several (its `needsFolder`), and outside managed settings, where it offers Copy instead
- * (`ImproveProposalDetail`'s `ProposalActions`).
- */
-export function improveOffersKeep(state: HarnessImproveState): boolean {
-  const needsFolder = state.memoryFolders.length > 1 && !state.memoryFolders.some((folder) => folder.chosen);
-  return state.status.kind !== 'unsupported' && state.status.checkedAtMs !== null && !needsFolder && !state.managed;
 }
 
 /** The Atlas asks of this folder's docks; a wait from another folder is the notification's, not this list's. */
@@ -251,7 +209,7 @@ const firstSeen = new Map<string, number>();
 const waitState = (row: AgentSessionRow): ForYouSessionRow['state'] | null =>
   row.state === 'waitingApproval' ? 'approval' : row.state === 'waitingAnswer' ? 'answer' : null;
 
-export function sessionRowsOf(rows: readonly AgentSessionRow[], worktrees: WorkStatusSnapshot['worktrees'], nowMs: number, seen: Map<string, number> = firstSeen): ForYouSessionRow[] {
+export function sessionRowsOf(rows: readonly AgentSessionRow[], worktrees: WorkStatusSnapshot['worktrees'], taskNames: ReadonlyMap<string, string>, nowMs: number, seen: Map<string, number> = firstSeen): ForYouSessionRow[] {
   const waiting = new Set<string>();
   const out = rows.flatMap((row): ForYouSessionRow[] => {
     const state = waitState(row);
@@ -260,7 +218,7 @@ export function sessionRowsOf(rows: readonly AgentSessionRow[], worktrees: WorkS
     waiting.add(id);
     if (!seen.has(id)) seen.set(id, nowMs);
     const worktree = worktrees.find((candidate) => candidate.id === row.worktreeId);
-    return [{ kind: 'session', worktreeId: row.worktreeId, worktree: worktree ? folderName(worktree.path) : row.worktreeId, branch: worktree?.branch ?? null, path: worktree?.path ?? null, state, firstSeenMs: seen.get(id)! }];
+    return [{ kind: 'session', worktreeId: row.worktreeId, worktree: worktree ? folderName(worktree.path) : row.worktreeId, task: (worktree && taskNames.get(worktree.path)) ?? null, branch: worktree?.branch ?? null, path: worktree?.path ?? null, state, firstSeenMs: seen.get(id)! }];
   });
   for (const id of seen.keys()) if (!waiting.has(id)) seen.delete(id);
   return out;
@@ -310,7 +268,8 @@ function useSessionsRead(rootPath: string | null): SessionsRead {
   const repository = held?.status === 'ready' ? held.root : null;
   const list = useAgentSessions(repository, listOn, namesOn);
   const worktrees = held?.status === 'ready' ? held.worktrees : null;
-  const rows = useMemo(() => (worktrees ? sessionRowsOf(list.rows, worktrees, list.readAtMs) : []), [list.rows, list.readAtMs, worktrees]);
+  const taskNames = useTaskNamesByFolder();
+  const rows = useMemo(() => (worktrees && taskNames ? sessionRowsOf(list.rows, worktrees, taskNames, list.readAtMs) : []), [list.rows, list.readAtMs, taskNames, worktrees]);
   const working = useMemo(() => (worktrees ? workingWorktreesOf(list.rows, worktrees) : []), [list.rows, worktrees]);
   const refused = list.status === 'refused';
   const answered = sessionReadOf(list.status);
@@ -323,42 +282,8 @@ function useSessionsRead(rootPath: string | null): SessionsRead {
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
   if (listRead === 'failed') return { read: { status: 'failed', ...(refused && { refused }) }, working: null };
-  if (listRead === 'pending' || !worktrees) return { read: { status: 'pending' }, working: null };
+  if (listRead === 'pending' || !worktrees || !taskNames) return { read: { status: 'pending' }, working: null };
   return { read: { status: 'ready', rows, isLate, ...(refused && { refused }) }, working };
-}
-
-/**
- * Improve's proposals for the folder's repository, read again on every Improve change and on
- * every folder read, so a read that failed recovers with the next one.
- */
-export function useHarnessRows(folderStamp: unknown, { root, unread, settled }: ReturnType<typeof useBoundCodeFolder>): { read: SourceRead<HarnessImproveProposal>; ledger: ForYouLedger | null; actions: ForYouHarnessActions } {
-  const { load, actions } = useHarnessImprove(root);
-  const { reload, dismiss, restore, keep, undo } = actions;
-  const readStamp = useRef(folderStamp);
-  useEffect(() => {
-    if (readStamp.current === folderStamp) return;
-    readStamp.current = folderStamp;
-    reload();
-  }, [folderStamp, reload]);
-  const harnessActions = useMemo<ForYouHarnessActions>(() => ({ notNow: (kind) => dismiss(kind, 'notNow'), restore, keep, undo }), [dismiss, restore, keep, undo]);
-  const ledger = useMemo<ForYouLedger | null>(
-    () =>
-      load.status === 'ready'
-        ? {
-            kept: load.state.kept,
-            dismissed: load.state.read.dismissed,
-            checkedAtMs: load.state.status.checkedAtMs,
-            memoryPath: load.state.read.memoryPath,
-            keepOffered: improveOffersKeep(load.state),
-          }
-        : null,
-    [load],
-  );
-  if (load.status === 'ready') return { read: { status: 'ready', rows: load.state.proposals }, ledger, actions: harnessActions };
-  if (load.status === 'failed' || unread) return { read: { status: 'failed' }, ledger, actions: harnessActions };
-  // Until it is known which code folder is connected, no folder is not the answer.
-  if (load.status === 'loading' || !settled) return { read: { status: 'pending' }, ledger, actions: harnessActions };
-  return { read: { status: 'ready', rows: [] }, ledger, actions: harnessActions };
 }
 
 const isEmpty = (read: SourceRead<unknown>) => read.status === 'ready' && read.rows.length === 0;
@@ -399,7 +324,7 @@ function useSettledAnswers(rootPath: string | null, folderStamp: unknown): reado
 }
 
 /** Every source the page reads, for the open folder; a new `refreshKey` reads the documents again. */
-export function useForYouSources(refreshKey: number = 0, inHand: InHand | null = null): { reads: ForYouSourceReads; rootPath: string | null; harnessActions: ForYouHarnessActions; turns: FolderAnswers['turns'] } {
+export function useForYouSources(refreshKey: number = 0, inHand: InHand | null = null): { reads: ForYouSourceReads; rootPath: string | null; turns: FolderAnswers['turns'] } {
   const rootPath = useForYouRootPath();
   const answers = useFolderAnswers(rootPath);
   const { manifest } = useLocalVaultState('manifest');
@@ -408,16 +333,14 @@ export function useForYouSources(refreshKey: number = 0, inHand: InHand | null =
   const asks = useMemo(() => withCommandReads(waiting, whole), [waiting, whole]);
   const vault = useVaultRows(rootPath, manifest, refreshKey, answers, inHand?.rootPath === rootPath ? inHand.question : null);
   const sessions = useSessionRows(rootPath);
-  const code = useBoundCodeFolder();
-  const harness = useHarnessRows(manifest, code);
-  const cutOff = useCutOffActsOf(rootPath, code);
+  const cutOff = useCutOffActsOf(rootPath, useBoundCodeFolder());
   const pulls = useAutoPullNeeds(rootPath);
-  const nothingWaits = asks.length === 0 && isEmpty(vault) && isEmpty(sessions.read) && isEmpty(harness.read) && pulls.length === 0;
+  const nothingWaits = asks.length === 0 && isEmpty(vault) && isEmpty(sessions.read) && pulls.length === 0;
   const toReview = useReviewLeft(nothingWaits);
   const settled = useSettledAnswers(nothingWaits ? rootPath : null, manifest);
   const reads = useMemo<ForYouSourceReads>(
-    () => ({ asks, vault, sessions: sessions.read, harness: harness.read, cutOff, pulls, working: sessions.working, ledger: harness.ledger, toReview, settled }),
-    [asks, vault, sessions.read, sessions.working, harness.read, cutOff, pulls, harness.ledger, toReview, settled],
+    () => ({ asks, vault, sessions: sessions.read, cutOff, pulls, working: sessions.working, toReview, settled }),
+    [asks, vault, sessions.read, sessions.working, cutOff, pulls, toReview, settled],
   );
-  return { reads, rootPath, harnessActions: harness.actions, turns: answers.turns };
+  return { reads, rootPath, turns: answers.turns };
 }

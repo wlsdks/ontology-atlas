@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
-import { GitBranch } from 'lucide-react';
+import { GitBranch, Minimize2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useOpenFolderManifest } from '@/entities/vault-session';
+import { standsIn } from '@/features/projects-folder';
 import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { useClaimShellKey } from '@/shared/lib/keyboard/shell-key-claims';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
@@ -11,16 +12,18 @@ import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import { useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
+import { terminalAccount } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { useSavedRules, versionToAskAbout } from '@/shared/lib/started-work/saved-rules';
-import { newWorktreeWindow, useIsNewWorktreeOpen } from '@/shared/lib/work-status/new-worktree-window';
+import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window';
 import { useTellTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
-import { PageHeaderBar } from '@/shared/ui';
+import { IconButton, PageHeaderBar } from '@/shared/ui';
 import { Area } from '@/shared/ui/surfaces/area';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
 import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow, listRowsOf, rowNameOf, runsAgent, runsElsewhere, seenDoing, taskNamesOf, useLowDisk, useOpenArrivingTask, waitsForPerson, withNames, type WorkRow, workRowsOf, WorkStatusReads } from '@/widgets/work-monitor';
-import { canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
+import { boxOf, canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
 import { isLeft, leftAt, leftBy, type LeftTree } from '../../model/work/left-to-do';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
@@ -43,9 +46,10 @@ import { SizeOffer } from './head/SizeOffer';
 import { WaitingMark } from './head/WaitingMark';
 import { PanelButton } from './panels/PanelButton';
 import { DeskForm, type DeskFormProps } from './new-worktree/DeskForm';
-import { NewWorktreeDialog } from './new-worktree/NewWorktreeDialog';
 import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
+import type { WorktreeForm } from './new-worktree/use-worktree-form';
 import { useAskingTasks } from './new-worktree/use-asking-tasks';
+import { useStartAccounts } from './new-worktree/use-start-accounts';
 import { usePanels } from './panels/use-panels';
 import { ProjectLine } from './ProjectLine';
 import { ResultPane } from './result/ResultPane';
@@ -54,6 +58,8 @@ import type { TaskSpell } from './TaskState';
 import { TalkSwitch } from './talk/TalkSwitch';
 import { useAgentTalk, useRowStanding } from './talk/use-agent-talk';
 import { TaskStage } from './TaskStage';
+import { GoOnRows } from './start/GoOnRows';
+import { PlaceMeeting } from './start-place';
 import { ProjectStage } from './terminals/ProjectStage';
 import { ProjectTabs, useTerminalTab } from './terminals/ProjectTabs';
 import { TaskTabs } from './terminals/TaskTabs';
@@ -66,7 +72,7 @@ import { useTaskChanges } from './use-task-changes';
 import { useTaskEnds } from './use-task-ends';
 import { useTreesWords } from './use-trees-words';
 import { NAME_CLASS } from './work-classes';
-import { WorkList } from './WorkList';
+import { folderRowKey, WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
 
 /** From the conversation to its terminal and back; with Control alone the letter belongs to the program. */
@@ -88,6 +94,8 @@ export interface UnusableFolder {
   unknown: ReactNode;
   /** Atlas may read this computer for the folder, though no task can start in it. */
   isGranted: boolean;
+  /** A terminal opens in it all the same. */
+  opensTerminal: boolean;
 }
 
 /** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. The worktrees open in the task's place, so the list is never left. */
@@ -133,7 +141,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     return { isReopened, doing: seenDoing(does, state.startingSinceMs[key], nowMs) };
   };
   const projects = useTaskProjects(monitor.root);
-  const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== root ? folderName(row.task.repository) : null);
   const nameOf = rowNameOf;
 
   // Beside the list a task's agent has the task's name, as in it, and keeps it once it ended.
@@ -176,15 +183,20 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const shown = elsewhere || place ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
   const chosen = elsewhere?.key ?? shown?.key ?? null;
   const isNothingChosen = isShown && place === null && chosen === null;
-  // With no task and no session chosen the project's own folder is open, or the form where that one cannot be used.
-  const isProjectShown = isNothingChosen && unusable === undefined;
-  const isFormShown = isNothingChosen && unusable !== undefined;
-  const projectTabs = useSyncExternalStore(projectDesk.subscribe, () => projectDesk.of(root));
-  const startables = useStartables(root);
+  // With no task and no session chosen a new task starts here, over the terminal of the project's own folder.
   const isUsable = unusable === undefined;
+  const opensTerminal = isUsable || unusable.opensTerminal;
+  const box = boxOf(state.boxes, NEW_TASK);
+  const largeProject = useSyncExternalStore(projectDesk.subscribe, projectDesk.large);
+  const meantProject = projects ? (box.project ?? projects.meant) : null;
+  const project = largeProject ?? (meantProject === null || standsIn(meantProject, root) ? root : meantProject);
+  const isProjectLarge = isNothingChosen && opensTerminal && largeProject !== null;
+  const isStartShown = isNothingChosen && !isProjectLarge;
+  const projectTabs = useSyncExternalStore(projectDesk.subscribe, () => projectDesk.of(project));
+  const startables = useStartables(isNothingChosen ? project : root);
   useEffect(() => {
-    if (isUsable && !isProjectShown) void projectDesk.look(root);
-  }, [isUsable, isProjectShown, root]);
+    if (isUsable && !isNothingChosen) void projectDesk.look(root);
+  }, [isUsable, isNothingChosen, root]);
   useEffect(() => void startedPrograms.look(), [nowMs]);
   // An agent that runs in a tab of the project's folder is the tab's, not one of a terminal elsewhere.
   const inTabs = [...work.elsewhere, ...work.rows.flatMap((row) => (row.kind === 'session' ? [row.session] : [])), ...(elsewhere ? [elsewhere] : [])].flatMap(({ agent }) => (agent.terminal === 'atlas' && agent.pid !== null ? [agent.pid] : []));
@@ -192,10 +204,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   useEffect(() => {
     if (inTabsKey !== '') void projectDesk.seePrograms();
   }, [inTabsKey, projectTabs.tabs, nowMs]);
-  const tabOf = ({ agent }: ListRow): string | null => {
-    const tab = agent.terminal === 'atlas' && agent.pid !== null ? projectDesk.tabOf(agent.pid) : null;
-    return tab?.project === root ? tab.id : null;
-  };
+  const tabOf = ({ agent }: ListRow) => (agent.terminal === 'atlas' && agent.pid !== null ? projectDesk.tabOf(agent.pid) : null);
   const terminalTab = useTerminalTab();
   const [chosenBefore, setChosenBefore] = useState<string | null>(null);
   if (chosenBefore !== chosen) {
@@ -230,22 +239,35 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     // Only Monitor's own sessions have a place in the address.
     select(monitor.sessions.some(({ key }) => key === row.session?.key) ? row.session : null);
   };
-  const openProject = (tab?: string) => {
+  /** The terminals of a project's own folder over the whole page. */
+  const openProject = (path: string, tab?: string) => {
     desk.openTask(NEW_TASK);
     select(null);
-    if (tab !== undefined) projectDesk.choose(root, tab);
-    projectDesk.focus(root);
+    if (tab !== undefined) projectDesk.choose(path, tab);
+    projectDesk.enlarge(path);
+    projectDesk.focus(path);
+  };
+  /** The page a task starts on, with the cursor in its sentence. */
+  const startNew = (path?: string) => {
+    if (path !== undefined && projects && path !== meantProject) desk.editBox(NEW_TASK, { project: path, branch: null, startsFrom: null, goesOnWith: null, account: null, place: null, model: null, rules: null, preview: null, newBranch: null, refusal: null });
+    projectDesk.enlarge(null);
+    desk.openTask(NEW_TASK);
+    select(null);
+    setPresses((before) => (before ?? 0) + 1);
   };
   // One chosen from elsewhere, as in the menu bar, goes to its tab as well.
-  const leadToTab = useEffectEvent((tab: string) => openProject(tab));
   const chosenTab = elsewhere && tabOf(elsewhere);
+  const chosenTabId = chosenTab?.id ?? null;
+  const leadToTab = useEffectEvent(() => {
+    if (chosenTab) openProject(chosenTab.project, chosenTab.id);
+  });
   useEffect(() => {
-    if (chosenTab !== null) leadToTab(chosenTab);
-  }, [chosenTab]);
+    if (chosenTabId !== null) leadToTab();
+  }, [chosenTabId]);
   const open = (row: WorkRow) => {
     if (row.kind === 'session') {
       const tab = tabOf(row.session);
-      return tab === null ? select(row.session) : openProject(tab);
+      return tab === null ? select(row.session) : openProject(tab.project, tab.id);
     }
     show(row);
     // What waits for the person stands in its agent's tab.
@@ -353,7 +375,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (place) hasArrived.current = false;
     if (!isShown || place || hasArrived.current) return;
     hasArrived.current = true;
-    if (isProjectShown) projectDesk.focus(root);
+    if (isProjectLarge) projectDesk.focus(project);
     else if (inSight && inSight === desk.focused()) desk.terminal(inSight).focus();
   });
   const fileView = file.view;
@@ -374,7 +396,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const waiting = stands.list ? [] : work.rows.filter((row) => row.key !== chosen && waitsForPerson(row.session));
   const longest = waiting[0];
   // The key that leaves a terminal goes to the task's row, or to its name while the list is folded.
-  const leave = () => (listRef.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(isProjectShown ? NEW_TASK : (chosen ?? ''))}"]`) ?? nameButton.current)?.focus();
+  const leave = () => (listRef.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(isProjectLarge ? folderRowKey(project) : isStartShown ? NEW_TASK : (chosen ?? ''))}"]`) ?? nameButton.current)?.focus();
 
   const lost = task && lostPlaceOf(task);
   const takesOffBelow = task !== null && lost !== null && offersTakeOff(placeWords(task, lost));
@@ -395,22 +417,18 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const askedVersion = versionToAskAbout(useSavedRules(tried?.repository ?? null, tried?.id), tried);
   const keepRules = tried?.model && askedVersion !== null ? <KeepRulesAsk key={tried.id} project={tried.repository} model={tried.model} version={askedVersion} /> : null;
 
-  // Work draws the window itself, over its own list, and where the form is the page already the key goes to its field.
-  const isUnusable = unusable !== undefined && !projects && !state.tasks?.length;
+  // Work has the page itself, so the key and every press for a new task lead to its sentence.
+  const isUnusable = unusable !== undefined && !unusable.opensTerminal && !projects && !state.tasks?.length;
   useClaimShellKey('newWorktree', !isUnusable);
-  const isNewOpen = useIsNewWorktreeOpen();
   const takeTheKey = useEffectEvent(() => {
-    if (!newWorktreeWindow.isOpen() || !isFormShown) return;
+    if (!newWorktreeWindow.isOpen() || isUnusable) return;
     newWorktreeWindow.close();
-    setPresses((before) => (before ?? 0) + 1);
+    startNew();
   });
   useEffect(() => newWorktreeWindow.subscribe(() => takeTheKey()), []);
-  // Another folder chosen in the window can leave the page with nothing but the form.
-  useEffect(() => {
-    if (isFormShown) newWorktreeWindow.close();
-  }, [isFormShown]);
   const newWorktree: DeskFormProps = {
     repository: monitor.root,
+    repositoryName: monitor.root === '' ? undefined : (projects?.nameOf(monitor.root) ?? folderName(monitor.root)),
     projects,
     unusable: unusable?.says,
     waiting: useAskingTasks(work.rows.filter((row) => row.kind === 'task' && waitsForPerson(row.session)).map(({ key }) => key)),
@@ -427,7 +445,23 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     },
     onOutside: (worktree, repository) => arrivingSession.write({ worktree, repository, isOfOpenFolder: repository === monitor.root }),
   };
-  const projectName = projects?.nameOf(root) ?? folderName(root);
+  const projectNameOf = (path: string) => projects?.nameOf(path) ?? folderName(path);
+  const tasksOn = new Set((state.tasks ?? []).map(({ branch }) => branch));
+  // A session of the list says itself what its worktree holds.
+  const listedIn = new Set([...work.elsewhere, ...work.rows.flatMap(({ session }) => (session ? [session] : []))].flatMap(({ agent }) => agent.worktreeId ?? []));
+  const { accounts } = useStartAccounts(isUsable ? root : null);
+  const agentNameOf = (row: WorkRow): string | null => {
+    const agent = row.session?.agent.tool ?? 'claudeCode';
+    if (row.kind === 'task' && row.task.isWithoutAgent && !row.session) return null;
+    if (row.kind !== 'task' || agent !== 'claudeCode' || accounts.length < 2) return tool(agent);
+    return row.task.account?.name ?? accounts.find(({ id }) => id === terminalAccount)?.name ?? t('start.terminalAccount');
+  };
+  const below = (form: WorktreeForm) => {
+    if (form.place === null || form.unusable !== undefined) return null;
+    if (form.box.place && form.press.does === 'create' && !form.box.opensTerminalOnly) return <PlaceMeeting project={form.place} place={form.box.place} onOpenTask={newWorktree.onTask} />;
+    const isRead = standsIn(form.place, root) || standsIn(root, form.place);
+    return <GoOnRows form={form} worktrees={isRead ? monitor.worktrees.filter(({ id }) => !listedIn.has(id)) : []} tasksOn={tasksOn} baseBranch={monitor.baseBranch ?? 'main'} onChosen={() => setPresses((before) => (before ?? 0) + 1)} nowMs={nowMs} />;
+  };
   const focusTab = () => {
     const now = task && (shownPlainOf(task, desk.read().shown) ?? stageTerminalOf(task));
     if (now) desk.terminal(now.id).focus();
@@ -454,14 +488,15 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             onFocus={focusTab}
             nameRef={nameButton}
           />
-        ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isProjectShown ? <ProjectTabs key={root} project={root} name={projectName} tabs={projectTabs} startables={startables} idPrefix={TABS} /> : null}
+        ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isNothingChosen && opensTerminal ? <ProjectTabs key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} startables={startables} idPrefix={TABS} /> : null}
         {task ? <span title={task.folder} data-testid="work-branch" className="-ml-1 flex min-w-0 max-w-80 shrink-9 items-center gap-1.5 text-[color:var(--color-text-tertiary)]"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
         {place ? <PlaceName name={status('tab.worktrees')} onClose={() => go.openTab('sessions')} /> : null}
         {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
-        <SizeOffer terminal={inSight && (plain || !isInTalk) ? desk.terminal(inSight) : isProjectShown && projectTabs.shown ? projectDesk.terminal(projectTabs.shown) : null} />
+        <SizeOffer terminal={inSight && (plain || !isInTalk) ? desk.terminal(inSight) : isProjectLarge && projectTabs.shown ? projectDesk.terminal(projectTabs.shown) : null} />
+        {isProjectLarge ? <IconButton label={t('start.shrink')} title={t('start.shrink')} size="md" data-testid="work-terminal-shrink" onClick={() => startNew()}><Minimize2 size={ICON_SIZE.md} aria-hidden /></IconButton> : null}
         {/* Beside the worktrees too: on Linux this computer has no row, and nowhere else are the sessions switched on again. */}
         {place && readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} /> : null}
         {/* Over the open result, so that what is said of a terminal stands over the terminal; it gives way before anything is cut. */}
@@ -492,19 +527,23 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             monitor={monitor}
             list={work}
             chosen={chosen}
-            isNewShown={isFormShown}
-            project={isUsable ? { name: projectName, isOpen: isProjectShown, onOpen: () => openProject() } : null}
+            isNewShown={isStartShown}
+            projects={projects?.open ?? (opensTerminal ? [{ path: root, name: projectNameOf(root) }] : [])}
+            openFolder={isProjectLarge ? project : null}
+            branchOf={(path) => projectDesk.of(path).start?.branch ?? null}
+            onOpenFolder={openProject}
+            onChooseFolder={onChooseFolder}
             continuesThere={task && canGoOn(task) ? task.id : null}
             state={state}
             spellOf={spellOf}
             standsOf={standsOf}
             cameOf={cameOf}
-            repositoryOf={repositoryOf}
+            agentNameOf={agentNameOf}
             changesOf={changesOf}
             nameOf={nameOf}
-            projectNameOf={projects?.nameOf}
+            projectNameOf={projectNameOf}
             notice={<><LostLines lost={state.lost} isKeptOn={state.isLostKeptOn} onClear={() => void desk.clearLost()} />{notice}</>}
-            onNew={newWorktreeWindow.open}
+            onNew={startNew}
             onChoose={open}
             onContinue={(id) => {
               const row = work.rows.find(({ key }) => key === id);
@@ -540,13 +579,16 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
               />
             ) : task && shown ? (
               <TaskStage key={task.id} task={task} plain={plain && { id: plain.id, name: terminalTab(plain.id, desk.numberOf(plain.id)).name }} idPrefix={TABS} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={fileView && ((isAskedAbove) => <OpenFile isInTalk={isInTalk} view={isAskedAbove ? { ...fileView, onAnswer: null } : fileView} />)} focusFile={focusFile} agentTalk={agentTalk} filePath={file.openPath} goesOn={agent?.goesOn === true} sessionsReadAtMs={monitor.sessionsReadAtMs} />
-            ) : isProjectShown ? (
-              <ProjectStage key={root} project={root} name={projectName} tabs={projectTabs} startables={startables} nameOf={(id) => terminalTab(id, projectTabs.tabs.find((tab) => tab.id === id)?.number ?? 1).name} idPrefix={TABS} onLeave={leave} />
-            ) : isFormShown ? (
-              <NewWorktreeStage testId="work-new-task">
-                {/* With no task the form has the typing focus on arrival, as from a press; the first press on New then counts as another. */}
-                <DeskForm {...newWorktree} presses={presses === null ? Number(work.rows.length === 0) : presses && presses + 1} nowMs={nowMs} />
-              </NewWorktreeStage>
+            ) : isNothingChosen ? (
+              <>
+                {isStartShown ? (
+                  <NewWorktreeStage testId="work-new-task">
+                    {/* On arrival the sentence has the typing focus, as from a press; the first press on New then counts as another. */}
+                    <DeskForm {...newWorktree} presses={presses === null ? 1 : presses && presses + 1} below={below} nowMs={nowMs} />
+                  </NewWorktreeStage>
+                ) : null}
+                {opensTerminal ? <ProjectStage key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} startables={startables} nameOf={(id) => terminalTab(id, projectTabs.tabs.find((tab) => tab.id === id)?.number ?? 1).name} idPrefix={TABS} onLeave={leave} /> : null}
+              </>
             ) : null}
           </Area>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
@@ -555,7 +597,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>
       <MonitorSpeech monitor={monitor} />
-      <NewWorktreeDialog {...newWorktree} isOpen={isNewOpen && !isFormShown} showsTasks />
       {computer}
     </main>
   );

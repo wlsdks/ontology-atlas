@@ -4,7 +4,7 @@ import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { FrameDrawParams } from "./frame-draw-params";
 import { beginFrame } from "./frame-begin";
 
-const tokens = { spotlightRestAlpha: 0.65, pathRestAlpha: 0.3, groupRestAlpha: 0.14, canvasBgParallax: 0 } as OntologyMapTokens;
+const tokens = { spotlightRestAlpha: 0.65, pathRestAlpha: 0.3, groupRestAlpha: 0.14 } as OntologyMapTokens;
 const at = { value: 0, velocity: 0 };
 
 const sinkIn = (mapLensKind: "recent" | "path" | "constellation") => beginFrame({

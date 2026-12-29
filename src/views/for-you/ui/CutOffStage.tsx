@@ -1,12 +1,11 @@
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
-import { cn } from '@/shared/lib/cn';
-import { Button, KeyMark } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 
 import { waitAge, type ForYouCutOffRow, type ForYouRow } from '../model/for-you-row';
 import { cutOffWhere } from '../model/for-you-row-address';
 import { cutOffWords } from './cut-off-text';
-import { FactRows, KEYED, QUIET_BUTTON, StageAct, StageCard, StageHead, type Fact } from './stage-parts';
+import { FactRows, StageAct, StageCard, StageHead, type Fact } from './stage-parts';
 
 /** A change Atlas has no ending for: what it was about, when, and where to look at what became of it. */
 export function CutOffStage({ row, nowMs, onOpen, onDismiss }: { row: ForYouCutOffRow; nowMs: number; onOpen: (row: ForYouRow) => void; onDismiss: (row: ForYouCutOffRow) => void }) {
@@ -35,9 +34,8 @@ export function CutOffStage({ row, nowMs, onOpen, onDismiss }: { row: ForYouCutO
           {door ? (
             <StageAct
               action={
-                <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
+                <Button variant="primary" size="md" className="flex-none" data-testid="for-you-action" onClick={() => onOpen(row)}>
                   {t(`action.${door.button}`)}
-                  <KeyMark>↵</KeyMark>
                 </Button>
               }
             >
@@ -48,9 +46,8 @@ export function CutOffStage({ row, nowMs, onOpen, onDismiss }: { row: ForYouCutO
           )}
           <StageAct
             action={
-              <Button variant={door ? 'outline' : 'primary'} size="sm" className={cn(door && QUIET_BUTTON, KEYED)} data-testid="for-you-dismiss" onClick={() => onDismiss(row)}>
+              <Button variant={door ? 'outline' : 'primary'} size="md" className="flex-none" data-testid="for-you-dismiss" onClick={() => onDismiss(row)}>
                 {t('cutOff.dismiss')}
-                <KeyMark>{door ? 'N' : '↵'}</KeyMark>
               </Button>
             }
           >

@@ -1,12 +1,14 @@
 use std::cell::Cell;
 use std::convert::Infallible;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Late, Operation, Subject, Text, wire};
 use folder_answers::evidence::Placing;
 use started_work::{Refusal, Standing, TaskFolder};
-use task_changes::{Asked, Limits, NotRead, PlaceOf, Request, TaskChanges, Worktree, read, told};
+use task_changes::{
+    Asked, Limits, NotRead, Outcome, PlaceOf, Request, TaskChanges, Worktree, read, told,
+};
 
 use crate::compositions::work_changes::reads::{Reads, locked};
 
@@ -88,33 +90,16 @@ impl Fetches<StartedWorkChanges> for Reads {
         budget: &Budget,
     ) -> Result<StartedWorkChangesOutput, Halt<Infallible>> {
         let asked = Path::new(input.repository_path.as_str());
-        let repository = match self.work.task_folders(asked) {
-            Ok(repository) => repository,
-            Err(why) => return Ok(StartedWorkChangesOutput::Unread { why: why.into() }),
-        };
-        let tasks: Vec<Asked> = repository.tasks.into_iter().map(asked_of).collect();
-        let kept = self.kept_of(&repository.shared);
-        let outcome = {
-            let mut kept = locked(&kept);
-            let request = Request {
-                environment: (self.environment)(),
-                shared: &repository.shared,
-                main_line: &repository.main_line,
-                tasks: &tasks,
-                holds_secret: self.secret.of_the_list,
-                limits: Limits {
-                    whole_question: budget.share(GIT_READS).left()?,
-                    ..Limits::default()
-                },
-            };
-            read(&request, &mut kept)
+        let (top, outcome) = match self.changes_of(asked, budget)? {
+            Ok(read) => read,
+            Err(why) => return Ok(StartedWorkChangesOutput::Unread { why }),
         };
         let map = Cell::new(MapRead::NotAsked);
         let tasks = told(&outcome.tasks, |files| {
             let Some(asked) = &input.map else {
                 return Vec::new();
             };
-            let whole = |name: &String| format!("{}/{name}", repository.top.display());
+            let whole = |name: &String| format!("{}/{name}", top.display());
             let files: Vec<Vec<String>> = files
                 .iter()
                 .map(|names| names.iter().map(whole).collect())
@@ -128,6 +113,36 @@ impl Fetches<StartedWorkChanges> for Reads {
             tasks,
             map: map.get(),
         })
+    }
+}
+
+impl Reads {
+    /// The top of the repository `asked` is in, and what each of its tasks changed.
+    pub(super) fn changes_of(
+        &self,
+        asked: &Path,
+        budget: &Budget,
+    ) -> Result<Result<(PathBuf, Outcome), Unread>, Late> {
+        let repository = match self.work.task_folders(asked) {
+            Ok(repository) => repository,
+            Err(why) => return Ok(Err(why.into())),
+        };
+        let tasks: Vec<Asked> = repository.tasks.into_iter().map(asked_of).collect();
+        let kept = self.kept_of(&repository.shared);
+        let mut kept = locked(&kept);
+        let request = Request {
+            environment: (self.environment)(),
+            shared: &repository.shared,
+            main_line: &repository.main_line,
+            tasks: &tasks,
+            holds_secret: self.secret.of_the_list,
+            limits: Limits {
+                whole_question: budget.share(GIT_READS).left()?,
+                ..Limits::default()
+            },
+        };
+        let outcome = read(&request, &mut kept);
+        Ok(Ok((repository.top, outcome)))
     }
 }
 

@@ -4,16 +4,11 @@ import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
-import {
-  groupSettingsResults,
-  searchSettings,
-  type SettingsSearchItem,
-} from '../model/settings-search';
+import { searchSettings, type SettingsSearchItem } from '../model/settings-search';
 import {
   SettingsResetAllChanged,
   SettingsSearchField,
   SettingsSearchResults,
-  orderedSettingsResults,
   useSettingsSearchCursor,
 } from './settings-search-controls';
 
@@ -25,9 +20,8 @@ const items: SettingsSearchItem[] = [
 
 function Harness({ onOpen, onClose }: { onOpen: (item: SettingsSearchItem) => void; onClose: () => void }) {
   const [query, setQuery] = useState('');
-  const groups = groupSettingsResults(searchSettings(items, query));
-  const ordered = orderedSettingsResults(groups);
-  const cursor = useSettingsSearchCursor(ordered);
+  const results = searchSettings(items, query);
+  const cursor = useSettingsSearchCursor(results);
   return (
     <div
       onKeyDown={(event) => {
@@ -48,7 +42,7 @@ function Harness({ onOpen, onClose }: { onOpen: (item: SettingsSearchItem) => vo
       {query.trim() !== '' ? (
         <SettingsSearchResults
           query={query}
-          groups={groups}
+          items={results}
           listId="settings-results"
           activeId={cursor.active?.id ?? null}
           onOpen={onOpen}

@@ -100,7 +100,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/automations': ['automations', 'changeBriefing', 'codeFolder', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'askedDocument', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'conceptReach', 'conceptSections', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'prBriefing', 'releases', 'vaultWidgets'],
   '/$locale/_app/docs': ['agentFiles', 'conceptSections', 'constellations', 'copyFilePath', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'saveTextFile', 'skillParity', 'vaultWidgets'],
-  '/$locale/_app/for-you': ['askedDocument', 'conceptReach', 'conceptSections', 'docsVault', 'forYou', 'harnessImprove', 'metadata', 'openVaultCta', 'pageList', 'vaultWidgets'],
+  '/$locale/_app/for-you': ['askedDocument', 'conceptReach', 'conceptSections', 'docsVault', 'forYou', 'metadata', 'openVaultCta', 'pageList', 'vaultWidgets'],
   '/$locale/_app/git': ['codeReader', 'metadata', 'pageList'],
   // The root address chooses between the first run and the map, so it reads both.
   '/$locale/_app/': [...MAP_NAMESPACES, 'gitBriefing'],
@@ -119,7 +119,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/this-computer': ['codeFolder', 'metadata', 'thisComputer', 'workStatus'],
   '/$locale/_app/topology': MAP_NAMESPACES,
-  '/$locale/_app/work-status': ['codeFolder', 'metadata', 'previewStage', 'ruleVersions', 'vaultWidgets', 'workStatus'],
+  '/$locale/_app/work-status': ['codeFolder', 'metadata', 'ruleVersions', 'vaultWidgets', 'workStatus'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The layout's namespaces and those of every screen among the matched routes. */

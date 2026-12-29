@@ -7,8 +7,8 @@ describe("clearRetiredPreferenceKeys", () => {
 
   it("removes each retired key and keeps the choices still in use", () => {
     for (const key of RETIRED_PREFERENCE_KEYS) window.localStorage.setItem(key, "1");
-    window.localStorage.setItem("ontology-atlas:canvas-background:v1", "web");
+    window.localStorage.setItem("atlas.appearance.frameMeter", "on");
     clearRetiredPreferenceKeys();
-    expect(Object.keys(window.localStorage)).toEqual(["ontology-atlas:canvas-background:v1"]);
+    expect(Object.keys(window.localStorage)).toEqual(["atlas.appearance.frameMeter"]);
   });
 });

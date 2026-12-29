@@ -5,14 +5,8 @@
   "named": "質問に出てくる概念",
   "linked": "つながるドキュメント",
   "code": "コード",
-  "tie": {
-    "domain": "ドメイン",
-    "dependsOn": "依存先",
-    "dependedOn": "このドキュメントに依存"
-  },
   "openDocument": "ドキュメントを開く",
   "openDocumentLabel": "{concept}のドキュメントを開く",
   "showOnMap": "マップで見る",
-  "showOnMapLabel": "{concept}をマップで見る",
-  "namedInAnswer": "答えに出てくる概念"
+  "showOnMapLabel": "{concept}をマップで見る"
 }

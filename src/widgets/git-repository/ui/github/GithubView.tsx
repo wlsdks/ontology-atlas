@@ -10,7 +10,7 @@ import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { Button } from "@/shared/ui";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
-import { gitListColumn } from "@/shared/ui/tokens/git-frame";
+import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
 
 import { asksOnOpen } from "../../lib/github/check-states";
 import { SLIM_UNDER } from "../../lib/github/line-layout";

@@ -60,10 +60,10 @@ describe('what a finished piece of work did to the folder\'s health', () => {
     dependencyCyclesPartial: false,
     islands: [],
   });
-  const entry = (minutesAgo: number) => ({ at: new Date(NOW - minutesAgo * 60_000).toISOString(), tool: 'patch_concept', target: 'capabilities/a', agent: 'claude' });
+  const entry = (minutesAgo: number) => ({ at: new Date(NOW - minutesAgo * 60_000).toISOString(), tool: 'patch_concept', target: 'capabilities/a', summary: 'patch_concept capabilities/a', why: null, agent: 'claude' });
   const revision = (number: number) => ({ docs: [], identity: { openId: 1, revision: number } });
   const problemsOf = (feed: ReturnType<typeof useAgentActivityFeed>) =>
-    feed.notifications.filter((item) => item.kind === 'vault-problem').map((item) => item.problems);
+    feed.changes.rows.flatMap((row) => (row.kind === 'turn' ? row.notices : [])).map((item) => item.problems);
   const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
 
   afterEach(() => {

@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { computeVignetteAlpha, draw, lerpColorHex, wrapToTile } from "./grid";
 
 /**
  * Minimal Canvas2D mock recording every value assigned to `fillStyle` right
- * before a `fillRect` — enough to prove `draw()` routes to the correct
- * background layer per `variant` (#20), without a real canvas context.
+ * before a `fillRect` — enough to prove which background layers `draw()`
+ * paints, without a real canvas context.
  */
 function makeRecordingCtx() {
   const fillStyles: unknown[] = [];
@@ -36,7 +36,7 @@ const BG_TOKENS = {
 
 const GRID_PATTERN = { tag: "grid" } as unknown as CanvasPattern;
 
-describe("render/grid draw() — background variant routing (#20)", () => {
+describe("render/grid draw()", () => {
   const base = {
     viewportWidth: 800,
     viewportHeight: 600,
@@ -46,44 +46,16 @@ describe("render/grid draw() — background variant routing (#20)", () => {
     originY: 0,
   };
 
-  it("dot (default) paints the blueprint grid pattern and never calls the animated layer", () => {
+  it("paints the blueprint grid pattern", () => {
     const { ctx, fillStyles } = makeRecordingCtx();
-    const paintAnimated = vi.fn();
-    draw(ctx, { ...base, variant: "dot", paintAnimated }, BG_TOKENS);
-    expect(fillStyles).toContain(GRID_PATTERN);
-    expect(paintAnimated).not.toHaveBeenCalled();
-  });
-
-  /**
-   * An animated background must **never also draw the grid** — the two together
-   * exceed the ink ceiling in sum, and no single-value rule can catch that.
-   */
-  it.each(["web"] as const)(
-    "%s hands the frame to the animated layer and never paints the grid",
-    (variant) => {
-      const { ctx, fillStyles } = makeRecordingCtx();
-      const paintAnimated = vi.fn();
-      draw(ctx, { ...base, variant, paintAnimated }, BG_TOKENS);
-      expect(paintAnimated).toHaveBeenCalledWith(ctx, 800, 600);
-      expect(fillStyles).not.toContain(GRID_PATTERN);
-    },
-  );
-
-  /**
-   * On the first frame after a settings change the engine does not exist yet. A
-   * null callback must fall back to the grid; drawing nothing makes that frame a
-   * **black screen**.
-   */
-  it("falls back to the grid when the animated layer is not ready yet", () => {
-    const { ctx, fillStyles } = makeRecordingCtx();
-    draw(ctx, { ...base, variant: "web", paintAnimated: null }, BG_TOKENS);
+    draw(ctx, base, BG_TOKENS);
     expect(fillStyles).toContain(GRID_PATTERN);
   });
 
-  it("omitting variant defaults to the dot/grid layer (regression-free)", () => {
+  it("drops the grid at the far altitude", () => {
     const { ctx, fillStyles } = makeRecordingCtx();
-    draw(ctx, { ...base }, BG_TOKENS);
-    expect(fillStyles).toContain(GRID_PATTERN);
+    draw(ctx, { ...base, farT: 1 }, BG_TOKENS);
+    expect(fillStyles).not.toContain(GRID_PATTERN);
   });
 });
 

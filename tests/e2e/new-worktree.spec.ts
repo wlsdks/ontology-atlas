@@ -2,12 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { branchLike, refsWith } from "../helpers/repository-refs";
 import { FIVE, monitorWorld } from "./monitor-sessions-fixture";
+import { waitForBoxStill } from "./settle";
 import { NEW_WORKTREE } from "./system-keys";
 import { inAtlas, taskOf } from "./work-screen-fixture";
-import { failOnConsoleNoise, openWorkStatus, REPO_ROOT } from "./work-status-bridge";
+import { bridgeCalls, failOnConsoleNoise, openWorkStatus, REPO_ROOT } from "./work-status-bridge";
 
 /**
- * The window for a new worktree, with the bridge stubbed: what only a drawn page can show. What each press
+ * Where a new task starts, with the bridge stubbed: what only a drawn page can show. What each press
  * starts is proven in `src/views/work-status/ui/work/new-worktree/DeskForm.test.tsx`.
  */
 
@@ -31,46 +32,59 @@ async function open(page: Page, size: { width: number; height: number }, hasTask
 }
 
 const dialog = (page: Page) => page.getByTestId("new-worktree");
+/** By its key over another screen: in Work the page itself asks. */
+async function openWindow(page: Page) {
+  await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-changes").click();
+  await expect(page.getByTestId("work-list")).toBeHidden();
+  await page.keyboard.press(NEW_WORKTREE);
+  await expect(page.getByTestId("work-box-text")).toBeFocused();
+}
 
-test.describe("A new worktree", () => {
+test.describe("A new task", () => {
   failOnConsoleNoise();
 
   for (const size of [{ width: 1040, height: 720 }, { width: 1728, height: 1085 }]) {
-    test(`stands whole at ${size.width} x ${size.height}, and only its foot moves for the list of branches`, async ({ page }) => {
+    test(`stands whole at ${size.width} x ${size.height}, and the list of branches hangs from its choice`, async ({ page }) => {
       await open(page, size);
-      await page.keyboard.press(NEW_WORKTREE);
-      await expect(page.getByTestId("work-box-text")).toBeFocused();
+      await openWindow(page);
       const text = page.getByTestId("work-box-text");
       const before = (await text.boundingBox())!;
-      await page.getByTestId("new-worktree-there").click();
-      await page.getByTestId("new-worktree-choose").click();
+      const branch = page.getByTestId("new-worktree-choose");
+      await branch.click();
       await expect(page.getByTestId("new-worktree-find")).toBeFocused();
+      const options = page.getByTestId("new-worktree-choose-options");
+      await waitForBoxStill(options);
       expect(await text.boundingBox(), "the request stays where it is").toEqual(before);
-      const box = (await dialog(page).boundingBox())!;
-      expect(box.y + box.height, "the window ends inside the screen").toBeLessThanOrEqual(size.height);
-      expect(await dialog(page).evaluate((element) => element.scrollWidth - element.clientWidth), "a long name passes no edge").toBe(0);
+      for (const [what, box] of [["the window", (await dialog(page).boundingBox())!], ["the choices", (await options.boundingBox())!]] as const) {
+        expect(box.y, `${what} starts inside the screen`).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height, `${what} ends inside the screen`).toBeLessThanOrEqual(size.height);
+      }
+      const [chip, hanging] = [(await branch.boundingBox())!, (await options.boundingBox())!];
+      expect(hanging.y - chip.y - chip.height, "it hangs under its choice").toBeCloseTo(6, 0);
+      expect(await options.evaluate((element) => element.scrollWidth - element.clientWidth), "a long name passes no edge").toBe(0);
       await page.keyboard.press("Escape");
-      await expect(page.getByTestId("new-worktree-branches")).toBeHidden();
-      await expect(page.getByTestId("new-worktree-choose"), "the first Escape closes the list alone").toBeFocused();
+      await expect(options).toBeHidden();
+      await expect(branch, "the first Escape closes the list alone").toBeFocused();
       await page.keyboard.press("Escape");
       await expect(dialog(page)).toBeHidden();
     });
   }
 
-  test("offers who works in it over the window's edge, and keeps the words of a window that was closed", async ({ page }) => {
+  test("keeps the words of a window that was closed, and Work asks with the same", async ({ page }) => {
     await open(page, { width: 1040, height: 720 });
-    await page.getByTestId("work-new").click();
-    await expect(page.getByTestId("work-box-text")).toBeFocused();
+    await openWindow(page);
     await page.keyboard.type("Fix the coupon");
-    await page.getByTestId("new-worktree-agent").getByRole("button").or(page.locator("button[data-testid=new-worktree-agent]")).first().click();
-    const terminalOnly = page.getByRole("option", { name: "Terminal only" });
-    await terminalOnly.click();
+    await page.getByTestId("new-worktree-agent").click();
+    await page.getByTestId("new-worktree-terminal-only").click();
     await expect(page.getByTestId("new-worktree-note")).toHaveText("Your text only names the branch and its row");
     await expect(page.getByTestId("work-box-text"), "the keys go on after the choice").toBeFocused();
     await page.getByTestId("new-worktree-close").click();
     await expect(dialog(page)).toBeHidden();
+    await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click();
+    await expect(page.getByTestId("work-list")).toBeVisible();
     await page.keyboard.press(NEW_WORKTREE);
-    await expect(page.getByTestId("work-box-text")).toHaveValue("Fix the coupon");
+    await expect(page.getByTestId("work-new-task").getByTestId("work-box-text")).toHaveValue("Fix the coupon");
+    await expect(dialog(page), "Work has the page itself").toHaveCount(0);
   });
 
   test("opens over another screen too, where the key leaves the person on that screen", async ({ page }) => {
@@ -85,14 +99,29 @@ test.describe("A new worktree", () => {
     await expect(dialog(page)).toBeHidden();
   });
 
-  test("opens by its key over the terminal that Work is where nothing was started, which has the typing again after it", async ({ page }) => {
+  test("is where Work begins, over the terminal of the project, which keeps its shell large and at the foot", async ({ page }) => {
     await open(page, { width: 1440, height: 900 }, false);
-    const terminal = page.getByTestId("work-project").getByRole("textbox");
-    await expect(terminal).toBeFocused();
+    const text = page.getByTestId("work-box-text");
+    await expect(text).toBeFocused();
+    const shell = page.getByTestId("work-project").getByRole("textbox");
+    await expect(shell).toBeAttached();
+    const opened = async () => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "terminal_attach").length;
+    await expect.poll(opened).toBe(1);
+    await page.keyboard.type("Fix the coupon");
+    const foot = (await page.getByTestId("work-project").boundingBox())!;
+    await page.getByTestId("work-terminal-enlarge").click();
+    await expect(shell).toBeFocused();
+    expect((await page.getByTestId("work-project").boundingBox())!.height).toBeGreaterThan(foot.height * 3);
+    await page.getByTestId("work-terminal-shrink").click();
+    await expect(text).toHaveValue("Fix the coupon");
+    await expect(text).toBeFocused();
+    expect(await opened(), "one shell throughout").toBe(1);
+    await page.getByTestId("work-terminal-enlarge").click();
     await page.keyboard.press(NEW_WORKTREE);
-    await expect(page.getByTestId("work-box-text")).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(dialog(page)).toBeHidden();
-    await expect(terminal).toBeFocused();
+    await expect(text).toBeFocused();
+    await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-changes").click();
+    await expect(text).toHaveCount(0);
+    await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click();
+    await expect(text).toHaveValue("Fix the coupon");
   });
 });

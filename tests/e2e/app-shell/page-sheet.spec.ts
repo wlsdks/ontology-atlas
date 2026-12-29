@@ -104,3 +104,22 @@ test('the window stays where it is while the talk first slides in beside the map
   await waitForAnimationsDone(page.locator('body'));
   expect(await page.evaluate(() => [...(window as unknown as { __railLefts: Set<number> }).__railLefts]), 'where the rail stood on any frame').toEqual([0]);
 });
+
+test('while the map comes, the talk beside the page and the bar at the foot stay in sight', async ({ page }) => {
+  await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width: 1440, height: 900, reducedMotion: true });
+  await page.getByTestId('app-nav-rail-item-git').click();
+  await expect(page.locator('html[data-route-crossfade]')).toHaveCount(0);
+  await expect(page.getByTestId('agent-talk-panel')).toBeVisible();
+  const met = page.evaluate(() => new Promise<{ isTalk: boolean; isBar: boolean }>((resolve) => {
+    const talk = document.querySelector('[data-testid="agent-talk-panel"]')!.getBoundingClientRect();
+    const look = () => {
+      if (!document.querySelector('[data-testid="map-navigation-wait"]')) return requestAnimationFrame(look);
+      const meets = (x: number, y: number) => document.elementFromPoint(x, y)?.closest('[data-testid="map-navigation-wait"]') === null;
+      resolve({ isTalk: meets(talk.left + talk.width / 2, talk.top + talk.height / 2), isBar: meets(innerWidth / 2, innerHeight - 8) });
+      return undefined;
+    };
+    look();
+  }));
+  await page.getByTestId('app-nav-rail-item-map').click();
+  expect(await met).toEqual({ isTalk: true, isBar: true });
+});

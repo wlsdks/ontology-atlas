@@ -30,7 +30,7 @@ export interface WorkTabsProps {
   hanging?: ReactNode;
 }
 
-/** The title bar's row of what stands open in one folder, with `+` behind it. The same for a project's own folder and for a task. */
+/** The title bar's row of what stands open in one folder, with `+` behind it, or that alone where no tab is shown. The same for a project's own folder and for a task. */
 export function WorkTabs({ label, idPrefix, tabs, shown, onChoose, onFocus, runsNothing, onClose, add, children, hanging }: WorkTabsProps) {
   const t = useTranslations('workStatus.startWork');
   const row = useRef<HTMLDivElement>(null);
@@ -75,13 +75,13 @@ export function WorkTabs({ label, idPrefix, tabs, shown, onChoose, onFocus, runs
   return (
     <div ref={row} data-testid="work-tabs" className="relative flex min-w-0 items-center">
       {children}
-      <ToolTabs
+      {tabs.length === 0 ? null : <ToolTabs
         label={label}
         idPrefix={idPrefix}
         shown={shown}
         onChoose={choose}
         tabs={tabs.map(({ isClosable, ...tab }) => ({ ...tab, close: isClosable ? { label: t('closeTerminal'), onClose: (by) => void close(tab.key, by) } : undefined }))}
-      />
+      />}
       {add ? <AddMenu {...add} /> : null}
       {hanging}
       {asking && canClose(asking.key) ? (

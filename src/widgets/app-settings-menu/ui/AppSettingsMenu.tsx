@@ -22,7 +22,6 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { SETTINGS_CATALOG, settingsEntryOf } from '../model/catalog';
 import { resolveSettingsSection } from '../model/settings-sections';
 import {
-  groupSettingsResults,
   listSettings,
   type SettingsSearchItem,
 } from '../model/settings-search';
@@ -32,17 +31,14 @@ import { settingRowFocusTarget } from '@/shared/ui/settings/setting-change';
 import { Arriving, FeatureSettings, SETTINGS_ARRIVING_ATTRIBUTE } from './FeatureSettings';
 import { AboutPane } from './panes/AboutPane';
 import { AgentsPane } from './panes/AgentsPane';
-import { LibraryPane } from './panes/LibraryPane';
 import { MapPane } from './panes/MapPane';
-import { AdvancedPane } from './panes/AdvancedPane';
 import { PrivacyLead, PrivacyPane } from './panes/PrivacyPane';
 import { ScreenPane } from './panes/ScreenPane';
 import { FollowNewTaskProjects, NewTaskFileNote, NewTaskPane } from './panes/NewTaskPane';
-import { WorkshopPane } from './panes/WorkshopPane';
+import { ShortcutsPane } from './panes/ShortcutsPane';
 import { WorkspacePane } from './panes/WorkspacePane';
 import { SettingsNav, useSettingsSearchItems } from './SettingsNav';
 import {
-  orderedSettingsResults,
   SettingsChangedOnlyToggle,
   SettingsSearchField,
   SettingsSearchResults,
@@ -205,9 +201,7 @@ export function AppSettingsMenu({
   const searching = query.trim() !== '';
   const listing = searching || changedOnly;
   const listed = listing ? listSettings(searchItems, query, changedOnly ? changedSet : null) : [];
-  const groups = groupSettingsResults(listed);
-  const ordered = orderedSettingsResults(groups);
-  const cursor = useSettingsSearchCursor(ordered);
+  const cursor = useSettingsSearchCursor(listed);
 
   const settingsPresence = usePanelPresence(open);
 
@@ -506,7 +500,7 @@ export function AppSettingsMenu({
                     ) : listing ? (
                       <SettingsSearchResults
                         query={query}
-                        groups={groups}
+                        items={listed}
                         listId={listId}
                         activeId={cursor.active?.id ?? null}
                         onOpen={openResult}
@@ -529,12 +523,10 @@ export function AppSettingsMenu({
                           />
                         ) : section === 'map' ? (
                           <MapPane screenControls={screenControls} onClose={closePanel} />
-                        ) : section === 'workshop' ? (
-                          <WorkshopPane onClose={leave} />
+                        ) : section === 'shortcuts' ? (
+                          <ShortcutsPane />
                         ) : section === 'newTask' ? (
                           <NewTaskPane onArrive={landAgain} />
-                        ) : section === 'library' ? (
-                          <LibraryPane />
                         ) : section === 'notify' ? (
                           <AgentActivitySettings />
                         ) : section === 'agents' ? (
@@ -543,8 +535,6 @@ export function AppSettingsMenu({
                           <PrivacyPane onShowSection={showSection} onClose={leave} />
                         ) : section === 'workspace' ? (
                           <WorkspacePane mode={mode} onClose={leave} />
-                        ) : section === 'advanced' ? (
-                          <AdvancedPane />
                         ) : (
                           <AboutPane onLeave={leave} />
                         )}

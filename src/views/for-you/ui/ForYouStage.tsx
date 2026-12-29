@@ -2,36 +2,30 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
-import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
-import { Button, KeyMark } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 
 import { autoPullAsk, type ForYouAutoPullRow, type ForYouCutOffRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
 import { CutOffStage } from './CutOffStage';
 import { AskStage, type RequestAnswers } from './AskStage';
 import { useRowTitle } from './ForYouQueue';
-import { ProposalStage, type ForYouKeepState } from './ProposalStage';
 import { KeptStage } from './question/KeptStage';
 import { QuestionStage, type QuestionStageProps } from './question/QuestionStage';
-import { FactRows, KEYED, StageAct, StageCard, StageHead, StopClock, type Fact } from './stage-parts';
+import { FactRows, StageAct, StageCard, StageHead, StopClock, type Fact } from './stage-parts';
 
 export interface StageProps {
   row: ForYouRow;
   nowMs: number;
   onOpen: (row: ForYouRow) => void;
   onDismiss: (row: ForYouCutOffRow) => void;
-  onNotNow?: (proposal: HarnessImproveProposal) => void;
-  onKeep?: (proposal: HarnessImproveProposal) => void;
-  keepState: ForYouKeepState;
   requests: RequestAnswers;
   question: Omit<QuestionStageProps, 'row' | 'leaving'>;
-  memoryPath: string | null;
   /** The item just left, still fading: it takes no part in reading or testing the page. */
   leaving?: boolean;
 }
 
 /**
- * The open item, in one form for every kind: who asks, the ask, the answers and what each does, then
- * what stands behind it. The section is the size its top inset is measured against.
+ * The open item, in one form and one column for every kind: who asks, the ask, the answers and what
+ * each does, then what stands behind it. The section is the size its top inset is measured against.
  */
 export function ForYouStage({ row, leaving = false, ...props }: StageProps) {
   const title = useRowTitle()(row);
@@ -42,10 +36,8 @@ export function ForYouStage({ row, leaving = false, ...props }: StageProps) {
   );
 }
 
-function RowStage({ row, nowMs, onOpen, onDismiss, onNotNow, onKeep, keepState, requests, question, memoryPath, leaving }: StageProps) {
+function RowStage({ row, nowMs, onOpen, onDismiss, requests, question, leaving }: StageProps) {
   switch (row.kind) {
-    case 'harness':
-      return <ProposalStage row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} memoryPath={memoryPath} />;
     case 'question':
       return <QuestionStage row={row} leaving={leaving} {...question} />;
     case 'kept':
@@ -63,9 +55,8 @@ function RowStage({ row, nowMs, onOpen, onDismiss, onNotNow, onKeep, keepState, 
 
 function OpenButton({ row, onOpen, children }: { row: ForYouRow; onOpen: (row: ForYouRow) => void; children: ReactNode }) {
   return (
-    <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
+    <Button variant="primary" size="md" className="flex-none" data-testid="for-you-action" onClick={() => onOpen(row)}>
       {children}
-      <KeyMark>↵</KeyMark>
     </Button>
   );
 }
@@ -106,11 +97,11 @@ function SessionStage({ row, onOpen }: { row: ForYouSessionRow; onOpen: (row: Fo
   return (
     <StageCard
       head={
-        <StageHead kind="session" name="Claude Code">
+        <StageHead kind="session" name="Claude Code" detail={row.task ?? undefined}>
           <StopClock since={row.firstSeenMs} atLeast />
         </StageHead>
       }
-      ask={t(`session.waits.${row.state}`, { worktree: row.worktree })}
+      ask={row.task === null ? t(`session.waits.${row.state}`, { worktree: row.worktree }) : t(`session.row.${row.state}`)}
       foot={<StageAct action={<OpenButton row={row} onOpen={onOpen}>{t('action.workshop')}</OpenButton>}>{t('consequence.workshop')}</StageAct>}
     >
       <FactRows facts={facts} />

@@ -49,6 +49,8 @@ const disk = vi.hoisted(() => ({ read: null as unknown }));
 vi.mock('@/shared/lib/work-status/tauri-build-output', async (original) => ({ ...(await original<object>()), readBuildOutput: async () => ({ kind: 'ok', value: disk.read }) }));
 const open = vi.hoisted(() => ({ projects: null as Opened | null, isOverAll: false }));
 vi.mock('@/features/projects-folder', async (original) => ({ ...(await original<object>()), useOpenChoice: () => open.projects, useIsOverAllProjects: () => open.isOverAll }));
+// The map's places have their own tests.
+vi.mock('./start-place', () => ({ PlaceChoice: () => null, PlaceMeeting: () => null }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null as RowStanding | null }));
 vi.mock('./use-task-ends', () => ({ useTaskEnds: () => ({ ends: heard.ends, settle: async () => true }) }));
@@ -70,6 +72,7 @@ vi.mock('./desk', async () => {
 afterEach(() => {
   cleanup();
   newWorktreeWindow.close();
+  projectDesk.enlarge(null);
   localStorage.clear();
   unreadLines = BESIDE;
   disk.read = null;
@@ -173,6 +176,7 @@ it('stays on a session that ends while it is open, and hands the typing focus to
   await screen.findByTestId('work-project');
   await screen.findByLabelText('terminal');
   expect(focusProject).not.toHaveBeenCalled();
+  expect(screen.getByTestId('work-box-text')).not.toHaveFocus();
 });
 
 it('keeps a task open whose agent has just ended, though the board still tells of the agent', async () => {
@@ -333,7 +337,7 @@ it('keeps the box a person opened before the first look was done', async () => {
   const { rerender } = render(at(monitorOf({ reading: true })));
   fireEvent.click(screen.getByTestId('work-new'));
   rerender(at(monitorOf({ reading: false })));
-  expect(within(screen.getByRole('dialog')).getByTestId('work-box')).toBeInTheDocument();
+  expect(within(screen.getByTestId('work-new-task')).getByTestId('work-box-text')).toHaveFocus();
 });
 
 it.each(['failed', 'ready'] as const)('names what earlier tries left, each once, where the last one is %s', async (is) => {
@@ -353,16 +357,29 @@ it.each(['failed', 'ready'] as const)('names what earlier tries left, each once,
   Object.assign(first, before);
 });
 
-it('opens a terminal in the folder of the project where there is no task, for whoever comes to type, and stands as it was left on coming back', async () => {
+it('asks for a sentence where nothing is chosen, over the terminal of the project, which is the same one large and at the foot', async () => {
   listed = [];
   onTestFinished(() => void (listed = [first, second]));
   await workDesk.refresh();
   const focusProject = vi.fn();
   focusOf.set('project', focusProject);
   const { unmount } = render(screenOf());
+  const shell = await screen.findByLabelText('terminal');
+  const sentence = screen.getByTestId('work-box-text');
+  expect(sentence).toHaveFocus();
+  expect(focusProject, 'a shell of its own accord takes no focus').not.toHaveBeenCalled();
+  expect(rowOf('new')).toHaveAttribute('aria-current', 'true');
+  expect(screen.queryByRole('tab')).toBeNull();
+  fireEvent.change(sentence, { target: { value: 'fix login' } });
+  fireEvent.click(screen.getByTestId('work-terminal-enlarge'));
   expect(await screen.findByRole('tab', { name: words.terminal })).toHaveAttribute('aria-selected', 'true');
   expect(focusProject).toHaveBeenCalled();
-  expect(rowOf('new')).toHaveAttribute('aria-current', 'true');
+  expect(screen.getByTestId('work-project-row')).toHaveAttribute('aria-current', 'true');
+  expect(screen.getByLabelText('terminal'), 'it was never drawn anew').toBe(shell);
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(screen.getByLabelText('terminal')).toBe(shell);
+  expect(screen.getByTestId('work-box-text')).toHaveFocus();
+  expect(screen.getByTestId('work-box-text')).toHaveValue('fix login');
   fireEvent.click(screen.getByTestId('work-add-tab'));
   fireEvent.click(await screen.findByTestId('work-add-terminal'));
   expect(await screen.findByRole('tab', { name: `${words.terminal} 2` })).toHaveAttribute('aria-selected', 'true');
@@ -379,7 +396,7 @@ const screenOf = (monitor: Monitor = monitorOf({}), unusable?: Parameters<typeof
 const words = en.workStatus.startWork;
 
 it('keeps the tasks and the one in front beside a folder that cannot be used', async () => {
-  const unusable = { says: 'plain is not a Git repository', withoutTasks: <p>whole stage</p>, unknown: null, isGranted: true };
+  const unusable = { says: 'plain is not a Git repository', withoutTasks: <p>whole stage</p>, unknown: null, isGranted: true, opensTerminal: false };
   listed = [first];
   await workDesk.refresh();
   const { unmount } = render(screenOf(monitorOf({ sessions: [] }), unusable));
@@ -391,8 +408,12 @@ it('keeps the tasks and the one in front beside a folder that cannot be used', a
   unmount();
   listed = [];
   await workDesk.refresh();
-  render(screenOf(monitorOf({}), unusable));
+  const stage = render(screenOf(monitorOf({}), unusable));
   expect(screen.getByText('whole stage')).toBeInTheDocument();
+  stage.unmount();
+  render(screenOf(monitorOf({}), { ...unusable, opensTerminal: true }));
+  expect(screen.getByRole('alert')).toHaveTextContent(unusable.says);
+  expect(await screen.findByLabelText('terminal'), 'a folder without Git has its shell').toBeInTheDocument();
 });
 
 const ended = { id: 't-ended', kind: 'claude', isRunning: true, agent: { is: 'ended', status: 0 } } as const;
@@ -466,7 +487,7 @@ const drawKept = async (task: Partial<StartedTask> = {}, onChooseFolder = vi.fn(
       <WorkScreen isWhereArrived monitor={monitorOf({})} notice={null} onChooseFolder={onChooseFolder} />
     </IntlProvider>,
   );
-  fireEvent.click(document.querySelector('[data-testid="work-rows"] [data-row-button]')!);
+  fireEvent.click(document.querySelector('[data-testid="work-row"] [data-row-button]')!);
   await screen.findByTestId('work-task');
 };
 
@@ -882,9 +903,9 @@ async function overThree(isOverAll: boolean) {
   fireEvent.click(await screen.findByTestId('work-new'));
 }
 
-it('puts each task under its project, and the project over its terminal', async () => {
+it('puts each task under its project in the folder order, and the project over its terminal', async () => {
   await overThree(false);
-  expect(screen.getAllByTestId('work-project-name').map(({ textContent }) => textContent)).toEqual(['blog', 'shop']);
+  expect(screen.getAllByTestId('work-project-name').map(({ textContent }) => textContent)).toEqual(['shop', 'blog']);
   fireEvent.click(rowOf('second'));
   expect(await screen.findByTestId('work-project-line')).toHaveTextContent('blog');
 });
@@ -973,4 +994,14 @@ it.each([['yes', 'version'], ['no', 'not-this-one']])('asks once after the first
   saved.rules = { ...twoVersions, versions: [newest, { ...oldest, answeredFor: ['opus'] }] };
   await drawWithResult({ ...onV1, terminals: [] });
   expect(screen.queryByTestId('work-keep-rules')).toBeNull();
+});
+
+it('names the project in its heading from the first drawing, as the list does', async () => {
+  listed = [];
+  onTestFinished(() => void (listed = [first, second]));
+  await workDesk.refresh();
+  render(screenOf());
+  const heading = screen.getByRole('heading', { name: words.start.heading.replace('{project}', screen.getByTestId('work-project-name').textContent!) });
+  await screen.findByLabelText('terminal');
+  expect(heading).toBeInTheDocument();
 });

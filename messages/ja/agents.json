@@ -387,7 +387,7 @@
       "useName": "{address}を追加",
       "newSignIn": "新しいアカウントでサインイン",
       "runThere": "ターミナルで実行してサインインしてください。終わると下に表示されます。",
-      "found": "このコンピュータで見つかったアカウント{count, plural, =0 {} other { #件}}",
+      "found": "このコンピュータで見つかったアカウント{count, plural, =0 {} other {（#件）}}",
       "ownWhat": "ターミナルでサインインしたアカウント",
       "promise": "Atlasはサインイン情報を読み取りません"
     },

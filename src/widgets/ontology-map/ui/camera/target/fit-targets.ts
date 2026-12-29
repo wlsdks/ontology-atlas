@@ -155,6 +155,46 @@ export function computeLensFitTarget(
   return { ...centerForInsets(fit.tx, fit.ty, insets, fit.tscale), tscale: fit.tscale };
 }
 
+export interface WorldBox {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+/**
+ * The lens fit with no lit concept under the panel at the left: a lit one the fit of `bounds` would
+ * put there joins what is framed, until none stands there. Every round frames at least one more, so
+ * it ends. O(lit²) at worst, one round when nothing is covered.
+ */
+export function fitClearOfLeftPanel(
+  bounds: WorldBox,
+  lit: readonly { x: number; y: number }[],
+  fit: (bounds: WorldBox) => CameraTarget,
+  view: { width: number; height: number; left: number },
+): CameraTarget {
+  let framed = bounds;
+  let target = fit(framed);
+  let waiting = lit;
+  for (;;) {
+    const isCovered = ({ x, y }: { x: number; y: number }) => {
+      const screenX = (x - target.tx) * target.tscale + view.width / 2;
+      const screenY = (y - target.ty) * target.tscale + view.height / 2;
+      return screenX >= 0 && screenX < view.left && screenY >= 0 && screenY <= view.height;
+    };
+    const covered = waiting.filter(isCovered);
+    if (covered.length === 0) return target;
+    framed = {
+      minX: Math.min(framed.minX, ...covered.map(({ x }) => x)),
+      minY: Math.min(framed.minY, ...covered.map(({ y }) => y)),
+      maxX: Math.max(framed.maxX, ...covered.map(({ x }) => x)),
+      maxY: Math.max(framed.maxY, ...covered.map(({ y }) => y)),
+    };
+    waiting = waiting.filter((mark) => !isCovered(mark));
+    target = fit(framed);
+  }
+}
+
 /** Room round a path's concepts for their discs and the names beside them, the room a selection keeps too. */
 const PATH_PAD_PX = SELECTION_NUDGE_MARGIN_PX;
 

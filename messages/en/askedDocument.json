@@ -5,14 +5,8 @@
   "named": "In the question",
   "linked": "Connected documents",
   "code": "Code",
-  "tie": {
-    "domain": "Domain",
-    "dependsOn": "Depends on",
-    "dependedOn": "Depends on this"
-  },
   "openDocument": "Open document",
   "openDocumentLabel": "Open the document of {concept}",
   "showOnMap": "Show on the map",
-  "showOnMapLabel": "Show {concept} on the map",
-  "namedInAnswer": "Concepts in the answer"
+  "showOnMapLabel": "Show {concept} on the map"
 }

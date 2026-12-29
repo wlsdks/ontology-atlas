@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore, type ReactNode, type Ref } from 'react';
-import { Bell, GitBranchPlus, HardDrive, Info, Monitor, ShieldCheck, SquareTerminal, Wrench, type LucideIcon } from 'lucide-react';
+import { Bell, GitBranchPlus, HardDrive, Info, Keyboard, Monitor, ShieldCheck, SquareTerminal, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useIsHandOffered } from '@/features/mac-hand';
@@ -15,20 +15,18 @@ import { screenPathOf } from '@/shared/lib/navigation/app-address';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 import { SETTINGS_SECTION_SCOPE, type SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 
-/** The Map, Workshop, Wiki and Agents sections set up those destinations, so they carry their drawings. */
+/** The Map and Agents sections set up those destinations, so they carry their drawings. */
 const SECTION_ICON: Record<SettingsSectionId, LucideIcon | AtlasIconName> = {
   screen: Monitor,
   map: DESTINATION_ICON.map,
-  workshop: DESTINATION_ICON.workStatus,
   newTask: GitBranchPlus,
   terminal: SquareTerminal,
-  library: DESTINATION_ICON.library,
   notify: Bell,
+  shortcuts: Keyboard,
   agents: DESTINATION_ICON.agents,
   privacy: ShieldCheck,
   workspace: HardDrive,
   about: Info,
-  advanced: Wrench,
 };
 
 const NAV_ROW_HOVER =
@@ -68,6 +66,7 @@ export function useSettingsSearchItems(): SettingsSearchItem[] {
         label,
         keywords: entry.keywordsKey ? t(entry.keywordsKey) : '',
         sectionLabel: tNav(`section.${entry.section}`),
+        ownerName: name || undefined,
         scopeLabel: name || tNav(`scope.${SETTINGS_SECTION_SCOPE[entry.section]}`),
         opensLabel: entry.address ? (place ? tRail(place) : label) : undefined,
       };

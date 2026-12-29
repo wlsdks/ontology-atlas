@@ -37,16 +37,20 @@ function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () =
   const deps = {
     flatDialRef: ref<{ lens: MapLensView | null }>({ lens: null }),
     lensFitIdsRef: ref<ReadonlySet<string> | null>(null),
+    lensLitIdsRef: ref<ReadonlySet<string> | null>(null),
+    userDrivenCameraRef: ref(false),
+    cameraGestureRevisionRef: ref(0),
     lastActiveMsRef: ref(0),
     reducedMotionRef: ref(false),
     runSpotlightFitRef: ref<(() => boolean) | null>(vi.fn(fits)),
     pendingSpotlightFitRef: ref(false),
   };
-  let props: { lensMarks: readonly MapLensMark[] | null; lensSelectedId: string | null } = { lensMarks: initial, lensSelectedId: null };
+  let props: { lensAsk: string | null; lensMarks: readonly MapLensMark[] | null; lensSelectedId: string | null } = { lensAsk: initial && "workarounds", lensMarks: initial, lensSelectedId: null };
   const hook = renderHook((p: typeof props) => useLensMarks({ ...p, ...deps }), { initialProps: props });
   return {
     deps,
-    rerender: (lensMarks: readonly MapLensMark[] | null) => hook.rerender((props = { ...props, lensMarks })),
+    rerender: (lensMarks: readonly MapLensMark[] | null) => hook.rerender((props = { ...props, lensMarks, lensAsk: lensMarks && (props.lensAsk ?? "workarounds") })),
+    ask: (lensAsk: string) => hook.rerender((props = { ...props, lensAsk })),
     select: (lensSelectedId: string | null) => hook.rerender((props = { ...props, lensSelectedId })),
   };
 }
@@ -63,6 +67,16 @@ describe("the lens frames its ranked concepts", () => {
     expect(deps.lensFitIdsRef.current).toBeNull();
     rerender(RANKED);
     expect(fit).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the camera where a person moved it while the count was still under way, and frames the next thing asked", () => {
+    const { deps, rerender, ask } = lens([]);
+    const fit = deps.runSpotlightFitRef.current!;
+    deps.cameraGestureRevisionRef.current += 1;
+    rerender(RANKED);
+    expect(fit).not.toHaveBeenCalled();
+    ask("another turn");
+    expect(fit).toHaveBeenCalledTimes(1);
   });
 
   it("waits for a ranked concept when it opens with none counted yet, and records the debt while the map is not ready", () => {
@@ -137,6 +151,7 @@ function navigation(canvasRef: { current: HTMLCanvasElement | null }) {
       overviewFitRef: ref("full"),
       spotlightIdsRef: ref(null),
       lensFitIdsRef: ref(new Set(["a", "b"])),
+      lensLitIdsRef: ref(new Set(["a", "b"])),
       runSpotlightFitRef: ref<(() => boolean) | null>(null),
       clusteredIdsRef: ref(new Set()),
       cameraTokens: <T,>(value: T) => value,

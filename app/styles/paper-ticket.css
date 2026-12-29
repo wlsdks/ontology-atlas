@@ -210,10 +210,9 @@
   .ticket-slip[data-slip='whole']:active::before {
     --tint: var(--color-overlay-2);
   }
-  /* The open one is the box every open row is (`areaRowClass`). */
+  /* The open one is the lightest paper of the list, its stub still told from the rest. */
   .ticket-slip[data-slip='whole'][aria-current='true']::before {
-    background: var(--color-raised);
-    box-shadow: none;
+    --tint: var(--color-overlay-3);
   }
   /* One stub for each ticket of a count. */
   .ticket-marks {

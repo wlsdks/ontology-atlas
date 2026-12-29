@@ -29,8 +29,8 @@ paths:
   - "src/shared/lib/work-status/**"
   - "src/shared/lib/preferences/work-status-preferences.ts"
   - "src/widgets/atlas-git-panel/ui/MergedWorktreesDoor.tsx"
-  - "src/widgets/app-settings-menu/model/catalog/workshop.ts"
-  - "src/widgets/app-settings-menu/ui/panes/WorkshopPane.tsx"
+  - "src/widgets/app-settings-menu/model/catalog/privacy.ts"
+  - "src/widgets/app-settings-menu/ui/panes/PrivacyPane.tsx"
   - "docs/features/work-status.md"
   - "docs/specs/*workshop*.md"
   - "docs/specs/*start-work*.md"
@@ -221,7 +221,7 @@ The fourteenth, `hosted-worktree-facts`, for Work's right pane, macOS and Linux:
 |---|---|
 | Run | through `hardened-git` in the worktree of a task on the list: `git status`, `git diff --raw --numstat` from the commits it is counted from, `check-attr`, `config` for the names of filters, and what finds those commits, the branch's reflog too. No hook, pager, `textconv`, external diff or filter, the person's own neither; no network |
 | Read | the size and time of each changed file. **Atlas opens each file Git does not track yet, to count its lines**, 8 MB of one and 64 MB of a task at most; the text stays in that function. Not one whose name may hold a secret |
-| Returned | per task: changed paths with line counts, kind and time; the concept or folder each stands in; which other task changes the same concept or path, with its id |
+| Returned | per task: changed paths with line counts, kind and time; the concept or folder each stands in; which other task changes the same concept or path, with its id; before a task starts, the same of the one concept picked for it, and how many tasks could not be read |
 | When | on an ask of the page while Work shows; no timer. One question starts one Git process at a time; two about one repository compare its worktrees in turn, and only the short look for where its tasks stand can overlap. 15 s for a question |
 | Write, keep | nothing on disk, Git's index neither: each `git diff` has `diff.autoRefreshIndex` off; the last answer in memory, names and counts |
 | One file | on a press on a changed file, view only (`started_work_file`, `src-tauri/crates/changed-file/`): that file's rows before and now, from the list's commit, when Git, asked anew, lists it as changed in that task. `ls-tree`, `cat-file`, a patch read for line numbers alone, and what tells where a text came from. 8 MB a side, 3,000 changed rows, 2,000 characters a line, 5 s |

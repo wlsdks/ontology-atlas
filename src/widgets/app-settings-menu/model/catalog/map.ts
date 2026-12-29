@@ -1,9 +1,4 @@
 import {
-  DEFAULT_CANVAS_BACKGROUND,
-  readCanvasBackground,
-  resetCanvasBackground,
-} from '@/shared/lib/preferences/canvas-appearance-preferences';
-import {
   DEFAULT_MAP_SPEED,
   readMapDragSpeed,
   readMapZoomSpeed,
@@ -75,18 +70,6 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
     section: 'map',
     labelKey: 'settingsGathered.mapView.replayLabel',
     keywordsKey: 'settingsGathered.mapView.replayKeywords',
-  },
-  {
-    id: 'canvas-background',
-    section: 'map',
-    labelKey: 'nav.settingsMenu.canvasBgLabel',
-    preference: settingPreference({
-      read: readCanvasBackground,
-      fallback: DEFAULT_CANVAS_BACKGROUND,
-      reset: resetCanvasBackground,
-      subscribe: subscribeToPreferenceChange,
-    }),
-    valueName: choiceName('nav.settingsMenu.canvasBg'),
   },
   {
     id: 'pan-speed',

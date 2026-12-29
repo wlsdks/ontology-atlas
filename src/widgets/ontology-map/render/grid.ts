@@ -77,57 +77,11 @@ export function computeVignetteAlpha(baseAlpha: number, farAlpha: number, farT: 
   return baseAlpha + farAlpha * farT;
 }
 
-/**
- * The canvas background set: `dot` is the static blueprint grid; the rest are the
- * cursor-reactive particle background (`render/animated-background.ts`).
- */
-export type CanvasBackgroundVariant = "dot" | "web" | "depth";
-
-/**
- * Three depth-dot layers (parallax factor, spacing px, radius, alpha multiplier). All motion comes
- * from the camera: layers separate only while it moves and freeze when it stops. No factor exceeds
- * 1: above 1 the background would read as the nearer layer, the opposite of depth.
- */
-export const DEPTH_DOT_LAYERS = [
-  { parallax: 0.55, spacing: 132, radius: 0.9, alphaScale: 0.55 },
-  { parallax: 0.78, spacing: 84, radius: 1.1, alphaScale: 0.8 },
-  { parallax: 1, spacing: 52, radius: 1.3, alphaScale: 1 },
-] as const;
-
-/** Tile pattern for one depth layer (a square tile holding one dot), built once at mount/resize. */
-export function buildDepthDotPattern(
-  offscreenCanvas: HTMLCanvasElement,
-  layer: { spacing: number; radius: number },
-  color: string,
-): CanvasPattern | null {
-  const size = layer.spacing;
-  offscreenCanvas.width = size;
-  offscreenCanvas.height = size;
-  const ctx = offscreenCanvas.getContext("2d");
-  if (!ctx) return null;
-  ctx.clearRect(0, 0, size, size);
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, layer.radius, 0, Math.PI * 2);
-  ctx.fill();
-  return ctx.createPattern(offscreenCanvas, "repeat");
-}
-
 export interface BackgroundDrawState {
   viewportWidth: number;
   viewportHeight: number;
   farT: number;
-  variant?: CanvasBackgroundVariant;
   gridPattern: CanvasPattern | null;
-  /** The three depth-dot patterns with parallax applied to their origins; read only when `variant === "depth"`. */
-  depthLayers?: readonly { pattern: CanvasPattern | null; originX: number; originY: number; spacing: number }[];
-  /** Opacity for the whole depth-layer set, 0..1 (default 1) — the 3D assembly ramp folds it away continuously. */
-  depthLayersAlpha?: number;
-  /**
-   * Composites the animated background's buffer, for non-dot variants only. A callback, not a pattern: the
-   * particle background accumulates in its own offscreen buffer, which `createPattern` cannot express.
-   */
-  paintAnimated?: ((ctx: CanvasRenderingContext2D, width: number, height: number) => void) | null;
   /**
    * Screen position of the world origin, anchoring the blueprint grid to the world, not the display,
    * so panning gives parallax instead of marks sliding on glass.
@@ -167,7 +121,6 @@ let vignetteCache: CanvasGradient | null = null;
 
 export function draw(ctx: CanvasRenderingContext2D, state: BackgroundDrawState, tokens: BackgroundTokens): void {
   const { viewportWidth: w, viewportHeight: h, farT, gridPattern } = state;
-  const variant = state.variant ?? "dot";
 
   if (bgBaseCacheKeyNear !== tokens.canvasBgNear || bgBaseCacheKeyFar !== tokens.canvasBgFar || bgBaseCacheFarT !== farT) {
     bgBaseCacheKeyNear = tokens.canvasBgNear;
@@ -179,27 +132,7 @@ export function draw(ctx: CanvasRenderingContext2D, state: BackgroundDrawState, 
   ctx.fillStyle = bgBase;
   ctx.fillRect(0, 0, w, h);
 
-  if (variant === "depth" && state.depthLayers) {
-    // Each layer fills from its own parallax origin, so all three stop together with the camera; `depthLayersAlpha` folds the set away continuously (3D assembly ramp).
-    const layersAlpha = state.depthLayersAlpha ?? 1;
-    if (layersAlpha > 0.004) {
-      ctx.globalAlpha = layersAlpha;
-      for (const layer of state.depthLayers) {
-        if (!layer.pattern) continue;
-        const ox = wrapToTile(layer.originX, layer.spacing);
-        const oy = wrapToTile(layer.originY, layer.spacing);
-        ctx.save();
-        ctx.fillStyle = layer.pattern;
-        ctx.translate(ox - layer.spacing, oy - layer.spacing);
-        ctx.fillRect(0, 0, w + layer.spacing * 2, h + layer.spacing * 2);
-        ctx.restore();
-      }
-      ctx.globalAlpha = 1;
-    }
-  } else if (variant !== "dot" && state.paintAnimated) {
-    // The ink ceiling was enforced while drawing the buffer; no farT fade, as its ink is constant with altitude.
-    state.paintAnimated(ctx, w, h);
-  } else if (farT < 0.98) {
+  if (farT < 0.98) {
     ctx.globalAlpha = 1 - farT;
     ctx.fillStyle = gridPattern ?? bgBase;
     const ox = wrapToTile(state.originX, GRID_TILE_PX);

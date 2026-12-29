@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
+import ko from '../../../../messages/ko.json';
 import { FEATURES } from '@/features/listed';
 import { SETTINGS_CATALOG } from './catalog';
 import {
@@ -11,7 +12,6 @@ import {
 } from '@/shared/lib/settings/setting-preference';
 import {
   SETTINGS_SEARCH_LIMIT,
-  groupSettingsResults,
   listSettings,
   searchSettings,
   type SettingsSearchItem,
@@ -102,26 +102,34 @@ describe('searchSettings', () => {
 });
 
 describe('the catalog in the app\'s own words', () => {
-  const worded = (key: string) => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], en) as string;
-  const items = SETTINGS_CATALOG.map(({ id, section, labelKey, keywordsKey }) =>
-    item({ id, section, label: worded(labelKey), keywords: keywordsKey ? worded(keywordsKey) : '', sectionLabel: worded(`nav.settingsMenu.section.${section}`) }),
-  );
+  const itemsIn = (messages: object) => {
+    const worded = (key: string) => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], messages) as string;
+    return SETTINGS_CATALOG.map(({ id, section, labelKey, keywordsKey }) =>
+      item({ id, section, label: worded(labelKey), keywords: keywordsKey ? worded(keywordsKey) : '', sectionLabel: worded(`nav.settingsMenu.section.${section}`) }),
+    );
+  };
+  const items = itemsIn(en);
 
-  it.each(['expand', 'icon style', 'Folder start guide'])('finds nothing for the retired "%s"', (query) => {
+  it.each([
+    ['모루', 'moru-on-screen'],
+    ['마스코트', 'moru-on-screen'],
+    ['단축키', 'keyboard-shortcuts'],
+    ['소리', 'agentAttention.system'],
+    ['pull', 'folder-git'],
+    ['이메일', 'folder-git'],
+    ['음', 'agentAttention.system'],
+    ['계정', 'door-coding-tools'],
+    ['위키', 'wiki-write-mode'],
+  ])('puts the row a person means by "%s" first in Korean', (query, expected) => {
+    expect(ids(searchSettings(itemsIn(ko), query))[0]).toBe(expected);
+  });
+
+  it.each(['expand', 'icon style', 'Folder start guide', 'Reduce motion', 'Open Work'])('finds nothing for the retired "%s"', (query) => {
     expect(searchSettings(items, query)).toEqual([]);
   });
 
   it('finds the walked path', () => {
     expect(ids(searchSettings(items, 'path you walked'))).toEqual(['walked-path']);
-  });
-});
-
-describe('groupSettingsResults', () => {
-  it('groups by pane in the order panes first appear in the ranking', () => {
-    const groups = groupSettingsResults(searchSettings(catalog, 'e'));
-    expect(groups.map((group) => group.section)).toEqual(['screen', 'agents', 'about']);
-    expect(groups[2]).toMatchObject({ sectionLabel: 'About', scopeLabel: 'App' });
-    expect(groups.flatMap((group) => group.items).length).toBe(searchSettings(catalog, 'e').length);
   });
 });
 
@@ -142,14 +150,6 @@ describe('listSettings', () => {
     expect(ids(listSettings(catalog, 'release', changed))).toEqual(['version']);
     expect(ids(listSettings(catalog, 'motion', changed))).toEqual([]);
     expect(listSettings(catalog, '', new Set())).toEqual([]);
-  });
-
-  it('groups the changed list by section like search results', () => {
-    const groups = groupSettingsResults(listSettings(catalog, '', new Set(['version', 'text-size', 'motion'])));
-    expect(groups.map((group) => [group.section, group.items.map((entry) => entry.id)])).toEqual([
-      ['screen', ['text-size', 'motion']],
-      ['about', ['version']],
-    ]);
   });
 });
 

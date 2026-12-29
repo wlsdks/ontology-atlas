@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { HarnessImproveDismissed, HarnessImproveKeptRow, HarnessImproveProposal, HarnessImproveState } from '../../src/shared/lib/harness-improve/tauri-harness-improve';
+import type { HarnessImproveState } from '../../src/shared/lib/harness-improve/tauri-harness-improve';
 import { boardAnswer, worktreeAnswer } from '../helpers/work-status-answers';
 import { fakeOperations } from './fake-operations';
 import { longQuestion, shortQuestion, type AskedQuestion } from './for-you-documents-fixture';
@@ -10,7 +10,6 @@ import type { ForYouVaultRows, QuestionRow, RowDocument } from '../../src/shared
 import { installLibraryWorkHarness } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
-import { TOAST_SHIFT_VAR } from '../../src/shared/ui/toast/toast-clearance';
 import { MAP_CHAT_DOOR } from './map-chat-door';
 import { AREA_GAP, AREA_INSET, SHEET_GAP } from './page-fit';
 
@@ -42,11 +41,6 @@ async function answerVaultRows(page: Page, answer: ForYouVaultRows = VAULT_ROWS)
       return inner(command, args);
     };
   }, answer);
-}
-
-/** An item that came up by itself takes no answer for 400 ms (`use-press-guard.ts`); call it once the item is shown. */
-async function afterItsPause(page: Page) {
-  await page.waitForFunction((from) => Date.now() - from > 400, await page.evaluate(() => Date.now()));
 }
 
 test('admits a question and a kept concept, its questions in its detail, and writes nothing', async ({ page }) => {
@@ -112,114 +106,49 @@ test("an Atlas agent's ask stands first, opens its conversation, and leaves once
 const NOW = Date.now();
 const DAY = 86_400_000;
 
-function proposal(kind: HarnessImproveProposal['kind'], problem: Partial<HarnessImproveProposal['problem']>): HarnessImproveProposal {
-  return {
-    kind,
-    netShare: 0.06,
-    cost: { tokens: 310_000, minutes: null, share: 0.06 },
-    problem: { count: null, total: null, sessions: null, messages: null, calls: null, contextTokens: null, sizeChars: null, tool: null, minutes: null, longestMinutes: null, ...problem },
-    evidence: [{ session8: '3f2a9c01', atMs: NOW - 8 * DAY, agent: null, figure: 41_000 }],
-    learning: null,
-    triggerAtMs: NOW - 7 * DAY,
-    file: `atlas-${kind}.md`,
-    bytesAdded: 132,
-  };
-}
-
-const LONG_SESSION = proposal('longSession', { count: 4, total: 12, messages: 21, contextTokens: 310_000 });
-const WAIT_TURNS = proposal('waitTurns', { sessions: 6, turns: 38, largest: 12 });
-
-/** One scene of the page: what Improve holds, the documents' questions, and Claude Code's sessions. */
+/** One scene of the page: how many proposals Improve holds, the documents' questions, and Claude Code's sessions. */
 interface Scene {
-  proposals: HarnessImproveProposal[];
-  kept?: HarnessImproveKeptRow[];
-  dismissed?: HarnessImproveDismissed[];
+  proposals: number;
   questions?: QuestionRow[];
   documents?: RowDocument[];
   /** Sessions by worktree and state; absent leaves the session list to the runtime. */
   sessions?: { worktree: string; branch?: string; state: 'waitingApproval' | 'waitingAnswer' | 'working' }[];
-  memoryPath?: string | null;
-  /** Keep answers Rust's refusal for a file changed since the check, and writes nothing. */
-  keepRefused?: boolean;
 }
 
-/** Each Keep's arguments as the page sent them. */
-type KeepLog = { __forYouKeeps: Record<string, unknown>[] };
-
-/**
- * Improve's bridge as a store: Not now moves a proposal into `dismissed` and Restore moves it back;
- * Keep moves it into `kept` and Undo moves it back, so For you and Improve read one state. By default the documents hold no question, so the queue is
- * Improve's.
- */
-async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG_SESSION, WAIT_TURNS] }) {
-  const state: HarnessImproveState = {
+async function installScene(page: Page, { proposals, questions = [], documents = [], sessions }: Scene) {
+  const improve: HarnessImproveState = {
     status: { kind: 'checked', done: 0, total: 0, checkedAtMs: NOW - 3_600_000 },
     noticeShown: true,
     managed: false,
-    proposals: scene.proposals,
+    proposals: [],
     moreCount: 0,
-    badgeCount: scene.proposals.length,
+    badgeCount: proposals,
     notices: [],
     weekly: { rows: [], startingSessions: null, weekSessions: [], thisWeekEarly: false },
-    kept: scene.kept ?? [],
+    kept: [],
     loadedBytes: 11_480,
     load: { indexBytes: 2_310, indexLines: 24, instructionBytes: 9_170, codexBytes: null },
     read: {
       sessions: 42, subagents: 17, waitingSessions: 0, waitingSubagents: 0, skippedLongCommands: 0,
-      fromAtMs: NOW - 28 * DAY, toAtMs: NOW - 3_600_000, folders: [], notes: 6, memoryPath: scene.memoryPath ?? null,
-      enabled: true, retention: 'd120', interval: 'h6', dismissed: scene.dismissed ?? [],
+      fromAtMs: NOW - 28 * DAY, toAtMs: NOW - 3_600_000, folders: [], notes: 6, memoryPath: null,
+      enabled: true, retention: 'd120', interval: 'h6', dismissed: [],
     },
     memoryFolders: [],
     partial: [],
   };
-  const questions = scene.questions ?? [];
-  const documents = scene.documents ?? [];
-  const { sessions } = scene;
-  const keepRefused = scene.keepRefused ?? false;
-  await page.addInitScript(({ initial, questions, documents, hasSessions, keepRefused }: { initial: HarnessImproveState; questions: QuestionRow[]; documents: RowDocument[]; hasSessions: boolean; keepRefused: boolean }) => {
+  await page.addInitScript(({ improve, questions, documents, hasSessions }: { improve: HarnessImproveState; questions: QuestionRow[]; documents: RowDocument[]; hasSessions: boolean }) => {
     type Internals = { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
     const internals = (window as unknown as { __TAURI_INTERNALS__: Internals }).__TAURI_INTERNALS__;
     const inner = internals.invoke.bind(internals);
-    const held = structuredClone(initial);
-    const aside = new Map<string, HarnessImproveState['proposals'][number]>();
-    const keeps: Record<string, unknown>[] = [];
-    (window as unknown as KeepLog).__forYouKeeps = keeps;
     internals.invoke = (command, args = {}) => {
       if (command === 'for_you_rows') return Promise.resolve({ kept: [], questions, documents });
       if (command === 'for_you_row_count') return Promise.resolve(questions.length);
       if (hasSessions && command.startsWith('work_status_')) return Promise.resolve(null);
       if (!command.startsWith('harness_improve_')) return inner(command, args);
-      const kind = (args as { kind?: string }).kind;
-      if (command === 'harness_improve_dismiss') {
-        const at = held.proposals.findIndex((row) => row.kind === kind);
-        if (at >= 0) aside.set(kind!, held.proposals.splice(at, 1)[0]!);
-        held.read.dismissed.push({ kind: kind as never, mode: 'notNow', atMs: Date.now(), bar: null });
-      }
-      if (command === 'harness_improve_restore' && aside.has(kind!)) {
-        held.proposals.unshift(aside.get(kind!)!);
-        aside.delete(kind!);
-        held.read.dismissed = held.read.dismissed.filter((row) => row.kind !== kind);
-      }
-      if (command === 'harness_improve_keep') {
-        keeps.push(structuredClone(args));
-        const at = held.proposals.findIndex((row) => row.kind === kind);
-        if (keepRefused || at < 0) return Promise.reject(keepRefused ? 'changedSince' : 'held');
-        const kept = held.proposals.splice(at, 1)[0]!;
-        aside.set(`keep-${kind}`, kept);
-        const row = { keepId: `keep-${kind}`, atMs: Date.now(), kind: kept.kind, file: kept.file, before: null, beforeSessions: 0, after: null, watching: 0, verdict: null, edited: false, bytesAdded: kept.bytesAdded };
-        held.kept.unshift(row);
-        return Promise.resolve(structuredClone(row));
-      }
-      if (command === 'harness_improve_undo') {
-        const keepId = (args as { keepId?: string }).keepId!;
-        if (aside.has(keepId)) held.proposals.unshift(aside.get(keepId)!);
-        aside.delete(keepId);
-        held.kept = held.kept.filter((row) => row.keepId !== keepId);
-      }
-      if (command === 'harness_improve_state') return Promise.resolve(structuredClone(held));
-      return Promise.resolve(null);
+      return Promise.resolve(command === 'harness_improve_state' ? structuredClone(improve) : null);
     };
-  }, { initial: state, questions, documents, hasSessions: sessions !== undefined, keepRefused });
+  }, { improve, questions, documents, hasSessions: sessions !== undefined });
+  await fakeOperations(page, { acts_cut_off: () => [] });
   if (!sessions) return;
   const branches = new Map(sessions.map((session) => [session.worktree, session.branch ?? null]));
   await fakeOperations(page, {
@@ -231,162 +160,43 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
   });
 }
 
-test.describe('a Claude Code memory proposal', () => {
-  test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
-
-  test.beforeEach(async ({ page }) => {
-    await installHarnessRuntime(page);
-    await installImproveStore(page);
-    await mountHarnessVault(page);
-    await page.goto('/en/for-you/');
-    await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'rows');
-  });
-
-  test('shows its note as a new file, with both answers in view without scrolling', async ({ page }) => {
-    const stage = page.getByTestId('for-you-detail');
-    await expect(stage.getByTestId('for-you-rule')).toContainText('/clear');
-    await expect(stage.getByTestId('for-you-new-file')).toHaveText("atlas-longSession.md · New file in Claude Code's memory folder");
-    await expect(stage.getByTestId('for-you-action')).toBeInViewport();
-    await expect(stage.getByTestId('for-you-not-now')).toBeInViewport();
-  });
-
-  test('N sets it aside, selects the next row and offers Undo; no key fires in a field or mid-composition', async ({ page }) => {
-    const rows = page.getByTestId('for-you-row');
-    await expect(rows).toHaveCount(2);
-
-    // Typed into a field, or still being composed, N is the input method's, not Not now.
-    await page.evaluate(() => {
-      const field = document.createElement('input');
-      field.id = 'probe-field';
-      document.body.append(field);
-    });
-    await page.locator('#probe-field').press('n');
-    await page.evaluate(() => {
-      document.getElementById('probe-field')?.remove();
-      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ㅜ', code: 'KeyN', isComposing: true, bubbles: true }));
-    });
-    await expect(rows).toHaveCount(2);
-
-    await rows.first().focus();
-    await page.keyboard.press('n');
-    await expect(page.locator('[data-testid="for-you-row"][data-row-kind="harness"]:not([data-row-phase="leave"] *)')).toHaveCount(1);
-    await expect(rows.last()).toHaveAttribute('aria-current', 'true');
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(rows).toHaveCount(2);
-
-    // Improve reads the same store: the proposal is back there too.
-    await page.goto('/en/architecture/?view=improve');
-    await expect(page.locator('[data-testid="harness-improve-detail"][data-kind="longSession"]')).toBeVisible({ timeout: 30_000 });
-  });
-
-  test("Enter presses Improve's Keep with the kind and locale alone; the toast names the file and Undo brings it back", async ({ page }) => {
-    const rows = page.getByTestId('for-you-row');
-    await expect(page.getByTestId('for-you-detail').getByTestId('for-you-action')).toHaveText(/^Keep/);
-    await afterItsPause(page);
-    await rows.first().focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('New task, new session: kept in atlas-longSession.md.')).toBeVisible();
-    await expect(page.locator('[data-testid="for-you-row"][data-row-kind="harness"]:not([data-row-phase="leave"] *)')).toHaveCount(1);
-    expect(await page.evaluate(() => (window as unknown as KeepLog).__forYouKeeps)).toEqual([{ repoRoot: expect.any(String), kind: 'longSession', locale: 'en' }]);
-
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(rows).toHaveCount(2);
-  });
-});
-
-test.describe('a Keep Rust refuses', () => {
-  test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
-
-  test('writes nothing, keeps the row and says why in one line', async ({ page }) => {
-    await installHarnessRuntime(page);
-    await installImproveStore(page, { proposals: [LONG_SESSION, WAIT_TURNS], keepRefused: true });
-    await mountHarnessVault(page);
-    await page.goto('/en/for-you/');
-    const stage = page.getByTestId('for-you-detail');
-    await expect(stage.getByTestId('for-you-action')).toHaveText(/^Keep/);
-    await afterItsPause(page);
-    await stage.getByTestId('for-you-action').click();
-    await expect(stage.getByTestId('for-you-refused')).toContainText('atlas-longSession.md changed after the check');
-    await expect(page.getByTestId('for-you-row')).toHaveCount(2);
-  });
-});
-
-const kept = (row: Partial<HarnessImproveKeptRow>): HarnessImproveKeptRow => ({
-  keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-waitTurns.md', before: 6.3, beforeSessions: 12, after: 1.8, watching: null,
-  verdict: { kind: 'helped', low: 4, high: 8, sessions: 15 }, edited: false, bytesAdded: 120, ...row,
-});
 const step = (at: number): QuestionRow => ({ slug: `capabilities/question-${String(at).padStart(2, '0')}`, line: 4 + at, statement: `Does step ${at + 1} need its own check?`, name: `Step ${at + 1}`, domain: 'Agent access' });
 const WORKING: Scene['sessions'] = [{ worktree: 'main-4', state: 'working' }, { worktree: 'feat-for-you-rows', state: 'working' }, { worktree: 'fix-release-notes', state: 'working' }];
-const evidenceRow = (session8: string, agent: string | null, hoursAgo: number, figure: number) => ({ session8, agent, atMs: NOW - 8 * DAY - hoursAgo * 3_600_000, figure });
-const WIDE_SUBAGENT: HarnessImproveProposal = {
-  ...proposal('wideSubagent', { count: 240, calls: 212, contextTokens: 310_000 }),
-  cost: { tokens: 6_200_000, minutes: null, share: 0.06 },
-  evidence: [
-    evidenceRow('3f2a9c01', 'Explore', 2, 212),
-    evidenceRow('3f2a9c01', 'general-purpose', 6, 174),
-    evidenceRow('81bd02ee', 'general-purpose', 24, 131),
-    evidenceRow('90aa17c4', 'Explore', 35, 118),
-    evidenceRow('90aa17c4', 'general-purpose', 52, 96),
-  ],
-};
-const inMinutes = (kind: HarnessImproveProposal['kind'], problem: Partial<HarnessImproveProposal['problem']>, figure: number): HarnessImproveProposal => ({
-  ...proposal(kind, problem),
-  cost: { tokens: null, minutes: problem.minutes ?? null, share: 0.04 },
-  evidence: [evidenceRow('3f2a9c01', null, 2, figure)],
-});
-const THREE = [WIDE_SUBAGENT, inMinutes('longCall', { count: 980, sessions: 121, minutes: 4_100, longestMinutes: 54 }, 54), inMinutes('overlap', { sessions: 9, minutes: 41, peak: 17 }, 12)];
 const asked = (...rows: AskedQuestion[]) => ({ questions: rows.map((row) => row.question), documents: rows.map((row) => row.document) });
 /** The question's one primary act: send the answer, or connect the agent that would. */
 const SEND = '[data-testid="for-you-record"], [data-testid="for-you-connect"]';
 const ROW = (kind: string) => `[data-testid="for-you-row"][data-row-kind="${kind}"]`;
 
-type SceneName = 'question' | 'short' | 'proposal' | 'session' | 'busy' | 'calm';
+type SceneName = 'question' | 'short' | 'session' | 'busy' | 'calm';
 
 /** Every form the page takes but an Atlas agent's ask, which only a real conversation raises. */
-function sceneOf(name: SceneName, locale: 'ko' | 'en'): { scene: Scene; select?: string } {
-  const memoryPath = '/Users/probe/.claude/projects/storefront/memory';
+function sceneOf(name: SceneName, locale: 'ko' | 'en'): Scene {
   const long = asked(longQuestion(locale));
   const waiting: Scene['sessions'] = [{ worktree: 'main-4', branch: 'feat/needs-input-layout', state: 'waitingApproval' }, { worktree: 'fix-release-notes', state: 'working' }];
   switch (name) {
     case 'question':
-      return { scene: { proposals: THREE, ...long, sessions: WORKING, memoryPath } };
+      return { proposals: 3, ...long, sessions: WORKING };
     case 'short':
-      return { scene: { proposals: THREE, ...asked(shortQuestion(locale)), sessions: WORKING, memoryPath } };
-    case 'proposal':
-      return { scene: { proposals: THREE, ...long, sessions: WORKING, memoryPath }, select: ROW('harness') };
+      return { proposals: 3, ...asked(shortQuestion(locale)), sessions: WORKING };
     case 'session':
-      return { scene: { proposals: THREE, ...long, sessions: waiting, memoryPath }, select: ROW('session') };
+      return { proposals: 3, ...asked(longQuestion(locale), shortQuestion(locale)), sessions: waiting };
     case 'busy':
-      return {
-        scene: {
-          proposals: [LONG_SESSION, proposal('bigOutput', { count: 23, sessions: 7, sizeChars: 48_000, tool: 'Bash' }), WAIT_TURNS, proposal('overlap', { sessions: 9, minutes: 41, peak: 4 }), proposal('repeatCommand', { sessions: 5, minutes: 12 })],
-          questions: Array.from({ length: 31 }, (_, at) => step(at)),
-          sessions: [...waiting, { worktree: 'feat-for-you-rows', branch: 'feat/for-you-rows', state: 'waitingAnswer' }],
-        },
-      };
+      return { proposals: 5, questions: Array.from({ length: 31 }, (_, at) => step(at)), sessions: [...waiting, { worktree: 'feat-for-you-rows', branch: 'feat/for-you-rows', state: 'waitingAnswer' }] };
     case 'calm':
-      return {
-        scene: {
-          proposals: [],
-          kept: [kept({}), kept({ keepId: 'k2', atMs: NOW - 3 * DAY, kind: 'overlap', before: 12, beforeSessions: 12, after: null, verdict: null, watching: 6 })],
-          dismissed: [{ kind: 'bigOutput', mode: 'notNow', atMs: NOW - 11 * DAY, bar: null }],
-          sessions: WORKING,
-        },
-      };
+      return { proposals: 3, sessions: WORKING };
   }
 }
 
 async function openScene(page: Page, name: SceneName, locale: 'ko' | 'en') {
-  const { scene, select } = sceneOf(name, locale);
   await installHarnessRuntime(page);
-  await installImproveStore(page, scene);
+  await installScene(page, sceneOf(name, locale));
   await mountHarnessVault(page);
   await page.goto(`/${locale}/for-you/`);
   await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', name === 'calm' ? 'calm' : 'rows');
-  if (name === 'calm') await expect(page.getByTestId('for-you-recent')).toBeVisible();
-  // Improve and the session list answer after the documents, so the scene has settled once every group stands.
-  else for (const group of ['questions', 'harness', ...(name === 'session' || name === 'busy' ? ['stopped'] : [])]) await expect(page.getByTestId(`for-you-group-${group}`)).toBeVisible();
-  if (select) await page.locator(select).first().click();
+  // The session list answers after the documents, so the scene has settled once every group stands.
+  if (name === 'calm') await expect(page.getByTestId('for-you-calm-improve')).toBeVisible();
+  else for (const group of ['questions', ...(name === 'session' || name === 'busy' ? ['stopped'] : [])]) await expect(page.getByTestId(`for-you-group-${group}`)).toBeVisible();
+  if (name === 'session') await page.locator(ROW('session')).first().click();
   await expect(page.getByTestId('for-you-detail-leaving')).toHaveCount(0);
   await page.mouse.move(0, 0);
   await waitForAnimationsDone(page.locator('body'));
@@ -501,65 +311,43 @@ test.describe('the two panes fill the page', () => {
       await expect(page.getByTestId('for-you-quote')).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId('for-you-sheet')).toBeVisible();
       await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });
-      await expect(page.getByTestId('asked-head')).toBeInViewport({ ratio: 1 });
-      expect(await overflowing(page)).toEqual([]);
-
-      await page.locator(ROW('harness')).first().click();
-      await expect(page.getByTestId('for-you-detail-leaving')).toHaveCount(0);
-      await expect(page.getByTestId('for-you-action')).toBeInViewport({ ratio: 1 });
-      await expect(page.getByTestId('for-you-not-now')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('for-you-document-head')).toBeInViewport({ ratio: 1 });
+      expect((await page.getByTestId('for-you-detail').innerText()).split('\n').filter(Boolean).slice(0, 2)).toEqual([await page.getByTestId('for-you-who').innerText(), await page.getByTestId('for-you-quote').innerText()]);
+      await expect(page.getByTestId('for-you').locator('canvas')).toHaveCount(0);
+      await expect(page.getByTestId('app-nav-rail-badge-forYou')).toHaveText('1');
       expect(await overflowing(page)).toEqual([]);
     });
   }
 
-  test('the last item settled leaves what was just decided in the list, and the calm page beside it', async ({ page }) => {
+  test('nothing to answer takes the whole page, counts nothing, and leads to the memory proposals in Harness', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await installHarnessRuntime(page);
-    await installImproveStore(page, { proposals: [LONG_SESSION] });
-    await mountHarnessVault(page);
-    await page.goto('/en/for-you/');
-    await expect(page.getByTestId('for-you-row')).toHaveCount(1);
-    await page.keyboard.press('n');
-    await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
-    await expect(page.getByTestId('for-you-queue').getByRole('link')).toHaveText(/New task, new session/);
-    await waitForAnimationsDone(page.locator('body'));
-    const [queue, work, stage] = [(await page.getByTestId('for-you-queue').boundingBox())!, (await page.getByTestId('for-you-work').boundingBox())!, (await page.getByTestId('for-you-stage').boundingBox())!];
-    expect(Math.abs(queue.width + stage.width + AREA_GAP - work.width)).toBeLessThanOrEqual(1);
+    await openScene(page, 'calm', 'en');
+    await expect(page.getByTestId('for-you-calm')).toHaveText('Nothing needs your answer now');
+    await expect(page.getByTestId('app-nav-rail-badge-forYou')).toHaveCount(0);
+    const [work, stage] = [(await page.getByTestId('for-you-work').boundingBox())!, (await page.getByTestId('for-you-stage').boundingBox())!];
+    expect(Math.abs(stage.width - work.width)).toBeLessThanOrEqual(1);
     expect(await overflowing(page)).toEqual([]);
+    await page.getByTestId('for-you-calm-improve').getByRole('link').click();
+    await expect(page).toHaveURL(/\/architecture\/\?view=improve/);
   });
 });
 
-/**
- * Undo stands for ten seconds after a Keep or Not now, while the person is already on the next item,
- * so the toast covers neither of that item's buttons.
- */
-test.describe('the Undo toast', () => {
+/** The word on an answered request stands while the person is already on the next item, so it covers none of that item's buttons. */
+test.describe('the toast after Deny', () => {
   test.use({ colorScheme: 'dark' });
 
-  for (const { width, height, next } of [
-    { width: 1040, height: 720, next: 'harness' },
-    { width: 1040, height: 720, next: 'question' },
-    { width: 1440, height: 900, next: 'harness' },
-    { width: 1440, height: 900, next: 'question' },
-    { width: 1728, height: 1084, next: 'question' },
-  ]) {
-    test(`leaves the next ${next}'s buttons clear at ${width}`, async ({ page }) => {
+  for (const { width, height } of WINDOWS.slice(0, 3)) {
+    test(`leaves the next item's buttons clear at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await openScene(page, 'proposal', 'ko');
-      await page.getByTestId('for-you-not-now').click();
+      await openStoppedAgent(page, 'ko');
+      await page.getByTestId('for-you-deny').click();
       const toast = page.locator('[data-sonner-toast]').first();
       await expect(toast).toBeVisible();
-      if (next === 'question') await page.locator(ROW('question')).first().click();
-      await expect(page.getByTestId('for-you-detail')).toHaveAttribute('data-row-kind', next);
+      await expect(page.getByTestId('for-you-detail')).toHaveAttribute('data-row-kind', 'question');
       const stage = page.locator('[data-stage-phase]:not([data-stage-phase="leave"])');
       await waitForAnimationsDone(page.locator('body'));
       await expect(async () => {
         const box = (await toast.boundingBox())!;
-        const sheet = (await page.getByTestId('for-you-stage').boundingBox())!;
-        // Centred between the list and the sheet's side, which the area ends a gap before, less the step aside it takes when a control stands within its gap
-        // (`toast-clearance.ts`): the queue's rows are taller in some systems' Korean type.
-        const aside = await page.evaluate((name) => Number.parseFloat(document.documentElement.style.getPropertyValue(name)) || 0, TOAST_SHIFT_VAR);
-        expect(Math.abs(box.x - aside + box.width / 2 - (sheet.x + (sheet.width + AREA_GAP) / 2))).toBeLessThanOrEqual(2);
         const buttons = await stage.getByRole('button').all();
         expect(buttons.length).toBeGreaterThan(0);
         for (const button of buttons) {
@@ -579,7 +367,7 @@ test.describe('every form, captured', () => {
   test.use({ colorScheme: 'dark' });
   for (const locale of ['ko', 'en'] as const) {
     for (const size of WINDOWS) {
-      for (const name of ['question', 'short', 'proposal', 'session', 'busy', 'calm'] as const) {
+      for (const name of ['question', 'short', 'session', 'busy', 'calm'] as const) {
         test(`${name} in ${locale} at ${size.width}`, async ({ page }) => {
           await page.setViewportSize(size);
           await openScene(page, name, locale);
@@ -597,14 +385,5 @@ test.describe('every form, captured', () => {
         await page.screenshot({ path: `${SHOTS}/${locale}_stopped-cut@${size.width}.png` });
       });
     }
-    test(`a Keep's toast in ${locale} at 1440`, async ({ page }) => {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await openScene(page, 'proposal', locale);
-      await page.getByTestId('for-you-detail').getByTestId('for-you-action').click();
-      await expect(page.locator('[data-sonner-toast]')).toBeVisible();
-      await page.mouse.move(0, 0);
-      await waitForAnimationsDone(page.locator('body'));
-      await page.screenshot({ path: `${SHOTS}/${locale}_kept@1440.png` });
-    });
   }
 });

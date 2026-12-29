@@ -37,13 +37,13 @@
     "import": "가져오기 블록 개념",
     "connectors": "mcp 서버 연결 서비스",
     "schedules": "예약 점검 자동화 실행",
-    "git": "깃 git 저장소 원격 브랜치 이력",
+    "git": "깃 git 저장소 원격 브랜치 이력 pull 자동 커밋 작성자 이메일",
     "projectSources": "코드 폴더 소스 코드 저장소",
     "commitAuthor": "커밋 작성자 이름 이메일 깃 계정 git"
   },
   "kept": {
     "title": "이 폴더에 저장되는 파일",
-    "caption": "MCP 서버와 코드 폴더 연결은 폴더 안 .ontology-atlas/에 저장되고, 자동화도 이 폴더 안에 있어요. 폴더와 함께 옮겨지고, Git은 .ontology-atlas/를 기본으로 제외해요. Git 기록은 .git/에 따로 있어요.",
+    "caption": "MCP 서버와 코드 폴더 연결은 이 폴더의 .ontology-atlas/에, 자동화는 automations/에 저장돼요. 폴더와 함께 옮겨지고, Git은 .ontology-atlas/만 기본으로 제외해요. Git 기록은 .git/에 따로 있어요.",
     "connectors": "앱 안 대화에 추가한 MCP 서버",
     "connectorsCount": "{count, plural, =0 {추가한 서버 없음} other {이 폴더에 #개}}",
     "connectorsAllowed": "이 폴더에 {total}개 · 여기서 {count}개 허용",

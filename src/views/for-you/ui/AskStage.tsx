@@ -4,10 +4,10 @@ import { useTranslations } from 'use-intl';
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
-import { Button, KeyMark } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 
 import type { ForYouAskRow, ForYouRow, RequestChoice } from '../model/for-you-row';
-import { FactRows, KEYED, PRIMARY, QUIET_BUTTON, StageAct, StageCard, StageHead, STAGE_LINK, StageInset, StopClock, TERTIARY, type Fact } from './stage-parts';
+import { ACT_LINK, FactRows, PRIMARY, StageAct, StageCard, StageHead, StageInset, StopClock, TERTIARY, type Fact } from './stage-parts';
 
 /** The answers a request takes on this page. */
 export interface RequestAnswers {
@@ -25,8 +25,8 @@ export const DENY = '[data-request-answer="reject_once"]';
 const consequenceKeyOf = (row: ForYouAskRow) => (row.command === null ? 'then' : 'command');
 
 /**
- * An Atlas agent stopped on a permission request: the whole command and where it runs, or the path
- * it asks for. One it can show whole is answered here; any other is answered in its conversation.
+ * An Atlas agent stopped on a permission request: the whole command, or the path it asks for,
+ * then where it runs. One it can show whole is answered here; any other is answered in its conversation.
  */
 export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen: (row: ForYouRow) => void; requests: RequestAnswers }) {
   const t = useTranslations('forYou');
@@ -36,9 +36,8 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
   const there = row.answer === 'there';
   const does = consequenceKeyOf(row);
   const folder = row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd, row.root ?? null)}</span> : t('ask.folderUnsaid');
-  const runsIn = row.action === 'execute' ? folder : undefined;
   const facts: Fact[] = [
-    ...(runsIn && !subject ? [{ id: 'folder', label: t('fact.folder'), value: runsIn }] : []),
+    ...(row.action === 'execute' ? [{ id: 'folder', label: t('fact.folder'), value: folder }] : []),
     ...(card && !card.isWhole ? [{ id: 'files', label: t('fact.files'), value: t('ask.filesUnsaid') }] : []),
     ...(row.request ? [{ id: 'task', label: t('fact.task'), value: row.request }] : []),
     ...(there && !row.isInTerminal
@@ -57,7 +56,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
               type="button"
               data-testid="for-you-conversation"
               onClick={() => onOpen(row)}
-              className={STAGE_LINK}
+              className={ACT_LINK}
             >
               {t('action.conversation')}
             </button>
@@ -67,8 +66,8 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
       }
       ask={decide}
       about={subject ? (
-        <StageInset label={runsIn}>
-          <p className={cn('flex font-mono text-title leading-title', PRIMARY)}>
+        <StageInset>
+          <p className={cn('flex font-mono text-body-lg leading-body-lg', PRIMARY)}>
             {row.action === 'execute' ? <span aria-hidden className="mr-3 flex-none text-[color:var(--color-text-quaternary)]">$</span> : null}
             <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{subject}</span>
           </p>
@@ -78,9 +77,8 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
         there ? (
           <StageAct
             action={
-              <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-action" onClick={() => onOpen(row)}>
+              <Button variant="primary" size="md" className="flex-none" data-testid="for-you-action" onClick={() => onOpen(row)}>
                 {t('action.conversation')}
-                <KeyMark>↵</KeyMark>
               </Button>
             }
           >
@@ -91,7 +89,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
         )
       }
     >
-      {facts.length ? <FactRows facts={facts} wide /> : null}
+      {facts.length ? <FactRows facts={facts} /> : null}
     </StageCard>
   );
 }
@@ -115,11 +113,10 @@ function Answers({ row, requests }: { row: ForYouAskRow; requests: RequestAnswer
         <div key={choice} className="contents">
           <Button
             variant={variant}
-            size="sm"
+            size="md"
             data-testid={testId}
             data-request-answer={choice}
             aria-describedby={`${id}-${choice}`}
-            className={cn('justify-self-start', variant === 'outline' && QUIET_BUTTON)}
             // The press answers the request this button was drawn for; a double click's second press answers nothing.
             onClick={firstPress(() => requests.onAnswer(row, choice))}
           >

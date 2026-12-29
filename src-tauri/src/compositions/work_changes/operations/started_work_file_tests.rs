@@ -77,6 +77,7 @@ impl Desk {
         let reads = Reads::of(
             work,
             Arc::new(|_, _| None),
+            Arc::new(|_, _, _| None),
             crate::WHAT_IS_SECRET,
             crate::is_picture,
             crate::environment_before_hardening,

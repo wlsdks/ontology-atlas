@@ -30,7 +30,7 @@
   "quietSessions": "没有动静的会话",
   "showAll": "展开",
   "showLess": "收起",
-  "readAgo": "{age}前读取的数值",
+  "readAgo": "{age} 前读取的数值",
   "runningFor": "已运行 {age}",
   "ports": {
     "field": "端口号",

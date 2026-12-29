@@ -555,6 +555,7 @@ fn register_operations<R: tauri::Runtime>(
                     open_vault::places_of_files(&app, MAIN_WINDOW_LABEL, map.into(), files)
                 }
             }),
+            belongings_on_the_map(app).into(),
             WHAT_IS_SECRET,
             is_picture,
             STARTED_WORK.environment,

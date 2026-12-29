@@ -704,8 +704,8 @@
         "thisTime": "今回",
         "recent": "最近の合格範囲"
       },
-      "rowWords": "{last}、最近の合格範囲 {range}",
-      "neverPassed": "合格記録なしでスキップ: {names}",
+      "rowWords": "{last}、最近の合格範囲は{range}",
+      "neverPassed": "合格記録なしでスキップ：{names}",
       "value": {
         "failed": "失敗",
         "skipped": "{cause, select, proven {合格済み} missing {ツールなし} other {未実行}}"

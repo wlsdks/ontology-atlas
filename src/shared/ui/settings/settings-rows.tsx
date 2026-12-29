@@ -129,7 +129,7 @@ export function SettingsRow({
     <div
       className={cn(
         'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4',
-        hasMarkSlot ? 'min-h-16 py-3' : 'min-h-14 py-3',
+        hasMarkSlot || caption ? 'min-h-16 py-2.5' : 'min-h-12 py-1.75',
       )}
       data-testid={testId}
       data-setting-id={settingId}

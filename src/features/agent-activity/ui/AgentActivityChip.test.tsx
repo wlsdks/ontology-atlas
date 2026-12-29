@@ -3,7 +3,8 @@ import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
-import { AgentActivityChip } from './AgentActivityChip';
+import { useAgentActivityFeed } from '../model/use-agent-activity-feed';
+import { AgentActivityChip as Chip } from './AgentActivityChip';
 
 const session = vi.hoisted(() => ({ log: { kind: 'absent' } as { kind: string; entries?: [] }, work: { kind: 'absent' } as { kind: string; [told: string]: unknown }, heartbeat: 'absent', beat: null as Record<string, unknown> | null }));
 vi.mock('@/entities/vault-session', () => ({
@@ -13,11 +14,9 @@ vi.mock('@/entities/vault-session', () => ({
   heldFolderOf: () => null,
 }));
 
-const chip = () => (
-  <IntlProvider locale="en" messages={en} timeZone="UTC">
-    <AgentActivityChip />
-  </IntlProvider>
-);
+function AgentActivityChip({ liveWork = null, toldElsewhere = null, ...rest }: Omit<Parameters<typeof Chip>[0], 'feed'>) {
+  return <Chip feed={useAgentActivityFeed(liveWork, toldElsewhere !== null)} liveWork={liveWork} toldElsewhere={toldElsewhere} {...rest} />;
+}
 
 const WORKING = { rawAgentName: 'codex', phase: 'planning', summary: 'Reading the cart', targetSlug: null, lastTool: null, updatedAt: Date.now() } as const;
 
@@ -27,7 +26,7 @@ describe('the row of the work under way', () => {
   const openStatus = (onOpenWork?: () => void) => {
     render(
       <IntlProvider locale="en" messages={en} timeZone="UTC">
-        <AgentActivityChip liveWork={WORKING} onOpenConversation={() => {}} onOpenWork={onOpenWork} />
+        <AgentActivityChip liveWork={WORKING} onOpenWork={onOpenWork} />
       </IntlProvider>,
     );
     fireEvent.click(screen.getByTestId('agent-activity-status-trigger'));
@@ -72,42 +71,5 @@ describe('the status of an agent another place on the screen tells of', () => {
     session.beat = beat;
     expect(isStatusDrawn(told, liveWork)).toBe(drawn);
     session.beat = null;
-  });
-});
-
-describe('the bell over an activity log', () => {
-  it('is not drawn for a quiet folder', () => {
-    session.log = { kind: 'absent' };
-    render(chip());
-    expect(screen.queryByTestId('agent-activity-bell')).not.toBeInTheDocument();
-  });
-
-  it.each(['log', 'work'] as const)('is drawn, unmarked, when the %s could not be read, and opens on the sentence that says so', (file) => {
-    session.log = { kind: 'absent' };
-    session[file] = { kind: 'unreadable' };
-    localStorage.setItem('atlas.agentActivity.tab', 'todo');
-    render(chip());
-    expect(screen.queryByTestId('agent-activity-unread')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('agent-activity-bell'));
-    expect(screen.getByTestId('agent-activity-inbox')).toHaveTextContent(en.agentActivity.activityLogUnreadable);
-    localStorage.clear();
-    session[file] = { kind: 'absent' };
-  });
-
-  it('is drawn for work a newer Atlas wrote, and opens on how many lines that is', () => {
-    session.log = { kind: 'absent' };
-    session.work = { kind: 'read', decisions: [], newer: 3, damaged: 0 };
-    render(chip());
-    fireEvent.click(screen.getByTestId('agent-activity-bell'));
-    expect(screen.getByTestId('agent-activity-inbox')).toHaveTextContent('3 lines of .ontology-atlas/acp-work.jsonl were written by a newer Atlas');
-    session.work = { kind: 'absent' };
-  });
-
-  it('is drawn for a heartbeat of a newer Atlas, and opens on who may be missing', () => {
-    session.heartbeat = 'newer';
-    render(chip());
-    fireEvent.click(screen.getByTestId('agent-activity-bell'));
-    expect(screen.getByTestId('agent-activity-inbox')).toHaveTextContent(en.agentActivity.newerHeartbeat);
-    session.heartbeat = 'absent';
   });
 });

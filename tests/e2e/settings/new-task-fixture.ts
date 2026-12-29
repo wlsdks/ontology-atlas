@@ -180,11 +180,7 @@ export async function openNewTask(page: Page, world: NewTaskWorld = {}, { locale
   await expect(choice).toContainText(name);
 }
 
-/** The window for a new worktree closes first: it lets no press past it, and keeps what was typed. */
 export async function openNewTaskSettings(page: Page): Promise<void> {
-  const box = page.getByTestId('new-worktree');
-  if (await box.isVisible()) await page.keyboard.press('Escape');
-  await expect(box).toBeHidden();
   await page.getByTestId('app-settings-trigger').locator('visible=true').first().click();
   await page.getByTestId('app-settings-nav-newTask').click();
 }

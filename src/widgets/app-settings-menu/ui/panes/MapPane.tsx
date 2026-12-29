@@ -1,6 +1,5 @@
 import { useTranslations } from 'use-intl';
 import { walkedPathPreference } from '@/shared/lib/preferences/walked-path-preference';
-import { CanvasBackgroundPicker } from '../pane-settings/appearance-pickers';
 import { MapSpeedSettings } from '../pane-settings/MapSpeedSettings';
 import { MapViewSettings } from '../pane-settings/MapViewSettings';
 import { SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
@@ -18,7 +17,6 @@ export function MapPane({ screenControls, onClose }: { screenControls?: MapPaneS
     <div className="grid min-w-0 gap-6">
     <MapViewSettings onClose={onClose} />
     <SettingsGroup label={t('mapGroups.canvas')} testId="app-settings-map-group">
-      <CanvasBackgroundPicker settingId="canvas-background" />
       <MapSpeedSettings />
       {screenControls ? (
         <SettingsRow

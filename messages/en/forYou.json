@@ -1,6 +1,6 @@
 {
   "title": "Needs you",
-  "lede": "What needs you: stopped agents, open questions and Claude Code memory proposals.",
+  "lede": "What agents and documents ask you",
   "head": {
     "stopped": "{count, plural, one {# agent is stopped} other {# agents are stopped}}",
     "waiting": "{parts} waiting",
@@ -8,28 +8,22 @@
     "part": {
       "cutOff": "{count, plural, one {# change to check} other {# changes to check}}",
       "questions": "{count, plural, one {# question} other {# questions}}",
-      "harness": "{count, plural, one {# memory proposal} other {# memory proposals}}",
       "kept": "{count, number} to decide",
       "autoPull": "Auto-pull"
     },
     "join": {
       "two": "{a} and {b}",
       "three": "{a}, {b} and {c}",
-      "four": "{a}, {b}, {c} and {d}",
-      "five": "{a}, {b}, {c}, {d} and {e}"
+      "four": "{a}, {b}, {c} and {d}"
     },
     "oldest": "the oldest from {age} ago",
     "none": "Nothing waiting",
     "unread": "Some of it could not be read"
   },
-  "watch": "{running, plural, one {# Claude Code session working} other {# Claude Code sessions working}} · none stopped",
-  "groupStopped": "Agents stopped for you",
+  "groupStopped": "Stopped agents",
   "groupCutOff": "Changes to check",
-  "groupQuestions": "Questions to answer",
-  "groupAnswered": "Answered",
+  "groupQuestions": "Questions in documents",
   "groupCheck": "Questions to check",
-  "groupHarness": "Claude Code memory proposals",
-  "groupAgeAll": "All first proposed {age} ago",
   "ago": "{age} ago",
   "stoppedFor": "Stopped {age}",
   "stoppedForAtLeast": "Stopped over {age}",
@@ -49,12 +43,14 @@
     "folderUnsaid": "The agent did not say which folder this runs in."
   },
   "session": {
-    "approval": "Claude Code waits for your approval in {worktree}",
-    "answer": "Claude Code waits for your answer in {worktree}",
     "unread": "This page does not read what the session asks.",
     "waits": {
       "approval": "Waiting for approval in {worktree}",
       "answer": "Waiting for an answer in {worktree}"
+    },
+    "row": {
+      "approval": "Waiting for approval",
+      "answer": "Waiting for an answer"
     }
   },
   "kept": {
@@ -175,7 +171,8 @@
     "copied": "Copied",
     "copyFailed": "Could not copy",
     "lineGoes": "Recording the answer removes this line",
-    "mark": "The answer is dated with {stamp}"
+    "mark": "The answer is dated with {stamp}",
+    "asWritten": "Shown as the document says it. Answer in English and the agent writes it in the document's language."
   },
   "turn": {
     "connecting": "Connecting to {agent}",
@@ -223,11 +220,9 @@
     "draft": "Draft",
     "writing": "Writing",
     "asking": "Needs permission",
-    "written": "Written",
     "keptOpen": "Still open"
   },
   "decide": {
-    "harness": "{title}: add this note to Claude Code's memory?",
     "execute": "May it run this command?",
     "edit": "May it change this file?",
     "files": "May it change these {count} files?",
@@ -237,13 +232,7 @@
     "other": "May it go on?",
     "terminal": "Answer it in the terminal"
   },
-  "artifact": {
-    "newFile": "New file in Claude Code's memory folder"
-  },
   "consequence": {
-    "keep": "From the next session, Claude Code reads this note's one-line summary when it starts and opens the note when it needs it. You can undo it.",
-    "improve": "Keep it in Improve and Claude Code reads this note's one-line summary when it starts, from the next session.",
-    "notNow": "Shown again only if this share grows to 1.5 times what it is now.",
     "allow": {
       "when": "Allow it",
       "then": "{agent} does this once and goes on with its work.",
@@ -273,17 +262,7 @@
     "branch": "Branch",
     "folder": "Folder",
     "files": "Files",
-    "asks": "What it asks",
-    "also": "Also changes",
-    "bytes": "every session start reads {bytes} more"
-  },
-  "cost": {
-    "context": "{share} of all context tokens",
-    "turnTime": "{share} of all turn time"
-  },
-  "evidence": {
-    "sessions": "{count} of {total, plural, one {# session} other {# sessions}}",
-    "subagents": "{count} of {total, plural, one {# subagent} other {# subagents}}"
+    "asks": "What it asks"
   },
   "askInCard": "Allow or deny it on the conversation's permission card",
   "askInTerminal": "Opens the terminal that asks",
@@ -294,21 +273,14 @@
     "conversation": "Open the conversation",
     "workshop": "Show in Work",
     "document": "Open the document",
-    "keep": "Keep",
     "improve": "Open in Improve",
-    "notNow": "Not now",
     "tickets": "See it in Tickets",
     "map": "Show on the map",
     "git": "Open Git"
   },
-  "keys": "↵ keep · N not now · J/K move",
-  "keysOpen": "↵ open in Improve · N not now · J/K move",
-  "keepDone": "{title}: kept in {file}.",
-  "notNowDone": "{title}: set to Not now. Shown again only if it grows to 1.5 times what it is now.",
   "undo": "Undo",
-  "harnessFailed": "The Harness proposal could not be changed. Try again in Harness.",
-  "calm": "Nothing needs you now",
-  "calmBody": "What a stopped agent or a document asks appears here.",
+  "calm": "Nothing needs your answer now",
+  "calmBody": "When an agent stops to ask, or a document has a question for you, it appears here.",
   "toReview": {
     "title": "{count, plural, one {# thing is} other {# things are}} waiting in Review",
     "untold": "{count, plural, one {# concept} other {# concepts}} could not be compared with the code",
@@ -316,36 +288,6 @@
     "open": "Open Review"
   },
   "recent": "Settled lately",
-  "verdict": {
-    "helped": "It helped",
-    "same": "No change",
-    "worse": "It got worse",
-    "noSpread": "Could not judge",
-    "notEnough": "Not enough sessions",
-    "watching": "Watching",
-    "watchingLine": "Judged after {rest} more sessions",
-    "notNow": "Put off",
-    "never": "Stopped showing",
-    "notNowLine": "Shown again if it grows"
-  },
-  "change": {
-    "longSession": "Tokens over the limit per turn {direction, select, down {fell from {before} to {after}} up {rose from {before} to {after}} other {stayed at {after}}}",
-    "bigOutput": "Whole long results {direction, select, down {fell from {before} to {after} per session} up {rose from {before} to {after} per session} other {stayed at {after} per session}}",
-    "repeatCommand": "Repeated runs {direction, select, down {fell from {before} to {after} per session} up {rose from {before} to {after} per session} other {stayed at {after} per session}}",
-    "wideSubagent": "Tools one subagent called {direction, select, down {fell from {before} to {after}} up {rose from {before} to {after}} other {stayed at {after}}}",
-    "longCall": "Minutes over 3 waiting {direction, select, down {fell from {before} to {after} per session} up {rose from {before} to {after} per session} other {stayed at {after} per session}}",
-    "waitTurns": "Check-only turns {direction, select, down {fell from {before} to {after} per session} up {rose from {before} to {after} per session} other {stayed at {after} per session}}",
-    "overlap": "Minutes overlapping another session {direction, select, down {fell from {before} to {after} per session} up {rose from {before} to {after} per session} other {stayed at {after} per session}}"
-  },
-  "sub": {
-    "longSession": "{count} of {total, plural, one {# session} other {# sessions}} grew too long",
-    "waitTurns": "Waited by checking {turns, plural, one {# time} other {# times}}",
-    "overlap": "Up to {peak} heavy commands ran at once",
-    "bigOutput": "Read {count, plural, one {# result} other {# results}} over 15,000 characters whole",
-    "repeatCommand": "{sessions, plural, one {# session} other {# sessions}} ran one command three times or more",
-    "wideSubagent": "{count, plural, one {# subagent} other {# subagents}} called tools over 80 times",
-    "longCall": "{count, plural, one {# command} other {# commands}} held a session over 3 minutes"
-  },
   "noFolder": "Open a folder to see what needs you",
   "more": "Show {count} more",
   "gone": "This was settled elsewhere, so nothing opened.",
@@ -353,18 +295,16 @@
   "notRead": {
     "sessions": "Claude Code sessions could not be read just now. <link>{place} shows why</link>.",
     "sessionsRefused": "Claude Code sessions could not be read just now, because Atlas could not read which programs run. <link>Open {place}</link>.",
-    "harness": "Harness proposals could not be read just now. <link>{place} shows why</link>.",
     "vault": "The documents' questions could not be read just now. <link>{place} shows why</link>."
   },
   "notReadPlace": {
     "sessions": "Work",
-    "harness": "Harness",
     "vault": "Unverified"
   },
   "organizationRedirect": "In an organization folder, what needs you is on Today, so this opened Today.",
-  "groupKept": "To decide",
-  "asks": "This document asks",
-  "asked": "This document asked this",
+  "groupKept": "Documents left for you to decide",
+  "asks": "A question left in {name}",
+  "asked": "A question {name} asked",
   "calmWorking": "{running, plural, one {# Claude Code session is} other {# Claude Code sessions are}} working",
   "seeWork": "See Work",
   "settled": {
@@ -378,5 +318,10 @@
     "stoppedDoes": "Git shows why, and what you can do.",
     "waits": "New commits for {branch} have waited for more than a day",
     "waitsDoes": "Git shows what Auto-pull waits for, and what ends it."
+  },
+  "calmImprove": "{count, plural, one {# Claude Code memory proposal is} other {# Claude Code memory proposals are}} in Harness",
+  "about": {
+    "document": "The document it is in",
+    "settled": "The document the answer is in"
   }
 }

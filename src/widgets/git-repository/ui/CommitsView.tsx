@@ -8,7 +8,7 @@ import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-l
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
-import { gitListColumn } from "@/shared/ui/tokens/git-frame";
+import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
 
 import { checkedOutCommits, hasLeftTree, newestInTree } from "../lib/tree/checked-out";
 import type { TreeRead } from "../lib/tree/rows";

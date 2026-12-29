@@ -23,8 +23,6 @@ interface Placed {
 }
 
 const ON_ROW: Placed = { areTabsBelow: false, isMetaBelow: false, metaHeight: 0 };
-/** The fact's `ml-1`, which stands before it on the row only. */
-const META_MARGIN_PX = 4;
 
 const px = (length: string) => Number.parseFloat(length) || 0;
 const givingWay = (box: Element) => [...box.querySelectorAll<HTMLElement>('[data-gives-way]')];
@@ -76,18 +74,16 @@ function isRoomy(row: HTMLElement, form: BarForm, texts: 'whole' | 'cut', asked:
   write(row, form, asked);
   const crumbs = row.querySelector<HTMLElement>('[data-page-header-crumbs]');
   if (!crumbs) return true;
-  const meta = crumbs.querySelector<HTMLElement>('[data-page-header-meta]');
+  const meta = row.querySelector<HTMLElement>('[data-page-header-meta]');
   const tabs = row.querySelector<HTMLElement>('[data-page-tabs-body]');
   const end = row.querySelector<HTMLElement>(':scope > [data-page-header-end]');
   const style = getComputedStyle(row);
   const gap = px(style.columnGap);
-  const lead = px(getComputedStyle(crumbs).columnGap) + META_MARGIN_PX;
   const isMetaDrawn = meta !== null && meta.getClientRects().length > 0;
-  const crumbsBox = crumbs.getBoundingClientRect();
-  let wanted = isMetaDrawn && meta.dataset.pageHeaderMetaPlace === 'row' ? meta.getBoundingClientRect().left - lead - crumbsBox.left : crumbsBox.width;
+  let wanted = crumbs.getBoundingClientRect().width;
   const parts: HTMLElement[] = [];
   if (isMetaDrawn && (asked.keepsRow || !form.isLastAway)) {
-    wanted += lead + metaWidth(meta);
+    wanted += gap + metaWidth(meta);
     parts.push(meta);
   }
   if (tabs && form.tabs === 'bar') {

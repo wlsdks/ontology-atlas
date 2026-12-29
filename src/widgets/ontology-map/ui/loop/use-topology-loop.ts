@@ -53,7 +53,7 @@ import { useTopologyMapInstrumentation } from "./use-topology-map-instrumentatio
 import type { AgentMotion } from "../../flat-graph/agent/agent-motion";
 import { useAgentMotion } from "../../flat-graph/agent/use-agent-motion";
 import { useArrivalMotion } from "../../flat-graph/arrival/use-arrival-motion";
-import { useLensMarks } from "../frame-draw/lens/use-lens-marks";
+import { useLensMarks, useVisitsFit } from "../frame-draw/lens/use-lens-marks";
 import { useHeldCamera } from "../camera/held-camera";
 import { useKeptLeftView } from "../camera/use-kept-left-view";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
@@ -77,7 +77,7 @@ export type UseTopologyLoopResult = TopologyPointerHandlers & {
 export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResult {
   const {
     nodes: givenNodes, edges: givenEdges, focusedSlug, emphasizedNeighborSlug = null, dataSourceKey = null, isAside = false, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine",
-    fitViewToken, roomFitToken = 0, indexExpanded = false, lensOpen = false, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
+    fitViewToken, roomFitToken = 0, indexExpanded = false, lensOpen = false, lensAsk = null, visitsOpen = false, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
     constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken = 0, onSelectEdge, onHoverEdge, onSelect,
     onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange,
     onZoomTierChange, onContextMenuNode, onContextMenuPane,
@@ -86,7 +86,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onHoverCluster, realmRootId = null, onEnterRealm, realmEnterButtonRef, realmCaption = null,
     visitedTrail = EMPTY_TRAIL, trailLensActiveRef, clusterBarLabels = null,
     trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal = DEFAULT_TIER_REVEAL,
-    canvasBackground = "dot", view3d = false, detailPanelVisible = false,
+    view3d = false, detailPanelVisible = false,
     navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
     onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange, agentMarksFolder = null,
     relationCaptions, flatPlacedStore = null, loadProgress = null, placingTierRead = false,
@@ -109,7 +109,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   });
   const {
     annotationRef, previewEdgePropRef, previewEdgeHeldRef, previewSignatureRef,
-    previewAlphaRef, previewCommitRef, previewTransitionRef, canvasBackgroundRef,
+    previewAlphaRef, previewCommitRef, previewTransitionRef,
     footprintStepColorRef, footprintTrailLengthRef, footprintAppearAtRef,
     ambientSleepDelayRef, visitedTrailRef, visitedTrailSetRef, drawnTrailLensRef, trailLensPropRef,
     trailBrushPropRef, panelHoverPropRef, agentFocusNodeIdRef, spotlightIdsRef,
@@ -119,7 +119,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   } = useTopologyPresentationState({
     relationCaptions,
     previewEdge,
-    canvasBackground,
     ambientSleepDelayMs,
     visitedTrail,
     trailLensActiveRef,
@@ -136,8 +135,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   const {
     canvasRef, containerRef, gridCanvasRef, viewportRef, pendingViewportRef, viewportRebuildPendingRef,
     appliedDprScaleRef, viewportSettleFramesRef, commitViewportSizeRef, rebuildViewportLayersRef,
-    dustPointsRef, realmStarPointsRef, gridPatternRef, animatedBgRef, bgPointerRef, depthDotPatternsRef,
-    depthDotCanvasRef,
+    dustPointsRef, realmStarPointsRef, gridPatternRef,
   } = useTopologySurfaceState();
   const {
     worldRef, simRef, heatRef, nodeDragRef, activeTouchesRef, pinchRef, dragAffectedSetRef, dragStartPosRef,
@@ -249,12 +247,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     focusedSlugRef,
   });
   useTopologyAppearanceEffects({
-    canvasBackgroundRef,
-    canvasBackground,
-    animatedBgRef,
     footprintStepColorRef,
     canvasRef,
-    bgPointerRef,
     navYieldUntilRef,
     hoveredNodeIdRef,
     lastActiveMsRef,
@@ -285,6 +279,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     flatDialRef.current.arrival = arrivalMotion;
   }, [agentMotion, arrivalMotion]);
   const lensFitIdsRef = useRef<ReadonlySet<string> | null>(null);
+  const lensLitIdsRef = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     const dial = flatDialRef.current;
     dial.labels = dialLabels ?? null;
@@ -407,8 +402,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     layers: {
       gridCanvasRef,
       gridPatternRef,
-      depthDotCanvasRef,
-      depthDotPatternsRef,
       dustPointsRef,
             realmStarPointsRef,
     },
@@ -438,6 +431,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     lastActiveMsRef,
     overviewFitRef,
     spotlightIdsRef,
+    mapLensKindRef,
     runSpotlightFitRef,
     clusteredIdsRef,
     cameraTokens,
@@ -469,6 +463,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     mapLensKind,
     constellationFocusId,
     lensOpen,
+    visitsOpen,
     focusedSlug,
     inspecting: `${detailPanelVisible} ${selectedEdge ? `${selectedEdge.sourceId} ${selectedEdge.targetId}` : ""}`,
     onSideInsetsChangeRef,
@@ -500,10 +495,13 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     expandedParentsRef,
     clusteredIdsRef,
   });
-  useLensMarks({ lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef });
+  useLensMarks({ lensAsk, lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef });
+  useVisitsFit({ visitsOpen, visitedTrail, lensFitIdsRef, runSpotlightFitRef, pendingSpotlightFitRef });
   useTopologyCameraNavigation({
     isAside,
     lensFitIdsRef,
+    lensLitIdsRef,
+    visitsOpen,
     worldRef,
     viewportRef,
     canvasRef,
@@ -855,10 +853,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       trailLensRampRef,
       view3dRef,
       neuralRampRef,
-            animatedBgRef,
-            lastInputMsRef,
-            ambientSleepDelayRef,
-            bgPointerRef,
       panelInsetsRef,
       gridPatternRef,
       dustPointsRef,
@@ -891,8 +885,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       mapLensKindRef,
       pathEdgeIdsRef,
       tierRevealRef,
-      canvasBackgroundRef,
-      depthDotPatternsRef,
       getClusterBarLabels,
       drawnTrailLensRef,
       drawnNodeCountRef,

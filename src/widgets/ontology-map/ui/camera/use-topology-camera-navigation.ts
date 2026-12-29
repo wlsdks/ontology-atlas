@@ -20,13 +20,12 @@ import {
   type RealmTransitionState
 } from "../../model/realm/realm-transition";
 import { resolveViewportReframeMode } from "../../model/camera/viewport-reframe";
-import { spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
 import { landTierAssembly } from "../../morph/tier-assembly";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { readFlatGraphTokens } from "../../flat-graph/tokens";
 import { measureBottomFitObstacle, measureTalkReach } from "../../interaction/free-area";
 import { onMapRoomMoves } from "../../interaction/room-moves";
-import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, pathCameraTarget, type LensFitBand } from "./target/fit-targets";
+import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, fitClearOfLeftPanel, pathCameraTarget, type LensFitBand } from "./target/fit-targets";
 import { computeFocusCameraTarget } from "./target/focus-fit";
 import { type FocusLeashPx } from "./target/pan-leash";
 import {
@@ -65,6 +64,10 @@ interface Dependencies {
   spotlightIdsRef: RefObject<ReadonlySet<string> | null>;
   /** While a lens with ranked concepts is open, the concepts the spotlight fit frames instead of the spotlight. */
   lensFitIdsRef: RefObject<ReadonlySet<string> | null>;
+  /** The concepts that lens lights, none of which its fit leaves under the panel at the side. */
+  lensLitIdsRef: RefObject<ReadonlySet<string> | null>;
+  /** The list of visits is open and frames the walk in place of a lens. */
+  visitsOpen: boolean;
   runSpotlightFitRef: RefObject<(() => boolean) | null>;
   clusteredIdsRef: RefObject<ReadonlySet<string>>;
   cameraTokens: <T extends { safeInsetLeft: number; safeInsetRight: number; }>(tokens: T) => T;
@@ -127,6 +130,8 @@ export function useTopologyCameraNavigation({
   overviewFitRef,
   spotlightIdsRef,
   lensFitIdsRef,
+  lensLitIdsRef,
+  visitsOpen,
   runSpotlightFitRef, clusteredIdsRef,
   cameraTokens,
   overviewScaleRef,
@@ -148,8 +153,8 @@ export function useTopologyCameraNavigation({
 }: Dependencies) {
 
   /*
-   * Spotlight fit: when the recent-changes lens turns on or its window changes, frame every spotlit
-   * node. Fits once per token, never after a pan or zoom; with no spotlit nodes it does not move.
+   * Spotlight fit: frames every node of a path, of expand-all or of an open list. The recent-changes
+   * lens never moves the camera: it only lights what the person is already looking at.
    * Returns `true` on success. "Not ready" lets the caller record debt; "nothing to fit" ends there.
    */
   const lensHasTheMap = () => mapLensKindRef.current !== "path" && constellationFocusId === null;
@@ -158,14 +163,14 @@ export function useTopologyCameraNavigation({
     // A path or a set opened over the lens is what the person looks at.
     const lensFit = lensIds !== null && lensIds.size > 0 && lensHasTheMap();
     const ids = lensFit ? lensIds : spotlightIdsRef.current;
-    if (ids === null || ids.size === 0 || (!lensFit && !spotlightRevealsHidden(mapLensKindRef.current, ids.size))) return true; // No debt to record.
+    if (ids === null || ids.size === 0 || (!lensFit && mapLensKindRef.current === "recent")) return true; // No debt to record.
     const tokens = readOntologyMapTokensOrNull();
     const world = worldRef.current;
     const { width, height } = viewportRef.current;
     if (!tokens || !world || width <= 0 || height <= 0 || !hasInitializedRef.current) return false;
     landTierAssembly(world);
 
-    const pathOnFlat = !lensFit && Boolean(world.dial?.scene.graph) && mapLensKindRef.current === "path";
+    const walkOnFlat = Boolean(world.dial?.scene.graph) && (lensFit ? visitsOpen : mapLensKindRef.current === "path");
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     let hit = 0;
     for (const node of world.nodes) {
@@ -184,7 +189,7 @@ export function useTopologyCameraNavigation({
     // A path is read against the ring it sits in; fitting only its endpoints crops the rest of the
     // spine. The ring is as drawn: a hub folded behind a crowded parent counts only if the path
     // runs through it. The Flat graph has no ring: there the path fills the free map by itself.
-    if (!lensFit && !pathOnFlat && mapLensKindRef.current === "path") {
+    if (!lensFit && !walkOnFlat && mapLensKindRef.current === "path") {
       const spine = computeDrawnSpineBounds(world, tokens, expandedParentsRef.current);
       if (spine.minX < minX) minX = spine.minX;
       if (spine.minY < minY) minY = spine.minY;
@@ -202,7 +207,15 @@ export function useTopologyCameraNavigation({
       maxX: maxX + padX,
       maxY: maxY + padY,
     };
-    const target = pathOnFlat
+    const besidePanels = () => {
+      const measured = cameraTokens(tokens);
+      const fit = (framed: typeof focusBounds) => computeLensFitTarget(framed, width, height, { ...measured, cameraScaleMin: Math.min(measured.cameraScaleMin, overviewScaleRef.current) },
+        lensFit ? lensFitBand(measured, canvasRef.current) : undefined);
+      const litIds = lensFit ? lensLitIdsRef.current : null;
+      if (litIds === null) return fit(focusBounds);
+      return fitClearOfLeftPanel(focusBounds, world.nodes.filter((node) => litIds.has(node.id)), fit, { width, height, left: measured.safeInsetLeft });
+    };
+    const target = walkOnFlat
       ? pathCameraTarget({ minX, minY, maxX, maxY }, width, height, cameraTokens(tokens), overviewScaleRef.current, readFlatGraphTokens().paint.selectZoomMaxRatio)
       : constellationFocusId !== null
       ? computeOverviewCameraTarget(
@@ -213,8 +226,7 @@ export function useTopologyCameraNavigation({
       // Fit beside the panels, not on the raw viewport, which would leave expand-all off the free
       // centre; never closer than the overview, which on a large Flat graph sits below the token floor.
       // A lens's ranks fit in the band its overlay draws them in (`lensFitBand`).
-      : computeLensFitTarget(focusBounds, width, height, { ...cameraTokens(tokens), cameraScaleMin: Math.min(tokens.cameraScaleMin, overviewScaleRef.current) },
-        lensFit ? lensFitBand(tokens, canvasRef.current) : undefined);
+      : besidePanels();
     cameraTargetRef.current = target;
     userDrivenCameraRef.current = false;
     dampingRef.current = tokens.cameraDampingDefault;
@@ -302,7 +314,7 @@ export function useTopologyCameraNavigation({
       focused: focused !== null,
       pairFocused: selectedEdgeRef.current !== null,
       realmActive,
-      spotlightActive: (lensHasTheMap() && (lensFitIdsRef.current?.size ?? 0) > 0) || (spotlightIdsRef.current !== null && spotlightIdsRef.current.size > 0 && spotlightRevealsHidden(mapLensKindRef.current, spotlightIdsRef.current.size)),
+      spotlightActive: (lensHasTheMap() && (lensFitIdsRef.current?.size ?? 0) > 0) || (spotlightIdsRef.current !== null && spotlightIdsRef.current.size > 0 && mapLensKindRef.current !== "recent"),
     });
 
     if (mode === "preserve") return false;

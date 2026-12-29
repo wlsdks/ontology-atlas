@@ -1,6 +1,5 @@
 import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
 import type { ChatWaitCard } from '@/shared/lib/agent-chat/chat-waits';
-import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { AutoPullNeed } from '@/shared/lib/git/auto-pull';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
@@ -51,6 +50,8 @@ export interface ForYouSessionRow {
   worktreeId: string;
   /** The worktree's folder name, as Workshop names it in a sentence. */
   worktree: string;
+  /** What Work calls the task Atlas started there; `null` for a session started elsewhere. */
+  task: string | null;
   /** The worktree's branch and full path, from the worktree list; `null` when the list has neither. */
   branch: string | null;
   path: string | null;
@@ -93,12 +94,6 @@ export interface ForYouQuestionRow extends ConceptLabel {
   copy?: number;
 }
 
-/** A Harness › Improve proposal waiting for Keep or Not now. */
-export interface ForYouHarnessRow {
-  kind: 'harness';
-  proposal: HarnessImproveProposal;
-}
-
 /** A change of Atlas whose ending it has no record of, as it closed on the way. */
 export interface ForYouCutOffRow {
   kind: 'cutOff';
@@ -114,7 +109,7 @@ export interface ForYouAutoPullRow {
 /** A wait only the person can end is told once it has lasted; what failed is told at once. */
 export const autoPullAsk = ({ state }: AutoPullNeed) => (state.kind === 'sign-in' ? 'signIn' : state.kind === 'stopped' ? 'stopped' : 'waits');
 
-export type ForYouRow = ForYouAutoPullRow | ForYouAskRow | ForYouSessionRow | ForYouKeptRow | ForYouQuestionRow | ForYouHarnessRow | ForYouCutOffRow;
+export type ForYouRow = ForYouAutoPullRow | ForYouAskRow | ForYouSessionRow | ForYouKeptRow | ForYouQuestionRow | ForYouCutOffRow;
 
 /** Every copy of a question in one document answers to this; never its line, which an agent writing elsewhere in the document moves while the person types. */
 export const questionKey = (question: { slug: string; statement: string }): string => `question:${question.slug}:${question.statement}`;
@@ -134,8 +129,6 @@ export function forYouRowKey(row: ForYouRow): string {
       return `kept:${row.slug}`;
     case 'question':
       return `${questionKey(row)}${row.copy ? `#${row.copy}` : ''}`;
-    case 'harness':
-      return `harness:${row.proposal.kind}`;
     case 'autoPull':
       return `autoPull:${row.need.folders.join(':')}`;
     case 'cutOff':
@@ -150,8 +143,6 @@ export function forYouWaitingSince(row: ForYouRow): number | null {
       return row.since;
     case 'session':
       return row.firstSeenMs;
-    case 'harness':
-      return Number.isFinite(row.proposal.triggerAtMs) && row.proposal.triggerAtMs > 0 ? row.proposal.triggerAtMs : null;
     case 'autoPull':
       return row.need.state.kind === 'sign-in' ? Date.parse(row.need.state.sinceAt) : null;
     case 'cutOff':
@@ -166,7 +157,6 @@ export interface ForYouSources {
   sessions: readonly ForYouSessionRow[];
   kept: readonly ForYouKeptRow[];
   questions: readonly ForYouQuestionRow[];
-  proposals: readonly HarnessImproveProposal[];
   cutOff: readonly CutOffAct[];
   pulls?: readonly AutoPullNeed[];
 }
@@ -182,12 +172,10 @@ export interface ForYouGroups {
   questions: ForYouRow[];
   /** Documents kept for the person's own decision, by concept. */
   kept: ForYouRow[];
-  /** Harness › Improve proposals, in Improve's order. */
-  harness: ForYouRow[];
 }
 
 /** The groups in the order the queue draws them, which is also the order J and K walk. */
-export const FOR_YOU_GROUP_ORDER = ['stopped', 'cutOff', 'autoPull', 'questions', 'kept', 'harness'] as const satisfies readonly (keyof ForYouGroups)[];
+export const FOR_YOU_GROUP_ORDER = ['stopped', 'cutOff', 'autoPull', 'questions', 'kept'] as const satisfies readonly (keyof ForYouGroups)[];
 
 const bySince = (a: { since: number }, b: { since: number }) => a.since - b.since;
 
@@ -209,10 +197,9 @@ export function forYouGroups(sources: ForYouSources): ForYouGroups {
     .map((row, order) => ({ row, order }))
     .sort((a, b) => compareText(a.row.slug, b.row.slug) || (a.row.line ?? Infinity) - (b.row.line ?? Infinity) || a.order - b.order)
     .map(({ row }) => row);
-  const harness = sources.proposals.map((proposal): ForYouHarnessRow => ({ kind: 'harness', proposal }));
   const cutOff = sources.cutOff.map((one): ForYouCutOffRow => ({ kind: 'cutOff', cutOff: one })).sort((a, b) => b.cutOff.atMs - a.cutOff.atMs);
   const autoPull = (sources.pulls ?? []).map((need): ForYouAutoPullRow => ({ kind: 'autoPull', need }));
-  return { stopped, cutOff, autoPull, questions, kept, harness };
+  return { stopped, cutOff, autoPull, questions, kept };
 }
 
 /** How many rows wait, of each kind, and how long the oldest decision with a known start has waited. */
@@ -223,7 +210,6 @@ export interface ForYouHead {
   autoPull: number;
   questions: number;
   kept: number;
-  harness: number;
   /** The oldest wait outside the stopped agents, who say their own; `null` when none has a start. */
   longestMs: number | null;
 }
@@ -231,7 +217,7 @@ export interface ForYouHead {
 /** `isAnswered` names the questions the person has dealt with, whose rows stay and wait for nothing. */
 export function forYouHead(all: ForYouGroups, nowMs: number, isAnswered: (row: ForYouRow) => boolean = () => false): ForYouHead {
   const groups = { ...all, questions: all.questions.filter((row) => !isAnswered(row)) };
-  const decisions = [...groups.cutOff, ...groups.autoPull, ...groups.questions, ...groups.kept, ...groups.harness];
+  const decisions = [...groups.cutOff, ...groups.autoPull, ...groups.questions, ...groups.kept];
   const starts = decisions.map(forYouWaitingSince).filter((since): since is number => since !== null);
   return {
     count: groups.stopped.length + decisions.length,
@@ -240,20 +226,8 @@ export function forYouHead(all: ForYouGroups, nowMs: number, isAnswered: (row: F
     autoPull: groups.autoPull.length,
     questions: groups.questions.length,
     kept: groups.kept.length,
-    harness: groups.harness.length,
     longestMs: starts.length ? Math.max(0, nowMs - Math.min(...starts)) : null,
   };
-}
-
-/** The age two or more rows all read, so their group says it once; `null` when any differs. */
-export function sharedAge(rows: readonly ForYouRow[], ageOf: (since: number) => string): string | null {
-  if (rows.length < 2) return null;
-  const ages = new Set(rows.map((row) => {
-    const since = forYouWaitingSince(row);
-    return since === null ? null : ageOf(since);
-  }));
-  const [age = null] = ages;
-  return ages.size === 1 ? age : null;
 }
 
 const MINUTE_MS = 60_000;
@@ -270,7 +244,7 @@ export function waitAge(ms: number, locale: string): string {
 /**
  * How strongly a row's age is drawn: under a day it recedes, from a day it reads, from a week it
  * leads. A stopped agent is `stopped` whatever its age, since a minute's block outranks a week's
- * proposal.
+ * wait.
  */
 export type WaitWeight = 'fresh' | 'days' | 'week' | 'stopped';
 
