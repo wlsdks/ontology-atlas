@@ -55,7 +55,8 @@ pub use config_overrides::{
     discover_config_overrides_with_limit, read_nested_repositories_with_limit,
 };
 pub use config_overrides::{
-    own_commit_goes_unsigned, repository_network_program, setting_changed_on_the_way,
+    merge_starts_named_signer, own_commit_goes_unsigned, repository_network_program,
+    setting_changed_on_the_way,
 };
 pub use environment::{environment_with_search_path, git_env};
 pub use head_moves::{HeadMove, head_moves};

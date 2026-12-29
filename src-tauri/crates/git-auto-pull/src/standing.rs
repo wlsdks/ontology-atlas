@@ -78,6 +78,8 @@ pub(crate) struct Standings {
     of: HashMap<PathBuf, OfRepository>,
     /// By which folder a page asked for each repository last.
     pub(crate) opened: HashMap<PathBuf, PathBuf>,
+    /// The folders of each on Atlas's list, whether or not a page asked for them since the start.
+    pub(crate) listed: HashMap<PathBuf, Vec<PathBuf>>,
     /// The repository of each folder as a page spelled it.
     pub(crate) named: HashMap<String, PathBuf>,
     /// How often each was switched: a check that began before ends.
@@ -152,9 +154,15 @@ impl Standings {
 
     /// By a folder as a page spelled it, or as a need did.
     fn repository_of(&self, folder: &str) -> Option<PathBuf> {
-        let kept = || self.of.iter().find(|(_, of)| of.folder == folder);
-        let named = self.named.get(folder);
-        named.or_else(|| Some(kept()?.0)).cloned()
+        let is_it = |(at, of): &(&PathBuf, &OfRepository)| {
+            let listed = self.listed.get(*at).into_iter().flatten();
+            of.folder == folder
+                || listed
+                    .map(PathBuf::as_path)
+                    .any(|it| it == Path::new(folder))
+        };
+        let kept = || self.of.iter().find(is_it).map(|(at, _)| at);
+        self.named.get(folder).or_else(kept).cloned()
     }
 
     /// The next look at it is due at once.
@@ -199,11 +207,13 @@ impl Standings {
 }
 
 impl Standings {
-    /// Each one on Atlas's list that a page named, and the one the check goes through.
+    /// Each one that a page named, the one the check goes through, and the others on Atlas's list.
     fn folders_of(&self, repository: &Path, of: &OfRepository) -> Vec<String> {
         let named = self.named.iter().filter(|(_, at)| *at == repository);
         let named = named.map(|(folder, _)| folder.clone());
-        let mut folders: Vec<_> = named.chain([of.folder.clone()]).collect();
+        let listed = self.listed.get(repository).into_iter().flatten();
+        let listed = listed.map(|folder| folder.to_string_lossy().into_owned());
+        let mut folders: Vec<_> = named.chain([of.folder.clone()]).chain(listed).collect();
         folders.sort_unstable();
         folders.dedup();
         folders

@@ -12,6 +12,7 @@ use granted_vault::AskedVault;
 use crate::AutoPull;
 use crate::act_failure::AutoPullFailure;
 use crate::looking::{Found, Main, Place, Seen, find_main, look};
+use crate::origin::NO_OTHER_ADDRESS;
 use crate::reading::Asked;
 use crate::rules::waits_for;
 
@@ -135,6 +136,8 @@ impl Performs<MainForward> for AutoPull {
             // the branch got a commit of its own.
             let refspec = format!("{}:{name}", to.origins);
             let fetch = [
+                "-c",
+                NO_OTHER_ADDRESS,
                 "fetch",
                 "--quiet",
                 "--no-write-fetch-head",

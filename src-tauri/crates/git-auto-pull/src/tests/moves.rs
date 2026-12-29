@@ -323,3 +323,78 @@ fn settings_that_a_commit_can_change_on_the_way_stop_the_move() {
     world.after_minutes(1);
     assert_eq!(world.main(), after);
 }
+
+/// On a disk that takes both names for one, `git checkout Main` opens `main` and calls it `Main` ever after.
+/// On any other disk they are two branches.
+#[test]
+fn a_folder_on_main_in_other_capitals_has_main_open_where_the_disk_says_so() {
+    let world = World::switched_on("auto-pull-capitals");
+    let is_one_name = world.work.join(".git/head").exists();
+    if !is_one_name {
+        world.git(&["branch", "Main"]);
+    }
+    world.git(&["checkout", "-q", "Main"]);
+    assert_eq!(world.git(&["symbolic-ref", "HEAD"]), "refs/heads/Main");
+    let before = world.main();
+    let after = world.others_push(&[("a.md", "changed\n"), ("b.md", "two\n")]);
+    world.after_minutes(0);
+    assert_eq!(world.git(&["status", "--porcelain"]), "");
+    if !is_one_name {
+        assert_eq!(world.main(), after);
+        return;
+    }
+    assert_eq!(world.main(), before);
+    let because = json!({ "kind": "other-case", "folder": world.work, "branch": "Main" });
+    let stopped = json!({ "kind": "stopped", "because": because, "commits": 2 });
+    assert_eq!(world.state(), stopped);
+    let place = serde_json::to_value(world.read().place).unwrap();
+    assert_eq!(place, json!({ "kind": "here" }));
+    assert_eq!(world.need_kinds(), ["stopped"]);
+
+    // Without its file the name leads nowhere, until a move writes that file again.
+    world.git(&["pack-refs", "--all"]);
+    world.after_minutes(1);
+    assert_eq!(world.main(), before);
+    world.git(&["symbolic-ref", "HEAD", "refs/heads/main"]);
+    world.after_minutes(1);
+    assert_eq!(world.main(), after);
+    assert_eq!(world.git(&["status", "--porcelain"]), "");
+}
+
+/// `origin`'s newest commit gets a signature, which a merge that checks signatures hands to a program.
+#[test]
+fn a_program_the_repository_names_for_signatures_is_not_started() {
+    let world = World::switched_on("auto-pull-signature");
+    let (program, ran) = (world.dir.join("checks"), world.dir.join("ran"));
+    test_git_settings::write_stand_in(&program, &format!("touch '{}'\nexit 1", ran.display()));
+    let before = world.main();
+    commit_in(&world.others, &[("a.md", "changed\n")], "signed");
+    let plain = git_in(&world.others, &["cat-file", "commit", "HEAD"]);
+    let (head, title) = plain.split_once("\n\n").unwrap();
+    let signed = world.dir.join("signed");
+    let signature = "gpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----";
+    fs::write(&signed, format!("{head}\n{signature}\n\n{title}\n")).unwrap();
+    let write = [
+        "hash-object",
+        "-t",
+        "commit",
+        "-w",
+        signed.to_str().unwrap(),
+    ];
+    let after = git_in(&world.others, &write);
+    git_in(&world.others, &["update-ref", "refs/heads/main", &after]);
+    git_in(&world.others, &["push", "-q", "origin", "main"]);
+    world.git(&["config", "gpg.program", program.to_str().unwrap()]);
+    world.git(&["config", "merge.verifySignatures", "true"]);
+    // The fetch is refused because of the program, so the commit comes by the person's own.
+    world.git(&["fetch", "-q", "origin"]);
+    world.after_minutes(0);
+    assert!(!ran.exists(), "the program ran");
+    let because = json!({ "kind": "repository-settings" });
+    let stopped = json!({ "kind": "stopped", "because": because, "commits": 1 });
+    assert_eq!((world.main(), world.state()), (before, stopped));
+    world.git(&["config", "merge.verifySignatures", "false"]);
+    world.after_minutes(1);
+    assert_eq!(world.main(), after);
+    assert!(!ran.exists(), "the program ran");
+}

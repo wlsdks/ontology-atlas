@@ -205,7 +205,7 @@ fn an_origin_that_is_not_there_is_asked_again_each_ten_minutes_and_dates_from_th
     assert_eq!(world.state()["kind"], "current");
 }
 
-/// What a mirror gets lands on the person's own branches.
+/// It keeps none of origin's branches apart from its own.
 #[test]
 fn an_origin_that_writes_over_local_branches_is_never_asked() {
     let world = World::switched_on("auto-pull-mirror");
@@ -308,35 +308,74 @@ fn a_helper_is_told_that_nobody_is_there() {
     assert_eq!(world.state()["kind"], "sign-in");
 }
 
-/// Told with Git's own line, and never as a line that is down.
+/// A branch that came along would have a `push --force-with-lease` of the person's pass over commits they
+/// never saw.
+#[test]
+fn only_the_branch_of_the_switch_is_fetched_whatever_else_origin_has() {
+    let world = World::new("auto-pull-one-branch");
+    git_in(&world.others, &["push", "-q", "origin", "main:fix"]);
+    world.git(&["fetch", "-q", "origin"]);
+    // `fix` is in the way of `fix/one`, and origin's `v1` is another one.
+    git_in(&world.others, &["push", "-q", "origin", ":fix"]);
+    git_in(&world.others, &["push", "-q", "origin", "main:fix/one"]);
+    world.git(&["tag", "v1"]);
+    let seen = "+refs/heads/*:refs/remotes/seen/*";
+    world.git(&["config", "--add", "remote.origin.fetch", seen]);
+    world.git(&["config", "remote.origin.tagOpt", "--tags"]);
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    git_in(&world.others, &["tag", "v1"]);
+    git_in(&world.others, &["tag", "v2"]);
+    git_in(&world.others, &["push", "-q", "origin", "v1", "v2"]);
+    let others = || {
+        let refs = world.git(&["for-each-ref"]);
+        let is_other = |line: &&str| !line.ends_with("/main") && !line.ends_with("/HEAD");
+        refs.lines()
+            .filter(is_other)
+            .map(String::from)
+            .collect::<Vec<_>>()
+    };
+    let before = others();
+    world.switch(true);
+    world.after_minutes(0);
+    assert_eq!(world.main(), after);
+    assert_eq!(world.state()["kind"], "brought", "{}", world.state());
+    assert_eq!(world.need_kinds(), Vec::<Value>::new());
+    assert_eq!(others(), before);
+    let seen = world.git(&["for-each-ref", "refs/remotes/seen"]);
+    assert_eq!(seen, "");
+}
+
+/// Told with Git's own line, and never as a line that is down or as a branch origin has not.
 #[test]
 fn an_answer_that_cannot_be_kept_is_told_as_it_is() {
     let world = World::switched_on("auto-pull-in-the-way");
-    git_in(&world.others, &["push", "-q", "origin", "main:fix"]);
-    world.after_minutes(0);
-    let push = ["push", "-q", "origin", ":fix"];
-    git_in(&world.others, &push);
-    git_in(&world.others, &["push", "-q", "origin", "main:fix/one"]);
+    world.git(&["update-ref", "-d", "refs/remotes/origin/main"]);
+    world.git(&["update-ref", "refs/remotes/origin/main/one", "HEAD"]);
     let after = world.others_push(&[("a.md", "changed\n")]);
-    world.after_minutes(10);
+    world.after_minutes(0);
     let state = world.state();
     assert_eq!(state["because"]["kind"], "origin-refused", "{state}");
     let said = state["because"]["said"].as_str().unwrap();
-    assert!(said.contains("fix/one -> origin/fix/one"), "{said}");
-    assert_eq!(world.main(), after, "what did come was brought in");
+    assert!(said.contains("origin/main"), "{said}");
     assert_eq!(world.need_kinds(), ["stopped"]);
-    world.git(&["update-ref", "-d", "refs/remotes/origin/fix"]);
+    world.git(&["update-ref", "-d", "refs/remotes/origin/main/one"]);
     world.after_minutes(10);
-    assert_eq!(world.state()["kind"], "brought");
+    assert_eq!(world.main(), after);
+}
 
-    git_in(&world.others, &["tag", "v1"]);
-    git_in(&world.others, &["push", "-q", "origin", "v1"]);
-    world.git(&["tag", "v1", "HEAD~1"]);
-    world.git(&["config", "remote.origin.tagOpt", "--tags"]);
+/// `fetch.bundleURI` of the repository names a server of its own.
+#[test]
+fn no_other_address_than_origins_is_asked() {
+    let world = World::switched_on("auto-pull-bundle");
+    let (address, asked) = web_server();
+    world.git(&["config", "fetch.bundleURI", &address]);
+    world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    world.git(&["switch", "-q", "-c", "mine"]);
+    let after = world.others_push(&[("a.md", "again\n")]);
     world.after_minutes(10);
-    let state = world.state();
-    let said = state["because"]["said"].as_str().unwrap_or_default();
-    assert!(said.contains("[rejected]"), "{state}");
+    assert_eq!(world.main(), after);
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
 }
 
 #[test]

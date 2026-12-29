@@ -97,3 +97,22 @@ fn a_look_after_an_act_of_the_page_is_wanted_for_its_repository_alone() {
     assert!(world.pull.standings().ends(&repository), "and then again");
     assert!(begins());
 }
+
+#[test]
+fn after_a_start_a_need_names_every_folder_on_the_list_before_a_page_opens_one() {
+    let mut world = World::switched_on("auto-pull-need-after-start");
+    let (work, feat) = (world.work.clone(), world.dir.join("feat"));
+    let path = feat.to_str().unwrap();
+    world.git(&["worktree", "add", "-q", "-b", "feat/x", path]);
+    world.git(&["worktree", "add", "-q", "-f", "../second", "main"]);
+    world.scope = None;
+    let on_the_list = [work.clone(), feat.clone(), world.others.clone()];
+    world.scope = Some(EnforcedScope::granting(&on_the_list));
+    world.others_push(&[("a.md", "changed\n")]);
+    world.starts_again();
+    world.after_minutes(0);
+    assert_eq!(world.needs()[0]["folders"], json!([feat, work]));
+    let repository = repository_folder(&work);
+    world.pull.asks_now(path);
+    assert!(world.pull.standings().of(&repository).is_ask_due);
+}

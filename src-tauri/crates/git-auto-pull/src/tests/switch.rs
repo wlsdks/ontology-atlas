@@ -81,3 +81,20 @@ fn the_move_is_refused_where_it_is_off() {
     let offered = Performs::<MainForward>::offer(&world.pull, input, &budget);
     assert!(offered.is_err());
 }
+
+/// The work in the folder where it was pressed is done, and its worktree gone.
+#[test]
+fn a_start_finds_the_repository_by_another_of_its_folders() {
+    let mut world = World::new("auto-pull-kept-gone");
+    let (work, feat) = (world.work.clone(), world.dir.join("feat"));
+    let path = feat.to_str().unwrap();
+    world.git(&["worktree", "add", "-q", "-b", "feat/x", path]);
+    world.opens(feat.clone());
+    press(&world, true);
+    world.git(&["worktree", "remove", path]);
+    world.opens(work);
+    world.starts_again();
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    assert_eq!(world.main(), after);
+}

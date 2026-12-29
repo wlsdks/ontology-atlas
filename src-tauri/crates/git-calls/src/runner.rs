@@ -181,6 +181,11 @@ pub fn would_go_unsigned(repo_root: &Path) -> Result<bool, String> {
     hardened_git::own_commit_goes_unsigned(repo_root, app_environment()).map_err(refused)
 }
 
+/// Whether a merge here checks signatures with a program that the repository names.
+pub fn merge_starts_named_signer(repo_root: &Path) -> Result<bool, String> {
+    hardened_git::merge_starts_named_signer(repo_root, app_environment()).map_err(refused)
+}
+
 /// Refuses when there are any of these documents, before a command changes something of its own or
 /// says something else about them. The run that would store or write one is refused as well.
 pub fn refuse_filtered(documents: &[String]) -> Result<(), String> {

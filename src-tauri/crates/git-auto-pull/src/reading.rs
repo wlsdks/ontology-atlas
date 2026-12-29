@@ -16,7 +16,7 @@ use crate::looking::{Found, Lack, Place, find_main, is_same};
 use crate::operations::MainForward;
 use crate::origin::{fetched_by_another, was_reached_after};
 use crate::schedule::newer;
-use crate::state::{AutoPullMove, AutoPullNow, AutoPullState, AutoPullStopped, MainPlace};
+use crate::state::{AutoPullMove, AutoPullNow, AutoPullState, MainPlace};
 
 const MOVES_SHOWN: usize = 10;
 
@@ -148,14 +148,12 @@ fn titles(top: &Path, moves: &[AutoPullMove]) -> HashMap<String, String> {
         .collect()
 }
 
+/// While the switch is off.
 fn lacks(what: Lack) -> AutoPullState {
     match what {
         Lack::Local => AutoPullState::NoBranch,
         Lack::Following => AutoPullState::NotFollowing,
-        Lack::Origins => AutoPullState::Stopped {
-            because: AutoPullStopped::BranchGone,
-            commits: 0,
-        },
+        Lack::Origins => AutoPullState::NoOriginBranch,
     }
 }
 
@@ -164,10 +162,14 @@ fn place(of: &Place, top: &Path) -> MainPlace {
     match of {
         Place::Nowhere => MainPlace::Nowhere,
         Place::Several(folders) if folders.iter().any(|folder| is_here(folder)) => MainPlace::Here,
-        Place::In(folder) | Place::Gone(folder) if !is_here(folder) => MainPlace::Elsewhere {
-            folder: folder.to_string_lossy().into_owned(),
-        },
-        Place::In(_) | Place::Gone(_) => MainPlace::Here,
+        Place::In(folder) | Place::Gone(folder) | Place::OtherCase { folder, .. }
+            if !is_here(folder) =>
+        {
+            MainPlace::Elsewhere {
+                folder: folder.to_string_lossy().into_owned(),
+            }
+        }
+        Place::In(_) | Place::Gone(_) | Place::OtherCase { .. } => MainPlace::Here,
         Place::Several(folders) => MainPlace::Elsewhere {
             folder: folders
                 .first()

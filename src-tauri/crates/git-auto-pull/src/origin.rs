@@ -15,20 +15,24 @@ use git_calls::worktree_places::{modified, open_regular_no_follow};
 use crate::looking::{Main, is_a_refusal, lock_at};
 use crate::rules::GitLock;
 
-/// All branches, so that the last fetch is one of all. It takes no name away, which can be the last hold
-/// on somebody's commits, and leaves `FETCH_HEAD` to the person's own `git pull`. A helper that signs in
-/// is told that nobody is there to ask. It names each branch, one that did not change too.
-const FETCH: [&str; 11] = [
+/// `fetch.bundleURI` has a fetch load from an address beside the one it is given.
+pub(crate) const NO_OTHER_ADDRESS: &str = "fetch.bundleURI=";
+/// Before one refspec, so nothing but that branch comes: one of the person's that came too would have
+/// `push --force-with-lease` pass over commits nobody saw. It takes no name away, and leaves `FETCH_HEAD` to
+/// their own `git pull`. A helper that signs in is told that nobody is there to ask.
+const FETCH: [&str; 12] = [
     "-c",
     "credential.interactive=false",
     "-c",
-    "fetch.output=full",
+    NO_OTHER_ADDRESS,
     "fetch",
-    "--verbose",
     "--no-write-fetch-head",
+    "--no-tags",
     "--no-prune",
     "--no-prune-tags",
     "--no-recurse-submodules",
+    // Else the repository's own refspecs have a say as well.
+    "--refmap=",
     "origin",
 ];
 const NOBODY_TO_ASK: &str = "unable to get password from user";
@@ -59,7 +63,7 @@ pub(crate) enum Asked {
     Refused(Option<String>),
 }
 
-/// `branch` is looked for in what it answers.
+/// Origin's `branch`, and no other.
 pub(crate) fn ask_origin(
     turn: &Turn,
     top: &Path,
@@ -67,17 +71,13 @@ pub(crate) fn ask_origin(
     longest: Duration,
     stop: &dyn Fn() -> bool,
 ) -> Asked {
-    let asked = match run_network_git_until(turn, top, &FETCH, longest, stop) {
+    let refspec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
+    let fetch = [&FETCH[..], &[&refspec]].concat();
+    let asked = match run_network_git_until(turn, top, &fetch, longest, stop) {
         Ok(StoppableRun::Stopped) => Asked::Stopped,
-        Ok(StoppableRun::Finished(run)) if run.success => {
-            let name = format!("refs/heads/{branch}");
-            // A clone of some branches alone does not list the others.
-            let is_gone = !lists(&run.stderr, branch) && has_no(turn, top, &name, stop);
-            return if is_gone {
-                Asked::HasNoSuchBranch
-            } else {
-                Asked::Answered
-            };
+        Ok(StoppableRun::Finished(run)) if run.success => return Asked::Answered,
+        Ok(StoppableRun::Finished(run)) if lacks(&run.stderr, branch) => {
+            return Asked::HasNoSuchBranch;
         }
         Ok(StoppableRun::Finished(run)) => failure(&git_error_text(&run)),
         Err(error) if error.split(':').next() == Some("git-network-timeout") => Asked::TooLong,
@@ -104,23 +104,10 @@ impl Asked {
     }
 }
 
-/// Whether the fetch names `branch`: ` = [up to date]  main  -> origin/main`.
-fn lists(told: &str, branch: &str) -> bool {
-    let name = format!("origin/{branch}");
-    let mut lands = told.lines().filter_map(|line| line.split_once(" -> "));
-    lands.any(|(_, lands)| lands.split(' ').next() == Some(&name))
-}
-
-fn has_no(turn: &Turn, top: &Path, name: &str, stop: &dyn Fn() -> bool) -> bool {
-    let ask = ["ls-remote", "--quiet", "--exit-code", "origin", name];
-    let ask = [&FETCH[..2], &ask].concat();
-    // Git ends so, and without a word, where nothing has the name.
-    match run_network_git_until(turn, top, &ask, LONGEST[0], stop) {
-        Ok(StoppableRun::Finished(run)) => {
-            !run.success && run.stdout.trim().is_empty() && run.stderr.trim().is_empty()
-        }
-        Ok(StoppableRun::Stopped) | Err(_) => false,
-    }
+/// Whether origin answered that it has no `branch`. What a server says stands behind `remote:`.
+fn lacks(said: &str, branch: &str) -> bool {
+    let tells = format!("fatal: couldn't find remote ref refs/heads/{branch}");
+    said.lines().any(|line| line.trim() == tells)
 }
 
 /// How Git tells that a remote was not reached, or broke off, in lower case. A person's line is down, or the
@@ -157,7 +144,7 @@ fn failure(said: &str) -> Asked {
     if said.contains(NOBODY_TO_ASK) || code_of(said) == "remote-auth" {
         return Asked::SignInRefused;
     }
-    // A name in the way, such as `fix` of `fix/one`, or a tag that moved: the next try ends the same.
+    // A name in the way, such as an old `main/one` of `main`: the next try ends the same.
     let refused = ["exists; cannot create", "[rejected]"];
     if !has(&refused) && has(&[".lock'", "but expected", "reference already exists"]) {
         return Asked::Locked(named_lock(said).and_then(|file| lock_at(&file)));
