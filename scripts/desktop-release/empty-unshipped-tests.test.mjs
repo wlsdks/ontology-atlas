@@ -46,18 +46,18 @@ test("it refuses a person's checkout, and one where it finds no test", () => {
 function declaredModules(file, source) {
   const folder = path.posix.dirname(file);
   const own = ["lib.rs", "main.rs", "mod.rs"].includes(path.posix.basename(file)) ? folder : file.slice(0, -".rs".length);
-  return [...source.matchAll(/^[ \t]*(?:pub(?:\([a-z: ]+\))? )?mod ([a-z0-9_]+);/gm)].flatMap(({ 1: name, index }) => {
+  return [...source.matchAll(/^([ \t]*)(?:pub(?:\([a-z: ]+\))? )?mod ([a-z0-9_]+);/gm)].flatMap(({ 1: indent, 2: name, index }) => {
     const before = source.slice(0, index).split(/\n[ \t]*\n|;[ \t]*\n/).at(-1);
     const named = /#\[path = "([^"]+)"\]/.exec(before)?.[1];
-    const files = named ? [path.posix.join(folder, named), path.posix.join(own, named)] : [`${own}/${name}.rs`, `${own}/${name}/mod.rs`, `${own}/tests/${name}.rs`];
-    return files.map((target) => ({ target, from: file, isForTests: /cfg\((?:(?:all|any)\()?test\b/.test(before) }));
+    const files = named ? [path.posix.join(folder, named), path.posix.join(own, named)] : indent ? [`${own}/tests/${name}.rs`] : [`${own}/${name}.rs`, `${own}/${name}/mod.rs`];
+    return files.map((target) => ({ target, from: file, isForTests: /cfg\((?:all\()?test\b|cfg\(any\(test, feature = "test-hooks"\)\)/.test(before) }));
   });
 }
 
 test("this workspace: only a test build compiles the Rust files a release build empties", () => {
   const files = spawnSync("git", ["ls-files", "src-tauri/*.rs"], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).stdout.trim().split("\n");
   const declarations = Map.groupBy(files.flatMap((file) => declaredModules(file, readFileSync(file, "utf8"))), ({ target }) => target);
-  const isTestOnly = (file) => (declarations.get(file) ?? []).some(({ isForTests, from }) => isForTests || (isRustTest(from) && isTestOnly(from)));
+  const isTestOnly = (file) => (declarations.get(file) ?? []).length > 0 && declarations.get(file).every(({ isForTests, from }) => isForTests || (isRustTest(from) && isTestOnly(from)));
   const besideCode = files.filter((file) => isRustTest(file) && !/^src-tauri\/(?:crates\/[a-z0-9-]+\/)?tests\//.test(file));
   assert.ok(besideCode.length > 100, `${besideCode.length} test modules were found`);
   assert.deepEqual(besideCode.filter((file) => !isTestOnly(file)), []);

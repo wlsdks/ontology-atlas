@@ -22,16 +22,13 @@ import {
   runProblems,
 } from "./release-files.mjs";
 
-/** Runs of another tree cost questions to GitHub each, and a repair follows its build within a few. */
-const ASKED_RUNS = 10;
-
 const treeOf = (run) => run?.head_commit?.tree_id;
 
 /** Those that built the release's own tree first, then the newest others. */
 function inTurn(runs, tree) {
   const newest = runs.toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const isSame = (run) => treeOf(run) === tree;
-  return [...newest.filter(isSame), ...newest.filter((run) => !isSame(run)).slice(0, ASKED_RUNS)];
+  return [...newest.filter(isSame), ...newest.filter((run) => !isSame(run))];
 }
 
 /** The newest run that may supply the files of `build`, and one that still could and is going. */
@@ -79,12 +76,16 @@ export function choosePair({ runsOf, tree, ...rest }) {
 /** What `choosePair` asks GitHub: a build's manual runs, what changed up to `sha`, a run's kept artifacts, and whether one is about to start again. */
 export function readBuilds({ repo, sha, channel }) {
   const listed = new Map();
+  const changes = new Map();
   return {
     runsOf: ({ file }) => {
       if (!listed.has(file)) listed.set(file, ghJson(["api", `repos/${repo}/actions/workflows/${file}/runs?event=workflow_dispatch&per_page=100`]).workflow_runs ?? []);
       return listed.get(file);
     },
-    laterChanges: (from) => readLaterChanges({ repo, from, to: sha, channel }),
+    laterChanges: (from) => {
+      if (!changes.has(from)) changes.set(from, readLaterChanges({ repo, from, to: sha, channel }));
+      return changes.get(from);
+    },
     artifactsOf: (id) =>
       (ghJson(["api", `repos/${repo}/actions/runs/${id}/artifacts?per_page=100`]).artifacts ?? [])
         .filter((artifact) => !artifact.expired)

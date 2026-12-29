@@ -237,6 +237,23 @@ test("one command goes from the branch to the approval, and after it to the end"
   });
 });
 
+test("workflows that changed on main stop the command while the pull request can still take them", () => {
+  withRelease(({ git, home, release, onOrigin }) => {
+    git("switch", "-q", "main");
+    mkdirSync(join(home, ".github/workflows"), { recursive: true });
+    writeFileSync(join(home, ".github/workflows/release-macos.yml"), "name: other\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "ci: other");
+    git("push", "-q", "origin", "main");
+    git("switch", "-q", REF);
+    const result = release();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /main's \.github\/workflows changed[\s\S]*Merge origin\/main/);
+    assert.deepEqual(result.steps, ["desktop:release-github", "pr:ci", "desktop:release-prepare"]);
+    assert.equal(onOrigin(`refs/tags/${TAG}`), "");
+  });
+});
+
 test("a merge that holds more than the prepared files leaves the tag to the prepared commit", () => {
   withRelease(({ git, release, setState, onOrigin }) => {
     const prepared = git("rev-parse", REF);
@@ -286,7 +303,7 @@ test("a branch that moves while it is prepared is prepared again before it lands
   });
 });
 
-const GATES = ["scripts/desktop/check-release-ci-runs.mjs", "scripts/desktop-release/check-release-full-checks.mjs", "desktop:release-browser-gate"];
+const GATES = ["scripts/desktop/check-release-ci-runs.mjs", "scripts/desktop-release/check-release-full-checks.mjs", "desktop:release-browser-gate", "scripts/desktop-release/release-files/find-release-files.mjs"];
 
 test("a head pushed during the landing gets a tag only when its own checks are green", () => {
   withRelease(({ release, setState, onOrigin }) => {

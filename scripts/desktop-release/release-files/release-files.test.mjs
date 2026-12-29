@@ -459,7 +459,7 @@ function answersAbout(over = {}) {
   const state = (conclusion) => ({ status: conclusion ? "completed" : "in_progress", conclusion: conclusion || null, run_attempt: 1, updated_at: "2026-12-29T01:00:00Z" });
   return {
     "commits/release%2Fv9.8.7": { sha: built, commit: { tree: { sha: tree } } },
-    "compare/main...": { behind_by: 0, ahead_by: 3 },
+    "contents/.github?": [{ name: "workflows", sha: "e".repeat(40) }],
     ...finished(...(files === null ? [] : [runOf(state(files))]), ...(macFiles === null ? [] : [macRunOf(state(macFiles))])),
     "--workflow checks.yml": row(1, "Checks: full set", checks),
     "--workflow e2e.yml": row(2, "Browser suite: whole run", browser),
@@ -513,17 +513,15 @@ test("preparing ends well only when the macOS work is green too, and then starts
   assert.match(prepare({ ...whole, macFiles: "failure" }).stderr, /run 88 of build-release-files-macos\.yml concluded failure[\s\S]*gh run rerun 88 --failed/);
 });
 
-test("preparing goes on for a finished branch main has moved past, and starts nothing for an unfinished one", () => {
-  const behind = { "compare/main...": { behind_by: 2, ahead_by: 3 } };
-  const askedOf = (over) => command("prepare-release.mjs", PREPARE, { ...answersAbout(over), ...behind });
-  assert.equal(askedOf({ macRust: "success", macFiles: "success" }).status, 0);
-  const refused = askedOf({});
-  assert.equal(refused.status, 1);
-  assert.match(refused.stderr, /lacks 2 commits of main/);
-  assert.deepEqual(startedBy(refused), []);
-  // A landed commit lacks what came after it and holds nothing of its own, and its release may still be prepared.
-  const landed = command("prepare-release.mjs", PREPARE, { ...answersAbout({}), "compare/main...": { behind_by: 2, ahead_by: 0 } });
-  assert.equal(startedBy(landed).length, 2);
+test("main moving on costs nothing, except when its workflows are no longer the branch's", () => {
+  const workflows = (sha) => [{ name: "workflows", sha }];
+  const askedOf = (over) => command("prepare-release.mjs", PREPARE, { ...answersAbout(over), "contents/.github?": { inTurn: [workflows("1"), workflows("2")] } });
+  assert.equal(startedBy(prepare({})).length, 2);
+  for (const refused of [askedOf({}), askedOf({ macRust: "success", macFiles: "success" })]) {
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /main's \.github\/workflows are not release\/v9\.8\.7's/);
+    assert.deepEqual(startedBy(refused), []);
+  }
 });
 
 const waiting = (answers) => command("prepare-release.mjs", ["--", "--ref=release/v9.8.7", "--wait-minutes=1", "--poll-seconds=0"], answers);

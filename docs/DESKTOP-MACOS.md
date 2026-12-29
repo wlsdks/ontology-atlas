@@ -327,9 +327,12 @@ It starts only what is missing. When a run is red it stops and names every red
 one, with the command that reruns the failed jobs alone, and what is still going:
 repair at once, but push once those have ended too, since each push starts the
 checks again. It exits 0 only when the release lacks nothing. Run it again after
-any stop. It starts nothing on a branch that lacks commits of `main`,
-nor before the release facts pass the check that admission repeats on the tag;
-it reads your checkout, which must hold the branch as pushed.
+any stop. It starts nothing on a branch whose `.github/workflows` are not
+`main`'s, which admission would refuse, nor before the release facts pass the
+check that admission repeats on the tag; it reads your checkout, which must hold
+the branch as pushed. Anything else that lands on `main` meanwhile costs nothing.
+A change of a workflow costs the whole preparation, so hold such merges back
+until the release is out.
 
 The release then takes the files and counts those runs, because its tag holds the
 same Git tree. After a repair only what it could have changed runs again
@@ -338,8 +341,9 @@ same Git tree. After a repair only what it could have changed runs again
 | What the repair changed | Built files | Rust tests | Browser suite | Checks |
 |---|---|---|---|---|
 | A browser spec | stand | stand | again | again |
-| A contract test, or a test in `scripts/` | stand | stand | stands | again |
-| A unit test in `src/`, or a Rust test in a file of its own | stand | again | stands | again |
+| A contract test | stand | stand | stands | again |
+| A unit test in `src/` or `scripts/`, or a Rust test in a file of its own | stand | again | stands | again |
+| Test data of a crate | stand | again | again | again |
 | A workflow other than `windows-beta-check.yml` | again | stand | again | again |
 | Anything else, a Rust test inside a product file too | again | again | again | again |
 

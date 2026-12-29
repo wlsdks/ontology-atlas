@@ -179,7 +179,13 @@ function makeSteps(options) {
     prepare: (facts) =>
       (facts.pull?.state !== "OPEN" || pnpm(["pr:ci", String(facts.pull.number)], home))
       && own(facts.commit, (cwd) => pnpm(["desktop:release-prepare", "--", `--repo=${repo}`, `--ref=${facts.ref}`], cwd)) ? null : refused(`${facts.ref} is not prepared.`, facts),
-    land: (facts) => (pnpm(["pr:land", String(facts.pull.number)], home) ? null : refused(`#${facts.pull.number} did not land.`, facts)),
+    /** Main's workflows run the release, so a commit with others is stopped while its pull request can still take them. */
+    land(facts) {
+      if (!attempt(run, gitBin(), ["diff", "--quiet", facts.commit, facts.mainSha, "--", ".github/workflows"]).ok) {
+        return { stop: `main's .github/workflows changed since ${facts.commit}, and the release would refuse it. Merge origin/main into ${facts.ref}, push, then go on with:\n  ${again(facts)}` };
+      }
+      return pnpm(["pr:land", String(facts.pull.number)], home) ? null : refused(`#${facts.pull.number} did not land.`, facts);
+    },
     /** Main's code asks of the commit what the release will ask of its tag; a prepared commit's checks are known. */
     prove(facts, done) {
       const { commit, tag, mainSha } = facts;
@@ -194,6 +200,7 @@ function makeSteps(options) {
           ["exec", "node", "scripts/desktop/check-release-ci-runs.mjs", ...commitAndTree],
           ["exec", "node", "scripts/desktop-release/check-release-full-checks.mjs", ...commitAndTree],
           ["desktop:release-browser-gate", "--", ...commitAndTree],
+          ["exec", "node", "scripts/desktop-release/release-files/find-release-files.mjs", ...commitAndTree],
         );
       }
       return own(mainSha, (cwd) => questions.every((question) => pnpm(question, cwd)))

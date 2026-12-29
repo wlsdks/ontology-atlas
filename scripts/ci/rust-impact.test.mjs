@@ -439,7 +439,7 @@ test('the Windows tests are shared by as many machines as the partition counts, 
 
 test('this workspace: no crate reads a file whose change leaves the verdict of the Rust tests standing', () => {
   const files = execFileSync('git', ['ls-files'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim().split('\n').filter(UNTOUCHED_BY.rustTests);
-  for (const folder of ['.github/workflows/', 'tests/contract/', 'tests/e2e/', 'scripts/']) assert.ok(files.some((file) => file.startsWith(folder)), folder);
+  for (const folder of ['.github/workflows/', 'tests/contract/', 'tests/e2e/']) assert.ok(files.some((file) => file.startsWith(folder)), folder);
   assert.deepEqual(files.filter((file) => rustReadersOf(file).length > 0), []);
   assert.notDeepEqual(rustReadersOf('tests/fixtures/agent-tickets/lines.jsonl').concat(rustReadersOf('package.json')), [], 'a file some crate does read is seen');
 });

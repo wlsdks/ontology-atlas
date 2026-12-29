@@ -37,7 +37,7 @@ function pushFacts({ run }, { tag, home, branch }) {
 }
 
 /**
- * Opens it: `{ state: "opened", number }`, `{ state: "current" }`, or `{ state: "failed", why }`. A
+ * Opens it: `{ state: "opened" }`, `{ state: "current" }`, or `{ state: "failed", why }`. A
  * branch an interrupted try already pushed is taken as it is. It never exits: the release is published.
  */
 export function openDownloadFacts(io, { repo, tag, home }) {
@@ -77,5 +77,5 @@ export function openDownloadFacts(io, { repo, tag, home }) {
   ], { cwd: home });
   if (!pull.ok) return failed(`branch ${branch} is pushed, but its pull request could not be opened: ${pull.output}`);
   log(`/download refresh PR: ${pull.output}`);
-  return { state: "opened", number: Number(/\/pull\/(\d+)\s*$/.exec(pull.output)?.[1] ?? 0) || null };
+  return { state: "opened" };
 }

@@ -33,7 +33,7 @@ release itself builds nothing any more.
 
 A repair also repeats less. Of the 88 commits between 2.18.0 and 2.20.0 that only repaired a test or its
 setup, 38 would have kept the built files under the first rule; with the tests that lie beside the code
-it is 57. The browser suite stands after 22 of them and the Rust tests after 28. The preparation names
+it is 57. The browser suite stands after 22 of them and the Rust tests after 27. The preparation names
 every failed check at once, so one push can repair them all, and the checks a landing needs start with
 the others instead of after them.
 

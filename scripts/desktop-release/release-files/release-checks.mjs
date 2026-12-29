@@ -8,9 +8,9 @@ import { spawnSync } from "node:child_process";
 import { RUST_ON_MAC, RUST_WITHOUT_MAC, inputFlags, judgeWorkflowRuns } from "../../desktop/check-release-ci-runs.mjs";
 import { BROWSER_SUITE_IGNORES, WHOLE_RUN_TITLE, judgeBrowserRuns } from "../check-release-browser-gate.mjs";
 import { isFullSetRun, judgeFullChecksRuns } from "../check-release-full-checks.mjs";
-import { listRunJobs, listWorkflowRuns, newestCountedRuns } from "../release-run-gate.mjs";
+import { UNANSWERED, listRunJobs, listWorkflowRuns, newestCountedRuns } from "../release-run-gate.mjs";
 import { choosePair, readBuilds } from "./find-release-files.mjs";
-import { BUILDS, UNANSWERED, ghJson, isAboutToRerun, readRun } from "./release-files.mjs";
+import { BUILDS, ghJson, isAboutToRerun, readRun } from "./release-files.mjs";
 
 const refuse = (message) => {
   throw Object.assign(new Error(message), { unanswered: UNANSWERED.test(message) });

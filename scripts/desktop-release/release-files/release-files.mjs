@@ -16,6 +16,7 @@ import path from "node:path";
 import { LINUX_UPDATER_PACKAGES } from "../build-updater-manifest.mjs";
 import { isBetweenAttempts } from "../../ci/rerun-lost-jobs.mjs";
 import { UNTOUCHED_BY, laterChangeProblems } from "../later-changes.mjs";
+import { UNANSWERED } from "../release-run-gate.mjs";
 import { MACOS_RELEASE_FILES_WORKFLOW_PATH, RELEASE_FILES_WORKFLOW_PATH } from "../../lib/release-workflows.mjs";
 import { windowsInstallerName } from "../../download/stage-windows-release-assets.mjs";
 
@@ -171,8 +172,6 @@ export function attestationArgs({ file, repo, commit, build }) {
   ];
 }
 
-/** What `gh` says when GitHub, or the way to it, did not answer; any other failure is an answer. */
-export const UNANSWERED = /HTTP (?:429|5\d\d)|rate limit|timed? ?out|error connecting|connection (?:reset|refused)|no such host|TLS handshake|unexpected EOF/i;
 const RETRY_AFTER_MS = [2_000, 8_000];
 const sleep = (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 

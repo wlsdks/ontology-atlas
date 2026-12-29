@@ -633,6 +633,11 @@ jobs:
           RUSTC_BOOTSTRAP: "1"
         run: cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p machine-calls --target-dir src-tauri/target/doc-tests
 
+      # Three cases in these files run `codesign` and skip themselves off macOS, so the Linux
+      # run of the checker tests does not cover them.
+      - name: Checker tests that need codesign
+        run: node --test scripts/verify-macos/verify-macos-install-smoke.test.mjs scripts/packaging/build-atlas-hand.test.mjs
+
   # The Linux app compiles code no other job sees: every `cfg(target_os = "linux")` branch (the
   # Secret Service keyring, the AppImage MCP copy, the NVIDIA guard) and the GTK/WebKitGTK half of
   # Tauri, whose headers the hosted runner lacks.

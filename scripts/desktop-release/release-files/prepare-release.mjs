@@ -36,10 +36,10 @@ function requireAdmissible({ ref, tree }) {
   }
 }
 
-/** A branch that lacks commits of main would be landed with a tree nothing here checked. A landed commit lacks only what came after it. */
-function requireCurrent({ repo, ref, sha }) {
-  const { behind_by: behind, ahead_by: ahead } = ghJson(["api", `repos/${repo}/compare/main...${sha}`]);
-  if (behind > 0 && ahead > 0) throw new Error(`${ref} lacks ${behind} commits of main. Merge origin/main into it, push, and run this again.`);
+/** The release runs main's workflows and admits only a commit that holds the same. Any other commit of main may be missing here: the tag then names this one. */
+function requireMainsWorkflows({ repo, ref, sha }) {
+  const workflowsOf = (commit) => ghJson(["api", `repos/${repo}/contents/.github?ref=${commit}`]).find(({ name }) => name === "workflows")?.sha;
+  if (workflowsOf("main") !== workflowsOf(sha)) throw new Error(`main's .github/workflows are not ${ref}'s, and its release would be refused for it. Merge origin/main into it, push, and run this again.`);
 }
 
 function requireSameHead({ repo, ref, sha }) {
@@ -112,14 +112,14 @@ async function main(argv) {
   requireAdmissible(target);
   const beforeStart = () => {
     requireSameHead(target);
-    requireCurrent(target);
+    requireMainsWorkflows(target);
   };
   const stages = stagesOf(target);
   // A result of the first stage can fall away during the second, such as files whose pair was not built after all.
   do {
     for (const stage of stages) await finishStage(stage, target, { waitMinutes: Number(waitMinutes), pollSeconds: Number(pollSeconds), beforeStart });
   } while (stages.some(({ checks }) => checks.some((check) => !judged(check).ok)));
-  requireSameHead(target);
+  beforeStart();
   log(`ready: ${sha}. Its release lacks nothing: land it, then tag it and dispatch the release (pnpm desktop:release does both).`);
 }
 

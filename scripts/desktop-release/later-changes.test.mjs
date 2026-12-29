@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
 
 import { UNTOUCHED_BY, laterChangeProblems } from "./later-changes.mjs";
@@ -61,8 +64,9 @@ test("only what no crate reads leaves the Rust tests' verdict as it was", () => 
   assert.match(judge({ isHarmless, files: { e: [{ filename: ".github/workflows/windows-beta-check.yml" }] } }), /windows-beta-check/);
   assert.match(judge({ isHarmless, files: { e: [{ filename: "tests/e2e/organization/fixture-map.json" }] } }), /fixture-map/);
   assert.match(judge({ isHarmless, files: { e: [{ filename: "src-tauri/crates/git-calls/tests/locks.rs" }] } }), /locks\.rs/);
-  for (const filename of ["tests/contract/ci-gates/a.contract.test.ts", "scripts/ci/a.test.mjs"]) assert.equal(judge({ isHarmless, files: { e: [{ filename }] } }), "", filename);
+  assert.equal(judge({ isHarmless, files: { e: [{ filename: "tests/contract/ci-gates/a.contract.test.ts" }] } }), "");
   assert.match(judge({ isHarmless, files: { e: [{ filename: "src/app/x.test.tsx" }] } }), /x\.test\.tsx/, "a crate reads the page's own tests");
+  assert.match(judge({ isHarmless, files: { e: [{ filename: "scripts/ci/rust-impact.test.mjs" }] } }), /rust-impact/, "the Rust workflow runs it");
 });
 
 test("only a test of another runner leaves the browser suite's verdict as it was", () => {
@@ -70,8 +74,20 @@ test("only a test of another runner leaves the browser suite's verdict as it was
   for (const filename of ["src-tauri/crates/git-calls/tests/locks.rs", "src-tauri/crates/git-calls/src/tests.rs", "src/app/x.test.tsx", "tests/contract/ci-gates/a.contract.test.ts"]) {
     assert.equal(judge({ isHarmless, files: { e: [{ filename }] } }), "", filename);
   }
-  // A spec reads this helper of the contract tests.
-  for (const filename of ["tests/contract/architecture-routes.ts", "tests/e2e/git/merge.spec.ts", "src-tauri/crates/git-calls/src/lib.rs", ".github/workflows/e2e.yml"]) {
+  // Specs read the first two.
+  for (const filename of ["src-tauri/crates/organization-documents/tests/fixtures/organization-chart.json", "tests/contract/architecture-routes.ts", "tests/e2e/git/merge.spec.ts", "src-tauri/crates/git-calls/src/lib.rs", ".github/workflows/e2e.yml"]) {
     assert.match(judge({ isHarmless, files: { e: [{ filename }] } }), /the release changed /, filename);
   }
+});
+
+test("this workspace: no browser spec names a file whose change leaves the suite's verdict standing", () => {
+  const files = execFileSync("git", ["ls-files"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim().split("\n");
+  const sources = files.filter((file) => file.startsWith("tests/e2e/") && file.endsWith(".ts")).map((file) => readFileSync(file, "utf8").replace(/^\s*(?:\/\/|\/?\*).*$/gm, ""));
+  // Each path a spec writes, from the repository's root; one with a variable stands for its folder.
+  const named = new Set(sources.flatMap((source) => [...source.matchAll(/["'`]([^"'`\n]*\/[^"'`\n]*)["'`]/g)].map(([, text]) => text.replace(/^(?:\.{1,2}\/)+/, "").replace(/^@\//, "src/").replace(/\$\{.*$/, ""))));
+  const isNamed = (file) => [file, file.replace(/\.\w+$/, ""), `${path.dirname(file)}/`].some((name) => named.has(name));
+  const standing = files.filter(UNTOUCHED_BY.browserSuite);
+  assert.ok(standing.length > 1000);
+  assert.deepEqual(standing.filter(isNamed), []);
+  assert.ok(isNamed("src-tauri/crates/organization-documents/tests/fixtures/organization-chart.json"), "a file specs do read is seen");
 });

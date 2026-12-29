@@ -9,7 +9,7 @@
  * Only runs this repository started count: a push to main, the nightly run on main and a manual dispatch. A pull request from a fork can carry the release commit as its head, so its runs are
  * never read. A run is whole when its title says so (`e2e.yml` `run-name`, durable) or, for a run
  * started before that title existed, when its shards uploaded `playwright-timings-full-*`; those
- * artifacts expire after the repository's one-day retention.
+ * artifacts expire after the days `e2e.yml` gives them.
  */
 import { spawnSync } from "node:child_process";
 

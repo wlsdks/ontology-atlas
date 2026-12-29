@@ -76,6 +76,7 @@ function afterTag(facts, done) {
   if (runState(run) === "red") return stop(redRunText(facts));
   if (runState(run) === "green") return stop(`The release run of ${tag} is green, but GitHub shows no published release of ${tag}: ${run.url}`);
   if (release) return stop(`A ${release} release already holds ${tag}, and no run made it. The run would refuse it: look at it with gh release view ${tag} --repo ${facts.repo}`);
+  if (facts.pull?.state === "OPEN") return stop(`${tag} names ${short(commit)}, but #${facts.pull.number} is not merged, so the release would refuse it. Land it (pnpm pr:land ${facts.pull.number}), then run this again.`);
   if (done.admitted !== commit) return { step: "admit", why: `asking whether the release would admit ${tag}` };
   if (!isPrepared(facts, done)) return { step: "prepare", ref: tag, why: `asking whether anything of ${tag} is not checked or not built yet` };
   return { step: "dispatch", why: `starting the release run of ${tag}` };

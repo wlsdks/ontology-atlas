@@ -60,8 +60,11 @@ const refuse = (message) => {
   throw new Error(message);
 };
 
-/** Runs of another tree cost questions to GitHub each, and a repair follows its run within a few. */
-const ASKED_RUNS = 10;
+/** What `gh` says when GitHub, or the way to it, did not answer; any other failure is an answer. */
+export const UNANSWERED = /HTTP (?:429|5\d\d)|rate limit|timed? ?out|error connecting|connection (?:reset|refused)|no such host|TLS handshake|unexpected EOF/i;
+
+/** Answers of `laterChangeProblems` by both commits and the rule: two commits never differ in another way later. */
+const standing = new Map();
 
 /**
  * The runs of `workflow` on `sha`, through `gh` or `OATLAS_GH_BIN`.
@@ -81,24 +84,32 @@ export function listWorkflowRuns({ repo, workflow, sha, tree = "", fail, isHarml
   const runs = listed?.workflow_runs;
   const sameTree = sameTreeRuns({ runs, repo, sha, tree });
   if (!isHarmless) return [...onCommit, ...sameTree];
-  const stillStands = (from) => {
+  const asked = (from) => {
     try {
       return laterChangeProblems(readGhJson(["api", `repos/${repo}/compare/${from}...${sha}`], refuse), {
         filesOf: (commit) => readGhJson(["api", `repos/${repo}/commits/${commit}`], refuse)?.files,
         isHarmless,
       }).length === 0;
-    } catch {
-      return false;
+    } catch (error) {
+      return UNANSWERED.test(error.message) ? fail(error.message) : false;
     }
+  };
+  const stillStands = (from) => {
+    const key = `${isHarmless.name} ${from} ${sha}`;
+    if (!standing.has(key)) standing.set(key, asked(from));
+    return standing.get(key);
   };
   return [...onCommit, ...sameTree, ...earlierRuns({ runs, repo, sha, tree, stillStands })];
 }
 
-/** Manual runs of this repository on an older commit whose verdict `stillStands` for the release. */
+/**
+ * Manual runs of this repository on an older commit whose verdict `stillStands` for the release: green
+ * ones and those still going. A red one of older files may be what a later commit repaired.
+ */
 export function earlierRuns({ runs, repo, sha, tree, stillStands }) {
   return (Array.isArray(runs) ? runs : [])
     .filter((run) => isOwnDispatch(run, repo) && run.head_commit?.tree_id !== tree && run.head_sha !== sha)
-    .slice(0, ASKED_RUNS)
+    .filter((run) => run.status !== "completed" || run.conclusion === "success")
     .filter((run) => stillStands(run.head_sha))
     .map((run) => asListed(run, "which the release differs from only in files this check does not read"));
 }

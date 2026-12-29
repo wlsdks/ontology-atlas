@@ -65,6 +65,7 @@ test("a state no step may go on from stops with its reason, and with exit 1", ()
     [{ ...tagged, run: ended("success") }, /is green, but GitHub shows no published release/],
     [{ ...tagged, release: "draft" }, /A draft release already holds v1\.2\.3, and no run made it/],
     [{ ...published, run: ended("failure") }, /is public already/],
+    [{ tagCommit: HEAD }, /#9 is not merged[\s\S]*pnpm pr:land 9/],
     [{ ...published, factsPull: { number: 10, state: "CLOSED" } }, /#10, .* was closed and not merged/],
   ];
   for (const [given, reason] of table) {
