@@ -83,7 +83,7 @@
     "head": "And outside that bar.",
     "moru": {
       "name": "Moru",
-      "line": "Ask about the open folder or have it changed, and undo the files that changed.",
+      "line": "Ask about the open folder, have it changed, and undo the change.",
       "alt": "A chat with Moru. The two files it changed can be undone."
     },
     "projects": {
@@ -97,11 +97,11 @@
     },
     "search": {
       "name": "⌘K search",
-      "line": "Find a concept on the map, a project or a screen by name, and open it."
+      "line": "Open a concept, a project or a screen by name."
     }
   },
   "end": {
-    "honest": "Atlas sends only an update check by itself, and asks your Git remote where you turn Auto-pull on. On a Mac it also joins your login items. You can turn each of them off.",
+    "honest": "Atlas sends only an update check by itself, and asks your Git remote where you turn Auto-pull on. On a Mac it joins your login items. Each can be turned off.",
     "more": "Read more in the Guide",
     "head": "Start in a repository you already have."
   }
