@@ -93,27 +93,27 @@ The rows of the panel are read from `acts.log` and Git, so there is no second li
 
 ## States and copy
 
-Website: none. The form is section 5 of the designer's sheet: two presses at the bar's right end, the state over the name, then the switch over On or Off. Namespace `atlasGit`, keys `autoPull.*`. `docs/` holds no Korean (`pnpm docs:language`), so the exact Korean goes into `messages/ko/atlasGit.json` with the build. The content-designer checks the name first.
+Website: none. The form is section 5 of the designer's sheet: two presses at the bar's right end, the state over the name, then the switch over On or Off. Namespace `atlasGit`, keys `autoPull.*`. `docs/` holds no Korean (`pnpm docs:language`), so the exact Korean goes into `messages/ko/atlasGit.json` with the build. The content-designer kept the name.
 
 | State | Value over the name, `value.*` | Panel, `panel.*`: what is true, and what the person can do |
 |---|---|---|
-| Off, also at first run | `off`: When on: every 10 min | Off. When on, Atlas asks origin every 10 minutes and brings new commits into main. |
+| Off, also at first run | `off`: Pulls every 10 min | Off. Pulls new commits into main every 10 minutes, and waits while it has uncommitted files. |
 | Checking | `checking`: Checking origin | As the state before it; every press works |
-| Nothing to bring in | `current`: Up to date | main is up to date. Last asked at 9:41. |
+| Nothing to bring in | `current`: Up to date | main is up to date. Last checked at 9:41. |
 | Brought in, until the panel opens or it moves again | `brought`: 9:41 · 2 commits | As up to date, over the row `did.row`: 2 commits brought into main |
 | Rule 1 | `unfinished`: Waiting: rebase | Waiting for an unfinished rebase. Finish or abort it, and 2 commits come in. |
-| Rule 2 | `unsent`: Waiting: unsent commits | main has 1 commit that origin does not have. Press Pull to join both sides. Auto-pull makes no merge commit. |
-| Rule 3; Pull stays due | `files`: Waiting: 3 files | Waiting for 3 uncommitted files. Commit or stash, and 2 commits come in. |
-| Rule 4 | `inWay`: Waiting: file in the way | .env is in the way. Git does not track this file, and Pull would replace it. Move it first. |
-| Rule 5 | `agent`: Waiting: Claude Code | Waiting for Claude Code. When it is done, 2 commits come in. |
-| Rule 6 | `moment`: Waiting 2 min | main changed a moment ago. New commits come in after 2 quiet minutes. |
-| No answer | `noAnswer`: No answer since 9:10 | origin has not answered since 9:10. Atlas asks again every 10 minutes. |
-| Sign-in refused, amber, also in Needs you | `signIn`: Sign-in needed | origin did not accept the sign-in. Not checked since 10:21. Sign in in a terminal, then press Fetch. (with Fetch) |
-| The move failed or could not be logged, amber, also in Needs you | `stopped`: Stopped | New commits could not be brought in. (the reason) Nothing changed. Press Pull to try it yourself. |
+| Rule 2 | `unsent`: Waiting: 1 to push | main has 1 commit that origin does not have. Press Pull to join both sides. Auto-pull makes no merge commit. |
+| Rule 3; Pull stays due | `files`: Waiting: 3 uncommitted | Waiting for 3 uncommitted files. Commit or stash, and 2 commits come in. |
+| Rule 4 | `inWay`: Waiting: file in the way | .env is in the way. Git does not track this file, and Pull would replace it. Move it first. Where Atlas cannot foresee the merge: Git could not foresee this merge. Press Pull to try it yourself. |
+| Rule 5 | `agent`: Waiting: Claude Code | Waiting for Claude Code. When it is done, 2 commits come in. While it waits for the person: Claude Code is waiting for your answer. |
+| Rule 6 | `moment`: Waiting: just changed | main changed a moment ago. New commits come in once nothing changes for 2 minutes. |
+| No answer | `noAnswer`: No answer from origin | origin has not answered since 9:10. Atlas checks again every 10 minutes. |
+| Sign-in refused, amber, also in Needs you | `signIn`: Sign in to origin | origin did not accept the sign-in. Not checked since 10:21. Sign in in a terminal, then press Fetch. (with Fetch) |
+| The move failed or could not be logged, amber, also in Needs you | `stopped`: Pull failed | New commits could not be brought in. (the reason) Nothing changed. Press Pull to try it yourself. |
 | No `origin`; the switch cannot act | `noOrigin`: No origin | This repository has no origin. Connect a remote first. |
 | No local main that follows `origin`; the switch cannot act | `noBranch`: No local main | There is no local main that follows origin. Switch to main once, then turn this on. |
 
-Always there: `name` Auto-pull main (`nameAlone` Auto-pull, without a default branch) · `on` On · `off` Off · `did.hint` Shows where main was before · `limits`, the panel's foot: Asks origin every 10 minutes while Atlas is open. Sends no files. Never pushes, makes a merge commit or discards.
+Always there: `name` Auto-pull main (`nameAlone` Auto-pull, without a default branch) · `on` On · `off` Off · `did.hint` Shows where main was before · `limits`, the panel's foot: Checks only this repository, while Atlas is open. Fast-forward only: never pushes or discards. Settings says that no file is sent.
 
 **Another branch is checked out.** The values are the same, for they are about the branch in the name. The panel adds one line, `place.*`:
 
@@ -166,7 +166,7 @@ All are new, against real Git repositories with a local `origin`, a clock the te
 2. **It waits.** Given each of the six rules in turn, among them a new file, an ignored `.env` that a commit brings, and a file saved between the two looks, when a check is due, then every byte in the folder, the index and `main` are as before and the value names that rule. Once it ends, `main` moves within a minute without a second fetch.
 3. **Another branch.** Given `feat/x` in the open folder, when a check is due, then with `main` in a second worktree the files there move, with `main` in none only `refs/heads/main` moves, and in both cases the open folder and `feat/x` do not change.
 4. **The network.** Given two worktrees of one repository and an `origin` that counts connections, then in 60 minutes there are 0 with the switch off and at most 7 with it on, 0 in the 10 minutes after another program's fetch, `FETCH_HEAD` is never written, and Settings lists `git-auto-pull`.
-5. **A refused sign-in.** Given an `origin` that refuses, over HTTPS and over SSH, when a check is due, then one attempt is made and no window opens, the value is "Sign-in needed", one row stands in Needs you, and no more attempts follow in 60 minutes, until the person's Fetch succeeds.
+5. **A refused sign-in.** Given an `origin` that refuses, over HTTPS and over SSH, when a check is due, then one attempt is made and no window opens, the value is "Sign in to origin", one row stands in Needs you, and no more attempts follow in 60 minutes, until the person's Fetch succeeds.
 
 ## Risks
 
@@ -197,3 +197,4 @@ None. The lead shows the name, which differs from the owner's words, with the fi
 ## Revisions
 
 - 2026-12-29: first draft, before any code. Against the plan of the same day: no Undo and no rest after it; the wait for recently changed files became rules 3 and 6, because rule 3 holds longer and the file watcher may not run while Git is hidden; no pruning; the sign-in press became Fetch.
+- 2026-12-29: words, after 21 answers of simulated readers in Korean. The name stands; the values name what is waited for and that commits are pulled, not only looked for; an agent that waits for the person has words of its own. All 15 readers shown the switch off said they would leave it off, for fear of files changing unseen: a simulated answer, and a warning for the forecast.
