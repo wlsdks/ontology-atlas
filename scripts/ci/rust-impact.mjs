@@ -590,7 +590,7 @@ function main() {
   console.log(lines.join('\n'));
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const left = outputs.mode === 'whole' ? '' : '\nWindows, macOS and the app on Linux are checked by the whole run of main, every four hours.\n';
+    const left = SYSTEMS.some((name) => String(outputs[name]) === 'true') ? '' : '\nWindows and the app on Linux are checked by the whole run of main, every four hours, and macOS before a release.\n';
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Rust impact: ${outputs.mode}\n\n${outputs.reason}\n\nCrates: ${outputs.crates || '(none)'}\n${left}`);
   }
 }

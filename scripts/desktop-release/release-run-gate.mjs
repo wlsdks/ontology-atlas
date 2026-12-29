@@ -9,6 +9,8 @@ import { laterChangeProblems } from "./later-changes.mjs";
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 const RUN_LIMIT = 30;
+/** What every gate judges a run by; a red run is told apart from another system's by its title. */
+const RUN_FIELDS = "databaseId,status,conclusion,createdAt,url,event,displayTitle";
 const POLL_SECONDS = 60;
 
 /** Cancelled and skipped runs carry no verdict, so they never hide an older one. */
@@ -62,13 +64,13 @@ const refuse = (message) => {
 const ASKED_RUNS = 10;
 
 /**
- * The runs of `workflow` on `sha` with the `fields` the gate reads, through `gh` or `OATLAS_GH_BIN`.
+ * The runs of `workflow` on `sha`, through `gh` or `OATLAS_GH_BIN`.
  * With `tree`, also the manual runs on other commits that hold that tree (`sameTreeRuns`), and with
  * `isHarmless` those the release differs from only in files it accepts (`laterChangeProblems`).
  */
-export function listWorkflowRuns({ repo, workflow, sha, tree = "", fields, fail, isHarmless = null }) {
+export function listWorkflowRuns({ repo, workflow, sha, tree = "", fail, isHarmless = null }) {
   const onCommit = readGhJson(
-    ["run", "list", "--repo", repo, "--workflow", workflow, "--commit", sha, "--limit", String(RUN_LIMIT), "--json", fields],
+    ["run", "list", "--repo", repo, "--workflow", workflow, "--commit", sha, "--limit", String(RUN_LIMIT), "--json", RUN_FIELDS],
     fail,
   );
   if (!tree) return onCommit;

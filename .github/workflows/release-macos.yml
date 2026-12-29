@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing vX.Y.Z (stable) or vX.Y.Z-beta.N (beta) tag on a commit main had, holding main's workflows"
+        description: "Existing vX.Y.Z (stable) or vX.Y.Z-beta.N (beta) tag on a commit main had or merged as a branch, holding main's workflows"
         required: true
         type: string
 
@@ -27,7 +27,7 @@ jobs:
   # `workflow_dispatch` can target another ref even though the workflow must
   # exist on the default branch. This unprivileged job proves that the workflow
   # source and event SHA are main's head, and that the requested tag names a
-  # commit main had (its first-parent history) that contains the newest stable
+  # commit main had (its first-parent history), or the head of a branch it merged, that contains the newest stable
   # release and holds the same workflow files as main's head, before a signing
   # environment can be reached. Main keeps merging meanwhile: every later job
   # builds and pins that tag commit, not main's head
@@ -267,7 +267,7 @@ jobs:
           name: ontology-atlas-unsigned-macos-aarch64
           path: release-files/macos/release-files-macos
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the unsigned Linux packages
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -276,7 +276,7 @@ jobs:
           name: ontology-atlas-unsigned-linux-x64
           path: release-files/windows-linux/release-files-linux
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the Windows installer
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -284,7 +284,7 @@ jobs:
           name: ontology-atlas-windows-x64
           path: release-files/windows-linux/release-files-windows
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the Windows MCP program
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -292,7 +292,7 @@ jobs:
           name: ontology-atlas-mcp-program-windows-x64
           path: release-files/windows-linux/release-files-mcp-windows-x64
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the Linux x64 MCP program
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -300,7 +300,7 @@ jobs:
           name: ontology-atlas-mcp-program-linux-x64
           path: release-files/windows-linux/release-files-mcp-linux-x64
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the Linux arm64 MCP program
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -308,7 +308,7 @@ jobs:
           name: ontology-atlas-mcp-program-linux-arm64
           path: release-files/windows-linux/release-files-mcp-linux-arm64
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the unsigned Intel macOS MCP program
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -316,7 +316,7 @@ jobs:
           name: ontology-atlas-mcp-program-macos-x64
           path: release-files/macos/release-files-mcp-macos-x64
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   # The advisories change by the day, so this runs at the release and not when the files were built.
   audit-javascript:
@@ -480,20 +480,6 @@ jobs:
           rm -f "$ARCHIVE"
           [[ -d src-tauri/target/release/ontology-atlas.dSYM/Contents ]] || { echo "the archive carried no dSYM directory" >&2; exit 1; }
 
-      - name: Download the unsigned Intel macOS MCP program
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          name: ontology-atlas-mcp-program-macos-x64
-          path: ${{ runner.temp }}/mcp-program
-
-      - name: Require the Intel program take-release-files verified
-        env:
-          PROGRAM_SHA256SUMS: ${{ needs.take-release-files.outputs.macos_mcp_sha256sums }}
-        run: |
-          [[ "$PROGRAM_SHA256SUMS" =~ ^[0-9a-f]{64}\ \ ontology-atlas-mcp-x86_64-apple-darwin$ ]] || { echo "take-release-files reported no program digest" >&2; exit 1; }
-          cd "$RUNNER_TEMP/mcp-program"
-          echo "$PROGRAM_SHA256SUMS" | shasum -a 256 --check --strict
-
       # Fetches the DMG layout writer's hash-pinned wheels and renders the window background
       # before the signing identity is on this runner, so the packaging run after the import
       # installs and renders nothing; only the pinned writer runs there, on the mounted image.
@@ -522,6 +508,35 @@ jobs:
           security default-keychain -s "$KEYCHAIN_PATH"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$APPLE_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 
+      # Checked and signed back to back, before any step runs what the app brings along.
+      - name: Download the unsigned Intel macOS MCP program
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ontology-atlas-mcp-program-macos-x64
+          path: ${{ runner.temp }}/mcp-program
+
+      - name: Require the Intel program take-release-files verified
+        env:
+          PROGRAM_SHA256SUMS: ${{ needs.take-release-files.outputs.macos_mcp_sha256sums }}
+        run: |
+          [[ "$PROGRAM_SHA256SUMS" =~ ^[0-9a-f]{64}\ \ ontology-atlas-mcp-x86_64-apple-darwin$ ]] || { echo "take-release-files reported no program digest" >&2; exit 1; }
+          cd "$RUNNER_TEMP/mcp-program"
+          echo "$PROGRAM_SHA256SUMS" | shasum -a 256 --check --strict
+
+      # Developer ID, hardened runtime, timestamp and Apple's notary service, as the app's own copy has.
+      - name: Sign and notarize the Intel macOS MCP program
+        env:
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          NOTARY_KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$NOTARY_KEY"' EXIT
+          (umask 077; printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 -D > "$NOTARY_KEY")
+          NOTARYTOOL_KEY_PATH="$NOTARY_KEY" node scripts/desktop-release/sign-macos-mcp-program.mjs \
+            "$RUNNER_TEMP/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin"
+          codesign -dv --verbose=2 "$RUNNER_TEMP/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin" 2>&1 | grep -E 'flags=.*runtime|Authority=Developer ID Application'
+
       # Optional: with it the hand's choices lie where no other program can write them, without it in the
       # login keychain. The profile is no secret by itself, it lies in every such app.
       - name: Place the provisioning profile of the hand
@@ -544,20 +559,6 @@ jobs:
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-
-      # Developer ID, hardened runtime, timestamp and Apple's notary service, as the app's own copy has.
-      - name: Sign and notarize the Intel macOS MCP program
-        env:
-          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: |
-          NOTARY_KEY="$RUNNER_TEMP/AuthKey.p8"
-          trap 'rm -f "$NOTARY_KEY"' EXIT
-          (umask 077; printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 -D > "$NOTARY_KEY")
-          NOTARYTOOL_KEY_PATH="$NOTARY_KEY" node scripts/desktop-release/sign-macos-mcp-program.mjs \
-            "$RUNNER_TEMP/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin"
-          codesign -dv --verbose=2 "$RUNNER_TEMP/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin" 2>&1 | grep -E 'flags=.*runtime|Authority=Developer ID Application'
 
       - name: Summarize macOS release assets
         run: |
@@ -600,7 +601,7 @@ jobs:
           # There is **one** path. If there are multiple, the root is set to the lowest common ancestor.
           path: release-upload
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Report the digest of the signed Intel macOS MCP program
         id: signed_mcp
@@ -615,7 +616,7 @@ jobs:
           name: ontology-atlas-mcp-program-macos-x64-signed
           path: ${{ runner.temp }}/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Cleanup Apple signing keychain
         if: ${{ always() }}
@@ -684,7 +685,7 @@ jobs:
           name: ontology-atlas-linux-x64
           path: linux-upload
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   # The audit's check run is the only write before staging; the checkout holds only the
   # lockfile, so no build code runs beside that token.
@@ -932,7 +933,7 @@ jobs:
             release-assets/linux/*.AppImage
             release-assets/mcp/*.mcpb
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Upload draft GitHub Release assets
         uses: softprops/action-gh-release@c12583777ecdfd3be55c69cf75464299dc01057e # v3

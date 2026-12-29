@@ -103,7 +103,7 @@ test("a run a newer one replaced while it waited is run again by its id, not wai
   assert.equal(judged([replaced, run(6, "2026-12-24T09:00:00Z", "completed", "success")]).state, "success");
 });
 
-/** Runs the command against a stand-in `gh` that answers each workflow file with `runsByFile`. */
+/** Runs the command against a stand-in `gh` that answers each workflow file with `runsByFile`, and every run's jobs or each by its id. */
 function runCommand(runsByFile, jobs = everyJob) {
   const dir = mkdtempSync(join(tmpdir(), "release-ci-runs-"));
   try {
@@ -113,13 +113,16 @@ function runCommand(runsByFile, jobs = everyJob) {
       `#!/usr/bin/env node
 const args = process.argv.slice(2);
 if (args[1] === "view") {
-  process.stdout.write(${JSON.stringify(JSON.stringify({ jobs }))});
+  const jobs = ${JSON.stringify(jobs)};
+  process.stdout.write(JSON.stringify({ jobs: Array.isArray(jobs) ? jobs : jobs[args[2]] }));
   process.exit(0);
 }
 const workflow = args[args.indexOf("--workflow") + 1];
 const event = args.includes("--event") ? args[args.indexOf("--event") + 1] : null;
 const runs = (${JSON.stringify(runsByFile)}[workflow] ?? []).filter((run) => event === null || run.event === event);
-process.stdout.write(JSON.stringify(runs.slice(0, Number(args[args.indexOf("--limit") + 1]))));
+const asked = args[args.indexOf("--json") + 1].split(",");
+const answered = runs.slice(0, Number(args[args.indexOf("--limit") + 1])).map((run) => Object.fromEntries(asked.map((field) => [field, run[field]])));
+process.stdout.write(JSON.stringify(answered));
 `,
     );
     chmodSync(gh, 0o755);
@@ -140,6 +143,17 @@ test("the command refuses a commit with only an hourly run and prints the next s
   assert.equal(result.status, 1);
   assert.match(result.stderr, /no finished Rust Checks \(Windows and Linux\) run[\s\S]*no finished Rust Checks \(macOS\) run/);
   assert.match(result.stderr, /gh workflow run windows-beta-check\.yml --repo owner\/name --ref v9\.9\.9 -f "systems=windows linux"/);
+});
+
+test("the command lays a red run at the system it was started for, by the title it asks GitHub for", () => {
+  const titled = (databaseId, systems, conclusion, hour) => ({ ...green("workflow_dispatch")[0], databaseId, conclusion, displayTitle: `Rust Checks of ${systems}`, createdAt: `2026-11-30T${hour}:00:00Z` });
+  const jobsOn = ({ displayTitle, conclusion }) => everyJob.map(({ name }) => ({ name, conclusion: / on macOS$/.test(name) === / macos$/.test(displayTitle) ? conclusion : "skipped" }));
+  const judged = (...runs) => runCommand({ "windows-beta-check.yml": runs }, Object.fromEntries(runs.map((run) => [run.databaseId, jobsOn(run)])));
+  const redMac = judged(titled(1, "macos", "success", "02"), titled(2, "macos", "failure", "03"), titled(3, "windows linux", "success", "05"));
+  assert.equal(redMac.status, 1, "a red macOS run was passed over");
+  assert.match(redMac.stderr, /Rust Checks \(macOS\) run on this commit concluded failure/);
+  const repaired = judged(titled(1, "windows linux", "success", "02"), titled(2, "macos", "failure", "03"), titled(3, "macos", "success", "05"));
+  assert.equal(repaired.status, 0, repaired.stderr);
 });
 
 test("the command passes on a run of every system, and refuses its red one", () => {

@@ -6,8 +6,8 @@
  * reads their verdict instead of running them again (`docs/records/decisions/2026-11-30-release-reads-ci-verdicts-2b2600a6-f317-4dc5-9291-04ad46bb220e.md`).
  *
  * A manual run on another commit with the release's exact Git tree counts like one on the commit
- * (`--tree`, `release-run-gate.mjs`), and so does one on an older commit when only browser specs and
- * other workflows, which no crate reads, changed since.
+ * (`--tree`, `release-run-gate.mjs`), and so does one on an older commit when only files no
+ * crate reads changed since.
  *
  * Only runs this repository started count, as in `desktop:release-browser-gate`. `Checks` has a gate of
  * its own, `check-release-full-checks.mjs`: a full-set run holds every lane one of main's hourly runs
@@ -98,12 +98,11 @@ const fail = failUnder("release-ci-runs");
 
 async function main() {
   const options = parseGateArgs(process.argv.slice(2), fail);
-  const fields = "databaseId,status,conclusion,createdAt,url,event";
   const verdicts = await readUntilSettled({
     read: () => RELEASE_CI_WORKFLOWS.map((workflow) => ({
       workflow,
       verdict: judgeWorkflowRuns({
-        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, fields, fail, isHarmless: workflow.isHarmless }),
+        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, fail, isHarmless: workflow.isHarmless }),
         workflow,
         jobsOf: (id) => listRunJobs({ repo: options.repo, id, fail }),
       }),
