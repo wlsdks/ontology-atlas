@@ -1040,7 +1040,7 @@ export function GlobalSearch({
                   </button>
                 ) : null}
                 <span data-testid="global-search-shown-of-total" className="tabular-nums text-[color:var(--color-text-secondary)]">
-                  {shownOfTotal(tf("shownOfTotal", { shown: SHOWN_MARK, total: narrowed.conceptCount }), ontologyPage.total)}
+                  {shownOfTotal(tf("shownOfTotal", { shown: SHOWN_MARK, total: ontologySize }), ontologyPage.total)}
                 </span>
               </span>
             </div>
@@ -1238,7 +1238,7 @@ export function GlobalSearch({
                   : projectsFailure !== null
                     ? `${t("matches", { count: totalMatches })}. ${t("projectsFailed")}`
                     : filtersActive && narrowed
-                    ? tf("shownOfTotal", { shown: ontologyPage.total, total: narrowed.conceptCount })
+                    ? tf("shownOfTotal", { shown: ontologyPage.total, total: ontologySize })
                     : listsNames || textResults.length > 0 || screenResults.length > 0
                     ? isEmptyQuery
                       ? t("indexed", { count: totalCorpus })
