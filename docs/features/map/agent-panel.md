@@ -85,6 +85,8 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   the one refused. A pick there, or beside Send, gives the words back in the box for Enter to send.
 - While an answer runs the box says that words written now go out after it. The state is in words only while a turn
   runs, in a narrow panel as its time alone; at rest and beside a trouble's card it is read out and not shown.
+- A concept chosen on the map opens its panel beside the open talk where at least 360 px of map stay between them; in a
+  narrower window it waits until the talk is hidden.
 
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
