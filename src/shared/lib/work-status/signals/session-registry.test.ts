@@ -6,7 +6,7 @@ import { EMPTY_SESSION_REGISTRY, forgetSessions, NUMBER_KEPT_MS, numbersOnly, re
 const AT = 1_766_400_000_000;
 /** One session's program by its pid, started `pid` seconds into the day. */
 const agent = (pid: number, over: Partial<RunningAgent> = {}) =>
-  ({ key: `agent:${pid}`, pid, startedAtMs: AT + pid * 1000, name: `Sample ${pid}`, line: { kind: 'noStep', sinceMs: null }, ...over }) as RunningAgent;
+  ({ key: `agent:${pid}`, pid, startedAtMs: AT + pid * 1000, name: `Sample ${pid}`, worktreeIds: [`own-${pid}`], line: { kind: 'noStep', sinceMs: null }, ...over }) as RunningAgent;
 const marks = (registry: SessionRegistry) => registry.sessions.map(({ agent: { pid }, key, number, hue }) => ({ pid, key, number, hue }));
 
 describe('registerSessions', () => {
@@ -32,6 +32,15 @@ describe('registerSessions', () => {
       }
     });
     expect(marks(registry).map(({ hue }) => hue)).toEqual([1, 2, 3, 4, 5, null, null]);
+  });
+
+  it('keeps every worktree a session was seen at work in, also after a read names it no more and after it ended', () => {
+    const inside = (...worktreeIds: string[]) => agent(1, { worktreeIds });
+    let registry = registerSessions(EMPTY_SESSION_REGISTRY, [inside('own')], AT);
+    registry = registerSessions(registry, [inside('own', 'other')], AT + 1_000);
+    registry = registerSessions(registry, [inside('own')], AT + 100_000);
+    registry = registerSessions(registry, [], AT + 101_000);
+    expect(registry.sessions.map(({ workedIn }) => workedIn)).toEqual([['own', 'other']]);
   });
 
   it('frees a number 15 minutes after its session ended, never its key', () => {

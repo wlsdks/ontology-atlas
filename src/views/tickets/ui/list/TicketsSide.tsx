@@ -60,7 +60,7 @@ export function TicketsSide({ root, list, groups, opened, view, isStale, nowMs, 
       <div className="flex flex-none gap-2 pb-1 pl-2 pr-2.5 pt-3">
         {text === null ? (
           <>
-            <button type="button" data-row data-testid="tickets-new" aria-current={view === 'new' || undefined} onClick={() => onOpen({ view: 'new' })} className={cn(NEW, view === 'new' ? 'bg-[color:var(--color-elevated)]' : 'bg-[color:var(--color-overlay-2)] shadow-[inset_0_1px_0_var(--color-overlay-2)] hover:bg-[color:var(--color-overlay-3)] active:translate-y-px motion-reduce:translate-none')}>
+            <button type="button" data-row data-testid="tickets-new" aria-current={view === 'new' || undefined} onClick={() => onOpen({ view: 'new' })} className={cn(NEW, view === 'new' ? 'bg-[color:var(--color-raised)]' : 'bg-[color:var(--color-overlay-2)] shadow-[inset_0_1px_0_var(--color-overlay-2)] hover:bg-[color:var(--color-overlay-3)] active:translate-y-px motion-reduce:translate-none')}>
               <Plus aria-hidden size={16} />
               <span className="truncate">{t('new')}</span>
             </button>

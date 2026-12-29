@@ -174,6 +174,8 @@ on the right, under
   and a command such as `/review` get none.
   In the conversation the message shows the person's own words; one folded line under them, *Atlas
   asked for a report*, opens to what Atlas put behind them.
+- **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: while it rests, by the same mark as its row, the
+  next step and a sentence to copy, while the agent works only where its work is. With nothing left there is no card.
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their
   folder. Up to 16 files stand in full; more fold into five places, and every row
@@ -279,7 +281,7 @@ it. From the top:
 |---|---|
 | **New worktree** | the window for a new worktree, over what is open |
 | Each task, and each conversation in Atlas's own chat | its conversation or terminal, and its result |
-| **Terminals outside Atlas**: each agent the person started in a terminal of their own | [what it does now](#an-agent-in-another-terminal), to look at |
+| **Sessions in other apps**: each agent the person started in a terminal of their own | [what it does now](#an-agent-in-another-terminal), to look at |
 
 One row is open at a time, and its name stands in the title bar. An agent that waits stands first among
 the tasks, whatever is open.
@@ -524,20 +526,59 @@ iTerm**, and the folder, with no button.
 
 ## An agent in another terminal
 
-Every agent the person started outside Atlas is a row under **Terminals outside Atlas**, always in
+Every agent the person started outside Atlas is a row under **Sessions in other apps**, always in
 sight, by its session number, so no row changes place as they work. The row holds its name (the
 session's, else its branch), its state as a shape that turns only while it works and stands still once it is quiet, the command it runs now, and for how long, or since when that uses no CPU. Where no list tells what its session
 does, the row says **Running**, as its program is, and never Working; one closed at rest stays as it was
 while its program ends. One that waits
 stands among the tasks instead, and its request says where to answer.
 
-A press opens it beside the list: its state and branch, what it does **now** in full (a long command on two
-lines at most), its running subagents, its last steps with how long each took, and its background jobs. Its
-files not committed, the map concepts that cite them and its commits stand at the right where the window
-has room for both, else over its last steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
+A press opens it beside the list. Where a task has its terminal, a guide says first in which app this
+session's terminal is, by name where Atlas knows the app, and that it can only be looked at here. While the
+agent works the whole middle stands in a teal ring with a light running along its top; at rest there is no
+light, and a mark says **Stopped**, **May have stopped** (quiet), **Failed** or **Ended**.
+
+A Claude Code session at rest in a worktree says that it can go on here once it is ended in its own app. Once it
+has ended, the guide has a button, **Continue here**: Atlas makes a task of that worktree and opens the same conversation in
+its terminal with Claude Code's own `--resume`, under the account it ran with; from then on it is a task like any other. The
+other app's window and commands that ran there do not come along. The sentence under the button says why where it cannot:
+the session still runs somewhere or may (two programs in one conversation would lose messages), it ran with an account
+that is not on Atlas's list, it ran with an API key or another server (no file says which), Claude Code would open with another sign-in or none, or does not tell, its worktree has a task already or is gone, or Atlas did not see the session while it ran. One in the
+project's main folder and other agents than Claude Code have no button. On macOS alone, as the list is read there.
+
+Then one sentence says what it does, and whether it needs the person. One at rest is said to have answered, never to be done, as an agent that asks in plain words rests
+too. Under that stand, for a Claude Code session, **Your last request** and, once the agent rests, over it
+**Its last answer**, with its tables and code and without its pictures: a long one shows its start and its closing words, where an agent asks, and opens
+on a press, and one longer than Atlas reads says where the rest is. Atlas reads the two from the session's own
+file for the opened session alone, with what looks like a password or a key masked, and holds them only while it
+is open; a request that no mark tells to be the person's own is not shown. **Last request and answer** in
+Settings switches it off. Then comes what it does **now**: the words the agent gave the step where it gave any, and the
+command on one line. Work handed to subagents is a lane for each task: a mark
+and a word for what it is at (reading, editing, tests, build and checks, web search, a command), and a bar
+from when it began until now, the longest over the whole row; a step that takes over a minute says for how
+long; the session's own earlier steps are left out
+meanwhile. Otherwise its last five steps stand there with the time of each, the rest a press away, and how
+long one took from a minute up, then its background jobs. One that waits shows its question and whole
+command first, on a terminal's dark ground, with the amber mark its row has and no other colour. Its
+changes stand at the right where the window has room for both, else over its last steps; with none, one
+line says so and no panel stands there. Nothing is sent to its program.
+
+That panel says what is **left to do**, a card for each worktree the session worked in: its own, and any other it ran a
+command in while Atlas looked, where something was written or committed since the session began, no other session
+stands and something is left. A worktree says the first of these that is true: files not committed; commits only on this computer; commits
+pushed but not in the main branch; commits not in the main branch, where no remote has that one either. While the agent works
+the card says that and names the branch. At rest its heading is what to do next (ask the agent to commit or to push, or decide
+whether to merge), and a sentence to give the agent stands under it to copy; Atlas sends nothing. After a push or a merge the card says that it checks how far the
+commits got, until Git has answered again, which takes up to a minute where many worktrees are read. Beside an agent
+that is silent in its turn, or while another one still works in the same worktree, no next step is said either; nor where Git did not
+answer. A branch whose files all read the same in the main branch, as after a squash merge, has nothing left, until the main branch changes one of them; one that only deleted a file the main branch renamed is taken for merged too. A session's own worktree with nothing left is one line. Commits that another local branch holds too are not told apart yet.
+Under the cards stand the changed files of one worktree, those not committed or else those of its commits, folded by the folder at
+the top with how many each has; up to five stand open. Of several worktrees it is one with files not committed, else the
+first whose files were all read by name (60 at most for commits). The map concepts that cite them are a folded line. The commits are listed once a request to push asks to see them.
 
 One that ends while it is open stays, in its row and beside the list, and says when it ended until the person
-opens something else. Whatever empties the pane by itself, the form for a new worktree takes no typing focus.
+opens something else. One that can go on here stays in the list for 15 minutes after its end, whether it was open or
+not, unless the page is loaded again or another project opened: the newest of a worktree, and none where a task or another agent is by now. Whatever empties the pane by itself, the form for a new worktree takes no typing focus.
 
 - **failed**: the session ended failed, or the newest step of it and its subagents
   failed and nothing followed for 60 seconds.

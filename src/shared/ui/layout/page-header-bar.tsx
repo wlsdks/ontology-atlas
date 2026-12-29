@@ -109,7 +109,9 @@ export function PageHeaderBar({
     const page = rowRef.current?.closest<HTMLElement>('[data-page-header-bar]')?.parentElement;
     if (!page || !below) return undefined;
     page.style.setProperty('--page-header-below', `calc(${below})`);
-    return () => { page.style.removeProperty('--page-header-below'); };
+    // A row under the bar takes the place of the space over an area (`areaClass`).
+    page.style.setProperty('--area-top', '0px');
+    return () => { for (const name of ['--page-header-below', '--area-top']) page.style.removeProperty(name); };
   }, [below]);
   const underMeta: CSSProperties | undefined = areTabsBelow && isMetaBelow ? { marginTop: metaHeight } : undefined;
   return (
@@ -145,7 +147,7 @@ export function PageHeaderBar({
               className={cn(
                 'flex items-center',
                 areTabsBelow
-                  ? cn('absolute inset-x-0 top-full h-[var(--page-toolbar-height)] border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]', BAR_ENDS)
+                  ? cn('absolute inset-x-0 top-full h-[var(--page-toolbar-height)] bg-[color:var(--color-canvas)]', BAR_ENDS)
                   : 'h-full min-w-0',
               )}
             >

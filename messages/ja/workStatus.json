@@ -57,6 +57,10 @@
       "label": "各エージェントがしていること",
       "caption": "エージェントとサブエージェントが今しているステップ、かかった時間、最近のステップを表示します。"
     },
+    "words": {
+      "label": "最後の依頼と返答",
+      "caption": "ほかのアプリで始めたセッションを開くと、最後に頼んだことと、エージェントの最後の返答を表示します。"
+    },
     "turnOn": "オンにする",
     "files": {
       "label": "ファイル名",
@@ -146,7 +150,6 @@
     "script": "スクリプト、{count}行",
     "programs": "{programs}を実行中",
     "stepFailed": "失敗",
-    "waitsForSubagents": "サブエージェント{count}件を待っています",
     "shares": "{who}とフォルダを共有",
     "running": "実行{age}",
     "justStarted": "開始直後",
@@ -154,7 +157,8 @@
     "seeCommits": "コミット{count}件を見る",
     "finished": "{age}前に終了",
     "ran": "{age}前に実行",
-    "failed": "{age}前に失敗"
+    "failed": "{age}前に失敗",
+    "answered": "{age}前に返答済み"
   },
   "act": {
     "leftover": {
@@ -186,6 +190,10 @@
   "live": {
     "status": "作業画面、このコンピュータの画面、エージェントが作業中のチケットのいずれかが開いている間、5秒ごとに、このコンピュータにある{tool}のセッションファイルから、エージェントとサブエージェントの直近15分のステップを読みます。コマンドやツールとその対象、開始と終了の時刻、失敗したかどうか、尋ねている質問、サブエージェントのタスク、スクリプトの説明、コンテキストの大きさです。メモリにだけ置き、書き留めたり送ったりせず、これをオフにするとすぐ消します。",
     "off": "ステップを読まないので、各行には状態だけを表示します。"
+  },
+  "words": {
+    "status": "作業画面でほかのアプリの{tool}セッションを開いている間、5秒ごとにそのセッションのファイルから、あなたが自分で送った最後のメッセージと、そのあとにエージェントが順番を終えた返答を読みます。読むのは開いたセッションだけで、パスワードやキーに見えるものは隠します。依頼は600文字、返答は2,000文字までです。メモリにだけ置き、書き留めたり送ったりせず、セッションを閉じるか、これをオフにするとすぐ消します。",
+    "off": "やり取りを読まないので、開いたセッションには状態とステップだけを表示します。"
   },
   "preview": {
     "title": "エージェントが働く場所をひと目で見る",
@@ -307,13 +315,41 @@
     "warp": "Warp",
     "wezterm": "WezTerm",
     "kitty": "kitty",
-    "alacritty": "Alacritty"
+    "alacritty": "Alacritty",
+    "orca": "Orca",
+    "cmux": "cmux"
   },
   "side": {
     "steps": "最近のステップ",
-    "files": "ファイル",
-    "jobs": "バックグラウンド",
-    "context": "コンテキスト{tokens, number}トークン"
+    "jobs": "バックグラウンド"
+  },
+  "left": {
+    "title": "残っていること",
+    "nothing": "残っているものはありません",
+    "step": {
+      "commit": "エージェントにコミットを頼んでください",
+      "push": "エージェントにプッシュを頼んでください",
+      "merge": "{base}にマージするか決めてください"
+    },
+    "says": {
+      "uncommitted": "未コミットのファイルが{count}件あります",
+      "here": "コミット{count}件がこのコンピュータにしかありません",
+      "pushed": "コミット{count}件をプッシュしましたが、まだ{base}にありません",
+      "beyond": "コミット{count}件がまだ{base}にありません",
+      "checking": "コミットがどこまで届いたか確認しています"
+    },
+    "words": {
+      "commit": "{of, select, branch {ブランチ} other {ワークツリー}}<code>{name}</code>の変更をコミットして",
+      "push": "{of, select, branch {ブランチ} other {ワークツリー}}<code>{name}</code>のコミットをプッシュして",
+      "merge": "{of, select, branch {ブランチ} other {ワークツリー}}<code>{name}</code>のコミットを{base}にマージして"
+    },
+    "copy": "伝える言葉をコピー",
+    "copied": "コピーしました",
+    "notCopied": "コピーできませんでした",
+    "files": "変更したファイル{count}件",
+    "count": "{count}件",
+    "concepts": "関連する概念",
+    "citedFiles": "ファイル{count}件"
   },
   "worktree": {
     "missing": "フォルダなし"
@@ -559,7 +595,7 @@
     "agentEnded": "Claude Codeが終わりました。「続ける」を押すと会話を続けます。",
     "terminal": "ターミナル",
     "closeTerminal": "このターミナルを閉じる",
-    "elsewhere": "Atlas外のターミナル",
+    "elsewhere": "ほかのアプリで開いたセッション",
     "computer": "このコンピュータ",
     "end": "ワークツリーとブランチを残して終了",
     "endAsk": "まだ実行中のものがあります。エージェントを終了しますか？ワークツリー、ブランチ、保存したファイルは残ります。",
@@ -827,8 +863,6 @@
       "open": "設定で見る",
       "undo": "元に戻す"
     },
-    "openElsewhere": "Atlas外のターミナルで開いています",
-    "openInAtlas": "Atlasのターミナルで開いています",
     "closePlace": "閉じて作業に戻る",
     "create": "ワークツリーを作成",
     "createAgain": "もう一度作成",
@@ -1013,5 +1047,55 @@
     "inTheWay": "フォルダーは戻りましたが、{count}ファイルはまだ戻せていません。このコンピューターのGitにそのまま保管されています。",
     "stillHeld": "今回は戻せませんでした。",
     "notKnown": "どう終わったか確認できませんでした。カードを開き直すと今の状態が分かります。"
+  },
+  "outside": {
+    "works": "作業中です。",
+    "nothingToAnswer": "このセッションで今答えることはありません。",
+    "subagents": "{count, plural, =1 {サブエージェントが作業中です。} other {サブエージェント{count}件が分担して作業中です。}}",
+    "runs": "起動しています。",
+    "unread": "何をしているかは読み取れませんでした。",
+    "answered": "{age}前に返答を終えました。",
+    "answeredOnce": "返答を終えました。",
+    "lookForQuestion": "質問がないか、{terminal, select, none {ターミナル} other {{terminal}}}で確認してください。",
+    "answerThere": "質問があれば、{terminal, select, none {ターミナル} other {{terminal}}}で答えてください。",
+    "quiet": "{age}動きがありません。",
+    "quietNow": "動きがありません。",
+    "failed": "{age}前に失敗しました。",
+    "failedOnce": "失敗しました。",
+    "look": "{terminal, select, none {ターミナル} other {{terminal}}}で確認してください。",
+    "ended": "{age}前にプログラムが終了しました。",
+    "waits": "返答を待っています。",
+    "waitedFor": "{age}待機中",
+    "now": "今していること",
+    "last": "直前にしたこと",
+    "running": "{age}実行中",
+    "before": "その前にしたこと",
+    "took": "{age}かかりました",
+    "lately": "最近したこと",
+    "terminalIsThere": "{terminal, select, none {このセッションのターミナルは別のアプリにあります。} other {このセッションのターミナルは{terminal}にあります。}}",
+    "seeHere": "ここでは作業の様子だけが見えます。話しかけたり止めたりするのは{terminal, select, none {そのアプリ} other {{terminal}}}で行います。",
+    "endThere": "ここでは作業の様子だけが見えます。{terminal, select, none {そのアプリ} other {{terminal}}}でこのセッションを終了すると、ここで続けられます。",
+    "endedThere": "{terminal, select, none {別のアプリ} other {{terminal}}}で終了したセッションです。",
+    "sameTalk": "同じ会話をAtlasのターミナルで続けられます。",
+    "goOn": "ここで続ける",
+    "goingOn": "開いています…",
+    "goOnUnknown": "開いたか確認できませんでした。作業一覧にこのワークツリーがあるか確認してください。",
+    "does": {
+      "reads": "コードを読む",
+      "edits": "コードの編集",
+      "tests": "テスト",
+      "builds": "ビルドと検査",
+      "web": "ウェブ検索",
+      "runs": "コマンドの実行"
+    },
+    "stop": {
+      "stopped": "停止中",
+      "maybeStopped": "停止した可能性",
+      "failed": "失敗",
+      "ended": "終了"
+    },
+    "request": "最後の依頼",
+    "answer": "最後の返答",
+    "goesOn": "ここまで表示しています。続きは{terminal, select, none {そのアプリ} other {{terminal}}}にあります。"
   }
 }

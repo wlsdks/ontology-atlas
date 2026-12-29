@@ -10,6 +10,7 @@ import { RowButton } from '@/shared/ui';
 import { TermHint } from '@/shared/ui/hints/term-hint';
 import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+import { areaRowClass } from '@/shared/ui/surfaces/area';
 import { PAGE_LEDE } from '@/shared/ui/tokens/page-frame';
 
 import type { AgentRow } from '../../model/agent-paths';
@@ -91,17 +92,17 @@ export function McpTab({
         </h2>
         <div
           data-testid="agents-mcp"
-          className="grid min-w-0 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] grid-cols-[minmax(17.5rem,22.5rem)_minmax(0,1fr)] @max-fold/page:grid-cols-1"
+          className="grid min-w-0 grid-cols-[minmax(17.5rem,22.5rem)_minmax(0,1fr)] @max-fold/page:grid-cols-1"
         >
-          <div id={listId} onClickCapture={list.onClickCapture} className={cn('flex min-w-0 flex-col border-[color:var(--color-border-soft)] border-r @max-fold/page:border-r-0', !list.isShown && FOLDED_AWAY)}>
-            <ul aria-label={t('mcp.clientsTitle')} className="grid content-start gap-px p-2">
+          <div id={listId} onClickCapture={list.onClickCapture} className={cn('flex min-w-0 flex-col', !list.isShown && FOLDED_AWAY)}>
+            <ul aria-label={t('mcp.clientsTitle')} className="grid content-start gap-px">
               {rows.map((row) => (
                 <li key={row.id}>
                   <ClientRow row={row} selected={row.id === selected?.id} onSelect={() => setSelectedId(row.id)} />
                 </li>
               ))}
             </ul>
-            <p className="mx-2 border-t border-[color:var(--color-border-soft)] px-2.5 pt-4 pb-4 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)] block">
+            <p className="mt-2 mr-2.5 border-t border-[color:var(--color-border-soft)] px-2.5 pt-4 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)] block">
               {t('mcp.othersNote')}
             </p>
           </div>
@@ -142,7 +143,7 @@ function ClientRow({ row, selected, onSelect }: { row: AgentRow; selected: boole
       data-agent-row={row.id}
       data-path-state={row.mcp.state}
       onClick={onSelect}
-      className="w-full justify-start gap-3 text-left"
+      className={cn('justify-start gap-3 text-left', areaRowClass(selected))}
     >
       <VendorMark src={mark.icon} ink={mark.ink} />
       <span className="grid min-w-0 flex-1">

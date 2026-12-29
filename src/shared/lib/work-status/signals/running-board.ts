@@ -105,6 +105,8 @@ export interface RunningSubagent {
   step: RunningStep | null;
   /** The start of the one time its line shows. */
   sinceMs: number | null;
+  /** When it was handed its task. */
+  startedAtMs: number | null;
   /** It waits, failed or is quiet, so its line shows before the others'. */
   lifted: boolean;
 }
@@ -499,6 +501,7 @@ function subagentOf(run: SubagentRun, nowMs: number, leadBusy: boolean, waiting:
     activity,
     step: last ? runningStep(last, undefined) : null,
     sinceMs,
+    startedAtMs: run.startedAtMs ?? null,
     lifted: state !== 'working',
   };
 }

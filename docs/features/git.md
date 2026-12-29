@@ -163,8 +163,8 @@ the local one by itself. It is off until a person switches it on, for one reposi
 and carries the branch's own name: *Auto-pull main*. A repository without `origin`
 does not show it.
 
-- **On**, Atlas asks `origin` at once, then every 10 minutes while Atlas runs, with
-  its window open or closed. It only fast-forwards: it never pushes, merges, prunes
+- **On**, Atlas asks `origin` at once, or once the last Fetch is 10 minutes old, and
+  then every 10 minutes while Atlas runs, with its window open or closed. It only fast-forwards: it never pushes, merges, prunes
   or discards. The branch the person is on never changes, unless it is that one.
 - **It waits**, and the bar says for what: an unfinished merge or rebase, commits
   that are not pushed, any uncommitted file, a file in the way, a Claude Code session

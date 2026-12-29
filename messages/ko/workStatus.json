@@ -57,6 +57,10 @@
       "label": "에이전트가 하는 일",
       "caption": "에이전트와 서브에이전트가 지금 하는 단계, 걸린 시간, 최근 단계를 보여 줘요."
     },
+    "words": {
+      "label": "마지막 부탁과 답",
+      "caption": "다른 앱에서 켠 세션을 열면, 내가 마지막으로 부탁한 말과 에이전트의 마지막 답을 보여 줘요."
+    },
     "turnOn": "켜기",
     "files": {
       "label": "파일 이름",
@@ -146,7 +150,6 @@
     "script": "스크립트, {count}줄",
     "programs": "{programs} 실행 중",
     "stepFailed": "실패",
-    "waitsForSubagents": "서브에이전트 {count}개를 기다려요",
     "shares": "{who}도 이 폴더를 함께 써요",
     "running": "실행 {age}째",
     "justStarted": "방금 시작",
@@ -154,7 +157,8 @@
     "seeCommits": "커밋 {count}개 보기",
     "finished": "{age} 전 끝남",
     "ran": "{age} 전 실행",
-    "failed": "{age} 전 실패"
+    "failed": "{age} 전 실패",
+    "answered": "{age} 전 답을 마침"
   },
   "act": {
     "leftover": {
@@ -186,6 +190,10 @@
   "live": {
     "status": "작업 화면이나 이 컴퓨터 화면, 에이전트가 작업 중인 티켓이 열려 있는 동안 5초마다 이 컴퓨터에 있는 {tool}의 세션 파일에서 에이전트와 서브에이전트의 최근 15분 단계를 읽어요. 명령이나 도구와 그 대상, 시작하고 끝난 때, 실패 여부, 묻는 질문, 서브에이전트의 작업, 스크립트 설명, 컨텍스트 크기예요. 메모리에만 두고, 적어 두거나 밖으로 보내지 않으며, 이 설정을 끄면 바로 지워요.",
     "off": "단계를 읽지 않아서 줄마다 상태만 보여요."
+  },
+  "words": {
+    "status": "작업 화면에서 다른 앱의 {tool} 세션을 열어 둔 동안 5초마다 그 세션 파일에서 내가 직접 보낸 마지막 말과, 그 뒤에 에이전트가 차례를 끝내며 한 답을 읽어요. 연 세션 하나만 읽고, 비밀번호나 키처럼 보이는 것은 가려요. 부탁은 600자, 답은 2,000자까지예요. 메모리에만 두고, 적어 두거나 밖으로 보내지 않으며, 세션을 닫거나 이 설정을 끄면 바로 지워요.",
+    "off": "주고받은 말을 읽지 않아서, 연 세션에 하는 일과 상태만 보여요."
   },
   "preview": {
     "title": "에이전트가 일하는 곳을 한눈에 봐요",
@@ -299,7 +307,7 @@
   },
   "terminal": {
     "atlas": "Atlas",
-    "terminal": "터미널",
+    "terminal": "터미널 앱",
     "iterm": "iTerm",
     "ghostty": "Ghostty",
     "vscode": "VS Code",
@@ -307,13 +315,41 @@
     "warp": "Warp",
     "wezterm": "WezTerm",
     "kitty": "kitty",
-    "alacritty": "Alacritty"
+    "alacritty": "Alacritty",
+    "orca": "Orca",
+    "cmux": "cmux"
   },
   "side": {
     "steps": "최근 단계",
-    "files": "파일",
-    "jobs": "백그라운드",
-    "context": "컨텍스트 {tokens, number}토큰"
+    "jobs": "백그라운드"
+  },
+  "left": {
+    "title": "남은 일",
+    "nothing": "따로 남은 것 없음",
+    "step": {
+      "commit": "에이전트에게 커밋해 달라고 하세요",
+      "push": "에이전트에게 Push해 달라고 하세요",
+      "merge": "{base}에 합칠지 정하세요"
+    },
+    "says": {
+      "uncommitted": "커밋 안 한 파일이 {count}개 있어요",
+      "here": "커밋 {count}개가 이 컴퓨터에만 있어요",
+      "pushed": "커밋 {count}개를 Push했고, 아직 {base}에 없어요",
+      "beyond": "커밋 {count}개가 아직 {base}에 없어요",
+      "checking": "커밋이 어디까지 갔는지 확인하고 있어요"
+    },
+    "words": {
+      "commit": "<code>{name}</code> {of, select, branch {브랜치} other {워크트리}}에 커밋해 줘",
+      "push": "<code>{name}</code> {of, select, branch {브랜치를} other {워크트리의 커밋을}} Push해 줘",
+      "merge": "<code>{name}</code> {of, select, branch {브랜치를} other {워크트리의 커밋을}} {base}에 합쳐 줘"
+    },
+    "copy": "할 말 복사",
+    "copied": "복사했어요",
+    "notCopied": "복사하지 못했어요",
+    "files": "바뀐 파일 {count}개",
+    "count": "{count}개",
+    "concepts": "관련 개념",
+    "citedFiles": "파일 {count}개"
   },
   "worktree": {
     "missing": "폴더 없음"
@@ -559,7 +595,7 @@
     "agentEnded": "Claude Code가 끝났어요. 이어서를 누르면 대화를 계속해요.",
     "terminal": "터미널",
     "closeTerminal": "이 터미널 닫기",
-    "elsewhere": "Atlas 밖 터미널",
+    "elsewhere": "다른 앱에서 켠 세션",
     "computer": "이 컴퓨터",
     "end": "워크트리와 브랜치는 두고 끝내기",
     "endAsk": "아직 실행 중인 것이 있어요. 에이전트를 끝낼까요? 워크트리와 브랜치, 저장한 파일은 남아요.",
@@ -827,8 +863,6 @@
       "open": "설정에서 보기",
       "undo": "되돌리기"
     },
-    "openElsewhere": "Atlas 밖 터미널에서 열림",
-    "openInAtlas": "Atlas 터미널에서 열림",
     "closePlace": "닫고 작업으로 돌아가기",
     "create": "워크트리 만들기",
     "createAgain": "다시 만들기",
@@ -1013,5 +1047,55 @@
     "inTheWay": "폴더는 돌아왔지만 파일 {count}개는 아직 돌려놓지 못했어요. 이 컴퓨터의 Git에 그대로 보관돼 있어요.",
     "stillHeld": "이번에는 돌려놓지 못했어요.",
     "notKnown": "어떻게 끝났는지 확인하지 못했어요. 이 카드를 다시 열면 지금 상태를 볼 수 있어요."
+  },
+  "outside": {
+    "works": "일하고 있어요.",
+    "nothingToAnswer": "이 세션에는 지금 답할 것이 없어요.",
+    "subagents": "{count, plural, =1 {서브에이전트 1개가 일하고 있어요.} other {서브에이전트 {count}개가 나눠서 일하고 있어요.}}",
+    "runs": "켜져 있어요.",
+    "unread": "무슨 일을 하는지는 Atlas가 읽지 못했어요.",
+    "answered": "{age} 전에 답을 마쳤어요.",
+    "answeredOnce": "답을 마쳤어요.",
+    "lookForQuestion": "물어본 것이 있는지 {terminal, select, none {터미널} other {{terminal}}}에서 확인하세요.",
+    "answerThere": "물어본 것이 있으면 {terminal, select, none {터미널} other {{terminal}}}에서 답하세요.",
+    "quiet": "{age}째 움직임이 없어요.",
+    "quietNow": "움직임이 없어요.",
+    "failed": "{age} 전에 실패했어요.",
+    "failedOnce": "실패했어요.",
+    "look": "{terminal, select, none {터미널} other {{terminal}}}에서 확인해 보세요.",
+    "ended": "{age} 전에 프로그램이 꺼졌어요.",
+    "waits": "답을 기다려요.",
+    "waitedFor": "{age}째 기다림",
+    "now": "지금 하는 일",
+    "last": "방금 한 일",
+    "running": "{age}째 실행 중",
+    "before": "그 전에 한 일",
+    "took": "{age} 걸림",
+    "lately": "최근에 한 일",
+    "terminalIsThere": "{terminal, select, none {이 세션의 터미널은 다른 앱에 있어요.} other {이 세션의 터미널은 {terminal}에 있어요.}}",
+    "seeHere": "여기서는 보기만 해요. 말하거나 멈추는 건 {terminal, select, none {그 앱} other {{terminal}}}에서 해요.",
+    "endThere": "여기서는 보기만 해요. {terminal, select, none {그 앱} other {{terminal}}}에서 이 세션을 끝내면 여기서 이어 할 수 있어요.",
+    "endedThere": "{terminal, select, none {다른 앱} other {{terminal}}}에서 끝난 세션이에요.",
+    "sameTalk": "같은 대화를 Atlas 터미널에서 이어 할 수 있어요.",
+    "goOn": "여기서 이어 하기",
+    "goingOn": "여는 중…",
+    "goOnUnknown": "열렸는지 확인하지 못했어요. 작업 목록에 이 워크트리가 있는지 확인해 주세요.",
+    "does": {
+      "reads": "코드 읽기",
+      "edits": "코드 고치기",
+      "tests": "테스트",
+      "builds": "빌드와 검사",
+      "web": "웹 검색",
+      "runs": "명령 실행"
+    },
+    "stop": {
+      "stopped": "멈춤",
+      "maybeStopped": "멈춘 듯함",
+      "failed": "실패",
+      "ended": "꺼짐"
+    },
+    "request": "마지막 부탁",
+    "answer": "마지막 답",
+    "goesOn": "여기까지만 보여요. 나머지는 {terminal, select, none {그 앱} other {{terminal}}}에 있어요."
   }
 }

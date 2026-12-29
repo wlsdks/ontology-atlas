@@ -60,7 +60,7 @@ pub(crate) fn open_regular(path: &Path) -> Option<(File, std::fs::Metadata)> {
 }
 
 /// Which file this is, so a file put in another's place is not read on from its offset.
-fn identity(meta: &std::fs::Metadata) -> (u64, u64) {
+pub(super) fn identity(meta: &std::fs::Metadata) -> (u64, u64) {
     (meta.dev(), meta.ino())
 }
 

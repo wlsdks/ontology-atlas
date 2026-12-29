@@ -38,7 +38,7 @@ describe('nextToRead', () => {
 describe('useWorktreeActivity', () => {
   const KEYS = ['feat-a'];
   const NONE_RUNNING: ReadonlySet<string> = new Set();
-  const READ: WorktreeActivity = { stamp: 's1', commits: [], onBase: false, uncommitted: 2, latestFile: 'a.ts', files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true };
+  const READ: WorktreeActivity = { stamp: 's1', commits: [], onBase: false, uncommitted: 2, latestFile: 'a.ts', files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, inBase: false, whole: true };
   const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
   const DEADLINE_MS = 15_000;
 

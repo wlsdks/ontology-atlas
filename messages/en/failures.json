@@ -319,5 +319,21 @@
   "task-folder-holds-others": "Files kept earlier are still held, so nothing was cleared away. Put those back first.",
   "task-folder-branch-elsewhere": "This branch is open in another folder now, so nothing was brought back. Switch that folder to another branch, then press.",
   "task-folder-not-saved": "Atlas could not write its note on this computer, so nothing was cleared away. Check the disk's space and permissions, then press again.",
-  "task-folder-git-stopped": "Git refused this step, so the folder was not made. What was kept is still there."
+  "task-folder-git-stopped": "Git refused this step, so the folder was not made. What was kept is still there.",
+  "ended-session-not-known": "Atlas can go on only with sessions it saw since it was opened, and it has no record of this one. Atlas may have restarted, or the session list was switched off and on.",
+  "ended-session-runs": "This session still runs in another app. Open in two places, a conversation can lose messages, so it was not opened. End it there, then press again.",
+  "ended-session-not-told": "Atlas cannot tell now whether this session has ended. Press again in a moment.",
+  "ended-session-another-there": "Another Claude Code runs in this folder. Atlas cannot tell whether it has this conversation open, so it was not opened. End that Claude Code, then press again.",
+  "ended-session-not-granted": "Atlas may not open the main folder of this project. Open that folder in Atlas, then press again.",
+  "ended-session-main-checkout": "This session ended in the project’s main folder. Continue here works in worktrees only.",
+  "ended-session-other-account": "This session ran with an account that is not on Atlas’s list. It was not opened, so that nothing said is sent with another account. Add that account in Settings, then press again.",
+  "ended-session-ran-with-a-key": "This session ran with an API key or another server. No record says which key it was, so it was not opened: what was said could be sent with another account. Go on in the app it ran in.",
+  "ended-session-other-sign-in": "Claude Code would open now with another sign-in than this session used. It was not opened, so that nothing said is sent with another account. Check the sign-in with claude auth status in a terminal.",
+  "ended-session-sign-in-not-told": "Atlas could not tell which sign-in this session used. It was not opened, so that nothing said is sent with another account. A conversation of an older Claude Code can lack this.",
+  "ended-session-signed-out": "Nobody is signed in to Claude Code. Sign in, then press again.",
+  "ended-session-no-conversation": "The conversation was not found for this worktree. It may have begun in a folder inside it.",
+  "ended-session-worktree-gone": "The worktree is gone or has no branch checked out. Check its folder.",
+  "ended-session-has-task": "This worktree has a task already. Open that task in the list.",
+  "ended-session-too-many-terminals": "12 terminals are open, which is the most Atlas runs at once. End one, then try again.",
+  "ended-session-not-opened": "Claude Code did not open. Check that the claude command runs in a terminal."
 }

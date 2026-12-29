@@ -98,11 +98,12 @@ export function NewBranchPanel({ vaultPath, asked, refs, headCommit, headName, f
   const canCreate = name !== "" && !isTaken && (wait === null || makesWorktree);
   const comesAlong = !makesWorktree && files > 0;
 
-  const [names, setNames] = useState<readonly string[]>([]);
+  /** `null` while they are read, and then their line is kept. */
+  const [names, setNames] = useState<readonly string[] | null>(null);
   useEffect(() => {
     let isStanding = true;
     // Without them the count alone is said.
-    gitRepositoryChanges(vaultPath).then((changes) => isStanding && setNames((changes?.rows ?? []).slice(0, FILES_NAMED).map(({ path }) => nameOf(path))), () => {});
+    gitRepositoryChanges(vaultPath).then((changes) => isStanding && setNames((changes?.rows ?? []).slice(0, FILES_NAMED).map(({ path }) => nameOf(path))), () => isStanding && setNames([]));
     return () => void (isStanding = false);
   }, [vaultPath, files]);
   /** The title of a commit no branch of the list ends in. */
@@ -164,7 +165,7 @@ export function NewBranchPanel({ vaultPath, asked, refs, headCommit, headName, f
         {comesAlong ? (
           <div className="flex h-11 flex-col justify-center">
             <p className="truncate text-[color:var(--color-text-secondary)]">{t(start === null ? "filesCome" : "filesAsk", { count: files })}</p>
-            {names.length > 0 ? <p className={cn("truncate font-mono text-label", QUIET)}>{[names.join(", "), files > names.length ? t("moreFiles", { count: files - names.length }) : ""].filter(Boolean).join(" ")}</p> : null}
+            {names === null ? <p aria-hidden className="font-mono text-label">&nbsp;</p> : names.length > 0 ? <p className={cn("truncate font-mono text-label", QUIET)}>{[names.join(", "), files > names.length ? t("moreFiles", { count: files - names.length }) : ""].filter(Boolean).join(" ")}</p> : null}
           </div>
         ) : null}
         <div ref={pickerRef} className="relative flex h-9 items-center gap-3">

@@ -210,9 +210,9 @@
   .ticket-slip[data-slip='whole']:active::before {
     --tint: var(--color-overlay-2);
   }
-  /* The open one wears the page's ground. */
+  /* The open one is the box every open row is (`areaRowClass`). */
   .ticket-slip[data-slip='whole'][aria-current='true']::before {
-    background: var(--color-elevated);
+    background: var(--color-raised);
     box-shadow: none;
   }
   /* One stub for each ticket of a count. */

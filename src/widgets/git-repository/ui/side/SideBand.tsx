@@ -6,7 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import { useDismissibleMenu } from "@/shared/lib/overlays/use-dismissible-menu";
 import { IconButton, RowButton } from "@/shared/ui";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
-import { GIT_COLUMN_LINE, GIT_LIST_WIDTH } from "@/shared/ui/tokens/git-frame";
+import { GIT_LIST_WIDTH } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { BAND_STRIP, INK, SIDE_INSET } from "./side-class";
@@ -54,7 +54,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
   );
   const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5 @max-[30rem]/git:pr-1" : "pr-12 @max-[30rem]/git:pr-10");
   return (
-    <div ref={ref} data-testid="git-band" className={cn("relative h-16", isInBar ? cn("shrink-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5 @max-fold/page:min-w-0 @max-fold/page:shrink", GIT_COLUMN_LINE, SIDE_INSET) : cn("shrink-0", BAND_STRIP))}>
+    <div ref={ref} data-testid="git-band" className={cn("relative h-16", isInBar ? cn("shrink-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5 @max-fold/page:min-w-0 @max-fold/page:shrink", SIDE_INSET) : cn("shrink-0", BAND_STRIP))}>
       {picker === null ? (
         <div className={cn("flex", seat)}>{words}</div>
       ) : (

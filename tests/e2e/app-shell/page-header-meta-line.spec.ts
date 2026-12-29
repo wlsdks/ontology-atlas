@@ -54,7 +54,8 @@ for (const width of [1040, 1200, 1512]) {
   test(`a long meta keeps every word and the actions in the window (${width})`, async ({ page }) => {
     await openWithMeta(page, LONG_FACT, width);
     // The meta's words arrive inside it; the bar settles within the frame its size changes in.
-    await expect.poll(async () => (await headerFacts(page)).rowOverflow, { message: 'the bar row holds its children' }).toBeLessThanOrEqual(0);
+    // The row clips nothing before that frame either, so it is the actions that say the bar has settled.
+    await expect.poll(async () => (await headerFacts(page)).actionsRight, { message: 'the actions stay inside the window' }).toBeLessThanOrEqual(width);
     const facts = await headerFacts(page);
     expect(facts.rowOverflow, 'the bar row holds its children').toBeLessThanOrEqual(0);
     expect(facts.actionsRight, 'the actions stay inside the window').toBeLessThanOrEqual(width);

@@ -30,6 +30,7 @@ import { whyProcessesUnread } from '@/shared/lib/work-status/processes-refused';
 import type { WorkStatusSnapshot, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import { STARTED_TASKS_ALONE, useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
 import { useStepsReadEnabled, useStepsReadSwitch } from '@/shared/lib/work-status/use-steps-read';
+import { useWordsReadEnabled } from '@/shared/lib/work-status/use-words-read';
 
 import { answersStillOpen } from './answers-still-open';
 import { isHeld } from './held-worktree';
@@ -202,6 +203,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const pulseOn = useFilePulseEnabled();
   const loadOn = useLoadReadEnabled();
   const steps = useStepsReadEnabled();
+  const words = useWordsReadEnabled();
   useStepsReadSwitch(steps);
   const arrival = useArrivalWatch();
   const sessionList = useAgentSessions(isUsable ? readyRoot : STARTED_TASKS_ALONE, list, names, arrival.watch, steps);
@@ -295,7 +297,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     map,
     platform,
     processesUnread,
-    switches: { list, names, steps, pulse: pulseOn, load: loadOn },
+    switches: { list, names, steps, words, pulse: pulseOn, load: loadOn },
     sessionList: sessionList.status,
     sessionsReadAtMs: sessionList.readAtMs,
     board,

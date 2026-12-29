@@ -22,6 +22,8 @@ const DOOR_STAGE_STILL =
  * here with its reason, so a new surface defaults to red.
  */
 const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
+  "outside-cursor": "The cursor in the picture of an outside session's terminal stands still and lit: it still tells at work from at rest, where two bars take its place.",
+  "outside-glint": "The light along the top of an outside session at work is absent. The teal ring and ground stay as long as the agent works, and the sentence under them says so.",
   "atlas-moru-greeting": "The finite welcome becomes the neutral seal pose; the folder title, picker and keyboard actions remain unchanged.",
   "automation-dial-hand":
     "The automations stage's cadence hand sweeping its dial. Under reduced motion the artwork never applies the class: the hand rests on the run mark beside one proposal waiting in the tray, and the stage's text carries the schedule. AutomationScheduleArtwork.test.tsx checks the class is absent.",

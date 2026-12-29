@@ -1,5 +1,5 @@
 import { pidOfAgentKey, type RunningAgent } from '@/shared/lib/work-status/signals/running-board';
-import type { AgentStep, TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
+import type { AgentStep, TrailStep } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { HeldHand, StepTrailState } from '@/shared/lib/work-status/signals/step-trail';
 
@@ -7,13 +7,6 @@ import type { HeldHand, StepTrailState } from '@/shared/lib/work-status/signals/
 export interface OpenedStep {
   key: string;
   step: Omit<AgentStep, 'line'> & { line: TrailStep['line'] };
-}
-
-export interface OpenedFile {
-  key: string;
-  path: string;
-  /** When it was last written; `null` when Git gave no time. */
-  atMs: number | null;
 }
 
 /** By key, which an ended session keeps while its program is gone. */
@@ -31,12 +24,6 @@ export function openedSteps(agent: Pick<RunningAgent, 'key' | 'recent'>, trail: 
   const steps: OpenedStep[] = held.length > 0 ? held : agent.recent.map((step, index) => ({ key: `${step.startedAtMs}:${step.tool}:${index}`, step }));
   return steps.sort((a, b) => b.step.startedAtMs - a.step.startedAtMs);
 }
-
-/** The worktree's uncommitted files, newest first. O(files log files). */
-export const openedFiles = (agent: Pick<RunningAgent, 'worktreeId'>, activity: WorktreeActivity | null): OpenedFile[] =>
-  (activity?.files ?? [])
-    .map(({ path, changedAt }) => ({ key: `${agent.worktreeId}:${path}`, path, atMs: changedAt === null ? null : changedAt * 1000 }))
-    .sort((a, b) => (b.atMs ?? 0) - (a.atMs ?? 0));
 
 /**
  * `held` with what `latest` says of the same entries now, so an entry held in place still says how

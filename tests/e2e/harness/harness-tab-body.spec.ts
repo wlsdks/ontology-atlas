@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { HARNESS_SOURCE_ROOT, installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
+import { AREA_INSET } from "../page-fit";
 import { waitForAnimationsDone } from "../settle";
 import { scrollListToEnd, innerScrollers } from "./harness-pane-scroll";
 import type { HarnessImproveState } from "../../../src/shared/lib/harness-improve/tauri-harness-improve";
@@ -129,9 +130,9 @@ test.describe("harness tab body", () => {
     await waitForAnimationsDone(page.locator("body"));
     await expect(page.locator("#harness-item-detail-title")).toBeInViewport({ ratio: 1 });
     await expect(pane.locator("[data-inspector-foot]")).toBeInViewport({ ratio: 1 });
-    // The inspector runs the full height under the toolbar and ends at the page's foot.
+    // The inspector runs the full height under the toolbar and ends an area's inset over the page's foot.
     const footOf = (part: Locator) => part.evaluate((node) => node.getBoundingClientRect().bottom);
-    expect(await footOf(pane)).toBe(await footOf(page.getByTestId("app-shell-body-slot")));
+    expect(await footOf(pane)).toBe((await footOf(page.getByTestId("app-shell-body-slot"))) - AREA_INSET);
     await shot(page, "context-tall-detail-1512x440");
 
     // The list scrolls on its own: the last row shows with its detail beside it.

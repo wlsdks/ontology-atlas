@@ -57,6 +57,10 @@
       "label": "What each agent is doing",
       "caption": "Shows each agent's and subagent's step now, how long it has run, and its last steps."
     },
+    "words": {
+      "label": "Last request and answer",
+      "caption": "When you open a session from another app, shows what you last asked and what the agent last answered."
+    },
     "turnOn": "Turn on",
     "files": {
       "label": "File names",
@@ -146,7 +150,6 @@
     "script": "script, {count, plural, one {# line} other {# lines}}",
     "programs": "Running {programs}",
     "stepFailed": "failed",
-    "waitsForSubagents": "Waiting for {count, plural, one {# subagent} other {# subagents}}",
     "shares": "Shares its folder with {who}",
     "running": "running {age}",
     "justStarted": "just started",
@@ -154,7 +157,8 @@
     "seeCommits": "{count, plural, one {See # commit} other {See # commits}}",
     "finished": "finished {age} ago",
     "ran": "ran {age} ago",
-    "failed": "failed · {age} ago"
+    "failed": "failed · {age} ago",
+    "answered": "answered {age} ago"
   },
   "act": {
     "leftover": {
@@ -186,6 +190,10 @@
   "live": {
     "status": "Every 5 seconds while Work or This computer is open, or a ticket whose agent works, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
     "off": "Atlas reads no step, so each row shows only its state."
+  },
+  "words": {
+    "status": "While a {tool} session of another app is open in Work, every 5 seconds Atlas reads from that session's file the last message you sent yourself and the answer that ended the agent's turn after it. It reads only the session you opened, masks what looks like a password or a key, and keeps at most 600 characters of your message and 2,000 of the answer. It keeps them in memory only, never writes them down or sends them, and drops them when you close the session or switch this off.",
+    "off": "Atlas reads nothing that was said, so an opened session shows only its state and steps."
   },
   "preview": {
     "title": "See where your agents work",
@@ -307,13 +315,41 @@
     "warp": "Warp",
     "wezterm": "WezTerm",
     "kitty": "kitty",
-    "alacritty": "Alacritty"
+    "alacritty": "Alacritty",
+    "orca": "Orca",
+    "cmux": "cmux"
   },
   "side": {
     "steps": "Last steps",
-    "files": "Files",
-    "jobs": "In the background",
-    "context": "{tokens, number} tokens in context"
+    "jobs": "In the background"
+  },
+  "left": {
+    "title": "Left to do",
+    "nothing": "Nothing left here",
+    "step": {
+      "commit": "Ask the agent to commit",
+      "push": "Ask the agent to push",
+      "merge": "Decide whether to merge into {base}"
+    },
+    "says": {
+      "uncommitted": "{count, plural, one {# file isn’t committed} other {# files aren’t committed}}",
+      "here": "{count, plural, one {# commit is} other {# commits are}} only on this computer",
+      "pushed": "{count, plural, one {# commit is} other {# commits are}} pushed but not in {base} yet",
+      "beyond": "{count, plural, one {# commit is} other {# commits are}} not in {base} yet",
+      "checking": "Checking how far its commits got"
+    },
+    "words": {
+      "commit": "Commit the changes in {of, select, branch {branch} other {worktree}} <code>{name}</code>",
+      "push": "Push {of, select, branch {branch} other {the commits of worktree}} <code>{name}</code>",
+      "merge": "Merge {of, select, branch {branch} other {the commits of worktree}} <code>{name}</code> into {base}"
+    },
+    "copy": "Copy what to say",
+    "copied": "Copied",
+    "notCopied": "Could not copy",
+    "files": "{count, plural, one {# changed file} other {# changed files}}",
+    "count": "{count}",
+    "concepts": "Related concepts",
+    "citedFiles": "{count, plural, one {# file} other {# files}}"
   },
   "worktree": {
     "missing": "folder missing"
@@ -559,7 +595,7 @@
     "agentEnded": "Claude Code ended. Continue goes on with the conversation.",
     "terminal": "Terminal",
     "closeTerminal": "Close this terminal",
-    "elsewhere": "Terminals outside Atlas",
+    "elsewhere": "Sessions in other apps",
     "computer": "This computer",
     "end": "End, keep the worktree and branch",
     "endAsk": "Something is still running here. End the agent? The worktree, the branch and saved files stay.",
@@ -827,8 +863,6 @@
       "open": "Open in Settings",
       "undo": "Undo"
     },
-    "openElsewhere": "Open in a terminal outside Atlas",
-    "openInAtlas": "Open in a terminal of Atlas",
     "closePlace": "Close and go back to the task",
     "create": "Create worktree",
     "createAgain": "Create again",
@@ -1013,5 +1047,55 @@
     "inTheWay": "The folder is back, but {count, plural, one {# file is} other {# files are}} not yet. Git keeps them on this computer.",
     "stillHeld": "They could not be put back this time.",
     "notKnown": "Atlas could not tell how it ended. Open this card again to see how it stands."
+  },
+  "outside": {
+    "works": "Working.",
+    "nothingToAnswer": "Nothing to answer in this session now.",
+    "subagents": "{count, plural, one {A subagent is working.} other {# subagents share the work.}}",
+    "runs": "Running.",
+    "unread": "Atlas could not read what it is doing.",
+    "answered": "Answered {age} ago.",
+    "answeredOnce": "Answered.",
+    "lookForQuestion": "Check {terminal, select, none {its terminal} other {{terminal}}} in case it asked something.",
+    "answerThere": "If it asked something, answer in {terminal, select, none {its terminal} other {{terminal}}}.",
+    "quiet": "No activity for {age}.",
+    "quietNow": "No activity.",
+    "failed": "Failed {age} ago.",
+    "failedOnce": "Failed.",
+    "look": "Check {terminal, select, none {its terminal} other {{terminal}}}.",
+    "ended": "Its program ended {age} ago.",
+    "waits": "Waiting for your answer.",
+    "waitedFor": "waiting {age}",
+    "now": "Doing now",
+    "last": "Did just now",
+    "running": "running {age}",
+    "before": "Before that",
+    "took": "took {age}",
+    "lately": "Lately",
+    "terminalIsThere": "{terminal, select, none {This session’s terminal is in another app.} other {This session’s terminal is in {terminal}.}}",
+    "seeHere": "Here you see what it does. Talk to it or stop it in {terminal, select, none {that app} other {{terminal}}}.",
+    "endThere": "Here you see what it does. End this session in {terminal, select, none {that app} other {{terminal}}} to go on with it here.",
+    "endedThere": "This session ended in {terminal, select, none {another app} other {{terminal}}}.",
+    "sameTalk": "You can go on with the same conversation in a terminal of Atlas.",
+    "goOn": "Continue here",
+    "goingOn": "Opening…",
+    "goOnUnknown": "Atlas could not tell whether it opened. See whether this worktree is on the list.",
+    "does": {
+      "reads": "Reading code",
+      "edits": "Editing code",
+      "tests": "Tests",
+      "builds": "Build and checks",
+      "web": "Web search",
+      "runs": "Running a command"
+    },
+    "stop": {
+      "stopped": "Stopped",
+      "maybeStopped": "May have stopped",
+      "failed": "Failed",
+      "ended": "Ended"
+    },
+    "request": "Your last request",
+    "answer": "Its last answer",
+    "goesOn": "The rest is in {terminal, select, none {that app} other {{terminal}}}."
   }
 }
