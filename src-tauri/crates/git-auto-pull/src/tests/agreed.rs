@@ -82,4 +82,10 @@ fn a_branch_that_origin_lacks_is_no_fault_while_the_switch_is_off() {
     assert_eq!(world.state(), json!({ "kind": "no-origin-branch" }));
     assert_eq!(world.need_kinds(), Vec::<Value>::new());
     assert_eq!(world.read().branch.as_deref(), Some("main"));
+    // As the panel says: `git remote set-head origin -a`, and then the branch itself.
+    world.git(&["remote", "set-head", "origin", "-a"]);
+    assert_eq!(world.state(), json!({ "kind": "no-branch" }));
+    assert_eq!(world.read().branch.as_deref(), Some("trunk"));
+    world.git(&["switch", "-q", "trunk"]);
+    assert_eq!(world.state(), json!({ "kind": "off" }));
 }

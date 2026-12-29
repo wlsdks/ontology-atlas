@@ -399,3 +399,159 @@ fn a_program_the_repository_names_for_signatures_is_not_started() {
     assert_eq!(world.main(), after);
     assert!(!ran.exists(), "the program ran");
 }
+
+/// Asked with a commit nobody pushed and an edit of the person's in the folder: neither is touched.
+#[track_caller]
+fn leaves_all_as_it_is(world: &World, told: &Value) {
+    fs::write(world.work.join("a.md"), "mine\n").unwrap();
+    let everything = || (everything_in(&world.work), world.git(&["for-each-ref"]));
+    world.others_push(&[("a.md", "changed\n")]);
+    let before = everything();
+    world.after_minutes(0);
+    world.asks();
+    world.after_minutes(10);
+    assert_eq!(everything(), before);
+    assert_eq!(world.state(), *told);
+    assert_eq!(world.move_lines(), Vec::<Value>::new());
+}
+
+/// The fetch writes what the name stands for: the branch that is open, another, or one it would make.
+#[test]
+fn a_name_of_origins_that_stands_for_a_branch_is_never_fetched_into() {
+    for stands_for in ["main", "other", "new"] {
+        let world = World::new(&format!("auto-pull-symref-{stands_for}"));
+        world.git(&["branch", "other"]);
+        commit_in(&world.work, &[("mine.md", "mine\n")], "never pushed");
+        let stands_for = format!("refs/heads/{stands_for}");
+        world.git(&["symbolic-ref", "refs/remotes/origin/main", &stands_for]);
+        world.switch(true);
+        leaves_all_as_it_is(&world, &json!({ "kind": "not-following" }));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_of_origins_names_that_is_a_link_is_never_fetched_into() {
+    let world = World::new("auto-pull-linked-names");
+    commit_in(&world.work, &[("mine.md", "mine\n")], "never pushed");
+    let of_origin = world.work.join(".git/refs/remotes/origin");
+    fs::remove_dir_all(&of_origin).unwrap();
+    std::os::unix::fs::symlink("../heads", &of_origin).unwrap();
+    world.switch(true);
+    leaves_all_as_it_is(&world, &json!({ "kind": "not-following" }));
+}
+
+/// Whenever it changes: the clock is asked again and again on the way, the last time right before the fetch.
+#[test]
+fn a_name_that_comes_to_stand_for_a_branch_on_the_way_is_not_fetched_into() {
+    for at in 1..=12 {
+        let mut world = World::new(&format!("auto-pull-late-symref-{at}"));
+        commit_in(&world.work, &[("mine.md", "mine\n")], "never pushed");
+        let (clock, work) = (Arc::clone(&world.clock), world.work.clone());
+        let asked = AtomicI64::new(0);
+        let changes = move || {
+            if asked.fetch_add(1, Ordering::SeqCst) + 1 == at {
+                let args = [
+                    "symbolic-ref",
+                    "refs/remotes/origin/main",
+                    "refs/heads/main",
+                ];
+                git_in(&work, &args);
+            }
+            Moment::at_epoch_ms(clock.load(Ordering::SeqCst)).unwrap()
+        };
+        let data = world.dir.join("app");
+        let nobody = Box::new(|_: &Path| None);
+        let door = world.door.clone();
+        world.pull = AutoPull::by_clock(Some(&data), door, nobody, Box::new(changes), LONGEST);
+        world.switch(true);
+        world.others_push(&[("a.md", "changed\n")]);
+        let before = world.main();
+        world.after_minutes(0);
+        assert_eq!(world.main(), before, "{at}");
+        assert_eq!(world.git(&["status", "--porcelain"]), "", "{at}");
+    }
+}
+
+/// A merge writes where the branch stood into `ORIG_HEAD`, and so over the branch that stands for.
+#[test]
+fn a_former_head_that_stands_for_a_branch_keeps_that_branch() {
+    let world = World::switched_on("auto-pull-former-head");
+    world.git(&["switch", "-q", "-c", "other"]);
+    let mine = commit_in(&world.work, &[("mine.md", "mine\n")], "never pushed");
+    world.git(&["switch", "-q", "main"]);
+    world.git(&["symbolic-ref", "ORIG_HEAD", "refs/heads/other"]);
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    assert_eq!(world.git(&["rev-parse", "other"]), mine);
+    let in_way = json!({ "kind": "in-way", "file": ".git/ORIG_HEAD", "commits": 1 });
+    assert_eq!(world.state(), in_way);
+    fs::remove_file(world.work.join(".git/ORIG_HEAD")).unwrap();
+    world.after_minutes(1);
+    assert_eq!(world.main(), after);
+}
+
+/// `é` as one letter, and as an `e` with its accent apart.
+const CAFE: [&str; 2] = ["caf\u{e9}", "cafe\u{301}"];
+
+/// As a tool leaves it that composes no names, with the branch in a file of its own and packed.
+#[test]
+fn a_folder_on_main_in_letters_put_together_otherwise_has_main_open() {
+    let world = World::new("auto-pull-composed");
+    let [whole, apart] = CAFE;
+    git_in(&world.others, &["branch", "-m", "main", whole]);
+    git_in(&world.others, &["push", "-q", "origin", whole]);
+    git_in(
+        &world.dir.join("origin.git"),
+        &["symbolic-ref", "HEAD", &format!("refs/heads/{whole}")],
+    );
+    world.git(&["fetch", "-q", "origin"]);
+    world.git(&["remote", "set-head", "origin", whole]);
+    world.git(&["switch", "-q", whole]);
+    world.git(&["config", "core.precomposeUnicode", "false"]);
+    let refs = world.work.join(".git/refs/heads");
+    if !refs.join(apart).exists() {
+        return;
+    }
+    fs::write(
+        world.work.join(".git/HEAD"),
+        format!("ref: refs/heads/{apart}\n"),
+    )
+    .unwrap();
+    let origin = world.git(&["remote", "get-url", "origin"]);
+    let agreed = Agreed::on(&world.open, whole, &origin);
+    let repository = repository_folder(&world.work);
+    assert!(world.pull.switch(&repository, Some(&agreed)));
+    commit_in(&world.others, &[("a.md", "changed\n")], "changed");
+    git_in(&world.others, &["push", "-q", "origin", whole]);
+    let tip = || world.git(&["rev-parse", &format!("refs/heads/{whole}")]);
+    let before = tip();
+    let because = json!({ "kind": "other-case", "folder": world.work, "branch": apart });
+    let stopped = json!({ "kind": "stopped", "because": because, "commits": 1 });
+    world.after_minutes(0);
+    assert_eq!((tip(), world.state()), (before.clone(), stopped.clone()));
+    world.git(&["pack-refs", "--all"]);
+    world.after_minutes(1);
+    assert_eq!((tip(), world.state()), (before, stopped));
+}
+
+/// Git keeps no file for each branch there, so `Main` and `main` are two on any disk.
+#[test]
+fn two_branches_in_a_table_of_names_stay_two() {
+    let world = World::new("auto-pull-table");
+    let migrates = Command::new("git")
+        .args(["refs", "migrate", "--ref-format=reftable"])
+        .current_dir(&world.work)
+        .output()
+        .unwrap();
+    if !migrates.status.success() {
+        return;
+    }
+    world.git(&["branch", "Main"]);
+    world.git(&["switch", "-q", "Main"]);
+    world.switch(true);
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    assert_eq!(world.main(), after, "{}", world.state());
+    assert_eq!(world.git(&["status", "--porcelain"]), "");
+}

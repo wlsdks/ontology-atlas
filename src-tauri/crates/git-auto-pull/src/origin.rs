@@ -12,7 +12,7 @@ use git_calls::classify::{classified_error_string, classify_git_error, git_error
 use git_calls::runner::{StoppableRun, run_network_git_until};
 use git_calls::worktree_places::{modified, open_regular_no_follow};
 
-use crate::looking::{Main, is_a_refusal, lock_at};
+use crate::looking::{Main, is_a_refusal, is_written_elsewhere, lock_at};
 use crate::rules::GitLock;
 
 /// `fetch.bundleURI` has a fetch load from an address beside the one it is given.
@@ -71,7 +71,12 @@ pub(crate) fn ask_origin(
     longest: Duration,
     stop: &dyn Fn() -> bool,
 ) -> Asked {
-    let refspec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
+    let name = format!("refs/remotes/origin/{branch}");
+    // Read last: through a name that stands for a branch the fetch would write that branch.
+    if is_written_elsewhere(top, &name) != Ok(false) {
+        return Asked::Stopped;
+    }
+    let refspec = format!("+refs/heads/{branch}:{name}");
     let fetch = [&FETCH[..], &[&refspec]].concat();
     let asked = match run_network_git_until(turn, top, &fetch, longest, stop) {
         Ok(StoppableRun::Stopped) => Asked::Stopped,

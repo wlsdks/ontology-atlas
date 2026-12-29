@@ -5,13 +5,14 @@ use atlas_contract::{Act, Budget, Halt, Operation, wire};
 use git_calls::changed::{Changed, changed_and_said};
 use git_calls::classify::first_nonempty_line;
 use git_calls::repo::checked_out_ref;
+use git_calls::runner::run_git;
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::AskedVault;
 
 use crate::AutoPull;
 use crate::act_failure::AutoPullFailure;
-use crate::looking::{Found, Main, Place, Seen, find_main, look};
+use crate::looking::{Found, Main, Place, Seen, find_main, is_written_elsewhere, look};
 use crate::origin::NO_OTHER_ADDRESS;
 use crate::reading::Asked;
 use crate::rules::waits_for;
@@ -72,6 +73,16 @@ impl AutoPull {
     }
 }
 
+/// Whether the branch `name` holds `commit`, also where somebody added to it since.
+fn has(top: &Path, name: &str, commit: &str) -> Result<bool, String> {
+    let out = run_git(top, &["merge-base", "--is-ancestor", commit, name])?;
+    if out.success || out.stderr.trim().is_empty() {
+        Ok(out.success)
+    } else {
+        Err(out.stderr)
+    }
+}
+
 impl Performs<MainForward> for AutoPull {
     type Target = Move;
     type Seen = Seen;
@@ -107,6 +118,9 @@ impl Performs<MainForward> for AutoPull {
             let found = find_main(&asked.top).ok();
             found.is_some_and(|found| matches!(found, Found::Main(now) if now.commit == to.origins))
         };
+        if is_written_elsewhere(&asked.top, &name) != Ok(false) {
+            return Became::NotDone(AutoPullFailure::NothingToMove);
+        }
         let (ended, said) = if let Place::In(folder) = &to.place {
             // Read last: a merge moves whichever branch the folder is on.
             if !checked_out_ref(folder).is_ok_and(|on| on.as_ref() == Some(&name)) {
@@ -151,7 +165,13 @@ impl Performs<MainForward> for AutoPull {
             changed_and_said(cleared.turn(), &asked.top, &fetch, tip)
         };
         match ended {
-            Changed::Done | Changed::CannotTell(true) => Became::Done(()),
+            // A folder that left `main` since the last look had its new branch moved.
+            Changed::Done => match has(&asked.top, &name, &to.origins) {
+                Ok(true) => Became::Done(()),
+                Ok(false) => Became::NotDone(AutoPullFailure::NothingToMove),
+                Err(_) => Became::Unknown,
+            },
+            Changed::CannotTell(true) => Became::Done(()),
             Changed::CannotTell(false) => {
                 self.standings().git_said(&asked.repository, String::new());
                 Became::Unknown
