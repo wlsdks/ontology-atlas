@@ -460,6 +460,31 @@ pub fn run_network_git(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun,
     run_network_git_bytes(cwd, Purpose::change(turn), args).map(GitRun::from)
 }
 
+/// [`run_network_git`] for a run nobody pressed: given up after `longest`, and ended as soon as `stop`
+/// answers true, so that no press waits behind it.
+pub fn run_network_git_until(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+    longest: Duration,
+    stop: &dyn Fn() -> bool,
+) -> Result<StoppableRun, String> {
+    refuse_named_program(cwd, args)?;
+    let began = Instant::now();
+    // The group is ended at its own clock; this one is for a start or an end the system holds.
+    let is_held = || began.elapsed() > longest.saturating_add(ENDING);
+    let terms = RunTerms {
+        network: true,
+        stop: Some(&|| stop() || is_held()),
+        ..RunTerms::within(Purpose::change(turn), longest)
+    };
+    match run_in_own_group(cwd, args, terms) {
+        Ok(output) => Ok(StoppableRun::Finished(output.into())),
+        Err(FailedRun(GitRunError::Stopped, _)) if !is_held() => Ok(StoppableRun::Stopped),
+        Err(failed) => Err(failed.into_code(args, "git-network-timeout")),
+    }
+}
+
 /// What a pull asks without a turn, each a read of Git's.
 #[derive(Debug, Clone, Copy)]
 pub enum NetworkQuestion {
