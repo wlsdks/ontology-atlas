@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added — a condition is marked while the work goes on (2026-12-29)
+
+- `update_ticket` takes `checked: [{ point, met, how }]`: a point of `done_when`
+  is ticked the moment an agent saw it met, and taken back with `not_met`. `how`
+  is needed. The ticket's format stays `v1`.
+- `update_ticket` answers `done_when`, each point as it stands now.
+- The instructions ask for it in the ticket rule, and so does `next` in the answer
+  of `start_ticket`.
+
 ### Changed — the ticket rule stands first (2026-12-29)
 
 - The instructions open with the ticket rule, before the construction card: a

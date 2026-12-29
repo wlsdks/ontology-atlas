@@ -186,6 +186,20 @@ pub(crate) struct DoneWhen {
     /// Another agent than the ticket's, where one said it.
     pub(crate) by: Option<String>,
     pub(crate) checked_at: Option<Moment>,
+    /// The files of the work that changed on the disk since it was last said to be met, there or in the close; `null` of one that
+    /// is not met, and where the files are not on the disk any more.
+    pub(crate) changed_since: Option<Count>,
+    /// The looks at it before the last one, the first one first.
+    pub(crate) earlier: Vec<PointLook>,
+}
+
+/// What an agent wrote when it looked at a condition.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PointLook {
+    pub(crate) looked_at: Moment,
+    pub(crate) how: Option<String>,
+    pub(crate) by: Option<String>,
 }
 
 #[wire(output)]
@@ -644,6 +658,14 @@ impl Draft {
         let words = ticket.must_not.iter().cloned();
         let must_not = must_not.chain(words.map(|words| MustNot::Words { words }));
         let must_not = must_not.collect();
+        // Before the files are given away.
+        let on_disk: Vec<Moment> = files.as_ref().map_or_default(|files| {
+            let on_disk = files.iter().filter_map(|(_, file, _)| file.on_disk_at);
+            on_disk.collect()
+        });
+        let done_when = ticket.done_when.iter();
+        let done_when = done_when.map(|point| DoneWhen::of(point, ticket.closed, &on_disk));
+        let done_when = done_when.collect();
         let (outside, changes) = match files {
             Err(changes) => (None, changes),
             Ok(files) => {
@@ -674,7 +696,7 @@ impl Draft {
             widened: ticket.widened.iter().map(PlacesAdded::of).collect(),
             went_on: ticket.went_on.iter().map(BranchMove::of).collect(),
             must_not,
-            done_when: ticket.done_when.iter().map(DoneWhen::of).collect(),
+            done_when,
             found: ticket.found.iter().map(FoundLine::of).collect(),
             did: ticket.did.iter().map(Said::of).collect(),
             decided: ticket.decided.iter().map(Said::of).collect(),
@@ -769,8 +791,18 @@ impl BranchMove {
 }
 
 impl DoneWhen {
-    fn of(point: &work_tickets::DoneWhen) -> Self {
-        let check = point.check.as_ref();
+    /// `on_disk`: when each file of the work last changed there; none once the work is off the disk.
+    fn of(
+        point: &work_tickets::DoneWhen,
+        closed: Option<Moment>,
+        on_disk: &[Moment],
+    ) -> Self {
+        let check = point.last_check();
+        let earlier = point.checks.split_last().map_or_default(|(_, before)| before);
+        // A close says it of each point once more, also where the same words are not written again.
+        let said = check.map(|check| check.at).max(closed);
+        let is_met = point.met == work_tickets::Met::Met;
+        let said = said.filter(|_| is_met && !on_disk.is_empty());
         Self {
             text: point.text.clone(),
             met: match point.met {
@@ -781,6 +813,26 @@ impl DoneWhen {
             how: check.and_then(|check| check.how.clone()),
             by: check.and_then(|check| check.by.clone()),
             checked_at: check.map(|check| check.at),
+            changed_since: said.map(|said| {
+                let later = on_disk.iter().filter(|at| is_after(**at, said));
+                count(later.count())
+            }),
+            earlier: earlier.iter().map(PointLook::of).collect(),
+        }
+    }
+}
+
+/// A ticket keeps whole seconds, so what was written within the same one came before.
+fn is_after(changed: Moment, said: Moment) -> bool {
+    changed.epoch_ms().div_euclid(1000) > said.epoch_ms().div_euclid(1000)
+}
+
+impl PointLook {
+    fn of(check: &work_tickets::Check) -> Self {
+        Self {
+            looked_at: check.at,
+            how: check.how.clone(),
+            by: check.by.clone(),
         }
     }
 }

@@ -8,7 +8,8 @@ export interface SetPlace {
   added: { widenedAt: string; by: string | null; why: string } | null;
 }
 
-export type Condition = { text: string; result: 'open' | 'met' | 'said-met' | 'not-met' | 'not-checked'; how: string | null; by: string | null };
+/** `changedSince`: the files that changed after it was seen met, 0 where none did or nobody can tell. */
+export type Condition = { text: string; result: 'open' | 'met' | 'said-met' | 'not-met' | 'not-checked'; how: string | null; by: string | null; changedSince: number };
 
 /** What a ticket set and what came of it, each fact once. */
 export interface TicketParts {
@@ -49,6 +50,6 @@ export function ticketParts({ mayChange, widened, mustNot, doneWhen, changes }: 
     places: [...set, ...toldAlone],
     outside: places?.flatMap(({ of, files }) => (isOutside(of) ? [{ place: of.place, files }] : [])) ?? [],
     mustNot,
-    conditions: doneWhen.map((condition) => ({ text: condition.text, how: condition.how, by: condition.by, result: resultOf(condition) })),
+    conditions: doneWhen.map((condition) => ({ text: condition.text, how: condition.how, by: condition.by, result: resultOf(condition), changedSince: condition.changedSince ?? 0 })),
   };
 }

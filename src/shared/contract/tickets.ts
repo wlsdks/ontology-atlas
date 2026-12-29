@@ -99,7 +99,16 @@ how: string | null,
 /**
  * Another agent than the ticket's, where one said it.
  */
-by: string | null, checkedAt: Moment | null, };
+by: string | null, checkedAt: Moment | null,
+/**
+ * The files of the work that changed on the disk since it was last said to be met, there or in the close; `null` of one that
+ * is not met, and where the files are not on the disk any more.
+ */
+changedSince: Count | null,
+/**
+ * The looks at it before the last one, the first one first.
+ */
+earlier: Array<PointLook>, };
 
 export type FoundLine = {
 /**
@@ -235,6 +244,11 @@ export type PlacesAdded = { widenedAt: Moment,
  * Another agent than the ticket's, where one did.
  */
 by: string | null, places: Array<TicketPlace>, why: string, };
+
+/**
+ * What an agent wrote when it looked at a condition.
+ */
+export type PointLook = { lookedAt: Moment, how: string | null, by: string | null, };
 
 export type PointStands = "met" | "not-met" | "not-checked";
 

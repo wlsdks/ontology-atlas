@@ -117,7 +117,7 @@ One Markdown file for each. Who fills a field is part of the form, because it de
 | `may_change` | agent, before | Concepts of the map, or folders and files where the map has none; a sentence is refused. It can be widened, with one line that says why; the first scope stays readable |
 | `must_not_change` | agent, before | Places, as in `may_change`: Git can tell whether they were touched |
 | `must_not` | agent, before | At most five in words, which only a reader can check; may be empty |
-| `done_when` | agent, before; whether each is met and how that was checked, at the end | One to five of an agent; a ticket holds up to 20, as a person's or a numbered task's. Each something that can be looked at |
+| `done_when` | agent, before; whether each is met and how that was checked, as soon as it was seen and again at the end | One to five of an agent; a ticket holds up to 20, as a person's or a numbered task's. Each something that can be looked at |
 | whose word a line is | Atlas | A line of another agent than the ticket's begins `(by codex)`; a text that itself begins so is written with a `\` before it, so none signs for another. An agent goes by its own name, not by the one its program connects with |
 | the language of the words | agent | The one the person asked in |
 | `found` | agent, during | Dated lines, added and never rewritten: a cause, a dead end, a surprise. Not a diary |
@@ -153,7 +153,7 @@ tickets as Markdown files where the person says. A team's shared tickets are Lat
 Two tools on Atlas's own MCP server, so any agent that is connected can use them, wherever it was started:
 
 - `start_ticket` takes `asked`, `may_change`, `must_not_change`, `must_not` and `done_when`. It answers with the number and with open tickets that may change the same files. With `take` alone it reads the ticket a person wrote, so the agent knows the words before it says where they will reach.
-- `update_ticket` adds a found line, widens the scope or closes with the four headings. A line that stands there already is not added again.
+- `update_ticket` adds a found line, widens the scope, marks a `done_when` point as soon as it was seen met, or closes with the four headings. A line that stands there already is not added again.
 
 Text from another agent's ticket is quoted as data, never as an instruction.
 
@@ -371,3 +371,6 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   a broken promise. Kept anew: the branch the work went on to, with its time. A designer who had not drawn it refused the first build: the
   ticket at work was nearly empty, an arc turned beside a silent agent, and a condition the agent only called done was counted. So the
   last steps stand under the paper, silence is said with its length, and only what was checked is counted.
+- 2026-12-29: a condition is marked while the work goes on, by `checked` of `update_ticket`. The owner had to ask how far a ticket was:
+  it showed 0 of 3 while all three had been seen, because results came only with the close. Each mark needs the words of how it was
+  seen, may be taken back, and says how many files changed on the disk since; the close still says it of every condition.

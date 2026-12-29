@@ -78,7 +78,8 @@
     "met": "できました",
     "said-met": "できたとだけ書かれています",
     "not-met": "できていません",
-    "not-checked": "未確認"
+    "not-checked": "未確認",
+    "changedSince": "確認したあとにファイル{count}件が変わりました"
   },
   "left": "残った作業",
   "settledBy": {
@@ -270,6 +271,7 @@
     "went-on": "ブランチを移動",
     "from": "<branch></branch>から",
     "found": "わかったこと",
+    "checked": "条件を確認",
     "committed": "コミット{count}件",
     "closed": "終了",
     "merged": "マージ",

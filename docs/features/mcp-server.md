@@ -33,7 +33,8 @@ picker could perform it.
 
 **Tickets of an agent's work (2026-12-28).** `start_ticket` writes what a piece of
 work was asked, may change and is done by, before its first change;
-`update_ticket` adds what was found on the way and closes it with what was
+`update_ticket` adds what was found on the way, marks each condition as soon as
+it was seen met, and closes the ticket with what was
 decided, left out and not checked. Each is one Markdown file in
 `ontology-atlas/tickets/` of the Git folder that all worktrees of the
 repository share, so an agent in another worktree is told at its start which
