@@ -76,22 +76,22 @@ The page's sheet is the only ground. Lists, sidebars, tab rows and plain pages l
 | Between two | The gap parts them, never a line. A hairline under an area's own head or over its foot may stay, and no block carries an accent line on one of its edges. |
 | Inside | What it holds scrolls inside it. No area stands in an area: inside comes a card (`rounded-card`), then a chip (`rounded-chip`). |
 | Folded | Where the panes fold to one, the box keeps its corners and has the 8px on both sides. |
+| Open row | `areaRowClass`: what is open in a list or a tab row is a whole box, `rounded-card` on `--color-raised`, inside its own column. It ends 10px before the area, as every other row does, and never runs into it. |
 | Never boxed | A canvas, a page with nothing opened beside it, a dialog, the chat. |
 
-Needs you, Harness and Review stand so. Still to come: the Wiki, Documents, Tickets, Git, Work, This computer, Agents, the organization's work and Teach the AI.
+Needs you, Harness, Review, the Wiki and Documents stand so. Still to come: Agents, Tickets, Git, Work, This computer, the organization's work and Teach the AI.
 
 ### A list and its opened page
 
-For a screen where a person picks one thing from a list and reads or works on it. Used by Documents (`DocsVaultPage.tsx`), the Wiki (`LibraryPage.tsx`) and Tickets (`TicketsPage.tsx`); `src/shared/ui/page-ground.ts` holds the classes. Git has a sidebar before its list and a page of code, so there the list is the lighter one of the three ("Column existence promises content existence").
+For a screen where a person picks one thing from a list and reads or works on it. Used by Documents (`DocsVaultPage.tsx`), the Wiki (`LibraryPage.tsx`, `WikiParts.tsx`) and Tickets (`TicketsPage.tsx`, which still joins its open row to its page with `src/shared/ui/page-ground.ts` until it is moved). Git has a sidebar before its list and a page of code, so there the list is the lighter one of the three ("Column existence promises content existence").
 
 | Part | Rule |
 |---|---|
-| Ground | The list, the tab row and an empty folder stay on `--color-canvas`, the sheet. The opened page is an area ("Areas of a screen"); until these three screens are moved it has its top left corner at `--radius-card` and runs to the sheet's right and foot. |
-| Joined row | What is open, in the list and in the tab row, takes the page's ground and touches the page: no box, underline or line between them. Every other row ends 10px before the page. A closed folder that holds the open document joins in its place. |
+| Ground | The list, the tab row and an empty folder stay on `--color-canvas`, the sheet. The opened page is an area ("Areas of a screen"). |
+| Open row | What is open, in the list and in the tab row, is a box of its own (`areaRowClass`): no underline, no line, and nothing that joins it to its page. A closed folder that holds the open document stands in for its row. |
 | On the page | A question or a notice is `--color-overlay-2`. A field to write in is cut back down to `--color-canvas` with a `--color-border-soft` edge. |
-| Ink | Quaternary ink only directly on the page (4.8:1); on a piece of the page use tertiary, and `--color-danger-text-strong` for red. `PAGE_GROUND` gives the kind marks their brightest ink. |
-| Pointed at | A row or a tab that is not open answers with `--color-overlay-1` and secondary ink at most: a stronger ground is one step from the page's and reads as a second open one. |
-| No motion on the joined row | It neither lifts nor shrinks, or it would tear off its page. |
+| Ink | Quaternary ink only directly on the page (4.8:1); on a piece of the page use tertiary, and `--color-danger-text-strong` for red. An open row starts at tertiary. An area and an open row give the kind marks their brightest ink. |
+| Pointed at | A row or a tab that is not open answers with `--color-overlay-1` and secondary ink at most: a stronger ground reads as a second open one. |
 
 ### Place marks
 

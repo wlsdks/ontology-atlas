@@ -52,7 +52,7 @@ export function RecheckSection({ reading, board, queue, addressedRead, list, lis
   const headingId = useId();
   const folder = useVaultSessionIdentityScope();
   const listScroll = useKeptScroll(`${folder}:review-list`);
-  const pane = useRef<HTMLElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
   const intent = useFocusIntent();
   const { recheck, availability, mapCheck, searched, unreached, untold } = reading;
   const { triage, settled } = board;

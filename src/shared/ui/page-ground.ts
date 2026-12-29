@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
  * The ground of the opened page, the lighter side of a list and its page. The kind marks are drawn
  * in inks made for the darker canvas, so on this ground all four take the brightest of them.
  */
-export const PAGE_GROUND = cn(
+const PAGE_GROUND = cn(
   'bg-[color:var(--color-elevated)]',
   '[--map-node-stroke-domain:var(--map-node-stroke-project)]',
   '[--map-node-stroke-capability:var(--map-node-stroke-project)]',

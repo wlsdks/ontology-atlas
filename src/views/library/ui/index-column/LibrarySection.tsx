@@ -7,7 +7,7 @@ import { ArrowLeft, LayoutDashboard, Undo2, X } from "lucide-react";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 import type { LibraryUiModel, LintFinding, TakeBackImport } from "@/features/library";
-import { pageRowClass } from "@/shared/ui/page-ground";
+import { areaRowClass } from "@/shared/ui/surfaces/area";
 import { cn } from "@/shared/lib/cn";
 import { Chip, RowButton } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -241,7 +241,7 @@ export function LibrarySection({
             onClick={() => onSegmentChange("wiki")}
             hoverSurface="lift"
             hoverInk="strong"
-            className={cn("justify-start", INDEX_ROW_INSET, pageRowClass(false))}
+            className={cn("justify-start", INDEX_ROW_INSET, areaRowClass(false))}
           >
             <IndexGlyph><ArrowLeft size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
             <span className="min-w-0 truncate">{t("workspace.wiki")}</span>
@@ -257,7 +257,7 @@ export function LibrarySection({
               onClick={home.onPress}
               hoverSurface="lift"
               hoverInk="strong"
-              className={cn("justify-start", INDEX_ROW_INSET, pageRowClass(home.active, "pr-5.5"))}
+              className={cn("justify-start", INDEX_ROW_INSET, areaRowClass(home.active))}
             >
               <IndexGlyph><LayoutDashboard size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
               <span className="min-w-0 truncate">{home.label}</span>
@@ -281,7 +281,7 @@ export function LibrarySection({
                 disabled={busy}
                 hoverSurface="lift"
                 hoverInk="strong"
-                className={cn("motion-swap-in justify-start", INDEX_ROW_INSET, pageRowClass(false))}
+                className={cn("motion-swap-in justify-start", INDEX_ROW_INSET, areaRowClass(false))}
               >
                 <IndexGlyph><Undo2 size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
                 <span className="min-w-0 truncate">{t("sources.takeBackLast", { count: importUndo.count })}</span>

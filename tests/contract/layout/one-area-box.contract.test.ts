@@ -15,12 +15,9 @@ const SOURCE = 'src/shared/ui/surfaces/area.tsx';
 
 /** The screens that still draw their own, to be moved. The list only shrinks: take a file out with its copy. */
 const STILL_BY_HAND: readonly string[] = [
-  'src/views/docs-vault/ui/DocsVaultPage.tsx',
-  'src/views/library/ui/LibraryPage.tsx',
   'src/views/organization/ui/OrganizationPage.tsx',
   'src/views/teach-ai/ui/TeachPage.tsx',
   'src/views/tickets/ui/TicketsPage.tsx',
-  'src/views/wiki-parts/ui/WikiParts.tsx',
 ];
 
 const GROUND = /bg-\[color:var\(--color-elevated\)\]|bg-\(--terminal-ground\)|\bPAGE_GROUND\b/;

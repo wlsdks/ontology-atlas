@@ -1,16 +1,17 @@
-import type { ComponentPropsWithRef, ReactNode, Ref } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
+/** The kind marks are drawn in inks made for the sheet, so on a lighter ground all four take the brightest. */
+const BRIGHT_MARKS = cn(
+  '[--map-node-stroke-domain:var(--map-node-stroke-project)]',
+  '[--map-node-stroke-capability:var(--map-node-stroke-project)]',
+  '[--map-node-stroke-element:var(--map-node-stroke-project)]',
+  '[--map-node-hole-fill:var(--map-node-stroke-project)]',
+);
+
 const GROUND = {
-  /** The kind marks are drawn in inks made for the sheet, so on this lighter ground all four take the brightest. */
-  raised: cn(
-    'bg-[color:var(--color-elevated)]',
-    '[--map-node-stroke-domain:var(--map-node-stroke-project)]',
-    '[--map-node-stroke-capability:var(--map-node-stroke-project)]',
-    '[--map-node-stroke-element:var(--map-node-stroke-project)]',
-    '[--map-node-hole-fill:var(--map-node-stroke-project)]',
-  ),
+  raised: cn('bg-[color:var(--color-elevated)]', BRIGHT_MARKS),
   terminal: 'bg-(--terminal-ground)',
 } as const;
 
@@ -41,9 +42,16 @@ export function areaClass({ top = 'sheet', left, right, ground = 'raised' }: Are
   return cn('mb-(--area-inset) flex min-h-0 min-w-0 flex-col overflow-hidden rounded-panel', TOP[top], LEFT[left], RIGHT[right], GROUND[ground]);
 }
 
-type AreaProps = AreaPlace & { as?: 'div' | 'aside' | 'main'; children: ReactNode; ref?: Ref<HTMLElement> } & Omit<ComponentPropsWithRef<'div'>, 'ref'>;
+/**
+ * A row of the list beside an area, in a container without right padding. The open one is a whole box in its
+ * own column and ends, as every other does, before what it opened.
+ */
+export function areaRowClass(isOpen: boolean): string {
+  return cn('w-[calc(100%-0.625rem)] rounded-card', isOpen && cn('bg-[color:var(--color-raised)]', BRIGHT_MARKS));
+}
 
-export function Area({ as: Tag = 'div', top, left, right, ground, className, ref, ...rest }: AreaProps) {
-  // `as` cannot narrow to one element type; all three are `HTMLElement`.
-  return <Tag ref={ref as Ref<HTMLDivElement>} data-area="" className={cn(areaClass({ top, left, right, ground }), className)} {...rest} />;
+type AreaProps = AreaPlace & { as?: 'div' | 'aside' } & ComponentPropsWithRef<'div'>;
+
+export function Area({ as: Tag = 'div', top, left, right, ground, className, ...rest }: AreaProps) {
+  return <Tag data-area="" className={cn(areaClass({ top, left, right, ground }), className)} {...rest} />;
 }
