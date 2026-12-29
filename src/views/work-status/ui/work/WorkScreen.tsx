@@ -68,7 +68,7 @@ import { useTaskChanges } from './use-task-changes';
 import { rowNameOf, taskNamesOf, withNames } from './task-names';
 import { useTaskEnds } from './use-task-ends';
 import { useTreesWords } from './use-trees-words';
-import { NAME_CLASS } from './work-classes';
+import { NAME_CLASS, STAGE_CLASS } from './work-classes';
 import { WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
 import { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
@@ -444,6 +444,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     </>
   );
 
+  const isResultBeside = stands.result && hasResultBeside;
   return (
     <main id="main" onFocus={onFocus} onBlur={onBlur} onKeyDownCapture={file.stopHeldKey} data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
       <PageHeaderBar title={t('screen')} columns={{ from: LIST_BUTTON_X - 8, content: columns }} />
@@ -477,9 +478,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             onGone={(id) => void desk.forget(id)}
           />
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
-          {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
-          <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1">
+          <div className={cn(STAGE_CLASS, !stands.list && 'ml-2', !isResultBeside && 'mr-2')}>
+            {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
             {place ? (
               <PlaceStage monitor={renamed} place={place} conflicts={conflicts} listWidth={stands.list ? LIST_WIDTH : 0} notice={stands.list ? null : notice} />
             ) : elsewhere ? (
@@ -503,9 +504,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 <DeskForm {...newWorktree} presses={presses === null ? Number(work.rows.length === 0) : presses && presses + 1} nowMs={nowMs} />
               </NewWorktreeStage>
             ) : null}
-            {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} form="beside" commitsAsked={commitsAsked} /> : null}
-            {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={came} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
           </div>
+          {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} form="beside" commitsAsked={commitsAsked} /> : null}
+          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={came} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>

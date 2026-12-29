@@ -74,8 +74,8 @@ on the right, under
   the same repository, or in a worktree of it, stays. Where the window cannot open the project, which was chosen for
   its code alone or has no map, the open one stays too. Work shows the session's own repository, whatever code the
   open map is connected to. A session that ended meanwhile leaves Work as it opens by itself.
-- **Fold.** The list and the right panel stand on one darker ground, the agent between them on the page's
-  sheet. `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
+- **Fold.** The list, the agent and the right panel stand on one ground, the agent and its terminal in a
+  rounded box as the blocks on either side of it are. `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
   buttons in the title bar. In a window under 1316 px one of them stands at a
   time, and with large text neither stands by itself where it would leave the middle too narrow to read. Folded, the title bar still names who waits longest and what ended in a
