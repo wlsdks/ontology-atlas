@@ -5,6 +5,7 @@ import type { McpEntryOnDisk } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+import { areaClass } from '@/shared/ui/surfaces/area';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { AgentClient, AgentRow } from '../../model/agent-paths';
@@ -12,6 +13,9 @@ import type { ConnectFeedback } from '../../model/use-folder-mcp';
 import { EntryText, ExternalLink, markOf, McpPress, PathMark } from '../agent-actions';
 
 const LARGE_MARK = '[&_[data-vendor-mark]]:size-14 [&_[data-vendor-mark]]:rounded-card [&_[data-vendor-mark-ink]]:size-8';
+
+/** The entry's text as the one card in the area. */
+const ENTRY_CARD = 'rounded-card border-0';
 
 /** The entry read from the file; `edited` when it is not the one Atlas writes now. */
 export type EntryOnDisk = McpEntryOnDisk & { edited: boolean };
@@ -67,7 +71,8 @@ export function McpClientDetail({
       aria-labelledby="agents-mcp-detail-name"
       data-testid={`agents-lane-mcp-${row.id}`}
       data-path-state={lane.state}
-      className={cn('grid w-full min-w-0 content-start gap-6 px-6 py-8 @wide/page:px-10', className)}
+      // In the page's column, not at the sheet's edges, so it takes no space of its own around it.
+      className={cn(areaClass({ top: 'bar', left: 'pane', right: 'pane' }), 'mb-0 grid w-full content-start gap-6 px-6 py-8 @wide/page:px-10', className)}
     >
       <header className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
         {/* The name takes the width it needs, so the presses drop under it before it is cut. */}
@@ -95,12 +100,12 @@ export function McpClientDetail({
         <section
           aria-label={t('board.mcpAction.copyCommand')}
           data-testid="agents-mcp-command"
-          className="grid min-w-0 gap-4 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-5 py-5"
+          className="grid min-w-0 gap-4"
         >
           <p className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
             {startFolder ? t('mcp.commandLede', { agent: row.label, project: startFolder }) : t('mcp.commandLedeAnyFolder', { agent: row.label })}
           </p>
-          <EntryText>{configText}</EntryText>
+          <EntryText className={ENTRY_CARD}>{configText}</EntryText>
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
             <McpPress
               lane={lane}
@@ -122,16 +127,16 @@ export function McpClientDetail({
         <section
           aria-labelledby="agents-mcp-file-path"
           data-testid="agents-mcp-file"
-          className="grid min-w-0 overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]"
+          className="grid min-w-0"
         >
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[color:var(--color-border-soft)] px-5 py-3.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[color:var(--color-border-soft)] pb-3.5">
             <FileCode2 size={ICON_SIZE.sm} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)]" />
             <span className="sr-only">{t('mcp.file')}</span>
             <code id="agents-mcp-file-path" className="min-w-0 truncate font-mono text-body leading-body text-[color:var(--color-text-primary)]">
               {lane.path}
             </code>
           </div>
-          <div className="grid min-w-0 gap-4 px-5 py-5">
+          <div className="grid min-w-0 gap-4 pt-5">
             <p className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
               {lane.reason === 'noEntry' ? t(client.id === 'codex' ? 'mcp.fileOthersToml' : 'mcp.fileOthers') : !writable ? t('mcp.fileByHand') : held ? t('mcp.fileWritten') : t('mcp.fileWritable')}
               {held && !held.blocked ? ` ${t(held.alone ? 'mcp.disconnectTakesFile' : 'mcp.disconnectTakesEntry')}` : null}
@@ -179,7 +184,7 @@ export function McpClientDetail({
                 <figcaption className="text-label leading-label text-[color:var(--color-text-tertiary)]">
                   {lane.reason === 'noEntry' ? t('mcp.entryToAdd') : held ? t('mcp.entryOnDisk') : writable ? t('mcp.entryToWrite') : t('mcp.entryToPaste')}
                 </figcaption>
-                <EntryText>{held?.shown ?? configText}</EntryText>
+                <EntryText className={ENTRY_CARD}>{held?.shown ?? configText}</EntryText>
               </figure>
             ) : null}
           </div>

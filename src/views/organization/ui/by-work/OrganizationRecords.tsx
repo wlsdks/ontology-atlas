@@ -3,12 +3,13 @@ import { useTranslations } from 'use-intl';
 
 import { Button } from '@/shared/ui';
 import { Select } from '@/shared/ui/fields/select';
+import { Area } from '@/shared/ui/surfaces/area';
 
 import { isAccountPair, offeredPairs, type AccountPair, type OrganizationCounts, type Selection } from '../../model/organization-lists';
 
 export const ORGANIZATION_LIST_HEADING_ID = 'organization-list-heading';
 
-const OVER_LIST = 'flex min-h-11 flex-none items-center gap-3 border-b border-[color:var(--color-divider)] py-1.5 pr-4 pl-6';
+const OVER_LIST = 'flex min-h-11 flex-none items-center gap-3 py-1.5 pr-4 pl-6';
 
 /**
  * One kind of record: its rows on the left, and beside them the whole document the chosen row is
@@ -36,7 +37,7 @@ export function OrganizationRecords({ word, count, counts, selection, onSelect, 
   return (
     <div className="min-h-0 flex-1 @container/organization">
       <div ref={scrollRef} className="atlas-scroll-quiet h-full overflow-y-auto @[44rem]/organization:grid @[44rem]/organization:grid-cols-[22.5rem_minmax(0,1fr)] @[44rem]/organization:grid-rows-[minmax(0,1fr)] @[44rem]/organization:overflow-hidden">
-        <div className="flex min-h-0 min-w-0 flex-col border-b border-[color:var(--color-border-strong)] bg-[color:var(--color-frame)] @[44rem]/organization:border-r @[44rem]/organization:border-b-0">
+        <div className="flex min-h-0 min-w-0 flex-col @[44rem]/organization:mb-(--area-inset)">
           <h2 id={ORGANIZATION_LIST_HEADING_ID} data-testid="organization-list-heading" className="sr-only">{word} {count}</h2>
           {pairs.length > 0 ? (
             <div data-testid="organization-pair-menu" className={OVER_LIST}>
@@ -59,9 +60,12 @@ export function OrganizationRecords({ word, count, counts, selection, onSelect, 
               {repair.blockedReason ? <p id="organization-repair-blocked" className="min-w-0 text-label leading-label text-pretty text-[color:var(--color-text-tertiary)]">{repair.blockedReason}</p> : null}
             </div>
           ) : null}
-          <div ref={listRef} className="atlas-scroll-quiet min-h-0 min-w-0 flex-1 py-2.5 @[44rem]/organization:overflow-y-auto">{list}</div>
+          <div ref={listRef} className="atlas-scroll-quiet min-h-0 min-w-0 flex-1 pb-2.5 @[44rem]/organization:overflow-y-auto">{list}</div>
         </div>
-        <div ref={detailRef} className="min-h-0 min-w-0 @[44rem]/organization:overflow-y-auto">{detail}</div>
+        {/* Under the rows the page scrolls as one, and the title stays in view only where nothing between cuts by scrolling. */}
+        <Area top="bar" left="pane" right="sheet" className="@max-[44rem]/organization:ml-(--area-gap) @max-[44rem]/organization:overflow-clip">
+          <div ref={detailRef} className="min-h-0 min-w-0 flex-1 @[44rem]/organization:overflow-y-auto">{detail}</div>
+        </Area>
       </div>
     </div>
   );

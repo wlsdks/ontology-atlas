@@ -206,8 +206,13 @@ for (const [locale, title, copy] of [["en", "How long it takes: 2 answers", "Cop
     await expect(name).toBeInViewport({ ratio: 1 });
     await scroller(page).evaluate((node) => { node.scrollTop = 0; });
 
-    // The smallest window has the same narrow body as the page beside a conversation.
+    // The smallest window still holds the name beside its rows.
     await page.setViewportSize({ width: 1040, height: 720 });
+    expect((await name.boundingBox())!.x).toBeLessThan((await compare.boundingBox())!.x - 200);
+    expect(isOverflowing(await measureOverflow(page))).toBe(false);
+
+    // As narrow as the body beside a conversation.
+    await page.setViewportSize({ width: 940, height: 720 });
     await expect.poll(async () => (await name.boundingBox())!.y + (await name.boundingBox())!.height <= (await compare.boundingBox())!.y).toBe(true);
     expect((await compare.boundingBox())!.x).toBeLessThan(strip.x + 30);
     await expect(page.getByTestId("organization-copy-ask")).toHaveAccessibleName(copy);

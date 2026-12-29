@@ -6,7 +6,7 @@ import type { RowRead, TicketRow as Row } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { Tooltip } from '@/shared/ui/hints/tooltip';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
-import { PAGE_GROUND } from '@/shared/ui/page-ground';
+import { areaRowClass } from '@/shared/ui/surfaces/area';
 
 import { numberOfRead } from '../../model/ticket-groups';
 import { standingOf, type TicketStanding } from '../../model/ticket-standing';
@@ -133,8 +133,8 @@ function WholeRow({ number, title, standing, time, isOpened, onOpen, facts, asid
   );
 }
 
-/** A row without paper: it lies on the list's ground, and the open one on the page's. */
-const flatClass = (isOpened: boolean) => cn('w-[calc(100%-1.125rem)] items-center rounded-card pr-3.25', isOpened ? cn(PAGE_GROUND, 'text-[color:var(--color-text-primary)]') : 'transition-colors hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]');
+/** A row without paper: it lies on the list's ground, and the open one is a box of its own. */
+const flatClass = (isOpened: boolean) => cn(areaRowClass(isOpened), 'w-[calc(100%-1.125rem)] items-center pr-3.25', isOpened ? 'text-[color:var(--color-text-primary)]' : 'transition-colors hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]');
 
 /** `why`: what is wrong with a ticket whose state cannot be told. The title has the room first: a reason that does not fit beside it falls off the line. */
 function StubRow({ number, title, standing, why = null, isOpened, onOpen }: { number: string; title: string; standing: TicketStanding; why?: string | null; isOpened: boolean; onOpen: (number: string) => void }) {

@@ -22,6 +22,7 @@ import { PageHeaderBar, WaitStage } from '@/shared/ui';
 import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { ReadFailedStage, type ReadFailedAction } from '@/shared/ui/status/read-failed-stage';
+import { Area } from '@/shared/ui/surfaces/area';
 import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
 import { questionOf } from '../model/task-asks';
@@ -202,9 +203,9 @@ function TwoPanes({ hasPage, openCount, head, side, children }: { hasPage: boole
         <nav aria-label={t('title')} id={listId} data-testid="tickets-list" onClickCapture={folded.onClickCapture} className={cn('flex min-w-0 flex-none flex-col @max-wide/page:w-full', LIST_WIDTH, !folded.isShown && FOLDED_AWAY_WIDE)}>
           {side}
         </nav>
-        <div data-testid="tickets-page" className={cn('atlas-scroll-quiet @container/ticket min-h-0 min-w-0 flex-1 overflow-y-auto rounded-tl-card bg-[color:var(--color-elevated)] @max-wide/page:rounded-none', folded.isShown && FOLDED_AWAY_WIDE)}>
+        <Area left="foldWide" right="sheet" data-testid="tickets-page" className={cn('atlas-scroll-quiet @container/ticket flex-1 overflow-y-auto', folded.isShown && FOLDED_AWAY_WIDE)}>
           <div className="mx-auto w-full max-w-[1440px] px-6 pb-10 pt-5 [--ticket-names:180px] @wide/page:px-10 @wide/page:pt-5.5 @min-[900px]/ticket:[--ticket-names:236px] @min-[1060px]/ticket:[--ticket-names:270px] @min-[1160px]/ticket:[--ticket-names:312px] @max-[1000px]/ticket:[--ticket-stub-w:268px] @max-[720px]/ticket:[--ticket-stub-w:200px]">{children}</div>
-        </div>
+        </Area>
       </div>
     </Frame>
   );

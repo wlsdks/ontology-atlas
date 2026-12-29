@@ -46,7 +46,7 @@ export function OrganizationFoot({ rootPath, agent, agentMissing, blockedReason,
   const said = agentMissing ? t('start.noReader')
     : blockedReason ?? words.inOne(toSend.length < waiting.length ? t('foot.limit', { count: toSend.length }) : null, t('start.sentTo', { agent }));
   return (
-    <div ref={hostRef} data-testid="organization-foot" className="flex-none overflow-clip border-t border-[color:var(--color-divider)] bg-[color:var(--color-frame)] text-body leading-body">
+    <div ref={hostRef} data-testid="organization-foot" className="-mt-2 flex-none overflow-clip text-body leading-body">
       {isWorking ? (
         <div className={ROW}>
           {reading === null || reading.phase === 'running' ? <span aria-hidden className="motion-writing-dot" /> : null}

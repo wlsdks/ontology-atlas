@@ -158,12 +158,12 @@ function TeachFolderPage({ rootPath, folderStamp, brought }: { rootPath: string;
             ) : <WaitStage mark="reading" delayed className={PAGE_WAIT_LIFT} title={t('reading')} />}
           </div>
         ) : (
-          <div className={cn('flex min-h-0 flex-1 flex-col px-5 pb-6 md:px-10', hasJobs ? 'pt-5' : 'pt-6')}>
+          <div className="flex min-h-0 flex-1 flex-col">
             <div
               ref={hostRef}
               {...(hasJobs ? { id: `teach-tabpanel-${tab}`, role: 'tabpanel', 'aria-labelledby': `teach-tab-${tab}` } : {})}
               data-testid="teach-panel-frame"
-              className={cn('relative flex-none overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]', atRest ? 'flex max-h-full flex-col' : 'h-full')}
+              className={cn('relative flex-none overflow-hidden', atRest ? 'flex max-h-full flex-col' : 'h-full')}
             >
               {isFirst || !work ? <FirstScreen folder={folder} first={first} agent={agent} notRead={hasJobs ? [] : notRead} isAdding={work !== null} unlinked={works.filter((one) => hasFile(one) && one.work === null)} onChooseJob={(id, chosen) => void chooseJob(id, chosen)} onFill={acts.fillFirst} />
                 : <JobView key={work.id} folder={folder} work={work} who={state.who} agent={agent} rules={rules} listSeat={listSeat} />}

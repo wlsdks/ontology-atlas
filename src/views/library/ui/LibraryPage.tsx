@@ -35,7 +35,7 @@ import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { NoteVaultFile, NoteVaultPick, NoteVaultScan } from "@/shared/lib/vault-folder/native-vault/note-vault-protocol";
-import { PAGE_GROUND } from "@/shared/ui/page-ground";
+import { Area } from "@/shared/ui/surfaces/area";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { ArrowLeft } from "lucide-react";
@@ -585,14 +585,16 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
         indexColumn={indexColumn} stateFilter={sourceFilter.state} groupFilter={sourceGroupFilter}
       />
 
-      <div
+      <Area
+        left={indexFolded ? "sheet" : "pane"}
+        right="sheet"
         ref={(node) => {
           readerRef.current = node;
           setReaderEl(node);
         }}
         tabIndex={-1}
         data-testid="library-reader"
-        className={cn(PAGE_GROUND, "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-tl-card focus-visible:outline-none")}
+        className="flex-1 transition-[margin] duration-[var(--motion-settle)] ease-[var(--motion-ease)] focus-visible:outline-none motion-reduce:transition-none"
       >
         <div ref={paneBodyRef} data-testid="library-pane-body" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {localReviewVisible ? (
@@ -753,7 +755,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
             />
           ) : null}
         </div>
-      </div>
+      </Area>
 
       <LibraryHomePopovers
         t={t} homeSurface={homeSurface}

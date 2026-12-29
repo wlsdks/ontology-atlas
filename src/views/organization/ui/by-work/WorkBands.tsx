@@ -172,7 +172,8 @@ function WorkBand({ index, band, type, jobs, who, words, acts, isOpen, folds, is
               {isWork ? <TeachPress title={title} isTaught={jobs.length > 0} words={words} onPress={() => (jobs.length > 0 ? acts.onOpenTaught(jobs) : acts.onTeach(band))} /> : null}
             </div>
           </div>
-          <div className="min-w-0"><BandRows band={band} words={words} acts={own} /></div>
+          {/* A comparison that opens the first band stands in the area's corner, and its line follows it. */}
+          <div className={cn('min-w-0', index === 0 && '@min-[60rem]/bands:[&>:first-child]:rounded-tr-panel')}><BandRows band={band} words={words} acts={own} /></div>
         </div>
       ) : (
         <Heading>

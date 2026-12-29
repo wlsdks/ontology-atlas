@@ -46,7 +46,7 @@ export function OrganizationStrip({ chips, selection, onSelect, rootPath, canCop
 }) {
   const t = useTranslations('organization');
   return (
-    <div className="flex min-h-12 flex-none items-start gap-1 border-b border-[color:var(--color-divider)] bg-[color:var(--color-frame)] py-2 pr-4 pl-3.5">
+    <div className="flex min-h-12 flex-none items-start gap-1 py-2 pr-4 pl-3.5">
       <div role="group" aria-label={t('chips.label')} data-testid="organization-chips" className="flex min-w-0 flex-1 flex-wrap gap-1">
         {chips.map(({ selection: chip, testId, word, count }) => {
           const pressed = isPressed(chip, selection);
