@@ -11,9 +11,11 @@ pub(crate) struct BuildOutputRead;
 #[wire(input)]
 pub(crate) struct BuildOutputReadInput {
     pub(crate) repository_path: AskedRepository,
-    /// Read the figure again, as the screen that shows it opens. An ask without it reads the disk's
-    /// free space alone; a figure nobody asks after for 15 seconds is given up.
+    /// Read the figure again, as the screen that shows it opens. An ask without either reads the
+    /// disk's free space alone; a figure nobody asks after for 15 seconds is given up.
     pub(crate) reads_figure: bool,
+    /// Read the figure with its `worktrees`: every file of every worktree, more than twice as long.
+    pub(crate) reads_worktrees: bool,
 }
 
 impl Operation for BuildOutputRead {
@@ -35,7 +37,7 @@ impl Fetch for BuildOutputRead {
 impl Fetches<BuildOutputRead> for BuildOutput {
     fn fetch(&self, input: BuildOutputReadInput, _: &Budget) -> Result<Told, Halt<Infallible>> {
         Ok(match input.repository_path.granted() {
-            Ok(root) => self.read(&root, input.reads_figure),
+            Ok(root) => self.read(&root, input.reads_figure, input.reads_worktrees),
             Err(_) => Told::NotOffered {
                 why: WhyNotOffered::Unread,
             },

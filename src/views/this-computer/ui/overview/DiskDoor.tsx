@@ -1,19 +1,20 @@
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { diskFiguresOf, nextStep, type OfferedDisk } from '@/widgets/work-monitor';
+import { diskFiguresOf, type OfferedDisk } from '@/widgets/work-monitor';
 
+import { wholeGb } from '../../model/clean-up-rows';
 import { PRESS, SLIDE } from './Columns';
 
 /** Under this width what can go stands on a line of its own. */
 const NARROW = 400;
 
-/** The disk as one small picture; the whole of it leads to what can be cleared. */
+/** The disk as one small picture; the whole of it leads to the view that clears it. */
 export function DiskDoor({ disk, at, onOpen }: { disk: OfferedDisk; at: { left: number; top: number; width: number; height: number }; onOpen: () => void }) {
   const t = useTranslations('workStatus.resources');
   const own = useTranslations('thisComputer');
   const { freeGb, totalGb, usedShare } = diskFiguresOf(disk);
-  const canGo = nextStep(disk)?.sizeGb ?? 0;
+  const canGo = wholeGb(disk.figure?.wholeProfileBytes ?? 0);
   const goes = totalGb === 0 ? 0 : Math.min(usedShare, canGo / totalGb);
   const isNarrow = at.width < NARROW;
   const clears = canGo === 0 ? null : (

@@ -8,7 +8,7 @@ import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { useThisComputer } from '@/shared/lib/work-status/this-computer';
 import { Button } from '@/shared/ui';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { CleanupSeat, DiskBlock, diskNow, DiskMeter, portLinesOf, useDiskRun, useLastSamples, useProgramName, type Monitor } from '@/widgets/work-monitor';
+import { diskNow, portLinesOf, useDiskRun, useLastSamples, useProgramName, type Monitor } from '@/widgets/work-monitor';
 
 import { agentsAtTurn, factsOf, holdGlance, leadOf, NOTHING_HELD, stageOf, UNUSED, usesOf, type Facts, type Held, type Stage, type Uses } from '../../model/glance';
 import { ANSWER_WIDTH, NO_REACH, answerPlace, columnAt, type AnswerPlace, type Neighbour } from '../../model/glance-layout';
@@ -25,8 +25,8 @@ import { SessionColumns } from './SessionColumns';
 /** The line of an agent's folder under its mark. */
 const FOLDER_LINE = 26;
 
-/** What the right side shows: the columns, the programs as a list, or the disk. */
-export type Side = 'columns' | 'programs' | 'disk';
+/** What the right side shows: the columns, or the programs as a list. */
+export type Side = 'columns' | 'programs';
 
 const ANSWER_WITH_BUTTON = 60;
 const ANSWER_ALONE = 24;
@@ -73,7 +73,7 @@ function Key({ ink, children }: { ink: string; children: string }) {
   return <span className="flex items-center gap-2"><i aria-hidden className="h-4 w-2.5 rounded-micro" style={{ background: ink }} />{children}</span>;
 }
 
-function LowerPart({ sample, facts, monitor, side, onSide, onPorts }: { sample: LoadRead; facts: Facts; monitor: Monitor; side: Side; onSide: (side: Side) => void; onPorts: () => void }) {
+function LowerPart({ sample, facts, monitor, side, onSide, onPorts, onDisk }: { sample: LoadRead; facts: Facts; monitor: Monitor; side: Side; onSide: (side: Side) => void; onPorts: () => void; onDisk: () => void }) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const nameOf = useProgramName();
@@ -164,26 +164,23 @@ function LowerPart({ sample, facts, monitor, side, onSide, onPorts }: { sample: 
               </div>
             )}
             {facts.sessions.length === 0 ? null : <i aria-hidden className={cn('absolute inset-y-0 w-px bg-[color:var(--color-divider)]', SLIDE)} style={{ left: drawn.widths.right.left - drawn.widths.gap / 2 }} />}
-            <section aria-label={t(side === 'disk' ? 'resources.disk' : 'resources.programs')} className={cn('absolute inset-y-0', SLIDE)} style={{ left: drawn.widths.right.left, width: drawn.widths.right.width }}>
+            <section aria-label={t('resources.programs')} className={cn('absolute inset-y-0', SLIDE)} style={{ left: drawn.widths.right.left, width: drawn.widths.right.width }}>
               <div className="absolute inset-x-0 top-4 z-10 flex h-7 items-center gap-2">
-                <h2 ref={heading} tabIndex={-1} className={cn(HEADING, 'outline-hidden')}>{t(side === 'disk' ? 'resources.disk' : 'resources.programs')}</h2>
+                <h2 ref={heading} tabIndex={-1} className={cn(HEADING, 'outline-hidden')}>{t('resources.programs')}</h2>
                 {side === 'columns' && hidden === 0 ? null : (
                   <button ref={more} type="button" data-testid="computer-more-programs" aria-expanded={side !== 'columns'} onClick={() => turnTo(side === 'columns' ? 'programs' : 'columns')}
                     className={cn('flex h-7 items-center gap-1.5 rounded-chip px-1.5 transition-colors duration-[var(--motion-fast)] hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]', PRESS)}>
-                    {side === 'disk' ? own('close') : own(side === 'programs' ? 'programCount' : 'morePrograms', { count: side === 'programs' ? shown + hidden : hidden })}
+                    {own(side === 'programs' ? 'programCount' : 'morePrograms', { count: side === 'programs' ? shown + hidden : hidden })}
                     <ChevronDown aria-hidden className={cn('size-3.5', side !== 'columns' && 'rotate-180')} />
                   </button>
                 )}
-                {side === 'disk' ? null : (
-                  <span className="ml-auto flex items-center gap-5 whitespace-nowrap">
-                    {side === 'programs' ? <Key ink={OUTSIDE_INKS.gb}>{t('resources.memory')}</Key> : null}
-                    <Key ink={OUTSIDE_INKS.cores}>{`${t('resources.cpu')} ${t('resources.cores')}`}</Key>
-                    {side === 'columns' ? <Key ink={OUTSIDE_INKS.gb}>{`${t('resources.memory')} ${t('resources.gb')}`}</Key> : null}
-                  </span>
-                )}
+                <span className="ml-auto flex items-center gap-5 whitespace-nowrap">
+                  {side === 'programs' ? <Key ink={OUTSIDE_INKS.gb}>{t('resources.memory')}</Key> : null}
+                  <Key ink={OUTSIDE_INKS.cores}>{`${t('resources.cpu')} ${t('resources.cores')}`}</Key>
+                  {side === 'columns' ? <Key ink={OUTSIDE_INKS.gb}>{`${t('resources.memory')} ${t('resources.gb')}`}</Key> : null}
+                </span>
               </div>
               {side === 'programs' ? <ProgramList programs={facts.programs} rest={rest} width={drawn.widths.right.width} height={box!.height} nowMs={nowMs} /> : null}
-              {side === 'disk' ? <div data-testid="computer-disk" className="settings-section-in scrollbar-subtle absolute inset-x-0 bottom-5 top-16 overflow-y-auto"><div className="max-w-140"><DiskMeter run={disk} /><DiskBlock monitor={monitor} run={disk} /></div></div> : null}
               {side === 'columns' ? (
                 <div className="settings-section-in absolute inset-0">
                   {held.programs.map(({ key }, index) => {
@@ -224,7 +221,7 @@ function LowerPart({ sample, facts, monitor, side, onSide, onPorts }: { sample: 
                     </>
                   )}
                   {ports ? <PortsDoor lines={ports} onOpen={onPorts} at={doorAt('ports')} /> : null}
-                  {offered ? <DiskDoor disk={offered} onOpen={() => turnTo('disk')} at={doorAt('disk')} /> : null}
+                  {offered ? <DiskDoor disk={offered} onOpen={onDisk} at={doorAt('disk')} /> : null}
                 </div>
               ) : null}
             </section>
@@ -236,7 +233,7 @@ function LowerPart({ sample, facts, monitor, side, onSide, onPorts }: { sample: 
 }
 
 /** What this computer does now, on one page: who holds the CPU and the memory, and what runs, as columns on one scale. */
-export function Overview({ monitor, side, onSide, onPorts }: { monitor: Monitor; side: Side; onSide: (side: Side) => void; onPorts: () => void }) {
+export function Overview({ monitor, side, onSide, onPorts, onDisk }: { monitor: Monitor; side: Side; onSide: (side: Side) => void; onPorts: () => void; onDisk: () => void }) {
   const t = useTranslations('workStatus');
   const { load } = monitor;
   const { latest, withCores, isStale } = useLastSamples(monitor);
@@ -255,13 +252,12 @@ export function Overview({ monitor, side, onSide, onPorts }: { monitor: Monitor;
         <LoadBar measure="gb" sample={latest} sessions={sessions} dim={dim} />
       </div>
       <div className={cn('flex flex-1 flex-col', dim && 'opacity-55')}>
-        {latest && facts ? <LowerPart sample={latest} facts={facts} monitor={monitor} side={side} onSide={onSide} onPorts={onPorts} /> : (
+        {latest && facts ? <LowerPart sample={latest} facts={facts} monitor={monitor} side={side} onSide={onSide} onPorts={onPorts} onDisk={onDisk} /> : (
           <div className={cn('flex-1 border-t border-[color:var(--color-divider)] px-8 pt-4', LOWEST)}>
             <h2 className="flex h-7 items-center text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('resources.programs')}</h2>
           </div>
         )}
       </div>
-      <CleanupSeat />
     </div>
   );
 }

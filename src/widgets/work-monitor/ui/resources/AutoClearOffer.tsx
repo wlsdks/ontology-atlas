@@ -39,7 +39,7 @@ export function AutoClearOffer() {
     if (isSaid.current || !autoClearOffer.read()) return null;
     // The panel shows nothing of the disk while its reads are off.
     if (!loadRead.read()) return EACH_LOOK_MS;
-    const reply = await readBuildOutput(repository, false);
+    const reply = await readBuildOutput(repository, 'space');
     if (reply.kind !== 'ok' || seen.isOver) return EACH_LOOK_MS;
     const disk = reply.value;
     if (disk?.kind !== 'offered' || disk.rule === null) return EACH_LOOK_MS;
@@ -50,7 +50,7 @@ export function AutoClearOffer() {
     if (!seen.isMeasuring && isWorthMeasuring(disk, seen.measuredAtFree)) {
       seen.isMeasuring = true;
       seen.measuredAtFree = disk.freeBytes;
-      await readBuildOutput(repository, true);
+      await readBuildOutput(repository, 'output');
       return MEASURING_MS;
     }
     if (disk.isMeasuring) return MEASURING_MS;

@@ -842,6 +842,26 @@ fn listed(kind: &KeptReason, paths: Vec<String>) -> KeptReason {
     }
 }
 
+/// Judges by origin as last fetched, and asks no remote.
+pub(super) fn plan_without_fetch(
+    root: &Path,
+    holders: Option<Vec<Holder>>,
+) -> Result<Plan, &'static str> {
+    let fetch = if has_origin(root) {
+        FetchOutcome {
+            state: FetchState::NotFetched,
+            at: last_fetch_at(root),
+        }
+    } else {
+        FetchOutcome {
+            state: FetchState::NoRemote,
+            at: None,
+        }
+    };
+    let census = Census::read(root, holders, fetch.state)?;
+    Ok(plan(root, &census, fetch))
+}
+
 /// Fetches, then judges. The fetch only ever adds to what `origin/<base>` holds, so a failed
 /// one keeps more, never less.
 pub(super) fn fetch_and_plan(

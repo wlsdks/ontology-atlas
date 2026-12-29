@@ -12,8 +12,12 @@ use tokio::runtime::Builder;
 use super::*;
 use crate::cleaning::Cleaning;
 use crate::cleanup::removal::{Merged, MergedSeen, remove};
-use crate::operations::{CleanupFailure, WorkStatusCleanup, WorkStatusCleanupPutBack};
+use crate::operations::{
+    CleanupFailure, WorkStatusCleanup, WorkStatusCleanupPlan, WorkStatusCleanupPlanInput,
+    WorkStatusCleanupPutBack,
+};
 use agents_at_work::atlas_in_tests::MINT;
+use atlas_contract::{Budget, Fetches};
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::EnforcedScope;
@@ -192,6 +196,66 @@ fn what_changed_between_the_offer_and_the_press_is_not_removed() {
             Err("cleanup-nothing-to-put-back")
         );
     }
+}
+
+/// Every file and folder below, with when it last changed.
+fn files_below(folder: &Path) -> BTreeMap<PathBuf, std::time::SystemTime> {
+    let mut found = BTreeMap::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder).unwrap().flatten() {
+            let about = entry.metadata().unwrap();
+            if about.is_dir() {
+                folders.push(entry.path());
+            }
+            found.insert(entry.path(), about.modified().unwrap());
+        }
+    }
+    found
+}
+
+#[test]
+fn the_plan_without_a_press_asks_no_remote_and_changes_nothing() {
+    let repo = Repo::new("door-plan");
+    repo.merged_worktree("feat/one");
+    repo.worktree("feat/open");
+    let atlas = Atlas::over(&data_of(&repo));
+    let programs = repo.dir.join("programs");
+    fs::create_dir(&programs).unwrap();
+    let ran = repo.dir.join("ran");
+    let body = format!(
+        "echo \"$*\" >> '{}'\nPATH='{}' exec git \"$@\"",
+        ran.display(),
+        std::env::var("PATH").unwrap()
+    );
+    test_git_settings::write_stand_in(&programs.join("git"), &body);
+    let _installed = crate::test_git::stand_in::install(&programs, Duration::from_mins(1));
+    let asked_a_remote = || {
+        let ran = fs::read_to_string(&ran).unwrap();
+        let mut words = ran.split_whitespace();
+        words.any(|word| matches!(word, "fetch" | "ls-remote" | "pull" | "update"))
+    };
+
+    let before = files_below(&repo.main);
+    let input = WorkStatusCleanupPlanInput {
+        repository_path: arg(&repo.main).into(),
+    };
+    let budget = Budget::of(Duration::from_mins(1));
+    let Ok(plan) = Fetches::<WorkStatusCleanupPlan>::fetch(&atlas.cleaning, input, &budget) else {
+        panic!("no plan");
+    };
+    let plan = serde_json::to_value(plan).unwrap();
+    assert!(!asked_a_remote());
+    assert!(before == files_below(&repo.main), "something changed");
+    assert_eq!(plan["fetch"], "not-fetched");
+    assert!(plan["fetchedAt"].is_string());
+
+    // On this thread, whose Git is the stand-in.
+    fetch_and_plan(&atlas.turns, &repo.main, live_holders()).unwrap();
+    assert!(asked_a_remote(), "a press does");
+    let pressed = &atlas.removal_of(&repo)["shown"];
+    assert_eq!(plan["remove"], pressed["remove"]);
+    assert_eq!(plan["kept"], pressed["kept"]);
 }
 
 /// What a fetch leaves where the merged branch is not in the base any more.

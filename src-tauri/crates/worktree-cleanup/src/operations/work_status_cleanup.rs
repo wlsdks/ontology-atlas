@@ -59,6 +59,9 @@ pub(crate) enum FetchState {
     Fetched,
     /// It failed: the plan used `origin/<base>` as last fetched, which can only keep more.
     Failed,
+    /// Origin was not asked: the plan used it as last fetched. A merge since then is not seen, and neither
+    /// is a branch that moved there since, which a press, asking first, keeps.
+    NotFetched,
     /// No `origin`: the plan used the local base branch.
     NoRemote,
 }

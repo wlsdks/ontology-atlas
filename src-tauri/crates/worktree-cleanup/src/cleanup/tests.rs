@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 use super::occupants::{Holder, HolderKind, holders_of};
-use super::plan::fetch_and_plan;
 use super::plan::{self, Census, FetchOutcome, Guard, Plan};
+use super::plan::{fetch_and_plan, plan_without_fetch};
 use crate::operations::{FetchState, KeptReason};
 use act_door::Turns;
 use machine_calls::processes::KernelProcesses;
@@ -547,10 +547,39 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
         Some(&Some(KeptReason::NotInBase))
     );
 
+    let unasked = plan_without_fetch(&repo.main, live_holders()).unwrap();
+    assert_eq!(unasked.fetch.state, FetchState::NotFetched);
+    assert_eq!(unasked.fetch.at, offline.fetch.at);
+    assert_eq!(verdicts(&unasked), verdicts(&offline));
+
     repo.git(&["remote", "set-url", "origin", &arg(&repo.origin)]);
     let online = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
     assert_eq!(online.fetch.state, FetchState::Fetched);
     assert_eq!(verdicts(&online).get("branch:feat/x"), Some(&None));
+}
+
+/// The one way a stale origin offers more: nobody can tell without asking that a branch moved there.
+#[test]
+fn a_merged_branch_that_moved_on_origin_since_stays_once_origin_is_asked() {
+    let repo = Repo::new("moved-on-origin");
+    let path = repo.worktree("feat/x");
+    git_in(&path, &["push", "-q", "origin", "feat/x"]);
+    repo.merge("feat/x");
+    let other = repo.dir.join("other");
+    git_in(
+        &repo.dir,
+        &["clone", "-q", "-b", "feat/x", &arg(&repo.origin), "other"],
+    );
+    git_in(&other, &["config", "user.email", "test@example.invalid"]);
+    git_in(&other, &["config", "user.name", "atlas test"]);
+    repo.commit_in(&other, "later.md");
+    git_in(&other, &["push", "-q", "origin", "feat/x"]);
+
+    let of_x = |plan: &Plan| verdicts(plan).get("branch:feat/x").cloned().unwrap();
+    let unasked = plan_without_fetch(&repo.main, live_holders()).unwrap();
+    assert_eq!(of_x(&unasked), None);
+    let asked = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
+    assert_eq!(of_x(&asked), Some(KeptReason::OriginAhead));
 }
 
 #[test]
