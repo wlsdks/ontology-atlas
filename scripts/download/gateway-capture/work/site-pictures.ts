@@ -16,7 +16,7 @@ type Cut = (page: Page) => Promise<Clip>;
 interface Picture {
   cut: Cut;
   /** What the picture must show whole. */
-  shows: (words: SiteWords, locale: CaptureLocale) => readonly string[];
+  shows: (words: SiteWords) => readonly string[];
   /** The edge may run through a line: what lies under a dialog is dimmed. */
   mayCut?: boolean;
   /** The names a canvas draws in the picture, which the page holds as no text. */
@@ -94,18 +94,18 @@ const lastWeeks: Cut = async (page) => {
 
 const shop = (...names: (Exclude<keyof SiteWords["shop"], "notChecked" | "did">)[]): Picture["shows"] => (words) => names.map((name) => words.shop[name]);
 const both = (...texts: string[]): Picture["shows"] => () => texts;
-const told = (en: string[], ko: string[]): Picture["shows"] => (_, locale) => (locale === "en" ? en : ko);
-const usersOfPayments = told(["Payments", "Used by 3", "Orders", "Customer Support", "Loyalty"], ["결제", "사용처 3개", "주문", "고객지원", "적립·멤버십"]);
+const told = (which: keyof SiteWords["appSays"]): Picture["shows"] => (words) => words.appSays[which];
+const usersOfPayments = told("payments");
 /** The finished task's row with what it left out, which only a finish nobody has read yet says. */
-const unreadFinish: Picture["shows"] = (words, locale) => [words.shop.ship, ...(locale === "en" ? ["1 left out, 2 not checked"] : ["빼놓은 일 1, 확인 안 한 것 2"])];
+const unreadFinish: Picture["shows"] = (words) => [words.shop.ship, ...words.appSays.unread];
 
 interface Scene { window: SiteWindow; pictures: Record<string, Picture> }
 
 export const SITE_SCENES: readonly Scene[] = [
   { window: SITE_WORK_WINDOWS.workRunning, pictures: { "work-was": { cut: whole, shows: shop("ship", "shipAsked", "refund", "stock", "search") } } },
   { window: SITE_WORK_WINDOWS.workDone, pictures: {
-    work: { cut: whole, shows: (words, locale) => [words.shop.shipAsked, words.shop.shipDone, words.shop.leftOutSeen, words.shop.refund, words.shop.search, ...unreadFinish(words, locale)] },
-    "work-list": { cut: from(row("waitingApproval"), row("finished"), { left: 4, right: 5, bottom: 4 }), shows: (words, locale) => [words.shop.refund, words.shop.stock, words.shop.search, ...unreadFinish(words, locale)] },
+    work: { cut: whole, shows: (words) => [words.shop.shipAsked, words.shop.shipDone, words.shop.leftOutSeen, words.shop.refund, words.shop.search, ...unreadFinish(words)] },
+    "work-list": { cut: from(row("waitingApproval"), row("finished"), { left: 4, right: 5, bottom: 4 }), shows: (words) => [words.shop.refund, words.shop.stock, words.shop.search, ...unreadFinish(words)] },
     "work-says": { cut: from(id("work-came"), undefined, { right: 1, bottom: 1 }), shows: shop("leftOutSeen", "decided") },
     "one-row": { cut: from(row("finished")), shows: unreadFinish },
     one: { cut: from(id("work-changes"), undefined, { right: 1 }), shows: (words) => [words.shop.payments, words.shop.coupons, words.shop.search, "total.mjs", "total.test.mjs", "coupon.mjs", "+7"] },
@@ -115,14 +115,14 @@ export const SITE_SCENES: readonly Scene[] = [
     two: { cut: from(id("work-changes"), undefined, { right: 1 }), shows: (words) => [words.shop.payments, words.shop.orders, words.shop.ship, "list.mjs", "shown.mjs"] },
   } },
   { window: SITE_WORK_WINDOWS.newWorktree, pictures: {
-    "p-workStatus": { cut: around(from(id("new-worktree")), 996, 500), mayCut: true, shows: told(["New worktree", "New branch", "Create worktree"], ["새 워크트리", "새 브랜치", "워크트리 만들기"]) },
-    "s-workStatus": { cut: from(id("new-worktree-new"), undefined, { left: 13, top: 16, right: 14, bottom: 12 }), mayCut: true, shows: told(["New branch", "origin/main"], ["새 브랜치", "origin/main"]) },
+    "p-workStatus": { cut: around(from(id("new-worktree")), 996, 500), mayCut: true, shows: told("newWorktree") },
+    "s-workStatus": { cut: from(id("new-worktree-new"), undefined, { left: 13, top: 16, right: 14, bottom: 12 }), mayCut: true, shows: told("newBranch") },
   } },
   { window: SITE_WORK_WINDOWS.review, pictures: {
     "p-changes": { cut: from(id("review-question"), id("review-code"), { left: -1, bottom: 4 }), shows: (words) => ["src/total.mjs", words.reasons[0]![0]] },
   } },
   { window: SITE_WORK_WINDOWS.reviewAsk, pictures: {
-    "review-q": { cut: around(from(id("review-asked"), undefined, { left: 10 }, { width: 348 }), 348, 70), shows: told(["Is the description of"], ["설명이 지금 코드에도 맞나요?"]) },
+    "review-q": { cut: around(from(id("review-asked"), undefined, { left: 10 }, { width: 348 }), 348, 70), shows: told("reviewAsks") },
   } },
   { window: SITE_WORK_WINDOWS.reviewHalves, pictures: {
     "review-was": { cut: codeHalf(0), shows: both("src/total.mjs", "paid") },
@@ -163,7 +163,7 @@ export const SITE_SCENES: readonly Scene[] = [
     "s-agents": { cut: from(id("agents-plate-claude-acp"), undefined, {}, { width: 388 }), shows: (words) => [words.work, words.own, "62"] },
   } },
   { window: SITE_SCREENS.atlasHand, pictures: {
-    "p-atlasHand": { cut: from(id("mac-hand-board"), id("mac-hand-switch-row"), { bottom: 8 }, { width: 996 }), shows: told(["AI uses the apps on this Mac for you", "Mac control"], ["AI가 이 Mac의 앱을 대신 써요", "Mac 제어"]) },
+    "p-atlasHand": { cut: from(id("mac-hand-board"), id("mac-hand-switch-row"), { bottom: 8 }, { width: 996 }), shows: told("macHand") },
     "s-atlasHand": { cut: from(id("mac-hand-picked"), undefined, { left: 5, top: 16, bottom: 4 }, { width: 312 }), shows: (words) => [words.apps.reminders] },
   } },
   { window: SITE_SCREENS.thisComputer, pictures: {
@@ -210,9 +210,9 @@ async function shootScene(browser: Browser, baseUrl: string, { window, pictures 
       const clip = { x: Math.round(clips[at]!.x), y: Math.round(clips[at]!.y), width, height };
       if (clip.x < 0 || clip.y < 0 || clip.x + width > window.size.width || clip.y + height > window.size.height) throw new Error(`${name}.${locale}: the picture reaches past its window: ${JSON.stringify(clip)}`);
       const names = await drawn?.(page, clip);
-      const missing = names && shows(words, locale).filter((text) => !names.includes(text));
+      const missing = names && shows(words).filter((text) => !names.includes(text));
       if (missing?.length) throw new Error(`${name}.${locale}: the picture does not show "${missing.join('", "')}"; it draws: ${names!.join(", ")}`);
-      png[locale] = await shoot(page, `${name}.${locale}`, clip, names ? [] : shows(words, locale), { noneCut: !mayCut });
+      png[locale] = await shoot(page, `${name}.${locale}`, clip, names ? [] : shows(words), { noneCut: !mayCut });
     }
     taken.push({ name, size: [width, height], png });
   }

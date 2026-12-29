@@ -52,5 +52,13 @@
     "notes": "메모",
     "calendar": "캘린더",
     "settings": "시스템 설정"
+  },
+  "appSays": {
+    "payments": ["결제", "사용처 3개", "주문", "고객지원", "적립·멤버십"],
+    "unread": ["빼놓은 일 1, 확인 안 한 것 2"],
+    "newWorktree": ["새 워크트리", "새 브랜치", "워크트리 만들기"],
+    "newBranch": ["새 브랜치", "origin/main"],
+    "reviewAsks": ["설명이 지금 코드에도 맞나요?"],
+    "macHand": ["AI가 이 Mac의 앱을 대신 써요", "Mac 제어"]
   }
 }
