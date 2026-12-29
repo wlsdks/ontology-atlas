@@ -8,7 +8,7 @@ use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
-use rustix::fs::{AtFlags, FileType, Mode};
+use rustix::fs::{AtFlags, FileType, Mode, RawMode};
 use rustix::io::Errno;
 
 use crate::directory_handles::{
@@ -21,8 +21,8 @@ use crate::real_paths::real_path;
 /// Keeps `git add -A` from taking the folder, this file included. It is written first and removed last, so
 /// what has files without it is somebody's own.
 const MARK: (&str, &str) = (".gitignore", "*\n");
-const FOLDER_MODE: u16 = 0o755;
-const FILE_MODE: u16 = 0o644;
+const FOLDER_MODE: RawMode = 0o755;
+const FILE_MODE: RawMode = 0o644;
 /// When each file laid here says that it was last written. No other writer leaves this, so any other time tells
 /// of a file that somebody changed, added, or had before.
 const LAID_AT: i64 = 1;
