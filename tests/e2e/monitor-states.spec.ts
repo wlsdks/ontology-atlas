@@ -272,7 +272,7 @@ test.describe("Monitor's states", () => {
     await openSamples(page, withSample(quiet, 505, { state: "replied" }));
     await expect(elsewhereRowOf(page, "A long session name")).toContainText("failed · 4 min ago");
     await expect(elsewhereRowOf(page, "Rebuilt review screen")).toContainText("quiet");
-    await expect(elsewhereRowOf(page, "Read the session list")).toContainText("finished 4 min ago");
+    await expect(elsewhereRowOf(page, "Read the session list")).toContainText("answered 4 min ago");
     await openElsewhere(page, "Read the session list");
     await expect(page.getByTestId("work-elsewhere-changed")).toContainText("3 files not committed");
   });

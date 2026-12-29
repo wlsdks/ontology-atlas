@@ -142,7 +142,6 @@
     "script": "스크립트, {count}줄",
     "programs": "{programs} 실행 중",
     "stepFailed": "실패",
-    "waitsForSubagents": "서브에이전트 {count}개를 기다려요",
     "shares": "{who}도 이 폴더를 함께 써요",
     "running": "실행 {age}째",
     "justStarted": "방금 시작",
@@ -150,7 +149,8 @@
     "seeCommits": "커밋 {count}개 보기",
     "finished": "{age} 전 끝남",
     "ran": "{age} 전 실행",
-    "failed": "{age} 전 실패"
+    "failed": "{age} 전 실패",
+    "answered": "{age} 전 답을 마침"
   },
   "act": {
     "leftover": {
@@ -306,10 +306,8 @@
     "alacritty": "Alacritty"
   },
   "side": {
-    "steps": "최근 단계",
     "files": "파일",
-    "jobs": "백그라운드",
-    "context": "컨텍스트 {tokens, number}토큰"
+    "jobs": "백그라운드"
   },
   "worktree": {
     "missing": "폴더 없음"
@@ -818,7 +816,6 @@
       "open": "설정에서 보기",
       "undo": "되돌리기"
     },
-    "openElsewhere": "Atlas 밖 터미널에서 열림",
     "closePlace": "닫고 작업으로 돌아가기",
     "create": "워크트리 만들기",
     "createAgain": "다시 만들기",
@@ -1001,5 +998,30 @@
     "inTheWay": "폴더는 돌아왔지만 파일 {count}개는 아직 돌려놓지 못했어요. 이 컴퓨터의 Git에 그대로 보관돼 있어요.",
     "stillHeld": "이번에는 돌려놓지 못했어요.",
     "notKnown": "어떻게 끝났는지 확인하지 못했어요. 이 카드를 다시 열면 지금 상태를 볼 수 있어요."
+  },
+  "outside": {
+    "works": "일하고 있어요.",
+    "nothingToAnswer": "이 세션에는 지금 답할 것이 없어요.",
+    "subagents": "{count, plural, =1 {서브에이전트 1개가 일하고 있어요.} other {서브에이전트 {count}개가 나눠서 일하고 있어요.}}",
+    "runs": "켜져 있어요.",
+    "unread": "무슨 일을 하는지는 Atlas가 읽지 못했어요.",
+    "answered": "{age} 전에 답을 마쳤어요.",
+    "answeredOnce": "답을 마쳤어요.",
+    "lookForQuestion": "물어본 것이 있는지 {terminal, select, none {터미널} other {{terminal}}}에서 확인하세요.",
+    "quiet": "{age}째 움직임이 없어요.",
+    "quietNow": "움직임이 없어요.",
+    "failed": "{age} 전에 실패했어요.",
+    "failedOnce": "실패했어요.",
+    "look": "{terminal, select, none {터미널} other {{terminal}}}에서 확인해 보세요.",
+    "ended": "{age} 전에 프로그램이 꺼졌어요.",
+    "waits": "답을 기다려요.",
+    "waitedFor": "{age}째 기다림",
+    "now": "지금 하는 일",
+    "last": "방금 한 일",
+    "running": "{age}째 실행 중",
+    "before": "그 전에 한 일",
+    "took": "{age} 걸림",
+    "lookOnly": "여기서는 보기만 해요. 말하거나 멈추는 건 {terminal, select, none {터미널} other {{terminal}}}에서 해요.",
+    "lately": "최근에 한 일"
   }
 }

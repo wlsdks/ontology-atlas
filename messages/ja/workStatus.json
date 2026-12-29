@@ -142,7 +142,6 @@
     "script": "スクリプト、{count}行",
     "programs": "{programs}を実行中",
     "stepFailed": "失敗",
-    "waitsForSubagents": "サブエージェント{count}件を待っています",
     "shares": "{who}とフォルダを共有",
     "running": "実行{age}",
     "justStarted": "開始直後",
@@ -150,7 +149,8 @@
     "seeCommits": "コミット{count}件を見る",
     "finished": "{age}前に終了",
     "ran": "{age}前に実行",
-    "failed": "{age}前に失敗"
+    "failed": "{age}前に失敗",
+    "answered": "{age}前に返答済み"
   },
   "act": {
     "leftover": {
@@ -306,10 +306,8 @@
     "alacritty": "Alacritty"
   },
   "side": {
-    "steps": "最近のステップ",
     "files": "ファイル",
-    "jobs": "バックグラウンド",
-    "context": "コンテキスト{tokens, number}トークン"
+    "jobs": "バックグラウンド"
   },
   "worktree": {
     "missing": "フォルダなし"
@@ -818,7 +816,6 @@
       "open": "設定で見る",
       "undo": "元に戻す"
     },
-    "openElsewhere": "Atlas外のターミナルで開いています",
     "closePlace": "閉じて作業に戻る",
     "create": "ワークツリーを作成",
     "createAgain": "もう一度作成",
@@ -1001,5 +998,30 @@
     "inTheWay": "フォルダーは戻りましたが、{count}ファイルはまだ戻せていません。このコンピューターのGitにそのまま保管されています。",
     "stillHeld": "今回は戻せませんでした。",
     "notKnown": "どう終わったか確認できませんでした。カードを開き直すと今の状態が分かります。"
+  },
+  "outside": {
+    "works": "作業中です。",
+    "nothingToAnswer": "このセッションで今答えることはありません。",
+    "subagents": "{count, plural, =1 {サブエージェントが作業中です。} other {サブエージェント{count}件が分担して作業中です。}}",
+    "runs": "起動しています。",
+    "unread": "何をしているかは読み取れませんでした。",
+    "answered": "{age}前に返答を終えました。",
+    "answeredOnce": "返答を終えました。",
+    "lookForQuestion": "質問がないか、{terminal, select, none {ターミナル} other {{terminal}}}で確認してください。",
+    "quiet": "{age}動きがありません。",
+    "quietNow": "動きがありません。",
+    "failed": "{age}前に失敗しました。",
+    "failedOnce": "失敗しました。",
+    "look": "{terminal, select, none {ターミナル} other {{terminal}}}で確認してください。",
+    "ended": "{age}前にプログラムが終了しました。",
+    "waits": "返答を待っています。",
+    "waitedFor": "{age}待機中",
+    "now": "今していること",
+    "last": "直前にしたこと",
+    "running": "{age}実行中",
+    "before": "その前にしたこと",
+    "took": "{age}かかりました",
+    "lookOnly": "ここでは見るだけです。話しかけたり止めたりするのは{terminal, select, none {ターミナル} other {{terminal}}}で行います。",
+    "lately": "最近したこと"
   }
 }

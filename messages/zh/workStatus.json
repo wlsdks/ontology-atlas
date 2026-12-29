@@ -142,7 +142,6 @@
     "script": "脚本，{count} 行",
     "programs": "正在运行 {programs}",
     "stepFailed": "失败",
-    "waitsForSubagents": "正在等待 {count} 个子代理",
     "shares": "与 {who} 共用文件夹",
     "running": "已运行 {age}",
     "justStarted": "刚开始",
@@ -150,7 +149,8 @@
     "seeCommits": "查看 {count} 个提交",
     "finished": "{age} 前结束",
     "ran": "{age} 前运行",
-    "failed": "{age} 前失败"
+    "failed": "{age} 前失败",
+    "answered": "{age} 前答复完毕"
   },
   "act": {
     "leftover": {
@@ -306,10 +306,8 @@
     "alacritty": "Alacritty"
   },
   "side": {
-    "steps": "最近的步骤",
     "files": "文件",
-    "jobs": "后台",
-    "context": "上下文 {tokens, number} 个令牌"
+    "jobs": "后台"
   },
   "worktree": {
     "missing": "文件夹不存在"
@@ -818,7 +816,6 @@
       "open": "在设置中查看",
       "undo": "撤销"
     },
-    "openElsewhere": "在 Atlas 之外的终端中打开",
     "closePlace": "关闭并返回任务",
     "create": "创建工作树",
     "createAgain": "重新创建",
@@ -1001,5 +998,30 @@
     "inTheWay": "文件夹已恢复，但还有 {count} 个文件没有放回，仍由本机的 Git 保管。",
     "stillHeld": "这次没能放回。",
     "notKnown": "无法确认结果。重新打开这张卡片可查看当前状态。"
+  },
+  "outside": {
+    "works": "正在工作。",
+    "nothingToAnswer": "这个会话现在没有需要回答的内容。",
+    "subagents": "{count, plural, =1 {1 个子代理正在工作。} other {{count} 个子代理正在分工工作。}}",
+    "runs": "正在运行。",
+    "unread": "Atlas 无法读取它在做什么。",
+    "answered": "{age} 前答复完毕。",
+    "answeredOnce": "答复完毕。",
+    "lookForQuestion": "请到{terminal, select, none {终端} other { {terminal} }}中查看它是否提了问题。",
+    "quiet": "已有 {age} 没有动静。",
+    "quietNow": "没有动静。",
+    "failed": "{age} 前失败。",
+    "failedOnce": "失败。",
+    "look": "请到{terminal, select, none {终端} other { {terminal} }}中查看。",
+    "ended": "程序在 {age} 前结束。",
+    "waits": "正在等待你的回答。",
+    "waitedFor": "已等待 {age}",
+    "now": "正在做的事",
+    "last": "刚做完的事",
+    "running": "已运行 {age}",
+    "before": "在那之前做的事",
+    "took": "用时 {age}",
+    "lookOnly": "这里只能查看。要对话或停止，请到{terminal, select, none {终端} other { {terminal} }}中操作。",
+    "lately": "最近做的事"
   }
 }

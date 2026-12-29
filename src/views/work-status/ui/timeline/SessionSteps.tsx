@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
 import type { SessionHue } from '../../model/monitor-view';
-import { RunningBar } from '../sessions/StateWord';
+import { RunningBar } from '../sessions/RunningChip';
 import { StepLine } from '../sessions/StepLine';
 import { useAgeWords } from '../sessions/use-age';
 import type { SessionStep } from './timeline-work';

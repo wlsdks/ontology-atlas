@@ -108,7 +108,7 @@ test.describe("Work's agents", () => {
     await expect(card.getByTestId("running-ask-question")).toHaveText("Push 2 commits to origin?");
     await expect(card.getByTestId("running-ask-command")).toHaveText("git push -u origin fix/session-list-homes");
     await expect(card.getByTestId("running-ask-where")).toContainText("Answer in Claude Code in Ghostty");
-    await expect(card.getByTestId("running-ask-where")).toContainText("fix-session-list-homes");
+    await expect(card.getByTestId("work-elsewhere-says")).toHaveText("Waiting for your answer.");
     for (const button of ["allow", "deny", "open-there"]) await expect(page.getByTestId(`running-ask-${button}`)).toHaveCount(0);
     await expect(stage(page).getByTestId("monitor-opened")).toBeVisible();
     await page.keyboard.press("Enter");
@@ -130,7 +130,7 @@ test.describe("Work's agents", () => {
     await expect(failing).toContainText("failed · 55 s ago");
     await runFor(page, 10_000);
     await expect(failing).toHaveAttribute("data-state", "failed");
-    await expect(failing).toContainText("failed · 1 min ago");
+    await expect(failing).toContainText("Failed 1 min ago.");
     await expect(elsewhereRowOf(page, "A long session name")).toContainText("failed · 1 min ago");
   });
 
@@ -144,8 +144,10 @@ test.describe("Work's agents", () => {
     const shown = opened.getByTestId("monitor-opened-step");
     // The newest stands over them.
     await expect(page.getByTestId("work-doing-now")).toContainText("notes-10.md");
-    await expect(shown).toHaveCount(9);
+    await expect(shown).toHaveCount(5);
     await expect(shown.first()).toContainText("notes-9.md");
+    await page.getByTestId("monitor-more-steps").click();
+    await expect(shown).toHaveCount(9);
     await shown.first().hover();
     await page.mouse.wheel(0, 80);
     await expect.poll(() => stage(page).evaluate((pane) => pane.scrollTop)).toBeGreaterThan(0);
@@ -210,7 +212,7 @@ test.describe("Work's agents", () => {
     await expect(row).toHaveAttribute("data-state", "working");
     await runTo(startMs + 602_000);
     await expect(row).toHaveAttribute("data-state", "quiet");
-    await expect(row).toContainText("quiet for 10 min");
+    await expect(row).toContainText("No activity for 10 min.");
   });
 
   test("keeps an ended session's steps where it is open", async ({ page }) => {
@@ -232,13 +234,13 @@ test.describe("Work's agents", () => {
       : row));
     await setRows(page, leaves("running"));
     await expect(stage(page)).toHaveAttribute("data-state", "quiet", { timeout: 20_000 });
-    await expect(stage(page)).toContainText("quiet for 2 min");
+    await expect(stage(page)).toContainText("No activity for 2 min.");
     await setRows(page, leaves("ended"));
-    await expect(stage(page)).toContainText("ended 2 min ago", { timeout: 20_000 });
+    await expect(stage(page)).toContainText("Its program ended 2 min ago.", { timeout: 20_000 });
     await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
   });
 
-  test("draws a long command on two lines at most, and no step or path wider than its place", async ({ page }) => {
+  test("draws a long command on one line, and no step or path wider than its place", async ({ page }) => {
     const words = ["pnpm", "vitest", "--run", ...Array.from({ length: 30 }, (_, index) => `src/part/number-${index}.test.ts`)];
     const deep = `src/${"folder/".repeat(20)}rows.ts`;
     const world = monitorWorld(Date.now(), withSample(FIVE, 501, { steps: [{ words, startedAgoS: 50, endedAgoS: 40 }, { words, startedAgoS: 5, endedAgoS: null }], files: [[deep, 10]] }));
@@ -248,7 +250,7 @@ test.describe("Work's agents", () => {
       await page.setViewportSize({ width, height });
       await expect(page.getByTestId("work-doing-now")).toBeVisible();
       const lines = await page.getByTestId("work-doing-now").getByTestId("monitor-step").evaluate((element) => Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)));
-      expect(lines, `at ${width}`).toBe(2);
+      expect(lines, `at ${width}`).toBe(1);
       expect(await stage(page).evaluate((pane) => pane.scrollWidth - pane.clientWidth), `at ${width}`).toBe(0);
       const file = page.getByTestId("monitor-opened-file").first();
       expect(await file.evaluate((row) => row.scrollWidth - row.clientWidth), `at ${width}`).toBe(0);

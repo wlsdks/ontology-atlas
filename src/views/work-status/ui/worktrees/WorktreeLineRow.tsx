@@ -7,7 +7,7 @@ import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-statu
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { BranchName } from '../BranchName';
-import { RunningChip } from '../sessions/StateWord';
+import { RunningChip } from '../sessions/RunningChip';
 import { useCommitAge } from '../use-commit-age';
 import { justChanged } from './file-squares';
 import { FileSquares } from './FileSquares';

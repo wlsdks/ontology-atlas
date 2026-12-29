@@ -118,3 +118,33 @@ it('says in a line that nothing changed or that Git did not answer, and nothing 
   rerender(staged({}, activityOf(['a.ts'])));
   expect(screen.queryByText(none)).toBeNull();
 });
+
+const says = () => screen.getByTestId('work-elsewhere-says').textContent;
+const minutesAgo = (minutes: number) => FIXTURE_NOW_MS - minutes * 60_000;
+const subagent = (number: number, task: string | null, more: object = {}) => ({ number, type: 'implementer', task, state: 'working', activity: 'active', step: null, sinceMs: null, startedAtMs: minutesAgo(10), lifted: false, ...more });
+
+it('names each subagent by its task, and by its kind only where no task was read', () => {
+  const allSubagents = [subagent(1, 'Build the tabs'), subagent(2, 'Review the tabs'), subagent(3, null)] as unknown as RunningAgent['allSubagents'];
+  render(staged({ allSubagents, line: { kind: 'waitsForSubagents', count: 3, sinceMs: FIXTURE_NOW_MS } }));
+  expect(says()).toBe('3 subagents share the work.');
+  expect(screen.getAllByTestId('monitor-subagent').map((row) => row.textContent)).toEqual(['Build the tabs10 min', 'Review the tabs10 min', 'implementer10 min']);
+});
+
+it('puts the words the agent gave a step before its command, and makes none up', () => {
+  const described = { ...step('pnpm', 2000), line: { ...step('pnpm', 2000).line, description: 'Run the checks' } };
+  render(staged({ recent: [described, step('ls', 1000)] as unknown as RunningAgent['recent'] }));
+  expect(listed()).toEqual(['Run the checks']);
+  expect(screen.getByTestId('work-doing-now')).toHaveTextContent(/^Did just now.*ls$/);
+});
+
+it.each([
+  ['answered', { state: 'finished', line: { kind: 'finished', endedAtMs: minutesAgo(8) } }, 'Answered 8 min ago.', 'Check Ghostty in case it asked something.'],
+  ['looked at', { state: 'idle', line: { kind: 'finished', endedAtMs: minutesAgo(8) } }, 'Answered 8 min ago.', 'Check Ghostty in case it asked something.'],
+  ['quiet', { state: 'quiet', lastSignAtMs: minutesAgo(12) }, 'No activity for 12 min.', 'Check Ghostty.'],
+  ['unlisted', { isListed: false }, 'Running.', 'Atlas could not read what it is doing.'],
+])('answers first what it does and whether it needs the person: %s', (_, agent, sentence, more) => {
+  render(staged({ terminal: 'ghostty', ...agent } as unknown as Partial<RunningAgent>));
+  expect(says()).toBe(sentence);
+  expect(screen.getByText(more)).toBeVisible();
+  expect(screen.getByTestId('work-elsewhere-look-only')).toHaveTextContent('in Ghostty');
+});

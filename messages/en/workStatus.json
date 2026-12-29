@@ -142,7 +142,6 @@
     "script": "script, {count, plural, one {# line} other {# lines}}",
     "programs": "Running {programs}",
     "stepFailed": "failed",
-    "waitsForSubagents": "Waiting for {count, plural, one {# subagent} other {# subagents}}",
     "shares": "Shares its folder with {who}",
     "running": "running {age}",
     "justStarted": "just started",
@@ -150,7 +149,8 @@
     "seeCommits": "{count, plural, one {See # commit} other {See # commits}}",
     "finished": "finished {age} ago",
     "ran": "ran {age} ago",
-    "failed": "failed · {age} ago"
+    "failed": "failed · {age} ago",
+    "answered": "answered {age} ago"
   },
   "act": {
     "leftover": {
@@ -306,10 +306,8 @@
     "alacritty": "Alacritty"
   },
   "side": {
-    "steps": "Last steps",
     "files": "Files",
-    "jobs": "In the background",
-    "context": "{tokens, number} tokens in context"
+    "jobs": "In the background"
   },
   "worktree": {
     "missing": "folder missing"
@@ -818,7 +816,6 @@
       "open": "Open in Settings",
       "undo": "Undo"
     },
-    "openElsewhere": "Open in a terminal outside Atlas",
     "closePlace": "Close and go back to the task",
     "create": "Create worktree",
     "createAgain": "Create again",
@@ -1001,5 +998,30 @@
     "inTheWay": "The folder is back, but {count, plural, one {# file is} other {# files are}} not yet. Git keeps them on this computer.",
     "stillHeld": "They could not be put back this time.",
     "notKnown": "Atlas could not tell how it ended. Open this card again to see how it stands."
+  },
+  "outside": {
+    "works": "Working.",
+    "nothingToAnswer": "Nothing to answer in this session now.",
+    "subagents": "{count, plural, one {A subagent is working.} other {# subagents share the work.}}",
+    "runs": "Running.",
+    "unread": "Atlas could not read what it is doing.",
+    "answered": "Answered {age} ago.",
+    "answeredOnce": "Answered.",
+    "lookForQuestion": "Check {terminal, select, none {its terminal} other {{terminal}}} in case it asked something.",
+    "quiet": "No activity for {age}.",
+    "quietNow": "No activity.",
+    "failed": "Failed {age} ago.",
+    "failedOnce": "Failed.",
+    "look": "Check {terminal, select, none {its terminal} other {{terminal}}}.",
+    "ended": "Its program ended {age} ago.",
+    "waits": "Waiting for your answer.",
+    "waitedFor": "waiting {age}",
+    "now": "Doing now",
+    "last": "Did just now",
+    "running": "running {age}",
+    "before": "Before that",
+    "took": "took {age}",
+    "lookOnly": "You can only look here. Talk to it or stop it in {terminal, select, none {its terminal} other {{terminal}}}.",
+    "lately": "Lately"
   }
 }

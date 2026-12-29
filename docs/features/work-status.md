@@ -511,8 +511,14 @@ does, the row says **Running**, as its program is, and never Working; one closed
 while its program ends. One that waits
 stands among the tasks instead, and its request says where to answer.
 
-A press opens it beside the list: its state and branch, what it does **now** in full (a long command on two
-lines at most), its running subagents, its last steps with how long each took, and its background jobs. Its
+A press opens it beside the list, and one sentence comes first: what it does, and whether it needs the
+person. One at rest is said to have answered, never to be done, as an agent that asks in plain words rests
+too. Under it stands what it does **now**: the words the agent gave the step where it gave any, and the
+command on one line. Work handed to subagents is a list of their tasks, each with how long it has run, and
+with the step it is at once that takes over a minute; the session's own earlier steps are left out
+meanwhile. Otherwise its last five steps stand there with the time of each, the rest a press away, and how
+long one took from a minute up, then its background jobs. One that waits shows its question and whole
+command first. The foot says that it can only be looked at here, and where to talk to it. Its
 files not committed, the map concepts that cite them and its commits stand at the right where the window
 has room for both, else over its last steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
 

@@ -133,7 +133,7 @@ it('stays on a session that ends while it is open, and hands the typing focus to
   await screen.findByTestId('work-elsewhere-stage');
   const ended = { ...open.selected!, endedAtMs: open.nowMs - 10_000 };
   rerender(drawn({ ...open, board: NOBODY, sessions: [ended], selected: ended }));
-  expect(screen.getByTestId('work-elsewhere-stage')).toHaveTextContent('ended 10 s ago');
+  expect(screen.getByTestId('work-elsewhere-stage')).toHaveTextContent('Its program ended 10 s ago.');
   expect(rowOf('k1')).toHaveAttribute('aria-current', 'true');
   expect(rowOf('k1')).toHaveTextContent('ended 10 s ago');
   // Its address is let go, as after a reload.
