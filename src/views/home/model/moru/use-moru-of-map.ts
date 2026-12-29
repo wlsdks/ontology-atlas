@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 
-import { moruShownPreference, moruSizePreference, type MoruCorner } from '@/features/moru';
+import { moruShownPreference, onTheTitleBar } from '@/features/moru';
 import { hideSeatedFix } from '@/features/workarounds-fix';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -10,12 +10,7 @@ import { tellMapRoomMoves } from '@/widgets/ontology-map';
 import type { useTopologyAgentOrchestration } from '../agent/use-topology-agent-orchestration';
 import { followPanel } from './follow-panel';
 
-/** Under the notifications, his right edge and theirs in one line. A concept's panel starts on the line he stands on. */
-const UNDER_THE_ROW: MoruCorner = { right: 24, line: 106, place: 'map' };
-/** Where a concept's, a relation's or a form's panel starts at the map's right. */
-const RIGHT_PANEL_TOP_VAR = '--topology-node-popover-top';
-/** The largest of him stands this much lower, and the panel starts there. */
-const LARGE_STANDS_AT = 136;
+const ON_THE_MAPS_BAR = onTheTitleBar('map');
 
 interface MoruOfMapSources {
   isPanelOpen: boolean;
@@ -55,17 +50,8 @@ export function useMoruOfMap({ isPanelOpen, restoreKnown, vaultStatus, agentDock
     if (!isPieceHere) tellMapRoomMoves({ durationMs: 0 });
   }, [isPanelOpen, isPieceHere]);
 
-  const isLarge = moruSizePreference.use() === 'large';
-  const rightPanelTop = isInApp ? (isShown && isLarge ? LARGE_STANDS_AT : UNDER_THE_ROW.line) : null;
-  useLayoutEffect(() => {
-    if (rightPanelTop === null) return undefined;
-    const { style } = document.documentElement;
-    style.setProperty(RIGHT_PANEL_TOP_VAR, `calc(${rightPanelTop}px / var(--topology-ui-scale-factor))`);
-    return () => void style.removeProperty(RIGHT_PANEL_TOP_VAR);
-  }, [rightPanelTop]);
-
   return {
     pageRef, facts, ownTalk, wasSentOff: wasMoruSentOff, press, toggle, toggleByKey, onPanelMoves,
-    mayStand: restoreKnown, arrival: vaultStatus, corner: UNDER_THE_ROW, isInApp, isHere: isInApp && isShown && restoreKnown && isPieceHere, isOff: isInApp && !isShown,
+    mayStand: restoreKnown, arrival: vaultStatus, corner: ON_THE_MAPS_BAR, isInApp, isHere: isInApp && isShown && restoreKnown && isPieceHere, isOff: isInApp && !isShown,
   };
 }

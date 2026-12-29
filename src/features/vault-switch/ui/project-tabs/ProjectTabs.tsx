@@ -24,11 +24,11 @@ const TAB_BOX = 'h-7 w-auto shrink-0 pt-0 pr-7 pb-0 pl-3 whitespace-nowrap';
 /** The projects that stand as tabs in the seat of the folder's chip; one project keeps the chip. */
 export function ProjectTabs({ onNew }: { onNew: () => void }) {
   const projects = useProjectTabs();
-  if (projects === null) return <VaultSwitchChip place="bar" onNew={onNew} />;
+  if (projects === null) return <VaultSwitchChip onNew={onNew} />;
   if (projects.tabs.length < 2) {
     return (
       <div className="flex items-center gap-2">
-        <VaultSwitchChip place="bar" onNew={onNew} />
+        <VaultSwitchChip onNew={onNew} />
         <AddProject projects={projects} />
       </div>
     );
@@ -234,7 +234,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
         <MoreProjectsWidth ref={more} count={tabs.length} />
         {hidden.length > 0 ? <MoreProjects hidden={hidden} projects={projects} /> : null}
         <AddProject projects={projects} />
-        <VaultSwitchChip place="bar" onNew={onNew} standIn={openTab} />
+        <VaultSwitchChip onNew={onNew} standIn={openTab} />
         <span role="status" className="sr-only">{said}</span>
       </div>
     </TooltipProvider>

@@ -43,9 +43,8 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { closeKeepingUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { useKeptWhileEdited } from '@/shared/lib/navigation/use-kept-while-edited';
 import { useSaysGone } from '@/shared/ui/fields/gone-file';
-import { useFolderCrumb } from '@/shared/ui/layout/folder-crumb';
+import { PageHeaderBar } from '@/shared/ui/layout/page-header-bar';
 import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
-import { TitleBarDragStrip } from '@/shared/ui/layout/title-bar-drag-strip';
 
 type MapState = 'loading' | 'failed' | 'empty' | 'ready';
 
@@ -105,7 +104,7 @@ function useMeasured(element: HTMLElement | null, read: (element: HTMLElement) =
  */
 export function OrganizationMapPage() {
   const t = useTranslations('organization');
-  const folderChip = useFolderCrumb('map');
+  const tRail = useTranslations('navRail');
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
@@ -448,7 +447,7 @@ export function OrganizationMapPage() {
       onKeyDown={letGoOnEscape}
       className="on-map-ground flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
     >
-      <h1 className="sr-only">{t('map.label', { count: documents?.length ?? 0 })}</h1>
+      <PageHeaderBar title={tRail('map')} actions={state === 'ready' ? addButton('organization-map-add') : null} />
       <div ref={stageRef} data-testid="organization-map-stage" className="relative flex min-h-0 flex-1 overflow-hidden">
       {state === 'ready' && read.value && documents ? (
         <>
@@ -474,8 +473,6 @@ export function OrganizationMapPage() {
             ways={mapWays}
             topInsetPx={wayCard && cardElement && cardSide === 'top' ? cardHeight + CARD_EDGE_PX : notesBottom}
           />
-          {/* The band over the ground moves the window, as every page's title bar does; the map pans from below it. */}
-          <TitleBarDragStrip place="map" />
           {listShown ? <MapListPanel
             documents={documents}
             onShowUnit={(slug) => controls.current?.showUnit(slug)}
@@ -497,9 +494,6 @@ export function OrganizationMapPage() {
               </Tooltip>
             </div>
           )}
-          <div className="pointer-events-none absolute top-4 z-20 flex" style={{ right: rightCover + CARD_EDGE_PX }}>
-            <div className="pointer-events-auto">{addButton('organization-map-add')}</div>
-          </div>
           {wayAnswer && wayCard ? (
             <div
               data-testid="organization-map-way-dock"
@@ -531,7 +525,7 @@ export function OrganizationMapPage() {
             </div>
           ) : null}
           {pickLine ? (
-            <div className="pointer-events-none absolute top-14 z-20 flex" style={{ left: topLineLeft, right: rightCover + EDGE_INSET_PX }}>
+            <div className="pointer-events-none absolute top-4 z-20 flex" style={{ left: topLineLeft, right: rightCover + EDGE_INSET_PX }}>
               <p
                 role="status"
                 data-testid={pickLine.testId}
@@ -591,19 +585,12 @@ export function OrganizationMapPage() {
           <EmptyMapStage rootPath={rootPath} addButton={addButton('organization-map-empty-add')} />
         </div>
       )}
-      {state === 'ready' ? null : <TitleBarDragStrip place="map" />}
-      {/* The map has no title bar, so the open folder's switcher leads the free map's top line, or the stage's corner while no map is drawn; below `lg` no chrome names the folder. */}
-      {folderChip ? (
-        <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20" style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX }}>
-          {folderChip}
-        </div>
-      ) : null}
       {/* The stage's notes, one under another; the fitted map keeps clear of them. The line that asks which document stands in their place, and they keep their room, so the map holds still under the hand. */}
       {(removed || unreadProblems) && !wayCard && state !== 'loading' ? (
         <div
           ref={setNotesElement}
           data-testid="organization-map-notes"
-          className={`pointer-events-none absolute top-14 z-10 flex flex-col items-start gap-1.5 ${pickLine ? 'invisible' : ''}`}
+          className={`pointer-events-none absolute top-4 z-10 flex flex-col items-start gap-1.5 ${pickLine ? 'invisible' : ''}`}
           style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX, right: rightCover + EDGE_INSET_PX }}
         >
           {/* A removed document has no panel to offer its Undo, so the stage does. */}

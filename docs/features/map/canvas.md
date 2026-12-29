@@ -231,9 +231,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
 - **Filter active** → bottom-left "filter · N / TOTAL" badge
 - **The chrome is one surface per job** (2026-12-09) → the map's floating chrome
   was 13 equally bordered 36 px boxes for six jobs, three of them bare icons to
-  guess. It is now three groups (`ChromeGroup`), each one border holding named
-  segments, plus one fact drawn as ink:
-  - the **command bar** at the free map's top left (`map-command-bar`): the
+  guess. It is now three groups (`ChromeGroup`) of named segments, plus one fact
+  drawn as ink:
+  - the **command bar** in the title bar, after the page's name (`map-command-bar`): the
     folder (or **Open ontology folder ⌘O** before one is open; hidden below
     `lg`), **Search ⌘K**, **View**, which holds only what is about the
     view, in seven rows: the three map views, **Brighten the last 7 days** (the
@@ -257,7 +257,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
     it is hidden. Realm, path,
     workarounds and History chips follow the bar. The workarounds chip keeps
     its folder's last count while a later visit counts again;
-  - the toolbar keeps **one row at every width** (2026-12-22,
+  - the toolbar stands in the window's title bar, after the page's name
+    (2026-12-29), and keeps **one row at every width** (2026-12-22,
     `use-toolbar-fold.ts`): it measures its pieces and folds only as many as
     the room asks for, in one order: the word History, the change after the
     workarounds count, that chip's word, ⌘K, the word Search, the word View,

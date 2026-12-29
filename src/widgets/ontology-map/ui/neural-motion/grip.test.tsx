@@ -151,9 +151,8 @@ it("selected on a turned cloud, refits it into the area the panel leaves, where 
   expect(neuralTurnProblems(turn)).toEqual([]);
   expect(changeOver(turn, "yaw"), "the angle the hand asked for").toBeCloseTo(Math.PI / 4, 2);
   const panel = map.covers().find(({ what }) => what === "topology-node-popover-positioner")!.box;
-  const toolbar = map.covers().find(({ what }) => what === "topology-top-toolbar")!.box;
   const { height } = map.probe().camera()!;
-  expect(map.probe().nodes().filter((n) => !n.hidden && (n.x < 0 || n.x > panel.minX || n.y < toolbar.maxY || n.y > height)).map((n) => n.id)).toEqual([]);
+  expect(map.probe().nodes().filter((n) => !n.hidden && (n.x < 0 || n.x > panel.minX || n.y < 0 || n.y > height)).map((n) => n.id)).toEqual([]);
 });
 
 describe.each([{ motion: "full", reduced: false }, { motion: "reduced", reduced: true }])("Neural with a concept selected, $motion motion", ({ reduced }) => {

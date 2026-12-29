@@ -111,7 +111,7 @@ export function AgentActivityChip({
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    const toolbar = rootRef.current?.closest<HTMLElement>('[data-popover-boundary="free-map"]');
+    const toolbar = rootRef.current?.closest<HTMLElement>('[data-popover-boundary]');
     const parent = panel?.offsetParent;
     if (!open || !panel || !toolbar || !(parent instanceof HTMLElement)) return;
     const place = () => {
@@ -315,7 +315,7 @@ export function AgentActivityChip({
       {!showStatus ? conversation?.('entry') : null}
       {showBell ? (
         <>
-          <ChromeDivider />
+          {showStatus || conversation ? <ChromeDivider /> : null}
           <ChromeSegment
             ref={bellRef}
             active={openSurface === 'notifications'}

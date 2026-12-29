@@ -91,7 +91,7 @@ export function PageHeaderBar({
   /** `p` where the pane below already owns the page's one h1. */
   titleAs?: 'h1' | 'p';
 }) {
-  const folder = useFolderCrumb('bar');
+  const folder = useFolderCrumb();
   const crumb = isOverFolders ? null : folder;
   const rowRef = useRef<HTMLDivElement>(null);
   const keepsRow = usePageFolds(foldsAt) && Boolean(list);
@@ -179,7 +179,7 @@ const FOLDER_GIVES_WAY =
  * where the page's bar will hold it, so the chip that started a switch stays in view and in place.
  */
 export function FolderTitleBar({ title }: { title: string | null }) {
-  const crumb = useFolderCrumb('bar');
+  const crumb = useFolderCrumb();
   return (
     <TitleBarFrame>
       <div className={cn('flex h-full items-center', BAR_ENDS)}>
@@ -192,12 +192,29 @@ export function FolderTitleBar({ title }: { title: string | null }) {
   );
 }
 
-function TitleBarFrame({ children }: { children: ReactNode }) {
+/**
+ * The title bar of a map whose tools stand in it, after its name: the folder leads them, and they fold by
+ * their own measure (`use-toolbar-fold.ts`). `end` stands last, before Moru's place. What a tool opens hangs
+ * over the map and every panel on it; the bar itself then paints nothing, or it would cut the talk's top off.
+ */
+export function ToolTitleBar({ title, end, children }: { title: string; end?: ReactNode; children?: ReactNode }) {
+  return (
+    <TitleBarFrame className="has-[[data-lane-popover=open]]:z-50 has-[[data-lane-popover=open]]:bg-transparent">
+      <div data-page-header-row className={cn('flex h-full items-center gap-2', BAR_ENDS)}>
+        <h1 data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap')}>{title}</h1>
+        {children}
+        {end}
+      </div>
+    </TitleBarFrame>
+  );
+}
+
+function TitleBarFrame({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <div
       data-page-header-bar=""
       data-tauri-drag-region="deep"
-      className="sticky top-0 z-20 h-[var(--app-title-bar-height)] shrink-0 bg-[color:var(--frame-canvas)] [--bar-start:calc(84px-var(--app-nav-rail-width))] in-[.topology-ui-scale]:[--bar-start:calc((84px-var(--app-nav-rail-width))/var(--topology-ui-scale-factor))]"
+      className={cn('sticky top-0 z-20 h-[var(--app-title-bar-height)] shrink-0 bg-[color:var(--frame-canvas)] [--bar-start:calc(84px-var(--app-nav-rail-width))] in-[.topology-ui-scale]:[--bar-start:calc((84px-var(--app-nav-rail-width))/var(--topology-ui-scale-factor))]', className)}
     >
       {children}
     </div>

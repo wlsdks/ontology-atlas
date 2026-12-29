@@ -9,7 +9,7 @@ import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-s
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { PaneNavigationContext, type PaneNavigation } from "@/shared/lib/navigation/pane-link";
-import { FolderCrumbContext, type FolderCrumbPlace } from "@/shared/ui/layout/folder-crumb";
+import { FolderCrumbContext } from "@/shared/ui/layout/folder-crumb";
 import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
 import { FolderTitleBar } from "@/shared/ui/layout/page-header-bar";
 import { FolderOpen } from "lucide-react";
@@ -147,10 +147,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
   const isGit = destination === "git";
   // This computer is the same with any folder, so without one it asks for none.
   const asksForFolder = destination !== "thisComputer";
-  const folderCrumb = useCallback(
-    (place: FolderCrumbPlace) => <FolderCrumb place={place} isGit={isGit} asks={asksForFolder && place === "bar"} onNew={openNewFolder} />,
-    [asksForFolder, isGit, openNewFolder],
-  );
+  const folderCrumb = useMemo(() => <FolderCrumb isGit={isGit} asks={asksForFolder} onNew={openNewFolder} />, [asksForFolder, isGit, openNewFolder]);
   const folderScope = useVaultSessionIdentityScope();
   const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
   const shownSlug = useCommittedSearchText('slug');
@@ -211,19 +208,16 @@ function ShellColumn({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The open folder at the start of the title bar, or on a map's chrome; before a folder is open,
- * the way to choose one, which only a title bar offers. Git shows several as tabs.
- */
-function FolderCrumb({ place, isGit, asks, onNew }: { place: FolderCrumbPlace; isGit: boolean; asks: boolean; onNew: () => void }) {
+/** The open folder at the start of the title bar; before a folder is open, the way to choose one. Git shows several as tabs. */
+function FolderCrumb({ isGit, asks, onNew }: { isGit: boolean; asks: boolean; onNew: () => void }) {
   const vault = useLocalVault("handle", "manifest", "partialTotal", "status");
   const hydrated = useHydrated();
   const opening = vault.status === "opening" || vault.status === "loading";
   if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return asks ? <NoFolderCrumb /> : null;
   return (
     <>
-      <SilentSuspense><AllProjectsCrumb place={place} /></SilentSuspense>
-      {isGit && place === "bar" ? <ProjectTabs onNew={onNew} /> : <VaultSwitchChip place={place} onNew={onNew} />}
+      <SilentSuspense><AllProjectsCrumb /></SilentSuspense>
+      {isGit ? <ProjectTabs onNew={onNew} /> : <VaultSwitchChip onNew={onNew} />}
     </>
   );
 }
@@ -301,8 +295,8 @@ function VaultRouteIdentityBoundary({
  */
 function VaultOpeningPane({ words, reserveRail, pathname }: { words: VaultOpeningWords; reserveRail: boolean; pathname: string }) {
   const tRail = useTranslations("navRail");
-  // The page to come is named where its own bar will name it; a map has none.
-  const destination = isMapCanvasRoute(pathname) ? null : resolveActiveNavDestination(pathname);
+  // The page to come is named where its own bar will name it.
+  const destination = resolveActiveNavDestination(pathname);
   return (
     <div
       data-testid="vault-route-identity-pending"

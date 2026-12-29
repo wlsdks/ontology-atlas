@@ -7,7 +7,7 @@ import en from '../../../../../messages/en.json';
 import { monitorOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import type { MonitorActions } from '@/widgets/work-monitor';
 import type { AtlasAsk } from './ask-words';
-import { ANSWER_GUARD_MS } from '@/widgets/work-monitor';
+import { ANSWER_GUARD_MS } from '@/widgets/work-monitor/ui/ask/use-answer-guard';
 import { WaitCard } from './WaitCard';
 
 const PUSH = ['git', 'push', '--force', 'origin', 'main'];

@@ -387,7 +387,7 @@ only read in `computeOverviewFitScale`/`computeOverviewCameraTarget` (fit when n
      */
     --map-safe-inset-left: 376;
     --map-safe-inset-right: 112;
-    --map-safe-inset-top: 148; /* 96 Chrome + top docking cluster chip (+N) height/gap — QA-A D1: Defect where chips were hidden behind the search bar on first paint */
+    --map-safe-inset-top: 48; /* The panels' 24 twice. Of 44 to 64 the simulated windows lose the fewest names at it. */
     --map-safe-inset-bottom: 96;
 
     /*
@@ -496,7 +496,7 @@ still recedes compared to primary. Guardian follow-up #2. */
     /* 18→24px (feat/chrome-system §4) — Converging to the 24px alignment rail
        of the chrome system. Maintain single source via --chrome-inset reference. */
     --topology-index-inset: var(--chrome-inset);
-    --topology-index-top: 84px;
+    --topology-index-top: var(--topology-index-inset);
   }
 
 }

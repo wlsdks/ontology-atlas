@@ -1,4 +1,4 @@
-export { cleanupPlanSeen, closeCleanupDialog, hideCleanup, pressCleanup, putBackRemoved, useCutOffRemoval } from './model/cleanup-run';
+export { useCutOffRemoval } from './model/cleanup-run';
 export { PLAIN_ADDRESS, searchWith } from './model/monitor-address';
 export { type AskAnswer, type Monitor, type MonitorActions, type MonitorAddress, type MonitorGo, type MonitorSession, type SessionHue } from './model/monitor-view';
 export { sessionListLine, type SessionListLine } from './model/session-list-line';
@@ -11,7 +11,7 @@ export { type MonitorRead, useMonitor } from './model/use-monitor';
 export { usePageVisible } from './model/use-visible-clock';
 export { useWorkRepository } from './model/use-work-repository';
 export { useWorkStatus } from './model/use-work-status';
-export { ANSWER_GUARD_MS, type AnswerGuard, useAnswerGuard } from './ui/ask/use-answer-guard';
+export { type AnswerGuard, useAnswerGuard } from './ui/ask/use-answer-guard';
 export { sessionColour } from './ui/bar/session-colour';
 export { BranchName } from './ui/BranchName';
 export { CleanupSeat } from './ui/CleanupSeat';

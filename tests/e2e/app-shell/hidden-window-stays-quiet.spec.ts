@@ -92,6 +92,8 @@ async function tooManyOf(page: Page, route: string): Promise<string[]> {
 
 test("a screen nobody sees asks Rust for almost nothing", async ({ page }) => {
   await page.clock.install();
+  // The offer to clear build cache arrives once, three minutes after the start, in the middle of some screen's minute.
+  await page.addInitScript(() => localStorage.setItem("atlas.autoClear.offer", "off"));
   await page.setViewportSize({ width: 1512, height: 900 });
   await installDesktopRailRuntime(page);
   await mountDesktopVault(page, "ko");

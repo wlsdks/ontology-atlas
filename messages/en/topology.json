@@ -42,7 +42,6 @@
   "documentTitle": "Map",
   "srHeading": "Map",
   "selectionAnnouncement": "{name} selected. Depends on {deps, number}, used by {referenced, number}.",
-  "mobileTagline": "Concept map.",
   "workspace": {
     "subtitle": "<b>{concepts}</b> concepts · <b>{relations}</b> relations{growth}",
     "eyebrow": "{concepts, plural, one {# concept} other {# concepts}}"
@@ -211,8 +210,6 @@
     "relayoutToast": "Rearranging the map",
     "spotlightEmptyTooltip": "Nothing changed recently. Edit a document and it shows here",
     "spotlightLabel": "Recent",
-    "switchToMyDataLabel": "Open ontology folder",
-    "switchToMyDataTooltip": "Open ontology folder: the map shows its concepts ({commandKey}O)",
     "close": "Close",
     "shortcutsTooltip": "Keyboard shortcuts (?)",
     "documentsLabel": "Documents",

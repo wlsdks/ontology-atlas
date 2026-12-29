@@ -34,8 +34,7 @@ for (const id of PAGES) {
     await goTo(page, id);
     await expect(him(page)).toBeVisible();
     const onThePage = await middle(page, 'moru');
-    expect(onThePage.x, 'he keeps his x on every screen').toBe(onTheMap.x);
-    expect(onThePage.bottom).toBeLessThan(onTheMap.top);
+    expect(onThePage, 'he keeps his place on every screen, the map among them').toEqual(onTheMap);
     expect(await page.evaluate((x) => [...document.querySelectorAll('[data-page-header-bar] :is(button, a, h1, p, span)')]
       .filter((element) => element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().right > x)
       .map((element) => element.textContent), onThePage.x - 30), 'the bar ends before him').toEqual([]);

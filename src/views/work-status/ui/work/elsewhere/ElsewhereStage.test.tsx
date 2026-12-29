@@ -9,7 +9,7 @@ import type { WorktreeActivity, WorktreeRow } from '@/shared/lib/work-status/tau
 import en from '../../../../../../messages/en.json';
 import type { ListRow, Monitor } from '@/widgets/work-monitor';
 import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
-import { ANSWER_GUARD_MS } from '@/widgets/work-monitor';
+import { ANSWER_GUARD_MS } from '@/widgets/work-monitor/ui/ask/use-answer-guard';
 import { ElsewhereChanged } from './ElsewhereChanged';
 import { ElsewhereStage } from './ElsewhereStage';
 
