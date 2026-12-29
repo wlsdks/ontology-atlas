@@ -125,7 +125,7 @@ pub(crate) fn named_folder(program: &dyn TalkProgram, folder: &str) -> String {
 fn is_since(call: &str, since: [u16; 3]) -> String {
     let [major, minor, patch] = since;
     format!(
-        r#"{call} --version </dev/null 2>/dev/null | command awk -F'[^0-9]+' 'NR == 1 {{ is = $1 > {major} || ($1 == {major} && ($2 > {minor} || ($2 == {minor} && $3 >= {patch}))) }} END {{ exit !is }}'"#
+        r"{call} --version </dev/null 2>/dev/null | command awk -F'[^0-9]+' 'NR == 1 {{ is = $1 > {major} || ($1 == {major} && ($2 > {minor} || ($2 == {minor} && $3 >= {patch}))) }} END {{ exit !is }}'"
     )
 }
 

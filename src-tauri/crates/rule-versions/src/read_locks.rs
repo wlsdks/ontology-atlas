@@ -41,7 +41,9 @@ impl ReadLocks {
         };
         self.0.iter().any(|lock| match lock.begins {
             Begins::AtTheProject => lock.covers(&below),
-            Begins::Anywhere => (0..below.len()).any(|at| lock.covers(&below[at..])),
+            Begins::Anywhere => {
+                (0..below.len()).any(|at| below.get(at..).is_some_and(|rest| lock.covers(rest)))
+            }
             Begins::AtTheDisk => whole().is_some_and(|whole| lock.covers(&whole)),
         })
     }
@@ -83,14 +85,19 @@ impl Lock {
 
     /// Whether it names `path` or a folder that `path` is in.
     fn covers(&self, path: &[Vec<char>]) -> bool {
-        (1..=path.len()).any(|many| {
+        let mut named = (1..=path.len()).filter_map(|many| path.get(..many));
+        named.any(|named| {
             fits(
                 &self.parts,
-                &path[..many],
+                named,
                 |part| part[..] == ANY_FOLDERS,
                 |part, name| {
-                    let tokens = tokens_of(part);
-                    fits(&tokens, name, |one| *one == Token::Any, Token::takes)
+                    fits(
+                        &tokens_of(part),
+                        name,
+                        |one| *one == Token::Any,
+                        |one, letter| one.takes(*letter),
+                    )
                 },
             )
         })
@@ -107,13 +114,13 @@ fn fits<P, T>(
 ) -> bool {
     let (mut at, mut read) = (0, 0);
     let mut last_any: Option<(usize, usize)> = None;
-    while read < text.len() {
+    while let Some(next) = text.get(read) {
         match pattern.get(at) {
             Some(one) if is_any(one) => {
                 last_any = Some((at, read));
                 at += 1;
             }
-            Some(one) if takes(one, &text[read]) => {
+            Some(one) if takes(one, next) => {
                 at += 1;
                 read += 1;
             }
@@ -127,7 +134,7 @@ fn fits<P, T>(
             }
         }
     }
-    pattern[at..].iter().all(is_any)
+    pattern.get(at..).unwrap_or_default().iter().all(is_any)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -141,55 +148,53 @@ enum Token {
 }
 
 impl Token {
-    fn takes(&self, letter: &char) -> bool {
+    fn takes(&self, letter: char) -> bool {
         match self {
             Self::Any | Self::One => true,
-            Self::Letter(one) => one == letter,
+            Self::Letter(one) => *one == letter,
             Self::Among(ranges) => ranges
                 .iter()
-                .any(|(from, to)| (from..=to).contains(&letter)),
+                .any(|(from, to)| (*from..=*to).contains(&letter)),
         }
     }
 }
 
 fn tokens_of(part: &[char]) -> Vec<Token> {
     let mut tokens = Vec::new();
-    let mut at = 0;
-    while let Some(&letter) = part.get(at) {
-        at += 1;
-        tokens.push(match letter {
-            '*' => Token::Any,
-            '?' => Token::One,
-            '\\' if at < part.len() => {
-                at += 1;
-                Token::Letter(part[at - 1])
-            }
-            '[' => match among(&part[at..]) {
-                Some((token, read)) => {
-                    at += read;
-                    token
-                }
-                None => Token::Letter('['),
-            },
-            letter => Token::Letter(letter),
-        });
+    let mut rest = part;
+    while let Some((letter, after)) = rest.split_first() {
+        let (token, after) = match (letter, after) {
+            ('*', _) => (Token::Any, after),
+            ('?', _) => (Token::One, after),
+            ('\\', [next, after @ ..]) => (Token::Letter(*next), after),
+            ('[', _) => among(after).unwrap_or((Token::Letter('['), after)),
+            _ => (Token::Letter(*letter), after),
+        };
+        tokens.push(token);
+        rest = after;
     }
     tokens
 }
 
-/// What stands behind a `[`, with how many letters of it were read. `None` where no `]` ends it. It is no more
-/// than Claude Code makes of it: `!` and `^` turn nothing round there, and `]` ends it wherever it stands.
-fn among(rest: &[char]) -> Option<(Token, usize)> {
+/// What stands behind a `[`, and what comes after it. `None` where no `]` ends it. It is no more than Claude
+/// Code makes of it: `!` and `^` turn nothing round there, and `]` ends it wherever it stands.
+fn among(rest: &[char]) -> Option<(Token, &[char])> {
     let ends = rest.iter().position(|one| *one == ']')?;
-    let letters = &rest[..ends];
+    let (mut letters, after) = (rest.get(..ends)?, rest.get(ends + 1..)?);
     let mut ranges = Vec::new();
-    let mut at = 0;
-    while let Some(&from) = letters.get(at) {
-        let to = letters.get(at + 2).filter(|_| letters[at + 1] == '-');
-        ranges.push((from, *to.unwrap_or(&from)));
-        at += if to.is_some() { 3 } else { 1 };
+    loop {
+        letters = match letters {
+            [from, '-', to, others @ ..] => {
+                ranges.push((*from, *to));
+                others
+            }
+            [one, others @ ..] => {
+                ranges.push((*one, *one));
+                others
+            }
+            [] => return Some((Token::Among(ranges), after)),
+        };
     }
-    Some((Token::Among(ranges), ends + 1))
 }
 
 #[cfg(test)]
