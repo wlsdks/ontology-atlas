@@ -6,12 +6,6 @@ use std::sync::atomic::AtomicUsize;
 
 use super::*;
 
-#[expect(non_snake_case, reason = "it reads as the clock it stands for")]
-pub(super) fn UNIX(at: Moment) -> SystemTime {
-    let since = Duration::from_millis(u64::try_from(at.epoch_ms()).unwrap());
-    SystemTime::UNIX_EPOCH + since
-}
-
 /// Asked once, told as a refused sign-in, and not asked again until somebody's own fetch went through.
 #[track_caller]
 pub(super) fn refuses(world: &World, attempts: &dyn Fn() -> usize) {
@@ -173,6 +167,7 @@ fn no_other_address_than_origins_is_asked() {
     assert_eq!(asked.load(Ordering::SeqCst), 0);
 }
 
+/// The fetch is refused, and one in a terminal still brings `main` along.
 #[test]
 fn a_repository_with_its_own_way_to_connect_is_not_asked_and_needs_nobody() {
     let world = World::switched_on("auto-pull-own-ssh");
