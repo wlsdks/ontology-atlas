@@ -1,10 +1,12 @@
 //! Names the app's version as `ATLAS_APP_VERSION`, for the `User-Agent` of every request. The app's
 //! manifest is the one place that states it.
 
-use std::path::Path;
+use std::{env, path::PathBuf};
 
 fn main() {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml");
+    // Asked as the script runs: a compiler cache hands one checkout the script another one built.
+    let crate_folder = env::var_os("CARGO_MANIFEST_DIR").expect("Cargo names the crate's folder");
+    let manifest = PathBuf::from(crate_folder).join("../../Cargo.toml");
     println!("cargo::rerun-if-changed={}", manifest.display());
     let text = std::fs::read_to_string(&manifest).expect("the app's manifest is readable");
     let version = text
