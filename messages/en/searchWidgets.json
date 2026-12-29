@@ -83,6 +83,7 @@
     "screens": {
       "heading": "Screens",
       "names": {
+        "computer": "This computer",
         "conflicts": "Conflicts",
         "unverified": "Unverified",
         "workarounds": "Workarounds"
@@ -110,7 +111,8 @@
         "tickets": "tasks|scope|left out|not checked",
         "conflicts": "merge conflict|worktrees|overlap",
         "unverified": "uncertain|not checked",
-        "workarounds": "hacks|temporary code|technical debt"
+        "workarounds": "hacks|temporary code|technical debt",
+        "computer": "build cache|auto-clear|disk space|free space|storage|CPU|memory|ports"
       }
     },
     "askAgent": "Ask the agent"

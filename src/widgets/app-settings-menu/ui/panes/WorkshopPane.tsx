@@ -1,3 +1,4 @@
+import { HardDrive } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { DESTINATION_ICON } from '@/shared/config/destinations';
@@ -15,6 +16,7 @@ import {
 } from '@/shared/lib/preferences/work-status-preferences';
 import { useStepsReadEnabled, writeStepsRead } from '@/shared/lib/work-status/use-steps-read';
 
+import { clearsBuildCache, THIS_COMPUTER_ADDRESS } from '../../model/catalog/workshop';
 import { SegmentSwitch, SettingsDoorRow, SettingsGroup, SettingsRow } from '../settings-primitives';
 
 function ReadRow({
@@ -74,6 +76,17 @@ export function WorkshopPane({ onClose }: { onClose: () => void }) {
           address={DESTINATION_ADDRESS.workStatus}
           onLeave={onClose}
         />
+        {clearsBuildCache() ? (
+          <SettingsDoorRow
+            settingId="workshop-auto-clear"
+            testId="app-settings-workshop-auto-clear"
+            label={t('workshop.autoClear.label')}
+            caption={t('workshop.autoClear.caption')}
+            icon={HardDrive}
+            address={THIS_COMPUTER_ADDRESS}
+            onLeave={onClose}
+          />
+        ) : null}
       </SettingsGroup>
       <div className="grid min-w-0 gap-1.5">
         <SettingsGroup label={t('workshop.readsGroup')} testId="app-settings-workshop-reads-group">

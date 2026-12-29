@@ -1,4 +1,4 @@
-import { lazy, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useLocale } from 'use-intl';
 
@@ -6,10 +6,13 @@ import type { AppLocale } from '@/i18n/locales';
 import { loadLaterMessages } from '@/i18n/workbench-catalog';
 import { COMPUTER_NAMESPACES } from '@/i18n/workbench-namespaces';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
+import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { resolveActiveNavDestination } from '@/shared/lib/navigation/nav-destination';
+import { autoClearOffer } from '@/shared/lib/preferences/auto-clear-offer-preference';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
+import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { computerPanel, useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
 import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
@@ -20,6 +23,19 @@ const pieceIn = (locale: AppLocale) => lazy(async () => {
   return piece;
 });
 const PIECES: Record<AppLocale, ReturnType<typeof pieceIn>> = { en: pieceIn('en'), ko: pieceIn('ko'), ja: pieceIn('ja'), zh: pieceIn('zh') };
+
+const AutoClearOffer = lazy(() => import('./AutoClearOfferPiece'));
+
+/** Every build is read then, so not while the app opens. */
+const OFFERS_AFTER_MS = 3 * 60_000;
+
+/** Atlas clears build cache on a Mac alone. */
+function useOffersAutoClear(): boolean {
+  const [isTime, setIsTime] = useState(false);
+  const mayOffer = autoClearOffer.use() && hostPlatformFrom(navigator.userAgent) === 'macos';
+  useEffect(() => (mayOffer ? pollAgain(() => setIsTime(true), OFFERS_AFTER_MS) : undefined), [mayOffer]);
+  return mayOffer && isTime;
+}
 
 /** The bar at the foot of the window on every screen of the app, and the panel of this computer over the screens that do not draw it themselves. */
 export function StatusBarSeat({ pathname }: { pathname: string }) {
@@ -33,6 +49,7 @@ function Seat({ pathname }: { pathname: string }) {
   const isOnTrees = useCommittedSearchText('view') === 'worktrees' && isOnWork;
   const ComputerPanelApart = PIECES[useLocale() as AppLocale];
   const isOpen = useIsComputerPanelOpen();
+  const offersAutoClear = useOffersAutoClear();
   // It reads for as long as it is mounted, so no longer than it is seen.
   const [isDrawn, setIsDrawn] = useState(false);
   if (isOpen && !isOnWork && !isDrawn) setIsDrawn(true);
@@ -46,6 +63,7 @@ function Seat({ pathname }: { pathname: string }) {
   return (
     <>
       {isDrawn ? <SilentSuspense><ComputerPanelApart onExited={() => setIsDrawn(false)} /></SilentSuspense> : null}
+      {offersAutoClear ? <SilentSuspense><AutoClearOffer /></SilentSuspense> : null}
       <StatusBar
         isComputerOpen={isOpen}
         isOnTrees={isOnTrees}

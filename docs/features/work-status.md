@@ -564,6 +564,16 @@ A clear of its own is told in a message on whatever screen is open (**Build cach
 **Show**), once the person looks at the window and at most every 10 minutes for all of them; not while the panel of this computer is open, whose line says it. Without the rule that
 line stands under a tenth of the disk.
 
+A map kept inside a repository tells of the builds of the whole repository around it, not of the map's
+folder alone.
+
+**Atlas says once that build cache piled up** (**60 GB of build cache has piled up**, with **Set auto-clear**,
+which raises this panel). It looks from three minutes after Atlas opens, on a Mac, while no rule is on: 20 GB or more that
+could go, or 5 GB on a disk with less than a fifth free. Reading every build takes seconds, so they are read once
+and again only after 10 GB of free space went. The message comes while the person looks at the window and does not
+return on this computer, whatever they do with it; whoever has a rule on is told nothing. The same row is found
+by **build cache** or **disk space** in Command-K (**This computer**) and in Settings › Work.
+
 Then the ports: listening TCP only, of this account only. Servers come first, in one block, each a bar: a
 grey plate with every port it listens on, then what it is, how long it has run and for whom. A
 server is every port a session or an agent holds, and outside them a program that runs a

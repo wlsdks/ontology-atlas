@@ -50,6 +50,11 @@
       "label": "What each agent is doing",
       "caption": "Shows each agent's and subagent's step now and how long it has run.",
       "keywords": "steps subagents commands files tools time monitor read"
+    },
+    "autoClear": {
+      "label": "Auto-clear build cache when space is low",
+      "caption": "Pick below how much free space Atlas clears, in This computer.",
+      "keywords": "disk space free storage build cache cargo target auto clear full"
     }
   },
   "library": {

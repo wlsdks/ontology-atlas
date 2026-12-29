@@ -883,6 +883,23 @@ fn the_figure_is_the_same_however_many_folders_are_read_at_once() {
 }
 
 #[test]
+fn a_map_inside_the_repository_tells_of_the_builds_around_it() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let map = desk.main().join("docs/ontology");
+    fs::create_dir_all(&map).unwrap();
+    let read = |root: &Path| {
+        let figure = figure_of(root, &*desk.computer, 1, &|| false);
+        let mut figure = serde_json::to_value(figure.unwrap()).unwrap();
+        figure["readAt"].take();
+        figure
+    };
+    let told = read(&map);
+    assert_eq!(told["hasOutput"], true);
+    assert_eq!(told, read(&desk.main()));
+}
+
+#[test]
 fn a_figure_nobody_asks_after_or_of_another_repository_is_given_up() {
     let desk = desk();
     built(&desk.main().join("target/debug"), 3 * HOUR);

@@ -17,10 +17,11 @@ import type { FolderShape } from "@/shared/lib/open-vault/open-vault-protocol";
 import type searchWords from "@/messages/en/searchWidgets.json";
 import type { SearchScreen } from "../lib/screen-matches";
 
-type PlaceId = "conflicts" | "unverified" | "workarounds";
+type PlaceId = "computer" | "conflicts" | "unverified" | "workarounds";
 
 /** Places a rail tile does not name: they stand inside the destination beside them. */
 const PLACES: readonly { id: PlaceId; within: RailDestinationId; address: AppAddress }[] = [
+  { id: "computer", within: "workStatus", address: withSearch(DESTINATION_ADDRESS.workStatus, { view: "resources" }) },
   { id: "conflicts", within: "architecture", address: withSearch(DESTINATION_ADDRESS.architecture, { view: "conflicts" }) },
   { id: "unverified", within: "changes", address: DESTINATION_ADDRESS.unverified },
   { id: "workarounds", within: "map", address: withSearch(DESTINATION_ADDRESS.map, { [HOME_QUERY_KEYS.lens]: "workarounds" }) },

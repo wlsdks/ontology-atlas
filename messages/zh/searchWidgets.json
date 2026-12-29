@@ -83,6 +83,7 @@
     "screens": {
       "heading": "页面",
       "names": {
+        "computer": "这台电脑",
         "conflicts": "冲突",
         "unverified": "未验证",
         "workarounds": "临时补丁"
@@ -110,7 +111,8 @@
         "tickets": "任务|范围|遗留|未检查",
         "conflicts": "合并冲突|重叠|工作树",
         "unverified": "未确认|不确定",
-        "workarounds": "临时代码|技术债"
+        "workarounds": "临时代码|技术债",
+        "computer": "构建缓存|自动清除|磁盘|剩余空间|CPU|内存|端口"
       }
     },
     "askAgent": "询问智能体"

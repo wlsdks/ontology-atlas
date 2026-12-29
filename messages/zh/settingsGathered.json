@@ -50,6 +50,11 @@
       "label": "每个智能体在做什么",
       "caption": "显示智能体和子智能体当前的步骤和已用时间。",
       "keywords": "步骤 子智能体 命令 文件 工具 时间 工作 读取"
+    },
+    "autoClear": {
+      "label": "空间不足时自动清除构建缓存",
+      "caption": "在“这台电脑”中选择剩余空间低于多少时清除。",
+      "keywords": "磁盘 空间 容量 构建缓存 自动清除 cargo target disk"
     }
   },
   "library": {
