@@ -184,6 +184,11 @@ does not show it.
 - **Check again**, in the panel after a refused sign-in or an ask that failed, asks
   `origin` whatever branch is open. After a refused sign-in nothing is asked until
   this press, or until a Fetch, Pull or Push reaches `origin`.
+- **On a disk that takes `Main` and `main` for one name**, a folder on `Main` gets no
+  commits, since its files would stay behind: the panel names the folder and the
+  `git checkout` that ends it.
+- **What cannot be switched on** says why: no local default branch, one that does not
+  follow `origin`, or none on `origin` at the last fetch.
 - **A press never waits for it**: Fetch, Pull and Push end an automatic check.
 
 Each move is written to the act log before it is made. Settings lists the fetch among

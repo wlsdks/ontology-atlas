@@ -867,7 +867,8 @@
       "unread": "読み取れません",
       "agentAsks": "待機：あなたの返答",
       "notFollowing": "originに追従なし",
-      "cannotAsk": "originを確認できません"
+      "cannotAsk": "originを確認できません",
+      "noOriginBranch": "origin/{branch}なし"
     },
     "panel": {
       "off": {
@@ -946,6 +947,10 @@
       },
       "cannotAsk": {
         "title": "ここではAtlasからoriginを確認できません"
+      },
+      "noOriginBranch": {
+        "title": "前回のフェッチではorigin/{branch}がありませんでした",
+        "body": "フェッチを押してもう一度確認してから、オンにしてください。"
       }
     },
     "place": {
@@ -967,7 +972,7 @@
       "gitRefused": "Gitの応答：{said}。何も変わっていません。{pull}",
       "gitRefusedBare": "Gitが拒否しました。何も変わっていません。{pull}",
       "repositorySettings": "このリポジトリのGit設定が別のプログラムを起動するため、Atlasは何も取り込みませんでした。先にその設定を確認してください。",
-      "writesOverBranches": "ここでフェッチするとローカルブランチが上書きされるため、Atlasは自動では確認しません。",
+      "writesOverBranches": "このリポジトリはミラーなので、フェッチするとブランチが直接上書きされます。そのため、Atlasは自動では確認しません。",
       "unread": "Gitからリポジトリの状態を得られませんでした。{pull}",
       "halfWritten": "Gitが途中で止まりました。{files}はoriginから来たもので、あなたの変更ではありません。破棄してから、プルを押してください。",
       "halfWrittenThere": "Gitが途中で止まりました。{folder}の{files}はoriginから来たもので、あなたの変更ではありません。そのフォルダで破棄してから、そこでプルを押してください。",
@@ -980,7 +985,8 @@
       "otherAddress": "オンにした時とoriginのアドレスが違います。新しいアドレスを使うには、オフにしてからもう一度オンにしてください。",
       "otherBranch": "originのデフォルトブランチは今{other}です。そのブランチを取り込むには、オフにしてからもう一度オンにしてください。",
       "branchGone": "originに{branch}がもうありません。名前が変わっていないか確認してください。",
-      "cannotAsk": "このリポジトリは独自のプログラムでログインするため、Atlasはoriginを確認しません。ターミナルでフェッチすれば、新しいコミットは取り込まれます。その設定をグローバルのGit設定に移すこともできます。"
+      "cannotAsk": "このリポジトリは独自のプログラムでログインするため、Atlasはoriginを確認しません。ターミナルでフェッチすれば、新しいコミットは取り込まれます。その設定をグローバルのGit設定に移すこともできます。",
+      "otherCase": "フォルダ{folder}は{branch}ではなく{other}で開かれています。このディスクでは2つの名前が同じブランチになるため、新しいコミットを取り込むと、そのフォルダのファイルだけが古いまま残ります。そのフォルダで実行してください: git checkout {branch}"
     },
     "notSet": "切り替えられなかったため、スイッチは元のままです。",
     "ask": "もう一度確認",

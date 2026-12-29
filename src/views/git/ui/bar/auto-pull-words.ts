@@ -55,6 +55,8 @@ function whyStopped(t: T, because: AutoPullStopped, branch: string, place: MainP
       return t("autoPull.stopped.openTwice", { branch, folders: because.folders.map(folderNameOf).join(", ") });
     case "folder-gone":
       return t("autoPull.stopped.folderGone", { branch, folder: folderNameOf(because.folder) });
+    case "other-case":
+      return t("autoPull.stopped.otherCase", { branch, other: because.branch, folder: folderNameOf(because.folder) });
     case "not-recorded":
       return t("autoPull.stopped.notRecorded");
     case "git-refused":
@@ -158,6 +160,8 @@ export function autoPullWords(t: T, { branch: named, state, place, askedAt }: Pi
         return { tone: "off", value: t("autoPull.value.noOrigin"), title: t("autoPull.panel.noOrigin.title"), body: t("autoPull.panel.noOrigin.body") };
       case "no-branch":
         return { tone: "off", value: t("autoPull.value.noBranch", { branch }), title: t("autoPull.panel.noBranch.title", { branch }), body: t("autoPull.panel.noBranch.body", { branch }) };
+      case "no-origin-branch":
+        return { tone: "off", value: t("autoPull.value.noOriginBranch", { branch }), title: t("autoPull.panel.noOriginBranch.title", { branch }), body: t("autoPull.panel.noOriginBranch.body") };
       case "not-following":
         return { tone: "off", value: t("autoPull.value.notFollowing"), title: t("autoPull.panel.notFollowing.title", { branch }), body: t("autoPull.panel.notFollowing.body", { branch }) };
     }

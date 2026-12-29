@@ -137,6 +137,10 @@ test("the bar names what it waits for, in one place and size, and the panel says
   await expect(panel(page)).not.toContainText("Waiting since");
   becomes(on({ kind: "unsent", own: 1, commits: 2 }, { place: { kind: "nowhere" } }));
   await expect(panel(page)).toContainText("Switch to main, then press Pull");
+  becomes(on({ kind: "stopped", because: { kind: "other-case", folder: "/Users/me/dev/shop-main", branch: "Main" }, commits: 2 }, { place: there }));
+  await expect(panel(page)).toContainText("shop-main is on Main, not main.");
+  await expect(panel(page)).toContainText("git checkout main");
+  await expect(panel(page), "no commits go into that folder").not.toContainText("New commits go in there");
 });
 
 test("a refused sign-in is said in amber with a check beside it, and Needs you leads here", async ({ page }) => {
@@ -185,6 +189,10 @@ test("what cannot be switched says why, and a switch that was not kept stays as 
   await expect(panel(page)).toContainText("Switch to trunk once, then turn this on.");
   const edge = await panel(page).evaluate((one) => one.getBoundingClientRect().right - innerWidth);
   expect(edge).toBeLessThanOrEqual(0);
+
+  becomes({ ...AUTO_PULL_OFF, branch: "trunk", state: { kind: "no-origin-branch" } });
+  await expect(panel(page)).toContainText("No origin/trunk since the last fetch");
+  await expect(inert).toHaveAttribute("aria-disabled", "true");
 
   becomes(AUTO_PULL_OFF);
   await toggle(page).click();

@@ -867,7 +867,8 @@
       "unread": "Could not read",
       "agentAsks": "Waiting: your answer",
       "notFollowing": "Not following origin",
-      "cannotAsk": "Cannot check origin"
+      "cannotAsk": "Cannot check origin",
+      "noOriginBranch": "No origin/{branch} yet"
     },
     "panel": {
       "off": {
@@ -946,6 +947,10 @@
       },
       "cannotAsk": {
         "title": "Atlas cannot check origin here"
+      },
+      "noOriginBranch": {
+        "title": "No origin/{branch} since the last fetch",
+        "body": "Press Fetch to look again, then turn this on."
       }
     },
     "place": {
@@ -967,7 +972,7 @@
       "gitRefused": "Git said: {said} Nothing changed. {pull}",
       "gitRefusedBare": "Git refused. Nothing changed. {pull}",
       "repositorySettings": "This repository's Git settings would start another program, so Atlas brought nothing in. Look at those settings first.",
-      "writesOverBranches": "A fetch here would write over your local branches, so Atlas does not check by itself.",
+      "writesOverBranches": "This repository is a mirror: a fetch writes straight over its branches. Atlas does not check it by itself.",
       "unread": "Git did not say how this repository stands. {pull}",
       "halfWritten": "Git stopped halfway. {files} came from origin and {count, plural, one {is} other {are}} not your change. Discard {count, plural, one {it} other {them}}, then press Pull.",
       "halfWrittenThere": "Git stopped halfway. In {folder}, {files} came from origin and {count, plural, one {is} other {are}} not your change. Discard {count, plural, one {it} other {them}} there, then press Pull there.",
@@ -980,7 +985,8 @@
       "otherAddress": "origin has another address than when you turned this on. Turn it off and on again to use the new one.",
       "otherBranch": "The default branch of origin is now {other}. Turn this off and on again to pull that one.",
       "branchGone": "origin no longer has {branch}. Look whether it was renamed.",
-      "cannotAsk": "This repository signs in with a program of its own, so Atlas does not ask origin. Fetch in a terminal, and new commits still come in. Or move that setting to your global Git config."
+      "cannotAsk": "This repository signs in with a program of its own, so Atlas does not ask origin. Fetch in a terminal, and new commits still come in. Or move that setting to your global Git config.",
+      "otherCase": "{folder} is on {other}, not {branch}. This disk takes both names for one branch, so new commits would leave the files there behind. Run this there: git checkout {branch}"
     },
     "notSet": "The switch could not be changed, so it stayed as it was.",
     "ask": "Check again",

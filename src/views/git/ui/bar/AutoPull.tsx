@@ -60,6 +60,9 @@ function useTimes() {
   return { short, whole: (at: string) => clock(Date.parse(at)), isLong: (at: string) => nowMs - Date.parse(at) >= LONG_MS };
 }
 
+/** What must end before it can be switched on. */
+const CANNOT_START: ReadonlySet<AutoPullNow["state"]["kind"]> = new Set(["no-origin", "no-branch", "not-following", "no-origin-branch"]);
+
 /**
  * That new commits of origin's `main` come into it by themselves: how that stands now, which opens what it waits
  * for and what it brought, and beside it the switch. Both have the form of the bar's other presses: a mark over its words.
@@ -83,7 +86,9 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
   const { isOn, branch, place, state, waitsSinceAt, moves } = now;
   const words = isUnread ? unreadWords(t) : autoPullWords(t, now, times);
   const name = branch === null ? t("autoPull.nameAlone") : t("autoPull.name", { branch });
-  const canSwitch = isOn || (state.kind !== "no-origin" && state.kind !== "no-branch" && state.kind !== "not-following");
+  const canSwitch = isOn || !CANNOT_START.has(state.kind);
+  // A folder on `Main` gets no commits, and the reason names it already.
+  const goesInto = state.kind === "stopped" && state.because.kind === "other-case" ? null : place;
   const show = () => {
     setOpen(true);
     onSee();
@@ -126,9 +131,9 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
               <p className={cn("text-body leading-body font-[var(--font-weight-emphasis)] [overflow-wrap:anywhere]", words.tone === "needs-person" ? WARNS : "text-[color:var(--color-text-primary)]")}>{words.title}</p>
               {words.body === null ? null : <p className="mt-0.5 text-body leading-body whitespace-pre-line text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{words.body}</p>}
               {waitsSinceAt === null || isUnread || !times.isLong(waitsSinceAt) ? null : <p data-fact="waits-since" className={cn("mt-2 text-body leading-body", QUIET)}>{t("autoPull.waitsSince", { time: times.whole(waitsSinceAt) })}</p>}
-              {place === null || place.kind === "here" ? null : (
+              {goesInto === null || goesInto.kind === "here" ? null : (
                 <p data-fact="place" className={cn("mt-2 text-body leading-body [overflow-wrap:anywhere]", QUIET)}>
-                  {place.kind === "nowhere" ? t("autoPull.place.nowhere", { branch: branch ?? "" }) : t("autoPull.place.elsewhere", { branch: branch ?? "", folder: folderNameOf(place.folder) })}
+                  {goesInto.kind === "nowhere" ? t("autoPull.place.nowhere", { branch: branch ?? "" }) : t("autoPull.place.elsewhere", { branch: branch ?? "", folder: folderNameOf(goesInto.folder) })}
                 </p>
               )}
             </div>
