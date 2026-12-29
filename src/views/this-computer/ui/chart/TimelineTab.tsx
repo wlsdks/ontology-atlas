@@ -9,21 +9,17 @@ import type { Monitor } from '@/widgets/work-monitor';
 import { PROBE, stepsKnownFromMs, useCodeAdvance, useFrozen } from '@/widgets/work-monitor';
 import type { Chart } from '../../model/chart-choice';
 import { useBox, type Box } from './Drawing';
-import { MinuteTable } from './MinuteTable';
 import { Plot } from './Plot';
 import { SessionSteps } from './SessionSteps';
 import { STEPS_WIDTH, type TimelineSize } from './timeline-layout';
-import { minutesOf } from './timeline-minutes';
 import { momentAt, momentsIn, recordOf, windowOf } from './timeline-series';
 import { commitsOf, failuresOf, stepsOf } from './timeline-work';
 import { WatchList } from './WatchList';
 
 const BYTES_PER_GB = 1024 ** 3;
-/** The table's columns before the command. */
-const TABLE_SIDES = 400;
 
 /** The last fifteen minutes of this computer or one session: what was used, what ran, and what the sessions did. */
-export function TimelineTab({ monitor, chart, asTable }: { monitor: Monitor; chart: Chart; asTable: boolean }) {
+export function TimelineTab({ monitor, chart }: { monitor: Monitor; chart: Chart }) {
   const t = useTranslations('workStatus');
   const small = useViewportBelow(1200);
   const wide = !useViewportBelow(1801);
@@ -53,14 +49,14 @@ export function TimelineTab({ monitor, chart, asTable }: { monitor: Monitor; cha
       ) : null}
       <WatchList monitor={monitor} />
       <div ref={panes} className="flex min-h-0 flex-1">
-        <ChartPane monitor={monitor} chart={chart} asTable={asTable} size={size} box={box} off={off} codeAdvance={advance.label} />
+        <ChartPane monitor={monitor} chart={chart} size={size} box={box} off={off} codeAdvance={advance.label} />
         {selected && steps.length > 0 ? <SessionSteps hue={selected.hue} steps={steps} width={STEPS_WIDTH[size]} codeAdvance={advance.label} /> : null}
       </div>
     </div>
   );
 }
 
-function ChartPane({ monitor, chart, asTable, size, box, off, codeAdvance }: { monitor: Monitor; chart: Chart; asTable: boolean; size: TimelineSize; box: Box | null; off: boolean; codeAdvance: number }) {
+function ChartPane({ monitor, chart, size, box, off, codeAdvance }: { monitor: Monitor; chart: Chart; size: TimelineSize; box: Box | null; off: boolean; codeAdvance: number }) {
   const t = useTranslations('workStatus');
   const { load } = monitor;
   const [pointedMs, setPointedMs] = useState<number | null>(null);
@@ -92,7 +88,7 @@ function ChartPane({ monitor, chart, asTable, size, box, off, codeAdvance }: { m
   return (
     <section aria-label={name} data-testid="timeline-chart" className="relative min-w-0 flex-1 overflow-hidden text-body leading-body">
       <div className="absolute left-5 right-5 top-3 z-10 flex h-8 items-center gap-2">
-        {off || asTable ? null : failed ? (
+        {off ? null : failed ? (
           <p className={subtitleClass}>{t('tower.failed')}</p>
         ) : capacity === null ? null : (
           <p className={subtitleClass}>
@@ -101,9 +97,7 @@ function ChartPane({ monitor, chart, asTable, size, box, off, codeAdvance }: { m
           </p>
         )}
       </div>
-      {box === null ? null : asTable && !off ? (
-        <MinuteTable label={name} rows={minutesOf(history, sessions, single, steps, window)} single={single} usesRead={monitor.switches.list} startedAtMs={history.startedAtMs} commandRoom={Math.max(12, Math.floor((box.width - TABLE_SIDES) / (codeAdvance * 1.13)))} />
-      ) : (
+      {box === null ? null : (
         <>
           {!off && drawn.length === 0 && !failed ? <p className="absolute left-5 top-22 text-[color:var(--color-text-secondary)]">{t('timeline.first')}</p> : null}
           <Plot

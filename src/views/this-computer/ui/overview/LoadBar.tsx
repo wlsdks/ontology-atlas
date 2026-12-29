@@ -8,7 +8,9 @@ import { MOTION } from '@/shared/motion';
 import { gigabytes, sessionColour, SessionTile, type MonitorSession } from '@/widgets/work-monitor';
 
 import { placesUnder, roomFor, splitOf, type Measure, type SplitPart } from '../../model/split';
+import { programKey } from '../../model/glance';
 import { useBox } from '../chart/Drawing';
+import { useProgramName } from './program-name';
 
 const SEAM = 2;
 const START = 12;
@@ -40,25 +42,26 @@ function useWidths(words: readonly string[]): [ReadonlyMap<string, number> | nul
 }
 
 /** What of the cores or of the memory is used, and by whom: every part slides to its new width as a reading comes. */
-export function LoadBar({ measure, sample, sessions, dim }: { measure: Measure; sample: LoadRead; sessions: readonly MonitorSession[]; dim: boolean }) {
+export function LoadBar({ measure, sample, sessions, dim }: { measure: Measure; sample: LoadRead | null; sessions: readonly MonitorSession[]; dim: boolean }) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer.bar');
+  const nameOf = useProgramName();
   const isStill = useReducedMotion();
   const ground = useRef<HTMLDivElement>(null);
   const width = useBox(ground)?.width ?? 0;
   const [held, setHeld] = useState(NOTHING_HELD);
 
-  const mac = sample.mac!;
-  const total = measure === 'cores' ? mac.coreCount : gigabytes(mac.memoryTotalBytes);
+  const mac = sample?.mac ?? null;
+  const total = mac === null ? 1 : measure === 'cores' ? mac.coreCount : gigabytes(mac.memoryTotalBytes);
   const toPx = (amount: number) => (amount / total) * width;
-  const split = splitOf(sample, sessions, measure, (name, amount) => roomFor(toPx(amount), [STANDS_OUT], held.standing.includes(name) ? 1 : 0) === 1);
+  const split = sample && splitOf(sample, sessions, measure, (key, amount) => roomFor(toPx(amount), [STANDS_OUT], held.standing.includes(key) ? 1 : 0) === 1);
 
   const kindOf = ({ agent }: MonitorSession) => {
     const weightOf = (group: { cpuCores: number | null; memoryBytes: number }) => (measure === 'cores' ? (group.cpuCores ?? 0) : group.memoryBytes);
-    const largest = (agent.pid === null ? [] : [...(sample.sessions[agent.pid]?.groups ?? [])]).sort((a, b) => weightOf(b) - weightOf(a))[0];
+    const largest = (agent.pid === null ? [] : [...(sample?.sessions[agent.pid]?.groups ?? [])]).sort((a, b) => weightOf(b) - weightOf(a))[0];
     return largest === undefined ? '' : largest.tool === 'agent' ? t(`tool.${agent.tool}`) : t(`load.tool.${largest.tool}`);
   };
-  const wordsOf = ({ what }: SplitPart) => (what.is === 'session' ? kindOf(what.session) : what.is === 'program' ? what.name : own(what.is));
+  const wordsOf = ({ what }: SplitPart) => (what.is === 'session' ? kindOf(what.session) : what.is === 'program' ? nameOf(what.program) : own(what.is));
   const parts = (split?.parts ?? []).map((part) => ({ ...part, words: wordsOf(part) }));
   const [widths, ruler] = useWidths([...new Set(parts.map(({ words }) => words))]);
   // A new name is measured before the next paint; the parts stay meanwhile, or none of them would slide.
@@ -76,7 +79,7 @@ export function LoadBar({ measure, sample, sessions, dim }: { measure: Measure; 
   if (isMeasured) {
     const next: Held = {
       rooms: Object.fromEntries(placed.map(({ key, room }) => [key, room])),
-      standing: placed.flatMap(({ what }) => (what.is === 'program' ? [what.name] : [])),
+      standing: placed.flatMap(({ what }) => (what.is === 'program' ? [programKey(what.program)] : [])),
     };
     if (!isSame(held, next)) setHeld(next);
   }
@@ -114,7 +117,7 @@ export function LoadBar({ measure, sample, sessions, dim }: { measure: Measure; 
                   initial={{ width: '0%' }} animate={{ width: `${(amount / total) * 100}%` }} exit={{ width: '0%' }} transition={slide}>
                   <div
                     className={cn('absolute inset-y-0 left-0 right-0.5 flex items-center gap-2 overflow-hidden rounded-chip', session ? (room === 1 ? 'justify-center' : 'pl-3') : 'bg-[color:var(--work-part-unheld)] pl-3')}
-                    style={session ? { background: `color-mix(in srgb, ${sessionColour(session.hue)} var(--work-part-tint), var(--color-elevated))`, boxShadow: `inset 0 -3px 0 ${sessionColour(session.hue)}` } : undefined}
+                    style={session ? { background: `color-mix(in srgb, ${sessionColour(session.hue)} var(--work-part-tint), var(--color-canvas))`, boxShadow: `inset 0 -3px 0 ${sessionColour(session.hue)}` } : undefined}
                   >
                     {session && room > 0 ? <SessionTile number={session.number} hue={session.hue} /> : null}
                     {!session && room > 1 ? <span>{words}</span> : null}

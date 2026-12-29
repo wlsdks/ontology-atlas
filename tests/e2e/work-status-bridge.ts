@@ -577,6 +577,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         if (read && "sessions" in read) read.sessions = Object.fromEntries(Object.entries(read.sessions).filter(([pid]) => sent.has(pid)));
         return read;
       },
+      work_status_app_icon: () => ({ png: null }),
       work_status_this_computer: () => {
         const { load } = state;
         if (system === "linux") return { kind: "unread", why: "no-source" };
@@ -763,7 +764,7 @@ export async function openView(page: Page, view: "chart" | "resources" | "worktr
     return;
   }
   const isOnPage = (await page.getByTestId("this-computer").count()) > 0;
-  if (view === "chart" && isOnPage) return page.getByTestId("computer-views").getByRole("tab", { name: "Chart" }).click();
+  if (view === "chart" && isOnPage) return page.getByTestId("computer-views").getByRole("tab", { name: "Last 15 minutes" }).click();
   // Over its own page the panel does not stand.
   if (isOnPage) await page.getByTestId("app-nav-rail-item-workStatus").click();
   await expect(page.getByTestId("this-computer")).toHaveCount(0);
@@ -772,7 +773,7 @@ export async function openView(page: Page, view: "chart" | "resources" | "worktr
   await expect(page.getByTestId("monitor-resources")).toBeVisible();
   if (view !== "chart") return;
   await page.getByTestId("monitor-see-all").click();
-  await page.getByTestId("computer-views").getByRole("tab", { name: "Chart" }).click();
+  await page.getByTestId("computer-views").getByRole("tab", { name: "Last 15 minutes" }).click();
 }
 
 export const setRows = (page: Page, next: Row[]) =>

@@ -14,9 +14,14 @@ import { useComputerFolder, useNamedMonitor, type MonitorGo, type MonitorRead } 
 import type { Chart, ChartChoice } from '../model/chart-choice';
 import { windowOf } from './chart/timeline-series';
 import { TimelineTab } from './chart/TimelineTab';
-import { Overview } from './overview/Overview';
+import { Overview, type Side } from './overview/Overview';
 
 type View = (typeof COMPUTER_VIEWS)[number];
+const TAB_VIEWS = ['overview', 'chart'] as const satisfies readonly View[];
+type Tab = (typeof TAB_VIEWS)[number];
+/** What the first tab's right side shows at each address of it. */
+const SIDE_AT: Record<Exclude<View, 'chart'>, Side> = { overview: 'columns', table: 'programs', disk: 'disk' };
+const VIEW_OF: Record<Side, View> = { columns: 'overview', programs: 'table', disk: 'disk' };
 
 const subscribe = () => () => {};
 const notInBrowser = () => false;
@@ -25,14 +30,14 @@ const TABS = 'computer';
 function Page({ tabs, actions, children }: { tabs?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   const t = useTranslations('thisComputer');
   return (
-    <main id="main" tabIndex={-1} data-testid="this-computer" className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)] outline-none">
+    <main id="main" tabIndex={-1} data-testid="this-computer" className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] outline-none">
       <PageHeaderBar title={t('title')} tabs={tabs} actions={actions} />
       {children}
     </main>
   );
 }
 
-/** This computer now, and its last minutes as a chart or a table. */
+/** This computer now, and its last minutes as a chart. */
 export function ThisComputerPage({ search }: { search: ComputerSearch }) {
   const t = useTranslations('workStatus');
   const connect = useTranslations('codeFolder');
@@ -84,13 +89,15 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
   const navigate = useNavigate({ from: '/$locale' });
   const replaceSearch = useReplaceSearch<ComputerSearch>();
   // The rail links to the plain address, which opens the view left last.
-  const [left, remember] = useArrivalMemory<View>('this-computer:view', 'overview');
-  const view = search.view ?? left;
+  const [left, remember] = useArrivalMemory<Tab>('this-computer:view', 'overview');
+  const view: View = search.view ?? left;
+  const tab: Tab = view === 'chart' ? 'chart' : 'overview';
   useEffect(() => {
-    if (search.view && search.view !== left) remember(search.view);
-  }, [search.view, left, remember]);
+    if (tab !== left) remember(tab);
+  }, [tab, left, remember]);
+  const show = (next: View) => void replaceSearch((previous) => ({ ...previous, view: next }));
   const go = useMemo<MonitorGo>(() => ({
-    openTab: (tab) => void navigate({ to: '/$locale/work-status/', search: { view: tab === 'sessions' ? undefined : tab } }),
+    openTab: (tab, to) => void navigate({ to: '/$locale/work-status/', search: { view: tab === 'sessions' ? undefined : tab, session: to?.session ?? undefined } }),
     select: (session) => void replaceSearch((previous) => ({ ...previous, session: session ?? undefined })),
     nameTask: () => undefined,
   }), [navigate, replaceSearch]);
@@ -98,30 +105,25 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
   const monitor = useNamedMonitor({ ...read, search: useMemo(() => ({ session }), [session]), go });
   const chart = useChart(read.root, search);
   const tabs = (
-    <TabBar placement="toolbar" idPrefix={TABS} testId="computer-views" ariaLabel={own('title')} activeKey={view}
-      items={COMPUTER_VIEWS.map((key) => ({ key, label: own(`view.${key}`) }))}
-      onSelect={(key) => void replaceSearch((previous) => ({ ...previous, view: key as View }))} />
+    <TabBar placement="toolbar" idPrefix={TABS} testId="computer-views" ariaLabel={own('title')} activeKey={tab}
+      items={TAB_VIEWS.map((key) => ({ key, label: own(`view.${key}`) }))}
+      onSelect={(key) => show(key as Tab)} />
   );
   if (monitor.platform !== 'macos') {
     return <Page><p data-testid="monitor-platform" className="max-w-prose px-8 pt-5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(`platform.${monitor.platform}`)}</p></Page>;
   }
   const isOff = !monitor.switches.load;
   const { minutes } = windowOf(monitor.load.history, monitor.nowMs, chart.span ?? (isOff ? 15 : null));
-  const actions = view !== 'chart' && view !== 'table' ? null : (
+  const actions = view !== 'chart' ? null : (
     <div className="flex flex-none items-center gap-2">
-      {view === 'table' || isOff ? null : <SegmentedControl ariaLabel={`${t('timeline.cpu')}, ${t('timeline.memory')}`} testId="timeline-unit" value={chart.unit} options={[{ value: 'cpu', label: t('timeline.cpu') }, { value: 'memory', label: t('timeline.memory') }]} onChange={(unit) => chart.choose({ unit })} />}
+      {isOff ? null : <SegmentedControl ariaLabel={`${t('timeline.cpu')}, ${t('timeline.memory')}`} testId="timeline-unit" value={chart.unit} options={[{ value: 'cpu', label: t('timeline.cpu') }, { value: 'memory', label: t('timeline.memory') }]} onChange={(unit) => chart.choose({ unit })} />}
       <SegmentedControl ariaLabel={t('timeline.time')} testId="timeline-span" value={minutes} options={([5, 15] as const).map((each) => ({ value: each, label: t('timeline.range', { minutes: each }) }))} onChange={(span) => chart.choose({ span })} />
     </div>
   );
-  const body: Record<View, () => ReactNode> = {
-    overview: () => <Overview monitor={monitor} />,
-    chart: () => <TimelineTab monitor={monitor} chart={chart} asTable={false} />,
-    table: () => <TimelineTab monitor={monitor} chart={chart} asTable />,
-  };
   return (
     <Page tabs={tabs} actions={actions}>
-      <div role="tabpanel" id={`${TABS}-tabpanel-${view}`} aria-labelledby={`${TABS}-tab-${view}`} className="flex min-h-0 flex-1 flex-col">
-        {body[view]()}
+      <div role="tabpanel" id={`${TABS}-tabpanel-${tab}`} aria-labelledby={`${TABS}-tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
+        {view === 'chart' ? <TimelineTab monitor={monitor} chart={chart} /> : <Overview monitor={monitor} side={SIDE_AT[view]} onSide={(side) => show(VIEW_OF[side])} />}
       </div>
     </Page>
   );

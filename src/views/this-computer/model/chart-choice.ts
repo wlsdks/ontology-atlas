@@ -1,6 +1,6 @@
 export type Unit = 'cpu' | 'memory';
 
-/** What the chart and the table show of the last minutes. */
+/** What the chart shows of the last minutes. */
 export interface ChartChoice {
   unit: Unit;
   /** `null`: everything recorded, up to fifteen minutes. */

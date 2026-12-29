@@ -282,8 +282,11 @@ export type MonitorSearch = ScreenSearch<typeof monitorFields>;
 
 export const monitorSearch = screenSearch(monitorFields);
 
-/** The page of this computer at a glance, its last minutes as a chart, and the same as a table. */
-export const COMPUTER_VIEWS = ["overview", "chart", "table"] as const;
+/**
+ * The page of this computer: at a glance, its last minutes as a chart; and at a glance with every program listed
+ * (`table`), or with the disk opened.
+ */
+export const COMPUTER_VIEWS = ["overview", "chart", "table", "disk"] as const;
 
 const computerFields = {
   view: oneOf(COMPUTER_VIEWS),
@@ -294,7 +297,7 @@ const computerFields = {
 };
 
 /**
- * This computer's query: the view (absent: the one left last), and for the chart and the table the session, the unit,
+ * This computer's query: the view (absent: the one left last), and for the chart the session, the unit,
  * the minutes shown and the moment the crosshair holds.
  */
 export type ComputerSearch = ScreenSearch<typeof computerFields>;

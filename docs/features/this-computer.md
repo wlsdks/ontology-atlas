@@ -14,9 +14,10 @@ is a tile of its own on the rail, among what is set up, and `g x`. It stands in
 the installed app on macOS alone, since load is read nowhere else; an
 address opened on another system says so.
 
-Three views stand in the title bar: **At a glance**, **Chart** and **Table**. The
+Two views stand in the title bar: **At a glance** and **Last 15 minutes**. The
 page opens at a glance the first time and then on the view left last. The
-address names the view (`?view=overview`, `chart` or `table`), and changing it
+address names the view (`?view=overview` or `chart`; `table` is the first one with
+every program listed, `disk` with the disk opened), and changing it
 adds no step to Back.
 
 The bar at the foot of every screen raises a quick look at the same figures, a
@@ -44,12 +45,47 @@ A part's figures are counted another way than the computer's own, so a part is
 cut where together they would pass it. The first reading has no cores yet, since a
 rate needs two.
 
-Under the bars stand the sessions with their programs, the commands they left
-running in the background, the agents of other folders, the programs outside
-every session, the ports and the disk. No load is known of a single
-background command, and none is said.
+Under the bars every session, program and agent of another folder stands as two
+columns, CPU and memory, on one scale: three cores are as high as 4.9 GB, so a
+column of either kind shows the same share. The sessions stand at the left in
+their colours, the rest at the right. A figure stands over a column from 1.0 up,
+and over a lower one under the pointer or the keyboard.
 
-## The chart
+- **A session** shows what it runs, such as **Rust build**, and under its ground the
+  commands it left running in the background, as bars that are full at 15
+  minutes. No load is known of a single command, and none is said.
+- **A quiet session** folds after ten minutes in which it did nothing, left nothing
+  running and waited for nobody: its number, one pair of columns, how long it is
+  quiet and its name. A press opens it until the page is left. Where the right side
+  would get too narrow, the lightest of the working ones fold too.
+- **Programs** are the five that hold the largest share of this Mac when the page
+  opens. **N more** lists every one in the place of the columns, by weight, with its
+  memory and its CPU; the same press or Escape closes the list. An app shows its
+  own icon, any other program its name, in plain words where its own says little:
+  **Terminal commands** for `zsh` and `bash`.
+- **Agents in other folders** stand under them, by tool and folder.
+- **The disk** says how much is free and how much build cache can go; a press opens
+  the clear.
+
+**Uses the most now** stands beside whoever holds the largest share of all cores or
+of all memory, and moves only after another led three readings. For a session it
+leads to it in Work.
+
+Places do not change while the page is open: with each reading only heights
+slide. One who left keeps an empty place for a minute, then the heaviest that has
+none takes it. The scale grows at once and comes down after a minute.
+
+What a reading means is worked out in Rust beside the figures (`computer-load`):
+who weighs most, whose an open port is and whether it is a server, and the plain
+word for a program. The page adds places and holds, so an agent that asks later is
+told the same.
+
+An app's icon is asked of macOS while the page shows, for an app of the last
+reading and no other, and is kept in memory alone. It stands only to name that app,
+beside its name or with the name on hover and for a screen reader, and is never
+redrawn. Without one the name stands, in the list with a neutral sign.
+
+## Last 15 minutes
 
 In a row over it stand this computer and every session, each with its cores, its memory and its last
 fifteen minutes; the one pressed is charted.
@@ -67,13 +103,14 @@ then the command that ran; it never says one caused it, and it skips commands
 that only wait (`sleep`, `tail -f`, a waiting loop). A press on it holds the
 crosshair there, and a session in it opens that session's chart at the same moment
 and span. The plot is one stop for the keyboard: arrows move the moment, Home and
-End jump, Escape lets go. **Table** gives the same values a minute a row.
+End jump, Escape lets go.
 
 ## States
 
 | State | What shows |
 |---|---|
 | No folder of code is known | the choice of one |
+| No reading came yet | the two empty bars and the heading of the programs |
 | The read is off | **Reading is off** with **Turn on**; the chart keeps its tool uses |
 | A sample failed, or none came for 15 seconds | the last figures dim, with a word that they were not read; the chart breaks its line |
 | Windows, Linux | no tile; the address says that load is not read there |

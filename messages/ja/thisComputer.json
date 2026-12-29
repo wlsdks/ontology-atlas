@@ -2,8 +2,7 @@
   "title": "このコンピュータ",
   "view": {
     "overview": "ひと目で",
-    "chart": "チャート",
-    "table": "表"
+    "chart": "過去15分"
   },
   "bar": {
     "elsewhere": "ほかのフォルダ",
@@ -11,7 +10,6 @@
     "system": "macOSなど",
     "left": "残り"
   },
-  "sessions": "セッション",
   "commands": "バックグラウンドのコマンド",
   "elsewhere": "ほかのフォルダのエージェント",
   "kind": {
@@ -21,5 +19,17 @@
     "lint": "リント",
     "install": "インストール",
     "compiling": "コンパイル"
+  },
+  "heaviest": "いま最も多く使用中",
+  "openSession": "セッションを開く",
+  "morePrograms": "あと{count}個",
+  "programCount": "{count}個",
+  "close": "閉じる",
+  "quietFor": "{age}動きなし",
+  "commandCount": "コマンド{count}",
+  "canClear": "{size} GB空けられます",
+  "plain": {
+    "terminal": "ターミナルのコマンド",
+    "webPage": "アプリ内のWeb画面"
   }
 }

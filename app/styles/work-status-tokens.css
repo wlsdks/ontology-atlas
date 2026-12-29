@@ -23,6 +23,8 @@
     --work-unheld-body: #65635d;
     /* On the page of this computer a part is a tint of its hue on the sheet, with primary text in it. */
     --work-part-tint: 26%;
+    /* A memory column beside its CPU column, in one hue. */
+    --work-part-tint-strong: 42%;
     --work-part-unheld: color-mix(in srgb, var(--work-unheld) 34%, var(--color-elevated));
 
     /*

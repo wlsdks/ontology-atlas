@@ -1,0 +1,79 @@
+import { expect, it } from 'vitest';
+
+import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
+import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
+
+import { factsOf, holdGlance, keepPlaces, leadOf, NOTHING_HELD, type Held } from './glance';
+import { answerPlace, heightsOf, openSessionsOf, widthsOf } from './glance-layout';
+
+const GB = 1024 ** 3;
+const SECOND = 1000;
+
+it('keeps who left in an empty place for a minute, then gives it to the heaviest that waits, and moves nobody', () => {
+  const first = keepPlaces([], ['a', 'b', 'c', 'd'], 3, NOW);
+  const gone = keepPlaces(first, ['d', 'c', 'a'], 3, NOW + SECOND);
+  expect(gone.map(({ key, goneMs }) => [key, goneMs])).toEqual([['a', null], ['b', NOW + SECOND], ['c', null]]);
+  expect(keepPlaces(gone, ['b', 'a', 'c'], 3, NOW + 2 * SECOND)[1]).toEqual({ key: 'b', goneMs: null });
+  expect(keepPlaces(gone, ['d', 'c', 'a'], 3, NOW + 62 * SECOND).map(({ key }) => key)).toEqual(['a', 'd', 'c']);
+  expect(keepPlaces(first, ['d', 'a', 'b', 'c'], 3, NOW, 'd').map(({ key }) => key)).toEqual(['a', 'b', 'c', 'd']);
+});
+
+const session = sessionOf(1);
+const readingOf = (heaviest: 'session' | 'program', cpuCores: number | null = 4): LoadRead => {
+  const who = [{ who: { kind: 'session', pid: session.agent.pid! }, share: 0.2 }, { who: { kind: 'program', name: 'zsh', app: null }, share: 0.1 }] as LoadRead['weights'];
+  return {
+    status: 'read', ports: null,
+    mac: { cpuCores, coreCount: 18, memoryUsedBytes: 20 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', gpuPercent: null, loadAverage1: null },
+    sessions: { [session.agent.pid!]: { cpuCores: 3, memoryBytes: GB, groups: [{ tool: 'rust', count: 1, cpuCores: 3, memoryBytes: GB }] } },
+    outsidePrograms: { programs: [{ name: 'zsh', app: null, plain: 'terminal', count: 1, cpuCores: 1, memoryBytes: GB }], rest: null, agents: [] },
+    weights: heaviest === 'session' ? who : who.toReversed(),
+  };
+};
+
+it('names another as the one that uses most only after it led three readings', () => {
+  let held: Held = NOTHING_HELD;
+  const leads = (['session', 'program', 'program', 'session', 'program', 'program', 'program'] as const).map((heaviest, index) => {
+    const sample = readingOf(heaviest);
+    held = holdGlance(held, { sample, facts: factsOf(sample, [session]), width: 1600, nowMs: NOW + index * 5 * SECOND, pressed: new Set(), isPointed: false });
+    return held.lead;
+  });
+  const [bySession, byProgram] = [leadOf.session(session.key, 'rust'), leadOf.program('terminal')];
+  expect(leads).toEqual([bySession, bySession, bySession, bySession, bySession, bySession, byProgram]);
+});
+
+it('takes the order of the first reading that has CPU figures', () => {
+  const before = readingOf('program', null);
+  const held = holdGlance(NOTHING_HELD, { sample: before, facts: factsOf(before, [session]), width: 1600, nowMs: NOW, pressed: new Set(), isPointed: false });
+  const whole = readingOf('session');
+  expect(holdGlance(held, { sample: whole, facts: factsOf(whole, [session]), width: 1600, nowMs: NOW + SECOND, pressed: new Set(), isPointed: false }).lead).toBe(leadOf.session(session.key, 'rust'));
+});
+
+it('folds quiet sessions, then the lightest at work until the right side has its room, never one a person opened', () => {
+  const at = (key: string, share: number, isQuiet = false) => ({ key, share, isQuiet });
+  expect(openSessionsOf([at('a', 1), at('b', 2, true)], new Set(), 1604)).toEqual(['a']);
+  const busy = [at('a', 0.3), at('b', 1), at('c', 0.6), at('d', 0.5)];
+  expect(openSessionsOf(busy, new Set(), 1604)).toEqual(['b', 'c']);
+  expect(openSessionsOf(busy, new Set(['a']), 1604)).toEqual(['a', 'b']);
+  expect(openSessionsOf(busy, new Set(), 1000)).toEqual(['b']);
+});
+
+it('stands every area on one scale that leaves room for its figure, its names and the commands', () => {
+  const box = { width: 1604, height: 745 };
+  const { widths, heights } = { widths: widthsOf(['a', 'b'], new Set(['a']), box.width), heights: heightsOf(box, { sessions: 0.96, programs: 0.4, agents: 0.37 }, { commands: 3, hasSessions: true }, { sessions: 0, programs: 0, agents: 0 }) };
+  expect(widths.sessions).toMatchObject([{ left: 0, width: 350 }, { left: 398, width: 100 }]);
+  expect(widths.right).toEqual({ left: 546, width: 1058 });
+  expect(heights.sessionsGround - 0.96 * heights.full).toBeGreaterThanOrEqual(75);
+  expect(heights.programsGround - 0.4 * heights.full).toBeGreaterThanOrEqual(75);
+  expect(heights.agentsGround - 0.37 * heights.full).toBeGreaterThan(heights.agentsHead + 28);
+  expect(heights.door.top + heights.door.height).toBe(box.height - 22);
+});
+
+it('puts the answer beside its column, and over it where a neighbour or the edge is in the way', () => {
+  const column = (left: number, cores: number) => ({ left, unit: 117, bar: 37, cores, gb: 0 });
+  const on = { full: 400, ground: 500, edge: 374, height: 60, stays: false };
+  expect(answerPlace([column(0, 2.8), column(117, 0.7)], 0, on).isOver).toBe(false);
+  const over = answerPlace([column(0, 2.5), column(117, 2.8)], 0, on);
+  expect(over.isOver).toBe(true);
+  expect(over.top + 60).toBeLessThan(500 - (2.8 / 3) * 400 - 22);
+  expect(answerPlace([column(0, 0.7), column(300, 2.8)], 1, on).isOver).toBe(true);
+});

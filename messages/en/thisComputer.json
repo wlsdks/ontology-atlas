@@ -2,8 +2,7 @@
   "title": "This computer",
   "view": {
     "overview": "At a glance",
-    "chart": "Chart",
-    "table": "Table"
+    "chart": "Last 15 minutes"
   },
   "bar": {
     "elsewhere": "Other folders",
@@ -11,7 +10,6 @@
     "system": "macOS etc.",
     "left": "Free"
   },
-  "sessions": "Sessions",
   "commands": "Background commands",
   "elsewhere": "Agents in other folders",
   "kind": {
@@ -21,5 +19,17 @@
     "lint": "Lint",
     "install": "Install",
     "compiling": "Compile"
+  },
+  "heaviest": "Uses the most now",
+  "openSession": "Open session",
+  "morePrograms": "{count} more",
+  "programCount": "{count, plural, one {# program} other {# programs}}",
+  "close": "Close",
+  "quietFor": "Quiet {age}",
+  "commandCount": "{count, plural, one {# command} other {# commands}}",
+  "canClear": "{size} GB can be cleared",
+  "plain": {
+    "terminal": "Terminal commands",
+    "webPage": "Web page in an app"
   }
 }

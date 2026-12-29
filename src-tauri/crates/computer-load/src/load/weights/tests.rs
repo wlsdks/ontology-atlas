@@ -15,6 +15,7 @@ fn the_heaviest_comes_first_by_cores_or_by_memory() {
     mac.add(21, 20, "cargo", None, "/repo", 80);
     mac.add(90, 1, "large", None, "/", 900);
     mac.add(91, 1, "zsh", None, "/", 5);
+    mac.add(92, 1, "bash", None, "/", 5);
     let asked = Asked::new(&[], &[20]);
     let start = Instant::now();
     let (first, before) = sample(&mut mac, asked, None, start).expect("a sample");
@@ -28,6 +29,7 @@ fn the_heaviest_comes_first_by_cores_or_by_memory() {
     let programs = read.outside_programs.expect("programs").programs;
     assert_eq!(programs[0].name.text(), "zsh");
     assert_eq!(programs[0].plain, Some(PlainKind::Terminal));
+    assert_eq!(programs[0].sum.count, 2, "one plain word, one row");
     assert_eq!(programs[1].plain, None);
     let who: Vec<_> = read.weights.iter().map(|weight| &weight.who).collect();
     assert_eq!(who[0], &WeighedHolder::Session { pid: 20 });

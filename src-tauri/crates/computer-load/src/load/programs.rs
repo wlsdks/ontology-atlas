@@ -67,7 +67,7 @@ pub(super) fn shown_app(program: &Program) -> Option<PlainText> {
 
 /// What a program without an app is to a person who does not know its name. A closed list: every other
 /// program goes by its own name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[cfg_attr(any(test, feature = "typescript"), derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum PlainKind {
@@ -96,10 +96,11 @@ impl PlainKind {
     }
 }
 
-/// What makes programs one row: the app they belong to, else their name.
+/// What makes programs one row: the app they belong to, else the plain word they go by, else their name.
 #[derive(PartialEq, Eq, Hash)]
 enum Kin<'a> {
     App(&'a str),
+    Plain(PlainKind),
     Named(&'a str),
 }
 
@@ -141,9 +142,10 @@ pub(super) fn outside_programs(
             cpu_cores: process.load.cores,
             memory_bytes,
         };
-        let kin = match &program.app {
-            Some(app) => Kin::App(app),
-            None => Kin::Named(&program.name),
+        let kin = match (&program.app, PlainKind::of(program)) {
+            (Some(app), _) => Kin::App(app),
+            (None, Some(plain)) => Kin::Plain(plain),
+            (None, None) => Kin::Named(&program.name),
         };
         sums.entry(kin)
             .and_modify(|(_, sum)| *sum = sum.plus(one))

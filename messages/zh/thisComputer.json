@@ -2,8 +2,7 @@
   "title": "这台电脑",
   "view": {
     "overview": "一览",
-    "chart": "图表",
-    "table": "表格"
+    "chart": "过去 15 分钟"
   },
   "bar": {
     "elsewhere": "其他文件夹",
@@ -11,7 +10,6 @@
     "system": "macOS 等",
     "left": "剩余"
   },
-  "sessions": "会话",
   "commands": "后台命令",
   "elsewhere": "其他文件夹中的智能体",
   "kind": {
@@ -21,5 +19,17 @@
     "lint": "代码检查",
     "install": "安装",
     "compiling": "编译"
+  },
+  "heaviest": "现在占用最多",
+  "openSession": "打开会话",
+  "morePrograms": "还有 {count} 个",
+  "programCount": "{count} 个",
+  "close": "关闭",
+  "quietFor": "{age} 没有动静",
+  "commandCount": "命令 {count}",
+  "canClear": "可清理 {size} GB",
+  "plain": {
+    "terminal": "终端命令",
+    "webPage": "应用内网页"
   }
 }

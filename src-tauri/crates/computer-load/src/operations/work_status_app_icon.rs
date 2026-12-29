@@ -27,7 +27,8 @@ pub(crate) struct ProgramIcon {
 
 impl Operation for WorkStatusAppIcon {
     const NAME: &'static str = "work_status_app_icon";
-    const SUMMARY: &'static str = "The icon of an app that a program of the last reading belongs to.";
+    const SUMMARY: &'static str =
+        "The icon of an app that a program of the last reading belongs to.";
 }
 
 impl Fetch for WorkStatusAppIcon {

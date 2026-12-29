@@ -19,7 +19,7 @@ import type { RowCame } from './came/what-came';
 import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { askedCommandOf, glyphOf } from './row-line';
-import { AgentMark } from './AgentMark';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
 import { FOCUS_CLASS, rowClass, rowPressClass } from './work-classes';

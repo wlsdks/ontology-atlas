@@ -1,12 +1,14 @@
 import { compareText } from '@/shared/lib/locale-text/text-order';
-import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
+import type { LoadRead, OutsideProgram } from '@/shared/lib/work-status/tauri-work-status';
 import { gigabytes, type MonitorSession } from '@/widgets/work-monitor';
+
+import { programKey } from './glance';
 
 export type Measure = 'cores' | 'gb';
 
 export interface SplitPart {
   key: string;
-  what: { is: 'session'; session: MonitorSession } | { is: 'program'; name: string } | { is: 'elsewhere' | 'programs' | 'system' };
+  what: { is: 'session'; session: MonitorSession } | { is: 'program'; program: OutsideProgram } | { is: 'elsewhere' | 'programs' | 'system' };
   from: number;
   amount: number;
 }
@@ -25,14 +27,14 @@ interface Sums {
 }
 
 /** Who holds what of the cores or the memory; `null` until macOS gives the figure, which its first sample does not for the cores. */
-export function splitOf({ mac, sessions: loads, outsidePrograms }: LoadRead, sessions: readonly MonitorSession[], measure: Measure, standsOut: (name: string, amount: number) => boolean): Split | null {
+export function splitOf({ mac, sessions: loads, outsidePrograms }: LoadRead, sessions: readonly MonitorSession[], measure: Measure, standsOut: (key: string, amount: number) => boolean): Split | null {
   const used = mac && (measure === 'cores' ? mac.cpuCores : gigabytes(mac.memoryUsedBytes));
   if (mac === null || used === null) return null;
   const total = measure === 'cores' ? mac.coreCount : gigabytes(mac.memoryTotalBytes);
   const amountOf = ({ cpuCores, memoryBytes }: Sums) => (measure === 'cores' ? (cpuCores ?? 0) : gigabytes(memoryBytes));
   const sumOf = (all: readonly Sums[]) => all.reduce((sum, one) => sum + amountOf(one), 0);
   const programs = outsidePrograms?.programs ?? [];
-  const large = programs.filter((program) => standsOut(program.name, amountOf(program))).sort((a, b) => compareText(a.name, b.name));
+  const large = programs.filter((program) => standsOut(programKey(program), amountOf(program))).sort((a, b) => compareText(programKey(a), programKey(b)));
 
   const parts: SplitPart[] = [];
   let room = used;
@@ -48,7 +50,7 @@ export function splitOf({ mac, sessions: loads, outsidePrograms }: LoadRead, ses
     if (load) add(session.key, { is: 'session', session }, amountOf(load));
   }
   add('elsewhere', { is: 'elsewhere' }, sumOf((outsidePrograms?.agents ?? []).map(({ load }) => load)));
-  for (const program of large) add(`program:${program.name}`, { is: 'program', name: program.name }, amountOf(program));
+  for (const program of large) add(`program:${programKey(program)}`, { is: 'program', program }, amountOf(program));
   add('programs', { is: 'programs' }, sumOf([...programs.filter((program) => !large.includes(program)), ...(outsidePrograms?.rest ? [outsidePrograms.rest] : [])]));
   add('system', { is: 'system' }, room);
   return { total, used, left: Math.max(0, total - used), parts };

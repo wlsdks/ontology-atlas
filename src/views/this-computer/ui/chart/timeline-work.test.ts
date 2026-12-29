@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { EMPTY_LOAD_HISTORY, withLoadSample } from '@/shared/lib/work-status/signals/load-history';
 import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import type { HeldHand, MonitorSession } from '@/widgets/work-monitor';
-import { minutesOf } from './timeline-minutes';
 import { bandsOf, commandIn, commandOfHolders, commitsOf, failuresOf, stepsOf, usesAt, usesOf } from './timeline-work';
 
 const S = 1000;
@@ -87,24 +85,5 @@ describe('tool uses', () => {
     expect([bins, top]).toEqual([[{ atMs: NOW - 40 * S, counts: [7, 4] }, { atMs: NOW - 20 * S, counts: [3, 0] }], 20]);
     expect([usesAt(bins, NOW - 21 * S), usesAt(bins, NOW - 60 * S)]).toEqual([11, 0]);
     expect(usesOf([], window)).toEqual({ bins: [], top: 5 });
-  });
-});
-
-describe('the table', () => {
-  it('gives each minute the values of its highest sample on the line, and says why one has none', () => {
-    const session = sessionOf(1, { toolUsesPer20s: [{ atMs: NOW - 20 * S, count: 6 }] });
-    const GB = 1024 ** 3;
-    let history = EMPTY_LOAD_HISTORY;
-    for (const [agoS, cores, gb] of [[50, 3, 31], [30, 16.2, 34.4], [0, 14.4, 33]] as const) {
-      history = withLoadSample(history, { status: 'read', sessions: { 301: { cpuCores: cores / 2, memoryBytes: gb * GB / 4, groups: [] } }, mac: { cpuCores: cores, coreCount: 18, memoryUsedBytes: gb * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', gpuPercent: null, loadAverage1: null }, ports: null, outsidePrograms: null, weights: [] }, NOW - agoS * S);
-    }
-    const five = { fromMs: NOW - 5 * MIN, toMs: NOW };
-    const steps = stepsOf([session], handsOf([session, [step('pnpm vitest', 30, 10)]]));
-    const [newest, before, ...rest] = minutesOf(history, [session], null, steps, five);
-    expect(newest).toMatchObject({ atMs: NOW, load: { cores: 16.2, gb: 34.4 }, toolUses: 6 });
-    expect(words(newest!.command)).toBe('pnpm vitest');
-    expect(before).toEqual({ atMs: NOW - MIN, load: null, why: 'before', toolUses: 0, command: null });
-    expect(rest).toHaveLength(3);
-    expect(minutesOf(history, [session], session, steps, five)[0]!.load).toEqual({ cores: 8.1, gb: 8.6 });
   });
 });

@@ -72,7 +72,7 @@ test.describe("The chart of this computer", () => {
     await expect(high(page)).toBeVisible();
   });
 
-  test("names both sessions that held the high, and gives the same values as a table", async ({ page }) => {
+  test("names both sessions that held the high", async ({ page }) => {
     await openTimeline(page);
     await expect(high(page)).toContainText("High 16.4");
     await expect(high(page)).toContainText("7.8");
@@ -86,14 +86,6 @@ test.describe("The chart of this computer", () => {
     await page.keyboard.press("ArrowLeft");
     await expect(card(page)).toContainText("16");
     await page.keyboard.press("Escape");
-
-    await page.getByRole("tab", { name: "Table" }).click();
-    const newest = page.getByTestId("timeline-table").locator("tbody tr").first().locator("td");
-    await expect(newest.nth(0)).toHaveText("09:33");
-    await expect(newest.nth(1)).toHaveText("16.4");
-    await expect(page.getByTestId("timeline-table").locator("tbody tr")).toHaveCount(15);
-    await openView(page, "chart");
-    await expect(high(page)).toBeVisible();
   });
 
   test("holds time still under the crosshair, moves it by keys, and lets it go on Escape", async ({ page }) => {
