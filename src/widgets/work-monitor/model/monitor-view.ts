@@ -33,6 +33,8 @@ export interface MonitorSession {
   endedAtMs: number | null;
   /** Per 20 s, also after it ended. */
   toolUsesPer20s: RunningAgent['toolUsesPer20s'];
+  /** Every worktree it was seen at work in since the page began to look. */
+  workedIn: readonly string[];
 }
 
 /** What the page's address says; a value outside its list was dropped. */
@@ -75,7 +77,7 @@ export interface Monitor {
   platform: 'macos' | 'linux' | 'windows';
   /** Why the processes were not read, so the page cannot say who works, nor that nobody does. */
   processesUnread: ProcessesUnread | null;
-  switches: { list: boolean; names: boolean; steps: boolean; pulse: boolean; load: boolean };
+  switches: { list: boolean; names: boolean; steps: boolean; words: boolean; pulse: boolean; load: boolean };
   sessionList: SessionListStatus;
   /** When the sessions shown were answered; 0 before any. */
   sessionsReadAtMs: number;

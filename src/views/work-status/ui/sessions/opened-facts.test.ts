@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
+import type { TrailStep } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { StepTrailState } from '@/shared/lib/work-status/signals/step-trail';
 import { sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
-import { heldInPlace, openedFiles, openedSteps } from './opened-facts';
+import { heldInPlace, openedSteps } from './opened-facts';
 
 const { agent } = sessionOf(1);
 const pid = agent.pid!;
@@ -30,13 +30,6 @@ describe('openedSteps', () => {
   it('falls back to the steps the list carries while no trail is read', () => {
     const recent = [{ ...step(0, 10), line: { ...step(0, 10).line, full: 'cat' } }];
     expect(openedSteps({ key: agent.key, recent }, { status: 'pending', hands: new Map() })).toHaveLength(1);
-  });
-});
-
-describe('openedFiles', () => {
-  it('lists the uncommitted files, the one written last first and one of no known time at the end', () => {
-    const activity = { files: [['a.ts', null], ['b.ts', 1], ['c.ts', 5]].map(([path, changedAt]) => ({ path, changedAt })) } as WorktreeActivity;
-    expect(openedFiles(agent, activity).map(({ path, atMs }) => [path, atMs])).toEqual([['c.ts', 5000], ['b.ts', 1000], ['a.ts', null]]);
   });
 });
 

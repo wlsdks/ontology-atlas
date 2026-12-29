@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{Durable, OwnLog, OwnLogRefused};
+use super::{Durable, OwnLog, OwnLogRefused, lock};
 use crate::fault_points::{Fault, FaultRun, Operation};
 
 fn log_in(folder: &tempfile::TempDir) -> PathBuf {
@@ -172,4 +172,16 @@ fn the_log_and_its_lock_are_the_persons_alone_and_never_a_link() {
     fs::write(&elsewhere, "").unwrap();
     symlink(&elsewhere, &path).unwrap();
     opened(&path, |_| None).unwrap_err();
+}
+
+#[test]
+fn a_program_that_shares_the_open_lock_keeps_nobody_out_once_it_is_let_go() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("own.lock");
+    let held = lock(&path).unwrap();
+    let shared = held.0.try_clone().unwrap();
+    assert!(matches!(lock(&path), Err(OwnLogRefused::HeldByAnother)));
+    drop(held);
+    assert!(lock(&path).is_ok());
+    drop(shared);
 }

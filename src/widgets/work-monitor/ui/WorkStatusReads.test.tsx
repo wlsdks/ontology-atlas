@@ -11,7 +11,7 @@ const { idle, sessions } = en;
 const said = (...line: Parameters<typeof sessionListLine>) => {
   render(
     <IntlProvider locale="en" messages={{ workStatus: en }}>
-      <WorkStatusReads line={sessionListLine(...line)} choices={{ names: true, steps: true, pulse: true, load: true }} />
+      <WorkStatusReads line={sessionListLine(...line)} choices={{ names: true, steps: true, words: true, pulse: true, load: true }} />
     </IntlProvider>,
   );
   fireEvent.click(screen.getByTestId('work-status-reads-open'));

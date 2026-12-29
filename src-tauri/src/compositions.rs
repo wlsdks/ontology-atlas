@@ -1,4 +1,5 @@
 pub(crate) mod cut_off_acts;
+pub(crate) mod ended_sessions;
 pub(crate) mod hand_in_talks;
 pub(crate) mod new_tasks;
 pub(crate) mod opens_with_mac;

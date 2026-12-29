@@ -6,6 +6,7 @@ act_door::operations! {
     pub register_typed for Running;
     fetch work_status_agent_sessions::WorkStatusAgentSessions;
     fetch work_status_command_line::WorkStatusCommandLine;
+    fetch work_status_last_words::WorkStatusLastWords;
     fetch work_status_step_trail::WorkStatusStepTrail;
 }
 

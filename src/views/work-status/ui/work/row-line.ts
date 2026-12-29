@@ -2,7 +2,7 @@ import type { TaskEnd } from '@/shared/contract/task-asks';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
-import { hasEnded, runsElsewhere } from '@/widgets/work-monitor';
+import { hasEnded, runsElsewhere, waitsForPerson } from '@/widgets/work-monitor';
 import type { ListRow } from '@/widgets/work-monitor';
 import { rowCameOf, type RowCame } from './came/what-came';
 import type { RowGlyph } from './StateGlyph';
@@ -24,6 +24,13 @@ export function askedCommandOf({ agent: { ask } }: ListRow): AskedCommand {
   const letters = [...command].length;
   return letters > MOST_LETTERS ? { is: 'long', letters, note: line?.description || null } : { is: 'whole', words };
 }
+
+/** The marks of a row whose agent does nothing more by itself. */
+const RESTING: ReadonlySet<RowGlyph | null> = new Set<RowGlyph>(['done', 'idle', 'stopped']);
+
+/** Whether the agent rests, by the mark its row has; one that is silent, or that only its terminal tells of, may still work. */
+export const isAtRest = (session: ListRow | null, task: { of: StartedTask; spell: Pick<TaskSpell, 'doing' | 'isReopened'>; stands: RowStanding | null } | null = null): boolean =>
+  !waitsForPerson(session) && RESTING.has(task ? glyphOf(task.of, session, task.spell, task.stands) : glyphOf(null, session, { doing: 'rests', isReopened: false }));
 
 /** The shape before a row that does not wait; `null` where only its terminal tells what the agent does. Its conversation says it first. */
 export function glyphOf(task: StartedTask | null, session: ListRow | null, { doing, isReopened }: Pick<TaskSpell, 'doing' | 'isReopened'>, stands: RowStanding | null = null): RowGlyph | null {

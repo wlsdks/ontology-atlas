@@ -106,9 +106,28 @@ pub fn conversation_file(homes: &[PathBuf], cwd: &Path, session: Uuid) -> Option
     files.find(|file| std::fs::symlink_metadata(file).is_ok_and(|found| found.is_file()))
 }
 
-/// Whether the config home `home` holds one of these conversations of a working folder.
+/// The homes whose conversations a program running with the config home `home` finds: its own, and where its
+/// `projects` is a link, as terminal programs make for a profile's home, that of `known` it leads to.
+fn homes_found_with(known: impl FnOnce() -> Vec<PathBuf>, home: &Path) -> Vec<PathBuf> {
+    let own = || vec![home.to_path_buf()];
+    if !is_link(&home.join("projects")) {
+        return own();
+    }
+    let projects = |home: &Path| verbatim::canonicalize(home.join("projects")).ok();
+    let its = projects(home);
+    let leads_to = |one: &PathBuf| one != home && its.is_some() && projects(one) == its;
+    let others = known().into_iter().filter(leads_to);
+    own().into_iter().chain(others).collect()
+}
+
+/// The file of a conversation of the working folder `cwd` that a program running with `home` finds.
+pub fn conversation_found_with(home: &Path, cwd: &Path, session: Uuid) -> Option<PathBuf> {
+    conversation_file(&homes_found_with(config_homes, home), cwd, session)
+}
+
+/// Whether a program running with the config home `home` finds one of these conversations of a working folder.
 pub fn holds_conversation(home: &Path, cwd: &Path, sessions: &[Uuid]) -> bool {
-    !conversations_held(&[home.to_path_buf()], cwd, sessions).is_empty()
+    !conversations_held(&homes_found_with(config_homes, home), cwd, sessions).is_empty()
 }
 
 /// Whether `file` is where Claude Code keeps a conversation of the working folder `cwd`: right in the folder it
@@ -149,6 +168,10 @@ pub fn conversations_in(home: &Path, cwd: &Path) -> Vec<(Uuid, PathBuf)> {
         .collect()
 }
 
+fn is_link(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_symlink())
+}
+
 /// A folder that is itself no link.
 pub(crate) fn is_real_folder(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
@@ -157,6 +180,26 @@ pub(crate) fn is_real_folder(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_profile_finds_the_conversations_its_link_leads_to_and_none_outside_the_known_homes() {
+        let root = crate::test_folder::TestFolder::canonical("linked-conversations");
+        let (own, profile) = (root.join("own"), root.join("profile"));
+        let folder = own.join("projects/-code-shop");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::create_dir(&profile).unwrap();
+        std::os::unix::fs::symlink(own.join("projects"), profile.join("projects")).unwrap();
+        let (session, cwd) = (Uuid::new_v4(), Path::new("/code/shop"));
+        let file = folder.join(format!("{session}.jsonl"));
+        std::fs::write(&file, "").unwrap();
+        let found = |known: &[PathBuf]| {
+            let homes = homes_found_with(|| known.to_vec(), &profile);
+            conversation_file(&homes, cwd, session)
+        };
+        assert_eq!(found(std::slice::from_ref(&own)), Some(file));
+        assert_eq!(found(&[]), None);
+    }
 
     #[test]
     fn a_folder_holds_the_conversation_of_its_own_working_folder_and_no_other() {

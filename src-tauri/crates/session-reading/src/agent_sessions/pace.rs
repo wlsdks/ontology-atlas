@@ -42,6 +42,19 @@ impl Pace {
         due
     }
 
+    /// The same for a person's press, which goes by no list older than [`CHANGE_GAP`].
+    pub(crate) fn take_press_turn(&mut self, now: Instant, sessions: &[SeenSession]) -> bool {
+        let is_fresh = |last| now.saturating_duration_since(last) < CHANGE_GAP;
+        if sessions.is_empty()
+            || (self.last_read.is_some_and(is_fresh) && self.sessions_at_last_read == sessions)
+        {
+            return false;
+        }
+        self.last_read = Some(now);
+        self.sessions_at_last_read = sessions.to_vec();
+        true
+    }
+
     /// Counts the gap to the next read from `now`, when the read taken ended, if a read was taken.
     pub(crate) fn read_ended(&mut self, now: Instant) {
         if let Some(last) = self.last_read.as_mut() {
