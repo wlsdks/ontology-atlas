@@ -779,6 +779,7 @@
     },
     "promises": {
       "title": "約束",
+      "none": "残っている約束はありません。",
       "mineCounts": "渡すもの{give}・受け取るもの{receive}",
       "give": "渡すもの",
       "receive": "受け取るもの",

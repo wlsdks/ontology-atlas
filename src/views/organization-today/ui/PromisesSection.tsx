@@ -144,14 +144,20 @@ export function PromisesSection({ today, promises, seat, words }: {
         count={promises.length}
         aside={seat ? <span className="tabular-nums">{words.t('today.promises.mineCounts', { give, receive })}</span> : null}
       />
-      {promises.length > 0 ? <DayLine today={today} promises={promises} words={words} /> : null}
-      <RowList label={words.t('today.promises.title')}>
-        {promises.map((promise) => (
-          <RowItem key={promise.commitment.slug}>
-            <PromiseRow promise={promise} seat={seat} words={words} />
-          </RowItem>
-        ))}
-      </RowList>
+      {promises.length === 0 ? (
+        <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{words.t('today.promises.none')}</p>
+      ) : (
+        <>
+          <DayLine today={today} promises={promises} words={words} />
+          <RowList label={words.t('today.promises.title')}>
+            {promises.map((promise) => (
+              <RowItem key={promise.commitment.slug}>
+                <PromiseRow promise={promise} seat={seat} words={words} />
+              </RowItem>
+            ))}
+          </RowList>
+        </>
+      )}
     </section>
   );
 }

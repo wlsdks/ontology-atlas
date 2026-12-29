@@ -779,6 +779,7 @@
     },
     "promises": {
       "title": "约定",
+      "none": "没有待履行的承诺。",
       "mineCounts": "要给的 {give} · 要收的 {receive}",
       "give": "要给的",
       "receive": "要收的",

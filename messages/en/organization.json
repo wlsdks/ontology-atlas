@@ -779,6 +779,7 @@
     },
     "promises": {
       "title": "Promises",
+      "none": "No open promises.",
       "mineCounts": "{give} mine to give · {receive} mine to receive",
       "give": "Mine to give",
       "receive": "Mine to receive",

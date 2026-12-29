@@ -596,7 +596,7 @@
       "sentence": "한 문장",
       "sentencePlaceholder": "들은 말이나 본 것을 한 문장으로",
       "sentencePlaceholderSeen": "본 것을 한 문장으로",
-      "sentenceHelp": "조직이 어떻게 돌아가는지 적으세요: 누가 결정하고, 소유하고, 하고, 약속했는지.",
+      "sentenceHelp": "조직이 돌아가는 방식을 적으세요. 누가 정하고, 누가 맡고, 누가 하고, 무엇을 약속했는지요.",
       "sentenceCount": "{max}자 중 {count}자",
       "addRelation": "관계 추가",
       "relationAdded": "관계 추가됨",
@@ -779,6 +779,7 @@
     },
     "promises": {
       "title": "약속",
+      "none": "남은 약속이 없어요.",
       "mineCounts": "줄 것 {give} · 받을 것 {receive}",
       "give": "줄 것",
       "receive": "받을 것",
