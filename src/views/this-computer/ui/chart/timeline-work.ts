@@ -116,8 +116,8 @@ export interface UseBin {
 /** Tool uses per 20 s, only the bins that had one, and the top of their scale. O(sessions x bins). */
 export function usesOf(sessions: readonly MonitorSession[], { fromMs, toMs }: TimeWindow): { bins: UseBin[]; top: number } {
   const byTime = new Map<number, number[]>();
-  sessions.forEach(({ agent }, index) => {
-    for (const { atMs, count } of agent.toolUsesPer20s) {
+  sessions.forEach(({ toolUsesPer20s }, index) => {
+    for (const { atMs, count } of toolUsesPer20s) {
       if (atMs + USE_STEP_MS <= fromMs || atMs > toMs) continue;
       const counts = byTime.get(atMs) ?? sessions.map(() => 0);
       counts[index]! += count;
