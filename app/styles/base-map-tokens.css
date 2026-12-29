@@ -166,12 +166,6 @@
     --map-dust-parallax-min: 0.15;
     --map-dust-parallax-max: 0.45;
     /*
-     * 0.82 sits close to 1 because constellations are the furthest layer; stardust uses 0.15 to 0.45.
-     * Reduced motion reverts to 1.0, which removes relative motion between layers; 0 would weld the
-     * background to the screen.
-     */
-    --map-canvas-bg-parallax: 0.82;
-    /*
      * `depends` is a relationship category on its own channel (dashed, indigo tint), outside the depth
      * ladder. Bounds: at least 3:1 (3.61) and not above the brightest mark, the project stroke (4.63).
      */
@@ -199,14 +193,6 @@
     --map-grid-major: #121218;
     --map-vignette-base-alpha: 0.32;
     --map-vignette-far-alpha: 0.18;
-
-    /*
-     * Background always loses to data: no background may exceed `--canvas-bg-ink-max`, and only near the
-     * cursor up to that limit.
-     */
-    --canvas-bg-ink-max: 0.08;
-    /* Particle ink RGB — alpha is determined by code within the upper bound, so none here. */
-    --canvas-bg-particle-rgb: 150, 165, 220;
 
     /* 2.3 Geometry (world unit — consumed by canvas 2D via getComputedStyle) */
     /* canvas-emphasis slice: 25→30 — ensure visual weight is clearly above surrounding domain chips (17) (ratio 1.47→1.76×). In the first run v3 flagship mockup, project

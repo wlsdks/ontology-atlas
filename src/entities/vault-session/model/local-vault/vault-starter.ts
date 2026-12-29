@@ -34,6 +34,8 @@ export interface VaultOpenResult {
   starterWritten: number;
   /** Why the requested starter could not be written, or `null`. The folder itself still opened. */
   starterError: unknown;
+  /** Why a folder picked from the list was not opened while another stays open; absent otherwise. */
+  refusal?: 'path-missing' | 'grant-needed' | 'newer-grants';
 }
 
 export const NOT_OPENED: VaultOpenResult = Object.freeze({

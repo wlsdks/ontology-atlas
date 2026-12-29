@@ -19,7 +19,7 @@ const GRIP_BELOW_HEAD = 6;
 const LABEL_BELOW_FEET = 6;
 const LABEL_ROOM = 16;
 
-const DOT_FROM_FEET: Readonly<Record<MoruSize, Point>> = { 32: { x: 12, y: -19 }, 64: { x: 22, y: -29 }, 128: { x: 48, y: -56 } };
+export const DOT_FROM_FEET: Readonly<Record<MoruSize, Point>> = { 32: { x: 12, y: -19 }, 64: { x: 22, y: -29 }, 128: { x: 48, y: -56 } };
 export const MORU_DOT_INK: Partial<Record<MoruState, string>> = {
   waiting: 'bg-[color:var(--color-status-warning)]',
   done: 'bg-[color:var(--color-indigo-accent)]',

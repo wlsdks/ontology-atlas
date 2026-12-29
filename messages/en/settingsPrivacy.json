@@ -40,6 +40,7 @@
     "coding-tools": "Coding agents",
     "coding-tools-with-hand": "Coding agents: what they read, including text in the Mac apps you allowed",
     "git-pr-descriptions": "GitHub PR descriptions",
+    "git-ci-runs": "CI runs and deployments on GitHub",
     "vector-model": "Search-by-meaning model download",
     "plan-use": "Codex plan use"
   },

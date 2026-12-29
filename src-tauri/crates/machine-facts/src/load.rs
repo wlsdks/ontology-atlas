@@ -17,8 +17,9 @@ use std::cell::LazyCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
-use actor_kit::{Earlier, Known, Lane, Source};
+use actor_kit::{Earlier, Known, Lane, Moment, Source};
 use atlas_contract::Why;
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::Processes;
@@ -56,6 +57,7 @@ pub struct Load {
     pub busy_cores: Option<f64>,
     /// Whether a reading close enough before this one makes its rates.
     pub has_rates: bool,
+    began: Moment,
     apps: AppIdentifiers,
     folders: OncePerLife<PathBuf>,
     scripts: OncePerLife<String>,
@@ -94,6 +96,11 @@ impl Load {
         self.apps.folder(identifier)
     }
 
+    /// Whether it began at least `age` ago.
+    pub(crate) fn is_older_than(&self, age: Duration) -> bool {
+        self.began.is_older_than(age)
+    }
+
     fn key_of(&self, pid: u32) -> Option<ProcessKey> {
         Some(self.table.listing.births.get(&pid)?.key)
     }
@@ -107,6 +114,7 @@ impl Load {
         script_name: ScriptName,
         earlier: Option<Earlier<'_, Self>>,
     ) -> Result<Self, Why> {
+        let began = Moment::now();
         let listing = &table.listing;
         let last = earlier.map(|earlier| earlier.reading);
         let rated = earlier.filter(|earlier| earlier.ago <= RATE_LAPSE);
@@ -185,18 +193,8 @@ impl Load {
         );
         drop(servers);
 
-        let read = listed.iter().zip(&used).filter_map(|(one, usage)| {
-            let parent = one.fact.parent;
-            Some((
-                one.key,
-                Spent {
-                    parent,
-                    usage: (*usage)?,
-                },
-            ))
-        });
         let has_rates = since.is_some();
-        let spent = Totals::after(since, read);
+        let spent = Totals::after(since, spent_by_each(&listed, &used));
         let as_a_whole = computer.computer().map_err(why_unmeasured)?;
         Ok(Self {
             processes,
@@ -204,6 +202,7 @@ impl Load {
             busy_cores: rated
                 .and_then(|earlier| busy_cores(as_a_whole.cpu, earlier.reading.computer.cpu)),
             has_rates,
+            began,
             apps,
             folders,
             scripts,
@@ -219,7 +218,7 @@ impl Load {
         table: ProcessTable,
         computer: &C,
         script_name: ScriptName,
-        earlier: Option<(&Self, std::time::Duration)>,
+        earlier: Option<(&Self, Duration)>,
     ) -> Result<Self, Why> {
         let earlier = earlier.map(|(reading, ago)| Earlier { reading, ago });
         Self::read(Arc::new(table), computer, script_name, earlier)
@@ -229,6 +228,17 @@ impl Load {
 struct Listed<'a> {
     key: ProcessKey,
     fact: &'a ProcessFacts,
+}
+
+fn spent_by_each<'l>(
+    listed: &'l [Listed<'_>],
+    used: &'l [Option<Usage>],
+) -> impl Iterator<Item = (ProcessKey, Spent)> {
+    listed.iter().zip(used).filter_map(|(one, usage)| {
+        let parent = one.fact.parent;
+        let usage = (*usage)?;
+        Some((one.key, Spent { parent, usage }))
+    })
 }
 
 fn oldest_first(listing: &Listing, is_there: impl Fn(ProcessKey) -> bool) -> Vec<Listed<'_>> {

@@ -37,12 +37,13 @@
     "import": "取り込み ブロック 概念　import blocks concepts",
     "connectors": "サーバ 接続 サービス　mcp servers connections services",
     "schedules": "スケジュール 定期チェック 自動化 実行　schedules scheduled checks automations runs",
-    "git": "git　リポジトリ リモート ブランチ 履歴　git repository remote branch history",
-    "projectSources": "コードフォルダ ソースコード リポジトリ　code folder source code repository"
+    "git": "git　リポジトリ リモート ブランチ 履歴 自動 コミット 作成者 メール　git repository remote branch history pull author email",
+    "projectSources": "コードフォルダ ソースコード リポジトリ　code folder source code repository",
+    "commitAuthor": "コミット 作成者 名前 メール アカウント　git"
   },
   "kept": {
     "title": "このフォルダに保存されるファイル",
-    "caption": "MCPサーバ、自動化、コードフォルダの接続は、フォルダ内の「.ontology-atlas/」にあります。フォルダと一緒に移動し、Gitでは既定で対象外です。Git自身の履歴は「.git/」に保存されます。",
+    "caption": "このフォルダの中で、MCPサーバとコードフォルダの接続は「.ontology-atlas/」に、自動化は「automations/」にあります。フォルダと一緒に移動し、Gitの対象から既定で外れるのは「.ontology-atlas/」だけです。Git自身の履歴は「.git/」に保存されます。",
     "connectors": "アプリ内チャットに追加したMCPサーバ",
     "connectorsCount": "{count, plural, =0 {追加したサーバはありません} other {このフォルダに#件}}",
     "connectorsAllowed": "このフォルダに{total}件・ここで許可済み{count}件",

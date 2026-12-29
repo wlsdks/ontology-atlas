@@ -39,7 +39,7 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 | What Atlas can say | nothing needs you; or it cannot tell who waits, since when, with **Read again**; or no folder is open, or session status is off, with a button that opens the place to change it |
 | Those to look at | sessions that waited when their list was last read, that may wait, or that failed |
 | Working, Idle | one line each with the number and the projects, or, where all of them share one project, that project and their worktrees; a press unfolds the sessions in place of the names, and keeps that project's name. **Idle** is unfolded at each opening, the last to stop on top, each with how long it has been idle. One session alone stands in the line itself. Atlas cannot tell a finished session from an idle one |
-| What Atlas did by itself | build cache it cleared under [the amount you set](work-status.md): how many GB more are free, and how long ago. A press opens Resources in Work. Nothing stands here otherwise |
+| What Atlas did by itself | build cache it cleared under [the amount you set](work-status.md): how many GB more are free, and how long ago. A press opens [This computer](this-computer.md). Nothing stands here otherwise |
 | Plan use | on a darker ground: how much of their plans Claude Code and Codex have used, and when each limit starts anew. See [Plan use](#plan-use) |
 | This Mac | on a darker ground: how much of the processor and the memory is used and who takes the most, how much of the disk is left, how hot it is, how fast its fans turn, and which programs listen on a port. See [This Mac](#this-mac) |
 | The foot | **Open Atlas** and **Quit**; above them, once Atlas is to quit when agents finish, that sentence and **Cancel** |
@@ -62,7 +62,7 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 - **What Atlas did** stands for a day, and longer until you have opened the panel once. Clears that
   follow each other within an hour are one, with the time of the last. A clear you pressed yourself is not
   told, nor one that freed less than 1 GB. It is kept in memory, so quitting Atlas forgets it; the act log
-  still has it. Resources shows the disk and the project open in the window, which may not be the one that
+  still has it. This computer shows the disk and the project open in the window, which may not be the one that
   was cleared.
 - **Long lists** scroll: the rows inside the panel, and an unfolded line past eight sessions.
 - **Names.** Two projects of one name show the folders above them, as many as tell them apart. A long name
@@ -74,7 +74,7 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 ## This Mac
 
 It shows at every opening and stands in its place from the first moment; the processor's figure comes after about
-a second. A press on a row opens Resources in Work, which says more.
+a second. A press on a row opens [This computer](this-computer.md), which says more.
 
 | Row | Says |
 |---|---|
@@ -89,9 +89,9 @@ a second. A press on a row opens Resources in Work, which says more.
   [an amount to keep free](work-status.md) set, when clearing cannot keep it.
 - **The name stays** until another session or program takes a core or a GB more, so two alike do not take turns.
 - **It is read every five seconds while the panel is open**, and not at all once it closes. Nothing of it is
-  kept or sent. With **Settings › Work › Memory, CPU, GPU, ports** switched off, none of it is read or shown, and before Atlas's window was opened
+  kept or sent. With **Settings › Privacy · data › Memory, CPU, GPU, ports** switched off, none of it is read or shown, and before Atlas's window was opened
   once after this came, neither.
-- **No port is stopped here.** Resources does that.
+- **No port is stopped here.** This computer does that.
 - **Not known is said.** What macOS does not tell reads *Could not be read*; one reading that fails keeps the
   figures before it.
 
@@ -223,7 +223,7 @@ waits, for what, and how many more do.
 - **Long work** is what **Settings › Notifications › Finished** says, or 15 minutes where any length is chosen.
 - **What he leaves alone.** Your keyboard, the program in front, and an app in full screen. With Reduce Motion he
   appears in his place and stands still. While he stands before you, no notice says the same.
-- **His switch** is **Settings › Notifications › Moru on the screen**, on at first. Each of the three moments also
+- **His switch** is **Settings › Notifications › Moru from the menu bar**, on at first. Each of the three moments also
   has to be on there. **Moru brings other news** under it is the switch for the table below.
 - **Not told apart yet.** He takes the screen whose menu bar is in use, and one session at a time.
 
@@ -231,12 +231,12 @@ waits, for what, and how many more do.
 
 | What happened | What he does | Open goes to |
 |---|---|---|
-| macOS says memory runs short, for a minute | boxes pile up on his head and press him flat | Resources |
-| macOS slows the Mac because of the heat, for a minute | he melts, then sits in a block of ice | Resources |
-| All cores 90% busy for ten minutes with no session of Claude Code at work | he starts, and runs about with a siren on his head | Resources |
-| A fan near its top speed for three minutes | he sweats, steams and fans himself | Resources |
-| The disk gets low | boxes wall him in | Resources |
-| Build cache was cleared by your rule | he sweeps | Resources |
+| macOS says memory runs short, for a minute | boxes pile up on his head and press him flat | This computer |
+| macOS slows the Mac because of the heat, for a minute | he melts, then sits in a block of ice | This computer |
+| All cores 90% busy for ten minutes with no session of Claude Code at work | he starts, and runs about with a siren on his head | This computer |
+| A fan near its top speed for three minutes | he sweats, steams and fans himself | This computer |
+| The disk gets low | boxes wall him in | This computer |
+| Build cache was cleared by your rule | he sweeps | This computer |
 | A merge has stood still on a conflict for five minutes, in a folder where a session is and none works | two sheets knock together over him | that session |
 | 95% of a plan limit is used; it starts anew | his battery runs down; it fills | Agents |
 | A schedule failed | a gear breaks | Automations |

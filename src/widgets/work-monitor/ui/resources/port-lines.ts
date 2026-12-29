@@ -17,6 +17,8 @@ export interface PortLine {
   app: string | null;
   /** Started by a person or an agent, whoever holds it; an app or a part of macOS is none. */
   isServer: boolean;
+  /** macOS's AirPlay receiver, which the person can switch off. */
+  isAirplay: boolean;
   script: string | null;
   /** Such as `main-5/web`; `null` when the folder has no name to show. */
   folder: string | null;
@@ -44,7 +46,7 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
   const byPid = new Map(sessions.map(session => [session.agent.pid, session]));
   const seen = new Map<string, number>();
   return rows
-    .flatMap(({ ports, holder, tool, name, app, isServer, script, folder, startedAt, memoryBytes, stopPid }): PortLine[] => {
+    .flatMap(({ ports, holder, tool, name, app, isServer, isAirplay, script, folder, startedAt, memoryBytes, stopPid }): PortLine[] => {
       const session = holder.kind === 'session' ? (byPid.get(holder.pid) ?? null) : null;
       if (holder.kind === 'session' && session === null) return [];
       const place = `${ports[0]}:${session?.key ?? `${holder.kind}:${script ?? name ?? tool}`}`;
@@ -59,11 +61,12 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
         name,
         app,
         isServer,
+        isAirplay,
         script,
         folder: folder.length > 0 ? folder.join('/') : null,
         startedAtMs: startedAt === null ? null : startedAt * 1000,
         memoryBytes,
-        server: session === null || holder.kind !== 'session' || stopPid === null || startedAt === null ? null : { pid: stopPid, startSecond: startedAt, ports, sessionPid: holder.pid },
+        server: stopPid === null || startedAt === null ? null : { pid: stopPid, startSecond: startedAt, ports, sessionPid: holder.kind === 'session' ? holder.pid : null },
       }];
     })
     .sort(inOrder);

@@ -76,7 +76,8 @@ it('gives each limit its name and reset, and an old one its time', () => {
     asOf: null,
   });
   expect(words.figures({ ...shown, isOld: true })).toMatchObject({ asOf: '14:20 기준' });
-  expect(words.noFigures({ is: 'afterAnswer' })).toBe('작업에서 이 계정으로 일을 시작하면 사용량이 보여요');
+  expect(words.noFigures({ is: 'afterAnswer' }, false)).toBe('작업에서 이 계정으로 일을 시작하면 사용량이 보여요');
+  expect(words.noFigures({ is: 'afterAnswer' }, true)).toBe('작업을 한 번 시작하면 5시간과 주간 사용량이 보여요');
 });
 
 it.each([
@@ -88,7 +89,7 @@ it.each([
   [58 * 60_000 + 1, '59분 뒤 초기화', 'resets in 59 min'],
   [20_000, '1분 뒤 초기화', 'resets in 1 min'],
 ])('says how long %i ms are until a limit starts anew', (left, inKorean, inEnglish) => {
-  const shown: Extract<ShownUsage, { is: 'figures' }> = { is: 'figures', limits: [{ window: 'weekly', percent: 1, level: 'calm', resetsAt: NOW + left }], readAt: NOW, isOld: false };
+  const shown: Extract<ShownUsage, { is: 'figures' }> = { is: 'figures', limits: [{ window: 'weekly', percent: 1, level: 'calm', resetsAt: NOW + left, passed: null }], readAt: NOW, isOld: false };
   expect(wordsIn('ko').figures(shown).limits[0]!.resetsIn).toBe(inKorean);
   expect(wordsIn('en').figures(shown).limits[0]!.resetsIn).toBe(inEnglish);
 });

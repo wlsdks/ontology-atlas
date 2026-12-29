@@ -32,6 +32,6 @@ describe("how many pieces the map's toolbar folds", () => {
     expect(TOOLBAR_FOLDS[2]).toBe("history-word");
     expect(TOOLBAR_FOLDS.indexOf("search-word")).toBeLessThan(TOOLBAR_FOLDS.indexOf("view-word"));
     expect(TOOLBAR_FOLDS.indexOf("view-word")).toBeLessThan(TOOLBAR_FOLDS.indexOf("recheck-word"));
-    expect(TOOLBAR_FOLDS.at(-1)).toBe("bell-word");
+    expect(TOOLBAR_FOLDS.at(-1)).toBe("bar-air");
   });
 });

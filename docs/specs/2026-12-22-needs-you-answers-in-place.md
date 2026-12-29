@@ -318,3 +318,6 @@ in this slice; both faults under Today are fixed with it.
   and moves the parked panel. The last row had no way to let its result go: Done.
 - 2026-12-26: the second part landed. Review's field is the shared one, Command+Enter or the button sends, and plain
   Enter breaks the line. It had been left out for four days with no screen saying so.
+- 2026-12-30: the question left its document's text and stands over it: the ask, why, the field and the button stay in
+  view while the document scrolls under a line. The map and the documents beside it are gone from this page. A written
+  answer's passage stands where the field stood, and the row says it was written.

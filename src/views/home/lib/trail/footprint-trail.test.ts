@@ -11,7 +11,6 @@ import {
   FOOTPRINT_TRAIL_MAX,
   formatFootprintTrailAgentPacket,
   TRAIL_STEP_UNRELATED,
-  type FootprintTrailEntry,
   type FootprintTrailPacketLabels,
   type TrailEdge,
 } from "./footprint-trail";
@@ -64,9 +63,9 @@ const LABELS: FootprintTrailPacketLabels = {
 const SERVER_TOOLS = surface.mcp.tools.map((tool) => tool.name);
 
 describe("formatFootprintTrailAgentPacket", () => {
-  const entries: FootprintTrailEntry[] = [
-    { id: "domain:core", title: "Core", kind: "domain", slug: "domains/core" },
-    { id: "capability:vault-graph-query", title: "Vault graph query", kind: "capability", slug: "capabilities/vault-graph-query" },
+  const entries = [
+    { title: "Core", kind: "domain", slug: "domains/core" },
+    { title: "Vault graph query", kind: "capability", slug: "capabilities/vault-graph-query" },
   ];
 
   it("names each concept by its vault slug, never the map's internal id", () => {
@@ -88,7 +87,7 @@ describe("formatFootprintTrailAgentPacket", () => {
 
   it("uses advertised tools only and carries no block of unrelated concepts", () => {
     const text = formatFootprintTrailAgentPacket(
-      [...entries, { id: "element:ghost", title: "Ghost", kind: "element", slug: null }],
+      [...entries, { title: "Ghost", kind: "element", slug: null }],
       LABELS,
     );
     const called = [...text.matchAll(/\b(\w+)\(\{/g)].map(([, name]) => name);
@@ -99,7 +98,7 @@ describe("formatFootprintTrailAgentPacket", () => {
 
   it("names a concept with no document by its title and leaves it out of the read call", () => {
     const text = formatFootprintTrailAgentPacket(
-      [entries[0], { id: "element:ghost", title: "Ghost", kind: "element", slug: null }],
+      [entries[0], { title: "Ghost", kind: "element", slug: null }],
       LABELS,
     );
     expect(text).toContain("2. Ghost (element)\n");
@@ -138,7 +137,7 @@ describe.each([
 ])("the $locale packet", ({ locale, messages, hangul }) => {
   it("words a concept with no document yet in that locale's catalogue", () => {
     const t = createTranslator({ locale, messages, namespace: "topology.footprint" });
-    const text = formatFootprintTrailAgentPacket([{ id: "capability:ghost", title: "Ghost", kind: "capability", slug: null }], {
+    const text = formatFootprintTrailAgentPacket([{ title: "Ghost", kind: "capability", slug: null }], {
       title: t("packetTitle"),
       order: t("packetOrder"),
       reviewHint: t("packetReviewHint"),

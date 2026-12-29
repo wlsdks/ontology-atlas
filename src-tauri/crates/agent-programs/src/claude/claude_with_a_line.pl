@@ -84,7 +84,7 @@ while (1) {
     if ($held =~ s/^\e\[200~(.*?)\e\[201~//s) {
       my $text = decode("UTF-8", $1);
       if ($shows eq "line" || $shows eq "new look") {
-        $pastes++; my @lines = split /\r/, $text;
+        $pastes++; open(my $mark, ">", "$ENV{HOME}/pasted"); my @lines = split /\r/, $text;
         sleep 0.2 if $slow;
         $text = substr($text, 3) if $cuts;
         $line .= length $text > 800 || @lines > 3 ? "[Pasted text #$pastes +" . @lines . " lines]" : $text;

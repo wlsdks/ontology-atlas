@@ -13,6 +13,7 @@ import { useNamedAgent } from '../../model/use-named-agent';
 import { ConnectAgent } from './ConnectAgent';
 import { missedRequest } from './missed-request';
 import { RequestText } from './RequestText';
+import { SectionHead } from './StageSection';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
@@ -81,12 +82,9 @@ export function FindMissed({ place, beside = false, say }: { place: MissedPlace;
 export function MissedPress({ place, say }: { place: MissedPlace; say: Say }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} data-testid="checks-missed" className="flex min-w-0 flex-col border-b border-[color:var(--color-border-strong)] px-2.5 pt-3 pb-5">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
-        <h4 id={headingId} className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('checks.missed.name')}</h4>
-        <span className={NOTE}>{say('checks.missed.when')}</span>
-      </div>
-      <p className="mt-4 mb-1 text-pretty text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('checks.missed.before.title')}</p>
+    <section aria-labelledby={headingId} data-testid="checks-missed" className="flex min-w-0 flex-col">
+      <SectionHead id={headingId} title={say('checks.missed.name')} fact={say('checks.missed.when')} />
+      <p className="mt-1 mb-1 text-pretty text-body text-[color:var(--color-text-primary)]">{say('checks.missed.before.title')}</p>
       <FindMissed place={place} say={say} />
     </section>
   );

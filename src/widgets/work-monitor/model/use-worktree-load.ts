@@ -12,6 +12,9 @@ import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 /** One sample in this long while the screen is visible and load is on, counted from the last answer. */
 export const LOAD_SAMPLE_MS = 5000;
 
+/** A rate needs two readings: after one without, the next comes this soon, once. */
+export const RATE_ASK_MS = 1000;
+
 /** Rust answers asks this close together from one reading, so a sample may have begun this long before its ask (Q58). */
 export const LOAD_SHARED_MS = 4000;
 
@@ -79,7 +82,7 @@ export const withoutNames = (sample: LoadRead): LoadRead => ({ ...sample, ports:
  * the first sample after carries no CPU figure, and the history says it was closed; another
  * repository in its place is none of these, and its first sample has one. An answer that
  * lands after that is dropped, and ten seconds later so are the ports and outside names held here. A new set of pids rides the next ask and starts no sample of its
- * own. `onSample` hears every answered sample, a failed one included.
+ * own, but where the last one still had no CPU figure: that one is told again with them. `onSample` hears every answered sample, a failed one included.
  */
 export function useWorktreeLoad(
   root: string | null,
@@ -93,6 +96,8 @@ export function useWorktreeLoad(
   useEffect(() => {
     asked.current = { pids: sessionPids, stepStartsMs, onSample };
   }, [sessionPids, stepStartsMs, onSample]);
+  const hearPids = useRef<() => void>(() => undefined);
+  useEffect(() => hearPids.current(), [sessionPids]);
 
   useEffect(() => {
     if (enabled) return;
@@ -129,6 +134,9 @@ export function useWorktreeLoad(
     let isSampled = false;
     let sentPids: readonly number[] = NO_PIDS;
     let askedAtMs = 0;
+    /** The last sample had no CPU figure. */
+    let lacksRate = false;
+    let hasHurried = false;
     let timer: CancelDelay | undefined;
     let forgetting: CancelDelay | undefined;
     const visible = () => document.visibilityState === 'visible';
@@ -161,6 +169,7 @@ export function useWorktreeLoad(
       }
       const read = answer;
       isSampled = read.status === 'read';
+      lacksRate = isSampled && read.mac?.cpuCores === null;
       const atMs = Date.now();
       tellThisComputer(read);
       asked.current.onSample?.({ read, pids: sentPids, atMs });
@@ -173,7 +182,9 @@ export function useWorktreeLoad(
           ? { root, status: 'read', sample: read, begunAfterMs: askedAtMs - LOAD_SHARED_MS, namesGone: false, pressure, judgement }
           : { root, status: 'failed', sample: null, begunAfterMs: same ? current.begunAfterMs : null, namesGone: false, pressure, judgement };
       });
-      timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
+      const hurries = lacksRate && !hasHurried;
+      hasHurried = lacksRate;
+      timer = pollAgain(() => void run(sample), hurries ? RATE_ASK_MS : LOAD_SAMPLE_MS);
     };
 
     const run = async (step: () => Promise<void>) => {
@@ -193,6 +204,7 @@ export function useWorktreeLoad(
         timer?.();
         timer = undefined;
         load.tellAgain();
+        hasHurried = false;
         recordHistory(root, history => closedAt(history, Date.now()));
         forgetting ??= deadline(forgetNames, HIDDEN_KEEP_MS);
         hiddenAtMs ??= Date.now();
@@ -206,10 +218,17 @@ export function useWorktreeLoad(
       if (timer === undefined) void run(sample);
     };
 
+    hearPids.current = () => {
+      if (!lacksRate || busy || timer === undefined || asked.current.pids.every(pid => sentPids.includes(pid))) return;
+      timer();
+      hasHurried = false;
+      void run(sample);
+    };
     if (visible()) void run(sample);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
+      hearPids.current = () => undefined;
       timer?.();
       forgetting?.();
       recordHistory(root, history => closedAt(history, Date.now()));

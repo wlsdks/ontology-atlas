@@ -65,7 +65,7 @@ function FileRow({ file, name, isNow, isInPart, presses }: { file: ChangedFile; 
     <li data-testid="work-file" data-path={path}>
       <button type="button" aria-pressed={isOpen} onClick={() => presses.press(path)} className={cn(ROW_CLASS, 'h-8 transition-colors', isInPart && 'pl-6', isOpen ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
         {/* One line high: a later word that does not fit wraps out of sight, before the name is cut for it. */}
-        <span className="flex h-5 min-w-0 flex-wrap gap-x-2 overflow-hidden" title={plainFileName(how.kind === 'renamed' ? `${how.before} → ${path}` : path)}>
+        <span className="flex h-5 min-w-0 flex-wrap content-start items-center gap-x-2 overflow-hidden" title={plainFileName(how.kind === 'renamed' ? `${how.before} → ${path}` : path)}>
           <span className="flex min-w-0 max-w-full items-center gap-2">
             <Icon size={13} aria-hidden className={cn('flex-none', KIND_MARK[how.kind].ink)} />
             {how.kind === 'new' ? <span className="sr-only">{words('new')}</span> : null}

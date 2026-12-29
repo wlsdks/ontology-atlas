@@ -8,8 +8,6 @@ import {
 } from './use-spotlight-fit-transition';
 
 const EMPTY: SpotlightFitSignatureInput = {
-  recentWindow: null,
-  spotlightOn: false,
   pathSourceSlug: null,
   pathTargetSlug: null,
   expandAllActive: false,
@@ -27,7 +25,7 @@ describe('useSpotlightFitTransition', () => {
   });
 
   it('increments once for null → A → null → A', () => {
-    const a = signature({ recentWindow: 'auto', spotlightOn: true });
+    const a = signature({ expandAllActive: true });
     const { result, rerender } = renderHook(
       ({ current }: { current: string }) => useSpotlightFitTransition(current),
       { initialProps: { current: signature() } },
@@ -44,10 +42,10 @@ describe('useSpotlightFitTransition', () => {
   it('increments for path and expand signature changes, but not equivalent inputs', () => {
     const { result, rerender } = renderHook(
       ({ current }: { current: string }) => useSpotlightFitTransition(current),
-      { initialProps: { current: signature({ recentWindow: 7, spotlightOn: true }) } },
+      { initialProps: { current: signature({ pathSourceSlug: 'capabilities/a' }) } },
     );
 
-    rerender({ current: signature({ recentWindow: 7, spotlightOn: true }) });
+    rerender({ current: signature({ pathSourceSlug: 'capabilities/a' }) });
     expect(result.current).toBe(0);
     rerender({ current: signature({ pathSourceSlug: 'capabilities/a', pathTargetSlug: 'elements/b' }) });
     expect(result.current).toBe(1);

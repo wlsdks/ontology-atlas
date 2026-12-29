@@ -24,7 +24,7 @@ const lacking: DocumentProblems = { issues: [{ code: 'boundary-missing', severit
 function end(props: Partial<Parameters<typeof DocumentEnd>[0]> = {}) {
   return render(
     <IntlProvider locale="en" messages={en}>
-      <DocumentEnd doc={note('capabilities/a')} problems={null} offMap={null} linkedFrom={[]} onNavigate={vi.fn()} acts={acts} onSaveFirst={null} busy={false} bandAsks={false} {...props} />
+      <DocumentEnd doc={note('capabilities/a')} problems={null} offMap={null} takesKind linkedFrom={[]} onNavigate={vi.fn()} acts={acts} onSaveFirst={null} busy={false} bandAsks={false} {...props} />
     </IntlProvider>,
   );
 }
@@ -78,6 +78,6 @@ it('says why a document is not on the map, and points to the choice only where o
   const { unmount } = end({ offMap: 'noKind' });
   expect(screen.getByTestId('doc-off-map')).toHaveTextContent('Choose one above to add it.');
   unmount();
-  end({ offMap: 'noKind', acts: null });
+  end({ offMap: 'noKind', takesKind: false });
   expect(screen.getByTestId('doc-off-map')).toHaveTextContent(/so it is not on the map\.$/);
 });

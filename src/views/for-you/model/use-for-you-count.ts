@@ -19,7 +19,7 @@ export function answeredSince(turns: Iterable<AnswerTurn>, readAt: number): numb
 }
 
 /**
- * The rail's count before Harness adds its proposals: the Atlas asks open in this folder's docks,
+ * The rail's count: the Atlas asks open in this folder's docks,
  * the changes of Atlas with no recorded ending, Auto-pull where it needs the person,
  * and the documents' rows from the counts-only read (no row text crosses the bridge), less the
  * questions whose answer is being written. The read runs in an effect, after the first paint, and

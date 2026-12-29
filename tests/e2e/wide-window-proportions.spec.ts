@@ -8,7 +8,7 @@ import { fakeOperations } from "./fake-operations";
 import { installHarnessRuntime, mountHarnessVault } from "./harness-tab-fixture";
 import { navigateInApp } from "./navigate-in-app";
 import { openFolderFromFirstRun } from "./open-folder";
-import { clippedText, setTextSize, SMALLEST_WINDOW, TEXT_SIZES } from "./page-fit";
+import { AREA_GAP, clippedText, setTextSize, SMALLEST_WINDOW, TEXT_SIZES } from "./page-fit";
 import { waitFrames } from "./settle";
 
 /**
@@ -20,9 +20,9 @@ const MAC = { width: 1728, height: 1085 };
 const EXTERNAL = { width: 1920, height: 1050 };
 /** The gutter every page is to share: a cap no window reaches leaves the 40 px floor. */
 const FIXED_GUTTER = ":root { --page-max: 99999px !important; }";
-/** `--measure-prose`, and the pane under which a question folds into one column (`review-folds.spec.ts`). */
+/** `--measure-prose`, and the pane under which a question stands in one column (`review-folds.spec.ts`). */
 const PROSE_EM = 55 * 0.5957;
-const FOLD_REM = 44;
+const FOLD_REM = 60;
 /** The text of Harness's right pane: an item's facts, or a file read as a document. */
 const OPENED_FILE = "[data-inspector-body], [data-testid=harness-file-scroll]";
 
@@ -80,58 +80,60 @@ async function openReview(page: Page, look: Look): Promise<Set<string>> {
 }
 
 async function readReview(page: Page) {
-  await expect(page.getByTestId("review-document").locator("article")).toBeVisible();
+  await expect(page.getByTestId("review-document").locator("article")).toBeAttached();
   await waitFrames(page, 3);
   return page.evaluate(() => {
     const at = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
     const box = (id: string) => { const { left, top, right, bottom, width, height } = at(id).getBoundingClientRect(); return { left, top, right, bottom, width, height }; };
     const main = at("app-shell-body-slot");
-    const says = at("review-document").querySelector("article p")!;
+    const says = [...document.querySelectorAll<HTMLElement>('[data-testid="review-document"] article p, [data-testid="review-says"]')].find((text) => text.checkVisibility())!;
     return {
       rem: parseFloat(getComputedStyle(document.documentElement).fontSize), scrolls: main.scrollHeight - main.clientHeight,
-      measure: says.getBoundingClientRect().width / parseFloat(getComputedStyle(says).fontSize),
-      list: box("review-list"), pane: box("review-pane-scroll"), asked: box("review-asked"), right: box("review-still-right"), code: box("review-code"), document: box("review-document"),
-      column: at("review-document").querySelector("article")!.getBoundingClientRect().width, sheetEnd: main.getBoundingClientRect().right,
-      textLeft: says.getBoundingClientRect().left,
+      measure: (says.getBoundingClientRect().width - 2 * parseFloat(getComputedStyle(says).paddingLeft)) / parseFloat(getComputedStyle(says).fontSize),
+      list: box("review-list"), pane: box("review-pane-scroll"), asked: box("review-asked"), right: box("review-still-right"), code: box("review-code"), answers: box("review-answers"), sheetEnd: main.getBoundingClientRect().right,
+      textLeft: says.getBoundingClientRect().left + parseFloat(getComputedStyle(says).paddingLeft), textTop: says.getBoundingClientRect().top,
     };
   });
 }
 
-/** The list, then the question over its code, and the document under both. */
-function expectReview({ rem, scrolls, measure, list, pane, asked, right, code, document, column, textLeft }: Awaited<ReturnType<typeof readReview>>) {
+/** The list, then the question over its description and its code, with the answers at the foot. */
+function expectReview({ rem, scrolls, measure, list, pane, asked, right, code, answers, sheetEnd, textLeft, textTop }: Awaited<ReturnType<typeof readReview>>) {
   expect.soft(measure, "one line of the document").toBeLessThanOrEqual(PROSE_EM + 0.1);
   expect.soft(list.right, "the list stands left of the question").toBeLessThan(pane.left);
   expect.soft(list.width).toBeLessThanOrEqual(19 * rem + 1);
-  expect.soft(code.bottom, "the code box ends in the window").toBeLessThanOrEqual(pane.bottom);
-  expect.soft(document.top, "the document follows the code").toBeGreaterThanOrEqual(code.bottom);
-  expect.soft(scrolls, "the page does not scroll, its two parts do").toBeLessThanOrEqual(0);
-  if (pane.width < FOLD_REM * rem) return;
-  expect.soft(textLeft, "the document starts under its question").toBeCloseTo(asked.left, 0);
-  expect.soft(column, "the document column").toBeLessThanOrEqual(PROSE_EM * rem + 81);
-  expect.soft(right.left, "the answers stand right of the question").toBeGreaterThan(asked.right);
-  expect.soft(code.top, "the code stands under both").toBeGreaterThan(right.bottom);
+  expect.soft(textLeft, "the description starts under its question").toBeCloseTo(asked.left, 0);
+  expect.soft(answers.top, "the answers stand at the foot").toBeCloseTo(pane.bottom, 0);
+  expect.soft(right.left, "and start under the question").toBeCloseTo(asked.left, 0);
+  expect.soft(scrolls, "the page does not scroll, its parts do").toBeLessThanOrEqual(0);
+  if (pane.width < FOLD_REM * rem) {
+    expect.soft(code.top, "the code follows the description").toBeGreaterThan(textTop);
+    return;
+  }
+  expect.soft(right.width, "an answer is no wider than it reads").toBeLessThanOrEqual(18.75 * rem + 1);
+  expect.soft(code.bottom, "the code ends over the answers").toBeCloseTo(answers.top, 0);
+  expect.soft(code.right, "and reaches the edge of the area").toBeCloseTo(sheetEnd - AREA_GAP, 0);
+  expect.soft(code.left, "beside the description").toBeGreaterThan(textLeft);
+  expect.soft(code.width / pane.width, "seven of its twelve parts").toBeCloseTo(7 / 12, 2);
 }
 
 for (const look of LOOKS) {
-  test(`Review sets the question over its code and the document under it in ${look.name}`, async ({ page }) => {
+  test(`Review sets the description beside its code over the answers in ${look.name}`, async ({ page }) => {
     await openReview(page, look);
     const scroller = page.getByTestId("review-code").getByRole("region");
-    const readCode = () => scroller.evaluate((element) => ({ hidden: element.scrollHeight - element.clientHeight, mask: getComputedStyle(element).maskImage }));
+    const hidden = () => scroller.evaluate((element) => element.scrollHeight - element.clientHeight);
     const short = await readReview(page);
     expectReview(short);
-    const boxes = [await readCode()];
-    expect(boxes[0]!.hidden, "a box is as high as short code").toBeLessThanOrEqual(1);
+    expect(await hidden(), "short code needs no scrolling").toBeLessThanOrEqual(1);
     await page.getByTestId("review-list").press("ArrowDown");
     await expect(page.getByRole("option", { selected: true })).toHaveAttribute("aria-posinset", "2");
-    await expect(page.getByTestId("review-code").locator('[data-side="removed"]').first()).toBeVisible();
+    await expect(page.getByTestId("review-code").locator('[data-side="removed"]').first()).toBeAttached();
     const long = await readReview(page);
     expectReview(long);
-    await expect(page.getByTestId("review-relations").getByRole("definition"), "the reason stands after the document").toHaveText(WHY);
-    if (look.size === MAC && !look.chat && !look.text) expect(long.sheetEnd - long.document.right, "the map takes the width the document leaves").toBeGreaterThanOrEqual(700);
-    boxes.push(await readCode());
-    expect(boxes[1]!.hidden, "long code scrolls in its box").toBeGreaterThan(1);
-    expect(long.code.height).toBeGreaterThan(short.code.height);
-    for (const box of boxes) expect(box.mask, `${box.hidden}px below the box`).toMatch(box.hidden > 1 ? /gradient/ : /none/);
+    expect(long.answers, "the answers stand where they stood").toEqual(short.answers);
+    if (long.pane.width >= FOLD_REM * long.rem) {
+      await expect(page.getByTestId("review-relations").getByRole("definition"), "the reason stands after the document").toHaveText(WHY);
+      expect(await hidden(), "long code scrolls on its own side").toBeGreaterThan(1);
+    }
 
     await page.addStyleTag({ content: FIXED_GUTTER });
     expectReview(await readReview(page));
@@ -156,15 +158,16 @@ test("the answers of the next question come to their place once, with nothing gr
   }
 });
 
-test("the keyboard goes from the list to the question, its answers, its code and then the document", async ({ page }) => {
+test("the keyboard goes from the list to the question, its description, its code and then the answers", async ({ page }) => {
   await openReview(page, { name: "", size: MAC });
   await page.getByTestId("review-list").focus();
   const order: string[] = [];
-  for (let at = 0; at < 14 && order.at(-1) !== "review-document"; at++) {
+  for (let at = 0; at < 20 && order.at(-1) !== "review-skip"; at++) {
     await page.keyboard.press("Tab");
-    order.push(await page.evaluate(() => (document.activeElement!.closest('[data-testid="review-code"], [data-testid="review-document"]') as HTMLElement | null)?.dataset.testid ?? (document.activeElement as HTMLElement).dataset.testid ?? ""));
+    order.push(await page.evaluate(() => (document.activeElement!.closest('[data-testid="review-code"], [data-testid="review-text"]') as HTMLElement | null)?.dataset.testid ?? (document.activeElement as HTMLElement).dataset.testid ?? ""));
   }
-  expect(order.filter((id) => id.startsWith("review-"))).toEqual(["review-still-right", "review-wrong", "review-skip", "review-code", "review-document"]);
+  const passed = order.filter((id, at) => id.startsWith("review-") && id !== order[at - 1]);
+  expect(passed).toEqual(["review-text", "review-code", "review-still-right", "review-wrong", "review-skip"]);
 
   await page.getByTestId("review-list").focus();
   await page.keyboard.press("End");
@@ -201,21 +204,20 @@ for (const look of LOOKS) {
     }
   });
 
-  test(`Hooks and CI keeps a check's mark by its command in ${look.name}`, async ({ page }) => {
+  test(`Hooks and CI gives a command alone no more than its row in ${look.name}`, async ({ page }) => {
     await prepare(page, look);
     await installHarnessRuntime(page, { sourceOverrides: CHECKS_SOURCE });
     await mountHarnessVault(page);
     await page.goto(`/${look.locale ?? "ko"}/architecture/?view=checks`);
     await page.locator('[data-checks-stage="push"]').click();
-    const row = page.locator("[role=tabpanel] [data-option-key]").first();
-    await expect(row).toBeVisible({ timeout: 30_000 });
-    const { rem, room, tracks, widest } = await row.evaluate((element) => {
-      const grid = element.closest("[role=tabpanel]")!.querySelector<HTMLElement>('[class*="fit-content(15rem)"]')!;
-      const commands = [...grid.querySelectorAll("[data-option-key]")].map((option) => option.children[1]!).filter(Boolean);
-      return { rem: parseFloat(getComputedStyle(document.documentElement).fontSize), room: grid.clientWidth, tracks: getComputedStyle(grid).gridTemplateColumns.split(" ").map(parseFloat), widest: Math.max(...commands.map((command) => command.scrollWidth)) };
-    });
-    expect(tracks[1], "the command's column is as wide as its longest command").toBeLessThanOrEqual(Math.min(48 * rem, widest) + 2);
-    expect(tracks[2], "the mark keeps its own room").toBeGreaterThanOrEqual(6 * rem - 1);
-    expect(tracks.reduce((sum, track) => sum + track, 0), "nothing passes the list").toBeLessThanOrEqual(room + 1);
+    const rows = page.locator("[role=tabpanel] [data-option-key]");
+    await expect(rows.first()).toBeVisible({ timeout: 30_000 });
+    const past = await rows.evaluateAll((all) =>
+      all.filter((row) => {
+        const edge = row.getBoundingClientRect().right;
+        return [...row.children].some((cell) => cell.getBoundingClientRect().right > edge || (cell as HTMLElement).dataset.checksCi !== undefined && cell.scrollWidth > cell.clientWidth + 1);
+      }).map((row) => row.textContent),
+    );
+    expect(past, "where a command runs is cut or passes its row").toEqual([]);
   });
 }

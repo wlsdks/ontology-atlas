@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import { ChevronDown, PanelLeft } from "lucide-react";
 import { useTranslations } from "use-intl";
 
@@ -18,7 +18,7 @@ import type { SideFold } from "./use-side-fold";
 export type BranchPicker = (menu: { id: string; close: () => void }) => ReactNode;
 
 /** Where the person stands: the checked-out branch, or the commit that stands without one. */
-export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isOpen, fold }: {
+export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isOpen, isInBar, fold, foldRef }: {
   name: string;
   isCommit: boolean;
   /** The branch it follows. */
@@ -30,8 +30,11 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
   isReady: boolean;
   /** The list beside shows this branch. */
   isOpen: boolean;
-  /** `null` in the bar, where nothing folds. */
+  /** First in the bar, while no sidebar stands beside the page. */
+  isInBar: boolean;
+  /** `null` while a sidebar with a band of its own lies over this one. */
   fold: SideFold | null;
+  foldRef?: Ref<HTMLButtonElement>;
 }) {
   const t = useTranslations("atlasGit.side");
   const listId = useId();
@@ -49,9 +52,9 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
       </span>
     </>
   );
-  const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5" : "pr-12");
+  const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5 @max-[30rem]/git:pr-1" : "pr-12 @max-[30rem]/git:pr-10");
   return (
-    <div ref={ref} data-testid="git-band" className={cn("relative h-16", fold === null ? cn("shrink-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5 @max-fold/page:min-w-0 @max-fold/page:shrink", SIDE_INSET) : "shrink-0")}>
+    <div ref={ref} data-testid="git-band" className={cn("relative h-16", isInBar ? cn("min-w-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5", SIDE_INSET) : "shrink-0")}>
       {picker === null ? (
         <div className={cn("flex", seat)}>{words}</div>
       ) : (
@@ -65,14 +68,14 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
               aria-controls={open ? listId : undefined}
               aria-disabled={!isReady || undefined}
               onClick={() => isReady && setOpen(!open)}
-              className={cn(seat, "min-h-0 gap-0 rounded-none hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-inset")}
+              className={cn(seat, "isolate min-h-0 gap-0 rounded-none hover:bg-transparent focus-visible:ring-0 before:absolute before:inset-y-1.5 before:right-2.5 before:left-(--side-inset) before:-z-1 before:rounded-card before:transition-colors hover:before:bg-[color:var(--color-overlay-1)] focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-[color:var(--color-indigo-focus-ring)]")}
             >
               {words}
             </RowButton>
           </Tooltip>
         </span>
       )}
-      {fold === null ? null : <IconButton label={t("fold")} size="sm" tone="muted" hoverInk="strong" hoverSurface="lift" data-testid="git-side-fold" aria-controls="git-side" aria-expanded onClick={fold.toggle} className={cn("absolute right-3 size-7", isAlone ? "top-4.5" : "top-2")}>
+      {fold === null ? null : <IconButton ref={foldRef} label={t(isInBar ? "unfold" : "fold")} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid={isInBar ? "git-side-open" : "git-side-fold"} aria-controls="git-side" aria-expanded={!isInBar} onClick={fold.toggle} className={cn("absolute right-3 size-7 @max-[30rem]/git:right-1", isAlone ? "top-4.5" : "top-2")}>
         <PanelLeft aria-hidden size={ICON_SIZE.md} />
       </IconButton>}
       {open && isReady && picker !== null ? <div className="absolute top-full left-(--side-inset)">{picker({ id: listId, close: () => setOpen(false) })}</div> : null}

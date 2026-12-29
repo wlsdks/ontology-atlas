@@ -212,7 +212,6 @@ describe('i18n message catalog', () => {
       JSON.stringify(settings.section),
       ko.settingsAgents.codingToolsLabel,
       ko.settingsAgents.modelsLabel,
-      ko.settingsAgents.mcpLabel,
       settings.agentStatusNoVault,
       settings.agentNoVaultHint,
       settings.mcpProofTitle,
@@ -226,7 +225,6 @@ describe('i18n message catalog', () => {
     const doorRows = [
       ko.settingsAgents.codingToolsLabel,
       ko.settingsAgents.modelsLabel,
-      ko.settingsAgents.mcpLabel,
     ];
     assert.equal(new Set(doorRows.map((label) => label[0])).size, doorRows.length);
     assert.equal(settings.section.ai, undefined, 'the API Key pane is a pointer row now, not a section');

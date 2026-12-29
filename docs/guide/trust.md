@@ -67,6 +67,7 @@ The app lists every outbound path in Settings, under **Privacy · data** ›
 | External model review | When you press it | api.typesafe.ai | What you send |
 | Coding agent installs | When you press it | nodejs.org, npm registry | No |
 | GitHub PR descriptions | When you press it | api.github.com | No |
+| CI runs and deployments on GitHub | When you press it | api.github.com | No |
 | Git push, pull and fetch | When you press it | Your Git remote | What you send |
 | MCP servers you add to the folder | When an agent uses them | Their addresses | Sent by the agent |
 | Coding agents | When an agent works | The agent's own provider | Atlas does not see it |
@@ -75,6 +76,12 @@ Atlas records each model call it makes, including calls to a local model
 server, in `.ontology-atlas/llm-audit.jsonl` in the folder. To turn off the
 automatic update check, use Settings › **About** › **Check for updates
 automatically**.
+
+When you ask GitHub for CI runs and deployments, Atlas sends the repository's
+owner and name, and the number of a run or a deployment that GitHub itself named
+before. It does not sign in, and sends no branch name, commit or folder name.
+Like any request, it shows GitHub your internet address and the Atlas version.
+The answer stays in memory until you close Atlas. Atlas never asks by itself.
 
 The website, ontologyatlas.com, loads only its own files and opens no folder on
 your computer. Atlas reads your folder in the app and never uploads it.

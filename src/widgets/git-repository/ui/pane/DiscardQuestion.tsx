@@ -1,12 +1,16 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
+import { holdFor } from "@/shared/lib/scheduling/delays";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { Button } from "@/shared/ui";
 import { RowDisclosure } from "@/shared/ui/controls/row-disclosure";
 
 import { nameOf } from "../../lib/file-names";
 import type { FileQuestion } from "../../model/file-acts";
+
+/** Past the row's own opening, and short enough to leave the person's next scroll alone. */
+const FOLLOWS_OPENING_MS = 400;
 
 /** Asked under the file's own heading: what goes, where to, and whether it can come back. */
 export function DiscardQuestion({ question, isActing, onDiscard, onCancel }: {
@@ -36,6 +40,17 @@ function Question({ question, isActing, onDiscard, onCancel }: {
   const t = useTranslations("atlasGit");
   const id = useId();
   const isWaiting = useDelayedVisible(isActing);
+  const ref = useRef<HTMLDivElement>(null);
+  // The row's height is still opening; the list follows it to where the answers stand.
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") return undefined;
+    const box = element.closest(".ai-row-disclosure") ?? element;
+    const observer = new ResizeObserver(() => element.scrollIntoView?.({ block: "nearest" }));
+    observer.observe(box);
+    const letGo = holdFor(() => observer.disconnect(), FOLLOWS_OPENING_MS);
+    return () => { letGo(); observer.disconnect(); };
+  }, [question]);
   const { file, change, asks } = question;
   const name = nameOf(file.path);
   const bringsBack = asks.goes === "lastCommit" && change === "deleted";
@@ -50,7 +65,7 @@ function Question({ question, isActing, onDiscard, onCancel }: {
     return t(isLost ? "discard.bodyNotHeld" : "discard.body", { count: asks.changes });
   };
   return (
-    <div className="pt-2.5 pr-(--git-edge) pb-3 pl-(--name-edge)">
+    <div ref={ref} className="pt-2.5 pr-(--git-edge) pb-3 pl-(--name-edge)">
       <div
         role="group"
         aria-labelledby={`${id}-title`}

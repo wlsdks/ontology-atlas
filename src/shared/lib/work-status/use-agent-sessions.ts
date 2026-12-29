@@ -7,6 +7,7 @@ import {
   type AgentSessionsReadStatus,
 } from './tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { claudeVersions } from '@/shared/lib/claude-versions';
 import { createSwitchedRead } from './late-read';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
@@ -144,6 +145,7 @@ export function useAgentSessions(
             // Asked before the page hid and answered long after: its steps would stay for the rest of the hide.
             const isLate = isForgotten();
             heldSerial = isLate ? null : answer.readSerial;
+            for (const { model } of [...rows, ...inTasks]) claudeVersions.note(model);
             setRead({ root, rows: isLate ? rows.map(withoutSteps) : rows, inTasks: isLate ? inTasks.map(withoutSteps) : inTasks, status: answer.status, readAtMs: atMs });
           }
         }

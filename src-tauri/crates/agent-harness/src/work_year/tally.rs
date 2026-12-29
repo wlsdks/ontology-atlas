@@ -5,10 +5,11 @@ use std::collections::BTreeMap;
 use atlas_contract::{Count, Millis, Moment};
 
 use super::calendar::Calendar;
-use super::history::History;
+use super::history::{DayCommits, History};
+use super::named_agent::NamedAgent;
 use super::{
-    CommitGap, CommitWeek, DAYS, ProjectWeek, SessionGap, SessionWeek, WEEKS, WorkDay, WorkWeek,
-    WorkYear,
+    CommitGap, CommitWeek, DAYS, DayAgent, ProjectWeek, SessionGap, SessionWeek, WEEKS, WorkDay,
+    WorkWeek, WorkYear,
 };
 use crate::harness_improve::analysis::past_sessions::{Habits, PastSession};
 use crate::harness_improve::runtime::past::Past;
@@ -28,7 +29,7 @@ pub(super) struct Tally {
 
 #[derive(Clone, Default)]
 struct DaySums {
-    commits: u64,
+    commits: DayCommits,
     sessions: u64,
 }
 
@@ -110,7 +111,7 @@ impl Tally {
         for (week, (sums, parts)) in weeks.enumerate() {
             let sums = sums.get_or_insert_default();
             let days = own.days.get(calendar.days_of(week)).unwrap_or_default();
-            sums.commits += days.iter().sum::<u64>();
+            sums.commits += days.iter().map(|day| day.all).sum::<u64>();
             sums.parts += count(parts.len());
         }
     }
@@ -155,10 +156,11 @@ impl Tally {
         self.add_sessions(calendar);
         let days = self.days.iter().enumerate().rev();
         let days = days
-            .filter(|(_, sums)| sums.commits + sums.sessions > 0)
+            .filter(|(_, sums)| sums.commits.all + sums.sessions > 0)
             .map(|(ago, sums)| WorkDay {
                 date: calendar.date(ago),
-                commits: Count::of(sums.commits),
+                commits: Count::of(sums.commits.all),
+                agents: agents_of(&sums.commits),
                 sessions: Count::of(sums.sessions),
             });
         let weeks = (0..WEEKS).rev().map(|week| self.week(week, calendar));
@@ -190,7 +192,7 @@ impl Tally {
             last_date,
             commits: sums_of(&self.commit_weeks).map(|sums| CommitWeek {
                 commits: Count::of(sums.commits),
-                days: days_with(|day| day.commits > 0),
+                days: days_with(|day| day.commits.all > 0),
                 parts: Count::of(sums.parts),
             }),
             sessions: self
@@ -243,6 +245,17 @@ impl SessionSums {
             sessions_without_habit: Count::of(self.without_habit),
         }
     }
+}
+
+fn agents_of(commits: &DayCommits) -> Vec<DayAgent> {
+    let counted = NamedAgent::ALL.into_iter().zip(commits.by_agent);
+    counted
+        .filter(|(_, commits)| *commits > 0)
+        .map(|(agent, commits)| DayAgent {
+            agent,
+            commits: Count::of(commits),
+        })
+        .collect()
 }
 
 /// The greater of two readings of one session tells more of it.

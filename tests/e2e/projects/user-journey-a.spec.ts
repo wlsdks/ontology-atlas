@@ -69,6 +69,8 @@ test("public journeys A1, A2 and A5 in one flow", async ({ page }) => {
   }
 
   // The app's rail starts directly with its destinations and carries no brand link, so the root's first screen is the Map heading.
+  // A folder opens again on the screen it was left on; this step is about the map.
+  await page.evaluate(() => window.localStorage.removeItem("ontology-atlas:last-screen:v1"));
   const landingStart = Date.now();
   await page.goto("/en/", { waitUntil: "domcontentloaded" });
   const productName = page.getByRole("heading", { name: "Map", level: 1, exact: true });

@@ -1,6 +1,7 @@
 import { useId, useRef, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
+import { type CommitName, CommitNameFields, CommitNameLine, FormSentence } from "@/features/commit-author";
 import { gitErrorMessage } from "@/shared/lib/git/tauri-git";
 import type { GitStopped } from "@/shared/lib/git/repository/merge";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
@@ -11,12 +12,8 @@ import type { BranchSaid } from "../../model/branch-acts";
 import { openConflicts } from "../../model/conflicts";
 import type { AbortAsked, AbortSaid } from "../../model/merge-acts";
 import type { CommitRun, CommitSaid } from "../../model/next-commit";
-import type { CommitName } from "../../model/use-commit-name";
-import { CommitNameFields } from "../form/CommitNameFields";
-import { CommitNameLine } from "../form/CommitNameLine";
 import { CommitRefused, isRefusal } from "../form/CommitRefused";
 import { CommitRunning } from "../form/CommitRunning";
-import { FormSentence } from "../form/FormSentence";
 import { GitsWords } from "../form/GitsWords";
 import { StillStaged } from "../form/StillStaged";
 import { AbortQuestion } from "./AbortQuestion";

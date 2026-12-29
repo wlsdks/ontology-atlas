@@ -37,6 +37,7 @@ import { WithoutTicket } from './beside/WithoutTicket';
 import { TicketsSide } from './list/TicketsSide';
 import { BelowTicket } from './opened/BelowTicket';
 import { OpenedTicket } from './opened/OpenedTicket';
+import { OpenedHead } from './opened/OpenedHead';
 import { NotTaken } from './opened/StubAlone';
 import { Unreadable } from './opened/Unreadable';
 import { useTicketWords, type TicketWords } from './use-ticket-words';
@@ -237,14 +238,21 @@ function OpenedPane({ root, number, map, list, asks, words, onSeeAll, onOpen, on
   const [attempt, setAttempt] = useState(0);
   const listed = rowOf(list.rows.find((read) => numberOfRead(read) === number));
   const { value, hasFailed } = useOpenTicket(root, number, map, { attempt, isAtWork: listed != null && isWorkedOn(listed) && listed.agentNow === 'works' });
-  if (value === undefined && !hasFailed) return <div className="relative h-[60dvh]"><WaitStage mark="reading" delayed data-testid="ticket-reading" title={t('reading')} /></div>;
+  if (value === undefined && !hasFailed) {
+    return (
+      <>
+        {listed ? <OpenedHead title={listed.title} /> : null}
+        <div className="relative h-[60dvh]"><WaitStage mark="reading" delayed data-testid="ticket-reading" title={t('reading')} /></div>
+      </>
+    );
+  }
   if (value?.kind === 'damaged' || value?.kind === 'newer') return <Unreadable number={number} read={value} root={root} onReadAgain={() => setAttempt(attempt + 1)} />;
   if (value?.kind !== 'open') return <p role="status" data-testid="ticket-not-shown" className="mx-auto max-w-md py-16 text-center text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t(value?.kind === 'gone' ? 'opened.gone' : 'opened.unread')}</p>;
   const { ticket } = value;
   const { state, task } = ticket.row;
   const alone = { ticket, root, words, onRemoved, onPutBack };
   return (
-    <div className="motion-swap-in" data-testid="ticket-open" data-ticket={number} data-state={state}>
+    <div data-testid="ticket-open" data-ticket={number} data-state={state}>
       {state === 'not-taken' ? <><NotTaken {...alone} /><BelowTicket ticket={ticket} words={words} onOpen={onOpen} /></>
       : <OpenedTicket {...alone} list={list} question={state === 'waits-for-you' ? questionOf(asks, task) : null} onSeeAll={onSeeAll} onOpen={onOpen} onAgain={onAgain} />}
     </div>

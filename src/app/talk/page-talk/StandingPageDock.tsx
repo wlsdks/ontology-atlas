@@ -39,7 +39,7 @@ export function StandingPageDock({ pathname, folder, dock }: { pathname: string;
   useRoomOnTheTitleBar(isMoruHere && !isOpen);
 
   const press = useCallback(() => pageDocks.press('flies'), []);
-  const host = useMemo(() => ({ name: t('name'), foldLabel: `${t('hide')} ${commandKey()}J`, onFold: press }), [press, t]);
+  const host = useMemo(() => ({ foldLabel: `${t('hide')} ${commandKey()}J`, onFold: press }), [press, t]);
   useLayoutEffect(() => (isMoruHere ? pageDocks.standFor(host) : undefined), [host, isMoruHere]);
   useLayoutEffect(() => (isMoruHere ? moruHere.stand() : undefined), [isMoruHere]);
 

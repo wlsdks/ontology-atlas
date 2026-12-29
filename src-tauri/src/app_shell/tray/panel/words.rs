@@ -191,7 +191,7 @@ impl Said<'_> {
             ]),
             Self::NoFolderWhy => same([
                 "Open one to see who waits",
-                "폴더를 열면 내 차례가 보여요",
+                "폴더를 열면 답할 것이 보여요",
                 "開くと確認待ちが分かります",
                 "打开后可查看谁在等你",
             ]),
@@ -390,10 +390,10 @@ impl Said<'_> {
                 ]
             }
             Self::OpensResources => same([
-                "Opens Resources in Work",
-                "작업 화면의 리소스를 열어요",
-                "作業画面のリソースを開く",
-                "在工作页面中打开资源",
+                "Opens This computer",
+                "‘이 컴퓨터’ 화면을 열어요",
+                "「このコンピュータ」を開く",
+                "打开“这台电脑”",
             ]),
         }
     }

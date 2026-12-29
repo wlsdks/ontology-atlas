@@ -14,7 +14,8 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
 
 **The left pane (about 520px)** holds the commands:
 
-- the mascot and "Ontology Atlas", then the headline, "Start with a folder", and a sub that names
+- the mascot and "Ontology Atlas", with Settings at the end of that row (⌘, opens it too, since no rail
+  stands here yet), then the headline, "Start with a folder", and a sub that names
   the four ways in (for your code, for a customer's organization, from scratch, or one you have),
   with no promotion and no file format;
 - **Open**: help over the first five recent folders, then "Show all (7)", which opens the rest in

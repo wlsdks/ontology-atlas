@@ -11,6 +11,7 @@ import {
 } from "../../model/realm/realm-transition";
 import { landTierAssembly } from "../../morph/tier-assembly";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
+import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
 import { computeOverviewCameraTarget, computeOverviewFitScale } from "./target/fit-targets";
 import {
   overviewBoundsFor,
@@ -40,6 +41,7 @@ interface Dependencies {
   lastActiveMsRef: RefObject<number>;
   overviewFitRef: RefObject<"full" | "spine">;
   spotlightIdsRef: RefObject<ReadonlySet<string> | null>;
+  mapLensKindRef: RefObject<TopologyMapLensKind>;
   runSpotlightFitRef: RefObject<(() => boolean) | null>;
     clusteredIdsRef: RefObject<ReadonlySet<string>>;
   cameraTokens: <T extends { safeInsetLeft: number; safeInsetRight: number; }>(tokens: T) => T;
@@ -66,6 +68,7 @@ export function useTopologyOverviewNavigation({
   lastActiveMsRef,
   overviewFitRef,
   spotlightIdsRef,
+  mapLensKindRef,
   runSpotlightFitRef,
   clusteredIdsRef,
   cameraTokens,
@@ -144,7 +147,7 @@ export function useTopologyOverviewNavigation({
     // Expand-all is a lens and its frame is the lens fit: the overview fit reserves the tool lane,
     // docking chips and readout, which would shrink and move the expanded map on "fit" or
     // "auto-arrange". One lens, one frame.
-    if (overviewFitRef.current === "full" && spotlightIdsRef.current !== null && runSpotlightFitRef.current?.()) {
+    if (overviewFitRef.current === "full" && mapLensKindRef.current !== "recent" && spotlightIdsRef.current !== null && runSpotlightFitRef.current?.()) {
       return;
     }
     // Panel-aware: spring back to the overview centered in the VISIBLE area, not
@@ -164,6 +167,6 @@ export function useTopologyOverviewNavigation({
     // whatever a preceding wheel gesture left in interactive mode.
     cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
     beginCameraTween(overviewTarget);
-  }, [beginCameraTween, cameraAngularFreqRef, cameraTargetRef, cameraTokens, clusteredIdsRef, dampingRef, domeFitTarget, domeRuntimeRef, expandedParentsRef, hasInitializedRef, heldCamera, lastActiveMsRef, overviewFitRef, overviewScaleRef, realmDataRef, realmTransitionRef, runSpotlightFitRef, spotlightIdsRef, userDrivenCameraRef, viewportRef, worldRef]);
+  }, [beginCameraTween, cameraAngularFreqRef, cameraTargetRef, cameraTokens, clusteredIdsRef, dampingRef, domeFitTarget, domeRuntimeRef, expandedParentsRef, hasInitializedRef, heldCamera, lastActiveMsRef, mapLensKindRef, overviewFitRef, overviewScaleRef, realmDataRef, realmTransitionRef, runSpotlightFitRef, spotlightIdsRef, userDrivenCameraRef, viewportRef, worldRef]);
   return { runOverviewFit };
 }

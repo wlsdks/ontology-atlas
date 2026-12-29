@@ -23,13 +23,14 @@ it('asks for the sessions by the top of the repository, which is not the folder 
   const { result } = renderHook(() => useStepsOfTicket(place, true));
   expect(vi.mocked(useAgentSessions).mock.lastCall?.[0]).toBe('/code/shop');
   expect(vi.mocked(useStepTrail).mock.lastCall?.[0]).toBe('/code/shop');
-  expect(result.current.map(({ step: { tool } }) => tool)).toEqual(['Bash']);
+  expect(result.current.steps.map(({ step: { tool } }) => tool)).toEqual(['Bash']);
 });
 
 it('asks for nothing while no agent works there, or where Git lists the worktree no more', () => {
   for (const [at, isAsked] of [[place, false], [null, true]] as const) {
-    renderHook(() => useStepsOfTicket(at, isAsked));
+    const { result } = renderHook(() => useStepsOfTicket(at, isAsked));
     expect(vi.mocked(useAgentSessions).mock.lastCall?.[0]).toBeNull();
     expect(vi.mocked(useStepTrail).mock.lastCall?.[0]).toBeNull();
+    expect(result.current.told).toBe('not-told');
   }
 });

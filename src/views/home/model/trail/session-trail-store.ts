@@ -10,11 +10,15 @@ import { appendFootprintVisit } from "../../lib/trail/footprint-trail";
 interface SessionTrail {
   scope: string | null;
   steps: readonly string[];
+  /** When each concept was last opened, epoch ms. */
+  visitedAt: ReadonlyMap<string, number>;
 }
 
 const NO_STEPS: readonly string[] = Object.freeze([]);
+const NEVER_VISITED: ReadonlyMap<string, number> = new Map();
+const NO_TRAIL: Pick<SessionTrail, "steps" | "visitedAt"> = { steps: NO_STEPS, visitedAt: NEVER_VISITED };
 
-let sessionTrail: SessionTrail = { scope: null, steps: NO_STEPS };
+let sessionTrail: SessionTrail = { scope: null, ...NO_TRAIL };
 const listeners = new Set<() => void>();
 
 function publish(next: SessionTrail) {
@@ -37,23 +41,23 @@ function readSessionTrail(): SessionTrail {
 export function adoptSessionTrailScope(scope: string): "same" | "switched" | "first" {
   if (sessionTrail.scope === scope) return "same";
   const previous = sessionTrail.scope;
-  publish({ scope, steps: NO_STEPS });
+  publish({ scope, ...NO_TRAIL });
   return previous === null ? "first" : "switched";
 }
 
 export function visitSessionTrail(scope: string, nodeId: string) {
-  const steps = sessionTrail.scope === scope ? sessionTrail.steps : NO_STEPS;
+  const { steps, visitedAt } = sessionTrail.scope === scope ? sessionTrail : NO_TRAIL;
   if (steps.at(-1) === nodeId) return;
-  publish({ scope, steps: appendFootprintVisit(steps, nodeId) });
+  publish({ scope, steps: appendFootprintVisit(steps, nodeId), visitedAt: new Map(visitedAt).set(nodeId, Date.now()) });
 }
 
 export function clearSessionTrail(scope: string) {
   if (sessionTrail.scope !== scope || sessionTrail.steps.length === 0) return;
-  publish({ scope, steps: NO_STEPS });
+  publish({ scope, ...NO_TRAIL });
 }
 
-/** The open folder's steps, oldest first, revisits included; empty for any other folder. */
-export function useSessionTrailSteps(scope: string | null): readonly string[] {
+/** The open folder's steps, oldest first, revisits included, and when each was last opened; empty for any other folder. */
+export function useSessionTrail(scope: string | null): Pick<SessionTrail, "steps" | "visitedAt"> {
   const trail = useSyncExternalStore(subscribe, readSessionTrail, readSessionTrail);
-  return scope !== null && trail.scope === scope ? trail.steps : NO_STEPS;
+  return scope !== null && trail.scope === scope ? trail : NO_TRAIL;
 }

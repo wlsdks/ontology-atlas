@@ -1,6 +1,7 @@
 import { editorHoldsText } from "@/entities/docs-vault";
 import type { LocalVaultActions, LocalVaultState } from "@/entities/vault-session";
 import { folderPathOnDisk } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import { withinAppWriteWindow } from "@/shared/lib/edit-provenance/app-write-windows";
 import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { CodedFailure } from "@/shared/lib/failures/failure-code";
 import { versionOf } from "@/shared/lib/vault-folder/checked-save";
@@ -181,8 +182,9 @@ export function useManualWriteUndo({
               throw error;
             });
           } else {
+            // Put back as it was, it is no edit by the person; the window tells it from one made outside.
             const put = step.action === "create"
-              ? await writer.createDoc(slug, step.content, { isEdit: false, isRestore: true })
+              ? await withinAppWriteWindow(writer.handle ? folderPathOnDisk(writer.handle) : "", () => writer.createDoc(slug, step.content, { isEdit: false, isRestore: true }), slug)
               : await writer.saveDoc(slug, step.content, { expectedText: step.written });
             gotUid ||= put !== step.content;
           }

@@ -78,11 +78,11 @@ test("the Harness keeps the file that is read, and its files are one press away"
   await expect(file).toBeVisible();
 
   await page.goto("/en/architecture/?view=checks");
-  await expect(page.getByTestId("checks-inspector")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("checks-path-band")).toBeVisible({ timeout: 30_000 });
   await narrowPageTo(page, NARROWEST_PAGE);
-  await expect(listButton(page)).toHaveText(/^Hooks\d+$/);
-  await expect(page.getByTestId("checks-inspector")).toBeVisible();
-  await expect(list).toBeHidden();
+  await expect(listButton(page), "Hooks & CI has one pane and nothing to fold").toBeHidden();
+  await expectPressable(list.locator("[role=tabpanel] [data-option-key]").first());
+  expect(await pastThePage(page)).toEqual([]);
 });
 
 test("the Harness starts Experiments with its records, and a press opens one", async ({ page }) => {

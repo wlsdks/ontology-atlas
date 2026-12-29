@@ -1,29 +1,22 @@
 {
   "languageLabel": "Language",
-  "viewModeLabel": "View mode",
-  "viewModeCaption": "General: folds code components and uses plain language",
-  "viewModeDev": "Developer",
-  "viewModePlain": "General",
+  "viewModeLabel": "Concept detail",
+  "viewModeCaption": "Plain words folds code components.",
+  "viewModeDev": "With code",
+  "viewModePlain": "Plain words",
   "textSizeLabel": "Text size",
-  "textSizeCaption": "Text grows on every screen; buttons, bars and names on the map canvas keep their size",
   "textSize": {
     "default": "Default",
     "large": "Large",
     "larger": "Larger"
   },
   "railNamesLabel": "Left menu",
-  "railNamesCaption": "Icons alone show a name when you point at one, or move to one with the keyboard.",
   "railNames": {
     "icons": "Icons only",
     "names": "Icons and names"
   },
   "railNamesKeywords": "sidebar, rail, navigation, tabs, labels, width, narrow",
-  "motionLabel": "Motion",
-  "motionReduced": "Follows system · reduced",
-  "motionFull": "Follows system · not reduced",
-  "motionCaptionApp": "Change it in System Settings → Accessibility → Display → Reduce motion",
   "launchLabel": "When Atlas opens",
-  "launchCaption": "Which ontology folder Atlas starts with when you open it.",
   "launchKeywords": "startup, launch, last folder, reopen, restore",
   "launch": {
     "several": "Ask if several",
@@ -31,18 +24,37 @@
     "ask": "Always ask"
   },
   "closingLabel": "When you close the window",
-  "closingCaption": "Atlas can stay in the menu bar and show when a session needs you. It gives back most of its memory.",
+  "closingCaption": "In the menu bar, Atlas still shows what needs you.",
   "closingKeywords": "close, window, quit, menu bar, background",
   "closing": {
     "stay": "Stay in the menu bar",
     "quit": "Quit Atlas"
   },
   "opensWithMacLabel": "Open when you log in",
-  "opensWithMacCaption": "With no window, in the menu bar, so you see when a session needs you, and schedules run.",
+  "opensWithMacCaption": "Starts in the menu bar with no window, and runs schedules.",
   "opensWithMacTurnedOff": "It is turned off in System Settings. Press On to open that page.",
   "opensWithMacRefused": "macOS did not take this. Look in System Settings › General › Login Items.",
   "opensWithMacKeywords": "login, startup, start, launch, menu bar, automatically",
   "planUseLabel": "Plan use in the menu bar",
-  "planUseCaption": "Its panel shows how much of their plans Claude Code and Codex have used. As it opens, Codex asks OpenAI.",
-  "planUseKeywords": "plan, limit, quota, usage, Claude, Codex, menu bar"
+  "planUseCaption": "Codex asks OpenAI as you open the menu bar panel.",
+  "planUseKeywords": "plan, limit, quota, usage, Claude, Codex, menu bar",
+  "viewModeKeywords": "view mode developer general plain language components fold",
+  "groups": {
+    "display": "Display",
+    "openAndClose": "Opening and closing"
+  },
+  "moru": {
+    "group": "Moru",
+    "onScreenLabel": "Moru on screen",
+    "onScreen": {
+      "faceOnly": "Face only",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
+    "onScreenKeywords": "moru mascot character size hide show face",
+    "restMovesLabel": "Move while resting",
+    "restMovesCaption": "Off, he moves only when he has something to say.",
+    "restMovesKeywords": "moru mascot motion animation still stop"
+  }
 }

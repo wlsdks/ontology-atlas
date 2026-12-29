@@ -9,6 +9,7 @@
   "pickAnotherFolder": "열기…",
   "openFolder": "{name} 열기",
   "open": "열기",
+  "openGone": "{name} 폴더를 열지 못했어요. 옮겼거나 지워진 것 같아요. 지금 폴더는 그대로 열려 있어요.",
   "forget": "목록에서 빼기",
   "forgetFolder": "목록에서 {name} 빼기",
   "lastOpenBadge": "마지막 사용",

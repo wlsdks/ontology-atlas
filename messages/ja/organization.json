@@ -510,8 +510,8 @@
       "unknown": "まだ不明",
       "unsupported": "根拠なし"
     },
-    "flagged": "フォルダーにない数字、または話した人の言葉",
-    "numbersNotFound": "フォルダーにない数字：{numbers}",
+    "flagged": "根拠に挙げた場所にない数字、または話した人の言葉",
+    "numbersNotFound": "根拠に挙げた場所にない数字：{numbers}",
     "speakerWords": "話した人の言葉が入っています",
     "countsLabel": "行の根拠",
     "restsOn": "この行の根拠",
@@ -779,6 +779,7 @@
     },
     "promises": {
       "title": "約束",
+      "none": "残っている約束はありません。",
       "mineCounts": "渡すもの{give}・受け取るもの{receive}",
       "give": "渡すもの",
       "receive": "受け取るもの",
@@ -804,7 +805,7 @@
     "ask": {
       "title": "聞くこと",
       "onRisk": "先に確認することに関係する質問",
-      "all": "全{total}件",
+      "all": "書いてある質問{total}件",
       "seat": "{seat}{count}件",
       "mine": "自分が答えること",
       "seatLink": "{seat} {count}：打ち合わせの準備",

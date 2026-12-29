@@ -16,12 +16,29 @@ routes: [/topology]
 - **Only fresh valid heartbeats are live.** Live status shows planning/editing/verifying/blocked
   as Planning/Editing/Verifying/Awaiting Approval. Only successful write logs being recent
   means `Change Detected`, work closed means `Last Work`, so quiet logs are not guessed as current execution.
-- Clicking the status line first shows actor, phase, request summary, actual target, next step, last tool,
-  and places work-unit notification records below. Notifications aggregate by task and structure changes as before, not drawing raw tool-call streams. The anchored surface
-  is positioned `--chrome-tile-size + 8px` away from the right map tool column, so tool icons behind the translucent surface do not mix with the work row.
-- **The status is a segment of the bell's control, in the toolbar row (2026-09-24).** It no
-  longer hangs under the row: the dot, the agent and step, and the elapsed time sit left of
-  the bell in the title bar, behind one hairline. Where the lane is compact (a docked panel beside it, a focus)
+- Clicking the status line shows actor, phase, request summary, actual target, next step and last tool.
+- **What agents changed is the toolbar's Agent changes chip (2026-12-30).** It took the bell's place, stands
+  after what to review, and counts the turns the person has not marked seen; a folder no agent
+  touched has no chip. A press puts the list in the concept list's seat, one panel at a time with
+  the workarounds and the visits. A turn is one row: the concept it changed most and how many
+  others, what it did in its two largest counts, its agents and when. **Relations and concepts are
+  counted apart**, each once however often it was written (`turn-changes.ts`), so a turn that removed ten
+  relations never reads as edited concepts. A pressed turn opens its exact changes by kind (relations removed, given
+  a new reason, given a new target or type, added; concepts added, edited, renamed or merged,
+  removed), three lines and then the rest; a line opens its concept and its hint holds the agent's
+  reason. On the Flat map the turn's concepts stay lit, each with its number of changes, and the
+  camera frames them all. Domains that came or went, a concept put between two
+  others and a folder that got worse are told on the turn that caused them; the last leads to the
+  list of what to tidy up. Only **Mark all seen** marks turns seen. A turn of this app's own
+  conversation says how its writes were answered and leads there, where it can be undone; a write
+  the person refused is a quiet row.
+- **An agent that waits outside Atlas is told there first.** Needs you lists only the
+  questions of conversations Atlas runs and Claude Code's own sessions, so a heartbeat that
+  says an agent is blocked elsewhere puts a row at the top of the list, with its question and
+  where to answer it, and a mark on the chip. A record that could not be read, or that a newer
+  Atlas wrote, is said in one sentence above the turns.
+- **The status stands at the end of the toolbar row (2026-09-24).** It no
+  longer hangs under the row: the dot, the agent and step, and the elapsed time end the title bar. Where the lane is compact (a docked panel beside it, a focus)
   or narrower than `xl`, it folds to the dot and the elapsed time, and its accessible name
   keeps the whole sentence. While the conversation panel is open, an in-app turn's status
   leaves the toolbar, because the panel is already streaming it; another agent's heartbeat

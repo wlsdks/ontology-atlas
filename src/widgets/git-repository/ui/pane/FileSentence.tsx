@@ -1,11 +1,11 @@
 import { useTranslations } from "use-intl";
 
+import { FormSentence, SentencePress } from "@/features/commit-author";
 import { gitErrorMessage } from "@/shared/lib/git/tauri-git";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 
 import { nameOf } from "../../lib/file-names";
 import type { FileSaid, NotDiscarded } from "../../model/file-acts";
-import { FormSentence, SentencePress } from "../form/FormSentence";
 import { StillStaged } from "../form/StillStaged";
 import { CopyHeldText } from "../held/CopyHeldText";
 import { NotBack } from "../stopped/NotBack";

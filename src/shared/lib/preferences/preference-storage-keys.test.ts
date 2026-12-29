@@ -9,12 +9,7 @@ import {
   writeAgentNotificationsEnabled,
   writeMutedAgentNotificationKinds,
 } from "./agent-activity-preferences";
-import {
-  useCanvasBackground,
-  useFrameMeter,
-  writeCanvasBackground,
-  writeFrameMeter,
-} from "./canvas-appearance-preferences";
+import { useFrameMeter, writeFrameMeter } from "./canvas-appearance-preferences";
 import { planUsePreference } from "./plan-use-preference";
 import {
   useFilePulseEnabled,
@@ -86,16 +81,6 @@ const readHook =
 const readMutedKinds = () => [...renderHook(() => useMutedAgentNotificationKinds()).result.current];
 
 const storedPreferences: StoredPreference[] = [
-  {
-    name: "canvas background",
-    key: "ontology-atlas:canvas-background:v1",
-    defaultValue: "dot",
-    savedRaw: "web",
-    savedValue: "web",
-    read: readHook(useCanvasBackground),
-    write: () => writeCanvasBackground("depth"),
-    writtenRaw: "depth",
-  },
   {
     name: "frame meter",
     key: "atlas.appearance.frameMeter",

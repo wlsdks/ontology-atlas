@@ -18,11 +18,12 @@ const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 const RULE = 'border-t border-[color:var(--color-border-soft)]';
 const Authored = ({ text }: { text: string }) => <AuthoredText text={text} codeClassName="font-mono text-body" />;
 
-function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Part({ id, title, count, children }: { id: string; title: string; count?: number; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="min-w-0">
       <h3 id={id} className="mb-2 text-title leading-title font-[var(--font-weight-emphasis)]">
         {title}
+        {count ? <span className="ml-2 text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{count}</span> : null}
       </h3>
       {children}
     </section>
@@ -30,19 +31,33 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 }
 
 /** The lines a ticket left, those nobody settled first. */
-export const leftOf = (ticket: OpenedTicket, list: TicketsRead) => leftLines(ticket.row.number, ticket.left, list.keeps.groups);
+const leftOf = (ticket: OpenedTicket, list: TicketsRead) => leftLines(ticket.row.number, ticket.left, list.keeps.groups);
+
+interface LeftProps {
+  ticket: OpenedTicket;
+  list: TicketsRead;
+  root: string;
+  onSeeAll: (about: string) => void;
+  onOpen: (number: string) => void;
+}
 
 /** What the ticket left, each line with what the person can make of it. */
-export function WhatIsLeft({ ticket, list, root, onSeeAll, onOpen }: { ticket: OpenedTicket; list: TicketsRead; root: string; onSeeAll: (about: string) => void; onOpen: (number: string) => void }) {
+export function WhatIsLeft({ ticket, list, root, onSeeAll, onOpen }: LeftProps) {
+  const t = useTranslations('tickets');
   const focus = useFocusIntent();
   // Its line stands elsewhere once it is settled or taken back, and the focus goes along.
   const follow = (key: string) => focus.focus(key);
   const { open, settled } = leftOf(ticket, list);
+  if (open.length + settled.length === 0) return null;
   return (
-    <ul data-testid="ticket-left" className="mt-2 [&>li:first-child]:border-t-0">
-      {open.map((line) => <OpenLine key={line.line} ticket={ticket.row.number} line={line} root={root} onSeeAll={onSeeAll} pressRef={focus.target(`open ${line.line}`)} onSettled={() => follow(`settled ${line.line}`)} />)}
-      {settled.map((line) => <SettledLine key={line.line} ticket={ticket.row.number} line={line} list={list} root={root} onOpen={onOpen} pressRef={focus.target(`settled ${line.line}`)} onTakenBack={() => follow(`open ${line.line}`)} />)}
-    </ul>
+    <div className="mt-7">
+      <Part id="ticket-left" title={t('left')} count={open.length}>
+        <ul data-testid="ticket-left">
+          {open.map((line) => <OpenLine key={line.line} ticket={ticket.row.number} line={line} root={root} onSeeAll={onSeeAll} pressRef={focus.target(`open ${line.line}`)} onSettled={() => follow(`settled ${line.line}`)} />)}
+          {settled.map((line) => <SettledLine key={line.line} ticket={ticket.row.number} line={line} list={list} root={root} onOpen={onOpen} pressRef={focus.target(`settled ${line.line}`)} onTakenBack={() => follow(`open ${line.line}`)} />)}
+        </ul>
+      </Part>
+    </div>
   );
 }
 
@@ -51,7 +66,7 @@ export function BelowTicket({ ticket, words, onOpen }: { ticket: OpenedTicket; w
   const hasWhy = ticket.did.length + ticket.decided.length + ticket.found.length > 0;
   if (!hasWhy && ticket.from.length === 0) return null;
   return (
-    <div className="mt-6 grid gap-y-6">
+    <div className="mt-7 grid gap-y-7">
       {hasWhy ? <Why ticket={ticket} words={words} /> : null}
       {ticket.from.length > 0 ? <WrittenFrom ticket={ticket} onOpen={onOpen} /> : null}
     </div>

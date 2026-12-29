@@ -40,7 +40,7 @@ export function HexBoardFooter({
       ref={ref}
       data-testid="hex-board-footer"
       className={cn(
-        "absolute bottom-[calc(var(--topology-relation-legend-bottom-inset)+var(--chrome-tile-size)+8px)] left-[calc(var(--map-safe-inset-left)*1px)] right-[calc(var(--map-safe-inset-right)*1px)] flex flex-col items-center gap-2",
+        "absolute bottom-[calc(var(--topology-relation-legend-bottom-inset)+var(--chrome-tile-size)+8px)] left-[calc(var(--map-safe-inset-left)*1px)] right-[calc(var(--map-safe-inset-right)*1px+var(--agent-dock-reach,0px))] flex flex-col items-center gap-2",
         pending ? "invisible" : "map-overlay-in",
       )}
       aria-hidden={pending || undefined}

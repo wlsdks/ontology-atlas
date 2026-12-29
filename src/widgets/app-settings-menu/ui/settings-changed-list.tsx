@@ -9,6 +9,7 @@ import { settingsEntryOf } from '../model/catalog';
 import { useNotKept } from '../model/new-task-values';
 import type { SettingsSearchItem } from '../model/settings-search';
 import { SettingsResetAllChanged } from './settings-search-controls';
+import { useValueText } from './use-value-text';
 
 /** The default's name and the value's now, or `null` where the entry cannot name them. */
 function changedValues(entry: SettingsCatalogEntry | undefined): { from: SettingValueName | null; to: SettingValueName | null } {
@@ -46,9 +47,9 @@ export function SettingsChangedList({
   const search = useTranslations('settingsSearch');
   const gathered = useTranslations('settingsGathered.kept');
   const notKept = useNotKept();
-  const t = useTranslations();
+  const valueText = useValueText();
   const trimmed = query.trim();
-  const name = (value: SettingValueName | null, otherwise: string) => (!value ? otherwise : 'text' in value ? value.text : t(value.key, value.values));
+  const name = (value: SettingValueName | null, otherwise: string) => (value ? valueText(value) : otherwise);
 
   // The heading, the field's count and the rows all read `items`, so a reset changes them in one frame.
   const resetRow = (item: SettingsSearchItem) => {

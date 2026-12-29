@@ -11,7 +11,7 @@ import { boardAnswer } from "../../helpers/work-status-answers";
 import { fakeOperations } from "../fake-operations";
 import { HARNESS_SOURCE_ROOT, installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
-import { expectHarnessListFirst } from "../pages-fold/narrow-page";
+import { narrowPageTo, NARROWEST_PAGE, pastThePage } from "../pages-fold/narrow-page";
 import { innerScrollers, listScroller } from "./harness-pane-scroll";
 import { main, row } from "../work-status-bridge";
 import en from "../../../messages/en/harnessConflicts.json" with { type: "json" };
@@ -199,9 +199,13 @@ async function shot(page: Page, name: string, { end = false } = {}) {
   await scroller.evaluate((node) => node.scrollTo(0, 0));
 }
 
-/** Only the panes scroll, and nothing runs past the window's right edge. */
+/** The map of many branches scrolls by itself, by this class. */
+const MAP_SCROLLER = "max-h-[55%]";
+
+/** Only the page and its map scroll, and nothing runs past the window's right edge. */
 async function expectOneScroller(page: Page) {
-  expect(await innerScrollers(page)).toEqual([]);
+  const others = (await innerScrollers(page)).filter((scroller) => !scroller.includes(MAP_SCROLLER));
+  expect(others).toEqual([]);
   const overflow = await page.getByTestId("harness-scroll").evaluate((root) => root.scrollWidth - root.clientWidth);
   expect(overflow, "nothing runs past the right edge").toBeLessThanOrEqual(1);
 }
@@ -219,15 +223,14 @@ test.describe("harness conflicts", () => {
     await open(page, read({ pairs: [COLLIDING, pair(side("chore/old-icons"), B, [COUPON], { quiet: ["chore/old-icons"] })] }), { path: "/en/architecture/" });
     await expect(tab(page)).toBeVisible({ timeout: 30_000 });
     expect(await page.getByTestId("harness-views").getByRole("tab").last().getAttribute("id")).toBe("harness-tab-conflicts");
-    // The pair nobody works on is listed, and stays out of the count.
-    await expect(tab(page)).toHaveAccessibleName("Conflicts 1, pair collides");
+    // The pair nobody works on is drawn, and stays out of the count.
+    await expect(tab(page)).toHaveAccessibleName("Conflicts 1, pair conflicts");
     await tab(page).click();
     await expect(page).toHaveURL(/view=conflicts/);
-    await expect(title(page)).toContainText("2 pairs of branches collide");
-    const quiet = page.getByTestId("harness-conflicts-quiet");
-    await expect(quiet).toContainText(en.pair.quietTitle);
-    await expect(quiet.getByTestId("harness-conflicts-pair")).toHaveCount(1);
-    await expect(quiet).toContainText(fill(en.pair.quiet, { branches: "chore/old-icons" }));
+    await expect(title(page)).toContainText("2 pairs of branches conflict");
+    const quiet = page.getByRole("button", { name: fill(en.pair.quiet, { branches: "chore/old-icons" }) });
+    await expect(quiet).toContainText(en.map.idle);
+    await expect(page.getByTestId("harness-conflicts-pair")).toHaveCount(2);
   });
 
   test("says it is comparing once the first read outlasts a moment, with no count", async ({ page }) => {
@@ -251,15 +254,33 @@ test.describe("harness conflicts", () => {
     await shot(page, "workshop");
     await link.click();
     await expect(page).toHaveURL(/view=conflicts/);
-    await expect(title(page)).toContainText("1 pair of branches collides");
+    await expect(title(page)).toContainText("1 pair of branches conflicts");
   });
 
-  test("Work's Worktrees says nothing when no pair collides", async ({ page }) => {
+  test("Work's Worktrees says nothing when no pair conflicts", async ({ page }) => {
     await open(page, read(), { path: "/en/work-status/?view=worktrees" });
     await expect(page.getByTestId("monitor-worktrees")).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => (await reads(page)).length).toBeGreaterThan(0);
     await expect(page.getByTestId("work-status-conflicts")).toHaveCount(0);
   });
+
+  /** A file without lines says why, once its tab is pressed; then the first is chosen again. */
+  async function eachFileSaysWhy(page: Page, copy: (typeof COPY)[Locale]) {
+    const sentences: Record<string, string> = {
+      "legacy-total.ts": fill(copy.file.deleted, { branch: "기능/쿠폰-날짜", other: "feat/cart-merge" }),
+      "cart-empty.png": copy.file.binary,
+      "returns.md": copy.file.otherName,
+      "pnpm-lock.yaml": copy.file.ownProgram,
+      ".env.local": copy.file.hidden,
+      "catalog.json": copy.file.tooLarge,
+    };
+    const tabs = page.getByTestId("harness-conflicts-file-tab");
+    for (const [name, sentence] of Object.entries(sentences)) {
+      await tabs.filter({ hasText: name }).click();
+      await expect(page.getByTestId("harness-conflicts-file")).toContainText(sentence);
+    }
+    await tabs.first().click();
+  }
 
   /** Each row of the spec's States, and the strings a person must see for it. */
   const STATES: readonly { name: string; answer: Answer; words: (copy: (typeof COPY)[Locale]) => string[]; action?: "again" | "copy" }[] = [
@@ -269,8 +290,7 @@ test.describe("harness conflicts", () => {
       answer: read(),
       words: (copy) => [
         copy.none.title,
-        copy === COPY.en ? "3 branches were compared with each other and with main." : "브랜치 3개를 서로, 그리고 main 브랜치와 비교했어요.",
-        copy.compared.title,
+        copy === COPY.en ? "All 3 branches merge into main without a conflict." : "브랜치 3개 모두 main까지 충돌 없이 머지돼요.",
         fill(copy.compared.clean, { base: "main" }),
       ],
       action: "again",
@@ -278,7 +298,7 @@ test.describe("harness conflicts", () => {
     {
       name: "clean",
       answer: read({ clean: [{ id: "c", a: "feat/cart-merge", b: "docs/returns", files: ["docs/returns.md"] }] }),
-      words: (copy) => [copy.none.title, copy === COPY.en ? "1 more pair changes the same files without a conflict" : "충돌하지 않는 브랜치 1쌍"],
+      words: (copy) => [copy.none.title, copy === COPY.en ? "1 file in common" : "같은 파일 1개", copy.shared.head, copy.shared.line, "docs/returns.md"],
       action: "again",
     },
     {
@@ -305,29 +325,20 @@ test.describe("harness conflicts", () => {
         ],
         clean: [{ id: "c", a: "docs/returns", b: "기능/쿠폰-날짜", files: ["docs/returns.md"] }],
         untried: [
-          { id: "u", a: "feat/cart-merge", b: "docs/returns", files: ["README.md"], reason: "uncommitted", branch: "docs/returns" },
+          { id: "u", a: "feat/address-form", b: "docs/returns", files: ["README.md"], reason: "uncommitted", branch: "feat/address-form" },
           { id: "l", a: "chore/old-icons", b: "기능/쿠폰-날짜", files: ["README.md"], reason: "limit", branch: null },
           { id: "f", a: "chore/old-icons", b: "main", files: [], reason: "failed", branch: null },
         ],
       }),
       words: (copy) => [
-        copy.lead,
+        copy === COPY.en ? "Whichever merges second has to fix it." : "나중에 머지하는 쪽이 고쳐야 해요.",
         fill(copy.holder.live, { tool: "Claude Code" }),
-        copy.holder.none,
         copy.side.inProgress,
-        copy.file.binary,
-        copy.file.otherName,
-        copy.file.ownProgram,
-        copy.file.hidden,
-        copy.file.tooLarge,
-        fill(copy.file.deleted, { branch: "기능/쿠폰-날짜", other: "feat/cart-merge" }),
-        fill(copy.hunk.why, { branch: "기능/쿠폰-날짜" }),
         copy.hunk.before,
-        copy.pair.quietTitle,
-        fill(copy.pair.quiet, { branches: "chore/old-icons, docs/returns" }),
-        fill(copy.untried.uncommitted, { branch: "docs/returns" }),
+        copy.map.idle,
+        copy.untried.uncommitted,
         copy === COPY.en ? "1 pair waits for a later comparison." : "1쌍은 아직 비교할 차례가 오지 않았어요.",
-        copy.untried.failed,
+        copy === COPY.en ? "2 pairs were not compared." : "2쌍은 비교하지 못했어요.",
       ],
       action: "copy",
     },
@@ -337,7 +348,7 @@ test.describe("harness conflicts", () => {
         branches: 40,
         untried: Array.from({ length: 620 }, (_, index) => ({ id: `w${index}`, a: `feat/${index}`, b: "main", files: [], reason: "limit" as const, branch: null })),
       }),
-      words: (copy) => [copy.none.soFar, copy === COPY.en ? "620 pairs wait for a later comparison." : "620쌍은 아직 비교할 차례가 오지 않았어요."],
+      words: (copy) => [copy.none.soFar, copy.untried.waiting, copy === COPY.en ? "616 more branches" : "그 밖의 브랜치 616개", copy === COPY.en ? "620 pairs wait for a later comparison." : "620쌍은 아직 비교할 차례가 오지 않았어요."],
       action: "again",
     },
     { name: "old-git", answer: { state: "oldGit", version: "2.37.1" }, words: (copy) => [copy.oldGit.title, fill(copy.oldGit.body, { version: "2.37.1" })], action: "again" },
@@ -354,8 +365,9 @@ test.describe("harness conflicts", () => {
           for (const words of state.words(COPY[locale])) await expect(view(page)).toContainText(words, { timeout: 30_000 });
           if (state.action === "again") await expect(again(page)).toHaveText(COPY[locale].status.again);
           if (state.action === "copy") {
-            await expect(page.getByTestId("harness-conflicts-copy-a")).toHaveText(fill(COPY[locale].copy.action, { branch: "feat/cart-merge" }));
-            await expect(page.getByTestId("harness-conflicts-copy-b")).toHaveText(fill(COPY[locale].copy.action, { branch: "기능/쿠폰-날짜" }));
+            await expect(page.getByTestId("harness-conflicts-copy-a")).toHaveAccessibleName(fill(COPY[locale].copy.action, { branch: "feat/cart-merge" }));
+            await expect(page.getByTestId("harness-conflicts-copy-b")).toHaveAccessibleName(fill(COPY[locale].copy.action, { branch: "기능/쿠폰-날짜" }));
+            await eachFileSaysWhy(page, COPY[locale]);
           }
           for (const width of WIDTHS) {
             await page.setViewportSize({ width, height: 948 });
@@ -367,8 +379,126 @@ test.describe("harness conflicts", () => {
     });
   }
 
-  test("beside the agent panel its pairs stand first, and a press opens one", async ({ page }) => {
+  test("beside the agent panel the two sides stand one over the other, and nothing runs past the page", async ({ page }) => {
     await open(page, read({ pairs: [COLLIDING] }));
-    await expectHarnessListFirst(page, page.getByTestId("harness-conflicts-pane"), page.getByTestId("harness-conflicts-pair"), "Conflicts1");
+    const sides = page.getByTestId("harness-conflicts-side");
+    await expect(sides).toHaveCount(2, { timeout: 30_000 });
+    const tops = () => sides.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
+    const [left, right] = await tops();
+    expect(left).toBe(right);
+    await narrowPageTo(page, NARROWEST_PAGE);
+    await expect.poll(async () => (await tops())[1]! > (await tops())[0]!).toBe(true);
+    const firstCode = await page.getByTestId("harness-conflicts-place").first().evaluate((node) => Math.round(node.getBoundingClientRect().top));
+    expect(firstCode, "a side's own lines follow its name").toBeLessThan((await tops())[1]!);
+    expect(await pastThePage(page)).toEqual([]);
+    await shot(page, "narrow");
   });
+
+  /** Labels a line of the map runs over: sampled along each line, against each label's box. */
+  const linesOverLabels = (page: Page) =>
+    page.getByTestId("harness-conflicts-map").evaluate((map) => {
+      const labels = [...map.querySelectorAll<HTMLElement>("[data-map-label]")].map((label) => ({ id: label.dataset.mapLabel, box: label.getBoundingClientRect() }));
+      const over = new Set<string>();
+      for (const path of map.querySelectorAll<SVGPathElement>("path[data-line]")) {
+        const toScreen = path.getScreenCTM()!;
+        for (let at = 0; at <= path.getTotalLength(); at += 2) {
+          const { x, y } = path.getPointAtLength(at).matrixTransform(toScreen);
+          for (const { id, box } of labels) if (!id!.endsWith("|main") && x > box.left && x < box.right && y > box.top && y < box.bottom) over.add(`${path.dataset.line} over ${id}`);
+        }
+      }
+      return [...over];
+    });
+
+  const between = (a: string, b: string, path: string, more = 0) =>
+    pair(side(a, { agent: "claudeCode" }), side(b, { agent: b === "main" ? null : "codex", path: b === "main" ? null : `/w/${b}` }), [{ ...COUPON, path }, ...Array.from({ length: more }, (_, index) => file(`src/checkout/part-${index}.ts`, { kind: "binary" }))], { bIsBase: b === "main" });
+  const names = (...branches: string[]) => branches.map((branch) => compared(side(branch, { agent: branch.length % 3 === 0 ? "codex" : "claudeCode" })));
+  const CLEAN = ["feat/order-partial-cancel", "fix/points-rounding", "feat/refund-date", "feat/gift-wrap", "docs/returns"];
+  const MAPS: readonly { name: string; answer: Read; drawn: number }[] = [
+    {
+      name: "many",
+      answer: read({ branches: 9, compared: names("feat/checkout-hold", "refactor/price-rules", "fix/coupon-dates", "feat/cart-merge", ...CLEAN), pairs: [between("feat/checkout-hold", "refactor/price-rules", "src/checkout/total.ts", 1), between("refactor/price-rules", "fix/coupon-dates", "src/cart/coupon.ts"), between("fix/coupon-dates", "feat/cart-merge", "src/cart/merge.ts")] }),
+      drawn: 3,
+    },
+    { name: "one", answer: read({ branches: 3, compared: names("feat/checkout-hold", "refactor/price-rules", "docs/returns"), pairs: [between("feat/checkout-hold", "refactor/price-rules", "src/checkout/total.ts", 1)] }), drawn: 1 },
+    {
+      name: "against-four",
+      answer: read({ branches: 7, compared: names("feat/checkout-hold", "docs/returns", "feat/gift-wrap"), pairs: ["refactor/price-rules", "fix/coupon-dates", "feat/cart-merge", "feat/order-partial-cancel-with-a-refund-by-line"].map((other, index) => between("feat/checkout-hold", other, `src/checkout/total-of-part-${index}.ts`, index)) }),
+      drawn: 4,
+    },
+    {
+      name: "with-base",
+      answer: read({
+        branches: 14,
+        compared: names("refactor/orders-by-month", ...CLEAN, "docs/a", "docs/b", "docs/c", "docs/d"),
+        pairs: [between("feat/checkout-hold", "refactor/price-rules", "src/checkout/total.ts", 1), between("feat/checkout-hold", "feat/order-hold", "src/orders/hold.ts"), between("refactor/orders-by-month", "main", "src/orders/orders.ts")],
+        untried: [{ id: "u", a: "fix/address-form", b: "main", files: ["src/a.ts"], reason: "uncommitted", branch: "fix/address-form" }],
+      }),
+      drawn: 3,
+    },
+    {
+      name: "calm",
+      answer: read({ compared: names("feat/overview-shows-the-app", "feat/overview-small-windows", "fix/whole-app-qa-2-20-0"), clean: [{ id: "c", a: "feat/overview-shows-the-app", b: "feat/overview-small-windows", files: ["src/views/gateway/ui/Overview.tsx", "src/views/gateway/ui/overview.module.css", "messages/ko/overview.json"] }] }),
+      drawn: 0,
+    },
+    { name: "calm-many", answer: read({ branches: 9, compared: names("feat/checkout-hold", "refactor/price-rules", "fix/coupon-dates", "feat/cart-merge", ...CLEAN) }), drawn: 0 },
+  ];
+  test("each conflict is drawn where its two lines meet, and no line runs over a file's name", async ({ page }) => {
+    test.slow();
+    await open(page, MAPS[0].answer, { locale: "ko" });
+    for (const [index, { name, answer, drawn }] of MAPS.entries()) {
+      await test.step(name, async () => {
+        if (index > 0) await commit(page, answer);
+        await expect(page.getByTestId("harness-conflicts-pair")).toHaveCount(drawn, { timeout: 30_000 });
+        for (const width of [1440, 1040]) {
+          await page.setViewportSize({ width, height: 900 });
+          await waitForAnimationsDone(page.locator("body"));
+          await expect.poll(() => linesOverLabels(page), name).toEqual([]);
+          await expectOneScroller(page);
+          await shot(page, `map-${name}`);
+        }
+      });
+    }
+  });
+
+  test("the arrows walk the conflicts, Enter opens one, and the row at the end opens the other branches", async ({ page }) => {
+    await open(page, MAPS[0].answer);
+    const knots = page.getByTestId("harness-conflicts-pair");
+    await expect(knots).toHaveCount(3, { timeout: 30_000 });
+    await knots.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(knots.nth(1)).toBeFocused();
+    await shot(page, "walked");
+    await page.keyboard.press("Enter");
+    await expect(knots.nth(1)).toHaveAttribute("aria-current", "true");
+    await expect(page.getByTestId("harness-conflicts-file-tab")).toHaveText("src/cart/coupon.ts");
+    await commit(page, MAPS[5].answer);
+    await expect(page.getByTestId("harness-conflicts-branch")).toHaveCount(4);
+    await page.getByTestId("harness-conflicts-rest").click();
+    await expect(page.getByTestId("harness-conflicts-branch")).toHaveCount(9);
+  });
+
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`a branch that starts to conflict bends ${reducedMotion === "reduce" ? "at once with reduced motion" : "from its old end to the new one"}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      const [branch, other] = ["feat/checkout-hold", "refactor/price-rules"];
+      await open(page, read({ branches: 2, compared: names(branch!, other!) }));
+      await expect(page.getByTestId("harness-conflicts-branch")).toHaveCount(2, { timeout: 30_000 });
+      // The page's clock runs many frames in one go, so each shape is caught as it is written.
+      await page.evaluate(() => {
+        const drawn = new Set<number>();
+        (window as unknown as { __endsY: Set<number> }).__endsY = drawn;
+        const write = SVGPathElement.prototype.setAttribute;
+        SVGPathElement.prototype.setAttribute = function (name, value) {
+          if (name === "d" && this.dataset.line) drawn.add(Number(value.split(" ").at(-1)));
+          write.call(this, name, value);
+        };
+      });
+      await commit(page, read({ readAtMs: NOW + READ_INTERVAL_MS, branches: 2, compared: names(branch!, other!), pairs: [between(branch!, other!, "src/checkout/total.ts")] }));
+      await expect(page.getByTestId("harness-conflicts-pair")).toHaveCount(1);
+      const settledY = await page.getByTestId("harness-conflicts-map").evaluate((map) => Number(map.querySelector("path[data-line]")!.getAttribute("d")!.split(" ").at(-1)));
+      const onTheWay = await page.evaluate((settled) => [...(window as unknown as { __endsY: Set<number> }).__endsY].filter((y) => y !== settled).length, settledY);
+      if (reducedMotion === "reduce") expect(onTheWay).toBe(0);
+      else expect(onTheWay, "ends drawn on the way, past the two old ones").toBeGreaterThan(2);
+    });
+  }
 });

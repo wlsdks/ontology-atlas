@@ -9,19 +9,20 @@ import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-statu
 import { Button, PageHeaderBar } from '@/shared/ui';
 import { TabBar } from '@/shared/ui/controls/tab-bar';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import { useComputerFolder, useNamedMonitor, type MonitorGo, type MonitorRead } from '@/widgets/work-monitor';
+import { diskNow, nextStep, useComputerFolder, useDiskRun, useNamedMonitor, usePageVisible, type MonitorGo, type MonitorRead } from '@/widgets/work-monitor';
 
 import type { Chart, ChartChoice } from '../model/chart-choice';
 import { windowOf } from './chart/timeline-series';
 import { TimelineTab } from './chart/TimelineTab';
-import { Overview, type Side } from './overview/Overview';
+import { Overview, OverviewToCome, type Side } from './overview/Overview';
+import { PortsTab } from './ports/PortsTab';
 
 type View = (typeof COMPUTER_VIEWS)[number];
-const TAB_VIEWS = ['overview', 'chart'] as const satisfies readonly View[];
+const TAB_VIEWS = ['overview', 'chart', 'ports'] as const satisfies readonly View[];
 type Tab = (typeof TAB_VIEWS)[number];
-/** What the first tab's right side shows at each address of it. */
-const SIDE_AT: Record<Exclude<View, 'chart'>, Side> = { overview: 'columns', table: 'programs', disk: 'disk' };
-const VIEW_OF: Record<Side, View> = { columns: 'overview', programs: 'table', disk: 'disk' };
+/** What the first tab shows at each address of it; the disk always stands there, so its own address opens the same. */
+const SIDE_AT: Record<Exclude<View, 'chart' | 'ports'>, Side> = { overview: 'glance', table: 'programs', disk: 'glance' };
+const VIEW_OF: Record<Side, View> = { glance: 'overview', programs: 'table' };
 
 const subscribe = () => () => {};
 const notInBrowser = () => false;
@@ -37,14 +38,39 @@ function Page({ tabs, actions, children }: { tabs?: ReactNode; actions?: ReactNo
   );
 }
 
-/** This computer now, and its last minutes as a chart. */
+const Panel = ({ tab, children }: { tab: Tab; children: ReactNode }) => (
+  <div role="tabpanel" id={`${TABS}-tabpanel-${tab}`} aria-labelledby={`${TABS}-tab-${tab}`} className="flex min-h-0 flex-1 flex-col">{children}</div>
+);
+
+/** Which view the address opens; the plain one, which the rail links to, opens the view left last. */
+function useViews(search: ComputerSearch) {
+  const own = useTranslations('thisComputer');
+  const replaceSearch = useReplaceSearch<ComputerSearch>();
+  const [left, remember] = useArrivalMemory<Tab>('this-computer:view', 'overview');
+  const view: View = search.view ?? left;
+  const tab: Tab = view === 'chart' || view === 'ports' ? view : 'overview';
+  useEffect(() => {
+    if (tab !== left) remember(tab);
+  }, [tab, left, remember]);
+  const show = (next: View) => void replaceSearch((previous) => ({ ...previous, view: next }));
+  const tabs = (
+    <TabBar placement="toolbar" idPrefix={TABS} testId="computer-views" ariaLabel={own('title')} activeKey={tab}
+      items={TAB_VIEWS.map((key) => ({ key, label: own(`view.${key}`) }))}
+      onSelect={(key) => show(key as Tab)} />
+  );
+  return { view, tab, show, tabs };
+}
+
+/** This computer now, its last minutes as a chart, and who has which port. */
 export function ThisComputerPage({ search }: { search: ComputerSearch }) {
   const t = useTranslations('workStatus');
   const connect = useTranslations('codeFolder');
   const isNative = useSyncExternalStore(subscribe, isWorkStatusAvailable, notInBrowser);
   const { read, isRootKnown, needsFolder, choose } = useComputerFolder(isNative);
+  const { tab, tabs } = useViews(search);
   // The bridge answers after hydration; until then the header stands alone.
-  if (!isNative || !isRootKnown) return <Page />;
+  if (!isNative) return <Page />;
+  if (!isRootKnown) return <Page tabs={tabs}>{tab === 'chart' ? null : <Panel tab={tab}><OverviewToCome /></Panel>}</Page>;
   if (needsFolder) {
     return (
       <Page>
@@ -85,32 +111,21 @@ function useChart(root: string, search: ComputerSearch): Chart {
 
 function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; search: ComputerSearch }) {
   const t = useTranslations('workStatus');
-  const own = useTranslations('thisComputer');
   const navigate = useNavigate({ from: '/$locale' });
   const replaceSearch = useReplaceSearch<ComputerSearch>();
-  // The rail links to the plain address, which opens the view left last.
-  const [left, remember] = useArrivalMemory<Tab>('this-computer:view', 'overview');
-  const view: View = search.view ?? left;
-  const tab: Tab = view === 'chart' ? 'chart' : 'overview';
-  useEffect(() => {
-    if (tab !== left) remember(tab);
-  }, [tab, left, remember]);
-  const show = (next: View) => void replaceSearch((previous) => ({ ...previous, view: next }));
+  const { view, tab, show, tabs } = useViews(search);
   const go = useMemo<MonitorGo>(() => ({
     openTab: (tab, to) => void navigate({ to: '/$locale/work-status/', search: { view: tab === 'sessions' ? undefined : tab, session: to?.session ?? undefined } }),
     select: (session) => void replaceSearch((previous) => ({ ...previous, session: session ?? undefined })),
     nameTask: () => undefined,
   }), [navigate, replaceSearch]);
   const { session } = search;
-  // Commits stand on the chart, and the disk says which worktrees are merged; at a glance neither is shown.
-  const readsChanges = view === 'chart' || view === 'disk';
+  const disk = useDiskRun(read.root, usePageVisible() && tab === 'overview');
+  const offered = diskNow(disk);
+  // Commits stand on the chart, and the disk offers the merged worktrees once no build output can go; else Git is asked nothing.
+  const readsChanges = tab === 'chart' || view === 'disk' || (offered !== null && nextStep(offered) === null);
   const monitor = useNamedMonitor({ ...read, watchesFiles: false, readsChanges, search: useMemo(() => ({ session }), [session]), go });
   const chart = useChart(read.root, search);
-  const tabs = (
-    <TabBar placement="toolbar" idPrefix={TABS} testId="computer-views" ariaLabel={own('title')} activeKey={tab}
-      items={TAB_VIEWS.map((key) => ({ key, label: own(`view.${key}`) }))}
-      onSelect={(key) => show(key as Tab)} />
-  );
   if (monitor.platform !== 'macos') {
     return <Page><p data-testid="monitor-platform" className="max-w-prose px-8 pt-5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(`platform.${monitor.platform}`)}</p></Page>;
   }
@@ -124,9 +139,9 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
   );
   return (
     <Page tabs={tabs} actions={actions}>
-      <div role="tabpanel" id={`${TABS}-tabpanel-${tab}`} aria-labelledby={`${TABS}-tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
-        {view === 'chart' ? <TimelineTab monitor={monitor} chart={chart} /> : <Overview monitor={monitor} side={SIDE_AT[view]} onSide={(side) => show(VIEW_OF[side])} />}
-      </div>
+      <Panel tab={tab}>
+        {view === 'chart' ? <TimelineTab monitor={monitor} chart={chart} /> : view === 'ports' ? <PortsTab monitor={monitor} /> : <Overview monitor={monitor} disk={disk} side={SIDE_AT[view]} onSide={(side) => show(VIEW_OF[side])} />}
+      </Panel>
     </Page>
   );
 }

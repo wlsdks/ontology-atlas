@@ -15,12 +15,10 @@ export {
   DEFAULT_DOCS_TREE_SORT,
 } from './model/use-documents-order';
 export type { DocsTreeGroup, DocsTreeSort } from './model/use-documents-order';
-export { useBesideNotes } from './model/asked/use-beside-notes';
 export { AskedCard, AskMark } from './ui/asked/AskedCard';
 export { ASKED_COLUMN, AskedDocument, useAskedDocument } from './ui/asked/AskedDocument';
 export type { DocumentAnswerMarks } from './lib/viewer/remark-answers';
 export { AskedHead } from './ui/asked/AskedHead';
-export { BesideDocument } from './ui/asked/BesideDocument';
 export { DocsVaultBacklinks } from './ui/DocsVaultBacklinks';
 export { DocumentBand, DocumentBandFold, type DocumentBandMark } from './ui/DocumentBand';
 export { DOCUMENT_COLUMN, DocumentActions, DocumentHead } from './ui/DocumentHead';

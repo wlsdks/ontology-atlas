@@ -72,7 +72,7 @@ function ReadDetail({ label, children }: { label: string; children: ReactNode })
  * session status is off or could not be read, since rows then stop saying who waits. The panel
  * gives each read one line and its switch; how each is read sits folded beneath for whoever asks.
  */
-export function WorkStatusReads({ line, choices }: { line: SessionListLine; choices: ReadChoices }) {
+export function WorkStatusReads({ line, choices, opens = 'under-button' }: { line: SessionListLine; choices: ReadChoices; /** Over the panel that holds the button, where that panel stands on the window's foot and leaves no room under it. */ opens?: 'under-button' | 'over-panel' }) {
   const t = useTranslations('workStatus');
   const r = useTranslations('workStatus.reads');
   const s = useTranslations('workStatus.sessions');
@@ -86,7 +86,7 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
   const listOn = line.kind !== 'off';
   const toggle = () => setOpen(current => !current);
   return (
-    <div ref={ref} className="relative ml-1.5 flex flex-none items-center gap-1 min-[1200px]:ml-2.5" data-session-list={line.kind}>
+    <div ref={ref} className={cn('ml-1.5 flex flex-none items-center gap-1 min-[1200px]:ml-2.5', opens === 'under-button' && 'relative')} data-session-list={line.kind}>
       {line.kind === 'on' || line.kind === 'absent' ? null : (
         <button
           type="button"
@@ -125,7 +125,10 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
         aria-labelledby={`${panelId}-title`}
         data-testid="work-status-session-list-panel"
         {...transientSurface('anchored')}
-        className="absolute right-0 top-full z-[var(--z-dialog)] mt-2 flex max-h-[calc(100vh-8rem)] w-[min(26rem,calc(100vw-2.5rem))] flex-col overflow-y-auto rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-4 pb-3 pt-4 shadow-[var(--shadow-elevation-2)]"
+        className={cn(
+          'absolute right-0 z-[var(--z-dialog)] flex w-[min(26rem,calc(100vw-2.5rem))] flex-col overflow-y-auto rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-4 pb-3 pt-4 shadow-[var(--shadow-elevation-2)]',
+          opens === 'under-button' ? 'top-full mt-2 max-h-[calc(100vh-8rem)]' : 'bottom-0 max-h-[calc(100dvh-var(--app-status-bar-height,0px)-64px)]',
+        )}
       >
         <h2 id={`${panelId}-title`} className="text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{r('title')}</h2>
         <p className="mt-1 text-body leading-body text-[color:var(--color-text-tertiary)]">{r('promise')}</p>

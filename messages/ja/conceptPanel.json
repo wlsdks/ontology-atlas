@@ -10,7 +10,7 @@
     "cancel": "キャンセル",
     "delete": "削除",
     "deleteTitle": "「{title}」を削除しますか？",
-    "deleteReferrers": "{count}件の文書がこの概念を参照しています。その間「{title}」は名前だけがマップに残ります。",
+    "deleteReferrers": "{count}件の文書がこの概念を参照しています。その間、マップにはファイル名「{name}」だけが残ります。",
     "deleteNoReferrers": "ここを指す文書はほかにありません。",
     "deleteMore": "ほか{count}件",
     "deleteConfirm": "削除",

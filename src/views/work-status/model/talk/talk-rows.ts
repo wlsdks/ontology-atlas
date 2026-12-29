@@ -42,6 +42,8 @@ export interface TalkGroup {
   /** The message it begins with, where that is here. */
   opening: string | null;
   rows: readonly TalkRow[];
+  /** The row of the answer its turn ended with; `null` while the turn runs, and where it ended without one. */
+  answer: string | null;
 }
 
 const ACT_OF: Record<Does, Act> = { change: 'changed', run: 'ran', read: 'read', search: 'used', agent: 'used', other: 'used' };
@@ -215,7 +217,14 @@ export function createTalkGroups(): (talk: Pick<TalkView, 'lines' | 'turns'>) =>
       const turn = turnOf.get(part.findLast((line) => line.turn !== null)?.turn ?? '');
       const before = held.get(first.id);
       const opening = first.body.kind === 'person' ? ownWords(first.body) : null;
-      next.set(first.id, before && isSame(before, part, turn?.ended?.kind) ? before : { lines: part, ended: turn?.ended?.kind, group: { id: first.id, opening, rows: kept(before?.group.rows ?? [], rowsOf(part, turn)) } });
+      const ended = turn?.ended?.kind;
+      if (before && isSame(before, part, ended)) {
+        next.set(first.id, before);
+        continue;
+      }
+      const rows = kept(before?.group.rows ?? [], rowsOf(part, turn));
+      const last = rows.at(-1);
+      next.set(first.id, { lines: part, ended, group: { id: first.id, opening, rows, answer: ended === 'whole' && last?.kind === 'words' ? last.id : null } });
     }
     held = next;
     return [...next.values()].map(({ group }) => group);

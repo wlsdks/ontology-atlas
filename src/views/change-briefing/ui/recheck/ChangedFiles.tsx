@@ -1,23 +1,21 @@
 import { useId, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { RecheckDiff } from '@/shared/lib/git/tauri-recheck';
 import { cn } from '@/shared/lib/cn';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { Button, RowButton } from '@/shared/ui';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { changeWithoutLines, patchLines } from '../../model/patch-lines';
 import type { ChangedFile, RowChanges } from '../../model/recheck-changes';
 import { useRecheckLines } from '../../model/use-recheck-lines';
 import { LineCounts } from '../code-lines/LineCounts';
 import { PatchBody } from '../code-lines/PatchBody';
+import { OpenMark } from './CitedPlaces';
+import { EVIDENCE_GUTTER, PART, PART_HEAD } from './code-question-layout';
 
 const FILES_SHOWN = 5;
 const LINES_SHOWN = 24;
-const DIVIDED = 'border-t border-[color:var(--color-border-soft)]';
-const NOTE = 'px-3 py-2.5 text-label text-[color:var(--color-text-secondary)]';
-const MORE = 'min-h-8 px-3 text-label';
+const NOTE = `${EVIDENCE_GUTTER} py-2.5 text-body text-[color:var(--color-text-secondary)]`;
 
 /** Every changed line of the files behind one concept, for a document that does not say which lines it is about. */
 export function ChangedFiles({ changes }: { changes: RowChanges }) {
@@ -33,37 +31,33 @@ function Files({ files, lines }: { files: readonly ChangedFile[]; lines: readonl
   const [showsAll, setShowsAll] = useState(false);
   const [first] = files;
   const [open, setOpen] = useState<readonly string[]>([first!.path]);
-  if (files.length === 1) return <FileLines file={first!} read={lines?.[0] ?? null} />;
   const shown = showsAll ? files : files.slice(0, FILES_SHOWN);
   const toggle = (path: string) => setOpen(open.includes(path) ? open.filter((other) => other !== path) : [...open, path]);
   return <>
-    <p className="px-3 py-2 text-label text-[color:var(--color-text-tertiary)]">{t('recheck.filesSince', { count: files.length })}</p>
+    {files.length > 1 ? <h4 className={cn(EVIDENCE_GUTTER, PART, 'flex min-h-10 items-center text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}>{t('recheck.filesSince', { count: files.length })}</h4> : null}
     {shown.map((file, at) => <FileLines key={file.path} file={file} read={lines?.[at] ?? null} isOpen={open.includes(file.path)} onToggle={() => toggle(file.path)} />)}
-    {files.length > shown.length ? <RowButton size="sm" hoverInk="strong" className={cn(DIVIDED, MORE)} onClick={() => setShowsAll(true)}>{t('lastWork.moreFiles', { count: files.length - shown.length })}</RowButton> : null}
+    {files.length > shown.length ? <RowButton size="sm" hoverInk="strong" className={cn(EVIDENCE_GUTTER, 'min-h-10 text-body')} onClick={() => setShowsAll(true)}>{t('lastWork.moreFiles', { count: files.length - shown.length })}</RowButton> : null}
   </>;
 }
 
-/** One changed file: its path and counts, the name the document still has, and its lines. Without `onToggle` it stands open. */
-function FileLines({ file, read, isOpen = true, onToggle }: { file: ChangedFile; read: RecheckDiff | null; isOpen?: boolean; onToggle?: () => void }) {
+/** One changed file: its path and counts, the name the document still has, and its lines. */
+function FileLines({ file, read, isOpen, onToggle }: { file: ChangedFile; read: RecheckDiff | null; isOpen: boolean; onToggle: () => void }) {
   const t = useTranslations('changeBriefing.recheck');
   const linesId = useId();
   const counts = useMemo(() => countsOf(read), [read]);
   const [citedAs] = file.earlierNames;
-  const Mark = isOpen ? ChevronDown : ChevronRight;
-  const head = <>
-    <span data-testid="recheck-changed-path" className="min-w-0 flex-1 font-mono text-label text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{file.path}</span>
-    <LineCounts lines={counts} />
-  </>;
-  const body = <>
-    {citedAs === undefined ? null : <p data-testid="recheck-cited-as" className="px-3 pb-2.5 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all]">
-      {t.rich('citedAs', { path: citedAs, code: (path) => <span className="font-mono">{path}</span> })}
-    </p>}
-    <Lines read={read} />
-  </>;
-  if (!onToggle) return <div><div className="flex min-h-9 items-center gap-3 px-3 py-1.5">{head}</div>{body}</div>;
-  return <div className={DIVIDED}>
-    <RowButton aria-expanded={isOpen} aria-controls={linesId} hoverSurface="lift" onClick={onToggle} className="flex min-h-9 items-center gap-3 rounded-none px-3 py-1.5 text-left outline-offset-[-2px]"><Mark size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />{head}</RowButton>
-    <RowDisclosure open={isOpen} id={linesId}>{body}</RowDisclosure>
+  return <div className={PART}>
+    <RowButton aria-expanded={isOpen} aria-controls={linesId} hoverSurface="lift" onClick={onToggle} className={cn(PART_HEAD, 'flex items-center gap-2.5 py-1.5')}>
+      <OpenMark isOpen={isOpen} />
+      <span data-testid="recheck-changed-path" className="min-w-0 flex-1 font-mono text-label text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{file.path}</span>
+      <LineCounts lines={counts} />
+    </RowButton>
+    <RowDisclosure open={isOpen} id={linesId}>
+      {citedAs === undefined ? null : <p data-testid="recheck-cited-as" className={cn(EVIDENCE_GUTTER, 'pb-2.5 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all]')}>
+        {t.rich('citedAs', { path: citedAs, code: (path) => <span className="font-mono">{path}</span> })}
+      </p>}
+      <Lines read={read} />
+    </RowDisclosure>
   </div>;
 }
 
@@ -77,7 +71,7 @@ function Lines({ read }: { read: RecheckDiff | null }) {
   </div>;
   if (/^Binary files /m.test(read.diff)) return <p className={NOTE}>{t('patchBinary')}</p>;
   if (patchLines(read.diff).length === 0) return <p className={NOTE}>{t(changeWithoutLines(read.diff) === 'added' ? 'lastWork.newEmpty' : 'recheck.linesSame')}</p>;
-  return <PatchBody patch={read.diff} previewed={LINES_SHOWN} showsAll={showsAll} onShowsAll={setShowsAll}
+  return <PatchBody isNumbered patch={read.diff} previewed={LINES_SHOWN} showsAll={showsAll} onShowsAll={setShowsAll}
     cutNote={read.cut ? (count) => t('recheck.linesCut', { count }) : undefined} testId="recheck-lines" />;
 }
 

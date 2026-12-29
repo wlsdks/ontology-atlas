@@ -4,7 +4,7 @@ import type { ListedRefs, LocalBranch, RemoteBranch } from '@/shared/contract/gi
 import type { WorktreeRow } from '@/shared/contract/work-status';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 
-import { branchChoicesOf, branchesNamed, branchOffered, canBeChosen } from './branch-choices';
+import { branchChoicesOf, branchesNamed, canBeChosen } from './branch-choices';
 
 const at = (day: number) => `2026-12-${String(day).padStart(2, '0')}T09:00:00Z`;
 const local = (name: string, day: number, more: Partial<LocalBranch> = {}): LocalBranch => ({ name, hash: name, subject: `about ${name}`, committedAt: at(day), upstream: null, isCurrent: false, openIn: null, openInWorktreeId: null, ...more });
@@ -55,12 +55,6 @@ describe('the branches a worktree can start on', () => {
   it('lists first what a new worktree can be made of, here or on the remote, and last what no press can use', () => {
     const choices = branchChoicesOf(refsOf([local('here', 9, { isCurrent: true }), local('login', 8, inTree('/shop-login')), local('mail', 7, inTree('/shop-mail')), local('pay', 5)], [{ name: 'origin', branches: [remote('new', 6)], leftOut: 0 }]), { ...alone, worktrees: [treeWith('/shop-login', true)] });
     expect(choices.map(({ name }) => name)).toEqual(['new', 'pay', 'mail', 'login', 'here']);
-  });
-
-  it('offers first the newest branch here that has no worktree', () => {
-    const choices = branchChoicesOf(refsOf([local('login', 9, inTree('/shop-login')), local('mail', 7, inTree('/shop-mail')), local('pay', 5)], [{ name: 'origin', branches: [remote('new', 8)], leftOut: 0 }]), { ...alone, worktrees: [treeWith('/shop-login', true)] });
-    expect(branchOffered(choices)?.name).toBe('pay');
-    expect(branchOffered([])).toBeNull();
   });
 
   it('finds a branch by any part of its name, whatever the case', () => {

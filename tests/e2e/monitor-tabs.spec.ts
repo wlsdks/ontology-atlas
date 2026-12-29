@@ -31,7 +31,7 @@ test.describe("Moving about in Work", () => {
 
   test("keeps the list beside the worktrees, leaves them for the page of this computer, and walks back", async ({ page }) => {
     await openMonitorFour(page);
-    await expect(openRow(page)).toHaveText("repo");
+    await expect(openRow(page)).toHaveText(/^New task/);
     await openView(page, "worktrees");
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 }), "the page is still Work").toHaveText("Work");
@@ -43,7 +43,7 @@ test.describe("Moving about in Work", () => {
     await page.goBack();
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await page.goBack();
-    await expect(openRow(page)).toHaveText("repo");
+    await expect(openRow(page)).toHaveText(/^New task/);
     await expect(place(page)).toHaveCount(0);
   });
 
@@ -124,7 +124,7 @@ test.describe("Moving about in Work", () => {
     await expect(page).toHaveURL(/\/en\/this-computer\/\?view=chart&unit=memory&span=5$/);
   });
 
-  test("opens the session that was open again after another screen, and the project's terminal once that was left", async ({ page }) => {
+  test("opens the session that was open again after another screen, and the page for a new task once that was left", async ({ page }) => {
     await openMonitorFour(page);
     const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
     const leaveAndReturn = async () => {
@@ -139,7 +139,7 @@ test.describe("Moving about in Work", () => {
     }
     await page.keyboard.press("Escape");
     await leaveAndReturn();
-    await expect(openRow(page)).toHaveText("repo");
+    await expect(openRow(page)).toHaveText(/^New task/);
   });
 
   test("holds the list and the words in it in one place whatever is opened, and the words of the bar too", async ({ page }) => {

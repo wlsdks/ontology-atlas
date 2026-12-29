@@ -95,27 +95,22 @@ describe('a tie among the ranked places', () => {
 });
 
 describe('the chip', () => {
-  const twelveWeeks = (first: number) =>
-    Array.from({ length: 12 }, (_, index) => week(`2026-${String(9 + Math.floor(index / 4)).padStart(2, '0')}-0${(index % 4) + 1}`, index === 3 ? first : 50));
+  const monday = (index: number) => new Date(Date.UTC(2026, 9, 12 + index * 7)).toISOString().slice(0, 10);
+  const twelveWeeks = (first: number) => Array.from({ length: 12 }, (_, index) => week(monday(index), index === 3 ? first : 50));
 
   it('counts first, then shows the total and the change over eight weeks', () => {
     expect(chipOf(null, { week: 1 }, [])).toEqual({ kind: 'counting', week: 1 });
     expect(chipOf(report({ total: 89, weeks: twelveWeeks(66) }), null, [])).toEqual({
       kind: 'count',
       count: 89,
-      change: { direction: 'up', amount: 23, since: '2026-09-10' },
+      change: { direction: 'up', amount: 23, weeks: 8 },
       fixesWaiting: 0,
     });
   });
 
-  it('dates the change at the end of the baseline week, where its snapshot commit was taken, across a month', () => {
-    // The week of Monday 2026-10-26 is counted at its last commit, as late as Sunday 2026-11-01.
-    const weeks = Array.from({ length: 9 }, (_, index) => {
-      const monday = new Date(Date.UTC(2026, 9, 26 + index * 7)).toISOString().slice(0, 10);
-      return week(monday, index === 0 ? 40 : 45);
-    });
-    const chip = chipOf(report({ total: 45, weeks }), null, []);
-    expect(chip?.kind === 'count' && chip.change).toEqual({ direction: 'up', amount: 5, since: '2026-11-01' });
+  it('says no change while the history is too short to compare over eight weeks', () => {
+    const chip = chipOf(report({ total: 45, weeks: twelveWeeks(40).slice(-8) }), null, []);
+    expect(chip?.kind === 'count' && chip.change).toBeNull();
   });
 
   it('shows no chip without a repository, or at zero after eight still weeks', () => {

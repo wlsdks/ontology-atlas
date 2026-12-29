@@ -380,6 +380,15 @@ describe('Review', () => {
     expect(screen.queryByTestId('review-skip')).toBeNull();
   });
 
+  it('says in the place of both answers that the example cannot be changed, and still goes on', () => {
+    const { page } = parts(2);
+    render(page([], { canWrite: false }));
+    expect(screen.getByTestId('review-read-only')).toHaveTextContent('The example is read only, so an answer cannot be saved.');
+    expect(screen.queryByTestId('review-wrong')).toBeNull();
+    fireEvent.click(screen.getByTestId('review-skip'));
+    expect(asked()).toContain('“part 1”');
+  });
+
   it('says before any press that a document holds uncommitted edits, and opens it in Git instead', () => {
     const { page } = parts(1);
     render(page([], { uncommitted: new Set(['capabilities/p0']) }));
@@ -490,16 +499,18 @@ describe('Review', () => {
     const { page } = parts(1);
     const { rerender } = render(page([], { hold: { reason: 'branch', detail: 'main' } }));
     const note = screen.getByTestId('recheck-hold');
-    expect(note).toHaveTextContent('This can be saved only on a working branch. This folder is on main.');
-    expect(still().nextElementSibling, 'under the button it is about').toBe(note);
-    expect(still()).toBeDisabled();
+    expect(note).toHaveTextContent('“Still right” cannot be saved on main.');
+    expect(screen.queryByTestId('review-still-right'), 'the act stands in its place').toBeNull();
+    expect(screen.getByTestId('review-wrong')).toBeEnabled();
     const ask = within(note).getByRole('link', { name: 'Ask an agent for a branch' });
     ask.addEventListener('click', (event) => event.preventDefault());
     fireEvent.click(ask);
     expect(consumeQueuedAgentChatIntent()).toMatchObject({ mode: 'draft', prompt: expect.stringContaining('is on main, its default branch') });
 
     rerender(page([], { hold: { reason: 'git', detail: 'merge in progress' } }));
-    expect(screen.getByTestId('recheck-hold')).toHaveTextContent(/^This cannot be saved now\. \S/);
+    expect(screen.getByTestId('recheck-hold')).toHaveTextContent(/This cannot be saved now\. \S/);
+    expect(within(screen.getByTestId('recheck-hold')).getByRole('link', { name: 'See the document of part 0 in Git' })).toBeInTheDocument();
+    expect(screen.queryByTestId('review-still-right')).toBeNull();
     rerender(page([]));
     expect(screen.queryByTestId('recheck-hold')).toBeNull();
     expect(still()).toBeEnabled();
@@ -595,15 +606,19 @@ describe('Review', () => {
       expect(screen.getByTestId('review-correct')).toBeEnabled();
     });
 
-    it('keeps half-typed words over leaving the page, and opens on them', () => {
+    it('keeps half-typed words over leaving the page, and opens on them', async () => {
       const first = openFix();
       fireEvent.click(wrong());
       fireEvent.change(within(screen.getByTestId('review-fix')).getByRole('textbox'), { target: { value: 'It res' } });
       first.unmount();
       openFix();
       expect(within(screen.getByTestId('review-fix')).getByRole('textbox')).toHaveValue('It res');
+      fireEvent.keyDown(within(screen.getByTestId('review-fix')).getByRole('textbox'), { key: 'Escape' });
+      expect(wrong()).toHaveAttribute('aria-expanded', 'false');
+      await waitFor(() => expect(wrong()).toHaveFocus());
+      await waitFor(() => expect(screen.queryByTestId('review-fix')).toBeNull());
       fireEvent.click(wrong());
-      expect(screen.queryByTestId('review-fix')).toBeNull();
+      expect(within(screen.getByTestId('review-fix')).getByRole('textbox')).toHaveValue('It res');
     });
 
     const turnIn = ({ again }: { again: () => void }) => (more: object) => {
@@ -650,12 +665,12 @@ describe('Review', () => {
       expect(screen.getByTestId('review-fix-then')).toHaveTextContent(words.thenYou);
     });
 
-    it('closes on a correction that came to nothing, and stays open on one that runs or stands in the document', () => {
+    it('closes on a correction that came to nothing, and stays open on one that runs or stands in the document', async () => {
       const turn = turnIn(openFix());
       turn({ phase: 'undone', undo: 'none' });
       expect(wrong()).toBeEnabled();
       fireEvent.click(wrong());
-      expect(screen.queryByTestId('review-fix')).toBeNull();
+      await waitFor(() => expect(screen.queryByTestId('review-fix')).toBeNull());
       fireEvent.click(wrong());
       expect(screen.getByTestId('review-fix')).toBeVisible();
       for (const more of [{ passage }, { phase: 'writing', outcome: null }]) {
@@ -677,39 +692,39 @@ describe('Review', () => {
     const changed = (extra: Partial<RowChanges> = {}): RowChanges => ({ commits: commits(7), areCommitsRead: true, files: [{ path: 'src/refund.ts', earlierNames: [] }], areFilesRead: true, comparedFrom: 'a'.repeat(40), source: null, key: 'k', ...extra });
     const diff = (path: string, extra: object = {}) => ({ commit: 'a'.repeat(40), path, refused: false, diff: `@@ -1,2 +1,2 @@\n keep\n-old ${path}\n+new ${path}\n`, lines: 4, cut: false, ...extra });
 
-    it('sets the cited lines as they were beside what they are now, under one sentence that counts them', () => {
+    it('sets the cited lines as they were over what they are now, after one sentence that counts them and the commits', () => {
       const panel = show([place({ path: 'src/pay.ts', start: 3, end: 5, pathNow: 'src/receipt.ts', changed: 1, added: 1, patch: PATCH })], changed());
       expect(screen.getByTestId('review-says')).toHaveTextContent('Sends one receipt.');
       expect(screen.getByTestId('review-evidence')).toHaveTextContent('1 of the 3 lines it cites changed');
       const shown = within(panel).getByTestId('review-place');
-      expect(shown).toHaveTextContent('Code on Dec 10src/pay.tsCode nowsrc/receipt.ts');
+      expect(shown).toHaveTextContent('src/pay.ts:3–5(now src/receipt.ts)Code on Dec 10Code now');
       expect([...shown.querySelectorAll('[data-line=changed]')].map((line) => [...line.children].map((side) => side.textContent))).toEqual([
-        ['4  send(order);', '8  send(order, receipt);'], ['', '9  log(order);'],
+        ['4-  send(order);', '8+  send(order, receipt);', '', '9+  log(order);'],
       ]);
       expect([...shown.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([', receipt']);
       expect(screen.queryByTestId('recheck-changes'), 'the rest of the file is not the evidence').toBeNull();
+      expect(within(panel).getByRole('heading', { name: '7 commits changed the code since' })).toBeInTheDocument();
+      expect(shown.compareDocumentPosition(screen.getByTestId('review-commits')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
       expect(screen.getAllByTestId('recheck-commit')).toHaveLength(3);
       fireEvent.click(screen.getByRole('button', { name: 'Show 4 more commits' }));
       expect(screen.getAllByTestId('recheck-commit')).toHaveLength(7);
     });
 
-    it('says of each place that shows no lines why, the changed one first', () => {
+    it('says of each place that shows no lines why, the unchanged one first', () => {
       const panel = show([place({ path: 'src/same.ts' }), place({ path: 'src/key.ts', refused: true, changed: 10 }), place({ path: 'src/gone.ts', pathNow: null, changed: 10, patch: '@@ -1,1 +0,0 @@\n-gone();\n' })]);
-      expect([...panel.children].map((child) => child.textContent)).toEqual([
+      expect([...panel.children].filter((child) => child !== screen.queryByTestId('review-commits')).map((child) => child.textContent)).toEqual([
+        'src/same.ts:1–10 · These lines are the same.',
         'src/key.ts:1–10 · This file may contain a secret, so its diff stays hidden.'.replace(/·.*/, `· ${en.changeBriefing.patchWithheld}`),
         expect.stringContaining('The file is gone'),
-        'src/same.ts:1–10 · These lines are the same.',
       ]);
     });
 
-    it('opens the cited lines nobody touched when they are all there is to judge by, and keeps them shut beside a change', () => {
+    it('folds the cited lines nobody touched to one line, before what changed', () => {
       const kept = place({ path: 'src/kept.ts', pathNow: 'src/kept.ts', start: 3, end: 11, patch: `@@ -3,9 +8,9 @@\n${Array.from({ length: 9 }, (_, at) => ` rule ${at}\n`).join('')}` });
-      const panel = show([kept]);
-      expect(within(panel).getByTestId('review-place-kept')).toHaveTextContent('src/kept.ts:8–168rule 09rule 1');
-      expect(within(panel).getByTestId('review-place-kept')).toHaveTextContent('16rule 8');
-      cleanup();
-      const beside = within(show([kept, place({ path: 'src/pay.ts', start: 3, end: 5, changed: 1, added: 1, patch: PATCH })])).getByTestId('review-place-kept');
-      expect(beside).not.toHaveTextContent('rule 0');
+      const panel = show([place({ path: 'src/pay.ts', start: 3, end: 5, changed: 1, added: 1, patch: PATCH }), kept]);
+      const beside = within(panel).getByTestId('review-place-kept');
+      expect(beside.compareDocumentPosition(within(panel).getByTestId('review-place')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(beside).toHaveTextContent(/^9 cited lines, unchangedsrc\/kept\.ts:8–16$/);
       fireEvent.click(within(beside).getByRole('button'));
       expect(beside).toHaveTextContent('rule 0');
     });

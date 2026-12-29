@@ -13,7 +13,7 @@ it.each<[TalkStanding, ReturnType<typeof rowStandingOf>]>([
   ['asks-elsewhere', { is: 'waits', ask }],
   ['answered', { is: 'done', atMs: START + 5000 }],
   ['failed', { is: 'failed', atMs: START + 5000 }],
-  ['stopped', { is: 'stopped' }],
+  ['stopped', { is: 'stopped', atMs: START + 5000 }],
   ['works', { is: 'works' }],
   ['no-turn', null],
   ['unknown', null],

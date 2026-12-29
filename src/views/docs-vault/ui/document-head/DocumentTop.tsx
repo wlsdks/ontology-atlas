@@ -5,6 +5,7 @@ import { isWikiPage, type FolderProject, type VaultDoc } from '@/entities/docs-v
 import { useOntologyKindLabel } from '@/entities/ontology-class';
 import { useVaultDocDates } from '@/features/vault-ontology';
 import { cn } from '@/shared/lib/cn';
+import { isAutomationSlug } from '@/shared/lib/vault-folder/folder-contents';
 import { isOrganizationDocumentSlug } from '@/shared/lib/vault-folder/organization-template';
 import { CONNECT_STAGE_LINK_CLASS } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -15,9 +16,10 @@ import { useDayFormat } from '@/shared/lib/locale-text/use-day-format';
 /** Why a document is not on the map, as a message key; `null` for one that is there. */
 export function offMapReason(doc: VaultDoc, projects: readonly FolderProject[]) {
   if (topologyAddressForDoc(doc, projects)) return null;
-  // A wiki page and an organization document carry no `kind:` by contract, so neither is asked for one.
+  // These carry no `kind:` by contract, so none of them is asked for one.
   if (isWikiPage(doc)) return 'wiki' as const;
   if (isOrganizationDocumentSlug(doc.slug)) return 'organization' as const;
+  if (isAutomationSlug(doc.slug)) return 'automation' as const;
   const kind = doc.frontmatter?.kind;
   return typeof kind === 'string' && kind.trim() !== '' ? 'kind' as const : 'noKind' as const;
 }

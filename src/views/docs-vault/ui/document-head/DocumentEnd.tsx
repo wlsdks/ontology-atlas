@@ -17,6 +17,8 @@ interface Props {
   doc: VaultDoc;
   problems: DocumentProblems | null;
   offMap: ReturnType<typeof offMapReason>;
+  /** The head offers to choose a kind. */
+  takesKind: boolean;
   /** The documents that name this one. */
   linkedFrom: readonly VaultDoc[];
   onNavigate: (slug: string) => void;
@@ -30,7 +32,7 @@ interface Props {
 }
 
 /** What stands after the text: what it still lacks, who names it, and the mark a reader can leave. */
-export function DocumentEnd({ doc, problems, offMap, linkedFrom, onNavigate, acts, onSaveFirst, busy, bandAsks }: Props) {
+export function DocumentEnd({ doc, problems, offMap, takesKind, linkedFrom, onNavigate, acts, onSaveFirst, busy, bandAsks }: Props) {
   const t = useTranslations('docsVault.documentEnd');
   const tUnsaved = useTranslations('docsVault.unsavedMark');
   const standing = useReviewStanding(doc.slug);
@@ -46,7 +48,7 @@ export function DocumentEnd({ doc, problems, offMap, linkedFrom, onNavigate, act
   const rows: ReactNode[] = [
     offMap ? (
       <Row key="off-map" label={t('offMap.label')} testId="doc-off-map">
-        {t(`offMap.${offMap === 'noKind' && acts ? 'noKindChoose' : offMap}`)}
+        {t(`offMap.${offMap === 'noKind' && takesKind ? 'noKindChoose' : offMap}`)}
       </Row>
     ) : null,
     missing ? <Row key="missing" label={t('missing.label')} testId="doc-missing-parts">{missing}</Row> : null,

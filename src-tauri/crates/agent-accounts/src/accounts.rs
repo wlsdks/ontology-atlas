@@ -42,9 +42,12 @@ pub enum SignedIn {
 
 /// A folder that may hold an account and is not on the list. Its id asks about it and adds it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FoundFolder {
     pub id: Uuid,
     pub folder: String,
+    /// It stands where another app keeps its accounts, so that app may change or delete it.
+    pub is_another_apps: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -672,28 +675,40 @@ impl Accounts {
         let Some(Places { home, others }) = self.0.looks_in.get() else {
             return Ok(Vec::new());
         };
+        let of_other_apps = others(home);
         let mut folders = found_folders(home);
-        folders.extend(others(home));
+        folders.extend(of_other_apps.iter().cloned());
         folders.retain(|folder| is_an_account_folder(folder));
         let is_listed = |folder: &Path| {
             let mut listed = list.accounts.iter();
             listed.any(|account| is_same_folder(Path::new(&account.folder), folder))
         };
         let new = folders.into_iter().filter(|folder| !is_listed(folder));
-        let new: Vec<FoundFolder> = new.filter_map(|folder| self.found_one(&folder)).collect();
+        let new = new.filter_map(|folder| {
+            let is_another_apps = of_other_apps.contains(&folder);
+            self.remember_found(&folder, Some(is_another_apps))
+        });
+        let new: Vec<FoundFolder> = new.collect();
         Ok(new.into_iter().take(MOST_ACCOUNTS).collect())
     }
 
-    /// The id of a folder that the person chose or that was found. None for a path that is no text.
+    /// The id of a folder that the person chose. None for a path that is no text.
     pub fn found_one(&self, folder: &Path) -> Option<FoundFolder> {
+        self.remember_found(folder, None)
+    }
+
+    /// `is_another_apps` is None where nobody looked: what a search said of the folder then stands.
+    fn remember_found(&self, folder: &Path, is_another_apps: Option<bool>) -> Option<FoundFolder> {
         let folder = folder.to_str()?.to_owned();
         let mut memory = self.memory();
-        if let Some(known) = memory.found.iter().find(|one| one.folder == folder) {
+        if let Some(known) = memory.found.iter_mut().find(|one| one.folder == folder) {
+            known.is_another_apps = is_another_apps.unwrap_or(known.is_another_apps);
             return Some(known.clone());
         }
         let found = FoundFolder {
             id: Uuid::new_v4(),
             folder,
+            is_another_apps: is_another_apps.unwrap_or(false),
         };
         memory.found.push(found.clone());
         Some(found)

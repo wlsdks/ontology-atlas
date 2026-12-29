@@ -1,46 +1,21 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
-import type { ServerStop } from '@/shared/lib/work-status/tauri-work-status';
 import { Button, buttonVariants, LiveAnnouncer } from '@/shared/ui';
 
 import type { MonitorSession } from '../../model/monitor-view';
-import { useFrozen } from '../sessions/use-frozen';
+import { SessionTile } from '../SessionTile';
 import { AppRows } from './AppRows';
-import { PART_FOCUS_CLASS } from './port-row';
-import { appPortsOf, portsText, withKeptLines, type PortLine } from './port-lines';
-import { memoryText } from './units';
-import { runningCommandOf } from './running-command';
+import { PART_FOCUS_CLASS, PORT_GROUP_CLASS } from './port-row';
+import { portsText, type PortLine } from './port-lines';
 import { ServerBar, type SaidOfServer } from './ServerBar';
 import { SMALL_BUTTON_CLASS } from './small-button';
-import { askToStop, ENDED, hasEnded, leaveQuestion, standingOutcome, useStopRun, type StopAnswer } from './stop-run';
 import { StopQuestion } from './StopQuestion';
-
-const OUTCOME_WORDS = { 'still-running': 'stillRunning', again: 'again', 'port-held': 'portHeld', 'ended-unchecked': 'endedUnchecked', unknown: 'sentUnchecked' } as const;
-const ENDED_ROW = ENDED.map(kind => `[data-status="${kind}"]`).join(', ');
-
-function useOutcomeWords() {
-  const t = useTranslations('workStatus.act');
-  const failure = useFailureLookup();
-  return ({ question }: StopAnswer, outcome: ServerStop): string => {
-    const values = { port: portsText('ports' in outcome ? outcome : question.line), number: question.sessionNumber };
-    if (outcome.kind === 'not-stopped') return failure(outcome.code === 'target-changed' ? 'server-changed' : outcome.code) ?? t('devServer.notStopped', values);
-    if (outcome.kind !== 'stopped' && outcome.kind !== 'port-closed') return t(`devServer.${OUTCOME_WORDS[outcome.kind]}`, values);
-    const memory = memoryText(outcome.memoryBytes);
-    if (outcome.kind === 'stopped') return memory ? t('devServer.result', { ...values, memory }) : t('devServer.stopped', values);
-    return memory ? t('devServer.portClosedHolds', { ...values, memory }) : t('devServer.portClosed', values);
-  };
-}
-
-interface Outcome {
-  outcome: ServerStop;
-  words: string;
-}
+import { useServerStops, type StopOutcome } from './use-server-stops';
 
 /** Only a stop that sent nothing says so without a port. */
-const saidOf = ({ outcome: { kind }, words }: Outcome): SaidOfServer => ({
+const saidOf = ({ outcome: { kind }, words }: StopOutcome): SaidOfServer => ({
   words: <p data-testid="monitor-stop-outcome" data-status={kind} className="break-keep text-[color:var(--color-text-primary)]">{words}</p>,
   hidesPorts: kind !== 'not-stopped',
 });
@@ -61,101 +36,35 @@ export function PortList({ root, lines, begunAfterMs, notRead, selected, offersS
   nowMs: number;
 }) {
   const t = useTranslations('workStatus');
-  const wordsOf = useOutcomeWords();
-  const run = useStopRun(root);
-  const open = run.asked ?? run.stopping;
-  // Its offer is gone, so a yes to it could only be answered with "changed".
-  const outlived = run.asked !== null && !offersStand;
-  useEffect(() => {
-    if (outlived) leaveQuestion();
-  }, [outlived]);
-  // While a question or a stop stands, no row comes or goes under the hand.
-  const [held] = useFrozen(lines, open !== null);
-  const standing = new Map<string, Outcome>();
-  const kept = open ? [open.line] : [];
-  for (const answer of run.answers) {
-    const now = lines?.find(line => line.key === answer.question.line.key) ?? null;
-    const outcome = standingOutcome(answer, now, begunAfterMs, nowMs);
-    if (!outcome) continue;
-    standing.set(answer.question.line.key, { outcome, words: wordsOf(answer, outcome) });
-    kept.push(answer.question.line);
-  }
-  const present = new Map(lines?.map(line => [line.key, line]));
-  const shown = held && withKeptLines(held, kept).map(line => (open?.line.key === line.key ? open.line : line));
-  const servers = shown?.filter(({ isServer }) => isServer) ?? [];
-  const apps = shown ? appPortsOf(shown) : [];
-  const said = run.answers.findLast(answer => standing.has(answer.question.line.key));
-
   const list = useRef<HTMLElement>(null);
-  const portCount = new Set(shown?.flatMap(line => line.ports)).size;
-  const rowOf = (key: string) => list.current?.querySelector<HTMLElement>(`[data-port-line="${CSS.escape(key)}"]`) ?? null;
-  // A question that closes without a yes gives the keyboard back to the button that opened it, once
-  // that button can be pressed: a page that was hidden waits for its next sample.
-  const askedKey = run.asked?.line.key ?? null;
-  const returnTo = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    if (askedKey !== null || run.stopping !== null) {
-      returnTo.current = askedKey;
-      return;
-    }
-    if (returnTo.current === null) return;
-    const row = rowOf(returnTo.current);
-    const button = row?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-    const personMovedOn = document.activeElement !== row && document.activeElement !== document.body;
-    if (!personMovedOn) (button ?? row)?.focus({ preventScroll: true });
-    if (personMovedOn || button || offersStand) returnTo.current = null;
-  });
-
-  // The pressed button is gone while the server stops, so its row keeps the keyboard; what the answer
-  // was decides where it goes next, unless the person has moved on.
-  const stoppingKey = run.stopping?.line.key ?? null;
-  const lastStopping = useRef<string | null>(null);
-  const answered = run.answers.at(-1);
-  useLayoutEffect(() => {
-    const before = lastStopping.current;
-    lastStopping.current = stoppingKey;
-    if (stoppingKey !== null && before === null) rowOf(stoppingKey)?.focus({ preventScroll: true });
-    if (before === null || stoppingKey !== null || answered?.question.line.key !== before || !hasEnded(answered.outcome)) return;
-    const row = rowOf(before);
-    if (document.activeElement !== row && document.activeElement !== document.body) return;
-    const rows = [...(list.current?.querySelectorAll<HTMLElement>('[data-port-line]') ?? [])];
-    const place = row ? rows.indexOf(row) : -1;
-    const next = rows.slice(place + 1).concat(rows.slice(0, Math.max(0, place)).reverse()).find(each => !each.querySelector(ENDED_ROW));
-    (next ?? list.current?.querySelector<HTMLElement>('h3'))?.focus({ preventScroll: true });
-  });
-  const takesFocus = useCallback(() => {
-    const active = document.activeElement;
-    return active === null || active === document.body || Boolean(list.current?.contains(active));
-  }, []);
-
-  const stopLabel = t('act.devServer.button');
+  const { servers, apps, standingOf, isHeld, takesFocus, announced } = useServerStops({ root, list, lines, begunAfterMs, offersStand, nowMs });
+  const headings = useId();
+  const stopLabel = t('resources.stop');
+  const whose = { outsideAgent: t('resources.outsideAgent'), agent: t('tool.unknown'), macos: t('resources.macos'), outside: t('resources.outside') };
+  const groups = [...Map.groupBy(servers ?? [], ({ session, holder }) => session?.key ?? holder)];
   return (
-    <section ref={list} data-testid="monitor-ports" aria-label={t('resources.ports')} className={"min-w-0 text-body leading-body"}>
-      <h3 tabIndex={-1} className="mb-1 flex h-7 items-center text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
-        {t('resources.ports')}
-        {shown ? <span className="ml-2 text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{portCount}</span> : null}
-      </h3>
-      {shown === null || shown.length === 0 ? <p className="text-[color:var(--color-text-tertiary)]">{shown === null ? notRead : t('resources.noPorts')}</p> : null}
-      {servers.length > 0 ? (
-        <ul>
-          {servers.map(line => {
+    <section ref={list} data-testid="monitor-ports" aria-label={t('resources.ports')} className="min-w-0 text-body leading-body">
+      <h3 tabIndex={-1} data-ports-heading className="sr-only">{t('resources.ports')}</h3>
+      {servers === null || (servers.length === 0 && apps.length === 0) ? <p className="text-[color:var(--color-text-tertiary)]">{servers === null ? notRead : t('resources.noPorts')}</p> : null}
+      {groups.map(([group, own]) => {
+        const { session: holder, holder: kind } = own[0]!;
+        return (
+        <div key={group} className="mt-2 first-of-type:mt-0">
+          <h4 id={`${headings}:${group}`} className={PORT_GROUP_CLASS}>
+            {holder ? <><SessionTile number={holder.number} hue={holder.hue} /><span title={holder.name} className="truncate">{holder.name}</span></> : kind === 'session' ? null : whose[kind]}
+          </h4>
+          <ul aria-labelledby={`${headings}:${group}`}>
+          {own.map(line => {
             const { session } = line;
-            const outcome = standing.get(line.key) ?? null;
-            const stopping = run.stopping?.line.key === line.key;
-            const now = present.get(line.key);
-            const server = outcome !== null && (hasEnded(outcome.outcome) || outcome.outcome.kind === 'port-closed') ? null : (now?.server ?? null);
-            const asked = run.asked?.line.key === line.key ? run.asked : null;
+            const { asked, isStopping, outcome, server, ask } = standingOf(line);
             const marked = session !== null && session.key === selected?.key;
             return (
               <li key={line.key} tabIndex={-1} data-testid="monitor-port" data-port-line={line.key} data-port={line.ports[0]} data-marked={marked || undefined}
                 className={cn(PART_FOCUS_CLASS, 'text-[color:var(--color-text-secondary)]', marked && '-mx-2 rounded-card bg-[color:var(--color-overlay-3)] px-2')}>
-                <ServerBar line={line} said={stopping ? { words: t('act.devServer.stopping'), hidesPorts: false } : outcome && saidOf(outcome)} dim={dim} nowMs={nowMs} action={
+                <ServerBar line={line} said={isStopping ? { words: t('act.devServer.stopping'), hidesPorts: false } : outcome && saidOf(outcome)} dim={dim} nowMs={nowMs} action={
                   asked ? <span aria-hidden className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), SMALL_BUTTON_CLASS, 'invisible')}>{stopLabel}</span>
-                  : session && (server || stopping) ? (
-                    <Button size="sm" variant="ghost" data-testid="monitor-stop-server" aria-label={`${stopLabel} :${portsText(line)}`} disabled={run.stopping !== null || !offersStand} className={SMALL_BUTTON_CLASS}
-                      onClick={() => {
-                        if (server && now) askToStop(root, { line: now, server, sessionNumber: session.number, step: runningCommandOf(session), refused: null });
-                      }}>
+                  : server || isStopping ? (
+                    <Button size="sm" variant="ghost" data-testid="monitor-stop-server" aria-label={`${t('act.devServer.button')} :${portsText(line)}`} disabled={isHeld} className={SMALL_BUTTON_CLASS} onClick={ask}>
                       {stopLabel}
                     </Button>
                   ) : null} />
@@ -163,10 +72,12 @@ export function PortList({ root, lines, begunAfterMs, notRead, selected, offersS
               </li>
             );
           })}
-        </ul>
-      ) : null}
-      {apps.length > 0 ? <AppRows apps={apps} dim={dim} underServers={servers.length > 0} nowMs={nowMs} /> : null}
-      <LiveAnnouncer message={said ? standing.get(said.question.line.key)!.words : ''} />
+          </ul>
+        </div>
+        );
+      })}
+      {apps.length > 0 ? <AppRows apps={apps} dim={dim} nowMs={nowMs} /> : null}
+      <LiveAnnouncer message={announced} />
     </section>
   );
 }

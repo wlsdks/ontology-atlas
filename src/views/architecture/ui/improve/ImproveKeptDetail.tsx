@@ -8,10 +8,23 @@ import { badgeClass } from '@/shared/ui/badge-class';
 import { CountPips, RangeMark, rangeFraction, rangeScaleMax } from '@/shared/ui/measure';
 
 import { formatBytes, formatFigure, WATCH_SESSIONS } from '../../lib/improve-format';
-import { FactsStrip } from './ImproveProposalDetail';
 import { kindTitle, shortDate, writeErrorText, type ImproveT } from './improve-text';
 
 const DASH = '—';
+
+/** Up to three figures side by side, each a large number over what it counts. */
+function FactsStrip({ facts, testId }: { facts: { key: string; value: string; label: string; ink?: string }[]; testId: string }) {
+  return (
+    <dl data-testid={testId} className="grid grid-cols-3 border-y border-[color:var(--color-divider)]">
+      {facts.map((fact) => (
+        <div key={fact.key} data-fact={fact.key} className="flex min-w-0 flex-col-reverse justify-end gap-1 border-r border-[color:var(--color-divider)] py-3 pr-2 pl-2 first:pl-0 last:border-r-0">
+          <dt className="text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{fact.label}</dt>
+          <dd className={cn('text-title font-[var(--font-weight-emphasis)] tabular-nums', fact.ink ?? 'text-[color:var(--color-text-primary)]')}>{fact.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /** The verdict as a chip: success inks only Helped, amber only Worse. */
 export function VerdictChip({ row, t }: { row: HarnessImproveKeptRow; t: ImproveT }) {
@@ -131,7 +144,12 @@ export function ImproveKeptDetail({
           ) : null}
         </div>
       </div>
-      {row.verdict === null ? <KeptWatching row={row} t={t} /> : null}
+      {row.verdict === null ? (
+        <div className="flex flex-col gap-1">
+          <KeptWatching row={row} t={t} />
+          <p className="text-label text-[color:var(--color-text-secondary)]">{t('kept.measure', { figure: t(`figures.${row.kind}.name`) })}</p>
+        </div>
+      ) : null}
       <FactsStrip
         testId="harness-improve-before-after"
         facts={[

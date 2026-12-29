@@ -45,6 +45,12 @@ export interface PaneHandle {
   bringUp: (path: string) => void;
 }
 
+/** The files whose lines a person folded away, all of them at once. */
+export interface FilesFolding {
+  isAllAway: boolean;
+  onAll: () => void;
+}
+
 /** One continuous read of `files` in the list's order, each under a heading that stays while it is read. */
 export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, chooser, titleOver, startAt, tickOf, wordsOf, onInView, onEditor, onEscape, acts }: {
   ref?: Ref<PaneHandle>;
@@ -57,7 +63,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
   /** What stands over the first file: the commit these files belong to. */
   top?: ReactNode;
   /** The files to choose from: beside the lines, where they stay while the lines are read, or over them in a narrow page. */
-  chooser?: (isBeside: boolean) => ReactNode;
+  chooser?: (isBeside: boolean, folding: FilesFolding) => ReactNode;
   /** A heading over the files from this one on. */
   titleOver?: (path: string) => string | null;
   /** The file at the pane's top when it is first drawn. */
@@ -115,12 +121,16 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
   useLayoutEffect(() => fitChooser(), [paneHeight, above, isBeside]);
 
   const { state } = lines;
+  /** The files of which only the heading stands. */
+  const [putAway, setPutAway] = useState<ReadonlySet<string>>(new Set());
+  const isAllAway = files.length > 0 && files.every(({ path }) => putAway.has(path));
+  const folding: FilesFolding = { isAllAway, onAll: () => setPutAway(isAllAway ? new Set() : new Set(files.map(({ path }) => path))) };
   const places = useMemo(() => new Map(files.map((file, index) => [file.path, index])), [files]);
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual owns its measurements; no memoized child receives the virtualizer.
   const virtual = useVirtualizer({
     count: files.length,
     getScrollElement: () => paneRef.current,
-    estimateSize: (index) => fileHeight(files[index]!, state, columns),
+    estimateSize: (index) => fileHeight(files[index]!, state, columns, putAway.has(files[index]!.path)),
     getItemKey: useCallback((index: number) => files[index]!.path, [files]),
     overscan: FILES_AHEAD,
     measureElement: heightOf,
@@ -148,9 +158,23 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
     [places, scrollToIndex, onInView],
   );
   const intent = useFocusIntent();
+  /** One asked for by its name shows its lines. */
+  const bringOut = useCallback((path: string) => setPutAway((away) => (away.has(path) ? new Set([...away].filter((each) => each !== path)) : away)), []);
+  const toggleFile = (path: string) => {
+    if (putAway.has(path)) return bringOut(path);
+    setPutAway(new Set([...putAway, path]));
+    // Its heading was held at the pane's top over lines that are gone now.
+    const start = virtual.measurementsCache[places.get(path) ?? -1]?.start;
+    if (start !== undefined && start < (virtual.scrollOffset ?? 0)) jump(path);
+    return undefined;
+  };
   useImperativeHandle(ref, () => ({
-    jump,
+    jump: (path) => {
+      bringOut(path);
+      jump(path);
+    },
     focusHeading: (path) => {
+      bringOut(path);
       jump(path);
       intent.focus(() => {
         const pane = paneRef.current;
@@ -169,13 +193,15 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
       const at = virtual.scrollOffset ?? 0;
       if (top !== undefined && (top < at || top > at + paneHeight - FILE_HEADING_HEIGHT)) jump(path);
     },
-  }), [jump, intent, virtual, places, paneHeight]);
+  }), [jump, bringOut, intent, virtual, places, paneHeight]);
   /** To the file before or after, with the focus on the same press there, or on the other at an end. */
+  /** One that a person put away leaves a sentence in its place, and is no file to count or to step to. */
+  const standing = files.filter((file) => !file.isGone);
   const stepFile = (index: number, by: 1 | -1) => {
-    const next = files[index + by];
+    const next = standing[index + by];
     if (!next) return;
     jump(next.path);
-    const isEnd = files[index + 2 * by] === undefined;
+    const isEnd = standing[index + 2 * by] === undefined;
     const press = by === 1 !== isEnd ? "next" : "previous";
     intent.focus(() => paneRef.current?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(next.path)}"] [data-focus="${press}"]`), { preventScroll: true });
   };
@@ -265,9 +291,9 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
   }, [files, from, to, range?.startIndex, askNear]);
   useEffect(() => {
     if (!range) return;
-    const read = files.slice(range.startIndex, range.endIndex + 1).filter((file) => !file.conflict && state.held.get(file.path)?.answer.content.form === "lines");
+    const read = files.slice(range.startIndex, range.endIndex + 1).filter((file) => !putAway.has(file.path) && !file.conflict && state.held.get(file.path)?.answer.content.form === "lines");
     if (read.length > 0) markSeen(read.map((file) => file.path));
-  }, [files, range, state.held, markSeen]);
+  }, [files, range, state.held, putAway, markSeen]);
 
   return (
     <div
@@ -285,15 +311,16 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
       }}
       className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
     >
-      {top ? <div>{top}{isBeside === false ? chooser?.(false) : null}</div> : null}
+      {top ? <div>{top}{isBeside === false ? chooser?.(false, folding) : null}</div> : null}
       {/* The first file's box stands free of the line over it; under the words the row of the files keeps them apart. */}
       <div className={cn("flex items-start", !(chooser && isBeside === false) && "pt-2")}>
-        {chooser && isBeside ? <div ref={besideRef} className="sticky top-0 w-(--git-files-w) shrink-0">{chooser(true)}</div> : null}
+        {chooser && isBeside ? <div ref={besideRef} className="sticky top-0 w-(--git-files-w) shrink-0">{chooser(true, folding)}</div> : null}
         <div ref={listRef} className="relative min-w-0 flex-1 transition-none" style={{ height: virtual.getTotalSize() + under }}>
           {drawn.map((item) => {
             const file = files[item.index]!;
             const stale = isStale(file, state);
-            const isWaiting = isAwaited(file, state);
+            const isAway = putAway.has(file.path);
+            const isWaiting = !isAway && isAwaited(file, state);
             const tick = tickOf(file);
             return (
               <section
@@ -302,7 +329,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
                 data-index={item.index}
                 data-pane-file={file.path}
                 aria-label={file.path}
-                className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", "px-2 @max-fold/page:px-[calc(var(--git-edge)-0.75rem)]", file.row ? "[--name-edge:39px]" : "[--name-edge:11px]")}
+                className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", "px-2 @max-fold/page:px-[calc(var(--git-edge)-0.75rem)]", file.row ? "[--name-edge:59px]" : "[--name-edge:31px]")}
                 // Not a transform: a sticky heading takes its place from the layout and would stand elsewhere.
                 // Until its lines land a file keeps the room it was given, so those below it stay put.
                 style={{ top: item.start - above, paddingBottom: FILE_GAP, minHeight: isWaiting ? item.size : undefined }}
@@ -318,14 +345,16 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
                     <FileHeading
                       file={file}
                       words={wordsOf(file)}
+                      isAway={isAway}
+                      onToggle={() => toggleFile(file.path)}
                       tick={tick}
                       onRenew={stale && !acts?.saysStale(file) ? lines.renew : null}
                       press={acts?.press(file)}
-                      place={files.length > 1 ? { at: item.index + 1, of: files.length, isPinned: !isInWords && item.index === atTop?.index, onStep: (by) => stepFile(item.index, by) } : null}
+                      place={standing.length > 1 ? { at: standing.indexOf(file) + 1, of: standing.length, isPinned: !isInWords && item.index === atTop?.index, onStep: (by) => stepFile(standing.indexOf(file), by) } : null}
                     >
                       {acts?.under(file)}
                     </FileHeading>
-                    {file.conflict && !file.hasLines ? acts?.body?.(file, columns) : (
+                    {isAway ? null : file.conflict && !file.hasLines ? acts?.body?.(file, columns) : (
                       <FileBody
                         file={file}
                         state={state}

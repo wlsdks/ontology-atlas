@@ -302,8 +302,8 @@ suppressed for a restored value.
 
 1. Concept sets: activate a saved set from `?constellation=` on arrival, then store it; the next
    slice, since a person who quit inside a set gets the whole map back.
-2. Reopen the screen quit on, through each destination's own arrival; next if a walk shows people
-   quitting off the map and expecting to return there.
+2. Built 2026-12-30: the app reopens on the screen it was quit on, after a walk quit from Work and
+   came back to the map.
 3. Anchor each camera to the concept nearest its centre, so a changed layout lands in the same
    neighbourhood; next if risk 3 is seen.
 4. Keep a renamed concept selected by its UID; next when a rename loses a selection in practice.

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import { AnswerField, answerSendKey } from '@/features/question-answer';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
@@ -8,17 +8,18 @@ import { firstPress } from '@/shared/lib/first-press';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { Button, KeyMark } from '@/shared/ui';
 import { LastStep, LeftCommands, useScreenWords, type AnswerSendResult, type AnswerTurn, type FolderAgents, type LeftCommand } from '@/widgets/agent-talk-panel';
-import { AskedCard, AskMark, type DocumentAnswerMarks } from '@/widgets/docs-vault';
+import type { DocumentAnswerMarks } from '@/widgets/docs-vault';
 
-import { answerStageOf, canLetGo, isPaired, isQuestionClosed, isQuestionGone, isResultHeld, isUnderWay } from '../../model/answer-turn';
+import { answerSectionOf, answerStageOf, canLetGo, isPaired, isQuestionClosed, isResultHeld, isUnderWay } from '../../model/answer-turn';
 import { askedAndWhy } from '../../model/asked-and-why';
 import { conceptNameOf, forYouRowKey, type ForYouQuestionRow } from '../../model/for-you-row';
+import { holdsReadersScript } from '../../model/reader-script';
 import { settledDay } from '../../model/settled-day';
 import type { KeptAnswers } from '../../model/use-kept-answers';
-import { AskedSheet } from '../AskedSheet';
-import { KEYED, QUIET_BUTTON, STAGE_LINK, TERTIARY } from '../stage-parts';
+import { DocumentBehind } from '../DocumentBehind';
+import { ACT_LINK, KEYED, SECONDARY, StageAsk, StageHead, StageItem, TERTIARY } from '../stage-parts';
 import { MoveAnswer } from './MoveAnswer';
-import { AgentActs, TurnCaption, TurnFound, type AgentActions } from './TurnResult';
+import { AgentActs, ConversationLink, TurnCaption, TurnFound, type AgentActions } from './TurnResult';
 
 /** Why a press sent nothing while the question still stands. */
 export type SendRefusal = Exclude<AnswerSendResult, 'sent' | 'gone'>;
@@ -100,26 +101,27 @@ function useAsItStood<T>(leaving: boolean, now: T, isSame: (a: T, b: T) => boole
 const NO_ROWS: readonly ForYouQuestionRow[] = [];
 const sameRows = (a: readonly ForYouQuestionRow[], b: readonly ForYouQuestionRow[]) => a.length === b.length && a.every((row, index) => row === b[index]);
 
-/** A line under the field: the button, what it does, and at the right the way on. Two lines stay free, so nothing moves as it changes. */
+/** Under the field or the result: the button, what it does, and at the right the way on. */
 export const FOOT = 'mt-3.5 flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2';
 
 /**
- * A question where it is answered: inside its document, under the first paragraph. Its own line in the
- * text is left to the card, and stands struck through once an answer is typed, over what recording does.
+ * A question over its document. Its own line in the text is left out while the ask above says it, and
+ * stands struck through once an answer is typed, over what recording does.
  */
 export function QuestionStage({ row, answers, onLeaveField, onNext, onDone, onDiscard, movesOf, onMove, leaving = false, onSeeRequest }: QuestionStageProps) {
   const t = useTranslations('forYou');
   const tAnswer = useTranslations('unknowns');
   const tCard = useTranslations('workCard');
   const format = useFormatter();
+  const locale = useLocale();
   const id = useId();
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const turn = useAsItStood(leaving, answers.turnOf(row));
   const last = useAsItStood(leaving, onNext === null);
   const stage = answerStageOf(turn);
   const underWay = isUnderWay(turn);
+  const answered = isPaired(stage);
   const draft = useAsItStood(leaving, answers.draftOf(row));
-  const paired = turn !== null && isPaired(stage);
   const swap = useSwapped(stage === 'asking' ? 'writing' : stage);
   const gone = isQuestionClosed(row, turn);
   const holdsWords = gone && row.gone === 'words';
@@ -142,23 +144,34 @@ export function QuestionStage({ row, answers, onLeaveField, onNext, onDone, onDi
   const stamp = passage?.stamp ?? null;
   const day = stamp === null ? null : t('settled.on', { date: settledDay(format, stamp) });
   const marks = useMemo<DocumentAnswerMarks>(
-    () => ({ question: paired || gone ? null : { statement: row.statement, struck }, settled: stamp !== null && day !== null ? new Map([[stamp, day]]) : undefined }),
-    [day, gone, paired, row.statement, stamp, struck],
+    () => ({ question: answered || gone ? null : { statement: row.statement, struck }, settled: stamp !== null && day !== null ? new Map([[stamp, day]]) : undefined }),
+    [answered, day, gone, row.statement, stamp, struck],
   );
-  const sheet = (card: ReactNode) => (
-    <AskedSheet slug={row.slug} name={conceptNameOf(row)} asks={row.statement} answers={marks} card={card} scrollKey={leaving ? null : `for-you:item:${forYouRowKey(row)}`} />
+  const item = (children: ReactNode, hasDocument = true) => (
+    <StageItem
+      isDocument
+      testId="for-you-sheet"
+      scrollKey={leaving ? null : `for-you:item:${forYouRowKey(row)}`}
+      behind={hasDocument ? <DocumentBehind slug={row.slug} name={conceptNameOf(row)} label={t('about.document')} section={answerSectionOf(row.document, turn?.passage ?? null)} answers={marks} /> : null}
+    >
+      <StageHead kind="question" isAnswered={answered} name={t(gone ? 'asked' : 'asks', { name: conceptNameOf(row) })} />
+      <StageAsk testId="for-you-quote" quiet={answered}>{asked}</StageAsk>
+      {why && !answered ? <p data-testid="for-you-why" className={cn('mt-2 break-keep text-body-lg leading-body-lg [overflow-wrap:anywhere]', SECONDARY)}>{why}</p> : null}
+      {children}
+    </StageItem>
   );
 
   // What cannot be read here cannot be answered here.
   if (row.document === null && turn === null && !gone) {
-    return sheet(
-      <AskedCard mark={<AskMark />} kicker={t('asks')} asked={asked} why={why} askedTestId="for-you-quote">
+    return item(
+      <>
         <p data-testid="for-you-unread" className={cn('mt-3 break-keep text-body leading-body', TERTIARY)}>{t('kept.unread')}</p>
-        <Button variant="primary" size="md" className={cn('mt-3.5', KEYED)} data-testid="for-you-action" onClick={() => answers.onOpenDocument(row)}>
-          {t('action.document')}
-          <KeyMark>↵</KeyMark>
-        </Button>
-      </AskedCard>,
+        <div className={FOOT}>
+          <Button variant="primary" size="md" className="flex-none" data-testid="for-you-action" onClick={() => answers.onOpenDocument(row)}>{t('action.document')}</Button>
+          {onNext === null ? null : <NextItem onNext={onNext} />}
+        </div>
+      </>,
+      false,
     );
   }
 
@@ -170,39 +183,34 @@ export function QuestionStage({ row, answers, onLeaveField, onNext, onDone, onDi
   else if (refused) sendSays = t(`blocked.${refused}`, where);
   else if (answers.agent !== null) sendSays = t('answer.does', { agent: answers.agent, line: row.line ?? 0 });
 
-  const next = onNext === null ? null : (
-    <button type="button" data-testid="for-you-next" aria-keyshortcuts="J" className={cn(STAGE_LINK, 'ml-auto')} onClick={onNext}>{t('turn.next')}</button>
-  );
+  const openConversation = answers.conversationDoorOf(row);
+  const conversation = turn && openConversation ? <ConversationLink onOpen={openConversation} /> : null;
+  const next = onNext === null ? null : <NextItem onNext={onNext} />;
   const done = last && isResultHeld(row, turn) ? (
-    <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid="for-you-done" disabled={turn !== null && !canLetGo(turn)} onClick={onDone ?? undefined}>
-      {t('turn.done')}
-      <KeyMark>J</KeyMark>
-    </Button>
+    <button type="button" data-testid="for-you-done" aria-keyshortcuts="J" disabled={turn !== null && !canLetGo(turn)} className={ACT_LINK} onClick={onDone ?? undefined}>{t('turn.done')}</button>
   ) : null;
+  const wayOn = conversation || done || next ? <span className="ml-auto flex flex-none items-center gap-4">{conversation}{done}{next}</span> : null;
   const actions: AgentActions = {
     onCancel: () => turn && answers.onCancel(turn),
     onStop: () => turn && answers.onStop(turn),
     onUndo: () => turn && answers.onUndo(turn),
     onSeeRequest: turn ? onSeeRequest(turn) : null,
-    onOpenDocument: () => answers.onOpenDocument(row),
-    onOpenConversation: answers.conversationDoorOf(row),
   };
   const result = turn === null || stage === 'planned' ? null : <TurnCaption row={row} stage={stage} turn={turn} swap={swap} />;
 
-  if (paired) {
-    return sheet(
-      <AskedCard isSettled asked={asked} askedTestId="for-you-quote" isQuiet={isQuestionGone(stage)}>
-        <div data-testid="for-you-agent" className={cn('mt-3 grid gap-2.5', swap)}>
-          {stage === 'written' ? null : result}
+  if (answered && turn) {
+    return item(
+      <>
+        <div data-testid="for-you-agent" className={cn('mt-3.5 grid gap-1 rounded-card bg-[color:var(--color-overlay-2)] px-4 py-3', swap)}>
+          {result}
           <TurnFound row={row} stage={stage} turn={turn} />
-          {stage === 'written' ? result : null}
         </div>
         <div className={FOOT}>
-          <AgentActs row={row} stage={stage} turn={turn} folder={answers.folder} {...actions}>{done}</AgentActs>
-          {next}
+          <AgentActs row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} />
+          {stage === 'written' ? <Says>{t('turn.leaves')}{turn.undo === 'none' ? null : ` ${t(last ? 'turn.undoUntilDone' : 'turn.undoHere')}`}</Says> : null}
+          {wayOn}
         </div>
-        {stage === 'written' ? <Says>{t('turn.leaves')}{turn.undo === 'none' ? null : ` ${t(last ? 'turn.undoUntilDone' : 'turn.undoHere')}`}</Says> : null}
-      </AskedCard>,
+      </>,
     );
   }
 
@@ -213,15 +221,16 @@ export function QuestionStage({ row, answers, onLeaveField, onNext, onDone, onDi
         {holdsWords ? (
           // Keyed apart from Record, so a focused Record never turns into Discard under the next Enter; a double
           // click's second press must not reach the words of the item that takes this one's place.
-          <Button key="discard" variant="outline" size="md" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={firstPress(onDiscard)}>
+          <Button key="discard" variant="outline" size="md" className="flex-none" data-testid="for-you-discard" onClick={firstPress(onDiscard)}>
             {t('answer.discard')}
           </Button>
-        ) : done}
+        ) : null}
         <Says id={`${id}-send`} live>
           {/* Without its document nothing says what became of the question. */}
           {t(row.setAside ? 'answer.questionSetAside' : row.document === null ? 'answer.questionClosed' : 'answer.questionChanged')}
           {holdsWords ? ` ${t('answer.wordsStay', { canMove: moves.length > 0 ? 'yes' : 'no' })}` : null}
         </Says>
+        {wayOn}
       </>
     );
   } else if (underWay && turn) {
@@ -231,16 +240,17 @@ export function QuestionStage({ row, answers, onLeaveField, onNext, onDone, onDi
           {result}
           <LastStep steps={turn.steps} testId="for-you-step" />
         </div>
-        <AgentActs row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} className="ml-auto" />
+        <AgentActs row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} />
+        {wayOn}
       </>
     );
   } else if (answers.agent === null && !answers.checking) {
     foot = (
       <>
         <Button variant="primary" size="md" className="flex-none" data-testid="for-you-connect" onClick={answers.onConnect}>{t('connectAgent')}</Button>
-        <Button variant="outline" size="md" className={QUIET_BUTTON} data-testid="for-you-answer-in-document" onClick={() => answers.onOpenDocument(row)}>{t('action.answerInDocument')}</Button>
+        <Button variant="outline" size="md" className="flex-none" data-testid="for-you-answer-in-document" onClick={() => answers.onOpenDocument(row)}>{t('action.answerInDocument')}</Button>
         <CopyAnswer text={draft} />
-        {next}
+        {wayOn}
         <Says under>{t('blocked.noAgent')}</Says>
       </>
     );
@@ -252,29 +262,29 @@ export function QuestionStage({ row, answers, onLeaveField, onNext, onDone, onDi
           {tAnswer('answerAction')}
           <KeyMark>{sendKey.mark}</KeyMark>
         </Button>
-        {done}
         {leftCommand ? (
-          <Button variant="outline" size="md" className={QUIET_BUTTON} data-testid="for-you-stop-command" onClick={leftCommand.stop}>{tCard('stop')}</Button>
+          <Button variant="outline" size="md" className="flex-none" data-testid="for-you-stop-command" onClick={leftCommand.stop}>{tCard('stop')}</Button>
         ) : null}
         <Says id={`${id}-send`} live>
           {sendSays}
           {leftCommand ? <LeftCommands commands={leftCommand.commands} className="mt-1" /> : null}
         </Says>
-        {next}
+        {wayOn}
       </>
     );
   }
 
-  return sheet(
-    <AskedCard mark={<AskMark />} kicker={t(gone ? 'asked' : 'asks')} asked={asked} why={why} askedTestId="for-you-quote">
+  return item(
+    <>
       {!underWay && result && turn ? (
-        <div data-testid="for-you-agent" className={cn('mt-3.5 grid gap-2.5 border-t border-[color:var(--color-border-strong)] pt-3.5', swap)}>
+        <div data-testid="for-you-agent" className={cn('mt-3.5 grid gap-2.5 rounded-card bg-[color:var(--color-overlay-2)] px-4 py-3', swap)}>
           {result}
           <TurnFound row={row} stage={stage} turn={turn} />
           <AgentActs row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} />
         </div>
       ) : null}
-      <div data-testid="for-you-person" className="mt-3.5">
+      {gone || holdsReadersScript(row.statement, locale) ? null : <p data-testid="for-you-as-written" className={cn('mt-3 break-keep text-body leading-body', TERTIARY)}>{t('answer.asWritten')}</p>}
+      <div data-testid="for-you-person" className="mt-2.5">
         <AnswerField
           ref={fieldRef}
           value={words}
@@ -292,8 +302,14 @@ export function QuestionStage({ row, answers, onLeaveField, onNext, onDone, onDi
         <div className={FOOT}>{foot}</div>
       </div>
       {moves.length > 0 ? <MoveAnswer to={moves} onMove={onMove} empty={!holdsWords} /> : null}
-    </AskedCard>,
+    </>,
   );
+}
+
+/** Opens the item after this one. */
+export function NextItem({ onNext }: { onNext: () => void }) {
+  const t = useTranslations('forYou');
+  return <button type="button" data-testid="for-you-next" aria-keyshortcuts="J" className={ACT_LINK} onClick={onNext}>{t('turn.next')}</button>;
 }
 
 /** Takes the typed answer along while no agent can write it. */

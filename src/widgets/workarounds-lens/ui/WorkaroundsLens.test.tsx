@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FixDeletion } from '@/features/workarounds-fix';
 import type { FixWorktreeLoss } from '@/shared/contract/workarounds';
-import { weekEndDay, type FixRecord, type FixVerdict } from '@/shared/lib/workarounds';
+import { type FixRecord, type FixVerdict } from '@/shared/lib/workarounds';
 
 import type { FixRunView } from '../model/lens-model';
 import {
@@ -20,7 +20,7 @@ import {
   noneReport,
   shortReport,
 } from '../model/lens.fixture';
-import { byRank } from '../model/lens-model';
+import { byRank, kindTotals } from '../model/lens-model';
 import { REPLAY_WEEK_MS } from '../model/use-week-replay';
 import { WorkaroundsLens, type WorkaroundsLensProps } from './WorkaroundsLens';
 
@@ -34,7 +34,13 @@ vi.mock('use-intl', () => ({
         if (values) translated.values.set(key, values);
         return key;
       },
-      { has: (key: string) => !key.startsWith('no-words'), raw: (key: string) => key },
+      {
+        rich: (key: string, values: Record<string, unknown>) => {
+          translated.values.set(key, values);
+          return key;
+        },
+        has: (key: string) => !key.startsWith('no-words'), raw: (key: string) => key,
+      },
     ),
   useFormatter: () => ({ number: (value: number) => String(value), dateTime: (value: Date) => value.toISOString().slice(0, 10) }),
 }));
@@ -98,10 +104,10 @@ describe('WorkaroundsLens states', () => {
   it.each([
     ['not in a Git repository', noRepositoryReport, 'empty.noRepository'],
     ['no TypeScript or JavaScript', noLanguageReport, 'empty.noLanguage'],
-  ])('%s: says why and offers the way back, with no strip', (_, report, key) => {
+  ])('%s: says why and closes, with no strip', (_, report, key) => {
     const props = renderLens({ report });
     shown(key);
-    fireEvent.click(screen.getByText('back'));
+    fireEvent.click(screen.getByRole('button', { name: 'controls.close' }));
     expect(props.onBack).toHaveBeenCalledOnce();
     expect(screen.queryByTestId('workarounds-strip')).toBeNull();
   });
@@ -120,22 +126,21 @@ describe('WorkaroundsLens states', () => {
 
   it('counting: names the week while the weeks still arrive, and offers no replay yet', () => {
     renderLens({ report: countingReport, progress: { kind: 'week', index: 5, week: countingReport.weeks[4]! } });
-    shown('chipCounting');
+    expect(translated.values.get('counting')).toEqual({ week: 5 });
     expect(screen.getAllByTestId('workarounds-week')).toHaveLength(5);
     expect(screen.queryByText('strip.replay')).toBeNull();
   });
 
   it('counting before the working tree is counted: the counting line alone', () => {
     renderLens({ report: null, progress: null });
-    shown('chipCounting');
+    shown('counting');
     expect(screen.queryByTestId('workarounds-row')).toBeNull();
   });
 
-  it('no workarounds: says so, and the strip with its replay stays', () => {
+  it('no workarounds: the total and how many files were counted, and nothing else in the list', () => {
     renderLens({ report: noneReport });
-    shown('empty.none');
-    shown('strip.replay');
-    expect(screen.getByTestId('workarounds-strip').dataset.size).toBe('large');
+    within(screen.getByTestId('workarounds-total')).getByText('filesCounted');
+    for (const part of ['workarounds-kinds', 'workarounds-list', 'workarounds-how']) expect(screen.queryByTestId(part)).toBeNull();
   });
 
   it('few after a fall: only the counted places rank, and the large strip headlines the fall with a reason to come back', () => {
@@ -144,38 +149,39 @@ describe('WorkaroundsLens states', () => {
     expect(screen.getByTestId('workarounds-strip').dataset.size).toBe('large');
     expect(screen.getByTestId('workarounds-strip-headline').textContent).toBe('calmHeadline');
     shown('calmWatch');
-    expect(screen.getByText(/strip\.thisWeek/)).toBeTruthy();
-    expect(screen.queryByTestId('workarounds-total')).toBeNull();
+    expect(translated.values.get('total')).toMatchObject({ count: calmReport.total });
   });
 
-  it('some or many: five ranked rows, off-map ones among them, the share and the strip along the bottom', () => {
+  it('some or many: five ranked rows, off-map ones among them, the total and the strip along the bottom', () => {
     renderLens();
     shown('listTitle');
     expect(screen.getAllByTestId('workarounds-row').map((row) => row.dataset.place)).toEqual(
       manyReport.places.filter((place) => place.rank !== null).map((place) => place.id),
     );
-    expect(screen.getAllByText('offMapWhere')).toHaveLength(2);
-    expect(screen.getAllByText('rowGrowth').length).toBeGreaterThan(0);
-    shown('offMapShare');
-    within(screen.getByTestId('workarounds-total')).getByText('chip');
-    within(screen.getByTestId('workarounds-total')).getByText('chipSince');
+    expect(screen.getAllByText(/notOnMap/)).toHaveLength(2);
+    within(screen.getByTestId('workarounds-total')).getByText('totalSince');
     expect(screen.getByTestId('workarounds-strip').dataset.size).toBe('compact');
   });
 
-  it('dates the total’s and a place’s change as the chip does, at the end of the baseline week', () => {
+  it('compares the total and a place over the same weeks as the chip', () => {
     renderLens({ selectedPlaceId: LIBRARY_PLACE });
-    const baseline = manyReport.weeks[manyReport.weeks.length - 9]!.weekStart;
-    expect(screen.getByTestId('workarounds-total-change')).toHaveTextContent('chipSince');
-    expect(screen.getByTestId('workarounds-inspector-change')).toHaveTextContent('chipSince');
-    expect(translated.values.get('chipSince')?.since).toBe(weekEndDay(baseline));
-    expect(weekEndDay(baseline)).not.toBe(baseline);
+    expect(screen.getByTestId('workarounds-total-change')).toHaveTextContent('totalSince');
+    expect(screen.getByTestId('workarounds-inspector-change')).toHaveTextContent('totalSince');
+    expect(translated.values.get('totalSince')?.weeks).toBe(8);
+  });
+
+  it('shares the counted code out by kind, each with its own words, and drops the kinds in a past week', () => {
+    renderLens();
+    const kinds = screen.getAllByTestId('workarounds-kind').map((row) => row.dataset.kind);
+    expect(kinds).toEqual(kindTotals(manyReport).map(({ kind }) => kind));
+    fireEvent.click(screen.getAllByTestId('workarounds-week')[0]!);
+    expect(screen.queryByTestId('workarounds-kinds')).toBeNull();
   });
 
   it('some files unreadable and a short history: both are said', () => {
     renderLens({ report: shortReport });
     shown('empty.unreadable');
     expect(screen.getByText(/strip\.shortHistory/)).toBeTruthy();
-    expect(screen.getByText(/strip\.countedWith/)).toBeTruthy();
   });
 
   it('an off-map place: why it matters, and the press that puts it on the map', () => {
@@ -379,9 +385,8 @@ describe('WorkaroundsLens states', () => {
   it('merged: the settled count everywhere, fewer this week, and removing the worktree is a press of its own', () => {
     const props = renderLens({ report: mergedReport, selectedPlaceId: LIBRARY_PLACE, fixes: [fixRecord({ state: 'merged', verdict: fixedVerdict })] });
     expect(screen.getByTestId('workarounds-inspector-count').textContent).toBe('9');
-    expect(screen.getAllByTestId('workarounds-row').find((row) => row.dataset.place === LIBRARY_PLACE)!.textContent).toContain('9');
     expect(screen.getAllByTestId('workarounds-week').at(-1)!.getAttribute('aria-label')).toBe('strip.week');
-    expect(screen.getByText(/strip\.thisWeek/).textContent).toContain(String(mergedReport.total));
+    expect(translated.values.get('total')).toMatchObject({ count: mergedReport.total });
     expect(screen.getAllByText(/result\.merged/).length).toBe(2);
     fireEvent.click(screen.getByText('result.removeWorktree'));
     expect(props.onAskToDelete).toHaveBeenCalledWith('atlas/fix-stateLater-library-workspace');
@@ -580,14 +585,13 @@ describe('WorkaroundsLens replay', () => {
     expect(selectedWeek()).toBe(0);
   });
 
-  it('a shown week shows that week’s ranks and off-map share, and Escape or the button returns to this week', () => {
+  it('a shown week shows that week’s ranks, and Escape or the button returns to this week', () => {
     renderLens({ report: calmReport });
     expect(screen.getAllByTestId('workarounds-row')).toHaveLength(2);
     const week = calmReport.weeks[0]!;
     fireEvent.click(screen.getAllByTestId('workarounds-week')[0]!);
     const expected = (Object.entries(week.byPlace) as [never, number][]).sort(byRank).slice(0, 5).map(([id]) => id);
     expect(screen.getAllByTestId('workarounds-row').map((row) => row.dataset.place)).toEqual(expected);
-    expect(screen.getByTestId('workarounds-off-map-share')).toBeTruthy();
     fireEvent.keyDown(screen.getAllByTestId('workarounds-week')[0]!, { key: 'Escape' });
     expect(selectedWeek()).toBe(-1);
     fireEvent.click(screen.getAllByTestId('workarounds-week')[3]!);
@@ -626,7 +630,7 @@ describe('the places after the five', () => {
   it('says how many there are, and a press lists them without a number', () => {
     const props = renderLens();
     expect(listedPlaces()).toEqual(RANKED_PLACES);
-    expect(translated.values.get('morePlaces')).toEqual({ count: 1 });
+    expect(translated.values.get('morePlaces')).toEqual({ places: 1, count: manyReport.places.find((place) => place.id === AFTER_THEM)!.count });
     fireEvent.click(screen.getByTestId('workarounds-more'));
     expect(listedPlaces()).toEqual([...RANKED_PLACES, AFTER_THEM]);
     const row = screen.getAllByTestId('workarounds-row').at(-1)!;
@@ -698,7 +702,7 @@ describe('equal counts and short histories', () => {
 
   it('stands a short history under its last label', () => {
     renderLens({ report: shortReport });
-    const cells = [...screen.getByRole('group', { name: 'strip.title' }).children];
+    const cells = [...screen.getByRole('group', { name: 'strip.label' }).children];
     expect(cells).toHaveLength(12);
     expect(cells.at(-1)?.getAttribute('data-now')).toBe('true');
     expect(cells[0]?.getAttribute('data-testid')).toBe('workarounds-week-spare');

@@ -376,23 +376,26 @@
     "inUse": "有 {count} 个任务正在使用此账户运行。请结束后重试。",
     "add": {
       "action": "添加账户",
-      "here": "这台电脑上已登录的账户。",
-      "elsewhereWhat": "这个文件夹由其他应用管理。在那里更改登录后，这里也会随之更改。",
+      "elsewhereWhat": "由其他应用管理。在那里更改登录，这里也会变。",
       "looking": "正在查找这台电脑上已登录的账户…",
-      "none": "没有在这台电脑上找到其他账户。",
+      "none": "还没有。用上面的命令登录后，会显示在这里。",
       "use": "添加",
       "chooseFolder": "选择其他文件夹…",
       "notSignedIn": "此文件夹中没有 {agent} 的登录。请选择你登录时使用的文件夹。",
       "listed": "此账户已在列表中：{name}",
       "title": "添加 {agent} 账户",
       "useName": "添加：{address}",
-      "hereWhat": "Atlas 既不读取也不复制登录信息。",
-      "signInElsewhere": "要登录其他账户，请在终端中运行此命令。登录后回到这里，它就会显示。"
+      "newSignIn": "用新账户登录",
+      "runThere": "在终端运行并登录，完成后会显示在下方。",
+      "found": "在这台电脑上找到{count, plural, =0 {的账户} other { # 个账户}}",
+      "ownWhat": "在终端登录的账户",
+      "promise": "Atlas 不读取登录信息"
     },
     "usage": {
       "fiveHour": "5 小时",
       "weekly": "每周",
       "afterAnswer": "在“工作”中用此账户开始任务，即可看到用量",
+      "afterFirstTask": "开始一次任务后即可看到 5 小时和每周用量",
       "none": "上次的回答没有附带用量。在“工作”中收到下一次回答时会再次查看",
       "codex": "暂时无法查看 Codex 用量",
       "codexInMenuBar": "可在菜单栏查看用量",
@@ -413,12 +416,6 @@
       "listUnreadable": "无法读取账户列表。",
       "signInChanged": "登录在此期间已更改。如果现在显示的账户正确，请再点击一次。"
     },
-    "column": {
-      "account": "账户",
-      "fiveHour": "5 小时用量",
-      "weekly": "每周用量",
-      "newTasks": "用于新任务和新对话的账户"
-    },
     "chatSentence": {
       "plain": "在应用中与 {agent} 对话。"
     },
@@ -428,6 +425,8 @@
     "signInChanged": "此账户的登录已更改",
     "shellNoUsage": "账户会随 Shell 设置而变，因此不显示用量",
     "keyForAll": "<key></key> 会优先于所有账户使用",
-    "addAgain": "重新添加账户即可换成新列表。"
+    "addAgain": "重新添加账户即可换成新列表。",
+    "chosenStarts": "新任务使用所选账户",
+    "timeLine": "竖线表示已过去的时间。超过竖线时，可能在重置前用完。"
   }
 }

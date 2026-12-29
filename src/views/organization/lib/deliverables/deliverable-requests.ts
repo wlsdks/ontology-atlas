@@ -210,7 +210,7 @@ export function lineReasons(line: DeliverableLine, locale: string): string[] {
   const reasons: string[] = [];
   if (line.mark === 'unsupported') reasons.push(ko ? '근거 없음' : 'unsupported');
   if (line.mark === 'gone') reasons.push(ko ? '사라진 자리' : 'a place that is gone');
-  if (line.numbersNotFound.length > 0) reasons.push(`${ko ? '폴더에 없는 숫자' : 'not in the folder'}: ${line.numbersNotFound.join(', ')}`);
+  if (line.numbersNotFound.length > 0) reasons.push(`${ko ? '근거로 적은 곳에 없는 숫자' : 'not in the places it cites'}: ${line.numbersNotFound.join(', ')}`);
   if (line.carriesSpeakerWords) reasons.push(ko ? '말한 사람의 말' : "a speaker's words");
   return reasons;
 }

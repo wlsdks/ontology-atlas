@@ -37,6 +37,29 @@ export interface FixRunView {
 /** The number of places the list and the map number. */
 export const RANKED = 5;
 
+/** Why the code moved on: a lint rule was turned off, an error was ignored, or a wait stood in for the cause. */
+export type WorkaroundKind = 'lint' | 'errors' | 'timing';
+
+const KIND_ORDER: readonly WorkaroundKind[] = ['lint', 'errors', 'timing'];
+
+const KIND_OF_SHAPE: Readonly<Record<WorkaroundShape, WorkaroundKind>> = {
+  lintOff: 'lint',
+  swallowed: 'errors',
+  emptyCatch: 'errors',
+  focusLater: 'timing',
+  stateLater: 'timing',
+  waitLayout: 'timing',
+  waitStore: 'timing',
+  retryFrames: 'timing',
+};
+
+/** Each kind's workarounds over every place, in a fixed order; a kind with none is left out. O(places × shapes). */
+export function kindTotals(report: WorkaroundReport): { kind: WorkaroundKind; count: number }[] {
+  const counts: Record<WorkaroundKind, number> = { lint: 0, errors: 0, timing: 0 };
+  for (const place of report.places) for (const { shape, count } of place.shapes) counts[KIND_OF_SHAPE[shape]] += count;
+  return KIND_ORDER.map((kind) => ({ kind, count: counts[kind] })).filter(({ count }) => count > 0);
+}
+
 /** The list's row: a place now, or a place as one past week counted it during the replay. */
 export interface LensRow {
   id: PlaceId;
@@ -45,8 +68,6 @@ export interface LensRow {
   count: number;
   /** Its number among the first five; null for a place after them. */
   rank: number | null;
-  /** Growth over eight weeks; null when the place did not grow or the history is shorter. */
-  growth: number | null;
 }
 
 export function placeOfId(id: PlaceId): { conceptId: string | null; folder: string } {
@@ -61,7 +82,6 @@ export function rowsNow(report: WorkaroundReport): LensRow[] {
     folder: place.folder,
     count: place.count,
     rank: place.rank,
-    growth: place.countEightWeeksAgo !== null && place.count > place.countEightWeeksAgo ? place.count - place.countEightWeeksAgo : null,
   }));
 }
 
@@ -85,13 +105,8 @@ export function rowsOfWeek(report: WorkaroundReport, week: WorkaroundWeek): Lens
     .sort(byRank)
     .map(([id, count], index) => {
       const place = placeOfId(id);
-      return { id, ...place, folder: place.folder || folderOf.get(id) || '', count, rank: index < RANKED ? index + 1 : null, growth: null };
+      return { id, ...place, folder: place.folder || folderOf.get(id) || '', count, rank: index < RANKED ? index + 1 : null };
     });
-}
-
-/** How many of a week's workarounds sit in folders no concept covers. */
-export function offMapOfWeek(week: WorkaroundWeek): number {
-  return (Object.entries(week.byPlace) as [PlaceId, number][]).reduce((sum, [id, count]) => (id.startsWith('folder:') ? sum + count : sum), 0);
 }
 
 /** The twelve weeks' largest total and the first week that reached it. */

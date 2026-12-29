@@ -510,8 +510,8 @@
       "unknown": "아직 모름",
       "unsupported": "근거 없음"
     },
-    "flagged": "폴더에 없는 숫자나 말한 사람의 말",
-    "numbersNotFound": "폴더에 없는 숫자: {numbers}",
+    "flagged": "근거로 적은 곳에 없는 숫자나 말한 사람의 말",
+    "numbersNotFound": "근거로 적은 곳에 없는 숫자: {numbers}",
     "speakerWords": "말한 사람의 말이 들어 있어요",
     "countsLabel": "줄의 근거",
     "restsOn": "이 줄의 근거",
@@ -596,7 +596,7 @@
       "sentence": "한 문장",
       "sentencePlaceholder": "들은 말이나 본 것을 한 문장으로",
       "sentencePlaceholderSeen": "본 것을 한 문장으로",
-      "sentenceHelp": "조직이 어떻게 돌아가는지 적으세요: 누가 결정하고, 소유하고, 하고, 약속했는지.",
+      "sentenceHelp": "조직이 돌아가는 방식을 적으세요. 누가 정하고, 누가 맡고, 누가 하고, 무엇을 약속했는지요.",
       "sentenceCount": "{max}자 중 {count}자",
       "addRelation": "관계 추가",
       "relationAdded": "관계 추가됨",
@@ -779,6 +779,7 @@
     },
     "promises": {
       "title": "약속",
+      "none": "남은 약속이 없어요.",
       "mineCounts": "줄 것 {give} · 받을 것 {receive}",
       "give": "줄 것",
       "receive": "받을 것",
@@ -804,7 +805,7 @@
     "ask": {
       "title": "물어볼 것",
       "onRisk": "먼저 챙길 것과 이어진 질문",
-      "all": "모두 {total}개",
+      "all": "적어 둔 질문 {total}개",
       "seat": "{seat} {count}",
       "mine": "내가 답할 것",
       "seatLink": "{seat} {count}: 미팅 준비",

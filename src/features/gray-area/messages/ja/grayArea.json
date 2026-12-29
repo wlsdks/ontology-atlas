@@ -145,6 +145,7 @@
   "checkingFor": "確認中… {elapsed}",
   "noneTitle": "{set, select, none {見直すところはありません} other {{name}に見直すところはありません}}",
   "datesTitle": "{set, select, none {変わったコードを比べられませんでした} other {{name}の変わったコードを比べられませんでした}}",
+  "noImportsTitle": "{set, select, none {変わったコードに見直すところはありません} other {{name}の変わったコードに見直すところはありません}}",
   "noneWhat": "コード{count, number}ファイルをドキュメントと比べました。ドキュメントより後に変わったコードも、ドキュメントにない関係も見つかりませんでした。",
   "noneNot": "実行時に決まる呼び出しと、このフォルダの外のコードは見ていません。",
   "onlyRelations": "コード{count, number}ファイルで、ドキュメントにない関係だけを探しました。見つかりませんでした。",

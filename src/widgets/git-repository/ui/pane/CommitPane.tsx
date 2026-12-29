@@ -6,6 +6,7 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 import { fileOfCommit, type PaneFile } from "../../model/pane-file";
 import { useFileLines } from "../../model/use-file-lines";
+import { CommitGithub } from "../github/CommitGithub";
 import { NO_WORDS, type RowWords } from "../files/use-row-words";
 import { ListNotice } from "../files/ListNotice";
 import { fileTree, filesInOrder } from "../../lib/file-tree";
@@ -15,7 +16,7 @@ import { CommitHeading } from "./CommitHeading";
 import { LinesPane, type PaneHandle } from "./LinesPane";
 
 /** One past commit: its words, its files and their lines. The one before stays until this one is read. */
-export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, onOpen, onEscape, onGone }: {
+export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, onOpen, onEscape, onClose = null, onGone }: {
   ref?: Ref<PaneHandle>;
   vaultPath: string;
   hash: string;
@@ -24,7 +25,10 @@ export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, 
   /** One command takes this commit back, and nothing else: its heading says which. */
   takesBack: boolean;
   onOpen: (hash: string) => void;
+  /** Leads the keyboard back to the list. */
   onEscape: () => void;
+  /** `null` where the commit stands for nothing else to show. */
+  onClose?: (() => void) | null;
   /** This repository no longer holds the commit. */
   onGone: () => void;
 }) {
@@ -64,17 +68,20 @@ export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, 
   }
   if (!commit) return <div className={EMPTY_PAGE} />;
   // While the next commit is read the one before stands here, and what is known of `hash` is not true of it.
-  return <CommitRead key={commit.hash} ref={ref} vaultPath={vaultPath} commit={commit} changedMeanwhile={changedMeanwhile} takesBack={takesBack && commit.hash === hash} onOpen={onOpen} onEscape={onEscape} />;
+  return <CommitRead key={commit.hash} ref={ref} vaultPath={vaultPath} commit={commit} changedMeanwhile={changedMeanwhile} takesBack={takesBack && commit.hash === hash} onOpen={onOpen} onEscape={onEscape} onClose={onClose} />;
 }
 
-function CommitRead({ ref, vaultPath, commit, changedMeanwhile, takesBack, onOpen, onEscape }: {
+function CommitRead({ ref, vaultPath, commit, changedMeanwhile, takesBack, onOpen, onEscape, onClose }: {
   ref?: Ref<PaneHandle>;
   vaultPath: string;
   commit: GitRepositoryCommit;
   changedMeanwhile: readonly string[];
   takesBack: boolean;
   onOpen: (hash: string) => void;
+  /** Leads the keyboard back to the list. */
   onEscape: () => void;
+  /** `null` where the commit stands for nothing else to show. */
+  onClose: (() => void) | null;
 }) {
   const t = useTranslations("atlasGit");
   const { files, titles, tree } = useMemo(() => {
@@ -110,8 +117,13 @@ function CommitRead({ ref, vaultPath, commit, changedMeanwhile, takesBack, onOpe
       label={commit.subject}
       files={files}
       lines={lines}
-      top={<CommitHeading vaultPath={vaultPath} commit={commit} takesBack={takesBack} onOpen={onOpen} />}
-      chooser={tree ? (isBeside) => <CommitFiles tree={tree} inView={inView} isBeside={isBeside} onFile={(path) => paneRef.current?.focusHeading(path)} /> : undefined}
+      top={
+        <>
+          <CommitHeading vaultPath={vaultPath} commit={commit} takesBack={takesBack} onOpen={onOpen} onClose={onClose} />
+          <CommitGithub hash={commit.hash} />
+        </>
+      }
+      chooser={tree ? (isBeside, folding) => <CommitFiles tree={tree} inView={inView} isBeside={isBeside} folding={folding} onFile={(path) => paneRef.current?.focusHeading(path)} /> : undefined}
       titleOver={(path) => titles.get(path) ?? null}
       startAt={null}
       tickOf={() => null}

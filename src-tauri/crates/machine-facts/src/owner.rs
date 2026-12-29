@@ -12,7 +12,7 @@ use tokio::time::timeout;
 
 use crate::limits::{
     FIRST_REST, LOAD_READ_DEADLINE, LOAD_SHARED_FOR, LONGEST_REST, READ_DEADLINE, SHARED_FOR,
-    TABLE_KEPT_FOR,
+    TABLE_KEPT_FOR, UNRATED_SHARED_FOR,
 };
 use crate::listing::ProcessFacts;
 use crate::load::{Load, LoadOf, Runtime, ScriptName, TellsGitWatcher};
@@ -155,7 +155,11 @@ impl MachineFacts {
         let Ok(lane) = self.load.lane(reader)? else {
             return Some(Known::Unknown(Why::Late));
         };
-        let load = lane.ask(limit).await;
+        let mut load = lane.ask(limit).await;
+        let lacks_rates = |load: &Load| !load.has_rates && load.is_older_than(UNRATED_SHARED_FOR);
+        if matches!(&load, Known::Yes(load) if lacks_rates(load)) {
+            load = lane.ask_anew(limit).await;
+        }
         Some(load.map(|load| HeldLoad { load, _lane: lane }))
     }
 

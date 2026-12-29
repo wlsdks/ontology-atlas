@@ -6,7 +6,7 @@ import { recentDays } from './recent-days';
 
 const at = (day: number, hour: number): RecentChange => ({
   part: { kind: 'folder', path: `src/${day}-${hour}` },
-  change: { commit: 'a', committedAt: new Date(2026, 11, day, hour).toISOString(), title: '', lead: '', paragraphs: [], lines: 1, files: [], moreFiles: 0, shapes: [] },
+  change: { commit: 'a', committedAt: new Date(2026, 11, day, hour).toISOString(), title: '', lead: '', paragraphs: [], lines: 1, files: [], moreFiles: 0 },
 });
 
 describe('the days of the first screen', () => {

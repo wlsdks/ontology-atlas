@@ -21,7 +21,7 @@ function yearOf(told: readonly Told[], personDays = told.map(({ commits, session
     project,
     sessions: sessions ? { ...QUIET_SESSIONS, ...sessions } : null,
   }));
-  const days = personDays.flatMap((count, week) => Array.from({ length: count }, (_, day) => ({ date: dateAt(week * 7 + day), commits: 1, sessions: 0 })));
+  const days = personDays.flatMap((count, week) => Array.from({ length: count }, (_, day) => ({ date: dateAt(week * 7 + day), commits: 1, agents: [], sessions: 0 })));
   return { firstDate: weeks[0]!.firstDate, lastDate: weeks.at(-1)!.lastDate, days, weeks, sessionsFromDate: null, sessionsCheckedAt: null, commitGaps: [], sessionGaps: [] };
 }
 

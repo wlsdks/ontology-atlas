@@ -14,6 +14,7 @@ use granted_vault::{
 
 use crate::harness_improve::runtime::past::{Past, PastGap};
 use calendar::Calendar;
+use named_agent::NamedAgent;
 use tally::Tally;
 
 pub(crate) mod calendar;
@@ -64,8 +65,19 @@ pub(crate) struct WorkDay {
     /// repository's mailmap, has the address or the name this repository's Git is set to; by the
     /// author's time. A namesake in the same project is counted too.
     commits: Count,
+    /// Whose names those commits carry, in the order of `NamedAgent`. One that names two agents
+    /// counts for each, so these may add up to more than `commits`.
+    agents: Vec<DayAgent>,
     /// Main sessions that began on it.
     sessions: Count,
+}
+
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct DayAgent {
+    agent: NamedAgent,
+    /// Never zero.
+    commits: Count,
 }
 
 /// A part is `null` where its source does not reach back to the week or cannot be read; a week of

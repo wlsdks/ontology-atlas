@@ -16,7 +16,6 @@ import {
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { PageListButton } from '@/shared/ui/layout/page-list-button';
-import { cn } from '@/shared/lib/cn';
 import { Button, Disclosure, useToast } from '@/shared/ui';
 import { HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
 import { StateDot, type StateTone } from '@/shared/ui/measure';
@@ -29,7 +28,7 @@ import { intervalHours } from './ImproveHeaderActions';
 import { ImproveKeptDetail } from './ImproveKeptDetail';
 import { ImproveMemoryFolders } from './ImproveMemoryFolders';
 import { ImproveInfo } from './ImprovePopover';
-import { ImproveProposalDetail } from './ImproveProposalDetail';
+import { ImproveProposalDetail } from './proposal/ImproveProposalDetail';
 import { ImproveRead } from './ImproveRead';
 import { ImproveWeekly } from './ImproveWeekly';
 import { writeErrorText, type ImproveT } from './improve-text';
@@ -82,18 +81,13 @@ function Title({ children, t }: { children: ReactNode; t: ImproveT }) {
 }
 
 /**
- * The status strip: a dot and the facts of the check, `·`-separated. A finished check names when
+ * What the last check read, on a line of its own under the tab's lead: a dot and the facts of the check, `·`-separated. A finished check names when
  * it ended against a clock that ticks once a minute (anything under a minute, or past that clock,
  * reads as just now); the sessions still running and when the next check can start follow in
- * tertiary ink. A running check adds its progress bar. After the first check it is the title bar's
- * fact (`inBar`), in tertiary ink; before it, a line under the tab's lead.
+ * tertiary ink. A running check adds its progress bar. Not in the title bar, where it would move the
+ * tabs of this one view.
  */
-export function ImproveStatusStrip({ state, inBar = false }: { state: HarnessImproveState; inBar?: boolean }) {
-  const t = useTranslations('harnessImprove');
-  return <StatusStrip state={state} inBar={inBar} t={t} />;
-}
-
-function StatusStrip({ state, inBar = false, t }: { state: HarnessImproveState; inBar?: boolean; t: ImproveT }) {
+export function StatusStrip({ state, t }: { state: HarnessImproveState; t: ImproveT }) {
   const format = useFormatter();
   const now = useNow({ updateInterval: MINUTE_MS });
   const { kind, done, total, checkedAtMs } = state.status;
@@ -125,7 +119,7 @@ function StatusStrip({ state, inBar = false, t }: { state: HarnessImproveState; 
         role="status"
         data-testid="harness-improve-status"
         data-status={kind}
-        className={cn('min-w-0 text-body tabular-nums', inBar ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}
+        className="min-w-0 text-body tabular-nums text-[color:var(--color-text-secondary)]"
       >
         <StateDot tone={STATUS_TONE[kind]}>
           <span>{words}</span>
@@ -153,7 +147,6 @@ function resolveSelection(board: Board, chosen: BoardKey | null): BoardKey | nul
 
 function ImproveBody({
   listSeat,
-  isStatusAway,
   repoRoot,
   state,
   improve,
@@ -161,8 +154,6 @@ function ImproveBody({
 }: {
   /** In the title bar: where the press that brings the list stands on a narrow page. */
   listSeat: HTMLElement | null;
-  /** The title bar has no room for what the last check read, so the list says it. */
-  isStatusAway: boolean;
   repoRoot: string;
   state: HarnessImproveState;
   improve: HarnessImprove;
@@ -298,9 +289,8 @@ function ImproveBody({
       <ImproveProposalDetail
         /* Its open choices belong to this proposal: the next one starts closed under the pointer. */
         key={selectedRow.kind}
-        state={state}
+        managed={state.managed}
         proposal={selectedRow.proposal}
-        rank={selectedRow.rank}
         repoName={repositoryName(repoRoot)}
         busy={busy}
         refused={refused.has(selectedRow.kind) ? { error: refused.get(selectedRow.kind) ?? null } : null}
@@ -332,7 +322,7 @@ function ImproveBody({
           <Title t={t}>{title}</Title>
           {lead ? <p className={PROSE}>{lead}</p> : null}
         </div>
-        {isStatusAway ? <StatusStrip state={state} t={t} /> : null}
+        <StatusStrip state={state} t={t} />
         {undone ? (
           <div role="status" data-testid="harness-improve-undone-line" className="flex flex-col gap-1 text-body text-[color:var(--color-text-secondary)]">
             <p>{t('kept.undone', { file: undone.file })}</p>
@@ -394,7 +384,6 @@ function ImproveBody({
  */
 export function HarnessImproveView({
   listSeat,
-  isStatusAway,
   repoRoot,
   improve,
   onNoticeRendered = null,
@@ -403,8 +392,6 @@ export function HarnessImproveView({
 }: {
   /** In the title bar: where the press that brings the list stands on a narrow page. */
   listSeat: HTMLElement | null;
-  /** The title bar has no room for what the last check read, so the list says it. */
-  isStatusAway: boolean;
   repoRoot: string;
   improve: HarnessImprove;
   onNoticeRendered?: (() => void) | null;
@@ -437,7 +424,7 @@ export function HarnessImproveView({
           </HarnessListPane>
         </HarnessPanes>
       ) : load.status === 'ready' ? (
-        <ImproveBody listSeat={listSeat} isStatusAway={isStatusAway} repoRoot={repoRoot} state={load.state} improve={improve} onNoticeRendered={onNoticeRendered} />
+        <ImproveBody listSeat={listSeat} repoRoot={repoRoot} state={load.state} improve={improve} onNoticeRendered={onNoticeRendered} />
       ) : null}
     </div>
   );

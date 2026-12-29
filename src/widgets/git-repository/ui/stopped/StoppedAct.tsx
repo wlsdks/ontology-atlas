@@ -1,9 +1,9 @@
 import { useTranslations } from "use-intl";
 
+import { FormSentence } from "@/features/commit-author";
 import type { GitOperation } from "@/shared/lib/git/tauri-git";
 import type { GitStopped } from "@/shared/lib/git/repository/merge";
 
-import { FormSentence } from "../form/FormSentence";
 import { CopyCommands } from "./CopyCommands";
 import { StoppedTitle } from "./StoppedTitle";
 

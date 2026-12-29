@@ -9,6 +9,7 @@
   "pickAnotherFolder": "Open…",
   "openFolder": "Open {name}",
   "open": "Open",
+  "openGone": "{name} was not opened: the folder is gone. It looks like it was moved or deleted. The folder you had open stays open.",
   "forget": "Forget",
   "forgetFolder": "Stop listing {name}",
   "lastOpenBadge": "Last open",

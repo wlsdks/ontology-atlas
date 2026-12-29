@@ -92,7 +92,7 @@
     "allSettled": "すべて確認しました。引用するコードより古いドキュメントはありません。",
     "seeMerged": "マージ済みの変更を見る",
     "documentSays": "ドキュメントの内容",
-    "holdBranch": "作業ブランチでだけ保存できます。今は{branch}ブランチです。",
+    "holdBranch": "「今も正しい」は{branch}では保存できません。",
     "holdBranchAsk": "エージェントにブランチを頼む",
     "holdBranchPrompt": "このフォルダがあるリポジトリは今、既定ブランチの{branch}にあります。ここから新しい作業ブランチを作り、そのブランチに切り替えてください。コミットしていない変更はそのまま残し、ファイルの編集、コミット、プッシュはしないでください。終わったら新しいブランチ名を教えてください。",
     "holdGit": "今は保存できません。{reason}",
@@ -152,6 +152,9 @@
     "codeGone": "ファイルは今はありません",
     "codeLeft": "このコードは今このファイルにありません",
     "placeSame": "この行は同じままです。",
+    "placeKept": "根拠の{count, number}行、変更なし",
+    "commitsSince": "その後コードを変えたコミット{count, number}件",
+    "wholeText": "説明をすべて表示",
     "unfold": "同じ行を{count, number}行表示",
     "evidence": {
       "gone": "文書が指すファイルは削除されました",
@@ -172,6 +175,8 @@
       "other": "根拠の行なし"
     },
     "notSure": "わからないので次の質問へ",
+    "notSureShort": "わからない",
+    "exampleReadOnly": "例は読み取り専用なので、答えは保存できません。",
     "list": {
       "edited": "確認後に変わりました",
       "unread": "ファイルを読めませんでした",

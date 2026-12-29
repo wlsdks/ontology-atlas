@@ -18,7 +18,8 @@ Shows one person the days they worked with agents over a year, and how far each 
 The first record is the first week, Monday to Sunday, with at least three days of any record and something counted, and the best is the greatest week from there on. For conversations it begins no earlier than Improve's record does, and for long runs only in a week where most conversations tell their time (`src/views/my-constellation/model/abilities.ts:L54-L63`). An ability whose source tells nothing is left out, never drawn as zero.
 
 ## Includes
-- A year of days, each stepped by the person's own quartiles (`src/views/my-constellation/model/day-grid.ts`).
+- A year of days, each stepped by the person's own quartiles (`src/views/my-constellation/model/day-grid.ts`), with the agents its commits name.
+- Naming an agent by a commit's `Co-Authored-By` trailer: its name or address (`src-tauri/crates/agent-harness/src/work_year/named_agent.rs`).
 - The counts behind it, from the repository's Git history and Improve's stored figures (`src-tauri/crates/agent-harness/src/work_year.rs`).
 - One line for each source that is missing, and why.
 
@@ -28,4 +29,3 @@ The first record is the first week, Monday to Sunday, with at least three days o
 
 ## Uncertainty
 - A namesake in the same project is counted as the person.
-- How a commit is told to name an agent was not opened for this node.

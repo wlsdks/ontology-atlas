@@ -6,6 +6,8 @@ export interface DocumentAnswerMarks {
   question?: { statement: string; struck: string | null } | null;
   /** The dated marks Rust read in the document, each with the line drawn in its place. */
   settled?: ReadonlyMap<string, string>;
+  /** A paragraph that names one of these is marked `data-cited`, for the page to set apart. */
+  cited?: readonly string[];
 }
 
 const textOf = (node: MarkdownNode): string => node.value ?? node.children?.map(textOf).join('') ?? '';
@@ -38,7 +40,7 @@ function withoutStamp(nodes: readonly MarkdownNode[], stamp: string): MarkdownNo
  * page or struck through, a list and a heading left with nothing go with it, and an answer stands
  * apart with its day instead of its English mark. O(nodes).
  */
-export function remarkAnswers({ question, settled = new Map() }: DocumentAnswerMarks) {
+export function remarkAnswers({ question, settled = new Map(), cited = [] }: DocumentAnswerMarks) {
   const line = question ? plain(question.statement) : null;
   const drawn = (block: MarkdownNode): MarkdownNode[] => {
     if (line !== null && isLine(block, line)) {
@@ -53,7 +55,7 @@ export function remarkAnswers({ question, settled = new Map() }: DocumentAnswerM
       for (const [stamp, says] of settled) {
         if (text.endsWith(stamp)) return [{ type: 'settled', data: { hName: 'figure', hProperties: { title: says } }, children: withoutStamp(block.children, stamp) }];
       }
-      return [block];
+      return cited.some((name) => text.includes(name)) ? [{ ...block, data: { ...block.data, hProperties: { ...block.data?.hProperties, 'data-cited': '' } } }] : [block];
     }
     if (!block.children) return [block];
     const children = block.children.flatMap(drawn);

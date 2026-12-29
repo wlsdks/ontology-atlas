@@ -37,6 +37,16 @@ describe("readHexRoom", () => {
     expect(readHexRoom(canvas, 976, 720).x).toBe(679);
   });
 
+  it("rests beside the talk, and under a chosen concept's panel", () => {
+    const canvas = placed(document.createElement("canvas"), 64, 0, 1376, 800);
+    const whole = readHexRoom(canvas, 1376, 800);
+    placed(document.createElement("div"), 1080, 60, 340, 700).setAttribute("data-topology-camera-obstacle", "side-panel");
+    expect(readHexRoom(canvas, 1376, 800)).toEqual(whole);
+    placed(document.createElement("div"), 940, 0, 500, 800).setAttribute("data-topology-camera-obstacle", "room");
+    const beside = readHexRoom(canvas, 1376, 800);
+    expect(beside.x + beside.width).toBe(940 - 64);
+  });
+
   it("rests the board in the room its glide predicted when the board's own footer outgrows the bottom reserve", () => {
     placed(document.createElement("div"), 412, 24, 1076, 140);
     const glide = placed(document.createElement("canvas"), 64, 0, 1448, 982);

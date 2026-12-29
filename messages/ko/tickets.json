@@ -59,12 +59,10 @@
   "changedNotKnown": "무엇이 바뀌었는지 Git에서 알 수 없었어요",
   "scope": "범위",
   "widenedAt": "{time}에 넓힌 범위",
-  "outside": "범위 밖",
   "outsideWhy": "에이전트가 이유를 적지 않았어요",
   "topFolder": "맨 위 폴더",
-  "lines": "+{added} −{removed}",
   "linesNotCounted": "줄 수를 세지 않는 파일",
-  "notCommitted": "커밋 전 {count}개",
+  "notCommitted": "커밋 전 파일 {count}개",
   "mustNotPlaces": "건드리지 않을 곳",
   "mustNotWords": "건드리지 않을 것",
   "noneChanged": "바뀐 파일 없음",
@@ -256,12 +254,16 @@
     "typecheck": "타입 검사하는 중",
     "lint": "린트 돌리는 중",
     "install": "설치하는 중",
-    "still": "마지막 움직임 {time} 전"
+    "still": "{time}째 멈춰 있어요",
+    "browserTest": "브라우저 테스트 돌리는 중",
+    "rustTest": "Rust 테스트 돌리는 중",
+    "rustBuild": "Rust 빌드하는 중",
+    "preview": "화면 미리보기 켜 둠"
   },
   "tabs": {
     "label": "티켓에서 볼 것",
     "plan": "계획과 결과",
-    "left": "남은 일",
+    "activity": "활동",
     "history": "기록"
   },
   "history": {
@@ -280,7 +282,6 @@
   },
   "placesChanged": "바뀐 곳",
   "files": "파일 {count}개",
-  "fileCount": "{count}개",
   "metOf": "{of}개 중 {met}개 확인",
   "noConditions": "정한 조건이 없어요",
   "unchanged": "{places}에는 바뀐 파일이 없어요",
@@ -295,5 +296,57 @@
     "merged": "머지됨",
     "gone": "브랜치 없음",
     "not-known": "상태 모름"
+  },
+  "started": "시작한 지 {time}",
+  "notInPlan": "계획에 없던 곳",
+  "checks": {
+    "title": "마지막 수정 뒤 확인",
+    "basis": "{time} 전에 고친 <file></file> 기준이에요",
+    "running": "돌리는 중",
+    "passed": "통과, {time} 전",
+    "failed": "실패, {time} 전",
+    "outdated": "다시 돌려야 함",
+    "outdatedWhy": "{time} 전에 돌린 뒤로 코드가 바뀌었어요",
+    "notKnown": "끝남, 결과는 확인 못 함",
+    "none": "마지막 수정 뒤 돌린 검사가 없어요",
+    "noneLately": "최근 15분 동안 돌린 검사가 없어요",
+    "kind": {
+      "test": "테스트",
+      "browserTest": "브라우저 테스트",
+      "rustTest": "Rust 테스트",
+      "typecheck": "타입 검사",
+      "lint": "린트"
+    }
+  },
+  "activity": {
+    "lately": "최근 15분",
+    "now": "지금",
+    "steps": "최근 15분 동안 한 일",
+    "strip": "시간순으로 본 최근 15분",
+    "lane": {
+      "read": "읽기",
+      "edit": "고치기",
+      "check": "검사",
+      "command": "명령"
+    },
+    "outcome": {
+      "passed": "통과",
+      "failed": "실패",
+      "running": "실행 중",
+      "notKnown": "결과 모름"
+    },
+    "says": {
+      "nothing": "최근 15분 동안 한 일이 없어요",
+      "failsAgain": "같은 명령이 {count}번 연달아 실패했어요",
+      "still": "{minutes}분째 새 움직임이 없어요",
+      "firstTestRuns": "테스트를 돌리고 있어요",
+      "testPassed": "{before, plural, =0 {마지막 테스트가 통과했어요} other {테스트가 #번 실패한 뒤 통과했어요}}",
+      "testPassedRunsAgain": "{before, plural, =0 {마지막 테스트가 통과했고, 지금 다시 돌리고 있어요} other {테스트가 #번 실패한 뒤 통과했고, 지금 다시 돌리고 있어요}}",
+      "testFailed": "마지막 테스트가 실패했어요",
+      "testFailedRunsAgain": "마지막 테스트가 실패했고, 지금 다시 돌리고 있어요",
+      "testNotKnown": "마지막 테스트가 끝났지만 결과는 확인하지 못했어요",
+      "testNotKnownRunsAgain": "마지막 테스트의 결과는 확인하지 못했고, 지금 다시 돌리고 있어요",
+      "edited": "{files, plural, =0 {{minutes}분 동안 바뀐 파일이 없어요} other {{minutes}분 동안 파일 #개가 바뀌었어요}}"
+    }
   }
 }

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useClaimShellKey, type ShellKey } from "@/shared/lib/keyboard/shell-key-claims";
-import { OPEN_SETTINGS_EVENT, requestShortcutSheet, requestSurfacesClose } from "@/shared/lib/keyboard/surface-requests";
+import { OPEN_SETTINGS_EVENT, requestSurfacesClose } from "@/shared/lib/keyboard/surface-requests";
 
 const mocks = vi.hoisted(() => ({ blocking: false, realGuard: false }));
 
@@ -175,31 +175,6 @@ describe("ShellKeyboardSurfaces", () => {
     press({ key: ",", code: "Comma", metaKey: true });
     expect(onRequest).not.toHaveBeenCalled();
     window.removeEventListener(OPEN_SETTINGS_EVENT, onRequest);
-  });
-
-  it("opens the shortcut sheet on request while it is live", async () => {
-    render(<ShellKeyboardSurfaces disabled={false} />);
-    let claimed = false;
-    act(() => {
-      claimed = requestShortcutSheet();
-    });
-    expect(claimed).toBe(true);
-    expect(await screen.findByTestId("shell-sheet")).toBeInTheDocument();
-  });
-
-  it("leaves a shortcut request unclaimed where a screen owns the sheet", () => {
-    render(
-      <>
-        <ClaimingScreen keys={["shortcuts"]} />
-        <ShellKeyboardSurfaces disabled={false} />
-      </>,
-    );
-    let claimed = true;
-    act(() => {
-      claimed = requestShortcutSheet();
-    });
-    expect(claimed).toBe(false);
-    expect(screen.queryByTestId("shell-sheet")).toBeNull();
   });
 
   it("leaves ? alone while a field has the keyboard", () => {

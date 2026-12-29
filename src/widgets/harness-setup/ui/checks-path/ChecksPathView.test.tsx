@@ -107,6 +107,42 @@ describe('ChecksPathView', () => {
   });
 });
 
+describe('a row that opens in place', () => {
+  const rows = () => [...document.querySelectorAll<HTMLElement>('[role=tabpanel] [data-option-key]')];
+  const openRows = () => rows().filter((row) => row.getAttribute('aria-expanded') === 'true');
+
+  it('opens one at a time by the keyboard, and Escape closes it with the focus on its row', () => {
+    renderSection(report);
+    fireEvent.click(stageTab('Pull Request'));
+    expect(openRows(), 'none on arrival').toEqual([]);
+    const [first, second] = rows();
+    first!.focus();
+    fireEvent.keyDown(first!, { key: 'ArrowDown' });
+    expect(second).toHaveFocus();
+    expect(openRows(), 'arrows move and open nothing').toEqual([]);
+    fireEvent.click(first!);
+    fireEvent.click(second!);
+    expect(openRows()).toEqual([second]);
+
+    const copy = within(second!.closest('li')!).getByTestId('checks-copy-path');
+    copy.focus();
+    fireEvent.keyDown(copy, { key: 'Escape' });
+    expect(openRows()).toEqual([]);
+    expect(second).toHaveFocus();
+  });
+
+  it('keeps Escape for the page once no row is open', () => {
+    renderSection(report);
+    const heard = vi.fn();
+    window.addEventListener('keydown', heard);
+    fireEvent.keyDown(rows()[0]!, { key: 'Escape' });
+    fireEvent.click(rows()[0]!);
+    fireEvent.keyDown(rows()[0]!, { key: 'Escape' });
+    window.removeEventListener('keydown', heard);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+});
+
 function scopesWith(pushTimes: ScopePushTimes): HarnessScopes {
   return { platform: 'macos', repository: '/repo', files: [], inlineHooks: [], worktree: { linked: false, unusedLocalFile: null }, localFileGit: null, pushTimes };
 }

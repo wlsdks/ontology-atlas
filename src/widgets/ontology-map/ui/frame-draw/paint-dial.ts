@@ -16,6 +16,7 @@ import { paintFocusLineCaptions } from "./labels/line-captions";
 import type { FrameInputs } from "./frame-begin";
 import type { Box } from "../../dial/dial-shapes";
 import { lensDialInput, paintLensOverlay } from "./lens/lens-frame";
+import { paintVisitTags } from "./lens/visit-tags";
 
 /** The map left free of the panels and the top and bottom insets, where names may be drawn. */
 function freeRectOf(frame: FrameInputs): Box {
@@ -123,7 +124,9 @@ export function paintBranchContext(frame: FrameInputs, result: DialFrameResult) 
   const marks = result.marks as DialFrameMarks;
   if ((frame.realmDial ?? frame.world.dial)?.scene.graph) {
     paintDeferredFlatGraph(frame.ctx);
-    paintLensOverlay(frame, freeRectOf(frame), result.labelBoxes);
+    const free = freeRectOf(frame);
+    paintLensOverlay(frame, free, result.labelBoxes);
+    paintVisitTags(frame, free, result.labelBoxes);
   } else paintDialMarks(frame.ctx, marks, frame.tokens, { now: frame.now, reducedMotion: frame.reducedMotion, numeralHaloPx: readDialTokens().numeralHaloPx });
   const insets = frame.panelInsets ?? { left: 0, right: 0 };
   return {
@@ -160,6 +163,7 @@ export function paintDial(frame: FrameInputs): boolean {
   if (painted?.scene.graph) {
     paintFocusLineCaptions(frame, result, painted.model);
     paintLensOverlay(frame, freeRectOf(frame), result.labelBoxes);
+    paintVisitTags(frame, freeRectOf(frame), result.labelBoxes);
   }
   return true;
 }

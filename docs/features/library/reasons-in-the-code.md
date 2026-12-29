@@ -18,7 +18,7 @@ its measurements and what it must hold to are in
 ## The first screen
 
 **What changed lately, and why**: the newest changes that gave a reason, by day,
-each with a small picture of the code it wrote. A part of the code stands once,
+each with its part and the file it wrote most of. A part of the code stands once,
 at its newest day; of one day the largest change comes first. A day shows a few
 parts and a press shows the rest. A press on a change opens its part with that
 change unfolded.
@@ -26,18 +26,24 @@ change unfolded.
 ## A part
 
 A part is a capability of the map. In a folder without a map it is a folder that
-holds code. The list names every part under its domain; from 61 parts on each
-group shows the four that changed last, and a press names them all.
+holds code. The list groups them by domain. In each group the parts that changed
+last come first, with their day, and the others follow by name. A group of more
+than six shows three and the opened one, and a press shows the rest below them. A
+day stands only where one of the newest 300 commits gave a reason. The order holds while the Wiki is on
+screen: a new commit gives its part a day and moves no row.
 
-The page shows today's code of the part as one column. Each piece of it runs into
-the row that says why it was written, and is as tall as the lines that change
-still has:
+The page is a table under "Of N lines today": how many of those lines a change
+still has, with a bar against the largest change shown, then its title and why:
 
 - **Why it is this way**: at most five reasons, the one with the most code first.
 - **What went wrong here**: at most three repairs, in the same order.
-- The rest of the code in grey, and a press for the changes that wrote it.
+- How many lines are left, and a press for the changes that wrote them.
 - **From tickets**: what up to three tickets for this part decided, found and
   left open. Absent where there are none.
+
+The rows go by lines, so the change that gave the part its day in the list seldom
+comes first: **Newest reason** above the rows names that day, and a press unfolds
+the change.
 
 A row unfolds to the whole message, the files its lines stand in, and the change
 in Git. The words are the commit's own; Atlas neither rewrites nor translates

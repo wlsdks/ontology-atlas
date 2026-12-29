@@ -7,13 +7,10 @@ import { controlClass } from '@/shared/ui/control-class';
 import { Chip } from '@/shared/ui/controls/controls';
 import { Input } from '@/shared/ui/fields/input';
 
-import type { SettingsSearchGroup, SettingsSearchItem } from '../model/settings-search';
-import { SETTINGS_SECTION_LABEL } from './settings-primitives';
+import { settingsEntryOf } from '../model/catalog';
+import type { SettingsSearchItem } from '../model/settings-search';
 import { ArmedChip } from '@/shared/ui/controls/armed-chip';
-
-export function orderedSettingsResults(groups: readonly SettingsSearchGroup[]): SettingsSearchItem[] {
-  return groups.flatMap((group) => group.items);
-}
+import { useValueText } from './use-value-text';
 
 export function useSettingsSearchCursor(ordered: readonly SettingsSearchItem[]) {
   const [cursor, setCursor] = useState<{ key: string; index: number }>({ key: '', index: 0 });
@@ -172,24 +169,38 @@ export function SettingsResetAllChanged({ onReset }: { onReset: () => void }) {
   );
 }
 
+/** The value a setting holds now, where the catalog can name it. */
+function CurrentValue({ settingId }: { settingId: string }) {
+  const valueText = useValueText();
+  const entry = settingsEntryOf(settingId);
+  const value = entry?.preference?.value;
+  const name = value && entry.valueName?.(value.read());
+  if (!name) return null;
+  return (
+    <span data-testid={`app-settings-result-value-${settingId}`} className="max-w-1/2 shrink-0 truncate text-body text-[color:var(--color-text-secondary)]">
+      {valueText(name)}
+    </span>
+  );
+}
+
+/** What the words found, best match first, each with its pane and the value it holds now. */
 export function SettingsSearchResults({
   query,
-  groups,
+  items,
   listId,
   activeId,
   onOpen,
   onPoint,
 }: {
   query: string;
-  groups: readonly SettingsSearchGroup[];
+  items: readonly SettingsSearchItem[];
   listId: string;
   activeId: string | null;
   onOpen: (item: SettingsSearchItem) => void;
   onPoint: (id: string) => void;
 }) {
   const t = useTranslations('settingsSearch');
-  const trimmed = query.trim();
-  if (groups.length === 0) {
+  if (items.length === 0) {
     return (
       <p
         id={listId}
@@ -197,54 +208,46 @@ export function SettingsSearchResults({
         data-testid="app-settings-search-empty"
         className="px-3 text-body leading-body text-[color:var(--color-text-tertiary)]"
       >
-        {t('empty', { query: trimmed })}
+        {t('empty', { query: query.trim() })}
       </p>
     );
   }
+  const placeOf = ({ opensLabel, ownerName, sectionLabel }: SettingsSearchItem) => {
+    if (opensLabel) return t('opens', { place: opensLabel });
+    return ownerName ? t('where', { section: sectionLabel, scope: ownerName }) : sectionLabel;
+  };
   return (
     <div
       id={listId}
       role="listbox"
       aria-label={t('results')}
-      className="grid min-w-0 gap-4"
+      className="min-w-0 divide-y divide-[color:var(--color-divider)] overflow-hidden rounded-card bg-[color:var(--color-overlay-2)]"
       data-testid="app-settings-search-results"
     >
-      {groups.map((group) => (
-        <div key={group.section} role="group" aria-label={group.sectionLabel} className="min-w-0">
-          <p className={`flex min-h-8 items-center ${SETTINGS_SECTION_LABEL}`} aria-hidden>
-            {group.sectionLabel}
-          </p>
-          <div className="mt-1.5 divide-y divide-[color:var(--color-divider)] overflow-hidden rounded-card bg-[color:var(--color-overlay-2)]">
-            {group.items.map((item) => (
-              <div
-                key={item.id}
-                id={settingsResultOptionId(listId, item.id)}
-                role="option"
-                aria-selected={item.id === activeId}
-                data-setting-result={item.id}
-                onMouseMove={() => onPoint(item.id)}
-                onClick={() => onOpen(item)}
-                className={controlClass({
-                  shape: 'row',
-                  size: 'md',
-                  tone: 'muted',
-                  active: item.id === activeId,
-                  hoverInk: 'strong',
-                  hoverSurface: 'lift',
-                  className: 'min-h-14 cursor-pointer gap-3 px-4 py-3',
-                })}
-              >
-                <span className="min-w-0 flex-1 text-left">
-                  <span className="block text-body text-[color:var(--color-text-primary)]">{item.label}</span>
-                  <span className="mt-0.5 block text-body leading-body text-[color:var(--color-text-tertiary)]">
-                    {item.opensLabel
-                      ? t('opens', { place: item.opensLabel })
-                      : t('where', { section: item.sectionLabel, scope: item.scopeLabel })}
-                  </span>
-                </span>
-              </div>
-            ))}
-          </div>
+      {items.map((item) => (
+        <div
+          key={item.id}
+          id={settingsResultOptionId(listId, item.id)}
+          role="option"
+          aria-selected={item.id === activeId}
+          data-setting-result={item.id}
+          onMouseMove={() => onPoint(item.id)}
+          onClick={() => onOpen(item)}
+          className={controlClass({
+            shape: 'row',
+            size: 'md',
+            tone: 'muted',
+            active: item.id === activeId,
+            hoverInk: 'strong',
+            hoverSurface: 'lift',
+            className: 'min-h-14 cursor-pointer gap-3 rounded-none px-4 py-2',
+          })}
+        >
+          <span className="min-w-0 flex-1 text-left">
+            <span className="block text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{item.label}</span>
+            <span className="mt-0.5 block text-body leading-body text-[color:var(--color-text-tertiary)]">{placeOf(item)}</span>
+          </span>
+          <CurrentValue settingId={item.id} />
         </div>
       ))}
     </div>

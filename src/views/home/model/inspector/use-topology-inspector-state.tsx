@@ -14,6 +14,7 @@ import { buildConnectionGroups, buildEvidenceDocumentRows, formatNodeHandoffText
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { isSearchLaneCrowded, SEARCH_LANE_CROWDED_BELOW_PX } from "./search-lane-density";
 import { selectTopologyPathRouteState } from "../route-state/url-state";
+import { useConceptPanelFitsBesideTalk } from "./use-concept-panel-fits-beside-talk";
 import { useFullDetailModel } from "./use-full-detail-model";
 import { useRetainedDatasheetModel } from "./use-retained-datasheet-model";
 import type { NodeDatasheetDerivation } from "./use-node-datasheet-model";
@@ -29,6 +30,8 @@ interface Options {
   selectedSlug: string | null;
   topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "agentDockRequestedOpen" | "renderedIndexState">;
   homeWorkbenchController: Pick<TalkDoors, "talkDockFrameOpen">;
+  /** The width the talk's panel takes while it is open. */
+  talkWidthPx: number;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
     | "nodeBody"
@@ -57,7 +60,7 @@ interface Options {
 export function useTopologyInspectorState({
   setExpandAllActive, setRouteState, nodeFocus, datasheetModel, conceptIndex, mapModel, analysisMode, selectedSlug,
   topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
-  topologyIndexPresentation
+  topologyIndexPresentation, talkWidthPx
 }: Options) {
   const {
     interactionSelectedSlugRef, setFullDetailSlug, setSelectedRelationActive, contextMenuNode, fullDetailOpen,
@@ -66,7 +69,7 @@ export function useTopologyInspectorState({
   } = topologyCanvasFocus;
   const { ontologyInsight, handoffSource, selectedOntologyNode, changedSlugs, vault, documentLost, documentGone } = topologyVaultReadModel;
   const { nodeBody, nodeEditTarget, saveNodeExplanation, meaningEditorState, meaningEditorSource, createNodeOpen, edgePanelOpen } = topologyAuthoring;
-  const { talkDockFrameOpen } = homeWorkbenchController;
+  const yieldsToTalk = !useConceptPanelFitsBesideTalk(talkWidthPx) && homeWorkbenchController.talkDockFrameOpen;
   const { agentDockRequestedOpen, renderedIndexState } = topologyIndexPresentation;
 
   const handleSetPathSource = useCallback(
@@ -188,7 +191,7 @@ export function useTopologyInspectorState({
   );
   const nodePopoverVisible =
     selectedNodeFocusActive &&
-    !talkDockFrameOpen &&
+    !yieldsToTalk &&
     !selectedRelationActive &&
     !createNodeOpen &&
     !nodePopoverDismissed;
@@ -214,7 +217,7 @@ export function useTopologyInspectorState({
   }, [detailCloseButtonRef, detailKeyboardTargetRef, panelDatasheetModel?.nodeId, panelOpen]);
   // A dismissed panel leaves the selection but frees the rail, so the tiles come back.
   const selectedNodeOwnsRightRail =
-    selectedNodeFocusActive && !nodePopoverDismissed && !talkDockFrameOpen;
+    selectedNodeFocusActive && !nodePopoverDismissed && !yieldsToTalk;
   // The connection card stands where the node inspector does, beside an open dock too, so the
   // right-rail tiles and activity chip step aside.
   const selectedEdgeOwnsRightRail = edgePanelOpen;

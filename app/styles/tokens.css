@@ -552,6 +552,8 @@
   --git-code-now: #334138;
   --git-code-gutter: 52px;
   --git-measure: 720px;
+  /* Under a branch's commits in History; `currentColor` is the ink of its line. */
+  --git-branch-ground: color-mix(in srgb, currentColor 9%, transparent);
   /*
    * Row height is a token, not a content byproduct: container dimensions are design decisions
    * (design.md dimension regularity).
@@ -608,8 +610,6 @@
   --color-amber-source-a45: rgba(244, 183, 49, 0.45);
   --color-amber-source-a50: rgba(244, 183, 49, 0.5);
   --color-amber-source-a90: rgba(244, 183, 49, 0.9);
-  /* The light behind the cursor of an agent's sign-in command: it waits for the person, and nothing else wears it. */
-  --agent-prompt-light: color-mix(in srgb, var(--color-status-warning) 18%, transparent);
   /* amber-docs-warm(239,200,150) fold — pale text sibling in the warning family. Values are
      original literals (faithful, no hue shift). */
   --color-amber-source-text-a80: rgba(239, 200, 150, 0.8);

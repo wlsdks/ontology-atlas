@@ -53,3 +53,6 @@ export function ticketParts({ mayChange, widened, mustNot, doneWhen, changes }: 
     conditions: doneWhen.map((condition) => ({ text: condition.text, how: condition.how, by: condition.by, result: resultOf(condition), changedSince: condition.changedSince ?? 0 })),
   };
 }
+
+/** Every file of the work that changed, once. */
+export const filesOf = ({ changes }: Pick<OpenedTicket, 'changes'>): TicketFile[] => (changes.kind === 'read' ? changes.places.flatMap(({ files }) => files) : []);

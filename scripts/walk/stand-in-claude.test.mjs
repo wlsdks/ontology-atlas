@@ -55,6 +55,7 @@ for (const [decision, isWritten] of [["allow", true], ["deny", false]]) {
     talk.send("WRITE wiki/a.md");
     const told = await until("Stop");
     assert.equal(existsSync(path.join(home, "work/wiki/a.md")), isWritten);
+    assert.ok(!told.some(({ hook_event_name }) => hook_event_name === "PostToolUseFailure"), "a call the person refused never ran, so it did not fail");
     assert.equal(told.at(-1).last_assistant_message, isWritten ? "Wrote it." : "Did not write it.");
     talk.end();
   });

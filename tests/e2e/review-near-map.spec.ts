@@ -3,7 +3,6 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { askServeProgram } from "../../scripts/design/look/source-text-program.mjs";
 import { installMapCheckBridge } from "./automations-map-check-fixture";
 import { navigateInApp } from "./navigate-in-app";
 import { openFolderFromFirstRun } from "./open-folder";
@@ -65,35 +64,6 @@ test("the concept in question stands on the map with its domain and what it rela
   await expect(page.getByTestId("review-map")).toContainText("concepts near it");
 });
 
-/** A document that asks about nothing else on the map, so the map stands beside it on Needs you. */
-const THIN = {
-  ...DOCS,
-  "capabilities/refund-review.md": DOCS["capabilities/refund-review.md"]!
-    .replace(/^(?:dependencies|relation_notes):.*\n/gm, "")
-    .replace(/- Does a partial refund.*/, "- How large is a small amount?"),
-};
-
-async function openNeedsYou(page: Page, size: { width: number; height: number }) {
-  const notes = Object.entries(THIN).map(([file, text]) => [file.slice(0, -".md".length), text]);
-  const { ok: rows } = await askServeProgram({ command: "for_you_rows_in_texts", notes, locale: "en", answered: [] }) as { ok: unknown };
-  await page.addInitScript((read) => {
-    // The bridge is set after this script, so its `invoke` is wrapped when the page first asks for it.
-    let internals: { invoke: (command: string, ...rest: unknown[]) => Promise<unknown> } | undefined;
-    Object.defineProperty(window, "__TAURI_INTERNALS__", {
-      configurable: true,
-      get: () => internals,
-      set: (given: NonNullable<typeof internals>) => {
-        const base = given.invoke.bind(given);
-        given.invoke = (command, ...rest) => (command === "for_you_rows" ? Promise.resolve(read) : base(command, ...rest));
-        internals = given;
-      },
-    });
-  }, rows);
-  await openFolder(page, size, THIN);
-  await navigateInApp(page, "/en/for-you/?e2e=1");
-  await page.getByTestId("for-you-row").filter({ hasText: "How large is a small amount?" }).click({ timeout: 30_000 });
-}
-
 /** The room left on each side of everything the map draws, its concepts and their names, and of the names alone. */
 async function roomAround(page: Page) {
   const { labels, camera, nodes } = await probed(page, (map) => ({ labels: map.labels(), camera: map.camera(), nodes: map.nodes() }));
@@ -105,9 +75,9 @@ async function roomAround(page: Page) {
   return { camera, drawing: room([...boxes, ...labels]), names: room(labels) };
 }
 
-for (const size of [{ width: 1728, height: 1085 }, { width: 1920, height: 1050 }]) for (const [screen, open] of [["Review", openReview], ["Needs you", openNeedsYou]] as const) {
-  test(`the whole drawing, names included, fills the map's area and stands in its middle on ${screen} at ${size.width}`, async ({ page }) => {
-    await open(page, size);
+for (const size of [{ width: 1728, height: 1085 }, { width: 1920, height: 1050 }]) {
+  test(`the whole drawing, names included, fills the map's area and stands in its middle at ${size.width}`, async ({ page }) => {
+    await openReview(page, size);
     await expect(page.getByTestId("review-map")).toBeVisible();
     await waitForMapSettled(page);
     const { camera, drawing, names } = await roomAround(page);

@@ -15,8 +15,6 @@ import type {
 
 export interface PathGroupDefinition {
   id: string;
-  /** A heading's message key; null when the group needs none. */
-  headingKey: string | null;
   /** Whether its rows count toward the stage's number. */
   counted: boolean;
 }
@@ -48,7 +46,7 @@ export const PATH_MARKS: readonly PathMarkDefinition[] = Object.freeze([
 ]);
 
 /** A workflow Atlas could not read: listed in both CI stages, counted in neither. */
-export const UNREADABLE_GROUP: PathGroupDefinition = Object.freeze({ id: 'unreadable', headingKey: null, counted: false });
+export const UNREADABLE_GROUP: PathGroupDefinition = Object.freeze({ id: 'unreadable', counted: false });
 
 export const PATH_STAGES: readonly PathStageDefinition[] = Object.freeze([
   {
@@ -67,8 +65,8 @@ export const PATH_STAGES: readonly PathStageDefinition[] = Object.freeze([
     whenKey: 'checks.path.stage.commit.when',
     countKey: 'checks.path.count.gitHooks',
     groups: [
-      { id: 'commit', headingKey: null, counted: true },
-      { id: 'afterPull', headingKey: 'checks.path.group.afterPull', counted: false },
+      { id: 'commit', counted: true },
+      { id: 'afterPull', counted: false },
     ],
     filtered: false,
   },
@@ -79,9 +77,9 @@ export const PATH_STAGES: readonly PathStageDefinition[] = Object.freeze([
     whenKey: 'checks.path.stage.push.when',
     countKey: 'checks.path.count.commands',
     groups: [
-      { id: 'hook', headingKey: null, counted: false },
-      { id: 'checks', headingKey: 'checks.path.group.checks', counted: true },
-      { id: 'scripts', headingKey: 'checks.path.group.scripts', counted: true },
+      { id: 'hook', counted: false },
+      { id: 'checks', counted: true },
+      { id: 'scripts', counted: true },
     ],
     filtered: false,
   },
@@ -91,7 +89,7 @@ export const PATH_STAGES: readonly PathStageDefinition[] = Object.freeze([
     nameKey: 'checks.path.stage.pullRequest.name',
     whenKey: 'checks.path.stage.pullRequest.when',
     countKey: 'checks.path.count.jobs',
-    groups: [...PATH_MARKS.map((mark) => ({ id: mark.id, headingKey: mark.labelKey, counted: true })), UNREADABLE_GROUP],
+    groups: [...PATH_MARKS.map((mark) => ({ id: mark.id, counted: true })), UNREADABLE_GROUP],
     filtered: false,
   },
   {
@@ -101,8 +99,8 @@ export const PATH_STAGES: readonly PathStageDefinition[] = Object.freeze([
     whenKey: 'checks.path.stage.merged.when',
     countKey: 'checks.path.count.workflows',
     groups: [
-      { id: 'onMain', headingKey: 'checks.path.group.onMain', counted: true },
-      { id: 'release', headingKey: 'checks.path.group.release', counted: true },
+      { id: 'onMain', counted: true },
+      { id: 'release', counted: true },
       UNREADABLE_GROUP,
     ],
     filtered: false,

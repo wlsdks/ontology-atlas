@@ -32,7 +32,7 @@ use turn_engine::{Hears, TalkStanding};
 use uuid::Uuid;
 
 use super::operations::{
-    TalkPictureKeep, TalkSend, TalkStop, TaskAsk, TaskAskAnswer, TaskEndSettle, TaskEnds,
+    TalkPass, TalkPictureKeep, TalkSend, TalkStop, TaskAsk, TaskAskAnswer, TaskEndSettle, TaskEnds,
 };
 use super::panel_run::OfTheApp;
 use super::reads::Reads;
@@ -57,6 +57,9 @@ pub(super) const SETTINGS: Settings = Settings {
     denied_reads: |_, _| Ok(Vec::new()),
 };
 pub(crate) const TASK: &str = "00000000-0000-4000-8000-000000000001";
+/// Another task of the same project, which nobody works on now.
+pub(crate) const BESIDE: &str = "00000000-0000-4000-8000-000000000002";
+pub(crate) const ANOTHER_PROJECTS_TASK: &str = "00000000-0000-4000-8000-000000000003";
 const PATIENCE: Duration = Duration::from_secs(30);
 
 /// Its first line is that of the package for Node.js: another script would be taken for the person's own.
@@ -142,7 +145,17 @@ impl Desk {
 
     /// The task's agent takes messages, was heard and rests.
     pub(crate) fn with_a_line() -> Self {
-        let desk = Self::running(CLAUDE_WITH_A_LINE, &[]);
+        Self::with_a_line_beside(&[])
+    }
+
+    /// The same, beside a task of its project and one of another project.
+    pub(crate) fn with_a_line_beside_others() -> Self {
+        Self::with_a_line_beside(&[(BESIDE, "shop"), (ANOTHER_PROJECTS_TASK, "blog")])
+    }
+
+    fn with_a_line_beside(others: &[(&str, &str)]) -> Self {
+        let desk = Self::resting_beside(CLAUDE_WITH_A_LINE, &[], others);
+        desk.goes_on();
         desk.agent_did("starts");
         let terminal = desk.talk_of(0);
         let hears = || {
@@ -163,12 +176,25 @@ impl Desk {
     }
 
     fn agent_did(&self, word: &str) {
-        let did = self.root.join("home/did");
-        until(word, || {
-            let did = fs::read_to_string(&did).unwrap_or_default();
-            did.lines().any(|line| line == word)
-        });
+        self.until_did(word);
         thread::sleep(Duration::from_millis(100));
+    }
+
+    pub(crate) fn until_did(&self, word: &str) {
+        until(word, || self.did().lines().any(|line| line == word));
+    }
+
+    pub(crate) fn did(&self) -> String {
+        fs::read_to_string(self.root.join("home/did")).unwrap_or_default()
+    }
+
+    /// Whether a Return took what stood in its line.
+    pub(crate) fn has_entered(&self) -> bool {
+        self.root.join("home/entered").exists()
+    }
+
+    pub(crate) fn has_pasted(&self) -> bool {
+        self.root.join("home/pasted").exists()
     }
 
     fn running(claude_code: &str, reports: &[Value]) -> Self {
@@ -194,6 +220,11 @@ impl Desk {
     }
 
     fn resting(claude_code: &str, reports: &[Value]) -> Self {
+        Self::resting_beside(claude_code, reports, &[])
+    }
+
+    /// `others`: more tasks, each with the folder of its project.
+    fn resting_beside(claude_code: &str, reports: &[Value], others: &[(&str, &str)]) -> Self {
         let root = TestFolder::canonical("task-asks");
         let home = root.join("home");
         let kept = home.join("started-work");
@@ -225,6 +256,21 @@ impl Desk {
             "work": "task", "tool": "claude", "conversations": [TASK], "startedAt": 1,
         });
         fs::write(kept.join(format!("{TASK}.json")), line.to_string()).unwrap();
+        for (id, project) in others {
+            let project = root.join(project);
+            if !project.exists() {
+                test_git_settings::repository(&project, &test_git_settings::TESTER);
+                git(&project, &["commit", "-q", "--allow-empty", "-m", "start"]);
+            }
+            let folder = root.join(id);
+            let place = folder.to_str().unwrap();
+            git(&project, &["worktree", "add", "-q", "-b", id, place]);
+            let line = json!({
+                "format": 1, "repository": project, "worktree": folder, "branch": id,
+                "work": id, "tool": "claude", "conversations": [id], "startedAt": 2,
+            });
+            fs::write(kept.join(format!("{id}.json")), line.to_string()).unwrap();
+        }
         let shell = Path::new("/bin/zsh");
         let host = Terminals::for_account("tester", &home, shell);
         let sign_ins = SignIns::for_account("tester", &home, shell);
@@ -327,6 +373,7 @@ impl Desk {
         let turns = act_door::Turns::shared_with_nobody();
         let mut acts = CatalogueBuilder::with_door(Door::with_log_in(self.log(), turns));
         acts.act::<TaskAskAnswer>(self.reads.clone());
+        acts.act::<TalkPass>(self.reads.clone());
         acts.act::<TalkSend>(self.reads.clone());
         acts.act::<TalkStop>(self.reads.clone());
         acts.act::<TaskEndSettle>(self.reads.clone());
@@ -442,6 +489,24 @@ pub(crate) fn talk_send_scene(door: Door) -> Scene {
     });
     let mut catalogue = CatalogueBuilder::with_door(door);
     catalogue.act::<TalkSend>(UntilItArrived(desk.reads.clone(), flips.clone()));
+    Scene {
+        catalogue,
+        input,
+        flips,
+        keeps: Box::new(desk),
+    }
+}
+
+/// The stand-in writes the file `pasted` as words come to stand in its line.
+pub(crate) fn talk_pass_scene(door: Door) -> Scene {
+    let desk = Desk::with_a_line_beside_others();
+    let flips = desk.root.join("home/pasted");
+    let input = json!({
+        "from": BESIDE, "terminal": desk.terminal(), "id": Uuid::new_v4().to_string(),
+        "intro": "From another", "text": "one",
+    });
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TalkPass>(UntilItArrived(desk.reads.clone(), flips.clone()));
     Scene {
         catalogue,
         input,

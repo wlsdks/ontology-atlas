@@ -16,7 +16,7 @@
     "emptyIndexed": "可搜索 {count} 项，中英文均可。",
     "emptyNoMatch": "{scope} 中没有与“{query}”匹配的概念。",
     "emptyNoMatchFiltered": "在当前筛选条件下，没有与“{query}”匹配的结果。清除上方的筛选可以扩大搜索范围。",
-    "groupConceptRecent": "概念 · 最近",
+    "groupConcepts": "概念",
     "groupConceptMatch": "概念 · 匹配",
     "groupConceptText": "概念 · 文档正文",
     "groupProjectRecent": "项目 · 最近",
@@ -83,7 +83,6 @@
     "screens": {
       "heading": "页面",
       "names": {
-        "computer": "这台电脑",
         "conflicts": "冲突",
         "unverified": "未验证",
         "workarounds": "临时补丁"
@@ -112,8 +111,7 @@
         "conflicts": "合并冲突|重叠|工作树",
         "unverified": "未确认|不确定",
         "workarounds": "临时代码|技术债",
-        "computer": "构建缓存|自动清除|磁盘|剩余空间|CPU|内存|端口",
-        "thisComputer": "CPU|内存|端口|磁盘|程序"
+        "thisComputer": "构建缓存|自动清除|磁盘|剩余空间|CPU|内存|端口|程序"
       }
     },
     "askAgent": "询问智能体"
@@ -221,7 +219,7 @@
       "goTo_measures": "前往指标",
       "goTo_deliverables": "前往交付物",
       "switchFolder": "打开其他文件夹",
-      "newWorktree": "新工作树",
+      "newWorktree": "新任务",
       "toggleTaskList": "收起或展开任务列表",
       "toggleTaskResult": "收起或展开已更改的文件和终端",
       "stepChangedFiles": "阅读已更改的文件时，打开上一个或下一个",

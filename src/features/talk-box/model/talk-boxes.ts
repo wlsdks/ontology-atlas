@@ -88,7 +88,8 @@ function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, { isFir
     notice = { is: 'returned', why: 'gone' };
     outgoing = null;
   }
-  if (sending?.state.kind === 'not-entered' && sending.id !== returned) left = { id: sending.id, text: sending.text, why: sending.state.why, sentAtMs: left?.id === sending.id ? left.sentAtMs : (sentAt ?? nowMs), isSeen: true, isGone: false };
+  // What another task passed on was not written here, so none of it comes back to this box.
+  if (sending?.state.kind === 'not-entered' && sending.state.why !== 'left-to-the-person' && sending.id !== returned) left = { id: sending.id, text: sending.text, why: sending.state.why, sentAtMs: left?.id === sending.id ? left.sentAtMs : (sentAt ?? nowMs), isSeen: true, isGone: false };
   // Entered by hand, so it was sent after all.
   else if (left && left.id === sending?.id) left = null;
   // The line went with the program that drew it.

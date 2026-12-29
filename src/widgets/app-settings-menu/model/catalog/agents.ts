@@ -10,10 +10,16 @@ import {
   type AgentDefaults,
 } from '@/shared/lib/preferences/agent-default-preferences';
 import { chatSendKey } from '@/shared/lib/preferences/agent-default-preferences';
+import {
+  DEFAULT_COMPILE_BRAIN,
+  forgetCompileBrain,
+  readCompileBrain,
+} from '@/shared/lib/preferences/compile-brain-preference';
+import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 import { chatTextSize } from '@/shared/lib/preferences/text-size';
 import { definedSettingPreference, settingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
-import { choiceName } from '@/shared/lib/settings/value-names';
+import { choiceName, tableName } from '@/shared/lib/settings/value-names';
 
 /** One field of the stored agent defaults; `Automatic` is every field's default. */
 function agentDefaultPreference(read: (defaults: AgentDefaults) => string, reset: () => void) {
@@ -53,6 +59,19 @@ export const AGENTS_CATALOG: readonly SettingsCatalogEntry[] = [
     section: 'agents',
     labelKey: 'settings.wikiWriteModeLabel',
     keywordsKey: 'settingsAgents.wikiWriteModeKeywords',
+  },
+  {
+    id: 'compile-brain',
+    section: 'agents',
+    labelKey: 'settingsGathered.library.brainLabel',
+    keywordsKey: 'settingsGathered.library.brainKeywords',
+    preference: settingPreference({
+      read: readCompileBrain,
+      fallback: DEFAULT_COMPILE_BRAIN,
+      reset: forgetCompileBrain,
+      subscribe: subscribeToPreferenceChange,
+    }),
+    valueName: tableName({ agent: 'settingsGathered.library.brainAgent', local: 'settingsGathered.library.brainLocal' }),
   },
   {
     id: 'agent-default-conversation',
@@ -96,12 +115,5 @@ export const AGENTS_CATALOG: readonly SettingsCatalogEntry[] = [
     keywordsKey: 'settingsAgents.handKeywords',
     address: DESTINATION_ADDRESS.atlasHand,
     available: isHandOffered,
-  },
-  {
-    id: 'door-mcp',
-    section: 'agents',
-    labelKey: 'settingsAgents.mcpLabel',
-    keywordsKey: 'settingsAgents.mcpKeywords',
-    address: DESTINATION_ADDRESS.mcp,
   },
 ];

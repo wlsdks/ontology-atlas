@@ -437,6 +437,7 @@
       "wiki": "This is a wiki page about sources. The map holds concepts, and a page like this is read in the Wiki beside its source.",
       "organization": "An organization document. It is never drawn on the code map.",
       "kind": "The map does not draw this kind of document.",
+      "automation": "An automation's file. It is never drawn on the map; the Automations screen reads it.",
       "noKind": "This document has no kind, so it is not on the map.",
       "noKindChoose": "This document has no kind, so it is not on the map. Choose one above to add it."
     },

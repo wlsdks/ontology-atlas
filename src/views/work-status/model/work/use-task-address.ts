@@ -26,7 +26,11 @@ export function useTaskAddress({ address: { tab, task }, open, isListed, openTas
       onTheWay.current = [];
       return;
     }
-    if (open === null) return;
+    if (open === null) {
+      // What opens first reads the address itself, and a press before that goes over it.
+      seen.current = task;
+      return;
+    }
     const hasMoved = task !== seen.current;
     seen.current = task;
     if (hasMoved) {

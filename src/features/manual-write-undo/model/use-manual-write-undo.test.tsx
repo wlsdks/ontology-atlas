@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { documentDraftScope, holdEditorText } from "@/entities/docs-vault";
+import { wroteInApp } from "@/shared/lib/edit-provenance/app-write-windows";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
 import { waitFor } from "@/tests/helpers/wait-for";
@@ -403,4 +404,19 @@ it("keeps only the file that changed when the second one already said it", async
   files.set("project", "an agent's words");
   await act(async () => void hook.result.current.undoLastManualWrite());
   expect([...files]).toEqual([["domains/a", "old"], ["project", "an agent's words"]]);
+});
+
+it("knows a deleted file it put back for its own write, so nobody is told it changed outside", async () => {
+  const { files, vault, hook } = setup();
+  await act(() => hook.result.current.runManualWrite({ slug: "domains/a", name: "Refund", message: "deleted", write: () => vault.deleteDoc("domains/a").then(() => null) }));
+  hook.rerender({ folder: "local:a" });
+  let putBackAtMs = 0;
+  vault.createDoc.mockImplementationOnce(async (slug: string, content: string) => {
+    putBackAtMs = Date.now();
+    files.set(slug, content);
+    return content;
+  });
+  await act(async () => void hook.result.current.undoLastManualWrite());
+  await waitFor(() => expect(files.get("domains/a")).toBe("old"));
+  expect(wroteInApp("shop", putBackAtMs, "domains/a")).toBe(true);
 });

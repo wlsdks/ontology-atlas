@@ -8,6 +8,10 @@
     "sessions": "新开 {count} 个对话",
     "nothing": "没有记录"
   },
+  "agents": {
+    "days": "{shown} 天",
+    "only": "只看与 {agent} 共度的日子"
+  },
   "abilities": {
     "heading": "我的能力",
     "times": "最初的 {ratio} 倍",

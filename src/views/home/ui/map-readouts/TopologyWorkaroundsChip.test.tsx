@@ -6,11 +6,11 @@ import { TooltipProvider } from "@/shared/ui/hints/tooltip";
 import type { WorkaroundsChip } from "../../lib/workarounds/lens-marks";
 import { TopologyWorkaroundsChip, useKeptWorkaroundsChip } from "./TopologyWorkaroundsChip";
 
-const COUNTED: WorkaroundsChip = { kind: "count", count: 49, change: { direction: "up", amount: 3, since: "2026-10-25" }, fixesWaiting: 0 };
+const COUNTED: WorkaroundsChip = { kind: "count", count: 49, change: { direction: "up", amount: 3, weeks: 8 }, fixesWaiting: 0 };
 
 function Toolbar({ folder, chip }: { folder: string; chip: WorkaroundsChip | null }) {
   const shown = useKeptWorkaroundsChip(folder, chip);
-  return shown ? <TopologyWorkaroundsChip chip={shown} open={false} onToggle={vi.fn()} /> : null;
+  return shown ? <TopologyWorkaroundsChip chip={shown} open={false} mapPanelOpen={false} onToggle={vi.fn()} /> : null;
 }
 const open = (folder: string, chip: WorkaroundsChip | null) => render(
   <IntlProvider locale="ko" messages={messages} timeZone="UTC"><TooltipProvider><Toolbar folder={folder} chip={chip} /></TooltipProvider></IntlProvider>,
@@ -40,6 +40,6 @@ describe("the workarounds chip", () => {
   it("says what a workaround is on focus", async () => {
     open("/work/store", COUNTED);
     await act(async () => fireEvent.focus(screen.getByTestId("workarounds-chip")));
-    expect(screen.getByRole("tooltip")).toHaveTextContent("우회 코드는 원인을 고치지 않고 문제를 미뤄 둔 코드예요.");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("원인을 고치지 않고 넘어간 코드예요.");
   });
 });

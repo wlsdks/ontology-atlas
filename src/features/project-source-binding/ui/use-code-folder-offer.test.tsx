@@ -38,15 +38,17 @@ async function setup(kind: 'git' | 'folder', { picked = '/work/other', recorded 
   const pickRoot = vi.fn(async () => picked);
   const runtime: ProjectSourceRuntime = { pickRoot, rootPathOf: () => `${ROOT}/atlas`, ...program };
   const onConnected = vi.fn();
+  const looked: boolean[] = [];
   function Stage() {
     const { offer } = useCodeFolderOffer({ vaultHandle: handle, projectSlugs: ONE, docs, nodes, onConnected, runtime });
+    if (offer && looked.at(-1) !== offer.isLooking) looked.push(offer.isLooking);
     return offer ? <div>{offer.folder ? <p data-testid={offer.folder.testId}>{offer.folder.path}</p> : null}{offer.action}{offer.link}{offer.note}
       <ConnectAnotherFolder vaultHandle={handle} projectSlug="shop" docs={docs} nodes={nodes} onConnected={onConnected} runtime={runtime} className="">Connect in its place</ConnectAnotherFolder>
     </div> : null;
   }
   render(<IntlProvider locale="en" messages={en}><Stage /></IntlProvider>);
   const written = () => files.get(RECORD) ?? '';
-  return { disk, onConnected, pickRoot, written };
+  return { disk, looked, onConnected, pickRoot, written };
 }
 
 describe('the code folder offer', () => {
@@ -69,8 +71,9 @@ describe('the code folder offer', () => {
   });
 
   it('asks for the folder by its one name when the open folder lies in no repository', async () => {
-    await setup('folder');
+    const { looked } = await setup('folder');
     expect(await screen.findByRole('button', { name: 'Connect code folder' })).toBeVisible();
+    await waitFor(() => expect(looked, 'it looks first, and only then says there is none').toEqual([true, false]));
     expect(screen.queryByTestId('code-folder-found')).toBeNull();
   });
 

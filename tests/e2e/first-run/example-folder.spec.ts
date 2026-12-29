@@ -79,7 +79,7 @@ test('closing the example from another screen returns to the start screen and st
 });
 
 /** Leaving the app is leaving the example: the next launch finds the door and the same records. */
-/** Settings › General, where the view mode is chosen. */
+/** Settings › General, where Concept detail is chosen. */
 async function openGeneralSettings(page: Page) {
   await page.locator('[data-testid="app-settings-trigger"]:visible').click();
   await page.getByTestId('app-settings-nav-screen').click();
@@ -106,7 +106,7 @@ test('Back leaves the example for the start screen, from the map and from anothe
   await expect(page.getByTestId('door-example')).toBeVisible();
 });
 
-test('the door opens the example as a read-only map, named Example, in General, on the reading rail', async ({ page }) => {
+test('the door opens the example as a read-only map, named Example, in plain words, on the reading rail', async ({ page }) => {
   await openExample(page, 'en');
 
   await expect(page.getByTestId('vault-switch-chip')).toHaveText(/Example · Online store/);
@@ -117,7 +117,7 @@ test('the door opens the example as a read-only map, named Example, in General, 
     ['map', 'changes'].map((id) => `app-nav-rail-item-${id}`),
   );
   await openGeneralSettings(page);
-  await expect(page.getByTestId('app-settings-popover').getByRole('radio', { name: 'General', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('app-settings-popover').getByRole('radio', { name: 'Plain words', exact: true })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
 
   await page.getByTestId('vault-switch-chip').click();
@@ -142,6 +142,8 @@ test('a write in the example is refused with the reason and the way to a folder'
   await page.getByTestId('changes-tab-recheck').click();
   await expect(page.getByTestId('recheck-section')).toBeVisible();
   await expect(page.getByTestId('review-still-right')).toHaveCount(0);
+  await expect(page.getByTestId('review-read-only')).toContainText('The example is read only');
+  await expect(page.getByTestId('review-wrong')).toHaveCount(0);
   await page.getByTestId('changes-tab-merged').click();
   await expect(page.getByTestId('change-example-no-history')).toHaveText(/The example has no Git history/);
 });
@@ -154,7 +156,7 @@ test('opening and leaving the example changes nothing stored on the computer', a
   await expect(page.getByTestId('map-detail-panel')).toBeVisible();
   await page.keyboard.press('Escape');
   await openGeneralSettings(page);
-  await page.getByTestId('app-settings-popover').getByRole('radio', { name: 'Developer', exact: true }).click();
+  await page.getByTestId('app-settings-popover').getByRole('radio', { name: 'With code', exact: true }).click();
   await page.keyboard.press('Escape');
   await navigateInApp(page, '/en/changes/?guides=off');
   await page.getByTestId('changes-tab-merged').click();

@@ -249,7 +249,6 @@ test.describe("harness improve", () => {
       await openImprove(page, { state: stateWith({ proposals: [overlap], badgeCount: 1 }), offered: [overlap] }, "en");
       const detail = page.getByTestId("harness-improve-detail");
       await expect(detail.getByTestId("harness-improve-overlap-limit")).toContainText(en.kinds.overlap.limit);
-      await detail.getByTestId("harness-improve-evidence-toggle").click();
       await expect(detail.getByTestId("harness-improve-evidence").getByRole("columnheader").last()).toHaveText(en.evidence.colPeak);
       expect(await detail.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
       const hint = detail.getByTestId("harness-improve-info-shared-machine");
@@ -297,6 +296,65 @@ test.describe("harness improve", () => {
     await page.getByTestId("harness-improve-check-now").click();
     await expect.poll(async () => (await improveCalls(page, "check_now")).length).toBe(1);
   });
+
+  const LARGEST = {
+    wide: proposal("wideSubagent", "atlas-wide-subagent.md", {
+      cost: { tokens: 90_000_000, minutes: null, share: 0.39 },
+      problem: { ...proposal("wideSubagent", "").problem, count: 135, calls: 2_983, limit: 80 },
+      evidence: [
+        { session8: "3f2a9c01", atMs: NOW - 2 * DAY_MS, agent: "general-purpose", figure: 2_983 },
+        { session8: "9b0d77e4", atMs: NOW - 3 * DAY_MS, agent: "Explore", figure: 412 },
+      ],
+    }),
+    long: proposal("longSession", "atlas-long-session.md", { problem: { ...proposal("longSession", "").problem, limit: 150_000 } }),
+    repeat: proposal("repeatCommand", "atlas-repeat-command.md", { cost: { tokens: null, minutes: 14, share: 0.06 } }),
+  };
+
+  for (const width of [1440, 1040]) {
+    test(`a proposal's largest figure is drawn as dots across the panel at ${width}, and one without a limit as its sessions`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await installHarnessRuntime(page);
+      await openImprove(page, { state: stateWith({ proposals: Object.values(LARGEST), badgeCount: 3 }), offered: Object.values(LARGEST) });
+      const detail = page.getByTestId("harness-improve-detail");
+      const dots = detail.getByTestId("harness-improve-dots");
+      const picture = async (name: string, panel = detail) => {
+        await waitForAnimationsDone(page.locator("body"));
+        await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`) });
+        expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth), `${name} scrolls sideways`).toBe(true);
+      };
+
+      await expect(dots).toHaveAttribute("data-dots", "2983");
+      const inks = await dots.evaluate((canvas: HTMLCanvasElement) => {
+        const scale = canvas.width / canvas.clientWidth;
+        const drawn = (x: number, y: number) => [...canvas.getContext("2d")!.getImageData(x * scale + 1, y * scale + 1, 1, 1).data];
+        return { first: drawn(0, 0), thirdLine: drawn(0, 10), fillsPanel: canvas.clientWidth === canvas.parentElement!.clientWidth };
+      });
+      expect(inks.fillsPanel).toBe(true);
+      expect(inks.first[3]).toBe(255);
+      expect(inks.thirdLine[3]).toBe(158);
+      await picture("wideSubagent");
+      await detail.getByTestId("harness-improve-evidence-toggle").press("Enter");
+      await expect(detail.getByTestId("harness-improve-evidence-row")).toHaveCount(2);
+      await detail.getByTestId("harness-improve-raw-toggle").click();
+      await expect(detail.getByTestId("harness-improve-diff")).toBeVisible();
+      await picture("wideSubagent-open");
+
+      await proposals(page).nth(1).click();
+      await expect(dots).toHaveAttribute("data-dots-to-limit", "150");
+      await picture("longSession");
+
+      await proposals(page).nth(2).click();
+      await expect(dots).toHaveCount(0);
+      await expect(detail.getByTestId("harness-improve-evidence-row")).toHaveCount(1);
+      await picture("repeatCommand");
+
+      await proposals(page).nth(0).click();
+      await detail.getByTestId("harness-improve-keep").click();
+      const kept = page.getByTestId("harness-improve-kept-detail");
+      await expect(kept).toBeVisible();
+      await picture("applied", kept);
+    });
+  }
 
   const NOTHING = stateWith({
     status: { kind: "nothing", done: 0, total: 0, checkedAtMs: NOW - 3_600_000 },
@@ -353,7 +411,7 @@ test.describe("harness improve", () => {
         // No text runs past a box that clips it.
         const clipped = await page.getByTestId("harness-improve").evaluate((root) =>
           [...root.querySelectorAll<HTMLElement>("span, p, h2, h3, dd, dt")]
-            .filter((element) => element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflow !== "visible")
+            .filter((element) => !element.classList.contains("sr-only") && element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflow !== "visible")
             .map((element) => element.textContent),
         );
         expect(clipped, `${name} clips text`).toEqual([]);

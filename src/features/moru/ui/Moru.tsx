@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
@@ -8,12 +8,16 @@ import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { holdFor } from '@/shared/lib/scheduling/delays';
 import { LiveAnnouncer } from '@/shared/ui/status/live-announcer';
 
+import { LEDGE_SIZE } from '../ledge/ledge-place';
+import { MoruLedgeDoor } from '../ledge/MoruLedgeDoor';
+import { useFeetOnLedge } from '../ledge/use-feet-on-ledge';
 import { focusHim } from '../lib/focus-him';
 import { useWindowSize } from '../lib/use-window-size';
 import { placeOfDrop, type MoruCorner } from '../model/kept-place';
 import { figureImages } from '../model/figure-clips';
 import { moruFirstHideSaid, moruRestMovesPreference, moruShownPreference, useKeptPlace, writeKeptPlace } from '../model/moru-preferences';
 import type { MoruTalk } from '../model/moru-talk';
+import { pagePlace, usePagePlace } from '../model/page-place';
 import { requestIdOf } from '../model/seen-request';
 import type { MoruSpot } from '../model/standing-spot';
 import { wordsPlace } from '../model/words-place';
@@ -46,13 +50,23 @@ interface MoruProps {
   onTakenOff: () => void;
 }
 
-/** Moru while he stands: the figure, what he says, his menu. Mounted only then, so nothing of him runs behind the panel. */
+/** Moru while he stands, on his spot or where the page draws him: the figure, what he says, his menu. Mounted only then, so nothing of him runs behind the panel. */
 export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onOpenTalk, onSeeAll, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
   const t = useTranslations('moru');
   const window = useWindowSize();
   const restMoves = moruRestMovesPreference.use();
   const wasMoved = useKeptPlace(corner.place) !== null;
-  const { feet, size } = spot;
+  const place = usePagePlace();
+  const { door } = place;
+  const [wasOnThePage, setWasOnThePage] = useState(false);
+  if (door && !wasOnThePage) setWasOnThePage(true);
+  const lastPlace = useRef(place);
+  useLayoutEffect(() => {
+    if (lastPlace.current.door !== place.door && place.hadFocus) focusHim();
+    lastPlace.current = place;
+    pagePlace.focusWasGiven();
+  }, [place]);
+  const { size } = spot;
   const { state, minutes } = useShownState(talk.facts);
   const [isMenuOpen, setMenuOpen] = useState(false);
   const [isMoving, setMoving] = useState(false);
@@ -64,7 +78,6 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
   const isQuietNews = useStays(state === 'quiet' ? talk.stepKey : null, NEWS_STAYS_MS);
   const firstHide = useFirstHide(justHidden);
 
-  const place = wordsPlace(feet, size, window);
   const { doing, request } = talk;
   const doingWords = doing.concept && doing.kind !== 'any' ? t(`doing.${doing.kind}`, { name: doing.concept.name }) : t('doing.any');
   const stop = talk.ended?.stop ?? null;
@@ -93,6 +106,19 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
             : state === 'resting' && noticed.isLong ? 'open' : null;
   const heldSays = useHeldValue(says);
 
+  const feetOnLedge = useFeetOnLedge(door, isMenuOpen || says !== null || card.isUp);
+  const feet = feetOnLedge ?? spot.feet;
+  const besideHim = wordsPlace(feet, door ? LEDGE_SIZE : size, window);
+
+  const notice = (next: boolean, by: 'pointer' | 'focus') => {
+    if (next) {
+      noticed.begin();
+      card.enter(by, 'him');
+    } else {
+      noticed.leave();
+      card.leave(by);
+    }
+  };
   const openMenu = () => {
     noticed.end();
     setMenuOpen(true);
@@ -105,33 +131,31 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
   return (
     <>
       <LiveAnnouncer message={isMoving ? t('menu.moving') : state === 'waiting' ? t('mark.needsYou') : ''} />
-      <MoruFigure
-        feet={feet}
-        size={size}
-        window={window}
-        state={state}
-        stepKey={talk.stepKey}
-        name={stateWords}
-        label={state === 'quiet' ? t('doing.quietShort', { minutes }) : null}
-        restMoves={restMoves}
-        isMoving={isMoving}
-        onMovingEnds={() => setMoving(false)}
-        onPress={onOpenTalk}
-        onPlace={(dropped) => writeKeptPlace(corner.place, placeOfDrop(dropped, corner, size, window))}
-        onCarried={setCarried}
-        onMenu={openMenu}
-        onNotice={(next, by) => {
-          if (next) {
-            noticed.begin();
-            card.enter(by, 'him');
-          } else {
-            noticed.leave();
-            card.leave(by);
-          }
-        }}
-        onReachedByKey={card.reachedByKey}
-      />
-      <MoruWords open={says !== null} place={place} tailFromEdge={LINE_TAIL} testId="moru-words" className="h-9 px-3">
+      {door ? (
+        <MoruLedgeDoor door={door} state={state} name={stateWords} onPress={onOpenTalk} onMenu={openMenu} onNotice={notice} onReachedByKey={card.reachedByKey} />
+      ) : (
+        <div className={wasOnThePage ? 'transition-opacity duration-[var(--motion-fast)] ease-[var(--motion-ease)] starting:opacity-0' : undefined}>
+          <MoruFigure
+            feet={spot.feet}
+            size={size}
+            window={window}
+            state={state}
+            stepKey={talk.stepKey}
+            name={stateWords}
+            label={state === 'quiet' ? t('doing.quietShort', { minutes }) : null}
+            restMoves={restMoves}
+            isMoving={isMoving}
+            onMovingEnds={() => setMoving(false)}
+            onPress={onOpenTalk}
+            onPlace={(dropped) => writeKeptPlace(corner.place, placeOfDrop(dropped, corner, size, window))}
+            onCarried={setCarried}
+            onMenu={openMenu}
+            onNotice={notice}
+            onReachedByKey={card.reachedByKey}
+          />
+        </div>
+      )}
+      <MoruWords open={says !== null} place={besideHim} tailFromEdge={LINE_TAIL} testId="moru-words" className="h-9 px-3">
         <div className="flex h-full items-center gap-2 whitespace-nowrap" onPointerEnter={noticed.stay} onPointerLeave={noticed.leave}>
           {heldSays === 'doing' ? (
             <button
@@ -156,7 +180,7 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
           )}
         </div>
       </MoruWords>
-      <MoruWords open={asks !== null} place={place} tone="waiting" tailFromEdge={CARD_TAIL} testId="moru-request">
+      <MoruWords open={asks !== null} place={besideHim} tone="waiting" tailFromEdge={CARD_TAIL} testId="moru-request">
         {heldRequest ? (
           <div
             onPointerEnter={() => card.enter('pointer', 'card')}
@@ -181,11 +205,11 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
         <MoruMenu
           feet={feet}
           onOpenTalk={onOpenTalk}
-          onMove={() => {
+          onMove={door ? null : () => {
             setMoving(true);
             focusHim();
           }}
-          onFirstPlace={wasMoved ? () => {
+          onFirstPlace={wasMoved && !door ? () => {
             writeKeptPlace(corner.place, null);
             focusHim();
           } : null}

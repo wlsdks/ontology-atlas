@@ -81,6 +81,11 @@ describe("flat selection framing", () => {
     return b.minX >= free.minX + margin - 1e-6 && b.maxX <= free.maxX - margin + 1e-6 && b.minY >= free.minY + margin - 1e-6 && b.maxY <= free.maxY - margin + 1e-6;
   });
 
+  it("leaves the view where it is when the free map is narrower than its margins", () => {
+    const sliver = { ...free, minX: 852, maxX: 868 };
+    expect(selectionFrameTarget(view, [[mark(500, 0)]], viewport, sliver, 32, 0.5)).toBeNull();
+  });
+
   it("pans the selection and its neighbours out from under the panel at the same zoom, by the least slide", () => {
     const near = [mark(500, 0), mark(560, 30), mark(620, -40)];
     const target = selectionFrameTarget(view, [near], viewport, free, margin, 0.5)!;

@@ -7,6 +7,7 @@
 )]
 
 use std::fs;
+use std::io::Write as _;
 use std::time::Duration;
 
 use atlas_contract::{Budget, Fetches};
@@ -109,6 +110,28 @@ fn an_agent_that_goes_on_with_a_task_has_its_earlier_words_before_its_own() {
         assert_eq!((view.hears, view.stands), (Hears::Yes, TalkStanding::Works));
         assert_eq!(view.turns.len(), 3);
     });
+}
+
+#[test]
+fn a_message_that_its_file_already_holds_is_told_once() {
+    let prompt = json!({ "hook_event_name": "UserPromptSubmit", "prompt": "three" });
+    let desk = Desk::resting_until_it_reports(&[goes_on("resume"), prompt]);
+    desk.keeps(&SAID);
+    let written_since = json!({
+        "type": "user", "uuid": "u99", "parentUuid": "u13", "isSidechain": false,
+        "timestamp": "2099-01-01T00:00:00.000Z", "sessionId": TASK,
+        "message": { "role": "user", "content": "three" },
+    });
+    let mut file = fs::OpenOptions::new()
+        .append(true)
+        .open(desk.kept_talk())
+        .unwrap();
+    writeln!(file, "{written_since}").unwrap();
+    desk.goes_on();
+    let terminal = desk.terminal();
+    until("its own words", || desk.words(&terminal).len() >= 5);
+    assert_eq!(desk.words(&terminal)[..4], WORDS);
+    assert_eq!(desk.words(&terminal)[4..], ["three"]);
 }
 
 #[test]

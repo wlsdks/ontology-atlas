@@ -36,7 +36,7 @@ const draw = (evidence = compared) => {
   <>
     <MapRecheckLine nodes={nodes} vaultHandle={null} readiness={{ state: "unavailable", unbound: null }} onSelectNode={() => {}} />
     <TopologyNeuralLegend evidence={evidence} nodes={nodes} concepts={nodes} focused={false} />
-    <TopologyFlatKey evidence={evidence} nodes={nodes} concepts={nodes} selected={false} lineKinds={null} links={null} agentMarksFolder={null} />
+    <TopologyFlatKey evidence={evidence} nodes={nodes} concepts={nodes} selected={false} isInDomain={false} lineKinds={null} links={null} agentMarksFolder={null} />
   </>,
   ));
 };
@@ -92,7 +92,7 @@ describe("what the map calls to review", () => {
   it("tells projects from domains, and names the line between them only while it is drawn, once a folder holds several", () => {
     const several = [["shop", "project"], ["ops", "project"], ["pay", "domain"]].map(([id, kind]) => ({ id: id!, kind: kind! }));
     const keysWith = (lineKinds: number) => {
-      const { unmount } = render(inKorean(<TopologyFlatKey evidence={compared} nodes={several} concepts={nodes} selected={false} lineKinds={lineKinds} links={null} agentMarksFolder={null} />));
+      const { unmount } = render(inKorean(<TopologyFlatKey evidence={compared} nodes={several} concepts={nodes} selected={false} isInDomain={false} lineKinds={lineKinds} links={null} agentMarksFolder={null} />));
       const keys = [...screen.getByTestId("topology-flat-key").querySelectorAll("[data-legend-key]")].map((key) => key.textContent);
       unmount();
       return keys;

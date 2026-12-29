@@ -9,7 +9,8 @@ import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-l
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { RowButton } from "@/shared/ui";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
-import { gitListColumn, GIT_ROW_OPEN } from "@/shared/ui/tokens/git-frame";
+import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
+import { GIT_ROW_OPEN } from "@/shared/ui/tokens/git-frame";
 
 import { foldersBeside, nameOf } from "../lib/file-names";
 import { fileItems } from "../lib/list-items";
@@ -21,7 +22,7 @@ import { ListNotice } from "./files/ListNotice";
 import { useFileRows, type ListHandle } from "./files/use-file-rows";
 import { NO_WORDS, type RowWords } from "./files/use-row-words";
 import { ListLine } from "./ListLine";
-import { useSideOpener } from "./HeadLine";
+import { useIsSideFolded } from "./HeadLine";
 import { LinesPane, type PaneHandle } from "./pane/LinesPane";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { useWidth } from "./use-width";
@@ -80,7 +81,7 @@ export function StashView({ vaultPath, hash, head, result, listSeat }: {
   const list = useFoldedList(files.length > 0, "[data-row-index]", { result });
   const listId = useId();
   const { showList, showContent } = list;
-  const isSideFolded = useSideOpener() !== null;
+  const isSideFolded = useIsSideFolded();
   return (
     <section data-testid="git-stash" className={LIST_AND_PAGE}>
       {listSeat ? createPortal(<PageListButton list={list} controls={listId} name="files" count={stash ? files.length : null} />, listSeat) : null}

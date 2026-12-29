@@ -156,6 +156,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
     if (!autoGrow) return;
     const element = innerRef.current;
     if (!element) return;
+    // The seat keeps its height while the field is measured at one row: a scroller beside it that stands at its end
+    // would be clamped up by the browser, and read as moved by the person.
+    const seat = element.parentElement;
+    if (seat) seat.style.minHeight = `${seat.offsetHeight}px`;
     element.style.height = "auto";
     const style = getComputedStyle(element);
     const line = parseFloat(style.lineHeight) || 20;
@@ -167,6 +171,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
     const next = Math.min(element.scrollHeight, ceiling);
     element.style.height = `${next}px`;
     element.style.overflowY = element.scrollHeight > ceiling ? "auto" : "hidden";
+    if (seat) seat.style.minHeight = "";
   }, [autoGrow, maxRows, value]);
   return (
     <FieldShell {...{ id, label, labelledBy, className, hint, hintId, error, errorId }}>

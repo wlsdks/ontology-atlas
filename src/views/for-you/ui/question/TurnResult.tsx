@@ -4,7 +4,6 @@ import { useTranslations } from 'use-intl';
 import { useWorkRunElapsed } from '@/features/work-run';
 import type { AnswerPassage } from '@/features/question-answer';
 import { cn } from '@/shared/lib/cn';
-import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
 import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
 import { Button } from '@/shared/ui';
 import { useUndoStopWords, type AnswerTurn, type FolderAgents } from '@/widgets/agent-talk-panel';
@@ -13,7 +12,7 @@ import { addedWords, answerSectionOf, isUnderWay, type AnswerSection, type Answe
 import type { ForYouQuestionRow } from '../../model/for-you-row';
 import { openingWords } from '../../model/opening-words';
 import { STAMP, WrittenLine } from '../WrittenLine';
-import { ACT_LINK, PRIMARY, QUIET_BUTTON, SECONDARY, TERTIARY } from '../stage-parts';
+import { ACT_LINK, PRIMARY, SECONDARY, TERTIARY } from '../stage-parts';
 
 const CAPTION = {
   connecting: 'turn.connecting',
@@ -33,12 +32,11 @@ const CAPTION = {
 const LIST = { Includes: 'document.includes', Excludes: 'document.excludes', Uncertainty: 'turn.unverifiedList' } as const satisfies Record<AnswerSection, string>;
 
 const WATCH_DOT = <span className="size-2 rounded-full bg-[color:var(--workshop-watch)]" />;
-/** Where the person has something to do or look at; an answer that landed has its check. */
+/** Where an agent works, or the person has something to do or look at. */
 const MARK: Partial<Record<AnswerStage, ReactNode>> = {
   connecting: <WorkGlyph phase="running" inControl />,
   writing: <WorkGlyph phase="running" inControl />,
   asking: WATCH_DOT,
-  written: <span className="text-[color:var(--color-status-success)]"><DrawnCheck size={14} settle /></span>,
   keptOpen: WATCH_DOT,
   lost: WATCH_DOT,
   partly: WATCH_DOT,
@@ -52,7 +50,7 @@ export function TurnCaption({ row, stage, turn, swap }: { row: ForYouQuestionRow
   const list = stage === 'written' ? answerSectionOf(row.document, turn.passage) : null;
   const elapsed = useWorkRunElapsed(running ? { phase: 'running', startedAt: turn.startedAt, endedAt: turn.endedAt } : null);
   return (
-    <p role="status" data-testid="for-you-turn" data-answer-stage={stage} className={cn('flex min-w-0 items-center gap-2 break-keep text-body leading-body font-[var(--font-weight-emphasis)]', PRIMARY)}>
+    <p role="status" data-testid="for-you-turn" data-answer-stage={stage} className={cn('flex min-w-0 items-center gap-2 break-keep text-body leading-body', stage === 'written' ? TERTIARY : cn('font-[var(--font-weight-emphasis)]', PRIMARY))}>
       <span key={stage} className={cn('flex min-w-0 items-center gap-2', swap)}>
         {MARK[stage] ? <span className="grid flex-none place-items-center">{MARK[stage]}</span> : null}
         <span className="min-w-0">{list ? t('turn.writtenUnder', { list: t(LIST[list]) }) : t(CAPTION[stage], { agent: turn.agent })}</span>
@@ -113,7 +111,7 @@ export function TurnFound({ row, stage, turn }: { row: ForYouQuestionRow; stage:
   const { passage } = turn;
   return (
     <div data-testid="for-you-found" className="grid gap-2.5">
-      {passage ? <p className={cn('break-keep text-reading [overflow-wrap:anywhere]', PRIMARY)}><Passage passage={passage} row={row} code="text-body-lg" isDated={stage !== 'written'} /></p> : null}
+      {passage ? <p className={cn('break-keep text-body-lg leading-body-lg [overflow-wrap:anywhere]', PRIMARY)}><Passage passage={passage} row={row} code="text-body" isDated={stage !== 'written'} /></p> : null}
       {stage === 'written' ? null : <Said turn={turn} />}
       {stage === 'notWritten' || stage === 'unchanged' || passage?.text.trim() === turn.typed.trim() ? null : <p data-testid="for-you-own" className={cn('break-keep text-body leading-body [overflow-wrap:anywhere]', TERTIARY)}><OwnWords typed={turn.typed} /></p>}
     </div>
@@ -136,35 +134,32 @@ export interface AgentActions {
   onUndo: () => void;
   /** Selects the request the turn stands on; `null` when its row is not in the queue. */
   onSeeRequest: (() => void) | null;
-  onOpenDocument: () => void;
-  /** `null` when the turn's conversation cannot be opened. */
-  onOpenConversation: (() => void) | null;
 }
 
-/** What can be done to the agent's part: stop it, answer it, take it back, or look at what it did. */
-export function AgentActs({ row, stage, turn, folder, className, children, ...on }: AgentActions & { row: ForYouQuestionRow; stage: AnswerStage; turn: AnswerTurn; folder: FolderAgents; className?: string; /** Stands among them, after Undo. */ children?: ReactNode }) {
+/** What can be done to the agent's part: stop it, answer it, or take it back. */
+export function AgentActs({ row, stage, turn, folder, ...on }: AgentActions & { row: ForYouQuestionRow; stage: AnswerStage; turn: AnswerTurn; folder: FolderAgents }) {
   const t = useTranslations('forYou');
   const tUndo = useTranslations('agentUndo');
   const undoSays = useId();
   const quiet = (testId: string, label: string, onClick: () => void, extra: { disabled?: boolean; title?: string; 'aria-describedby'?: string } = {}) => (
-    <Button variant="outline" size="sm" data-testid={testId} className={QUIET_BUTTON} onClick={onClick} {...extra}>{label}</Button>
-  );
-  const link = (testId: string, label: string, onClick: () => void) => (
-    <button type="button" data-testid={testId} className={ACT_LINK} onClick={onClick}>{label}</button>
+    <Button variant="outline" size="md" data-testid={testId} className="flex-none" onClick={onClick} {...extra}>{label}</Button>
   );
   const settled = turn.phase === 'settled';
   // After a stop short the same press goes on with what is left. The store takes nothing back while an agent works in the folder.
   const canUndo = settled && turn.undo !== 'none';
   return (
-    <div data-testid="for-you-agent-acts" className={cn('flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2', className)}>
+    <div data-testid="for-you-agent-acts" className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
       {stage === 'connecting' ? quiet('for-you-cancel', t('turn.cancel'), on.onCancel) : null}
       {stage === 'asking' && on.onSeeRequest ? quiet('for-you-see-request', t('turn.seeRequest'), on.onSeeRequest) : null}
       {stage === 'writing' ? quiet('for-you-stop', t('turn.stop'), on.onStop, { disabled: turn.phase !== 'writing' }) : null}
       {canUndo ? quiet('for-you-undo', tUndo(turn.undo === 'running' ? 'undoing' : 'undo'), on.onUndo, { disabled: turn.undo === 'running' || folder !== 'free', title: t('turn.undoDoes'), 'aria-describedby': undoSays }) : null}
-      {children}
-      {settled && turn.outcome !== 'unchanged' && turn.outcome !== 'notWritten' ? link('for-you-open-document', t('action.document'), on.onOpenDocument) : null}
-      {on.onOpenConversation ? link('for-you-see-conversation', t('turn.conversation'), on.onOpenConversation) : null}
       {canUndo ? <UndoSays id={undoSays} row={row} turn={turn} folder={folder} /> : null}
     </div>
   );
+}
+
+/** The way to the conversation the answer went through. */
+export function ConversationLink({ onOpen }: { onOpen: () => void }) {
+  const t = useTranslations('forYou');
+  return <button type="button" data-testid="for-you-see-conversation" className={ACT_LINK} onClick={onOpen}>{t('turn.conversation')}</button>;
 }

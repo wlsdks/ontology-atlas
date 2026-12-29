@@ -34,4 +34,6 @@ pub enum WhyNotEntered {
     Gone,
     /// Nothing would hold the agent to the message's limit, as its hooks are switched off.
     NothingHolds,
+    /// It was typed for the person to read and enter.
+    LeftToThePerson,
 }

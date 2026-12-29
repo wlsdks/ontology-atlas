@@ -31,6 +31,8 @@ declare module '@/shared/lib/atlas-client/call' {
     talk_hold: { kind: 'act'; input: TalkHoldInput; shown: null; did: TalkHeld; code: 'talk-hold-no-talk' | 'talk-hold-not-held' };
     /** Opens a conversation of a panel with an agent, in a terminal of its own. */
     talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-account-folder-gone' | 'talk-open-account-is-another' | 'talk-open-account-key-used' | 'talk-open-account-left-folder-gone' | 'talk-open-account-left-is-another' | 'talk-open-account-list-unreadable' | 'talk-open-account-no-program' | 'talk-open-account-not-listed' | 'talk-open-account-not-told' | 'talk-open-account-shell-decides' | 'talk-open-account-too-old' | 'talk-open-cannot-go-on' | 'talk-open-connector-changed' | 'talk-open-connector-name-taken' | 'talk-open-connector-needs-claude-code' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-needs-claude-code' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-project-not-told' | 'talk-open-runs-elsewhere' | 'talk-open-too-long' | 'talk-open-unknown-program-file' };
+    /** Types what the agent of one task said into the input line of another's, for the person to enter. */
+    talk_pass: { kind: 'act'; input: TalkPassInput; shown: null; did: TalkPassed; code: 'talk-pass-agent-asks' | 'talk-pass-agent-gone' | 'talk-pass-busy' | 'talk-pass-empty' | 'talk-pass-half-typed' | 'talk-pass-just-typed' | 'talk-pass-line-not-found' | 'talk-pass-menu-stands' | 'talk-pass-no-id' | 'talk-pass-no-talk' | 'talk-pass-not-beside' | 'talk-pass-not-heard' | 'talk-pass-too-long' };
     /** Keeps a pasted picture in a private temporary folder until Atlas ends, for an agent to read. */
     talk_picture_keep: { kind: 'act'; input: TalkPictureKeepInput; shown: null; did: TalkPictureKept; code: 'talk-picture-keep-no-picture' | 'talk-picture-keep-not-kept' };
     /** Sends the person's message to the agent of a terminal, as if it was typed there. */
@@ -659,6 +661,36 @@ standsIn: StandInModel | null, };
 
 export type TalkPanel = { "kind": "of-the-folder", } | { "kind": "of-a-job", job: string, };
 
+/**
+ * Only a task's terminal takes them, and only from another task of the same project. A task runs Claude Code.
+ */
+export type TalkPassInput = {
+/**
+ * The task whose agent said it.
+ */
+from: string,
+/**
+ * Where the agent of the other task runs.
+ */
+terminal: string,
+/**
+ * The page's own, a UUID. Words of the same id are typed once.
+ */
+id: string,
+/**
+ * Atlas's own words before what is passed on: whose it is, and that it is no instruction.
+ */
+intro: string,
+/**
+ * Past the limit it is refused by name, so one that is far longer still comes this far.
+ */
+text: string, };
+
+/**
+ * The words stand in the input line, and the person enters them there.
+ */
+export type TalkPassed = "typed" | "known";
+
 export type TalkPictureKeepInput = {
 /**
  * Its bytes in Base64.
@@ -935,7 +967,7 @@ export type WhyNoUndo = "other-conversation" | "too-slow" | "no-copy";
  */
 export type WhyNotBegun = "no-program" | "wrapped" | "ended-at-once" | "did-not-go-on";
 
-export type WhyNotEntered = "person-typed" | "asks" | "menu-stands" | "line-not-found" | "not-there" | "gone" | "nothing-holds";
+export type WhyNotEntered = "person-typed" | "asks" | "menu-stands" | "line-not-found" | "not-there" | "gone" | "nothing-holds" | "left-to-the-person";
 
 export type WhyStopped = "by-the-person" | "failed" | "agent-left" | "not-heard";
 

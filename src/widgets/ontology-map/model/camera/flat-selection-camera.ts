@@ -227,7 +227,8 @@ function shownAt(camera: CameraTarget, end: { x: number; y: number }, viewport: 
  * marks still fit and every one of `farEnds` the panned view shows stays on the free map. With
  * `zoom.maxScale` fixed, a frame applied to its own landing is null. `centred` brings the selection
  * to the middle of the free map as far as the framed set allows. Null when the view already
- * frames it.
+ * frames it, or when the free map is no wider or higher than its margins: nothing fits there at any
+ * scale, and each try would throw the camera further out.
  * O(marks + farEnds) per scale tried; the zoom-in adds one fit probe per sample up to the cap, ZOOM_FIT_STEPS more, and
  * one per score sample that improves.
  */
@@ -247,6 +248,7 @@ export function selectionFrameTarget(
   if (!last) return null;
   const width = free.maxX - free.minX - margin * 2;
   const height = free.maxY - free.minY - margin * 2;
+  if (width <= 0 || height <= 0) return null;
   const now = camera.tscale;
   const fitsThere = (s: number) => fitsAt(zoom!.marksAt(s), s, width, height);
   const taken = (s: number) => zoom?.marksAt(s)[0];

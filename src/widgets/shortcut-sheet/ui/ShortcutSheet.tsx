@@ -4,14 +4,11 @@ import { useTranslations } from "use-intl";
 import { useDestinationsOnThisSystem } from "@/shared/lib/navigation/use-destinations-on-this-system";
 import { isApplePlatform, keyName } from "@/shared/lib/keyboard/command-key";
 import {
-  DESTINATION_IDS,
-  DESTINATION_KEY,
-  NAV_LEADER_KEY,
   destinationsForVaultShape,
   EXAMPLE_DESTINATIONS,
   FOLDER_OPTIONAL_DESTINATIONS,
-  type RailDestinationId,
 } from "@/shared/config/destinations";
+import { keysOfRow, SHORTCUT_SECTIONS } from "@/shared/config/keyboard-shortcuts";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { isTauriVaultRuntime } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
@@ -33,14 +30,12 @@ import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/naviga
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui/control-class";
-import type searchWords from "@/messages/en/searchWidgets.json";
 import {
   SHORTCUT_SCOPES,
   sectionVisible,
   sectionVisibleForCurrent,
   surfaceForPathname,
   type ShortcutScope,
-  type ShortcutSurface,
 } from "../lib/shortcut-scope";
 
 interface Props {
@@ -56,41 +51,13 @@ interface Props {
   mapLines?: ReactNode;
 }
 
-type ShortcutKey = string | { i18nKey: string };
-
-interface ShortcutRow {
-  keys: ShortcutKey[];
-  /** Where the other systems use another key, not the same one under its other name. */
-  keysElsewhere?: ShortcutKey[];
-  labelKey: string;
-  /** The destination the row goes to: listed only while the open folder's rail shows it. */
-  destination?: RailDestinationId;
-  /** The catalogue `labelKey` is read from when the row's words belong to the surface it opens. */
-  labelIn?: "topology.workarounds";
-  /** A key only the installed app answers: the website's sheet leaves it out. */
-  appOnly?: boolean;
-}
-
-interface ShortcutSection {
-  titleKey: string;
-  surface: ShortcutSurface;
-  /**
-   * CSS selector for the control these keys drive; the current-screen tab drops a section whose
-   * control is not on screen. The All tab still lists it.
-   */
-  requiresOnScreen?: string;
-  rows: ShortcutRow[];
-}
-
-const k = (i18nKey: string): ShortcutKey => ({ i18nKey });
-
 /** Whether this is the installed app never changes while the page lives. */
 const subscribeToRuntime = () => () => undefined;
 
 function sectionsOnScreen(): readonly string[] {
   if (typeof document === "undefined") return [];
   const needed = new Set(
-    SECTIONS.map((section) => section.requiresOnScreen).filter((selector): selector is string => selector !== undefined),
+    SHORTCUT_SECTIONS.map((section) => section.requiresOnScreen).filter((selector): selector is string => selector !== undefined),
   );
   return [...needed].filter((selector) => document.querySelector(selector) !== null);
 }
@@ -112,122 +79,6 @@ const GLOSSARY_TERMS = [
   "evidence",
   "nodeNumber",
 ] as const;
-
-/** Typed by the catalogue, so a destination without its sentence does not compile. */
-const goToKey = (id: RailDestinationId): keyof (typeof searchWords)["shortcuts"]["rows"] => `goTo_${id}`;
-
-/**
- * Navigation rows generated from `DESTINATION_KEY`, so the sheet cannot advertise keys that do not
- * exist.
- */
-const DESTINATION_ROWS: ShortcutRow[] = DESTINATION_IDS.map((id) => ({
-  keys: [NAV_LEADER_KEY.toUpperCase(), DESTINATION_KEY[id].toUpperCase()],
-  labelKey: goToKey(id),
-  destination: id,
-}));
-
-const SECTIONS: ShortcutSection[] = [
-  {
-    /*
-     * Every row here works on every screen that opens this sheet: Cmd+K is one row (Shift
-     * accepted), `D` lives in the map section, and the shell answers Cmd+K and `?` elsewhere
-     * (`shared/lib/keyboard/shell-key-claims.ts`).
-     */
-    titleKey: "navigation",
-    surface: "global",
-    rows: [
-      ...DESTINATION_ROWS,
-      { keys: ["⌘", "K"], labelKey: "openSearchPalette" },
-      { keys: ["⌘", "O"], labelKey: "switchFolder", appOnly: true },
-      { keys: ["⌘", "N"], keysElsewhere: ["⌘", "⇧", "N"], labelKey: "newWorktree", appOnly: true },
-      { keys: ["⌘", ","], labelKey: "openSettings" },
-      { keys: ["?"], labelKey: "showShortcuts" },
-      { keys: ["Esc"], labelKey: "stepCloseOverlays" },
-    ],
-  },
-  {
-    // Lists only what the canvas implements (`use-topology-loop.ts`,
-    // `topology-pointer-handlers.ts`): click, drag, wheel zoom and right-click menu. Cmd+K and
-    // Escape belong to the Navigation section; `D` is here because only the map binds it.
-    titleKey: "topology",
-    surface: "topology",
-    rows: [
-      /*
-       * Arrow-key walking, taught here because this sheet is the only keyboard teacher
-       * (`tests/e2e/map/map-keyboard-walk.spec.ts`).
-       */
-      { keys: ["↑", "↓", "←", "→"], labelKey: "walkNeighbors" },
-      { keys: [k("click")], labelKey: "clickSelect" },
-      { keys: ["↵"], labelKey: "enterZoom" },
-      { keys: [k("drag")], labelKey: "dragPan" },
-      { keys: [k("scroll")], labelKey: "wheelZoom" },
-      { keys: ["+", "−"], labelKey: "keyZoom" },
-      { keys: ["0"], labelKey: "keyFit" },
-      { keys: [k("rightClick")], labelKey: "rightClickContext" },
-      { keys: ["⌘", "J"], labelKey: "toggleTalk", appOnly: true },
-      { keys: ["D"], labelKey: "toggleDocsDrawer" },
-      { keys: ["N"], labelKey: "addConcept" },
-      { keys: ["W"], labelKey: "shortcut", labelIn: "topology.workarounds", appOnly: true },
-      { keys: ["⌘", "Z"], labelKey: "undoHandChange" },
-    ],
-  },
-  {
-    titleKey: "work",
-    surface: "work",
-    requiresOnScreen: "[data-work-screen]",
-    rows: [
-      { keys: ["⌘", "B"], keysElsewhere: ["⌘", "⇧", "B"], labelKey: "toggleTaskList", appOnly: true },
-      { keys: ["⌥", "⌘", "B"], keysElsewhere: ["⌘", "⇧", "⌥", "B"], labelKey: "toggleTaskResult", appOnly: true },
-      { keys: ["←", "→"], labelKey: "stepChangedFiles", appOnly: true },
-      { keys: ["Esc"], labelKey: "closeChangedFile", appOnly: true },
-    ],
-  },
-  {
-    titleKey: "git",
-    surface: "git",
-    requiresOnScreen: '[data-testid="git-bar"]',
-    rows: [{ keys: ["⌘", "⇧", "B"], labelKey: "newBranch", appOnly: true }],
-  },
-  {
-    titleKey: "searchPalette",
-    surface: "global",
-    rows: [
-      { keys: ["↑", "↓"], labelKey: "moveBetweenResults" },
-      { keys: ["↵"], labelKey: "openSelectedResult" },
-      { keys: ["Esc"], labelKey: "close" },
-    ],
-  },
-  {
-    titleKey: "hubRail",
-    surface: "topology",
-    // The rail draws only with hub projects and the left panel collapsed or the drawer open, never
-    // below `md`.
-    requiresOnScreen: '[data-testid="topology-hub-rail"]',
-    rows: [
-      { keys: ["↑", "↓"], labelKey: "prevHub" },
-      { keys: ["Home"], labelKey: "firstHub" },
-      { keys: ["End"], labelKey: "lastHub" },
-    ],
-  },
-  {
-    titleKey: "docsPalette",
-    surface: "docs",
-    rows: [
-      { keys: ["⌘", "K"], labelKey: "openPaletteSearchCmdTag" },
-      { keys: ["⌘", "P"], labelKey: "openPaletteAlias" },
-      { keys: ["⌘", "O"], labelKey: "openPaletteAlias" },
-      { keys: ["⌘", "⇧", "P"], labelKey: "openCommandMode" },
-      { keys: ["/"], labelKey: "openPalette" },
-      { keys: [k("queryCommandPrefix")], labelKey: "queryCommandPrefix" },
-      { keys: ["#"], labelKey: "queryTagPrefix" },
-      { keys: ["Tab"], labelKey: "cyclePaletteMode" },
-      { keys: ["↑", "↓", "↵", "Esc"], labelKey: "moveExecuteClose" },
-      { keys: [k("scroll")], labelKey: "scrollHeading" },
-      { keys: [k("click")], labelKey: "clickToc" },
-      { keys: [k("click")], labelKey: "tagFilter" },
-    ],
-  },
-];
 
 export function ShortcutSheet({ open, onClose, returnFocusSelector, mapLines }: Props) {
   const t = useTranslations("searchWidgets.shortcuts");
@@ -264,7 +115,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector, mapLines }: 
 
   const visibleSections = useMemo(
     () =>
-      SECTIONS.filter((section) => {
+      SHORTCUT_SECTIONS.filter((section) => {
         if (scope !== "current") return sectionVisible(scope, section.surface);
         if (!sectionVisibleForCurrent(currentSurface, section.surface)) return false;
         return section.requiresOnScreen === undefined || onScreen.includes(section.requiresOnScreen);
@@ -488,7 +339,7 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector, mapLines }: 
                             {row.labelIn ? tWorkarounds(row.labelKey) : t(`rows.${row.labelKey}`)}
                           </dt>
                           <dd className="flex shrink-0 items-center gap-1">
-                            {((isApplePlatform() ? undefined : row.keysElsewhere) ?? row.keys).map((key, i) => (
+                            {keysOfRow(row, isApplePlatform()).map((key, i) => (
                               <kbd
                                 key={`${row.labelKey}-${i}`}
                                 className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-chip border border-[color:var(--color-overlay-3)] bg-[color:var(--color-elevated)] px-1.5 font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]"

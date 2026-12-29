@@ -72,7 +72,7 @@ function answerWith(answers: Record<string, Answer> = {}, fakes: OperationFakes 
     git_history: [],
     ...answers,
   };
-  native.invoke.mockImplementation(invokeOf({ set_aside_found: () => NOTHING_ASIDE, repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), branch_tree: () => ({ kind: "read", tree: treeWith({}) }), ...fakes }, async (command, input) => {
+  native.invoke.mockImplementation(invokeOf({ git_github_place: () => ({ kind: "unread" }), set_aside_found: () => NOTHING_ASIDE, repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), branch_tree: () => ({ kind: "read", tree: treeWith({}) }), ...fakes }, async (command, input) => {
     if (!(command in all)) return null;
     const answer = all[command];
     return typeof answer === "function" ? answer(input as Record<string, unknown>) : answer;
@@ -86,6 +86,8 @@ const READS = [
   "git_status",
   "git_incoming",
   "git_identity",
+  // What is known of GitHub without asking it.
+  "git_github_place",
   "git_repository_changes",
   "git_changed_file_count",
   "git_repository_history",

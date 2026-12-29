@@ -2,15 +2,13 @@
   "title": "이 컴퓨터",
   "view": {
     "overview": "한눈에",
-    "chart": "지난 15분"
+    "chart": "지난 15분",
+    "ports": "포트"
   },
   "bar": {
     "elsewhere": "다른 폴더",
-    "programs": "다른 프로그램",
-    "system": "macOS 등",
     "left": "남음"
   },
-  "commands": "백그라운드 명령",
   "elsewhere": "다른 폴더의 에이전트",
   "kind": {
     "test": "테스트",
@@ -27,10 +25,44 @@
   "heaviest": "지금 가장 많이 써요",
   "openSession": "세션 열기",
   "morePrograms": "{count}개 더",
-  "programCount": "{count}개",
-  "close": "닫기",
   "quietFor": "{age}째 조용",
-  "commandCount": "명령 {count}",
-  "canClear": "{size} GB 비울 수 있어요",
-  "moreSessions": "세션 {count}개 더"
+  "sessions": "세션",
+  "quietSessions": "조용한 세션",
+  "showAll": "펼치기",
+  "showLess": "접기",
+  "readAgo": "{age} 전에 읽은 값이에요",
+  "runningFor": "{age}째 돌고 있어요",
+  "ports": {
+    "field": "포트 번호",
+    "find": "막힌 포트 번호를 적으면 누가 쓰는지 알려 줘요",
+    "cell": {
+      "free": "비어 있어요",
+      "taken": "누가 쓰는지 알 수 없어요",
+      "unsure": "확인하지 못했어요"
+    },
+    "answer": {
+      "free": "비어 있어요",
+      "taken": "사용 중인데, 누가 쓰는지는 알 수 없어요",
+      "unsure": "비었는지 확인하지 못했어요",
+      "alone": "켠 세션을 찾지 못했어요",
+      "agent": "다른 에이전트가 켰어요",
+      "away": "다른 폴더의 에이전트가 켰어요",
+      "app": "{name}에서 쓰고 있어요",
+      "macos": "macOS가 쓰고 있어요",
+      "airplay": "macOS의 AirPlay 수신이 쓰고 있어요"
+    },
+    "openAirplay": "끄는 곳 열기",
+    "stop": "끄기",
+    "servers": "서버",
+    "noServers": "켜 둔 서버가 없어요",
+    "apps": "앱",
+    "now": "지금",
+    "hour": "{hour, plural, =0 {자정} other {#시}}",
+    "since": {
+      "today": "{time}부터",
+      "yesterday": "어제 {time}부터",
+      "day": "{date}부터"
+    },
+    "sessionGoesOn": "세션은 계속 일해요"
+  }
 }

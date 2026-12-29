@@ -32,6 +32,7 @@ export function EditorConflictBar({ conflict, dirty, saving, aside, onShowFile, 
         <>
           <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onShowFile}>{t('conflictTakeFile')}</Button>
           <Button type="button" size="sm" variant="outline" disabled={saving || !dirty} onClick={onSaveMine}>{t('conflictKeepMine')}</Button>
+          {aside > 0 ? <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onShowAside}>{t('asideShow')}</Button> : null}
         </>
       ) : (
         <>

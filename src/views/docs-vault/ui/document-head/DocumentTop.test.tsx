@@ -13,7 +13,7 @@ vi.mock('@/features/vault-ontology', async (importOriginal) => ({
 }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
-const { DocumentTop } = await import('./DocumentTop');
+const { DocumentTop, offMapReason } = await import('./DocumentTop');
 
 const onOpenProperties = vi.fn();
 const onChooseKind = vi.fn();
@@ -87,4 +87,9 @@ it('offers a kind only to a document without one, and only where the folder take
   expect(screen.queryByRole('button', { name: 'Choose a kind' })).not.toBeInTheDocument();
   rerender(top({ kind: 'document' }, { onChooseKind }));
   expect(screen.queryByRole('button', { name: 'Choose a kind' })).not.toBeInTheDocument();
+});
+
+it('asks an automation for no kind: one would make a map of its folder', () => {
+  const automation: VaultDoc = { slug: 'automations/weekly-note', path: 'automations/weekly-note.md', title: 'Weekly note', tags: [], linksOut: [], updatedAt: '2026-12-22T12:00:00.000Z', frontmatter: { title: 'Weekly note' } };
+  expect(offMapReason(automation, [])).toBe('automation');
 });

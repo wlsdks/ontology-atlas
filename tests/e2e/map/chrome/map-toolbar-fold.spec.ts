@@ -62,6 +62,15 @@ async function expectOneRow(page: Page, where: string) {
   return read;
 }
 
+/** One visit is only where the person stands; the second starts the history. */
+async function visitTwo(page: Page) {
+  await page.getByTestId("topology-index-row").nth(1).click();
+  await expect(page.getByTestId("map-detail-panel")).toBeVisible();
+  await expect(page.getByTestId("topology-trail-chip-trigger")).toHaveCount(0);
+  await page.getByTestId("topology-index-row").nth(2).click();
+  await expect(page.getByTestId("topology-trail-chip-trigger")).toBeAttached();
+}
+
 /** The fold is measured in the frames after a resize; its last piece then holds its place. */
 async function toolbarStill(page: Page) {
   await waitFrames(page, 4);
@@ -81,8 +90,7 @@ for (const locale of ["en", "ko"]) {
         before.set(width, await expectOneRow(page, `no visit at ${width}`));
       }
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.getByTestId("topology-index-row").nth(1).click();
-      await expect(page.getByTestId("topology-trail-chip-trigger")).toBeAttached();
+      await visitTwo(page);
       for (const width of [1440, 1280]) {
         await page.setViewportSize({ width, height: 720 });
         await toolbarStill(page);
@@ -92,7 +100,7 @@ for (const locale of ["en", "ko"]) {
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 720 });
         await toolbarStill(page);
-        const after = await expectOneRow(page, `one visit at ${width}`);
+        const after = await expectOneRow(page, `visits at ${width}`);
         const was = before.get(width)!;
         const others = (read: typeof was) => [...read.segments, ...read.pieces.filter((piece) => piece.id !== "topology-trail-chip-trigger")].map(({ left, right }) => [left, right]);
         if (was.fold > 0) expect(others(after), `no other piece changed form at ${width}`).toEqual(others(was));
@@ -101,10 +109,9 @@ for (const locale of ["en", "ko"]) {
   }
 }
 
-test("the View menu holds a folded chip's row and no other, fits the smallest window, and its history row opens the chip's list", async ({ page }) => {
+test("the View menu holds a folded chip's row and no other, fits the smallest window, and its history row opens the list of visits", async ({ page }) => {
   await openMap(page, "en", "larger");
-  await page.getByTestId("topology-index-row").nth(1).click();
-  await expect(page.getByTestId("topology-trail-chip-trigger")).toBeAttached();
+  await visitTwo(page);
   const menu = page.getByTestId("topology-view-3d-menu");
   const folded = [];
   // A concept's panel stands under the bar and takes none of its room; the talk stands beside it and does.
@@ -135,13 +142,7 @@ test("the View menu holds a folded chip's row and no other, fits the smallest wi
   await last.focus();
   await expect(last).toBeInViewport({ ratio: 1 });
   await page.getByTestId("topology-view-menu-history").click();
-  const list = page.getByTestId("topology-trail-chip-popover");
-  await expect(list).toBeVisible();
-  // Under View as far as the bar allows: beside the talk the list is held inside what is left of it.
-  const [segment, bar, shown] = [(await page.getByTestId("topology-view-3d").boundingBox())!, (await page.getByTestId("topology-top-toolbar").boundingBox())!, (await list.boundingBox())!];
-  expect(shown.x).toBeLessThanOrEqual(segment.x + 1);
-  expect(shown.x + shown.width).toBeLessThanOrEqual(bar.x + bar.width + 1);
-  expect(shown.y).toBeGreaterThanOrEqual(segment.y + segment.height);
+  await expect(page.getByTestId("topology-visits-panel")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("topology-view-3d")).toBeFocused();
 });
@@ -172,8 +173,8 @@ for (const locale of ["en", "ko"]) {
         await toolbarStill(page);
         const read = await expectOneRow(page, where);
         expect(read.toolbar.bottom, `the bar ends above the panel, ${where}`).toBeLessThanOrEqual((await panel.boundingBox())!.y);
-        // Folder, search and View: three segments, each its own press.
-        expect(read.segments.length, `every command stands, ${where}`).toBeGreaterThanOrEqual(3);
+        // Search and View, each its own press; the folder's chip and the count to review stand beside them.
+        expect(read.segments.length, `every command stands, ${where}`).toBeGreaterThanOrEqual(2);
         const edge = (await panel.boundingBox())!.x;
         const legend = (await page.getByTestId("map-legend").boundingBox())!;
         expect(legend.x + legend.width, `the legend ends before the panel, ${where}`).toBeLessThanOrEqual(edge);

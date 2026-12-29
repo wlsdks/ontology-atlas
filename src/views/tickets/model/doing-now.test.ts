@@ -5,7 +5,7 @@ import type { StepOfTicket } from './steps-of-ticket';
 import { rowOf } from './ticket.fixture';
 
 const step = (key: string, startedAtMs: number, endedAtMs: number | null = null): StepOfTicket => ({
-  key, isOfSubagent: false, step: { tool: 'Bash', line: { words: [key], description: null, scriptLines: null, kind: null }, startedAtMs, endedAtMs, failed: false },
+  key, isOfSubagent: false, command: null, place: 'in-front', step: { tool: 'Bash', line: { words: [key], description: null, scriptLines: null, kind: null }, startedAtMs, endedAtMs, failed: false },
 });
 const works = rowOf('T-1');
 

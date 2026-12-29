@@ -89,6 +89,14 @@ export function hexTileLines(
     }
     return greedy;
   }
+  const usual = regionLines(tile, R, measure, extras);
+  if (extras.meta || extras.stale || hexLineSpills(usual, R, measure).length === 0) return usual;
+  // A bare name too long for its face at a region's own size may still fit at a capability's.
+  const smaller = regionLines(tile, R, (text) => measure(text, "capabilityStrong"), extras).map((line) => ({ ...line, role: "capabilityStrong" as const }));
+  return hexLineSpills(smaller, R, measure).length === 0 ? smaller : usual;
+}
+
+function regionLines(tile: Pick<HexTile, "kind" | "name">, R: number, measure: HexMeasure, extras: { meta?: string; stale?: string }): HexTextLine[] {
   if (tile.kind === "domain") {
     const lines = wrapWords(tile.name, "domain", 1.25 * R, measure);
     const two = lines.length > 1;
@@ -104,7 +112,7 @@ export function hexTileLines(
     return out;
   }
   const lines = wrapWords(tile.name, "project", 1.3 * R, measure);
-  const base = lines.length === 1 ? [-2] : [-9, 7];
+  const base = lines.length === 1 ? [extras.meta ? -2 : 5] : extras.meta ? [-9, 7] : [-3, 13];
   const out: HexTextLine[] = lines.slice(0, 2).map((text, i) => ({ text, role: "project", dy: base[i]! }));
   if (lines.length > 2) out.push({ text: lines.slice(2).join(" "), role: "project", dy: 23 });
   if (extras.meta) out.push({ text: extras.meta, role: "meta", dy: base.at(-1)! + 17 });

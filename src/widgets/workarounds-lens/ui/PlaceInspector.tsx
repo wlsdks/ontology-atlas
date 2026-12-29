@@ -1,12 +1,12 @@
-import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import type { WorkaroundFinding, WorkaroundPlace } from '@/shared/lib/workarounds';
-import { CloseButton } from '@/shared/ui';
+import { CloseButton, Disclosure } from '@/shared/ui';
+import { MAP_PANEL_FRAME, MAP_PANEL_MORE, MapPanelZone } from '@/shared/ui/surfaces/map-list-panel';
 
 import { changeOver, splitFolder, unmergedFixed, type FixState } from '../model/lens-model';
 import { FilePath, FindingLine, FixArea, actionClass, useShapeLabel, type FixAreaActions, type LensAgent } from './FixArea';
-import { LENS_PANEL_FRAME } from './lens-frame';
+import { CHANGE_INK } from './LensPanel';
 
 /** How many of a place's shapes and files the inspector lists. */
 const SHAPES_SHOWN = 3;
@@ -22,7 +22,7 @@ const sameLine = (a: WorkaroundFinding, b: WorkaroundFinding) => a.file === b.fi
  */
 export function PlaceInspector({
   place,
-  since,
+  weeksCompared,
   name,
   fixState,
   agentReady,
@@ -32,8 +32,8 @@ export function PlaceInspector({
   onClose,
 }: {
   place: WorkaroundPlace;
-  /** The day the eight-week baseline was counted, formatted; null when the history is shorter. */
-  since: string | null;
+  /** How many weeks back the place's earlier count was taken; null when the history is shorter. */
+  weeksCompared: number | null;
   name: string;
   fixState: FixState;
   agentReady: boolean;
@@ -53,6 +53,12 @@ export function PlaceInspector({
   const target = place.shapes[0] ?? null;
   const fixed = unmergedFixed(fixState);
   const fixArea = <FixArea placeId={place.id} target={target} state={fixState} agentReady={agentReady} agent={agent} actions={actions} />;
+  const fileLine = (file: WorkaroundPlace['files'][number]) => (
+    <li key={file.file} className="flex items-baseline gap-2 text-label">
+      <FilePath path={file.file} base={place.folder} className="flex-1 text-[color:var(--map-panel-text-secondary)]" />
+      <span className="shrink-0 font-mono tabular-nums text-[color:var(--map-panel-text-tertiary)]">{t('codeCount', { count: file.count })}</span>
+    </li>
+  );
   const fixExists = fixState.kind !== 'none';
 
   return (
@@ -60,7 +66,7 @@ export function PlaceInspector({
       aria-label={offMap ? t('offMapRow', { folder: place.folder }) : title}
       data-testid="workarounds-inspector"
       data-place={place.id}
-      className={`${LENS_PANEL_FRAME} pointer-events-auto flex min-h-0 max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col`}
+      className={`${MAP_PANEL_FRAME} pointer-events-auto flex min-h-0 max-h-[var(--map-inspector-max-height)] w-[var(--map-panel-width)] flex-col`}
     >
       {/* Branch, folder and file names have no spaces: every line here may break inside a word that is wider than it. */}
       <div className="min-h-0 overflow-y-auto [overflow-wrap:anywhere]">
@@ -69,21 +75,21 @@ export function PlaceInspector({
             <h2 className="truncate text-title font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]" title={offMap ? place.folder : title}>
               {title}
             </h2>
-            {offMap ? <p className="truncate text-label text-[color:var(--map-panel-text-tertiary)]">{t('offMapWhere', { parent: folder.parent })}</p> : null}
+            {offMap ? <p className="truncate text-label text-[color:var(--map-panel-text-tertiary)]">{[folder.parent, t('notOnMap')].filter(Boolean).join(' · ')}</p> : null}
             <p className="flex items-baseline gap-2">
               <span data-testid="workarounds-inspector-count" className="font-mono text-display tabular-nums text-[color:var(--map-panel-text-primary)]">
                 {format.number(place.count)}
               </span>
-              {change && since ? <span data-testid="workarounds-inspector-change" className="text-label text-[color:var(--map-panel-text-tertiary)]">{t('chipSince', { ...change, since })}</span> : null}
+              {change && weeksCompared !== null ? <span data-testid="workarounds-inspector-change" className={`text-label ${CHANGE_INK[change.direction]}`}>{t('totalSince', { ...change, weeks: weeksCompared })}</span> : null}
             </p>
           </div>
           <CloseButton label={tTopology('controls.close')} onClick={onClose} />
         </header>
 
-        {fixExists ? <Zone testId="workarounds-fix-zone">{fixArea}</Zone> : null}
+        {fixExists ? <MapPanelZone data-testid="workarounds-fix-zone">{fixArea}</MapPanelZone> : null}
 
         {offMap ? (
-          <Zone>
+          <MapPanelZone>
             <p className="text-label leading-label text-[color:var(--map-panel-text-secondary)]">{t('offMapHint')}</p>
             <div className="flex">
               <button type="button" data-testid="workarounds-put-on-map" className={actionClass(false)} onClick={() => onPutOnMap(place.folder)}>
@@ -93,10 +99,10 @@ export function PlaceInspector({
             {agent ? (
               <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">{t('putOnMapScope', { agent: agent.name, folder: place.folder })}</p>
             ) : null}
-          </Zone>
+          </MapPanelZone>
         ) : null}
 
-        <Zone heading={t('mostCopied')}>
+        <MapPanelZone heading={t('mostCopied')}>
           <ul className="flex flex-col gap-3">
             {place.shapes.slice(0, SHAPES_SHOWN).map((entry) => {
               const removed = fixed ? fixed.removed.filter((finding) => finding.shape === entry.shape) : [];
@@ -116,35 +122,24 @@ export function PlaceInspector({
               );
             })}
           </ul>
-        </Zone>
+        </MapPanelZone>
 
-        <Zone heading={t('files')}>
-          <ul className="flex flex-col gap-1">
-            {place.files.slice(0, FILES_SHOWN).map((file) => (
-              <li key={file.file} className="flex items-baseline gap-2 text-label">
-                <FilePath path={file.file} base={place.folder} className="flex-1 text-[color:var(--map-panel-text-secondary)]" />
-                <span className="shrink-0 font-mono tabular-nums text-[color:var(--map-panel-text-tertiary)]">{format.number(file.count)}</span>
-              </li>
-            ))}
-          </ul>
-        </Zone>
+        <MapPanelZone heading={place.files.length > FILES_SHOWN ? t('filesOf', { all: place.files.length, count: FILES_SHOWN }) : t('files')} data-testid="workarounds-files">
+          <ul className="flex flex-col gap-1">{place.files.slice(0, FILES_SHOWN).map(fileLine)}</ul>
+          {place.files.length > FILES_SHOWN ? (
+            <Disclosure summary={t('filesMore', { count: place.files.length - FILES_SHOWN })} summaryTestId="workarounds-files-more" summaryClassName={MAP_PANEL_MORE}>
+              <ul className="flex flex-col gap-1 pt-1">{place.files.slice(FILES_SHOWN).map(fileLine)}</ul>
+            </Disclosure>
+          ) : null}
+        </MapPanelZone>
 
         {fixExists ? null : (
-          <Zone>
+          <MapPanelZone>
             <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">{t('countsWhen')}</p>
             {fixArea}
-          </Zone>
+          </MapPanelZone>
         )}
       </div>
     </section>
-  );
-}
-
-function Zone({ heading, testId, children }: { heading?: string; testId?: string; children: ReactNode }) {
-  return (
-    <div data-testid={testId} className="flex flex-col gap-2 border-t border-[color:var(--map-panel-zone-divider)] px-[var(--map-panel-pad)] py-3">
-      {heading ? <h3 className="text-label text-[color:var(--map-panel-text-tertiary)]">{heading}</h3> : null}
-      {children}
-    </div>
   );
 }

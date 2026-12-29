@@ -24,7 +24,7 @@ const minutesAgo = (minutes: number) => Math.floor(Date.now() / 1000) - minutes 
 
 /** A server on one port, its program running for as many minutes as `minutes`; `null`: macOS did not say. */
 const server = (port: number, holder: PortRow["holder"], minutes: number | null, patch: Partial<PortRow>): PortRow => ({
-  ports: [port], holder, isServer: holder.kind !== "macos" && (holder.kind !== "outside" || (patch.name ?? null) === null || patch.script != null), tool: "node", name: null, app: null, script: null, folder: [], startedAt: minutes === null ? null : minutesAgo(minutes), memoryBytes: null, stopPid: null, ...patch,
+  ports: [port], holder, isAirplay: false, isServer: holder.kind !== "macos" && (holder.kind !== "outside" || (patch.name ?? null) === null || patch.script != null), tool: "node", name: null, app: null, script: null, folder: [], startedAt: minutes === null ? null : minutesAgo(minutes), memoryBytes: null, stopPid: null, ...patch,
 });
 export const sessionPort = (port: number, pid: number, stopPid: number | null, patch: Partial<PortRow> = {}): PortRow =>
   server(port, { kind: "session", pid }, 41, { folder: [`sample-${pid}`], memoryBytes: 0.4 * GB, stopPid, ...patch });
@@ -129,11 +129,18 @@ export const TWELVE_LOADED: LoadRead = {
 
 export const withLoad = (load: LoadRead, patch: Partial<LoadRead>): LoadRead => ({ ...load, ...patch });
 
-export async function openResources(page: Page, load: LoadRead, options: OpenOptions & { samples?: readonly SampleSession[] } = {}) {
-  const { samples = FIVE, ...rest } = options;
+/** The panel's second list; it opens on the first, of sessions and programs. */
+export const openPorts = async (page: Page) => {
+  await page.getByTestId("monitor-computer-tab").getByRole("radio").nth(1).click();
+  await page.getByTestId("monitor-ports").waitFor();
+};
+
+export async function openResources(page: Page, load: LoadRead, options: OpenOptions & { samples?: readonly SampleSession[]; list?: "who" | "ports" } = {}) {
+  const { samples = FIVE, list = "ports", ...rest } = options;
   const world = monitorWorld(Date.now(), samples);
   await openWorkStatus(page, world.rows, world.activity, { width: 1440, height: 900, sessions: world.sessions, load, view: "resources", ...rest });
-  await page.getByTestId("monitor-port").first().waitFor();
+  await page.getByTestId("monitor-programs").waitFor();
+  if (list === "ports") await openPorts(page);
   // The disk's answer comes after the ports and settles how far down they stand.
   await page.getByTestId("monitor-disk-pending").waitFor({ state: "detached" });
 }

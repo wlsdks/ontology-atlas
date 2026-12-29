@@ -68,7 +68,7 @@ import { HarnessSkippedLine } from './HarnessSkippedLine';
 import { ConflictsHeaderActions } from './conflicts/ConflictsHeaderActions';
 import { HarnessConflictsView } from './conflicts/HarnessConflictsView';
 import { HarnessExperimentsView } from './experiments/HarnessExperimentsView';
-import { HarnessImproveView, ImproveStatusStrip } from './improve/HarnessImproveView';
+import { HarnessImproveView } from './improve/HarnessImproveView';
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
 import { ImproveHeaderActions } from './improve/ImproveHeaderActions';
 import { RuleVersionsView } from './rule-versions/RuleVersionsView';
@@ -149,7 +149,6 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const connect = useTranslations('codeFolder');
   const [reloadNonce, setReloadNonce] = useState(0);
   const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
-  const [isStatusAway, setStatusAway] = useState(false);
   /* The page keeps the last pick: the read it starts unmounts the stage that made it. */
   const [grantPick, setGrantPick] = useState<string | null>(null);
   /* A lens held across the tabs and dropped on leaving Harness; not part of the address. */
@@ -484,11 +483,6 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const tabless = (view === 'conflicts' && !conflicts.drawn) || (view === 'experiments' && !experiments.drawn);
   const fills = door || (section !== null && reportState.status !== 'ready');
   /* A tab drawn as list and inspector: from 1040 its panes scroll, not the panel. */
-  /* After the first check, Improve's status is the page's live fact; before it, the tab's own first line. */
-  const barStatus =
-    view === 'improve' && !door && improveState && improveState.status.checkedAtMs !== null && improveState.status.kind !== 'unsupported'
-      ? improveState
-      : null;
   const paned =
     !door &&
     (view === 'conflicts' || view === 'experiments' || view === 'versions' || (section === null && improveRoot !== null) || (section !== null && reportState.status === 'ready'));
@@ -499,8 +493,6 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       <PageHeaderBar
         title={t('title')}
         list={!door ? <span ref={setListSeat} className="contents" /> : null}
-        onMetaAway={setStatusAway}
-        meta={barStatus ? <ImproveStatusStrip state={barStatus} inBar /> : null}
         tabsTestId="harness-views"
         tabs={switcher}
         actions={
@@ -563,7 +555,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           {door ? (
             doorBody
           ) : view === 'conflicts' ? (
-            <HarnessConflictsView listSeat={listSeat} key={improveRoot} repoRoot={improveRoot} conflicts={conflicts} />
+            <HarnessConflictsView key={improveRoot} repoRoot={improveRoot} conflicts={conflicts} />
           ) : view === 'versions' ? (
             rules && rulesRoot !== null ? <RuleVersionsView key={rulesRoot} project={rulesRoot} rules={rules} /> : null
           ) : view === 'experiments' ? (
@@ -581,7 +573,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
               onRetry={rereadHarness}
             />
           ) : section === null && improveRoot !== null ? (
-            <HarnessImproveView listSeat={listSeat} isStatusAway={isStatusAway} key={improveRoot} repoRoot={improveRoot} improve={improve} onNoticeRendered={reportNotice} onReadAgain={rereadHarness} another={another} />
+            <HarnessImproveView listSeat={listSeat} key={improveRoot} repoRoot={improveRoot} improve={improve} onNoticeRendered={reportNotice} onReadAgain={rereadHarness} another={another} />
           ) : section !== null && reportState.status === 'ready' ? (
             sectionBody(section)
           ) : section !== null ? (

@@ -8,7 +8,6 @@ import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
 import type { DomeNodeFrame } from "../../model/dome-view/runtime";
 import type { DomeLightFrame } from "../../render/dome-view/dome-light";
 import type { TierRevealConfig } from "../../model/visibility/tier-visibility";
-import type { CanvasBackgroundVariant } from "../../render/grid";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import type { DustPoint } from "../../render/starfield";
@@ -116,10 +115,7 @@ export interface FrameDrawParams {
   spotlightDashOffset: number;
   // Must be the same config hit testing and pan clamping use.
   tierReveal?: TierRevealConfig;
-  backgroundVariant?: CanvasBackgroundVariant;
-  paintAnimatedBackground?: ((ctx: CanvasRenderingContext2D, width: number, height: number) => void) | null;
   nodeLayer?: ((ctx: CanvasRenderingContext2D) => CanvasRenderingContext2D) | null;
-  depthDotPatterns?: readonly (CanvasPattern | null)[];
   clusterBarLabels?: ClusterBarLabels | null;
   domeFrame?: ReadonlyMap<string, DomeNodeFrame> | null;
   domeRamp?: number;

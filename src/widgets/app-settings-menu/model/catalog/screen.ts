@@ -1,3 +1,4 @@
+import { moruRestMovesPreference } from '@/features/moru';
 import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
 import { closingPreference } from '@/shared/lib/preferences/closing-preference';
 import { launchFolderPreference } from '@/shared/lib/preferences/launch-folder-preference';
@@ -14,8 +15,48 @@ import { definedSettingPreference, settingPreference } from '@/shared/lib/settin
 import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
 import { choiceName, switchName } from '@/shared/lib/settings/value-names';
 
+import { moruOnScreenPreference } from '../moru-on-screen';
+
 export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
   { id: 'language', section: 'screen', labelKey: 'settingsScreen.languageLabel' },
+  {
+    id: 'type-size',
+    section: 'screen',
+    labelKey: 'settingsScreen.textSizeLabel',
+    preference: settingPreference({
+      read: readTextSize,
+      fallback: DEFAULT_TEXT_SIZE,
+      reset: resetTextSize,
+      subscribe: subscribeTextSize,
+    }),
+    valueName: choiceName('settingsScreen.textSize'),
+  },
+  {
+    id: 'rail-names',
+    section: 'screen',
+    labelKey: 'settingsScreen.railNamesLabel',
+    keywordsKey: 'settingsScreen.railNamesKeywords',
+    preference: settingPreference({
+      read: readRailNames,
+      fallback: DEFAULT_RAIL_NAMES,
+      reset: resetRailNames,
+      subscribe: subscribeRailNames,
+    }),
+    valueName: choiceName('settingsScreen.railNames'),
+  },
+  {
+    id: 'view-mode',
+    section: 'screen',
+    labelKey: 'settingsScreen.viewModeLabel',
+    keywordsKey: 'settingsScreen.viewModeKeywords',
+    preference: settingPreference({
+      read: readKeptAudiencePlain,
+      fallback: DEFAULT_AUDIENCE_PLAIN,
+      reset: resetAudiencePlain,
+      subscribe: subscribeAudiencePlain,
+    }),
+    valueName: switchName('settingsScreen.viewModePlain', 'settingsScreen.viewModeDev'),
+  },
   {
     id: 'launch-folder',
     section: 'screen',
@@ -47,41 +88,19 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
       } satisfies SettingsCatalogEntry]
     : []),
   {
-    id: 'view-mode',
+    id: 'moru-on-screen',
     section: 'screen',
-    labelKey: 'settingsScreen.viewModeLabel',
-    preference: settingPreference({
-      read: readKeptAudiencePlain,
-      fallback: DEFAULT_AUDIENCE_PLAIN,
-      reset: resetAudiencePlain,
-      subscribe: subscribeAudiencePlain,
-    }),
-    valueName: switchName('settingsScreen.viewModePlain', 'settingsScreen.viewModeDev'),
+    labelKey: 'settingsScreen.moru.onScreenLabel',
+    keywordsKey: 'settingsScreen.moru.onScreenKeywords',
+    preference: moruOnScreenPreference,
+    valueName: choiceName('settingsScreen.moru.onScreen'),
   },
   {
-    id: 'type-size',
+    id: 'moru-rest-moves',
     section: 'screen',
-    labelKey: 'settingsScreen.textSizeLabel',
-    preference: settingPreference({
-      read: readTextSize,
-      fallback: DEFAULT_TEXT_SIZE,
-      reset: resetTextSize,
-      subscribe: subscribeTextSize,
-    }),
-    valueName: choiceName('settingsScreen.textSize'),
+    labelKey: 'settingsScreen.moru.restMovesLabel',
+    keywordsKey: 'settingsScreen.moru.restMovesKeywords',
+    preference: settingPreference(moruRestMovesPreference),
+    valueName: switchName('nav.settingsMenu.toggleOn', 'nav.settingsMenu.toggleOff'),
   },
-  {
-    id: 'rail-names',
-    section: 'screen',
-    labelKey: 'settingsScreen.railNamesLabel',
-    keywordsKey: 'settingsScreen.railNamesKeywords',
-    preference: settingPreference({
-      read: readRailNames,
-      fallback: DEFAULT_RAIL_NAMES,
-      reset: resetRailNames,
-      subscribe: subscribeRailNames,
-    }),
-    valueName: choiceName('settingsScreen.railNames'),
-  },
-  { id: 'motion', section: 'screen', labelKey: 'settingsScreen.motionLabel' },
 ];

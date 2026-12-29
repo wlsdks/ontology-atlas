@@ -219,7 +219,7 @@ function EditorBody({ handle, store, candidates, request, open, savingRef, onClo
           hint={t('purposeHint')}
         />
         {/* The list of concepts takes what is left, so a search changes its rows and moves nothing else. */}
-        <div className="flex min-h-72 flex-1 flex-col gap-2">
+        <div className="flex min-h-88 flex-1 flex-col gap-2">
           <Input
             label={t('membersLabel')}
             value={query}
@@ -227,26 +227,30 @@ function EditorBody({ handle, store, candidates, request, open, savingRef, onClo
             placeholder={t('searchPlaceholder')}
             autoComplete="off"
           />
-          {selectedMembers.length > 0 ? (
-            <div role="group" aria-label={t('chosen', { count: selectedMembers.length })} data-testid="constellation-chosen" className="space-y-1.5">
-              <p aria-hidden className="text-label text-[color:var(--color-text-secondary)]">{t('chosen', { count: selectedMembers.length })}</p>
-              <div className="flex max-h-20 flex-wrap gap-1.5 overflow-y-auto">
-                {selectedMembers.map((member) => (
-                  <Button
-                    key={member.uid}
-                    variant="outline"
-                    size="sm"
-                    className="max-w-full"
-                    aria-label={t('chosenRemove', { name: member.label })}
-                    onClick={() => setMemberDrafts((current) => toggleConstellationCandidate(current, member, candidates, false))}
-                  >
-                    <span className="truncate">{member.label}</span>
-                    <X size={ICON_SIZE.sm} aria-hidden="true" />
-                  </Button>
-                ))}
+          {/* One height from none to many, so a tick never moves the list under the pointer. */}
+          <div className="h-24 shrink-0 overflow-y-auto">
+            {memberDrafts.size === 0 ? <p role={saveAttempted ? 'alert' : undefined} data-testid="saved-constellations-member-required" className={cn('text-label', saveAttempted ? 'text-[color:var(--color-status-danger)]' : 'text-[color:var(--color-text-tertiary)]')}>{t('memberRequired')}</p> : null}
+            {selectedMembers.length > 0 ? (
+              <div role="group" aria-label={t('chosen', { count: selectedMembers.length })} data-testid="constellation-chosen" className="space-y-1.5">
+                <p aria-hidden className="text-label text-[color:var(--color-text-secondary)]">{t('chosen', { count: selectedMembers.length })}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedMembers.map((member) => (
+                    <Button
+                      key={member.uid}
+                      variant="outline"
+                      size="sm"
+                      className="max-w-full"
+                      aria-label={t('chosenRemove', { name: member.label })}
+                      onClick={() => setMemberDrafts((current) => toggleConstellationCandidate(current, member, candidates, false))}
+                    >
+                      <span className="truncate">{member.label}</span>
+                      <X size={ICON_SIZE.sm} aria-hidden="true" />
+                    </Button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
           <div className="min-h-0 flex-1 overflow-y-auto rounded-panel border border-[color:var(--color-divider)] p-[var(--card-pad)]" data-testid="constellation-member-picker">
             {unresolvedMembers.map((member) => (
               <Checkbox
@@ -297,7 +301,6 @@ function EditorBody({ handle, store, candidates, request, open, savingRef, onClo
               </div>
             ))}
           </div>
-          {memberDrafts.size === 0 ? <p role={saveAttempted ? 'alert' : undefined} data-testid="saved-constellations-member-required" className={cn('text-label', saveAttempted ? 'text-[color:var(--color-status-danger)]' : 'text-[color:var(--color-text-tertiary)]')}>{t('memberRequired')}</p> : null}
         </div>
         {conflictReview?.stage === 'ready' ? (
           <section

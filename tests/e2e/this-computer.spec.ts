@@ -24,8 +24,7 @@ const SESSIONS: SampleSession[] = [
   { branch: "feat/one", pid: 501, name: "Rename the export", steps: [{ words: ["cargo", "test"], startedAgoS: 20, endedAgoS: null }] },
   { branch: "feat/two", pid: 502, name: "Shorten the notes", steps: [{ words: ["ls"], startedAgoS: 40, endedAgoS: 35 }] },
 ];
-const columns = (page: Page) => page.getByTestId("computer-column");
-const bars = (page: Page, of: "cores" | "gb") => page.getByTestId(`computer-column-${of}`);
+const sessionRow = (page: Page, name: string) => page.getByTestId("computer-session").filter({ hasText: name });
 /** Until the page has drawn from `count` more readings: one comes every five seconds. */
 const moreReadings = async (page: Page, count: number) => {
   const { loadSamples } = await bridgeCalls(page);
@@ -34,26 +33,39 @@ const moreReadings = async (page: Page, count: number) => {
 const open = async (page: Page) => {
   await openResources(page, BUSY, { samples: SESSIONS, width: 1728, height: 1085 });
   await page.getByTestId("monitor-see-all").click();
-  await expect(columns(page).first()).toBeVisible();
+  await expect(page.getByTestId("computer-table")).toBeVisible();
 };
 
 test.describe("This computer at a glance", () => {
   failOnConsoleNoise();
 
-  test("draws a share of this Mac as high for cores as for memory, and cuts no column", async ({ page }) => {
+  test("draws a share of this Mac as wide for cores as for memory, on one line down the page", async ({ page }) => {
     await open(page);
-    const drawn = await page.evaluate(() => [...document.querySelectorAll('[data-testid="computer-column"]')].map((column) => {
-      const heightOf = (of: string) => column.querySelector(`[data-testid="computer-column-${of}"]`)?.getBoundingClientRect().height ?? 0;
-      const [, cores = "0", gb = "0"] = /(?:([\d.]+) cores?, )?([\d.]+) GB/i.exec(column.getAttribute("title") ?? "") ?? [];
-      return { cores: Number(cores), gb: Number(gb), coresHigh: heightOf("cores"), gbHigh: heightOf("gb") };
+    const drawn = await page.locator("[data-row]").evaluateAll((rows) => rows.flatMap((row) => {
+      const figures = [...row.querySelectorAll('[data-testid="computer-figure"]')].map((figure) => Number.parseFloat(figure.textContent!));
+      const bars = ["cores", "gb"].map((of) => row.querySelector(`[data-testid="computer-row-${of}"]`)?.getBoundingClientRect() ?? null);
+      return bars[0] && bars[1] ? [{ cores: figures[0]!, gb: figures[1]!, wide: bars.map((bar) => bar!.width), left: bars.map((bar) => bar!.left) }] : [];
     }));
-    const both = drawn.find(({ cores, gb, coresHigh, gbHigh }) => cores >= 0.5 && gb >= 0.5 && coresHigh > 0 && gbHigh > 0)!;
-    expect(both, "a column with both kinds").toBeDefined();
-    // Figures are said to a tenth, so the heights agree to a tenth's part.
-    expect(both.coresHigh / (both.cores / 18) / (both.gbHigh / (both.gb / 64))).toBeCloseTo(1, 0);
-    const canvas = await page.getByTestId("computer-glance").boundingBox();
-    for (const bar of [...(await bars(page, "cores").all()), ...(await bars(page, "gb").all())]) expect((await bar.boundingBox())!.y).toBeGreaterThanOrEqual(canvas!.y);
+    const both = drawn.find(({ cores, gb }) => cores >= 0.5 && gb >= 1.5)!;
+    expect(both, "a row with both bars").toBeDefined();
+    // Figures are said to a tenth, so the widths agree to a tenth's part.
+    expect(both.wide[0]! / (both.cores / 18) / (both.wide[1]! / (both.gb / 64))).toBeCloseTo(1, 0);
+    for (const at of [0, 1]) expect(new Set(drawn.map(({ left }) => Math.round(left[at]!))).size).toBe(1);
   });
+
+  for (const width of [1040, 1440]) {
+    test(`cuts no figure and no press at ${width}`, async ({ page }) => {
+      await openResources(page, { ...BUSY, sessions: CALM.sessions }, { width, height: 800 });
+      await page.getByTestId("monitor-see-all").click();
+      await expect(page.getByTestId("computer-table")).toBeVisible();
+      expect(await page.getByTestId("computer-overview").evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+      const cut = await page.locator("[data-row]").evaluateAll((rows) => rows.flatMap((row) => {
+        const edge = row.getBoundingClientRect().right;
+        return [...row.querySelectorAll("button")].filter((button) => button.getBoundingClientRect().right > edge).map((button) => button.textContent);
+      }));
+      expect(cut).toEqual([]);
+    });
+  }
 
   test("says no zero for cores that were not read", async ({ page }) => {
     await open(page);
@@ -65,43 +77,34 @@ test.describe("This computer at a glance", () => {
       outsidePrograms: null,
     });
     await moreReadings(page, 2);
-    await expect(columns(page).first(), "the last heights stay").toBeVisible();
+    await expect(page.getByTestId("computer-table")).toContainText("Measuring CPU");
     await expect(page.getByTestId("this-computer")).not.toContainText("0.0");
   });
 
-  test("folds the open session when another opens", async ({ page }) => {
-    await openResources(page, { ...BUSY, sessions: CALM.sessions }, { width: 1280, height: 800 });
-    await page.getByTestId("monitor-see-all").click();
-    const open = page.locator('[data-testid="computer-session"][data-open="true"]');
-    await expect(open.first()).toBeVisible();
-    const before = await open.evaluateAll((all) => all.map((each) => each.getAttribute("data-session")));
-    const unfold = page.getByTestId("computer-unfold").first();
-    const next = await page.locator('[data-testid="computer-session"]', { has: unfold }).first().getAttribute("data-session");
-    expect(before).not.toContain(next);
-    await unfold.click();
-    await expect(page.locator(`[data-session="${next}"]`)).toHaveAttribute("data-open", "true");
-    await expect(open).toHaveCount(before.length);
+  test("lights a row's own part of the bars, for the pointer and for the keyboard", async ({ page }) => {
+    await open(page);
+    const lit = page.locator('[data-testid="computer-part"][data-lit]');
+    await sessionRow(page, "Shorten the notes").hover();
+    await expect(lit).toHaveCount(2);
+    expect(await lit.evaluateAll((all) => new Set(all.map((each) => each.getAttribute("data-part"))).size)).toBe(1);
+    await page.mouse.move(0, 0);
+    await expect(lit).toHaveCount(0);
+    await sessionRow(page, "Rename the export").getByTestId("computer-unfold").focus();
+    await expect(lit).toHaveCount(2);
   });
 
-  test("shows the agents without room at a press, and lets the keyboard reach each", async ({ page }) => {
+  test("shows all agents and all programs at a press of the keyboard, which keeps its place", async ({ page }) => {
     await open(page);
-    const folders = () => page.locator('[data-testid="computer-column"][title^="Codex, "]').evaluateAll((all) => all.map((each) => each.getAttribute("title")));
-    const first = await folders();
-    await page.getByTestId("computer-more-agents").click();
-    expect(await folders()).not.toEqual(first);
-    await page.getByTestId("computer-more-agents").focus();
-    await page.keyboard.press("Tab");
-    await expect(page.locator('[data-testid="computer-column"]:focus')).toHaveCount(1);
-  });
-
-  test("opens the list at a program with the keyboard's place, and gives the place back", async ({ page }) => {
-    await open(page);
-    await page.locator('button[data-testid="computer-column"]').filter({ hasText: "Sample Models" }).press("Enter");
+    await expect(page.getByTestId("computer-agent")).toHaveCount(5);
+    await page.getByTestId("computer-more-agents").press("Enter");
+    await expect(page.getByTestId("computer-agent")).toHaveCount(7);
     const more = page.getByTestId("computer-more-programs");
+    await more.press("Enter");
+    await expect(page.getByTestId("computer-program")).toHaveCount(BUSY.outsidePrograms!.programs.length);
+    await expect(page.getByTestId("computer-programs-rest")).toContainText("7 other programs");
     await expect(more).toBeFocused();
-    await expect(page.getByTestId("computer-program").last()).toContainText("7 more");
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("computer-program-list")).toHaveCount(0);
+    await expect(page.getByTestId("computer-program")).toHaveCount(7);
     await expect(more).toBeFocused();
   });
 

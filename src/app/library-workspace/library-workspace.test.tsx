@@ -23,7 +23,7 @@ vi.mock('@/views/library', async (original) => ({ ...(await original<object>()),
 const hash = (letter: string) => letter.repeat(40);
 const change = (letter: string, title: string, over: Partial<WikiChange> = {}): WikiChange => ({
   commit: hash(letter), committedAt: '2026-12-28T05:52:00.000Z', title, lead: `${title}, because it broke.`, paragraphs: [`${title}, because it broke. Nobody saw it.`],
-  lines: 10, files: [{ path: 'src/pay/till.ts', lines: 10 }], moreFiles: 0, shapes: [0, 12, 2, 30], ...over,
+  lines: 10, files: [{ path: 'src/pay/till.ts', lines: 10 }], moreFiles: 0, ...over,
 });
 const recentOf = (path: string, one: WikiChange): RecentChange => ({ part: { kind: 'folder', path }, change: one });
 const FOLDERS = ['src/pay', 'src/door'];

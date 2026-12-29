@@ -37,6 +37,12 @@ describe('a document drawn by the page that asks its question', () => {
     expect(drawn(`${TEXT}- Read the ledger.\n`, { question: { statement, struck: null } }).slice(-2)).toEqual(['heading: Uncertainty', 'paragraph: Read the ledger.']);
   });
 
+  it('marks only the paragraph that names a cited place', () => {
+    const tree = unified().use(remarkParse).parse('Charges once (`src/pay.ts:L3-L5`).\n\nSee `src/pay.ts`.\n') as unknown as MarkdownNode;
+    remarkAnswers({ cited: ['src/pay.ts:L'] })(tree);
+    expect(tree.children!.map((block) => block.data?.hProperties)).toEqual([{ 'data-cited': '' }, undefined]);
+  });
+
   it('strikes the line once an answer is typed, over what recording it does', () => {
     expect(drawn(TEXT, { question: { statement, struck: 'This line goes.' } }).slice(-3)).toEqual(['heading: Uncertainty', 'paragraph: Who decides points\n  after a refund?'.replace('\n  ', '\n'), 'paragraph: This line goes.']);
     const answered = TEXT.replace('refund?\n', "refund?\n  Maybe. (a person's answer, 2026-12-01)\n");

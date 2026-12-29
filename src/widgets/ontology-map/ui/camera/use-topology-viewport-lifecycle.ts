@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { releaseCanvas } from "@/shared/lib/map-canvas/release-canvas";
 
-import { DEPTH_DOT_LAYERS, buildDepthDotPattern, buildGridPattern } from "../../render/grid";
+import { buildGridPattern } from "../../render/grid";
 import {
   buildDustPoints,
   buildRealmStarPoints,
@@ -42,8 +42,6 @@ export interface TopologyViewportLifecycleSources {
   layers: {
     gridCanvasRef: SourceRef<HTMLCanvasElement | null>;
     gridPatternRef: SourceRef<CanvasPattern | null>;
-    depthDotCanvasRef: SourceRef<HTMLCanvasElement[]>;
-    depthDotPatternsRef: SourceRef<(CanvasPattern | null)[]>;
     dustPointsRef: SourceRef<DustPoint[]>;
     realmStarPointsRef: SourceRef<DustPoint[]>;
   };
@@ -91,8 +89,6 @@ export function useTopologyViewportLifecycle({
   const {
     gridCanvasRef,
     gridPatternRef,
-    depthDotCanvasRef,
-    depthDotPatternsRef,
     dustPointsRef,
     realmStarPointsRef,
   } = layers;
@@ -109,13 +105,10 @@ export function useTopologyViewportLifecycle({
     return () => {
       releaseCanvas(canvas);
       releaseCanvas(gridCanvasRef.current);
-      depthDotCanvasRef.current.forEach(releaseCanvas);
       gridCanvasRef.current = null;
       gridPatternRef.current = null;
-      depthDotCanvasRef.current = [];
-      depthDotPatternsRef.current = [];
     };
-  }, [canvasRef, depthDotCanvasRef, depthDotPatternsRef, gridCanvasRef, gridPatternRef]);
+  }, [canvasRef, gridCanvasRef, gridPatternRef]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -155,10 +148,10 @@ export function useTopologyViewportLifecycle({
       const backingHeight = Math.max(1, Math.round(pending.height * pending.dpr));
       const sizeChanged = canvas.width !== backingWidth || canvas.height !== backingHeight;
       // **An unchanged CSS size does not rebuild the viewport layers.**
-      // Everything `rebuildViewportLayers` produces (star dust, grid, depth
-      // dots) is in CSS pixels and stays valid across a dpr change. Without
-      // this distinction, grabbing and releasing a drag rebuilds the star dust
-      // twice, and the fix for lag becomes new lag.
+      // Everything `rebuildViewportLayers` produces (star dust, grid) is in CSS
+      // pixels and stays valid across a dpr change. Without this distinction,
+      // grabbing and releasing a drag rebuilds the star dust twice, and the fix
+      // for lag becomes new lag.
       const cssSizeChanged =
         viewportRef.current.width !== pending.width || viewportRef.current.height !== pending.height;
       if (canvas.width !== backingWidth) canvas.width = backingWidth;
@@ -197,17 +190,6 @@ export function useTopologyViewportLifecycle({
           majorColor: tokens.gridMajor,
           baseColor: tokens.canvasBgNear,
         });
-      }
-      // The three depth-dot layers are static tiles, built once per viewport rebuild.
-      if (depthDotCanvasRef.current.length === 0) {
-        depthDotCanvasRef.current = DEPTH_DOT_LAYERS.map(() => document.createElement("canvas"));
-      }
-      {
-        const rootStyle = getComputedStyle(document.documentElement);
-        const rgb = rootStyle.getPropertyValue("--canvas-bg-particle-rgb").trim() || "150, 165, 220";
-        depthDotPatternsRef.current = DEPTH_DOT_LAYERS.map((layer, i) =>
-          buildDepthDotPattern(depthDotCanvasRef.current[i], layer, `rgba(${rgb}, ${0.055 * layer.alphaScale})`),
-        );
       }
       dustPointsRef.current = buildDustPoints(width, height, computeStarDustCount(width, height, tokens.dustAreaPerPoint), tokens.dustParallaxMin, tokens.dustParallaxMax);
       // the same areaPerPoint token and doubled.
@@ -285,8 +267,6 @@ export function useTopologyViewportLifecycle({
     commitViewportSizeRef,
     containerRef,
     realmStarPointsRef,
-    depthDotCanvasRef,
-    depthDotPatternsRef,
     dustPointsRef,
     gridCanvasRef,
     gridPatternRef,

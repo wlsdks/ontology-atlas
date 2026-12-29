@@ -59,12 +59,10 @@
   "changedNotKnown": "Git could not say what changed",
   "scope": "Scope",
   "widenedAt": "Scope widened at {time}",
-  "outside": "Outside the scope",
   "outsideWhy": "The agent gave no reason",
   "topFolder": "Top folder",
-  "lines": "+{added} −{removed}",
   "linesNotCounted": "Lines not counted",
-  "notCommitted": "{count} not committed",
+  "notCommitted": "{count, plural, one {# file not committed} other {# files not committed}}",
   "mustNotPlaces": "Places not to touch",
   "mustNotWords": "Not to change",
   "noneChanged": "No files changed",
@@ -256,13 +254,17 @@
     "typecheck": "Checking types",
     "lint": "Running the linter",
     "install": "Installing",
-    "still": "Last did something {time} ago"
+    "still": "No movement for {time}",
+    "browserTest": "Running browser tests",
+    "rustTest": "Running Rust tests",
+    "rustBuild": "Building Rust",
+    "preview": "Keeping a screen preview open"
   },
   "tabs": {
     "label": "Parts of the ticket",
     "plan": "Plan and result",
-    "left": "Left",
-    "history": "History"
+    "activity": "Activity",
+    "history": "Record"
   },
   "history": {
     "written": "Written",
@@ -280,7 +282,6 @@
   },
   "placesChanged": "Where it changed",
   "files": "{count, plural, one {# file} other {# files}}",
-  "fileCount": "{count, plural, one {# file} other {# files}}",
   "metOf": "{met} of {of} checked",
   "noConditions": "No condition was set",
   "unchanged": "Nothing changed in {places}",
@@ -295,5 +296,57 @@
     "merged": "Merged",
     "gone": "No branch",
     "not-known": "Not known"
+  },
+  "started": "Started {time} ago",
+  "notInPlan": "Not in the plan",
+  "checks": {
+    "title": "Checked since the last edit",
+    "basis": "Counted from <file></file>, edited {time} ago",
+    "running": "Running",
+    "passed": "Passed {time} ago",
+    "failed": "Failed {time} ago",
+    "outdated": "Needs a new run",
+    "outdatedWhy": "The code changed after the run {time} ago",
+    "notKnown": "Ended, outcome not known",
+    "none": "No check has run since the last edit",
+    "noneLately": "No check has run in the last 15 minutes",
+    "kind": {
+      "test": "Tests",
+      "browserTest": "Browser tests",
+      "rustTest": "Rust tests",
+      "typecheck": "Type check",
+      "lint": "Lint"
+    }
+  },
+  "activity": {
+    "lately": "Last 15 minutes",
+    "now": "Now",
+    "steps": "What was done in the last 15 minutes",
+    "strip": "The last 15 minutes in order of time",
+    "lane": {
+      "read": "Read",
+      "edit": "Edit",
+      "check": "Check",
+      "command": "Command"
+    },
+    "outcome": {
+      "passed": "Passed",
+      "failed": "Failed",
+      "running": "Running",
+      "notKnown": "Outcome not known"
+    },
+    "says": {
+      "nothing": "Nothing happened in the last 15 minutes",
+      "failsAgain": "The same command failed {count} times in a row",
+      "still": "Nothing new for {minutes} minutes",
+      "firstTestRuns": "The tests are running",
+      "testPassed": "{before, plural, =0 {The last test run passed} one {The tests passed after failing once} other {The tests passed after failing # times}}",
+      "testPassedRunsAgain": "{before, plural, =0 {The last test run passed, and the tests are running again} one {The tests passed after failing once, and are running again} other {The tests passed after failing # times, and are running again}}",
+      "testFailed": "The last test run failed",
+      "testFailedRunsAgain": "The last test run failed, and the tests are running again",
+      "testNotKnown": "The last test run ended, but its outcome is not known",
+      "testNotKnownRunsAgain": "The outcome of the last test run is not known, and the tests are running again",
+      "edited": "{files, plural, =0 {No file changed} one {# file changed} other {# files changed}} in {minutes, plural, one {# minute} other {# minutes}}"
+    }
   }
 }

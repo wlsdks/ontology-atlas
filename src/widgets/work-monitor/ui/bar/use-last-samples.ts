@@ -20,5 +20,5 @@ export function useLastSamples({ load: { sample, namesGone }, visible, nowMs }: 
   const [hiddenAfter, setHiddenAfter] = useState<LoadRead | null>(null);
   if (!visible && hiddenAfter !== latest) setHiddenAfter(latest);
   const isStale = held.latest !== null && nowMs - held.latest.atMs > STALE_AFTER_MS;
-  return { latest, withCores: held.withCores?.sample ?? null, isStale, offersStand: visible && !isStale && hiddenAfter !== latest };
+  return { latest, readAtMs: held.latest?.atMs ?? 0, withCores: held.withCores?.sample ?? null, isStale, offersStand: visible && !isStale && hiddenAfter !== latest };
 }

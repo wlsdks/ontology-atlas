@@ -2,15 +2,13 @@
   "title": "This computer",
   "view": {
     "overview": "At a glance",
-    "chart": "Last 15 minutes"
+    "chart": "Last 15 minutes",
+    "ports": "Ports"
   },
   "bar": {
     "elsewhere": "Other folders",
-    "programs": "Other programs",
-    "system": "macOS etc.",
     "left": "Free"
   },
-  "commands": "Background commands",
   "elsewhere": "Agents in other folders",
   "kind": {
     "test": "Tests",
@@ -27,10 +25,44 @@
   "heaviest": "Uses the most now",
   "openSession": "Open session",
   "morePrograms": "{count} more",
-  "programCount": "{count, plural, one {# program} other {# programs}}",
-  "close": "Close",
   "quietFor": "Quiet {age}",
-  "commandCount": "{count, plural, one {# command} other {# commands}}",
-  "canClear": "{size} GB can be cleared",
-  "moreSessions": "{count, plural, one {# more session} other {# more sessions}}"
+  "sessions": "Sessions",
+  "quietSessions": "Quiet sessions",
+  "showAll": "Show all",
+  "showLess": "Show less",
+  "readAgo": "Read {age} ago",
+  "runningFor": "Running for {age}",
+  "ports": {
+    "field": "Port number",
+    "find": "Type a blocked port number to see who uses it",
+    "cell": {
+      "free": "Free",
+      "taken": "Used, not known by what",
+      "unsure": "Could not check"
+    },
+    "answer": {
+      "free": "Nothing uses it",
+      "taken": "In use, but Atlas cannot tell by what",
+      "unsure": "Could not check whether it is free",
+      "alone": "No session found that started it",
+      "agent": "Started by another agent",
+      "away": "Started by an agent in another folder",
+      "app": "{name} uses it",
+      "macos": "macOS uses it",
+      "airplay": "The AirPlay receiver of macOS uses it"
+    },
+    "openAirplay": "Open its setting",
+    "stop": "Stop",
+    "servers": "Servers",
+    "noServers": "No server is running",
+    "apps": "Apps",
+    "now": "now",
+    "hour": "{hour, plural, =0 {midnight} =12 {noon} other {#:00}}",
+    "since": {
+      "today": "since {time}",
+      "yesterday": "since {time} yesterday",
+      "day": "since {date}"
+    },
+    "sessionGoesOn": "The session keeps working"
+  }
 }

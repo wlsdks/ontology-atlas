@@ -600,7 +600,7 @@ test("New branch shows what it will do, starts from another branch on a press, a
   await expect(form).toContainText("opens in a new worktree");
   await page.keyboard.press("Enter");
   await expect(form).toHaveCount(0);
-  await expect(page.getByTestId("new-worktree").getByTestId("work-box-branch-field")).toHaveValue("docs/apart-now");
+  await expect(page.getByTestId("new-worktree").getByTestId("new-worktree-choose")).toContainText("docs/apart-now");
 });
 
 test("a branch that is made late leads nobody back from the screen they went to, and its answer waits on Git", async ({ page }) => {

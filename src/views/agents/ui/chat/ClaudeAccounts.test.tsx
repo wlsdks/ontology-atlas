@@ -69,11 +69,45 @@ it('gives each account a row with its address and what is used, and a radio only
   expect(link.now.openNewTasksOn).toHaveBeenCalledWith(workAccount);
 });
 
-it('offers no choice for one account, and no heads over columns that hold no figure', async () => {
+it('offers no choice for one account, and says how its figures come', async () => {
   await show({ list: listOf(home) });
   expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-  expect(screen.queryByText(words.column.fiveHour)).not.toBeInTheDocument();
-  expect(screen.queryByText(words.column.weekly)).not.toBeInTheDocument();
+  expect(row('computer')).toHaveTextContent(words.usage.afterFirstTask);
+  expect(screen.queryByTestId('agents-time-line')).not.toBeInTheDocument();
+});
+
+it('chooses with the arrow keys, and gives the choice the words over it for a name', async () => {
+  await show();
+  const [first, second] = within(screen.getByRole('radiogroup', { name: words.chosenStarts })).getAllByRole('radio');
+  first!.focus();
+  fireEvent.keyDown(first!, { key: 'ArrowDown' });
+  await settle();
+  expect(document.activeElement).toBe(second);
+  expect(link.now.openNewTasksOn).toHaveBeenCalledWith(workAccount);
+});
+
+it('explains the time line only while a bar has one', async () => {
+  await show();
+  expect(within(row(workAccount)).getAllByTestId('agents-account-time')).toHaveLength(2);
+  expect(screen.getByTestId('agents-time-line')).toHaveTextContent(words.timeLine);
+});
+
+it('draws no time line beside figures of more than an hour ago', async () => {
+  const usage = { ...used(43, 12), readAt: Date.now() - 2 * 3_600_000 } as AccountRow['usage'];
+  await show({ list: listOf(home, { ...work, usage }) });
+  expect(within(row(workAccount)).getAllByTestId('agents-account-limit')).toHaveLength(2);
+  expect(screen.queryByTestId('agents-account-time')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('agents-time-line')).not.toBeInTheDocument();
+});
+
+it.each([
+  ['somebody is signed in', atHome, true],
+  ['nobody is', says({ is: 'signedOut' }), false],
+  ['another account is', says({ is: 'signedIn', address: 'kim@else.example' }, { before: 'sam@home.example' }), false],
+  ['a key is used', says({ is: 'key', name: 'ANTHROPIC_API_KEY' }), false],
+])('checks an account off as signed in only where the program said so: %s', async (_who, seen, isChecked) => {
+  await show({ list: listOf(home), whoIsSignedIn: who({ computer: seen }) });
+  expect(within(row('computer')).queryAllByTestId('agents-account-signed-in')).toHaveLength(isChecked ? 1 : 0);
 });
 
 it.each([
@@ -101,11 +135,12 @@ it('sends a signed-out terminal to `claude`, and asks again by itself when the p
   let isIn = false;
   await show({ list: listOf(home), whoIsSignedIn: async () => (isIn ? atHome : says({ is: 'signedOut' })) });
   expect(screen.getByTestId('agents-chat-command')).toHaveAccessibleName('Copy command: claude');
-  expect(row('computer')).toBeNull();
+  expect(row('computer')).toHaveTextContent(words.signedOut);
   isIn = true;
   await act(async () => { window.dispatchEvent(new Event('focus')); });
   await settle();
   expect(row('computer')).toHaveTextContent('sam@home.example');
+  expect(row('computer')).not.toHaveTextContent(words.signedOut);
 });
 
 it('gives a signed-out terminal beside another account the command in its row, and says it once', async () => {
@@ -135,7 +170,7 @@ it('says that it checks in the prompt of a signed-out terminal too', async () =>
   const plate = screen.getByTestId('agents-plate-claude-acp');
   await press(within(plate).getByTestId('agents-account-menu'));
   await press(await screen.findByTestId('agents-account-check'));
-  expect(within(plate).getByText(words.checking)).toHaveAttribute('role', 'status');
+  expect(within(plate).getAllByRole('status').map((one) => one.textContent)).toContain(words.checking);
   await waitFor(() => expect(plate).toHaveTextContent(words.signedOut));
 });
 
@@ -145,6 +180,21 @@ it('gives the command that signs in to another account, when none is found', asy
   const dialog = await screen.findByRole('dialog');
   expect(dialog).toHaveTextContent(words.add.none);
   expect(within(dialog).getByTestId('agents-chat-command')).toHaveAccessibleName('Copy command: CLAUDE_CONFIG_DIR=~/.claude-work-2 claude');
+});
+
+it("says of a found account whose it is by what the search said, whatever its folder is called", async () => {
+  const folders = [{ id: 'mine', folder: '/Users/sam/work-claude', isAnotherApps: false }, { id: 'theirs', folder: '/Users/sam/Library/some-app/one/home', isAnotherApps: true }];
+  await show({
+    find: async () => ({ is: 'done', value: folders }),
+    whoIsSignedIn: async (_tool: string, id?: string) => (folders.some((one) => one.id === id) ? says({ is: 'signedIn', address: `${id}@x.example` }) : atHome),
+  });
+  await press(screen.getByTestId('agents-add-account'));
+  const [mine, theirs] = await screen.findAllByTestId('agents-found-account');
+  expect(mine).toHaveTextContent('~/work-claude');
+  expect(mine).not.toHaveTextContent(words.add.elsewhereWhat);
+  expect(theirs).toHaveTextContent(words.add.elsewhereWhat);
+  expect(theirs).not.toHaveTextContent('some-app');
+  expect(within(theirs!).getByTitle('~/Library/some-app/one/home')).toBeInTheDocument();
 });
 
 it('says one key once for all, and offers no choice between them', async () => {
@@ -212,7 +262,7 @@ it.each([
   ['Escape', 'Side work', 'Escape', null],
   ['Enter over the default', null, 'Enter', null],
 ])('adds an account and has its name typed at once: %s', async (_how, typed, key, renamed) => {
-  const folders = ['found', 'other'].map((id) => ({ id, folder: `/Users/sam/.claude-${id}` }));
+  const folders = ['found', 'other'].map((id) => ({ id, folder: `/Users/sam/.claude-${id}`, isAnotherApps: false }));
   const added = { ...work, id: 'found', name: 'found@x.example', address: 'found@x.example', usedIn: [] };
   let isAdded = false;
   await show({
@@ -308,8 +358,9 @@ it('says to sign in to Codex again once a chat was refused, though Codex calls i
   seen.now = { is: 'signedOut' };
   await press(within(account()).getByTestId('agents-account-menu'));
   await press(await screen.findByTestId('agents-account-check'));
-  expect(within(account()).getByText(words.checking)).toHaveAttribute('role', 'status');
+  expect(within(account()).getAllByRole('status').map((one) => one.textContent)).toContain(words.checking);
   await waitFor(() => expect(account()).toHaveTextContent(en.agents.accounts.signedOut));
+  await waitFor(() => expect(within(account()).queryByTestId('agents-account-checking')).not.toBeInTheDocument());
   seen.now = { is: 'signedIn', address: null };
   await press(within(account()).getByTestId('agents-account-menu'));
   await press(await screen.findByTestId('agents-account-check'));

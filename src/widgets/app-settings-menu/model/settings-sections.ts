@@ -7,17 +7,15 @@ import { startsTasks } from '@/shared/lib/started-work/starts-tasks';
 
 export const SETTINGS_SECTIONS: readonly SettingsSectionId[] = [
   'screen',
-  'map',
-  'workshop',
+  'agents',
   'newTask',
   'terminal',
-  'library',
   'notify',
-  'agents',
+  'map',
+  'shortcuts',
   'privacy',
   'workspace',
   'about',
-  'advanced',
 ];
 
 const SETTINGS_SCOPES: readonly SettingsScope[] = ['computer', 'folder', 'app'];
@@ -36,6 +34,9 @@ const RETIRED_SECTION: Readonly<Record<string, SettingsSectionId>> = {
   expand: 'map',
   footprint: 'map',
   update: 'about',
+  workshop: 'privacy',
+  library: 'agents',
+  advanced: 'about',
 };
 
 export function resolveSettingsSection(value: unknown): SettingsSectionId | null {

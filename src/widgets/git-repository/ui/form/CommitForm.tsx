@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 
+import { type CommitName, CommitNameFields, CommitNameLine, FormSentence, SentencePress } from "@/features/commit-author";
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
@@ -10,12 +11,8 @@ import { Input, Textarea } from "@/shared/ui/fields/input";
 
 import { firstAndMore } from "../../lib/file-names";
 import { saidAfterAnEdit, type NextCommit } from "../../model/next-commit";
-import type { CommitName } from "../../model/use-commit-name";
-import { CommitNameFields } from "./CommitNameFields";
-import { CommitNameLine } from "./CommitNameLine";
 import { CommitRefused, isRefusal } from "./CommitRefused";
 import { CommitRunning } from "./CommitRunning";
-import { FormSentence, SentencePress } from "./FormSentence";
 import { StillStaged } from "./StillStaged";
 
 /** What Commit waits for, the first that holds. An empty title is none of them: the press says it. */

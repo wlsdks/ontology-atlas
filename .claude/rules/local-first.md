@@ -11,7 +11,7 @@
    - what it can rebuild or ask again: folder records, grants,
      preferences, its index;
    - where Auto-pull is on (git-auto-pull.json);
-   - each folder's last place: map, Merged; lost without harm;
+   - each folder's last place: map, screen, Merged; lost without harm;
    - agent chats or their lines, kept by Remove and Reconnect;
    - the agent undo store: a turn's files, to restore, never read
      as the ontology, pruned to last chats, gone with
@@ -57,5 +57,5 @@
   `.claude/settings.json` enforces the read side.
 - Each read or write outside the vault is a section of
   `surface-exceptions.md`; of agent memory only Harness › Improve's Keep
-  writes, pressed in Improve or Needs you.
+  writes, pressed in Improve.
 - A vault read skips dotfiles and system folders (`.env.local`, `.git/`).

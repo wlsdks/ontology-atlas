@@ -5,7 +5,6 @@
 //! [`ask`] takes what an answer needs from the held folder, which costs a pointer per note;
 //! [`FolderAsked::answer`] does the work and needs the folder no more, so a save never waits for it.
 
-mod beside;
 mod code_entry;
 mod document_lists;
 mod document_problems;
@@ -21,7 +20,6 @@ use std::sync::Arc;
 use open_folder::{DocumentRow, NotMappedAreas, OpenFolder, document_row};
 use serde::{Deserialize, Serialize};
 
-pub use beside::{BesideNote, BesideTie};
 pub use code_entry::{CodeEntry, CodeEntryAsked, CodeRange, ask_code_entry};
 pub use document_lists::{DocumentCollection, DocumentLists, ListCounts, MeaningGaps};
 pub use document_problems::{
@@ -84,13 +82,6 @@ pub enum ValidationQuestion {
     /// What each note's page and cards show of its body, read from its file now. At most
     /// [`NOTES_PER_QUESTION_MAX`] notes.
     NoteDetails { slugs: Vec<String> },
-    /// What a person reads beside the document `slug` while it asks them `text`, each document named
-    /// in `locale`.
-    Beside {
-        slug: String,
-        text: String,
-        locale: String,
-    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -122,10 +113,6 @@ pub enum ValidationAnswer {
     /// In the order asked; `null` for a note that could not be read.
     NoteDetails {
         notes: Vec<Option<NoteDetails>>,
-    },
-    /// The concepts the question names, then the documents tied to the asking one.
-    Beside {
-        notes: Vec<BesideNote>,
     },
 }
 
@@ -218,9 +205,6 @@ impl FolderAsked {
                     .iter()
                     .map(|slug| note_details::note_details(slug, &reader))
                     .collect(),
-            },
-            ValidationQuestion::Beside { slug, text, locale } => ValidationAnswer::Beside {
-                notes: beside::beside(&notes, note_of(&notes, &slug)?, &text, &locale, &reader),
             },
         })
     }

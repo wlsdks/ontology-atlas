@@ -13,7 +13,7 @@ const about = (added: number, map: 'read' | 'unread' = 'read'): Answer => ({
 });
 const failed: Answer = { kind: 'failed', failure: { code: 'bridge-broken', class: 'defect', retry: { kind: 'never' } } };
 
-const TASK = { id: 't', repository: '/shop' };
+const TASK = { id: 't', repository: '/shop', place: { is: 'there' } } as const;
 const at = (revision: number) => ({ repositories: ['/shop'], map: { openId: 1, revision, look: 0 } });
 
 function reading() {
@@ -93,4 +93,12 @@ it('shows no files under folders alone while the map’s newer state is about to
   expect(added()).toBe(4);
   await settle(about(9));
   expect(added()).toBe(9);
+});
+
+it('says a worktree is gone only while it is, not once it was brought back', async () => {
+  const { reader, settle } = reading();
+  reader.want(at(1));
+  await settle({ kind: 'ok', value: { kind: 'read', map: 'read', tasks: [{ task: 't', read: { kind: 'not-read', why: 'gone' } }] } });
+  expect(changesOf(reader.read(), { ...TASK, place: { is: 'gone', branchIsThere: true } }, '/shop')).toEqual({ kind: 'not-read', why: 'gone' });
+  expect(changesOf(reader.read(), TASK, '/shop')).toBeNull();
 });

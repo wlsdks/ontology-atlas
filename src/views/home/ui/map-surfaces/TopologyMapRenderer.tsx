@@ -74,7 +74,6 @@ export interface TopologyMapRendererProps {
     | "hexBoard"
     | "reducedMotion"
     | "audiencePlain"
-    | "canvasBackground"
     | "neural"
     | "navigationSpeed"
   >;
@@ -120,6 +119,9 @@ export interface TopologyMapRendererProps {
   /** The workarounds lens's counts on the flat map; null draws the map as it is. */
   lensMarks?: WorkaroundLensMark[] | null;
   lensOpen?: boolean;
+  /** What the open lens was asked to show; a new value frames it once. */
+  lensAsk?: string | null;
+  visitsOpen?: boolean;
   /** What each project and domain holds, as the concept list counts it. */
   census: ReadonlyMap<string, DomainCensusRow> | null;
   /** A form or a permission card owns the keyboard, so the map's keys wait. */
@@ -135,10 +137,10 @@ export function TopologyMapRenderer({
   topologyNavigationActions, mapRelationCaptions, topologyGraphProjection, topologyPreferences,
   topologyVaultReadModel, topologyAuthoring, topologySceneControls, topologyCanvasFocus, topologyExplorationLenses,
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
-  lensMarks = null, lensOpen = false, census, keysBlocked,
+  lensMarks = null, lensOpen = false, lensAsk = null, visitsOpen = false, census, keysBlocked,
   lensSelectedId = null,
 }: TopologyMapRendererProps) {
-  const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, canvasBackground, neural, navigationSpeed } = topologyPreferences;
+  const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, neural, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
   const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault, placeRoot, gitVaultPath } = topologyVaultReadModel;
   const agentTagWords = useAgentTagWords();
@@ -342,6 +344,8 @@ export function TopologyMapRenderer({
             spotlightIds={mapLensIds}
             lensMarks={neural ? null : lensMarks}
             lensOpen={!neural && lensOpen}
+            lensAsk={neural ? null : lensAsk}
+            visitsOpen={!neural && visitsOpen}
             keysBlocked={keysBlocked}
             lensSelectedId={neural ? null : lensSelectedId}
             mapLensKind={mapLensKind}
@@ -364,7 +368,6 @@ export function TopologyMapRenderer({
             panelHoverNodeIdRef={panelHoverNodeIdRef}
             tierReveal={audiencePlain ? PLAIN_TIER_REVEAL : undefined}
             overlayOpen={ontologySearchOpen}
-            canvasBackground={canvasBackground}
             view3d={neural}
             domeEvidence={evidenceStates}
             neuralLabels={neuralLabels}
@@ -396,7 +399,7 @@ export function TopologyMapRenderer({
         />
       ) : null}
       {flatKeySlot && morph.surface === "map" && !morph.overlay && !neural
-        ? createPortal(<TopologyFlatKey evidence={mapEvidence} nodes={nodes} concepts={ontologyInsight?.nodes} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} links={flatLinks} agentMarksFolder={gitVaultPath} />, flatKeySlot)
+        ? createPortal(<TopologyFlatKey evidence={mapEvidence} nodes={nodes} concepts={ontologyInsight?.nodes} selected={canvasSelectedSlug !== null} isInDomain={canvasSelectedSlug !== null && nodes.some(({ id, kind }) => id === canvasSelectedSlug && kind === "domain")} lineKinds={flatLineKinds} links={flatLinks} agentMarksFolder={gitVaultPath} />, flatKeySlot)
         : null}
       {hexBoard && hexFailed ? (
         <p

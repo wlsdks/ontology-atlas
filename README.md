@@ -43,7 +43,7 @@ Tools like this are often called agentic development environments (ADEs). Atlas 
 
 - **Work** gives every task its own branch and folder, and lists them with what each agent does now. One that needs you turns amber and moves to the top with the command it wants to run; you allow it once, deny it, or say what to do instead. The changed files stand under the part of your map they belong to, or their folder, and say when another task changed the same part. [Work](docs/features/work-status.md)
 - **The menu bar**, on a Mac, shows whether a Claude Code session waits for you, also with the Atlas window closed. A command a task asks to run can be answered there. Its panel also shows what the Mac spends and how much of their plans Claude Code and Codex have used. [Menu bar](docs/features/menu-bar.md)
-- **Needs you** gathers what only you can decide in the open folder: stopped agents, open questions in your documents and proposed notes. You write the answer under the question, and your agent records it. [Needs you](docs/features/for-you.md)
+- **Needs you** gathers what only you can decide in the open folder: stopped agents and open questions in your documents. You write the answer under the question, and your agent records it. [Needs you](docs/features/for-you.md)
 - **Several projects** open together: pick a folder that holds them, and one screen shows each project and which one waits. [All projects](docs/features/all-projects.md)
 
 ### Check the work before you keep it

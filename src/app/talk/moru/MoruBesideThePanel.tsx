@@ -1,14 +1,17 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Moru, MoruFlightLayer, MoruSeated, moruShownPreference, moruSizeOf, moruSizePreference, panelMoveMs, placeInCorner, planFlight, runFlight, seatedSize, useMoruSpot, useWindowSize, MORU_BODY, type CornerSpot, type MoruCorner, type MoruSize, type MoruTalk, type RunningFlight } from '@/features/moru';
+import { Moru, MoruFadesOut, MoruFlightLayer, MoruSeated, moruShownPreference, moruSizeOf, moruSizePreference, panelMoveMs, placeInCorner, planFlight, runFlight, seatedSize, useMoruSpot, pagePlace, usePagePlace, useWindowSize, MORU_BODY, type CornerSpot, type MoruCorner, type MoruSize, type MoruTalk, type RunningFlight } from '@/features/moru';
 import { PANEL_MOVE_MS } from '@/shared/config/agent/agent-panel';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
+import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useToast } from '@/shared/ui';
 
 import { useFadesWithPage } from './use-fades-with-page';
 import type { MoruInHand } from './use-panel-move';
+
+const FADE_MS = 120;
 
 /** The middle of the head under the panel's top; he keeps his x on every screen. */
 const HEAD_MIDDLE = 47;
@@ -30,7 +33,10 @@ interface MoruBesideThePanelProps {
   onTakenOff: () => void;
 }
 
-/** Moru over the screen: standing while the panel is hidden, in its head while it is open, and on his way between the two. */
+/**
+ * Moru over the screen: standing while the panel is hidden, in its head while it is open, and on his way
+ * between the two. Between a page that draws him and the panel he makes no way: one fades as the other comes.
+ */
 export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival, listsRequests, panelTop = 0, onPress, onShowConcept, onTakenOff }: MoruBesideThePanelProps) {
   const t = useTranslations('moru');
   const tChat = useTranslations('agentTalk');
@@ -45,6 +51,7 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
   const moverRef = useRef<HTMLDivElement | null>(null);
   const flightRef = useRef<RunningFlight | null>(null);
   const [wasHidden, setWasHidden] = useState(false);
+  const isOnThePage = usePagePlace().door !== null;
   const fadesWithPage = useFadesWithPage(isPanelOpen);
 
   useImperativeHandle(moruRef, () => ({
@@ -59,7 +66,7 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
       setWasHidden(to === 'place');
       const flies = press === 'flies' || (press === 'turns' && running !== null);
       const isThere = from && end && from.x === end.x && from.y === end.y;
-      if (!flies || reducedMotion || !place || !from || !end || isThere || !moverRef.current) {
+      if (!flies || reducedMotion || isOnThePage || !place || !from || !end || isThere || !moverRef.current) {
         setFlying(false);
         return PANEL_MOVE_MS;
       }
@@ -68,7 +75,7 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
       setFlying(true);
       return running ? PANEL_MOVE_MS : panelMoveMs(flight, to);
     },
-  }), [readAgain, reducedMotion, seat, spot]);
+  }), [isOnThePage, readAgain, reducedMotion, seat, spot]);
 
   // He is drawn at the end of his way before the flight's own drawing goes, so no frame is without him.
   useLayoutEffect(() => {
@@ -77,6 +84,10 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
     flightRef.current = null;
   }, [isFlying]);
   const isStanding = spot !== null && !isPanelOpen && !isFlying;
+  const isSeated = isPanelOpen || isFlying;
+  useLayoutEffect(() => (isSeated ? pagePlace.sit() : undefined), [isSeated]);
+  const inCorner = usePanelPresence(isStanding && !isOnThePage, FADE_MS);
+  const inHead = usePanelPresence(isPanelOpen && !isFlying, FADE_MS);
   useLayoutEffect(() => {
     // The closed panel looked for its opener before he stood there again.
     if (isStanding && wasHidden && document.activeElement?.matches('body, main, [data-dock-frame="closed"] *, [data-dock-state="put-away"] *')) {
@@ -113,8 +124,10 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
             }}
           />
         ) : isPanelOpen && !isFlying && window.width > 0 ? (
-          <MoruSeated spot={seat} facts={talk.facts} stepKey={talk.stepKey} onHide={onPress} />
+          <MoruSeated spot={seat} facts={talk.facts} stepKey={talk.stepKey} fadesIn={isOnThePage} onHide={onPress} />
         ) : null}
+        {spot && isStanding && isOnThePage && inCorner.exiting ? <MoruFadesOut spot={spot} /> : null}
+        {isStanding && isOnThePage && inHead.exiting ? <MoruFadesOut spot={seat} /> : null}
       </div>
     </>
   );

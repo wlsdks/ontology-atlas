@@ -1,7 +1,7 @@
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 
 /** What moves the camera for its own view and owes the place back when it closes. */
-export type CameraBorrower = "workarounds" | "path" | "set";
+export type CameraBorrower = "workarounds" | "visits" | "path" | "set";
 
 /** The place a borrower took over. */
 export interface BorrowedPlace {

@@ -1,7 +1,6 @@
+import { CommitNameFields, useCommitName } from "@/features/commit-author";
 import { useEffect, useRef } from "react";
 
-import { useCommitName } from "../../../model/use-commit-name";
-import { CommitNameFields } from "../../form/CommitNameFields";
 
 /** The commit's name and email, asked for in the window whose merge waits for them. */
 export function MergeName({ vaultPath, onSet, onCancel }: { vaultPath: string; onSet: () => void; onCancel: () => void }) {

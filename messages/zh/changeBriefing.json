@@ -92,7 +92,7 @@
     "allSettled": "全部确认完毕。没有文档比它引用的代码更旧。",
     "seeMerged": "查看已合并的变更",
     "documentSays": "文档的说法",
-    "holdBranch": "只能在工作分支上保存。现在位于 {branch} 分支。",
+    "holdBranch": "“仍然正确”无法在 {branch} 上保存。",
     "holdBranchAsk": "请智能体新建分支",
     "holdBranchPrompt": "此文件夹所在的仓库目前在默认分支 {branch} 上。请从这里新建一个工作分支并切换过去。未提交的改动保持原样，不要编辑文件、提交或推送。完成后告诉我新分支的名称。",
     "holdGit": "现在无法保存。{reason}",
@@ -152,6 +152,9 @@
     "codeGone": "文件现已不存在",
     "codeLeft": "这个文件里已没有这段代码",
     "placeSame": "这些行没有变化。",
+    "placeKept": "引用的 {count, number} 行，未变",
+    "commitsSince": "此后改动代码的提交 {count, number} 个",
+    "wholeText": "显示完整说明",
     "unfold": "显示 {count, number} 行相同内容",
     "evidence": {
       "gone": "文档指向的文件已被删除",
@@ -172,6 +175,8 @@
       "other": "未引用行"
     },
     "notSure": "不确定，下一个问题",
+    "notSureShort": "不确定",
+    "exampleReadOnly": "示例是只读的，无法保存答案。",
     "list": {
       "edited": "检查后有改动",
       "unread": "无法读取文件",

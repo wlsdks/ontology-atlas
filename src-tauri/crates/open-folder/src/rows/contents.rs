@@ -48,8 +48,8 @@ pub enum FolderKind {
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FolderShape {
-    /// Any note with a `kind:` outside `wiki/`, `organization/` and `deliverables/`; the vault's
-    /// own README is none.
+    /// Any note with a `kind:` outside `wiki/`, `organization/`, `deliverables/` and
+    /// `automations/`; the vault's own README is none.
     pub map: bool,
     /// Any note under `wiki/`, `_template.md` included.
     pub wiki: bool,

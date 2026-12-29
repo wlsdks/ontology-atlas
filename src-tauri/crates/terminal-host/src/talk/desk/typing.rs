@@ -20,7 +20,7 @@ use crate::carrier::Carried;
 use crate::control_sequences::{is_a_move, is_of_the_person};
 use crate::flow::{Flow, Life};
 use crate::pseudo_terminal::AtlasSide;
-use crate::sending::{Given, NotTyped, OwnMessage, Sent};
+use crate::sending::{EnteredBy, Given, NotTyped, OwnMessage, Sent};
 use crate::talk::drawn_line::reads_as;
 use crate::talk::drawn_screen::{CAUGHT_UP_WITHIN, Clock, Drawn, READ_WITHIN};
 use crate::{Agent, Size};
@@ -260,7 +260,7 @@ impl HookDoor {
         types()
     }
 
-    /// Types `message` into the input line and enters it, or says why not. Waits up to [`SEEN_WITHIN`] for
+    /// Types `message` into the input line and enters it where Atlas is to, or says why not. Waits up to [`SEEN_WITHIN`] for
     /// the program to draw it. `watch` looks at the line later, where the words were left in it.
     pub(crate) fn send(
         &self,
@@ -270,6 +270,9 @@ impl HookDoor {
     ) -> Result<Sent, NotTyped> {
         if locked(&self.door).typing.given.holds(message.id) {
             return Ok(Sent::Known);
+        }
+        if message.entered_by == EnteredBy::ThePerson {
+            return self.type_and_enter(message, hand, watch);
         }
         if self.needs_new_start(message, hand)? {
             return Ok(Sent::NeedsNewStart);
@@ -430,6 +433,15 @@ impl HookDoor {
             };
             let mut door = door?;
             door.typing.given.add(message.id);
+            if message.entered_by == EnteredBy::ThePerson {
+                door.typing.last_key = Some(Instant::now());
+                door.news.line_watch = Some(watch);
+                let text = message.text.clone();
+                self.tell(&mut door, message, Sending::Types { text });
+                let why = WhyNotEntered::LeftToThePerson;
+                self.tell(&mut door, message, Sending::NotEntered { why });
+                return Ok(Sent::TypedOnly);
+            }
             if message.is_for_the_shell() {
                 door.typing.last_key = Some(Instant::now());
                 return Ok(Sent::TypedOnly);

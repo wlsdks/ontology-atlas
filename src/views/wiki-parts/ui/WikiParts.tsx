@@ -5,7 +5,7 @@ import { useLocalVaultState } from '@/entities/vault-session';
 import { useCodeFolderOffer } from '@/features/project-source-binding';
 import { projectSlugs, type CodeRepository } from '@/features/harness-report';
 import { useOntologyInsight } from '@/features/vault-ontology';
-import type { AskedMap } from '@/shared/contract/wiki';
+import type { AskedMap, RecentChange, WikiChange } from '@/shared/contract/wiki';
 import { cn } from '@/shared/lib/cn';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { FOLDED_AWAY, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
@@ -18,7 +18,7 @@ import { Area } from '@/shared/ui/surfaces/area';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 
 import { useWikiPart } from '../model/use-wiki';
-import type { WikiPart } from '../model/parts';
+import { keyOfPlace, type WikiPart } from '../model/parts';
 import type { WikiPartsRead } from '../model/use-wiki-parts';
 import { FromTickets } from './FromTickets';
 import { PartPage } from './PartPage';
@@ -28,6 +28,7 @@ import { useWikiWords, type WikiWords } from './use-wiki-words';
 
 /** The days move at midnight. */
 const DAY_TICK_MS = 60_000;
+const NO_CHANGES: readonly RecentChange[] = [];
 
 /**
  * The Wiki that work writes: the parts of the code, and beside them why each is as it is. What stands here was
@@ -49,7 +50,7 @@ export function WikiParts({ read, search, documents, isSettled }: {
   const byKey = useMemo(() => new Map(parts.map((part) => [part.key, part])), [parts]);
   const opened = search.part ?? null;
   const part = opened === null ? undefined : byKey.get(opened);
-  const changes = recent?.kind === 'read' ? recent.recent : [];
+  const changes = recent?.kind === 'read' ? recent.recent : NO_CHANGES;
   const scrollKey = repository.root && `wiki:${repository.root}:${opened ?? ''}:${search.change ?? ''}`;
   const keptScroll = useKeptScroll(scrollKey);
   const trouble = troubleOf(read);
@@ -58,7 +59,7 @@ export function WikiParts({ read, search, documents, isSettled }: {
       <PageHeaderBar title={title} titleAs="p" list={<PageListButton list={folded} name="parts" count={parts.length} controls={listId} />} />
       <div className="flex min-h-0 flex-1">
         <nav id={listId} aria-label={title} data-testid="wiki-list" onClickCapture={folded.onClickCapture} className={cn('flex w-[var(--docs-list-width)] flex-none flex-col @max-fold/page:w-full', !folded.isShown && FOLDED_AWAY)}>
-          <PartsList parts={parts} recent={changes} documents={documents} root={trouble ? null : repository.root} map={map} opened={opened} />
+          <PartsList parts={parts} recent={changes} documents={documents} root={trouble ? null : repository.root} map={map} opened={opened} nowMs={nowMs} words={words} />
         </nav>
         <Area
           left="fold"
@@ -69,9 +70,9 @@ export function WikiParts({ read, search, documents, isSettled }: {
           className={cn('atlas-scroll-quiet @container/wiki flex-1 overflow-y-auto', folded.isShown && FOLDED_AWAY)}
         >
           {trouble ? <Trouble trouble={trouble} repository={repository} /> : (
-            <div className="mx-auto w-full max-w-[1172px] px-10 pb-10 pt-5.5 @max-[900px]/wiki:pr-6 @max-[900px]/wiki:[--wiki-code-w:88px] @max-[900px]/wiki:[--wiki-join-w:32px]">
+            <div className="mx-auto w-full max-w-[1172px] px-10 pb-10 pt-5.5 @max-[900px]/wiki:pr-6">
               {opened !== null && repository.root !== null ? (
-                part ? <OpenedPart key={part.key} part={part} root={repository.root} map={map} attempt={repository.attempt} change={search.change} scrollKey={scrollKey ?? ''} words={words} />
+                part ? <OpenedPart key={part.key} part={part} root={repository.root} map={map} attempt={repository.attempt} change={search.change} newest={changes.find((one) => keyOfPlace(one.part) === part.key)?.change} scrollKey={scrollKey ?? ''} words={words} />
                 : <Reading />
               ) : recent?.kind === 'read' ? <RecentPage recent={changes} isCut={recent.isCut} parts={byKey} nowMs={nowMs} words={words} /> : <Reading />}
             </div>
@@ -82,12 +83,12 @@ export function WikiParts({ read, search, documents, isSettled }: {
   );
 }
 
-function OpenedPart({ part, root, map, attempt, change, scrollKey, words }: { part: WikiPart; root: string; map: AskedMap | null; attempt: number; change: string | undefined; scrollKey: string; words: WikiWords }) {
+function OpenedPart({ part, root, map, attempt, change, newest, scrollKey, words }: { part: WikiPart; root: string; map: AskedMap | null; attempt: number; change: string | undefined; newest: WikiChange | undefined; scrollKey: string; words: WikiWords }) {
   const { value, hasFailed } = useWikiPart(root, map, part.place, attempt);
   const isReturn = useCallback(() => hasKeptScroll(scrollKey), [scrollKey]);
   return (
     <>
-      <PartPage key={change} part={part} read={value?.kind === 'read' ? value : undefined} hasFailed={value ? value.kind === 'unread' : hasFailed} openedAt={change} isReturn={isReturn} words={words} />
+      <PartPage key={change} part={part} read={value?.kind === 'read' ? value : undefined} hasFailed={value ? value.kind === 'unread' : hasFailed} openedAt={change} newest={newest} isReturn={isReturn} words={words} />
       <FromTickets root={root} map={map} place={part.place} />
     </>
   );

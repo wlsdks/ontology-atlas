@@ -12,6 +12,8 @@ import { canOpen } from "../../lib/landed-rows";
 import { ROW_HEIGHT } from "../../lib/list-items";
 import { readSubject } from "../../lib/read-subject";
 import { branchInks, isLive, liveBranches, type LaneInk } from "../../lib/tree/inks";
+import { branchSpans } from "../../lib/tree/grounds";
+import { newestInTree } from "../../lib/tree/checked-out";
 import { inkOf, laneFacts, livePlaceOf, livePlaceOfLine, markOf, treeStrokes, type LivePlace } from "../../lib/tree/lanes";
 import { NAME_HEIGHT, treeItems, treeSections, type LineState, type TreeRead, type TreeRow, type TreeSection } from "../../lib/tree/rows";
 import { branchTrees, closeLine, readOlderCommits, readOnLine, showWhole } from "../../model/tree/branch-tree";
@@ -22,7 +24,7 @@ import { useDayWords } from "../history/use-day-words";
 import { useReturn, type SearchReturn } from "../history/use-return";
 import { useListWindow } from "../use-list-window";
 import { Lanes } from "./Lanes";
-import { HeldLine, StayingBranch, TreeCommitRow, TreeHeading, TreeMoreRow, type AgentPlace, type HeadingAnswer, type HeadingWords, type TwigWords } from "./TreeRows";
+import { BranchGround, HeldLine, StayingBranch, TreeCommitRow, TreeHeading, TreeMoreRow, type AgentPlace, type HeadingAnswer, type HeadingWords, type TwigWords } from "./TreeRows";
 import { useHeldPlace } from "./use-held-place";
 import { useLandingMotion } from "./use-landing-motion";
 
@@ -120,8 +122,9 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
     if (document.activeElement === document.body) focusRow(focused.index);
   }, [focused, onRowFocus, focusRow]);
 
-  /** The first stop of the keyboard is the row whose commit is open, wherever it stands. */
-  const openedAt = useMemo(() => rows.findIndex((row) => hashOf(row) === opened), [rows, opened]);
+  /** The first stop of the keyboard is the row whose commit is open, else the newest one made here. */
+  const enteredBy = opened ?? newestInTree(tree);
+  const openedAt = useMemo(() => rows.findIndex((row) => hashOf(row) === enteredBy), [rows, enteredBy]);
   const isEntered = focused !== null;
   useEffect(() => {
     if (!isEntered && openedAt !== -1) onRowFocus(openedAt);
@@ -294,6 +297,7 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
       className="relative transition-none"
       style={{ height }}
     >
+      {branchSpans(drawn, rows, sections, facts).map(({ key, ...span }) => <BranchGround key={`ground ${key}`} {...span} />)}
       {staying === null ? null : <StayingBranch height={NAME_HEIGHT} {...staying} />}
       {drawn.map(({ item, key, top }) => {
         // The first in view is said by the heading that stays, which stands over it.
@@ -305,6 +309,7 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
         const line = { name: String(key), index, top, height: item.height, tabIndex: tabIndexOf(index), onFocus };
         if (row.kind === "more") return <TreeMoreRow key={key} {...line} words={moreWords(row)} onPress={() => onMore(row)} />;
         const { commit } = row;
+        const otherAuthor = isOwn(commit.author) ? null : commit.author;
         return (
           <TreeCommitRow
             key={key}
@@ -314,7 +319,8 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
             room={room}
             isOpen={hashOf(row) === opened}
             twig={words.get(row.key) ?? null}
-            beside={row.kind === "commit" || row.kind === "twig" ? besideTitle(commit, { upstream: upstream?.hash === commit.hash && commit.hash !== mine?.hash ? upstream.name : null, otherAuthor: isOwn(commit.author) ? null : commit.author, found: null }) : null}
+            beside={row.kind === "commit" || row.kind === "twig" ? besideTitle(commit, { upstream: upstream?.hash === commit.hash && commit.hash !== mine?.hash ? upstream.name : null, otherAuthor, found: null }) : null}
+            otherAuthor={otherAuthor}
             day={dayStarts.has(row.key) ? dayWords(commit.isoTime).text : null}
             openable={openableOf(row)}
             isUnfolded={(row.kind === "commit" || row.kind === "twig") && row.isOpen}

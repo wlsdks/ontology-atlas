@@ -25,6 +25,7 @@ import { DETAIL_TOGGLE_CHIP, SettingsGroup, SettingsRow } from '../settings-prim
 import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 import { useUnlistedGrants } from '../../model/use-unlisted-grants';
 import { StoredHereSettings } from '../pane-settings/StoredHereSettings';
+import { WorkReadsSettings } from '../pane-settings/WorkReadsSettings';
 
 const isPlaceholder = (host: string): host is OutboundDestinationPlaceholder =>
   (OUTBOUND_DESTINATION_PLACEHOLDERS as readonly string[]).includes(host);
@@ -130,7 +131,7 @@ export function PrivacyPane({
   const recordLog = paths.find((path) => path.recordedIn)?.recordedIn;
 
   return (
-    <div className="@container grid min-w-0 gap-4" data-testid="app-settings-privacy-pane">
+    <div className="@container grid min-w-0 gap-6" data-testid="app-settings-privacy-pane">
       {OUTBOUND_GROUPS.map((group) => {
         const members = paths.filter((path) => (group.carries as readonly string[]).includes(path.carries));
         if (members.length === 0) return null;
@@ -179,6 +180,8 @@ export function PrivacyPane({
           </div>
         );
       })}
+
+      <WorkReadsSettings />
 
       <SettingsGroup label={t('allowances.title')} testId="app-settings-privacy-allowances">
         {folders.length === 0 ? (

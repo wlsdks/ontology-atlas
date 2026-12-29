@@ -5,7 +5,9 @@ import { readFlatGraphTokens } from "../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../render/labels";
 import type { FrameInputs } from "../frame-begin";
 import { lensInkOf, lensRamp, type MapLensView } from "./lens-view";
-import { paintLensMarks, planLensMarks, type LensDisc, type LensName, type LensPaintTokens, type LensPlan } from "./paint-lens";
+import { lastVisitTags } from "./visit-tags";
+import type { LensDisc } from "./rank-tag";
+import { paintLensMarks, planLensMarks, type LensName, type LensPaintTokens, type LensPlan } from "./paint-lens";
 
 const measure = createMeasureText();
 type LensDialInput = Pick<DialFrameInput, "lensInk" | "lensDim" | "lensTails" | "lensNameInk" | "lensTagBoxes">;
@@ -44,12 +46,27 @@ function openLens(frame: FrameInputs): { view: MapLensView; ramp: number } | nul
 }
 
 /**
+ * The recent changes when they are too many to reveal one by one: the frame stays the Flat graph's
+ * own, and what did not change sinks as it does under the smaller lens.
+ */
+function recentDialInput(frame: Pick<FrameInputs, "recentSpotlightActive" | "spotlightRevealActive" | "spotlightIds" | "spotlightSink" | "hoveredNodeId">): LensDialInput {
+  if (!frame.recentSpotlightActive || frame.spotlightRevealActive) return NO_LENS;
+  return {
+    lensInk: (id) => frame.spotlightSink(frame.spotlightIds?.has(id) === true || frame.hoveredNodeId === id),
+    lensDim: frame.spotlightSink(false),
+  };
+}
+
+/**
  * The lens's share of the Flat graph's ink for this frame: the concepts it does not count sink to
  * the lens rest alpha on its ramp. Nothing when no lens is open or it counts nothing.
  */
 export function lensDialInput(frame: FrameInputs): LensDialInput {
   const open = openLens(frame);
-  if (open === null || open.view.marks.size === 0) return NO_LENS;
+  if (open === null || open.view.marks.size === 0) {
+    const visits = lastVisitTags();
+    return visits === null ? recentDialInput(frame) : { ...recentDialInput(frame), lensTagBoxes: visits.map(({ box }) => box) };
+  }
   const { view, ramp } = open;
   const rest = frame.tokens.pathRestAlpha;
   return { lensInk: (id) => lensInkOf(view, ramp, rest, id), lensDim: 1 - ramp * (1 - rest), lensTails: view.tails, lensNameInk: rest * ramp, lensTagBoxes: lastPlan?.tagBoxes };

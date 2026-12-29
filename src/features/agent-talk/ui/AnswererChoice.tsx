@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
+import { useClaudeVersions } from '@/shared/lib/claude-versions';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import { directAnswererValue, type DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 import { AnswererPicker, type AnswererEffort, type AnswererGroup } from '@/shared/ui/agent-dock/answerer-sheet';
@@ -55,6 +56,10 @@ export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, leaving
   const agents = runtimes.length > 0 || talk === null ? runtimes : [{ id: talk.runtimeId, label: talk.label }];
   const { ask, isKnown } = useModelsTold(folder, agents.map(({ id }) => id));
   const { name: account, ask: askAccount } = useAnsweringAccount();
+  const versions = useClaudeVersions();
+  const isClaude = (runtimeId: string) => talkProgramOf(runtimeId) === 'claude-code';
+  /** Claude Code names its models without a version; the one last seen to answer says it. */
+  const withVersion = (runtimeId: string, id: string | null, name: string) => (isClaude(runtimeId) && id !== null && versions[id] !== undefined ? `${name} ${versions[id]}` : name);
   const nameOf = (id: string, label: string) => {
     const program = talkProgramOf(id);
     return program === null ? label : nameOfProgram(program);
@@ -66,7 +71,7 @@ export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, leaving
   const rowsOf = (runtimeId: string, rows: readonly OfferedAnswer[], pick: (id: string | null) => Pick) =>
     rows.map(({ id, name, isDefault }) => ({
       key: keyOf(runtimeId, id),
-      name: name ?? t('answerer.unnamed'),
+      name: name === null ? t('answerer.unnamed') : withVersion(runtimeId, id, name),
       note: isDefault && name !== null ? t('answerer.default') : undefined,
       pick: pick(id),
     }));
@@ -80,7 +85,7 @@ export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, leaving
       key: runtimeId,
       name: nameOf(runtimeId, label),
       icon: markOfRuntime(runtimeId),
-      note: [talkProgramOf(runtimeId) === 'claude-code' ? account : null, note].filter(Boolean).join(' · ') || undefined,
+      note: [isClaude(runtimeId) ? account : null, note ?? (isClaude(runtimeId) ? t('answerer.newestOfEach') : null)].filter(Boolean).join(' · ') || undefined,
       isHeld,
       rows: isCurrent
         ? rowsOf(runtimeId, answers!.rows, (id) => ({ kind: 'model', id: id ?? NO_MODEL_NAMED }))
@@ -101,7 +106,7 @@ export function AnswererChoice({ testId, folder, runtimes, talk, isBusy, leaving
   const connection = direct.find((one) => one.provider === provider);
   const agentName = talk ? nameOf(talk.runtimeId, talk.label) : connection?.label ?? t('answerer.direct');
   // A model picked before its program was asked has no name here yet.
-  const model = answers && (answers.current ? answers.current.name : talk.choices.currentModelId);
+  const model = answers && (answers.current ? answers.current.name && withVersion(talk.runtimeId, answers.current.id, answers.current.name) : talk.choices.currentModelId);
   const isUntold = talk !== null && !isKnown(talk.runtimeId);
   const { efforts, currentEffort } = talk?.choices ?? { efforts: [], currentEffort: null };
   const effort: AnswererEffort | null = talk && {

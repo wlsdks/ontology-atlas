@@ -62,6 +62,8 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
   const listeners = new Set<() => void>();
   /** The project whose first terminal takes the typing focus as it opens. */
   let wantsFocus: string | null = null;
+  /** The project whose own folder fills the page; at its foot otherwise. */
+  let large: string | null = null;
   /** The terminals in which something may run; only a clear no takes one out. */
   const busy = new Set<string>();
   let cancelAsk: CancelDelay | undefined;
@@ -69,6 +71,8 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
   const closed = new Set<string>();
   /** How many terminals open in each project now. */
   const opening = new Map<string, number>();
+  /** What the place of each project's first terminal holds. */
+  const firstSizes = new Map<string, TerminalSize>();
   let there: ReadonlyMap<string, readonly number[]> = new Map();
 
   const of = (project: string): ProjectTabs => state[project] ?? NOTHING;
@@ -141,8 +145,8 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     return null;
   }
 
-  const sizeOf = (id: string | null): TerminalSize => {
-    if (id === null) return SIZE_BEFORE_SHOWN;
+  const sizeOf = (project: string, id: string | null): TerminalSize => {
+    if (id === null) return firstSizes.get(project) ?? SIZE_BEFORE_SHOWN;
     const { cols, rows } = terminal(id).library;
     return { cols, rows };
   };
@@ -152,7 +156,7 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     if (at === null) return;
     opening.set(project, (opening.get(project) ?? 0) + 1);
     set(project, { isOpening: true, refusal: null });
-    const id = await ask(project, openShell(at.id, sizeOf(shown)));
+    const id = await ask(project, openShell(at.id, sizeOf(project, shown)));
     opening.set(project, opening.get(project)! - 1);
     const isOpening = opening.get(project)! > 0;
     if (id === null) return set(project, { isOpening });
@@ -201,7 +205,8 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
   }
 
   /** The person came to the folder: a terminal that runs is in front, a new one where there is none. The one whose end they saw goes. */
-  async function arrive(project: string) {
+  async function arrive(project: string, firstSize: TerminalSize = SIZE_BEFORE_SHOWN) {
+    firstSizes.set(project, firstSize);
     const { shown } = of(project);
     if (shown !== null && !isLive(shown)) drop(project, shown);
     const left = of(project);
@@ -218,6 +223,13 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     read: () => state,
     of,
     terminal,
+    large: () => large,
+    /** The same terminals, over the whole page or at its foot again. */
+    enlarge(project: string | null) {
+      if (large === project) return;
+      large = project;
+      tell();
+    },
     look,
     arrive,
     openTab: (project: string, program?: Startable) => openAnother(project, { program, hasStartLines: false }),

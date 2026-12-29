@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
 import { FEATURES } from '@/features/listed';
-import { CANVAS_BACKGROUNDS } from '@/shared/lib/preferences/canvas-appearance-preferences';
 import { MAP_SPEEDS } from '@/shared/lib/preferences/map-navigation-speed-preferences';
 import { CURSOR_SHAPES, LINE_SPACINGS, SCROLLBACK_LINES, TERMINAL_FONTS, TERMINAL_THEMES } from '@/shared/lib/preferences/terminal-preferences';
 import { CHAT_SEND_KEYS } from '@/shared/lib/preferences/agent-default-preferences';
@@ -11,6 +10,7 @@ import { RAIL_NAME_CHOICES } from '@/shared/lib/preferences/rail-names';
 import { TEXT_SIZES } from '@/shared/lib/preferences/text-size';
 import { choiceName, switchName, tableName } from '@/shared/lib/settings/value-names';
 
+import { MORU_ON_SCREEN_CHOICES } from '../moru-on-screen';
 import { SETTINGS_CATALOG, settingsEntryOf } from './index';
 
 type Catalog = { [key: string]: string | Catalog };
@@ -27,9 +27,10 @@ const VALUES: Record<string, readonly unknown[]> = {
   'view-mode': [true, false],
   'type-size': TEXT_SIZES,
   'rail-names': RAIL_NAME_CHOICES,
+  'moru-on-screen': MORU_ON_SCREEN_CHOICES,
+  'moru-rest-moves': [true, false],
   'map-view': ['flat', 'hex', 'neural'],
   'hex-relief': [true, false],
-  'canvas-background': CANVAS_BACKGROUNDS,
   'pan-speed': MAP_SPEEDS,
   'zoom-speed': MAP_SPEEDS,
   'walked-path': [true, false],

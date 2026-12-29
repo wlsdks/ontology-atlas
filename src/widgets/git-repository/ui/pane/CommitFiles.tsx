@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Search } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
-import { RowButton } from "@/shared/ui";
+import { IconButton, RowButton } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
 import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -15,6 +15,7 @@ import type { ListItem } from "../../lib/list-items";
 import { LineCounts } from "../files/LineCounts";
 import { ListLine } from "../ListLine";
 import { useListWindow } from "../use-list-window";
+import type { FilesFolding } from "./LinesPane";
 
 /** More files than this start with only the folders of the one being read open. */
 const ALL_OPEN_UP_TO = 40;
@@ -29,10 +30,11 @@ const keyOf = (row: TreeRow) => (row.kind === "folder" ? `${row.folder.path}/` :
  * The files of an opened commit under their folders, beside their lines. The one being read is marked, and
  * the folders over it are open. In a page too narrow for both it is one line that opens over the lines.
  */
-export function CommitFiles({ tree, inView, isBeside, onFile }: {
+export function CommitFiles({ tree, inView, isBeside, folding, onFile }: {
   tree: TreeFolder;
   inView: string | null;
   isBeside: boolean;
+  folding: FilesFolding;
   onFile: (path: string) => void;
 }) {
   const t = useTranslations("atlasGit");
@@ -88,15 +90,24 @@ export function CommitFiles({ tree, inView, isBeside, onFile }: {
     </>
   );
   const isListed = isBeside || isOpenAbove;
+  const Fold = folding.isAllAway ? ChevronsUpDown : ChevronsDownUp;
+  const foldAll = (
+    <IconButton label={t(folding.isAllAway ? "files.unfoldAll" : "files.foldAll")} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="git-files-fold" onClick={folding.onAll} className="size-7 shrink-0">
+      <Fold aria-hidden size={ICON_SIZE.md} />
+    </IconButton>
+  );
   return (
     <div data-testid="git-commit-files" className={cn("flex min-h-0 flex-col", isBeside ? "h-full" : "py-1")}>
       {isBeside ? (
-        <h3 className="mt-1 flex h-8 shrink-0 items-center gap-3 px-5 text-body">{words}</h3>
+        <h3 className="mt-1 flex h-8 shrink-0 items-center gap-3 pr-3 pl-5 text-body">{words}{foldAll}</h3>
       ) : (
-        <RowButton size="sm" aria-expanded={isOpenAbove} aria-controls={listId} onClick={() => setOpenAbove(!isOpenAbove)} hoverSurface="lift" className="mx-3 w-auto shrink-0 px-2 text-body @max-fold/page:mx-[calc(var(--git-edge)-0.5rem)]">
-          {words}
-          <ChevronDown aria-hidden size={ICON_SIZE.sm} className={cn("transition-transform", isOpenAbove && "-rotate-180")} />
-        </RowButton>
+        <div className="mx-3 flex shrink-0 items-center gap-1 @max-fold/page:mx-[calc(var(--git-edge)-0.5rem)]">
+          <RowButton size="sm" aria-expanded={isOpenAbove} aria-controls={listId} onClick={() => setOpenAbove(!isOpenAbove)} hoverSurface="lift" className="w-auto min-w-0 flex-1 px-2 text-body">
+            {words}
+            <ChevronDown aria-hidden size={ICON_SIZE.sm} className={cn("transition-transform", isOpenAbove && "-rotate-180")} />
+          </RowButton>
+          {foldAll}
+        </div>
       )}
       {isListed && all.length > SEEN_AT_A_LOOK ? (
         <div className="relative mt-1.5 mr-3 mb-2 ml-5 shrink-0">

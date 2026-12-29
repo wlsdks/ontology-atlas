@@ -13,6 +13,16 @@ declare module '@/shared/lib/atlas-client/call' {
     commits_past_default: { kind: 'fetch'; input: CommitsPastDefaultInput; output: CommitsPastDefaultRead; code: never };
     /** Where a ref left the default branch, and how far the two are apart since. */
     fork_of_ref: { kind: 'fetch'; input: ForkOfRefInput; output: ForkOfRefRead; code: never };
+    /** Whether one deployment that the last answer named has arrived: one request, only on a press. */
+    git_github_deployment: { kind: 'fetch'; input: GitGithubDeploymentInput; output: GitGithubDeploymentRead; code: never };
+    /** Which commit each environment on GitHub was sent last: one request, only on a press. */
+    git_github_deployments: { kind: 'fetch'; input: GitGithubDeploymentsInput; output: GitGithubDeploymentsRead; code: never };
+    /** Where the open folder's origin is, the last commits of its default branch and what GitHub answered last; asks GitHub nothing. */
+    git_github_place: { kind: 'fetch'; input: GitGithubPlaceInput; output: GitGithubPlaceRead; code: never };
+    /** The jobs of one run that the last answer named: at most one request, only on a press. */
+    git_github_run: { kind: 'fetch'; input: GitGithubRunInput; output: GitGithubRunRead; code: never };
+    /** Which commits passed CI, from the newest 100 runs on GitHub: one request, only on a press. */
+    git_github_runs: { kind: 'fetch'; input: GitGithubRunsInput; output: GitGithubRunsRead; code: never };
     /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
     last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
     /** The commits that a merge brought onto the branch, newest first, 200 at a time and without the merges among them. */
@@ -28,6 +38,8 @@ declare module '@/shared/lib/atlas-client/call' {
  * The commits that only one of the two has.
  */
 export type Apart = { ahead: Count, behind: Count, };
+
+export type ArrivalState = "success" | "failure" | "pending" | "inactive" | "unrecognized";
 
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
@@ -50,6 +62,32 @@ rows: Count,
  * where the history was not read so far.
  */
 commits: Count | null, };
+
+/**
+ * A branch by the commit of its newest run.
+ */
+export type BranchChecks = { name: string,
+/**
+ * Of a fork; `null` for a branch of this repository.
+ */
+owner: string | null, state: CheckState, githubWord: string | null, hash: string, shortHash: string, title: string | null, onThisComputer: boolean,
+/**
+ * The commits of the local branch of that name that the checked commit lacks. `null` where there is
+ * no such branch, where the commit is not on this computer and for a fork.
+ */
+newerHere: Count | null,
+/**
+ * The workflows in the state of the row.
+ */
+workflows: Array<string>,
+/**
+ * Those that passed beside `workflows`; 0 where the row itself passed.
+ */
+otherPassed: Count,
+/**
+ * Every workflow that passed.
+ */
+passed: Count, startedAt: Moment | null, };
 
 export type BranchInside = {
 /**
@@ -119,7 +157,50 @@ lines: ChangedLines | null, };
 
 export type ChangedLines = { added: number, removed: number, };
 
+/**
+ * Of the branches, not of the runs.
+ */
+export type CheckCounts = { waiting: Count, failed: Count, running: Count, };
+
+export type CheckJob = { name: string, state: CheckState, githubWord: string | null, queuedAt: Moment | null, startedAt: Moment | null, endedAt: Moment | null, url: string | null,
+/**
+ * How many it has.
+ */
+steps: number,
+/**
+ * The one that failed, or the one that runs.
+ */
+step: JobStep | null, };
+
+export type CheckRun = { id: RunId, workflow: string, state: CheckState,
+/**
+ * GitHub's own word where the state is `unrecognized`, else `null`.
+ */
+githubWord: string | null, startedAt: Moment | null,
+/**
+ * `null` while it has not ended.
+ */
+endedAt: Moment | null,
+/**
+ * `null` where the address is none of this repository on github.com.
+ */
+url: string | null, };
+
+/**
+ * Gravest first, so the least of several is what a commit is told by.
+ */
+export type CheckState = "waiting" | "failed" | "running" | "queued" | "cancelled" | "unrecognized" | "unknown" | "passed" | "skipped";
+
 export type CodeFolderRefsInput = { repositoryPath: string, };
+
+/**
+ * The newest run of each workflow for one commit, gravest first.
+ */
+export type CommitChecks = {
+/**
+ * That of its gravest run.
+ */
+state: CheckState, githubWord: string | null, runs: Array<CheckRun>, };
 
 export type CommitTag = { name: string,
 /**
@@ -144,6 +225,31 @@ past: PastDefault | null, } | { "kind": "unread", why: UnreadWork, };
  * How many.
  */
 export type Count = number;
+
+/**
+ * Where the newest deployment of an environment was sent, which does not say that it arrived.
+ */
+export type DeployedEnvironment = { id: DeploymentId, name: string, hash: string, sentAt: Moment,
+/**
+ * The commits of the line after the deployed one, by first parent. `null` unless `on_branch`.
+ */
+behind: Count | null, onBranch: boolean,
+/**
+ * Where it is not, whether the branch holds it is not known.
+ */
+onThisComputer: boolean,
+/**
+ * `null` until it was asked.
+ */
+arrival: DeploymentArrival | null, };
+
+export type DeploymentArrival = { askedAt: Moment, state: ArrivalState,
+/**
+ * When GitHub was told so; `null` where nothing was told yet.
+ */
+at: Moment | null, };
+
+export type DeploymentId = string;
 
 /**
  * The branches as twigs beside two lines, the trunk and the checked-out branch's.
@@ -217,6 +323,30 @@ export type ForkOfRefRead = { "kind": "read",
  */
 fork: RefFork | null, } | { "kind": "unread", why: UnreadWork, };
 
+export type GitGithubDeploymentInput = { vaultPath: AskedVault, deploymentId: string, };
+
+export type GitGithubDeploymentRead = { "kind": "answered", ok: DeploymentArrival, } | { "kind": "failed", why: GithubFailure, };
+
+export type GitGithubDeploymentsInput = { vaultPath: AskedVault, };
+
+export type GitGithubDeploymentsRead = { "kind": "answered", ok: GithubDeployments, } | { "kind": "failed", why: GithubFailure, };
+
+export type GitGithubPlaceInput = { vaultPath: AskedVault, };
+
+export type GitGithubPlaceRead = { "kind": "read", place: GithubPlace, } | { "kind": "unread" };
+
+export type GitGithubRunInput = { vaultPath: AskedVault, runId: string,
+/**
+ * Of a run that had not ended when it was asked.
+ */
+again: boolean, };
+
+export type GitGithubRunRead = { "kind": "answered", ok: GithubRunJobs, } | { "kind": "failed", why: GithubFailure, };
+
+export type GitGithubRunsInput = { vaultPath: AskedVault, };
+
+export type GitGithubRunsRead = { "kind": "answered", ok: GithubRuns, } | { "kind": "failed", why: GithubFailure, };
+
 export type GitPastCommit = { hash: string, shortHash: string, subject: string, author: string, isoTime: string, merge: boolean,
 /**
  * How many commits, merges aside, a merge brought onto the branch. `None` for any other commit,
@@ -232,11 +362,99 @@ broughtBy: BroughtBy | null,
  */
 pullRequestTitle: string | null, tags: Array<string>, };
 
+export type GithubDeployments = { askedAt: Moment,
+/**
+ * The environments past those listed; at least so many where `is_cut`.
+ */
+more: Count,
+/**
+ * GitHub has more deployments than it gave, so one that is not listed is no "never deployed".
+ */
+isCut: boolean,
+/**
+ * At most three: production first, then the newest deployment first.
+ */
+environments: Array<DeployedEnvironment>, };
+
+export type GithubFailure = { "kind": "limited", resetsAt: Moment | null, } | { "kind": "not-found" } | { "kind": "unreachable" } | { "kind": "unreadable" } | { "kind": "not-github" };
+
+/**
+ * Without a sign-in GitHub counts for the internet address, not for a repository.
+ */
+export type GithubLimit = { left: Count, resetsAt: Moment | null, };
+
+/**
+ * The last commits of origin's default branch by first parent, as of the last fetch.
+ */
+export type GithubLine = { branch: string,
+/**
+ * Newest first, at most 36.
+ */
+commits: Array<LineCommit>, };
+
+export type GithubOrigin = { "kind": "github",
+/**
+ * `owner/name`.
+ */
+repository: string, } | { "kind": "unclear", host: string, } | { "kind": "other", host: string, } | { "kind": "none" };
+
+export type GithubPlace = { origin: GithubOrigin,
+/**
+ * `null` outside a repository, before the first commit and without a default branch: the one
+ * `origin/HEAD` names, else `main`, else `master`.
+ */
+line: GithubLine | null,
+/**
+ * The last answer since Atlas started.
+ */
+answer: GithubRuns | null, deployments: GithubDeployments | null,
+/**
+ * `null` before the first answer and once GitHub counts anew.
+ */
+limit: GithubLimit | null, };
+
+export type GithubRunJobs = { askedAt: Moment, startedAt: Moment | null, endedAt: Moment | null, jobsTotal: Count,
+/**
+ * At most 100: failed, waiting, running, cancelled, passed, queued, then skipped.
+ */
+jobs: Array<CheckJob>, };
+
+export type GithubRuns = { askedAt: Moment,
+/**
+ * What GitHub ran for an older commit is not known. `null` where the answer holds every run.
+ */
+oldestRunAt: Moment | null,
+/**
+ * By the whole hash. A commit that is neither here nor in `without_run` is not known: it may be
+ * older than the answer reaches, or pushed after it.
+ */
+commits: { [key in string]: CommitChecks },
+/**
+ * Commits older than `oldest_run_at` whose later runs passed: an earlier one may have failed, so they
+ * are drawn as not known.
+ */
+partlySeen: Array<string>,
+/**
+ * Those of the line that GitHub had when it was asked, and ran nothing for.
+ */
+withoutRun: Array<string>,
+/**
+ * Gravest first, and newest first among the same. The default branch is left out where
+ * it passed, and stands here as `unknown` where that is in doubt.
+ */
+branches: Array<BranchChecks>, counts: CheckCounts, limit: GithubLimit | null, };
+
 export type HeadPlace = { "kind": "branch", name: string,
 /**
  * `null` before the first commit, when `branches` does not hold it.
  */
 hash: string | null, } | { "kind": "detached", hash: string, };
+
+export type JobStep = {
+/**
+ * Its place among the steps, from 1.
+ */
+number: number, name: string, startedAt: Moment | null, };
 
 export type LastWorkInput = { vaultPath: AskedVault, };
 
@@ -247,6 +465,8 @@ export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": 
  * computer lacks.
  */
 export type LeftOut = { branches: Count, remotes: Count, tags: Count, stashes: Count, worktrees: Count, submodules: Count, };
+
+export type LineCommit = { hash: string, shortHash: string, title: string, at: Moment, };
 
 export type ListedRefs = { head: HeadPlace,
 /**
@@ -418,6 +638,8 @@ leftOut: Count, };
 export type RepositoryRefsInput = { vaultPath: AskedVault, };
 
 export type RepositoryRefsRead = { "kind": "read", refs: ListedRefs, } | { "kind": "unread", why: UnreadWork, };
+
+export type RunId = string;
 
 export type Stash = { hash: string,
 /**

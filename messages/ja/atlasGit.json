@@ -5,7 +5,7 @@
   "loadErrorNext": "フォルダが残っているか確認して、もう一度お試しください。",
   "notInitialized": "このフォルダはまだGitリポジトリではありません",
   "notInitializedHint": "Gitリポジトリにすると、コミットするたびに、何がいつ誰によって変更されたかが記録に残ります。",
-  "neverSent": "リモートブランチはまだありません",
+  "neverSent": "リモートブランチなし",
   "sendBranchHint": "このブランチのコミットをorigin/{branch}にプッシュします。以降のプッシュとプルもそこに対して行います。",
   "upstreamUnknown": "このブランチのプッシュ先は未設定です",
   "statusAdded": "追加{count}件",
@@ -255,28 +255,28 @@
     "goesIn": "マージに含まれます",
     "leftOut": "対象外",
     "abort": "マージを中止",
-    "abortBody": "コンフリクトしたファイル{count, number}件で解決または編集した内容は失われ、復元できません。",
+    "abortBody": "競合したファイル{count, number}件で解決または編集した内容は失われ、復元できません。",
     "deletedHere": "このブランチで削除",
     "deletedThere": "相手側で削除",
     "abortTitle": "マージを中止しますか？",
     "keepOurs": "このブランチのファイルを使う",
     "takeTheirs": "相手側のファイルを使う",
-    "conflicts": "コンフリクトしたファイル{count, number}件",
+    "conflicts": "競合したファイル{count, number}件",
     "remaining": "あと{count, number}件のファイルを解決すると完了できます。",
-    "places": "コンフリクト{count, number}か所",
+    "places": "競合{count, number}か所",
     "pickSide": "どちらかを選択",
     "usesOurs": "このブランチのファイルに決定",
     "usesTheirs": "相手側のファイルに決定",
     "fileKept": "ファイルを残した",
     "fileDeleted": "ファイルを削除した",
-    "clean": "コンフリクトなしでマージされたファイル{count, number}件",
-    "abortKept": "コンフリクトなしでマージされたファイル{count, number}件を後から編集した内容は失われます。Atlasを閉じるまでは復元できます。",
+    "clean": "競合なしでマージされたファイル{count, number}件",
+    "abortKept": "競合なしでマージされたファイル{count, number}件を後から編集した内容は失われます。Atlasを閉じるまでは復元できます。",
     "abortWaits": "先にこれらのファイルを別の場所にコピーし、編集を取り消すか、ファイルを移動してください：",
     "aborted": "マージを中止しました。",
     "putBackEdits": "ファイル{count, number}件の編集内容を復元",
     "putBackNote": "ファイルは中止する直前の状態に戻ります。マージで取り込まれた変更も含まれます。",
-    "abortInTerminal": "Atlasでマージを中止するには、Git 2.38以降が必要です。ターミナルで中止すると、コンフリクトしたファイルの編集内容と、ステージした変更がすべて失われます。",
-    "abortSeveral": "複数のブランチをまとめたマージは、Atlasでは中止できません。ターミナルで中止すると、コンフリクトしたファイルの編集内容と、ステージした変更がすべて失われます。",
+    "abortInTerminal": "Atlasでマージを中止するには、Git 2.38以降が必要です。ターミナルで中止すると、競合したファイルの編集内容と、ステージした変更がすべて失われます。",
+    "abortSeveral": "複数のブランチをまとめたマージは、Atlasでは中止できません。ターミナルで中止すると、競合したファイルの編集内容と、ステージした変更がすべて失われます。",
     "sideReplaced": "置き換える前の編集内容は、Atlasを閉じるまで復元できます。",
     "sideNotHeld": "このファイルの編集内容が失われ、復元できません。",
     "sideOurs": "このブランチ",
@@ -309,7 +309,7 @@
       "bisect": "二分探索（bisect）",
       "patches": "パッチの適用"
     },
-    "bodyConflicts": "コンフリクトを直し、ターミナルでgit addを実行してから続行してください。やめる場合は中止してください。",
+    "bodyConflicts": "競合を直し、ターミナルでgit addを実行してから続行してください。やめる場合は中止してください。",
     "sideHere": "すでにある内容",
     "sideApplied": "適用する変更",
     "sideHereMore": "{name}と、リベース済みのコミット{count, number}件",
@@ -389,7 +389,11 @@
     "noLines": "表示できる行がありません",
     "find": "ファイル名で検索",
     "previous": "前のファイル",
-    "next": "次のファイル"
+    "next": "次のファイル",
+    "foldFile": "{name}を折りたたむ",
+    "showFile": "{name}を開く",
+    "foldAll": "すべてのファイルを折りたたむ",
+    "unfoldAll": "すべてのファイルを開く"
   },
   "history": {
     "title": "コミット履歴",
@@ -446,7 +450,8 @@
     "copyHash": "ハッシュ全体をコピー",
     "brought": "マージされたコミット{count}件",
     "moreBody": "説明をもっと見る",
-    "lessBody": "説明を閉じる"
+    "lessBody": "説明を閉じる",
+    "close": "コミットを閉じる"
   },
   "messageLabel": "コミットの件名",
   "confirmButton": "コミット",
@@ -522,7 +527,7 @@
     "gone": "この内容はもう保管されていません。",
     "deleteAgain": "もう一度削除",
     "abortedAt": "{time}にマージを中止",
-    "sideAt": "{time}にコンフリクトを解決"
+    "sideAt": "{time}に競合を解決"
   },
   "side": {
     "title": "このリポジトリの場所",
@@ -619,7 +624,7 @@
       "staging-not-restored": "ファイルはすべて戻りましたが、ステージの状態は戻っていません。スタッシュはStashesに残っています。",
       "not-dropped": "ファイルはすべて戻りました。スタッシュを一覧から外せず、Stashesに残っています。"
     },
-    "dropAsk": "{count, plural, =0 {このスタッシュを削除しますか？} other {ファイル#件のこのスタッシュを削除しますか？}}",
+    "dropAsk": "{count, plural, =0 {削除しますか？} other {削除しますか？ファイル#件が入っています}}",
     "dropAskNote": "Atlasを閉じるまで元に戻せます。",
     "dropYes": "削除",
     "dropped": "スタッシュを削除しました。",
@@ -995,5 +1000,102 @@
       "there": "{folder}を開き、そこでプルを押して取り込んでみてください。",
       "nowhere": "{branch}に切り替えてから、プルを押して取り込んでみてください。"
     }
+  },
+  "github": {
+    "place": "GitHub",
+    "placeLead": "どのコミットがCIを通り、どこまでデプロイされたかがわかります",
+    "leaves": "押したときだけ問い合わせます。送るのはリポジトリ名{repository}、このコンピューターのIPアドレス、Atlasのバージョンです。サインインはせず、答えはディスクに残しません。",
+    "ask": "GitHubに問い合わせる",
+    "askAgain": "もう一度問い合わせる",
+    "asking": "GitHubに問い合わせ中",
+    "costOne": "GitHubにはサインインなしで1時間に60回まで問い合わせられます。今回は1回分です。",
+    "costLeft": "{time}まで残り{left}回です。",
+    "asked": "{when}にGitHubが答えた状態",
+    "fewLeft": "{time}まであと{left}回問い合わせられます",
+    "state": {
+      "waiting": "承認待ち",
+      "failed": "失敗",
+      "running": "実行中",
+      "queued": "待機中",
+      "passed": "成功",
+      "cancelled": "キャンセル",
+      "skipped": "スキップ"
+    },
+    "line": {
+      "title": "{branch}の最新{count}コミット",
+      "noRun": "実行なし",
+      "unknown": "未確認",
+      "notKnown": "不明",
+      "commit": "{title}、{state}、{when}"
+    },
+    "deploy": {
+      "ask": "どこまでデプロイされたか問い合わせる",
+      "behind": "{count}個前",
+      "same": "最新のコミット",
+      "none": "デプロイなし",
+      "sent": "{when}に{environment}へ送信",
+      "askState": "デプロイの結果を問い合わせる",
+      "success": "デプロイ済み",
+      "failure": "デプロイ失敗",
+      "pending": "デプロイ中",
+      "inactive": "新しいデプロイに置き換え済み",
+      "more": "GitHubにほかの環境が{count}件",
+      "moreAtLeast": "GitHubにほかの環境が{count}件以上",
+      "elsewhere": "{branch}にないコミット",
+      "title": "デプロイ"
+    },
+    "row": {
+      "othersPassed": "ほかの実行{count}件は成功",
+      "allPassed": "{count}件の実行がすべて成功",
+      "newerHere": "その後の{count}コミットは未確認",
+      "notHere": "このコンピューターにないコミット",
+      "more": "成功したブランチをあと{count}件表示"
+    },
+    "runs": {
+      "title": "CIの実行{count}件",
+      "none": "このコミットのCI実行はありません",
+      "seen": "{time}時点"
+    },
+    "job": {
+      "failedAt": "{total}ステップ中{at}番目で失敗",
+      "runningAt": "{total}ステップ中{at}番目",
+      "waits": "GitHubで誰かが承認すると続きます",
+      "passed": "{count}件のジョブが成功"
+    },
+    "openOnGitHub": "GitHubで開く",
+    "limit": {
+      "title": "GitHubに{time}からまた問い合わせられます",
+      "body": "GitHubには、サインインなしでは1つのIPアドレスから1時間に60回まで問い合わせられます。同じアドレスの人と、AtlasのPR読み込みもこの回数を使います。"
+    },
+    "private": {
+      "title": "GitHubに公開リポジトリ{repository}がありません",
+      "body": "非公開か、GitHubにないリポジトリです。サインインせずに問い合わせたため、どちらかはわかりません。Fetch、Pull、Push、Historyは今までどおり使えます。"
+    },
+    "offline": {
+      "title": "GitHubに接続できませんでした",
+      "body": "インターネット接続を確認して、もう一度問い合わせてください。Atlasが自動で問い合わせ直すことはありません。"
+    },
+    "other": {
+      "title": "originはGitHubにありません",
+      "body": "originは{host}にあります。AtlasはGitHubのCIとデプロイだけを読みます。"
+    },
+    "noRuns": {
+      "title": "GitHubにこのリポジトリのCI実行はありません"
+    },
+    "openLog": "GitHubでログを見る",
+    "run": {
+      "started": "{when}に開始"
+    }
+  },
+  "account": {
+    "press": "アカウント",
+    "title": "このリポジトリで使うアカウント",
+    "author": "コミットの作成者",
+    "authorUse": "ここで作るコミットに記録されます",
+    "from": "<code>{file}</code>で設定",
+    "change": "変更",
+    "unfamiliar": "直近200コミットにないメールアドレスです",
+    "fromHere": "このリポジトリで設定",
+    "hint": "コミットの作成者：{name}"
   }
 }

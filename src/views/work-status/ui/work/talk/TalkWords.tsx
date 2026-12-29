@@ -136,7 +136,7 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
       >
         <div ref={columnRef} className={cn(COLUMN_CLASS, 'flex flex-col gap-8 pb-5 pt-6 [overflow-anchor:none]')}>
           {talk && isSomethingMissingAbove(talk, isEarlierLost) ? <p data-testid="talk-earlier" className="text-body leading-body text-[color:var(--color-text-secondary)]">{t(missing.earlier)}</p> : null}
-          <TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder>
+          <TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === groups.at(-1)} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder>
           {children}
         </div>
       </ChatTranscriptPane>

@@ -199,7 +199,6 @@ fn the_first_screen_tells_each_part_once_where_most_of_a_change_stands() {
     assert_eq!(told["folders"], json!([]));
     let first = &told["recent"][0]["change"];
     assert_eq!((&first["lines"], &first["lead"]), (&json!(9), &json!(WHY)));
-    assert_eq!(first["shapes"].as_array().expect("shapes").len(), 18);
 
     let folders = shop.recent(None);
     assert_eq!(

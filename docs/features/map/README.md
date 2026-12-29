@@ -60,26 +60,34 @@ element two concepts share keeps its own files. The
 count reads the checked-out files and Git history on this computer and sends
 nothing. Spec: `docs/specs/2026-12-19-weeds-lens.md`.
 
-The title bar's chip gives the total and its change over eight weeks ("218
-workarounds · +23 in 8 weeks"), or the week it is counting, on a map with no
-concept yet too. The chip, `W` or
+The Korean app names them a makeshift measure (`topology.workarounds.title`;
+"bypass code" until 2026-12-30). The title bar's chip gives the total and its change over eight weeks ("218 workarounds ·
+23 more in 8 weeks"), or the week it is counting, on a map with no
+concept yet too. Where the bar runs short the change folds away first. The chip, `W` or
 View › **Show workarounds** opens the lens (`?lens=workarounds`), switching Hex
-or Neural to Flat, the only view that draws it; Escape or `W` closes it.
+or Neural to Flat, the only view that draws it; its close button, Escape or `W` closes it.
+Its list stands in the concept list's seat, where the agent changes and the visits
+stand too, one at a time. It says in a line what a workaround is, the total and its
+change, the three kinds of code counted (a lint rule turned off, an error ignored,
+timing waited out) with their shares and one line of code each, and the places.
 Concepts with none dim, counted ones show their count by their name, and the
 five places with the most, mapped and off the map ranked together, carry 1-5 in
-amber, listed at the left inset and fitted into view. The list then says how many more places are
-counted, and a press shows them with no number. A place whose fix is under way, waits to be merged
+amber in the list and on the map. Opening the lens frames them once, with no
+counted concept under the list; after that only a person moves the camera. The list then says how many more places are
+counted and how many workarounds they hold, and a press shows them with no number. **How it counts** says the rules. With nothing
+counted the list says 0 and how many files were counted. A place whose fix is under way, waits to be merged
 or came to nothing says so under its name (`fixMarkOf`), and is listed with the five wherever it
 ranks. A concept the map gives
 no title for is listed by its own name in the folder (`capabilities/checkout`). The chosen place is on the address (`?lensPlace=`), so Back, the menu's Map
 and a relaunch return to it. The place chosen last and the
 concept chosen last share one seat at the right, so the newer closes the other. A place (pressed, or `1`-`5`)
-opens its inspector at the right inset: its count and the count eight weeks ago,
-the most copied shapes with one real line and `file:line`, and its files. An
+opens its inspector at the right inset: its count and its change over eight weeks,
+the most copied shapes with one real line and `file:line`, and its files, the
+first five before a press, as text to read: the map opens no single file. An
 off-map row offers **Put this folder on the map**, a mapping request to the
 folder's agent. The strip along the bottom holds the last 12 weeks (each week's
-last commit, counted with today's concepts); **Replay** steps through them, any
-press stops it, and with reduced motion the arrow keys step instead. With two
+last commit, counted with today's concepts) under a line that says how the total
+moved over them; **Replay** steps through them, any press stops it, and with reduced motion the arrow keys step instead. With two
 ranked places or fewer the strip is the lens's content.
 
 **Have the root cause fixed** starts one fix for the place's most copied shape
