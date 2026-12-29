@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Check, LoaderCircle, Pause, TriangleAlert } from "lucide-react";
+import { Check, LoaderCircle, TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
@@ -31,14 +31,20 @@ const SwitchedOn: Mark = () => (
 );
 const SwitchedOff: Mark = () => (
   <svg width={24} height={14} viewBox="0 0 24 14" fill="none" className={QUIET}>
-    <rect x={0.75} y={0.75} width={22.5} height={12.5} rx={6.25} stroke="currentColor" strokeWidth={1.5} />
+    <rect x={0.667} y={0.667} width={22.667} height={12.667} rx={6.333} stroke="currentColor" strokeWidth={1.333} />
     <circle cx={7} cy={7} r={4} fill="currentColor" />
+  </svg>
+);
+/** Two whole bars: outlined ones read as a book at this size. */
+const Waits: Mark = ({ size }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+    <path d="M5.5 4v8M10.5 4v8" />
   </svg>
 );
 const Checks: Mark = ({ size }) => <LoaderCircle size={size} className="motion-safe:animate-spin" />;
 const Warns: Mark = ({ size }) => <TriangleAlert size={size} className={WARNS} />;
 
-const MARK: Readonly<Record<AutoPullTone, Mark | null>> = { off: null, checks: Checks, done: Check, waits: Pause, "needs-person": Warns };
+const MARK: Readonly<Record<AutoPullTone, Mark | null>> = { off: null, checks: Checks, done: Check, waits: Waits, "needs-person": Warns };
 
 /** One time a person reads beside a count, and one they read in a sentence. */
 function useTimes() {
@@ -95,8 +101,8 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
         aria-expanded={open}
         aria-controls="git-auto-pull-panel"
         onClick={() => (open ? setOpen(false) : show())}
-        // With no room for the words the mark alone stands here, and off has none: the switch beside it says it.
-        narrowLabel=""
+        // With no room for the words the mark alone stands here, level with the other icons, and off has none: the switch beside it says it.
+        narrowLabel={"\u00a0"}
         className={cn("w-42 px-1 @max-[72rem]/git:w-7", words.tone === "off" && "@max-[72rem]/git:invisible")}
       />
       <BarPress

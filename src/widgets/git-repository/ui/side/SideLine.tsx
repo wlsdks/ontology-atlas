@@ -48,7 +48,7 @@ export function BranchFacts({ agent, commits, against, quiet = INK.quiet }: { ag
 export function SideHeading({ line, isLeaving }: { line: DrawnLine; isLeaving: boolean }) {
   if (line.item.kind !== "heading") return null;
   return (
-    <ListLine {...placeOf(line, isLeaving)} data-testid="git-side-heading" className={cn("items-end gap-1.75 pr-5 pb-2 pl-(--git-edge) text-label", isLeaving && LEAVING)}>
+    <ListLine {...placeOf(line, isLeaving)} data-testid="git-side-heading" className={cn("items-end gap-1.75 pr-5 pb-2 pl-(--git-name) text-label", isLeaving && LEAVING)}>
       <span title={line.item.text} className={cn("min-w-0 truncate font-[var(--font-weight-emphasis)]", INK.plain)}>{line.item.text}</span>
       <span className={cn("shrink-0 tabular-nums", INK.quiet)}>{line.item.beside}</span>
     </ListLine>
@@ -86,7 +86,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
     return (
       <ListLine {...placeOf(line, isLeaving)} className={cn("items-center pr-5", isLeaving && LEAVING)}>
         {/* A stop of the arrows too, or the keyboard would end on a line it cannot leave. */}
-        <span {...stop} role={row.says === "noMatch" ? "status" : undefined} className={cn("ml-(--git-edge) min-w-0 truncate rounded-micro text-body focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]", INK.quiet)}>
+        <span {...stop} role={row.says === "noMatch" ? "status" : undefined} className={cn("ml-(--git-name) min-w-0 truncate rounded-micro text-body focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]", INK.quiet)}>
           {words}
         </span>
       </ListLine>
@@ -136,13 +136,13 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
       if (row.section === "branches")
         return (
           <ListLine {...frame}>
-            {press(INK.strong, "group/title pt-1 pl-[calc(var(--git-edge)-var(--side-inset)-1.75rem)]", <>
+            {press(INK.strong, "group/title pt-1 pl-[calc(var(--git-name)-var(--side-inset)-1.75rem)]", <>
               <span className="shrink-0 font-[var(--font-weight-strong)]">{t("side.branches")}</span>
               <span className={cn(BESIDE, INK.quiet)}>{row.count}</span>
               <Chevron aria-hidden size={ICON_SIZE.sm} className={cn("ml-9.5 shrink-0", INK.quiet, row.isOpen && "opacity-0 group-hover/title:opacity-100 group-focus-visible/title:opacity-100")} />
             </>)}
             {/* Behind the same words, unseen, so the press stands beside them at any count. */}
-            <span className="pointer-events-none absolute inset-y-0 left-[calc(var(--git-edge)-1.75rem)] flex items-center pt-1 text-body">
+            <span className="pointer-events-none absolute inset-y-0 left-[calc(var(--git-name)-1.75rem)] flex items-center pt-1 text-body">
               <span aria-hidden className="invisible font-[var(--font-weight-strong)]">{t("side.branches")}</span>
               <span aria-hidden className={cn(BESIDE, "invisible")}>{row.count}</span>
               <IconButton size="md" tone="muted" hoverInk="strong" hoverSurface="lift" label={t("act.newBranch")} data-testid="git-side-new-branch" onClick={onNewBranch} className="pointer-events-auto ml-1.5 rounded-chip"><Plus aria-hidden size={ICON_SIZE.md} /></IconButton>

@@ -1,6 +1,6 @@
 import type { SideLevel } from "../../lib/side-rows";
 
-/** Every ground, ink and measure of the sidebar, in this one place. Its names start at `--git-edge`, where the title bar's folder does. */
+/** Every ground, ink and measure of the sidebar, in this one place. Its names start at `--git-name`, where the title bar's folder does. */
 
 export const INK = {
   strong: "text-[color:var(--color-text-primary)]",
@@ -10,15 +10,16 @@ export const INK = {
 } as const;
 
 /** `--side-inset` is where a line's ground starts: the field's and a card's in the well, further out for the places and the foot. */
-export const SIDE_INSET = "[--side-inset:max(0.375rem,calc(var(--git-edge)-2.375rem))]" as const;
+export const SIDE_INSET = "[--side-inset:calc(var(--git-name)-2.375rem)]" as const;
 export const OUTER_INSET = "[--side-inset:0.5rem]" as const;
-export const BAND_GROUND = "bg-[color:var(--color-indigo-accent-a12)]" as const;
+/** One strip with the bar beside it: its ground, and the line under both. The colour is in the mark alone. */
+export const BAND_STRIP = "shadow-[inset_0_-1px_0_var(--color-divider)]" as const;
 /** It gives up its room before the foot does, down to its least height. */
 export const WELL = "flex-[0_1000_auto] bg-[color:var(--color-overlay-recessed)] pt-3 pb-2.5" as const;
 
 /** Before a name: a mark of 14 starts 28 before the names, and one of 16 has the same middle. */
-export const MARK_SEAT = "absolute left-[calc(var(--git-edge)-var(--side-inset)-1.8125rem)] flex w-4 items-center justify-center";
-const NAME_EDGE = "pl-[calc(var(--git-edge)-var(--side-inset))]";
+export const MARK_SEAT = "absolute left-[calc(var(--git-name)-var(--side-inset)-1.8125rem)] flex w-4 items-center justify-center";
+const NAME_EDGE = "pl-[calc(var(--git-name)-var(--side-inset))]";
 /** What a remote holds stands a step in. */
 export const NAME_STEP: Readonly<Record<SideLevel, string>> = { 0: "", 1: "", 2: "pl-2" };
 

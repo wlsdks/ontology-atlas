@@ -1,6 +1,9 @@
-/** Git's text edge, where the folder's name in the title bar and the names of the sidebar's places start, and the sidebar's width. */
+/**
+ * Git's text edge, the sidebar's width, and `--git-name`: where the sidebar's names start, under the folder's name in
+ * the title bar, with their marks under the page's. The title bar moves with no width, so neither does this.
+ */
 export const GIT_EDGE =
-  "[--git-edge:max(2.5rem,min(4.5rem,calc((100cqw-var(--page-max))/2+2.5rem)))] [--git-side:var(--git-side-w)] @min-[1664px]/git:[--git-side:var(--git-side-w-wide)]" as const;
+  "[--git-name:3.8125rem] [--git-edge:max(2.5rem,min(4.5rem,calc((100cqw-var(--page-max))/2+2.5rem)))] [--git-side:var(--git-side-w)] @min-[1664px]/git:[--git-side:var(--git-side-w-wide)]" as const;
 
 /** The sidebar and the page. */
 export const GIT_PAGE_GROUND = "bg-[color:var(--color-canvas)]" as const;

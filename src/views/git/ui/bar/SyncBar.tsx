@@ -87,6 +87,8 @@ export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, sk
     <TooltipProvider delayDuration={300}>
       <div data-testid="git-bar" className={cn("relative flex h-16 shrink-0 items-center pr-5 shadow-[inset_0_-1px_0_var(--color-divider)]", GIT_EDGE, GIT_PAGE_GROUND)}>
         {band}
+        {/* No column below it ends where the band does, so a line parts it from the presses and not a ground. */}
+        {band === null ? null : <span aria-hidden data-bar-divider="" className="h-6 w-px shrink-0 bg-[color:var(--color-divider)]" />}
         <div className="flex shrink-0 items-center pl-3">
           {presses ? (
             <div role="group" aria-label={t("track.remoteBare")} data-testid="git-sync" className="flex items-center">

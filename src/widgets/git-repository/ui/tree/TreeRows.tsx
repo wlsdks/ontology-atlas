@@ -125,7 +125,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
         {twig === null ? null : (
           <span className={cn("pointer-events-none relative whitespace-nowrap", NAME_LINE)}>
             <span id={`${id}-branch`} className="sr-only">{twig.commits === null ? t("branch", { name }) : t("branchHolds", { name, count: twig.commits })}</span>
-            <span aria-hidden className="flex min-w-0 items-end gap-2">
+            <span aria-hidden className="flex min-w-0 items-baseline gap-2">
               <BranchName name={name} ink={twig.ink} title={twig.names.join("\n")} />
               {others.length === 0 ? null : <span className={cn("shrink-0 text-label", TERTIARY)}>+{others.length}</span>}
             </span>
