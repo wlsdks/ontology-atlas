@@ -2,8 +2,8 @@ import type { Browser, Page } from "@playwright/test";
 
 import { installMapCheckBridge, installWorkStatusBridge, navigateInApp, openFolderFromFirstRun, PAY, VAULT_ROOT, workRows } from "./app-fixtures";
 import { appPage, CAPTURED_AT, settle, shoot, speakOf } from "./app-page";
-import { SHOP_ROOT, shopWork } from "./shop-work";
-import { finishFades, offerHand, type SiteShot, type SiteWindow } from "./site-shop";
+import { SHOP_ROOT, shopAccounts, shopWork } from "./shop-work";
+import { answerNow, finishFades, offerHand, type SiteShot, type SiteWindow } from "./site-shop";
 import { wordsOf, type CaptureLocale, type CaptureWords } from "./words";
 
 const WINDOW = { width: 1336, height: 860 };
@@ -59,7 +59,8 @@ async function openTask(page: Page, shot: ShopShot, task: string, isShipDone = t
   // The app takes a finish as read, and its row says less, once it stood a second in the window in front.
   await page.addInitScript(() => { document.hasFocus = () => false; });
   const work = shopWork(shot.locale, shot.words.shop, CAPTURED_AT, isShipDone);
-  await installWorkStatusBridge(page, work.rows, work.activity, { ...work.options, over: true });
+  const accounts = shopAccounts(shot.locale);
+  await installWorkStatusBridge(page, work.rows, work.activity, { ...work.options, accounts, over: true });
   await offerHand(page);
   await openFolderFromFirstRun(page, shot.locale);
   await navigateInApp(page, `/${shot.locale}/work-status/`);
@@ -104,43 +105,28 @@ export async function shootReadmeWindows(browser: Browser, { baseUrl, locale }: 
   return { "work-report": report, review };
 }
 
-const NEW_WORKTREE = { width: 1057, height: 640 };
+const NEW_TASK = { width: 1344, height: 640 };
 
-/** The window in which a person says what the next worktree is for: `task`. */
-async function openNewWorktree(page: Page, { locale, words }: SiteShot, task: string, standIn = async () => {}): Promise<"held"> {
+/** The screen on which a person says what the next task is. */
+async function openNewTask(page: Page, { locale, words }: SiteShot): Promise<"held"> {
   await installShopFolder(page, { locale, words: wordsOf(locale) });
   await openTask(page, { locale, words: wordsOf(locale) }, words.shop.ship);
-  await standIn();
+  // Over the stand-ins of the page that stands, whose own answer names the terminal's account.
+  await answerNow(page, { agent_accounts_list: { is: "done", value: { accounts: shopAccounts(locale), chosen: { is: "account", id: "own", isOwn: false } } } });
   await page.getByTestId("work-new").click();
-  await page.keyboard.type(task);
+  await page.keyboard.type(words.newTask);
   await page.waitForTimeout(700);
   await finishFades(page);
   return "held";
 }
 
-/** Has each new worktree start from the shop's own `main`, whose line tells no fetch. */
-const startFromMain = (page: Page) => page.evaluate(() => {
-  type Invoke = (command: string, ...more: unknown[]) => Promise<unknown>;
-  const shell = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } }).__TAURI_INTERNALS__;
-  const below = shell.invoke.bind(shell);
-  shell.invoke = async (command, ...more) => {
-    const answer = await below(command, ...more);
-    return command === "started_work_preview" ? { ...(answer as object), from: { ...(answer as { from: object }).from, name: "main", isRemote: false, fetchedAt: null } } : answer;
-  };
-});
-
-/**
- * The same dialog in a window a phone's picture is as wide as. A shorter task and base stand whole in its narrow
- * tile; the tasks behind it need a wide window to be opened from.
- */
-const openNarrowWorktree: SiteWindow["open"] = async (page, shot) => {
+/** The same screen as a narrow window lays it out; the tasks beside it need a wide one to be opened from. */
+const openNarrowTask: SiteWindow["open"] = async (page, shot) => {
   const narrow = page.viewportSize()!;
-  await page.setViewportSize(NEW_WORKTREE);
-  await openNewWorktree(page, shot, shot.words.newTaskShort, () => startFromMain(page));
+  await page.setViewportSize(NEW_TASK);
+  await openNewTask(page, shot);
   await page.setViewportSize(narrow);
   await page.waitForTimeout(700);
-  const isBranchCut = await page.getByTestId("work-box-branch-field").evaluate((field) => field.scrollWidth > field.clientWidth);
-  if (isBranchCut) throw new Error(`the narrow dialog cuts the branch of "${shot.words.newTaskShort}"`);
   await finishFades(page);
   return "held";
 };
@@ -160,11 +146,9 @@ export const SITE_WORK_WINDOWS = {
   workRunning: taskWindow("ship", false),
   workDone: taskWindow("ship"),
   workOverlap: taskWindow("search"),
-  newWorktree: { size: NEW_WORKTREE, open: (page, shot) => openNewWorktree(page, shot, shot.words.newTask) },
-  newWorktreeNarrow: { size: { width: 490, height: 640 }, open: openNarrowWorktree },
+  newTask: { size: NEW_TASK, open: openNewTask },
+  newTaskNarrow: { size: { width: 460, height: 640 }, open: openNarrowTask },
   review: { size: { width: 1365, height: 760 }, open: openSiteReview },
-  /** So narrow that the English question breaks into lines a phone has room for. */
-  reviewAsk: { size: { width: 800, height: 860 }, open: openSiteReview },
-  /** Narrower, so that each half of the code is as wide as a phone. */
-  reviewHalves: { size: { width: 1336, height: 860 }, open: openSiteReview },
+  /** So narrow that the question and the code break into lines a phone has room for. */
+  reviewNarrow: { size: { width: 490, height: 900 }, open: openSiteReview },
 } satisfies Record<string, SiteWindow>;

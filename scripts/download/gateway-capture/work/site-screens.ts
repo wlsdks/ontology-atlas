@@ -5,7 +5,6 @@ import type { Page } from "@playwright/test";
 import type { WorkYear } from "../../../../src/shared/contract/agent-harness";
 import type { Opened, SmallMap } from "../../../../src/shared/contract/projects-folder";
 import type { SavedRulesVersion } from "../../../../src/shared/contract/new-tasks";
-import type { AccountRow } from "../../../../src/shared/lib/agent-accounts/agent-accounts-link";
 import type { LoadRead } from "../../../../src/shared/lib/work-status/tauri-work-status";
 import { fakeOperations } from "../../../../tests/e2e/fake-operations";
 import { seedFirstRunSeen } from "../../../../tests/e2e/first-run-seed";
@@ -20,8 +19,8 @@ import { rulesOnDisk } from "../../../../tests/helpers/saved-rules-on-disk";
 import { askServeProgram } from "../../../design/look/source-text-program.mjs";
 import { navigateInApp, openFolderFromFirstRun } from "./app-fixtures";
 import { CAPTURED_AT, speakOf } from "./app-page";
-import { SHOP_MAC, SHOP_ROOT, shopWork } from "./shop-work";
-import { installShop, offerHand, shopNotes, type SiteShot, type SiteWindow } from "./site-shop";
+import { SHOP_MAC, SHOP_ROOT, shopAccounts, shopWork } from "./shop-work";
+import { answering, installShop, offerHand, shopNotes, type SiteShot, type SiteWindow } from "./site-shop";
 
 /** The windows of the website's Overview that show the person, the agents and this computer. */
 
@@ -33,14 +32,6 @@ const DAY_MS = 24 * HOUR_MS;
 
 /** The page's clock stands `beforeMs` before the picture, so what happens now has lasted that long in it. */
 const clockAt = (page: Page, beforeMs: number) => page.context().clock.setFixedTime(new Date(CAPTURED_AT - beforeMs));
-
-/** Answers `command` with `answers[command]`, over the stand-ins installed before. */
-const answering = (page: Page, answers: Record<string, unknown>) => page.addInitScript((said) => {
-  type Invoke = (command: string, input?: unknown, options?: unknown) => Promise<unknown>;
-  const shell = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } }).__TAURI_INTERNALS__;
-  const below = shell.invoke.bind(shell);
-  shell.invoke = (command, input, options) => (Object.hasOwn(said, command) ? Promise.resolve(structuredClone(said[command])) : below(command, input, options));
-}, answers);
 
 const programs = (...kinds: [tool: "agent" | "node" | "rust" | "other", count: number, gb: number, cores: number][]) => ({
   memoryBytes: kinds.reduce((sum, [, , gb]) => sum + gb * GB, 0), cpuCores: kinds.reduce((sum, [, , , cores]) => sum + cores, 0), stepCpuCores: null,
@@ -63,11 +54,12 @@ async function openNeedsYou(page: Page, { locale, words }: SiteShot) {
   await page.getByTestId("for-you-row").nth(1).waitFor();
 }
 
-/** The two tasks that run, and what they use of this Mac. */
-async function openThisComputer(page: Page, { words, locale }: SiteShot) {
+/** The two tasks that run, and what they use of this Mac; a narrow window has room for one word of what each does now. */
+const openThisComputer = (isNarrow: boolean): SiteWindow["open"] => async (page, { words, locale }) => {
+  const now = (step: string[], startedAgoS: number) => [{ words: isNarrow ? step.slice(0, 1) : step, startedAgoS, endedAgoS: null }];
   const samples: SampleSession[] = [
-    { branch: "feat/order-search", pid: 503, name: words.shop.search, terminal: null, steps: [{ words: ["pnpm", "vitest", "run", "src/orders"], startedAgoS: 38, endedAgoS: null }] },
-    { branch: "feat/low-stock", pid: 504, name: words.shop.stock, terminal: null, steps: [{ words: ["rg", "-n", "stock", "src"], startedAgoS: 6, endedAgoS: null }] },
+    { branch: "feat/order-search", pid: 503, name: words.shop.search, terminal: null, steps: now(["pnpm", "vitest", "run"], 38) },
+    { branch: "feat/low-stock", pid: 504, name: words.shop.stock, terminal: null, steps: now(["rg", "-n", "stock", "src"], 6) },
   ];
   const world = monitorWorld(CAPTURED_AT, samples, SHOP_ROOT);
   const load: LoadRead = {
@@ -82,8 +74,8 @@ async function openThisComputer(page: Page, { words, locale }: SiteShot) {
   await page.getByTestId("work-status-choose").click();
   await page.waitForFunction(() => /\d/.test(document.querySelector('[data-testid="work-worktrees"]')?.getAttribute("title") ?? ""));
   await page.getByTestId("app-nav-rail-item-thisComputer").click();
-  await page.getByTestId("computer-column").first().waitFor();
-}
+  await page.getByTestId("computer-session").first().waitFor();
+};
 
 /** Moru's conversation after it wrote two of the shop's notes. */
 async function openMoru(page: Page, { words, locale }: SiteShot) {
@@ -128,15 +120,9 @@ async function openRuleVersions(page: Page, { locale }: SiteShot) {
   await navigateInApp(page, `/${locale}/architecture/?view=versions`);
 }
 
-async function openAccounts(page: Page, { locale, words }: SiteShot) {
+async function openAccounts(page: Page, { locale }: SiteShot) {
   await installShop(page, locale);
-  const limit = (percent: number, hours: number) => ({ percent, resetsAt: CAPTURED_AT + hours * HOUR_MS });
-  const account = (id: string, name: string, address: string, five: number, week: number, opensNewTasks: boolean): AccountRow => ({
-    id, name, address, folder: id === "computer" ? null : `/Users/dana/.claude-${id}`, shellDecides: false, isSignedOut: false, folderIsThere: true, opensNewTasks, usedIn: [],
-    usage: { is: "figures", fiveHour: limit(five, 2), weekly: limit(week, 76), readAt: CAPTURED_AT - 60_000 },
-  });
-  const accounts = [account("computer", words.work, "dana@shop.example", 62, 38, false), account("own", words.own, "dana@mail.example", 14, 9, true)];
-  await answering(page, { agent_accounts_list: { is: "done", value: { accounts, chosen: null } }, acp_detect_runtimes: [{ id: "claude-acp", cliPath: "/opt/homebrew/bin/claude", state: "ready" }] });
+  await answering(page, { agent_accounts_list: { is: "done", value: { accounts: shopAccounts(locale), chosen: null } }, acp_detect_runtimes: [{ id: "claude-acp", cliPath: "/opt/homebrew/bin/claude", state: "ready" }] });
   await page.addInitScript((addresses) => {
     type Invoke = (command: string, input?: { account?: string }) => Promise<unknown>;
     const shell = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } }).__TAURI_INTERNALS__;
@@ -203,7 +189,8 @@ async function openProjects(page: Page, { words, locale }: SiteShot) {
 
 export const SITE_SCREENS = {
   needsYou: { size: { width: 1057, height: 700 }, open: openNeedsYou },
-  thisComputer: { size: { width: 1057, height: 800 }, open: openThisComputer },
+  thisComputer: { size: { width: 1057, height: 800 }, open: openThisComputer(false) },
+  thisComputerNarrow: { size: { width: 720, height: 800 }, open: openThisComputer(true) },
   moru: { size: { width: 1336, height: 640 }, open: openMoru },
   ruleVersions: { size: { width: 1072, height: 700 }, open: openRuleVersions },
   accounts: { size: { width: 1088, height: 640 }, open: openAccounts },

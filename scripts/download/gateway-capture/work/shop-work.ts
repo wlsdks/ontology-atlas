@@ -1,4 +1,5 @@
 import type { AgentStanding, ReportLine, TalkView, TaskAsk, TaskEnd } from "../../../../src/shared/contract/task-asks";
+import type { AccountRow } from "../../../../src/shared/lib/agent-accounts/agent-accounts-link";
 import type { StartedWorkChangesOutput } from "../../../../src/shared/contract/work-changes";
 import { monitorWorld, type SampleSession } from "../../../../tests/e2e/monitor-sessions-fixture";
 import { fileIn, rowsOf, SHOP_TEXTS, TOTAL } from "../../../../tests/e2e/work-file-fixture";
@@ -6,6 +7,8 @@ import { inAtlas, taskOf } from "../../../../tests/e2e/work-screen-fixture";
 import type { OpenOptions, Activity, Row } from "../../../../tests/e2e/work-status-bridge";
 import { shopTalk, step, stepBody } from "../../../../tests/e2e/work-talk-fixture";
 
+import { CAPTURED_AT } from "./app-page";
+import { siteWordsOf } from "./site-words";
 import type { CaptureLocale, CaptureWords } from "./words";
 
 type ShopTask = "ship" | "refund" | "search" | "stock";
@@ -19,6 +22,19 @@ const FINISHED_AGO_S = 240;
 
 /** What the Mac says of itself, in the bar at the foot of a window and on This computer. */
 export const SHOP_MAC = { memoryUsedBytes: 21 * 1024 ** 3, memoryTotalBytes: 36 * 1024 ** 3, pressure: "normal", cpuCores: 5.2, coreCount: 12, gpuPercent: 8, loadAverage1: 4.6 } as const;
+
+const HOUR_MS = 3_600_000;
+
+/** The two Claude accounts of the shop: the terminal's, where its tasks run, and the one new tasks open on. */
+export function shopAccounts(locale: CaptureLocale): AccountRow[] {
+  const { work, own } = siteWordsOf(locale);
+  const limit = (percent: number, hours: number) => ({ percent, resetsAt: CAPTURED_AT + hours * HOUR_MS });
+  const account = (id: string, name: string, address: string, five: number, week: number, opensNewTasks: boolean): AccountRow => ({
+    id, name, address, folder: id === "computer" ? null : `/Users/dana/.claude-${id}`, shellDecides: false, isSignedOut: false, folderIsThere: true, opensNewTasks, usedIn: [],
+    usage: { is: "figures", fiveHour: limit(five, 2), weekly: limit(week, 76), readAt: CAPTURED_AT - 60_000 },
+  });
+  return [account("computer", work, "dana@shop.example", 62, 38, false), account("own", own, "dana@mail.example", 14, 9, true)];
+}
 
 export interface ShopWork {
   rows: Row[];

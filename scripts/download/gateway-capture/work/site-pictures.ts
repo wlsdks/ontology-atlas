@@ -17,8 +17,6 @@ interface Picture {
   cut: Cut;
   /** What the picture must show whole. */
   shows: (words: SiteWords) => readonly string[];
-  /** The edge may run through a line: what lies under a dialog is dimmed. */
-  mayCut?: boolean;
   /** The language that needs less height takes the rest above its cut, not below it. */
   footStands?: boolean;
   /** The names a canvas draws in the picture, which the page holds as no text. */
@@ -53,10 +51,16 @@ const around = (middle: Cut, width: number, height: number): Cut => async (page)
 
 const whole: Cut = async (page) => ({ x: 0, y: 0, ...page.viewportSize()! });
 
-/** The left (0) or the right (1) half of the code before and now. */
-const codeHalf = (half: 0 | 1): Cut => async (page) => {
-  const { x, y, width, height } = await boxOf(page, id("review-place"));
-  return { x: x + (half * width) / 2, y, width: width / 2, height };
+const codeLine = (page: Page, side: "removed" | "added") => boxOf(page, `${id("review-place")} [data-side="${side}"]`);
+/** The code as it was: the cited place down to the line that went. */
+const codeUpTo = (side: "removed"): Cut => async (page) => {
+  const [{ x, y, width }, line] = [await boxOf(page, id("review-place")), await codeLine(page, side)];
+  return { x, y, width, height: line.y + line.height - y };
+};
+/** The code as it is: from the line that came to the place's end. */
+const codeFrom = (side: "added"): Cut => async (page) => {
+  const [{ x, y, width, height }, line] = [await boxOf(page, id("review-place")), await codeLine(page, side)];
+  return { x, y: line.y, width, height: y + height - line.y };
 };
 
 /** Payments and its users on the map. */
@@ -84,16 +88,17 @@ const hexBoard: Cut = (page) => page.evaluate(([board, tab, foot]) => {
   return { x: box.left + (left + minX) / scale, y: box.top + minY / scale, width: (maxX - minX) / scale, height: (maxY - minY) / scale };
 }, [id("hex-board-map"), id("topology-index-tab"), id("hex-board-footer")] as const);
 
-/** What each task takes of the computer, from the line above the tasks down to the last name under a column. */
+/** What each task takes of the computer: the names, their cores and their memory, to the end of the last column. */
 const tasksOfComputer: Cut = async (page) => {
-  const [glance, first] = [await boxOf(page, id("computer-glance")), await boxOf(page, `${id("computer-session")} >> nth=0`)];
-  const tasks = page.getByTestId("computer-session");
-  const last = await boxOf(page, `${id("computer-session")} >> nth=${await tasks.count() - 1}`);
-  const foot = Math.max(...await tasks.evaluateAll((sections) => sections.flatMap((section) => {
+  const head = await boxOf(page, id("computer-group"));
+  const last = await boxOf(page, `${id("computer-kind")} >> nth=${await page.getByTestId("computer-kind").count() - 1}`);
+  const end = await page.locator(id("computer-group")).first().evaluate((group) => {
     const range = document.createRange();
-    return [...section.querySelectorAll("*")].filter((each) => each.childElementCount === 0 && each.textContent?.trim()).map((each) => { range.selectNodeContents(each); return range.getBoundingClientRect().bottom; });
-  })));
-  return { x: first.x - 16, y: glance.y + 1, width: last.x + last.width - first.x + 32, height: foot + 16 - glance.y - 1 };
+    range.selectNodeContents(group);
+    return Math.max(...[...range.getClientRects()].map(({ right }) => right));
+  });
+  const x = last.x - 6;
+  return { x, y: head.y - 8, width: end + 16 - x, height: last.y + last.height + 12 - head.y + 8 };
 };
 
 /** The last weeks of the year, from the gap before a week on, so that no day is cut. */
@@ -103,7 +108,7 @@ const lastWeeks: Cut = async (page) => {
   const lefts = await page.getByRole("gridcell").evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().left));
   const end = panel.x + panel.width + 15;
   const x = Math.max(...lefts.filter((left) => left <= end - width)) - 3;
-  return { x, y: days.y - 84, width, height: 262 };
+  return { x, y: days.y - 48, width, height: panel.y + panel.height + 8 - days.y + 48 };
 };
 
 const shop = (...names: (Exclude<keyof SiteWords["shop"], "notChecked" | "did">)[]): Picture["shows"] => (words) => names.map((name) => words.shop[name]);
@@ -128,21 +133,19 @@ export const SITE_SCENES: readonly Scene[] = [
     "two-row": { cut: from(`${id("work-row")}[data-glide="feat-order-search"]`), shows: shop("search") },
     two: { cut: from(id("work-changes"), undefined, { right: 1 }), shows: (words) => [words.shop.payments, words.shop.orders, words.shop.ship, "list.mjs", "shown.mjs"] },
   } },
-  { window: SITE_WORK_WINDOWS.newWorktree, pictures: {
-    "p-workStatus": { cut: around(from(id("new-worktree")), 996, 500), mayCut: true, shows: told("newWorktree") },
+  { window: SITE_WORK_WINDOWS.newTask, pictures: {
+    "p-workStatus": { cut: from(id("work-new-task"), undefined, {}, { width: 996 }), shows: told("newTask") },
   } },
-  { window: SITE_WORK_WINDOWS.newWorktreeNarrow, pictures: {
-    "s-workStatus": { cut: from(id("new-worktree")), mayCut: true, shows: told("newWorktree") },
+  { window: SITE_WORK_WINDOWS.newTaskNarrow, pictures: {
+    "s-workStatus": { cut: from(id("work-new-task")), shows: told("newTask") },
   } },
   { window: SITE_WORK_WINDOWS.review, pictures: {
-    "p-changes": { cut: from(id("review-question"), id("review-code"), { left: -1, bottom: 4 }), shows: (words) => ["src/total.mjs", words.reasons[0]![0]] },
+    "p-changes": { cut: from(id("review-question"), id("review-place"), { left: -1, bottom: 28 }), shows: (words) => ["src/total.mjs", words.reasons[0]![0]] },
   } },
-  { window: SITE_WORK_WINDOWS.reviewAsk, pictures: {
-    "review-q": { cut: around(from(id("review-asked"), undefined, { left: 10 }, { width: 348 }), 348, 70), shows: told("reviewAsks") },
-  } },
-  { window: SITE_WORK_WINDOWS.reviewHalves, pictures: {
-    "review-was": { cut: codeHalf(0), shows: both("src/total.mjs", "paid") },
-    "review-is": { cut: codeHalf(1), shows: both("src/total.mjs", "subtotal") },
+  { window: SITE_WORK_WINDOWS.reviewNarrow, pictures: {
+    "review-q": { cut: from(id("review-asked"), id("review-evidence"), { left: 12, top: 14, right: 12, bottom: 8 }), shows: told("reviewAsks") },
+    "review-was": { cut: codeUpTo("removed"), shows: both("src/total.mjs", "paid") },
+    "review-is": { cut: codeFrom("added"), shows: both("subtotal", "return paid + shipping;") },
   } },
   { window: SITE_WINDOWS.map, pictures: {
     map: { cut: around(mapAround, 680, 640), drawn: mapNames, shows: usersOfPayments },
@@ -156,12 +159,14 @@ export const SITE_SCENES: readonly Scene[] = [
     "ticket-a": { cut: from(id("ticket-paper"), undefined, {}, { width: 344 }), shows: (words) => words.ticket.doneWhen.map(([text]) => text!) },
     "ticket-b": { cut: async (page) => {
       const paper = await boxOf(page, id("ticket-paper"));
-      return { x: paper.x + paper.width - 439, y: paper.y, width: 439, height: 176 };
+      return { x: paper.x + 344, y: paper.y, width: paper.width - 344, height: 176 };
     }, shows: shop("payments", "coupons") },
   } },
   { window: SITE_WINDOWS.wiki, pictures: {
     "p-library": { cut: from(id("wiki-page"), `${id("wiki-change")} >> nth=1`, { left: -1, bottom: -6 }, { width: 996 }), shows: (words) => [words.reasons[0]![0], words.reasons[1]![0]] },
-    "wiki-s": { cut: from(id("wiki-change"), undefined, { left: 7 }, { width: 458 }), shows: (words) => words.reasons[0]! },
+  } },
+  { window: SITE_WINDOWS.wikiNarrow, pictures: {
+    "wiki-s": { cut: from(id("wiki-change"), undefined, { left: 10, right: 10 }), shows: (words) => words.reasons[0]! },
   } },
   { window: SITE_WINDOWS.changes, pictures: {
     "p-git": { cut: from(id("git-bar"), 'section[data-index="1"]', { bottom: 2 }, { width: 996 }), shows: both("total.mjs", "total.test.mjs", "coupon.mjs") },
@@ -176,14 +181,16 @@ export const SITE_SCENES: readonly Scene[] = [
   } },
   { window: SITE_SCREENS.accounts, pictures: {
     "p-agents": { cut: from(id("agents-plate-claude-acp")), shows: (words) => [words.work, words.own, "62"] },
-    "s-agents": { cut: from(id("agents-plate-claude-acp"), undefined, {}, { width: 388 }), shows: (words) => [words.work, words.own, "62"] },
+    "s-agents": { cut: from(id("agents-plate-claude-acp"), `${id("agents-account")} >> nth=1`, {}, { width: 388 }), shows: (words) => [words.work, words.own, "62"] },
   } },
   { window: SITE_SCREENS.atlasHand, pictures: {
     "p-atlasHand": { footStands: true, cut: from(id("mac-hand-switch-row"), id("mac-hand-picked"), { left: 40, top: 24, bottom: 12 }, { width: 996 }), shows: (words) => [...words.appSays.macHand, words.apps.reminders, words.apps.notes] },
     "s-atlasHand": { cut: from(id("mac-hand-picked"), undefined, { left: 5, top: 16, bottom: 4 }, { width: 312 }), shows: (words) => [words.apps.reminders] },
   } },
   { window: SITE_SCREENS.thisComputer, pictures: {
-    "p-thisComputer": { cut: from(id("computer-overview"), undefined, {}, { width: 996 }), shows: (words) => ["5.2", "21.0", words.shop.search, "2.4", "2.1", words.shop.stock, "1.2", "1.9"] },
+    "p-thisComputer": { cut: from(id("computer-overview"), id("computer-table"), { bottom: 24 }, { width: 996 }), shows: (words) => ["5.2", "21.0", words.shop.search, "2.4", "2.1", words.shop.stock, "1.2", "1.9"] },
+  } },
+  { window: SITE_SCREENS.thisComputerNarrow, pictures: {
     "s-thisComputer": { cut: tasksOfComputer, shows: (words) => [words.shop.search, "2.4", "2.1", words.shop.stock, "1.2", "1.9"] },
   } },
   { window: SITE_SCREENS.constellation, pictures: {
@@ -211,7 +218,7 @@ async function shootScene(browser: Browser, baseUrl: string, { window, pictures 
     return { locale, words, page };
   }));
   const taken: SitePicture[] = [];
-  for (const [name, { cut, shows, drawn, mayCut = false, footStands = false }] of Object.entries(pictures)) {
+  for (const [name, { cut, shows, drawn, footStands = false }] of Object.entries(pictures)) {
     const clips = await Promise.all(shots.map(({ page }) => cut(page)));
     // One size for both languages: the longer one's.
     const [width, height] = [Math.round(Math.max(...clips.map((clip) => clip.width))), Math.round(Math.max(...clips.map((clip) => clip.height)))];
@@ -222,7 +229,7 @@ async function shootScene(browser: Browser, baseUrl: string, { window, pictures 
       const names = await drawn?.(page, clip);
       const missing = names && shows(words).filter((text) => !names.includes(text));
       if (missing?.length) throw new Error(`${name}.${locale}: the picture does not show "${missing.join('", "')}"; it draws: ${names!.join(", ")}`);
-      png[locale] = await shoot(page, `${name}.${locale}`, clip, names ? [] : shows(words), { noneCut: !mayCut });
+      png[locale] = await shoot(page, `${name}.${locale}`, clip, names ? [] : shows(words), { noneCut: true });
     }
     taken.push({ name, size: [width, height], png });
   }

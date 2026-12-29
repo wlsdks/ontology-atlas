@@ -242,9 +242,11 @@ async function openMap(page: Page, { locale, words }: SiteShot) {
 
 export const SITE_WINDOWS = {
   tickets: { size: { width: 1457, height: 760 }, open: openTickets },
-  /** Narrower, so that each half of the ticket is as wide as a phone. */
-  ticketHalves: { size: { width: 1336, height: 860 }, open: openTickets },
+  /** Narrower, so that what changed is near a phone's width, yet wide enough for the longest part's name. */
+  ticketHalves: { size: { width: 1396, height: 860 }, open: openTickets },
   wiki: { size: { width: 1338, height: 760 }, open: openWiki },
+  /** Narrower, so that a reason is as wide as a phone. */
+  wikiNarrow: { size: { width: 560, height: 800 }, open: openWiki },
   changes: { size: { width: 1057, height: 640 }, open: openChanges },
   hex: { size: { width: 1336, height: 700 }, open: openHex },
   map: { size: { width: 1512, height: 1000 }, open: openMap },

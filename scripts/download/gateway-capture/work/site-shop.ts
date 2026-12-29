@@ -44,3 +44,15 @@ export async function finishFades(page: Page): Promise<void> {
   await page.waitForTimeout(300);
   await page.evaluate(() => document.getAnimations().forEach((each) => each.finish()));
 }
+
+
+/** Answers `command` with `answers[command]`, over the stand-ins installed before. */
+const answer = (said: Record<string, unknown>) => {
+  type Invoke = (command: string, input?: unknown, options?: unknown) => Promise<unknown>;
+  const shell = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } }).__TAURI_INTERNALS__;
+  const below = shell.invoke.bind(shell);
+  shell.invoke = (command, input, options) => (Object.hasOwn(said, command) ? Promise.resolve(structuredClone(said[command])) : below(command, input, options));
+};
+export const answering = (page: Page, answers: Record<string, unknown>) => page.addInitScript(answer, answers);
+/** The same on the page that already stands. */
+export const answerNow = (page: Page, answers: Record<string, unknown>) => page.evaluate(answer, answers);
