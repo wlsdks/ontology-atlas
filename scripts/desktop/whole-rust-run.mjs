@@ -21,7 +21,7 @@ export const SYSTEMS_OF_MAIN = Object.freeze(["windows", "linux"]);
 export const WHOLE_RUN_EVENTS = Object.freeze(["schedule", "workflow_dispatch"]);
 
 /** Whether the jobs of `systems` all passed; the portable crates are tested on Linux. */
-export const passedJobsOf = (jobs, systems) =>
+const passedJobsOf = (jobs, systems) =>
   [...(systems.includes("linux") ? [PORTABLE_JOB] : []), ...systems.flatMap((system) => JOBS_OF_SYSTEM[system])]
     .every((name) => jobs.some((job) => job.name === name && job.conclusion === "success"));
 
