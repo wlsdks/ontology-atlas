@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useDayWords } from '@/shared/lib/organization/use-day-words';
 import type { ChartSeat } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { isLit, samePress } from '../../model/chart-press';
@@ -11,7 +12,8 @@ import { StanceMark } from './StanceMark';
 /** `Ended {date}`, or `Ended, date unknown` for an `ended` that names no day. */
 export function useEndedWords() {
   const t = useTranslations('organization');
-  return (ended: string) => (ended === 'unknown' ? t('chart.endedUnknown') : t('chart.ended', { date: ended }));
+  const dayWords = useDayWords();
+  return (ended: string) => (ended === 'unknown' ? t('chart.endedUnknown') : t('chart.ended', { date: dayWords(ended) }));
 }
 
 /** The past-due dot and the most days late with their unit; red, and a dot, so it never rests on colour alone. */
