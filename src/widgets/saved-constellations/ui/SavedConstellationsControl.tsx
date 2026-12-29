@@ -238,7 +238,7 @@ export function SavedConstellationsControl({
   }, [handle]);
 
   return (
-    <div ref={rootRef} className={cn('pointer-events-auto relative flex items-center gap-2 empty:hidden', className)} data-testid="saved-constellations-control">
+    <div ref={rootRef} className={cn('pointer-events-auto relative flex items-center gap-2 empty:hidden', className)} data-testid="saved-constellations-control" data-lane-popover={listOpen ? 'open' : undefined}>
       {activeConstellation ? (
         <Tooltip content={t('clearFocusNamed', { name: activeConstellation.folder.name })}>
           <ChromeSegment
