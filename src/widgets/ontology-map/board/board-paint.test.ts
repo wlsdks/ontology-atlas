@@ -303,8 +303,9 @@ describe("drawBoard at pitch 0", () => {
     const chosen = caps[0]!;
     const lit = new Set([chosen.id, caps[1]!.id]);
     const drawn = (over: Partial<HexDrawState>) => new Set(paint({ band: "tiles", R: 43, lit, ...over }).textBoxes.map((box) => box.id));
-    expect(drawn({ selectedId: chosen.id })).toEqual(lit);
-    expect(drawn({ selectedId: null }).size).toBe(0);
+    const titles = new Set(layout.tiles.filter((t) => t.kind !== "capability").map((t) => t.id));
+    expect(drawn({ selectedId: chosen.id })).toEqual(new Set([...titles, ...lit]));
+    expect(drawn({ selectedId: null }), "the project and each region are told by name at rest").toEqual(titles);
   });
 
   it("reads the minified token forms the static build ships", () => {
