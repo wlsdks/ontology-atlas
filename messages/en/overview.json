@@ -27,8 +27,8 @@
       "alt": "The shop’s map in the Hex view. Payments and Customers each have one cell to look at again."
     },
     "architecture": {
-      "only": "Rule versions: Mac, Linux",
-      "line": "Keep versions of the rules your agents read, and pick one for each model. On a Mac, it also finds branches that will conflict.",
+      "only": "Rule versions, Conflicts: Mac, Linux",
+      "line": "Keep versions of the rules your agents read, and pick one for each model. It also finds branches that will conflict.",
       "alt": "A list that sets which rules each model reads when it starts, and two saved versions of the rules."
     },
     "library": {
@@ -67,12 +67,12 @@
     "atlasHand": {
       "only": "Mac",
       "line": "AI uses the apps you allow, behind your own windows. Turn it off and it stops at once.",
-      "alt": "A note that macOS has allowed it, and the switch that turns Mac control on and off."
+      "alt": "Two picked apps. Reminders is allowed in macOS."
     },
     "thisComputer": {
       "only": "Mac",
       "line": "See how much CPU and memory each task takes.",
-      "alt": "Bars that divide the CPU and the memory by task, with what is left."
+      "alt": "Bars of the CPU and memory each task uses. Node.js in Search orders by phone takes 2.4 cores and 2.1 GB; Warn when stock runs low takes 1.2 cores and 1.9 GB."
     },
     "myConstellation": {
       "line": "The days you worked with agents stay on a year’s calendar.",
