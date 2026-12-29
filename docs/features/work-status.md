@@ -542,7 +542,8 @@ files not committed, the map concepts that cite them and its commits stand at th
 has room for both, else over its last steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
 
 One that ends while it is open stays, in its row and beside the list, and says when it ended until the person
-opens something else. Whatever empties the pane by itself, the form for a new worktree takes no typing focus.
+opens something else. One that can go on here stays in the list for 15 minutes after its end, whether it was open or
+not: the newest of a worktree, and none where a task or another agent is by now. Whatever empties the pane by itself, the form for a new worktree takes no typing focus.
 
 - **failed**: the session ended failed, or the newest step of it and its subagents
   failed and nothing followed for 60 seconds.
