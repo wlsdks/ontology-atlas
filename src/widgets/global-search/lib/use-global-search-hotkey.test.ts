@@ -56,6 +56,20 @@ describe("useGlobalSearchHotkey", () => {
     input.remove();
   });
 
+  it("does not open behind a modal that stands", () => {
+    const setOpen = vi.fn();
+    const modal = document.createElement("div");
+    modal.setAttribute("aria-modal", "true");
+    modal.getClientRects = () => [new DOMRect(0, 0, 400, 300)] as unknown as DOMRectList;
+    document.body.appendChild(modal);
+    renderHook(() => useGlobalSearchHotkey(false, setOpen));
+    press({ key: "k", code: "KeyK", metaKey: true });
+    expect(setOpen).not.toHaveBeenCalled();
+    modal.remove();
+    press({ key: "k", code: "KeyK", metaKey: true });
+    expect(setOpen).toHaveBeenCalledWith(true);
+  });
+
   it("is inert while disabled", () => {
     const setOpen = vi.fn();
     renderHook(() => useGlobalSearchHotkey(false, setOpen, { disabled: true }));

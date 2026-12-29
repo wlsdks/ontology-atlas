@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 
+import { blockingSurfaceOpen } from "@/shared/lib/keyboard/use-destination-shortcuts";
+
 export interface GlobalSearchHotkeyOptions {
   disabled?: boolean;
 }
@@ -28,7 +30,8 @@ export function useGlobalSearchHotkey(
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
       const isEditable = tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable;
-      if (isEditable && !open) return;
+      // Over a modal the search would open behind it.
+      if (!open && (isEditable || blockingSurfaceOpen())) return;
       event.preventDefault();
       setOpen(!open);
     };

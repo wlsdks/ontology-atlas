@@ -432,6 +432,7 @@
   },
   "disk": {
     "line": "About {size} GB of build cache to clear",
+    "firstOfMore": "About {size} GB of build cache to clear first",
     "measuring": "Measuring build cache",
     "clear": "Clear",
     "clearMore": "Clear {size} GB more",

@@ -18,8 +18,8 @@ function drawn(state: State, canCleanUp = false) {
 describe('the line, the note and the button', () => {
   it.each([
     ['measuring', ['measuring', 'slower', 'clear incremental']],
-    ['somethingToClear', ['line 80', 'slower', 'clear incremental']],
-    ['measuringAgain', ['line 80', 'slower', 'clear incremental']],
+    ['somethingToClear', ['firstOfMore 80', 'slower', 'clear incremental']],
+    ['measuringAgain', ['firstOfMore 80', 'slower', 'clear incremental']],
     ['clearing', ['clearing', 'slower', 'stop']],
     ['clearingAll', ['clearing', 'startsOver', 'stop']],
     ['stopping', ['clearing', 'slower', 'stop']],

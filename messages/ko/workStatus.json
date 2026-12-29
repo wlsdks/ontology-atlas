@@ -432,6 +432,7 @@
   },
   "disk": {
     "line": "비울 수 있는 빌드 캐시 약 {size} GB",
+    "firstOfMore": "먼저 비울 빌드 캐시 약 {size} GB",
     "measuring": "빌드 캐시 재는 중",
     "clear": "비우기",
     "clearMore": "{size} GB 더 비우기",
