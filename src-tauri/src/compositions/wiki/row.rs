@@ -54,12 +54,7 @@ impl WikiChange {
         )
     }
 
-    pub(super) fn told(
-        commit: &str,
-        committed_at: &str,
-        said: &Said,
-        left: &Left,
-    ) -> Self {
+    pub(super) fn told(commit: &str, committed_at: &str, said: &Said, left: &Left) -> Self {
         let files = left.files.iter().take(FILES_NAMED);
         Self {
             commit: commit.to_string(),

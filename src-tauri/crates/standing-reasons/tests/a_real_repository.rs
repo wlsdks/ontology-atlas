@@ -10,8 +10,8 @@ use std::process::Command;
 
 use hardened_git::{CommitId, RepoPath, Repository};
 use standing_reasons::{
-    At, Left, Part, Purpose, Standing, folders_of_code, left_of, reasons_saying,
-    recent_reasons, standing_at,
+    At, Left, Part, Purpose, Standing, folders_of_code, left_of, reasons_saying, recent_reasons,
+    standing_at,
 };
 
 fn git(folder: &Path, args: &[&str]) -> String {
