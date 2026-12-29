@@ -35,7 +35,11 @@ impl FailureCode for AutoPullFailure {
         match self {
             Self::Vault(refused) => refused.class(),
             Self::NothingToMove => FailureClass::NotNow,
-            _ => FailureClass::Outside,
+            Self::NoRepository
+            | Self::GitStopped
+            | Self::NoOrigin
+            | Self::NoBranch
+            | Self::NotKept => FailureClass::Outside,
         }
     }
 }

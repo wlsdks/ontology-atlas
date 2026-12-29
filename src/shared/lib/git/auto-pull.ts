@@ -1,7 +1,7 @@
 import type { AutoPullMove, AutoPullNeed, AutoPullNewsNow, AutoPullNow, AutoPullState, AutoPullStopped, MainPlace, UnfinishedAct } from '@/shared/contract/git-auto-pull';
 import { offer, press } from '@/shared/lib/atlas-client/act';
 import { call } from '@/shared/lib/atlas-client/call';
-import { openStream, type StreamReader } from '@/shared/lib/atlas-client/open-stream';
+import { openStream } from '@/shared/lib/atlas-client/open-stream';
 
 export type { AutoPullMove, AutoPullNeed, AutoPullNewsNow, AutoPullNow, AutoPullState, AutoPullStopped, MainPlace, UnfinishedAct };
 
@@ -25,6 +25,6 @@ export const markAutoPullSeen = (vaultPath: string) => call('auto_pull_seen', { 
  * Tells at once, and whenever the state of some repository changed, until the function it returns is
  * called. `needsPerson` holds the rows for Needs you.
  */
-export function followAutoPull(onNews: (now: AutoPullNewsNow) => void, onFailed: StreamReader<'auto_pull_news'>['onFailed']): () => void {
+export function followAutoPull(onNews: (now: AutoPullNewsNow) => void, onFailed: () => void): () => void {
   return openStream('auto_pull_news', {}, { onSnapshot: onNews, onItem: onNews, onFailed });
 }
