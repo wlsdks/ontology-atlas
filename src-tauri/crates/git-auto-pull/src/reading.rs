@@ -164,10 +164,14 @@ fn place(of: &Place, top: &Path) -> MainPlace {
     match of {
         Place::Nowhere => MainPlace::Nowhere,
         Place::Several(folders) if folders.iter().any(|folder| is_here(folder)) => MainPlace::Here,
-        Place::In(folder) | Place::Gone(folder) if !is_here(folder) => MainPlace::Elsewhere {
-            folder: folder.to_string_lossy().into_owned(),
-        },
-        Place::In(_) | Place::Gone(_) => MainPlace::Here,
+        Place::In(folder) | Place::Gone(folder) | Place::OtherCase { folder, .. }
+            if !is_here(folder) =>
+        {
+            MainPlace::Elsewhere {
+                folder: folder.to_string_lossy().into_owned(),
+            }
+        }
+        Place::In(_) | Place::Gone(_) | Place::OtherCase { .. } => MainPlace::Here,
         Place::Several(folders) => MainPlace::Elsewhere {
             folder: folders
                 .first()

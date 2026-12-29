@@ -380,6 +380,10 @@ impl Check {
                 from: from.to_string(),
                 to: word("after")?.to_string(),
                 said: None,
+            Place::OtherCase { folder, branch } => AutoPullStopped::OtherCase {
+                folder: shown(folder),
+                branch: branch.clone(),
+            },
             })
         })
     }

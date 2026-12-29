@@ -83,6 +83,23 @@ fn a_rebase_of_main_in_another_worktree_holds_it_back() {
     );
 }
 
+/// Its end writes `Main`, which is `main` on a disk that takes both names for one.
+#[test]
+fn a_rebase_of_main_in_other_capitals_holds_it_back() {
+    let world = World::switched_on("auto-pull-rebase-capitals");
+    if !world.work.join(".git/head").exists() {
+        return;
+    }
+    world.git(&["checkout", "-q", "Main"]);
+    let breaks = "sequence.editor=echo break >";
+    world.git(&["-c", breaks, "rebase", "-q", "-i", "--root"]);
+    let before = world.main();
+    world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    let unfinished = json!({ "kind": "unfinished", "act": "rebase", "commits": 1 });
+    assert_eq!((world.main(), world.state()), (before, unfinished));
+}
+
 #[test]
 fn a_commit_of_its_own_holds_it_back() {
     waits(

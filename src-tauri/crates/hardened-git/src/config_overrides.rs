@@ -17,7 +17,9 @@ use crate::named_programs::{
     CONFIG_OUTPUT_LIMIT, ClaimedNames, End, Included, LFS, NamedPrograms, ReadRepository,
 };
 use crate::nested_repositories::{NESTED_LIMIT, Reach, programs_in_reach, reach_of};
-use crate::pre_read::{Environment, Place, pre_read, read_config, read_up_to};
+use crate::pre_read::{
+    Environment, NO_MATCHING_KEY, Place, PreRead, pre_read, read_config, read_up_to,
+};
 use crate::replaced_filters::ReplacedFilters;
 
 /// The `-c` pairs that turn a repository's programs off.
@@ -187,16 +189,42 @@ pub fn own_commit_goes_unsigned(
     cwd: &Path,
     environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
 ) -> Result<bool, HardeningError> {
+    beside_named_signer(cwd, environment, "commit.gpgSign", |answer| {
+        answer.is_some_and(|read| read.output == b"true\n")
+    })
+}
+
+/// Whether a `git merge` in `cwd` starts a program that the repository's own config names, to check the
+/// signature of what it merges (`merge.verifySignatures`, whoever set it). An answer that did not come
+/// counts as yes. `environment` as for [`repository_network_program`].
+pub fn merge_starts_named_signer(
+    cwd: &Path,
+    environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
+) -> Result<bool, HardeningError> {
+    let is_off = |read: PreRead<Vec<u8>>| read.code == NO_MATCHING_KEY || read.output == b"false\n";
+    beside_named_signer(cwd, environment, "merge.verifySignatures", |answer| {
+        !answer.is_some_and(is_off)
+    })
+}
+
+/// What `says` makes of `setting`, a yes or no of any config; `false` where the repository's own names no
+/// program that signs.
+fn beside_named_signer(
+    cwd: &Path,
+    environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
+    setting: &str,
+    says: impl FnOnce(Option<PreRead<Vec<u8>>>) -> bool,
+) -> Result<bool, HardeningError> {
     let environment = environment.unwrap_or_else(|| std::env::vars_os().collect());
     let place = Place::Around(cwd.to_path_buf());
     if !ReadRepository::at(&place, &environment)?.programs.signer {
         return Ok(false);
     }
-    let is_signed = ["config", "--type=bool", "--get", "commit.gpgSign"];
-    let answer = pre_read(&place, &environment, &is_signed, |stdout| {
+    let asks = ["config", "--type=bool", "--get", setting];
+    let answer = pre_read(&place, &environment, &asks, |stdout| {
         read_up_to(stdout, CONFIG_OUTPUT_LIMIT)
     })?;
-    Ok(answer.is_some_and(|read| read.output == b"true\n"))
+    Ok(says(answer))
 }
 
 /// The overrides every verb carries in `cwd`, from this process's environment, reading the config

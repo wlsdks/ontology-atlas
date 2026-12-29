@@ -9,7 +9,7 @@ use git_calls::base_line::base_line;
 use git_calls::repo::{find_repo_root, get_remote_url};
 use git_calls::runner::{
     LocalReadFailure, filtered_files, is_refused_by_settings, lone_local_git_read,
-    refuse_setting_changed_on_the_way, replaces_a_filter, run_git,
+    merge_starts_named_signer, refuse_setting_changed_on_the_way, replaces_a_filter, run_git,
 };
 use git_calls::worktree_places::{checkout_dir, modified};
 use git_review::arriving::{ArrivesBy, Arriving};
@@ -61,6 +61,11 @@ pub(crate) enum Place {
     Nowhere,
     Several(Vec<PathBuf>),
     Gone(PathBuf),
+    /// The worktree is on `branch`, which this disk takes for `main`.
+    OtherCase {
+        folder: PathBuf,
+        branch: String,
+    },
 }
 
 /// What a move rests on.
@@ -153,26 +158,40 @@ fn worktrees(top: &Path) -> Result<Vec<(PathBuf, Option<String>)>, String> {
     Ok(read.collect())
 }
 
+/// Whether `on` is `branch` to Git, which keeps a branch in a file of its name: `git checkout Main` puts a
+/// folder on `main` where the disk takes both names for one, and says `Main` ever after.
+fn is_the_branch(top: &Path, on: &str, branch: &str) -> bool {
+    on == branch
+        || on.to_lowercase() == branch.to_lowercase() && {
+            let common = repository_folder(top);
+            is_same(&common.join("HEAD"), &common.join("head"))
+        }
+}
+
 fn place_of(top: &Path, branch: &str) -> Result<Place, String> {
-    let has_it =
-        |(folder, on): (PathBuf, Option<String>)| (on.as_deref() == Some(branch)).then_some(folder);
-    let mut folders: Vec<_> = worktrees(top)?.into_iter().filter_map(has_it).collect();
-    let Some(folder) = folders.pop() else {
+    let has_it = |(folder, on): (PathBuf, Option<String>)| {
+        let on = on.filter(|on| is_the_branch(top, on, branch))?;
+        Some((folder, on))
+    };
+    let mut found: Vec<_> = worktrees(top)?.into_iter().filter_map(has_it).collect();
+    let Some((folder, on)) = found.pop() else {
         return Ok(Place::Nowhere);
     };
-    if !folders.is_empty() {
-        folders.push(folder);
-        return Ok(Place::Several(folders));
+    if !found.is_empty() {
+        let others = found.into_iter().map(|(folder, _)| folder);
+        return Ok(Place::Several(others.chain([folder]).collect()));
     }
     // A record can name a folder that another repository stands in by now, and settings can have Git write
     // its files elsewhere.
     let is_its_own = folder.is_dir()
         && repository_folder(&folder) == repository_folder(top)
         && find_repo_root(&folder)?.is_some_and(|written| is_same(&written, &folder));
-    Ok(if is_its_own {
+    Ok(if !is_its_own {
+        Place::Gone(folder)
+    } else if on == branch {
         Place::In(folder)
     } else {
-        Place::Gone(folder)
+        Place::OtherCase { folder, branch: on }
     })
 }
 
@@ -233,7 +252,7 @@ pub(crate) fn look(
         facts.lock = lock;
     }
     if is_clear(facts) {
-        facts.names_a_program = can_change_settings(folder)?;
+        facts.names_a_program = can_change_settings(folder)? || merge_starts_named_signer(folder)?;
     }
     Ok(seen)
 }
@@ -249,7 +268,9 @@ fn unfinished(top: &Path, main: &Main) -> Result<Option<OperationInProgress>, St
             continue;
         }
         let held = branches_held(&git_dir).map_err(|error| error.to_string())?;
-        if main.place == Place::In(folder) || held.contains(&main.branch) {
+        if main.place == Place::In(folder)
+            || held.iter().any(|on| is_the_branch(top, on, &main.branch))
+        {
             return Ok(act);
         }
     }
