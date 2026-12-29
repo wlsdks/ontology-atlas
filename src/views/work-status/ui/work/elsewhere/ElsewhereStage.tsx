@@ -62,7 +62,7 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
     own !== null && !hasChanges(own) ? t(own.uncommitted === null ? 'computer.verdict.unread' : 'startWork.pane.none') : null,
   ].filter((each) => each !== null);
   return (
-    <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="motion-swap-in min-h-0 min-w-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)] motion-reduce:[animation:none]">
+    <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="motion-swap-in min-h-0 min-w-0 flex-1 overflow-y-auto motion-reduce:[animation:none]">
       <div className="px-5 py-6">
         <div ref={box} data-testid="monitor-opened" className="relative max-w-220">
           <span ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-terminal text-code">{PROBE}</span>
