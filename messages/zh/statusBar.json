@@ -1,6 +1,8 @@
 {
   "label": "状态栏",
   "usage": "Claude 用量",
+  "usageSignIn": "登录 Claude 后显示用量",
+  "usageAfterWork": "用 Claude 开始工作后显示用量",
   "worktrees": "工作树",
   "computer": "这台电脑",
   "cpu": "CPU",

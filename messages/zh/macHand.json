@@ -23,7 +23,7 @@
     "unknown": "尚未确认 macOS 权限",
     "setUp": {
       "title": "只需在 macOS 中允许一次就完成了",
-      "detail": "之后适用于所有应用。Atlas Hand 是 Atlas 里的小程序，只点按你允许的应用。"
+      "detail": "之后适用于所有应用。Atlas Hand 是 Atlas 里的小程序。智能体在终端里运行的命令仍可能更改已选应用，或重新打开已关闭的 Mac 控制，所以请只让你信任的智能体使用。"
     },
     "gone": {
       "title": "Atlas Hand 已在 macOS 中关闭",
@@ -85,9 +85,9 @@
   "switch": {
     "on": "Mac 控制",
     "off": "Mac 控制已关闭",
-    "onDetail": "关闭后，所有智能体会立即停止，直到你重新打开。",
-    "offDetail": "在你重新打开之前，任何智能体都无法查看或点按 Mac 应用。",
-    "offDetailAfter": "在你重新打开之前，任何智能体都无法查看或点按 Mac 应用。{last}",
+    "onDetail": "关闭后，所有智能体会立即停止。",
+    "offDetail": "现在智能体无法查看或点按 Mac 应用。",
+    "offDetailAfter": "现在智能体无法查看或点按 Mac 应用。{last}",
     "notKept": "未能保存关闭状态",
     "notKeptDetail": "重新打开 Atlas 后它可能是开启的。",
     "onNotKept": "未能保存已开启的状态",

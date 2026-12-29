@@ -49,7 +49,7 @@ export const OBSOLETE_REPOSITORY_SECRETS = [
   "APPLE_TEAM_ID",
 ];
 export const REQUIRED_SECRETS = [...ENVIRONMENT_SECRETS, ...REPOSITORY_SECRETS];
-/** Read by the same workflow, and only an app with the hand needs it: a release without the hand goes without. */
+/** Read by the same workflow. With it the hand keeps its choices out of reach of other programs; no release needs it. */
 export const OPTIONAL_SECRETS = ["APPLE_HAND_PROFILE_BASE64"];
 
 export const OWNER_ENTERED_SECRETS = [

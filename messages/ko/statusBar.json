@@ -1,6 +1,8 @@
 {
   "label": "상태 막대",
   "usage": "Claude 사용량",
+  "usageSignIn": "Claude에 로그인하면 사용량이 보여요",
+  "usageAfterWork": "Claude로 작업을 시작하면 사용량이 보여요",
   "worktrees": "워크트리",
   "computer": "이 컴퓨터",
   "cpu": "CPU",
