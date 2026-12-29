@@ -8,12 +8,13 @@ use std::sync::{Arc, MutexGuard};
 
 use act_door::{OnStep, RuleHalt};
 use atlas_contract::{Act, Budget, Moment, Operation};
-use confined_files::repository_folder;
+use confined_files::{is_within, repository_folder};
 use git_calls::repo::find_repo_root;
 use git_calls::runner::run_git;
 use git_calls::running::Part;
 use git_calls::turn::{claims_of, lands_beside_the_persons_own};
-use granted_vault::GrantedVault;
+use git_calls::worktree_places::{admin_ids_by_worktree, main_folder};
+use granted_vault::{GrantedVault, chosen_folders};
 
 use crate::AutoPull;
 use crate::half_move::{Left, left_by};
@@ -69,8 +70,10 @@ impl AutoPull {
             }
         };
         let checks = on.into_iter().filter_map(|(repository, agreed)| {
-            let (folder, top) = self.granted_folder(&repository, &agreed.folder)?;
+            let listed = listed_folders(&repository);
+            let (folder, top) = self.granted_folder(&repository, &agreed.folder, &listed)?;
             let switched = self.standings().switched(&repository);
+            self.standings().listed.insert(repository.clone(), listed);
             // Switched off since the file was read.
             let is_on = self.agreed(&repository).as_ref() == Some(&agreed);
             is_on.then(|| Check {
@@ -90,10 +93,17 @@ impl AutoPull {
     }
 
     /// A folder of `repository` that the person grants now, with the worktree around it: the one a page
-    /// opened last, or the one that was open when the switch was pressed.
-    fn granted_folder(&self, repository: &Path, kept: &Path) -> Option<(PathBuf, PathBuf)> {
+    /// opened last, the one that was open when the switch was pressed, or any other on Atlas's list, as a
+    /// worktree goes once its work is done.
+    fn granted_folder(
+        &self,
+        repository: &Path,
+        kept: &Path,
+        listed: &[PathBuf],
+    ) -> Option<(PathBuf, PathBuf)> {
         let opened = self.standings().opened.get(repository).cloned();
-        let mut folders = opened.iter().map(PathBuf::as_path).chain([kept]);
+        let known = opened.iter().map(PathBuf::as_path).chain([kept]);
+        let mut folders = known.chain(listed.iter().map(PathBuf::as_path));
         folders.find_map(|folder| {
             let granted = GrantedVault::named_or_code(&folder.to_string_lossy()).ok()?;
             let top = find_repo_root(&granted).ok()??;
@@ -114,6 +124,18 @@ impl AutoPull {
             log::warn!("auto-pull: its news were not told: {error}");
         }
     }
+}
+
+/// The folders on Atlas's list that lie in a worktree of `repository`. Its own record names the worktrees, so
+/// no folder of another project is read.
+fn listed_folders(repository: &Path) -> Vec<PathBuf> {
+    let linked = admin_ids_by_worktree(repository).into_keys();
+    let tops: Vec<_> = main_folder(repository).into_iter().chain(linked).collect();
+    let mut folders = chosen_folders();
+    folders.retain(|folder| {
+        tops.iter().any(|top| is_within(top, folder)) && repository_folder(folder) == repository
+    });
+    folders
 }
 
 impl Check {
@@ -358,6 +380,10 @@ impl Check {
             Place::Gone(folder) => AutoPullStopped::FolderGone {
                 folder: shown(folder),
             },
+            Place::OtherCase { folder, branch } => AutoPullStopped::OtherCase {
+                folder: shown(folder),
+                branch: branch.clone(),
+            },
         };
         Ok(Some(Standing::Stopped(because, commits)))
     }
@@ -391,10 +417,6 @@ impl Check {
                 from: from.to_string(),
                 to: word("after")?.to_string(),
                 said: None,
-            Place::OtherCase { folder, branch } => AutoPullStopped::OtherCase {
-                folder: shown(folder),
-                branch: branch.clone(),
-            },
             })
         })
     }

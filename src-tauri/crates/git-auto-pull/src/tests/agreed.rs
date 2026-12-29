@@ -68,3 +68,18 @@ fn a_branch_that_origin_renamed_is_told_instead_of_up_to_date() {
     world.after_minutes(10);
     assert_eq!(world.state()["kind"], "current");
 }
+
+/// A person's fetch pruned it, and nobody switched anything on.
+#[test]
+fn a_branch_that_origin_lacks_is_no_fault_while_the_switch_is_off() {
+    let world = World::new("auto-pull-off-renamed");
+    git_in(
+        &world.dir.join("origin.git"),
+        &["branch", "-m", "main", "trunk"],
+    );
+    world.git(&["fetch", "-q", "--prune", "origin"]);
+    world.after_minutes(0);
+    assert_eq!(world.state(), json!({ "kind": "no-origin-branch" }));
+    assert_eq!(world.need_kinds(), Vec::<Value>::new());
+    assert_eq!(world.read().branch.as_deref(), Some("main"));
+}
