@@ -982,10 +982,10 @@
       "originRefusedBare": "origin을 확인하지 못했어요. Fetch를 눌러 직접 확인해 보세요.",
       "tooSlow": "origin 확인이 10분 넘게 걸려서 멈췄어요. 터미널에서 한 번 Fetch한 뒤 다시 확인하세요.",
       "otherAddress": "켤 때와 origin 주소가 달라졌어요. 새 주소에서 받으려면 껐다가 다시 켜세요.",
-      "otherBranch": "origin의 기본 브랜치가 이제 {other}예요. 그 브랜치를 받으려면 껐다가 다시 켜세요.",
+      "otherBranch": "origin의 기본 브랜치가 바뀌었어요: {other}. 그 브랜치를 받으려면 껐다가 다시 켜세요.",
       "branchGone": "origin에 {branch} 브랜치가 더는 없어요. 이름이 바뀌었는지 확인하세요.",
-      "cannotAsk": "이 저장소는 로그인에 자체 프로그램을 써서 Atlas가 origin을 확인하지 않아요. 터미널에서 Fetch하면 새 커밋은 그대로 받아요. 그 설정을 전역 Git 설정으로 옮겨도 돼요.",
-      "otherCase": "{folder} 폴더가 {branch}가 아니라 {other}로 열려 있어요. 이 디스크에서는 두 이름이 같은 브랜치라, 새 커밋을 받으면 그 폴더의 파일만 예전 그대로 남아요. 그 폴더에서 실행하세요: git checkout {branch}"
+      "cannotAsk": "이 저장소의 Git 설정에 로그인이나 서명에 쓸 프로그램이 따로 있어서 Atlas가 origin을 확인하지 않아요. 터미널에서 Fetch하면 새 커밋은 그대로 받아요. 그 설정을 전역 Git 설정으로 옮겨도 돼요.",
+      "otherCase": "{folder} 폴더가 {branch} 대신 {other} 이름으로 열려 있어요. 이 디스크에서는 두 이름이 같은 브랜치라, 새 커밋을 받으면 그 폴더의 파일만 예전 그대로 남아요. 그 폴더에서 실행하세요: git checkout {branch}"
     },
     "notSet": "스위치를 바꾸지 못해서 그대로예요.",
     "ask": "다시 확인",

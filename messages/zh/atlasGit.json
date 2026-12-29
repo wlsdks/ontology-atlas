@@ -984,7 +984,7 @@
       "otherAddress": "origin 的地址与打开时不同。要使用新地址，请关闭后再打开。",
       "otherBranch": "origin 的默认分支现在是 {other}。要拉取那个分支，请关闭后再打开。",
       "branchGone": "origin 已经没有 {branch}。请看看它是否改了名字。",
-      "cannotAsk": "这个仓库用自己的程序登录，所以 Atlas 不会检查 origin。在终端中获取后，新提交仍会进来。也可以把这个设置移到全局 Git 配置。",
+      "cannotAsk": "这个仓库的 Git 设置为登录或验证签名指定了自己的程序，所以 Atlas 不会检查 origin。在终端中获取后，新提交仍会进来。也可以把这个设置移到全局 Git 配置。",
       "otherCase": "{folder} 文件夹打开的是 {other}，不是 {branch}。这个磁盘把两个名称当作同一个分支，所以拉取新提交后，那里的文件仍会是旧的。请在那里运行：git checkout {branch}"
     },
     "notSet": "无法切换，开关保持原样。",

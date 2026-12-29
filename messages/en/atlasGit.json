@@ -984,7 +984,7 @@
       "otherAddress": "origin has another address than when you turned this on. Turn it off and on again to use the new one.",
       "otherBranch": "The default branch of origin is now {other}. Turn this off and on again to pull that one.",
       "branchGone": "origin no longer has {branch}. Look whether it was renamed.",
-      "cannotAsk": "This repository signs in with a program of its own, so Atlas does not ask origin. Fetch in a terminal, and new commits still come in. Or move that setting to your global Git config.",
+      "cannotAsk": "This repository's Git settings name their own program to sign in or to check signatures, so Atlas does not ask origin. Fetch in a terminal, and new commits still come in. Or move that setting to your global Git config.",
       "otherCase": "{folder} is on {other}, not {branch}. This disk takes both names for one branch, so new commits would leave the files there behind. Run this there: git checkout {branch}"
     },
     "notSet": "The switch could not be changed, so it stayed as it was.",
