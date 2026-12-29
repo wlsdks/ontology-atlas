@@ -5,6 +5,8 @@ import type { Reading } from './reading';
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** Opens the page of macOS's settings that holds the switch of its AirPlay receiver. */
+    airplay_settings_open: { kind: 'fetch'; input: AirplaySettingsOpenInput; output: null; code: 'settings-not-opened' };
     /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
     build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
     /** What Atlas cleared of build output by itself, and whether a disk runs out all the same. */
@@ -31,6 +33,8 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
     /** Whether anything changed in the worktree the open folder stands in, without reading it, and in which worktrees of the repository files change now. */
     work_status_open_worktree: { kind: 'fetch'; input: WorkStatusOpenWorktreeInput; output: OpenWorktree | null; code: never };
+    /** Whether a server could start on each of a few ports now. */
+    work_status_ports_free: { kind: 'fetch'; input: WorkStatusPortsFreeInput; output: Array<PortTried>; code: never };
     /** Which agent session holds which worktree of a repository, and how each worktree stands against the base branch. */
     work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
     /** The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent. */
@@ -43,7 +47,7 @@ declare module '@/shared/lib/atlas-client/call' {
     build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
     /** Sets under how much free space Atlas clears the build output of one repository by itself, or switches that off. */
     build_output_rule_set: { kind: 'act'; input: BuildOutputRuleSetInput; shown: null; did: BuildOutputRuleSet; code: 'build-output-no-such-amount' | 'build-output-not-offered' | 'build-output-rule-not-written' };
-    /** Asks one development server that an agent session started to end, and says whether it did. */
+    /** Asks one development server of a repository to end, and says whether it did. */
     server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
     /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
     work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
@@ -172,6 +176,8 @@ unknown: number, };
  * The agent program a process is.
  */
 export type AgentTool = "claudeCode" | "codex";
+
+export type AirplaySettingsOpenInput = Record<symbol, never>;
 
 /**
  * An amount of free space a person can have kept.
@@ -638,8 +644,8 @@ export type PlainText = string;
 export type PortHolder = { "kind": "session", pid: number, } | { "kind": "outsideAgent" } | { "kind": "agent" } | { "kind": "macos" } | { "kind": "outside" };
 
 /**
- * One server: a process that listens, or several that run a script of one name in one folder for
- * one holder and started together. An agent program's own ports have no row.
+ * One server: one process that listens, so that each can be stopped by itself. An agent program's own
+ * ports have no row.
  */
 export type PortRow = {
 /**
@@ -661,6 +667,10 @@ name: PlainText | null,
  */
 app: PlainText | null,
 /**
+ * macOS's Control Center on one of the two ports of its AirPlay receiver, which the person can switch off.
+ */
+isAirplay: boolean,
+/**
  * The file name of the script it runs; none when it has none to show.
  */
 script: PlainText | null,
@@ -670,18 +680,21 @@ script: PlainText | null,
  */
 folder: Array<PlainText>,
 /**
- * When the oldest of its processes started, in seconds since the epoch.
+ * When it started, in seconds since the epoch.
  */
 startedAt: number | null,
 /**
- * Its processes' own memory; none when not read of each.
+ * Its own memory; none when not read.
  */
 memoryBytes: number | null,
 /**
- * The process a stop names, with the start and the ports of this row; none: no Stop for it, as
- * for every row of more than one process.
+ * The process a stop names, with the start and the ports of this row; none: no Stop for it.
  */
 stopPid: number | null, };
+
+export type PortTried = { port: number, state: PortUse, };
+
+export type PortUse = "free" | "taken" | "unsure";
 
 export type ProgramIcon = {
 /**
@@ -746,9 +759,9 @@ export type ServerStopInput = { repositoryPath: AskedRepository, pid: number,
  */
 startSecond: number, ports: AskedPorts,
 /**
- * The agent session it runs for.
+ * The agent session it runs for; `null` for one no agent is above.
  */
-sessionPid: number, };
+sessionPid?: number | null, };
 
 /**
  * What became of a server that got the signal.
@@ -955,6 +968,12 @@ export type WorkStatusLoadInput = { repositoryPath: AskedRepository, sessionPids
 stepStartsMs?: { [key in number]: number } | null, };
 
 export type WorkStatusOpenWorktreeInput = { vaultPath: AskedVault, };
+
+export type WorkStatusPortsFreeInput = {
+/**
+ * Those past nine are not tried.
+ */
+ports: AskedPorts, };
 
 export type WorkStatusReadInput = { repositoryPath: AskedRepository, };
 

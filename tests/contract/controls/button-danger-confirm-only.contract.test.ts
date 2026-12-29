@@ -38,6 +38,9 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/widgets/work-monitor/ui/resources/StopQuestion.tsx": {
     row: "Stop a dev server — the question a port's row asks after Stop server was pressed, beside Cancel.",
   },
+  "src/views/this-computer/ui/ports/ServerRows.tsx": {
+    row: "Stop a server — the question its row asks after Stop was pressed, naming its port, folder and file, beside Cancel.",
+  },
   "src/views/work-status/ui/work/head/HeadQuestion.tsx": {
     row: "End a task or close its terminal while a program runs there — the question over the task's head, beside Keep working.",
   },

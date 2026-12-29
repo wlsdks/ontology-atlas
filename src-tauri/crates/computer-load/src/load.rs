@@ -46,7 +46,7 @@ use ports::{PortRow, ServerFacts, port_rows, servers};
 use programs::{OutsidePrograms, outside_programs};
 use weights::{Weight, Whole};
 
-use crate::process_signal::Surroundings;
+use crate::process_signal::{Surroundings, holds_a_git_entry};
 
 /// Session pids one ask may send; the page shows far fewer, and the rest are dropped.
 const MAX_SESSION_PIDS: usize = 64;
@@ -277,13 +277,27 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
         .iter()
         .filter_map(|process| Some((process.pid, process.ports.as_deref()?)))
         .collect();
+    let persons_own: HashSet<u32> = load
+        .processes
+        .iter()
+        .filter(|process| {
+            let program = process.program.as_ref();
+            program.is_some_and(|program| program.is_a_persons_own)
+        })
+        .map(|process| process.pid)
+        .collect();
     let surroundings = Surroundings {
         by_pid: &by_pid,
         births: &load.table.listing.births,
         worktrees: asked.worktrees,
         atlas: load.atlas,
-        folder_of: &|pid| by_pid.get(&pid)?.folder.clone(),
+        folder_of: &|pid| {
+            let in_the_table = by_pid.get(&pid)?.folder.clone();
+            in_the_table.or_else(|| load.folder(pid).map(Path::to_path_buf))
+        },
         ports_of: &|pid| Some(ports_of.get(&pid)?.to_vec()),
+        is_a_persons_own: &|pid| persons_own.contains(&pid),
+        is_a_checkout: &holds_a_git_entry,
     };
     let names = FolderNames {
         worktrees: asked.worktrees,
@@ -298,7 +312,7 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
             surroundings
                 .stop_target(question.pid)
                 .is_some_and(|target| {
-                    target.session_pid == question.session_pid && target.ports == question.ports
+                    target.session_pid() == question.session_pid && target.ports == question.ports
                 })
         })
     });

@@ -4,20 +4,21 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
-import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { useThisComputer } from '@/shared/lib/work-status/this-computer';
 import { Button } from '@/shared/ui';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { CleanupSeat, DiskBlock, diskNow, DiskMeter, useDiskRun, useLastSamples, useProgramName, type Monitor } from '@/widgets/work-monitor';
+import { CleanupSeat, DiskBlock, diskNow, DiskMeter, portLinesOf, useDiskRun, useLastSamples, useProgramName, type Monitor } from '@/widgets/work-monitor';
 
 import { agentsAtTurn, factsOf, holdGlance, leadOf, NOTHING_HELD, stageOf, UNUSED, usesOf, type Facts, type Held, type Stage, type Uses } from '../../model/glance';
 import { ANSWER_WIDTH, NO_REACH, answerPlace, columnAt, type AnswerPlace, type Neighbour } from '../../model/glance-layout';
 import { withToldCores } from '../../model/split';
 import { useBox } from '../chart/Drawing';
 import { Column, Ground, OUTSIDE_INKS, PRESS, ProgramIcon, SLIDE } from './Columns';
+import { LoadOff } from '../LoadOff';
 import { DiskDoor } from './DiskDoor';
 import { LoadBar } from './LoadBar';
+import { PortsDoor } from './PortsDoor';
 import { ProgramList } from './ProgramList';
 import { SessionColumns } from './SessionColumns';
 
@@ -72,7 +73,7 @@ function Key({ ink, children }: { ink: string; children: string }) {
   return <span className="flex items-center gap-2"><i aria-hidden className="h-4 w-2.5 rounded-micro" style={{ background: ink }} />{children}</span>;
 }
 
-function LowerPart({ sample, facts, monitor, side, onSide }: { sample: LoadRead; facts: Facts; monitor: Monitor; side: Side; onSide: (side: Side) => void }) {
+function LowerPart({ sample, facts, monitor, side, onSide, onPorts }: { sample: LoadRead; facts: Facts; monitor: Monitor; side: Side; onSide: (side: Side) => void; onPorts: () => void }) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const nameOf = useProgramName();
@@ -127,6 +128,8 @@ function LowerPart({ sample, facts, monitor, side, onSide }: { sample: LoadRead;
   const hidden = facts.programs.length - shown + (rest?.programs ?? 0);
   const HEADING = 'text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 
+  const ports = sample.ports && !monitor.load.namesGone ? portLinesOf(sample.ports, facts.sessions.map(({ session }) => session)) : null;
+  const doorAt = (which: 'ports' | 'disk') => ({ left: drawn!.widths.right.width - drawn!.widths.door, width: drawn!.widths.door, top: drawn!.heights.doors[which], height: drawn!.heights.doors.height });
   const answerAt = (area: Answer['area'], left = 0) => (answer?.area !== area ? null : (
     <div data-testid="computer-heaviest" className={cn('pointer-events-none absolute', SLIDE, answer.place.isOver && 'text-center')} style={{ left: left + answer.place.left, top: answer.place.top, width: ANSWER_WIDTH }}>
       <p className="whitespace-nowrap text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{own('heaviest')}</p>
@@ -220,7 +223,8 @@ function LowerPart({ sample, facts, monitor, side, onSide }: { sample: LoadRead;
                       {answerAt('agents')}
                     </>
                   )}
-                  {offered ? <DiskDoor disk={offered} onOpen={() => turnTo('disk')} at={{ left: drawn.widths.right.width - drawn.widths.door, width: drawn.widths.door, ...drawn.heights.door }} /> : null}
+                  {ports ? <PortsDoor lines={ports} onOpen={onPorts} at={doorAt('ports')} /> : null}
+                  {offered ? <DiskDoor disk={offered} onOpen={() => turnTo('disk')} at={doorAt('disk')} /> : null}
                 </div>
               ) : null}
             </section>
@@ -232,7 +236,7 @@ function LowerPart({ sample, facts, monitor, side, onSide }: { sample: LoadRead;
 }
 
 /** What this computer does now, on one page: who holds the CPU and the memory, and what runs, as columns on one scale. */
-export function Overview({ monitor, side, onSide }: { monitor: Monitor; side: Side; onSide: (side: Side) => void }) {
+export function Overview({ monitor, side, onSide, onPorts }: { monitor: Monitor; side: Side; onSide: (side: Side) => void; onPorts: () => void }) {
   const t = useTranslations('workStatus');
   const { load } = monitor;
   const { latest, withCores, isStale } = useLastSamples(monitor);
@@ -240,15 +244,7 @@ export function Overview({ monitor, side, onSide }: { monitor: Monitor; side: Si
   const sessions = useMemo(() => monitor.sessions.filter((session) => session.endedAtMs === null), [monitor.sessions]);
   const facts = useMemo(() => latest && factsOf(latest, sessions), [latest, sessions]);
 
-  if (load.status === 'off') {
-    return (
-      <div data-testid="computer-off" className="px-8 pt-5 text-body leading-body">
-        <p className="text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('load.off')}</p>
-        <p className="mt-1.5 text-[color:var(--color-text-secondary)]">{t('reads.load.caption')}</p>
-        <Button size="md" variant="primary" className="mt-4" onClick={() => writeLoadRead(true)}>{t('reads.turnOn')}</Button>
-      </div>
-    );
-  }
+  if (load.status === 'off') return <LoadOff />;
   const hasFailed = load.status === 'failed' || isStale;
   const dim = latest !== null && (hasFailed || load.namesGone);
   return (
@@ -259,7 +255,7 @@ export function Overview({ monitor, side, onSide }: { monitor: Monitor; side: Si
         <LoadBar measure="gb" sample={latest} sessions={sessions} dim={dim} />
       </div>
       <div className={cn('flex flex-1 flex-col', dim && 'opacity-55')}>
-        {latest && facts ? <LowerPart sample={latest} facts={facts} monitor={monitor} side={side} onSide={onSide} /> : (
+        {latest && facts ? <LowerPart sample={latest} facts={facts} monitor={monitor} side={side} onSide={onSide} onPorts={onPorts} /> : (
           <div className={cn('flex-1 border-t border-[color:var(--color-divider)] px-8 pt-4', LOWEST)}>
             <h2 className="flex h-7 items-center text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('resources.programs')}</h2>
           </div>

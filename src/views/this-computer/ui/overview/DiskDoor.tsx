@@ -28,7 +28,7 @@ export function DiskDoor({ disk, at, onOpen }: { disk: OfferedDisk; at: { left: 
         {isNarrow ? null : clears}
       </span>
       {isNarrow ? clears : null}
-      <span aria-hidden className="relative flex h-11 min-h-4 w-full overflow-hidden rounded-chip bg-[color:var(--color-frame)]">
+      <span aria-hidden className="relative flex min-h-4 w-full flex-1 overflow-hidden rounded-chip bg-[color:var(--color-frame)]">
         <span className="h-full bg-[color:var(--work-unheld-body)]" style={{ width: `${(usedShare - goes) * 100}%` }} />
         <span className="h-full bg-[color:var(--color-text-primary)]" style={{ width: `${goes * 100}%` }} />
       </span>

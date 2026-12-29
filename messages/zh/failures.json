@@ -312,6 +312,7 @@
   "hand-turned-off-again": "在此期间 Mac 控制又被关闭，因此未打开。",
   "round-over-time": "运行 20 分钟后仍未完成，已停止。已更改的页面会保持更改后的样子。请重新运行。",
   "round-asks-in-the-terminal": "智能体提出了一个只在其终端中显示的问题，无人能够回答，因此运行已结束。请重新运行。",
+  "settings-not-opened": "未能打开 macOS 设置。请在系统设置的“隔空投送与接力”中关闭隔空播放接收器。",
   "task-folder-not-there": "该任务的文件夹不在原处，或任务已从列表移除。请在列表中查看当前状态。",
   "task-folder-not-granted": "Atlas 已无法打开此仓库。请重新选择文件夹后再试。",
   "task-folder-in-use": "此工作树中仍有程序在运行，因此未作更改。请结束后再按。",

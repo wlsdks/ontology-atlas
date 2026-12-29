@@ -24,7 +24,7 @@ use git_calls::worktree_places::worktree_folders;
 
 /// Five seconds for the server to quit.
 const LOOKS_FOR_ITS_END: usize = 50;
-/// Then one second in which its session may start another.
+/// Then one second in which its session, or what keeps it running, may start another.
 const LOOKS_FOR_ANOTHER: usize = 10;
 /// A line of the act log names at most this many ports.
 const PORTS_RECORDED: usize = 8;
@@ -34,7 +34,7 @@ pub(crate) struct Server {
     key: ProcessKey,
 }
 
-/// The server, and who else of its session listened on one of its ports, by their pids.
+/// The server, and who else of its session, or outside every one, listened on one of its ports, by their pids.
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Found {
     root: PathBuf,
@@ -81,7 +81,7 @@ impl Performs<ServerStop> for ThisComputer {
             .server(&row.repository_path, row.pid, is_the_rows)
             .map_err(Halt::Refused)?;
         let server = &seen.server;
-        if server.ports != row.ports.as_slice() || server.session_pid != row.session_pid {
+        if server.ports != row.ports.as_slice() || server.session_pid() != row.session_pid {
             return Err(Halt::Refused(ServerStopFailure::Changed));
         }
         let target = Server {
@@ -142,7 +142,7 @@ impl Performs<ServerStop> for ThisComputer {
     }
 }
 
-/// `None` for a server whose row has no Stop, since another of its session would keep a port open.
+/// `None` for a server whose row has no Stop, since another beside it would keep a port open.
 /// O(processes × ancestor chain).
 fn found(
     computer: &dyn Computer,
@@ -151,7 +151,7 @@ fn found(
     server: StopTarget,
 ) -> Option<Found> {
     let by_pid = listing.by_pid();
-    let beside: Vec<&ProcessFacts> = of_its_session(listing, &server)
+    let beside: Vec<&ProcessFacts> = of_its_holder(listing, &server)
         .filter(|process| process.pid != server.pid)
         .filter(|process| !held_ports(computer, process.pid, &server.ports).is_empty())
         .collect();
@@ -244,30 +244,40 @@ fn after_its_end(stops: &Stops, found: &Found, memory_bytes: Option<ByteSize>) -
 }
 
 /// The ports the server held on which a process of its session listens that did not when the
-/// server was found. O(processes × ancestor chain).
+/// server was found; without a session, one of its name in its folder. O(processes × ancestor chain).
 fn held_by_a_new_one(computer: &dyn Computer, found: &Found) -> Vec<u16> {
     let Found { server, beside, .. } = found;
     let Ok(listing) = running_now(computer) else {
         return vec![];
     };
-    if !listing.has(server.session_birth.key) {
+    let session = server.session;
+    if session.is_some_and(|session| !listing.has(session.birth.key)) {
         return vec![];
     }
-    let new = of_its_session(&listing, server)
-        .filter(|process| key_in(&listing, process).is_some_and(|key| !beside.contains(&key)));
+    let is_like_it = |process: &ProcessFacts| {
+        process.name == server.name
+            && computer.working_folder(process.pid).as_ref() == Some(&server.folder)
+    };
+    let new = of_its_holder(&listing, server)
+        .filter(|process| key_in(&listing, process).is_some_and(|key| !beside.contains(&key)))
+        .filter(|process| session.is_some() || is_like_it(process));
     held_by(computer, new, &server.ports)
 }
 
-fn of_its_session<'a>(
+/// The processes of its session, or without one those no agent program is above.
+fn of_its_holder<'a>(
     listing: &'a Listing,
     server: &StopTarget,
 ) -> impl Iterator<Item = &'a ProcessFacts> {
     let by_pid = listing.by_pid();
-    let session_pid = server.session_pid;
-    let session = HashSet::from([session_pid]);
-    listing.processes.iter().filter(move |process| {
-        holder_of(process, &by_pid, &session) == Holder::Session(session_pid)
-    })
+    let session: HashSet<u32> = server.session_pid().into_iter().collect();
+    let holder = server
+        .session_pid()
+        .map_or(Holder::Outside, Holder::Session);
+    listing
+        .processes
+        .iter()
+        .filter(move |process| holder_of(process, &by_pid, &session) == holder)
 }
 
 fn key_in(listing: &Listing, process: &ProcessFacts) -> Option<ProcessKey> {

@@ -26,7 +26,7 @@ const SAMPLE: LoadRead = {
 function Page({ openTab, sample = SAMPLE }: { openTab: () => void; sample?: LoadRead }) {
   const [side, setSide] = useState<Side>('columns');
   const monitor = monitorOf({ sessions: [sessionOf(1)], load: { ...LOAD_PENDING, status: 'read', sample } });
-  return <IntlProvider locale="en" messages={en}><Overview monitor={{ ...monitor, go: { ...monitor.go, openTab } }} side={side} onSide={setSide} /></IntlProvider>;
+  return <IntlProvider locale="en" messages={en}><Overview monitor={{ ...monitor, go: { ...monitor.go, openTab } }} side={side} onSide={setSide} onPorts={() => undefined} /></IntlProvider>;
 }
 
 it('opens the programs in the place of the columns, and Escape brings the columns and the focus back', () => {

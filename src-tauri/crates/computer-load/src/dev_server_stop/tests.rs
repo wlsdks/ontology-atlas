@@ -450,7 +450,7 @@ type Change = (&'static str, &'static str, fn(&mut FakeMac));
 /// In turn before the offer, whose row was read earlier, and between the offer and the signal.
 #[test]
 fn a_server_that_is_no_longer_what_its_row_showed_gets_no_signal() {
-    let changes: [Change; 5] = [
+    let changes: [Change; 4] = [
         ("it ended", "server-gone", |mac| mac.end(SERVER)),
         (
             "its number is another program's now",
@@ -464,9 +464,6 @@ fn a_server_that_is_no_longer_what_its_row_showed_gets_no_signal() {
             mac.end(SERVER);
             mac.add(NEXT_SERVER, SHELL, "node", None, "/repo", 90);
             mac.ports.insert(NEXT_SERVER, vec![PORT, HMR_PORT]);
-        }),
-        ("its session let it go", "server-changed", |mac| {
-            mac.process(SERVER).parent = 1;
         }),
         ("the list is refused", "processes-unread", |mac| {
             mac.refuse_listing = true;
@@ -487,19 +484,30 @@ fn a_server_that_is_no_longer_what_its_row_showed_gets_no_signal() {
         }
     }
 
-    let moved = stop(|mac, listing| {
-        if listing == LISTINGS_UP_TO_THE_SIGNAL {
-            mac.ports.insert(SERVER, vec![PORT]);
-        }
-    });
-    assert_eq!((&*moved.end, moved.signals), ("target-changed", 0));
+    let moves: [fn(&mut FakeMac); 2] = [
+        |mac| drop(mac.ports.insert(SERVER, vec![PORT])),
+        // Its session let it go.
+        |mac| mac.process(SERVER).parent = 1,
+    ];
+    for changes in moves {
+        let other = stop(move |mac, listing| {
+            if listing == LISTINGS_UP_TO_THE_SIGNAL {
+                changes(mac);
+            }
+        });
+        assert_eq!((&*other.end, other.signals), ("target-changed", 0));
+    }
 }
 
 #[test]
 fn a_row_that_shows_other_ports_or_another_session_offers_nothing() {
     let stage = Stage::new();
     let (atlas, _) = stage.atlas(&stage.data(), |_, _, _| ());
-    for (field, shown) in [("ports", json!([PORT])), ("sessionPid", json!(SHELL))] {
+    for (field, shown) in [
+        ("ports", json!([PORT])),
+        ("sessionPid", json!(SHELL)),
+        ("sessionPid", Value::Null),
+    ] {
         let mut row = stage.row();
         row[field] = shown;
         assert_eq!(atlas.acts.offer(NAME, &row), Err("server-changed"));
@@ -516,6 +524,38 @@ fn no_signal_is_sent_when_its_line_cannot_be_written() {
     let refused = atlas.pressed(&offer).unwrap_err();
     assert!(refused.starts_with("cannot-"), "{refused}");
     assert_eq!(told.lock().unwrap().log_at_signal.len(), 0);
+}
+
+/// Its row names no session. What starts it again is told by its name and folder; any other program that
+/// takes the port only holds it.
+#[test]
+fn a_server_without_a_session_is_stopped_once_and_told_by_what_follows() {
+    for (next, end) in [
+        (None, "stopped"),
+        (Some("node"), "again"),
+        (Some("python3"), "port-held"),
+    ] {
+        let stage = Stage::new();
+        let folder = stage.root.join(PLANTED);
+        let (atlas, told) = stage.atlas(&stage.data(), move |mac, _, sent| {
+            mac.end(SESSION);
+            mac.end(SHELL);
+            if sent > 0 {
+                mac.end(SERVER);
+                if let Some(name) = next {
+                    mac.end(NEXT_SERVER);
+                    mac.add(NEXT_SERVER, 1, name, None, folder.to_str().unwrap(), 90);
+                    mac.ports.insert(NEXT_SERVER, vec![PORT]);
+                }
+            }
+        });
+        let mut row = stage.row();
+        assert_eq!(atlas.acts.offer(NAME, &row), Err("server-changed"));
+        row["sessionPid"] = Value::Null;
+        let offer = atlas.acts.offer(NAME, &row).unwrap();
+        assert_eq!(end_of(&atlas.pressed(&offer).unwrap()[0]), end);
+        assert_eq!(told.lock().unwrap().log_at_signal.len(), 1);
+    }
 }
 
 /// The same offer pressed twice, and the row pressed a second time while the first stop runs.
@@ -605,7 +645,7 @@ mod on_this_mac {
     use machine_calls::one_tree::OneTree;
     use machine_calls::signal::{exit_uncollected, kill_group};
 
-    const TEST_NAME: &str = "a_real_server_a_shell_started_is_stopped_and_its_agent_goes_on";
+    const TEST_NAME: &str = "a_real_server_a_shell_started_is_stopped_and_what_started_it_goes_on";
     const PLAYS_THE_SERVER: &str = "ATLAS_STOP_TEST_PLAYS_THE_SERVER";
     const PORT_FILE: &str = "ATLAS_STOP_TEST_PORT_FILE";
     const HANG_LIMIT: Duration = Duration::from_secs(60);
@@ -655,15 +695,21 @@ mod on_this_mac {
     }
 
     #[test]
-    fn a_real_server_a_shell_started_is_stopped_and_its_agent_goes_on() {
+    fn a_real_server_a_shell_started_is_stopped_and_what_started_it_goes_on() {
         if std::env::var_os(PLAYS_THE_SERVER).is_some() {
             play_the_server();
             return;
         }
+        for (starter, is_an_agent) in [("claude", true), ("sample-runner", false)] {
+            stops_the_server_of(starter, is_an_agent);
+        }
+    }
+
+    fn stops_the_server_of(starter: &str, is_an_agent: bool) {
         let base = tempfile::tempdir().expect("a temporary folder");
         let base = confined_files::verbatim::canonicalize(base.path()).expect("its canonical path");
         let repository = repository_in(&base);
-        let program = base.join("claude");
+        let program = base.join(starter);
         crate::test_program::place_program(&program);
         // Only a program named as a runtime may be stopped. A link has its name and, unlike a copy, is no
         // new file of 320 MB for macOS to check.
@@ -671,7 +717,7 @@ mod on_this_mac {
         std::fs::hard_link(std::env::current_exe().expect("this program"), &server)
             .expect("a second name for this program");
         let port_file = base.join("port");
-        let agent = KilledWithItsGroup(
+        let runner = KilledWithItsGroup(
             Command::new(program)
                 .args(["/bin/sh", "-c", STARTS_THE_SERVER])
                 .arg(server)
@@ -684,16 +730,16 @@ mod on_this_mac {
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .spawn()
-                .expect("the stand-in agent starts"),
+                .expect("the stand-in starts"),
         );
         let port = port_told_in(&port_file);
 
         let stand_ins = OneTree {
-            root: agent.0.id(),
+            root: runner.0.id(),
             keeps_beside: |_| false,
         };
         let worktrees = [(repository.clone(), "main".to_string())];
-        let sent = [agent.0.id()];
+        let sent = [runner.0.id()];
         let read = read_of(stand_ins, Asked::new(&worktrees, &sent)).expect("this Mac");
         let rows = read.ports.expect("the ports");
         let [row] = rows.as_slice() else {
@@ -705,7 +751,7 @@ mod on_this_mac {
             "pid": row.stop_pid.expect("a server that may be stopped"),
             "startSecond": row.started_at,
             "ports": row.ports,
-            "sessionPid": agent.0.id(),
+            "sessionPid": is_an_agent.then(|| runner.0.id()),
         });
 
         let stops = Stops {
@@ -718,7 +764,7 @@ mod on_this_mac {
         assert_eq!(did["kind"], "stopped", "{did}");
         assert!(did["memoryBytes"].as_u64() > Some(0), "{did}");
         // Not `try_wait`, which would free the number `KilledWithItsGroup` signals.
-        assert_eq!(exit_uncollected(&agent.0).expect("asked"), None);
+        assert_eq!(exit_uncollected(&runner.0).expect("asked"), None);
         let log = log_in(&base);
         assert_eq!(became(&log), Some("done".into()));
         assert!(!log.contains(&*base.to_string_lossy()));

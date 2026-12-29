@@ -38,7 +38,7 @@ export function StopQuestion({ question, takesFocus }: {
 
   const port = portsText(line);
   const memory = memoryText(line.memoryBytes);
-  const does = [t('devServer.body', { port, number: sessionNumber }), memory && t('devServer.memory', { memory })].filter(Boolean).join(' ');
+  const does = [sessionNumber === null ? t('devServer.alone.body', { port }) : t('devServer.body', { port, number: sessionNumber }), memory && t('devServer.memory', { memory })].filter(Boolean).join(' ');
   return (
     <div className="pb-2">
       <div className="rounded-card bg-[color:var(--color-overlay-2)] px-3 pb-3 pt-2.5">
@@ -47,7 +47,7 @@ export function StopQuestion({ question, takesFocus }: {
           <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
             <div id={`${words}-does`} className="contents text-label leading-label text-[color:var(--color-text-secondary)]">
               <p className="w-full break-keep">{why ?? does}</p>
-              {step && !refused ? <p className="min-w-0 flex-1 truncate" title={step}>{t.rich('devServer.step', { number: sessionNumber, command: step, code: command => <span className="font-mono text-[color:var(--color-text-primary)]">{command}</span> })}</p> : null}
+              {step && sessionNumber !== null && !refused ? <p className="min-w-0 flex-1 truncate" title={step}>{t.rich('devServer.step', { number: sessionNumber, command: step, code: command => <span className="font-mono text-[color:var(--color-text-primary)]">{command}</span> })}</p> : null}
             </div>
             <div ref={ref} className="flex flex-none gap-1.5">
               <Button ref={cancel} size="sm" variant="ghost" data-testid="monitor-stop-cancel" className={cn(SMALL_BUTTON_CLASS, 'focus:ring-2 focus:ring-inset focus:ring-[color:var(--color-indigo-focus-ring)] focus:ring-offset-0')} {...press(leaveQuestion)}>{t('cancel')}</Button>

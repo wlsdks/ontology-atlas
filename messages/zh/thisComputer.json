@@ -2,7 +2,8 @@
   "title": "这台电脑",
   "view": {
     "overview": "一览",
-    "chart": "过去 15 分钟"
+    "chart": "过去 15 分钟",
+    "ports": "端口"
   },
   "bar": {
     "elsewhere": "其他文件夹",
@@ -32,5 +33,38 @@
   "quietFor": "{age} 没有动静",
   "commandCount": "命令 {count}",
   "canClear": "可清理 {size} GB",
-  "moreSessions": "还有 {count} 个会话"
+  "moreSessions": "还有 {count} 个会话",
+  "ports": {
+    "field": "端口号",
+    "find": "输入被占用的端口号，看看是谁在用",
+    "cell": {
+      "free": "空闲",
+      "taken": "使用中，来源不明",
+      "unsure": "未能确认"
+    },
+    "answer": {
+      "free": "空闲",
+      "taken": "正在使用，但无法得知由谁使用",
+      "unsure": "未能确认是否空闲",
+      "alone": "未找到启动它的会话",
+      "agent": "由其他智能体启动",
+      "away": "由其他文件夹中的智能体启动",
+      "app": "{name} 正在使用",
+      "macos": "macOS 正在使用",
+      "airplay": "macOS 的隔空播放接收器正在使用"
+    },
+    "openAirplay": "打开关闭它的设置",
+    "stop": "停止",
+    "servers": "服务器",
+    "noServers": "没有正在运行的服务器",
+    "apps": "应用",
+    "now": "现在",
+    "hour": "{hour, plural, =0 {午夜} other {# 点}}",
+    "since": {
+      "today": "从 {time} 起",
+      "yesterday": "从昨天 {time} 起",
+      "day": "从 {date} 起"
+    },
+    "sessionGoesOn": "会话继续工作"
+  }
 }

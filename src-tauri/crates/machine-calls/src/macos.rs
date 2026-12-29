@@ -17,3 +17,4 @@ mod program_arguments;
 pub(crate) mod resources;
 pub(crate) mod running_app;
 pub mod sensors;
+pub(crate) mod settings_page;
