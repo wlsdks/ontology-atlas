@@ -3,7 +3,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
-import type { WorkYear } from '@/shared/contract/agent-harness';
+import type { NamedAgent, WorkYear } from '@/shared/contract/agent-harness';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { withSearch } from '@/shared/lib/navigation/app-address';
@@ -18,10 +18,11 @@ import { missingLinesOf } from '../model/missing-sources';
 import { useWorkYear } from '../model/use-work-year';
 import type { YearShown } from '../model/work-year-reads';
 import { Abilities, StillAbilities } from './Abilities';
+import { AgentNames } from './AgentNames';
 import { DayGrid } from './DayGrid';
 
 /** As wide as the 53 weeks at their full size: 53 cells of 18 and the 52 gaps of 5 between them. */
-const COLUMN = 'mx-auto w-full max-w-[calc(1214px+2.5rem)] px-5 pt-14 pb-16 md:max-w-[calc(1214px+5rem)] md:px-10';
+const COLUMN = 'mx-auto w-full max-w-[calc(1214px+2.5rem)] px-5 pt-9 pb-16 md:max-w-[calc(1214px+5rem)] md:px-10';
 const HEADLINE = 'outline-none text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]';
 const QUIET = 'text-body leading-body text-[color:var(--color-text-tertiary)]';
 
@@ -75,7 +76,7 @@ function Year({ vaultPath }: { vaultPath: string }) {
     <div ref={box}>
       <p role="status" data-testid="my-constellation-status" className="sr-only">{said}</p>
       {year ? (
-        <ToldYear year={year} grid={grid!} tryAgain={tryAgain} isOld={failure !== null} />
+        <ToldYear vaultPath={vaultPath} year={year} grid={grid!} tryAgain={tryAgain} isOld={failure !== null} />
       ) : !failure || isReading ? (
         <StillYear />
       ) : (
@@ -125,15 +126,17 @@ function StillYear() {
         {t('reading')}
         <span className={cn(QUIET, 'ml-3 font-normal tracking-normal')}>{t('readingBody')}</span>
       </Headline>
-      <div className="mt-9"><DayGrid grid={grid} isStill /></div>
-      <div className="mt-20"><StillAbilities /></div>
+      <div className="mt-2.5"><DayGrid grid={grid} isStill /></div>
+      <div className="mt-9"><StillAbilities /></div>
     </div>
   );
 }
 
-function ToldYear({ year, grid, tryAgain, isOld }: { year: WorkYear; grid: Grid; tryAgain: ReactNode; isOld: boolean }) {
+function ToldYear({ vaultPath, year, grid, tryAgain, isOld }: { vaultPath: string; year: WorkYear; grid: Grid; tryAgain: ReactNode; isOld: boolean }) {
   const t = useTranslations('myConstellation');
   const abilities = useMemo(() => abilitiesOf(year), [year]);
+  const [picked, setPicked] = useState<NamedAgent | null>(null);
+  const chosen = grid.agents.length > 1 && grid.agents.some(({ agent }) => agent === picked) ? picked : null;
   const title = headlineOf(t, year, grid);
   const missing = <Missing year={year} tryAgain={tryAgain} isOld={isOld} />;
   const work = (variant: 'primary' | 'outline') => <Link {...DESTINATION_ADDRESS.workStatus} className={cn(buttonVariants({ variant, size: 'sm' }))}>{t('states.openWork')}</Link>;
@@ -151,10 +154,13 @@ function ToldYear({ year, grid, tryAgain, isOld }: { year: WorkYear; grid: Grid;
   return (
     <>
       <section aria-labelledby="days-with-agents">
-        <Headline id="days-with-agents">{title}</Headline>
-        <div className="mt-9"><DayGrid grid={grid} /></div>
+        <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <Headline id="days-with-agents">{title}</Headline>
+          {grid.agents.length > 1 ? <AgentNames agents={grid.agents} chosen={chosen} onChoose={setPicked} /> : null}
+        </div>
+        <div className="mt-2.5"><DayGrid grid={grid} chosen={chosen} arrivesFor={vaultPath} /></div>
       </section>
-      <div className="mt-20"><Abilities abilities={abilities} /></div>
+      <div className="mt-9"><Abilities abilities={abilities} /></div>
       <div className="mt-12 flex flex-col gap-1">
         {missing}
         <Counted year={year} />

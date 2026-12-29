@@ -12,7 +12,7 @@ use git_calls::runner::{LocalReadFailure, local_git_read, run_git_while};
 
 use super::calendar::Calendar;
 use super::code_part::code_part;
-use super::named_agent::is_agent;
+use super::named_agent::{NamedAgent, agent_named};
 use super::person::Person;
 use super::standing::{Held, Standing};
 use super::{CommitGap, DAYS, WEEKS};
@@ -35,9 +35,34 @@ pub(super) struct History {
 
 pub(super) struct OwnCommits {
     /// By how many days ago the author made them.
-    pub(super) days: Vec<u64>,
+    pub(super) days: Vec<DayCommits>,
     /// The parts of the code they touched, by week.
     pub(super) parts: Vec<HashSet<String>>,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct DayCommits {
+    pub(super) all: u64,
+    /// In the order of [`NamedAgent::ALL`]; a commit that names two agents is in both.
+    pub(super) by_agent: [u64; NamedAgent::ALL.len()],
+}
+
+impl DayCommits {
+    fn add(&mut self, named: &[NamedAgent]) {
+        self.all += 1;
+        for (commits, agent) in self.by_agent.iter_mut().zip(NamedAgent::ALL) {
+            *commits += u64::from(named.contains(&agent));
+        }
+    }
+}
+
+impl std::ops::AddAssign<&Self> for DayCommits {
+    fn add_assign(&mut self, other: &Self) {
+        self.all += other.all;
+        for (commits, more) in self.by_agent.iter_mut().zip(other.by_agent) {
+            *commits += more;
+        }
+    }
 }
 
 impl From<Late> for CommitGap {
@@ -105,7 +130,7 @@ pub(super) fn history(
     let mut walk = Walk {
         calendar,
         own: person.is_some().then(|| OwnCommits {
-            days: vec![0; DAYS],
+            days: vec![DayCommits::default(); DAYS],
             parts: vec![HashSet::new(); WEEKS],
         }),
         person,
@@ -262,7 +287,11 @@ impl Walk<'_> {
         let is_own = self.person.as_ref().is_some_and(|person| {
             person.has_address(address) || person.has_address(written) || person.has_name(name)
         });
-        if !is_own || parents.next().is_some() || !co_authors.split('\u{1f}').any(is_agent) {
+        if !is_own || parents.next().is_some() {
+            return;
+        }
+        let named: Vec<NamedAgent> = co_authors.split('\u{1f}').filter_map(agent_named).collect();
+        if named.is_empty() {
             return;
         }
         let made_ago = authored
@@ -272,7 +301,7 @@ impl Walk<'_> {
         if let (Some(ago), Some(own)) = (made_ago, &mut self.own)
             && let Some(day) = own.days.get_mut(ago)
         {
-            *day += 1;
+            day.add(&named);
             // The commit a shallow clone ends at names every file as added.
             self.commit.own_week = (!is_cut).then_some(self.calendar.week_of(ago));
         }

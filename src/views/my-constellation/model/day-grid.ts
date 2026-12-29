@@ -1,4 +1,4 @@
-import type { WorkDay, WorkYear } from '@/shared/contract/agent-harness';
+import type { DayAgent, NamedAgent, WorkDay, WorkYear } from '@/shared/contract/agent-harness';
 
 const DAY_MS = 86_400_000;
 export const WEEKDAYS = 7;
@@ -11,6 +11,8 @@ export interface GridDay {
   date: string;
   commits: number;
   sessions: number;
+  /** One commit may name two of them, so these may add up to more than `commits`. */
+  agents: readonly DayAgent[];
   step: DayStep;
   /** The grid is up to six days longer than a year, so its ends may share a month and day. */
   hasTwin: boolean;
@@ -23,7 +25,11 @@ export interface DayGrid {
   months: { week: number; date: string }[];
   /** The days drawn with a record. */
   recorded: number;
+  /** Every agent named on a drawn day, with how many of those days name it. */
+  agents: { agent: NamedAgent; days: number }[];
 }
+
+const AGENT_ORDER: readonly NamedAgent[] = ['claude', 'codex', 'cursor', 'copilot', 'gemini'];
 
 const msOf = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const dateOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -45,13 +51,16 @@ export function dayGridOf(year: Pick<WorkYear, 'lastDate' | 'days'>): DayGrid {
   const recordOf = new Map(year.days.filter((day) => day.date >= dates[0]! && amountOf(day) > 0).map((day) => [day.date, day]));
   const quartiles = quartilesOf([...recordOf.values()].map(amountOf));
   const days = dates.map((date): GridDay => {
-    const { commits = 0, sessions = 0 } = recordOf.get(date) ?? {};
+    const { commits = 0, sessions = 0, agents = [] } = recordOf.get(date) ?? {};
     const amount = amountOf({ commits, sessions });
     const hasTwin = [1, -1].some((years) => drawn.has(`${Number(date.slice(0, 4)) + years}${date.slice(4)}`));
-    return { date, commits, sessions, hasTwin, step: amount === 0 ? 0 : ((1 + quartiles.filter((quartile) => amount > quartile).length) as DayStep) };
+    return { date, commits, sessions, agents, hasTwin, step: amount === 0 ? 0 : ((1 + quartiles.filter((quartile) => amount > quartile).length) as DayStep) };
   });
   const months = days.flatMap(({ date }, index) => (index % WEEKDAYS === 0 && Number(date.slice(8)) <= WEEKDAYS ? [{ week: index / WEEKDAYS, date }] : []));
-  return { days, months, recorded: recordOf.size };
+  const daysOf = new Map<NamedAgent, number>();
+  for (const { agent } of days.flatMap((day) => day.agents)) daysOf.set(agent, (daysOf.get(agent) ?? 0) + 1);
+  const agents = AGENT_ORDER.flatMap((agent) => (daysOf.has(agent) ? [{ agent, days: daysOf.get(agent)! }] : []));
+  return { days, months, recorded: recordOf.size, agents };
 }
 
 /** The day a key moves to from `index`; `null` for a key that is not the grid's, `index` itself at an edge. */

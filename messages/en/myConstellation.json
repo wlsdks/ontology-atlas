@@ -8,6 +8,10 @@
     "sessions": "{count, plural, one {# conversation} other {# conversations}} begun",
     "nothing": "No record"
   },
+  "agents": {
+    "days": "{count, plural, one {{shown} day} other {{shown} days}}",
+    "only": "Show only days with {agent}"
+  },
   "abilities": {
     "heading": "My abilities",
     "times": "{ratio}× the first",
