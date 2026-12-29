@@ -207,7 +207,6 @@
     "lastFetchJustNow": "上次获取：刚刚",
     "noFetch": "没有获取记录",
     "noRemote": "提交保存在这台电脑上",
-    "noBranch": "不在分支上",
     "pushSkipsHook": "Atlas 会跳过 pre-push 钩子。",
     "pullInWay": "未拉取。请先移走拉取会覆盖的文件：{name}{more, plural, =0 {} other {，另有 # 个}}",
     "pullChanged": "未拉取。请先提交这些阻碍拉取的文件更改：{name}{more, plural, =0 {} other {，另有 # 个}}",
