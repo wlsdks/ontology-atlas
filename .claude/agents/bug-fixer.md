@@ -4,7 +4,7 @@ description: Finds the root cause of a failure, flake, or unexplained behaviour 
 model: opus
 effort: xhigh
 maxTurns: 250
-tools: Read, Edit, Write, Bash, Grep, Glob, Monitor, TaskStop, WebFetch, WebSearch, mcp__chrome-devtools__navigate_page, mcp__chrome-devtools__take_screenshot, mcp__chrome-devtools__evaluate_script, mcp__chrome-devtools__list_console_messages
+tools: Read, Edit, Write, Bash, Grep, Glob, Monitor, TaskStop, WebFetch, WebSearch, mcp__chrome-devtools__navigate_page, mcp__chrome-devtools__take_screenshot, mcp__chrome-devtools__evaluate_script, mcp__chrome-devtools__list_console_messages, mcp__ontology-atlas__start_ticket, mcp__ontology-atlas__update_ticket
 ---
 
 # Bug fixer

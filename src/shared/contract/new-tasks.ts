@@ -7,12 +7,20 @@ declare module '@/shared/lib/atlas-client/call' {
     new_task_settings: { kind: 'fetch'; input: NewTaskSettingsInput; output: NewTaskSettingsOutput; code: never };
     /** Which of the repositories that are named hold a setting of their own for new tasks. */
     new_task_settings_projects: { kind: 'fetch'; input: NewTaskSettingsProjectsInput; output: NewTaskSettingsProjectsOutput; code: never };
+    /** The versions of a project's rules that are saved, and whether its folder is as one of them. */
+    rule_versions: { kind: 'fetch'; input: RuleVersionsInput; output: RuleVersionsOutput; code: never };
   }
   interface Acts {
     /** Keeps one setting for the new tasks of a repository, or puts it back. */
     new_task_setting_keep: { kind: 'act'; input: NewTaskSettingKeepInput; shown: null; did: NewTaskSettingKept; code: 'new-task-setting-branch-gone' | 'new-task-setting-file-unread' | 'new-task-setting-no-project' | 'new-task-setting-no-such-choice' | 'new-task-setting-not-saved' | 'new-task-setting-place-unusable' | 'new-task-setting-prefix-refused' };
     /** Moves a damaged file with the settings of new tasks aside, so that they can be kept again. */
     new_task_settings_start_over: { kind: 'act'; input: NewTaskSettingsStartOverInput; shown: null; did: NewTaskSettingsStartedOver; code: 'new-task-settings-start-over-file-unread' | 'new-task-settings-start-over-not-saved' };
+    /** Deletes a saved version of a project's rules that no model and no task uses. */
+    rule_version_delete: { kind: 'act'; input: RuleVersionDeleteInput; shown: null; did: RuleVersionDeleted; code: 'rule-version-delete-file-unread' | 'rule-version-delete-in-use' | 'rule-version-delete-no-project' | 'rule-version-delete-no-such-version' | 'rule-version-delete-not-saved' };
+    /** Saves the rules that stand in a project's folder as its next version. */
+    rule_version_save: { kind: 'act'; input: RuleVersionSaveInput; shown: null; did: RuleVersionSaved; code: 'rule-version-save-file-unread' | 'rule-version-save-no-project' | 'rule-version-save-not-readable' | 'rule-version-save-not-saved' | 'rule-version-save-nothing-to-save' };
+    /** Says which version of a project's rules the next tasks of a model read, or that it stays. */
+    rule_version_use: { kind: 'act'; input: RuleVersionUseInput; shown: null; did: RuleVersionUsed; code: 'rule-version-use-file-unread' | 'rule-version-use-no-project' | 'rule-version-use-no-such-model' | 'rule-version-use-no-such-version' | 'rule-version-use-not-saved' };
   }
 }
 
@@ -35,6 +43,8 @@ export type ChosenPlace = { "kind": "beside", } | { "kind": "picked", id: string
  * Where one task starts.
  */
 export type ChosenStart = { "kind": "automatic", } | { "kind": "branch", reference: string, };
+
+export type FolderRules = { "kind": "nothing", } | { "kind": "new", } | { "kind": "same-as", number: number, } | { "kind": "not-readable", file: string, line: number | null, why: WhyRulesNotRead, };
 
 export type KeptBranch = { branch: BranchToStartFrom,
 /**
@@ -59,6 +69,11 @@ automatic: string | null,
  * What can be kept, the newest commit first, 1,000 at most.
  */
 branches: Array<BranchToStartFrom>, };
+
+/**
+ * A duration or an age in milliseconds; its field ends in `Ms`.
+ */
+export type Millis = number;
 
 /**
  * What the new tasks of one project start with.
@@ -116,6 +131,78 @@ export type NoNewTasks = "not-supported-here" | "not-granted" | "no-repository";
 
 export type PlaceStands = "usable" | "gone" | "inside-another";
 
+export type RuleVersionDeleteInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string, number: number, };
+
+export type RuleVersionDeleted = Record<symbol, never>;
+
+export type RuleVersionSaveInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string, };
+
+export type RuleVersionSaved = {
+/**
+ * An earlier one where that says the same.
+ */
+number: number, };
+
+export type RuleVersionUseInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string, model: string, usual: UsualRules, };
+
+export type RuleVersionUsed = Record<symbol, never>;
+
+export type RuleVersionsInput = {
+/**
+ * Any folder of the repository the person opened. Its own rules are compared with what is saved.
+ */
+repositoryPath: string, };
+
+export type RuleVersionsOutput = { "kind": "read", rules: SavedRules, } | { "kind": "no-project", } | { "kind": "unread", why: RulesListUnread, };
+
+/**
+ * Why the list of saved versions says nothing.
+ */
+export type RulesListUnread = "damaged" | "written-by-newer-atlas" | "unreadable";
+
+/**
+ * The versions of one project, and how its folder stands beside them.
+ */
+export type SavedRules = {
+/**
+ * Newest first.
+ */
+versions: Array<SavedRulesVersion>,
+/**
+ * The number the next one gets.
+ */
+next: number, folder: FolderRules,
+/**
+ * Whether a task can be started with one on this system.
+ */
+canBeUsedHere: boolean, };
+
+export type SavedRulesVersion = { number: number, savedAtMs: Millis, canBeRead: boolean,
+/**
+ * The models whose next tasks start with it.
+ */
+usualOf: Array<string>,
+/**
+ * The models of which the person said whether they take it from now on.
+ */
+answeredFor: Array<string>,
+/**
+ * A task on the list that has it, by its name. It cannot be deleted meanwhile.
+ */
+inUseBy: string | null, };
+
 export type SettingName = "starting-point" | "prefix" | "place";
 
 /**
@@ -127,3 +214,10 @@ export type SettingUndo = string;
  * How the file with the settings was found. While it is not `Read`, new tasks start Atlas's own way.
  */
 export type SettingsFile = "read" | "damaged" | "written-by-newer-atlas" | "unreadable";
+
+/**
+ * What `model` reads from now on.
+ */
+export type UsualRules = { "kind": "folder", } | { "kind": "version", number: number, } | { "kind": "not-this-one", number: number, };
+
+export type WhyRulesNotRead = "leads-outside" | "names-a-secret" | "too-large" | "unreadable";

@@ -2,7 +2,7 @@
 //! Guardrails. A panel names it to leave plan mode, which Claude Code else brings back as a conversation goes on.
 //! Of each file only the modes are taken.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::open::{OpenFailure, SettingsBytes, read_settings_below};
 use super::parse::parse_claude_settings;
@@ -22,8 +22,8 @@ pub enum StartMode {
     BypassesPermissions,
 }
 
-const LOCAL: &[&str] = &[".claude", "settings.local.json"];
-const PROJECT: &[&str] = &[".claude", "settings.json"];
+pub(super) const LOCAL: &[&str] = &[".claude", "settings.local.json"];
+pub(super) const PROJECT: &[&str] = &[".claude", "settings.json"];
 
 type Fields = Option<SkipFields>;
 
@@ -38,15 +38,20 @@ fn fields_of(read: Result<SettingsBytes, OpenFailure>) -> Result<Fields, ()> {
     }
 }
 
-/// Claude Code reads it at the repository's root, and one that an earlier version left where it started. Of two
-/// that name a mode the root's counts, and either turns auto mode off.
-fn local_fields(folder: &Path) -> Result<Fields, ()> {
+/// Where a run in `folder` reads [`LOCAL`]: at the repository's root, and one that an earlier version left where
+/// it started.
+pub(super) fn local_places(folder: &Path) -> Vec<PathBuf> {
     let main_checkout = git::worktree_layout(folder).and_then(|layout| layout.main_checkout);
     let local = local_checkout(Platform::current(), folder, main_checkout.as_deref());
     let mut places: Vec<_> = git::root_of(local).into_iter().collect();
     places.extend([local.to_path_buf(), folder.to_path_buf()]);
+    places
+}
+
+/// Of two that name a mode the root's counts, and either turns auto mode off.
+fn local_fields(folder: &Path) -> Result<Fields, ()> {
     let mut found: Fields = None;
-    for place in places {
+    for place in local_places(folder) {
         let Some(fields) = fields_of(read_settings_below(&place, LOCAL))? else {
             continue;
         };

@@ -102,6 +102,26 @@ const DOUBTFUL: [&str; 10] = [
 const SHORTEST_INSIDE: usize = 5;
 /// Behind the word for a cipher these make "encryption" and "cryptography" of it.
 const NOT_BEHIND: [char; 4] = ['화', '학', '化', '学'];
+/// The Korean word for a key is one syllable that many words begin with ("raised", "keyboard"): it
+/// is the key only alone or with one of these set onto it.
+const KEY_IN_KOREAN: &str = "키";
+const SET_ONTO_THE_KEY: [&str; 15] = [
+    "",
+    "가",
+    "는",
+    "를",
+    "로",
+    "의",
+    "와",
+    "도",
+    "만",
+    "값",
+    "값은",
+    "값이",
+    "값을",
+    "값으로",
+    "입니다",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Sureness {
@@ -173,6 +193,12 @@ fn end_of(letters: &Letters, from: usize, name: &str, sureness: Sureness) -> Opt
     };
     if !may_be_inside && !begins_a_word(letters, from) {
         return None;
+    }
+    if name == KEY_IN_KOREAN {
+        const LONGEST: usize = 4;
+        let to = letters.while_of(at, LONGEST, is_far);
+        let set_on = letters.text(Span { from: at, to });
+        return SET_ONTO_THE_KEY.contains(&set_on.as_str()).then_some(at);
     }
     if is_far(letters.before(at)) {
         return (!NOT_BEHIND.contains(&letters.at(at))).then_some(at);

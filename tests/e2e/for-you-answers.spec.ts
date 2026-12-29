@@ -329,10 +329,10 @@ test.describe('a question answered where it is read', () => {
     await waitForAnimationsDone(page.locator('body'));
     await expect(struck, 'the card asks it, so the text does not ask again').toHaveCount(0);
     await expect(sheet.getByText(LONG.question)).toHaveCount(1);
-    const top = async () => (await opening.boundingBox())!.y;
-    // The document is drawn once more when the folder's own read lands.
-    await expect.poll(async () => (await opening.boundingBox()) !== null).toBe(true);
-    const start = await top();
+    const top = async () => (await opening.boundingBox())?.y;
+    // The document is drawn once more when the folder's own read lands, and between the two it stands nowhere.
+    let start: number | undefined;
+    await expect.poll(async () => (start = await top())).toBeDefined();
     await field(page).click();
     await page.keyboard.type('No');
     await expect(struck).toHaveText(LONG.question);

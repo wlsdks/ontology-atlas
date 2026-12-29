@@ -180,7 +180,7 @@
     "cancel": "Cancel"
   },
   "live": {
-    "status": "Every 5 seconds while Work is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
+    "status": "Every 5 seconds while Work is open, or a ticket whose agent works, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
     "off": "Atlas reads no step, so each row shows only its state."
   },
   "preview": {

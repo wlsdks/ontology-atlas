@@ -73,11 +73,10 @@ const fail = failUnder("release-full-checks");
 
 async function main() {
   const options = parseGateArgs(process.argv.slice(2), fail);
-  const fields = "databaseId,status,conclusion,createdAt,url,event,displayTitle";
   const [{ verdict }] = await readUntilSettled({
     read: () => [{
       verdict: judgeFullChecksRuns({
-        runs: listWorkflowRuns({ repo: options.repo, workflow: WORKFLOW, sha: options.sha, tree: options.tree, fields, fail }),
+        runs: listWorkflowRuns({ repo: options.repo, workflow: WORKFLOW, sha: options.sha, tree: options.tree, fail }),
       }),
     }],
     waitMinutes: options.waitMinutes,

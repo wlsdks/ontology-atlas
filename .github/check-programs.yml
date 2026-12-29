@@ -25,6 +25,7 @@ checks:
   desktop-check: pnpm desktop:check
   desktop-check-release-ci-runs: node scripts/desktop/check-release-ci-runs.mjs
   desktop-perf: pnpm desktop:perf
+  desktop-release-browser-gate: pnpm desktop:release-browser-gate
   desktop-release-check-release-full-checks: node scripts/desktop-release/check-release-full-checks.mjs
   desktop-release-recipient-certificate: node scripts/desktop-release/recipient-certificate.mjs
   desktop-release-release-files-bind-release-digests: node scripts/desktop-release/release-files/bind-release-digests.mjs
@@ -47,6 +48,7 @@ checks:
   e2e-sleeps-check: pnpm e2e:sleeps:check
   eslint-on-changed-files: eslint on the files this branch changed
   experiments-list: pnpm experiments:list
+  find-src-tauri-src-src-tauri-crates-path-operations-rs-579b9e65: find src-tauri/src src-tauri/crates -path */operations/*.rs -exec rustfmt --edition 2024 --check {} +
   knip: pnpm knip
   lib-prepush-fast-checks: node scripts/lib/prepush/fast-checks.mjs
   licenses-check: pnpm licenses:check
@@ -145,6 +147,9 @@ programs:
   - command: cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary
     checks:
       - cargo-test-manifest-path-src-tauri-cargo-toml-p-source-af1dd901
+  - command: find src-tauri/src src-tauri/crates -path */operations/*.rs -exec rustfmt --edition 2024 --check {} +
+    checks:
+      - find-src-tauri-src-src-tauri-crates-path-operations-rs-579b9e65
   - command: node scripts/ci/build-helper-programs.mjs
     checks: []
   - command: node scripts/ci/classify-change.mjs
@@ -305,9 +310,14 @@ programs:
   - command: node scripts/desktop-release/check-macos-release-secrets.mjs
     checks:
       - desktop-release-secrets
+  - command: node scripts/desktop-release/check-release-browser-gate.mjs
+    checks:
+      - desktop-release-browser-gate
   - command: node scripts/desktop-release/check-release-full-checks.mjs
     checks:
       - desktop-release-check-release-full-checks
+  - command: node scripts/desktop-release/empty-unshipped-tests.mjs
+    checks: []
   - command: node scripts/desktop-release/make-hand-profile.mjs
     checks: []
   - command: node scripts/desktop-release/recipient-certificate.mjs

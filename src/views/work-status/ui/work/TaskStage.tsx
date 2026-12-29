@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
-import type { LeftBehind, StartedTask } from '@/shared/lib/started-work/started-work-link';
+import type { LeftBehind, RulesUnusable, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
 import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { talkBoxes } from '@/features/talk-box';
@@ -25,7 +25,7 @@ import { DeskForm } from './new-worktree/DeskForm';
 import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
 import { namesOf } from './left-behind';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
-import { isAboutPlace, useAccountWords, useRefusalWords } from './use-refusal-words';
+import { isAboutPlace, useAccountWords, useRefusalWords, useRulesRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
 
 const TaskConversation = lazy(() => import('./talk/TaskConversation'));
@@ -66,6 +66,8 @@ export interface TaskStageProps {
   agentTalk: AgentTalk;
 }
 
+const FAULTS_OF_THE_COPY: ReadonlySet<RulesUnusable> = new Set(['gone', 'damaged']);
+
 /** Whether its stage is a terminal, and not words about it. */
 export const holdsTerminal = (task: StartedTask): boolean => task.phase.is === 'ready' && stageTerminalOf(task) !== null;
 
@@ -93,18 +95,24 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const lost = hasEnded(task) || isFolderAway(task) ? lostPlaceOf(task) : null;
   const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
   const account = hasEnded(task) && !lost && !isElsewhere ? accountWords(task) : null;
-  const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || account.door === null)));
+  const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || account.door === null)) || (refusal.is === 'rules' && task.rules?.refused != null));
   const refused = refusal === null || isSaid ? null : wordsOf(refusal);
   const mayHaveTalk = agent === null && task.phase.is === 'ready' && lost === null && !isElsewhere && !task.holdsMessage && task.fromEarlierRun !== 'noAgentOpened';
   const earlier = useEarlierTalk(mayHaveTalk ? task.id : null);
   const { outgoing } = useSyncExternalStore(talkBoxes.subscribe, () => talkBoxes.read(task.id));
   const [isStarting, setIsStarting] = useState(false);
+  const ofRules = useTranslations('ruleVersions');
+  const rulesWords = useRulesRefusalWords();
+  /** Why the last start on its version of the rules began nothing. An account that refused did so later. */
+  const rulesRefused = hasEnded(task) && !lost && !isElsewhere && account === null ? (task.rules?.refused ?? null) : null;
+  // Where the saved copy itself is at fault another try ends the same.
+  const needsTheFoldersRules = rulesRefused !== null && FAULTS_OF_THE_COPY.has(rulesRefused);
   const onStart = useCallback(async (message: string) => {
     setIsStarting(true);
-    const terminal = await desk.continueTask(task.id, message);
+    const terminal = await desk.continueTask(task.id, message, needsTheFoldersRules || undefined);
     setIsStarting(false);
     return terminal;
-  }, [desk, task.id]);
+  }, [desk, task.id, needsTheFoldersRules]);
   if (task.phase.is === 'failed') return <Failed task={task} refused={refused} onChooseTask={desk.openTask} nowMs={nowMs} />;
   if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
   if (task.isWithoutAgent && lost === null) return <OwnTerminal task={task} name={name} refused={refused} desk={desk} onLeave={onLeave} file={file} />;
@@ -119,6 +127,11 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       <Button size="xs" variant="primary" data-testid="work-continue" className="flex-none" onClick={() => void desk.continueTask(task.id)}>{word}</Button>
     ) : null;
   const tryAccount = account?.door ? <span className="flex flex-none gap-2">{again(ofAccount('tryAgain'))}<AgentsLink door={account.door} /></span> : null;
+  const unusableRules = task.rules && rulesRefused && rulesWords(task.rules.version, rulesRefused);
+  const onFoldersRules = (
+    <Button size="xs" variant={needsTheFoldersRules ? 'primary' : 'outline'} data-testid="work-on-folder-rules" className="flex-none" onClick={() => void desk.continueTask(task.id, '', true)}>{ofRules('onFolder')}</Button>
+  );
+  const tryRules = rulesRefused && task.canContinue ? <span className="flex flex-none gap-2">{needsTheFoldersRules ? null : again(ofRules('tryAgain'))}{onFoldersRules}</span> : null;
   const stillRun = state.stillRun[task.id] ?? 0;
 
   const leftBefore = task.leftBefore.length > 0 && (!isAnswered || ended) ? <StageStrip testId="work-left-before" text={t('leftBefore')} lines={linesOf(task.leftBefore, { folder: t('folder'), branch: t('branch') })} /> : null;
@@ -139,9 +152,9 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
 
   // Atlas offers no Continue while it opens the agent, and the box stays through that.
   const rests: TaskRests | null = !ended || copy || place || isElsewhere || !(task.canContinue || isStarting) ? null : {
-    says: refused ?? account?.text ?? t('rests'),
-    word: account?.door ? ofAccount('tryAgain') : t('continue'),
-    more: account?.door ? <AgentsLink door={account.door} /> : undefined,
+    says: refused ?? account?.text ?? unusableRules ?? t('rests'),
+    word: account?.door ? ofAccount('tryAgain') : needsTheFoldersRules ? ofRules('onFolder') : rulesRefused ? ofRules('tryAgain') : t('continue'),
+    more: account?.door ? <AgentsLink door={account.door} /> : rulesRefused && !needsTheFoldersRules ? onFoldersRules : undefined,
     isStarting,
     onStart,
   };
@@ -152,7 +165,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const otherConversation = other && otherCommand ? <StageStrip testId="work-other-conversation" text={t(other.hasBegun ? 'otherConversation' : 'otherConversationMaybe')} lines={[{ text: otherCommand }]} action={<CopyWords text={otherCommand} word={t('copyCommand')} />} /> : null;
 
   if (!agent) {
-    const goesOn = account ? tryAccount : copy || (task.canContinue && !isElsewhere) ? <span className="flex gap-2">{copy}{again(t('continue'))}</span> : null;
+    const goesOn = account ? tryAccount : rulesRefused ? <span className="flex gap-2">{copy}{tryRules}</span> : copy || (task.canContinue && !isElsewhere) ? <span className="flex gap-2">{copy}{again(t('continue'))}</span> : null;
     if (earlier.is === 'reads' || earlier.is === 'here') {
       return (
         <>
@@ -160,7 +173,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
           {earlier.is === 'reads' ? <div data-testid="work-earlier-reads" aria-busy className="flex-1" /> : (
             <SilentSuspense>
               <EarlierConversation of={earlier.of} folder={task.folder} talk={earlier.talk} name={`${name}, ${tool('claudeCode')}`} rests={rests} nowMs={nowMs}>
-                <RestingRow text={refused ?? account?.text ?? (isWordsLeft ? endedWords : t('rests'))} lines={words}>{goesOn}</RestingRow>
+                <RestingRow text={refused ?? account?.text ?? unusableRules ?? (isWordsLeft ? endedWords : t('rests'))} lines={words}>{goesOn}</RestingRow>
               </EarlierConversation>
             </SilentSuspense>
           )}
@@ -173,7 +186,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
         {leftBefore}
         {refused && place ? <StageStrip testId="work-refused" text={refused} /> : null}
         <RestingStage
-          text={place?.text ?? refused ?? account?.text ?? (isElsewhere || task.fromEarlierRun === null ? (task.holdsMessage && !isElsewhere ? ofAccount('notStarted') : endedWords) : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : earlier.is === 'wordless' ? 'restingWordless' : 'resting'))}
+          text={place?.text ?? refused ?? account?.text ?? unusableRules ?? (isElsewhere || task.fromEarlierRun === null ? (task.holdsMessage && !isElsewhere ? ofAccount('notStarted') : endedWords) : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : earlier.is === 'wordless' ? 'restingWordless' : 'resting'))}
           about={place?.lines ?? words}
           what={place ? undefined : [...(task.title && task.title !== name ? [{ text: task.title }] : []), { label: t('folder'), text: task.folder }, { label: t('branch'), text: task.branch }]}
         >
@@ -200,7 +213,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {isRestSaid ? null : refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
-      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
+      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : unusableRules ? <StageStrip testId="work-rules-refused" text={unusableRules} lines={words} action={<>{copy}{tryRules}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
         <StageStrip testId="work-agent-ended" text={endedWords} lines={words ?? notHeard} action={<>{copy ?? (notHeard && <CopyWords text={outgoing!.text} />)}{again(t('continue'))}</>} />
       ) : null}
     </>

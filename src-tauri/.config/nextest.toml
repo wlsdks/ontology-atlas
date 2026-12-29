@@ -41,3 +41,8 @@ retries = 0
 # must not turn it into a failure.
 slow-timeout = { period = "60s" }
 failure-output = "immediate-final"
+# The Windows tests run on other machines than they are built on, and two crates start this program,
+# which nextest does not count among a test's own.
+archive.include = [
+  { path = "debug/examples/stand_in_agent.exe", relative-to = "target", on-missing = "error" },
+]

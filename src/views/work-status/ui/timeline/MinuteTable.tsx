@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { SessionTile } from '../SessionTile';
-import { StepLine } from '../sessions/StepLine';
+import { StepLine } from '@/shared/ui/step-line/step-line';
 import type { MinuteRow } from './timeline-minutes';
 import { clockMinute, figure } from './timeline-words';
 

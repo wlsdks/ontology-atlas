@@ -4,7 +4,7 @@ description: Builds one planned slice from a written brief. Use for development 
 model: opus
 effort: medium
 maxTurns: 300
-tools: Read, Edit, Write, Bash, Grep, Glob, Monitor, TaskStop, SendMessage
+tools: Read, Edit, Write, Bash, Grep, Glob, Monitor, TaskStop, SendMessage, mcp__ontology-atlas__start_ticket, mcp__ontology-atlas__update_ticket
 ---
 
 # Implementer

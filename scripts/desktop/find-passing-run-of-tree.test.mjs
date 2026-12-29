@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { passingRunOfTree } from "./find-passing-run-of-tree.mjs";
-import { PORTABLE_JOB, WHOLE_RUN_JOBS } from "./whole-rust-run.mjs";
+import { JOBS_OF_SYSTEM, PORTABLE_JOB, WHOLE_RUN_JOBS } from "./whole-rust-run.mjs";
 
 const tree = "a".repeat(40);
 const other = "b".repeat(40);
@@ -80,13 +80,15 @@ test("a push reuses a run that passed the portable tests, and a whole Rust run o
   const search = (event, byId, options) =>
     passingRunOfTree({ runs: [{ databaseId: 8, headSha: "head1", event }], tree, treeOf: (sha) => trees[sha], jobsOf: (id) => byId[id], ...options });
   const push = { requireJob: PORTABLE_JOB };
-  const whole = { wholeRust: true };
+  const whole = { wholeRust: ["windows", "macos", "linux"] };
   assert.equal(search("pull_request", { 8: listed(WHOLE_RUN_JOBS) }, push), 8);
   assert.equal(search("push", { 8: listed(every) }, push), null, "its portable tests did not run");
   assert.equal(search("push", { 8: [plan] }, push), null, "it lists only its plan");
   assert.equal(search("schedule", { 8: listed([]) }, whole), 8);
   assert.equal(search("schedule", { 8: reusing, 9: listed([]) }, whole), 9, "the run that did the work is named");
   assert.equal(search("schedule", { 8: [plan] }, whole), null, "a green plan alone proves nothing");
-  assert.equal(search("schedule", { 8: listed(["Test Rust on Windows"]) }, whole), null);
+  assert.equal(search("schedule", { 8: listed(["Test Rust on Windows (2/4)"]) }, whole), null);
   assert.equal(search("pull_request", { 8: listed([]) }, whole), null);
+  const withoutMac = { 8: listed(JOBS_OF_SYSTEM.macos) };
+  assert.deepEqual([search("schedule", withoutMac, whole), search("schedule", withoutMac, { wholeRust: ["windows", "linux"] })], [null, 8]);
 });

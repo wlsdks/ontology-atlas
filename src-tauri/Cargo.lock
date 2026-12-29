@@ -4968,6 +4968,7 @@ dependencies = [
  "rayon",
  "reqwest",
  "rfd",
+ "rule-versions",
  "rustix",
  "semver",
  "serde",
@@ -5578,8 +5579,8 @@ dependencies = [
 
 [[package]]
 name = "quiet-hand"
-version = "0.0.9"
-source = "git+https://github.com/wlsdks/quiet-hand?rev=f898b3a947c0616fef6a9e8500fa70e1168d5c6e#f898b3a947c0616fef6a9e8500fa70e1168d5c6e"
+version = "0.0.10"
+source = "git+https://github.com/wlsdks/quiet-hand?rev=049c3cc4e095384a914aacd9c94a2b266f381346#049c3cc4e095384a914aacd9c94a2b266f381346"
 dependencies = [
  "libc",
  "objc2",
@@ -5931,6 +5932,18 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rule-versions"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "uuid",
 ]
 
 [[package]]
@@ -6754,6 +6767,7 @@ dependencies = [
  "machine-calls",
  "masked-words",
  "proptest",
+ "rule-versions",
  "secret-text",
  "serde",
  "serde_json",
@@ -7474,6 +7488,7 @@ dependencies = [
  "libc",
  "machine-calls",
  "proptest",
+ "rule-versions",
  "rustix",
  "serde",
  "serde_json",

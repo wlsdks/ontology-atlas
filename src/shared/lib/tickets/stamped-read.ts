@@ -5,7 +5,7 @@ interface Stamped<Answer> {
   readStamp: () => Promise<Stamp>;
   /** `before` is the answer that stands. A throw keeps it. */
   read: (before: Answer | null) => Promise<Answer>;
-  /** How long an answer stands though its stamp did not move, for what no stamp tells. */
+  /** How long an answer stands from the end of its read though its stamp did not move, for what no stamp tells; a slow read so leaves the same rest. */
   beatMs: number;
   now: () => number;
 }
@@ -24,10 +24,10 @@ export function createStampedRead<Answer>({ readStamp, read, beatMs, now }: Stam
     async look(): Promise<Answer> {
       const stamp = await readStamp();
       if (kept && stands(stamp)) return kept.answer;
-      const atMs = now();
       isAsked = false;
       try {
-        kept = { answer: await read(kept?.answer ?? null), stamp, atMs };
+        const answer = await read(kept?.answer ?? null);
+        kept = { answer, stamp, atMs: now() };
       } catch (refusal) {
         isAsked = true;
         throw refusal;

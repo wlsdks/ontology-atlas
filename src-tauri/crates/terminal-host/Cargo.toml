@@ -67,6 +67,8 @@ tempfile = "3"
 agent-programs = { path = "../agent-programs", features = ["test-hooks"] }
 # The conversation that what is heard becomes.
 turn-engine = { path = "../turn-engine" }
+# The rules a run is given instead of its folder's.
+rule-versions = { path = "../rule-versions" }
 # Outside input in random pieces.
 proptest = "1"
 

@@ -98,6 +98,8 @@ impl StartedWork {
             account: of_the_list,
             status_line: status_line.flatten(),
             talk: Some(talk),
+            model: None,
+            other_rules: None,
         })
     }
 

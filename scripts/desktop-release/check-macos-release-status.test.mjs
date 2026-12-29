@@ -50,6 +50,8 @@ if (args[0] === "repo" && args[1] === "view") {
 if (args[0] === "pr" && args[1] === "view") {
   out({
     state: scenario.prState ?? "OPEN",
+    headRefOid: scenario.prHead,
+    mergeCommit: scenario.prMergeCommit ? { oid: scenario.prMergeCommit } : null,
     isDraft: Boolean(scenario.prDraft),
     mergedAt: scenario.prMergedAt ?? null,
     mergeStateStatus: scenario.prMergeState ?? "CLEAN",
@@ -131,7 +133,7 @@ if (args[0] === "api" && args[1] === "repos/wlsdks/ontology-atlas/environments/r
 }
 if (args[0] === "api" && args[1]?.startsWith("repos/wlsdks/ontology-atlas/git/ref/tags/")) {
   if (scenario.gitTagExists) {
-    out({ ref: "refs/tags/" + args[1].split("/").pop(), object: { sha: "0".repeat(40) } });
+    out({ ref: "refs/tags/" + args[1].split("/").pop(), object: { type: "commit", sha: "0".repeat(40) } });
     process.exit(0);
   }
   if (scenario.gitTagCheckFails) {
@@ -305,12 +307,7 @@ test("desktop release status emits machine-readable blockers for automation", ()
           "gh pr view 274 --repo wlsdks/ontology-atlas --json state,mergedAt,reviewDecision,mergeStateStatus,statusCheckRollup,url",
           `pnpm desktop:release-github -- --repo=wlsdks/ontology-atlas --tag=${APP_TAG}`,
           "gh secret list --env release-signing --repo wlsdks/ontology-atlas",
-          "DEFAULT_BRANCH=\"$(gh repo view wlsdks/ontology-atlas --json defaultBranchRef --jq .defaultBranchRef.name)\"",
-          "git fetch origin \"$DEFAULT_BRANCH\" --tags",
-          `git tag ${APP_TAG} "origin/$DEFAULT_BRANCH"`,
-          `git push origin ${APP_TAG}`,
-          `pnpm desktop:release-source -- --mode=admit --repo=wlsdks/ontology-atlas --tag=${APP_TAG} --sha="$(git rev-parse "origin/$DEFAULT_BRANCH")"`,
-          `pnpm desktop:release-run -- --repo=wlsdks/ontology-atlas --tag=${APP_TAG} --ref="$DEFAULT_BRANCH"`,
+          "pnpm desktop:release -- --repo=wlsdks/ontology-atlas --ref=<version-branch>",
           `gh release view ${APP_TAG} --repo wlsdks/ontology-atlas`,
           `pnpm desktop:verify-download -- --repo=wlsdks/ontology-atlas --tag=${APP_TAG}`,
         ],
@@ -484,8 +481,7 @@ test("desktop release status writes a human-readable markdown checklist", () => 
         assert.match(markdown, /- \[ \] Developer ID direct-download secrets \(`apple_release_secrets`\)/);
         assert.match(markdown, /  - Owner: release_operator/);
         assert.match(markdown, /- \[ \] GitHub Release \(`github_release`\)/);
-        assert.match(markdown, new RegExp(`git push origin ${APP_TAG_PATTERN}`));
-        assert.match(markdown, /gh repo view wlsdks\/ontology-atlas --json defaultBranchRef --jq \.defaultBranchRef\.name/);
+      assert.match(markdown, /pnpm desktop:release -- --repo=wlsdks\/ontology-atlas --ref=<version-branch>/);
         assert.match(markdown, /gh secret set APPLE_API_ISSUER_ID --env release-signing --repo wlsdks\/ontology-atlas/);
         assert.match(markdown, /  - Commands \(run in one shell session\):\n    - `gh secret set APPLE_API_KEY_P8_BASE64 --env release-signing --repo wlsdks\/ontology-atlas < \/path\/to\/APPLE_API_KEY_P8_BASE64`/);
         assert.match(markdown, /  - Missing secrets:\n    - `APPLE_API_KEY_P8_BASE64`/);
@@ -546,8 +542,7 @@ test("desktop release status reports current completion blockers together", () =
       assert.match(result.stdout, /App Store Connect API notarization credentials/);
       assert.match(result.stdout, /gh secret set APPLE_API_ISSUER_ID --env release-signing --repo wlsdks\/ontology-atlas/);
       assert.match(result.stdout, /✗ GitHub Release: release not found/);
-      assert.match(result.stdout, /dispatch \.github\/workflows\/release-macos\.yml from that branch/);
-      assert.match(result.stdout, /DEFAULT_BRANCH="\$\(gh repo view wlsdks\/ontology-atlas --json defaultBranchRef --jq \.defaultBranchRef\.name\)"/);
+      assert.match(result.stdout, /puts v\d+\.\d+\.\d+ on the prepared commit and starts the release/);
       assert.doesNotMatch(result.stdout, /Firebase Hosting deploy secrets/);
       assert.match(result.stderr, /blocked: 3 release requirement/);
     },
@@ -589,12 +584,7 @@ test("desktop release status exposes command arrays for actionable blockers", ()
           "gh pr view 274 --repo wlsdks/ontology-atlas --json state,mergedAt,reviewDecision,mergeStateStatus,statusCheckRollup,url",
           `pnpm desktop:release-github -- --repo=wlsdks/ontology-atlas --tag=${APP_TAG}`,
           "gh secret list --env release-signing --repo wlsdks/ontology-atlas",
-          "DEFAULT_BRANCH=\"$(gh repo view wlsdks/ontology-atlas --json defaultBranchRef --jq .defaultBranchRef.name)\"",
-          "git fetch origin \"$DEFAULT_BRANCH\" --tags",
-          `git tag ${APP_TAG} "origin/$DEFAULT_BRANCH"`,
-          `git push origin ${APP_TAG}`,
-          `pnpm desktop:release-source -- --mode=admit --repo=wlsdks/ontology-atlas --tag=${APP_TAG} --sha="$(git rev-parse "origin/$DEFAULT_BRANCH")"`,
-          `pnpm desktop:release-run -- --repo=wlsdks/ontology-atlas --tag=${APP_TAG} --ref="$DEFAULT_BRANCH"`,
+          "pnpm desktop:release -- --repo=wlsdks/ontology-atlas --ref=<version-branch>",
           `gh release view ${APP_TAG} --repo wlsdks/ontology-atlas`,
           `pnpm desktop:verify-download -- --repo=wlsdks/ontology-atlas --tag=${APP_TAG}`,
         ],
@@ -1005,6 +995,20 @@ test("desktop release status blocks stale merged PR evidence", () => {
   );
 });
 
+test("desktop release status takes the merged PR whose head or merge commit the tag names, whatever merged later", () => {
+  for (const [named, how] of [[{ prHead: "0".repeat(40) }, "its head"], [{ prMergeCommit: "0".repeat(40) }, "the commit that merged it"]]) {
+    withFakeGh(
+      { prState: "MERGED", prMergeState: "UNKNOWN", prMergedAt: "2026-05-26T00:00:00Z", latestMergedPrNumber: 303, gitTagExists: true, ...named },
+      (fakeGhPath) => {
+        const { checks } = JSON.parse(runStatus(fakeGhPath, [`--tag=${APP_TAG}`, "--pr=274", "--json"]).stdout);
+        const pull = checks.find((check) => check.id === "pull_request");
+        assert.equal(pull.status, "ok", pull.detail);
+        assert.equal(pull.detail, `PR #274 is merged and ${APP_TAG} names ${how}`);
+      },
+    );
+  }
+});
+
 test("desktop release status skips merge advice for missing releases after PR merge", () => {
   withFakeGh(
     {
@@ -1020,7 +1024,7 @@ test("desktop release status skips merge advice for missing releases after PR me
       assert.equal(result.status, 1);
       const payload = JSON.parse(result.stdout);
       const blocker = payload.checks.find((check) => check.id === "github_release");
-      assert.match(blocker.next, new RegExp(`^Configure the protected release-signing environment, create ${APP_TAG_PATTERN} at the current default-branch head, then dispatch`));
+      assert.match(blocker.next, new RegExp(`^Configure the protected release-signing environment, then run pnpm desktop:release .* puts ${APP_TAG_PATTERN} on the prepared commit`));
       assert.doesNotMatch(blocker.next, /Merge the desktop PR/);
       assert.equal(
         blocker.commands[0],
@@ -1059,7 +1063,7 @@ test("desktop release status handles missing releases without PR evidence", () =
         },
       );
       const blocker = payload.checks.find((check) => check.id === "github_release");
-      assert.match(blocker.next, /^Merge the desktop PR, configure the protected release-signing environment/);
+      assert.match(blocker.next, /lands its pull request, puts /);
       assert.deepEqual(
         blocker.commands.filter((command) => command.startsWith("gh pr view")),
         [],

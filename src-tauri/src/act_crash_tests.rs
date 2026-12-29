@@ -16,7 +16,9 @@ use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
-use crate::compositions::new_tasks::operations::{keep_scene, start_over_scene};
+use crate::compositions::new_tasks::operations::{
+    delete_scene, keep_scene, save_scene, start_over_scene, use_scene,
+};
 use crate::compositions::projects_folder::operations::change_scene;
 #[cfg(target_os = "macos")]
 use crate::compositions::task_asks::tests::{
@@ -90,6 +92,9 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("new_task_setting_keep", keep_scene),
     ("new_task_settings_start_over", start_over_scene),
     ("projects_folder_change", change_scene),
+    ("rule_version_delete", delete_scene),
+    ("rule_version_save", save_scene),
+    ("rule_version_use", use_scene),
     ("server_stop", stop_scene),
     ("stash_drop", |door| branch_scene("stash_drop", door)),
     ("stash_make", |door| branch_scene("stash_make", door)),

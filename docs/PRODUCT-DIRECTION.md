@@ -665,9 +665,8 @@ release evidence has a stable contract and timestamp; `status`, `readyAt`, and
 stable machine id, `scope`, and `owner` with top-level `blockerIds` /
 `localBlockerIds` / `externalBlockerIds` / `blockersByOwner` / `nextActions` so
 automation can branch without scraping human labels; actionable blockers also
-expose `commands[]` for exact diagnostics, setup prompts, pre-dispatch source
-checks, post-merge tag creation/push, `desktop:release-run` exact workflow_dispatch watch, and public
-download verification, and Developer ID direct-download signing blockers include `missingSecrets[]` for
+expose `commands[]` for exact diagnostics, setup prompts, the one release command
+(`desktop:release`), and public download verification, and Developer ID direct-download signing blockers include `missingSecrets[]` for
 release-operator reconciliation. GitHub Pages owns the separate website
 deployment check and is not a macOS app release dependency. Firebase Hosting
 is historical, not a current deployment surface. This is

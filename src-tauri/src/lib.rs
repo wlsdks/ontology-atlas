@@ -31,14 +31,13 @@ use connected_code::{code_reader, harness_source::connected_code_folder};
 use document_recheck::KeptDates;
 #[cfg(all(test, unix))]
 use git_calls::test_git;
-#[cfg(target_os = "macos")]
-use git_calls::worktree_places::worktree_folders;
 use git_calls::{
     base_line::base_line,
     code_sources::can_be_committed,
     kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
     repo::{RepositoryAround, find_repo_root, locate_repository, project_around},
     runner::{end_runs, environment_before_hardening, hardened_repository},
+    worktree_places::{resolve_as_far_as_it_exists, worktree_folders},
 };
 use git_history::ToolReplies;
 #[cfg(test)]
@@ -1047,6 +1046,7 @@ pub fn run() {
                 let work = app.state::<started_work::StartedWork>();
                 work.keep_in(&store.join("started-work"));
                 work.keep_settings_in(&store);
+                work.keep_rules_in(&store);
                 let launched = app_shell::webview_verify::launch_folders();
                 let app_data = store.clone();
                 let launching = app.handle().clone();
@@ -1599,6 +1599,7 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
     have_begun: work_status::begun_among,
     holds_conversation: work_status::holds_conversation,
     own_status_line: harness_scopes::own_status_line,
+    denied_reads: harness_scopes::denied_reads,
 };
 
 const CONCEPT_CODE: app_shell::concept_code_file::ConceptCode =

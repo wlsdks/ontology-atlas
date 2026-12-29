@@ -5,11 +5,12 @@ use std::path::{Path, PathBuf};
 
 use act_door::Turns;
 use agent_accounts::{AccountId, Accounts};
+use agent_talk::program::ModelName;
 use atlas_contract::Text;
 use serde::Serialize;
 use started_work::{
-    Ask, ChosenPlace, ChosenStart, EndAnswer, ForThisTask, LostLine, Opens, Preview, Refusal,
-    ReportAsked, Size, StartAnswer, StartedTask, StartedWork,
+    Ask, ChosenPlace, ChosenRules, ChosenStart, EndAnswer, ForThisTask, LostLine, Opens, Preview,
+    Refusal, ReportAsked, Size, StartAnswer, StartedTask, StartedWork,
 };
 use tauri::State;
 use uuid::Uuid;
@@ -56,6 +57,7 @@ pub(crate) async fn started_work_preview(
             place,
             goes_on_with,
             opens: opens(opens_terminal_only),
+            ..ForThisTask::default()
         };
         Ok(work.preview(repository, &message, branch.as_deref(), &own, report))
     })
@@ -80,11 +82,17 @@ pub(crate) async fn started_work_start(
     place: Option<ChosenPlace>,
     goes_on_with: Option<Text<1024>>,
     opens_terminal_only: Option<bool>,
+    model: Option<Text<200>>,
+    rules: Option<ChosenRules>,
     cols: u16,
     rows: u16,
 ) -> Result<StartAnswer, String> {
     let work = work.inner().clone();
     run_blocking(move || {
+        let model = match model {
+            Some(name) => Some(ModelName::read(name.as_str()).ok_or("this names no model")?),
+            None => None,
+        };
         let repository = PathBuf::from(repository_path);
         let account = account.map_or_else(
             || {
@@ -110,6 +118,8 @@ pub(crate) async fn started_work_start(
                 place,
                 goes_on_with,
                 opens: opens(opens_terminal_only),
+                model,
+                rules,
             },
             report: report_asked(asks_report),
             account,
@@ -167,11 +177,17 @@ pub(crate) async fn started_work_continue(
     work: State<'_, StartedWork>,
     task: Uuid,
     message: String,
+    with_the_folders_rules: Option<bool>,
     cols: u16,
     rows: u16,
 ) -> Result<Told<String>, String> {
     let work = work.inner().clone();
     run_blocking(move || {
+        if with_the_folders_rules == Some(true)
+            && let Err(why) = work.reads_the_folders_rules(task)
+        {
+            return Ok(Told::Refused { why });
+        }
         Ok(work
             .continue_with(task, &message, Size { cols, rows })
             .into())

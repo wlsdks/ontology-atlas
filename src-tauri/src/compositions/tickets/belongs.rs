@@ -1,8 +1,9 @@
 //! Which of a ticket's places each changed file lies in, and what lies outside all of them.
 
+use atlas_contract::Moment;
 use folder_answers::evidence::{Belonging, Placing};
 use task_changes::PlaceOf;
-use work_tickets::Scope;
+use work_tickets::{Scope, Widened};
 
 use super::git_reads::Changed;
 use super::operations::{ChangedIn, PlaceChanged, TicketFile};
@@ -67,12 +68,37 @@ pub(super) fn count_outside<'a>(
     is_known.then_some(outside)
 }
 
-/// How many of `files` lie in `scope`; `None` for a concept the map did not tell of.
-pub(super) fn count_in(
+/// When the scope had grown to hold `file` for sure under each name it had: from then on it breaks no promise.
+/// The map tells of a file and not of each name, so a concept takes in no moved file.
+fn taken_in_at(widened: &[Widened], file: &Changed, belongs: Option<&Belonging>) -> Option<Moment> {
+    let is_moved = file.names.len() > 1;
+    let holds = |scope: &Scope, name: &String| match scope {
+        Scope::Path(_) => scope.covers(name),
+        Scope::Concept(_) => !is_moved && is_surely_in(scope, file, belongs),
+    };
+    let taken_in = |name: &String| {
+        let into = |more: &&Widened| more.may_change.iter().any(|scope| holds(scope, name));
+        widened.iter().find(into).map(|more| more.at)
+    };
+    let each: Option<Vec<Moment>> = file.names.iter().map(taken_in).collect();
+    each?.into_iter().max()
+}
+
+/// What became of a place that was to stay as it is.
+pub(super) struct Kept {
+    /// The files in it that the scope never took in.
+    pub(super) changed: usize,
+    /// When the first of the others was taken into the scope.
+    pub(super) taken_in: Option<Moment>,
+}
+
+/// `None` for a concept the map did not tell of.
+pub(super) fn kept(
     scope: &Scope,
+    widened: &[Widened],
     missing: &[String],
     files: &[(TicketFile, Changed, Option<Belonging>)],
-) -> Option<usize> {
+) -> Option<Kept> {
     let is_concept = matches!(scope, Scope::Concept(_));
     let is_told = files.iter().all(|(_, _, belongs)| belongs.is_some());
     if is_concept && (!is_told || missing.iter().any(|concept| concept == scope.text())) {
@@ -81,7 +107,17 @@ pub(super) fn count_in(
     let in_it = files
         .iter()
         .filter(|(_, file, belongs)| is_surely_in(scope, file, belongs.as_ref()));
-    Some(in_it.count())
+    let mut kept = Kept {
+        changed: 0,
+        taken_in: None,
+    };
+    for (_, file, belongs) in in_it {
+        match taken_in_at(widened, file, belongs.as_ref()) {
+            Some(at) => kept.taken_in = Some(kept.taken_in.map_or(at, |first| first.min(at))),
+            None => kept.changed += 1,
+        }
+    }
+    Some(kept)
 }
 
 /// The concept that has the file, or else its folder.
@@ -188,11 +224,13 @@ mod tests {
                 added: Count::of(lines),
                 removed: Count::of(0),
             }),
+            on_disk_at: None,
         };
         let told = TicketFile {
             path: changed.path().to_string(),
             lines: changed.lines,
             is_committed: true,
+            changed_at: None,
         };
         let belongs = Belonging {
             place: Placing::Nowhere,

@@ -1,7 +1,8 @@
 import type { ChatWaitResponse } from '@/shared/lib/agent-chat/chat-waits';
 import type { ProcessesUnread } from '@/shared/lib/work-status/processes-refused';
 import type { RunningAgent, RunningBoard, RunningChoice } from '@/shared/lib/work-status/signals/running-board';
-import type { HandKey, TrailStep, WorktreeActivity, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
+import type { StepTrailState } from '@/shared/lib/work-status/signals/step-trail';
+import type { WorktreeActivity, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import type { SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 
 import type { TaskSessions } from './use-task-sessions';
@@ -64,20 +65,6 @@ export interface MonitorActions {
   /** Whether this request may take focus: only the first time it appears, with focus on nothing. */
   claimFocus(waitKey: string): boolean;
   onSeen(seenKey: string): void;
-}
-
-export interface HeldHand extends HandKey {
-  knownSinceMs: number;
-  steps: readonly TrailStep[];
-}
-
-/**
- * `hands` is by `${pid}:${subagent ?? 0}`. It empties when the steps are switched off, when the
- * repository changes and 10 s after the page is hidden, as Rust's own trail does.
- */
-export interface StepTrailState {
-  status: 'off' | 'pending' | 'read' | 'unsupported';
-  hands: ReadonlyMap<string, HeldHand>;
 }
 
 /** Everything a tab of Monitor draws from; the tabs only read it. */

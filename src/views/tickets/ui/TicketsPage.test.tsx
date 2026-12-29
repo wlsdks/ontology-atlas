@@ -101,22 +101,21 @@ afterEach(() => vi.restoreAllMocks());
 describe('a ticket its agent closed and main does not have', () => {
   const row = rowOf('T-2', { agentNow: 'works', report: closed, outside: 3, sharesWith: ['T-1'], places: [{ kind: 'path', path: 'src/cart' }] });
 
-  it('says so first in its row, then what has to be acted on, and the places last', async () => {
+  it('tells it as its state in the row, then what has to be acted on, and the places last', async () => {
     shop([row]);
     await show();
     const drawn = await screen.findByTestId('ticket-row-T-2');
-    expect(drawn.textContent).toContain('끝냄 · 머지 전, 범위 밖 파일 3, T-1 티켓과 같은 파일, src/cart');
+    expect(drawn.textContent).toContain(ko.tickets.standing.done);
+    expect(drawn.textContent).toContain('범위 밖 파일 3, T-1 티켓과 같은 파일, src/cart');
     expect(drawn.textContent, 'no time it is going on for').not.toContain('째');
   });
 
-  it('says so in the head of what was done, and waits for no more results', async () => {
+  it('tells the same state at its head, and waits for no more results', async () => {
     shop([row], { opened: { doneWhen: [{ text: 'the cart keeps', met: 'not-checked', how: null, by: null, checkedAt: null }] } });
     await show();
-    const paper = await screen.findByTestId('ticket-paper');
-    expect(paper.textContent).toContain('실제로 한 것');
-    expect(paper.textContent).toContain('끝냄 · 머지 전');
-    expect(paper.textContent).toContain(ko.tickets.resultsNever);
-    expect(paper.textContent).not.toContain(ko.tickets.soFar);
+    expect((await screen.findByTestId('ticket-standing')).textContent).toContain(ko.tickets.standing.done);
+    expect(screen.queryByTestId('ticket-now')).toBeNull();
+    expect(screen.getByTestId('ticket-paper').textContent).toContain(ko.tickets.resultsNever);
   });
 });
 
@@ -153,7 +152,10 @@ describe('Undo of a removed ticket', () => {
 
 describe('a left line that became a ticket', () => {
   const line: LeftInTicket = { line: 'L1', text: 'the empty cart', by: null, settledBy: 'agent', about: 'empty state', heading: 'left-out', alsoLeftBy: 0, settled: { kind: 'by-ticket', settledAt: '2026-12-28T05:30:00.000Z', ticket: 'T-8' } };
-  const settledLine = () => screen.findByTestId('ticket-settled-L1');
+  const settledLine = async () => {
+    fireEvent.click(await screen.findByTestId('ticket-tab-left'));
+    return screen.findByTestId('ticket-settled-L1');
+  };
   const became = ko.tickets.became.replace('{ticket}', 'T-8');
 
   it.each([
@@ -183,7 +185,7 @@ describe('a left line that became a ticket', () => {
 
 describe('a ticket whose branch is gone', () => {
   const showGone = async (locale: 'en' | 'ja' | 'ko' | 'zh', branch: string) => {
-    shop([rowOf('T-1', { state: 'gone', branch })], { opened: { commits: { base: null, newest: '0123456789abcdef', newestAt: '2026-12-28T05:30:00.000Z', landed: null } } });
+    shop([rowOf('T-1', { state: 'gone', branch })], { opened: { commits: { base: null, newest: '0123456789abcdef', newestAt: '2026-12-28T05:30:00.000Z', landed: null, made: [] } } });
     await show(`/${locale}/tickets/?ticket=T-1`);
     return screen.findByTestId('ticket-gone');
   };
