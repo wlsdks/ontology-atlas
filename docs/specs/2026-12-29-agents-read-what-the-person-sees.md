@@ -113,14 +113,14 @@ Measured on 2026-12-29 (18 cores, load 31 to 39). The principal engineer owns ho
 | | Today | Promise for slice 1 |
 |---|---|---|
 | One hook line | 8.6 ms, 95% under 10; 5 ms of CPU. Reading an answer added nothing measurable | At most 1 ms more in the middle and 5 at 95%. Gives up after 100 ms, and the agent goes on |
-| One look | `git status` and the rest of a quiet worktree, 55 ms of CPU asked well in a [trial](../experiments/2026-12-25-a-git-reader-of-our-own.md), 98 with 50 changed files, **496 the way Atlas asks today**. One path in 19 worktrees: 0.03 ms. One file's merge: 19 ms with a program started | 80 ms of CPU in the middle, 200 at 95%, one look at a time, once a minute for a run. So the cheaper way of asking comes first |
+| One look | A repeated `git status`: 39 ms of CPU, 41 with a file edited, 117 after a stage, on Atlas's [kept index](../improvements/app-speed/a-repeated-git-read-remembers-the-last-one.md). One path in 19 worktrees: 0.03 ms. One file's merge: 19 ms with a program started | 80 ms of CPU in the middle, 200 at 95%, one look at a time, once a minute for a run. |
 | Work, 10 agents | 47 tool calls a minute at 95%, 250 at most | Under 2% of one core for all looks |
 | Rest, 0, 4 and 10 quiet agents | The reader, unasked: 0.12 ms of CPU in 10 s | No look, no Git, no timer, no file watcher. No difference from the switch being off, over 60 s |
 | Process listings | One sample in 5 s while a page or panel shows it: 1.6 to 2 ms for the list, 9 to 10 with load, 920 processes | None added |
 | Memory | The reader program: 4.7 MB in all | 2 MB for 10 runs of 400 changed files. No file's text is kept |
 | Words | none | 600 characters (about 150 tokens) at most, one telling in 10 minutes for a run, nothing when nothing collides |
 
-**One reader.** What a run changed is read by the owner that Work's right pane uses (`task-changes`), and either one's fresh answer serves both. In slice 3 a run's tool gets the page's sample if it is under 4 s old; an agent elsewhere reads once by itself, through the same crates. **Only a measurement can settle:** Git as a program or our own look at the named paths; a private copy of the index; whether 60 s is right; a merge inside the process; one hook for each step or `PostToolBatch` for several; a repository of 100,000 files; a slow or network disk.
+**One reader.** What a run changed is read by the owner that Work's right pane uses (`task-changes`), and either one's fresh answer serves both. In slice 3 a run's tool gets the page's sample if it is under 4 s old; an agent elsewhere reads once by itself, through the same crates. **Only a measurement can settle:** Git as a program or our own look at the named paths; whether a look fits on the kept index with its `git diff`; whether 60 s is right; a merge inside the process; one hook for each step or `PostToolBatch` for several; a repository of 100,000 files; a slow or network disk.
 
 ## States
 
