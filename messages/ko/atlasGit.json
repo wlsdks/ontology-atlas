@@ -632,7 +632,6 @@
     "seeChanges": "Changes 보기",
     "leftKept": "떠나온 커밋은 남아 있어요.",
     "leftKeep": "오래 두려면 새 브랜치에 담아 주세요.",
-    "leftNewBranch": "떠나온 커밋으로 New branch…",
     "newBranchAsks": "New branch…",
     "leftFacts": "<b>{commit}</b>, 떠나온 커밋",
     "backPopped": "{count, plural, =0 {돌아왔어요.} other {돌아왔어요. 파일 #개도 돌아왔어요.}}",

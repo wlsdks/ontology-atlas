@@ -632,7 +632,6 @@
     "seeChanges": "See Changes",
     "leftKept": "The commit you left is kept.",
     "leftKeep": "To keep it for long, put it in a new branch.",
-    "leftNewBranch": "New branch from that commit…",
     "newBranchAsks": "New branch…",
     "leftFacts": "<b>{commit}</b>, the commit you left",
     "backPopped": "{count, plural, =0 {Back.} one {Back. Your # file is back too.} other {Back. Your # files are back too.}}",
