@@ -6,25 +6,22 @@ import type { TaskFolderFactsOutput } from '@/shared/contract/task-folders';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
+import { invokeOf } from '@/tests/helpers/fake-operations';
+
 import en from '../../../../../../messages/en.json';
 import type { FolderPress } from '../../../model/work/task-folders';
 import { WorktreeCard } from './WorktreeCard';
 
-const told = vi.hoisted(() => ({ facts: null as unknown, asked: [] as unknown[][], press: new Map<string, unknown>(), tidy: vi.fn(), bringBack: vi.fn(), forget: vi.fn(), endTask: vi.fn(), runsNothing: vi.fn(async () => false) }));
-vi.mock('@/shared/lib/atlas-client/call', async (original) => ({
-  ...(await original<object>()),
-  call: async (...asked: unknown[]) => {
-    told.asked.push(asked);
-    return told.facts;
-  },
-}));
+const told = vi.hoisted(() => ({ press: new Map<string, unknown>(), tidy: vi.fn(), bringBack: vi.fn(), forget: vi.fn(), endTask: vi.fn(), runsNothing: vi.fn(async () => false) }));
+const invoke = vi.hoisted(() => ({ now: (_command: string, _input?: unknown): Promise<unknown> => Promise.reject(new Error('nothing answers')) }));
+vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), isTauri: () => true, invoke: (command: string, input?: unknown) => invoke.now(command, input) }));
 vi.mock('../desk', () => ({
   taskFolders: { subscribe: () => () => undefined, read: () => told.press, tidy: told.tidy, bringBack: told.bringBack, forget: told.forget },
   workDesk: { endTask: told.endTask, runsNothing: told.runsNothing, rename: vi.fn(async () => null) },
 }));
 
 const none = { paths: [], more: 0 };
-const facts = (over: Partial<TaskFolderFactsOutput> = {}) => ({ kind: 'ok', value: { uncommitted: { files: 0, named: none }, goes: { kind: 'folder', forGood: none }, ...over } });
+const read = vi.fn((_task: string): TaskFolderFactsOutput => ({ uncommitted: { files: 0, named: none }, goes: { kind: 'folder', forGood: none } }));
 const rests: StartedTask = { ...startedTask, terminals: [], canContinue: true };
 const onClose = vi.fn();
 const onSeeFiles = vi.fn();
@@ -38,16 +35,15 @@ const show = (task: StartedTask) =>
   );
 const card = () => screen.getByTestId('worktree-card');
 
-beforeEach(() => void (told.facts = facts()));
+beforeEach(() => void (invoke.now = invokeOf({ task_folder_facts: ({ task }) => read(task) })));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   told.press = new Map();
-  told.asked = [];
 });
 
 it('names what stays and what goes before the press, and presses only once that is read', async () => {
-  told.facts = facts({ uncommitted: { files: 12, named: { paths: ['src/apps.rs', 'src/ax.rs'], more: 10 } }, goes: { kind: 'folder', forGood: { paths: ['node_modules'], more: 0 } } });
+  read.mockReturnValueOnce({ uncommitted: { files: 12, named: { paths: ['src/apps.rs', 'src/ax.rs'], more: 10 } }, goes: { kind: 'folder', forGood: { paths: ['node_modules'], more: 0 } } });
   show(rests);
   expect(screen.getByTestId('worktree-card-tidy')).toBeDisabled();
   await screen.findByText('12 uncommitted files will be kept');
@@ -62,7 +58,7 @@ it('names what stays and what goes before the press, and presses only once that 
 });
 
 it('says why a worktree stays, and offers no press for it', async () => {
-  told.facts = facts({ goes: { kind: 'nothing', why: { kind: 'only-here', named: { paths: ['local.db'], more: 0 } } } });
+  read.mockReturnValueOnce({ uncommitted: null, goes: { kind: 'nothing', why: { kind: 'only-here', named: { paths: ['local.db'], more: 0 } } } });
   show(rests);
   await screen.findByText('It cannot be cleared away now');
   expect(card()).toHaveTextContent('local.db');
@@ -76,7 +72,7 @@ it('offers to end what runs, asks where a program would be cut off, and reads no
   expect(told.endTask).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId('worktree-card-end'));
   await waitFor(() => expect(told.endTask).toHaveBeenCalledWith(startedTask.id));
-  expect(told.asked).toEqual([]);
+  expect(read).not.toHaveBeenCalled();
 });
 
 it('brings back what was cleared away, and says what is held while others stand in the way', () => {
@@ -89,7 +85,7 @@ it('brings back what was cleared away, and says what is held while others stand 
   show({ ...rests, tidied: { at: Date.now(), files: 2 } });
   expect(card()).toHaveTextContent('2 files are still kept in Git');
   expect(screen.getByRole('alert')).toHaveTextContent('Other content stands in the same place');
-  expect(told.asked).toEqual([]);
+  expect(read).not.toHaveBeenCalled();
 });
 
 it('closes with Escape back to its row, and with a press elsewhere', async () => {

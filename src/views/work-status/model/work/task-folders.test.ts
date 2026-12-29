@@ -1,12 +1,13 @@
 import { expect, it, vi } from 'vitest';
 
-import type { offerAndPress } from '@/shared/lib/atlas-client/act';
+import { createTaskFolders, type pressFolder } from './task-folders';
 
-import { createTaskFolders } from './task-folders';
+type Answer = Awaited<ReturnType<(typeof pressFolder)[keyof typeof pressFolder]>>;
+type Did = Extract<Extract<Answer, { kind: 'ok' }>['value'][number], { kind: 'done' }>['did'];
 
-const pressing = (answer: unknown) => vi.fn(async () => answer) as unknown as typeof offerAndPress;
-const done = (did: unknown) => ({ kind: 'ok', value: [{ kind: 'done', did }] });
-const changed = { code: 'task-folder-stays', class: 'changed', retry: { kind: 'never' } };
+const pressing = (answer: Answer) => ({ tidy: vi.fn(async (_task: string) => answer), bringBack: vi.fn(async (_task: string) => answer) });
+const done = (did: Did) => ({ kind: 'ok', value: [{ kind: 'done', did }] }) as Answer;
+const changed = { code: 'task-folder-stays', class: 'changed', retry: { kind: 'never' }, requestId: 'r' } as const;
 
 it('tells a press from its start until the list has read what came of it', async () => {
   const seen: (string | undefined)[] = [];
@@ -20,7 +21,7 @@ it('tells a press from its start until the list has read what came of it', async
   expect(folders.read().has('t')).toBe(false);
 });
 
-it.each([
+it.each<[Answer, object]>([
   [done({ kind: 'left-on-disk', folder: '/a' }), { is: 'leftOnDisk', folder: '/a' }],
   [done({ kind: 'files-held', files: 2 }), { is: 'filesHeld', files: 2 }],
   [{ kind: 'ok', value: [{ kind: 'not-done', failure: changed }] }, { is: 'failed', failure: changed }],
@@ -39,5 +40,6 @@ it('presses once however often it is pressed, and each task for itself', async (
   const press = pressing(done({ kind: 'whole' }));
   const folders = createTaskFolders({ press, refresh: async () => {} });
   await Promise.all([folders.tidy('t'), folders.tidy('t'), folders.bringBack('t'), folders.tidy('u')]);
-  expect(vi.mocked(press).mock.calls).toEqual([['task_folder_tidy', { task: 't' }], ['task_folder_tidy', { task: 'u' }]]);
+  expect(press.tidy.mock.calls).toEqual([['t'], ['u']]);
+  expect(press.bringBack).not.toHaveBeenCalled();
 });
