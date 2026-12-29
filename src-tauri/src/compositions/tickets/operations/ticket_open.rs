@@ -11,9 +11,7 @@ use task_changes::{Limits, Lines, PlaceOf, Request, Worktree, read};
 use work_tickets::{Left, LeftLine, Scope, SettledAs, Ticket, TicketNumber};
 
 use crate::compositions::tickets::agents::TalkNow;
-use crate::compositions::tickets::belongs::{
-    asks_the_map, count_outside, grouped, kept, place_of,
-};
+use crate::compositions::tickets::belongs::{asks_the_map, count_outside, grouped, kept, place_of};
 use crate::compositions::tickets::git_reads::{Changed, committed_at};
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::keeps_left::also_left_by;
@@ -458,12 +456,16 @@ impl Reads {
         });
         let newest = ticket.commit.clone();
         let between = base.as_deref().zip(newest.as_deref());
-        let made = between.and_then(|(base, commit)| asked.repository.made_between(top, base, commit));
-        let made = made.iter().flat_map(|made| made.iter()).map(|one| CommitMade {
-            commit: one.commit.clone(),
-            made_at: one.at,
-            subject: one.subject.clone(),
-        });
+        let made =
+            between.and_then(|(base, commit)| asked.repository.made_between(top, base, commit));
+        let made = made
+            .iter()
+            .flat_map(|made| made.iter())
+            .map(|one| CommitMade {
+                commit: one.commit.clone(),
+                made_at: one.at,
+                subject: one.subject.clone(),
+            });
         let commits = TicketCommits {
             made: made.collect(),
             newest_at: newest.as_ref().and_then(|commit| committed_at(top, commit)),

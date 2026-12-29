@@ -73,7 +73,10 @@ fn the_files_stand_beside_the_places_that_were_set_at_the_start() {
     let top = ticket["sessionPlace"]["repositoryPath"].as_str().unwrap();
     assert!(is_same_folder(Path::new(top), &shop.at("shop")), "{top}");
     let made = ticket["commits"]["made"].as_array().unwrap();
-    let made: Vec<_> = made.iter().map(|one| one["commit"].as_str().unwrap()).collect();
+    let made: Vec<_> = made
+        .iter()
+        .map(|one| one["commit"].as_str().unwrap())
+        .collect();
     assert_eq!(made.len(), 3);
     assert_eq!(ticket["commits"]["newest"], made[0]);
     let changes = &ticket["changes"];
@@ -126,7 +129,10 @@ fn a_place_the_scope_was_widened_into_breaks_no_promise_and_says_when() {
     let [source, docs] = [&ticket["mustNot"][0], &ticket["mustNot"][1]];
     assert_eq!(source["changed"], 1, "the file outside of what was added");
     assert_eq!(source["widenedAt"], ticket["widened"][0]["widenedAt"]);
-    assert_eq!((&docs["changed"], &docs["widenedAt"]), (&json!(0), &json!(null)));
+    assert_eq!(
+        (&docs["changed"], &docs["widenedAt"]),
+        (&json!(0), &json!(null))
+    );
 }
 
 #[test]
@@ -149,7 +155,10 @@ fn a_file_moved_out_of_a_place_to_keep_breaks_the_promise_though_its_new_place_w
     shop.git("pay", &["commit", "-qm", "move"]);
     shop.look();
     let kept = opened(&shop, number)["mustNot"][0].take();
-    assert_eq!((&kept["changed"], &kept["widenedAt"]), (&json!(1), &json!(null)));
+    assert_eq!(
+        (&kept["changed"], &kept["widenedAt"]),
+        (&json!(1), &json!(null))
+    );
 }
 
 #[test]
