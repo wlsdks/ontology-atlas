@@ -62,11 +62,11 @@ export function ExternalLink({ href, children, testId, className }: { href: stri
 }
 
 /** The text a press runs, writes or copies. An absolute path outruns a narrow column: it wraps, as a sideways scroll would hide its end. */
-export function EntryText({ children, testId = 'agents-mcp-entry' }: { children: string; testId?: string }) {
+export function EntryText({ children, testId = 'agents-mcp-entry', className }: { children: string; testId?: string; className?: string }) {
   return (
     <pre
       data-testid={testId}
-      className="atlas-scroll-quiet max-h-64 min-w-0 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-label leading-prose text-[color:var(--color-text-secondary)]"
+      className={cn('atlas-scroll-quiet max-h-64 min-w-0 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-label leading-prose text-[color:var(--color-text-secondary)]', className)}
     >
       {children}
     </pre>
