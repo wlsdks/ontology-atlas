@@ -101,7 +101,6 @@ function shopTickets({ shop, ticket }: SiteWords): PlantedTickets {
 function reasonOf([title, lead, more]: readonly [string, string, string], at: number, lines: number, file: string): WikiChange {
   return {
     commit: createHash("sha1").update(title).digest("hex"), committedAt: ago(at === 0 ? 4 : (9 + at * 17) * 1_440), title, lead, paragraphs: [lead, more].filter(Boolean), lines, files: [{ path: file, lines }], moreFiles: 0,
-    shapes: Array.from({ length: lines }, (_, line) => [(line % 4) * 2, 20 + ((line * 7) % 50)]).flat(),
   };
 }
 

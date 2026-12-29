@@ -49,8 +49,8 @@
         "text": "Press Browse and choose a Git repository. If Atlas offers to create an atlas folder, choose “Open … as it is”."
       },
       "task": {
-        "title": "In Work, open a new worktree and write the task",
-        "text": "Press Create worktree. Atlas makes the worktree and a branch, starts Claude Code there, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes."
+        "title": "Open Work and write the task in one sentence",
+        "text": "Press Start. Atlas makes a new worktree and a branch, starts Claude Code there, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes."
       }
     },
     "differs": {

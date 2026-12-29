@@ -49,8 +49,8 @@
         "text": "点“浏览”，选择一个 Git 仓库。如果询问是否创建 atlas 文件夹，请点“按原样打开”。"
       },
       "task": {
-        "title": "在“工作”中新建工作树，写下任务",
-        "text": "点“创建工作树”，Atlas 会新建工作树和分支，在其中启动 Claude Code，并请它报告没有做的事。如果 Claude Code 询问是否信任该文件夹，请选 Yes。"
+        "title": "打开“工作”，用一句话写下任务",
+        "text": "点“开始”，Atlas 会新建工作树和分支，在其中启动 Claude Code，并请它报告没有做的事。如果 Claude Code 询问是否信任该文件夹，请选 Yes。"
       }
     },
     "differs": {
