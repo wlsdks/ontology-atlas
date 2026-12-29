@@ -76,20 +76,28 @@ const conflictsOf = (answer: HarnessConflictsRead, last: Read | null = answer.st
 
 const view = (conflicts: HarnessConflicts) => (
   <IntlProvider locale="en" messages={enMessages} timeZone="UTC" now={new Date(Date.UTC(2026, 11, 14, 10, 0))}>
-    <HarnessConflictsView listSeat={null} repoRoot={null} conflicts={conflicts} />
+    <HarnessConflictsView repoRoot={null} conflicts={conflicts} />
   </IntlProvider>
 );
+
+const pairNamed = (name: RegExp) => screen.getByRole('button', { name });
 
 afterEach(() => {
   clipboard.texts = [];
 });
 
 describe('HarnessConflictsView with colliding pairs', () => {
-  it('lists a pair nobody works on apart from the ones to settle', () => {
-    render(view(conflictsOf(read({ pairs: [COLLIDING, pair(side('chore/old-icons'), B, [COUPON], { quiet: ['chore/old-icons'] })] }))));
-    const quiet = screen.getByTestId('harness-conflicts-quiet');
-    expect(within(quiet).getAllByTestId('harness-conflicts-pair')).toHaveLength(1);
-    expect(quiet).toHaveTextContent('chore/old-icons');
+  it('walks the conflicts with the arrows, from the top of the map', () => {
+    render(view(conflictsOf(read({ pairs: [COLLIDING, pair(side('chore/old-icons'), side('docs/returns'), [COUPON], { quiet: ['chore/old-icons'] })] }))));
+    const first = pairNamed(/feat\/cart-merge and fix\/coupon-dates conflict in cart-total\.ts/);
+    expect(first).toHaveAttribute('aria-current', 'true');
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    const quiet = pairNamed(/chore\/old-icons and docs\/returns.*No commit for 7 days: chore\/old-icons/);
+    expect(quiet).toHaveFocus();
+    expect(first).toHaveAttribute('tabindex', '-1');
+    fireEvent.click(quiet);
+    expect(quiet).toHaveAttribute('aria-current', 'true');
   });
 
   it("copies each side's own note only on its press, and says where to paste it", async () => {
@@ -107,7 +115,7 @@ describe('HarnessConflictsView with colliding pairs', () => {
     expect(clipboard.texts[0]).not.toContain('fix(cart): drop expired coupons');
 
     // No agent works in the second pair's first folder, so the answer names the folder instead.
-    fireEvent.click(screen.getAllByTestId('harness-conflicts-pair')[1]!);
+    fireEvent.click(pairNamed(/docs\/returns/));
     fireEvent.click(screen.getByTestId('harness-conflicts-copy-a'));
     expect(await screen.findByText('Copied. Start an agent in /Users/probe/storefront-반품 and paste it there.')).toBeInTheDocument();
   });
@@ -118,8 +126,8 @@ describe('HarnessConflictsView with colliding pairs', () => {
     expect(shown).toHaveTextContent('First 8 of 46 lines');
     expect(shown).not.toHaveTextContent('cart.items[8]');
     expect(screen.getAllByTestId('harness-conflicts-place')).toHaveLength(2);
-    // The second place has no text before both, so no empty block is drawn for it.
-    expect(within(shown).getAllByText(enMessages.harnessConflicts.hunk.before, { exact: true })).toHaveLength(1);
+    // The second place has no text before both, so nothing offers to open it.
+    expect(within(shown).getAllByTestId('harness-conflicts-before')).toHaveLength(1);
     const all = screen.getByTestId('harness-conflicts-show-all');
     all.focus();
     fireEvent.click(all);
@@ -132,7 +140,7 @@ describe('HarnessConflictsView with colliding pairs', () => {
 
   it('offers no note for the base branch side of a collision that moved there', () => {
     render(view(conflictsOf(read({ branches: 1, compared: [compared(B)], pairs: [pair(B, BASE, [COUPON], { bIsBase: true })] }))));
-    expect(screen.getByTestId('harness-conflicts-pair')).toHaveTextContent(/fix\/coupon-dates and main/);
+    expect(screen.getByTestId('harness-conflicts-pair')).toHaveAccessibleName('fix/coupon-dates and main conflict in cart-total.ts');
     expect(screen.getByTestId('harness-conflicts-copy-a')).toBeInTheDocument();
     expect(screen.queryByTestId('harness-conflicts-copy-b')).toBeNull();
   });
@@ -142,7 +150,7 @@ describe('HarnessConflictsView between reads', () => {
   it('says a pair no longer collides in one line, and says nothing of a pair whose worktree went away', () => {
     const first = render(view(conflictsOf(read({ pairs: [COLLIDING] }))));
     first.rerender(view(conflictsOf(read())));
-    expect(screen.getByTestId('harness-conflicts-settled')).toHaveTextContent('feat/cart-merge and fix/coupon-dates no longer collide.');
+    expect(screen.getByTestId('harness-conflicts-settled')).toHaveTextContent('feat/cart-merge and fix/coupon-dates no longer conflict.');
     first.unmount();
 
     const second = render(view(conflictsOf(read({ pairs: [COLLIDING] }))));
@@ -159,10 +167,10 @@ describe('HarnessConflictsView between reads', () => {
   it('keeps the selected pair and shows its new lines after a session commits and still collides', () => {
     const other = pair(side('docs/returns'), A, [file('docs/returns.md', { kind: 'binary' })]);
     const shown = render(view(conflictsOf(read({ pairs: [COLLIDING, other] }))));
-    fireEvent.click(screen.getAllByTestId('harness-conflicts-pair')[1]!);
+    fireEvent.click(pairNamed(/docs\/returns/));
     shown.rerender(view(conflictsOf(read({ pairs: [COLLIDING, { ...other, files: [file('docs/refunds.md', { kind: 'binary' })] }] }))));
-    expect(screen.getByTestId('harness-conflicts-file')).toHaveTextContent('docs/refunds.md');
-    expect(screen.getAllByTestId('harness-conflicts-pair')[1]).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('harness-conflicts-file-tab')).toHaveTextContent('docs/refunds.md');
+    expect(pairNamed(/conflict in refunds\.md/)).toHaveAttribute('aria-current', 'true');
   });
 
   it('keeps the last pairs under a failed read, and a failure after a clean result never reads as no collision', () => {

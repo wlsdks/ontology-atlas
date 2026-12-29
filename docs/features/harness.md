@@ -72,8 +72,7 @@ draws no tab row, only the stage below (decision `8e69bcb5`).
 last check read a session or a note), and Context until a first check has ended, when the last one
 read nothing, or when Improve is not drawn (decision `5172ef7d`, extended on 2026-12-23). That is judged once per repository, on Improve's first answer: a check that
 ends while the person is on Improve shows its result there. A return within the app's run lands on
-the tab the person left, with the row they had chosen in it, proposals waiting or not: Needs you
-counts those. Connecting a repository here opens
+the tab the person left, with the row they had chosen in it, proposals waiting or not. Connecting a repository here opens
 Context, the first tab with something to read.
 Almost the whole harness lives in dot directories, which only the installed app's read-only harness
 commands can read. A pressed tab writes `?view=`, and an address that names a view always wins.
@@ -123,8 +122,7 @@ the project's panel on the map, whose Check code measures and writes the record 
 folder meanwhile. A connection record that cannot be read at all (`harness-binding-unreadable`:
 damaged, written by a newer Atlas, or refused by the disk) is said as that, never as no code folder
 connected: the failed stage counts nothing, offers Read it again, and links to the project on the
-map, whose panel says which of the three it is. Needs you then names Harness among what it could not
-read. The shell-wide
+map, whose panel says which of the three it is. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
 What Harness is (`harness.explainer`) is said once, over Context; no other tab repeats it.
@@ -148,12 +146,12 @@ file is opened from the list, the list stops at 52.5rem and the inspector takes 
 prose at most 40rem wide; on the other tabs the inspector is `--harness-inspector-w` (360 to 560px). The list stands where it was
 left when the person comes back to Harness. The inspector's head (what is
 selected) and foot (its decisions: Keep and Dismiss, Undo, Copy path, Ask an agent) stay in view
-while its body scrolls; a file preview fills the body and counts the lines it shows. Conflicts puts
-the selected pair's lines on the wide side. Nothing animates. On a page under
-840px (the agent panel beside it) Context, Guardrails and Hooks show the inspector alone, and the
-title bar's **Files** or **Hooks** button brings the list in its place. Improve, Conflicts and
-Experiments start with their list; a press on a row opens it, and the **Proposals**, **Conflicts** or
-**Experiments** button goes back and forth.
+while its body scrolls; a file preview fills the body and counts the lines it shows. Conflicts and
+Hooks & CI have one pane and no inspector. Nothing animates but a line of its map, after a new comparison. On a page under
+840px (the agent panel beside it) Context and Guardrails show the inspector alone, and the
+title bar's **Files** button brings the list in its place. Improve and Experiments start
+with their list; a press on a row opens it, and the **Proposals** or **Experiments** button goes back
+and forth. Conflicts never folds: there its two sides stand one over the other.
 
 **A section tab** (`HarnessSectionView`) is its title with an (i) listing its groups
 (`harness.loop.groupLine.*`), its lead, its problems, a summary (Context: what each tool reads at
@@ -228,26 +226,36 @@ format characters.
 five stages on one band, Edit, Commit and Push on this computer, a dashed boundary, then Pull
 request and After merge in CI (`harness.checks.path.*`). Each stage shows its name and one count;
 Pull request adds its Only in CI count. Push is selected on arrival (else the first stage with
-something); arrow keys, Home and End move along the band. The selected stage's heading says when it
-runs and its list fills the list pane, on column tracks the stage's rows share (on this computer's stages a command takes its own width up to 48rem, so the CI mark stands right after it): Edit is the hook list above; Commit lists commit-time Git
-hooks, then those after a pull or a branch switch; Push, whose heading says that a push
-from Atlas skips them, lists `pre-push`, the checks it runs and the
-scripts it calls (a path inside a pattern is no call), each command marked Also in CI when a pull-request job's verdict names the same
-check, This computer only when none does, and Can't tell for a script Atlas does not read; Pull
-request lists jobs grouped by what the files tell (Only in CI, Partly before
-push, Also before push, Can't tell), a group with no jobs not drawn and a group past twelve rows
-folded behind `harness.checks.showAll`; After merge lists workflows On main, then Release or by
-hand, a workflow in both drawn once. The inspector is the selected row's detail (a dialog under
-1040px), Push's Ask an agent pinned in its foot: where it is
-written with Copy file path, why a job sits in its group, Runs on, When, and the commands as written
-with Copy command. Ask an agent drafts a question in the map conversation on `pre-push` and on any
-job CI runs that push does not, and sends nothing. The path is built only while Checks is drawn,
+something); arrow keys, Home and End move along the band. Under the band
+the page has one shape on every stage: the stage's name with a line that says in plain words what
+happens there, then sections in two columns (one column where the page is under 1100px), each a
+heading with its count, one fact beside it, and rows that open in place.
+
+| Stage | Left | Right |
+|---|---|---|
+| Edit | the hooks agents run after an edit or a reply, the whole width | |
+| Commit | the Git hooks with their file and when each runs, those after a pull or a branch switch last, the whole width | |
+| Push | how long the last push took (below) | the commands that run: name, command, where |
+| Pull request | Only in CI, then Can't tell and workflows Atlas could not read | Before a push too |
+| After merge | workflows on main | Release or by hand; under both, Missed (below) |
+
+A command's row says **Only here**, **Also in CI** (a pull-request job's verdict names the same check)
+or **Unknown** (a script Atlas does not read), in that order; a path inside a pattern is no call.
+A section with no rows is not drawn and the other takes the width; one past twelve rows folds behind
+`harness.checks.showAll`. Push's line says that a push from Atlas skips the hook, and the hook's file
+stands at the right of the heading as a button that opens its facts, Copy file path and Ask an agent.
+
+No row is open on arrival and one is open at a time. The open row takes a surface and shows its
+command whole, whether it runs here and why, when, and the commands as written, with Copy command and
+Copy file path. The arrow keys, Home and End move between rows and open nothing; Enter opens or
+closes; Escape closes the open row with the focus on it. Ask an agent drafts a question in the map
+conversation on `pre-push` and on any job CI runs that push does not, and sends nothing. The path is built only while Checks is drawn,
 from texts the scan already read: Git hooks, workflows, check scripts and
 `.github/check-programs.yml`, a declarative file that says what each script a hook or workflow
 calls checks. Atlas reads it and runs nothing.
 
 **Missed** (`docs/specs/2026-12-19-fixed-later.md`, `harness.checks.missed.*`) sits under After
-merge's heading, above its workflows, in the app with a connected repository. One button asks an agent
+merge's workflows, the whole width, in the app with a connected repository. One button asks an agent
 to look through the Git history for problems fixed only after they had been merged, to group them, and
 to write them as pages in `repeated-fixes/` in the ontology folder
 (`docs/contracts/repeated-fixes.md`). The first look starts two months back, a later one from the last
@@ -260,20 +268,20 @@ Atlas reads no commit and writes no page.
 
 Once there are pages, their kinds stand there instead, in the overview's order, five until Show all, each with the
 number of fixes its page names; the screen says that Atlas has checked neither. The path names their count on After merge, and Find more
-the checks missed folds the request above under the list. The chosen kind's detail shows how its document begins and one press, **Look for this
+the checks missed folds the request above under the list. An opened kind shows how its document begins and one press, **Look for this
 in today's code** (`harness.checks.missed.today.*`). It sends the named agent a request to search today's
 code for the same fault, to have a fresh agent that has not seen the search check each place, to answer in
 the conversation and to change no file. An agent that cannot start another is told to say that nothing
 was checked. Atlas checks none of this itself and keeps no result.
 
-**Push times** (`docs/specs/2026-12-15-checks-push-lane-times.md`, `harness.checks.push.*`) sits
-after the `pre-push` row, on the command rows' columns: one heading row (Push times, the last push's
-branch and when, Range of recent passes, and a Recent pushes button), then Whole push, its wait and
-the budget the hook recorded (a pass over it says so in warning ink), then one static row per lane
-named in the last 20 pushes, sorted by the high end of its range. Each Last cell is a time, Failed,
-Skipped with its cause, or Not run; each range is the lowest and highest of the last 20 passing
-runs, shown from two beside a `RangeMark` on one shared scale whose dot is the last time. One pass
-reads as that pass with a bare track; a lane that never passed says so and draws no track. There is
+**Push times** (`docs/specs/2026-12-15-checks-push-lane-times.md`, `harness.checks.push.*`) is
+the left section of Push: its title, how long ago that push was, and a Recent pushes button. Whole
+push stands first, then one row per lane named in the last 20 pushes that has a time, on one axis from
+0 to the larger of the goal the hook recorded and the longest time. A light bar is this time, the grey
+bar behind it the lowest to the highest of the last 20 passing runs, shown from two; the dashed line
+is the goal. A push past the goal says by how much in warning ink. The value at the right is a time,
+Failed, Passed before, or Not run; the range in words is the row's tooltip and accessible name. Lanes
+that were skipped and never passed are named in one line under the key and draw no row. There is
 no median, a skip never counts as a pass, and lane times are never summed into the push. Recent
 pushes lists the last 10, newest first: when, branches, time, and the lanes skipped with why. With
 no record and a `pre-push` read, one line and an Ask an agent button draft a request to set
@@ -482,10 +490,9 @@ lead to join and stays a run under its own short session id. It sends nothing, a
   change is judged once, against the up to 20 sessions before it: Helped, No change or Worse
   against a usual range, or Not enough history to judge; until then it reads Watching with how
   many of 15 sessions followed. Nothing else is summed: no score, points or streak.
-- **Around the view.** The rail's Harness item opens Improve while proposals wait, Context
-  otherwise, and draws no number: the proposals count on For you's tile and stand as rows there
-  ([for-you.md](for-you.md)). The Improve tab carries the
-  same count. Settings › Privacy · data › Stored on this computer holds Harness
+- **Around the view.** The rail's Harness item draws no number: the Improve tab carries the count,
+  and Needs you, when nothing waits there, says in one line how many proposals are here
+  ([for-you.md](for-you.md)). Settings › Privacy · data › Stored on this computer holds Harness
   history: its size across repositories (kB under a megabyte) and Delete, the background switch, how long numbers stay
   (30 days, 120 days by default, 1 year, or Off, which keeps no number once Claude Code deletes
   its session file), and Claude Code's own `cleanupPeriodDays`, read only. Delete empties the
@@ -504,26 +511,34 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
 
 - **The tab.** Drawn only once the first answer says there are two or more worktrees, so the tab
   set changes at most once. Its number is the pairs that collide, with the warning dot above zero;
-  a pair with a branch nobody works on (no agent, no commit for seven days) is listed last under its
-  own small heading and not counted, though the page's heading counts it. `?view=conflicts` with one worktree says there is nothing to compare
-  (`harnessConflicts.one.*`). Arrival and the rail's number stay Improve's.
-- **The page.** Heading and the time of the comparison alone; **Compare again** sits in the page
-  header's actions. Then the pairs on the left and the selected pair on the right, wider here than on the other tabs because it holds
-  code: each side's branch, folder and agent, then per file both sides' lines, the text before both
-  and each side's commit subjects. An excerpt is eight lines, with Show all for the rest of the 40
-  the read sends of one text, named with how many there are. A file too large to show, or one a
-  Git setting names a merge program for, is named without lines and counts as colliding where both
+  a pair with a branch nobody works on (no agent, no commit for seven days) is drawn last, quieter and
+  with "No commit for 7 days", and not counted, though the page's heading counts it.
+  `?view=conflicts` with one worktree says there is nothing to compare (`harnessConflicts.one.*`).
+  Arrival and the rail's number stay Improve's.
+- **The map** (2026-12-30, `MergeMap`; order in `branch-rows.ts`, geometry in `merge-lines.ts`). Each
+  branch is a line in its own hue on its way to the base branch. One whose every pair was compared and
+  merges arrives there. Two that conflict run into each other, with the file named where they meet;
+  one that conflicts with the base branch meets its mark on the base branch's own line. One with a
+  pair nobody compared is a dotted line that stops, with the reason beside it. A branch stands beside
+  its partner, a pair further apart meets in a later column, and no line runs over a file's name.
+  More than five clean branches, or five not compared, fold behind one row. The mark beside a name is
+  the agent at work there. A long name gives way in its middle and is whole in its tooltip. The map is
+  a list of buttons for the keyboard: arrows walk the conflicts, Enter opens one, the first is open.
+- **Under the map**, a tab for each file of the chosen conflict, then both versions of the same lines
+  face to face, one place on one row, each with its branch, the newest commit that changed the file
+  and **Copy note**. Words a side changed against the text before both stand on its hue; that text
+  folds under its place. An excerpt is eight lines, with Show all for the rest of the 40 the read
+  sends of one text, named with how many there are. A file too large to show, or one a Git setting
+  names a merge program for, has a sentence instead of lines and counts as conflicting where both
   sides changed it. No such program runs for the comparison, not the person's own either: it may
-  write files in the folder. Pairs that change the
-  same files and still merge are one closed line; pairs that were not compared say why, and
-  **Compare again** goes on with the ones past the limit. With no collision, the compared branches
-  are listed instead, each with its folder, the agent at work there if known, its commits ahead of
-  the base branch and that it has no conflict with the base, or, when its pair with the base was
-  not compared, that it was not (`compared`, filled from Workshop's snapshot). The sentence says one branch was compared with the base branch, or several with each
-  other and with the base branch. "No branches collide" is said only when every pair got a
-  verdict. With some left out the title is "No collision found so far" and the sentence counts the
-  compared pairs of all; with none compared the page says the branches could not be compared, that a
-  collision is unknown, and when it tried (`harnessConflicts.notCompared.*`).
+  write files in the folder.
+- **With no conflict** every line arrives, and two branches that changed the same files are joined by a
+  dotted line with their number; the files are listed below. "No branches conflict right now" is said
+  only when every pair got a verdict. With some left out the title is "No conflict found so far" and
+  the sentence counts the compared pairs of all; with none compared the page says the branches could
+  not be compared and that a conflict is unknown (`harnessConflicts.notCompared.*`). **Compare again**
+  in the title bar goes on with the pairs past the limit; its tooltip has the time of the comparison,
+  and the (i) beside it says how a comparison works.
 - **Copy note** puts a note for one branch's session on the clipboard, only on the press
   (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its
   folder, the lines, the reasons and what to do, at most 200 lines. Its first line says that quoted
@@ -531,7 +546,8 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   run of backticks quoted, and characters nobody sees are left out. Places past that are named by file
   and line. What the note says shows it before the press, with the reminder that the agent sends it
   to its provider. Atlas settles nothing: there is no merge editor and no button that takes a side.
-- **After a commit** a pair that no longer collides leaves with one line until the person leaves the
+- **After a commit** the lines of a changed pair move from their old end to the new one, at once with
+  reduced motion. A pair that no longer conflicts leaves with one line until the person leaves the
   tab, said only when the new answer compared both branches (`compared`) and did not leave the pair
   untried: a removed worktree, a switched branch or a stopped rebase takes a row away without a
   word. When one side was merged and the other now collides with the base branch, that pair takes its
@@ -539,5 +555,5 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
 - **Reading** (`useHarnessConflicts`, `src/entities/harness-conflicts/`): while any Harness tab or
   Workshop is shown, at first and when Workshop's fingerprint changes, at most once in ten seconds,
   and never while the window is hidden. A press inside the ten seconds waits for them. A read that
-  ends after a newer one is dropped. A failed read keeps the last list under it with its time.
+  ends after a newer one is dropped. A failed read keeps the last map under it with its time.
   Nothing is stored.

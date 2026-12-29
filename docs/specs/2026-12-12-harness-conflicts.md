@@ -352,3 +352,9 @@ None. The owner delegated the two open choices on 2026-12-12; record `ded93434` 
 - 2026-12-24: Monitor's four tabs of 2026-12-22 had left the count on Worktrees alone. A dot on that
   tab now says it from every tab, so Monitor compares while any of them is shown, still only when
   its own watch sees Git's records change and at most once in 10 seconds.
+- 2026-12-30: the list of pairs, the inspector and the table of compared branches gave way to one map.
+  Each branch is a line to the base branch; two that conflict run into each other where the file is
+  named, and both versions of the same lines face each other below. The rule that decides is unchanged:
+  a branch arrives only when every one of its pairs was compared and merges. "Copy note" keeps the
+  branch in its accessible name. What the page draws is in `docs/features/harness.md`; the wording
+  above that says "collide" is now "conflict". The payload and Rust did not change.
