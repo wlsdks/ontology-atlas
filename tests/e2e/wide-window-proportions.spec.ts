@@ -8,7 +8,7 @@ import { fakeOperations } from "./fake-operations";
 import { installHarnessRuntime, mountHarnessVault } from "./harness-tab-fixture";
 import { navigateInApp } from "./navigate-in-app";
 import { openFolderFromFirstRun } from "./open-folder";
-import { clippedText, setTextSize, SMALLEST_WINDOW, TEXT_SIZES } from "./page-fit";
+import { AREA_GAP, clippedText, setTextSize, SMALLEST_WINDOW, TEXT_SIZES } from "./page-fit";
 import { waitFrames } from "./settle";
 
 /**
@@ -111,7 +111,7 @@ function expectReview({ rem, scrolls, measure, list, pane, asked, right, code, a
   }
   expect.soft(right.width, "an answer is no wider than it reads").toBeLessThanOrEqual(18.75 * rem + 1);
   expect.soft(code.bottom, "the code ends over the answers").toBeCloseTo(answers.top, 0);
-  expect.soft(code.right, "and reaches the page's edge").toBeCloseTo(sheetEnd, 0);
+  expect.soft(code.right, "and reaches the edge of the area").toBeCloseTo(sheetEnd - AREA_GAP, 0);
   expect.soft(code.left, "beside the description").toBeGreaterThan(textLeft);
   expect.soft(code.width / pane.width, "seven of its twelve parts").toBeCloseTo(7 / 12, 2);
 }
