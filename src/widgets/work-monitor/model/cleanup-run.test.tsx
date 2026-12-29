@@ -6,7 +6,7 @@ import type { Became, Step } from '@/shared/lib/atlas-client/act';
 import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
 import { invokeOf, type ActFakes, type AnswerOf, type OperationFakes } from '@/tests/helpers/fake-operations';
 
-import { canPutBack, cleanupPlanSeen, closeCleanupDialog, confirmCleanup, hideCleanup, pressCleanup, putBackRemoved, useCleanup, useCutOffRemoval } from './cleanup-run';
+import { canPutBack, cleanupPlanSeen, closeCleanupDialog, confirmCleanup, hideCleanup, pressCleanup, putBackRemoved, removeShown, useCleanup, useCutOffRemoval } from './cleanup-run';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({
@@ -49,6 +49,38 @@ beforeEach(() => {
   dismissed.mockReset();
 });
 afterEach(() => act(() => closeCleanupDialog()));
+
+describe('a press on a page that showed every row', () => {
+  const both = new Map(items.map((item) => [item.key, true]));
+
+  it('removes without the dialog, also the first time on this Mac', async () => {
+    cleanupPlanSeen.write('unseen');
+    rust(removal(() => [removed, removed]));
+    await act(async () => expect(await removeShown(REPOSITORY, both)).toEqual({ came: 'over', free: { before: 10, after: 20 } }));
+    expect(shown()).toMatchObject({ open: false, phase: 'done' });
+    expect(cleanupPlanSeen.read(), 'no plan was read in the dialog').toBe('unseen');
+  });
+
+  it.each([
+    ['one it did not show', new Map([['branch:one', true]])],
+    ['a worktree where it showed a branch alone', new Map([['branch:one', true], ['branch:two', false]])],
+  ])('removes nothing once the plan holds %s', async (_, showed) => {
+    rust(removal(() => [removed, removed]));
+    await act(async () => expect(await removeShown(REPOSITORY, showed)).toEqual({ came: 'foundMore' }));
+    expect(asked('work_status_cleanup', 'press')).toBe(0);
+  });
+
+  it('asks first after a removal that was cut off, and lets go where the answer is no', async () => {
+    cutOff = [cutOffRow];
+    rust(removal(() => [removed, removed]));
+    let came: unknown;
+    act(() => void removeShown(REPOSITORY, both).then((answer) => { came = answer; }));
+    await waitFor(() => expect(shown()).toMatchObject({ open: true, phase: 'confirm' }));
+    act(() => closeCleanupDialog());
+    await waitFor(() => expect(came).toEqual({ came: 'left' }));
+    expect(asked('work_status_cleanup', 'press')).toBe(0);
+  });
+});
 
 describe('the cleanup run', () => {
   it('ends every row from the answer when no step arrived', async () => {

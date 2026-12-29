@@ -5,7 +5,7 @@ import type { BuildOutputRead } from '@/shared/contract/work-status';
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
-import { diskNow, pressClear, pressStop, useDiskRun } from './disk-run';
+import { diskNow, pressClear, pressStop, rereadWorktrees, useDiskRun } from './disk-run';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => true, Channel: class {} }));
@@ -20,7 +20,7 @@ it('keeps a Stop pressed before Rust clears, and sends it once Rust does, with t
   let stops = 0;
   native.invoke.mockImplementation(invokeOf({
     build_output_read: () => told,
-    build_output_clear: { offer: () => ({ shown: null }), press: () => new Promise<never>(() => undefined) },
+    build_output_clear: { offer: () => ({ shown: { worktreeIds: [] } }), press: () => new Promise<never>(() => undefined) },
     build_output_stop: () => {
       stops += 1;
       return null;
@@ -48,7 +48,7 @@ it('says that a refused clear failed, and leaves one whose answer was lost to wh
   let isOffered = false;
   native.invoke.mockImplementation(invokeOf({
     build_output_read: () => told,
-    build_output_clear: { offer: () => (isOffered ? { shown: null } : { refused: FAILED }), press },
+    build_output_clear: { offer: () => (isOffered ? { shown: { worktreeIds: [] } } : { refused: FAILED }), press },
   }));
   const { result } = renderHook(() => useDiskRun('/lost', true));
   await seconds(1);
@@ -66,11 +66,61 @@ it('says that a refused clear failed, and leaves one whose answer was lost to wh
 it('goes on being read for the bar once the panel over it is closed', async () => {
   let told: BuildOutputRead = answers.clearing;
   native.invoke.mockImplementation(invokeOf({ build_output_read: () => told }));
-  const bar = renderHook(() => useDiskRun('/both', true, false));
+  const bar = renderHook(() => useDiskRun('/both', true, 'space'));
   const panel = renderHook(() => useDiskRun('/both', true));
   await seconds(1);
   panel.unmount();
   told = answers.endedWithNothingMore;
   await seconds(2);
   expect(diskNow(bar.result.current)?.clearing).toBeNull();
+});
+
+it('asks for what each worktree holds where the last reading left it out, and keeps the last until the next has it', async () => {
+  const worktrees = [{ worktreeId: 'one', heldBytes: 9, wholeProfileBytes: 5, outputStays: null }];
+  const asked: boolean[] = [];
+  let told: BuildOutputRead = { ...answers.somethingToClear, figure: { incrementalBytes: 0, wholeProfileBytes: 5, hasOutput: true, readAt: '', worktrees } };
+  native.invoke.mockImplementation(invokeOf({
+    build_output_read: ({ readsWorktrees }) => {
+      asked.push(readsWorktrees === true);
+      return told;
+    },
+  }));
+  const { result, unmount } = renderHook(() => useDiskRun('/held', true, 'worktrees'));
+  await seconds(0);
+  expect(result.current.worktrees).toEqual(worktrees);
+  told = answers.somethingToClear;
+  await seconds(120);
+  asked.length = 0;
+  await seconds(2);
+  expect(asked).toContain(true);
+  expect(result.current.worktrees).toEqual(worktrees);
+  unmount();
+});
+
+it('reads the worktrees again for a window that comes back only once that is five minutes old, or something changed', async () => {
+  const asked: boolean[] = [];
+  const read = () => ({ ...answers.somethingToClear, figure: { incrementalBytes: 0, wholeProfileBytes: 5, hasOutput: true, readAt: new Date().toISOString(), worktrees: [] } });
+  let told = read();
+  native.invoke.mockImplementation(invokeOf({
+    build_output_read: ({ readsWorktrees }) => {
+      asked.push(readsWorktrees === true);
+      if (readsWorktrees) told = read();
+      return told;
+    },
+  }));
+  const comeBack = async () => {
+    asked.length = 0;
+    const { unmount } = renderHook(() => useDiskRun('/back', true, 'worktrees'));
+    await seconds(1);
+    unmount();
+    return asked.includes(true);
+  };
+  expect(await comeBack()).toBe(true);
+  await seconds(60);
+  expect(await comeBack()).toBe(false);
+  await seconds(5 * 60);
+  expect(await comeBack()).toBe(true);
+  await seconds(1);
+  rereadWorktrees();
+  expect(await comeBack()).toBe(true);
 });

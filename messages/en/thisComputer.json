@@ -3,7 +3,8 @@
   "view": {
     "overview": "At a glance",
     "chart": "Last 15 minutes",
-    "ports": "Ports"
+    "ports": "Ports",
+    "cleanUp": "Clean up"
   },
   "bar": {
     "elsewhere": "Other folders",
@@ -64,5 +65,61 @@
       "day": "since {date}"
     },
     "sessionGoesOn": "The session keeps working"
+  },
+  "cleanUp": {
+    "disk": "Disk",
+    "free": "<figure>{free}</figure> / {total} GB free",
+    "stays": "Stays",
+    "used": "Used",
+    "press": "Clean up {size} GB",
+    "nothing": "Nothing to clean up now",
+    "foundMore": "Newly merged work was found",
+    "checking": "Checking {base}",
+    "removing": "Removing",
+    "clearing": "Clearing",
+    "turn": "{at} / {of}",
+    "stopping": "Stopping after this folder",
+    "awaiting": "Space is coming back",
+    "freed": "{size} GB freed",
+    "again": "Try {size} GB again",
+    "merged": "Merged worktrees and branches",
+    "mergedNote": "Put back makes them again",
+    "cache": "Build cache",
+    "cacheNote": "Folders and code stay. The next build starts over.",
+    "kept": "Worktrees that stay",
+    "worktrees": "Worktrees",
+    "branches": "{count, plural, one {# branch} other {# branches}}",
+    "noWorktree": "No worktree",
+    "more": "{count} more",
+    "fold": "Show fewer",
+    "gb": "{size} GB",
+    "small": "Under 1 GB",
+    "unknownSize": "Size not known",
+    "failed": "Could not delete it",
+    "server": "A server is running",
+    "stopPort": "<figure>{port}</figure> Stop",
+    "branchLeft": "The branch is still here",
+    "fetchFailed": "Could not reach origin",
+    "why": {
+      "main": "Main checkout",
+      "notInBase": "Not in {base} yet",
+      "uncommitted": "Uncommitted changes",
+      "agent": "An agent is working",
+      "terminal": "A terminal is open",
+      "program": "A program is running",
+      "inUse": "In use",
+      "justUsed": "Built within the hour",
+      "files": "Files only here",
+      "secret": "Holds a secret file",
+      "terminalOnly": "Only a terminal can remove it",
+      "originAhead": "origin has newer commits",
+      "putBack": "Put back",
+      "noWork": "No commits yet",
+      "inProgress": "Git work unfinished",
+      "holdsWorktree": "Holds another worktree",
+      "liveLock": "Locked by a session",
+      "base": "On {base}",
+      "needsLook": "Needs a look"
+    }
   }
 }

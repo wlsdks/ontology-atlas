@@ -399,10 +399,13 @@ test("the keyboard alone clears and stops, and is never lost", async ({ page }) 
   await expect(diskAct(page)).toBeFocused();
 });
 
-test("an amount is picked, kept and switched off again, and Clear is there without it", async ({ page }) => {
+test("the disk leads to Clean up, where an amount is picked, kept and switched off again", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
-  await expect(page.getByTestId("monitor-disk-rule"), "the rule is set on the page").toHaveCount(0);
+  await expect(page.getByTestId("monitor-disk-rule"), "the rule is set in Clean up").toHaveCount(0);
   await page.getByTestId("monitor-see-all").click();
+  await expect(page.getByTestId("computer-disk-line")).toHaveText(/^About \d+ GB of build cache to clear$/);
+  await page.getByTestId("computer-open-clean-up").click();
+  await expect(page.getByTestId("computer-clean-up")).toBeVisible();
   const rule = page.getByTestId("monitor-disk-rule");
   const choice = page.getByTestId("monitor-disk-rule-select");
   await expect(rule).toContainText("Auto-clear build cache when space is low");
@@ -411,18 +414,16 @@ test("an amount is picked, kept and switched off again, and Clear is there witho
   await expect(list).toContainText("without asking");
   await list.getByRole("option", { name: "Below 200 GB" }).click();
   await expect(choice).toHaveText("Below 200 GB");
-  await expect(diskLine(page)).toHaveText("Auto-clear on");
-  await expect(diskAct(page)).toHaveCount(0);
   const views = page.getByTestId("computer-views").getByRole("tab");
   await views.nth(1).click();
-  await views.first().click();
+  await expect(rule).toHaveCount(0);
+  await views.last().click();
   await expect(rule).toHaveAttribute("data-keeps-free", "gb200");
   await choice.focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   await expect(rule).toHaveAttribute("data-keeps-free", "off");
-  await expect(diskAct(page)).toHaveText(/^Clear/);
   await expect(choice).toBeFocused();
   const asked = (await sentTo(page, "build_output_rule_set")) as { ask: string; input?: { amount: string | null } }[];
   expect(asked.filter(({ ask }) => ask === "offer").map(({ input }) => input?.amount)).toEqual(["gb200", null]);

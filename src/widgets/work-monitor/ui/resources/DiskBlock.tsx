@@ -10,8 +10,7 @@ import type { Monitor } from '../../model/monitor-view';
 import { useAnswerGuard } from '../ask/use-answer-guard';
 import { useCleanupPress } from '../use-cleanup-press';
 import { useCommitAge } from '../use-commit-age';
-import { diskFiguresOf, diskRowOf, offersRule, type DiskButton, type DiskFigures, type DiskLine } from './disk-row';
-import { DiskRuleRow } from './DiskRuleRow';
+import { diskFiguresOf, diskRowOf, type DiskButton, type DiskFigures, type DiskLine } from './disk-row';
 import { diskNow, markSaid, pressClear, pressStop, type DiskRun } from './disk-run';
 import { Meter, WholePart } from './Meter';
 import { SMALL_BUTTON_CLASS } from './small-button';
@@ -82,8 +81,8 @@ export function DiskMeter({ run }: { run: DiskRun }) {
   );
 }
 
-/** What of the disk is build output that can go and the press that clears it; on the page also the rule that does so by itself. */
-export function DiskBlock({ monitor, run, place: stands }: { monitor: Pick<Monitor, 'root' | 'nowMs' | 'baseBranch' | 'worktrees' | 'activity' | 'sessions'>; run: DiskRun; place: 'page' | 'panel' }) {
+/** What of the disk is build output that can go, and the press that clears it. */
+export function DiskBlock({ monitor, run }: { monitor: Pick<Monitor, 'root' | 'nowMs' | 'baseBranch' | 'worktrees' | 'activity' | 'sessions'>; run: DiskRun }) {
   const t = useTranslations('workStatus');
   const { root, nowMs, baseBranch } = monitor;
   const merged = useMergedCount(monitor);
@@ -124,10 +123,9 @@ export function DiskBlock({ monitor, run, place: stands }: { monitor: Pick<Monit
   const hint = button?.kind === 'cleanUp' ? cleanUp.hint : undefined;
   return (
     <section ref={place} tabIndex={-1} data-testid="monitor-disk" data-line={row.line.key} aria-label={t('resources.disk')} className="whitespace-nowrap text-body leading-body tabular-nums outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
-      <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-8 gap-y-1 text-[color:var(--color-text-primary)]">
-        <div ref={ref} className={cn('flex h-7 items-center gap-3', stands === 'panel' && 'w-full')}>
+      <div ref={ref} className="flex h-7 items-center gap-3 text-[color:var(--color-text-primary)]">
           {row.line.key === 'line' ? <ClearableMark /> : null}
-          <span data-testid="monitor-disk-line" className={cn(stands === 'panel' && 'min-w-0 flex-1 truncate')}>{wordsOf(row.line)}</span>
+          <span data-testid="monitor-disk-line" className="min-w-0 flex-1 truncate">{wordsOf(row.line)}</span>
           {button ? (
             <Button size="sm" variant={isPrimary ? 'primary' : 'ghost'} data-testid="monitor-disk-act" data-act={button.kind} title={hint} aria-description={hint} aria-describedby={note} busy={button.kind === 'stop' && button.isStopping}
               className={cn('flex-none', isPrimary ? 'h-7 rounded-card px-3' : SMALL_BUTTON_CLASS)}
@@ -136,8 +134,6 @@ export function DiskBlock({ monitor, run, place: stands }: { monitor: Pick<Monit
               {labelOf(button)}
             </Button>
           ) : null}
-        </div>
-        {stands === 'page' && disk.rule && offersRule(disk, row) ? <DiskRuleRow rule={disk.rule} isRefused={run.isRuleRefused} /> : null}
       </div>
       <p id={note} data-testid="monitor-disk-note" className={cn('mt-0.5 min-h-4.5 text-label leading-label text-[color:var(--color-text-tertiary)]', row.line.key === 'line' && 'pl-4')}>{row.note ? t(`disk.note.${row.note}`) : null}</p>
       <LiveAnnouncer message={said} />

@@ -3,7 +3,8 @@
   "view": {
     "overview": "一览",
     "chart": "过去 15 分钟",
-    "ports": "端口"
+    "ports": "端口",
+    "cleanUp": "清理"
   },
   "bar": {
     "elsewhere": "其他文件夹",
@@ -64,5 +65,61 @@
       "day": "从 {date} 起"
     },
     "sessionGoesOn": "会话继续工作"
+  },
+  "cleanUp": {
+    "disk": "磁盘",
+    "free": "<figure>{free}</figure> / {total} GB 可用",
+    "stays": "保留",
+    "used": "已用",
+    "press": "清理 {size} GB",
+    "nothing": "现在没有可清理的内容",
+    "foundMore": "发现新合并的内容",
+    "checking": "正在检查 {base}",
+    "removing": "正在删除",
+    "clearing": "正在清除",
+    "turn": "{at} / {of}",
+    "stopping": "清除完这个文件夹后停止",
+    "awaiting": "正在等待空间恢复",
+    "freed": "已腾出 {size} GB",
+    "again": "重新清除 {size} GB",
+    "merged": "已合并的工作树和分支",
+    "mergedNote": "可用“放回”重新创建",
+    "cache": "构建缓存",
+    "cacheNote": "文件夹和代码都会保留。下次构建从头开始。",
+    "kept": "保留的工作树",
+    "worktrees": "工作树",
+    "branches": "{count} 个分支",
+    "noWorktree": "没有工作树",
+    "more": "还有 {count} 个",
+    "fold": "收起",
+    "gb": "{size} GB",
+    "small": "不足 1 GB",
+    "unknownSize": "大小未知",
+    "failed": "无法删除",
+    "server": "服务器正在运行",
+    "stopPort": "<figure>{port}</figure> 停止",
+    "branchLeft": "分支仍然保留",
+    "fetchFailed": "无法连接 origin",
+    "why": {
+      "main": "主检出",
+      "notInBase": "尚未进入 {base}",
+      "uncommitted": "未提交的更改",
+      "agent": "代理正在工作",
+      "terminal": "终端已打开",
+      "program": "程序正在运行",
+      "inUse": "使用中",
+      "justUsed": "1 小时内构建过",
+      "files": "有仅在此处的文件",
+      "secret": "包含机密文件",
+      "terminalOnly": "只能在终端中删除",
+      "originAhead": "origin 有新提交",
+      "putBack": "已放回",
+      "noWork": "还没有提交",
+      "inProgress": "Git 操作未完成",
+      "holdsWorktree": "包含另一个工作树",
+      "liveLock": "已被会话锁定",
+      "base": "在 {base} 分支上",
+      "needsLook": "需要查看"
+    }
   }
 }

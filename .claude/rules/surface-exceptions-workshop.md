@@ -190,7 +190,7 @@ Built (`docs/specs/2026-12-20-workshop-one-press-cleanup.md`):
 
 | | |
 |---|---|
-| Run | on a press in Workshop, macOS and Linux: `git fetch --prune origin` through the hardened network runner (`src-tauri/crates/git-calls/src/runner.rs`, outbound row `git-remote`); local Git reads of the repository's worktrees, branches, `origin/*` refs, status with ignored entries, and `check-ignore` in the main checkout |
+| Run | on a press in Workshop, macOS and Linux: `git fetch --prune origin` through the hardened network runner (`src-tauri/crates/git-calls/src/runner.rs`, outbound row `git-remote`); local Git reads of the repository's worktrees, branches, `origin/*` refs, status with ignored entries, and `check-ignore` in the main checkout. The same local reads without the fetch when the page asks for the plan alone, which changes nothing |
 | Read | once per plan and once per item before its act: the working folder of each of the person's own processes (uid filter first), its parent and kernel name, only to keep a worktree a process works in |
 | Write | `git worktree unlock` of a stale lock, `git worktree remove` without `--force`, `git update-ref -d` at the checked sha; Put back: `git update-ref` creating the branch, its `branch.<name>` settings, `git worktree add`; a line before each act and with its result (time, branch or a detached worktree's folder name, sha, how many worktrees, a hash that only a guessed repository path matches; no path) in `<app data>/acts.log` |
 | Never | a branch on origin; `--force`; an item outside the plan Rust offered (one plan id, ten minutes); a path or pid from the page; the main checkout, the base, a dirty, locked or occupied worktree, one outside the repository folder, one holding a `.git`, a secret name or an ignored path the main checkout lacks; Windows |
@@ -203,7 +203,7 @@ Built (`docs/specs/2026-12-25-build-output.md`), macOS only:
 | | |
 |---|---|
 | Run | `git ls-files -z` and `git check-ignore` through `runner.rs` in each worktree Git lists |
-| Read | as Resources opens, after a clear and, for the one message that build cache piled up, from three minutes after Atlas opens while no rule is on and until it was answered, again once 10 GB of free space went; one repository at a time and four folders at once, given up 15 s after the last ask: names, times and private sizes in each `target` beside a tracked `Cargo.toml`. For the figure and before each folder: the program file of each process, and the working folder of each `cargo*`, `rustc`, `rustdoc` and `clippy-driver` of the person. For the log: Cargo's `.rustc_info.json` in `target`, and `Cargo.lock` |
+| Read | as Resources opens, after a clear and, for the one message that build cache piled up, from three minutes after Atlas opens while no rule is on and until it was answered, again once 10 GB of free space went; one repository at a time and four folders at once, given up 15 s after the last ask: names, times and private sizes in each `target` beside a tracked `Cargo.toml`, and, only where an ask says so, names and private sizes of every file in each worktree on the repository's disk, no content. For the figure and before each folder: the program file of each process, and the working folder of each `cargo*`, `rustc`, `rustdoc` and `clippy-driver` of the person. For the log: Cargo's `.rustc_info.json` in `target`, and `Cargo.lock` |
 | Write | on a press, or by the rule below, one folder at a time, with Cargo's own locks held: `incremental`, or `.fingerprint`, `build` and `deps` too, deleted and not moved to the Trash; a read-only folder inside them is made writable first. A line before each folder in `<app data>/acts.log`, on a full disk right after it |
 | Never | a folder with no `.cargo-lock`, a held lock, a program running from inside, Cargo at work in its worktree, something compiled within 10 minutes (whole: an hour), something Git tracks or does not ignore, a link in its path, another volume, or under 1 GB to return; anything else in `target`; a lock file made or deleted; a path from the page beside the granted repository; a repository that does not list the granted checkout as its own; a path, repository or branch name in the log; the network |
 | By itself | only in a repository where the person picked an amount of free space (`<app data>/build-output-rule.json`: its real path, the folder open then and the amount; an unreadable file allows nothing), only while it is granted and less than that is free: looked at each minute while Atlas is open; the choice and the grant are read again before each folder; its log lines say `"by":"rule"` |
@@ -234,7 +234,7 @@ Another folder, another file's text, an act or a timer needs a record.
 ## Monitor: names of the repository's files
 
 The twentieth, `monitor-file-names`, for the page at `/work-status` and, for
-its last 15 minutes and its disk, never at a glance, the one at `/this-computer`
+its last 15 minutes alone, the one at `/this-computer`
 (`docs/specs/2026-12-22-work-monitor.md`):
 
 | | |

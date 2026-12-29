@@ -35,7 +35,7 @@ const CORELESS: LoadRead = { ...SAMPLE, mac: { ...MAC, cpuCores: null }, session
 function Page({ openTab = () => undefined, load, sample = SAMPLE, ...more }: { openTab?: () => void; load?: Partial<WorktreeLoadState>; sample?: LoadRead | null } & Partial<Monitor>) {
   const [side, setSide] = useState<Side>('glance');
   const monitor = monitorOf({ sessions: [sessionOf(1)], load: { ...LOAD_PENDING, status: sample ? 'read' : 'pending', sample, ...load }, ...more });
-  return <IntlProvider locale="en" messages={en}><Overview monitor={{ ...monitor, go: { ...monitor.go, openTab } }} disk={idleDisk(monitor.root)} side={side} onSide={setSide} /></IntlProvider>;
+  return <IntlProvider locale="en" messages={en}><Overview monitor={{ ...monitor, go: { ...monitor.go, openTab } }} disk={idleDisk(monitor.root)} side={side} onSide={setSide} onCleanUp={() => undefined} /></IntlProvider>;
 }
 
 const figuresOf = (row: HTMLElement) => within(row).getAllByTestId('computer-figure').map((figure) => Number.parseFloat(figure.textContent!));

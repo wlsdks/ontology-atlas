@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { BuildOutputRead } from '@/shared/contract/work-status';
 import { autoClearOffer } from '@/shared/lib/preferences/auto-clear-offer-preference';
+import type { DiskReads } from '@/shared/lib/work-status/tauri-build-output';
 import { computerPanel } from '@/shared/lib/work-status/computer-panel';
 import { ToastProvider } from '@/shared/ui';
 import ko from '../../../../../messages/ko.json';
@@ -27,7 +28,8 @@ beforeEach(() => {
   autoClearOffer.reset();
   computerPanel.close();
   vi.spyOn(document, 'hasFocus').mockImplementation(() => isLooking);
-  read.mockImplementation((_: string, readsFigure: boolean) => {
+  read.mockImplementation((_: string, reads: DiskReads) => {
+    const readsFigure = reads !== 'space';
     hasFigure ||= readsFigure;
     const figure = hasFigure ? { incrementalBytes: 0, wholeProfileBytes: pileGb * GB, hasOutput: pileGb > 0, readAt: '' } : null;
     const value = { kind: 'offered', diskBytes: 1000 * GB, freeBytes: freeGb * GB, isLow: false, figure, isMeasuring: readsFigure, clearing: null, lastClear: null, rule: { keepsFree, choices: [], checkedAt: null, isRunningOut: false, hasFailed: false } };
@@ -45,7 +47,7 @@ afterEach(async () => {
 const minutes = (count: number) => act(() => vi.advanceTimersByTimeAsync(count * 60_000));
 const mount = () => render(<IntlProvider locale="ko" messages={ko}><ToastProvider><AutoClearOffer /></ToastProvider></IntlProvider>);
 const said = () => screen.queryAllByText(/빌드 캐시가 \d+ GB 쌓였어요/).map(message => message.textContent);
-const measured = () => read.mock.calls.filter(([, readsFigure]) => readsFigure).length;
+const measured = () => read.mock.calls.filter(([, reads]) => reads !== 'space').length;
 
 it('says that build cache piled up, and leads to where it is set', async () => {
   pileGb = 62;

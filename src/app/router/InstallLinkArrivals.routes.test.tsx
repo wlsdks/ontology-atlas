@@ -113,10 +113,10 @@ afterEach(() => {
 
 it('goes to an address of the menu bar as a move of its own, so Back leads to the screen left', async () => {
   const { router, history } = await openApp('/en/topology/?p=concept');
-  waiting = '/this-computer/?view=disk';
+  waiting = '/this-computer/?view=clean-up';
   await act(() => emit('install-link-waiting'));
   await waitFor(() => expect(router.state.location.pathname).toBe('/en/this-computer/'));
-  expect(router.state.location.search).toEqual({ view: 'disk' });
+  expect(router.state.location.search).toEqual({ view: 'clean-up' });
   history.back();
   await waitFor(() => expect(router.state.location.pathname).toBe('/en/topology/'));
 });

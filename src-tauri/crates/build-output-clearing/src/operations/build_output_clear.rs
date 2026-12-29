@@ -1,9 +1,11 @@
 use std::time::SystemTime;
 
 use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Performs, Record};
-use atlas_contract::{Act, Budget, Halt, Operation, wire};
+use atlas_contract::{Act, Budget, Halt, List, Operation, Text, wire};
 
-use crate::build_output::{BuildOutput, BuildOutputStep, ClearedFolder, Folder, FolderNotCleared};
+use crate::build_output::{
+    BuildOutput, BuildOutputStep, BuildOutputToClear, ClearedFolder, Folder, FolderNotCleared,
+};
 use agents_at_work::asked_repository::AskedRepository;
 
 pub(crate) struct BuildOutputClear;
@@ -12,7 +14,13 @@ pub(crate) struct BuildOutputClear;
 pub(crate) struct BuildOutputClearInput {
     pub(crate) repository_path: AskedRepository,
     pub(crate) step: BuildOutputStep,
+    /// Only the build output of these worktrees goes; `null` for that of every one. One that cannot be
+    /// cleared now stays all the same.
+    pub(crate) worktree_ids: Option<List<Text<LONGEST_ID>, 1_000>>,
 }
+
+/// Of a worktree, which Git names after a folder.
+const LONGEST_ID: usize = 1_024;
 
 impl Operation for BuildOutputClear {
     const NAME: &'static str = "build_output_clear";
@@ -21,8 +29,7 @@ impl Operation for BuildOutputClear {
 
 impl Act for BuildOutputClear {
     type Input = BuildOutputClearInput;
-    /// The button says it all.
-    type Shown = ();
+    type Shown = BuildOutputToClear;
     type Did = ClearedFolder;
     type Failure = FolderNotCleared;
 }
@@ -53,7 +60,9 @@ impl Performs<BuildOutputClear> for BuildOutput {
     ) -> OfferOf<BuildOutputClear, Self> {
         let root = input.repository_path.granted();
         let root = root.map_err(|_| Halt::Refused(FolderNotCleared::NotOffered))?;
-        self.offer_folders(&root, input.step, budget)
+        let only = input.worktree_ids.as_ref().map(List::as_slice);
+        let is_asked = |id: &str| only.is_none_or(|only| only.iter().any(|one| one.as_str() == id));
+        self.offer_folders(&root, input.step, &is_asked, budget)
     }
 
     fn look(&self, folder: &Folder) -> Result<SystemTime, FolderNotCleared> {

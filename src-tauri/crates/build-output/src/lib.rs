@@ -60,7 +60,7 @@ pub enum Kept {
     NoLockFile,
     /// A build holds one of Cargo's locks.
     Building,
-    /// A program from inside the folder runs, or the list of programs could not be read.
+    /// A program from inside the folder runs.
     ProgramRunning,
     /// A build program works in the worktree, between two locks.
     CargoAtWork,
@@ -72,6 +72,8 @@ pub enum Kept {
     OtherVolume,
     /// No worktree Git lists holds the folder.
     Unlisted,
+    /// The running programs, or when the folder was last used, could not be read.
+    Untold,
 }
 
 /// Bytes free on the disk now.
@@ -119,6 +121,22 @@ pub struct Candidate {
     pub whole: Option<u64>,
 }
 
+impl Candidate {
+    /// What the disk gains when `step` clears it; `None` while nobody read that.
+    fn returned(&self, step: Step) -> Option<u64> {
+        match step {
+            Step::Incremental => Some(self.incremental),
+            Step::WholeProfile => self.whole,
+        }
+    }
+
+    /// Whether it stays for the little it would return.
+    pub fn is_too_small(&self, step: Step) -> bool {
+        let returned = self.returned(step);
+        returned.is_some_and(|returned| returned < LEAST_RETURNED)
+    }
+}
+
 /// One folder to clear, and how.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Clear<'a> {
@@ -159,12 +177,9 @@ pub fn clearable(
     now: SystemTime,
 ) -> impl Iterator<Item = Clear<'_>> {
     candidates.iter().filter_map(move |candidate| {
-        let returned = match step {
-            Step::Incremental => candidate.incremental,
-            Step::WholeProfile => candidate.whole?,
-        };
+        let returned = candidate.returned(step)?;
         let unused = step.unused(candidate.last_used, now).ok()?;
-        (returned >= LEAST_RETURNED).then_some(Clear {
+        (!candidate.is_too_small(step)).then_some(Clear {
             candidate,
             step,
             unused,

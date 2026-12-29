@@ -9,19 +9,20 @@ import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-statu
 import { Button, PageHeaderBar } from '@/shared/ui';
 import { TabBar } from '@/shared/ui/controls/tab-bar';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import { diskNow, nextStep, useComputerFolder, useDiskRun, useNamedMonitor, usePageVisible, type MonitorGo, type MonitorRead } from '@/widgets/work-monitor';
+import { useComputerFolder, useDiskRun, useNamedMonitor, usePageVisible, type MonitorGo, type MonitorRead } from '@/widgets/work-monitor';
 
 import type { Chart, ChartChoice } from '../model/chart-choice';
 import { windowOf } from './chart/timeline-series';
 import { TimelineTab } from './chart/TimelineTab';
+import { CleanUpTab } from './clean-up/CleanUpTab';
 import { Overview, OverviewToCome, type Side } from './overview/Overview';
 import { PortsTab } from './ports/PortsTab';
 
 type View = (typeof COMPUTER_VIEWS)[number];
-const TAB_VIEWS = ['overview', 'chart', 'ports'] as const satisfies readonly View[];
+const TAB_VIEWS = ['overview', 'chart', 'ports', 'clean-up'] as const satisfies readonly View[];
 type Tab = (typeof TAB_VIEWS)[number];
-/** What the first tab shows at each address of it; the disk always stands there, so its own address opens the same. */
-const SIDE_AT: Record<Exclude<View, 'chart' | 'ports'>, Side> = { overview: 'glance', table: 'programs', disk: 'glance' };
+/** What the first tab shows at each address of it. */
+const SIDE_AT: Record<'overview' | 'table', Side> = { overview: 'glance', table: 'programs' };
 const VIEW_OF: Record<Side, View> = { glance: 'overview', programs: 'table' };
 
 const subscribe = () => () => {};
@@ -48,20 +49,20 @@ function useViews(search: ComputerSearch) {
   const replaceSearch = useReplaceSearch<ComputerSearch>();
   const [left, remember] = useArrivalMemory<Tab>('this-computer:view', 'overview');
   const view: View = search.view ?? left;
-  const tab: Tab = view === 'chart' || view === 'ports' ? view : 'overview';
+  const tab: Tab = view === 'table' ? 'overview' : view;
   useEffect(() => {
     if (tab !== left) remember(tab);
   }, [tab, left, remember]);
   const show = (next: View) => void replaceSearch((previous) => ({ ...previous, view: next }));
   const tabs = (
     <TabBar placement="toolbar" idPrefix={TABS} testId="computer-views" ariaLabel={own('title')} activeKey={tab}
-      items={TAB_VIEWS.map((key) => ({ key, label: own(`view.${key}`) }))}
+      items={TAB_VIEWS.map((key) => ({ key, label: own(key === 'clean-up' ? 'view.cleanUp' : `view.${key}`) }))}
       onSelect={(key) => show(key as Tab)} />
   );
   return { view, tab, show, tabs };
 }
 
-/** This computer now, its last minutes as a chart, and who has which port. */
+/** This computer now, its last minutes as a chart, who has which port, and what can go from the disk. */
 export function ThisComputerPage({ search }: { search: ComputerSearch }) {
   const t = useTranslations('workStatus');
   const connect = useTranslations('codeFolder');
@@ -70,7 +71,7 @@ export function ThisComputerPage({ search }: { search: ComputerSearch }) {
   const { tab, tabs } = useViews(search);
   // The bridge answers after hydration; until then the header stands alone.
   if (!isNative) return <Page />;
-  if (!isRootKnown) return <Page tabs={tabs}>{tab === 'chart' ? null : <Panel tab={tab}><OverviewToCome /></Panel>}</Page>;
+  if (!isRootKnown) return <Page tabs={tabs}>{tab === 'overview' ? <Panel tab={tab}><OverviewToCome /></Panel> : null}</Page>;
   if (needsFolder) {
     return (
       <Page>
@@ -121,9 +122,8 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
   }), [navigate, replaceSearch]);
   const { session } = search;
   const disk = useDiskRun(read.root, usePageVisible() && tab === 'overview');
-  const offered = diskNow(disk);
-  // Commits stand on the chart, and the disk offers the merged worktrees once no build output can go; else Git is asked nothing.
-  const readsChanges = tab === 'chart' || view === 'disk' || (offered !== null && nextStep(offered) === null);
+  // Commits stand on the chart alone.
+  const readsChanges = tab === 'chart';
   const monitor = useNamedMonitor({ ...read, watchesFiles: false, readsChanges, search: useMemo(() => ({ session }), [session]), go });
   const chart = useChart(read.root, search);
   if (monitor.platform !== 'macos') {
@@ -140,7 +140,10 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
   return (
     <Page tabs={tabs} actions={actions}>
       <Panel tab={tab}>
-        {view === 'chart' ? <TimelineTab monitor={monitor} chart={chart} /> : view === 'ports' ? <PortsTab monitor={monitor} /> : <Overview monitor={monitor} disk={disk} side={SIDE_AT[view]} onSide={(side) => show(VIEW_OF[side])} />}
+        {view === 'chart' ? <TimelineTab monitor={monitor} chart={chart} /> : null}
+        {view === 'ports' ? <PortsTab monitor={monitor} /> : null}
+        {view === 'clean-up' ? <CleanUpTab monitor={monitor} /> : null}
+        {view === 'overview' || view === 'table' ? <Overview monitor={monitor} disk={disk} side={SIDE_AT[view]} onSide={(side) => show(VIEW_OF[side])} onCleanUp={() => show('clean-up')} /> : null}
       </Panel>
     </Page>
   );

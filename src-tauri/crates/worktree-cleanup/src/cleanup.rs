@@ -26,6 +26,8 @@ mod unsupported;
 
 #[cfg(not(windows))]
 pub use plan::staying;
+#[cfg(not(windows))]
+pub(crate) use removal::plan_as_last_fetched;
 
 #[cfg(not(windows))]
 use machine_calls::processes::KernelProcesses;

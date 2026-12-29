@@ -38,6 +38,9 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/widgets/work-monitor/ui/resources/StopQuestion.tsx": {
     row: "Stop a dev server — the question a port's row asks after Stop server was pressed, beside Cancel.",
   },
+  "src/views/this-computer/ui/clean-up/ServerQuestion.tsx": {
+    row: "Stop the server that keeps a merged worktree — the question in the place of its bar after Stop was pressed, naming its port, beside Cancel.",
+  },
   "src/views/this-computer/ui/ports/ServerRows.tsx": {
     row: "Stop a server — the question its row asks after Stop was pressed, naming its port, folder and file, beside Cancel.",
   },

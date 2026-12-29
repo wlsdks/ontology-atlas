@@ -138,6 +138,3 @@ export function diskRowOf(disk: OfferedDisk, canCleanUp: boolean, nowMs = Date.n
   if (next) return { line: { key: 'line', sizeGb: next.sizeGb }, note: costOf(next.step), button: { kind: 'clear', step: next.step, isPrimary: disk.isLow } };
   return nothingRow(canCleanUp);
 }
-
-/** Whether the row of the rule stands: never where there is nothing the rule could clear and none is on. */
-export const offersRule = ({ rule }: OfferedDisk, row: DiskRow): boolean => rule !== null && (rule.keepsFree !== null || row.line.key !== 'none');

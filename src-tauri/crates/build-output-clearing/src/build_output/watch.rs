@@ -205,6 +205,7 @@ impl Clear<'_> {
             let stops = self.of.now().stops;
             let ended_before = self.clears_ended();
             let input = BuildOutputClearInput {
+                worktree_ids: None,
                 repository_path: self.root.to_string_lossy().into_owned().into(),
                 step,
             };

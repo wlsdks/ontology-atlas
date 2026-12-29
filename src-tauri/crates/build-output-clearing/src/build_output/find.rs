@@ -71,6 +71,16 @@ impl Surroundings {
         self.worktrees.iter().map(|(folder, _)| folder.as_path())
     }
 
+    pub(super) fn worktrees_with_ids(&self) -> &[(PathBuf, String)] {
+        &self.worktrees
+    }
+
+    /// Whether `path` lies on the repository's own disk, which tells how much a file holds alone.
+    pub(super) fn is_on_its_disk(&self, path: &Path, computer: &dyn Computer) -> bool {
+        let volume = computer.volume(path).ok();
+        self.device.is_some() && volume.map(|volume| volume.device) == self.device
+    }
+
     /// Every check that needs no lock, and when Cargo last compiled in the folder. A profile that is a link
     /// or has no `.cargo-lock` is not found, and `confined_files::HeldProfile` refuses one that became so
     /// since.
@@ -83,19 +93,18 @@ impl Surroundings {
         if !self.worktrees().any(|folder| folder == place.worktree) {
             return Err(Kept::Unlisted);
         }
-        let volume = computer.volume(&place.profile).ok();
-        if self.device.is_none() || volume.map(|volume| volume.device) != self.device {
+        if !self.is_on_its_disk(&place.profile, computer) {
             return Err(Kept::OtherVolume);
         }
-        let programs = self.programs.as_ref();
-        if programs.is_none_or(|programs| programs.any_under(&place.profile)) {
+        let programs = self.programs.as_ref().ok_or(Kept::Untold)?;
+        if programs.any_under(&place.profile) {
             return Err(Kept::ProgramRunning);
         }
-        let builds_in = self.builds_in.as_ref();
-        if builds_in.is_none_or(|worktrees| worktrees.contains(&place.worktree)) {
+        let builds_in = self.builds_in.as_ref().ok_or(Kept::Untold)?;
+        if builds_in.contains(&place.worktree) {
             return Err(Kept::CargoAtWork);
         }
-        let last_used = last_used(&place.profile).ok_or(Kept::RecentlyUsed)?;
+        let last_used = last_used(&place.profile).ok_or(Kept::Untold)?;
         step.unused(last_used, SystemTime::now())?;
         Ok(last_used)
     }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 
-import { clearableGb, diskFiguresOf, diskRowOf, gainedGb, offersRule } from './disk-row';
+import { clearableGb, diskFiguresOf, diskRowOf, gainedGb } from './disk-row';
 
 const GB = 1_000_000_000;
 const answers = buildOutputAnswers();
@@ -70,12 +70,6 @@ describe('the line, the note and the button', () => {
     const tone = (disk: Parameters<typeof diskFiguresOf>[0]) => diskFiguresOf(disk).tone;
     expect(tone(answers.ruleRunsOut)).toBe('low');
     expect(tone({ ...answers.ruleChecked, freeBytes: 90 * GB })).toBe('plain');
-  });
-
-  it('leave the rule out where there is nothing it could clear, unless it is on', () => {
-    const row = (state: State) => offersRule(answers[state], diskRowOf(answers[state], false));
-    expect([row('noOutput'), row('somethingToClear'), row('ruleChecked')]).toEqual([false, true, true]);
-    expect(offersRule({ ...answers.somethingToClear, rule: null }, diskRowOf(answers.somethingToClear, false))).toBe(false);
   });
 
   it('offer step two before any press where step one gives nothing, with what it costs', () => {

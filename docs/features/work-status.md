@@ -669,7 +669,7 @@ figure is read each second while an amount is measured or a clear goes on, else 
 nothing is read while the page is hidden, and the amount is measured again each time it comes into view. Spec:
 [build output](../specs/2026-12-25-build-output.md).
 
-**Auto-clear build cache when space is low**, the row under the note, is off until the person picks an
+**Auto-clear build cache when space is low**, a row of This computer › Clean up, is off until the person picks an
 amount from its list (below 100, 200 or 300 GB free; 25, 50 or 100 on a disk under 500 GB), which says
 first that it does not ask. It holds for this repository, whichever of its worktrees is open, and does nothing while its folder is off Atlas's list. Atlas then looks at the disk each minute
 while it is open, on any screen. Under the amount it clears what a press would, one folder at a time, what the

@@ -165,7 +165,7 @@ function ThisComputer({ monitor, isOpen }: { monitor: Monitor; isOpen: boolean }
         {lineOf('memory', facts ?? told)}
         <DiskMeter run={disk} />
         {said ? <p className="truncate pl-39 text-label leading-label text-[color:var(--color-text-secondary)]">{said}</p> : null}
-        <div className="pl-39 pt-1 empty:hidden"><DiskBlock monitor={monitor} run={disk} place="panel" /></div>
+        <div className="pl-39 pt-1 empty:hidden"><DiskBlock monitor={monitor} run={disk} /></div>
       </div>
       <div className="flex min-h-0 flex-col border-t border-[color:var(--color-divider)] pt-3">
         <div className="flex-none px-5 pb-1">

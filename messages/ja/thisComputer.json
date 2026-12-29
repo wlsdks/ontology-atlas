@@ -3,7 +3,8 @@
   "view": {
     "overview": "ひと目で",
     "chart": "過去15分",
-    "ports": "ポート"
+    "ports": "ポート",
+    "cleanUp": "整理"
   },
   "bar": {
     "elsewhere": "ほかのフォルダ",
@@ -64,5 +65,61 @@
       "day": "{date}から"
     },
     "sessionGoesOn": "セッションは作業を続けます"
+  },
+  "cleanUp": {
+    "disk": "ディスク",
+    "free": "<figure>{free}</figure> / {total} GB空き",
+    "stays": "残る",
+    "used": "使用中",
+    "press": "{size} GBを整理",
+    "nothing": "今は整理するものがありません",
+    "foundMore": "新しくマージされたものがあります",
+    "checking": "{base}を確認中",
+    "removing": "削除中",
+    "clearing": "削除中",
+    "turn": "{at} / {of}",
+    "stopping": "このフォルダーで止めます",
+    "awaiting": "空きが戻るのを待っています",
+    "freed": "{size} GB空きました",
+    "again": "{size} GBをもう一度削除",
+    "merged": "マージ済みのワークツリーとブランチ",
+    "mergedNote": "「元に戻す」で作り直せます",
+    "cache": "ビルドキャッシュ",
+    "cacheNote": "フォルダーとコードは残ります。次のビルドは最初からです。",
+    "kept": "残すワークツリー",
+    "worktrees": "ワークツリー",
+    "branches": "ブランチ{count}件",
+    "noWorktree": "ワークツリーなし",
+    "more": "ほか{count}件",
+    "fold": "閉じる",
+    "gb": "{size} GB",
+    "small": "1 GB未満",
+    "unknownSize": "サイズ不明",
+    "failed": "削除できませんでした",
+    "server": "サーバーが動作中",
+    "stopPort": "<figure>{port}</figure>を停止",
+    "branchLeft": "ブランチは残っています",
+    "fetchFailed": "originに接続できませんでした",
+    "why": {
+      "main": "メインのチェックアウト",
+      "notInBase": "まだ{base}にありません",
+      "uncommitted": "コミットしていない変更",
+      "agent": "エージェントが作業中",
+      "terminal": "ターミナルが開いています",
+      "program": "プログラムが動作中",
+      "inUse": "使用中",
+      "justUsed": "1時間以内にビルド",
+      "files": "ここだけのファイルあり",
+      "secret": "秘密のファイルあり",
+      "terminalOnly": "削除はターミナルのみ",
+      "originAhead": "originに新しいコミット",
+      "putBack": "元に戻しました",
+      "noWork": "まだコミットなし",
+      "inProgress": "Gitの作業が未完了",
+      "holdsWorktree": "中に別のワークツリー",
+      "liveLock": "セッションがロック中",
+      "base": "{base}ブランチ",
+      "needsLook": "確認が必要です"
+    }
   }
 }

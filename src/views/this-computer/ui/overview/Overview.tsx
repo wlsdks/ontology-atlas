@@ -7,7 +7,7 @@ import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { Button } from '@/shared/ui';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { CleanupSeat, factsOf, leadOf, sumOf, useProgramName, useRoundAge, useShownReading, useToldFacts, type DiskRun, type Facts, type Monitor, type ProgramFacts } from '@/widgets/work-monitor';
+import { factsOf, leadOf, sumOf, useProgramName, useRoundAge, useShownReading, useToldFacts, type DiskRun, type Facts, type Monitor, type ProgramFacts } from '@/widgets/work-monitor';
 
 import { holdGlance, NOTHING_HELD, sessionGroupsOf, type Held } from '../../model/glance';
 import { splitOf } from '../../model/split';
@@ -171,7 +171,7 @@ const NO_GROUPS = { active: [], quiet: [] };
 export function OverviewToCome() {
   const told = useToldFacts();
   return (
-    <Frame disk={<div aria-hidden className="h-14.5" />} bars={<>{(['cores', 'gb'] as const).map((measure) => <LoadBar key={measure} measure={measure} split={told && splitOf(told, NO_GROUPS, measure)} dim={false} lit={null} />)}<DiskBar run={null} /></>}>
+    <Frame disk={<DiskLine run={null} onCleanUp={null} />} bars={<>{(['cores', 'gb'] as const).map((measure) => <LoadBar key={measure} measure={measure} split={told && splitOf(told, NO_GROUPS, measure)} dim={false} lit={null} />)}<DiskBar run={null} /></>}>
       <Reading />
     </Frame>
   );
@@ -180,7 +180,7 @@ export function OverviewToCome() {
 const isCoreless = (sample: LoadRead | null) => sample !== null && (sample.mac?.cpuCores ?? null) === null;
 
 /** What this computer does now, on one page: how full it is, and who holds it. */
-export function Overview({ monitor, disk, side, onSide }: { monitor: Monitor; disk: DiskRun; side: Side; onSide: (side: Side) => void }) {
+export function Overview({ monitor, disk, side, onSide, onCleanUp }: { monitor: Monitor; disk: DiskRun; side: Side; onSide: (side: Side) => void; onCleanUp: () => void }) {
   const t = useTranslations('workStatus');
   const { load, nowMs } = monitor;
   const { shown, withCores, isStale, leftReadAtMs } = useShownReading(monitor);
@@ -198,7 +198,7 @@ export function Overview({ monitor, disk, side, onSide }: { monitor: Monitor; di
   const splitAt = (from: Facts | null, measure: 'cores' | 'gb') => from && splitOf(from, sessionGroupsOf(from.sessions, nowMs), measure);
   return (
     <>
-      <Frame disk={<DiskLine run={disk} monitor={monitor} />} bars={(
+      <Frame disk={<DiskLine run={disk} onCleanUp={onCleanUp} />} bars={(
         <>
           <LoadBar measure="cores" split={splitAt(facts, 'cores') ?? splitAt(before, 'cores') ?? splitAt(told, 'cores')} dim={dim} lit={lit} />
           <LoadBar measure="gb" split={splitAt(facts, 'gb') ?? splitAt(told, 'gb')} dim={dim} lit={lit} />
@@ -215,7 +215,6 @@ export function Overview({ monitor, disk, side, onSide }: { monitor: Monitor; di
           </div>
         )}
       </Frame>
-      <CleanupSeat />
     </>
   );
 }

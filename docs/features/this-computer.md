@@ -14,10 +14,10 @@ is a tile of its own on the rail, among what is set up, and `g x`. It stands in
 the installed app on macOS alone, since load is read nowhere else; an
 address opened on another system says so.
 
-Three views stand in the title bar: **At a glance**, **Last 15 minutes** and **Ports**. The
-page opens at a glance the first time and then on the view left last. The
-address names the view (`?view=overview`, `chart` or `ports`; `table` is the first one with
-the programs listed, `disk`, an address kept from before, opens the first view), and changing it
+Four views stand in the title bar: **At a glance**, **Last 15 minutes**, **Ports** and
+**Clean up**. The page opens at a glance the first time and then on the view left last. The
+address names the view (`?view=overview`, `chart`, `ports` or `clean-up`; `table` is the
+first one with the programs listed), and changing it
 adds no step to Back.
 
 The bar at the foot of every screen raises a quick look at the same figures, a
@@ -37,9 +37,9 @@ reading comes, each part slides to its new width; with reduced motion it
 changes at once. A width near the limit for its words changes nothing until it is
 clearly past it.
 
-The light end of the disk's bar is the build cache that can go, and the line under
-it says how much with **Clear**; at its right stands the rule that clears it by itself.
-Once no cache can go, the line offers the merged worktrees instead.
+The light end of the disk's bar is the build cache that can go. The line under it says how
+much and leads to [Clean up](#clean-up), the one view of this page that clears, where the rule
+that clears by itself stands too.
 
 Under the bars every holder has a row on one set of columns: who it is, what it
 does, its cores with a bar, its memory with a bar. A bar's length is its share of all
@@ -106,8 +106,7 @@ redrawn. Without one a neutral sign stands there.
 
 The load as [Work](./work-status.md#load) does, and with it Work's list of
 worktrees, sessions and their steps. No file is watched for this page. Git is asked
-what changed in the worktrees only while the last 15 minutes, which mark commits, or
-the disk, which offers merged worktrees, has no build cache left to clear: at a glance else never.
+what changed in the worktrees only while the last 15 minutes, which mark commits, are open.
 
 ## Last 15 minutes
 
@@ -169,6 +168,46 @@ The rule and what is logged are in
 In a window under 1,280 px the common ports take two rows and the clock leaves; since when
 stays in words.
 
+## Clean up
+
+One look says what can go from this computer's disk and what stays, and one press takes it.
+The page is the plan, so no question comes between. Light goes, grey stays, an outline
+went, in the drawing of the disk and in every row, and a GB is as wide in one row as in
+the next.
+
+Each worktree of the repository stands once, in the first group that fits:
+
+| Group | Who stands there | What the press takes |
+|---|---|---|
+| **Merged worktrees and branches** | what [the cleanup](./work-status.md) removes | the folder and the branch; **Put back** makes them again |
+| **Build cache** | a worktree whose Cargo output can go by the rule of the clear | that output; folder and code stay, and the next build starts over |
+| **Worktrees that stay** | the rest, each with the reason and all it holds | nothing |
+
+A worktree outside the repository is never removed; its folder stands under its name.
+Each says in a few words why its folder stays, with the whole reason as its tooltip. Somebody at work there is
+not said beside a build cache that goes, since that does not stop it.
+Where a server is the one thing that keeps a merged worktree whose build cache can go,
+its row has the stop of the Ports view.
+
+The view reads the size of every file of every worktree as it opens and shows no press
+before that ended. A window that comes back within five minutes keeps those sizes, unless a
+run ended since. Opening fetches nothing: what is merged is judged from `origin` as last
+fetched, and while nothing merged stands **Fetch** asks `origin` and shows what that found,
+removing nothing. **Clean
+up** fetches, removes what is merged and then clears the build cache, one folder after
+another; the row in turn says so. **Stop** ends the clear after the folder it is at; a removal has
+none. Where the fetch finds merged work that no row showed, that press removes nothing:
+the page shows it, says **Newly merged work was found**, and waits for the next press. A removal
+that a quit cut off keeps its own question.
+
+The amount at the end is what the disk gained, never the sum of the rows. A folder that
+could not be deleted keeps its bar, and **Try N GB again** clears those alone. One that
+came into use meanwhile turns grey. The clear is told which worktrees stood there with a cache that
+goes, so nothing goes from one that stood grey. A stop is no failure: what is left has its
+turn at the next press. The run goes on when the page is left, and
+is told on return; once it ended, leaving the view starts it anew, and **Put back** stays in the first line until that cleanup is closed or another one begins.
+A worktree put back has no size, since its build output did not come back.
+
 ## States
 
 | State | What shows |
@@ -178,5 +217,9 @@ stays in words.
 | The read is off | **Reading is off** with **Turn on**; the chart keeps its tool uses |
 | A sample failed, or none came for 15 seconds | the last figures dim, with a word that they were not read; the chart breaks its line |
 | No server runs | **No server is running** in the place of the rows |
+| The worktrees are being measured | every worktree with an empty place for its size, and no press |
+| Nothing can go | **Nothing to clean up now** with **Fetch**, and what holds the disk and why it stays; low rows where none holds 1 GB. A short list ends the page, with the rule right after it |
+| The fetch failed | **Could not reach origin**, and the page as it was |
+| The disk is not told | what is merged and what stays, without figures; no build cache to clear |
 | The ports were not read | the rows say so; the common ports are still tried |
 | Windows, Linux | no tile; the address says that load is not read there |

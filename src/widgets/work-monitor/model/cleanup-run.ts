@@ -30,6 +30,8 @@ export interface CleanupState {
   phase: CleanupPhase;
   /** Shown in the centre; hidden while it runs, the header carries the count. */
   open: boolean;
+  /** A page that shows every row by itself asked for it: only the question about a cut-off removal opens. */
+  isOnPage: boolean;
   /** The repository it was asked for. */
   root: string;
   plan: CleanupPlan | null;
@@ -41,7 +43,7 @@ export interface CleanupState {
   failure: string | null;
 }
 
-export const IDLE_CLEANUP: CleanupState = { phase: 'idle', open: false, root: '', plan: null, rows: [], free: null, putBack: 'none', failure: null };
+export const IDLE_CLEANUP: CleanupState = { phase: 'idle', open: false, isOnPage: false, root: '', plan: null, rows: [], free: null, putBack: 'none', failure: null };
 
 /** Seen once the person pressed Remove on the plan: later presses remove at once, but after one that was cut off. Never a name or path. */
 export const cleanupPlanSeen = definePreference<'unseen' | 'seen'>({
@@ -194,12 +196,23 @@ function set(next: CleanupState) {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => void listeners.delete(listener);
 }
 
 /** What the cleanup dialog shows. It lives beyond the page, so a run hidden or left keeps counting. */
 export function useCleanup(): CleanupState {
   return useSyncExternalStore(subscribe, () => state, () => IDLE_CLEANUP);
+}
+
+/** Hears each change until it is let go, also where no page shows. */
+export function followCleanup(listener: (now: CleanupState) => void): () => void {
+  return subscribe(() => listener(state));
+}
+
+/** What a cleanup would remove, judged after a fetch; it removes nothing. */
+export async function fetchCleanupPlan(repositoryPath: string): Promise<CleanupPlan | null> {
+  const answer = await offerRemoval(repositoryPath);
+  return answer.kind === 'ok' ? answer.value.shown : null;
 }
 
 const REMOVALS: Partial<Record<Removal, true>> = { work_status_cleanup: true };
@@ -237,8 +250,7 @@ export function useCutOffRemoval(repositoryPath: string, enabled: boolean): bool
 }
 
 async function startRun(offered: Offer<Removal>, answersFor: readonly CutOffAct[] = []): Promise<void> {
-  cleanupPlanSeen.write('seen');
-  set({ ...state, phase: 'removing', open: true, plan: offered.shown, rows: rowsOf(offered.shown) });
+  set({ ...state, phase: 'removing', open: !state.isOnPage, plan: offered.shown, rows: rowsOf(offered.shown) });
   const answer = await press(offered, step => set(applyRemoval(state, step, Date.now())));
   if (answer.kind === 'failed') {
     set({ ...state, phase: 'failed', failure: answer.failure.code });
@@ -259,28 +271,81 @@ export async function pressCleanup(repositoryPath: string): Promise<void> {
     set({ ...state, open: true });
     return;
   }
+  const offered = await offerFor(repositoryPath, { open: true });
+  if (offered === null) return;
+  if (cleanupPlanSeen.read() === 'unseen' || offered.asksAgain) question(offered);
+  else await startRun(offered.offer);
+}
+
+interface OfferedRemoval {
+  offer: Offer<Removal>;
+  cutOff: CutOffAct[] | 'unread';
+  /** A removal of this repository was cut off, or may have been. */
+  asksAgain: boolean;
+}
+
+/** Has Rust fetch and plan; `null` where nothing is offered, and the state says why. */
+async function offerFor(repositoryPath: string, from: Partial<Pick<CleanupState, 'open' | 'isOnPage'>>): Promise<OfferedRemoval | null> {
   held = null;
   asksOf = [];
-  set({ ...IDLE_CLEANUP, phase: 'fetching', open: true, root: repositoryPath });
+  set({ ...IDLE_CLEANUP, ...from, phase: 'fetching', root: repositoryPath });
   const [answer, cutOff] = await Promise.all([offerRemoval(repositoryPath), cutOffRemovals(repositoryPath)]);
   if (answer.kind === 'failed') {
     set({ ...state, phase: 'failed', failure: answer.failure.code });
-    return;
+    return null;
   }
   held = answer.value;
   const plan = answer.value.shown;
   if (plan.remove.length === 0) {
     set({ ...state, phase: 'nothing', plan, rows: [] });
-  } else if (cleanupPlanSeen.read() === 'unseen' || asksAgain(cutOff, plan)) {
-    asksOf = cutOff === 'unread' ? [] : cutOff;
-    set({ ...state, phase: 'confirm', plan, rows: rowsOf(plan) });
-  } else {
-    await startRun(answer.value);
+    return null;
   }
+  return { offer: answer.value, cutOff, asksAgain: asksAgain(cutOff, plan) };
+}
+
+function question({ offer: { shown }, cutOff }: OfferedRemoval) {
+  asksOf = cutOff === 'unread' ? [] : cutOff;
+  set({ ...state, phase: 'confirm', open: true, plan: shown, rows: rowsOf(shown) });
+}
+
+/** The removal is over, or the person let the question go. */
+const removalOver = (): Promise<void> => new Promise((resolve) => {
+  const look = () => {
+    if (!['done', 'failed', 'nothing', 'idle'].includes(state.phase)) return;
+    leave();
+    resolve();
+  };
+  const leave = subscribe(look);
+  look();
+});
+
+/**
+ * Removes what is merged for a page that showed each in `shown`, by its key with whether it had a worktree, and
+ * whose press is the yes. An offer is pressed whole, so `foundMore`, where the fetch found one the page did not show
+ * or not so, removes nothing. `left`: the
+ * question about a cut-off removal was let go, or another cleanup goes on.
+ */
+export async function removeShown(repositoryPath: string, shown: ReadonlyMap<string, boolean>): Promise<{ came: 'over'; free: CleanupState['free'] } | { came: 'foundMore' | 'left' }> {
+  if (isCleanupBusy(state)) return { came: 'left' };
+  const over = () => ({ came: 'over' as const, free: state.free });
+  const offered = await offerFor(repositoryPath, { isOnPage: true });
+  if (offered === null) return over();
+  if (offered.offer.shown.remove.some(({ key, worktree }) => shown.get(key) !== (worktree !== null))) {
+    closeCleanupDialog();
+    return { came: 'foundMore' };
+  }
+  if (!offered.asksAgain) {
+    await startRun(offered.offer);
+    return over();
+  }
+  question(offered);
+  await removalOver();
+  return state.phase === 'idle' ? { came: 'left' } : over();
 }
 
 export function confirmCleanup() {
   if (state.phase !== 'confirm' || !held) return;
+  cleanupPlanSeen.write('seen');
   void startRun(held, asksOf.filter(({ inCodeFolder }) => inCodeFolder === true));
 }
 
