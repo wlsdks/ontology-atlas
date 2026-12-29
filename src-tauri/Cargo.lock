@@ -2764,6 +2764,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "git-auto-pull"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "git-calls",
+ "git-review",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "vault-index",
+]
+
+[[package]]
 name = "git-calls"
 version = "0.1.0"
 dependencies = [
@@ -4898,6 +4923,7 @@ dependencies = [
  "folder-answers",
  "folder-projects",
  "futures-util",
+ "git-auto-pull",
  "git-calls",
  "git-history",
  "git-review",

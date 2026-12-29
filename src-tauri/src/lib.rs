@@ -18,6 +18,8 @@ use ::agent_setup::{connectors, detection, install, isolation, runtime};
 use ::branch_acts;
 #[cfg(test)]
 use ::confined_files::verbatim;
+#[cfg(test)]
+use ::git_auto_pull;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_programs::{
@@ -331,6 +333,52 @@ fn talks_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> compositions::task_
     talks
 }
 
+/// What keeps `main` up to date where a person switched that on, one for the app.
+fn auto_pull_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_auto_pull::AutoPull {
+    if let Some(pull) = app.try_state::<git_auto_pull::AutoPull>() {
+        return pull.inner().clone();
+    }
+    let running = app.clone();
+    let pull = git_auto_pull::AutoPull::new(
+        app.path().app_data_dir().ok().as_deref(),
+        app.state::<act_door::Door>().inner().clone(),
+        Box::new(move |folder| has_agent_at_work(&running, folder)),
+    );
+    app.manage(pull.clone());
+    pull
+}
+
+/// Whether Claude Code works or waits for an answer in the worktree `folder`. A list that is off or not
+/// read tells of none.
+fn has_agent_at_work<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    folder: &std::path::Path,
+) -> bool {
+    use agent_sessions::for_tickets::{AgentStands, agents_in_worktrees};
+
+    /// Another read of the list may run, for a second at most.
+    const TRIES: u8 = 3;
+    let running = work_status::running::Running::of(app);
+    let real = |folder: &std::path::Path| ::confined_files::verbatim::canonicalize(folder).ok();
+    let folder_at = real(folder);
+    for _ in 0..TRIES {
+        if let Some(agents) = agents_in_worktrees(&running, folder) {
+            return agents.iter().any(|agent| {
+                let is_busy = matches!(
+                    agent.stands,
+                    AgentStands::Works | AgentStands::WaitsForThePerson
+                );
+                is_busy && folder_at.is_some() && real(&agent.worktree) == folder_at
+            });
+        }
+        if work_status::may_ask().is_err() {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    false
+}
+
 #[cfg(target_os = "macos")]
 fn cleared_alone(app: &tauri::AppHandle) -> Option<app_shell::tray::Cleared> {
     const GIGABYTE: u64 = 1_000_000_000;
@@ -514,6 +562,7 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<started_work::StartedWork>().inner(),
     );
     branch_acts::register(catalogue, &branch_acts::BranchActs);
+    git_auto_pull::register(catalogue, &auto_pull_of(app));
     compositions::tickets::operations::register(
         catalogue,
         &compositions::tickets::reads::Reads::of(what_tickets_ask_of(app)),
@@ -1008,6 +1057,8 @@ pub fn run() {
                     compositions::hand_in_talks::clear_what_a_crash_left();
                     install::setup::commands::delete_replaced_node(&app_data);
                 });
+                // After the choice whether Atlas may ask for agents is read above.
+                tauri::async_runtime::spawn(auto_pull_of(app.handle()).watch());
                 harness_improve::runtime::commands::install(app.handle(), store);
             } else {
                 log::error!(

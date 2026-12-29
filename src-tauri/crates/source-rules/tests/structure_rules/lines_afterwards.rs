@@ -1,5 +1,6 @@
 //! I6: which acts may change something while their line cannot be written. The types keep every
-//! act out that does not declare it; this list keeps the declaration itself to what was decided.
+//! act out that does not declare it; this list keeps the declaration itself to what was decided. So it
+//! is with the act a rule begins that takes nothing away.
 
 use syn::{ImplItem, Item};
 
@@ -30,7 +31,23 @@ const DECIDED: [(&str, &str); 10] = [
     ("STOPS_FIRST", "mac_hand::operations::hand_turn_off"),
 ];
 
+const FORWARD: &str = "ONLY_MOVES_A_BRANCH_FORWARD";
+const MOVES_FORWARD: &str = "git_auto_pull::operations::main_forward";
+
 pub fn offences(modules: &[Module]) -> Vec<String> {
+    let moves = modules.iter().filter(|module| declares(module, FORWARD));
+    let moves = moves.filter(|module| module.path != MOVES_FORWARD);
+    let moves = moves.map(|module| {
+        format!(
+            "[I6] `{}` declares `{FORWARD}`, so a rule may begin it with nobody there: that takes a \
+             decision record, then a line in `lines_afterwards.rs`",
+            module.path
+        )
+    });
+    moves.chain(without_their_line(modules)).collect()
+}
+
+fn without_their_line(modules: &[Module]) -> Vec<String> {
     [
         "REMOVES_REMADE",
         "ONLY_TAKES_AWAY",

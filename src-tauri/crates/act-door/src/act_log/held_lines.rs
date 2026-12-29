@@ -1,9 +1,13 @@
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use serde_json::Value;
 
-use super::{FORMAT, Receipt, SEEN, UNKNOWN, Unended};
+use super::{FORMAT, Made, REPOSITORY, Receipt, SEEN, UNKNOWN, Unended, mark_of};
 use crate::door::OfferId;
+
+/// `Performs::word` of an act that has one word alone.
+const DONE: &str = "done";
 
 type Change<'a> = (&'a str, u64);
 
@@ -45,6 +49,30 @@ impl<'a> HeldLines<'a> {
             }
         }
         unended
+    }
+
+    /// The newest first.
+    pub(super) fn made(&self, act: &str, repository: &Path, most: usize) -> Vec<Made> {
+        let is_done =
+            |line: &&HeldLine<'_>| line.says("became").and_then(Value::as_str) == Some(DONE);
+        let done: HashSet<Change<'_>> = (self.0.iter().filter(is_done))
+            .filter_map(HeldLine::change)
+            .collect();
+        let made = self.0.iter().rev().filter_map(|line| {
+            let is_of_the_act = line.says("act").and_then(Value::as_str) == Some(act);
+            let change = line
+                .change()
+                .filter(|change| is_of_the_act && done.contains(change))?;
+            let told = line.as_unended()?;
+            let mark = told.will.get(REPOSITORY)?.as_str()?;
+            (mark == mark_of(change.0, repository)).then_some(Made {
+                id: told.id,
+                n: told.n,
+                at: told.at,
+                will: told.will,
+            })
+        });
+        made.take(most).collect()
     }
 
     pub(super) fn receipts(&self) -> HashMap<OfferId, (String, Receipt)> {

@@ -128,6 +128,18 @@ misuse!(
 );
 
 misuse!(
+    RuleForAnActThatIsNoMoveForward is "E0080" after an_act text ruled performer_but_look:
+    "const ONLY_MOVES_A_BRANCH_FORWARD: bool = false; fn look(&self, _: &Place) -> Result<Text, Infallible> { Ok(now()) } }",
+    not "const ONLY_MOVES_A_BRANCH_FORWARD: bool = true; fn look(&self, _: &Place) -> Result<Text, Infallible> { Ok(now()) } }"
+);
+
+misuse!(
+    MoveForwardWithoutItsLine is "E0080" after an_act text ruled performer_but_look:
+    "const ONLY_MOVES_A_BRANCH_FORWARD: bool = true; const ONLY_TAKES_AWAY: Option<act_door::EffectOf<NoteSave, Self, act_door::LineFollows>> = Some(|_, cleared| made_again(cleared)); fn look(&self, _: &Place) -> Result<Text, Infallible> { Ok(now()) } }",
+    not "const ONLY_MOVES_A_BRANCH_FORWARD: bool = true; const ONLY_TAKES_AWAY: Option<act_door::EffectOf<NoteSave, Self, act_door::LineFollows>> = None; fn look(&self, _: &Place) -> Result<Text, Infallible> { Ok(now()) } }"
+);
+
+misuse!(
     SeenThatHoldsNothing is "E0080" after an_act performer_but_look look listed:
     "#[derive(PartialEq)] struct Text(()); fn now() -> Text { Text(()) }",
     not "#[derive(PartialEq)] struct Text(u8); fn now() -> Text { Text(0) }"

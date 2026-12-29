@@ -10,7 +10,7 @@ use super::Scene;
 use crate::branch_acts::{BranchActs, register};
 use crate::test_folder::TestFolder;
 
-fn git(folder: &Path, args: &[&str]) -> String {
+pub(super) fn git(folder: &Path, args: &[&str]) -> String {
     let out = Command::new("git").args(args).current_dir(folder).output();
     let out = out.unwrap();
     assert!(out.status.success(), "git {args:?}");
