@@ -160,8 +160,10 @@ fn failure(said: &str) -> Asked {
     }
     // A name in the way, such as an old `main/one` of `main`: the next try ends the same.
     let refused = ["exists; cannot create", "[rejected]"];
-    if !has(&refused) && has(&[".lock'", "but expected", "reference already exists"]) {
-        return Asked::Locked(named_lock(said).and_then(|file| lock_at(&file)));
+    let lock = held_lock(said);
+    let was_beaten = lock.is_some() || has(&["but expected", "reference already exists"]);
+    if !has(&refused) && was_beaten {
+        return Asked::Locked(lock.and_then(|file| lock_at(&file)));
     }
     let is_unknown =
         has(&["repository not found"]) || has(&["repository '"]) && has(&["' not found"]);
@@ -199,9 +201,10 @@ fn without_address(line: &str) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" "))
 }
 
-/// The lock Git names where it cannot take one: `Unable to create '<file>.lock': File exists.`
-pub(crate) fn named_lock(said: &str) -> Option<PathBuf> {
-    let (before, _) = said.split_once(".lock'")?;
+/// The lock another Git holds: `Unable to create '<file>.lock': File exists.` With any other end, such as
+/// `Permission denied`, nobody holds it and no wait helps.
+pub(crate) fn held_lock(said: &str) -> Option<PathBuf> {
+    let (before, _) = said.split_once(".lock': File exists")?;
     let (_, file) = before.rsplit_once('\'')?;
     Some(format!("{file}.lock").into())
 }
@@ -315,6 +318,12 @@ mod tests {
             assert_eq!(failure(said), Asked::Locked(None), "{said}");
         }
         for (said, line) in [
+            (
+                "From /w/o\n   1..2  main -> origin/main\nerror: cannot lock ref \
+                 'refs/remotes/origin/main': Unable to create '/w/.git/main.lock': Permission denied",
+                "error: cannot lock ref 'refs/remotes/origin/main': Unable to create \
+                 '/w/.git/main.lock': Permission denied",
+            ),
             (
                 "ERROR: Repository not found.\nfatal: Could not read from remote repository.",
                 "ERROR: Repository not found.",

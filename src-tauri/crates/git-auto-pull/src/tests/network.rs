@@ -1,5 +1,6 @@
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::AtomicUsize;
 
 use git_calls::running::Part;
@@ -791,23 +792,28 @@ fn a_check_that_found_the_remote_taken_is_not_told_as_up_to_date() {
     assert_eq!(world.state(), json!({ "kind": "current" }));
 }
 
-/// Git does not say how the repository stands, and so no check of origin began either.
-#[test]
-fn a_look_without_an_answer_is_not_told_as_up_to_date() {
-    let world = World::switched_on("auto-pull-unread-look");
-    world.after_minutes(0);
-    let answered = world.read().asked_at;
-    let folder = world.dir.join("silent");
+/// A folder with a `git` that does not say how the repository stands while the second path is there: the
+/// page's own read asks the same.
+fn silenced(world: &World) -> (PathBuf, PathBuf) {
+    let (folder, silent) = (world.dir.join("silent"), world.dir.join("is-silent"));
     fs::create_dir_all(&folder).unwrap();
     let real = std::env::var("PATH").unwrap();
-    // Told apart from the read of the page, which asks the same.
-    let silent = world.dir.join("is-silent");
     let body = format!(
         "PATH='{real}'\nfor word in \"$@\"; do\n\
          [ \"$word\" = for-each-ref ] && [ -e '{}' ] && exit 128\ndone\nexec git \"$@\"",
         silent.display()
     );
     test_git_settings::write_stand_in(&folder.join("git"), &body);
+    (folder, silent)
+}
+
+/// Git does not say how the repository stands, and so no check of origin began either.
+#[test]
+fn a_look_without_an_answer_is_not_told_as_up_to_date() {
+    let world = World::switched_on("auto-pull-unread-look");
+    world.after_minutes(0);
+    let answered = world.read().asked_at;
+    let (folder, silent) = silenced(&world);
     let _git = installed(&folder);
     let after_silent_minutes = |minutes: i64| {
         fs::write(&silent, "").unwrap();
@@ -822,4 +828,175 @@ fn a_look_without_an_answer_is_not_told_as_up_to_date() {
     assert_eq!(world.read().asked_at, answered);
     world.after_minutes(1);
     assert_eq!(world.state(), json!({ "kind": "current" }));
+}
+
+/// What came in stays known, but not as the newest that origin has.
+#[test]
+fn a_check_that_did_not_reach_origin_after_a_move_is_told_as_one_under_way() {
+    let world = World::switched_on("auto-pull-brought-unasked");
+    let (folder, silent) = silenced(&world);
+    let _git = installed(&folder);
+    world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    let brought = world.state();
+    assert_eq!(brought["kind"], "brought");
+    let checking = json!({ "kind": "checking", "before": brought });
+
+    let taken = world.turns.wait(claims_of(&world.work, Part::Remote));
+    world.after_minutes(10);
+    assert_eq!(world.state(), checking, "a press is at the remote");
+    drop(taken);
+    world.after_minutes(1);
+    assert_eq!(world.state(), brought);
+
+    // Without something new the fetch would take no lock.
+    let after = world.others_push(&[("a.md", "again\n")]);
+    let lock = world.work.join(".git/refs/remotes/origin/main.lock");
+    fs::write(&lock, "").unwrap();
+    world.clock.fetch_add(10 * MINUTE, Ordering::SeqCst);
+    date(&lock, world.time());
+    world.after_minutes(0);
+    assert_eq!(world.state(), checking, "another Git holds the lock");
+    fs::remove_file(&lock).unwrap();
+    world.after_minutes(1);
+    let brought = world.state();
+    assert_eq!((world.main(), &brought["kind"]), (after, &json!("brought")));
+
+    fs::write(&silent, "").unwrap();
+    world.after_minutes(1);
+    fs::remove_file(&silent).unwrap();
+    let checking = json!({ "kind": "checking", "before": brought });
+    assert_eq!(world.state(), checking, "Git did not answer");
+}
+
+/// A folder of Git's that nobody may write in, until this goes: a test folder cannot be removed else.
+struct Unwritable(PathBuf);
+
+impl Unwritable {
+    fn new(world: &World, folder: &str) -> Self {
+        let folder = world.work.join(folder);
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+        Self(folder)
+    }
+}
+
+impl Drop for Unwritable {
+    fn drop(&mut self) {
+        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+    }
+}
+
+/// As `sudo git fetch` leaves it. Git names a lock there too, which nobody holds.
+#[test]
+fn a_branch_of_origins_that_cannot_be_written_is_told_and_not_tried_each_minute() {
+    let world = World::switched_on("auto-pull-unwritable-origin");
+    let (folder, asked) = listening(&world, "");
+    let _git = installed(&folder);
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    let unwritable = Unwritable::new(&world, ".git/refs/remotes/origin");
+    world.after_minutes(0);
+    let state = world.state();
+    assert_eq!(state["because"]["kind"], "origin-refused", "{state}");
+    let said = state["because"]["said"].as_str().unwrap();
+    assert!(said.ends_with("main.lock': Permission denied"), "{said}");
+    assert_eq!(world.need_kinds(), ["stopped"]);
+    world.after_minutes(1);
+    assert_eq!(count(&asked), 1);
+    drop(unwritable);
+    world.after_minutes(9);
+    assert_eq!((count(&asked), world.main()), (2, after));
+}
+
+/// `main` cannot be moved, for a reason that a wait does not end.
+#[track_caller]
+fn cannot_be_moved(world: &World, folder: &str) {
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.git(&["fetch", "-q", "origin"]);
+    let before = world.main();
+    let unwritable = Unwritable::new(world, folder);
+    world.after_minutes(0);
+    let state = world.state();
+    assert_eq!(state["because"]["kind"], "git-refused", "{state}");
+    let said = state["because"]["said"].as_str().unwrap();
+    assert!(said.ends_with(".lock': Permission denied"), "{said}");
+    assert_eq!(world.need_kinds(), ["stopped"]);
+    let tried = world.move_lines().len();
+    world.after_minutes(1);
+    assert_eq!((world.move_lines().len(), world.main()), (tried, before));
+    drop(unwritable);
+    world.asks();
+    world.after_minutes(1);
+    assert_eq!(world.main(), after);
+}
+
+#[test]
+fn a_main_that_cannot_be_written_is_told_and_not_tried_each_minute() {
+    let world = World::switched_on("auto-pull-unwritable-main");
+    world.git(&["switch", "-q", "-c", "mine"]);
+    cannot_be_moved(&world, ".git/refs/heads");
+}
+
+#[test]
+fn an_open_main_whose_git_folder_cannot_be_written_is_told_as_well() {
+    let world = World::switched_on("auto-pull-unwritable-git");
+    cannot_be_moved(&world, ".git");
+}
+
+/// The end of Git's line of a lock is the system's, in the language of the run.
+#[test]
+fn git_speaks_english_of_a_lock_as_it_fetches_and_as_it_moves() {
+    let world = World::switched_on("auto-pull-english");
+    let (folder, heard) = (world.dir.join("hears"), world.dir.join("heard"));
+    fs::create_dir_all(&folder).unwrap();
+    let real = std::env::var("PATH").unwrap();
+    let body = format!(
+        "PATH='{real}'\nfor word in \"$@\"; do\ncase \"$word\" in fetch|merge) \
+         echo \"$word $LC_ALL\" >> '{}';; esac\ndone\nexec git \"$@\"",
+        heard.display()
+    );
+    test_git_settings::write_stand_in(&folder.join("git"), &body);
+    let _git = installed(&folder);
+    world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    world.git(&["switch", "-q", "-c", "mine"]);
+    let after = world.others_push(&[("a.md", "again\n")]);
+    world.after_minutes(10);
+    assert_eq!(world.main(), after);
+    let heard = fs::read_to_string(&heard).unwrap();
+    assert_eq!(heard, "fetch C\nmerge C\nfetch C\nfetch C\n");
+}
+
+/// The person's push says that they are signed in, and nothing of what origin has.
+#[test]
+fn a_push_after_a_refused_sign_in_has_origin_asked_at_once() {
+    let world = World::switched_on("auto-pull-push-signs-in");
+    let (folder, signed_in) = (world.dir.join("programs"), world.dir.join("signed-in"));
+    fs::create_dir_all(&folder).unwrap();
+    let real = std::env::var("PATH").unwrap();
+    let body = format!(
+        "PATH='{real}'\n[ -e '{}' ] && exec git upload-pack '{}'\n\
+         echo 'git@host.example: Permission denied (publickey).' >&2\nexit 255",
+        signed_in.display(),
+        world.dir.join("origin.git").display()
+    );
+    test_git_settings::write_stand_in(&folder.join("ssh"), &body);
+    let _ssh = installed(&folder);
+    world.git(&["config", "remote.origin.url", "git@host.example:a/b.git"]);
+    world.switch(true);
+    fs::write(&signed_in, "").unwrap();
+    world.after_minutes(0);
+    assert_eq!(world.state()["kind"], "current", "{}", world.state());
+    fs::remove_file(&signed_in).unwrap();
+    world.after_minutes(10);
+    assert_eq!(world.state()["kind"], "sign-in", "{}", world.state());
+
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    fs::write(&signed_in, "").unwrap();
+    let pushed = "refs/remotes/origin/mine";
+    world.git(&["update-ref", "--create-reflog", pushed, "HEAD"]);
+    let later = Moment::at_epoch_ms(world.time().epoch_ms() + 1_000).unwrap();
+    date(&world.work.join(".git/logs").join(pushed), later);
+    world.after_minutes(1);
+    assert_eq!(world.state()["kind"], "brought", "{}", world.state());
+    assert_eq!(world.main(), after);
 }
