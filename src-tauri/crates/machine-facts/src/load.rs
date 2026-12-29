@@ -5,7 +5,7 @@
 //! ports, and the program file of one outside every agent or listening, which only its name and maker
 //! outlive. Of a program that listens it reads the working folder, and of the one it runs for; and of
 //! a Node.js or Python program the name of its script. A folder and a script are read once in a
-//! process's life. No other argument is looked at, and open files are never read.
+//! process's life, and the identifier of an app once while it runs. No other argument is looked at, and open files are never read.
 
 mod once_per_life;
 mod program;
@@ -26,9 +26,10 @@ use machine_calls::resources::{
 };
 
 use crate::limits::{RATE_LAPSE, READ_DEADLINE};
-use crate::listing::{ProcessFacts, self_and_ancestors};
+use crate::listing::{Listing, ProcessFacts, self_and_ancestors};
 use crate::process_table::ProcessTable;
 use once_per_life::OncePerLife;
+use program::{AppIdentifiers, Apps};
 pub use program::{Program, Runtime};
 use spent::{Since, Spent, Totals};
 
@@ -54,6 +55,7 @@ pub struct Load {
     pub busy_cores: Option<f64>,
     /// Whether a reading close enough before this one makes its rates.
     pub has_rates: bool,
+    apps: AppIdentifiers,
     folders: OncePerLife<PathBuf>,
     scripts: OncePerLife<String>,
     spent: Totals,
@@ -85,6 +87,12 @@ impl Load {
         self.scripts.get(self.key_of(pid)?).map(String::as_str)
     }
 
+    /// Where an app lies that a program of this reading belongs to, by the identifier [`Program::app`]
+    /// told; `None` for any other app of this computer.
+    pub fn app_folder(&self, identifier: &str) -> Option<&Path> {
+        self.apps.folder(identifier)
+    }
+
     fn key_of(&self, pid: u32) -> Option<ProcessKey> {
         Some(self.table.listing.births.get(&pid)?.key)
     }
@@ -107,15 +115,7 @@ impl Load {
             })
         });
 
-        let mut listed: Vec<Listed<'_>> = listing
-            .processes
-            .iter()
-            .filter_map(|fact| {
-                let key = listing.births.get(&fact.pid)?.key;
-                computer.is_there(key).then_some(Listed { key, fact })
-            })
-            .collect();
-        listed.sort_by_key(|one| (one.fact.started_at, one.fact.pid));
+        let listed = oldest_first(listing, |key| computer.is_there(key));
         let used: Vec<Option<Usage>> = listed
             .iter()
             .map(|one| computer.usage(one.fact.pid))
@@ -125,6 +125,11 @@ impl Load {
             by_pid: listing.by_pid(),
             atlas: computer.atlas(),
         };
+        let mut apps = Apps {
+            read: AppIdentifiers::default(),
+            earlier: last.map(|last| &last.apps),
+            ask: &|app| computer.app_identifier(app),
+        };
         let processes: Vec<ProcessLoad> = listed
             .iter()
             .zip(&used)
@@ -133,7 +138,7 @@ impl Load {
                 let ports = computer.listening_ports(pid);
                 let listens = ports.as_ref().is_some_and(|ports| !ports.is_empty());
                 let program = (listens || !chains.is_under_an_agent(one.fact))
-                    .then(|| Program::of(one.fact, computer.executable(pid).as_deref()));
+                    .then(|| Program::of(one.fact, computer.executable(pid).as_deref(), &mut apps));
                 let rate = since.as_ref().zip(*usage);
                 ProcessLoad {
                     pid,
@@ -144,6 +149,7 @@ impl Load {
                 }
             })
             .collect();
+        let apps = apps.read;
 
         let servers = servers(&listed, &processes, &chains);
         let folders = OncePerLife::of(
@@ -193,6 +199,7 @@ impl Load {
             busy_cores: rated
                 .and_then(|earlier| busy_cores(as_a_whole.cpu, earlier.reading.computer.cpu)),
             has_rates,
+            apps,
             folders,
             scripts,
             spent,
@@ -217,6 +224,19 @@ impl Load {
 struct Listed<'a> {
     key: ProcessKey,
     fact: &'a ProcessFacts,
+}
+
+fn oldest_first(listing: &Listing, is_there: impl Fn(ProcessKey) -> bool) -> Vec<Listed<'_>> {
+    let mut listed: Vec<Listed<'_>> = listing
+        .processes
+        .iter()
+        .filter_map(|fact| {
+            let key = listing.births.get(&fact.pid)?.key;
+            is_there(key).then_some(Listed { key, fact })
+        })
+        .collect();
+    listed.sort_by_key(|one| (one.fact.started_at, one.fact.pid));
+    listed
 }
 
 struct Chains<'a> {

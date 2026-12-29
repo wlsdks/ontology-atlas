@@ -49,7 +49,7 @@ type LastSample = Omit<WorktreeLoadState, 'history'> & { root: string | null };
 const NOT_ASKED: LastSample = { root: null, status: 'pending', sample: null, begunAfterMs: null, namesGone: false, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
 const NO_PIDS: readonly number[] = [];
 /** A sample that did not arrive, said as Rust says one it could not read. */
-const FAILED_SAMPLE: LoadRead = { status: 'failed', sessions: {}, mac: null, ports: null, outsidePrograms: null };
+const FAILED_SAMPLE: LoadRead = { status: 'failed', sessions: {}, mac: null, ports: null, outsidePrograms: null, weights: [] };
 
 /** Beside the page, so the record outlives a visit elsewhere; one repository's at a time. */
 let kept: { root: string | null; history: LoadHistory } = { root: null, history: EMPTY_LOAD_HISTORY };
@@ -69,7 +69,7 @@ function subscribeHistory(listener: () => void) {
 }
 
 /** A sample without what the hidden page may no longer hold; the figures keep their `mac` object, and so their age. */
-export const withoutNames = (sample: LoadRead): LoadRead => ({ ...sample, ports: null, outsidePrograms: null });
+export const withoutNames = (sample: LoadRead): LoadRead => ({ ...sample, ports: null, outsidePrograms: null, weights: sample.weights.filter(({ who }) => who.kind === 'session') });
 
 /**
  * Memory, CPU and GPU use for each worktree, each session in `sessionPids` and this Mac, sampled

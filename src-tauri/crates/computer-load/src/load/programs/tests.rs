@@ -1,8 +1,10 @@
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::{MAX_PROGRAMS, OutsidePrograms, shown_name};
 use crate::load::Asked;
 use crate::load::fake_mac::{FakeMac, MIB, sample};
+use agents_at_work::plain_text::PlainText;
 use machine_facts::AgentTool;
 
 fn outside(mac: &mut FakeMac) -> OutsidePrograms {
@@ -85,4 +87,66 @@ fn a_programs_cores_come_with_the_second_sample() {
         .expect("the programs outside")
         .programs;
     assert_eq!(programs[0].sum.cpu_cores, Some(0.5));
+}
+
+/// One app under two names is one row; two apps under one name are two, and so is a program of no app.
+#[test]
+fn an_app_is_one_row_by_its_identifier_and_its_port_carries_the_same() {
+    let mut mac = FakeMac::with_cpu();
+    for (pid, program, memory_mib) in [
+        (90, "/Applications/Sample.app/Contents/MacOS/Sample", 40),
+        (91, "/Users/me/Renamed.app/Contents/MacOS/Sample", 5),
+        (92, "/Users/me/Other/Sample.app/Contents/MacOS/Sample", 20),
+        (93, "/opt/bin/Sample", 10),
+    ] {
+        mac.add(pid, 1, "Sample", None, "/", memory_mib);
+        mac.executables.insert(pid, program.into());
+    }
+    for (app, identifier) in [
+        ("/Applications/Sample.app", "org.example.one"),
+        ("/Users/me/Renamed.app", "org.example.one"),
+        ("/Users/me/Other/Sample.app", "org.example.two"),
+    ] {
+        mac.apps.insert(app.into(), identifier.into());
+    }
+    mac.ports.insert(92, vec![4000]);
+    let read = sample(&mut mac, Asked::new(&[], &[]), None, Instant::now())
+        .expect("a sample")
+        .0;
+    let programs = read.outside_programs.expect("the programs").programs;
+    let rows: Vec<_> = programs
+        .iter()
+        .map(|program| (program.app.as_ref().map(PlainText::text), program.sum.count))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (Some("org.example.one"), 2),
+            (Some("org.example.two"), 1),
+            (None, 1)
+        ]
+    );
+    let ports = read.ports.expect("the ports");
+    let app = ports[0].app.as_ref().map(PlainText::text);
+    assert_eq!(app, Some("org.example.two"));
+}
+
+#[test]
+fn an_app_is_asked_once_while_it_runs_and_no_other_app_has_a_folder() {
+    let mut mac = FakeMac::with_cpu();
+    mac.add(90, 1, "Sample", None, "/", 40);
+    mac.executables
+        .insert(90, "/Applications/Sample.app/Contents/MacOS/Sample".into());
+    let app: PathBuf = "/Applications/Sample.app".into();
+    mac.apps.insert(app.clone(), "org.example.one".into());
+    let (first, reads) = mac
+        .load(mac.table().expect("a table"), None)
+        .expect("a reading");
+    assert_eq!(reads.apps, std::slice::from_ref(&app));
+    let ago = Duration::from_secs(5);
+    let table = mac.table().expect("a table");
+    let (second, reads) = mac.load(table, Some((&first, ago))).expect("a reading");
+    assert!(reads.apps.is_empty());
+    assert_eq!(second.app_folder("org.example.one"), Some(app.as_path()));
+    assert_eq!(second.app_folder("org.example.two"), None);
 }

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -38,6 +38,7 @@ pub struct Reads {
     pub computers: usize,
     /// The process of each read, in order.
     pub programs: Vec<u32>,
+    pub apps: Vec<PathBuf>,
     pub folders: Vec<u32>,
     pub arguments: Vec<u32>,
 }
@@ -57,6 +58,7 @@ struct Script {
     session_leaders: Vec<u32>,
     copies_of_their_parent: Vec<u32>,
     uses: HashMap<u32, ScriptedUse>,
+    apps: HashMap<PathBuf, String>,
     terminals: Vec<(u32, u32)>,
     computer: Result<ComputerUse, Unmeasured>,
     /// The next read of the computer waits for it.
@@ -115,6 +117,7 @@ impl ScriptedProcesses {
             session_leaders: Vec::new(),
             copies_of_their_parent: Vec::new(),
             uses: HashMap::new(),
+            apps: HashMap::new(),
             terminals: Vec::new(),
             computer: Ok(Self::AT_REST),
             held: None,
@@ -123,6 +126,11 @@ impl ScriptedProcesses {
             is_atlas_hidden: false,
             before_listing: None,
         })))
+    }
+
+    /// The app packed in the folder `app` calls itself `identifier`.
+    pub fn has_app(&self, app: &Path, identifier: &str) {
+        self.script().apps.insert(app.into(), identifier.into());
     }
 
     pub fn start(&self, process: Scripted) {
@@ -288,6 +296,12 @@ impl Processes for ScriptedProcesses {
         let mut script = self.script();
         script.reads.programs.push(pid);
         script.still_running(pid)?.executable.clone()
+    }
+
+    fn app_identifier(&self, app: &Path) -> Option<String> {
+        let mut script = self.script();
+        script.reads.apps.push(app.into());
+        script.apps.get(app).cloned()
     }
 
     fn working_folder(&self, pid: u32) -> Option<PathBuf> {

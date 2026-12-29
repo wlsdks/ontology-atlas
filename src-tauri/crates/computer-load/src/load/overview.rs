@@ -182,7 +182,7 @@ fn text(name: &PlainText) -> String {
 /// One line a server, and one for all the processes of an app, whose helpers each hold a port.
 fn port_lines(rows: Vec<PortRow>) -> Vec<PortLine> {
     let (mut servers, others): (Vec<PortRow>, Vec<PortRow>) =
-        rows.into_iter().partition(is_a_server);
+        rows.into_iter().partition(|row| row.is_server);
     servers.sort_by_key(|row| (rank(row.holder), row.ports.first().copied()));
     let mut lines: Vec<PortLine> = servers.iter().map(line_of).collect();
     let mut apps: Vec<PortLine> = vec![];
@@ -214,21 +214,6 @@ const fn rank(holder: PortHolder) -> u8 {
         PortHolder::Session { .. } => 0,
         PortHolder::OutsideAgent | PortHolder::Agent => 1,
         PortHolder::Outside | PortHolder::Macos => 2,
-    }
-}
-
-/// What an agent started, and outside one what runs a script or a server's kind of program in a folder.
-fn is_a_server(row: &PortRow) -> bool {
-    match row.holder {
-        PortHolder::Session { .. } | PortHolder::OutsideAgent | PortHolder::Agent => true,
-        PortHolder::Macos => false,
-        PortHolder::Outside => {
-            let runs_a_server = matches!(
-                row.tool,
-                ToolGroup::Node | ToolGroup::Python | ToolGroup::Java
-            );
-            row.script.is_some() || (runs_a_server && !row.folder.is_empty())
-        }
     }
 }
 

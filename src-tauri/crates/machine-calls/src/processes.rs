@@ -101,6 +101,8 @@ pub trait Processes {
     /// The program file of every process that tells it, other users' included.
     fn programs(&self) -> Result<Listed<PathBuf>, Unlisted>;
     fn executable(&self, pid: u32) -> Option<PathBuf>;
+    /// The identifier of the app packed in the folder `app`; `None` when it tells none.
+    fn app_identifier(&self, app: &Path) -> Option<String>;
     fn working_folder(&self, pid: u32) -> Option<PathBuf>;
     /// The parent of `pid`, when that is a `login` this person started. It runs as root, so
     /// [`own`](Self::own) leaves it out, and a shell's terminal is known only across it.
@@ -152,6 +154,10 @@ impl Processes for KernelProcesses {
 
     fn executable(&self, pid: u32) -> Option<PathBuf> {
         system::executable(pid)
+    }
+
+    fn app_identifier(&self, app: &Path) -> Option<String> {
+        crate::app_bundle::identifier(app)
     }
 
     fn working_folder(&self, pid: u32) -> Option<PathBuf> {

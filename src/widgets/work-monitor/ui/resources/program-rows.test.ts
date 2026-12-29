@@ -39,7 +39,7 @@ describe('the kinds of a session', () => {
 });
 
 describe('outside sessions', () => {
-  const program = (name: string, gb: number, cpuCores: number | null): OutsideProgram => ({ name, count: 1, memoryBytes: gb * GB, cpuCores });
+  const program = (name: string, gb: number, cpuCores: number | null): OutsideProgram => ({ name, app: null, plain: null, count: 1, memoryBytes: gb * GB, cpuCores });
   const sample = sampleOf({
     sessions: { 301: holds(0.5, 2) },
     outsidePrograms: { programs: [program('Sample A', 3, 0.4), program('Sample B', 1, 0.2), program('Sample C', 0.5, 0.1)], rest: null, agents: [] },

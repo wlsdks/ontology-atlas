@@ -244,7 +244,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     initial: rows,
     reads: activity,
     pulse: options.pulse !== undefined ? options.pulse : { worktrees: {} },
-    load: options.load !== undefined ? options.load : { status: "read", sessions: {}, mac: null, ports: null, outsidePrograms: null },
+    load: options.load !== undefined ? options.load : { status: "read", sessions: {}, mac: null, ports: null, outsidePrograms: null, weights: [] },
     agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
     buildOutput: options.buildOutput ?? { kind: "not-offered", why: "system" },
     sessions: options.sessions ?? [],
@@ -1085,7 +1085,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
     },
     mac: { memoryUsedBytes: 43 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 4.6, coreCount: 18, gpuPercent: 12, loadAverage1: 5.1 },
     ports: null,
-    outsidePrograms: null,
+    outsidePrograms: null, weights: [],
   };
   const watched = (lastAgoS: number | null) => ({ watchedSinceMs: nowMs - 3_600_000, lastChangeAtMs: lastAgoS === null ? null : nowMs - lastAgoS * 1000, steps: lastAgoS === null ? [] : [{ atMs: Math.floor((nowMs - lastAgoS * 1000) / 10_000) * 10_000, count: 2 }] });
   const pulse = { worktrees: { "feat-rust-map-layout": watched(20), "feat-mcp-tool-cleanup": watched(40), "feat-obsidian-import": watched(null), [idOf(PUSH_BRANCH)]: watched(null) } };

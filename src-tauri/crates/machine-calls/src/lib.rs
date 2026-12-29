@@ -9,6 +9,7 @@
 //! - [`resources`]: what a process and the whole computer use now. Read on macOS alone; any other
 //!   system answers that it has no source.
 //! - [`program_search`]: the folders a program is looked for in, and the one that has it.
+//! - [`app_bundle`]: the identifier and the icon of an app.
 //! - [`bundled_server`]: the MCP server beside the app's own program.
 //! - [`disk`]: the bytes this user may still write where a path is, and what a folder would give back.
 //! - [`home`]: the person's home folder.
@@ -25,6 +26,7 @@
 
 #![deny(unsafe_code)]
 
+pub mod app_bundle;
 pub mod bundled_server;
 pub mod command_output;
 pub mod disk;

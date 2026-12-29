@@ -7,6 +7,7 @@ import { placesUnder, roomFor, splitOf } from './split';
 
 const GB = 1024 ** 3;
 const load = (cpuCores: number, gb: number) => ({ cpuCores, memoryBytes: gb * GB, groups: [] });
+const program = (name: string, cpuCores: number, gb: number) => ({ name, app: null, plain: null, count: 1, cpuCores, memoryBytes: gb * GB });
 const one = sessionOf(1);
 const two = sessionOf(2);
 const sample: LoadRead = {
@@ -15,10 +16,11 @@ const sample: LoadRead = {
   mac: { cpuCores: 9, coreCount: 18, memoryUsedBytes: 28 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', gpuPercent: null, loadAverage1: null },
   ports: null,
   outsidePrograms: {
-    programs: [{ name: 'zsh', count: 1, ...load(1.5, 0) }, { name: 'bash', count: 1, ...load(1, 1) }, { name: 'node', count: 2, ...load(0.5, 3) }],
+    programs: [program('zsh', 1.5, 0), program('bash', 1, 1), program('node', 0.5, 3)],
     rest: { count: 9, cpuCores: 0.5, memoryBytes: GB },
     agents: [{ tool: 'codex', folder: ['shop'], load: load(0.5, 2) }],
   },
+  weights: [],
 };
 const drawn = (read: LoadRead, measure: 'cores' | 'gb', standsOut = (_name: string, amount: number) => amount >= 1) =>
   splitOf(read, [one, two], measure, standsOut)?.parts.map(({ key, amount }) => `${key} ${amount}`);

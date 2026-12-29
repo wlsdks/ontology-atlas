@@ -13,5 +13,6 @@ export const sampleOf = (patch: Partial<LoadRead> = {}): LoadRead => ({
   mac: { memoryUsedBytes: 10 * GB, memoryTotalBytes: 16 * GB, pressure: 'normal', cpuCores: 2, coreCount: 8, gpuPercent: null, loadAverage1: 1},
   ports: [],
   outsidePrograms: { programs: [], rest: null, agents: [] },
+  weights: [],
   ...patch,
 });

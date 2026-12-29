@@ -1,7 +1,7 @@
 //! This computer read for the processes a test started and nothing else.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::process_key::ProcessKey;
 use crate::processes::{
@@ -46,6 +46,10 @@ impl Processes for OneTree {
 
     fn executable(&self, pid: u32) -> Option<PathBuf> {
         KernelProcesses.executable(pid)
+    }
+
+    fn app_identifier(&self, app: &Path) -> Option<String> {
+        KernelProcesses.app_identifier(app)
     }
 
     fn working_folder(&self, pid: u32) -> Option<PathBuf> {

@@ -15,11 +15,11 @@ const step = (startedAtMs: number, command: string) => ({
 });
 const busy = { ...session, agent: { ...session.agent, background: [step(20, 'later'), step(10, 'first')] } };
 const read = (agents: number): LoadRead => ({
-  status: 'read', ports: null,
+  status: 'read', ports: null, weights: [],
   mac: { cpuCores: 4, coreCount: 18, memoryUsedBytes: 60 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', gpuPercent: null, loadAverage1: null },
   sessions: { [session.agent.pid!]: { cpuCores: 3, memoryBytes: GB, groups: [group('agent', 0.1, 0.2), group('rust', 2, 0.5), group('node', 0.9, 0.3)] } },
   outsidePrograms: {
-    programs, rest: null,
+    programs: programs.map((program) => ({ ...program, app: null, plain: null })), rest: null,
     agents: [
       ...Array.from({ length: agents }, () => ({ tool: 'codex' as const, folder: ['shop'], load: { cpuCores: 1, memoryBytes: GB, groups: [] } })),
       ...Array.from({ length: 3 }, () => ({ tool: 'codex' as const, folder: ['quiet'], load: { cpuCores: 0, memoryBytes: 0, groups: [] } })),

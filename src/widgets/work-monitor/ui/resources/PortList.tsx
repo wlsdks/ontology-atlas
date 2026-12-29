@@ -10,7 +10,7 @@ import type { MonitorSession } from '../../model/monitor-view';
 import { useFrozen } from '../sessions/use-frozen';
 import { AppRows } from './AppRows';
 import { PART_FOCUS_CLASS } from './port-row';
-import { appPortsOf, isServer, portsText, withKeptLines, type PortLine } from './port-lines';
+import { appPortsOf, portsText, withKeptLines, type PortLine } from './port-lines';
 import { memoryText } from './units';
 import { runningCommandOf } from './running-command';
 import { ServerBar, type SaidOfServer } from './ServerBar';
@@ -82,7 +82,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, selected, offersS
   }
   const present = new Map(lines?.map(line => [line.key, line]));
   const shown = held && withKeptLines(held, kept).map(line => (open?.line.key === line.key ? open.line : line));
-  const servers = shown?.filter(isServer) ?? [];
+  const servers = shown?.filter(({ isServer }) => isServer) ?? [];
   const apps = shown ? appPortsOf(shown) : [];
   const said = run.answers.findLast(answer => standing.has(answer.question.line.key));
 

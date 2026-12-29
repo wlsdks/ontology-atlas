@@ -78,18 +78,23 @@ const LOAD: LoadRead = {
     memoryUsedBytes: 24 * GIB, memoryTotalBytes: 32 * GIB, pressure: 'normal', cpuCores: 4.5, coreCount: 12, gpuPercent: 12, loadAverage1: 5.25,
   },
   ports: [
-    { ports: [3000], holder: { kind: 'session', pid: 301 }, tool: 'node', name: null, script: 'vite.js', folder: ['feat-export-csv', 'web'], startedAt: NOW_MS / 1000 - 2_460, memoryBytes: 512 * MIB, stopPid: 311 },
-    { ports: [5432, 5433], holder: { kind: 'outside' }, tool: 'other', name: 'Sample Database', script: null, folder: [], startedAt: null, memoryBytes: null, stopPid: null },
-    { ports: [8080, 8081], holder: { kind: 'outsideAgent' }, tool: 'node', name: null, script: 'serve-built-folder.mjs', folder: ['sample-shop'], startedAt: NOW_MS / 1000 - 4_080, memoryBytes: 128 * MIB, stopPid: null },
+    { ports: [3000], holder: { kind: 'session', pid: 301 }, isServer: true, tool: 'node', name: null, app: null, script: 'vite.js', folder: ['feat-export-csv', 'web'], startedAt: NOW_MS / 1000 - 2_460, memoryBytes: 512 * MIB, stopPid: 311 },
+    { ports: [5432, 5433], holder: { kind: 'outside' }, isServer: false, tool: 'other', name: 'Sample Database', app: 'org.example.database', script: null, folder: [], startedAt: null, memoryBytes: null, stopPid: null },
+    { ports: [8080, 8081], holder: { kind: 'outsideAgent' }, isServer: true, tool: 'node', name: null, app: null, script: 'serve-built-folder.mjs', folder: ['sample-shop'], startedAt: NOW_MS / 1000 - 4_080, memoryBytes: 128 * MIB, stopPid: null },
   ],
   outsidePrograms: {
     programs: [
-      { name: 'Sample Browser', count: 9, cpuCores: 0.75, memoryBytes: 4 * GIB },
-      { name: 'Sample Database', count: 1, cpuCores: null, memoryBytes: 256 * MIB },
+      { name: 'Sample Browser', app: 'org.example.browser', plain: null, count: 9, cpuCores: 0.75, memoryBytes: 4 * GIB },
+      { name: 'Sample Database', app: 'org.example.database', plain: null, count: 1, cpuCores: null, memoryBytes: 256 * MIB },
     ],
     rest: { count: 31, cpuCores: 0.25, memoryBytes: GIB },
     agents: [{ tool: 'codex', folder: ['sample-warehouse'], load: { memoryBytes: 2 * GIB, cpuCores: 1.5, groups: [{ tool: 'rust', count: 3, memoryBytes: 2 * GIB, cpuCores: 1.5 }] } }],
   },
+  weights: [
+    { who: { kind: 'session', pid: 301 }, share: 0.1875 },
+    { who: { kind: 'program', name: 'Sample Browser', app: 'org.example.browser' }, share: 0.125 },
+    { who: { kind: 'agent', tool: 'codex', folder: ['sample-warehouse'] }, share: 0.125 },
+  ],
 };
 
 describe('Monitor reads', () => {

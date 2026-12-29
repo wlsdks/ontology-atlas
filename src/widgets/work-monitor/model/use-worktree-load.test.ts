@@ -11,8 +11,8 @@ vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import(
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const mac: MacLoad = { memoryUsedBytes: 1, memoryTotalBytes: 2, pressure: 'normal', cpuCores: 10, coreCount: 10, gpuPercent: null, loadAverage1: null };
-const SAMPLE: LoadRead = { status: 'read', sessions: {}, mac, ports: null, outsidePrograms: null };
-const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null, ports: null, outsidePrograms: null };
+const SAMPLE: LoadRead = { status: 'read', sessions: {}, mac, ports: null, outsidePrograms: null, weights: [] };
+const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null, ports: null, outsidePrograms: null, weights: [] };
 
 let visibility: DocumentVisibilityState = 'visible';
 function setVisibility(next: DocumentVisibilityState) {
@@ -117,8 +117,8 @@ describe('useWorktreeLoad', () => {
 
   it('drops the ports and outside names ten seconds after the page hides, and keeps the figures and the history', async () => {
     const names: Pick<LoadRead, 'ports' | 'outsidePrograms'> = {
-      ports: [{ ports: [3000], holder: { kind: 'outside' }, tool: 'node', name: 'Sample', script: null, folder: [], startedAt: null, memoryBytes: null, stopPid: null }],
-      outsidePrograms: { programs: [{ name: 'Sample', count: 1, cpuCores: null, memoryBytes: 1 }], rest: null, agents: [] },
+      ports: [{ ports: [3000], holder: { kind: 'outside' }, isServer: false, tool: 'node', name: 'Sample', app: null, script: null, folder: [], startedAt: null, memoryBytes: null, stopPid: null }],
+      outsidePrograms: { programs: [{ name: 'Sample', app: null, plain: null, count: 1, cpuCores: null, memoryBytes: 1 }], rest: null, agents: [] },
     };
     native.readLoad.mockResolvedValue({ ...SAMPLE, ...names });
     const { result } = renderHook(() => useWorktreeLoad('/hidden', true));
@@ -127,7 +127,7 @@ describe('useWorktreeLoad', () => {
     await settle(HIDDEN_KEEP_MS - 1);
     expect(result.current.sample).toMatchObject(names);
     await settle(1);
-    expect(result.current.sample).toMatchObject({ ports: null, outsidePrograms: null });
+    expect(result.current.sample).toMatchObject({ ports: null, outsidePrograms: null, weights: [] });
     expect(result.current.sample!.mac).toBe(mac);
     expect(result.current.history.moments).toHaveLength(2);
   });

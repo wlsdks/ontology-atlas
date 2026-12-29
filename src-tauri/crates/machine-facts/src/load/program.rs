@@ -1,6 +1,7 @@
 //! What the file a program runs from says of it.
 
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 use crate::listing::ProcessFacts;
 
@@ -8,6 +9,8 @@ use crate::listing::ProcessFacts;
 #[derive(Clone, PartialEq, Eq)]
 pub struct Program {
     pub name: String,
+    /// The identifier of the outermost application the file lies in.
+    pub app: Option<String>,
     /// Part of the system itself.
     pub is_the_systems_own: bool,
     /// An application brought it along.
@@ -33,10 +36,13 @@ impl Runtime {
 }
 
 impl Program {
-    /// The program `process` runs from `file`; by the kernel's name of it when the system refused the
-    /// file.
-    pub(super) fn of(process: &ProcessFacts, file: Option<&Path>) -> Self {
+    /// The program `process` runs from `file`, one of `apps`; by the kernel's name of it when the system
+    /// refused the file.
+    pub(super) fn of(process: &ProcessFacts, file: Option<&Path>, apps: &mut Apps<'_>) -> Self {
         Self {
+            app: file
+                .and_then(outermost_app)
+                .and_then(|app| apps.identifier(app)),
             name: file
                 .and_then(name_of)
                 .unwrap_or_else(|| process.name.clone()),
@@ -54,12 +60,59 @@ fn name_of(file: &Path) -> Option<String> {
         .map(str::to_string)
 }
 
+/// The folder of the outermost application `file` lies in.
+fn outermost_app(file: &Path) -> Option<&Path> {
+    let mut above: Vec<&Path> = file.ancestors().collect();
+    above.reverse();
+    above.into_iter().find(|folder| {
+        let name = folder.file_name().and_then(|name| name.to_str());
+        name.and_then(|name| name.strip_suffix(".app"))
+            .is_some_and(|app| app != PYTHON)
+    })
+}
+
+/// The identifiers of the applications that programs of one reading lie in, by their folder. An app is
+/// asked once while a program of it runs. No `Debug`: it holds paths.
+#[derive(Default)]
+pub(super) struct AppIdentifiers(HashMap<PathBuf, Option<String>>);
+
+impl AppIdentifiers {
+    /// Where the app of `identifier` lies; of several copies the first by its path.
+    pub(super) fn folder(&self, identifier: &str) -> Option<&Path> {
+        let of_it = self
+            .0
+            .iter()
+            .filter(|(_, id)| id.as_deref() == Some(identifier));
+        of_it.map(|(folder, _)| folder.as_path()).min()
+    }
+}
+
+pub(super) struct Apps<'a> {
+    pub(super) read: AppIdentifiers,
+    pub(super) earlier: Option<&'a AppIdentifiers>,
+    pub(super) ask: &'a dyn Fn(&Path) -> Option<String>,
+}
+
+impl Apps<'_> {
+    fn identifier(&mut self, app: &Path) -> Option<String> {
+        if let Some(known) = self.read.0.get(app) {
+            return known.clone();
+        }
+        let held = self.earlier.and_then(|earlier| earlier.0.get(app));
+        let identifier = held.cloned().unwrap_or_else(|| (self.ask)(app));
+        self.read.0.insert(app.into(), identifier.clone());
+        identifier
+    }
+}
+
 /// Python for macOS is itself packed as an app.
+const PYTHON: &str = "Python";
+
 fn is_an_apps_own(file: &Path) -> bool {
     file.components()
         .rev()
         .find_map(|part| part.as_os_str().to_str()?.strip_suffix(".app"))
-        .is_some_and(|innermost| innermost != "Python")
+        .is_some_and(|innermost| innermost != PYTHON)
 }
 
 /// The person's own disk also has a path under `/System`.
@@ -85,6 +138,23 @@ mod tests {
             assert_eq!(name_of(Path::new(path)).as_deref(), Some(name));
         }
         assert_eq!(name_of(Path::new("/")), None);
+    }
+
+    #[test]
+    fn a_program_belongs_to_the_outermost_app_and_python_is_none() {
+        for (path, app) in [
+            (
+                "/Applications/Sample Browser.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper",
+                Some("/Applications/Sample Browser.app"),
+            ),
+            ("/opt/homebrew/bin/node", None),
+            (
+                "/Library/Frameworks/Python.framework/Resources/Python.app/Contents/MacOS/Python",
+                None,
+            ),
+        ] {
+            assert_eq!(outermost_app(Path::new(path)), app.map(Path::new), "{path}");
+        }
     }
 
     #[test]
