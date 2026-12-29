@@ -1,7 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const page = vi.hoisted(() => ({ own: "/en/", address: "/en/" }));
+const page = vi.hoisted(() => ({ own: "/en/", address: "/en/", search: {} as Record<string, string> }));
+const screens = vi.hoisted(() => ({ left: null as string | null }));
+vi.mock("@/shared/lib/preferences/last-screen", () => ({ takeScreenLeft: () => screens.left }));
 vi.mock("@/entities/vault-session", () => ({ useLocalVaultState: () => ({ example: false, manifest: { docs: [] }, partialTotal: 0, shownHandle: {} }) }));
 vi.mock("@/shared/lib/desktop-shell/desktop-shell", () => ({ isDesktopShell: () => true }));
 vi.mock("@/shared/lib/navigation/tauri-install-link", () => ({ installLinkAskedAtLaunch: async () => null }));
@@ -17,11 +19,14 @@ vi.mock("@tanstack/react-router", () => ({
   useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => unknown }) => select({ location: { pathname: page.address } }),
   useRouter: () => ROUTER,
 }));
-const ROUTER = { get latestLocation() { return { pathname: page.address, search: {} }; }, navigate: async () => undefined };
+const ROUTER = { get latestLocation() { return { pathname: page.address, search: page.search }; }, navigate: async (_address: object) => undefined };
 
 import { useLastPlaceArrival } from "./use-last-place-arrival";
 
-beforeEach(() => Object.assign(page, { own: "/en/", address: "/en/" }));
+beforeEach(() => {
+  Object.assign(page, { own: "/en/", address: "/en/", search: {} });
+  screens.left = null;
+});
 
 async function shown() {
   const hook = renderHook(() => useLastPlaceArrival());
@@ -48,4 +53,22 @@ it("keeps the map a page had drawn while the next page is on its way", async () 
   page.address = "/en/topology/";
   await act(async () => hook.rerender());
   expect(hook.result.current).toBe(true);
+});
+
+it("opens on the screen this folder was left on, once, and never over what a link asked for", async () => {
+  const navigate = vi.spyOn(ROUTER, "navigate");
+  screens.left = "workStatus";
+  const hook = await shown();
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: "/$locale/work-status/", replace: true }));
+  expect(hook.result.current, "no map is drawn on the way").toBe(false);
+
+  navigate.mockClear();
+  for (const left of ["map", "a-screen-that-left"]) {
+    screens.left = left;
+    expect((await shown()).result.current).toBe(true);
+  }
+  screens.left = "workStatus";
+  page.search = { p: "domains/order" };
+  await shown();
+  expect(navigate).not.toHaveBeenCalled();
 });

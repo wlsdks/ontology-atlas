@@ -910,7 +910,9 @@ map's place keys on the address (`src/shared/lib/navigation/last-place.ts`) and 
 view, at most eight folders. The page sends it 150 ms after a camera gesture, at once on a place
 change, and puts it back on the bare map address before the first frame of the next run
 (`src/views/root-entry/model/use-last-place-arrival.ts`); `vault_index_forget` deletes it with the
-folder's record. It is written by Rust because web storage may not reach disk before Cmd+Q. The commit last seen
+folder's record. It is written by Rust because web storage may not reach disk before Cmd+Q. The screen a folder
+was left on is one line of web storage (`src/shared/lib/preferences/last-screen.ts`): the next run opens there
+instead of the map, unless a link asked for something. The commit last seen
 on Merged: `merged-looks/<format>/merged-looks.json` beside it (`src-tauri/crates/granted-vault/src/merged_looks.rs`), for at most 64
 folders and 16 branches in each, keyed by hashes of the folder and of the repository with its branch, holding the last three
 looks as a commit and a time. It is written through the same command, no answer about the map rests on it, and it goes with the folder's

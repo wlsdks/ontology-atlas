@@ -2,6 +2,7 @@ import { lazy, memo, useCallback, useContext, useEffect, useEffectEvent, useLayo
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
+import { noteScreen } from '@/shared/lib/preferences/last-screen';
 import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { useDestinationsOnThisSystem } from "@/shared/lib/navigation/use-destinations-on-this-system";
 import { useBackspaceStays } from "@/shared/lib/keyboard/use-backspace-stays";
@@ -367,6 +368,11 @@ function AppNavRailSlot() {
   const vaultShape = useSteadyFolderShape(rootPath, vault.manifest ? contentsOfFolder(vault.manifest).shape : null, Boolean(vault.manifest) && !vault.partialTotal);
   const folderDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
   const visibleDestinations = useDestinationsOnThisSystem(useDestinationsHere(desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : folderDestinations));
+  const screen = resolveActiveNavDestination(pathname);
+  const screenOfFolder = vault.manifest && !vault.example && screen && visibleDestinations.has(screen) ? screen : null;
+  useEffect(() => {
+    if (rootPath && screenOfFolder) noteScreen(rootPath, screenOfFolder);
+  }, [rootPath, screenOfFolder]);
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
   const railDestinations = useMemo(
     () => (vault.example ? EXAMPLE_RAIL_DESTINATIONS : railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined)),

@@ -11,7 +11,7 @@
    - what it can rebuild or ask again: folder records, grants,
      preferences, its index;
    - where Auto-pull is on (git-auto-pull.json);
-   - each folder's last place: map, Merged; lost without harm;
+   - each folder's last place: map, screen, Merged; lost without harm;
    - agent chats or their lines, kept by Remove and Reconnect;
    - the agent undo store: a turn's files, to restore, never read
      as the ontology, pruned to last chats, gone with
