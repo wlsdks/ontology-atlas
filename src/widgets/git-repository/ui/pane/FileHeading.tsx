@@ -49,8 +49,8 @@ export function FileHeading({ file, words, isAway, onToggle, tick, onRenew, pres
   return (
     <div className={cn("sticky top-0 z-1", GIT_PAGE_GROUND)}>
       {/* A larger place to press for the pointer; the keyboard has the press in it. */}
-      <div onClick={(event) => (isOnStrip(event) ? onToggle() : undefined)} className={cn("flex h-9 cursor-pointer items-center gap-3 pr-[11px] pl-1 forced-colors:border-b", GIT_LIST_GROUND)}>
-        <IconButton label={t(isAway ? "files.showFile" : "files.foldFile", { name: file.path })} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="git-file-fold" aria-expanded={!isAway} onClick={onToggle} className="-mr-2.5 size-6 shrink-0">
+      <div onClick={(event) => (isOnStrip(event) ? onToggle() : undefined)} className={cn("flex h-9 cursor-pointer items-center gap-3 pr-[11px] pl-0.5 forced-colors:border-b", GIT_LIST_GROUND)}>
+        <IconButton label={t(isAway ? "files.showFile" : "files.foldFile", { name: file.path })} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="git-file-fold" aria-expanded={!isAway} onClick={onToggle} className="-mr-2 size-6 shrink-0">
           <ChevronRight aria-hidden size={ICON_SIZE.sm} className={cn("transition-transform", !isAway && "rotate-90")} />
         </IconButton>
         {tick ? (

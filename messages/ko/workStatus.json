@@ -136,7 +136,7 @@
   },
   "group": {
     "working": "작업 중",
-    "needsYou": "내 차례",
+    "needsYou": "답을 기다림",
     "finished": "끝남, 아직 안 봄",
     "idle": "쉬는 중"
   },
@@ -386,7 +386,7 @@
     "failed": "실패",
     "commits": "{count, plural, =1 {커밋} other {커밋 {count}개}}",
     "uses": "{count}번",
-    "wait": "내 차례",
+    "wait": "답을 기다림",
     "recordedFrom": "{time}부터 기록",
     "grows": "5초마다 이어서 그려요.",
     "first": "약 5초 뒤에 첫 수치가 나와요.",
@@ -487,7 +487,7 @@
     "linux": "Linux에서는 어느 워크트리에 에이전트가 있는지만 읽고, 단계, CPU, 메모리, 포트는 읽지 않아요."
   },
   "say": {
-    "waits": "{session}, 내 차례: {question}",
+    "waits": "{session}, 답을 기다림: {question}",
     "loadBack": "이 컴퓨터의 부하를 다시 읽고 있어요."
   },
   "idle": {
