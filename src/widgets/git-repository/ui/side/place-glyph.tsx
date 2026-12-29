@@ -1,4 +1,4 @@
-import { Archive, Cloud, FileDiff, Folder, GitBranch, GitCommitVertical, Package, Tag, Waypoints, type LucideIcon } from "lucide-react";
+import { Archive, Cloud, FileDiff, Folder, GitBranch, GitCommitHorizontal, History, Package, Tag, Waypoints, type LucideIcon } from "lucide-react";
 
 import type { GitPlace } from "../../lib/git-place";
 import type { SideSection } from "../../lib/side-rows";
@@ -15,12 +15,12 @@ export const SECTION_GLYPH: Readonly<Record<SideSection, LucideIcon>> = {
 
 export const PLACE_GLYPH: Readonly<Record<GitPlace["kind"], LucideIcon>> = {
   changes: FileDiff,
-  history: GitCommitVertical,
+  history: History,
   ontology: Waypoints,
   branch: SECTION_GLYPH.branches,
   remote: SECTION_GLYPH.remotes,
   tag: SECTION_GLYPH.tags,
   stash: SECTION_GLYPH.stashes,
   worktree: SECTION_GLYPH.worktrees,
-  left: GitCommitVertical,
+  left: GitCommitHorizontal,
 };

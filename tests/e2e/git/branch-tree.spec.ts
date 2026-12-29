@@ -302,3 +302,10 @@ test("a branch whose files change moves in one place: in the sidebar, and in His
   await page.getByTestId("git-side-fold").click();
   await expect(inHistory).toHaveCount(1);
 });
+
+test("the default branch's line is origin's by name while the local one stands on an older commit", async ({ page }) => {
+  const ahead = treeWith(TREE);
+  await open(page, () => ({ ...ahead, trunk: { ...ahead.trunk!, against: "origin/main", names: [] } }));
+  await expect(list(page)).toContainText("origin/main");
+  await expect(list(page).getByText("main", { exact: true })).toHaveCount(0);
+});

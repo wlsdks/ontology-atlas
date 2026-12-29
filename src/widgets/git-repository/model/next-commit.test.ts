@@ -6,7 +6,7 @@ import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory
 
 import { commit, finishMerge, pushCommitted, wordsHaveStood, type PushWay } from "./commit-press";
 import { changeNextCommit, landRun, nextCommitOf, pushHeldBy, saidAfterAnEdit, type CommitSaid } from "./next-commit";
-import { readFiles } from "./read-files";
+import { readFiles, settleReadings } from "./read-files";
 import { isTicked, keepListed, leftOutOf, NO_TICKS, setTick } from "./ticks";
 
 const git = vi.hoisted(() => ({
@@ -97,7 +97,7 @@ it("uses the words up with a commit, and leaves out by hand what was left out", 
   expect(isTicked(ticks, row("d.ts"))).toBe(true);
 });
 
-it("ends what was read of the committed files alone, and only once they are committed", async () => {
+it("ends what was read of the committed files alone, once a list is without them", async () => {
   const read = { stamp: "1", landedAtMs: 0 };
   readFiles.change(REPO, { files: new Map([["a.ts", read], ["b.ts", read]]) });
   git.commit.mockResolvedValueOnce({ state: "stopped", stillStaged: [] });
@@ -106,7 +106,11 @@ it("ends what was read of the committed files alone, and only once they are comm
   changeNextCommit(REPO, landRun(nextCommitOf(REPO)));
   git.commit.mockResolvedValueOnce(made());
   await press();
-  expect([...readFiles.of(REPO).files.keys()]).toEqual(["b.ts"]);
+  const readOnes = () => [...readFiles.of(REPO).files.keys()];
+  settleReadings(REPO, new Map([["a.ts", "saved while the hook ran"], ["b.ts", "1"]]));
+  expect(readOnes(), "nobody was shown what it holds now").toEqual(["a.ts", "b.ts"]);
+  settleReadings(REPO, new Map([["b.ts", "1"]]));
+  expect(readOnes()).toEqual(["b.ts"]);
 });
 
 it("ends what was read of the files a finished merge took in", async () => {
@@ -120,6 +124,7 @@ it("ends what was read of the files a finished merge took in", async () => {
   expect(readFiles.of(REPO).files.size).toBe(2);
   git.finish.mockResolvedValueOnce(made());
   await finish();
+  settleReadings(REPO, new Map([["other.ts", "1"]]));
   expect([...readFiles.of(REPO).files.keys()]).toEqual(["other.ts"]);
 });
 

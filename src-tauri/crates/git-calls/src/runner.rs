@@ -181,6 +181,11 @@ pub fn would_go_unsigned(repo_root: &Path) -> Result<bool, String> {
     hardened_git::own_commit_goes_unsigned(repo_root, app_environment()).map_err(refused)
 }
 
+/// Whether a merge here checks signatures with a program that the repository names.
+pub fn merge_starts_named_signer(repo_root: &Path) -> Result<bool, String> {
+    hardened_git::merge_starts_named_signer(repo_root, app_environment()).map_err(refused)
+}
+
 /// Refuses when there are any of these documents, before a command changes something of its own or
 /// says something else about them. The run that would store or write one is refused as well.
 pub fn refuse_filtered(documents: &[String]) -> Result<(), String> {
@@ -454,10 +459,43 @@ pub fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), String> {
     }
 }
 
+/// [`refuse_named_program`] for a merge that asks no remote: only what a commit could change on the way.
+pub fn refuse_setting_changed_on_the_way(cwd: &Path) -> Result<(), String> {
+    match hardened_git::setting_changed_on_the_way(cwd, app_environment()).map_err(refused)? {
+        Some(setting) => Err(coded("network-local-command-config", setting)),
+        None => Ok(()),
+    }
+}
+
 /// Spawns so the wait has a deadline and the whole attempt is ended on expiry. Every run that
 /// reaches a remote starts here, and none does past [`refuse_named_program`].
 pub fn run_network_git(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     run_network_git_bytes(cwd, Purpose::change(turn), args).map(GitRun::from)
+}
+
+/// [`run_network_git`] for a run nobody pressed: given up after `longest`, and ended as soon as `stop`
+/// answers true, so that no press waits behind it.
+pub fn run_network_git_until(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+    longest: Duration,
+    stop: &dyn Fn() -> bool,
+) -> Result<StoppableRun, String> {
+    refuse_named_program(cwd, args)?;
+    let began = Instant::now();
+    // The group is ended at its own clock; this one is for a start or an end the system holds.
+    let is_held = || began.elapsed() > longest.saturating_add(ENDING);
+    let terms = RunTerms {
+        network: true,
+        stop: Some(&|| stop() || is_held()),
+        ..RunTerms::within(Purpose::change(turn), longest)
+    };
+    match run_in_own_group(cwd, args, terms) {
+        Ok(output) => Ok(StoppableRun::Finished(output.into())),
+        Err(FailedRun(GitRunError::Stopped, _)) if !is_held() => Ok(StoppableRun::Stopped),
+        Err(failed) => Err(failed.into_code(args, "git-network-timeout")),
+    }
 }
 
 /// What a pull asks without a turn, each a read of Git's.

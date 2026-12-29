@@ -287,7 +287,7 @@
   },
   "end": {
     "plain": "Your code never comes to Atlas.\nWhat an agent reads goes to that agent’s provider.",
-    "honest": "Atlas sends only an update check by itself. On a Mac it also joins your login items. You can turn both off.",
+    "honest": "Atlas sends only an update check by itself, and asks your Git remote where you turn Auto-pull on. On a Mac it also joins your login items. You can turn each of them off.",
     "more": "Read more in the Guide",
     "head": "Start in a repository you already have.",
     "free": "Atlas is free and open source."

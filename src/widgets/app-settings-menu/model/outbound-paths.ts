@@ -97,6 +97,14 @@ export const OUTBOUND_PATHS: readonly OutboundPath[] = [
     recordedIn: null,
   },
   {
+    // Asks origin for new commits every ten minutes, only where a person switched Auto-pull on.
+    id: 'git-auto-pull',
+    trigger: 'automatic',
+    hosts: ['your-git-remote'],
+    carries: 'no-folder-content',
+    recordedIn: null,
+  },
+  {
     id: 'coding-tools',
     trigger: 'agent-use',
     hosts: ['your-coding-tool-provider'],

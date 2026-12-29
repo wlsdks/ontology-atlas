@@ -6,7 +6,7 @@ import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 import { changeNextCommit, nextCommitOf, type CommitRun, type CommitSaid, type PushStanding } from "./next-commit";
 import { takenAlong } from "./others-at-stop";
 import { pushBranch } from "./push-branch";
-import { forgetRead } from "./read-files";
+import { tellCommitted } from "./read-files";
 import { readRepository } from "./read-repository";
 
 /**
@@ -75,8 +75,7 @@ export function commit(
     if (!answer) return null;
     const said = (standing: PushStanding): CommitSaid => ({ kind: "answered", answer, branch: way.branch, push: standing });
     if (answer.state === "committed") {
-      const committed = new Set(message.files.map((file) => file.path));
-      forgetRead(vaultPath, (path) => committed.has(path));
+      tellCommitted(vaultPath, message.files.map((file) => file.path));
     }
     if (answer.state !== "committed" || !pushesToo) return said({ state: "unasked" });
     if (answer.alsoHeld.length > 0 || answer.stopped) return said({ state: "held" });
@@ -122,8 +121,7 @@ export function finishMerge(
     }
     const answer = await gitMergeFinish(vaultPath, files);
     if (answer?.state === "committed") {
-      const committed = new Set([...files.map((file) => file.path), ...(asked.named ?? [])]);
-      forgetRead(vaultPath, (path) => committed.has(path));
+      tellCommitted(vaultPath, [...files.map((file) => file.path), ...(asked.named ?? [])]);
     }
     return answer && { kind: "answered", answer, branch: asked.branch, push: { state: "unasked" }, endsMerge: true };
   });

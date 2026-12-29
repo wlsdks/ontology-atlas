@@ -187,7 +187,8 @@
     "context": {
       "ego": "This concept on the map"
     },
-    "broughtIn": "brought in by a merge"
+    "broughtIn": "brought in by a merge",
+    "fetchWritesOver": "Nothing was fetched: it would write over your local branches here. If you mean to, fetch in a terminal."
   },
   "monitorWorktrees": "{count, plural, one {# merged worktree left} other {# merged worktrees left}}. Clean up in Work",
   "tabs": {
@@ -195,7 +196,8 @@
     "documents": "Documents"
   },
   "calm": {
-    "clean": "Nothing to commit"
+    "clean": "Nothing to commit",
+    "lastCommit": "Last commit"
   },
   "turnWait": "Waiting: this starts as soon as {behind, select, commit {the commit under way ends} pull {the pull ends} push {the push ends} fetch {the fetch ends} file {the change to a file ends} merge {the merge is given up} settings {the change to the Git settings ends} recheck {Atlas has committed the checked concepts} fix {Atlas has made the worktree of a fix} other {Atlas ends a fix or a worktree cleanup}}.",
   "bar": {
@@ -839,5 +841,159 @@
     "none": "No project has this name",
     "opening": "Opening {name}",
     "moved": "{name}, {position} of {count}"
+  },
+  "autoPull": {
+    "name": "Auto-pull {branch}",
+    "nameAlone": "Auto-pull",
+    "value": {
+      "checking": "Checking origin",
+      "current": "Up to date",
+      "brought": "{time} · {count, plural, one {# commit} other {# commits}}",
+      "files": "Waiting: {count, number} uncommitted",
+      "agent": "Waiting: Claude Code",
+      "unfinished": "Waiting: {act}",
+      "unsent": "Waiting: {count, number} to push",
+      "inWay": "Waiting: file in the way",
+      "moment": "Waiting: just changed",
+      "noAnswer": "No answer from origin",
+      "signIn": "Sign in to origin",
+      "stopped": "Pull failed",
+      "noOrigin": "No origin",
+      "noBranch": "No local {branch}",
+      "unforeseen": "Needs your Pull",
+      "unread": "Could not read",
+      "agentAsks": "Waiting: your answer",
+      "notFollowing": "Not following origin",
+      "cannotAsk": "Cannot check origin",
+      "noOriginBranch": "No origin/{branch} yet"
+    },
+    "panel": {
+      "off": {
+        "title": "Off",
+        "body": "Pulls new commits into {branch} every 10 minutes, and waits while it has uncommitted files."
+      },
+      "current": {
+        "title": "{branch} is up to date",
+        "body": "Last checked at {time}."
+      },
+      "files": {
+        "title": "Waiting for {count, plural, one {# uncommitted file} other {# uncommitted files}}",
+        "body": "Stash them, and {commits, plural, one {# commit comes} other {# commits come}} in. If you commit them, press Pull afterwards.",
+        "titleThere": "Waiting for {count, plural, one {# uncommitted file} other {# uncommitted files}} in {folder}",
+        "bodyThere": "Stash them there, and {commits, plural, one {# commit comes} other {# commits come}} in. If you commit them, press Pull there afterwards."
+      },
+      "agent": {
+        "title": "Waiting for Claude Code",
+        "body": "When it is done, {commits, plural, one {# commit comes} other {# commits come}} in."
+      },
+      "unfinished": {
+        "title": "Waiting for an unfinished {act}",
+        "body": "Finish or abort it. If you finish it, press Pull afterwards.",
+        "titleThere": "Waiting for an unfinished {act} in {folder}",
+        "bodyThere": "Finish or abort it there. If you finish it, press Pull there afterwards."
+      },
+      "unsent": {
+        "title": "{branch} has {count, plural, one {# commit} other {# commits}} that origin does not have",
+        "body": "Press Pull to join both sides. Auto-pull makes no merge commit.",
+        "bodyThere": "Open {folder} and press Pull there to join both sides. Auto-pull makes no merge commit.",
+        "bodyNowhere": "Switch to {branch}, then press Pull to join both sides. Auto-pull makes no merge commit."
+      },
+      "inWay": {
+        "title": "{name} is in the way",
+        "body": "New commits would write over what this file holds, and Git does not list it as a change. Move it somewhere else first.",
+        "titleThere": "{name} is in the way in {folder}"
+      },
+      "moment": {
+        "title": "{branch} changed a moment ago",
+        "body": "New commits come in once nothing changes for 2 minutes."
+      },
+      "noAnswer": {
+        "title": "origin has not answered since {time}",
+        "body": "Atlas checks again every 10 minutes."
+      },
+      "signIn": {
+        "title": "origin did not accept the sign-in",
+        "body": "Not checked since {time}. Sign in in a terminal, then check again."
+      },
+      "stopped": {
+        "title": "New commits could not be brought in"
+      },
+      "noOrigin": {
+        "title": "This repository has no origin",
+        "body": "Connect a remote first."
+      },
+      "noBranch": {
+        "title": "There is no local {branch} that follows origin",
+        "body": "Switch to {branch} once, then turn this on."
+      },
+      "inWayUnknown": {
+        "title": "Git could not foresee this merge",
+        "body": "{pull}"
+      },
+      "unread": {
+        "title": "Atlas could not read how this stands",
+        "body": "What the switch says may be out of date."
+      },
+      "agentAsks": {
+        "title": "Claude Code is waiting for your answer",
+        "body": "Answer it. When it is done, {commits, plural, one {# commit comes} other {# commits come}} in."
+      },
+      "notFollowing": {
+        "title": "Your {branch} does not follow origin/{branch}",
+        "body": "Run this in a terminal: git branch -u origin/{branch} {branch}"
+      },
+      "cannotAsk": {
+        "title": "Atlas cannot check origin here"
+      },
+      "noOriginBranch": {
+        "title": "No origin/{branch} since the last fetch",
+        "body": "Press Fetch to look again. If origin renamed it, run this in a terminal: git remote set-head origin -a"
+      }
+    },
+    "place": {
+      "elsewhere": "{branch} is open in {folder}. New commits go in there. The branch you are on stays as it is.",
+      "nowhere": "{branch} is open in no folder. Only the branch moves, and no file changes."
+    },
+    "did": {
+      "row": "{count, plural, one {# commit} other {# commits}} brought into {branch}",
+      "more": "{title} and {count} more",
+      "hint": "Shows where {branch} was before"
+    },
+    "limits": "Checks only this repository, while Atlas is open. Fast-forward only: never pushes or discards.",
+    "agentsSeen": "Of agents at work it sees Claude Code alone. For any other it waits once a file is saved.",
+    "agentsUnseen": "Session status is off in Settings, so it does not see Claude Code at work. It waits once a file is saved.",
+    "hint": "Pulls new commits into {branch} every 10 minutes, and waits while it has uncommitted files.",
+    "merge": "Merge",
+    "stopped": {
+      "openTwice": "{branch} is open in two folders: {folders}. Switch one of them to another branch.",
+      "folderGone": "The folder {folder}, where {branch} was open, is gone. Put it back or remove that worktree.",
+      "notRecorded": "Atlas could not write its own record first, so nothing changed. Look whether the disk is full.",
+      "gitRefused": "Git said: {said} Nothing changed. {pull}",
+      "gitRefusedBare": "Git refused. Nothing changed. {pull}",
+      "repositorySettings": "This repository's Git settings would start another program, so Atlas brought nothing in. Look at those settings first.",
+      "writesOverBranches": "This repository's fetch settings write what comes straight over local branches or tags. Atlas does not check it by itself.",
+      "unread": "Git did not say how this repository stands. {pull}",
+      "halfWritten": "Git stopped halfway. {files} came from origin and {count, plural, one {is} other {are}} not your change. Discard {count, plural, one {it} other {them}}, then press Pull.",
+      "halfWrittenThere": "Git stopped halfway. In {folder}, {files} came from origin and {count, plural, one {is} other {are}} not your change. Discard {count, plural, one {it} other {them}} there, then press Pull there.",
+      "filesMore": "{names} and {count, number} more",
+      "gitSaid": "Git said: {said}",
+      "lockLeft": "A Git that ended early left its lock at {file}. If no Git is running there, delete that file.",
+      "originRefused": "Asking origin failed. Git said: {said} Press Fetch to try it yourself.",
+      "originRefusedBare": "Asking origin failed. Press Fetch to try it yourself.",
+      "tooSlow": "Asking origin took longer than 10 minutes. Fetch once in a terminal, then check again.",
+      "otherAddress": "origin has another address than when you turned this on. Turn it off and on again to use the new one.",
+      "otherBranch": "The default branch of origin is now {other}. Turn this off and on again to pull that one.",
+      "branchGone": "origin no longer has {branch}. If it was renamed, turn this off, run this in a terminal and turn it on again: git remote set-head origin -a",
+      "cannotAsk": "This repository's Git settings name their own program to sign in or to check signatures, so Atlas does not ask origin. Fetch in a terminal, and new commits still come in. Or move that setting to your global Git config.",
+      "otherCase": "{folder} is on {other}, not {branch}. This disk takes both names for one branch, so new commits would leave the files there behind. Run this there: git checkout {branch}"
+    },
+    "notSet": "The switch could not be changed, so it stayed as it was.",
+    "ask": "Check again",
+    "waitsSince": "Waiting since {time}.",
+    "tryPull": {
+      "here": "Press Pull to try it yourself.",
+      "there": "Open {folder} and press Pull there to try it yourself.",
+      "nowhere": "Switch to {branch} and press Pull to try it yourself."
+    }
   }
 }

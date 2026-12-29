@@ -22,6 +22,13 @@ function unlessItFails<T>(read: Promise<T>): Promise<T | undefined> {
   });
 }
 
+/** Git empties its record of the last fetch as the next one begins, so one that fails takes the age of the last good one along. */
+const fetchedAt = new Map<string, number>();
+const lastGoodFetch = (of: string, atMs: number | null | undefined): number | null | undefined => {
+  if (typeof atMs === "number") fetchedAt.set(of, atMs);
+  return atMs === null ? (fetchedAt.get(of) ?? null) : atMs;
+};
+
 /** Both reads start at once: together they take as long as the slower one. */
 async function readRepositoryState(vaultPath: string): Promise<RepositoryState | null> {
   const lastFetch = gitLastFetch(vaultPath);
@@ -30,7 +37,7 @@ async function readRepositoryState(vaultPath: string): Promise<RepositoryState |
   lastFetch.catch(() => {});
   const status = await gitStatus(vaultPath);
   if (!status) return null;
-  const lastFetchMs = status.upstream ? await unlessItFails(lastFetch) : null;
+  const lastFetchMs = status.upstream ? lastGoodFetch(`${vaultPath}\n${status.upstream}`, await unlessItFails(lastFetch)) : null;
   return { status, lastFetchMs };
 }
 

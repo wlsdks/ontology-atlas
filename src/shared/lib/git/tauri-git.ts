@@ -178,6 +178,7 @@ export interface GitFetchResult {
   /** Divergence re-measured **immediately after** the fetch. */
   ahead: number | null;
   behind: number | null;
+  /** What Git said, or with `ok: false` the code of why nothing was asked. */
   summary: string;
 }
 

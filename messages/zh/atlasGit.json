@@ -187,7 +187,8 @@
     "context": {
       "ego": "这个概念的邻居"
     },
-    "broughtIn": "通过合并引入"
+    "broughtIn": "通过合并引入",
+    "fetchWritesOver": "在这里获取会覆盖本地分支，所以没有获取。确实需要时，请在终端中获取。"
   },
   "monitorWorktrees": "还有 {count} 个已合并的工作树。在工作页面中清理",
   "tabs": {
@@ -195,7 +196,8 @@
     "documents": "文档"
   },
   "calm": {
-    "clean": "没有要提交的更改"
+    "clean": "没有要提交的更改",
+    "lastCommit": "最近一次提交"
   },
   "turnWait": "正在等待：{behind, select, commit {当前提交} pull {拉取} push {推送} fetch {获取} file {文件更改} merge {中止合并} settings {Git 设置更改} recheck {已核对概念的提交} fix {创建修复用工作树} other {修复或工作树清理}}结束后立即开始。",
   "bar": {
@@ -217,14 +219,14 @@
       "detached": "切换到分支后即可操作",
       "merging": "请先完成或中止合并。"
     },
-    "justNow": "刚刚",
     "hint": {
       "fetch": "查看远程是否有新提交。你的文件不会改变。",
       "pull": "把 {upstream} 的新提交带入此文件夹。",
       "push": "把此分支的提交发送到 {upstream}。",
       "newBranch": "为新工作创建分支并切换过去。",
       "stash": "先收起未提交的文件，可从贮藏中取回。"
-    }
+    },
+    "justNow": "刚刚"
   },
   "pullNotice": {
     "failed": "未能拉取",
@@ -839,5 +841,159 @@
     "none": "没有匹配的项目",
     "opening": "正在打开 {name}",
     "moved": "{name}，第 {position} 个，共 {count} 个"
+  },
+  "autoPull": {
+    "name": "自动拉取 {branch}",
+    "nameAlone": "自动拉取",
+    "value": {
+      "checking": "正在检查 origin",
+      "current": "已是最新",
+      "brought": "{time} 取得 {count, number} 个提交",
+      "files": "等待：{count, number} 个未提交文件",
+      "agent": "等待：Claude Code",
+      "unfinished": "等待：{act}",
+      "unsent": "等待：{count, number} 个未推送",
+      "inWay": "等待：文件位置被占",
+      "moment": "等待：刚刚有更改",
+      "noAnswer": "origin 没有响应",
+      "signIn": "需要登录 origin",
+      "stopped": "无法拉取",
+      "noOrigin": "没有 origin",
+      "noBranch": "本地没有 {branch}",
+      "unforeseen": "需要手动拉取",
+      "unread": "无法读取",
+      "agentAsks": "等待：你的回答",
+      "notFollowing": "未跟踪 origin",
+      "cannotAsk": "无法检查 origin",
+      "noOriginBranch": "没有 origin/{branch}"
+    },
+    "panel": {
+      "off": {
+        "title": "已关闭",
+        "body": "每 10 分钟把新提交拉取到 {branch}，有未提交的文件时会等待。"
+      },
+      "current": {
+        "title": "{branch} 已是最新",
+        "body": "检查时间：{time}。"
+      },
+      "files": {
+        "title": "正在等待 {count, number} 个未提交的文件",
+        "body": "贮藏后，会拉取 {commits, number} 个提交。如果选择提交，之后请按“拉取”。",
+        "titleThere": "正在等待 {folder} 中 {count, number} 个未提交的文件",
+        "bodyThere": "在那个文件夹中贮藏后，会拉取 {commits, number} 个提交。如果选择提交，之后请在那里按“拉取”。"
+      },
+      "agent": {
+        "title": "正在等 Claude Code 完成工作",
+        "body": "完成后，会拉取 {commits, number} 个提交。"
+      },
+      "unfinished": {
+        "title": "正在等待未完成的 {act}",
+        "body": "请完成或中止它。如果选择完成，之后请按“拉取”。",
+        "titleThere": "正在等待 {folder} 中未完成的 {act}",
+        "bodyThere": "请在那个文件夹中完成或中止它。如果选择完成，之后请在那里按“拉取”。"
+      },
+      "unsent": {
+        "title": "{branch} 有 {count, number} 个 origin 没有的提交",
+        "body": "按“拉取”合并两边。自动拉取不会创建合并提交。",
+        "bodyThere": "打开 {folder} 并在那里按“拉取”，合并两边。自动拉取不会创建合并提交。",
+        "bodyNowhere": "切换到 {branch}，再按“拉取”合并两边。自动拉取不会创建合并提交。"
+      },
+      "inWay": {
+        "title": "同一位置已有 {name}",
+        "body": "拉取新提交会覆盖这个文件的内容，而 Git 不会把它列为更改。请先把它移到别处。",
+        "titleThere": "{folder} 的同一位置已有 {name}"
+      },
+      "inWayUnknown": {
+        "title": "Git 无法预先确认能否拉取",
+        "body": "{pull}"
+      },
+      "moment": {
+        "title": "{branch} 刚刚有更改",
+        "body": "2 分钟内没有新的更改时，会拉取新提交。"
+      },
+      "noAnswer": {
+        "title": "origin 从 {time} 起没有响应",
+        "body": "每 10 分钟会再检查一次。"
+      },
+      "signIn": {
+        "title": "origin 没有接受登录",
+        "body": "从 {time} 起没有检查。请在终端中登录，然后再次检查。"
+      },
+      "stopped": {
+        "title": "无法拉取新提交"
+      },
+      "noOrigin": {
+        "title": "这个仓库没有 origin",
+        "body": "请先连接远程仓库。"
+      },
+      "noBranch": {
+        "title": "本地没有跟踪 origin 的 {branch}",
+        "body": "先切换到 {branch} 一次，然后再打开。"
+      },
+      "unread": {
+        "title": "无法读取当前状态",
+        "body": "开关显示的内容可能与实际不同。"
+      },
+      "agentAsks": {
+        "title": "Claude Code 正在等你回答",
+        "body": "回答后，等它完成工作，会拉取 {commits, number} 个提交。"
+      },
+      "notFollowing": {
+        "title": "本地的 {branch} 没有跟踪 origin/{branch}",
+        "body": "请在终端中运行：git branch -u origin/{branch} {branch}"
+      },
+      "cannotAsk": {
+        "title": "Atlas 无法在这里检查 origin"
+      },
+      "noOriginBranch": {
+        "title": "上次获取时没有 origin/{branch}",
+        "body": "请按“获取”再检查一次。如果 origin 改了它的名字，请在终端中运行：git remote set-head origin -a"
+      }
+    },
+    "place": {
+      "elsewhere": "{branch} 已在 {folder} 中打开。新提交会进入那里，当前分支保持不变。",
+      "nowhere": "没有文件夹打开 {branch}。只有分支前进，文件不会改变。"
+    },
+    "did": {
+      "row": "{branch} 取得 {count, number} 个提交",
+      "more": "{title} 等，另有 {count, number} 个",
+      "hint": "显示拉取之前 {branch} 的位置"
+    },
+    "limits": "只在 Atlas 打开时检查这个仓库。只做 fast-forward，不会推送或丢弃。",
+    "agentsSeen": "对于正在工作的代理，只能识别 Claude Code。其他代理在保存文件后才会等待。",
+    "agentsUnseen": "设置中关闭了会话状态的读取，因此无法识别正在工作的 Claude Code。保存文件后才会等待。",
+    "hint": "每 10 分钟把新提交拉取到 {branch}，有未提交的文件时会等待。",
+    "merge": "合并",
+    "stopped": {
+      "openTwice": "{branch} 在两个文件夹中打开：{folders}。请把其中一个切换到其他分支。",
+      "folderGone": "打开 {branch} 的文件夹 {folder} 不见了。请把它放回去，或删除那个工作树。",
+      "notRecorded": "Atlas 无法先写下自己的记录，所以什么都没有改变。请检查磁盘是否已满。",
+      "gitRefused": "Git 的回应：{said} 什么都没有改变。{pull}",
+      "gitRefusedBare": "Git 拒绝了。什么都没有改变。{pull}",
+      "repositorySettings": "这个仓库的 Git 设置会启动其他程序，所以 Atlas 没有拉取任何内容。请先查看这些设置。",
+      "writesOverBranches": "这个仓库的获取设置会把取得的内容直接覆盖到本地分支或标签上，所以 Atlas 不会自动检查。",
+      "unread": "Git 没有说明仓库的状态。{pull}",
+      "halfWritten": "Git 中途停止了。{files} 来自 origin，不是你的更改。请放弃这些更改，然后按“拉取”。",
+      "halfWrittenThere": "Git 中途停止了。{folder} 中的 {files} 来自 origin，不是你的更改。请在那里放弃这些更改，然后在那里按“拉取”。",
+      "filesMore": "{names} 等，另有 {count, number} 个",
+      "gitSaid": "Git 的回应：{said}",
+      "lockLeft": "提前结束的 Git 留下了锁文件：{file}。如果那里没有正在运行的 Git，请删除这个文件。",
+      "originRefused": "无法检查 origin。Git 的回应：{said} 请按“获取”自己试一次。",
+      "originRefusedBare": "无法检查 origin。请按“获取”自己试一次。",
+      "tooSlow": "检查 origin 超过了 10 分钟。请在终端中获取一次，然后再次检查。",
+      "otherAddress": "origin 的地址与打开时不同。要使用新地址，请关闭后再打开。",
+      "otherBranch": "origin 的默认分支现在是 {other}。要拉取那个分支，请关闭后再打开。",
+      "branchGone": "origin 已经没有 {branch}。如果它改了名字，请先关闭这个开关，在终端中运行后再打开：git remote set-head origin -a",
+      "cannotAsk": "这个仓库的 Git 设置为登录或验证签名指定了自己的程序，所以 Atlas 不会检查 origin。在终端中获取后，新提交仍会进来。也可以把这个设置移到全局 Git 配置。",
+      "otherCase": "{folder} 文件夹打开的是 {other}，不是 {branch}。这个磁盘把两个名称当作同一个分支，所以拉取新提交后，那里的文件仍会是旧的。请在那里运行：git checkout {branch}"
+    },
+    "notSet": "无法切换，开关保持原样。",
+    "ask": "再次检查",
+    "waitsSince": "从 {time} 起一直在等待。",
+    "tryPull": {
+      "here": "请按“拉取”自己试一次。",
+      "there": "请打开 {folder}，在那里按“拉取”自己试一次。",
+      "nowhere": "请切换到 {branch}，再按“拉取”自己试一次。"
+    }
   }
 }

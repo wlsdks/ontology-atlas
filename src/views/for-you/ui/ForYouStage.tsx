@@ -5,7 +5,7 @@ import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { Button, KeyMark } from '@/shared/ui';
 
-import type { ForYouCutOffRow, ForYouRow, ForYouSessionRow } from '../model/for-you-row';
+import { autoPullAsk, type ForYouAutoPullRow, type ForYouCutOffRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
 import { CutOffStage } from './CutOffStage';
 import { AskStage, type RequestAnswers } from './AskStage';
 import { useRowTitle } from './ForYouQueue';
@@ -54,6 +54,8 @@ function RowStage({ row, nowMs, onOpen, onDismiss, onNotNow, onKeep, keepState, 
       return <AskStage row={row} onOpen={onOpen} requests={requests} />;
     case 'cutOff':
       return <CutOffStage row={row} nowMs={nowMs} onOpen={onOpen} onDismiss={onDismiss} />;
+    case 'autoPull':
+      return <AutoPullStage row={row} onOpen={onOpen} />;
     case 'session':
       return <SessionStage row={row} onOpen={onOpen} />;
   }
@@ -65,6 +67,27 @@ function OpenButton({ row, onOpen, children }: { row: ForYouRow; onOpen: (row: F
       {children}
       <KeyMark>↵</KeyMark>
     </Button>
+  );
+}
+
+/** Auto-pull stopped until the person signs in or looks at why; Git holds both. */
+function AutoPullStage({ row, onOpen }: { row: ForYouAutoPullRow; onOpen: (row: ForYouRow) => void }) {
+  const t = useTranslations('forYou');
+  const { branch, folders, state, waitsSinceAt } = row.need;
+  const asks = autoPullAsk(row.need);
+  const since = state.kind === 'sign-in' ? state.sinceAt : waitsSinceAt;
+  const facts: Fact[] = [
+    { id: 'branch', label: t('fact.branch'), value: branch, mono: true },
+    { id: 'folder', label: t('fact.folder'), value: folders.map((folder) => displayFolderPath(folder)).join(', '), title: folders.join('\n'), mono: true },
+  ];
+  return (
+    <StageCard
+      head={<StageHead kind="autoPull" name="Atlas">{since === null ? null : <StopClock since={Date.parse(since)} />}</StageHead>}
+      ask={t(`autoPull.${asks}`, { branch })}
+      foot={<StageAct action={<OpenButton row={row} onOpen={onOpen}>{t('action.git')}</OpenButton>}>{t(`autoPull.${asks}Does`)}</StageAct>}
+    >
+      <FactRows facts={facts} />
+    </StageCard>
   );
 }
 

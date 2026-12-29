@@ -18,6 +18,7 @@ import type { NameCommit, OpenedCommit } from "../model/use-opened-commit";
 import { useRepositoryChanges, type ReadBeside } from "../model/use-repository-changes";
 import { ChangesView } from "./ChangesView";
 import { CommitsView } from "./CommitsView";
+import { placeOfSaid } from "../model/branch-acts";
 import type { BranchActs } from "../model/use-branch-acts";
 import type { MergeSource } from "../model/use-merge";
 import { useMergeSaid } from "./acts/merge/use-merge-said";
@@ -109,6 +110,8 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   const isPlain = tree.isRefused && tree.read === null;
   const fork = useFork(vaultPath, isHere ? (isPlain ? (headNow ?? null) : null) : (commits?.start ?? null), refs);
   const merged = useMergeSaid(vaultPath, branchActs, status);
+  const { said } = branchActs;
+  const result = said !== null && placeId(placeOfSaid(said)) === id ? said : null;
   if (place.kind === "changes") {
     return (
       <ChangesView
@@ -125,6 +128,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         onPull={onPull}
         said={branchActs.said?.kind === "popped" ? <PoppedWords said={branchActs.said} acts={branchActs} /> : null}
         saidUnder={branchActs.said?.kind === "popped" ? <PoppedNotes said={branchActs.said} /> : null}
+        result={result}
         mergeCame={branchActs.said?.kind === "merge-stopped" ? branchActs.said : null}
         toSee={branchActs.toSee}
         onSeen={() => branchActs.see(null)}
@@ -140,6 +144,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         vaultPath={vaultPath}
         hash={place.hash}
         head={(files) => <StashHead key={id} stash={stash} files={files?.length ?? null} onBranch={refs?.head.kind === "branch" ? refs.head.name : null} acts={branchActs} onSeeChanges={onSeeChanges} />}
+        result={result}
         listSeat={listSeat}
       />
     );
@@ -197,6 +202,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
       landing={landing}
       said={merged}
       head={headOf()}
+      result={result}
       commit={commit}
       nameCommit={nameCommit}
       listSeat={listSeat}

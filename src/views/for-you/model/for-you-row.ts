@@ -2,6 +2,7 @@ import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
 import type { ChatWaitCard } from '@/shared/lib/agent-chat/chat-waits';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { compareText } from '@/shared/lib/locale-text/text-order';
+import type { AutoPullNeed } from '@/shared/lib/git/auto-pull';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import type { ConceptLabel, KeptQuestion, RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 
@@ -104,7 +105,16 @@ export interface ForYouCutOffRow {
   cutOff: CutOffAct;
 }
 
-export type ForYouRow = ForYouAskRow | ForYouSessionRow | ForYouKeptRow | ForYouQuestionRow | ForYouHarnessRow | ForYouCutOffRow;
+/** Auto-pull of the open folder's repository goes on only once the person does something in Git. */
+export interface ForYouAutoPullRow {
+  kind: 'autoPull';
+  need: AutoPullNeed;
+}
+
+/** A wait only the person can end is told once it has lasted; what failed is told at once. */
+export const autoPullAsk = ({ state }: AutoPullNeed) => (state.kind === 'sign-in' ? 'signIn' : state.kind === 'stopped' ? 'stopped' : 'waits');
+
+export type ForYouRow = ForYouAutoPullRow | ForYouAskRow | ForYouSessionRow | ForYouKeptRow | ForYouQuestionRow | ForYouHarnessRow | ForYouCutOffRow;
 
 /** Every copy of a question in one document answers to this; never its line, which an agent writing elsewhere in the document moves while the person types. */
 export const questionKey = (question: { slug: string; statement: string }): string => `question:${question.slug}:${question.statement}`;
@@ -126,6 +136,8 @@ export function forYouRowKey(row: ForYouRow): string {
       return `${questionKey(row)}${row.copy ? `#${row.copy}` : ''}`;
     case 'harness':
       return `harness:${row.proposal.kind}`;
+    case 'autoPull':
+      return `autoPull:${row.need.folders.join(':')}`;
     case 'cutOff':
       return `cutOff:${row.cutOff.id}:${row.cutOff.n}`;
   }
@@ -140,6 +152,8 @@ export function forYouWaitingSince(row: ForYouRow): number | null {
       return row.firstSeenMs;
     case 'harness':
       return Number.isFinite(row.proposal.triggerAtMs) && row.proposal.triggerAtMs > 0 ? row.proposal.triggerAtMs : null;
+    case 'autoPull':
+      return row.need.state.kind === 'sign-in' ? Date.parse(row.need.state.sinceAt) : null;
     case 'cutOff':
       return row.cutOff.atMs > 0 ? row.cutOff.atMs : null;
     default:
@@ -154,6 +168,7 @@ export interface ForYouSources {
   questions: readonly ForYouQuestionRow[];
   proposals: readonly HarnessImproveProposal[];
   cutOff: readonly CutOffAct[];
+  pulls?: readonly AutoPullNeed[];
 }
 
 export interface ForYouGroups {
@@ -161,6 +176,8 @@ export interface ForYouGroups {
   stopped: ForYouRow[];
   /** Changes of Atlas with no recorded ending, the newest first. */
   cutOff: ForYouRow[];
+  /** Auto-pull, held until the person does something: one at most. */
+  autoPull: ForYouRow[];
   /** Questions by concept. */
   questions: ForYouRow[];
   /** Documents kept for the person's own decision, by concept. */
@@ -170,7 +187,7 @@ export interface ForYouGroups {
 }
 
 /** The groups in the order the queue draws them, which is also the order J and K walk. */
-export const FOR_YOU_GROUP_ORDER = ['stopped', 'cutOff', 'questions', 'kept', 'harness'] as const satisfies readonly (keyof ForYouGroups)[];
+export const FOR_YOU_GROUP_ORDER = ['stopped', 'cutOff', 'autoPull', 'questions', 'kept', 'harness'] as const satisfies readonly (keyof ForYouGroups)[];
 
 const bySince = (a: { since: number }, b: { since: number }) => a.since - b.since;
 
@@ -194,7 +211,8 @@ export function forYouGroups(sources: ForYouSources): ForYouGroups {
     .map(({ row }) => row);
   const harness = sources.proposals.map((proposal): ForYouHarnessRow => ({ kind: 'harness', proposal }));
   const cutOff = sources.cutOff.map((one): ForYouCutOffRow => ({ kind: 'cutOff', cutOff: one })).sort((a, b) => b.cutOff.atMs - a.cutOff.atMs);
-  return { stopped, cutOff, questions, kept, harness };
+  const autoPull = (sources.pulls ?? []).map((need): ForYouAutoPullRow => ({ kind: 'autoPull', need }));
+  return { stopped, cutOff, autoPull, questions, kept, harness };
 }
 
 /** How many rows wait, of each kind, and how long the oldest decision with a known start has waited. */
@@ -202,6 +220,7 @@ export interface ForYouHead {
   count: number;
   stopped: number;
   cutOff: number;
+  autoPull: number;
   questions: number;
   kept: number;
   harness: number;
@@ -212,12 +231,13 @@ export interface ForYouHead {
 /** `isAnswered` names the questions the person has dealt with, whose rows stay and wait for nothing. */
 export function forYouHead(all: ForYouGroups, nowMs: number, isAnswered: (row: ForYouRow) => boolean = () => false): ForYouHead {
   const groups = { ...all, questions: all.questions.filter((row) => !isAnswered(row)) };
-  const decisions = [...groups.cutOff, ...groups.questions, ...groups.kept, ...groups.harness];
+  const decisions = [...groups.cutOff, ...groups.autoPull, ...groups.questions, ...groups.kept, ...groups.harness];
   const starts = decisions.map(forYouWaitingSince).filter((since): since is number => since !== null);
   return {
     count: groups.stopped.length + decisions.length,
     stopped: groups.stopped.length,
     cutOff: groups.cutOff.length,
+    autoPull: groups.autoPull.length,
     questions: groups.questions.length,
     kept: groups.kept.length,
     harness: groups.harness.length,

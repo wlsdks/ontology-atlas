@@ -36,7 +36,7 @@ function ViewRow({
       <span className="col-start-3 flex items-center gap-1.5 whitespace-nowrap text-label tabular-nums text-[color:var(--color-text-tertiary)]">{value}</span>
     </>
   );
-  const shape = cn("grid h-8 flex-none grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2 px-2 py-0", pageRowClass(active, "pr-4.5"));
+  const shape = cn("grid h-8 flex-none grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2 px-2 py-0", pageRowClass(active));
   return (
     <RowButton
       size="sm"

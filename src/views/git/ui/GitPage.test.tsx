@@ -18,7 +18,7 @@ import { refreshChangedFileCount } from "@/widgets/git-repository";
 import { GitPage } from "./GitPage";
 
 const native = vi.hoisted(() => ({ available: true, invoke: vi.fn(), watchers: [] as Array<(event: { payload: unknown }) => void> }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: native.invoke, isTauri: () => native.available }));
+vi.mock("@tauri-apps/api/core", async (importOriginal) => ({ ...(await importOriginal<object>()), invoke: native.invoke, isTauri: () => native.available }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async (_name: string, handler: (event: { payload: unknown }) => void) => {
     native.watchers.push(handler);
@@ -99,6 +99,9 @@ const READS = [
   // One commit as it was made, for the page beside the list.
   "git_repository_commit",
   "git_agents_here",
+  // Whether main is pulled by itself, and that this changed.
+  "auto_pull_read",
+  "auto_pull_news",
   // Once for a repository: returns files that a stash cut short by a crash had left aside.
   "set_aside_found",
   // Lists the texts that can be put back, and returns a file that an act cut short had left aside.
@@ -131,6 +134,8 @@ const press = async (kind: "fetch" | "pull" | "push") => fireEvent.click(await s
 const told = () => screen.getByTestId("git-bar-told");
 
 beforeEach(() => {
+  // The stream of Auto-pull opens a channel, for which the runtime registers a callback.
+  vi.stubGlobal("__TAURI_INTERNALS__", { transformCallback: () => 1, unregisterCallback: () => {} });
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   native.available = true;
   native.watchers = [];
@@ -263,6 +268,17 @@ describe("the bar over every place", () => {
     await press("fetch");
     await waitFor(() => expect(told()).toHaveTextContent(koMessages.atlasGit.remoteDoneFetch));
     expect(called("git_fetch")).toHaveLength(1);
+  });
+
+  it.each([
+    ["remote-no-upstream", koMessages.atlasGit.autoPull.panel.noOrigin.title],
+    ["remote-writes-over-branches", koMessages.atlasGit.track.fetchWritesOver],
+  ])("never says that it fetched where nothing was asked, and says why (%s)", async (summary, why) => {
+    answerWith({ git_fetch: { ok: false, upstream: "", ahead: null, behind: null, summary } });
+    await openPage();
+    await press("fetch");
+    expect(await screen.findByText(why)).toBeInTheDocument();
+    expect(screen.queryByText(koMessages.atlasGit.remoteDoneFetch)).toBeNull();
   });
 
   it("says at once what a press waits for, and why it gave up, until it is over", async () => {
@@ -1051,7 +1067,8 @@ describe("before a folder can be recorded", () => {
     const steps = [...screen.getByTestId("atlas-git-ladder").querySelectorAll("li")];
     // The remote is optional, so the ladder has no step for it.
     expect(steps.map((step) => step.getAttribute("data-step-state"))).toEqual(["done", "current", "todo"]);
-    expect(native.invoke).not.toHaveBeenCalled();
+    // The news of Auto-pull is listened to whatever is open; it asks Git nothing.
+    expect([...new Set(native.invoke.mock.calls.map(([name]) => name))]).toEqual(["auto_pull_news"]);
     expect(native.watchers).toHaveLength(0);
   });
 

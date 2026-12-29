@@ -7,7 +7,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { SyncBar } from "../../model/sync-bar";
 
 /** Each act Git can stop in the middle of, as the messages name it. */
-const STOPPED: Readonly<Record<Exclude<GitOperation, "merge">, string>> = {
+export const STOPPED: Readonly<Record<Exclude<GitOperation, "merge">, string>> = {
   rebase: "rebase",
   patches: "patches",
   "cherry-pick": "cherryPick",

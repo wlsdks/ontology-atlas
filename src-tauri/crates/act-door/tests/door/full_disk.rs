@@ -2,7 +2,7 @@
 
 use std::convert::Infallible;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
@@ -354,6 +354,92 @@ fn a_rule_makes_room_on_a_full_disk_and_its_late_line_says_so() {
         (&line["by"], &line["written"]),
         (&json!("rule"), &json!("afterwards"))
     );
+}
+
+struct ProbeForward;
+
+#[wire(input)]
+struct ProbeForwardInput {}
+
+impl Operation for ProbeForward {
+    const NAME: &'static str = "probe_forward";
+    const SUMMARY: &'static str = "Moves a branch forward.";
+}
+
+impl Act for ProbeForward {
+    type Input = ProbeForwardInput;
+    type Shown = ();
+    type Did = ();
+    type Failure = Infallible;
+}
+
+struct Branch {
+    world: World,
+    folder: PathBuf,
+}
+
+impl Performs<ProbeForward> for Branch {
+    type Target = PathBuf;
+    type Seen = Number;
+    const ONLY_MOVES_A_BRANCH_FORWARD: bool = true;
+
+    fn offer(&self, _: ProbeForwardInput, _: &Budget) -> OfferOf<ProbeForward, Self> {
+        let number = Number(self.world.number());
+        Ok(Offered {
+            shown: (),
+            targets: vec![(self.folder.clone(), number)],
+        })
+    }
+
+    fn look(&self, _: &PathBuf) -> Result<Number, Infallible> {
+        Ok(Number(self.world.number()))
+    }
+
+    fn recorded(folder: &PathBuf, _: &Number) -> Record {
+        Record::default()
+            .in_repository(folder)
+            .name("branch", "main")
+    }
+
+    fn perform(&self, cleared: Cleared<'_, PathBuf, Number>) -> Became<(), Infallible> {
+        self.world.add(cleared.turn());
+        Became::Done(())
+    }
+}
+
+fn move_by_rule(atlas: &Atlas, folder: &Path) -> Result<(), RuleHalt<Infallible>> {
+    let branch = Arc::new(Branch {
+        world: atlas.world.clone(),
+        folder: folder.to_path_buf(),
+    });
+    let budget = Budget::of(ProbeForward::DEADLINE);
+    let on_step = Box::new(|_| {}) as _;
+    let door = &atlas.door;
+    door.by_rule::<ProbeForward, _>(&branch, ProbeForwardInput {}, &budget, &on_step)
+}
+
+#[test]
+fn a_rule_moves_a_branch_only_with_its_line_and_the_log_tells_the_move_of_its_repository() {
+    let data = tempfile::tempdir().unwrap();
+    let (atlas, _) = over(data.path());
+    let (shop, other) = (data.path().join("shop"), data.path().join("other"));
+    let _taken = atlas.door.unended().unwrap();
+    {
+        let _full = FaultRun::under(&data.path().join("app"), 0, Fault::DiskFull);
+        let _ = move_by_rule(&atlas, &shop);
+    }
+    assert_eq!(atlas.effects(), 0, "[I6] a branch moved without its line");
+
+    move_by_rule(&atlas, &shop).unwrap();
+    move_by_rule(&atlas, &other).unwrap();
+    move_by_rule(&atlas, &shop).unwrap();
+    let made = |folder: &Path, most| atlas.door.made::<ProbeForward>(folder, most).unwrap();
+    let of_shop = made(&shop, 9);
+    assert_eq!(of_shop.len(), 2);
+    assert!(of_shop.iter().all(|one| one.will["branch"] == "main"));
+    assert!(of_shop[0].at >= of_shop[1].at, "the newest first");
+    assert_eq!(made(&shop, 1), of_shop[..1]);
+    assert_eq!(made(&other, 9).len(), 1);
 }
 
 #[test]

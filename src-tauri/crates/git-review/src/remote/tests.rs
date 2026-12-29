@@ -711,3 +711,40 @@ fn a_fetch_leaves_the_persons_own_branches_and_tags_whatever_the_repository_asks
     assert_eq!(fetched(), Ok(false));
     assert_eq!(scratch.git(&own), before);
 }
+
+/// The open branch was never pushed. What `origin` has is asked for all the same, and a name it no longer has
+/// goes.
+#[test]
+fn a_fetch_on_a_branch_without_an_upstream_asks_origin() {
+    let scratch = Scratch::new("fetch-no-upstream");
+    scratch.git(&["switch", "-q", "-c", "mine"]);
+    let result = git_fetch(scratch.vault()).unwrap();
+    assert!(!result.ok, "there is no remote to ask");
+    assert_eq!(result.summary, "remote-no-upstream");
+
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "origin", "main", "main:gone"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    let origin = scratch.git(&["remote", "get-url", "origin"]);
+    scratch.git(&["-C", &origin, "branch", "-q", "-D", "gone"]);
+
+    let result = git_fetch(scratch.vault()).unwrap();
+    assert!(result.ok);
+    assert_eq!(
+        (result.upstream.as_str(), result.ahead, result.behind),
+        ("", None, None)
+    );
+    let at_origin = scratch.git(&["-C", &origin, "rev-parse", "main"]);
+    let here = |name: &str| scratch.git(&["for-each-ref", "--format=%(objectname)", name]);
+    assert_eq!(here("refs/remotes/origin/main"), at_origin);
+    assert_eq!(here("refs/remotes/origin/gone"), "");
+
+    // In a mirror the pruning would take this very branch.
+    let mirror = "+refs/heads/*:refs/heads/*";
+    scratch.git(&["config", "remote.origin.fetch", mirror]);
+    let before = scratch.git(&["for-each-ref"]);
+    let result = git_fetch(scratch.vault()).unwrap();
+    assert!(!result.ok);
+    assert_eq!(result.summary, "remote-writes-over-branches");
+    assert_eq!(scratch.git(&["for-each-ref"]), before);
+}

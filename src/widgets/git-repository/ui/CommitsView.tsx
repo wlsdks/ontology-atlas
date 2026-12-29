@@ -32,7 +32,7 @@ import { useWidth } from "./use-width";
 const FORK_WAITED_FOR_MS = 300;
 
 /** The commits of what is checked out, or of a branch, tag or worktree beside it, and the one that is open. */
-export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, status, upstream, ownName, uncommitted, acts, landing, said, head, commit: named, nameCommit, listSeat }: {
+export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, status, upstream, ownName, uncommitted, acts, landing, said, head, result, commit: named, nameCommit, listSeat }: {
   vaultPath: string;
   of: CommitsOf;
   /** The branches beside what is checked out, which stand here while nothing is searched for; `null` where the plain list does. */
@@ -57,6 +57,8 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
   said: ComponentProps<typeof BranchTree>["said"];
   /** What these are the commits of, over them. */
   head: ReactNode;
+  /** What the last act came to, when it is said over the list. */
+  result: object | null;
   /** The past commit the address names. */
   commit: string | null;
   nameCommit: NameCommit;
@@ -101,7 +103,7 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
   const room = useWidth(scrollRef);
   const commitListRef = useRef<Pick<ListHandle, "focus"> | null>(null);
 
-  const list = useFoldedList(commitShown !== null, "[data-row-index]");
+  const list = useFoldedList(commitShown !== null, "[data-row-index]", { result });
   const listId = useId();
   const { showList, showContent } = list;
   const away = list.isShown ? null : FOLDED_AWAY;

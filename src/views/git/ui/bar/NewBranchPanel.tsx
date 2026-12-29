@@ -145,7 +145,7 @@ export function NewBranchPanel({ vaultPath, asked, refs, headCommit, headName, f
   const startInk: LaneInk = standing === "mine" && !makesWorktree ? "trunk" : standing;
   const worktree = onWorktree !== null && startBranch !== null && !makesWorktree && wait === null ? startBranch.name : null;
   return (
-    <form ref={box} onSubmit={(event) => void submit(event)} data-testid="git-new-branch-form" className={cn(menuSurface("app"), "absolute top-full left-0 z-10 mt-1.5 w-[min(420px,calc(100vw-6rem))] p-3.5 text-left whitespace-normal")}>
+    <form ref={box} onSubmit={(event) => void submit(event)} data-testid="git-new-branch-form" className={cn(menuSurface("app"), "absolute top-full left-0 z-10 mt-3.5 w-[min(420px,calc(100vw-6rem))] p-3.5 text-left whitespace-normal")}>
       <NewBranchField
         value={typed}
         prefixes={prefixes}
@@ -185,7 +185,7 @@ export function NewBranchPanel({ vaultPath, asked, refs, headCommit, headName, f
       <div className="mt-3.5 flex items-center gap-2">
         {worktree === null ? null : <Button size="sm" variant="ghost" data-testid="git-new-branch-worktree" disabled={name === "" || isTaken} onClick={() => onWorktree?.(name, worktree)} className="-ml-3.5">{t("createInWorktree")}</Button>}
         <span className="flex-1" />
-        <Button size="sm" variant="ghost" onClick={onCancel}>{t("cancel")}</Button>
+        <Button size="sm" variant="ghost" onClick={onCancel} className="text-[color:var(--color-text-secondary)]">{t("cancel")}</Button>
         <Button size="sm" type="submit" data-testid="git-new-branch-create" disabled={!canCreate} busy={isBusy} className="gap-2">
           {t(makesWorktree ? "createInWorktree" : "create")}
           <KeyMark>↵</KeyMark>

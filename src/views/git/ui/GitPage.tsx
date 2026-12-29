@@ -25,6 +25,7 @@ import { agentsOnBranches, CHANGES, GitSidebar, HereBand, HeadLine, SideOpener, 
 
 import { closePullNotice, pullNotices, standingOfPull } from "../model/pull-notice";
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
+import { useAutoPull } from "../model/use-auto-pull";
 import { useConnectRemote } from "../model/use-connect-remote";
 import { useGitInit } from "../model/use-git-init";
 import { useGitProbe } from "../model/use-git-probe";
@@ -34,6 +35,7 @@ import { usePastDefault, usePushSkipsHook, useRepositoryState } from "../model/u
 import { standingOf, useSyncActs } from "../model/use-sync-acts";
 import { BranchFinder } from "./bar/BranchFinder";
 import { AgentHere } from "./bar/AgentHere";
+import { AutoPull } from "./bar/AutoPull";
 import { BandWords, hasBandWords } from "./bar/BandWords";
 import { ConnectRemote } from "./bar/ConnectRemote";
 import { PullNoticeCard } from "./bar/PullNoticeCard";
@@ -190,8 +192,10 @@ export function GitPage({ search }: { search: GitSearch }) {
     forgetBranchAct();
     count();
   };
-  const form = useDismissibleMenu();
+  const form = useDismissibleMenu({ closeOnBack: true });
   const [newBranch, setNewBranch] = useState<NewBranch>({ name: "", start: null });
+  /** As the form was sent, should the question about the files be cancelled. */
+  const toCreate = useRef<NewBranch>({ name: "", start: null });
   const openWork = (worktree: string) => {
     if (vaultPath) pressedSession.write({ worktree, repository: vaultPath, folders: [vaultPath], others: [] });
   };
@@ -224,15 +228,28 @@ export function GitPage({ search }: { search: GitSearch }) {
               : status.holdsGitData
                 ? "git-data"
                 : "not-initialized";
+  const autoPull = useAutoPull({
+    vaultPath: stage === "ready" ? vaultPath : null,
+    // Fetch, Pull and Push may end what it waits for, a refused sign-in among it.
+    standing: `${standingOf(state)} ${running}`,
+    // A stash changes only the files, and a merge or a switch may leave the branch where it was.
+    touched: `${standingOf(state)} ${changedFiles} ${running} ${branchActs.running}`,
+    isOnScreen,
+    onMoved: () => void refreshAll(),
+  });
+  const { now: pulls } = autoPull;
+  // Auto-pull asks origin too, for its own branch alone, and writes no FETCH_HEAD that would tell of it.
+  const pullAskedMs = pulls?.isOn && pulls.askedAt !== null && status?.upstream === `origin/${pulls.branch}` ? Date.parse(pulls.askedAt) : null;
+  const fetchedMs = state?.lastFetchMs ?? null;
+  const lastFetchMs = pullAskedMs === null ? fetchedMs : Math.max(pullAskedMs, fetchedMs ?? 0);
   const remoteAhead = useIsRemoteAhead(vaultPath, status);
   const [nextCommit] = useNextCommit(vaultPath ?? "");
   const turnWait = useTurnWait(vaultPath);
   const bar =
-    stage === "ready" && status ? readSyncBar({ status, remoteState, lastFetchMs: state?.lastFetchMs, running, remoteAhead, commit: pushHeldBy(nextCommit) }) : null;
+    stage === "ready" && status ? readSyncBar({ status, remoteState, lastFetchMs: pullAskedMs === null ? state?.lastFetchMs : lastFetchMs, running, remoteAhead, commit: pushHeldBy(nextCommit) }) : null;
   const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);
 
-  const lastFetchMs = state?.lastFetchMs ?? null;
-  const neverFetched = remoteState === "tracking" && state?.lastFetchMs === null;
+  const neverFetched = remoteState === "tracking" && state !== null && lastFetchMs === null;
 
   const whyItWaits = (waits: WaitReason): string => {
     switch (waits) {
@@ -266,8 +283,18 @@ export function GitPage({ search }: { search: GitSearch }) {
   };
 
   const { side, sideRef, openerRef } = useSideFold(page);
+  // What an act came to stands beneath a sidebar that lies over the page.
+  const isActing = branchActs.running !== null;
+  const wasActing = useRef(isActing);
+  const { close: closeSide } = side;
+  useEffect(() => {
+    if (wasActing.current && !isActing) closeSide();
+    wasActing.current = isActing;
+  }, [isActing, closeSide]);
   /** Under the press in the bar, wherever it is asked for. */
   const askNewBranch = (asked: NewBranch) => {
+    // A branch is a name for a commit, and there is none.
+    if (!status?.headHash) return tell({ tone: "said", place: "bar", text: t("refused.noCommit") });
     if (side.isOver) side.close();
     setNewBranch(asked);
     form.setOpen(true);
@@ -369,6 +396,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                   : null
               }
               onCreate={async (name, start) => {
+                toCreate.current = { name, start };
                 const taken = start === null ? await branchActs.create(name, changedFiles ?? 0) : (await branchActs.want({ kind: "create", name, commit: start.commit }), null);
                 if (taken === null) form.setOpen(false);
                 return taken;
@@ -377,7 +405,23 @@ export function GitPage({ search }: { search: GitSearch }) {
           ) : null,
         }}
         stash={{ waits: stashWaits, onPress: () => (stashWaits === null ? void makeStash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
-      end={<AgentHere sessions={here} />}
+      end={
+        <>
+          <AgentHere sessions={here} />
+          {/* Without an origin the bar says so already. */}
+          {pulls === null || (pulls.state.kind === "no-origin" && !pulls.isOn) ? null : (
+            <AutoPull
+              now={pulls}
+              isUnread={autoPull.isUnread}
+              isSetting={autoPull.isSetting}
+              onSet={(isOn) => void autoPull.set(isOn).then((isDone) => isDone || tell({ tone: "failed", place: "line", text: t("autoPull.notSet") }, landed.current))}
+              onSee={() => void autoPull.see()}
+              onAsk={autoPull.ask}
+              onOpenMove={(move) => openInHistory({ hash: move.before, changedMeanwhile: [] })}
+            />
+          )}
+        </>
+      }
     />
   ) : null;
 
@@ -498,7 +542,12 @@ export function GitPage({ search }: { search: GitSearch }) {
         />
       ) : null}
       <MergeQuestion vaultPath={vaultPath ?? ""} asked={merge.asked} onMerge={() => void merge.go()} onStop={merge.stop} onCancel={merge.cancel} onAgain={merge.again} onSee={branchActs.see} />
-      <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={branchActs.cancel} onAgain={(goal) => void branchActs.want(goal)} onSee={branchActs.see} />
+      <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={() => {
+        const isForNew = branchActs.asked?.goal.kind === "create";
+        branchActs.cancel();
+        // The name that was typed is still to be used.
+        if (isForNew) askNewBranch(toCreate.current);
+      }} onAgain={(goal) => void branchActs.want(goal)} onSee={branchActs.see} />
     </main>
   );
 }

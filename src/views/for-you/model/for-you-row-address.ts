@@ -13,7 +13,7 @@ export const unverifiedLineAddress = (slug: string, line: number | null): AppAdd
 interface CutOffScreen {
   address: AppAddress;
   /** The button that opens it, under `action`. */
-  button: 'map' | 'workshop' | 'tickets';
+  button: 'map' | 'workshop' | 'tickets' | 'git';
   /** Which folder of the project it shows. */
   shows: 'inOpenFolder' | 'inCodeFolder';
   /** Its line names no single thing it was to change, and its sentences do without. */
@@ -24,6 +24,7 @@ const MONITOR = { button: 'workshop', shows: 'inCodeFolder' } as const;
 const RESOURCES: CutOffScreen = { ...MONITOR, address: withSearch(DESTINATION_ADDRESS.workStatus, { view: 'resources' }) };
 const WORKTREES: CutOffScreen = { ...MONITOR, address: withSearch(DESTINATION_ADDRESS.workStatus, { view: 'worktrees' }) };
 const TICKETS: CutOffScreen = { address: DESTINATION_ADDRESS.tickets, button: 'tickets', shows: 'inCodeFolder' };
+const GIT: CutOffScreen = { address: DESTINATION_ADDRESS.git, button: 'git', shows: 'inCodeFolder', isUnnamed: true };
 const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   work_status_cleanup: WORKTREES,
   work_status_cleanup_put_back: WORKTREES,
@@ -38,6 +39,8 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   ticket_settle: TICKETS,
   ticket_remove: TICKETS,
   tickets_rule_add: TICKETS,
+  auto_pull_set: GIT,
+  main_forward: GIT,
 };
 
 /** The screen of a change without an ending, and whether it was made in what that screen shows of the open project. */
@@ -68,6 +71,8 @@ export function forYouRowAddress(row: ForYouRow): AppAddress {
       return unverifiedLineAddress(row.slug, row.line);
     case 'harness':
       return withSearch(DESTINATION_ADDRESS.architecture, { view: 'improve' });
+    case 'autoPull':
+      return DESTINATION_ADDRESS.git;
     case 'cutOff':
       return cutOffAddress(row) ?? DESTINATION_ADDRESS.forYou;
   }

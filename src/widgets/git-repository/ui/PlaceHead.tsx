@@ -75,24 +75,26 @@ export function PlaceHead({ kind, name, ink = LOOK.mark, beside = null, under = 
   const Glyph = PLACE_GLYPH[kind];
   const opener = useSideOpener();
   const isAnswer = answer !== null;
+  /** Several lines under a name that stands in by the press before it begin where the name does. */
+  const inset = opener !== null && under !== null && "pl-10.25";
   const [factsRef, notesRef] = useFadeOnce(answer);
   return (
     <header data-testid="git-place-head" className={cn(LOOK.frame, opener !== null && "pt-3", className)}>
-      <div className={cn("flex h-6 items-center", opener === null ? "gap-2" : cn("gap-1", UNDER_SEARCH, kind !== "stash" && "pr-7"))}>
+      <div className={cn("flex h-6 items-center", opener === null ? "gap-2" : cn("gap-1.75", UNDER_SEARCH, kind !== "stash" && "pr-7"))}>
         {opener ?? <Glyph aria-hidden size={ICON_SIZE.md} className={cn("shrink-0", ink)} />}
         <h2 className="flex min-w-0 flex-1 items-center gap-2">
           <CutName name={name} keepEnd={KEPT_END} className={HEAD_NAME} />
           {beside}
         </h2>
       </div>
-      {under === null ? null : <p className={cn("min-h-5 truncate", LOOK.facts)}>{under}</p>}
+      {under === null ? null : <p className={cn("min-h-5 truncate", LOOK.facts, inset)}>{under}</p>}
       {/* As high as its press, whether it has one or not yet. */}
-      <div className={cn("mt-0.5 flex min-h-8 items-center gap-x-3", under !== null && "@max-[1048px]/git:flex-wrap")}>
+      <div className={cn("mt-0.5 flex min-h-8 items-center gap-x-3", under !== null && "@max-[1048px]/git:flex-wrap", inset)}>
         {/* With nothing to say of it the press begins where the name does. */}
         <p ref={factsRef} data-testid="git-place-facts" onPointerEnter={isAnswer ? undefined : sayWhole} role={isAnswer ? "status" : undefined} className={cn(facts === null ? "hidden" : "min-w-0 flex-1", under !== null && "@max-[1048px]/git:flex-auto", isAnswer ? LOOK.answer : cn("truncate", LOOK.facts))}>{facts}</p>
         {press ? <div className="shrink-0">{press}</div> : null}
       </div>
-      <div ref={notesRef} className={KEPT[kept]}>
+      <div ref={notesRef} className={cn(KEPT[kept], inset)}>
         {agent ? <p data-testid="git-place-agent" className={agent.state === "waiting" ? LOOK.waiting : LOOK.facts}>{agent.words}</p> : null}
         {note === null ? null : <div data-testid="git-place-note" className={LOOK.note}>{note}</div>}
       </div>

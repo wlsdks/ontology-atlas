@@ -57,7 +57,7 @@ pub fn fetch_prune_origin(turns: &Turns, repo_root: &Path) -> bool {
 
 /// Whether all that origin sends lands under `refs/remotes/`. In a mirror it lands on the local branches,
 /// and pruning removes the ones that origin lacks.
-fn lands_beside_the_persons_own(repo_root: &Path) -> bool {
+pub fn lands_beside_the_persons_own(repo_root: &Path) -> bool {
     let asked = ["config", "--get-all", "remote.origin.fetch"];
     run_git(repo_root, &asked).is_ok_and(|told| {
         told.stdout.lines().all(|spec| {

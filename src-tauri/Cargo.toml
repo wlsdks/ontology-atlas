@@ -89,6 +89,7 @@ members = [
   "crates/granted-vault",
   "crates/vault-search",
   "crates/connected-code",
+  "crates/git-auto-pull",
   "crates/git-calls",
   "crates/git-review",
   "crates/gray-area",
@@ -374,6 +375,8 @@ shown-changes = { path = "crates/shown-changes" }
 document-recheck = { path = "crates/document-recheck" }
 git-history = { path = "crates/git-history" }
 branch-acts = { path = "crates/branch-acts" }
+# New commits of origin's main brought into main by themselves: `lib.rs` names it.
+git-auto-pull = { path = "crates/git-auto-pull" }
 stopped-merge = { path = "crates/stopped-merge" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }

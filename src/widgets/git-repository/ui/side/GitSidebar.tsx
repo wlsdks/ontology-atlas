@@ -21,7 +21,7 @@ import type { DroppedStash, LeftCommit } from "../../model/branch-acts";
 import { tellSideMoving } from "../../model/tree/side-moving";
 import { useBranchInks } from "../../model/tree/use-branch-inks";
 import { useCommitAge } from "../../model/use-commit-age";
-import { INK, OUTER_INSET, SIDE_INSET, WELL } from "./side-class";
+import { INK, SIDE_INSET, WELL } from "./side-class";
 import { HereBand, type Here } from "./HereBand";
 import { SideHeading, SideLine } from "./SideLine";
 import { SideList, type DrawnLine, type SideReach } from "./SideList";
@@ -34,7 +34,7 @@ const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
 const FOOT_ROOM = 18;
 /** The well keeps this much of its lines however much of the foot is unfolded. */
 const LEAST_WELL = 144;
-const WELL_ROOM = 22;
+const WELL_ROOM = 24;
 const FIELD_HEIGHT = 32;
 
 const isFolding = (row: SideRow) => row.kind === "section" || row.kind === "folder" || row.kind === "fold";
@@ -242,14 +242,14 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
           onBlur={() => setHasFocus(false)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <ul aria-label={t("side.title")} data-side-list="places" className={cn("relative my-2 shrink-0", OUTER_INSET)} style={{ height: places.length * PLACE_HEIGHT }}>
+          <ul aria-label={t("side.title")} data-side-list="places" className="relative my-2 shrink-0" style={{ height: places.length * PLACE_HEIGHT }}>
             {places.map((index, at) => stillLine(index, at * PLACE_HEIGHT, PLACE_HEIGHT))}
           </ul>
           {refs === null ? null : (
             <div data-testid="git-side-well" {...aim} className={cn("flex flex-col", WELL)} style={{ minHeight: Math.min(wellHeight, LEAST_WELL) + WELL_ROOM + (hasField ? FIELD_HEIGHT : 0) }}>
               {hasField ? (
                 <div className="relative mr-2.5 ml-(--side-inset) shrink-0">
-                  <Search aria-hidden size={ICON_SIZE.md} className={cn("pointer-events-none absolute top-1/2 left-2.5 z-1 -translate-y-1/2", INK.quiet)} />
+                  <Search aria-hidden size={ICON_SIZE.md} className={cn("pointer-events-none absolute top-1/2 left-[calc(var(--git-name)-var(--side-inset)-1.75rem)] z-1 -translate-y-1/2", INK.quiet)} />
                   <Input
                     type="search"
                     size="md"
@@ -262,7 +262,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
                       bodyRef.current?.querySelector('[data-side-list="branches"]')?.scrollTo({ top: 0 });
                     }}
                     onKeyDown={onFieldKey}
-                    className="[&_input]:pl-8 [&_input:placeholder-shown::-webkit-search-cancel-button]:hidden"
+                    className="[&_input]:pl-[calc(var(--git-name)-var(--side-inset))] [&_input:placeholder-shown::-webkit-search-cancel-button]:hidden"
                   />
                 </div>
               ) : null}
@@ -271,7 +271,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
               </SideList>
             </div>
           )}
-          <div ref={footRef} data-testid="git-side-foot" className={cn("flex flex-[0_1_auto] flex-col overflow-hidden pt-2 pb-2.5", OUTER_INSET)} style={{ minHeight: foot.length * SIDE_ROW_HEIGHT + FOOT_ROOM }}>
+          <div ref={footRef} data-testid="git-side-foot" className="flex flex-[0_1_auto] flex-col overflow-hidden pt-2 pb-2.5" style={{ minHeight: foot.length * SIDE_ROW_HEIGHT + FOOT_ROOM }}>
             {foot.map(({ head, key, items }) => (
               <div key={key} className="contents">
                 <ul data-foot-head="" aria-label={t(`side.${key as "tags"}`)} className="relative h-7 shrink-0">{stillLine(head, 0, SIDE_ROW_HEIGHT)}</ul>

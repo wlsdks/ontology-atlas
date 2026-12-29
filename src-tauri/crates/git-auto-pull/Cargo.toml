@@ -1,0 +1,51 @@
+[package]
+name = "git-auto-pull"
+version = "0.1.0"
+description = "New commits of origin's main brought into main by themselves, where a person switched that on and no rule holds them back"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "repository"
+cut_from = "git-review"
+
+[lib]
+doctest = false
+
+[dependencies]
+act-door = { path = "../act-door" }
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+git-calls = { path = "../git-calls" }
+git-review = { path = "../git-review" }
+granted-vault = { path = "../granted-vault" }
+hardened-git = { path = "../hardened-git" }
+shown-changes = { path = "../shown-changes" }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+# The pause between two checks, which a press of the switch ends.
+tokio = { version = "1.53.3", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+tempfile = "3"
+test-folder = { path = "../test-folder", features = ["one-build"] }
+test-git-settings = { path = "../test-git-settings" }
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+git-calls = { path = "../git-calls", features = ["test-hooks"] }
+git-review = { path = "../git-review", features = ["test-hooks"] }
+granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+shown-changes = { path = "../shown-changes", features = ["test-hooks"] }
+vault-index = { path = "../vault-index", features = ["test-hooks"] }
+
+[lints]
+workspace = true
