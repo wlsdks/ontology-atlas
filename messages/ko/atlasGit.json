@@ -927,7 +927,7 @@
         "body": "{branch} 브랜치로 한 번 Switch한 뒤 켜세요."
       },
       "inWayUnknown": {
-        "title": "받아도 되는지 미리 확인하지 못했어요",
+        "title": "이 Merge가 어떻게 될지 Git이 미리 알지 못했어요",
         "body": "{pull}"
       },
       "unread": {
