@@ -34,7 +34,7 @@ fn waits(label: &str, told: &Value, holds: impl FnOnce(&World), ends: impl FnOnc
 
 /// Another Git took the index at `minutes` before now, by the clock of the test.
 fn locks(world: &World, minutes: i64) {
-    let lock = world.work.join(".git/index.lock");
+    let lock = world.work.join(".git").join("index.lock");
     fs::write(&lock, "").unwrap();
     let at = world.time().epoch_ms() - minutes * MINUTE;
     date(&lock, Moment::at_epoch_ms(at).unwrap());
@@ -203,7 +203,7 @@ fn a_lock_of_ten_minutes_is_named_and_never_taken_away() {
     world.after_minutes(0);
     assert_eq!(world.state()["kind"], "files");
     world.after_minutes(1);
-    let lock = world.work.join(".git/index.lock");
+    let lock = world.work.join(".git").join("index.lock");
     let because = json!({ "kind": "lock-left", "file": lock });
     let stopped = json!({ "kind": "stopped", "because": because, "commits": 1 });
     assert_eq!(world.state(), stopped);

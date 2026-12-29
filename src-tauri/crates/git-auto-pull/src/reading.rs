@@ -5,14 +5,14 @@ use std::path::{Path, PathBuf};
 
 use act_door::Made;
 use atlas_contract::Moment;
-use confined_files::repository_folder;
+use confined_files::{real_path, repository_folder};
 use git_calls::repo::{find_repo_root, valid_hash};
 use git_calls::runner::run_git;
 use granted_vault::AskedVault;
 
 use crate::AutoPull;
 use crate::act_failure::AutoPullFailure;
-use crate::looking::{Found, Lack, Place, find_main, is_same};
+use crate::looking::{Found, Lack, Place, as_shown, find_main, is_same};
 use crate::operations::MainForward;
 use crate::origin::{fetched_by_another, was_reached_after};
 use crate::schedule::newer;
@@ -33,7 +33,8 @@ impl Asked {
         let top = find_repo_root(&granted).map_err(|_| AutoPullFailure::GitStopped)?;
         let top = top.ok_or(AutoPullFailure::NoRepository)?;
         Ok(Self {
-            folder: granted.to_path_buf(),
+            // One spelling for a folder: a grant has the long one of Windows, the page and Git have not.
+            folder: real_path(&granted).unwrap_or_else(|_| granted.to_path_buf()),
             repository: repository_folder(&top),
             top,
         })
@@ -166,14 +167,12 @@ fn place(of: &Place, top: &Path) -> MainPlace {
             if !is_here(folder) =>
         {
             MainPlace::Elsewhere {
-                folder: folder.to_string_lossy().into_owned(),
+                folder: as_shown(folder),
             }
         }
         Place::In(_) | Place::Gone(_) | Place::OtherCase { .. } => MainPlace::Here,
         Place::Several(folders) => MainPlace::Elsewhere {
-            folder: folders
-                .first()
-                .map_or_default(|folder| folder.to_string_lossy().into_owned()),
+            folder: folders.first().map_or_default(|folder| as_shown(folder)),
         },
     }
 }

@@ -4,7 +4,9 @@
 use std::path::{Path, PathBuf};
 
 use atlas_contract::Moment;
-use confined_files::{epoch_milliseconds, folded_name, real_path, repository_folder};
+use confined_files::{
+    epoch_milliseconds, folded_name, real_path, repository_folder, segments_below,
+};
 use git_calls::base_line::base_line;
 use git_calls::repo::{find_repo_root, get_remote_url};
 use git_calls::runner::{
@@ -24,6 +26,13 @@ use crate::rules::{AgentThere, Facts, GitLock, InWay, waits_for};
 pub type AgentIn = dyn Fn(&Path) -> Option<AgentThere> + Send + Sync;
 
 const FORMER_HEAD: &str = "ORIG_HEAD";
+
+/// A folder or a file as a person and the page read it. On Windows Git writes `D:/work`, and what comes from
+/// a granted folder may begin with `\\?\`: both are `D:\work` here.
+pub(crate) fn as_shown(path: &Path) -> String {
+    let shown = real_path(path).unwrap_or_else(|_| path.components().collect());
+    shown.to_string_lossy().into_owned()
+}
 
 pub(crate) enum Found {
     NoOrigin,
@@ -352,8 +361,9 @@ fn former_head_elsewhere(folder: &Path) -> Result<Option<InWay>, String> {
         return Ok(None);
     }
     let file = checkout_dir(folder).unwrap_or_default().join(FORMER_HEAD);
-    let file = file.strip_prefix(folder).unwrap_or(&file);
-    Ok(Some(InWay::File(file.to_string_lossy().into_owned())))
+    // Below the folder as Git names the other files in the way.
+    let below = segments_below(folder, &file).map(|parts| parts.join("/"));
+    Ok(Some(InWay::File(below.unwrap_or_else(|| as_shown(&file)))))
 }
 
 /// What a move to `commit` would write over that no commit holds, by the look a switch of branches has:
@@ -398,7 +408,7 @@ fn lock_on(common: &Path, git_dir: Option<&Path>, branch: &str) -> Option<GitLoc
 pub(crate) fn lock_at(file: &Path) -> Option<GitLock> {
     let made_at = epoch_milliseconds(modified(file)?).div_euclid(1_000);
     Some(GitLock {
-        file: file.to_string_lossy().into_owned(),
+        file: as_shown(file),
         made_at,
     })
 }

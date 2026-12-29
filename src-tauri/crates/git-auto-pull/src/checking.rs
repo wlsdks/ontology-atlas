@@ -8,7 +8,7 @@ use std::sync::{Arc, MutexGuard};
 
 use act_door::{OnStep, RuleHalt};
 use atlas_contract::{Act, Budget, Moment, Operation};
-use confined_files::{is_within, repository_folder};
+use confined_files::{is_within, real_path, repository_folder};
 use git_calls::repo::find_repo_root;
 use git_calls::runner::run_git;
 use git_calls::running::Part;
@@ -19,7 +19,7 @@ use granted_vault::{GrantedVault, chosen_folders};
 use crate::AutoPull;
 use crate::half_move::{Left, left_by};
 use crate::kept::Agreed;
-use crate::looking::{Found, Lack, Main, Place, Seen, find_main, lock_at, look};
+use crate::looking::{Found, Lack, Main, Place, Seen, as_shown, find_main, lock_at, look};
 use crate::operations::{MainForward, MainForwardInput};
 use crate::origin::{Asked, LONGEST, ask_origin, fetched_by_another, held_lock, was_reached_after};
 use crate::rules::{WaitsFor, waits_for};
@@ -107,7 +107,8 @@ impl AutoPull {
             let top = find_repo_root(&granted).ok()??;
             // Another repository may stand there now, for which nobody pressed the switch.
             let is_it = repository_folder(&top) == repository;
-            is_it.then(|| (granted.to_path_buf(), top))
+            let plain = || real_path(&granted).unwrap_or_else(|_| granted.to_path_buf());
+            is_it.then(|| (plain(), top))
         })
     }
 
@@ -376,7 +377,7 @@ impl Check {
             self.dates_oldest(&seen.main);
             return Ok(Some(Standing::Waits(rule, commits)));
         }
-        let shown = |folder: &PathBuf| folder.to_string_lossy().into_owned();
+        let shown = |folder: &PathBuf| as_shown(folder);
         let because = match &seen.main.place {
             Place::In(_) | Place::Nowhere => return Ok(None),
             Place::Several(folders) => AutoPullStopped::OpenTwice {
