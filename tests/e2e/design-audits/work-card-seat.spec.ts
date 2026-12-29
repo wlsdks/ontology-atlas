@@ -115,7 +115,8 @@ test.describe("the work card in the shell's notice seat", () => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await panel(true);
     const gliding = (await card.boundingBox())!;
-    await page.mouse.move(gliding.x + gliding.width - 24, gliding.y + 24);
+    // It goes on to the left before the press lands, so its left end is the part still under the pointer.
+    await page.mouse.move(gliding.x + 24, gliding.y + 24);
     await page.mouse.down();
     const caught = await card.boundingBox();
     await panel(false);

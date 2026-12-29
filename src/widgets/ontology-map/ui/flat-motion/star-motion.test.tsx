@@ -68,6 +68,15 @@ it("opens and closes a star smoothly on a display whose frames last 8, 17 and 33
   expect(faultsOf("uneven deselect", [DOMAINS[0]!], () => map.deselect(), { msOf: unevenFrameMs })).toEqual([]);
 });
 
+it("draws no two marks of a closing star over each other on a computer too busy to draw every frame", async () => {
+  map = await openSimulatedMap({ room: "1410x840" });
+  map.press(DOMAINS[0]!);
+  map.settle();
+  // Frame lengths of a real page slowed twelve times.
+  const busy = [17, 17, 17, 17, 200, 33, 117, 167, 150];
+  expect(faultsOf("busy deselect", [DOMAINS[0]!], () => map.deselect(), { msOf: (frame) => busy[frame] ?? 17 })).toEqual([]);
+});
+
 it("names every domain and its census in the resting overview, and most capabilities", async () => {
   map = await openSimulatedMap({ room: "1410x840" });
   const drawn = map.dial().texts.map((t) => `${t.role} ${t.id}`);
