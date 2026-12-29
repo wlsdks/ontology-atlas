@@ -54,7 +54,7 @@ export function FileName({ path, folder, documentName, isNameUnique, isStrong, r
   return (
     <span ref={boxRef} className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
       {documentName !== null ? (
-        <span title={documentName} data-testid="git-document-name" className={cn("max-w-3/5 shrink-0 truncate text-body leading-body", ink)}>{documentName}</span>
+        <span title={documentName} data-testid="git-document-name" className={cn("truncate text-body leading-body", hasFileName || reason !== null ? "max-w-3/5 shrink-0" : "min-w-0", ink)}>{documentName}</span>
       ) : null}
       {hasFileName ? (
         <MiddleCutName

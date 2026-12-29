@@ -109,7 +109,7 @@ export const FileRow = memo(function FileRow({
       >
         <FileName path={row.path} folder={folder} documentName={documentName} isNameUnique={isNameUnique} isStrong={ticked || row.change === "conflict"} room={room} reason={words.reason} shortReason={words.shortReason} warns={stale} />
         <span className={cn("flex shrink-0 items-baseline gap-4", words.instead?.whole && "max-w-1/2")}>
-          {words.happened ? <span className="text-label text-[color:var(--color-text-tertiary)]">{words.happened}</span> : null}
+          {words.happened ? <span className={cn("text-label text-[color:var(--color-text-tertiary)]", words.reason !== null && "@max-[1036px]/git:sr-only")}>{words.happened}</span> : null}
           {words.instead !== null ? (
             <span title={words.instead.whole} className="flex min-w-0 items-baseline text-label whitespace-pre text-[color:var(--color-text-tertiary)] tabular-nums">
               {words.instead.words}
