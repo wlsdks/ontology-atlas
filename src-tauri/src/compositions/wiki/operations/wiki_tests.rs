@@ -30,7 +30,7 @@ impl Shop {
     fn new(label: &str) -> Self {
         let root = TestFolder::new(label);
         test_git_settings::repository(root.as_path(), &test_git_settings::TESTER);
-        // As the open folder spells where a concept's code is; Git's top has the longer spelling on Windows.
+        // As the open folder spells where a concept's code is.
         let top = confined_files::real_path(root.as_path()).expect("the folder");
         let reads = Reads::of(Needs {
             is_granted: |folder| !folder.ends_with("not-granted"),
