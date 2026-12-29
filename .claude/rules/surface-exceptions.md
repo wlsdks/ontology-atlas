@@ -320,7 +320,7 @@ The twenty-seventh:
 
 | | |
 |---|---|
-| Read | the text and parts macOS's accessibility tree gives of one allowed app, for one agent, in a turn the person started; it goes to that agent's maker, which the card and the outbound list say |
+| Read | the text and parts macOS's accessibility tree gives of one allowed app, for one agent, in a turn the person started; where the person let Atlas Hand record the screen, which Atlas never asks for, also a picture of a list that such an app has open and does not tell, read on this Mac, deleted at once and never sent; it goes to that agent's maker, which the card and the outbound list say |
 | Do | press, write, set a value, choose from a menu, press a key, open the app behind the others; each a line in the record before it is sent and one after |
 | Ask | an app nobody picked, unless the person allowed every app: that one yes covers every app that is not shut, mail and bank apps too, but for one of an unknown maker, one of `hand-rules`' list of apps that run commands (never complete), one replaced during the request, and one refused in that conversation; in one request, an act in a second app after another was read, and again once a further one was read; each act, not each look, under Ask before every write. A new message of the person starts anew: which apps were read before it is forgotten |
 | Wait | while the person uses that app |

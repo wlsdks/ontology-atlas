@@ -251,6 +251,7 @@ fn why(refusal: &Refusal) -> Why {
         Refusal::NoSuchPart | Refusal::Gone { .. } => Why::Gone,
         Refusal::Ambiguous { .. } => Why::Ambiguous,
         Refusal::Secret => Why::Secret,
+        Refusal::OtherWindow => Why::OtherWindow,
         Refusal::LeadsElsewhere
         | Refusal::SwitchedOff
         | Refusal::OffBehind
