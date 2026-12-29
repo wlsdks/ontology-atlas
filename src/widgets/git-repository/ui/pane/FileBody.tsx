@@ -84,11 +84,9 @@ export function FileBody({ file, state, stale, ticked, columns, onOpen, onRenew,
         </div>
       )}
       {answer.changed !== null && answer.shown < answer.changed ? (
-        <div className="pt-2.5">
-          <PaneSentence isUnderName={false} press={file.row ? { label: t("files.openEditor"), run: () => onEditor(file.path) } : null}>
-            {t("files.capped", { shown: answer.shown, total: answer.changed })}
-          </PaneSentence>
-        </div>
+        <PaneSentence isUnderName={false} press={file.row ? { label: t("files.openEditor"), run: () => onEditor(file.path) } : null}>
+          {t("files.capped", { shown: answer.shown, total: answer.changed })}
+        </PaneSentence>
       ) : null}
     </>
   );

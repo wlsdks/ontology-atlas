@@ -11,7 +11,7 @@ export function PaneSentence({ children, press, warns = false, isUnderName = tru
   isUnderName?: boolean;
 }) {
   return (
-    <div className={cn("pr-(--git-edge) pb-4 text-body", isUnderName ? "pl-(--name-edge)" : "pl-(--git-code-gutter)", warns ? "text-[color:var(--color-status-warning)]" : "text-[color:var(--color-text-secondary)]")}>
+    <div className={cn("pt-2.5 pr-(--git-edge) pb-3 text-body", isUnderName ? "pl-(--name-edge)" : "pl-(--git-code-gutter)", warns ? "text-[color:var(--color-status-warning)]" : "text-[color:var(--color-text-secondary)]")}>
       <p className="max-w-(--git-measure)">
         {children}
         {children && press ? " " : null}

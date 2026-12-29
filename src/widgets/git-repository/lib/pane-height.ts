@@ -9,7 +9,7 @@ export const FILE_GAP = 12;
 /** The box's two borders, and with lines the room over and under them. */
 const BORDERS = 2;
 const AROUND_LINES = 12;
-const SENTENCE_HEIGHT = 36;
+const SENTENCE_HEIGHT = 42;
 /** Unchanged lines Git shows around one change. */
 const AROUND_A_CHANGE = 6;
 

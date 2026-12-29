@@ -176,7 +176,7 @@ export function useDiscards({ vaultPath, listed, canPress, stampOf, chosenOf, re
         <>
           <DiscardQuestion question={asked?.file.path === file.path ? asked : null} isActing={isActing} onDiscard={() => void onDiscard()} onCancel={onCancel} />
           {inPane?.path === file.path && asked?.file.path !== file.path ? (
-            <div role={roleOf(inPane)} data-testid="git-file-said" className="pr-(--git-edge) pb-4 pl-(--name-edge)">
+            <div role={roleOf(inPane)} data-testid="git-file-said" className="pt-2.5 pr-(--git-edge) pb-3 pl-(--name-edge)">
               <div className="max-w-(--git-measure)">{sentence(inPane)}</div>
             </div>
           ) : null}
