@@ -62,3 +62,25 @@ The full Linux run of this repair showed two more, both older than it. A spec pr
 had stood before an expansion moved it (48 px away by the press), and another pressed `g m` once the
 address said Work while the map was still on show. Each failed on a page 20 times slower (1 of 4 and
 6 of 6), and passed 6 of 6 there once it waited for the map to rest or for the screen to change.
+
+## Follow-up: five more
+
+Five specs still passed only on a retry in the full Linux runs of the repair above.
+
+| Spec | What failed | Whose |
+|---|---|---|
+| `monitor-tabs` | a menu press waits for the pane to fade out, and opened its screen over Worktrees, pressed after it | app |
+| `agent-turn-survives-navigation` | Moru was pressed once the address said Wiki, over the map still on show | spec |
+| `camera-transition` | a late frame at each end counted as part of the move: about 210 ms read as 530 | the spec's judge |
+| `map-neural-lit` | each pose was read a frame late, so half the flight read as 1% of it | the spec's judge |
+| `code-reader-motion` | the map's toolbar grew narrower while measured; #5491 gave it a fixed width | gone before this |
+
+The first four failed on a Mac before the repair (5 of 5, 2 of 4, 1 of 8, 2 of 5) and passed 6 of 6,
+4 of 4, 8 of 8 and 5 of 5 under the same conditions after it. For the last, Moru was made to arrive
+while the reader opened: the toolbar kept its 1298 px, twice. The old toolbar was not run again.
+
+A flight made linear on purpose is still refused by the neural judge, 5 of 5. The camera rule was
+compared by calculation only, on moves of known length; five attempts to slow the arrow key's own move in
+the app did not reach it. With steady frames both rules agree. With frames up to 200 ms late the old
+one refused 34% of good 420 ms moves and the new one none, but the new one then catches 36% of 700 ms
+moves, where the old one caught all.

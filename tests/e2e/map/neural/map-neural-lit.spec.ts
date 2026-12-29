@@ -186,21 +186,34 @@ test.describe("Neural on the dogfood vault", () => {
       host.flySamples = [];
       host.flySamplesDone = false;
       const start = performance.now();
-      const tick = () => {
+      const read = (at: number) => {
         const cam = host.__atlasMap.camera();
         const dome = host.__atlasMap.dome();
-        host.flySamples.push({ t: performance.now() - start, v: [cam.x, cam.y, cam.scale, dome?.yaw ?? 0, dome?.pitch ?? 0], flight: dome?.flight ?? null });
+        host.flySamples.push({ t: at - start, v: [cam.x, cam.y, cam.scale, dome?.yaw ?? 0, dome?.pitch ?? 0], flight: dome?.flight ?? null });
+      };
+      // Read once the frame's own callbacks are over, so that a pose stands at the time of the frame that
+      // moved it: read among them, it is the pose of the frame before, long ago where frames come late.
+      const afterFrame = new MessageChannel();
+      let frameAt = start;
+      afterFrame.port1.onmessage = () => {
+        read(frameAt);
         // measurement window: the claim is the flight's shape, sampled on every frame for 4 s —
         // five times the 800 ms flight, so a loaded runner still records the landing.
         if (performance.now() - start < 4_000) requestAnimationFrame(tick);
         else host.flySamplesDone = true;
       };
+      const tick = () => {
+        frameAt = performance.now();
+        afterFrame.port2.postMessage(null);
+      };
       // The first sample is read now, before the double-click is sent: a first animation frame can
       // land after the press, when the flight has already left its starting pose.
-      tick();
+      read(start);
+      requestAnimationFrame(tick);
     });
     await page.mouse.dblclick(target.x, target.y);
-    await expect.poll(() => probe(page, (p) => p.dome()!.flight)).toBe(target.id);
+    // Asked of the recording: a loaded runner can look only after the flight has landed.
+    await page.waitForFunction((id) => (window as unknown as { flySamples: { flight: string | null }[] }).flySamples.some((x) => x.flight === id), target.id);
     await page.mouse.move(2, 2);
     await page.waitForFunction(() => (window as unknown as { flySamplesDone?: boolean }).flySamplesDone === true, undefined, {
       timeout: 30_000,
@@ -230,8 +243,12 @@ test.describe("Neural on the dogfood vault", () => {
     expect(arrived, "the fly-to never came within 1% of its landing inside the window").toBeDefined();
     const duration = arrived!.t - t0;
     // Ease-out: most of the travel happens in the first half of the flight.
-    const mid = flight.reduce((best, x) => (Math.abs(x.t - (t0 + duration / 2)) < Math.abs(best.t - (t0 + duration / 2)) ? x : best));
-    const firstHalf = 1 - remaining(mid.v);
+    // Between the two frames around half time, where a late frame leaves none near it. A steady pace reads 50%.
+    const half = t0 + duration / 2;
+    const next = Math.max(1, flight.findIndex((x) => x.t >= half));
+    const [before, after] = [flight[next - 1]!, flight[next]!];
+    const share = (half - before.t) / (after.t - before.t);
+    const firstHalf = 1 - (remaining(before.v) * (1 - share) + remaining(after.v) * share);
     console.log(
       `[fly-to] ${duration.toFixed(0)} ms to within 1% on ${axes.length} axis(es), ${(firstHalf * 100).toFixed(0)}% of the travel done at half time`,
     );
