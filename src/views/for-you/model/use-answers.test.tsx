@@ -13,11 +13,14 @@ import { useVaultRows } from './use-for-you-sources';
 
 const folder = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-for-you', () => ({ readForYouRows: folder.read }));
+// What a person writes into a kept document goes another way, with its own test.
+vi.mock('./use-kept-answers', () => ({ useKeptAnswers: () => ({}) }));
 const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), show: vi.fn(), folder: 'free', left: null as { work: string } | null, turns: new Map<string, unknown>() }));
 vi.mock('@/widgets/agent-talk-panel', () => ({
   answerTurnKey: (_root: string, slug: string, statement: string) => `${slug}:${statement}`,
   answerTurns: { read: () => panel.turns, subscribe: () => () => undefined, send: panel.send, forget: panel.forget, cancel: vi.fn(), stop: vi.fn(), undo: vi.fn(), showConversation: panel.show },
   folderAgents: () => panel.folder,
+  followDraft: vi.fn(),
   useFolderAgents: () => panel.folder,
   useLeftCommand: () => panel.left,
   useUnverifiedConversation: () => ({ route: 'agent', runtime: { label: 'Claude Code' }, dockProps: { keepKey: 'dock' } }),
@@ -34,7 +37,7 @@ afterEach(() => {
 const row: ForYouQuestionRow = { kind: 'question', slug: 'q', line: 4, statement: 'Shared?', name: null, domain: null, document: null };
 const other: ForYouQuestionRow = { ...row, slug: 'r' };
 const turnOf = (next: Partial<AnswerTurn>): AnswerTurn => ({
-  key: 'q:Shared?', rootPath: '/v', slug: 'q', statement: 'Shared?', keepKey: 'dock', sessionId: 's-1', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 10, endedAt: 20,
+  key: 'q:Shared?', rootPath: '/v', slug: 'q', statement: 'Shared?', subject: 'question', keepKey: 'dock', sessionId: 's-1', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 10, endedAt: 20,
   waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...next,
 });
 

@@ -1,6 +1,6 @@
 import type { TalkTurnCompletion, TalkTurnStart } from '@/features/agent-talk';
 import { allUndone } from '@/features/agent-undo';
-import { answerDraftKey, type AnswerOutcome, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
+import { answerDraftKey, ownDraftKey, type AnswerOutcome, type AnswerPassage, type AnswerSubject, type DocumentAnswers } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
 import { subscribeToUndoChanges, undoStands, type UndoChangedGroup } from '@/shared/lib/agent-undo';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -23,14 +23,16 @@ export interface AnswerTurn {
   key: string;
   rootPath: string;
   slug: string;
+  /** The question; for a correction, the concept's name. */
   statement: string;
+  subject: AnswerSubject;
   /** The conversation's dock, and in it the agent's own conversation once the turn began. */
   keepKey: string;
   sessionId: string | null;
   /** The answer as the person typed it, for the field to take back and to stand beside the passage. */
   typed: string;
   agent: string;
-  from: 'forYou' | 'unverified';
+  from: 'forYou' | 'unverified' | 'review';
   phase: AnswerTurnPhase;
   startedAt: number;
   endedAt: number | null;
@@ -68,6 +70,10 @@ export interface AnswerSend {
   typed: string;
   locale: string;
   from: AnswerTurn['from'];
+  /** `correction` rewrites a description that no longer holds; it asks for no open question. `question` by default. */
+  subject?: AnswerSubject;
+  /** For a correction, the code its document cites. */
+  cited?: readonly string[];
 }
 
 /** The part of the panel keeper a turn needs; `hold` parks a conversation no screen shows. */
@@ -230,7 +236,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     if (!current) return;
     const after = await readAfter(turn.rootPath, current.slug);
     const result = after === null ? null : answers.outcome({
-      before: turn.before, after, statement: current.statement, ended, wrote,
+      before: turn.before, after, statement: current.statement, subject: current.subject, ended, wrote,
     });
     // The folder is this turn's until its document was read, so no later turn is in the result.
     if (running.get(turn.keepKey) !== turn) return;
@@ -361,7 +367,8 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
 
   const sentFrom = (keepKey: string) => {
     const turn = running.get(keepKey);
-    return turn && turns.get(turn.key)?.from === 'forYou' ? DESTINATION_ADDRESS.forYou : undefined;
+    const from = turn && turns.get(turn.key)?.from;
+    return from === 'forYou' ? DESTINATION_ADDRESS.forYou : from === 'review' ? DESTINATION_ADDRESS.changes : undefined;
   };
 
   const answering = (rootPath: string) => [...running.values()].some((turn) => turn.rootPath === rootPath);
@@ -382,7 +389,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
      * Sends one answer, or says why it sends nothing. The folder is looked at again after the
      * document was read, in the same step that takes it, so two presses never both start.
      */
-    async send({ conversation, slug, statement, typed, locale, from }: AnswerSend): Promise<AnswerSendResult> {
+    async send({ conversation, slug, statement, typed, locale, from, subject = 'question', cited }: AnswerSend): Promise<AnswerSendResult> {
       const { dockProps: { keepKey, ...props }, folder } = conversation;
       const { vaultRoot: rootPath, runtimeId } = props;
       if (conversation.route !== 'agent' || rootPath === null || !runtimeId) return 'noAgent';
@@ -396,14 +403,14 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       const openRoot = workRuns.read().folderRoot;
       const before = await readOnce(rootPath, slug);
       if (!before) return 'unread';
-      if (!before.questions.some((question) => question.statement === statement)) return 'gone';
+      if (subject !== 'correction' && !before.questions.some((question) => question.statement === statement)) return 'gone';
       // Another folder was opened meanwhile: the question is no longer in front of the person.
       if (workRuns.read().folderRoot !== openRoot) return 'gone';
       const again = blocked();
       if (again !== 'free') return again;
 
-      const key = answerTurnKey(rootPath, slug, statement);
-      const text = answers.buildRequest({ slug, question: statement, answer: typed, today: todayStamp(), vaultRoot: rootPath, locale });
+      const key = subject === 'correction' ? ownDraftKey('correction', rootPath, slug) : answerTurnKey(rootPath, slug, statement);
+      const text = answers.buildRequest({ slug, question: statement, subject, cited, answer: typed, today: todayStamp(), vaultRoot: rootPath, locale });
       const startedAt = Date.now();
       withdrawn.delete(keepKey);
       written.delete(key);
@@ -419,7 +426,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       };
       running.set(keepKey, turn);
       put({
-        key, rootPath, slug, statement, keepKey, sessionId: null, typed, agent: props.runtimeLabel, from, phase: 'connecting', startedAt, endedAt: null, waitKey: null,
+        key, rootPath, slug, statement, subject, keepKey, sessionId: null, typed, agent: props.runtimeLabel, from, phase: 'connecting', startedAt, endedAt: null, waitKey: null,
         undoable: null, steps: [], outcome: null, passage: null, said: null, undo: 'none', undoFiles: [],
       });
       workRuns.setTurnStop(runId, () => {
@@ -442,7 +449,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       shownFirst.set(turn.keepKey, { sessionId: turn.sessionId });
       listeners.forEach((listener) => listener());
     },
-    /** Needs you, while the conversation runs an answer sent there. */
+    /** Needs you or Review, while the conversation runs an answer sent there. */
     sentFrom,
     shownFirst: (keepKey: string) => shownFirst.get(keepKey) ?? null,
 

@@ -1,4 +1,4 @@
-import type { AnswerOutcome, AnswerPassage } from '@/features/question-answer';
+import { passageWords, type AnswerOutcome, type AnswerPassage } from '@/features/question-answer';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import type { AnswerTurn, FolderAgents } from '@/widgets/agent-talk-panel';
 
@@ -101,10 +101,9 @@ export function answerSectionOf(document: RowDocument | null, passage: AnswerPas
  * whole paragraph as the passage, since nothing in a paragraph marks where an answer begins; the
  * question and the document as they were before the turn do. O(length of the document's text).
  */
-export function addedWords(passage: string, before: RowDocument | null, statement: string): string {
+export function addedWords(passage: AnswerPassage, before: RowDocument | null, statement: string): string {
   const earlier = [statement, ...(before === null ? [] : [before.definition, ...before.excludes, ...before.includes, ...before.unverified.map((line) => line.statement)])]
-    .filter((text): text is string => Boolean(text) && passage.startsWith(text!))
+    .filter((text): text is string => Boolean(text) && passage.text.startsWith(text!))
     .sort((a, b) => b.length - a.length)[0];
-  const rest = earlier ? passage.slice(earlier.length).trim() : '';
-  return rest || passage;
+  return passageWords(passage, earlier?.length) || passageWords(passage);
 }

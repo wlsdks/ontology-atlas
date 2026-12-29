@@ -7,15 +7,15 @@ import { useWorkRunSnapshot, workRuns } from '@/features/work-run';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
-import { answerTurnKey, answerTurns, folderAgents, useFolderAgents, useLeftCommand, useUnverifiedConversation, type AnswerTurn, type FolderAgents } from '@/widgets/agent-talk-panel';
+import { answerTurnKey, answerTurns, followDraft, folderAgents, useFolderAgents, useLeftCommand, useUnverifiedConversation, type AnswerTurn, type FolderAgents } from '@/widgets/agent-talk-panel';
 
 import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
-import { followDraft } from './answer-draft-return';
 import type { InHand } from './answered-rows';
 import { answerSectionOf, canLetGo, folderForAnswers, isUnderWay } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
 import { conversationDoorOf } from './conversation-door';
 import { forYouRowAddress } from './for-you-row-address';
+import { useKeptAnswers } from './use-kept-answers';
 import { folderAnswersOf, forgetAnswer, keepSentRow } from './sent-answers';
 
 /**
@@ -34,6 +34,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHan
 }): ForYouAnswers {
   const locale = useLocale();
   const conversation = useUnverifiedConversation(rootPath);
+  const kept = useKeptAnswers(rootPath);
   const { runs } = useWorkRunSnapshot();
   const folder = folderForAnswers(useFolderAgents(rootPath), turns);
   const [drafts, changeDrafts] = useAnswerDrafts();
@@ -82,6 +83,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHan
     return conversationDoorOf(now.runs, turn, conversation.route === 'checking' ? turn.keepKey : conversation.dockProps.keepKey);
   };
   return {
+    kept,
     agent: conversation.route === 'agent' ? conversation.runtime?.label ?? null : null,
     checking: rootPath !== null && conversation.route === 'checking',
     folder,

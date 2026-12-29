@@ -56,9 +56,21 @@
     }
   },
   "kept": {
-    "does": "Write what you decided in the document, then press Mark as decided. {open, select, yes {Questions still written in it stay in this list.} other {It leaves this list.}}",
     "nothing": "The document does not say what to decide",
-    "unread": "Atlas could not read the document. Open it to see why."
+    "unread": "Atlas could not read the document. Open it to see why.",
+    "lineDone": "Recording the answer ticks this question off",
+    "writes": "Atlas writes your words into the document as they are. You can undo it until you answer its next question or quit Atlas, and nothing leaves this Mac.",
+    "decided": "Mark as decided",
+    "decidedDoes": "{open, select, yes {Marking it lets agents write in the document. Its open questions stay on this list, and an agent writes your answers to them.} other {Marking it takes the document off this list, and agents may write in it again.}} Until then it stays kept for you.",
+    "nextQuestion": "Answer the next question",
+    "unsure": "Saved, but your answer could not be found in the document again. Check it.",
+    "refused": {
+      "gone": "The document no longer asks this, so nothing was written. Your answer is kept.",
+      "changed": "The document changed meanwhile, so nothing was written. Look at it and press again.",
+      "failed": "The document could not be saved. Your answer is kept.",
+      "undoChanged": "The document changed after your answer was written, so nothing was undone.",
+      "undoFailed": "The document could not be saved, so your answer is still in it."
+    }
   },
   "cutOff": {
     "title": "Atlas closed before it recorded how a change ended",
@@ -261,8 +273,7 @@
     "improve": "Open in Improve",
     "notNow": "Not now",
     "tickets": "See it in Tickets",
-    "map": "Show on the map",
-    "decide": "Decide in the document"
+    "map": "Show on the map"
   },
   "keys": "↵ keep · N not now · J/K move",
   "keysOpen": "↵ open in Improve · N not now · J/K move",
