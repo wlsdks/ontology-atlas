@@ -335,7 +335,8 @@
       "uncommitted": "未コミットのファイルが{count}件あります",
       "here": "コミット{count}件がこのコンピュータにしかありません",
       "pushed": "コミット{count}件をプッシュしましたが、まだ{base}にありません",
-      "beyond": "コミット{count}件がまだ{base}にありません"
+      "beyond": "コミット{count}件がまだ{base}にありません",
+      "checking": "コミットがどこまで届いたか確認しています"
     },
     "words": {
       "commit": "{of, select, branch {ブランチ} other {ワークツリー}}<code>{name}</code>の変更をコミットして",

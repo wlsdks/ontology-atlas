@@ -12,8 +12,10 @@ export type Left =
   | { is: 'here'; count: number }
   /** On a remote, and not in the base branch. */
   | { is: 'pushed'; count: number }
-  /** Not in the base branch; no remote holds that one either, or Git has not said yet (`isKnown` false). */
-  | { is: 'beyond'; count: number; isKnown: boolean }
+  /** Not in the base branch, which no remote holds either. */
+  | { is: 'beyond'; count: number }
+  /** Commits of its own, which a push or a merge may have moved since Git was asked: it is asked again. */
+  | { is: 'checking' }
   | { is: 'nothing' };
 
 export interface LeftTree {
@@ -38,13 +40,13 @@ export function leftIn(worktree: Pick<WorktreeRow, 'standing' | 'ahead'>, read: 
   const listed = read.commits.length;
   const count = listed < COMMITS_LISTED ? listed : Math.max(listed, worktree.ahead ?? 0);
   if (count === 0) return { is: 'nothing' };
-  if (read.unpushed === null || (read.inBase === null && !read.whole)) return { is: 'beyond', count, isKnown: false };
+  if (read.unpushed === null || (read.inBase === null && !read.whole)) return { is: 'checking' };
   if (read.unpushed === 0) return { is: 'pushed', count };
   // More than its own: the base's commits are on no remote either.
-  return read.unpushed > count ? { is: 'beyond', count, isKnown: true } : { is: 'here', count: read.unpushed };
+  return read.unpushed > count ? { is: 'beyond', count } : { is: 'here', count: read.unpushed };
 }
 
-const ORDER: Record<Left['is'], number> = { uncommitted: 0, here: 1, pushed: 2, beyond: 3, nothing: 4 };
+const ORDER: Record<Left['is'], number> = { uncommitted: 0, here: 1, pushed: 2, beyond: 3, checking: 4, nothing: 5 };
 
 const treeOf = (worktree: WorktreeRow, activity: Monitor['activity']): LeftTree | null => {
   const read = activity.get(worktree.id);

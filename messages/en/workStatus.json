@@ -335,7 +335,8 @@
       "uncommitted": "{count, plural, one {# file isn’t committed} other {# files aren’t committed}}",
       "here": "{count, plural, one {# commit is} other {# commits are}} only on this computer",
       "pushed": "{count, plural, one {# commit is} other {# commits are}} pushed but not in {base} yet",
-      "beyond": "{count, plural, one {# commit is} other {# commits are}} not in {base} yet"
+      "beyond": "{count, plural, one {# commit is} other {# commits are}} not in {base} yet",
+      "checking": "Checking how far its commits got"
     },
     "words": {
       "commit": "Commit the changes in {of, select, branch {branch} other {worktree}} <code>{name}</code>",

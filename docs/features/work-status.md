@@ -567,7 +567,8 @@ command in while Atlas looked, where something was written or committed since th
 stands and something is left. A worktree says the first of these that is true: files not committed; commits only on this computer; commits
 pushed but not in the main branch; commits not in the main branch, where no remote has that one either. While the agent works
 the card says that and names the branch. At rest its heading is what to do next (ask the agent to commit or to push, or decide
-whether to merge), and a sentence to give the agent stands under it to copy; Atlas sends nothing. Beside an agent
+whether to merge), and a sentence to give the agent stands under it to copy; Atlas sends nothing. After a push or a merge the card says that it checks how far the
+commits got, until Git has answered again, which takes up to a minute where many worktrees are read. Beside an agent
 that is silent in its turn, or while another one still works in the same worktree, no next step is said either; nor where Git did not
 answer. A branch whose files all read the same in the main branch, as after a squash merge, has nothing left, until the main branch changes one of them; one that only deleted a file the main branch renamed is taken for merged too. A session's own worktree with nothing left is one line. Commits that another local branch holds too are not told apart yet.
 Under the cards stand the changed files of one worktree, those not committed or else those of its commits, folded by the folder at

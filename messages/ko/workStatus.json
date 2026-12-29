@@ -335,7 +335,8 @@
       "uncommitted": "커밋 안 한 파일이 {count}개 있어요",
       "here": "커밋 {count}개가 이 컴퓨터에만 있어요",
       "pushed": "커밋 {count}개를 Push했고, 아직 {base}에 없어요",
-      "beyond": "커밋 {count}개가 아직 {base}에 없어요"
+      "beyond": "커밋 {count}개가 아직 {base}에 없어요",
+      "checking": "커밋이 어디까지 갔는지 확인하고 있어요"
     },
     "words": {
       "commit": "<code>{name}</code> {of, select, branch {브랜치} other {워크트리}}에 커밋해 줘",

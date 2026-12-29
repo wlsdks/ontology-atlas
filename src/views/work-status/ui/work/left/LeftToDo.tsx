@@ -8,7 +8,7 @@ import { cn } from '@/shared/lib/cn';
 import { isLeft, type Left, type LeftTree } from '../../../model/work/left-to-do';
 import { FOCUS_CLASS } from '../work-classes';
 
-const ICON: Record<Left['is'], LucideIcon> = { uncommitted: Laptop, here: Laptop, pushed: Cloud, beyond: GitBranch, nothing: GitBranch };
+const ICON: Record<Left['is'], LucideIcon> = { uncommitted: Laptop, here: Laptop, pushed: Cloud, beyond: GitBranch, checking: GitBranch, nothing: GitBranch };
 const NAME_CLASS = 'font-terminal text-code leading-code [font-variant-ligatures:none]';
 
 const code = (inner: ReactNode) => <code className={NAME_CLASS}>{inner}</code>;
@@ -40,7 +40,7 @@ function Words({ step, tree, base }: { step: 'commit' | 'push' | 'merge'; tree: 
 const stepOf = (left: Left): 'commit' | 'push' | 'merge' | null => {
   if (left.is === 'uncommitted') return 'commit';
   if (left.is === 'here') return 'push';
-  return left.is === 'pushed' || (left.is === 'beyond' && left.isKnown) ? 'merge' : null;
+  return left.is === 'pushed' || left.is === 'beyond' ? 'merge' : null;
 };
 
 /** What is left to do, a card for each worktree: at rest the act and the words for it, and while the agent works only where its work is. */
@@ -55,7 +55,7 @@ export function LeftToDo({ trees, base, isAtRest, saysNothingLeft = false }: { t
           {cards.map((tree) => {
             const { left } = tree;
             const Icon = ICON[left.is];
-            const says = left.is === 'nothing' ? '' : t(`says.${left.is}`, { count: left.count, base });
+            const says = left.is === 'nothing' ? '' : left.is === 'checking' ? t('says.checking') : t(`says.${left.is}`, { count: left.count, base });
             const step = isAtRest(tree) ? stepOf(left) : null;
             return (
               <li key={tree.id} data-testid="work-left" data-left={left.is} className="flex gap-3 rounded-panel bg-[color:var(--color-overlay-3)] px-4 pb-4 pt-3.5 shadow-[inset_0_1px_0_var(--color-overlay-2)]">
