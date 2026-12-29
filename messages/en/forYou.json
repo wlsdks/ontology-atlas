@@ -212,7 +212,8 @@
     "changes": "May it make {count, plural, one {this change} other {these # changes}}?",
     "delete": "May it delete this?",
     "read": "May it read outside this folder?",
-    "other": "May it go on?"
+    "other": "May it go on?",
+    "terminal": "Answer it in the terminal"
   },
   "artifact": {
     "newFile": "New file in Claude Code's memory folder"
@@ -263,6 +264,7 @@
     "subagents": "{count} of {total, plural, one {# subagent} other {# subagents}}"
   },
   "askInCard": "Allow or deny it on the conversation's permission card",
+  "askInTerminal": "Opens the terminal that asks",
   "applyInCard": "Apply or cancel it on the card in the conversation",
   "askNotWhole": "Only one short, plain command can be allowed here. Answer this one in the conversation.",
   "action": {

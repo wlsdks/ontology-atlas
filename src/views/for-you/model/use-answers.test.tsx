@@ -16,7 +16,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-for-you', () => ({ readFor
 // What a person writes into a kept document goes another way, with its own test.
 vi.mock('./use-kept-answers', () => ({ useKeptAnswers: () => ({}) }));
 const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), show: vi.fn(), folder: 'free', left: null as { work: string } | null, turns: new Map<string, unknown>() }));
-vi.mock('@/widgets/agent-talk-panel', () => ({
+vi.mock('@/widgets/agent-talk-panel', async () => ({
+  ...(await vi.importActual<object>('@/widgets/agent-talk-panel/model/answer-turn/conversation-door')),
   answerTurnKey: (_root: string, slug: string, statement: string) => `${slug}:${statement}`,
   answerTurns: { read: () => panel.turns, subscribe: () => () => undefined, send: panel.send, forget: panel.forget, cancel: vi.fn(), stop: vi.fn(), undo: vi.fn(), showConversation: panel.show },
   folderAgents: () => panel.folder,

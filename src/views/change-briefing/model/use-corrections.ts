@@ -4,7 +4,8 @@ import { useLocale } from 'use-intl';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { ownDraftKey, useAnswerDrafts } from '@/features/question-answer';
 import { useIsFolderShown } from '@/features/vault-ontology';
-import { answerTurns, followDraft, useFolderAgents, useLeftCommand, useUnverifiedConversation, type AnswerSendResult, type AnswerTurn } from '@/widgets/agent-talk-panel';
+import { useWorkRunSnapshot, workRuns } from '@/features/work-run';
+import { answerTurns, conversationDoorOf, followDraft, useFolderAgents, useLeftCommand, useUnverifiedConversation, type AnswerSendResult, type AnswerTurn } from '@/widgets/agent-talk-panel';
 import type { RecheckRow } from './recheck';
 
 /** Each question a correction was sent for, by its turn, as it was listed: the corrected document may leave the list with its Undo. */
@@ -72,6 +73,9 @@ export function useCorrection({ rootPath, row, slug, cited }: { rootPath: string
   const folder = useFolderAgents(rootPath);
   const leftCommand = useLeftCommand(rootPath, conversation.dockProps.keepKey, draft.trim() !== '');
   const { turn } = useCorrectionOf(rootPath, slug);
+  const { runs } = useWorkRunSnapshot();
+  // Opening a conversation beside one that works or waits in the folder would end that one.
+  const conversationDoor = turn && isOver(turn) && folder === 'free' ? conversationDoorOf(runs, turn, conversation.route === 'checking' ? turn.keepKey : conversation.dockProps.keepKey) : null;
   const [refused, setRefused] = useState<CorrectionRefusal | null>(null);
   const isFolderShown = useIsFolderShown(rootPath);
   return {
@@ -105,6 +109,11 @@ export function useCorrection({ rootPath, row, slug, cited }: { rootPath: string
     },
     onStop: () => (turn?.phase === 'connecting' ? answerTurns.cancel(key) : answerTurns.stop(key)),
     onUndo: () => void answerTurns.undo(key),
+    /** Shows the turn's conversation in the dock of Unverified, where the caller's link goes; `null` when it cannot be opened. */
+    onSeeConversation: conversationDoor && (() => {
+      answerTurns.showConversation(key);
+      workRuns.openTurnDoor(conversationDoor);
+    }),
     onDone: () => forgetCorrection(rootPath, slug),
   };
 }

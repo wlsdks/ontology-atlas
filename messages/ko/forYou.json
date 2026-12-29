@@ -212,7 +212,8 @@
     "changes": "{count, plural, =1 {이 변경을} other {이 변경 #개를}} 해도 될까요?",
     "delete": "이 파일을 지워도 될까요?",
     "read": "이 폴더 밖을 읽어도 될까요?",
-    "other": "계속해도 될까요?"
+    "other": "계속해도 될까요?",
+    "terminal": "터미널에서 답해 주세요"
   },
   "artifact": {
     "newFile": "Claude Code 메모리 폴더에 새 파일"
@@ -263,6 +264,7 @@
     "subagents": "하위 에이전트 {total}개 중 {count}개"
   },
   "askInCard": "대화의 허락 카드에서 허락하거나 거절해요",
+  "askInTerminal": "질문이 있는 터미널이 열려요",
   "applyInCard": "대화에 있는 카드에서 적용하거나 취소해요",
   "askNotWhole": "짧고 단순한 명령 하나만 여기서 허용할 수 있어요. 이 명령은 대화에서 답해 주세요.",
   "action": {

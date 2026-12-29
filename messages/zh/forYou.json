@@ -212,7 +212,8 @@
     "changes": "可以做{count, plural, =1 {这处更改} other {这 # 处更改}}吗？",
     "delete": "可以删除它吗？",
     "read": "可以读取这个文件夹之外的内容吗？",
-    "other": "可以继续吗？"
+    "other": "可以继续吗？",
+    "terminal": "请在终端里回答"
   },
   "artifact": {
     "newFile": "Claude Code 记忆文件夹中的新文件"
@@ -263,6 +264,7 @@
     "subagents": "{total} 个子智能体中的 {count} 个"
   },
   "askInCard": "在对话的许可卡片上允许或拒绝",
+  "askInTerminal": "会打开显示这个问题的终端",
   "applyInCard": "在对话中的卡片上应用或取消",
   "askNotWhole": "这里只能允许一条简短的普通命令。请在对话中回答这条命令。",
   "action": {

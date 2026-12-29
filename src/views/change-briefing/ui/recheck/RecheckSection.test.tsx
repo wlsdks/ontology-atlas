@@ -14,6 +14,7 @@ vi.mock('../../model/use-read-beside', () => ({ useReadBeside: () => ({ doc: nul
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { ownDraftKey } from '@/features/question-answer';
+import { workRuns } from '@/features/work-run';
 import type { MapCheckRecheck } from '@/features/library-rounds';
 import type { MapEvidenceAvailability } from '@/features/vault-ontology';
 import type { CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
@@ -35,10 +36,10 @@ vi.mock('../../model/use-cited-code', () => ({ useCitedCounts: () => ({ cited: c
 vi.mock('../../model/use-recheck-lines', () => ({ useRecheckLines: (changes: unknown) => (changes === null ? { lines: null, isRead: true } : git.read(changes)) }));
 vi.mock('@/shared/lib/open-vault/git-look', async (actual) => ({ ...(await actual<object>()), lookAtGitAgain: git.look }));
 const folder = vi.hoisted(() => ({ isShown: true }));
-const chat = vi.hoisted(() => ({ send: vi.fn(async () => 'sent'), undo: vi.fn(), turns: new Map<string, object>() }));
+const chat = vi.hoisted(() => ({ send: vi.fn(async () => 'sent'), undo: vi.fn(), show: vi.fn(), turns: new Map<string, object>() }));
 vi.mock('@/widgets/agent-talk-panel', async (actual) => ({
   ...(await actual<object>()),
-  answerTurns: { read: () => chat.turns, subscribe: () => () => undefined, send: chat.send, undo: chat.undo, stop: vi.fn(), cancel: vi.fn(), forget: vi.fn() },
+  answerTurns: { read: () => chat.turns, subscribe: () => () => undefined, send: chat.send, undo: chat.undo, showConversation: chat.show, stop: vi.fn(), cancel: vi.fn(), forget: vi.fn() },
   useFolderAgents: () => 'free',
   useLeftCommand: () => null,
   useShownTurn: () => undefined,
@@ -623,6 +624,17 @@ describe('Review', () => {
       expect(screen.getByTestId('review-fix-passage')).toHaveTextContent('It reserves, then charges.');
       fireEvent.click(screen.getByTestId('review-fix-undo'));
       expect(chat.undo).toHaveBeenCalledOnce();
+    });
+
+    it('leads to the conversation of a correction that did not go, where its reason stands', () => {
+      const run = workRuns.beginTurn({ folder: '/vault', folderName: 'vault', owner: 'dock', runtimeId: 'claude', agent: 'Claude Code', door: 'answer', request: '', startedAt: 1, stop: null });
+      const turn = turnIn(openFix());
+      turn({ outcome: 'unchanged', undo: 'none', keepKey: 'dock', sessionId: 's-1' });
+      fireEvent.click(screen.getByTestId('review-fix-conversation'));
+      expect(chat.show).toHaveBeenCalledWith(ownDraftKey('correction', '/vault', 'capabilities/p0'));
+      expect(workRuns.read().turnDoor).toMatchObject({ turnId: run, kind: 'conversation' });
+      turn({ outcome: 'unchanged', undo: 'none', keepKey: 'dock', sessionId: null });
+      expect(screen.queryByTestId('review-fix-conversation'), 'the agent never began').toBeNull();
     });
 
     it('asks to commit the correction first only while Still right waits for that', () => {

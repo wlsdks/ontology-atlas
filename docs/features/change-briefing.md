@@ -197,7 +197,8 @@ right**.
   **Still right** stays the person's press. Half-typed words wait for the person. With no agent the field
   offers **Connect an agent** and **Copy**. **Edit it myself** opens the document. The concept stays in the list
   until **Done** or **Still right**; a correction taken back or not written leaves its words in the field, which
-  **No longer right** closes and opens. Decision `2026-12-28-answers-are-written-where-they-are-asked`.
+  **No longer right** closes and opens. **See the conversation** stands there once a correction ended, since
+  why it did not go stands in the conversation alone. Decision `2026-12-28-answers-are-written-where-they-are-asked`.
 - **Still right where code moved** adds one line to the document and commits it, never on the remote's default
   branch. With that branch checked out, or while Git can make no commit, the press is disabled and a line under it
   says so; an answer that needs no commit shows no such line. Where only a name and email for the commit are

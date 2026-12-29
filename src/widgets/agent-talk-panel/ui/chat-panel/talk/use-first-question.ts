@@ -27,7 +27,7 @@ export function useFirstQuestion({ t, needs, sessionId, vaultRoot, folderName, d
     agent: name,
     folderName,
     folderRoot: vaultRoot,
-    ask: { action: 'other', target: question.target, targetIs: 'title' },
+    ask: { action: 'other', target: question.target, targetIs: 'title', isInTerminal: true },
     door,
     answer: { kind: 'openThere' },
   });

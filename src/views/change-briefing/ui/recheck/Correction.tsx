@@ -69,6 +69,7 @@ function Asked({ row, docSlug, code, mustCommit }: { row: RecheckRow; docSlug: s
         <Button variant="outline" size="sm" data-testid="review-copy" disabled={draft.trim() === ''} onClick={() => void copy(draft)}><span role="status">{t(copied === 'copied' ? 'copied' : copied === 'failed' ? 'copyFailed' : 'copy')}</span></Button>
       </> : <Button variant="primary" size="sm" data-testid="review-correct" aria-keyshortcuts={sendKey.aria} aria-describedby={`${id}-says`} disabled={!canSend} onClick={() => void fix.onSend()}>{t('send')}<KeyMark>{sendKey.mark}</KeyMark></Button>}
       {leftCommand && folder === 'free' ? <Button variant="outline" size="sm" data-testid="review-stop-command" onClick={leftCommand.stop}>{t('stop')}</Button> : null}
+      {turn ? <SeeConversation fix={fix} /> : null}
       {byHand}
     </div>
     <div id={`${id}-says`} role="status" className={cn('mt-2', LINE, QUIET)}>
@@ -76,6 +77,12 @@ function Asked({ row, docSlug, code, mustCommit }: { row: RecheckRow; docSlug: s
       {leftCommand && folder === 'free' ? <LeftCommands commands={leftCommand.commands} className="mt-1" /> : null}
     </div>
   </>;
+}
+
+/** Why a correction did not go or did not finish stands in its conversation alone. */
+function SeeConversation({ fix }: { fix: ReturnType<typeof useCorrection> }) {
+  const t = useTranslations('changeBriefing.review.fix');
+  return fix.onSeeConversation && <Link {...DESTINATION_ADDRESS.unverified} data-testid="review-fix-conversation" className={LINK} onClick={fix.onSeeConversation}>{t('conversation')}</Link>;
 }
 
 /** One line a screen reader hears change: what the turn does now, or what the document says it came to. */
@@ -112,6 +119,7 @@ function Sent({ turn, folder, fix, byHand, mustCommit }: { mustCommit: boolean; 
       {isRunning ? <Button variant="outline" size="sm" data-testid="review-fix-stop" disabled={turn.phase === 'stopping' || turn.phase === 'reading'} onClick={fix.onStop}>{t('stop')}</Button> : null}
       {!isRunning && turn.undo !== 'none' ? <Button variant="outline" size="sm" data-testid="review-fix-undo" disabled={turn.undo === 'running' || folder !== 'free'} onClick={fix.onUndo}>{t(turn.undo === 'running' ? 'undoing' : 'undo')}</Button> : null}
       {isRunning ? null : <Button variant="outline" size="sm" data-testid="review-fix-done" disabled={turn.undo === 'running'} onClick={fix.onDone}>{t('done')}</Button>}
+      {isRunning ? null : <SeeConversation fix={fix} />}
       {isRunning ? null : byHand}
     </div>
     {undoStop ? <p role="alert" className={cn('mt-2 text-[color:var(--color-status-warning)]', LINE)}>{undoStop}</p>

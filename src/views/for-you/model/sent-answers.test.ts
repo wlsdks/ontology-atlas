@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { useWorkRunSnapshot } from '@/features/work-run';
 import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
-import { conversationDoorOf } from './conversation-door';
 import { asksQuestion, forYouRowKey, type ForYouQuestionRow } from './for-you-row';
 import { folderAnswersOf, KEPT_ANSWERS, keepSentRow } from './sent-answers';
 import { answeredSince } from './use-for-you-count';
@@ -59,20 +57,5 @@ describe('the answers of the open folder', () => {
     expect(asksQuestion(forYouRowKey({ ...row, copy: 2 }), row)).toBe(true);
     expect(asksQuestion(forYouRowKey({ ...row, statement: 'Shared? Always?' }), row)).toBe(false);
     expect(asksQuestion(null, row)).toBe(false);
-  });
-});
-
-describe('the way to an answer from its conversation', () => {
-  const runs = (...rows: { startedAt: number; owner?: string }[]) =>
-    ({ runs: new Map(rows.map((run, at) => [`turn:${at}`, { kind: 'turn', key: `turn:${at}`, run: { owner: 'unknowns:/v:claude', door: 'answer', ...run } }])) }) as unknown as ReturnType<typeof useWorkRunSnapshot>;
-
-  it("has a door to the answer's conversation while a run of its dock is left, and none to another tool's", () => {
-    const own = 'unknowns:/v:claude';
-    const held = runs({ startedAt: 10 }, { startedAt: 30 }, { startedAt: 40, owner: 'library' });
-    held.runs.forEach((entry, key) => Object.assign(entry.run, { id: Number(key.split(':')[1]) }));
-    expect(conversationDoorOf(held.runs, turn({ keepKey: own }), own)).toEqual({ turnId: 1, kind: 'conversation' });
-    expect(conversationDoorOf(held.runs, turn({ keepKey: own }), 'unknowns:/v:codex')).toBeNull();
-    expect(conversationDoorOf(held.runs, turn({ keepKey: own, sessionId: null }), own)).toBeNull();
-    expect(conversationDoorOf(new Map(), turn({ keepKey: own }), own)).toBeNull();
   });
 });

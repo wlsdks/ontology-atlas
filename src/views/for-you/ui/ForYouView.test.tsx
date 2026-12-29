@@ -683,6 +683,16 @@ describe('the card of an agent whose turn has ended', () => {
   });
 });
 
+it('sends a question asked in the terminal there, and speaks of no card, Allow or Deny', () => {
+  renderView({
+    ...calm,
+    asks: [{ kind: 'ask', key: 'first-question:s', agent: 'Claude Code', action: 'other', target: 'It asks whether you trust this folder.', isInTerminal: true, command: null, cwd: null, path: null, card: null, answer: 'there', request: null, since: NOW, door: { to: '/$locale/topology/' } }],
+  });
+  expect(stage()).toHaveTextContent('Answer it in the terminal');
+  expect(stage()).toHaveTextContent('Opens the terminal that asks');
+  expect(stage()).not.toHaveTextContent(/permission card|Allow it|Deny it/);
+});
+
 /** A request is answered by one deliberate press, and that press answers only the request it was meant for. */
 describe('Allow and Deny on a request', () => {
   let now = NOW;
