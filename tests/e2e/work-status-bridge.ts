@@ -525,6 +525,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
       code_folder_refs: () => ({ kind: "read", refs: structuredClone(refs) }),
+      rule_versions: () => ({ kind: "read", rules: { versions: [], next: 1, folder: { kind: "new" }, canBeUsedHere: true } }),
       new_task_settings: ({ repositoryPath }) => ({
         kind: "read",
         settings: {
