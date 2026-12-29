@@ -82,7 +82,7 @@ vi.mock('@/shared/lib/project-source/project-source-store', () => ({
   },
 }));
 vi.mock('@/shared/lib/navigation/use-replace-search', () => ({ useReplaceSearch: () => () => undefined }));
-vi.mock('../model/use-work-status', () => ({
+vi.mock('@/widgets/work-monitor/model/use-work-status', () => ({
   useWorkStatus: (root: string | null) => {
     env.root = root;
     // A read that ends on a stage, so no tab is drawn: the folder asked for is what counts here.

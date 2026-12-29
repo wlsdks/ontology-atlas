@@ -85,12 +85,14 @@ test.describe("A new worktree", () => {
     await expect(dialog(page)).toBeHidden();
   });
 
-  test("is Work's page itself where nothing was started, and the key goes to its field", async ({ page }) => {
+  test("opens by its key over the terminal that Work is where nothing was started, which has the typing again after it", async ({ page }) => {
     await open(page, { width: 1440, height: 900 }, false);
-    await expect(page.getByTestId("work-new-task")).toBeVisible();
-    await expect(page.getByTestId("new-worktree-here-row")).toHaveCount(1);
+    const terminal = page.getByTestId("work-project").getByRole("textbox");
+    await expect(terminal).toBeFocused();
     await page.keyboard.press(NEW_WORKTREE);
     await expect(page.getByTestId("work-box-text")).toBeFocused();
+    await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
+    await expect(terminal).toBeFocused();
   });
 });

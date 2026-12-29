@@ -34,6 +34,11 @@ pub(crate) fn runs_beside_the_shell(
     Some(there.any(|one| one.pid != root.pid() && !was_before(one.pid)))
 }
 
+/// Windows tells nobody outside a console how it reads.
+pub(crate) const fn awaits_a_line(_side: &AtlasSide, _root: ProcessKey) -> Option<bool> {
+    None
+}
+
 /// The agent heads its terminal itself.
 #[expect(clippy::unnecessary_wraps, reason = "a shell may have none in front")]
 pub(crate) const fn put_in_front(

@@ -569,7 +569,6 @@ pub(crate) fn nearest_granted_root(path: &Path) -> Option<PathBuf> {
 /// Every folder the person chose, once: first those granted for documents, which the window can open,
 /// an outer one before those in it; then those for code alone, the repositories of the first among
 /// them. The app's own folder of vaults is none of them, but each vault made in it is.
-#[cfg(target_os = "macos")]
 pub fn chosen_folders() -> Vec<PathBuf> {
     let (documents, code, container) = with_registry(|registry| {
         let (documents, code) = (registry.vaults.clone(), registry.sources.clone());

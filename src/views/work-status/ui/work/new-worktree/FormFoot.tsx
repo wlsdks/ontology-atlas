@@ -12,7 +12,7 @@ import { Select } from '@/shared/ui/fields/select';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { textWithoutAgent } from '../../../model/work/start-press';
-import { AgentMark } from '../AgentMark';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { AgentsLink } from '../AgentsLink';
 import { useSecondsSince } from '../use-seconds-since';
 import type { WorktreeForm } from './use-worktree-form';

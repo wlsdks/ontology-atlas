@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { talkBoxes } from '@/features/talk-box';
 import { together } from '@/shared/lib/agent-chat/message-box';
@@ -26,7 +26,7 @@ export interface DeskFormProps {
 }
 
 /** The form over the desk's own box: what its press does, and what is shown until that is done. */
-export function DeskForm({ task, repository, projects, unusable, waiting, onChooseFolder, uncommittedOf, onTask, onOutside, onListed, presses, titleId, onClose, below, nowMs }: DeskFormProps & { /** The failed one it makes again. */ task?: StartedTask; onListed?: (id: string) => void; presses: number; titleId?: string; onClose?: () => void; below?: ReactNode; nowMs: number }) {
+export function DeskForm({ task, repository, projects, unusable, waiting, onChooseFolder, uncommittedOf, onTask, onOutside, onListed, presses, titleId, onClose, nowMs }: DeskFormProps & { /** The failed one it makes again. */ task?: StartedTask; onListed?: (id: string) => void; presses: number; titleId?: string; onClose?: () => void; nowMs: number }) {
   const state = useSyncExternalStore(workDesk.subscribe, workDesk.read, workDesk.read);
   // A start that failed is a task by then, and the form goes on with that one.
   const [failedId, setFailedId] = useState<string | null>(null);
@@ -77,7 +77,6 @@ export function DeskForm({ task, repository, projects, unusable, waiting, onChoo
       onClose={onClose}
       onChooseFolder={failed || projects ? undefined : onChooseFolder}
       uncommittedOf={uncommittedOf}
-      below={below}
       nowMs={nowMs}
     />
   );

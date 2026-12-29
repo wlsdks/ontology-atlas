@@ -76,8 +76,6 @@ pub(crate) fn make(
     {
         return not_made;
     }
-    let heard = Arc::new(Mutex::new(LastLines::default()));
-    let listener = Arc::clone(&heard);
     let turn = turn.keeping_only(&Claim::file(folder));
     // It waited for its turn since the place was looked at.
     if !project.place_stands(settings) {
@@ -92,12 +90,57 @@ pub(crate) fn make(
             },
         };
     }
+    let (folder_made, not_well) = check_out(
+        &turn,
+        &project.top,
+        folder,
+        branch,
+        most_time,
+        settings,
+        should_stop,
+    );
+    if let Some(folder) = folder_made {
+        return Made::Ready {
+            folder,
+            set_up: not_well,
+        };
+    }
+    let (how, said) = not_well.map_or((SetUpEnd::Failed, Vec::new()), |it| (it.ended, it.said));
+    let _ = remove_empty_folder(folder);
+    take_back(&turn, &git, destination);
+    if !beside_was_there {
+        let _ = remove_empty_folder(&beside);
+    }
+    Made::NotMade {
+        ended: how,
+        said,
+        left: Left {
+            folder: is_something_at(folder).then(|| folder.clone()),
+            branch: left_branch(&git, destination),
+        },
+    }
+}
+
+/// Has Git make `folder` with `branch` in it, and the repository's own hook prepare it. The folder as Git
+/// lists it, where it is whole, and how the run ended where that was not well.
+pub(crate) fn check_out(
+    turn: &Turn,
+    top: &Path,
+    folder: &Path,
+    branch: &str,
+    most_time: Duration,
+    settings: &Settings,
+    should_stop: &dyn Fn() -> bool,
+) -> (Option<PathBuf>, Option<SetUp>) {
+    let git = Git::at(top, (settings.environment)());
+    let heard = Arc::new(Mutex::new(LastLines::default()));
+    let listener = Arc::clone(&heard);
     #[cfg(windows)]
     let job = std::cell::Cell::new(None);
     let ended = add_persons_worktree(
-        &turn,
+        turn,
         PersonsWorktree {
-            repository: &project.top,
+            repository: top,
             folder,
             branch,
             timeout: most_time,
@@ -136,29 +179,17 @@ pub(crate) fn make(
         Err(GitRunError::Stopped) => SetUpEnd::Stopped,
         _ => SetUpEnd::Failed,
     };
-    if let Some(folder) = finished_folder(&git, folder) {
-        let ended_well = ended.as_ref().is_ok_and(GitOutput::success);
-        let set_up = (!ended_well).then_some(SetUp { ended: how, said });
-        return Made::Ready { folder, set_up };
-    }
+    let ended_well = ended.as_ref().is_ok_and(GitOutput::success);
+    let made = finished_folder(&git, folder);
     let said = match ended {
         // A stop and a limit have words of their own on the screen.
-        Err(error) if said.is_empty() && how == SetUpEnd::Failed => vec![error.to_string()],
+        Err(error) if made.is_none() && said.is_empty() && how == SetUpEnd::Failed => {
+            vec![error.to_string()]
+        }
         _ => said,
     };
-    let _ = remove_empty_folder(folder);
-    take_back(&turn, &git, destination);
-    if !beside_was_there {
-        let _ = remove_empty_folder(&beside);
-    }
-    Made::NotMade {
-        ended: how,
-        said,
-        left: Left {
-            folder: is_something_at(folder).then(|| folder.clone()),
-            branch: left_branch(&git, destination),
-        },
-    }
+    let set_up = (!ended_well).then_some(SetUp { ended: how, said });
+    (made, set_up)
 }
 
 /// Git refuses the name when any branch has it by now, so the branch is this start's own from here

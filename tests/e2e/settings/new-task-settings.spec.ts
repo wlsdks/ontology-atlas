@@ -16,7 +16,7 @@ test('starts one worktree from another branch, and goes back to the automatic on
   expect(newTasksKept(page).sent, 'only Settings keeps one').toEqual([]);
 });
 
-test('shows in the box what Settings changed over it, before Start is pressed', async ({ page }) => {
+test('shows in the window, opened again, what Settings changed since its words were typed', async ({ page }) => {
   await openNewTask(page);
   await page.getByTestId('work-box-text').fill('Fix the cart total');
   const name = page.getByTestId('work-box-branch-field');
@@ -25,7 +25,12 @@ test('shows in the box what Settings changed over it, before Start is pressed', 
   await page.getByTestId('new-task-prefix').fill('fix/');
   await page.getByTestId('new-task-prefix').press('Enter');
   await expect.poll(() => newTasksKept(page).kept[SHOP]).toEqual({ prefix: 'fix/' });
-  await page.keyboard.press('Escape');
+  // One Escape for the field, one for Settings.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('app-settings-overlay')).toHaveCount(0, { timeout: 500 });
+  }).toPass();
+  await page.getByTestId('work-new').click();
   await expect(name).toHaveValue('fix/fix-the-cart-total');
 });
 

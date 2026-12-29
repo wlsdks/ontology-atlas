@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 
-import type { MonitorAddress, MonitorGo } from '../monitor-view';
+import type { MonitorAddress, MonitorGo } from '@/widgets/work-monitor';
 
 export interface TaskAddressParts {
   address: Pick<MonitorAddress, 'tab' | 'task'>;

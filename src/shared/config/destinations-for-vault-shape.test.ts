@@ -27,7 +27,7 @@ const CODEBASE_RAIL = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id))
 describe('destinationsForVaultShape', () => {
   it('keeps the map, where the first one is made, for a wiki without a map, and hides what only a map fills', () => {
     expect([...destinationsForVaultShape(shape({ wiki: true }))].sort()).toEqual(
-      ['agents', 'atlasHand', 'automations', 'git', 'library', 'map'].sort(),
+      ['agents', 'atlasHand', 'automations', 'git', 'library', 'map', 'thisComputer'].sort(),
     );
   });
 
@@ -49,7 +49,7 @@ describe('destinationsForVaultShape', () => {
 
   it('draws the organization destinations, Teach the AI first, in its order and with no Wiki, for an organization folder with or without a wiki', () => {
     for (const parts of [shape({ organization: true }), shape({ organization: true, wiki: true })]) {
-      expect([...destinationsForVaultShape(parts)]).toEqual(['teach', 'today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'atlasHand', 'git']);
+      expect([...destinationsForVaultShape(parts)]).toEqual(['teach', 'today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'atlasHand', 'thisComputer', 'git']);
     }
   });
 
@@ -66,15 +66,15 @@ function drawn(ids: ReadonlySet<DestinationId>): string {
 }
 
 describe('railDestinationsForVaultShape', () => {
-  it('draws Map, Harness, Wiki, then Needs you, the board, Tickets, Review, Git, then Agents and Atlas Hand, then My constellation, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
+  it('draws Map, Harness, Wiki, then Needs you, the board, Tickets, Review, Git, then Agents, Atlas Hand and This computer, then My constellation, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
     for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), shape({ map: true, organization: true }), null, undefined]) {
-      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture library | forYou workStatus tickets changes git | agents atlasHand | myConstellation');
+      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture library | forYou workStatus tickets changes git | agents atlasHand thisComputer | myConstellation');
     }
   });
 
   it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, last of what is set up', () => {
     const busy = railDestinationsForVaultShape(shape({ map: true }), new Set<DestinationId>(['automations']));
-    expect(drawn(busy)).toBe('map architecture library | forYou workStatus tickets changes git | agents atlasHand automations | myConstellation');
+    expect(drawn(busy)).toBe('map architecture library | forYou workStatus tickets changes git | agents atlasHand thisComputer automations | myConstellation');
   });
 
   it('keeps the wiki rail, and an organization rail with a typed document, as the folder earns them, Automations included', () => {
@@ -82,25 +82,25 @@ describe('railDestinationsForVaultShape', () => {
       expect([...railDestinationsForVaultShape(parts)]).toEqual([...destinationsForVaultShape(parts)]);
     }
     expect(drawn(railDestinationsForVaultShape(shape({ organization: true, organizationDocuments: true })))).toBe(
-      'teach today organizationMap flow organization measures deliverables | git agents atlasHand automations',
+      'teach today organizationMap flow organization measures deliverables | git agents atlasHand thisComputer automations',
     );
   });
 
-  it('draws Teach the AI, Organization, Git, Agents and Atlas Hand until an organization folder holds a typed document, and keeps every key', () => {
+  it('draws Teach the AI, Organization, Git, Agents, Atlas Hand and This computer until an organization folder holds a typed document, and keeps every key', () => {
     for (const parts of [shape({ organization: true }), shape({ organization: true, organizationDocuments: false, wiki: true })]) {
-      expect(drawn(railDestinationsForVaultShape(parts))).toBe('teach organization | git agents atlasHand');
+      expect(drawn(railDestinationsForVaultShape(parts))).toBe('teach organization | git agents atlasHand thisComputer');
       expect([...destinationsForVaultShape(parts)]).toEqual([...destinationsForVaultShape(shape({ organization: true, organizationDocuments: true }))]);
     }
   });
 
   it('draws the Automations tile of an organization folder with no typed document while a run is going or unread', () => {
     const busy = railDestinationsForVaultShape(shape({ organization: true }), new Set<DestinationId>(['automations']));
-    expect(drawn(busy)).toBe('teach organization | git agents atlasHand automations');
+    expect(drawn(busy)).toBe('teach organization | git agents atlasHand thisComputer automations');
   });
 
   it('keeps the gap before My constellation where Agents stands alone, as without Atlas Hand', () => {
     const withoutHand = new Set([...railDestinationsForVaultShape(shape({ map: true }))].filter((id) => id !== 'atlasHand'));
-    expect(drawn(withoutHand)).toBe('map architecture library | forYou workStatus tickets changes git | agents | myConstellation');
+    expect(drawn(withoutHand)).toBe('map architecture library | forYou workStatus tickets changes git | agents thisComputer | myConstellation');
   });
 
   it('leaves Automations to its key: the destinations keep it while the rail drops it', () => {
@@ -117,8 +117,8 @@ describe('railDestinationsForVaultShape', () => {
 });
 
 describe('FOLDER_OPTIONAL_RAIL_DESTINATIONS', () => {
-  it('draws Wiki, then the board and Review, then Agents and Atlas Hand without a folder', () => {
-    expect(drawn(FOLDER_OPTIONAL_RAIL_DESTINATIONS)).toBe('library | workStatus changes | agents atlasHand');
+  it('draws Wiki, then the board and Review, then Agents, Atlas Hand and This computer without a folder', () => {
+    expect(drawn(FOLDER_OPTIONAL_RAIL_DESTINATIONS)).toBe('library | workStatus changes | agents atlasHand thisComputer');
   });
 });
 

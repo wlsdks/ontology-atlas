@@ -1,0 +1,42 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import messages from '../../../../../../messages/en/workStatus.json';
+
+const terminalPlace = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/lib/started-work/tauri-started-work-link', async (original) => ({ ...(await original<object>()), terminalPlace }));
+
+import { AddMenu } from './AddMenu';
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const press = async () => {
+  render(
+    <IntlProvider locale="en" messages={{ workStatus: messages }}>
+      <AddMenu branch="main" name="shop" place="task-1" agents={[]} onOpen={vi.fn()} />
+    </IntlProvider>,
+  );
+  fireEvent.click(screen.getByTestId('work-add-tab'));
+  await act(() => vi.advanceTimersByTimeAsync(100));
+};
+
+it('offers the commands of the very folder and names the branch it is on as it opens', async () => {
+  terminalPlace.mockResolvedValue({ branch: 'fix/cart', commands: [{ line: 'pnpm test', text: 'vitest --run --project unit' }] });
+  await press();
+  expect(terminalPlace).toHaveBeenCalledWith('task-1');
+  expect(screen.getByTestId('work-add-where')).toHaveTextContent('fix/cart');
+  expect(screen.getByTestId('work-add-command')).toHaveAttribute('title', 'vitest --run --project unit');
+});
+
+it('opens with what it knows where the folder answers late', async () => {
+  terminalPlace.mockReturnValue(new Promise(() => undefined));
+  await press();
+  expect(screen.queryByTestId('work-add-where')).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(200));
+  expect(screen.getByTestId('work-add-where')).toHaveTextContent('main');
+});

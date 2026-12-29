@@ -10,7 +10,7 @@ import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { Button } from '@/shared/ui';
 
 import { seatOf, silentFrom, type FailureHelp, type TalkSeat as Seat } from '../../../model/talk/talk-seat';
-import { useAge, useAgeWords } from '../../sessions/use-age';
+import { useAge, useAgeWords } from '@/widgets/work-monitor';
 import { AskedThing } from '../answer/AskedThing';
 import { useTitleOf } from '../answer/asked-words';
 import { StateGlyph, type RowGlyph } from '../StateGlyph';

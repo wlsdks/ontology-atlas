@@ -82,7 +82,7 @@ function activity(patch: Partial<WorktreeActivity> = {}): WorktreeActivity {
 }
 
 const sessionLoad = (patch: Partial<SessionLoad>): SessionLoad => ({ memoryBytes: 1, cpuCores: 1, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 1 }], ...patch });
-const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', sessions, mac: null, ports: null, outsidePrograms: null });
+const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', sessions, mac: null, ports: null, outsidePrograms: null, weights: [] });
 
 describe('the lead\u2019s line', () => {
   const tree = [worktree('a', { agentProcesses: [claude(10)] })];
@@ -156,6 +156,15 @@ describe('activity', () => {
 
     const spinning = rememberLoad(EMPTY_RUNNING_MEMORY, { read: loadRead({ '10': sessionLoad({ cpuCores: 8, stepCpuCores: 0 }) }), pids: [10], atMs: NOW - 5 * S });
     expect(only({ worktrees: tree, sessions }, spinning).activity).toBe('quiet');
+  });
+
+  it('is compiling while the Rust compiler works in a build or test, by whichever word the command has', () => {
+    const busy = rememberLoad(EMPTY_RUNNING_MEMORY, { read: loadRead({ '10': sessionLoad({ stepCpuCores: 3, groups: [{ tool: 'rust', count: 2, memoryBytes: 1, cpuCores: 3 }] }) }), pids: [10], atMs: NOW - 5 * S });
+    const kindOf = (kind: StepLine['kind']) => {
+      const agent = only({ worktrees: tree, sessions: [session(10, 'a', [step('cargo test', NOW - MIN, null, { line: line('cargo test', { kind }) })])] }, busy);
+      return agent.line?.kind === 'step' ? agent.line.step.kind : null;
+    };
+    expect((['build', 'test', 'rustBuild', 'rustTest', 'typecheck'] as const).map(kindOf)).toEqual(['compiling', 'compiling', 'compiling', 'compiling', 'typecheck']);
   });
 
   it('is quiet once a running command\u2019s programs have been gone for 2 min', () => {

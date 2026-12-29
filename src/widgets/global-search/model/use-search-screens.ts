@@ -11,6 +11,7 @@ import {
   FOLDER_OPTIONAL_DESTINATIONS,
   type RailDestinationId,
 } from "@/shared/config/destinations";
+import { useDestinationsOnThisSystem } from "@/shared/lib/navigation/use-destinations-on-this-system";
 import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
 import { withSearch, type AppAddress } from "@/shared/lib/navigation/app-address";
 import { HOME_QUERY_KEYS } from "@/shared/lib/navigation/screen-searches";
@@ -43,7 +44,7 @@ export function useSearchScreens(shape: FolderShape | null, isExample: boolean):
   const projectsDoor = useProjectsDoorAddress();
   const mapAddress = useMapAddress();
   const ofFolder = useMemo(() => (isExample ? EXAMPLE_DESTINATIONS : shape ? destinationsForVaultShape(shape) : FOLDER_OPTIONAL_DESTINATIONS), [isExample, shape]);
-  const shown = useDestinationsHere(ofFolder);
+  const shown = useDestinationsOnThisSystem(useDestinationsHere(ofFolder));
   return useMemo(() => {
     const wordsOf = (words: string) => words.split("|");
     const destinations = [...shown].map((id): SearchScreen => ({

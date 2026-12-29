@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { worktreeGroupsOf } from '@/shared/lib/work-status/signals/worktree-groups';
 
-import type { Monitor } from '../../model/monitor-view';
+import type { Monitor } from '@/widgets/work-monitor';
 
 /** What is left in the worktrees, in a few words; `null` until every one is read, since a figure that counts up as they come would say something is happening. */
 export function useTreesWords({ worktrees, activity, sessions }: Monitor): string | null {

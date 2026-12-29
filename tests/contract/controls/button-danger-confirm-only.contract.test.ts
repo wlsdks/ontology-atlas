@@ -35,7 +35,7 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/teach-ai/ui/JobMenu.tsx": {
     row: "Remove a taught job — the question its tab's menu opens, naming what goes and the file, beside Cancel.",
   },
-  "src/views/work-status/ui/resources/StopQuestion.tsx": {
+  "src/widgets/work-monitor/ui/resources/StopQuestion.tsx": {
     row: "Stop a dev server — the question a port's row asks after Stop server was pressed, beside Cancel.",
   },
   "src/views/work-status/ui/work/head/HeadQuestion.tsx": {

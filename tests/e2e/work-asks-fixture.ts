@@ -77,7 +77,7 @@ export async function openAsking(page: Page, { width, height, locale = "en", ask
   await workRows(page).filter({ hasText: SAMPLE.name! }).getByRole("button").first().click();
   await page.getByTestId("work-agent").locator(".xterm-screen").waitFor();
   // The strip of a start stands over the page until the folder is read, and an answer that has just moved takes no press.
-  await expect.poll(async () => (await page.getByTestId("work-agent").boundingBox())?.y).toBe(44);
+  await expect.poll(async () => (await page.getByTestId("work-agent").boundingBox())?.y).toBe(56);
   return task;
 }
 

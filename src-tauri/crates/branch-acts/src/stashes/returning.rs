@@ -63,49 +63,61 @@ impl OneStash {
     }
 
     fn returnable_at(&self, top: PathBuf) -> Result<Returnable, Halted> {
-        let here = Here::read(&top)?;
+        // Read first, so that a merge under way is told before a stash that is gone.
         require_nothing_unfinished(&top)?;
         let is_listed = listed(&top)?.contains(&self.hash);
         let stash = Stash::read(&top, &self.hash)?;
         let stash = stash.filter(|_| is_listed).ok_or_else(|| self.gone())?;
-        let head = here.head.as_deref().ok_or(BranchRefusal::NoCommit)?;
-        let mut trees = vec!["HEAD", stash.hash.as_str(), stash.index.as_str()];
-        trees.extend(stash.new.as_deref());
-        require_unfiltered(&top, &trees, &[])?;
-
-        let between = [stash.base.as_str(), stash.index.as_str()];
-        let diff = [
-            "diff",
-            "--name-only",
-            "-z",
-            "--no-renames",
-            between[0],
-            between[1],
-            "--",
-        ];
-        let has_staged = !file_names(&top, &diff)?.is_empty();
-        if has_staged {
-            unless_empty(staged(&top)?, |files| BranchRefusal::StagedHere { files })?;
-        }
-        let arriving = match merged(&top, &stash, head)? {
-            Merged::Clash(files) => return Err(BranchRefusal::Clash { files }.into()),
-            Merged::Tree(tree) => Arriving::between(&top, "HEAD", &tree, ArrivesBy::Stash)?,
-            // The files the stash changed, whichever text they end with.
-            Merged::CannotTell => {
-                Arriving::between(&top, &stash.base, &stash.hash, ArrivesBy::Stash)?
-            }
-        };
-        require_fetched(&top, &arriving)?;
-        require_room(&top, &stash, &arriving)?;
-        let marked = arriving.passed_over(&top)?;
-        unless_empty(marked, |files| BranchRefusal::Marked { files })?;
-        Ok(Returnable {
-            top,
-            here,
-            stash,
-            has_staged,
-        })
+        can_return(top, stash)
     }
+}
+
+/// What the return of `stash` into `top` rests on, or why Git would stop on the way.
+pub(super) fn can_return(top: PathBuf, stash: Stash) -> Result<Returnable, Halted> {
+    let here = Here::read(&top)?;
+    require_nothing_unfinished(&top)?;
+    let head = here.head.as_deref().ok_or(BranchRefusal::NoCommit)?;
+    let mut trees = vec!["HEAD", stash.hash.as_str(), stash.index.as_str()];
+    trees.extend(stash.new.as_deref());
+    require_unfiltered(&top, &trees, &[])?;
+
+    let between = [stash.base.as_str(), stash.index.as_str()];
+    let diff = [
+        "diff",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        between[0],
+        between[1],
+        "--",
+    ];
+    let has_staged = !file_names(&top, &diff)?.is_empty();
+    if has_staged {
+        unless_empty(staged(&top)?, |files| BranchRefusal::StagedHere { files })?;
+    }
+    let arriving = match merged(&top, &stash, head)? {
+        Merged::Clash(files) => return Err(BranchRefusal::Clash { files }.into()),
+        Merged::Tree(tree) => Arriving::between(&top, "HEAD", &tree, ArrivesBy::Stash)?,
+        // The files the stash changed, whichever text they end with.
+        Merged::CannotTell => Arriving::between(&top, &stash.base, &stash.hash, ArrivesBy::Stash)?,
+    };
+    require_fetched(&top, &arriving)?;
+    require_room(&top, &stash, &arriving)?;
+    let marked = arriving.passed_over(&top)?;
+    unless_empty(marked, |files| BranchRefusal::Marked { files })?;
+    Ok(Returnable {
+        top,
+        here,
+        stash,
+        has_staged,
+    })
+}
+
+/// Has Git write all of it, staged as it was. Whether it did.
+pub(super) fn is_returned(turn: &Turn, returnable: &Returnable) -> bool {
+    let hash = returnable.stash.hash.as_str();
+    let apply = ["stash", "apply", "--quiet", "--index", hash];
+    is_made(turn, &returnable.top, &apply) == Some(true)
 }
 
 /// Refuses for whatever stands where the stash would write.

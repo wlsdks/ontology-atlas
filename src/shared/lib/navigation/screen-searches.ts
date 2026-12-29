@@ -261,7 +261,9 @@ export type MeasuresSearch = ScreenSearch<typeof measuresFields>;
 export const measuresSearch = screenSearch(measuresFields);
 
 /** Monitor's tabs an address names; Sessions is the plain address. */
-export const MONITOR_VIEWS = ["timeline", "resources", "worktrees"] as const;
+export const MONITOR_VIEWS = ["resources", "worktrees"] as const;
+/** The chart of this computer while it stood in Work: read only so the route can answer it (`retired-work-chart.ts`). */
+export const RETIRED_WORK_CHART_VIEW = "timeline";
 
 /** A session's key in Monitor's own registry, never a pid, a name or a session id. */
 const monitorSessionKey: SearchField<string> = (text) => (/^k\d{1,9}$/.test(text) ? text : undefined);
@@ -270,22 +272,37 @@ const workTask: SearchField<string> = (text) => (/^[\w-]{1,64}$/.test(text) ? te
 const epochMs: SearchField<string> = (text) => (/^\d{1,15}$/.test(text) ? text : undefined);
 
 const monitorFields = {
-  view: oneOf(MONITOR_VIEWS),
+  view: oneOf([...MONITOR_VIEWS, RETIRED_WORK_CHART_VIEW]),
   session: monitorSessionKey,
   task: workTask,
-  unit: oneOf(["memory"]),
+};
+
+/** Monitor's query: the tab, the selected session, and in Sessions the open task. */
+export type MonitorSearch = ScreenSearch<typeof monitorFields>;
+
+export const monitorSearch = screenSearch(monitorFields);
+
+/**
+ * The page of this computer: at a glance, its last minutes as a chart; and at a glance with every program listed
+ * (`table`), or with the disk opened.
+ */
+export const COMPUTER_VIEWS = ["overview", "chart", "table", "disk"] as const;
+
+const computerFields = {
+  view: oneOf(COMPUTER_VIEWS),
+  session: monitorSessionKey,
+  unit: oneOf(["cpu", "memory"]),
   span: oneOf(["5", "15"]),
   at: epochMs,
 };
 
 /**
- * Monitor's query: the tab, the selected session, in Sessions the open task, and for Timeline the unit (absent: CPU), the
- * minutes shown and the moment the crosshair holds.
+ * This computer's query: the view (absent: the one left last), and for the chart the session, the unit,
+ * the minutes shown and the moment the crosshair holds.
  */
-export type MonitorSearch = ScreenSearch<typeof monitorFields>;
+export type ComputerSearch = ScreenSearch<typeof computerFields>;
 
-export const monitorSearch = screenSearch(monitorFields);
-
+export const computerSearch = screenSearch(computerFields);
 
 /** What of the repository Git has open, by its kind and name: `branch:feat/x`, `stash:<hash>`. */
 const gitAt = (text: string) => (/^(branch|remote|tag|stash|left|worktree):./.test(text) ? text : undefined);

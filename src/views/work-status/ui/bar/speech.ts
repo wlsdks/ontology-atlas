@@ -1,6 +1,6 @@
 import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 
-import type { Monitor, MonitorSession } from '../../model/monitor-view';
+import type { Monitor, MonitorSession } from '@/widgets/work-monitor';
 
 /** One request as it is said. */
 export interface SpokenRequest {

@@ -63,7 +63,6 @@ pub use asked_vault::{AskedVault, VaultRefused};
 /// A folder that passed the check, and what is read in it.
 pub use granted::{GrantedSource, GrantedVault};
 /// The folders the person chose, for whoever asks which project a session belongs to.
-#[cfg(target_os = "macos")]
 pub use grants::chosen_folders;
 /// Whether a vault lies in this folder, or is it.
 pub use grants::holds_a_vault_root;
