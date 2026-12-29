@@ -153,7 +153,7 @@
   .ticket-file {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 52px 44px;
+    grid-template-columns: minmax(0, 1fr) auto 60px 56px;
     column-gap: 14px;
     align-items: center;
   }

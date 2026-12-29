@@ -109,7 +109,7 @@ test("with reduced motion he stands at the week at once", async ({ page }) => {
 
 test("a pressed agent leaves its own days bright, and a second press all of them", async ({ page }) => {
   await openMyConstellation(page, () => WORK_YEARS.full);
-  const codex = page.getByRole("button", { name: "Show only days with Codex" });
+  const codex = page.getByRole("button", { name: /^Codex/, description: "Show only days with Codex" });
   const lit = page.locator('[role="gridcell"]:not([data-step="0"]):not(.opacity-28)');
   const all = await lit.count();
   await codex.click();

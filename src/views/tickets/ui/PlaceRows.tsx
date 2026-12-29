@@ -17,7 +17,7 @@ import { useSince } from './use-since';
 const LIT_MS = 30_000;
 const FILES_AT_FIRST = 8;
 const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
-const NUMBER = 'text-right text-body leading-body-lg tabular-nums';
+const NUMBER = 'whitespace-nowrap text-right text-body leading-body-lg tabular-nums';
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 
 /** Whether a moment lies less than `LIT_MS` back, until it does not. */
@@ -60,7 +60,7 @@ function FileRow({ file, isLive }: { file: TicketFile; isLive: boolean }) {
   return (
     <li title={file.path} data-glide={file.path} className="ticket-file motion-swap-in min-h-7.5">
       <Named file={file} isLit={isLit} folder={folderOf(file.path)} />
-      <span className={cn(NUMBER, 'whitespace-nowrap', isLit ? null : TERTIARY)}>{Number.isFinite(atMs) ? <Ago key={atMs} atMs={atMs} /> : null}</span>
+      <span className={cn(NUMBER, isLit ? null : TERTIARY)}>{Number.isFinite(atMs) ? <Ago key={atMs} atMs={atMs} /> : null}</span>
       {file.lines ? <Lines {...file.lines} /> : <span className={cn(NUMBER, TERTIARY, 'col-span-2')}>{t('linesNotCounted')}</span>}
     </li>
   );
@@ -121,7 +121,7 @@ function PlaceRow({ place: { name, isPath, files, note, isOutside }, isLive }: {
             {last ? <span className="flex-none tabular-nums"><Ago key={atMs} atMs={atMs} /></span> : null}
           </span>
         </span>
-        <span className={cn(NUMBER, TERTIARY, 'whitespace-nowrap')}>{t('files', { count: files.length })}</span>
+        <span className={cn(NUMBER, TERTIARY)}>{t('files', { count: files.length })}</span>
         <Lines added={added} removed={removed} />
       </button>
       <RowDisclosure open={isOpen} id={id}>

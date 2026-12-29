@@ -18,7 +18,7 @@ export function AgentNames({ agents, chosen, onChoose }: { agents: DayGrid['agen
           key={agent}
           type="button"
           aria-pressed={chosen === agent}
-          aria-label={t('only', { agent: NAMED_AGENTS[agent].name })}
+          title={t('only', { agent: NAMED_AGENTS[agent].name })}
           data-agent={agent}
           onClick={() => onChoose(chosen === agent ? null : agent)}
           className={controlClass({

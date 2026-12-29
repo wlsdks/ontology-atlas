@@ -325,7 +325,7 @@ test.describe('the two panes fill the page', () => {
     await expect(page.getByTestId('for-you-calm')).toHaveText('Nothing needs your answer now');
     await expect(page.getByTestId('app-nav-rail-badge-forYou')).toHaveCount(0);
     const [work, stage] = [(await page.getByTestId('for-you-work').boundingBox())!, (await page.getByTestId('for-you-stage').boundingBox())!];
-    expect(Math.abs(stage.width - work.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(stage.width + AREA_GAP - work.width)).toBeLessThanOrEqual(1);
     expect(await overflowing(page)).toEqual([]);
     await page.getByTestId('for-you-calm-improve').getByRole('link').click();
     await expect(page).toHaveURL(/\/architecture\/\?view=improve/);
