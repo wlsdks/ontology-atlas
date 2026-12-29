@@ -32,16 +32,10 @@ export function useScene(stage: RefObject<HTMLElement | null>, fetchScene: (() =
     let left = false;
     const say = (state: PlayState | null) => setPlayed({ of: fetchScene, state });
     const resized = new ResizeObserver(() => player.current?.redraw());
-    // The controls inside a scene are its own markup, so their presses are heard on the stage.
-    const pressed = ({ target }: MouseEvent) => {
-      const act = target instanceof Element ? target.closest<HTMLElement>('[data-act]')?.dataset.act : undefined;
-      if (act) player.current?.act(act);
-    };
     const stopWatchingDensity = watchPixelDensity(() => player.current?.redraw());
     void fetchScene()
       .then((stageScene) => {
         if (left) return;
-        host.addEventListener('click', pressed);
         player.current = playScene(stageScene(host), { view: host, onState: say, still, share });
         resized.observe(host);
       })
@@ -54,7 +48,6 @@ export function useScene(stage: RefObject<HTMLElement | null>, fetchScene: (() =
     return () => {
       left = true;
       resized.disconnect();
-      host.removeEventListener('click', pressed);
       stopWatchingDensity();
       player.current?.destroy();
       player.current = null;

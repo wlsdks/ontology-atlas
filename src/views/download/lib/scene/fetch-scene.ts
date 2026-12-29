@@ -6,7 +6,6 @@ export interface StagedScene {
   /** Every string of the scene at once: a canvas draws only letters the page has already fetched. */
   letters: string;
   textBottom(stage: HTMLElement): number;
-  textRight?(stage: HTMLElement): number;
 }
 
 /**
@@ -42,8 +41,8 @@ function lettersArrived(letters: string): Promise<unknown> {
 export type StageScene = (stage: HTMLElement) => Scene;
 
 /** Fetches a scene and the letters it paints. Nothing stands on a stage until the answer is called. */
-export async function fetchStaged(load: () => Promise<{ mount: MountScene }>, { text, letters, textBottom, textRight }: StagedScene): Promise<StageScene> {
+export async function fetchStaged(load: () => Promise<{ mount: MountScene }>, { text, letters, textBottom }: StagedScene): Promise<StageScene> {
   const [{ mount }] = await Promise.all([load(), lettersArrived(letters)]);
   await stylesArrived();
-  return (stage) => mount(stage, { text, textBottom: () => textBottom(stage), textRight: () => textRight?.(stage) ?? 0 });
+  return (stage) => mount(stage, { text, textBottom: () => textBottom(stage) });
 }

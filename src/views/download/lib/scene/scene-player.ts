@@ -1,6 +1,6 @@
 import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 import { pointerAnswer } from './pointer-answer';
-import type { Scene, SceneAct } from './scene';
+import type { Scene } from './scene';
 
 /** `ready` waits or was stopped on the way, `resting` stands at its last frame. */
 export type PlayState = 'ready' | 'playing' | 'resting';
@@ -8,8 +8,6 @@ export type PlayState = 'ready' | 'playing' | 'resting';
 export interface ScenePlayer {
   /** What the one control does: stop, go on, or play again from the start. */
   press(): void;
-  /** Plays what a press inside the scene leads to, from the resting picture; the next `press` begins the scene again. */
-  act(name: string): void;
   /** Draws one instant and stays there. */
   hold(ms: number): void;
   redraw(): void;
@@ -44,8 +42,6 @@ const isEnough = ({ intersectionRatio, intersectionRect, rootBounds }: Intersect
  * tab it stops, and goes on by itself only if it had not been stopped by hand.
  */
 export function playScene(scene: Scene, { view, onState, still, share = 0 }: ScenePlayerOptions): ScenePlayer {
-  /** The scene itself, or the act a press inside it began. */
-  let onStage: SceneAct = scene;
   let at = 0;
   let last: number | null = null;
   let state: PlayState = 'ready';
@@ -59,10 +55,10 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
     onState(next);
   };
   const frames = createFrameLoop((now) => {
-    at = Math.min(onStage.total, at + (last === null ? 0 : Math.min(LONGEST_STEP_MS, now - last)));
+    at = Math.min(scene.total, at + (last === null ? 0 : Math.min(LONGEST_STEP_MS, now - last)));
     last = now;
-    onStage.draw(at);
-    if (at < onStage.total) return true;
+    scene.draw(at);
+    if (at < scene.total) return true;
     wanted = false;
     say('resting');
     return false;
@@ -83,7 +79,7 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
   const run = () => {
     if (state === 'playing') return;
     quiet();
-    if (at >= onStage.total) [onStage, at] = [scene, 0];
+    if (at >= scene.total) at = 0;
     last = null;
     say('playing');
     frames.request();
@@ -117,31 +113,17 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
       if (wanted) run();
       else pause();
     },
-    act(name) {
-      const begun = scene.acts?.[name];
-      // An act starts from the picture the scene rests on, which another act has already left.
-      if (!begun || onStage !== scene) return;
-      frames.cancel();
-      quiet();
-      onStage = begun;
-      at = still ? begun.total : 0;
-      begun.draw(at);
-      wanted = !still;
-      say(still ? 'resting' : 'ready');
-      follow();
-    },
     hold(ms) {
       wanted = false;
-      onStage = scene;
       frames.cancel();
       quiet();
       at = Math.min(scene.total, Math.max(0, ms));
       scene.draw(at);
       say(at >= scene.total ? 'resting' : 'ready');
     },
-    redraw: () => (onStage === scene ? scene.draw(at, answer.read()) : onStage.draw(at)),
+    redraw: () => scene.draw(at, answer.read()),
     point(place) {
-      if (state !== 'resting' || still || scene.ignoresPointer || onStage !== scene) return;
+      if (state !== 'resting' || still || scene.ignoresPointer) return;
       answer.set(place);
       answers.request();
     },
