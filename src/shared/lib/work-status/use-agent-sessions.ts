@@ -7,7 +7,7 @@ import {
   type AgentSessionsReadStatus,
 } from './tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { claudeVersions } from '@/shared/lib/agent-chat/claude-versions';
+import { claudeVersions } from '@/shared/lib/claude-versions';
 import { createSwitchedRead } from './late-read';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */

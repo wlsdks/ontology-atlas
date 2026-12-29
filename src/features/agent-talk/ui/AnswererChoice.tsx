@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
-import { useClaudeVersions } from '@/shared/lib/agent-chat/claude-versions';
+import { useClaudeVersions } from '@/shared/lib/claude-versions';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import { directAnswererValue, type DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 import { AnswererPicker, type AnswererEffort, type AnswererGroup } from '@/shared/ui/agent-dock/answerer-sheet';

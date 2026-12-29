@@ -5,7 +5,7 @@ import type { ComponentProps } from 'react';
 
 import en from '../../../../messages/en.json';
 
-import { claudeVersions } from '@/shared/lib/agent-chat/claude-versions';
+import { claudeVersions } from '@/shared/lib/claude-versions';
 import type { TalkSessionChoices } from '../model/session-choices/talk-session-choices';
 import { OFFERED_UNASKED } from '../model/talk/models-of-talk';
 import { modelsTold } from '../model/talk/models-told';
