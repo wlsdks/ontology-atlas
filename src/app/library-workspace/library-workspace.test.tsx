@@ -121,6 +121,18 @@ describe('the Wiki that work writes', () => {
     expect((await screen.findByTestId('documents')).textContent).toBe('wiki');
   });
 
+  it('is a stand-in until it is known whether the written pages open in its place', async () => {
+    let answer = (_: WikiRecentOutput) => {};
+    invoke.now = (command) => (command === 'wiki_recent' ? new Promise((resolve) => { answer = resolve; }) : Promise.reject(new Error(command)));
+    await show();
+    const main = await screen.findByTestId('wiki-parts');
+    expect(main).toHaveAttribute('data-route-loading');
+    await act(async () => answer(TWO));
+    await screen.findAllByTestId('wiki-recent-change');
+    expect(screen.getByTestId('wiki-parts')).toBe(main);
+    expect(main).not.toHaveAttribute('data-route-loading');
+  });
+
   it('says in a sentence that a folder has no Git, where its reasons are asked for', async () => {
     git(() => ({ kind: 'unread', why: 'no-repository' }));
     await show('/en/library/?tab=parts');

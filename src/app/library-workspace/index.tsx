@@ -78,7 +78,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
     else if (place === 'parts') keepLast(null);
   }, [isGone, asked, part, change, back, place, keepLast, replaceSearch]);
 
-  if (place === 'parts') return <WikiParts read={read} search={back ? { ...search, ...back } : search} documents={documents} />;
+  if (place === 'parts') return <WikiParts read={read} search={back ? { ...search, ...back } : search} documents={documents} isStandIn={asked === null && arrival.opensOn === null} />;
   return <Documents search={search} canGoBack={root !== null} />;
 }
 

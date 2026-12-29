@@ -33,7 +33,7 @@ const DAY_TICK_MS = 60_000;
  * The Wiki that work writes: the parts of the code, and beside them why each is as it is. What stands here was
  * said in a commit whose lines still stand; nobody writes a page, and a reason leaves with its code.
  */
-export function WikiParts({ read, search, documents }: { read: WikiPartsRead; search: LibrarySearch; documents: WikiDocuments }) {
+export function WikiParts({ read, search, documents, isStandIn = false }: { read: WikiPartsRead; search: LibrarySearch; documents: WikiDocuments; /** The written pages may still open in its place. */ isStandIn?: boolean }) {
   const title = useTranslations('library.workspace')('title');
   const listId = useId();
   const folded = useFoldedList(true, '[data-row]');
@@ -48,7 +48,7 @@ export function WikiParts({ read, search, documents }: { read: WikiPartsRead; se
   const keptScroll = useKeptScroll(scrollKey);
   const trouble = troubleOf(read);
   return (
-    <main id="main" tabIndex={-1} data-testid="wiki-parts" className="topology-ui-scale flex min-h-0 w-full flex-1 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] outline-none">
+    <main id="main" tabIndex={-1} data-testid="wiki-parts" data-route-loading={isStandIn || undefined} className="topology-ui-scale flex min-h-0 w-full flex-1 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] outline-none">
       <PageHeaderBar title={title} titleAs="p" list={<PageListButton list={folded} name="parts" count={parts.length} controls={listId} />} />
       <div className="flex min-h-0 flex-1">
         <nav id={listId} aria-label={title} data-testid="wiki-list" onClickCapture={folded.onClickCapture} className={cn('flex w-[var(--docs-list-width)] flex-none flex-col @max-fold/page:w-full', !folded.isShown && FOLDED_AWAY)}>
