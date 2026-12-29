@@ -18,6 +18,7 @@ import type { Became } from "../../src/shared/lib/atlas-client/act";
 import type { ListedRefs } from "../../src/shared/contract/git-history";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
 import { refsWith } from "../helpers/repository-refs";
+import { answerWithoutAutoPull } from "./no-auto-pull";
 import { answerWithoutMacHand } from "./no-mac-hand";
 
 import { agentsOf } from "./agent-talks";
@@ -740,6 +741,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
   }, args);
   if (options.over) return;
   await answerWithoutMacHand(page);
+  await answerWithoutAutoPull(page);
   await pickedFolderOpens(page);
 }
 

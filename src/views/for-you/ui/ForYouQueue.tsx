@@ -8,7 +8,7 @@ import { Button, RowButton } from '@/shared/ui';
 import { AgeFigure } from '@/shared/ui/measure';
 
 import { askedAndWhy } from '../model/asked-and-why';
-import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedAge, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
+import { autoPullAsk, conceptNameOf, forYouRowKey, forYouWaitingSince, sharedAge, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
 import { cutOffWords } from './cut-off-text';
 import { kindTitle, subLineOf } from './harness-text';
 import { QUESTION_GROUP, type RowMark } from '../model/answer-turn';
@@ -58,6 +58,8 @@ export function useRowTitle(): (row: ForYouRow) => string {
         return askedAndWhy(row.statement).asked;
       case 'cutOff':
         return cutOffWords(t, row.cutOff).title;
+      case 'autoPull':
+        return t(`autoPull.${autoPullAsk(row.need)}`, { branch: row.need.branch });
       case 'harness':
         return kindTitle(tImprove, row.proposal.kind);
     }
@@ -80,6 +82,8 @@ function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null
       case 'cutOff':
         // Its own sentence names it already.
         return row.cutOff.on && !cutOffWords(t, row.cutOff).isOwn ? { text: row.cutOff.on, mono: true } : null;
+      case 'autoPull':
+        return null;
       case 'harness':
         return { text: subLineOf(t, row.proposal, locale), mono: false };
     }
@@ -124,7 +128,7 @@ export function QueueGroupSection({
 }) {
   const t = useTranslations('forYou');
   const locale = useLocale();
-  const label = { stopped: 'groupStopped', cutOff: 'groupCutOff', questions: 'groupQuestions', kept: 'groupKept', harness: 'groupHarness' } as const;
+  const label = { stopped: 'groupStopped', cutOff: 'groupCutOff', autoPull: 'groupAutoPull', questions: 'groupQuestions', kept: 'groupKept', harness: 'groupHarness' } as const;
   const present = useRowPresence(group.rows, forYouRowKey);
   const waiting = group.rows.length + group.rest;
   const asked = waiting - answered;

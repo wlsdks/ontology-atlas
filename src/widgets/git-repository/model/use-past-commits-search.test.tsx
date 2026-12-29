@@ -44,3 +44,15 @@ it("asks for no history while another list shows it, and forgets a search once i
   await waitFor(() => expect(result.current.shown).toBeNull());
   expect(gitRepositoryHistory).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  { of: "History", id: null, starts: [null, null] },
+  { of: "a chosen branch", id: "branch:main", starts: ["head", "head"] },
+])("names the commit a search starts from on no page of $of, or on each", async ({ id, starts }) => {
+  gitRepositoryHistory.mockImplementation((_vault: string, { skip }: { skip: number }) => Promise.resolve({ from: "head", more: skip === 0, commits: [{ hash: String(skip) }] }));
+  const { result } = renderHook(() => usePastCommits(`/start-${id}`, { id, head: "head" }, "fix", 0, false, () => {}));
+  await waitFor(() => expect(result.current.shown?.commits).toHaveLength(1));
+  act(() => result.current.readMore());
+  await waitFor(() => expect(result.current.shown?.commits).toHaveLength(2));
+  expect(gitRepositoryHistory.mock.calls.map(([, asked]) => (asked as { from: string | null }).from)).toEqual(starts);
+});

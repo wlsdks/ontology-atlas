@@ -117,6 +117,8 @@ pub enum Why {
     Gone,
     Ambiguous,
     NotOffered,
+    /// The app would do it in another of its windows than the one that was worked in.
+    OtherWindow,
     Stopped,
     Failed,
 }

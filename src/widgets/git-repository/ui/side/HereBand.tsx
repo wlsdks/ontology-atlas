@@ -32,6 +32,9 @@ export function HereBand({ status, refs, past, agents, said, picker, isOpen, fol
   // The default branch has no count of its own: what it holds over the one all are measured against is its distance from it.
   const commits = here === null ? null : (past?.commits?.[here.name] ?? (upstream !== null && upstream.name === past?.against ? (upstream.apart?.ahead ?? null) : null));
   const agent = here === null ? null : (agents.get(here.name) ?? null);
+  const lastCommitAt = commits === null && past !== undefined ? (here?.committedAt ?? null) : null;
+  // With nothing else to say it names the branch it follows, so that the line under the name is not left empty.
+  const isSilent = !said && status.detached !== true && agent === null && commits === null && lastCommitAt === null;
   const facts = () => {
     if (said)
       return (
@@ -40,20 +43,22 @@ export function HereBand({ status, refs, past, agents, said, picker, isOpen, fol
           {said}
         </>
       );
+    if (isSilent) return <span className="truncate">{status.upstream}</span>;
     if (status.detached) return <span className="truncate">{t("place.alone")}</span>;
     return (
       <>
         <BranchFacts agent={agent} commits={commits} against={past?.against ?? ""} quiet={INK.plain} />
-        {commits === null && past !== undefined && here?.committedAt ? <span className="truncate">{t("side.lastCommitAt", { when: ageOf(here.committedAt) })}</span> : null}
+        {lastCommitAt === null ? null : <span className="truncate">{t("side.lastCommitAt", { when: ageOf(lastCommitAt) })}</span>}
       </>
     );
   };
   return (
     <SideBand
-      name={status.detached ? (status.headShortHash ?? "") : (status.branch ?? "")}
+      // Git's status names no branch before its first commit.
+      name={status.detached ? (status.headShortHash ?? "") : (status.branch ?? (refs?.head.kind === "branch" ? refs.head.name : ""))}
       isCommit={status.detached === true}
       upstream={status.detached ? null : (status.upstream ?? null)}
-      facts={facts()}
+      facts={isSilent && !status.upstream ? null : facts()}
       picker={picker}
       isReady={refs !== null}
       isOpen={isOpen}

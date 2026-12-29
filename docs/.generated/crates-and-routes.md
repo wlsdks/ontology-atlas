@@ -89,6 +89,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `computer-load` | area | hosted-sessions | What this computer spends on each agent session, the ports its programs listen on, and the stop of a dev server |
 | `connected-code` | area | connected-source | Checked reads inside the one code folder connected to a vault: its harness files, its experiment records and a window of one code file |
 | `document-recheck` | area | repository | Whether a document still holds: when it and the code it cites last changed, and the recheck that says so |
+| `git-auto-pull` | area | repository | New commits of origin's main brought into main by themselves, where a person switched that on and no rule holds them back |
 | `git-calls` | area | repository | Every run of Git the app starts, which repository a folder is in, and whose turn it is to change one |
 | `git-history` | area | repository | What a repository's history tells, how the open folder stands in it, and its start |
 | `git-review` | area | repository | What the Git screens and Changes show of a repository, and what a person's press does to one |

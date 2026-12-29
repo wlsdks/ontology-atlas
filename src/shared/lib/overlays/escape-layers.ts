@@ -23,6 +23,8 @@ interface Listener {
   answer: EscapeAnswer;
   /** The press starts on a control of this layer, which may cancel something of its own first. */
   holds: (target: EventTarget | null) => boolean;
+  /** Back closes it though it is no modal. */
+  closesOnBack?: boolean;
 }
 
 /** Oldest first; the last one is in front. Every screen listener is behind every layer. */
@@ -87,11 +89,11 @@ export const hasOpenLayer = (): boolean => layers.length > 0;
 export const modalStands = (): boolean => document.querySelector('[aria-modal="true"]:not([data-opened-by-address]):not([inert], [inert] *)') !== null;
 
 /**
- * Back while a modal stands over the screen closes the front layer, as Escape does, and the screen
- * behind stays where it is. False when no modal stands or no layer answers.
+ * Back while a modal, or a layer that asked for it, stands over the screen closes the front layer, as
+ * Escape does, and the screen behind stays where it is. False when neither stands or no layer answers.
  */
 export function closeFrontLayerOnBack(): boolean {
-  if (!modalStands()) return false;
+  if (!modalStands() && layers.at(-1)?.closesOnBack !== true) return false;
   const press = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
   return layers.toReversed().some((layer) => takes(layer, press));
 }
@@ -121,6 +123,8 @@ interface EscapeLayerOptions {
    * are all gone or inert (a panel put away with its state kept) leaves the key.
    */
   within?: readonly RefObject<Element | null>[];
+  /** Back closes it too, where a modal does so by itself: for a form or a long list that covers the page. */
+  closesOnBack?: boolean;
 }
 
 /**
@@ -128,7 +132,7 @@ interface EscapeLayerOptions {
  * listens from the commit that shows the surface, so a press between that commit and the paint
  * does not reach what is behind.
  */
-export function useEscapeLayer({ open, onEscape, within }: EscapeLayerOptions): void {
+export function useEscapeLayer({ open, onEscape, within, closesOnBack }: EscapeLayerOptions): void {
   const answer = useEffectEvent((event: KeyboardEvent) => {
     const outOfReach = within?.every((region) => !region.current || region.current.closest('[inert]') !== null);
     return outOfReach ? false : onEscape(event);
@@ -139,8 +143,8 @@ export function useEscapeLayer({ open, onEscape, within }: EscapeLayerOptions): 
   );
   useLayoutEffect(() => {
     if (!open) return undefined;
-    return listen(layers, { answer: (event) => answer(event), holds: (target) => holds(target) });
-  }, [open]);
+    return listen(layers, { answer: (event) => answer(event), holds: (target) => holds(target), closesOnBack });
+  }, [open, closesOnBack]);
 }
 
 /** Escape for a screen's own state, answered only while nothing is open over the screen. */

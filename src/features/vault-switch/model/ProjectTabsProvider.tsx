@@ -1,11 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { useLocalVault } from '@/entities/vault-session';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 import { projectNames, shortNames } from '../lib/project-tab-names';
+import { forgetStepsFrom, nameProjectOfStep, numberOfStep, projectOfStep } from './project-of-step';
 import { projectTabOrder } from './project-tab-order';
 import { useRecentVaultReachability } from './use-recent-vault-reachability';
 
@@ -53,6 +54,8 @@ function projectsOf(records: readonly LocalFsHandleRecord[]): Map<string, LocalF
 interface Pressed {
   key: string;
   closes: readonly string[];
+  /** Back or Forward led there, and the address is that of its step. */
+  isStep: boolean;
 }
 
 /**
@@ -99,16 +102,21 @@ export function ProjectTabsProvider({ isShown, children }: { isShown: boolean; c
     projectTabOrder.write(stoodAt === -1 ? [...keys, root] : keys.with(stoodAt, root));
   }, [isShown, status, root, pressed]);
 
-  // What the address names is of the repository that is left; the next one opens on the place it was left on.
+  /** A step was made for the press that is on its way: another press meanwhile takes that same one. */
+  const hasStep = useRef(false);
+  // What the address names is of the repository that is left, and Back returns there; the next one opens on the place it was left on.
   useLayoutEffect(() => {
-    if (isShown && isBusy && pressed) void navigate({ to: '/$locale/git/', search: {}, replace: true });
+    if (!pressed) hasStep.current = false;
+    if (!isShown || !isBusy || !pressed || pressed.isStep) return;
+    void navigate({ to: '/$locale/git/', search: {}, replace: hasStep.current });
+    hasStep.current = true;
   }, [isShown, isBusy, pressed, navigate]);
 
   const openProject = useCallback(
-    async (key: string, closing: readonly string[]) => {
+    async (key: string, closing: readonly string[], isStep = false) => {
       const record = projects.get(key);
       if (!record) return;
-      const next: Pressed = { key, closes: [...(pressing.current?.closes ?? []), ...closing].filter((closed) => closed !== key) };
+      const next: Pressed = { key, closes: [...(pressing.current?.closes ?? []), ...closing].filter((closed) => closed !== key), isStep };
       pressing.current = next;
       setPressed(next);
       const { opened } = await openRecent(record);
@@ -120,6 +128,26 @@ export function ProjectTabsProvider({ isShown, children }: { isShown: boolean; c
     },
     [projects, openRecent],
   );
+
+  const router = useRouter();
+  useEffect(() => {
+    if (status === 'loaded' && root !== null) nameProjectOfStep(numberOfStep(router.history.location), root);
+  }, [router, status, root]);
+  const onStep = useEffectEvent(({ location, action }: Parameters<Parameters<typeof router.history.subscribe>[0]>[0]) => {
+    const step = numberOfStep(location);
+    if (action.type === 'REPLACE') return;
+    if (action.type === 'PUSH') {
+      forgetStepsFrom(step);
+      return nameProjectOfStep(step, pressing.current?.key ?? root);
+    }
+    const madeIn = projectOfStep(step);
+    if (madeIn === null || madeIn === openKey || !/^\/[^/]+\/git\/?$/.test(location.pathname)) return;
+    if (projects.has(madeIn) && projectTabOrder.read().includes(madeIn)) return void openProject(madeIn, [], true);
+    // Its tab was closed since: the project that is open stands there, on its own place.
+    nameProjectOfStep(step, openKey);
+    void navigate({ to: '/$locale/git/', search: {}, replace: true });
+  });
+  useEffect(() => router.history.subscribe((step) => onStep(step)), [router]);
 
   const { tabs, others } = useMemo(() => {
     if (!isShown || root === null) return { tabs: [], others: [] };

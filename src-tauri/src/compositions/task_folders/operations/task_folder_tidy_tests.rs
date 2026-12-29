@@ -239,6 +239,12 @@ fn a_task_that_runs_or_holds_what_git_does_not_keeps_its_folder() {
     assert_eq!(facts["goes"]["why"]["kind"], "secret", "{facts}");
     assert_eq!(facts["goes"]["why"]["named"]["paths"], json!([".env"]));
     assert!(!facts.to_string().contains("KEY"));
+    fs::write(exclude.join("exclude"), "").unwrap();
+    assert_eq!(acts.offer(TIDY, &asked(&task)), Err("task-folder-stays"));
+    let facts = desk.facts(&task);
+    assert_eq!(facts["goes"]["why"]["named"]["paths"], json!([".env"]));
+    let held = git(&desk.shop(), &["for-each-ref", "refs/atlas/"]);
+    assert_eq!(held, "", "no commit has it");
 
     let back = acts.offer(BRING_BACK, &asked(&task));
     assert_eq!(back, Err("task-folder-not-there"), "nothing is held");

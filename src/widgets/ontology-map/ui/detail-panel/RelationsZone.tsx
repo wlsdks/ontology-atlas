@@ -251,7 +251,7 @@ export function RelationsZone({
         </div>
       ) : null}
       {reachShown || described.length > 0 ? (
-        <div className="flex flex-col gap-2 px-[var(--map-panel-pad)] py-3">
+        <div className={`flex flex-col gap-2 px-[var(--map-panel-pad)] pb-3 ${holderLine ? "pt-2" : "pt-3"}`}>
           {reachShown ? (
             <>
               {group("needs", needs)}

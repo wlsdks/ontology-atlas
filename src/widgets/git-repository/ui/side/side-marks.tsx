@@ -19,7 +19,12 @@ export function HereMark() {
 
 /** The branch has a line of this colour in History. */
 export function LaneMark({ ink }: { ink: string }) {
-  return <GitBranch aria-hidden data-side-lane="" size={ICON_SIZE.sm} strokeWidth={2.4} className={ink} />;
+  return <GitBranch aria-hidden data-side-lane="" size={ICON_SIZE.md} strokeWidth={2.1} className={ink} />;
+}
+
+/** A branch without a line in History: the same shape, and no colour to look for there. */
+export function PlainBranchMark() {
+  return <GitBranch aria-hidden size={ICON_SIZE.md} className="text-[color:var(--color-text-quaternary)]" />;
 }
 
 /** What goes on in a branch, by its shape: colour never says alone that it waits. `ink` is the branch's own. */

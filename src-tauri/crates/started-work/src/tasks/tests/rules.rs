@@ -538,3 +538,31 @@ fn a_task_keeps_its_version_where_no_agent_can_begin() {
     fs::rename(&away, &task.folder).unwrap();
     assert_eq!(desk.row(task.id).rules.unwrap().version, 1);
 }
+
+#[test]
+fn a_task_whose_folder_was_cleared_away_goes_on_with_its_own_version() {
+    let desk = Desk::with_rules("first");
+    desk.saves();
+    let task = desk.runs_with(Some("opus"), Some(version(1)));
+    desk.changes_rules("second");
+    desk.leaves(task.id);
+    let status = || git(&task.folder, &["status", "--porcelain", "--ignored"]);
+    assert_eq!(status(), "", "nothing of the copy would be held");
+    desk.work.end(&Turns::of_the_app(), task.id).unwrap();
+
+    tidying::clear_away(&desk, &task, 0);
+    assert_eq!(desk.row(task.id).rules.unwrap().version, 1);
+    let of = desk.work.task_worktree(task.id).unwrap();
+    let turns = Turns::of_the_app();
+    let turn = turns.wait([act_door::Claim::repository(&of.main)]).unwrap();
+    assert_eq!(desk.work.make_again(&turn, &of), Ok(None));
+    desk.work.set_tidied(task.id, None).unwrap();
+    drop(turn);
+
+    desk.goes_on(task.id, "and the title");
+    assert!(desk.read().contains("web first"), "{}", desk.read());
+    assert_eq!(git(&task.folder, &["status", "--porcelain"]), "");
+    desk.leaves(task.id);
+    assert_eq!(status(), "");
+    assert_eq!(desk.row(task.id).rules.unwrap().version, 1);
+}

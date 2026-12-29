@@ -45,6 +45,8 @@ export function usePlaceWords(): (task: Pick<StartedTask, 'repository' | 'folder
       case 'moved':
         return { short: t('placeWord.moved'), text: t('place.moved'), lines: [{ text: `git -C ${quoted(repository)} worktree move ${quoted(place.to)} ${quoted(folder)}` }], next: 'copy' };
       case 'notItsCheckout':
+        // Taking the task off is refused while its files are held; with the way free, the place is `gone`.
+        if (tidied) return { short: t('placeWord.inTheWay'), text: t('place.inTheWay', { count: tidied.files }), lines: [at], next: null };
         return { short: t('placeWord.replaced'), text: t('place.replaced'), lines: [at], next: 'takeOff' };
       case 'unfinished':
         return { short: t('placeWord.unfinished'), text: t('place.unfinished'), lines: [at], next: 'takeOff' };

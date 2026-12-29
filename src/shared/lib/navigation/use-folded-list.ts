@@ -21,10 +21,16 @@ export interface FoldedList {
 /**
  * Which of a page's list and its content a narrow page shows. A wide page shows both and never asks.
  * `rows` finds a row of the list; without content the list stands, and `readsUnchosen` says the
- * content can be read with nothing chosen: the list stands only until it is put away.
+ * content can be read with nothing chosen: the list stands only until it is put away. A new `result`,
+ * what a press just came to, is said over the list and brings it.
  */
-export function useFoldedList(hasContent: boolean, rows: string, readsUnchosen = false): FoldedList {
-  const [isAsked, setAsked] = useState<boolean | null>(null);
+export function useFoldedList(hasContent: boolean, rows: string, { readsUnchosen = false, result = null }: { readsUnchosen?: boolean; result?: object | null } = {}): FoldedList {
+  const [isAsked, setAsked] = useState<boolean | null>(result === null ? null : true);
+  const [lastResult, setLastResult] = useState(result);
+  if (result !== lastResult) {
+    setLastResult(result);
+    if (result !== null) setAsked(true);
+  }
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const show = useCallback((list: boolean) => {
     // On a wide page both stand, and nothing is asked.

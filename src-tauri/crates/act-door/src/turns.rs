@@ -100,6 +100,16 @@ impl Turn {
         self
     }
 
+    /// Whether somebody waits for what it claimed: work nobody asked for ends then.
+    pub fn is_awaited(&self) -> bool {
+        let line = self.turns.line();
+        let mine = line.places.iter().find(|it| it.number == self.number());
+        mine.is_some_and(|mine| {
+            let mut waiting = line.places.iter().filter(|it| it.held_by.is_none());
+            waiting.any(|it| it.meets(&mine.claims))
+        })
+    }
+
     pub(crate) fn is_held(&self) -> bool {
         self.number() != HOLDS_NOTHING
     }

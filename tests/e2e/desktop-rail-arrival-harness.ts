@@ -20,6 +20,7 @@ import type { OperationFakes } from "../helpers/fake-operations";
 import { fakeOperations } from "./fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
+import { answerWithoutAutoPull } from "./no-auto-pull";
 import { answerWithoutMacHand } from "./no-mac-hand";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
@@ -1684,6 +1685,7 @@ export async function installDesktopRailRuntime(
     project_start: () => ({ kind: "unread", why: "not-supported-here" }),
   });
   await answerWithoutMacHand(page);
+  await answerWithoutAutoPull(page);
   await pickedFolderOpens(page);
   await serveProjectSource(page, options.goneCodeFolders);
 }

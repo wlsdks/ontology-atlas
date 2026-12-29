@@ -187,9 +187,8 @@
   .ticket-slip[data-slip='whole']:active::before {
     --tint: var(--color-overlay-2);
   }
-  /* The open one takes the page's ground and runs into it. */
+  /* The open one wears the page's ground. */
   .ticket-slip[data-slip='whole'][aria-current='true']::before {
-    border-radius: var(--radius-card) 0 0 var(--radius-card);
     background: var(--color-elevated);
     box-shadow: none;
   }

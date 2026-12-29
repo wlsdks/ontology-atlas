@@ -7,7 +7,7 @@ import { nameAsTyped, prefixesOf, wholeName, type TypedName } from "./new-branch
 const branch = (name: string, committedAt: string | null) => ({ name, committedAt }) as LocalBranch;
 
 describe("the name of a new branch", () => {
-  it("offers the beginnings of the repository's own branches, the one used last first and each once", () => {
+  it("offers the beginnings of the repository's own branches, the one with the newest commit first and each once", () => {
     const branches = [branch("feat/a", "2026-12-01T00:00:00Z"), branch("main", "2026-12-29T00:00:00Z"), branch("fix/b", "2026-12-20T00:00:00Z"), branch("feat/c", "2026-12-28T00:00:00Z"), branch("docs/d", null)];
     expect(prefixesOf(branches)).toEqual(["feat/", "fix/", "docs/"]);
     expect(prefixesOf([branch("main", null)])).toEqual([]);

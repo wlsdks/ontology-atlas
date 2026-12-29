@@ -75,7 +75,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
   const brought = t("history.brought", { count: commit.brought ?? 0 });
   return (
     <ListLine top={top} height={height} data-testid="git-commit-row" data-commit={commit.hash} data-own={isOwn || undefined} className="-left-3.5 right-0">
-      <div className={cn("group relative flex min-w-0 flex-1 items-center gap-3.5 pl-7.75 text-body", isOpen ? GIT_ROW_OPEN : cn("mr-2.5 rounded-card pr-2.5", HOVER))}>
+      <div className={cn("group relative flex min-w-0 flex-1 items-center gap-3.5 mr-2.5 pr-2.5 pl-7.75 text-body", isOpen ? GIT_ROW_OPEN : cn("rounded-card", HOVER))}>
         <RowButton
           data-row-index={index}
           tabIndex={tabIndex}
@@ -127,8 +127,8 @@ export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, 
   const id = useId();
   return (
     <ListLine top={top} height={height} data-testid="git-merged-row" data-commit={commit.hash}>
-      <div className={cn(INSET, isFirst && "rounded-t-card", isLast && "rounded-b-card", isOpen && "mr-0 rounded-r-none")}>
-        <div className={cn("relative flex h-8 min-w-0 items-center pl-3.5 text-body", isOpen ? cn(GIT_ROW_OPEN, "rounded-l-chip") : cn("rounded-chip pr-2.5", HOVER))}>
+      <div className={cn(INSET, isFirst && "rounded-t-card", isLast && "rounded-b-card")}>
+        <div className={cn("relative flex h-8 min-w-0 items-center rounded-chip pr-2.5 pl-3.5 text-body", isOpen ? "bg-[color:var(--color-canvas)]" : HOVER)}>
           <RowButton
             data-row-index={index}
             tabIndex={tabIndex}

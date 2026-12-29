@@ -20,6 +20,7 @@ export function sessionOf(number: number, agent: Partial<RunningAgent> = {}, ses
     hue: HUES[number - 1] ?? null,
     name,
     endedAtMs: null,
+    toolUsesPer20s: agent.toolUsesPer20s ?? [],
     ...session,
     agent: {
       key: `agent:${pid}`,

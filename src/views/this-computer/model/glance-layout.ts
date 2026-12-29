@@ -1,5 +1,16 @@
 import type { Uses } from './glance';
 
+/** Below this a figure reads 0.0, and no bar is drawn. */
+export const NOTHING = 0.05;
+
+/** Which of its two bars a column has, and where they begin from its middle: side by side, or one alone in the middle. */
+export function barsOf({ cores, gb, coresShare }: Uses, bar: number): { cores: number | null; gb: number | null } {
+  const hasCores = (cores ?? 0) >= NOTHING && coresShare !== null;
+  const hasGb = gb >= NOTHING;
+  if (hasCores && hasGb) return { cores: -bar - 1, gb: 1 };
+  return { cores: hasCores ? -bar / 2 : null, gb: hasGb ? -bar / 2 : null };
+}
+
 /** Of this computer, whichever is more: a CPU column and a memory column of one height hold the same share. */
 export const shareOf = ({ coresShare, gbShare }: Pick<Uses, 'coresShare' | 'gbShare'>): number => Math.max(coresShare ?? 0, gbShare);
 
@@ -226,7 +237,9 @@ export function answerPlace(columns: readonly Neighbour[], at: number, { full, g
   const { left, unit, bar, ...own } = columns[at]!;
   const middle = left + unit / 2;
   const top = ground - shareOf(own) * full;
-  const beside = middle + (own.gbShare > 0.7 * shareOf(own) && own.gb >= 0.05 ? bar + 16 : 12);
+  const bars = barsOf(own, bar);
+  const isLowOnTheRight = bars.cores !== null && bars.gb !== null && own.gbShare <= 0.7 * shareOf(own);
+  const beside = middle + (isLowOnTheRight ? 12 : (bars.gb ?? bars.cores ?? 0) + bar + 15);
   const isFree = beside + ANSWER_WIDTH <= edge && columns.every((other, index) =>
     index === at || other.left + other.unit / 2 - other.bar - 1 > beside + ANSWER_WIDTH || other.left < left || ground - shareOf(other) * full - FIGURE_ROOM > top + height);
   if (isFree && !stays) return { left: beside, top: top - 21, isOver: false };

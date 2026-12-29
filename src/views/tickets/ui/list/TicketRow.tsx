@@ -6,7 +6,7 @@ import type { RowRead, TicketRow as Row } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { Tooltip } from '@/shared/ui/hints/tooltip';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
-import { pageRowClass } from '@/shared/ui/page-ground';
+import { PAGE_GROUND } from '@/shared/ui/page-ground';
 
 import { numberOfRead } from '../../model/ticket-groups';
 import { standingOf, type TicketStanding } from '../../model/ticket-standing';
@@ -117,16 +117,15 @@ function OpenRow({ row, isOpened, question, words, onOpen }: { row: Row } & Omit
 }
 
 function WholeRow({ number, title, standing, time, isOpened, onOpen, facts, aside = null }: { number: string; title: string; standing: TicketStanding; time: string | null; isOpened: boolean; onOpen: (number: string) => void; facts: ReactNode; aside?: string | null }) {
-  const end = isOpened ? 'pr-5.75' : 'pr-3.25';
   return (
-    <Pressed number={number} title={title} isOpened={isOpened} isWhole onOpen={onOpen} className={cn('h-15 content-center rounded-card grid-rows-[var(--leading-body-lg)_var(--leading-body)]', isOpened ? 'w-[calc(100%-0.5rem)] rounded-r-none' : 'w-[calc(100%-1.125rem)]')}>
+    <Pressed number={number} title={title} isOpened={isOpened} isWhole onOpen={onOpen} className="h-15 w-[calc(100%-1.125rem)] content-center rounded-card grid-rows-[var(--leading-body-lg)_var(--leading-body)]">
       <RowNumber className="leading-body-lg text-[color:var(--color-text-secondary)]">{number}</RowNumber>
-      <span className={cn('flex min-w-0 items-baseline gap-2.5 pl-3.5', end)}>
+      <span className="flex min-w-0 items-baseline gap-2.5 pl-3.5 pr-3.25">
         <span data-row-title className={cn(TITLE, 'flex-1 text-[color:var(--color-text-primary)]', isOpened && 'font-[var(--font-weight-emphasis)]')}>{title}</span>
         <span className={cn('flex-none whitespace-nowrap tabular-nums', TERTIARY)}>{time}</span>
       </span>
       <span className="min-w-0 pl-3.25"><Standing standing={standing} /></span>
-      <span className={cn('flex min-w-0 gap-2.5 whitespace-nowrap pl-3.5', TERTIARY, end)}>
+      <span className={cn('flex min-w-0 gap-2.5 whitespace-nowrap pl-3.5 pr-3.25', TERTIARY)}>
         <span className="min-w-0 flex-1 truncate">{facts}</span>
         {aside ? <span className="flex-none tabular-nums">{aside}</span> : null}
       </span>
@@ -134,10 +133,8 @@ function WholeRow({ number, title, standing, time, isOpened, onOpen, facts, asid
   );
 }
 
-const FLAT = 'items-center rounded-card transition-colors hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]';
-
 /** A row without paper: it lies on the list's ground, and the open one on the page's. */
-const flatClass = (isOpened: boolean) => (isOpened ? cn(pageRowClass(true, 'pr-5.5'), 'w-[calc(100%-0.5rem)] pr-5.75 text-[color:var(--color-text-primary)]') : cn(FLAT, 'w-[calc(100%-1.125rem)] pr-3.25'));
+const flatClass = (isOpened: boolean) => cn('w-[calc(100%-1.125rem)] items-center rounded-card pr-3.25', isOpened ? cn(PAGE_GROUND, 'text-[color:var(--color-text-primary)]') : 'transition-colors hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]');
 
 /** `why`: what is wrong with a ticket whose state cannot be told. The title has the room first: a reason that does not fit beside it falls off the line. */
 function StubRow({ number, title, standing, why = null, isOpened, onOpen }: { number: string; title: string; standing: TicketStanding; why?: string | null; isOpened: boolean; onOpen: (number: string) => void }) {

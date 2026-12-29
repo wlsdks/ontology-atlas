@@ -180,7 +180,8 @@ test("the branches stand in one group until they are counted, then settle into t
   await expect(sideRow(page, "branch:feat/part-1")).toBeVisible();
   await expect(heading).toHaveCount(0);
   await expect(held).toHaveCount(0);
-  await expect(page.getByTestId("git-band-facts")).toHaveText("");
+  // Until then the line under the name says which branch it follows.
+  await expect(page.getByTestId("git-band-facts")).toHaveText(/^origin\//);
   const first = await placesOf(page);
   // Every place a line is drawn at, from here on.
   await page.evaluate(() => {

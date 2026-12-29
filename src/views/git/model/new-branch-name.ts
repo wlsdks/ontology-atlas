@@ -7,7 +7,7 @@ const PREFIXES = 8;
 const USUAL = ["feat/", "feature/", "fix/", "bugfix/", "hotfix/", "docs/", "chore/", "refactor/", "test/", "perf/", "release/"];
 const BEGINNING = /^([^/\s]+\/)(.*)$/s;
 
-/** What the repository's own branches begin with, such as `feat/`, the one used last first. */
+/** What the repository's own branches begin with, such as `feat/`, the one with the newest commit first. */
 export function prefixesOf(branches: readonly LocalBranch[]): string[] {
   const newest = [...branches].sort((a, b) => compareText(b.committedAt ?? "", a.committedAt ?? ""));
   return [...new Set(newest.flatMap(({ name }) => BEGINNING.exec(name)?.[1] ?? []))].slice(0, PREFIXES);

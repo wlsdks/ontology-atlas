@@ -118,25 +118,6 @@ test.describe("Moving about in Work", () => {
     await expect(placeName(page, "Worktrees")).toBeVisible();
   });
 
-  test("opens this computer from the rail on the view and the unit it was left on, and from the bar at a glance", async ({ page }) => {
-    await openMonitorFour(page);
-    // Beside a terminal the focus goes back to that instead.
-    await elsewhereRowOf(page, "Export as CSV").click();
-    await openView(page, "chart");
-    await page.getByTestId("timeline-unit").getByRole("radio").nth(1).click();
-    await expect.poll(() => query(page)).toContain("unit=memory");
-    const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
-    await rail("changes").click();
-    await rail("thisComputer").click();
-    await expect(page.getByTestId("timeline-unit").getByRole("radio", { checked: true })).toHaveText("Memory");
-    await computer(page).click();
-    await expect(page.getByTestId("computer-bar-cores")).toBeVisible();
-    await expect(panel(page), "no panel over the page that says it all").toHaveCount(0);
-    await rail("changes").click();
-    await rail("thisComputer").click();
-    await expect(page.getByTestId("computer-bar-gb")).toBeVisible();
-  });
-
   test("opens the old address of Work's chart on the page of this computer", async ({ page }) => {
     await openMonitorFour(page);
     await page.goto("/en/work-status/?view=timeline&unit=memory&span=5");
@@ -305,5 +286,29 @@ test.describe("This computer in the bar", () => {
     await load.getByRole("radio", { name: "On" }).click();
     await expect(computer(page)).toContainText(/CPU\s*38%/);
     expect((await bridgeCalls(page)).loadSamples).toBeGreaterThan(samplesWhileOff);
+  });
+});
+
+test.describe("This computer on the rail, which only a Mac has", () => {
+  failOnConsoleNoise();
+  test.use({ userAgent: ON_A_MAC });
+
+  test("opens this computer from the rail on the view and the unit it was left on, and from the bar at a glance", async ({ page }) => {
+    await openMonitorFour(page);
+    // Beside a terminal the focus goes back to that instead.
+    await elsewhereRowOf(page, "Export as CSV").click();
+    await openView(page, "chart");
+    await page.getByTestId("timeline-unit").getByRole("radio").nth(1).click();
+    await expect.poll(() => query(page)).toContain("unit=memory");
+    const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
+    await rail("changes").click();
+    await rail("thisComputer").click();
+    await expect(page.getByTestId("timeline-unit").getByRole("radio", { checked: true })).toHaveText("Memory");
+    await computer(page).click();
+    await expect(page.getByTestId("computer-bar-cores")).toBeVisible();
+    await expect(panel(page), "no panel over the page that says it all").toHaveCount(0);
+    await rail("changes").click();
+    await rail("thisComputer").click();
+    await expect(page.getByTestId("computer-bar-gb")).toBeVisible();
   });
 });

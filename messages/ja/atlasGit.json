@@ -187,7 +187,8 @@
     "context": {
       "ego": "この概念の近所"
     },
-    "broughtIn": "マージで取り込み"
+    "broughtIn": "マージで取り込み",
+    "fetchWritesOver": "ここでフェッチするとローカルブランチが上書きされるため、取得しませんでした。必要な場合はターミナルでフェッチしてください。"
   },
   "monitorWorktrees": "マージ済みのワークツリーが{count}件残っています。作業画面で整理する",
   "tabs": {
@@ -195,7 +196,8 @@
     "documents": "文書"
   },
   "calm": {
-    "clean": "コミットする変更なし"
+    "clean": "コミットする変更なし",
+    "lastCommit": "最後のコミット"
   },
   "turnWait": "待機中：{behind, select, commit {進行中のコミット} pull {プル} push {プッシュ} fetch {フェッチ} file {ファイルの変更} merge {マージの中止} settings {Git設定の変更} recheck {確認した概念のコミット} fix {修正用ワークツリーの作成} other {修正作業またはワークツリーの整理}}が終わりしだい始めます。",
   "bar": {
@@ -217,14 +219,14 @@
       "detached": "ブランチに切り替えるとできます",
       "merging": "先にマージを完了するか中止してください。"
     },
-    "justNow": "たった今",
     "hint": {
       "fetch": "リモートに新しいコミットがあるか調べます。ファイルは変わりません。",
       "pull": "{upstream}の新しいコミットをこのフォルダーに取り込みます。",
       "push": "このブランチのコミットを{upstream}に送ります。",
       "newBranch": "新しい作業のブランチを作り、そこへ移ります。",
       "stash": "未コミットのファイルをいったん片付けます。スタッシュから戻せます。"
-    }
+    },
+    "justNow": "たった今"
   },
   "pullNotice": {
     "failed": "プルできませんでした",
@@ -839,5 +841,159 @@
     "none": "一致するプロジェクトはありません",
     "opening": "{name}を開いています",
     "moved": "{name}、{count}件中{position}番目"
+  },
+  "autoPull": {
+    "name": "{branch}を自動プル",
+    "nameAlone": "自動プル",
+    "value": {
+      "checking": "originを確認中",
+      "current": "最新",
+      "brought": "{time} {count, number}件を取得",
+      "files": "待機：未コミット{count, number}件",
+      "agent": "待機：Claude Code",
+      "unfinished": "待機：{act}",
+      "unsent": "待機：未プッシュ{count, number}件",
+      "inWay": "待機：重なるファイル",
+      "moment": "待機：変更の直後",
+      "noAnswer": "originの応答なし",
+      "signIn": "originにログイン",
+      "stopped": "プルできません",
+      "noOrigin": "originなし",
+      "noBranch": "ローカルに{branch}なし",
+      "unforeseen": "手動でプルが必要",
+      "unread": "読み取れません",
+      "agentAsks": "待機：あなたの返答",
+      "notFollowing": "originに追従なし",
+      "cannotAsk": "originを確認できません",
+      "noOriginBranch": "origin/{branch}なし"
+    },
+    "panel": {
+      "off": {
+        "title": "オフです",
+        "body": "10分ごとに新しいコミットを{branch}に取り込みます。未コミットのファイルがある間は待ちます。"
+      },
+      "current": {
+        "title": "{branch}は最新です",
+        "body": "{time}に確認しました。"
+      },
+      "files": {
+        "title": "未コミットのファイル{count, number}件のため待っています",
+        "body": "スタッシュすると、コミット{commits, number}件を取り込みます。コミットした場合は、そのあとプルを押してください。",
+        "titleThere": "{folder}の未コミットのファイル{count, number}件のため待っています",
+        "bodyThere": "そのフォルダでスタッシュすると、コミット{commits, number}件を取り込みます。コミットした場合は、そこでプルを押してください。"
+      },
+      "agent": {
+        "title": "Claude Codeの作業が終わるのを待っています",
+        "body": "終わると、コミット{commits, number}件を取り込みます。"
+      },
+      "unfinished": {
+        "title": "終わっていない{act}のため待っています",
+        "body": "完了するか中止してください。完了した場合は、そのあとプルを押してください。",
+        "titleThere": "{folder}で終わっていない{act}のため待っています",
+        "bodyThere": "そのフォルダで完了するか中止してください。完了した場合は、そこでプルを押してください。"
+      },
+      "unsent": {
+        "title": "originにないコミットが{branch}に{count, number}件あります",
+        "body": "プルを押すと両方を合わせます。自動プルはマージコミットを作りません。",
+        "bodyThere": "{folder}を開いてプルを押すと両方を合わせます。自動プルはマージコミットを作りません。",
+        "bodyNowhere": "{branch}に切り替えてからプルを押すと両方を合わせます。自動プルはマージコミットを作りません。"
+      },
+      "inWay": {
+        "title": "同じ場所に{name}があります",
+        "body": "新しいコミットを取り込むと、このファイルの内容が上書きされます。Gitが変更として表示しないファイルなので、先に別の場所へ移してください。",
+        "titleThere": "{folder}の同じ場所に{name}があります"
+      },
+      "inWayUnknown": {
+        "title": "取り込めるかどうかをGitで事前に確認できませんでした",
+        "body": "{pull}"
+      },
+      "moment": {
+        "title": "{branch}は変更されたばかりです",
+        "body": "2分間変更がなければ、新しいコミットを取り込みます。"
+      },
+      "noAnswer": {
+        "title": "{time}からoriginの応答がありません",
+        "body": "10分ごとにもう一度確認します。"
+      },
+      "signIn": {
+        "title": "originにログインできませんでした",
+        "body": "{time}から確認できていません。ターミナルでログインしてから、もう一度確認してください。"
+      },
+      "stopped": {
+        "title": "新しいコミットを取り込めませんでした"
+      },
+      "noOrigin": {
+        "title": "このリポジトリにはoriginがありません",
+        "body": "先にリモートを接続してください。"
+      },
+      "noBranch": {
+        "title": "originに追従するローカルの{branch}がありません",
+        "body": "一度{branch}に切り替えてから、オンにしてください。"
+      },
+      "unread": {
+        "title": "現在の状態を読み取れませんでした",
+        "body": "スイッチの表示が実際と違うことがあります。"
+      },
+      "agentAsks": {
+        "title": "Claude Codeがあなたの返答を待っています",
+        "body": "返答して作業が終わると、コミット{commits, number}件を取り込みます。"
+      },
+      "notFollowing": {
+        "title": "ローカルの{branch}がorigin/{branch}に追従していません",
+        "body": "ターミナルで実行してください：git branch -u origin/{branch} {branch}"
+      },
+      "cannotAsk": {
+        "title": "ここではAtlasからoriginを確認できません"
+      },
+      "noOriginBranch": {
+        "title": "前回のフェッチではorigin/{branch}がありませんでした",
+        "body": "フェッチを押してもう一度確認してください。originで名前が変わった場合は、ターミナルで実行してください：git remote set-head origin -a"
+      }
+    },
+    "place": {
+      "elsewhere": "{branch}は{folder}で開いています。新しいコミットはそこに入り、今のブランチはそのままです。",
+      "nowhere": "{branch}を開いているフォルダはありません。ブランチだけが進み、ファイルは変わりません。"
+    },
+    "did": {
+      "row": "{branch}にコミット{count, number}件を取得",
+      "more": "{title}ほか{count, number}件",
+      "hint": "取り込む前の{branch}の位置を表示します"
+    },
+    "limits": "Atlasが開いている間、このリポジトリだけを確認します。fast-forwardだけを行い、プッシュや破棄はしません。",
+    "agentsSeen": "作業中のエージェントのうち、分かるのはClaude Codeだけです。ほかのエージェントは、ファイルが保存されてから待ちます。",
+    "agentsUnseen": "設定でセッションの状態の読み取りがオフのため、Claude Codeが作業中でも分かりません。ファイルが保存されてから待ちます。",
+    "hint": "10分ごとに新しいコミットを{branch}に取り込みます。未コミットのファイルがある間は待ちます。",
+    "merge": "マージ",
+    "stopped": {
+      "openTwice": "{branch}が2つのフォルダで開いています：{folders}。どちらかを別のブランチに切り替えてください。",
+      "folderGone": "{branch}を開いていたフォルダ{folder}がなくなりました。元に戻すか、そのワークツリーを削除してください。",
+      "notRecorded": "Atlasが先に記録を残せなかったため、何も変わっていません。ディスクの空きを確認してください。",
+      "gitRefused": "Gitの応答：{said}。何も変わっていません。{pull}",
+      "gitRefusedBare": "Gitが拒否しました。何も変わっていません。{pull}",
+      "repositorySettings": "このリポジトリのGit設定が別のプログラムを起動するため、Atlasは何も取り込みませんでした。先にその設定を確認してください。",
+      "writesOverBranches": "このリポジトリのフェッチ設定は、取得した内容をローカルのブランチやタグに直接上書きします。そのため、Atlasは自動では確認しません。",
+      "unread": "Gitからリポジトリの状態を得られませんでした。{pull}",
+      "halfWritten": "Gitが途中で止まりました。{files}はoriginから来たもので、あなたの変更ではありません。破棄してから、プルを押してください。",
+      "halfWrittenThere": "Gitが途中で止まりました。{folder}の{files}はoriginから来たもので、あなたの変更ではありません。そのフォルダで破棄してから、そこでプルを押してください。",
+      "filesMore": "{names}ほか{count, number}件",
+      "gitSaid": "Gitの応答：{said}",
+      "lockLeft": "途中で終わったGitのロックファイルが残っています：{file}。そこで動いているGitがなければ、そのファイルを削除してください。",
+      "originRefused": "originを確認できませんでした。Gitの応答：{said}。フェッチを押して確認してみてください。",
+      "originRefusedBare": "originを確認できませんでした。フェッチを押して確認してみてください。",
+      "tooSlow": "originの確認に10分以上かかったため、中断しました。ターミナルで一度フェッチしてから、もう一度確認してください。",
+      "otherAddress": "オンにした時とoriginのアドレスが違います。新しいアドレスを使うには、オフにしてからもう一度オンにしてください。",
+      "otherBranch": "originのデフォルトブランチは今{other}です。そのブランチを取り込むには、オフにしてからもう一度オンにしてください。",
+      "branchGone": "originに{branch}がもうありません。名前が変わった場合は、このスイッチをオフにし、ターミナルで実行してからもう一度オンにしてください：git remote set-head origin -a",
+      "cannotAsk": "このリポジトリのGit設定は、ログインや署名の確認に独自のプログラムを指定しているため、Atlasはoriginを確認しません。ターミナルでフェッチすれば、新しいコミットは取り込まれます。その設定をグローバルのGit設定に移すこともできます。",
+      "otherCase": "フォルダ{folder}は{branch}ではなく{other}で開かれています。このディスクでは2つの名前が同じブランチになるため、新しいコミットを取り込むと、そのフォルダのファイルだけが古いまま残ります。そのフォルダで実行してください：git checkout {branch}"
+    },
+    "notSet": "切り替えられなかったため、スイッチは元のままです。",
+    "ask": "もう一度確認",
+    "waitsSince": "{time}から待っています。",
+    "tryPull": {
+      "here": "プルを押して取り込んでみてください。",
+      "there": "{folder}を開き、そこでプルを押して取り込んでみてください。",
+      "nowhere": "{branch}に切り替えてから、プルを押して取り込んでみてください。"
+    }
   }
 }

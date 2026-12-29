@@ -2765,6 +2765,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "git-auto-pull"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "git-calls",
+ "git-review",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "vault-index",
+]
+
+[[package]]
 name = "git-calls"
 version = "0.1.0"
 dependencies = [
@@ -4913,6 +4938,7 @@ dependencies = [
  "folder-answers",
  "folder-projects",
  "futures-util",
+ "git-auto-pull",
  "git-calls",
  "git-history",
  "git-review",
@@ -5557,8 +5583,8 @@ dependencies = [
 
 [[package]]
 name = "quiet-hand"
-version = "0.0.10"
-source = "git+https://github.com/wlsdks/quiet-hand?rev=049c3cc4e095384a914aacd9c94a2b266f381346#049c3cc4e095384a914aacd9c94a2b266f381346"
+version = "0.0.13"
+source = "git+https://github.com/wlsdks/quiet-hand?rev=2520bc9ec1613be27c15607b7a58a9cbddbba093#2520bc9ec1613be27c15607b7a58a9cbddbba093"
 dependencies = [
  "libc",
  "objc2",

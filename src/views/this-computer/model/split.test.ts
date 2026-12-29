@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 
-import { placesUnder, roomFor, splitOf } from './split';
+import { placesUnder, roomFor, splitOf, withToldCores } from './split';
 
 const GB = 1024 ** 3;
 const load = (cpuCores: number, gb: number) => ({ cpuCores, memoryBytes: gb * GB, groups: [] });
@@ -35,6 +35,14 @@ it('never draws more than is used, and nothing before the cores have a figure', 
   const mac = sample.mac!;
   expect(drawn({ ...sample, mac: { ...mac, cpuCores: 3.5 } }, 'cores')).toEqual([`${one.key} 3`, `${two.key} 0.5`]);
   expect(drawn({ ...sample, mac: { ...mac, cpuCores: null } }, 'cores')).toBeUndefined();
+});
+
+it('begins with the cores the foot of the window already says, as one part', () => {
+  const first = { ...sample, mac: { ...sample.mac!, cpuCores: null } };
+  const told = { cpuPercent: 50, memoryPercent: 44, memoryUsedGb: 28, memoryTotalGb: 64, isMemoryShort: false, ports: null };
+  expect(drawn(withToldCores(first, told), 'cores')).toEqual(['unnamed 9']);
+  expect(withToldCores(first, { ...told, cpuPercent: null })).toBe(first);
+  expect(withToldCores(first, 'reading')).toBe(first);
 });
 
 it('tells nothing apart from macOS while the names are not read', () => {

@@ -35,9 +35,9 @@ const LEAVING = "pointer-events-none motion-safe:animate-[overlayFadeOut_calc(va
 const HOVER = "hover:bg-[color:var(--color-overlay-1)] in-data-menu-open:bg-[color:var(--color-overlay-1)]";
 const TERTIARY = "text-[color:var(--color-text-tertiary)]";
 /** Where every title starts, right of three lines. */
-const TITLE = "pl-[calc(2*var(--git-lane-step)+--spacing(4.5))]";
+const TITLE = "pl-[calc(2*var(--git-lane-step)+--spacing(3.25))]";
 /** The same in a row, whose ground starts `3.5` further left. */
-const TITLE_IN_ROW = "pl-[calc(2*var(--git-lane-step)+--spacing(8))]";
+const TITLE_IN_ROW = "pl-[calc(2*var(--git-lane-step)+--spacing(6.75))]";
 /** A row's ground starts this far left of the lines. */
 const ROW_EDGE = 14;
 /** The name of a branch over its newest commit: 20 high, 10 under what stands over it. */
@@ -88,7 +88,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
   const hasTitle = kind !== "live";
   return (
     <ListLine top={top} height={height} {...(isLeaving ? { "aria-hidden": true, inert: true } : { "data-line": line, "data-testid": "git-tree-row", "data-kind": kind, "data-commit": commit.hash, "data-branch": twig === null ? undefined : name })} className={cn("-left-3.5 right-0", isLeaving && LEAVING)}>
-      <div className={cn("group relative flex min-w-0 flex-1 flex-col text-body", TITLE_IN_ROW, isOpen ? GIT_ROW_OPEN : cn("mr-2.5 rounded-card pr-2.5", HOVER))}>
+      <div className={cn("group relative flex min-w-0 flex-1 flex-col text-body", TITLE_IN_ROW, "mr-2.5 pr-2.5", isOpen ? GIT_ROW_OPEN : cn("rounded-card", HOVER))}>
         <RowButton
           data-row-index={index}
           tabIndex={tabIndex}
@@ -125,7 +125,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
         {twig === null ? null : (
           <span className={cn("pointer-events-none relative whitespace-nowrap", NAME_LINE)}>
             <span id={`${id}-branch`} className="sr-only">{twig.commits === null ? t("branch", { name }) : t("branchHolds", { name, count: twig.commits })}</span>
-            <span aria-hidden className="flex min-w-0 items-end gap-2">
+            <span aria-hidden className="flex min-w-0 items-baseline gap-2">
               <BranchName name={name} ink={twig.ink} title={twig.names.join("\n")} />
               {others.length === 0 ? null : <span className={cn("shrink-0 text-label", TERTIARY)}>+{others.length}</span>}
             </span>

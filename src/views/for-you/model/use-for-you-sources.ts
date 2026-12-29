@@ -11,6 +11,8 @@ import { useMapEvidenceStates, useOntologyInsight, useToReviewCounts, type ToRev
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import type { SettledAnswer } from '@/shared/contract/vault';
 import { call } from '@/shared/lib/atlas-client/call';
+import type { AutoPullNeed } from '@/shared/lib/git/auto-pull';
+import { useAutoPullNews } from '@/shared/lib/git/auto-pull-news';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
@@ -54,6 +56,8 @@ export interface ForYouSourceReads {
   harness: SourceRead<HarnessImproveProposal>;
   /** Changes of Atlas with no recorded ending. */
   cutOff: CutOffActs;
+  /** Auto-pull of the open folder's repository, where it needs the person. */
+  pulls?: readonly AutoPullNeed[];
   /** The worktree names of the Claude Code sessions working now; `null` while the list is not read. */
   working: readonly string[] | null;
   /** Improve's decisions; `null` until Improve has read. */
@@ -130,6 +134,12 @@ function useCutOffActsOf(openFolder: string | null, { root, goneProject, settled
     if (settled) cutOffActs.lookFrom(project);
   }, [project, settled]);
   return acts.status === 'ready' && !isSameProject(acts.project, project) ? { status: 'pending' } : acts;
+}
+
+/** Another folder's stands on its own list. */
+export function useAutoPullNeeds(rootPath: string | null): readonly AutoPullNeed[] {
+  const { needsPerson } = useAutoPullNews();
+  return useMemo(() => needsPerson.filter(({ folders }) => rootPath !== null && folders.includes(rootPath)), [needsPerson, rootPath]);
 }
 
 export const useCutOffActs = (): CutOffActs => useSyncExternalStore(cutOffActs.subscribe, cutOffActs.read, cutOffActs.read);
@@ -401,12 +411,13 @@ export function useForYouSources(refreshKey: number = 0, inHand: InHand | null =
   const code = useBoundCodeFolder();
   const harness = useHarnessRows(manifest, code);
   const cutOff = useCutOffActsOf(rootPath, code);
-  const nothingWaits = asks.length === 0 && isEmpty(vault) && isEmpty(sessions.read) && isEmpty(harness.read);
+  const pulls = useAutoPullNeeds(rootPath);
+  const nothingWaits = asks.length === 0 && isEmpty(vault) && isEmpty(sessions.read) && isEmpty(harness.read) && pulls.length === 0;
   const toReview = useReviewLeft(nothingWaits);
   const settled = useSettledAnswers(nothingWaits ? rootPath : null, manifest);
   const reads = useMemo<ForYouSourceReads>(
-    () => ({ asks, vault, sessions: sessions.read, harness: harness.read, cutOff, working: sessions.working, ledger: harness.ledger, toReview, settled }),
-    [asks, vault, sessions.read, sessions.working, harness.read, cutOff, harness.ledger, toReview, settled],
+    () => ({ asks, vault, sessions: sessions.read, harness: harness.read, cutOff, pulls, working: sessions.working, ledger: harness.ledger, toReview, settled }),
+    [asks, vault, sessions.read, sessions.working, harness.read, cutOff, pulls, harness.ledger, toReview, settled],
   );
   return { reads, rootPath, harnessActions: harness.actions, turns: answers.turns };
 }

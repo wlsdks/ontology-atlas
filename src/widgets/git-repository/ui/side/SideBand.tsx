@@ -6,9 +6,10 @@ import { cn } from "@/shared/lib/cn";
 import { useDismissibleMenu } from "@/shared/lib/overlays/use-dismissible-menu";
 import { IconButton, RowButton } from "@/shared/ui";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
+import { GIT_COLUMN_LINE, GIT_LIST_WIDTH } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-import { BAND_GROUND, INK, SIDE_INSET } from "./side-class";
+import { BAND_STRIP, INK, SIDE_INSET } from "./side-class";
 import { HereMark } from "./side-marks";
 import { SideName } from "./SideName";
 import type { SideFold } from "./use-side-fold";
@@ -22,7 +23,8 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
   isCommit: boolean;
   /** The branch it follows. */
   upstream: string | null;
-  facts: ReactNode;
+  /** `null` where nothing is to be said: the name then stands at the middle of the band. */
+  facts: ReactNode | null;
   picker: BranchPicker | null;
   /** The branches are read. */
   isReady: boolean;
@@ -33,22 +35,23 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
 }) {
   const t = useTranslations("atlasGit.side");
   const listId = useId();
-  const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
+  const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true, closeOnBack: true });
+  const isAlone = facts === null;
   const words = (
     <>
-      <span aria-hidden className="absolute top-3.5 left-[calc(var(--git-edge)-1.8125rem)] flex"><HereMark /></span>
+      <span aria-hidden className={cn("absolute left-[calc(var(--git-name)-1.8125rem)] flex", isAlone ? "top-6" : "top-3.5")}><HereMark /></span>
       <span className="flex min-w-0 flex-col items-start">
         <span className="flex max-w-full items-center gap-1.5">
           <SideName name={name} hasPrefix={!isCommit} prefixInk={INK.plain} className={cn("text-body-lg", INK.strong, isCommit ? "font-mono font-[var(--font-weight-emphasis)]" : "font-[var(--font-weight-strong)]")} />
           {picker === null ? null : <ChevronDown aria-hidden size={ICON_SIZE.sm} className={cn("shrink-0", INK.plain)} />}
         </span>
-        <span data-testid="git-band-facts" className={cn("mt-px flex min-h-4 max-w-full min-w-0 text-label font-normal whitespace-nowrap", INK.plain)}>{facts}</span>
+        {isAlone ? null : <span data-testid="git-band-facts" className={cn("mt-px flex min-h-4 max-w-full min-w-0 text-label font-normal whitespace-nowrap", INK.plain)}>{facts}</span>}
       </span>
     </>
   );
-  const seat = cn("h-full w-full items-start pt-2.75 pb-0 pl-(--git-edge)", fold === null ? "pr-5" : "pr-12");
+  const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5" : "pr-12");
   return (
-    <div ref={ref} data-testid="git-band" className={cn("relative h-16", fold === null ? cn("w-62.5 min-w-0 shrink", SIDE_INSET) : "shrink-0", BAND_GROUND)}>
+    <div ref={ref} data-testid="git-band" className={cn("relative h-16", fold === null ? cn("shrink-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5 @max-fold/page:min-w-0 @max-fold/page:shrink", GIT_COLUMN_LINE, SIDE_INSET) : cn("shrink-0", BAND_STRIP))}>
       {picker === null ? (
         <div className={cn("flex", seat)}>{words}</div>
       ) : (
@@ -69,7 +72,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
           </Tooltip>
         </span>
       )}
-      {fold === null ? null : <IconButton label={t("fold")} size="sm" tone="muted" hoverInk="strong" hoverSurface="lift" data-testid="git-side-fold" aria-controls="git-side" aria-expanded onClick={fold.toggle} className="absolute top-2 right-3 size-7">
+      {fold === null ? null : <IconButton label={t("fold")} size="sm" tone="muted" hoverInk="strong" hoverSurface="lift" data-testid="git-side-fold" aria-controls="git-side" aria-expanded onClick={fold.toggle} className={cn("absolute right-3 size-7", isAlone ? "top-4.5" : "top-2")}>
         <PanelLeft aria-hidden size={ICON_SIZE.md} />
       </IconButton>}
       {open && isReady && picker !== null ? <div className="absolute top-full left-(--side-inset)">{picker({ id: listId, close: () => setOpen(false) })}</div> : null}

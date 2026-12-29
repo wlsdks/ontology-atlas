@@ -237,10 +237,11 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
         : { name: (mine?.hash ?? "").slice(0, HASH_LETTERS), ink: "mine", agent: null, beside: t("currentCommit") };
     }
     const day = section.rows.slice(firstRow).find((row) => row.kind === "commit") ?? section.rows.findLast((row) => row.kind === "commit");
-    const isMineBehind = trunk?.name === mine?.checkedOut && !facts.isTrunkMine;
-    const name = (isMineBehind ? trunk?.against : null) ?? trunk?.name ?? (trunk?.hash ?? "").slice(0, HASH_LETTERS);
+    // The local branch can stand on an older commit than the line shows: the line is then origin's alone.
+    const isHere = trunk === null || trunk.name === null || trunk.names.includes(trunk.name);
+    const name = (isHere ? null : trunk.against) ?? trunk?.name ?? (trunk?.hash ?? "").slice(0, HASH_LETTERS);
     // Its name stands again over older commits, where nobody works.
-    const agent = firstRow === 0 && !section.isFurther ? agentAt(agents, [trunk?.name], livePlaceOfLine("trunk", trunk?.name, facts), movingBeside) : null;
+    const agent = isHere && firstRow === 0 && !section.isFurther ? agentAt(agents, [trunk?.name], livePlaceOfLine("trunk", trunk?.name, facts), movingBeside) : null;
     return { name, ink: isOneLine ? "mine" : "trunk", agent, beside: day?.kind === "commit" ? dayWords(day.commit.isoTime).text : null };
   };
   /** What the first line in view is of; nothing where it is the list's first row, which says so itself. */

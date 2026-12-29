@@ -280,6 +280,29 @@ fn a_lost_end_never_reads_as_finished() {
 }
 
 #[test]
+fn what_was_heard_at_once_tells_only_how_it_stands_after_it() {
+    let mut scene = scene();
+    let before = [works("t1"), rests("t1", "Written."), Said::Gone];
+    for said in before.into_iter().chain([Said::Open(Earlier::NotHeard)]) {
+        let at = SaidAt::epoch_micros(2_000_000);
+        scene.talk.hear(Heard { at, said }, scene.begins);
+    }
+    let told = scene.talk.changes().into_iter();
+    let told: Vec<TalkStanding> = told
+        .filter_map(|change| match change {
+            TalkChange::Stands { stands } => Some(stands),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [scene.stands()],
+        "nobody takes the agent before for this one"
+    );
+    assert_ne!(scene.stands(), TalkStanding::Ended);
+}
+
+#[test]
 fn the_last_words_may_come_after_the_end_and_stand_once() {
     let mut scene = scene();
     scene.turn("t1");

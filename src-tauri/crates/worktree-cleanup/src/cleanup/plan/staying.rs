@@ -3,13 +3,14 @@
 //! base branch, the folder may lie outside the repository, and what Git ignores there is named to be
 //! held too.
 
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 use hardened_git::{ENTRIES_LOOKED_AT, repositories_inside};
 
 use super::{
     Census, FilesNow, OperationInProgress, held_by, is_made_folder, names_a_secret, normalize,
-    shortened, submodules,
+    read, shortened, submodules,
 };
 use crate::cleanup::holders;
 use crate::operations::{FetchState, KeptReason};
@@ -40,7 +41,7 @@ pub enum Stays {
     Submodule,
     /// These are repositories of their own, whose history Git takes no notice of.
     Repositories(Named),
-    /// Git ignores these and their names say that they hold a secret.
+    /// No commit of the branch has these, and their names say that they hold a secret.
     Secret(Named),
     /// Git ignores these, and they are more than is held.
     TooMuch(Named),
@@ -132,6 +133,43 @@ fn says_secret(name: &Path) -> bool {
         || (KEEPS_A_VALUE.contains(&kind) && last.is_some_and(|word| OF_A_SECRET.contains(&word)))
 }
 
+/// The files and folders with such a name that the newest commit does not have, whether Git tracks them by now or
+/// not: held, they would lie in the repository for the first time. One it has is there already.
+fn new_secrets(worktree: &Path) -> Option<BTreeSet<String>> {
+    // An untracked file is found by its own name, however deep its folder is new.
+    let asked = [
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+    ];
+    let files = read(worktree, &asked)?;
+    let told = |file: &str| {
+        let mut places: Vec<&Path> = Path::new(file).ancestors().collect();
+        places.pop();
+        let named = places.into_iter().rev().filter(|place| says_secret(place));
+        let named = named.map(|place| place.to_string_lossy().into_owned());
+        named.collect::<Vec<_>>()
+    };
+    let mut named: Vec<Vec<String>> = files.split('\0').map(told).collect();
+    named.retain(|places| !places.is_empty());
+    if named.is_empty() {
+        return Some(BTreeSet::new());
+    }
+    let committed = read(worktree, &["ls-tree", "-r", "-z", "--name-only", "HEAD"])?;
+    let committed: HashSet<&str> = committed
+        .split('\0')
+        .flat_map(|file| Path::new(file).ancestors())
+        .filter_map(Path::to_str)
+        .collect();
+    let first_new = |places: Vec<String>| {
+        let mut places = places.into_iter();
+        places.find(|place| !committed.contains(place.as_str()))
+    };
+    Some(named.into_iter().filter_map(first_new).collect())
+}
+
 fn ignored_in(worktree: &Path) -> Result<Vec<String>, Stays> {
     // Git lists none that lies below a folder it tracks.
     let own = repositories_inside(worktree, ENTRIES_LOOKED_AT).map_err(|_| Stays::Untold)?;
@@ -140,7 +178,11 @@ fn ignored_in(worktree: &Path) -> Result<Vec<String>, Stays> {
         return Err(Stays::Repositories(some(own.collect())));
     }
     let entries = FilesNow::read(worktree).ok_or(Stays::Untold)?.ignored;
-    let (mut files, mut secret, mut sizes) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut files, mut sizes) = (Vec::new(), Vec::new());
+    let mut secret: Vec<String> = new_secrets(worktree)
+        .ok_or(Stays::Untold)?
+        .into_iter()
+        .collect();
     for entry in entries {
         let mut size = 0;
         let mut places = vec![PathBuf::from(&entry)];

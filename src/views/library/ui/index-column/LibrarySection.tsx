@@ -257,7 +257,7 @@ export function LibrarySection({
               onClick={home.onPress}
               hoverSurface="lift"
               hoverInk="strong"
-              className={cn("justify-start", INDEX_ROW_INSET, pageRowClass(home.active, "pr-5.5"))}
+              className={cn("justify-start", INDEX_ROW_INSET, pageRowClass(home.active))}
             >
               <IndexGlyph><LayoutDashboard size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
               <span className="min-w-0 truncate">{home.label}</span>

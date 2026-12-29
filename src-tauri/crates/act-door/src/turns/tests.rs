@@ -35,6 +35,26 @@ fn turns_are_given_in_the_order_they_were_asked_for() {
 }
 
 #[test]
+fn a_turn_knows_that_somebody_waits_for_what_it_holds() {
+    let folder = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let turns = Turns::shared_with_nobody();
+    let held = turns.wait(repository(folder.path())).unwrap();
+    let beside = turns.clone();
+    let elsewhere = repository(other.path());
+    thread::spawn(move || drop(beside.wait(elsewhere).unwrap()))
+        .join()
+        .unwrap();
+    assert!(!held.is_awaited());
+    let (line, claims) = (turns.clone(), repository(folder.path()));
+    let waits = thread::spawn(move || drop(line.wait(claims).unwrap()));
+    until_waiting(&turns, 1);
+    assert!(held.is_awaited());
+    drop(held);
+    waits.join().unwrap();
+}
+
+#[test]
 fn a_change_that_would_wait_for_itself_is_a_defect_at_once() {
     let folder = tempfile::tempdir().unwrap();
     let other = tempfile::tempdir().unwrap();
