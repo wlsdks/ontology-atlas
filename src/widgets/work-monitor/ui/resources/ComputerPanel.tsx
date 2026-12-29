@@ -87,7 +87,7 @@ export function ComputerPanel({ monitor, readsLine, onChooseFolder, onExited }: 
               {t('resources.seeAll')}
             </Button>
           ) : null}
-          {readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} /> : null}
+          {readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} opens="over-panel" /> : null}
         </header>
           {isRead && onChooseFolder ? (
             <div className="flex px-5 pb-5 items-center justify-between gap-6 text-body leading-body">
