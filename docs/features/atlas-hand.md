@@ -14,7 +14,7 @@ A tile of its own on the rail, after Agents, in every folder but the example and
 (decision "Atlas Hand is a destination of its own", 2026-12-28; before that it was a tab of Agents). In a build without
 the hand the tile, the key and the search row are absent, and the address opens Agents (`useDestinationsHere`).
 
-Only on macOS in a build with the hand, which releases do not have yet (`src/features/mac-hand/`; what it may do:
+Only on macOS in a build with the hand, as each release is since the one after 2.19.0 (`src/features/mac-hand/`; what it may do:
 `.claude/rules/surface-exceptions.md`, "Mac apps").
 
 **One sentence on what this screen does**: lets AI use this Mac's apps, once macOS allows it, and says which.

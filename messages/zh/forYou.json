@@ -9,12 +9,14 @@
       "cutOff": "{count} 项待检查的更改",
       "questions": "{count} 个问题",
       "harness": "{count} 个记忆提议",
-      "kept": "{count} 项待决定"
+      "kept": "{count} 项待决定",
+      "autoPull": "自动拉取"
     },
     "join": {
       "two": "{a} 和 {b}",
       "three": "{a}、{b} 和 {c}",
-      "four": "{a}、{b}、{c} 和 {d}"
+      "four": "{a}、{b}、{c} 和 {d}",
+      "five": "{a}、{b}、{c}、{d} 和 {e}"
     },
     "oldest": "最早的是 {age} 前",
     "none": "没有在等待的",
@@ -56,9 +58,22 @@
     }
   },
   "kept": {
-    "does": "把决定写进文档，再按“标记为已决定”，{open, select, yes {仍写在文档里的问题会留在此列表。} other {它就会离开此列表。}}",
     "nothing": "文档没有写明要决定什么",
-    "unread": "无法读取该文档。打开文档可查看原因。"
+    "unread": "无法读取该文档。打开文档可查看原因。",
+    "lineDone": "记录回答后会标记为已回答",
+    "writes": "按你写的原样写入文档。回答下一个问题或退出 Atlas 之前可以撤销，任何内容都不会离开这台 Mac。",
+    "decided": "标为已决定",
+    "markedDecided": "已标为已决定。代理现在可以修改这份文档。",
+    "decidedDoes": "{open, select, yes {标记后，代理可以修改这份文档。尚未回答的问题仍留在此列表，由代理写入你的回答。} other {标记后它会离开此列表，代理也能再次修改文档。}}在此之前，它仍由你来决定。",
+    "nextQuestion": "回答下一个问题",
+    "unsure": "已保存，但未能在文档中再次找到你的回答。请检查文档。",
+    "refused": {
+      "gone": "文档已不再提出这个问题，因此没有写入。你的回答仍保留。",
+      "changed": "文档在此期间有改动，因此没有写入。请查看后再按一次。",
+      "failed": "无法保存文档。你的回答仍保留。",
+      "undoChanged": "写入回答后文档有改动，因此没有撤销。",
+      "undoFailed": "无法保存文档，你的回答仍在文档中。"
+    }
   },
   "cutOff": {
     "title": "Atlas 在记录一项更改的结果之前就关闭了",
@@ -113,6 +128,26 @@
       "tickets_rule_add": {
         "title": "Atlas 在记录是否加入工单规则之前就关闭了",
         "look": "请查看项目中 AGENTS.md 和 CLAUDE.md 的末尾。加入了规则的文件里有名为“Tickets”的部分。"
+      },
+      "auto_pull_set": {
+        "title": "Atlas 在记录自动拉取的开关之前就关闭了",
+        "look": "Git 页面顶部会显示现在是否已打开。"
+      },
+      "main_forward": {
+        "title": "Atlas 在记录把新提交拉取到 main 的结果之前就关闭了",
+        "look": "请在 Git 中查看 main。它要么在原来的位置，要么在 origin 的最新提交上，没有提交丢失。如果那里有你没有动过的文件发生了更改，它们来自 origin。"
+      },
+      "task_folder_tidy": {
+        "title": "清理工作树时中断：{on}",
+        "look": "请在工作界面打开该任务。如已清理可以取回，文件已保管。"
+      },
+      "task_folder_bring_back": {
+        "title": "取回工作树时中断：{on}",
+        "look": "请在工作界面打开该任务并按取回。保管的文件仍在。"
+      },
+      "ended_session_go_on": {
+        "title": "继续另一个应用中结束的会话时中断：{on}",
+        "look": "如果工作界面的列表中有此工作树，说明已继续；如果没有，请再按一次。"
       }
     },
     "about": "对象",
@@ -199,7 +234,8 @@
     "changes": "可以做{count, plural, =1 {这处更改} other {这 # 处更改}}吗？",
     "delete": "可以删除它吗？",
     "read": "可以读取这个文件夹之外的内容吗？",
-    "other": "可以继续吗？"
+    "other": "可以继续吗？",
+    "terminal": "请在终端里回答"
   },
   "artifact": {
     "newFile": "Claude Code 记忆文件夹中的新文件"
@@ -250,6 +286,7 @@
     "subagents": "{total} 个子智能体中的 {count} 个"
   },
   "askInCard": "在对话的许可卡片上允许或拒绝",
+  "askInTerminal": "会打开显示这个问题的终端",
   "applyInCard": "在对话中的卡片上应用或取消",
   "askNotWhole": "这里只能允许一条简短的普通命令。请在对话中回答这条命令。",
   "action": {
@@ -262,7 +299,7 @@
     "notNow": "暂不",
     "tickets": "在工单中查看",
     "map": "在地图上查看",
-    "decide": "在文档中决定"
+    "git": "打开 Git"
   },
   "keys": "↵ 保留 · N 暂不 · J/K 移动",
   "keysOpen": "↵ 在改进中打开 · N 暂不 · J/K 移动",
@@ -332,5 +369,14 @@
   "seeWork": "查看工作",
   "settled": {
     "on": "{date} 已回答"
+  },
+  "groupAutoPull": "自动拉取",
+  "autoPull": {
+    "signIn": "{branch} 的自动拉取无法登录 origin",
+    "stopped": "无法把新提交拉取到 {branch}",
+    "signInDoes": "请在终端中登录，然后在 Git 的自动拉取中按“再次检查”。在此之前不会检查。",
+    "stoppedDoes": "原因和可以做的事会显示在 Git 中。",
+    "waits": "{branch} 的新提交已等待超过一天",
+    "waitsDoes": "Git 会显示自动拉取在等什么，以及怎样结束等待。"
   }
 }

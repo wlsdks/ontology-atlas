@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
+import type { HeldHand } from '@/shared/lib/work-status/signals/step-trail';
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
-import type { HeldHand, MonitorSession } from '@/widgets/work-monitor';
+import type { MonitorSession } from '@/widgets/work-monitor';
 import { bandsOf, commandIn, commandOfHolders, commitsOf, failuresOf, stepsOf, usesAt, usesOf } from './timeline-work';
 
 const S = 1000;
@@ -59,7 +60,7 @@ describe('commands', () => {
 });
 
 describe('commits', () => {
-  const activity = (...agoS: number[]): WorktreeActivity => ({ stamp: '', commits: agoS.map(ago => ({ hash: `h${ago}`, subject: '', at: NOW / S - ago })), onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true });
+  const activity = (...agoS: number[]): WorktreeActivity => ({ stamp: '', commits: agoS.map(ago => ({ hash: `h${ago}`, subject: '', at: NOW / S - ago })), onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, inBase: false, whole: true });
   const [one, two] = [sessionOf(1), sessionOf(2)];
   const read = new Map([['feat-sample-1', activity(300, 290, 100)], ['feat-sample-2', activity(300, 50, 2000)]]);
 

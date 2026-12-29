@@ -415,9 +415,56 @@ fn a_worktree_reads_behind_unpushed_and_committed_files_only_when_its_commits_mo
     assert_eq!(unknown.unpushed, Some(0));
 
     let sent = serde_json::to_value(&pushed).expect("serializes");
-    for key in ["behind", "unpushed", "committedFiles", "committedCount"] {
+    for key in [
+        "behind",
+        "unpushed",
+        "committedFiles",
+        "committedCount",
+        "inBase",
+    ] {
         assert!(sent.get(key).is_some(), "{key}");
     }
+}
+
+/// A squash merge leaves the branch's commits out of the base, which holds their work all the same.
+#[test]
+fn a_squashed_branch_is_in_the_base_until_it_or_the_base_changes_its_files() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = confined_files::verbatim::canonicalize(dir_temp.path()).unwrap();
+    let main = dir.join("main");
+    fs::create_dir_all(&main).unwrap();
+    test_git_settings::repository(&main, &test_git_settings::TESTER);
+    commit(&main, "base.md", "base");
+    let folder = dir.join("feat");
+    git(
+        &main,
+        &["worktree", "add", "-q", "-b", "feat/x", &git_arg(&folder)],
+    );
+    commit(&folder, "one.md", "feat: one");
+    commit(&folder, "two.md", "feat: two");
+    let read = || {
+        let read = read_activity(&main, "feat", Some("main")).expect("the worktree reads");
+        assert!(read.whole, "Git answered every question");
+        (read.commits.map(|commits| commits.len()), read.in_base)
+    };
+    assert_eq!(read(), (Some(2), Some(false)), "ahead of the base");
+
+    commit(&main, "later.md", "base moves on");
+    assert_eq!(read(), (Some(2), Some(false)), "beside a base that moved");
+
+    git(&main, &["merge", "-q", "--squash", "feat/x"]);
+    git(&main, &["commit", "-q", "-m", "feat: x (#1)"]);
+    commit(&main, "after.md", "base moves on again");
+    assert_eq!(read(), (Some(2), Some(true)), "after its squash merge");
+
+    commit(&folder, "three.md", "feat: three");
+    assert_eq!(read(), (Some(3), Some(false)), "with a commit after it");
+
+    let base = read_activity(&main, "main", Some("main")).expect("the main checkout reads");
+    assert_eq!(base.in_base, Some(false));
 }
 
 /// Running asks "Push 3 commits" beside a waiting agent until the read that follows the push, so the

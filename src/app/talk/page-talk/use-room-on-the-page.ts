@@ -1,12 +1,11 @@
 import { useLayoutEffect } from 'react';
 
-import { moruShownPreference } from '@/features/moru';
+import { moruShownPreference, ROOM_ON_THE_TITLE_BAR } from '@/features/moru';
 import { PAGE_RIGHT_ROOM_VAR, RIGHT_DOCK_WIDTH_VAR, TITLE_BAR_END_ROOM_VAR } from '@/shared/lib/overlays/right-dock-reserve';
 import { useAppTalk } from '@/widgets/agent-talk-panel';
 
-/** His body or his door, 24 from the edge and 12 from what the bar holds. */
-const HIS_ROOM = '88px';
-const HIS_DOORS_ROOM = '128px';
+const HIS_ROOM = `${ROOM_ON_THE_TITLE_BAR.him}px`;
+const HIS_DOORS_ROOM = `${ROOM_ON_THE_TITLE_BAR.hisDoor}px`;
 
 /** His place at the end of the title bar of a page that docks its own conversation; its dock takes its own room. */
 export function useRoomOnTheTitleBar(isKept: boolean) {

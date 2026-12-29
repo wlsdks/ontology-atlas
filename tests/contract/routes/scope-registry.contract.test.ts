@@ -141,6 +141,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "atlas.workStatus.filePulse", kind: "storage", scope: "global", note: "Whether Work status watches worktree folders for file-change counts: a choice about this machine, not about any folder" },
   { key: "atlas.workStatus.loadRead", kind: "storage", scope: "global", note: "Whether Work status reads process memory, CPU and GPU use: a choice about this machine, not about any folder" },
   { key: "atlas.workStatus.stepsRead", kind: "storage", scope: "global", note: "Whether Work status reads each agent's steps, question and context size into memory: a choice about this machine, not about any folder" },
+  { key: "atlas.workStatus.wordsRead", kind: "storage", scope: "global", note: "Whether Work reads the latest request and answer of the session a person opened into memory: a choice about this machine, not about any folder" },
   { key: "atlas.workStatus.cleanupPlanSeen", kind: "storage", scope: "global", note: "Whether this Mac's person has seen the cleanup plan once, so later presses remove at once, but after one that was cut off: a fact about this machine, never a branch or path" },
   { key: "ontology-atlas:canvas-background:v1", kind: "storage", scope: "global", note: "canvas background preference" },
   { key: "ontology-atlas:vault-index:v1", kind: "storage", scope: "global", note: "search index on/off preference" },
@@ -189,6 +190,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   // like the chat width, not a fact about the folder: the same choice should hold when
   // the person opens another folder on the same computer.
   { key: "ontology-atlas:compile-brain", kind: "storage", scope: "global", note: "which side to run compilation on" },
+  { key: "ontology-atlas:git-project-tabs:v1", kind: "storage", scope: "global", note: "which listed folders have a tab on Git, by path, and their order; a folder taken off the list leaves it" },
   { key: "ontology-atlas:launch-folder:v1", kind: "storage", scope: "global", note: "which folder the app opens at launch" },
   { key: "ontology-atlas:closing:v1", kind: "storage", scope: "global", note: "whether closing the window keeps Atlas in the menu bar" },
   { key: "demo:audience-plain:v1", kind: "storage", scope: "global", note: "plain-language register preference" },

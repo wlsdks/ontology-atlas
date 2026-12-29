@@ -7,6 +7,7 @@ import type { MonitorSession } from '../../model/monitor-view';
 import { SessionTile } from '../SessionTile';
 import { elsewhereRowsOf, outsideRowsOf, programKindsOf, sessionProgramsOf, type Held, type SessionPrograms } from './program-rows';
 import { gigabytes } from './units';
+import { useProgramName } from './use-program-name';
 
 /** Programs named outside sessions, and agents named in other folders. */
 const NAMED_AT_MOST = 5;
@@ -101,6 +102,7 @@ export function ProgramList({ sample, sessions, selected, areCoresPending, names
   onSelect: (key: string) => void;
 }) {
   const t = useTranslations('workStatus');
+  const nameOf = useProgramName();
   const { rows, small } = sessionProgramsOf(sample, sessions);
   const elsewhere = elsewhereRowsOf(sample, NAMED_AT_MOST);
   const outside = outsideRowsOf(sample, sessions, NAMED_AT_MOST);
@@ -139,7 +141,7 @@ export function ProgramList({ sample, sessions, selected, areCoresPending, names
       </h4>
       <ul>
         {outside.isSystemLargest ? system : null}
-        {namesGone ? null : outside.named?.map(({ name, ...held }) => <PlainRow key={name} name={name} held={held} areCoresPending={areCoresPending} />)}
+        {namesGone ? null : outside.named?.map((program) => <PlainRow key={`${program.app}:${program.name}`} name={nameOf(program)} held={program} areCoresPending={areCoresPending} />)}
         {outside.more && !namesGone ? <PlainRow name={t('resources.rest', { count: outside.more.count })} held={outside.more} areCoresPending={areCoresPending} /> : null}
         {outside.isSystemLargest ? null : system}
       </ul>

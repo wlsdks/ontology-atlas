@@ -45,6 +45,7 @@ const SETTINGS: Settings = Settings {
     have_begun: |_, _| Vec::new(),
     holds_conversation: |_, _, _| true,
     own_status_line: |_, _| OwnStatusLine::Unknown,
+    denied_reads: |_, _| Ok(Vec::new()),
 };
 
 struct Desk {
@@ -130,6 +131,7 @@ impl Desk {
             message: SENTENCE.into(),
             branch: Some("fix-login".into()),
             own: ForThisTask::default(),
+            conversation: None,
             report: ReportAsked::No,
             account: AccountId::Terminal,
             size: SIZE,

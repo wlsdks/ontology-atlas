@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 
 import { cn } from "@/shared/lib/cn";
 import { Chip, RowButton } from "@/shared/ui";
-import { pageRowClass } from "@/shared/ui/page-ground";
+import { areaRowClass } from "@/shared/ui/surfaces/area";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 /** A group's heading: label left, count right, quiet. 38 px including the gap above it. */
@@ -48,7 +48,7 @@ export function IndexGroupMore({
       tabIndex={tabIndex}
       onFocus={onFocus}
       onClick={onPress}
-      className={cn("h-8 flex-none py-0 pl-[26px] pr-2", pageRowClass(false))}
+      className={cn("h-8 flex-none py-0 pl-[26px] pr-2", areaRowClass(false))}
     >
       <span className="min-w-0 truncate text-label text-[color:var(--color-indigo-accent)]">{label}</span>
     </RowButton>

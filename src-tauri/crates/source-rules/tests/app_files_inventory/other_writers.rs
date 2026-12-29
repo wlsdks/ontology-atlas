@@ -99,7 +99,15 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 66] = [
+pub const NO_APP_FILE: [(&str, &str); 81] = [
+    (
+        "confined_files::laid_folder::lay_folder",
+        "the .gitignore of that folder in a task's worktree, taken away with it",
+    ),
+    (
+        "confined_files::laid_folder::write_new",
+        "a rule file in the worktree of a task, taken away when its agent ends",
+    ),
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",
@@ -151,6 +159,22 @@ pub const NO_APP_FILE: [(&str, &str); 66] = [
     (
         "ontology_atlas::app_shell::save_text_file::write_text",
         "the file the person chose in the save panel",
+    ),
+    (
+        "branch_acts::stashes::held_there::MadeWay::undo",
+        "that file, back at its own place where the held ones could not come",
+    ),
+    (
+        "branch_acts::stashes::held_there::put_beside",
+        "a file in a task's folder that was left half made, renamed beside its own place",
+    ),
+    (
+        "branch_acts::stashes::holding::make_room",
+        "a task's folder, given its own name again after a press that was cut off",
+    ),
+    (
+        "branch_acts::stashes::holding::remove_folder",
+        "a task's folder, renamed beside its place on the way to be deleted",
     ),
     (
         "branch_acts::stashes::making::copied_index",
@@ -241,20 +265,8 @@ pub const NO_APP_FILE: [(&str, &str); 66] = [
         "the lock beside a file aside, with the worktree's place, in its Git folder until the act ends",
     ),
     (
-        "stopped_merge::merge_stop::way_back::IndexBefore::write",
-        "Git's own index as it was before the press, when Git refused to abort",
-    ),
-    (
         "git_review::remote::Fetched::note_again",
         "Git's own note of the last fetch, after a pull from the repository itself wrote over it",
-    ),
-    (
-        "stopped_merge::merge_stop::way_back::Lock::becomes",
-        "Git's index of the person's repository, whole in one move",
-    ),
-    (
-        "stopped_merge::merge_stop::way_back::Lock::take",
-        "Git's lock of that index, for the length of that write",
     ),
     (
         "git_review::identity::own_config::LockedConfig::of",
@@ -275,6 +287,54 @@ pub const NO_APP_FILE: [(&str, &str); 66] = [
     (
         "git_review::repository_commit::expected::Expected::of_the_index",
         "a copy of Git's index beside it, removed once the commit was compared",
+    ),
+    (
+        "shown_changes::second_names::Folder::make",
+        "the names of the person's files that have a second one in Git's folder while Git merges",
+    ),
+    (
+        "git_calls::index_lock::IndexLock::take",
+        "in the folder of that lock, what it says, the commit checked out and the index as it was",
+    ),
+    (
+        "git_calls::index_lock::IndexLock::write",
+        "a copy of that index in the folder of the lock",
+    ),
+    (
+        "git_calls::index_lock::folder_beside",
+        "who has that folder, beside Git's index",
+    ),
+    (
+        "git_calls::index_lock::put_in_place",
+        "Git's index of the person's repository, whole in one move",
+    ),
+    (
+        "git_calls::index_lock::lock",
+        "Git's own lock of that index, a link that goes with the step",
+    ),
+    (
+        "git_calls::index_lock::write_lock",
+        "the same lock as a file, on a disk without hard links, and a note beside it meanwhile",
+    ),
+    (
+        "shown_changes::second_names::GivesBack::give_back",
+        "the person's file, back at its place after a merge Git gave up",
+    ),
+    (
+        "shown_changes::second_names::GivesBack::out_of_the_way",
+        "what stood there meanwhile, which goes into Git's folder",
+    ),
+    (
+        "branch_acts::merging::taking_back::note_open",
+        "Git's own three notes of an open merge, for one that is in the index already",
+    ),
+    (
+        "shown_changes::second_names::Folder::note",
+        "beside those names, the commit that holds the edits Git can see, or what a merge was to bring",
+    ),
+    (
+        "shown_changes::second_names::SecondNames::of",
+        "that second name, a link to the same file",
     ),
     (
         "shown_changes::unseen_edits::IndexCopy::of",
@@ -361,7 +421,27 @@ pub const NO_APP_FILE: [(&str, &str); 66] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 9] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 14] = [
+    (
+        "git_calls::index_lock::IndexLock::take",
+        "head",
+        "writes it into its folder beside Git's index, in no place of the app's own",
+    ),
+    (
+        "git_calls::index_lock::folder_beside",
+        "owner",
+        "makes it in its folder beside Git's index, in no place of the app's own",
+    ),
+    (
+        "git_calls::index_lock::IndexLock::take",
+        "before",
+        "writes it into its folder beside Git's index, in no place of the app's own",
+    ),
+    (
+        "git_calls::index_lock::IndexLock::take",
+        "lock",
+        "writes it into its folder beside Git's index, in no place of the app's own",
+    ),
     (
         "branch_acts::stashes::set_aside::Alone::enter",
         "atlas-set-aside.lock",
@@ -396,6 +476,11 @@ pub const NAMED_ONLY: [(&str, &str, &str); 9] = [
         "model_calls::llm_audit::log_file::open_audit_file",
         "llm-audit.jsonl",
         "names it below the folder `llm_audit::append` gives, which its line lists",
+    ),
+    (
+        "shown_changes::second_names::Folder::make",
+        "names",
+        "writes one into the folder of second names, in Git's own, in no place of the app's own",
     ),
     (
         "vault_index::lifecycle::delete_locked",

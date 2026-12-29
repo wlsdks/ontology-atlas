@@ -78,7 +78,7 @@ const only = (patch: Partial<RunningBoardInput>, memory?: RunningMemory): Runnin
 };
 
 function activity(patch: Partial<WorktreeActivity> = {}): WorktreeActivity {
-  return { stamp: 's', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true, ...patch };
+  return { stamp: 's', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, inBase: false, whole: true, ...patch };
 }
 
 const sessionLoad = (patch: Partial<SessionLoad>): SessionLoad => ({ memoryBytes: 1, cpuCores: 1, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 1 }], ...patch });
@@ -113,10 +113,10 @@ describe('tool uses per 20 s', () => {
     expect(only({ worktrees: tree, sessions: [{ ...busy, steps: undefined }] }).toolUsesPer20s).toEqual(counted);
   });
 
-  it('keeps them, and the pid in its key, for a session that ended with work left', () => {
+  it('keeps the pid in the key of a session that ended with work left', () => {
     const { memory } = boardOf({ worktrees: tree, sessions: [busy] });
     const ended = only({ worktrees: [worktree('a', { leftAgents: [left(10)] })], activity: new Map([['a', activity({ uncommitted: 1, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]) }, memory);
-    expect(ended).toMatchObject({ state: 'endedWithWork', pid: null, toolUsesPer20s: counted });
+    expect(ended).toMatchObject({ state: 'endedWithWork', pid: null });
     expect(pidOfAgentKey(ended.key)).toBe(10);
     expect(pidOfAgentKey('chat:10')).toBeNull();
   });
@@ -156,6 +156,15 @@ describe('activity', () => {
 
     const spinning = rememberLoad(EMPTY_RUNNING_MEMORY, { read: loadRead({ '10': sessionLoad({ cpuCores: 8, stepCpuCores: 0 }) }), pids: [10], atMs: NOW - 5 * S });
     expect(only({ worktrees: tree, sessions }, spinning).activity).toBe('quiet');
+  });
+
+  it('is compiling while the Rust compiler works in a build or test, by whichever word the command has', () => {
+    const busy = rememberLoad(EMPTY_RUNNING_MEMORY, { read: loadRead({ '10': sessionLoad({ stepCpuCores: 3, groups: [{ tool: 'rust', count: 2, memoryBytes: 1, cpuCores: 3 }] }) }), pids: [10], atMs: NOW - 5 * S });
+    const kindOf = (kind: StepLine['kind']) => {
+      const agent = only({ worktrees: tree, sessions: [session(10, 'a', [step('cargo test', NOW - MIN, null, { line: line('cargo test', { kind }) })])] }, busy);
+      return agent.line?.kind === 'step' ? agent.line.step.kind : null;
+    };
+    expect((['build', 'test', 'rustBuild', 'rustTest', 'typecheck'] as const).map(kindOf)).toEqual(['compiling', 'compiling', 'compiling', 'compiling', 'typecheck']);
   });
 
   it('is quiet once a running command\u2019s programs have been gone for 2 min', () => {

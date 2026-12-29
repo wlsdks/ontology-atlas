@@ -24,6 +24,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `machine-calls` | foundation | machine | The only code that lists, signals or measures the processes of this computer, where its programs are found, what an app calls itself, what room its disks have, and where the person's home folder is |
 | `masked-words` | foundation | shared | What a person or an agent wrote, with what may be a secret masked, for the lines Atlas keeps of a work |
 | `rfc3339-time` | foundation | shared | A moment as RFC 3339 text, read and printed byte for byte as the app's stored records hold it |
+| `rule-versions` | foundation | hosted-sessions | Saved copies of what Claude Code reads in a project, and one of them laid into a task's worktree |
 | `secret-text` | foundation | shared | Which names, words and addresses hold a secret, and a text with them masked |
 | `session-signals` | foundation | hosted-sessions | When to ask Claude Code for its session list: as soon as a session's state changes, and hardly ever while none does |
 | `source-rules` | foundation | shared | The tests that hold rules to the source text and manifests of every crate, and to nothing they compile |
@@ -88,6 +89,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `computer-load` | area | hosted-sessions | What this computer spends on each agent session, the ports its programs listen on, and the stop of a dev server |
 | `connected-code` | area | connected-source | Checked reads inside the one code folder connected to a vault: its harness files, its experiment records and a window of one code file |
 | `document-recheck` | area | repository | Whether a document still holds: when it and the code it cites last changed, and the recheck that says so |
+| `git-auto-pull` | area | repository | New commits of origin's main brought into main by themselves, where a person switched that on and no rule holds them back |
 | `git-calls` | area | repository | Every run of Git the app starts, which repository a folder is in, and whose turn it is to change one |
 | `git-history` | area | repository | What a repository's history tells, how the open folder stands in it, and its start |
 | `git-review` | area | repository | What the Git screens and Changes show of a repository, and what a person's press does to one |

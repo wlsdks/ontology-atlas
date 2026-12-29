@@ -3,9 +3,10 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { sessionColour, SessionTile, StepLine, useAgeWords } from '@/widgets/work-monitor';
+import { StepLine } from '@/shared/ui/step-line/step-line';
+import { sessionColour, SessionTile, useAgeWords } from '@/widgets/work-monitor';
 
-import type { Command, Pair, Place, SessionFacts } from '../../model/glance';
+import { UNUSED, type Command, type Place, type SessionFacts, type Uses } from '../../model/glance';
 import { columnAt, type Heights, type SessionWidth } from '../../model/glance-layout';
 import { Column, Ground, PRESS, SLIDE, type Inks } from './Columns';
 
@@ -48,7 +49,7 @@ export interface SessionColumnsProps {
   places: readonly Place[];
   heights: Heights;
   nowMs: number;
-  saysOf: (name: string, uses: Pair) => string;
+  saysOf: (name: string, uses: Uses) => string;
   onOpenSession: () => void;
   onUnfold: () => void;
 }
@@ -65,6 +66,7 @@ export function SessionColumns({ of, at, places, heights, nowMs, saysOf, onOpenS
   const kindName = (tool: SessionFacts['kinds'][number]['group']['tool']) => (tool === 'agent' ? t(`tool.${session.agent.tool}`) : t(`load.tool.${tool}`));
   const rests = commands.length > 0 ? own('commandCount', { count: commands.length + moreCommands })
     : quietSinceMs !== null ? own('quietFor', { age: age(quietSinceMs, nowMs) }) : t(session.agent.ask === null ? 'group.working' : 'group.needsYou');
+  const says = total ? saysOf(session.name, total) : session.name;
   return (
     <section data-testid="computer-session" data-session={session.key} data-open={at.isOpen} aria-label={session.name} className={cn('absolute inset-y-0', SLIDE)} style={{ left: at.left, width: at.width }}>
       <h2 className={cn('absolute inset-x-0 top-4 flex h-7 items-center gap-2.5', !at.isOpen && 'justify-center')} title={session.name}>
@@ -83,11 +85,11 @@ export function SessionColumns({ of, at, places, heights, nowMs, saysOf, onOpenS
         );
       }) : (
         <>
-          <Column id={session.key} left={0} width={at.width} bar={columnAt(at.width, 1, 0).bar} ground={ground} full={full} uses={total ?? { cores: 0, gb: 0 }} inks={inks} says={saysOf(session.name, total ?? { cores: 0, gb: 0 })}>
+          <Column id={session.key} left={0} width={at.width} bar={columnAt(at.width, 1, 0).bar} ground={ground} full={full} uses={total ?? UNUSED} inks={inks} says={says}>
             <span className="truncate text-[color:var(--color-text-secondary)]">{rests}</span>
           </Column>
           <p className="absolute inset-x-0 line-clamp-3 text-center break-words text-[color:var(--color-text-primary)]" style={{ top: ground + 48 }}>{session.name}</p>
-          <button type="button" data-testid="computer-unfold" aria-expanded={false} aria-label={`${session.name}, ${rests}`} title={saysOf(session.name, total ?? { cores: 0, gb: 0 })} onClick={onUnfold} className={cn('absolute inset-x-0 bottom-3 top-3 rounded-chip', PRESS)} />
+          <button type="button" data-testid="computer-unfold" aria-expanded={false} aria-label={`${session.name}, ${rests}`} title={says} onClick={onUnfold} className={cn('absolute inset-x-0 bottom-3 top-3 rounded-chip', PRESS)} />
         </>
       )}
       <Ground left={0} top={ground} width={at.width} />

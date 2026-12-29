@@ -315,9 +315,11 @@ describe("workflow security contract", () => {
 
     const jobs = Object.fromEntries(["profile", "build", "sign"].map((job) => [job, jobBlock(source, job)]));
     expect(keysAt(source.slice(source.indexOf("\njobs:\n") + 7), 2)).toEqual(Object.keys(jobs));
-    expect(jobHeader(source, "profile")).toMatch(/^    if: \$\{\{ github\.ref == 'refs\/heads\/main' \}\}$/m);
+    expect(jobHeader(source, "profile")).toContain("    if: ${{ github.ref == 'refs/heads/main' && (inputs.with_profile || inputs.profile_only) }}\n");
     expect(jobHeader(source, "build")).toContain("    if: ${{ github.ref == 'refs/heads/main' && !inputs.profile_only }}\n");
+    // The build runs on main alone, and a profile that was asked for and failed signs nothing.
     expect(jobHeader(source, "sign")).toMatch(/^    needs: \[profile, build\]$/m);
+    expect(jobHeader(source, "sign")).toContain("needs.build.result == 'success' && needs.profile.result == (inputs.with_profile && 'success' || 'skipped')");
 
     const api = ["APPLE_API_KEY_P8_BASE64", "APPLE_API_KEY_ID", "APPLE_API_ISSUER_ID"];
     const certificate = ["APPLE_CERTIFICATE_P12_BASE64", "APPLE_CERTIFICATE_PASSWORD"];
@@ -343,7 +345,7 @@ describe("workflow security contract", () => {
       "Require the files the jobs above made and unpack the app",
       "Write the certificate the app is encrypted for",
       "Import Apple Developer ID certificate",
-      "Sign the app with the profile",
+      "Sign the app",
       "Verify that the signature fits the hand",
       "Pack and encrypt the app and report the digests",
       "Upload the encrypted app",
@@ -470,17 +472,9 @@ describe("workflow security contract", () => {
     expect(admission.indexOf("desktop:release-source")).toBeLessThan(admission.indexOf('git checkout --quiet --detach "$RELEASE_SHA"'));
     expect(admission).not.toMatch(/\$\{\{\s*secrets\./);
 
-    for (const jobName of ["sign-macos", "sign-macos-mcp-program"]) {
-      const header = jobHeader(release, jobName);
-      const block = jobBlock(release, jobName);
-      expect(header, `${jobName} admission dependency`).toMatch(/needs:\s*\[?admit-release\b/);
-      expect(header, `${jobName} secret environment`).toMatch(/environment:\s*release-signing/);
-      expect(block, `${jobName} trusted checkout`).toContain(
-        "ref: ${{ needs.admit-release.outputs.release_sha }}",
-      );
-    }
-
-    for (const jobName of ["stage-macos", "publish-macos"]) {
+    expect(jobHeader(release, "sign-macos"), "sign-macos admission dependency").toMatch(/needs:\s*\[?admit-release\b/);
+    expect(jobHeader(release, "sign-macos"), "sign-macos secret environment").toMatch(/environment:\s*release-signing/);
+    for (const jobName of ["sign-macos", "stage-macos", "publish-macos"]) {
       expect(jobBlock(release, jobName), `${jobName} trusted checkout`).toContain(
         "ref: ${{ needs.admit-release.outputs.release_sha }}",
       );
@@ -501,7 +495,7 @@ describe("workflow security contract", () => {
   });
 
   it("restores no build cache in the release, since a main-scope entry would reach what it signs and ships", () => {
-    for (const name of ["release-macos.yml", "build-release-files.yml"]) {
+    for (const name of ["release-macos.yml", "build-release-files.yml", "build-release-files-macos.yml"]) {
       const release = all.find((w) => w.name === name)!.source.replace(/^\s*#.*$/gm, "");
       expect(release, name).not.toMatch(/uses:\s*(Swatinem\/rust-cache|actions\/cache|mozilla-actions\/sccache-action)@/);
       expect(release, name).not.toMatch(/^\s+cache(-dependency-path)?:\s*\S/m);
@@ -526,7 +520,7 @@ describe("workflow security contract", () => {
     }
   });
 
-  it("runs the CI gate beside the builds without secrets or writes, and staging still waits for it", () => {
+  it("reads every verdict and both audits before a key is used, in jobs without secrets or writes", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
     for (const jobName of ["require-green-ci", "find-release-files", "audit-javascript"]) {
       const header = jobHeader(release, jobName);
@@ -546,31 +540,27 @@ describe("workflow security contract", () => {
     expect(take, "the files are judged for the admitted version, not main's").toContain("RELEASE_VERSION: ${{ needs.admit-release.outputs.release_version }}");
     expect(jobBlock(release, "admit-release")).toContain("release_version: ${{ steps.tag.outputs.version }}");
 
-    // `always()` in the staging condition turns a failed need into a skipped check unless
-    // the condition names that need, so every needed job must be required by name.
-    const stage = jobHeader(release, "stage-macos");
-    const needed = /^    needs: \[(.+)\]$/m.exec(stage)![1].split(",").map((name) => name.trim());
-    expect(needed).toEqual([
-      "admit-release",
-      "require-green-ci",
-      "check-release-credentials",
-      "take-release-files",
-      "sign-macos",
-      "sign-linux",
-      "sign-macos-mcp-program",
-      "audit-rust",
-      "audit-javascript",
-    ]);
-    const condition = /^    if: (.+)$/m.exec(stage)![1];
-    for (const job of needed) {
-      expect(condition, `staging does not require ${job}`).toContain(`needs.${job}.result == 'success'`);
+    // GitHub runs a job only when all it needs passed, and a condition of a job's own would replace that.
+    const conditional = [...release.slice(release.indexOf("\njobs:\n")).matchAll(/^ {4}if: .+$/gm)].map(([line]) => line);
+    expect(conditional, "a job of the release states a condition of its own").toEqual([]);
+    const needsOf = (jobName: string) => /^ {4}needs: \[(.+)\]$/m.exec(jobHeader(release, jobName))![1].split(", ");
+    for (const jobName of ["sign-macos", "sign-linux"]) {
+      expect(needsOf(jobName), jobName).toEqual([
+        "admit-release", "require-green-ci", "check-release-credentials", "take-release-files", "audit-rust", "audit-javascript",
+      ]);
     }
+    expect(needsOf("stage-macos")).toEqual(["admit-release", "take-release-files", "sign-macos", "sign-linux"]);
+    const gate = jobBlock(release, "require-green-ci");
+    for (const judge of ["desktop/check-release-ci-runs.mjs", "desktop-release/check-release-full-checks.mjs", "desktop-release/check-release-browser-gate.mjs"]) {
+      expect(gate, judge).toContain(`run: node scripts/${judge} --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG"\n`);
+    }
+    // Only a beta may be signed without the browser suite.
+    expect([...gate.matchAll(/^ {8}if: (.+)$/gm)].map(([, condition]) => condition)).toEqual(["${{ needs.admit-release.outputs.release_channel == 'stable' }}"]);
   });
 
-  it("the Intel macOS program in the .mcpb is the one sign-macos-mcp-program signed and notarized", () => {
+  it("the Intel macOS program in the .mcpb is the one sign-macos signed and notarized", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
-    const signing = jobBlock(release, "sign-macos-mcp-program");
-    expect(jobHeader(release, "sign-macos-mcp-program")).toMatch(/environment: release-signing/);
+    const signing = jobBlock(release, "sign-macos");
     expect(signing).toContain("name: ontology-atlas-mcp-program-macos-x64\n");
     expect(signing).toContain("sign-macos-mcp-program.mjs");
     expect(signing).toContain("name: ontology-atlas-mcp-program-macos-x64-signed");
@@ -604,7 +594,7 @@ describe("workflow security contract", () => {
 
   it("builds the macOS app in a job that holds no secret, and signs the bundle that job archived", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
-    const files = all.find((w) => w.name === "build-release-files.yml")!.source;
+    const files = all.find((w) => w.name === "build-release-files-macos.yml")!.source;
     const build = jobBlock(files, "build-macos");
     const buildHeader = jobHeader(files, "build-macos");
     expect(build).toContain("- name: Build release app bundle\n        run: pnpm desktop:release-artifact -- --phase=build\n");
@@ -615,7 +605,7 @@ describe("workflow security contract", () => {
 
     const sign = jobBlock(release, "sign-macos");
     const at = (marker: string) => sign.indexOf(marker);
-    expect(jobHeader(release, "sign-macos")).toMatch(/needs: \[admit-release, check-release-credentials, take-release-files\]/);
+    expect(jobHeader(release, "sign-macos")).toMatch(/needs: \[admit-release, .*\btake-release-files\b.*\]/);
     for (const [job, block] of [["build-macos", build], ["sign-macos", sign]]) {
       expect(stepsOf(block).length, `${job} steps were not read`).toBeGreaterThan(8);
       expect(stepsOf(block).map(stepName), `${job} has a step no check can place by name`).not.toContain(UNNAMED);
@@ -781,9 +771,6 @@ describe("workflow security contract", () => {
       "publish-macos": ["contents"],
       "list-mcp-registry": ["id-token"],
       "attest-release": ["id-token", "attestations"],
-      // The call hands both to `build-release-files.yml`, where `attest-release-files` alone takes them
-      // (`release-files.contract.test.ts`).
-      "build-release-files": ["id-token", "attestations"],
     });
     // `attest-release` signs with an OIDC token, so it runs no code of this repository or its
     // dependencies: no checkout, no `run:`, only the official download and attestation actions.
@@ -793,7 +780,6 @@ describe("workflow security contract", () => {
       "name",
       "runs-on",
       "needs",
-      "if",
       "timeout-minutes",
       "permissions",
       "steps",
@@ -809,7 +795,7 @@ describe("workflow security contract", () => {
       "actions/download-artifact",
       "actions/attest-build-provenance",
     ]);
-    expect(jobHeader(release, "publish-macos")).toMatch(/needs: \[admit-release, stage-macos, attest-release\]/);
+    expect(jobHeader(release, "publish-macos")).toMatch(/needs: \[admit-release, take-release-files, stage-macos, attest-release\]/);
 
     // Pokes the helper itself so that a new job cannot slip past a check that only
     // knows the four existing names. The actual mapping assertions are just above.
@@ -831,15 +817,15 @@ describe("workflow security contract", () => {
 
   it("signing secrets are visible only in the release steps that need them", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
-    for (const jobName of ["admit-release", "check-release-credentials", "take-release-files", "sign-macos", "sign-macos-mcp-program", "sign-linux", "stage-macos", "publish-macos"]) {
+    for (const jobName of ["admit-release", "check-release-credentials", "take-release-files", "sign-macos", "sign-linux", "stage-macos", "publish-macos"]) {
       expect(jobHeader(release, jobName), `${jobName} job env`).not.toMatch(
         /\$\{\{\s*secrets\.(?:APPLE_|TAURI_SIGNING_)/,
       );
     }
 
     const expectedSteps: Record<string, string[]> = {
-      APPLE_CERTIFICATE_P12_BASE64: ["Check release credentials early", "Require signed release credentials", "Import Apple Developer ID certificate", "Import Apple Developer ID certificate for the MCP program"],
-      APPLE_CERTIFICATE_PASSWORD: ["Check release credentials early", "Require signed release credentials", "Import Apple Developer ID certificate", "Import Apple Developer ID certificate for the MCP program"],
+      APPLE_CERTIFICATE_P12_BASE64: ["Check release credentials early", "Require signed release credentials", "Import Apple Developer ID certificate"],
+      APPLE_CERTIFICATE_PASSWORD: ["Check release credentials early", "Require signed release credentials", "Import Apple Developer ID certificate"],
       APPLE_API_KEY_P8_BASE64: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact", "Sign and notarize the Intel macOS MCP program"],
       APPLE_API_KEY_ID: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact", "Sign and notarize the Intel macOS MCP program"],
       APPLE_API_ISSUER_ID: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact", "Sign and notarize the Intel macOS MCP program"],
@@ -929,7 +915,7 @@ describe("workflow security contract", () => {
       ["a third-party action", rerun.replace("uses: actions/checkout@", "uses: example-org/checkout@")],
       ["a secret as the token", rerun.replace("GH_TOKEN: ${{ github.token }}", "GH_TOKEN: ${{ secrets.X }}")],
       ["no sparse checkout", rerun.replace("          sparse-checkout: scripts/ci\n", "")],
-      ["a run attempt past the first", rerun.replace(" && github.event.workflow_run.run_attempt == 1", "")],
+      ["a run that did not fail", rerun.replace("    if: github.event.workflow_run.conclusion == 'failure'\n", "")],
       ["a run title in the command", rerun.replace("RUN_ID: ${{ github.event.workflow_run.id }}", "RUN_ID: ${{ github.event.workflow_run.display_title }}")],
     ];
     expect(planted.filter(([, source]) => source === rerun).map(([label]) => label), "a plant that changed nothing").toEqual([]);
@@ -952,7 +938,8 @@ function rerunLostJobsProblems(source: string): string[] {
   check(JSON.stringify(writePermissionsByJob(source)) === JSON.stringify({ rerun: ["actions"] }), "a job other than rerun writes, or rerun writes more than runs");
   const header = jobHeader(source, "rerun");
   check(/^    permissions:\n      actions: write\n      contents: read\n    timeout/m.test(header), "rerun holds more than actions: write and contents: read");
-  check(/^    if: github\.event\.workflow_run\.conclusion == 'failure' && github\.event\.workflow_run\.run_attempt == 1$/m.test(header), "rerun runs on something other than a failed first attempt");
+  // The script counts the attempts (`LAST_ATTEMPT`), so a lasting outage ends there.
+  check(/^    if: github\.event\.workflow_run\.conclusion == 'failure'$/m.test(header), "rerun runs on something other than a failed run");
   const block = jobBlock(source, "rerun");
   check(/^\s+persist-credentials: false$/m.test(block), "the checkout keeps the token in git config");
   check(JSON.stringify(shellScripts(block)) === JSON.stringify(['node scripts/ci/rerun-lost-jobs.mjs --run="$RUN_ID"']), "rerun runs more than the one script");
@@ -1038,6 +1025,7 @@ const LINUX_JOB_STEPS: Record<string, [string, string[]][]> = {
     ["Checkout", ["name", "uses", "with"]],
     ["Let Git read the checkout as the container's root", ["name", "run"]],
     ["Setup Node.js", ["name", "uses", "with"]],
+    ["Empty the tests nothing ships from", ["name", "run"]],
     ["Enable Corepack pnpm", ["name", "run"]],
     ["Setup Rust", ["name", "uses", "with"]],
     ["Install dependencies", ["name", "run"]],
@@ -1217,9 +1205,9 @@ function linuxSignProblems(release: string): string[] {
   const block = jobBlock(release, "sign-linux");
   const code = commentless(block);
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
-  check(/^    needs: \[admit-release, check-release-credentials, take-release-files\]$/m.test(header), "sign-linux does not wait for the credentials check and the verified files");
+  check(/^    needs: \[admit-release, require-green-ci, check-release-credentials, take-release-files, audit-rust, audit-javascript\]$/m.test(header), "sign-linux does not wait for the gates, the audits and the verified files");
   check(/^    environment: release-signing$/m.test(header) && /^    runs-on: ubuntu-latest$/m.test(header), "sign-linux runs outside release-signing or on another runner");
-  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "if", "environment", "runs-on", "permissions", "timeout-minutes", "steps"]), `sign-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "environment", "runs-on", "permissions", "timeout-minutes", "steps"]), `sign-linux job keys are ${keysAt(block, 4).join(", ")}`);
   const permissions = linuxPermissionsProblem(header, "sign-linux", "{}|");
   check(permissions === null, permissions ?? "");
   problems.push(...gateShapeProblems(stepsOf(block), LINUX_JOB_STEPS["sign-linux"], "sign-linux"));
@@ -1243,10 +1231,11 @@ function linuxSignProblems(release: string): string[] {
 function linuxStagingProblems(release: string): string[] {
   const problems: string[] = [];
   const stage = jobBlock(release, "stage-macos");
-  const condition = /^    if: (.+)$/m.exec(jobHeader(release, "stage-macos"))?.[1] ?? "";
+  const needed = /^    needs: \[(.+)\]$/m.exec(jobHeader(release, "stage-macos"))?.[1].split(", ") ?? [];
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
+  check(!/^    if:/m.test(jobHeader(release, "stage-macos")), "staging states a condition, which may run it after a failure");
   for (const job of ["take-release-files", "sign-linux"]) {
-    check(condition.includes(`needs.${job}.result == 'success'`), `staging does not require ${job}`);
+    check(needed.includes(job), `staging does not require ${job}`);
   }
   const packages = stepNamed(stage, "Require the three smoked Linux packages with their checksums and signatures");
   check(packages.includes("LINUX_SHA256SUMS: ${{ needs.take-release-files.outputs.linux_sha256sums }}") && packages.includes(DIGEST_CHECK_OF_BUILD), "staging does not check the Linux packages against build-linux");
@@ -1342,7 +1331,7 @@ describe("Linux release jobs", () => {
     ["the glibc step is skipped by an if", linuxBuildProblems, (s) => plant(s, "      - name: Refuse a program that needs a glibc newer than 2.35\n        run: |", "      - name: Refuse a program that needs a glibc newer than 2.35\n        if: ${{ false }}\n        run: |")],
     ["the repack step is skipped by an if", linuxBuildProblems, (s) => plant(s, "      - name: Repack the AppImage to use the host's libwayland\n        env:", "      - name: Repack the AppImage to use the host's libwayland\n        if: ${{ false }}\n        env:")],
     ["the build fetches an unpinned tool in a new step", linuxBuildProblems, (s) => plant(s, "      - name: Build the Linux packages\n", "      - name: Extra\n        run: curl -fsSL https://example.invalid/t -o /opt/appimage-tools/tauri/x\n\n      - name: Build the Linux packages\n")],
-    ["the build drops the Git ownership fix", linuxBuildProblems, (s) => plant(s, /      # The container runs as root in a workspace[\s\S]*?(      - name: Setup Node\.js\n        uses: actions\/setup-node@\S+ # v\d+\n        with:\n          node-version: 24\n\n      - name: Enable Corepack pnpm)/, "$1")],
+    ["the build drops the Git ownership fix", linuxBuildProblems, (s) => plant(s, /      # The container runs as root in a workspace[\s\S]*?(      - name: Setup Node\.js\n        uses: actions\/setup-node@\S+ # v\d+\n        with:\n          node-version: 24\n\n      # So a release may take)/, "$1")],
     ["the repack's commit time is read inline again", linuxBuildProblems, (s) => plant(s, 'SOURCE_DATE_EPOCH="$epoch"', 'SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$SOURCE_SHA")"')],
     ["the build may write to the repository", linuxBuildProblems, (s) => plant(s, /(build-linux:\n(?:    .*\n|      .*\n)*?    permissions:\n      contents: )read/, "$1write")],
     ["signing gains repository read access", linuxSignProblems, (s) => plant(s, "    permissions: {}\n", "    permissions:\n      contents: read\n")],
@@ -1358,14 +1347,16 @@ describe("Linux release jobs", () => {
     ["signing builds with cargo", linuxSignProblems, (s) => plant(s, '          for package in linux-upload/*; do\n', '          cargo build --release\n          for package in linux-upload/*; do\n')],
     ["signing runs tauri build", linuxSignProblems, (s) => plant(s, '          for package in linux-upload/*; do\n', '          npx tauri build --bundles deb\n          for package in linux-upload/*; do\n')],
     ["signing checks out repository code", linuxSignProblems, (s) => plant(s, "      - name: Download the smoked Linux packages\n", "      - name: Checkout\n        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6\n\n      - name: Download the smoked Linux packages\n")],
-    ["signing no longer waits for the verified files", linuxSignProblems, (s) => plant(s, /(sign-linux:\n(?:    .*\n)*?    needs: \[admit-release, check-release-credentials), take-release-files\]/, "$1]")],
+    ["signing no longer waits for the verified files", linuxSignProblems, (s) => plant(s, /(sign-linux:\n(?:    .*\n)*?    needs: \[.*), take-release-files, /, "$1, ")],
+    ["signing no longer waits for the checks", linuxSignProblems, (s) => plant(s, /(sign-linux:\n(?:    .*\n)*?    needs: \[admit-release), require-green-ci, /, "$1, ")],
     ["the sidecar is not checked against its digest", linuxBuildProblems, (s) => plant(s, 'echo "$BUILT_PROGRAM" | sha256sum --check --strict', "true")],
     ["signing leaves release-signing", linuxSignProblems, (s) => plant(s, /(sign-linux:\n(?:    .*\n)*?)    environment: release-signing\n/, "$1")],
     ["the key moves to the job", linuxSignProblems, (s) => plant(s, /(sign-linux:\n(?:    .*\n)*?    runs-on: ubuntu-latest\n)/, "$1    env:\n      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n")],
     ["signing skips the digest check", linuxSignProblems, (s) => plant(s, /(sign-linux:[\s\S]*?)\(cd linux-upload && printf '%s\\n' "\$LINUX_SHA256SUMS" \| sha256sum --check --strict\)/, "$1true")],
     ["the signer is not pinned", linuxSignProblems, (s) => plant(s, 'echo "${TAURI_CLI_SHA256}  $RUNNER_TEMP/tauri-cli.tgz" | sha256sum --check --strict', "true")],
     ["staging compares the bundle with itself", linuxStagingProblems, (s) => plant(s, "dpkg-deb --fsys-tarfile release-assets/linux/*.deb | tar -xO --wildcards '*usr/bin/ontology-atlas-mcp'", "unzip -p release-assets/mcp/*.mcpb server/ontology-atlas-mcp-x86_64-unknown-linux-musl")],
-    ["staging stops requiring sign-linux", linuxStagingProblems, (s) => plant(s, " && needs.sign-linux.result == 'success'", "")],
+    ["staging stops requiring sign-linux", linuxStagingProblems, (s) => plant(s, "needs: [admit-release, take-release-files, sign-macos, sign-linux]", "needs: [admit-release, take-release-files, sign-macos]")],
+    ["staging runs whatever became of what it needs", linuxStagingProblems, (s) => plant(s, "    name: Stage Draft Desktop Release\n", "    name: Stage Draft Desktop Release\n    if: ${{ always() }}\n")],
     ["staging stops requiring signatures", linuxStagingProblems, (s) => plant(s, /\s+\[\[ -s "\$\{packages\[0\]\}\.sig" \]\] \|\| \{[^}]*\}/, "")],
   ];
   it.each(planted)("probe: turns red when %s", (_label, problems, mutate) => {
@@ -1477,7 +1468,7 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
       for (const job of jobNames(workflow.source)) {
         const header = jobHeader(workflow.source, job);
         // A job no pull request starts needs no word on drafts.
-        const guarded = header.includes(DRAFT_GUARD) || /^    if: github\.event_name != 'pull_request' && [^|]+$/m.test(header);
+        const guarded = header.includes(DRAFT_GUARD) || /^    if: (?:\$\{\{ !failure\(\) && !cancelled\(\) && )?github\.event_name != 'pull_request' && [^|]+$/m.test(header);
         expect(guarded, `${workflow.name}: job ${job} runs on a draft`).toBe(true);
       }
     }

@@ -45,6 +45,11 @@ pub mod confined_root;
 mod copy_hashing;
 #[cfg(target_os = "macos")]
 mod kept_choice;
+#[cfg(unix)]
+mod laid_folder;
+#[cfg(not(unix))]
+#[path = "laid_folder_elsewhere.rs"]
+mod laid_folder;
 mod literal_path;
 mod markdown_walk;
 mod memory_folder;
@@ -102,6 +107,7 @@ pub use held_folder::{Created, HeldFolder, HeldFolderError};
 pub use held_profile::{ClearEnd, ClearStep, HeldProfile, HeldProfileError};
 #[cfg(target_os = "macos")]
 pub use kept_choice::{KeptChoice, ReadChoice};
+pub use laid_folder::{LaidFolder, NotLaid, clear_laid, is_laid, lay_folder};
 pub use literal_path::verbatim_path;
 pub use markdown_walk::{RawSourceListing, utf16_order};
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
@@ -111,7 +117,7 @@ pub use own_log::{Durable, InTurn, OwnLog, OwnLogRefused, lock_in_turn};
 pub use place::{Place, repository_folder};
 #[cfg(windows)]
 pub use plain_file::open_at_real_path;
-pub use plain_file::{FileIdentity, open_the_only_name};
+pub use plain_file::{FileIdentity, leads_to_file, open_the_only_name};
 pub use plain_parts::{PlainParts, PlainPartsRefusal};
 pub use private_names::{
     folded_name, is_credential_name, is_hidden_name, names_hidden_or_credential_file,

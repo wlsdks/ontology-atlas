@@ -55,9 +55,10 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => t
 
 import type { TalkEvent, TalkTurnCompletion } from '@/features/agent-talk';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
-import { answerOutcome, type DocumentAnswers } from '@/features/question-answer';
+import { answerOutcome, ownDraftKey, type DocumentAnswers } from '@/features/question-answer';
 import { workCardHoldsSeat, workRuns } from '@/features/work-run';
 import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { beginUndoTurn, endUndoTurn } from '@/shared/lib/agent-undo';
 
 import type { AgentTalkPanelProps } from '../../ui/chat-panel/chat-panel-props';
@@ -79,7 +80,7 @@ const keeperListeners = new Set<() => void>();
 const released: string[] = [];
 
 const question = (statement: string) => ({ line: 1, statement });
-const passage = (text: string, under: string | null = null) => ({ line: 9, text, stamp: "(a person's answer, 2026-12-22)", under });
+const passage = (text: string, under: string | null = null) => ({ line: 9, text, marks: [] as number[], stamp: "(a person's answer, 2026-12-22)", under });
 
 const read = vi.fn(async (_root: string, slug: string) => disk.get(slug) ?? null);
 const buildRequest: QuestionAnswer['buildRequest'] = (input) => `Record: ${input.answer} for ${input.question}`;
@@ -163,6 +164,20 @@ afterEach(async () => {
 });
 
 describe('sending an answer', () => {
+  it('sends a correction for a document that asks nothing, and shows it back on Review', async () => {
+    disk.set('capabilities/refund', { questions: [], passages: [] });
+    const key = ownDraftKey('correction', ROOT, 'capabilities/refund');
+    expect(await turns.send(answer()), 'an answer needs its question').toBe('gone');
+    expect(await turns.send(answer({ statement: 'Refund', subject: 'correction', cited: ['src/a.ts:L1-L2'], from: 'review' }))).toBe('sent');
+    expect(turnNow(key)).toMatchObject({ phase: 'connecting', subject: 'correction' });
+    expect(turns.sentFrom(KEEP)).toEqual(DESTINATION_ADDRESS.changes);
+    const ends = await agentStarts();
+    agentWrites('capabilities/refund');
+    disk.set('capabilities/refund', { questions: [], passages: [passage('It pays back in full.')] });
+    await ends([tool('t', 'capabilities/refund.md')]);
+    expect(turnNow(key)).toMatchObject({ phase: 'settled', outcome: 'written', passage: { text: 'It pays back in full.' } });
+  });
+
   it('holds the conversation with the one request, and reports connecting', async () => {
     expect(await turns.send(answer())).toBe('sent');
     expect(held.get(KEEP)!.props).toMatchObject({ sessionEnabled: true, openingRequest: { text: 'Record: The lead. for Who approves?' } });

@@ -63,28 +63,17 @@ const signed = (changes = {}) => ({
   ...changes,
 });
 
-test("a release built with the hand is not signed without the profile", () => {
-  const release = { isInApp: true, isAdhoc: false, isTrial: false };
-  assert.match(handSigning({ ...release, env: {} }).problem, /ATLAS_HAND_PROFILE/);
-  assert.match(handSigning({ ...release, env: { ATLAS_MAC_HAND: "1" } }).problem, /out of reach/);
-  assert.deepEqual(handSigning({ ...release, env: { ATLAS_HAND_PROFILE: "/p" } }), { profilePath: "/p" });
-  // A workflow makes no trial, whatever it calls its signature.
-  assert.match(handSigning({ ...release, isAdhoc: true, isTrial: true, env: { GITHUB_ACTIONS: "true" } }).problem, /out of reach/);
-});
-
-test("a trial on this Mac keeps its plain signature, and an ad hoc one takes no profile", () => {
-  const trial = { isInApp: true, isTrial: true };
-  assert.deepEqual(handSigning({ ...trial, isAdhoc: false, env: {} }), {});
-  assert.deepEqual(handSigning({ ...trial, isAdhoc: true, env: {} }), {});
-  assert.deepEqual(handSigning({ ...trial, isAdhoc: false, env: { ATLAS_HAND_PROFILE: "/p" } }), { profilePath: "/p" });
-  assert.match(handSigning({ ...trial, isAdhoc: true, env: { ATLAS_HAND_PROFILE: "/p" } }).problem, /does not start/);
+test("an app with the hand is signed with a profile where one is named, and plainly without", () => {
+  for (const isAdhoc of [true, false]) assert.deepEqual(handSigning({ isInApp: true, isAdhoc, env: {} }), {});
+  assert.deepEqual(handSigning({ isInApp: true, isAdhoc: false, env: { ATLAS_HAND_PROFILE: "/p" } }), { profilePath: "/p" });
+  assert.match(handSigning({ isInApp: true, isAdhoc: true, env: { ATLAS_HAND_PROFILE: "/p" } }).problem, /does not start/);
 });
 
 test("an app without the hand is signed as before, a profile at hand or not", () => {
   for (const env of [{}, { ATLAS_HAND_PROFILE: "/p" }, { GITHUB_ACTIONS: "true", ATLAS_HAND_PROFILE: "/p" }]) {
-    assert.deepEqual(handSigning({ isInApp: false, isAdhoc: false, isTrial: false, env }), {});
+    assert.deepEqual(handSigning({ isInApp: false, isAdhoc: false, env }), {});
   }
-  assert.match(handSigning({ isInApp: false, isAdhoc: false, isTrial: false, env: { ATLAS_MAC_HAND: "1" } }).problem, /without the hand/);
+  assert.match(handSigning({ isInApp: false, isAdhoc: false, env: { ATLAS_MAC_HAND: "1" } }).problem, /without the hand/);
   assert.deepEqual(appSigningCommands("/A.app", "Developer ID", { timestamp: true, entitlements: null }), [
     ["--force", "--options", "runtime", "--timestamp", "--sign", "Developer ID", "/A.app/Contents/Helpers/Atlas Hand.app"],
     ["--force", "--options", "runtime", "--timestamp", "--sign", "Developer ID", "/A.app/Contents/MacOS/ontology-atlas-mcp"],
@@ -108,6 +97,11 @@ test("the signing, the app and the program in Rust name the same mark, group and
   assert.ok(read("src-tauri/crates/machine-calls/src/signed_by.rs").includes('OF_THE_CHOICES: &str = ".hand-choices"'));
   assert.ok(read("scripts/desktop/sign-macos-app.mjs").includes("ATLAS_HAND_PROFILE"));
   assert.ok(read(".github/workflows/release-macos.yml").includes("ATLAS_HAND_PROFILE=$RUNNER_TEMP/"));
+});
+
+test("the build of a release has the hand", () => {
+  const step = read(".github/workflows/build-release-files-macos.yml").split("- name: Build release app bundle\n")[1].split("\n\n")[0];
+  assert.match(step, /^ {10}ATLAS_MAC_HAND: "1"$/m);
 });
 
 test("a profile that fits has no problem, and each that does not is named", () => {
@@ -147,10 +141,12 @@ test("the entitlement, the profile, the team and the name of a signed app have t
   ]) {
     assert.match(signedProblems(signed(changes)).join("\n"), says);
   }
-  assert.deepEqual(signedProblems(signed({ isInApp: false, app: { ...app, entitlements: {} }, profile: null })), []);
+  for (const isInApp of [true, false]) {
+    assert.deepEqual(signedProblems(signed({ isInApp, app: { ...app, entitlements: {} }, profile: null })), []);
+  }
 });
 
-test("a garbled profile in the secret stops no release by itself", (t) => {
+test("a garbled profile in the secret is no profile to the signing", (t) => {
   const step = read(".github/workflows/release-macos.yml").split("- name: Place the provisioning profile of the hand\n")[1].split("\n\n")[0];
   const script = step.split("run: |\n")[1].replace(/^ {10}/gm, "");
   const folder = mkdtempSync(path.join(os.tmpdir(), "atlas-hand-secret-"));
@@ -159,7 +155,6 @@ test("a garbled profile in the secret stops no release by itself", (t) => {
   const done = spawnSync("bash", ["-eo", "pipefail", "-c", script], { env, encoding: "utf8" });
   assert.equal(done.status, 0, done.stderr);
   const named = /^ATLAS_HAND_PROFILE=(.+)$/m.exec(readFileSync(env.GITHUB_ENV, "utf8"))[1];
-  assert.deepEqual(handSigning({ isInApp: false, isAdhoc: false, isTrial: false, env: { ATLAS_HAND_PROFILE: named } }), {});
   assert.throws(() => readProfile(readFileSync(named)), /holds no property list/);
 });
 

@@ -28,6 +28,9 @@ mod folders;
 mod going_on;
 mod new_tasks;
 mod on_an_account;
+mod project_folder;
+mod rules;
+mod tidying;
 
 const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
@@ -94,6 +97,11 @@ const SETTINGS: Settings = Settings {
         began.any(|one| folder.join(one).exists())
     },
     own_status_line: |_, _| OwnStatusLine::Unknown,
+    denied_reads: |folder, _| match std::fs::read_to_string(folder.join(".claude/denied")) {
+        Ok(text) if text.starts_with('?') => Err(".claude/denied".into()),
+        Ok(text) => Ok(text.lines().map(str::to_owned).collect()),
+        Err(_) => Ok(Vec::new()),
+    },
 };
 fn sign_ins(home: &Path) -> SignIns {
     SignIns::for_account("tester", home, Path::new("/bin/zsh"))
@@ -133,6 +141,7 @@ impl Desk {
         };
         desk.work.keep_in(&desk.at("home/kept"));
         desk.work.keep_settings_in(&desk.at("home/settings"));
+        desk.work.keep_rules_in(&desk.at("home/settings"));
         fs::write(desk.at("home/bin/says-who"), SAYS_WHO).unwrap();
         desk.write_program("home/bin/claude", STAND_IN);
         desk.repository("shop");
@@ -158,6 +167,7 @@ impl Desk {
         let work = StartedWork::new(self.work.settings, host, accounts, sign_ins(&home));
         work.keep_in(&self.at("home/kept"));
         work.keep_settings_in(&self.at("home/settings"));
+        work.keep_rules_in(&self.at("home/settings"));
         work
     }
 
@@ -216,6 +226,7 @@ impl Desk {
             message: message.into(),
             branch: None,
             own: ForThisTask::default(),
+            conversation: None,
             report: ReportAsked::No,
             account: AccountId::Terminal,
             size: SIZE,

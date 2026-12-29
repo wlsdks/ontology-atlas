@@ -69,6 +69,16 @@ fn the_files_stand_beside_the_places_that_were_set_at_the_start() {
             group("outside src/legacy", &["src/legacy/old.ts"]),
         ]
     );
+    assert_eq!(ticket["sessionPlace"]["worktree"], "pay");
+    let top = ticket["sessionPlace"]["repositoryPath"].as_str().unwrap();
+    assert!(is_same_folder(Path::new(top), &shop.at("shop")), "{top}");
+    let made = ticket["commits"]["made"].as_array().unwrap();
+    let made: Vec<_> = made
+        .iter()
+        .map(|one| one["commit"].as_str().unwrap())
+        .collect();
+    assert_eq!(made.len(), 3);
+    assert_eq!(ticket["commits"]["newest"], made[0]);
     let changes = &ticket["changes"];
     assert_eq!(
         (&changes["total"], &changes["outside"]),
@@ -81,7 +91,7 @@ fn the_files_stand_beside_the_places_that_were_set_at_the_start() {
         &json!({ "added": 3, "removed": 0 }),
         "with what waits"
     );
-    let place = |place: Value, changed: Value| json!({ "kind": "place", "place": place, "changed": changed });
+    let place = |place: Value, changed: Value| json!({ "kind": "place", "place": place, "changed": changed, "widenedAt": null });
     let concept = |concept: &str| json!({ "kind": "concept", "concept": concept });
     assert_eq!(
         ticket["mustNot"],
@@ -93,7 +103,85 @@ fn the_files_stand_beside_the_places_that_were_set_at_the_start() {
         ])
     );
     assert_eq!(ticket["widened"][0]["why"], "the page is wrong now");
+    let waits = &changes["places"][0]["files"][1];
+    assert!(waits["changedAt"].is_string(), "{waits}");
     assert!(ticket["markdown"].as_str().unwrap().contains("the price"));
+}
+
+#[test]
+fn a_place_the_scope_was_widened_into_breaks_no_promise_and_says_when() {
+    let shop = Shop::new();
+    shop.worktree("pay");
+    let plan = work_tickets::Plan {
+        must_not_change: scopes(&["src/", "docs/"]),
+        ..work_tickets::Plan::default()
+    };
+    let number = shop.begin_with("pay", &["tests/"], plan);
+    shop.commit("pay", "src/pay/card.ts", "1\n");
+    shop.commit("pay", "src/legacy/old.ts", "1\n");
+    let widen = Addition::Widen {
+        may_change: scopes(&["src/pay/"]),
+        why: "the card is wrong".into(),
+    };
+    shop.store().add(number, &[widen]).unwrap();
+    shop.look();
+    let ticket = opened(&shop, number);
+    let [source, docs] = [&ticket["mustNot"][0], &ticket["mustNot"][1]];
+    assert_eq!(source["changed"], 1, "the file outside of what was added");
+    assert_eq!(source["widenedAt"], ticket["widened"][0]["widenedAt"]);
+    assert_eq!(
+        (&docs["changed"], &docs["widenedAt"]),
+        (&json!(0), &json!(null))
+    );
+}
+
+#[test]
+fn a_file_moved_out_of_a_place_to_keep_breaks_the_promise_though_its_new_place_was_added() {
+    let shop = Shop::new();
+    shop.commit("shop", "src/legacy/old.ts", "one\ntwo\nthree\nfour\n");
+    shop.worktree("pay");
+    let plan = work_tickets::Plan {
+        must_not_change: scopes(&["src/legacy/"]),
+        ..work_tickets::Plan::default()
+    };
+    let number = shop.begin_with("pay", &["tests/"], plan);
+    let widen = Addition::Widen {
+        may_change: scopes(&["src/pay/"]),
+        why: "the card is wrong".into(),
+    };
+    shop.store().add(number, &[widen]).unwrap();
+    std::fs::create_dir_all(shop.at("pay").join("src/pay")).unwrap();
+    shop.git("pay", &["mv", "src/legacy/old.ts", "src/pay/old.ts"]);
+    shop.git("pay", &["commit", "-qm", "move"]);
+    shop.look();
+    let kept = opened(&shop, number)["mustNot"][0].take();
+    assert_eq!(
+        (&kept["changed"], &kept["widenedAt"]),
+        (&json!(1), &json!(null))
+    );
+}
+
+#[test]
+fn a_concept_added_later_takes_in_its_files_of_a_folder_to_keep_and_says_when() {
+    let shop = Shop::new();
+    shop.worktree("pay");
+    let plan = work_tickets::Plan {
+        must_not_change: scopes(&["src/"]),
+        ..work_tickets::Plan::default()
+    };
+    let number = shop.begin_with("pay", &["tests/"], plan);
+    shop.commit("pay", "src/pay/card.ts", "1\n");
+    shop.commit("pay", "src/legacy/old.ts", "1\n");
+    let widen = Addition::Widen {
+        may_change: scopes(&["capabilities/pay"]),
+        why: "the card is wrong".into(),
+    };
+    shop.store().add(number, &[widen]).unwrap();
+    shop.look();
+    let ticket = opened(&shop, number);
+    let kept = &ticket["mustNot"][0];
+    assert_eq!(kept["changed"], 1);
+    assert_eq!(kept["widenedAt"], ticket["widened"][0]["widenedAt"]);
 }
 
 #[test]
@@ -272,4 +360,60 @@ fn a_line_of_another_agent_carries_its_name_and_one_of_the_tickets_own_none() {
     let found = opened(&shop, number)["found"].take();
     let by = [&found[0]["by"], &found[1]["by"]];
     assert_eq!(by, [&json!(null), &json!("codex")], "{found}");
+}
+
+#[test]
+fn a_point_seen_met_says_how_many_files_changed_since() {
+    let shop = Shop::new();
+    shop.worktree("pay");
+    let plan = work_tickets::Plan {
+        done_when: vec!["a card is kept".into(), "the total is right".into()],
+        ..work_tickets::Plan::default()
+    };
+    let number = shop.begin_with("pay", &["src/pay/"], plan);
+    let moved = |file: &str, seconds: i64| {
+        let moment = std::time::SystemTime::now();
+        let by = std::time::Duration::from_secs(seconds.unsigned_abs());
+        let moment = if seconds < 0 {
+            moment - by
+        } else {
+            moment + by
+        };
+        let file = std::fs::File::options()
+            .write(true)
+            .open(shop.at("pay").join(file));
+        file.unwrap().set_modified(moment).unwrap();
+    };
+    shop.write("pay", "src/pay/card.ts", "1\n");
+    shop.write("pay", "src/pay/total.ts", "1\n");
+    moved("src/pay/card.ts", -60);
+    moved("src/pay/total.ts", -60);
+    let check = |met: work_tickets::Met, how: &str| {
+        let how = Some(how.to_string());
+        let checked = work_tickets::Checked { met, how };
+        let check = Addition::Check { point: 1, checked };
+        shop.store().add(number, &[check]).unwrap();
+    };
+    check(work_tickets::Met::Met, "card.test.ts passes");
+    let points = || opened(&shop, number)["doneWhen"].take();
+    let told = points();
+    assert_eq!(told[0]["changedSince"], 0);
+    assert_eq!(told[0]["earlier"], json!([]));
+    assert_eq!(
+        (&told[1]["changedSince"], &told[1]["checkedAt"]),
+        (&Value::Null, &Value::Null)
+    );
+
+    // A commit of what was seen changes none of it.
+    shop.commit("pay", "src/pay/card.ts", "1\n");
+    moved("src/pay/card.ts", -60);
+    assert_eq!(points()[0]["changedSince"], 0);
+    shop.write("pay", "src/pay/total.ts", "1\n2\n");
+    moved("src/pay/total.ts", 60);
+    assert_eq!(points()[0]["changedSince"], 1);
+
+    check(work_tickets::Met::NotMet, "the total broke it");
+    let told = points();
+    assert_eq!(told[0]["changedSince"], Value::Null);
+    assert_eq!(told[0]["earlier"][0]["how"], "card.test.ts passes");
 }

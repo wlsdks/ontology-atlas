@@ -20,6 +20,8 @@ export function sessionOf(number: number, agent: Partial<RunningAgent> = {}, ses
     hue: HUES[number - 1] ?? null,
     name,
     endedAtMs: null,
+    toolUsesPer20s: agent.toolUsesPer20s ?? [],
+    workedIn: agent.worktreeIds ?? [worktreeId],
     ...session,
     agent: {
       key: `agent:${pid}`,
@@ -68,7 +70,7 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     map: 'none',
     platform: 'macos',
     processesUnread: null,
-    switches: { list: true, names: true, steps: true, pulse: true, load: true },
+    switches: { list: true, names: true, steps: true, words: true, pulse: true, load: true },
     sessionList: 'read',
     sessionsReadAtMs: 0,
     board: { groups: [{ key: 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } },

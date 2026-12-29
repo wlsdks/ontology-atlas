@@ -316,7 +316,7 @@ function SkillRead({ item, largestIn, t }: { item: SetupItem; largestIn: string 
       {item.description ? (
         <blockquote
           data-harness-skill-description
-          className="text-pretty border-l-2 border-[color:var(--color-border-strong)] pl-3 text-body text-[color:var(--color-text-secondary)]"
+          className="text-pretty rounded-card bg-[color:var(--color-overlay-2)] px-3.5 py-2.5 text-body text-[color:var(--color-text-secondary)]"
         >
           {item.description}
         </blockquote>

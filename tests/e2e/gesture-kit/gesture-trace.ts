@@ -52,7 +52,8 @@ export const FLICK: HandProfile = { reportEveryMs: 8, travel: (t) => t * t, whol
 export const PRESS_HOLD_RELEASE: HandProfile = { ...TRACKPAD_120, holdBeforeReleaseMs: HOLD_PAST_RELEASE_WINDOW_MS };
 
 /** One drag through `offsets` (from the press point), `stepsPerLeg` reports on each straight leg. */
-export function dragTrace(from: Point, offsets: readonly Point[], profile: HandProfile, stepsPerLeg = 24): GestureTrace {
+export function dragTrace(pressPoint: Point, offsets: readonly Point[], profile: HandProfile, stepsPerLeg = 24): GestureTrace {
+  const from = profile.wholePixels ? { x: Math.round(pressPoint.x), y: Math.round(pressPoint.y) } : pressPoint;
   const trace: GestureEvent[] = [
     { atMs: 0, kind: "move", ...from },
     { atMs: profile.reportEveryMs, kind: "press", ...from },

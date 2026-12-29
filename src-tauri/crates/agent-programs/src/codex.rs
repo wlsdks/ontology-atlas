@@ -26,9 +26,9 @@ use std::time::Duration;
 
 use agent_talk::program::{
     AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HoldsBy,
-    HookLine, HookWay, InputLine, IsJudged, LastModel, Named, OnAccount, OwnCommand, Record,
-    Report, RuledCall, RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells,
-    TextOfWord, ToHandOver, ToolCall, ToolGiven, Word,
+    HookLine, HookWay, InputLine, IsJudged, LastModel, ModelName, Named, OnAccount, OwnCommand,
+    Record, Report, RuledCall, RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram,
+    Tells, TextOfWord, ToHandOver, ToolCall, ToolGiven, Word,
 };
 use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value, json};
@@ -113,6 +113,19 @@ impl TalkProgram for Codex {
 
     fn goes_on(&self, session: &str) -> String {
         format!(" resume {session}")
+    }
+
+    fn takes_model(&self, model: &ModelName) -> String {
+        format!(" --model '{}'", model.as_str())
+    }
+
+    /// It reads `AGENTS.md` whatever its settings say.
+    fn leaves_out(&self, _: &[String], _: &[String]) -> Option<Map<String, Value>> {
+        None
+    }
+
+    fn leaves_out_since(&self) -> Option<[u16; 3]> {
+        None
     }
 
     fn refuses_with(&self) -> u8 {

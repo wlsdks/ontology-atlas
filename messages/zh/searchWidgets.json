@@ -160,7 +160,8 @@
       "searchPalette": "搜索",
       "hubRail": "枢纽栏",
       "docsPalette": "本体文档 · 搜索",
-      "work": "工作"
+      "work": "工作",
+      "git": "Git"
     },
     "rows": {
       "walkNeighbors": "移到相连的概念",
@@ -225,7 +226,8 @@
       "toggleTaskResult": "收起或展开已更改的文件和终端",
       "stepChangedFiles": "阅读已更改的文件时，打开上一个或下一个",
       "closeChangedFile": "关闭正在阅读的已更改文件",
-      "goTo_thisComputer": "前往这台电脑"
+      "goTo_thisComputer": "前往这台电脑",
+      "newBranch": "新建分支"
     },
     "keys": {
       "drag": "拖动",

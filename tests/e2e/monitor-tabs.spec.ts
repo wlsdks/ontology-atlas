@@ -31,7 +31,7 @@ test.describe("Moving about in Work", () => {
 
   test("keeps the list beside the worktrees, leaves them for the page of this computer, and walks back", async ({ page }) => {
     await openMonitorFour(page);
-    await expect(openRow(page)).toContainText("New worktree");
+    await expect(openRow(page)).toHaveText("repo");
     await openView(page, "worktrees");
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 }), "the page is still Work").toHaveText("Work");
@@ -43,7 +43,7 @@ test.describe("Moving about in Work", () => {
     await page.goBack();
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await page.goBack();
-    await expect(openRow(page)).toContainText("New worktree");
+    await expect(openRow(page)).toHaveText("repo");
     await expect(place(page)).toHaveCount(0);
   });
 
@@ -118,30 +118,13 @@ test.describe("Moving about in Work", () => {
     await expect(placeName(page, "Worktrees")).toBeVisible();
   });
 
-  test("opens this computer from the rail on the view and the unit it was left on, and from the bar at a glance", async ({ page }) => {
-    await openMonitorFour(page);
-    await openView(page, "chart");
-    await page.getByTestId("timeline-unit").getByRole("radio").nth(1).click();
-    await expect.poll(() => query(page)).toContain("unit=memory");
-    const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
-    await rail("changes").click();
-    await rail("thisComputer").click();
-    await expect(page.getByTestId("timeline-unit").getByRole("radio", { checked: true })).toHaveText("Memory");
-    await computer(page).click();
-    await expect(page.getByTestId("computer-bar-cores")).toBeVisible();
-    await expect(panel(page), "no panel over the page that says it all").toHaveCount(0);
-    await rail("changes").click();
-    await rail("thisComputer").click();
-    await expect(page.getByTestId("computer-bar-gb")).toBeVisible();
-  });
-
   test("opens the old address of Work's chart on the page of this computer", async ({ page }) => {
     await openMonitorFour(page);
     await page.goto("/en/work-status/?view=timeline&unit=memory&span=5");
     await expect(page).toHaveURL(/\/en\/this-computer\/\?view=chart&unit=memory&span=5$/);
   });
 
-  test("opens the session that was open again after another screen, and New task once that was chosen", async ({ page }) => {
+  test("opens the session that was open again after another screen, and the project's terminal once that was left", async ({ page }) => {
     await openMonitorFour(page);
     const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
     const leaveAndReturn = async () => {
@@ -156,7 +139,7 @@ test.describe("Moving about in Work", () => {
     }
     await page.keyboard.press("Escape");
     await leaveAndReturn();
-    await expect(openRow(page)).toContainText("New worktree");
+    await expect(openRow(page)).toHaveText("repo");
   });
 
   test("holds the list and the words in it in one place whatever is opened, and the words of the bar too", async ({ page }) => {
@@ -172,6 +155,7 @@ test.describe("Moving about in Work", () => {
         return { list: document.querySelector("[data-testid=work-list]")!.getBoundingClientRect().width, new: words("work-new"), trees: words("work-worktrees"), computer: words("work-computer"), bar: document.querySelector("[data-testid=status-bar]")!.getBoundingClientRect().top };
       });
       await elsewhereRowOf(page, "Export as CSV").click();
+      await expect(place(page), "the worktrees of the width before have closed").toHaveCount(0);
       const before = await at();
       await openView(page, "worktrees");
       expect(await at(), `worktrees at ${width}`).toEqual(before);
@@ -253,9 +237,8 @@ test.describe("Moving about in Work", () => {
       const invoke = internals.invoke.bind(internals);
       internals.invoke = (command, args) => (command === "pick_source_directory" ? Promise.resolve(other) : invoke(command, args));
     }, `${REPO_ROOT}-two`);
-    await page.getByTestId("work-new").click();
     await chooseOtherFolder(page);
-    await expect(page.getByTestId("work-new-task")).toBeVisible();
+    await expect(page.getByTestId("work-project")).toBeVisible();
     expect(query(page)).toBe("?task=new");
     await openView(page, "worktrees");
     await sessionButton(page, "chore-lint-rules").click();
@@ -303,5 +286,29 @@ test.describe("This computer in the bar", () => {
     await load.getByRole("radio", { name: "On" }).click();
     await expect(computer(page)).toContainText(/CPU\s*38%/);
     expect((await bridgeCalls(page)).loadSamples).toBeGreaterThan(samplesWhileOff);
+  });
+});
+
+test.describe("This computer on the rail, which only a Mac has", () => {
+  failOnConsoleNoise();
+  test.use({ userAgent: ON_A_MAC });
+
+  test("opens this computer from the rail on the view and the unit it was left on, and from the bar at a glance", async ({ page }) => {
+    await openMonitorFour(page);
+    // Beside a terminal the focus goes back to that instead.
+    await elsewhereRowOf(page, "Export as CSV").click();
+    await openView(page, "chart");
+    await page.getByTestId("timeline-unit").getByRole("radio").nth(1).click();
+    await expect.poll(() => query(page)).toContain("unit=memory");
+    const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
+    await rail("changes").click();
+    await rail("thisComputer").click();
+    await expect(page.getByTestId("timeline-unit").getByRole("radio", { checked: true })).toHaveText("Memory");
+    await computer(page).click();
+    await expect(page.getByTestId("computer-bar-cores")).toBeVisible();
+    await expect(panel(page), "no panel over the page that says it all").toHaveCount(0);
+    await rail("changes").click();
+    await rail("thisComputer").click();
+    await expect(page.getByTestId("computer-bar-gb")).toBeVisible();
   });
 });

@@ -112,14 +112,16 @@ test.describe("Work at 1040 x 720", () => {
 test.describe("Work at 1440 x 900", () => {
   failOnConsoleNoise();
 
-  test("draws the agent and a plain terminal beside it with graphics, and Control+B reaches the program", async ({ page }) => {
+  test("draws the agent and the terminal of the tab beside it with graphics, and Control+B reaches the program", async ({ page }) => {
     const nowMs = Date.now();
     const works = inAtlas(FIVE[0]!);
     const world = monitorWorld(nowMs, [works]);
     const terminals = [{ id: "agent", kind: "claude" as const, isRunning: true, agent: { is: "running" as const } }, { id: "plain", kind: "shell" as const, isRunning: true, agent: null }];
     await openWorkStatus(page, world.rows, world.activity, { system: "macos", width: 1440, height: 900, sessions: world.sessions, tasks: [taskOf(nowMs, works, { terminals })] });
     await workRows(page).first().getByRole("button").first().click();
-    for (const place of ["work-agent", "work-terminals"]) await expect(page.getByTestId(place).locator("canvas").first()).toBeVisible();
+    await expect(page.getByTestId("work-agent").locator("canvas").first()).toBeVisible();
+    await page.getByTestId("work-tab").click();
+    await expect(page.getByTestId("work-terminal").locator("canvas").first()).toBeVisible();
     const typed = async () => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "terminal_write");
     const before = (await typed()).length;
     await page.keyboard.press("Control+KeyB");

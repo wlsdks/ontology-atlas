@@ -107,6 +107,12 @@ impl Running {
         let table = tauri::async_runtime::block_on(self.machine.processes(budget.left()?));
         Ok(agents_told(table))
     }
+
+    /// The same by a listing that began after this ask, for whoever acts on it.
+    pub fn agents_anew(&self, budget: &Budget) -> Result<Known<Agents>, Late> {
+        let table = tauri::async_runtime::block_on(self.machine.processes_anew(budget.left()?));
+        Ok(agents_told(table))
+    }
 }
 
 /// What the agents in a terminal started and did not wait for.

@@ -58,6 +58,7 @@ const FOR_TESTS: Record<string, string> = {
   'test-git-settings: git_that_never_finishes': 'a Git that hangs at one argument, for the tests of a deadline',
   'test-git-settings: git_that_waits': 'a Git that is slow at one argument, for the tests of a wait',
   'test-git-settings: forget_addresses': 'takes the addresses out of a made repository before a test copies it to another place; the crate is only ever a dev-dependency',
+  'test-git-settings: without_hard_links': 'a program that no hard link is made for, for the tests of a lock on a disk that has none; the crate is only ever a dev-dependency',
   'turn-judge: into_allowed': 'why a verdict lets a call go, held to the recorded answers',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };

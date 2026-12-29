@@ -26,7 +26,7 @@ const [terminal, work] = twoAccounts.accounts as [AccountRow, AccountRow];
 
 function draw() {
   const presses = { onComputer: vi.fn(), onTrees: vi.fn(), onUsage: vi.fn() };
-  render(<IntlProvider locale="en" messages={en}><StatusBar isComputerOpen={false} isOnTrees={false} {...presses} /></IntlProvider>);
+  render(<IntlProvider locale="en" messages={en}><StatusBar isComputerOpen={false} isOnComputer={false} isOnTrees={false} {...presses} /></IntlProvider>);
   return presses;
 }
 
@@ -118,7 +118,32 @@ it("calls the terminal's account by the name it was given, as soon as it is give
   expect(usage).not.toHaveTextContent('Terminal account');
 });
 
-it('has no line for plans where no account told a figure', () => {
+it('says what brings the first figure, and leads there', async () => {
+  told.accounts = [{ ...terminal, usage: { is: 'afterAnswer' } }, { ...work, isSignedOut: true }];
+  const { onUsage } = draw();
+  const line = await screen.findByTestId('status-bar-usage');
+  expect(line).toHaveTextContent(en.statusBar.usageAfterWork);
+  fireEvent.click(line);
+  expect(onUsage).toHaveBeenCalledOnce();
+  cleanup();
+  told.accounts = [{ ...terminal, isSignedOut: true }, { ...work, isSignedOut: true }];
   draw();
+  expect(await screen.findByTestId('status-bar-usage')).toHaveTextContent(en.statusBar.usageSignIn);
+});
+
+it('has no line for plans where the shell decides the account, since no press here brings a figure', async () => {
+  told.accounts = [{ ...terminal, shellDecides: true }, { ...work, folderIsThere: false }];
+  draw();
+  await act(async () => {});
   expect(screen.queryByTestId('status-bar-usage')).toBeNull();
+});
+
+it('is the open page on the page of the computer, where it raises no dialog', () => {
+  tell(calm);
+  const presses = { onComputer: vi.fn(), onTrees: vi.fn(), onUsage: vi.fn() };
+  render(<IntlProvider locale="en" messages={en}><StatusBar isComputerOpen={false} isOnComputer isOnTrees={false} {...presses} /></IntlProvider>);
+  const button = screen.getByTestId('work-computer');
+  expect(button).toHaveAttribute('aria-current', 'page');
+  expect(button).not.toHaveAttribute('aria-expanded');
+  expect(button).not.toHaveAttribute('aria-haspopup');
 });

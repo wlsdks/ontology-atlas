@@ -11,6 +11,7 @@ use confined_files::{
     ProbeFolder, StoredError, StoredRecord, prune_set_aside, read_stored, remove_copies_of,
     remove_left_temporaries, remove_stored, replace_stored,
 };
+use rule_versions::VersionNumber;
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -19,6 +20,7 @@ use uuid::Uuid;
 use crate::answers::{LostLine, WhyLost};
 use crate::branch_name::short_line;
 use crate::project::is_something_at;
+use crate::tidied::Tidied;
 use crate::what_came::{AsKept, KeptEnd, KeptTurn};
 
 /// What a save does where no line stands: the first writes one, and any later one leaves it gone, since
@@ -37,6 +39,9 @@ pub(crate) enum Saved {
 
 /// A build that writes another tool, or means something else by a field, writes a larger one.
 const FORMAT: u32 = 1;
+/// Of a line whose folder was cleared away: a build before it would forget the line, since folder and Git's
+/// record are gone, and with it what is held. It leaves a larger format alone.
+const CLEARED_AWAY: u32 = 2;
 const FORMAT_FIELD: &str = "format";
 const CLAUDE_CODE: &str = "claude";
 const ENDING: &str = ".json";
@@ -60,6 +65,12 @@ pub(crate) struct KeptLine {
     /// The account of the tool it runs on for good. Without one it is the terminal's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) account: Option<Account>,
+    /// The model it is started with each time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) model: Option<String>,
+    /// The version of the rules it reads. Without one it reads its folder's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) rules: Option<KeptRules>,
     /// The first one, and the spare where there is one. None until an agent is opened: a start that
     /// Atlas died in left it so. With one an agent was opened, which does not say that its conversation
     /// began: the person may have left the question whether to trust the folder.
@@ -79,9 +90,21 @@ pub(crate) struct KeptLine {
     pub(crate) last_turn: Option<AsKept<KeptTurn>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) what_came: Option<AsKept<KeptEnd>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) tidied: Option<Tidied>,
+    /// The name of what this run gave back, which no older line brings back.
+    #[serde(skip)]
+    pub(crate) let_go: Option<String>,
     /// Fields of a later build, written back as they were found.
     #[serde(flatten)]
     later: Map<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct KeptRules {
+    /// What all worktrees of its repository share, which the versions are kept by.
+    pub(crate) project: PathBuf,
+    pub(crate) version: VersionNumber,
 }
 
 impl KeptLine {
@@ -96,6 +119,8 @@ impl KeptLine {
             name: None,
             tool: CLAUDE_CODE.into(),
             account: None,
+            model: None,
+            rules: None,
             conversations: Vec::new(),
             started_at: 0,
             has_begun: false,
@@ -103,6 +128,8 @@ impl KeptLine {
             without_agent: false,
             last_turn: None,
             what_came: None,
+            tidied: None,
+            let_go: None,
             later: Map::new(),
         }
     }
@@ -115,18 +142,35 @@ impl KeptLine {
     }
 
     /// `self` over what stands in the file: a later build's fields and a conversation another Atlas
-    /// began, or saw begin, stay, and so does an end it heard later.
+    /// began, or saw begin, stay, and so does an end it heard later, and a folder it cleared away.
     pub(crate) fn over(mut self, standing: Self) -> Self {
         self.later = standing.later;
         self.has_begun |= standing.has_begun;
         self.report_asked |= standing.report_asked;
         self.last_turn = AsKept::newer(self.last_turn, standing.last_turn);
         self.what_came = AsKept::newer(self.what_came, standing.what_came);
+        let let_go = self.let_go.take();
+        self.tidied = self.tidied.or_else(|| {
+            standing
+                .tidied
+                .filter(|one| let_go.as_ref() != Some(&one.name))
+        });
         for conversation in standing.conversations {
             if !self.conversations.contains(&conversation) {
                 self.conversations.push(conversation);
             }
         }
+        self.of_its_format()
+    }
+}
+
+impl KeptLine {
+    fn of_its_format(mut self) -> Self {
+        self.format = if self.tidied.is_some() {
+            CLEARED_AWAY
+        } else {
+            FORMAT
+        };
         self
     }
 }
@@ -145,7 +189,7 @@ impl KeptLines {
     }
 
     fn read(&self, first: Uuid) -> io::Result<StoredRecord<KeptLine>> {
-        read_stored(&self.file(first), FORMAT_FIELD, FORMAT, |bytes| {
+        read_stored(&self.file(first), FORMAT_FIELD, CLEARED_AWAY, |bytes| {
             let mut line: KeptLine = serde_json::from_slice(bytes)?;
             line.work = short_line(&line.work);
             line.name = line.name.as_deref().map(short_line);
@@ -225,7 +269,7 @@ impl KeptLines {
                     *kept = line.clone().over(kept.clone());
                     kept
                 }
-                other => other.with(line.clone())?,
+                other => other.with(line.clone().of_its_format())?,
             };
             let text = serde_json::to_vec(&*kept).map_err(io::Error::from)?;
             saved = replace_stored(&self.file(first), &mut kept, &text).map(|_| Saved::Written);

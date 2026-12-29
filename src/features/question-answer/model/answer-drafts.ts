@@ -19,6 +19,14 @@ export function answerDraftKey(rootPath: string | null, row: Pick<RecordedUnknow
   return `${rootPath ?? ''}${KEY_CUT}${statementKey(row)}`;
 }
 
+/**
+ * A half-written answer that is to no open question: to a document kept for the person, or what a
+ * description should say. Its key starts with none of a folder's own, so no list of questions takes it for one.
+ */
+export function ownDraftKey(kind: 'kept' | 'correction', rootPath: string | null, slug: string, asked: string | null = null): string {
+  return [kind, rootPath ?? '', slug, asked ?? ''].join(KEY_CUT);
+}
+
 const MEMORY = 'unknowns:answer-drafts';
 const NONE: AnswerDrafts = {};
 const hasWords = (drafts: AnswerDrafts) => Object.values(drafts).some((draft) => draft.trim() !== '');

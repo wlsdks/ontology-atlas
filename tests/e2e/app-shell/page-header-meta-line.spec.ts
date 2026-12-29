@@ -5,18 +5,19 @@ import { installGitBridge, openGit } from '../git/git-bridge';
  * A page header's meta stands on the bar's row while everything fits there at its natural width;
  * past that width it moves to a line directly under the bar. Nothing is hidden and nothing shrinks:
  * the bar's actions stay inside the window and the meta's words stay whole. The meta of
- * Git is its branch; a planted button beside it carries the long case.
+ * Projects is how many there are; a planted button beside it carries the long case.
  */
 
 const LONG_FACT = 'ontology-atlas-workshop-control-tower-integration-repository, read from its own folder a moment ago';
 const meta = (page: Page) => page.locator('[data-page-header-meta]');
 
-/** Opens Git and stands `fact` beside its own meta, as a page with a longer one would. */
+/** Opens Projects and stands `fact` beside its own meta, as a page with a longer one would. */
 async function openWithMeta(page: Page, fact: string, width: number) {
   await page.setViewportSize({ width, height: 800 });
   await installGitBridge(page);
   await openGit(page);
-  await expect(page.getByTestId('git-branch')).toBeVisible({ timeout: 60_000 });
+  await page.goto('/en/projects/');
+  await expect(page.getByTestId('project-selector-count')).toBeVisible({ timeout: 60_000 });
   await meta(page).evaluate((element, text) => {
     const planted = document.createElement('button');
     planted.dataset.testid = 'planted-fact';
@@ -53,7 +54,8 @@ for (const width of [1040, 1200, 1512]) {
   test(`a long meta keeps every word and the actions in the window (${width})`, async ({ page }) => {
     await openWithMeta(page, LONG_FACT, width);
     // The meta's words arrive inside it; the bar settles within the frame its size changes in.
-    await expect.poll(async () => (await headerFacts(page)).rowOverflow, { message: 'the bar row holds its children' }).toBeLessThanOrEqual(0);
+    // The row clips nothing before that frame either, so it is the actions that say the bar has settled.
+    await expect.poll(async () => (await headerFacts(page)).actionsRight, { message: 'the actions stay inside the window' }).toBeLessThanOrEqual(width);
     const facts = await headerFacts(page);
     expect(facts.rowOverflow, 'the bar row holds its children').toBeLessThanOrEqual(0);
     expect(facts.actionsRight, 'the actions stay inside the window').toBeLessThanOrEqual(width);
@@ -83,8 +85,8 @@ test('a meta that moves between the row and the line under it keeps the keyboard
     const row = document.querySelector<HTMLElement>('[data-page-header-row]')!;
     new ResizeObserver(() => overflows.push(row.scrollWidth - row.clientWidth)).observe(row);
   });
-  await page.setViewportSize({ width: 1100, height: 800 });
-  await expect.poll(async () => (await headerFacts(page)).inBar, { message: 'at 1100 the meta moves under the bar' }).toBe(false);
+  await page.setViewportSize({ width: 1040, height: 800 });
+  await expect.poll(async () => (await headerFacts(page)).inBar, { message: 'at 1040 the meta moves under the bar' }).toBe(false);
   const overflows = await page.evaluate(() => (window as unknown as { __rowOverflow: number[] }).__rowOverflow);
   expect(Math.max(...overflows), 'no painted frame shows the row overflowing').toBeLessThanOrEqual(0);
   await expect(button, 'focus stays on the button as the meta moves').toBeFocused();
@@ -99,7 +101,7 @@ test('the line under the bar starts under the page’s name', async ({ page }) =
   const lefts = await page.evaluate(() => {
     return {
       name: document.querySelector('[data-page-title]')!.getBoundingClientRect().left,
-      meta: document.querySelector('[data-page-header-meta] [data-testid="git-branch"] svg')!.getBoundingClientRect().left,
+      meta: document.querySelector('[data-page-header-meta]')!.firstElementChild!.getBoundingClientRect().left,
     };
   });
   expect(Math.abs(lefts.meta - lefts.name), 'the fact starts under the name').toBeLessThanOrEqual(1);

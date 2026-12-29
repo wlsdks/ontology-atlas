@@ -2,12 +2,12 @@ import type { TaskEnd } from '@/shared/contract/task-asks';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
-import { hasEnded, runsElsewhere } from '@/widgets/work-monitor';
+import { hasEnded, runsElsewhere, waitsForPerson } from '@/widgets/work-monitor';
 import type { ListRow } from '@/widgets/work-monitor';
 import { rowCameOf, type RowCame } from './came/what-came';
 import type { RowGlyph } from './StateGlyph';
 import type { TaskSpell } from './TaskState';
-import { isFolderAway, lostPlaceOf } from './use-place-words';
+import { isFolderAway, isTidiedAway, lostPlaceOf } from './use-place-words';
 
 /** A longer command is read where it is asked: a part of it here would look like the whole. */
 const MOST_LETTERS = 96;
@@ -25,12 +25,20 @@ export function askedCommandOf({ agent: { ask } }: ListRow): AskedCommand {
   return letters > MOST_LETTERS ? { is: 'long', letters, note: line?.description || null } : { is: 'whole', words };
 }
 
+/** The marks of a row whose agent does nothing more by itself. */
+const RESTING: ReadonlySet<RowGlyph | null> = new Set<RowGlyph>(['done', 'idle', 'stopped']);
+
+/** Whether the agent rests, by the mark its row has; one that is silent, or that only its terminal tells of, may still work. */
+export const isAtRest = (session: ListRow | null, task: { of: StartedTask; spell: Pick<TaskSpell, 'doing' | 'isReopened'>; stands: RowStanding | null } | null = null): boolean =>
+  !waitsForPerson(session) && RESTING.has(task ? glyphOf(task.of, session, task.spell, task.stands) : glyphOf(null, session, { doing: 'rests', isReopened: false }));
+
 /** The shape before a row that does not wait; `null` where only its terminal tells what the agent does. Its conversation says it first. */
 export function glyphOf(task: StartedTask | null, session: ListRow | null, { doing, isReopened }: Pick<TaskSpell, 'doing' | 'isReopened'>, stands: RowStanding | null = null): RowGlyph | null {
   if (stands) return stands.is === 'failed' ? 'stopped' : stands.is;
   const agent = session?.agent;
   if (task?.phase.is === 'making') return 'works';
   if (task?.phase.is === 'failed') return 'stopped';
+  if (task && isTidiedAway(task)) return 'idle';
   if (task && isFolderAway(task)) return 'stopped';
   // Its account is asked whether it may start.
   if (task?.account?.check?.is === 'running') return 'works';

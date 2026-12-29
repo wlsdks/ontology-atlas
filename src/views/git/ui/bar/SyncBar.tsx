@@ -1,67 +1,40 @@
 import type { ReactNode, Ref } from "react";
-import { TriangleAlert } from "lucide-react";
+import { Archive, ArrowDownToLine, ArrowUpFromLine, Cloud, GitBranchPlus, RefreshCw, type LucideIcon } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
-import type { GitOperation } from "@/shared/lib/git/tauri-git";
-import { Button } from "@/shared/ui";
-import { ChromeDivider, ChromeSegment } from "@/shared/ui/controls/chrome-group";
-import { Tooltip } from "@/shared/ui/hints/tooltip";
-import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { ACTIONS_FOLDED } from "@/shared/ui/layout/page-header-bar";
-import { LastFetch, useLastFetch, type RemoteAction } from "@/widgets/atlas-git-panel";
+import { TooltipProvider } from "@/shared/ui/hints/tooltip";
+import { GIT_EDGE, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
+import { useLastFetch, type RemoteAction } from "@/widgets/atlas-git-panel";
 
-import type { BarFact, SyncBar as Reading, WaitReason } from "../../model/sync-bar";
+import type { SyncBar as Reading, WaitReason } from "../../model/sync-bar";
 import type { SyncMessage } from "../../model/use-sync-acts";
-import { SyncMenu, type SyncMenuItem } from "./SyncMenu";
+import { BarPress } from "./BarPress";
 
-/** Only what is due wears a box, so the bar says at a look what there is to do. */
-const DUE = "border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-2)] hover:bg-[color:var(--color-overlay-3)]";
-const FACT = "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-body leading-body";
-/** What gives way first when the window is narrower than 1100: the page beside the rail is then under 1036. */
-const ROOMY = "hidden @min-[1036px]/git:inline-flex";
-/** What gives way next, there and only while a line on an agent stands beside the branch. */
-const BESIDE_AN_AGENT = "@max-[1036px]/git:[main:has([data-agent-here])_&]:hidden";
-
-/** A folded bar shows the mark of a fact, and the page under it says the words. */
-const WORDS_FOLDED = "in-[[data-actions-folded]]:sr-only";
-
-/** Each act Git can stop in the middle of, as the messages name it. */
-const STOPPED: Readonly<Record<Exclude<GitOperation, "merge">, string>> = {
-  rebase: "rebase",
-  patches: "patches",
-  "cherry-pick": "cherryPick",
-  revert: "revert",
-  bisect: "bisect",
-};
+const ICON: Readonly<Record<RemoteAction, LucideIcon>> = { fetch: RefreshCw, pull: ArrowDownToLine, push: ArrowUpFromLine };
+/** Fetch, Pull, Push and Stash, one width whatever stands in them, so no press moves another. */
+const WIDTH = "w-17";
+const COUNT = "font-[var(--font-weight-strong)]";
+const QUIET = "text-[color:var(--color-text-tertiary)]";
 
 /**
- * The one place to sync, whatever the sidebar has open: what stands between this branch and its remote, and
- * Fetch, Pull and Push. A press that cannot act keeps its focus and says why in the same line.
+ * What the checked-out branch and its files need next, over the lists on every place of the page: Fetch, Pull and
+ * Push, then a new branch and a stash, always in this order. One at most wears a box, the one that is due. A press
+ * that cannot act keeps its focus and says why in the same line.
  */
-export function SyncBar({
-  reading,
-  lastFetchMs,
-  neverFetched,
-  skipsHook,
-  message,
-  wordsFor,
-  whyItWaits,
-  onPress,
-  connecting,
-  connectRef,
-  onConnect,
-  newBranch,
-  newBranchRef,
-  stash,
-}: {
+export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, skipsHook, message, running, wordsFor, whyItWaits, onPress, connecting, connectRef, onConnect, newBranch, newBranchRef, stash, end }: {
+  /** Where the person stands, while no sidebar beside the bar says it. */
+  band: ReactNode;
   reading: Reading;
+  /** The branch it follows. */
+  upstream: string | null;
   /** `null` when it is not known or no fetch is on record. */
   lastFetchMs: number | null;
   neverFetched: boolean;
   skipsHook: boolean;
   message: SyncMessage | null;
-  /** The act whose words stand in the line while it runs. */
+  running: RemoteAction | null;
+  /** The act whose words a screen reader hears while it runs. */
   wordsFor: RemoteAction | null;
   whyItWaits: (waits: WaitReason) => string;
   onPress: (kind: RemoteAction, waits: WaitReason | null) => void;
@@ -75,124 +48,71 @@ export function SyncBar({
   newBranchRef: Ref<HTMLDivElement>;
   /** `waits` says why there is nothing to do now. */
   stash: { waits: string | null; onPress: () => void };
+  /** At the right end, after what the bar answers. */
+  end: ReactNode;
 }) {
   const t = useTranslations("atlasGit");
-  const words =
-    wordsFor === "fetch" ? t("remoteBusy") : wordsFor === "pull" ? t("track.pulling") : wordsFor === "push" ? t("track.pushing") : null;
-  const told = message?.place === "bar" ? message.text : words;
+  const words = wordsFor === "fetch" ? t("remoteBusy") : wordsFor === "pull" ? t("track.pulling") : wordsFor === "push" ? t("track.pushing") : null;
   const { presses } = reading;
   const fetched = useLastFetch(lastFetchMs);
-  const press = (kind: RemoteAction, label: string, hint?: string, beside?: ReactNode) => {
+  const firstSend = reading.facts.find((fact) => fact.kind === "never-sent");
+  const hints: Readonly<Record<RemoteAction, string>> = {
+    fetch: t("bar.hint.fetch"),
+    pull: t("bar.hint.pull", { upstream: upstream ?? t("track.remoteBare") }),
+    push: [firstSend ? t("sendBranchHint", { branch: firstSend.branch }) : t("bar.hint.push", { upstream: upstream ?? t("track.remoteBare") }), skipsHook && t("bar.pushSkipsHook")].filter(Boolean).join(" "),
+  };
+  const press = (kind: RemoteAction, label: string) => {
     if (!presses) return null;
     const { waits, calls, count } = presses[kind];
-    const spoken = kind === "fetch" ? (fetched?.whole ?? null) : count > 0 ? t(kind === "pull" ? "bar.toPull" : "bar.toPush", { count }) : null;
+    const spoken = kind === "fetch" ? (fetched ?? (neverFetched ? t("bar.noFetch") : null)) : count > 0 ? t(kind === "pull" ? "bar.toPull" : "bar.toPush", { count }) : null;
     return (
-      <ChromeSegment
+      <BarPress
         data-testid={`git-${kind}`}
-        tone="secondary"
-        emphasis={calls}
-        waiting={waits !== null}
-        title={[spoken, hint].filter(Boolean).join(". ") || undefined}
-        badge={count > 0 ? <span aria-hidden className="tabular-nums">{count}</span> : beside}
+        icon={ICON[kind]}
+        value={count > 0 ? <span className={COUNT}>{count}</span> : null}
+        label={label}
+        spoken={spoken}
+        hint={waits === null || waits === "running" ? hints[kind] : whyItWaits(waits)}
+        isDue={calls}
+        isWaiting={waits !== null}
+        isRunning={running === kind}
+        className={WIDTH}
         onClick={() => onPress(kind, waits)}
-        className={cn("min-w-12 justify-center", calls && DUE)}
-      >
-        {label}
-        {spoken ? <span className="sr-only">, {spoken}</span> : null}
-      </ChromeSegment>
+      />
     );
   };
-  const firstSend = reading.facts.find((fact) => fact.kind === "never-sent");
-  // A fact takes no focus, so the press it concerns says it to the keyboard too.
-  const pushHint =
-    [firstSend && t("sendBranchHint", { branch: firstSend.branch }), skipsHook && t("bar.pushSkipsHook")].filter(Boolean).join(" ") || undefined;
-  const toPull = presses?.pull.count ?? 0;
-  const toPush = presses?.push.count ?? 0;
-  const inMenu = (kind: RemoteAction, label: string, notes: readonly ReactNode[]): SyncMenuItem[] => {
-    if (!presses) return [];
-    const { waits, calls } = presses[kind];
-    return [{ kind, label, press: { calls, isWaiting: waits !== null }, onPress: () => onPress(kind, waits), notes: [...notes, waits !== null && waits !== "running" && whyItWaits(waits)].filter(Boolean) }];
-  };
   return (
-    <div data-testid="git-bar" className="flex min-w-0 items-center gap-2 text-[color:var(--color-text-secondary)]">
-      <p role="status" data-testid="git-bar-told" data-gives-way="" title={told ?? undefined} className={cn("min-w-0 truncate text-body leading-body text-[color:var(--color-text-primary)]", !told && "sr-only", ACTIONS_FOLDED.gone)}>
-        {told}
-      </p>
-      <ul data-testid="git-bar-facts" className="contents">
-        {reading.facts.map((fact) => (
-          <li
-            key={fact.kind}
-            data-fact={fact.kind}
-            data-gives-way={fact.kind === "never-sent" ? "" : undefined}
-            className={cn(fact.kind === "never-sent" ? "min-w-0 truncate text-body leading-body" : FACT, fact.kind !== "stopped" && ACTIONS_FOLDED.gone)}
-          >
-            <FactWords fact={fact} />
-          </li>
-        ))}
-        {neverFetched ? (
-          <li data-fact="never-fetched" className={cn(FACT, "@max-fold/page:hidden", "text-[color:var(--color-text-tertiary)]")}>{t("bar.noFetch")}</li>
-        ) : null}
-        {skipsHook ? (
-          <li data-fact="skips-hook" className={cn(FACT, BESIDE_AN_AGENT, "@max-fold/page:hidden", "text-[color:var(--color-text-tertiary)]")}>
-            <Tooltip side="bottom" content={t("bar.pushSkipsHook")}>
-              <span>{t("bar.pushSkipsHookShort")}</span>
-            </Tooltip>
-          </li>
-        ) : null}
-      </ul>
-      <div ref={newBranchRef} className="relative flex shrink-0 items-center gap-2">
-        <div role="group" aria-label={t("act.branchAndStash")} data-testid="git-branch-acts" className={cn("inline-flex shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
-          <ChromeSegment data-testid="git-new-branch" tone="secondary" active={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className={ROOMY}>{t("act.newBranch")}</ChromeSegment>
-          <ChromeSegment data-testid="git-stash-press" tone="secondary" waiting={stash.waits !== null} title={stash.waits ?? undefined} onClick={stash.onPress}>{t("act.stash")}</ChromeSegment>
-        </div>
-        {newBranch.form}
-        <SyncMenu
-          className={ACTIONS_FOLDED.only}
-          toPull={toPull}
-          toPush={toPush}
-          words={words}
-          items={[
-            { kind: "newBranch", label: t("act.newBranch"), press: { calls: false, isWaiting: false }, notes: [], onPress: newBranch.onPress },
-            { kind: "stash", label: t("act.stash"), press: { calls: false, isWaiting: stash.waits !== null }, notes: stash.waits === null ? [] : [stash.waits], onPress: stash.onPress },
-            ...inMenu("fetch", t("remoteFetch"), [lastFetchMs !== null ? <LastFetch key="last-fetch" atMs={lastFetchMs} /> : neverFetched && t("bar.noFetch")]),
-            ...inMenu("pull", t("track.pullLabel"), [toPull > 0 && t("bar.toPull", { count: toPull })]),
-            ...inMenu("push", t("remotePush"), [toPush > 0 && t("bar.toPush", { count: toPush }), pushHint]),
-          ]}
-        />
-      </div>
-      {presses ? (
-          <div role="group" aria-label={t("track.remoteBare")} data-testid="git-sync" className={cn("inline-flex shrink-0 items-center gap-1", ACTIONS_FOLDED.gone)}>
-            <ChromeDivider className="mr-2 ml-0" />
-            {press("fetch", t("remoteFetch"), undefined, fetched && <span aria-hidden data-fact="last-fetch" className={cn(ROOMY, "text-label text-[color:var(--color-text-tertiary)] tabular-nums")}>{fetched.age}</span>)}
-            {press("pull", t("track.pullLabel"))}
-            {press("push", t("remotePush"), pushHint)}
+    <TooltipProvider delayDuration={300}>
+      <div data-testid="git-bar" className={cn("relative flex h-16 shrink-0 items-center pr-5 shadow-[inset_0_-1px_0_var(--color-divider)]", GIT_EDGE, GIT_PAGE_GROUND)}>
+        {band}
+        {/* The line that ends the band goes with what stands after it. */}
+        <div data-side-glides="" className={cn("relative flex shrink-0 items-center self-stretch pl-3", band && "before:absolute before:inset-y-0 before:-left-px before:w-px before:bg-[color:var(--color-border-strong)]")}>
+          {presses ? (
+            <div role="group" aria-label={t("track.remoteBare")} data-testid="git-sync" className="flex items-center">
+              {press("fetch", t("remoteFetch"))}
+              {press("pull", t("track.pullLabel"))}
+              {press("push", t("remotePush"))}
+            </div>
+          ) : (
+            <BarPress ref={connectRef} data-testid="git-connect" icon={Cloud} label={t("remoteToggle")} isDue isOpen={connecting} aria-expanded={connecting} aria-controls="git-connect-remote" onClick={onConnect} className="w-auto px-4" />
+          )}
+          <span aria-hidden data-bar-divider="" className="mx-2 h-6 w-px bg-[color:var(--color-divider)]" />
+          <div role="group" aria-label={t("act.branchAndStash")} data-testid="git-branch-acts" className="flex items-center">
+            <div ref={newBranchRef} className="relative">
+              <BarPress data-testid="git-new-branch" icon={GitBranchPlus} label={t("act.newBranch")} hint={t("bar.hint.newBranch")} isOpen={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className="w-25" />
+              {newBranch.form}
+            </div>
+            <BarPress data-testid="git-stash-press" icon={Archive} label={t("act.stash")} hint={stash.waits ?? t("bar.hint.stash")} isWaiting={stash.waits !== null} onClick={stash.onPress} className={WIDTH} />
           </div>
-      ) : (
-        <Button ref={connectRef} variant="outline" size="sm" data-testid="git-connect" aria-expanded={connecting} aria-controls="git-connect-remote" onClick={onConnect}>
-          {t("remoteToggle")}
-        </Button>
-      )}
-    </div>
+        </div>
+        <div className="flex min-w-0 flex-1 items-center gap-4 pl-3">
+          <p role="status" data-testid="git-bar-told" title={message?.text} className={cn("min-w-0 truncate text-body leading-body text-[color:var(--color-text-secondary)]", !message && "sr-only")}>
+            {message?.text ?? words}
+          </p>
+          {skipsHook && !message ? <span data-fact="skips-hook" className={cn("min-w-0 truncate text-label @max-[81rem]/git:hidden", QUIET)}>{t("bar.pushSkipsHookShort")}</span> : null}
+        </div>
+        {end}
+      </div>
+    </TooltipProvider>
   );
-}
-
-function FactWords({ fact }: { fact: BarFact }): ReactNode {
-  const t = useTranslations("atlasGit");
-  switch (fact.kind) {
-    case "stopped":
-      return (
-        <>
-          <TriangleAlert size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-status-warning)]" />
-          <span className={cn("text-[color:var(--color-text-primary)]", WORDS_FOLDED)}>
-            {fact.operation === "merge" ? t("merge.title") : t("stopped.title", { operation: t(`stopped.operation.${STOPPED[fact.operation]}`) })}
-          </span>
-        </>
-      );
-    case "never-sent":
-      return t("neverSent");
-    case "no-upstream":
-      return t("upstreamUnknown");
-    case "no-remote":
-      return t("bar.noRemote");
-  }
 }

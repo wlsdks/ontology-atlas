@@ -28,12 +28,28 @@ rules for a waiting row come from
 
 ## Tasks handed to an agent
 
-The list stands on the left, the chosen task's agent in the middle and its other
-terminals on the right, under
+The list stands on the left, what is open in the middle, and what a task changed
+on the right, under
 [the Start work spec](../specs/2026-12-24-start-work.md), which holds every state.
 
+- **A terminal at once.** With no task chosen Work is the person's shell in the project's own folder, the cursor at
+  its prompt. Under the first prompt stand the installed agents, with how much of the plan is used where Atlas knows
+  it, and up to three commands of `package.json`. A press runs one there; the first key typed takes the lines away.
+  What is typed before the shell is ready goes behind the line; a shell that asks something at its start gets no line,
+  and the terminal says so. Claude Code opens in a new tab where the project's account was changed since.
+  An agent started so is an ordinary program: no worktree, and no task in the list. The first row under
+  **New worktree** in the list leads back to this folder.
+- **Tabs and +.** The title bar holds the terminals of that folder, or of the chosen task, whose agent comes first
+  under the task's name. **+** opens a terminal, an installed agent, a command of the project, or the window for a new
+  worktree. `⌘T` opens a terminal, `⌘W` closes the tab, `⌃Tab` and `⌘1` to `⌘9` choose one (on Linux
+  `Ctrl+Shift+T`, `Ctrl+Shift+W` and `Ctrl+Tab`). A terminal that may still run something asks before it closes. A tab is named by what was
+  started in it from Atlas for as long as that runs. Leaving Work and coming back finds every tab as it was.
+  All terminals together are twelve at most. Quitting asks where a program runs in one of them, and not for a shell
+  at its prompt in the project's folder. **+** shows the branch and the commands of the folder it opens in. An agent
+  that waits in a tab leads there from its row.
+
 - **New worktree.** `⌘N` (`Ctrl+Shift+N` elsewhere) opens one window over any screen, and in Work the first row
-  of the list does; where nothing was started yet the same form is Work's page. One sentence and Enter: Atlas makes
+  of the list and **+** do; where the project's folder cannot be used the same form is Work's page. One sentence and Enter: Atlas makes
   a branch and a worktree at `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
   Code with the sentence. It copies and installs nothing. Where the person's
   shell finds no `claude`, nothing is made: the box says so with **Set up an agent**,
@@ -49,6 +65,21 @@ terminals on the right, under
   says so.
 - **Terminal only.** Chosen in the place of the agent, it opens the worktree and a plain terminal. The sentence
   then only names the branch.
+- **A model and its rules.** Once the project has a saved [version of its rules](harness.md), the window has two
+  more choices beside the agent: the model, which begins with the person's own settings, and the rules, which begin
+  with the usual ones of that model. They are for this task alone. Where no model is picked and one has a usual
+  version, the line under them says that picking it starts on that. They show neither for a terminal alone nor for a
+  worktree that is there. Before anything is saved the window is as it was, and so is the line that starts Claude
+  Code. The version is laid into the task's own worktree as `.claude/rules/atlas-version/`, which Git ignores, as
+  the agent opens; the folder's own rule files are left out of that run, and the copy goes when the agent ends.
+  The agent may not edit it. Should somebody change it all the same, it stays and the task says so.
+  A file that the settings keep the agent from reading is in no version and in no copy.
+  Every later start of the task takes the same model and version. While the agent runs, the title bar names the
+  version, and a line over the task's terminals says that `claude` started by hand there reads the folder's rules as
+  well. A version that cannot be used starts no agent, on no other rules: the task says why, with **Try again** and
+  **Start with my folder's rules**. An alias or another program under the name `claude` is such a reason, since it
+  could drop the settings that go with a version, and so is a Claude Code before 2.1.239. After the first answer of a task on a version that is not the
+  usual one of its model, one question asks whether that model takes it from now on; either answer ends it.
 - **For good.** The branch prefix, the starting point and the folder of every new worktree of a project are kept in
   [Settings › New worktree](./cross-cutting/app-settings-menu.md) alone. The window
   says when a kept branch or folder is gone, or what was kept cannot be read, with the way there.
@@ -62,7 +93,8 @@ terminals on the right, under
   the same repository, or in a worktree of it, stays. Where the window cannot open the project, which was chosen for
   its code alone or has no map, the open one stays too. Work shows the session's own repository, whatever code the
   open map is connected to. A session that ended meanwhile leaves Work as it opens by itself.
-- **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
+- **Fold.** The list, the agent and the right panel stand on one ground, the agent and its terminal in a
+  rounded box as the blocks on either side of it are. `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
   buttons in the title bar. In a window under 1316 px one of them stands at a
   time, and with large text neither stands by itself where it would leave the middle too narrow to read. Folded, the title bar still names who waits longest and what ended in a
@@ -141,6 +173,8 @@ terminals on the right, under
   and a command such as `/review` get none.
   In the conversation the message shows the person's own words; one folded line under them, *Atlas
   asked for a report*, opens to what Atlas put behind them.
+- **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: while it rests, by the same mark as its row, the
+  next step and a sentence to copy, while the agent works only where its work is. With nothing left there is no card.
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their
   folder. Up to 16 files stand in full; more fold into five places, and every row
@@ -246,10 +280,35 @@ it. From the top:
 |---|---|
 | **New worktree** | the window for a new worktree, over what is open |
 | Each task, and each conversation in Atlas's own chat | its conversation or terminal, and its result |
-| **Terminals outside Atlas**: each agent the person started in a terminal of their own | [what it does now](#an-agent-in-another-terminal), to look at |
+| **Sessions in other apps**: each agent the person started in a terminal of their own | [what it does now](#an-agent-in-another-terminal), to look at |
 
 One row is open at a time, and its name stands in the title bar. An agent that waits stands first among
 the tasks, whatever is open.
+
+### The card of a worktree
+
+A right-click on a task (`Shift+F10` or the menu key on its row) opens a card beside the row. It says whose
+work it is and since when it rests, and gives its branch and its folder: copy either, or show the folder in
+Finder. **Rename** gives the task another name there.
+
+| The worktree | What the card says and offers |
+|---|---|
+| Its agent or a terminal runs | it stays while they do; **End agent**, which asks first where a program would be cut off |
+| It rests | how many files will be kept, what stays and what goes; **Clear away now** |
+| Something in it would be lost | why it stays, with the files' names, and no press |
+| It was cleared away | when, and what is kept; **Bring back** |
+| It was cleared away, and something else stands at its place now | to move that elsewhere, how many files are kept, and the path; **Bring back** once the place is free |
+| It is back, and other content stood in the way of kept files | how many are kept still; **Put files back**, and **Copy Git name** for an agent to get them by where the press cannot |
+
+**Clear away now** removes the folder alone. The branch stays, and what is not committed is kept in this
+computer's Git first: changed files, new ones, and those Git ignores, such as notes or generated files. Only
+what a package manager or a build makes again goes for good: `node_modules`, Cargo's `target` and any cache
+marked as one. **Bring back** makes the same folder again at the same place, with those files as they were,
+also after a restart of Atlas; the task goes on in it. A folder stays while anything in it could not be
+kept: a file whose name may hold a secret and that the branch's newest commit does not have, ignored, new or staged, more than 200 MB of ignored files, another
+repository inside it, or an edit that Git was told to pass over. The project's own folder and one on Atlas's list are never cleared away, and nothing is
+without a press. While files are kept the task cannot be taken off the list. Not on Windows, where Atlas
+cannot tell which programs work in a folder.
 
 ## The bar at the foot of the window
 
@@ -258,7 +317,7 @@ website has none.
 
 | Part | What it says | A press |
 |---|---|---|
-| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1** | opens the accounts in Agents |
+| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | opens the accounts in Agents |
 | **Worktrees** | how many there are, and what is left in them, on hover | opens the worktrees in Work, in the place of the task |
 | **This computer** | CPU and memory as shares, and how many ports are open | raises the panel of this computer |
 | **61 GB left on disk**, in Work, only while the disk runs short | the space that is left | raises the same panel |
@@ -466,20 +525,59 @@ iTerm**, and the folder, with no button.
 
 ## An agent in another terminal
 
-Every agent the person started outside Atlas is a row under **Terminals outside Atlas**, always in
+Every agent the person started outside Atlas is a row under **Sessions in other apps**, always in
 sight, by its session number, so no row changes place as they work. The row holds its name (the
 session's, else its branch), its state as a shape that turns only while it works and stands still once it is quiet, the command it runs now, and for how long, or since when that uses no CPU. Where no list tells what its session
 does, the row says **Running**, as its program is, and never Working; one closed at rest stays as it was
 while its program ends. One that waits
 stands among the tasks instead, and its request says where to answer.
 
-A press opens it beside the list: its state and branch, what it does **now** in full (a long command on two
-lines at most), its running subagents, its last steps with how long each took, and its background jobs. Its
-files not committed, the map concepts that cite them and its commits stand at the right where the window
-has room for both, else over its last steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
+A press opens it beside the list. Where a task has its terminal, a guide says first in which app this
+session's terminal is, by name where Atlas knows the app, and that it can only be looked at here. While the
+agent works the whole middle stands in a teal ring with a light running along its top; at rest there is no
+light, and a mark says **Stopped**, **May have stopped** (quiet), **Failed** or **Ended**.
+
+A Claude Code session at rest in a worktree says that it can go on here once it is ended in its own app. Once it
+has ended, the guide has a button, **Continue here**: Atlas makes a task of that worktree and opens the same conversation in
+its terminal with Claude Code's own `--resume`, under the account it ran with; from then on it is a task like any other. The
+other app's window and commands that ran there do not come along. The sentence under the button says why where it cannot:
+the session still runs somewhere or may (two programs in one conversation would lose messages), it ran with an account
+that is not on Atlas's list, it ran with an API key or another server (no file says which), Claude Code would open with another sign-in or none, or does not tell, its worktree has a task already or is gone, or Atlas did not see the session while it ran. One in the
+project's main folder and other agents than Claude Code have no button. On macOS alone, as the list is read there.
+
+Then one sentence says what it does, and whether it needs the person. One at rest is said to have answered, never to be done, as an agent that asks in plain words rests
+too. Under that stand, for a Claude Code session, **Your last request** and, once the agent rests, over it
+**Its last answer**, with its tables and code and without its pictures: a long one shows its start and its closing words, where an agent asks, and opens
+on a press, and one longer than Atlas reads says where the rest is. Atlas reads the two from the session's own
+file for the opened session alone, with what looks like a password or a key masked, and holds them only while it
+is open; a request that no mark tells to be the person's own is not shown. **Last request and answer** in
+Settings switches it off. Then comes what it does **now**: the words the agent gave the step where it gave any, and the
+command on one line. Work handed to subagents is a lane for each task: a mark
+and a word for what it is at (reading, editing, tests, build and checks, web search, a command), and a bar
+from when it began until now, the longest over the whole row; a step that takes over a minute says for how
+long; the session's own earlier steps are left out
+meanwhile. Otherwise its last five steps stand there with the time of each, the rest a press away, and how
+long one took from a minute up, then its background jobs. One that waits shows its question and whole
+command first, on a terminal's dark ground, with the amber mark its row has and no other colour. Its
+changes stand at the right where the window has room for both, else over its last steps; with none, one
+line says so and no panel stands there. Nothing is sent to its program.
+
+That panel says what is **left to do**, a card for each worktree the session worked in: its own, and any other it ran a
+command in while Atlas looked, where something was written or committed since the session began, no other session
+stands and something is left. A worktree says the first of these that is true: files not committed; commits only on this computer; commits
+pushed but not in the main branch; commits not in the main branch, where no remote has that one either. While the agent works
+the card says that and names the branch. At rest its heading is what to do next (ask the agent to commit or to push, or decide
+whether to merge), and a sentence to give the agent stands under it to copy; Atlas sends nothing. After a push or a merge the card says that it checks how far the
+commits got, until Git has answered again, which takes up to a minute where many worktrees are read. Beside an agent
+that is silent in its turn, or while another one still works in the same worktree, no next step is said either; nor where Git did not
+answer. A branch whose files all read the same in the main branch, as after a squash merge, has nothing left, until the main branch changes one of them; one that only deleted a file the main branch renamed is taken for merged too. A session's own worktree with nothing left is one line. Commits that another local branch holds too are not told apart yet.
+Under the cards stand the changed files of one worktree, those not committed or else those of its commits, folded by the folder at
+the top with how many each has; up to five stand open. Of several worktrees it is one with files not committed, else the
+first whose files were all read by name (60 at most for commits). The map concepts that cite them are a folded line. The commits are listed once a request to push asks to see them.
 
 One that ends while it is open stays, in its row and beside the list, and says when it ended until the person
-opens something else. Whatever empties the pane by itself, the form for a new worktree takes no typing focus.
+opens something else. One that can go on here stays in the list for 15 minutes after its end, whether it was open or
+not, unless the page is loaded again or another project opened: the newest of a worktree, and none where a task or another agent is by now. Whatever empties the pane by itself, the form for a new worktree takes no typing focus.
 
 - **failed**: the session ended failed, or the newest step of it and its subagents
   failed and nothing followed for 60 seconds.
@@ -656,7 +754,7 @@ session missing from the list is not counted or named.
 
 ## Steps and file names
 
-While Work is visible and steps are on, the app reads every five seconds the
+While Work or [This computer](./this-computer.md) is visible and steps are on, the app reads every five seconds the
 last 15 minutes of each session's and running subagent's steps from Claude Code's
 own files, at most 200 for one and 5,000 in all. A session is read back at 2 MiB a
 read and 8 MiB in all until 15 minutes are covered, and again after a hide longer
@@ -676,7 +774,7 @@ worktree, from the Git read that counts them. No file is opened, and Windows rea
 
 ## Load
 
-On macOS, every five seconds while Work is visible and load is on, and under the same switch while the panel of
+On macOS, every five seconds while Work or [This computer](./this-computer.md) is visible and load is on, and under the same switch while the panel of
 [the menu bar](menu-bar.md#this-mac) is open, the app
 reads memory, CPU time, name and listening TCP ports of each of the person's own
 processes; the working folder of one that listens on a port and of the agent it runs

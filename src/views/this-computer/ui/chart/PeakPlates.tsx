@@ -2,8 +2,8 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
-import type { MonitorSession } from '@/widgets/work-monitor';
-import { SessionTile, StepLine } from '@/widgets/work-monitor';
+import { StepLine } from '@/shared/ui/step-line/step-line';
+import { type MonitorSession, SessionTile } from '@/widgets/work-monitor';
 import { PLATE_HEIGHT, type PlacedPlate } from './timeline-layout';
 import type { Holder } from './timeline-series';
 import type { SessionStep } from './timeline-work';

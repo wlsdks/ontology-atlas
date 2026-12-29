@@ -23,7 +23,7 @@
     "unknown": "macOS 권한을 아직 확인하지 못했어요",
     "setUp": {
       "title": "macOS에서 처음 한 번만 허락하면 끝나요",
-      "detail": "그다음부터는 모든 앱에 적용돼요. Atlas Hand는 내가 허락한 앱만 누르는 Atlas 속 작은 프로그램이에요."
+      "detail": "그다음부터는 모든 앱에 적용돼요. Atlas Hand는 Atlas 속 작은 프로그램이에요. 에이전트가 터미널에서 실행하는 명령은 고른 앱을 바꾸거나 꺼 둔 Mac 제어를 다시 켤 수도 있으니, 믿는 에이전트에게만 쓰세요."
     },
     "gone": {
       "title": "macOS에서 Atlas Hand가 꺼졌어요",
@@ -85,9 +85,9 @@
   "switch": {
     "on": "Mac 제어",
     "off": "Mac 제어 꺼짐",
-    "onDetail": "끄면 모든 에이전트가 바로 멈추고, 다시 켤 때까지 꺼져 있어요.",
-    "offDetail": "다시 켤 때까지 어떤 에이전트도 Mac 앱을 보거나 누르지 못해요.",
-    "offDetailAfter": "다시 켤 때까지 어떤 에이전트도 Mac 앱을 보거나 누르지 못해요. {last}",
+    "onDetail": "끄면 모든 에이전트가 바로 멈춰요.",
+    "offDetail": "지금은 에이전트가 Mac 앱을 보거나 누르지 못해요.",
+    "offDetailAfter": "지금은 에이전트가 Mac 앱을 보거나 누르지 못해요. {last}",
     "notKept": "꺼진 상태를 저장하지 못했어요",
     "notKeptDetail": "Atlas를 다시 열면 켜져 있을 수 있어요.",
     "onNotKept": "켜진 상태를 저장하지 못했어요",

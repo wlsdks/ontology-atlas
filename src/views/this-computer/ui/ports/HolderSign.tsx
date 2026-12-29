@@ -3,7 +3,7 @@ import { AppWindow, Laptop, Terminal } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { AppPicture, useAppIcon } from '@/shared/ui/app-icon/app-icon';
 
-import { askProgramIcon } from '../overview/program-name';
+import { askProgramIcon } from '../overview/program-icon';
 
 const SIZES = { row: { box: 'size-5.5', glyph: 'size-4.5' }, large: { box: 'size-11', glyph: 'size-7' } } as const;
 

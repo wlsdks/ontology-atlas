@@ -1,15 +1,18 @@
 import type { AgentElsewhere, LoadGroup, LoadRead, OutsideProgram } from '@/shared/lib/work-status/tauri-work-status';
 import { gigabytes, type MonitorSession } from '@/widgets/work-monitor';
 
-import { heightsOf, openSessionsOf, shareOf, widthsOf, type Heights, type Reach, type Widths } from './glance-layout';
+import { heightsOf, NO_REACH, NOTHING, openSessionsOf, reachAfter, shareOf, widthsOf, type Heights, type Reach, type Widths } from './glance-layout';
 
-export interface Pair {
-  cores: number;
+export interface Uses {
+  /** `null`: not read, as in the first sample after the page was hidden. Never told as 0. */
+  cores: number | null;
   gb: number;
+  /** Of all the cores and of all the memory of this computer. */
+  coresShare: number | null;
+  gbShare: number;
 }
+export const UNUSED: Uses = { cores: 0, gb: 0, coresShare: 0, gbShare: 0 };
 
-/** Below this a figure reads 0.0. */
-export const NOTHING = 0.05;
 const QUIET_AFTER_MS = 10 * 60_000;
 /** The scale comes down, and an empty place is taken, only after this long. */
 const HOLD_MS = 60_000;
@@ -17,8 +20,13 @@ const HOLD_MS = 60_000;
 const READINGS_TO_LEAD = 3;
 const COMMANDS_SHOWN = 4;
 
-const pairOf = ({ cpuCores, memoryBytes }: { cpuCores: number | null; memoryBytes: number }): Pair => ({ cores: cpuCores ?? 0, gb: gigabytes(memoryBytes) });
-const isNothing = ({ cores, gb }: Pair) => cores < NOTHING && gb < NOTHING;
+export const usesOf = ({ cpuCores, memoryBytes }: { cpuCores: number | null; memoryBytes: number }, mac: LoadRead['mac']): Uses => ({
+  cores: cpuCores,
+  gb: gigabytes(memoryBytes),
+  coresShare: cpuCores === null ? null : cpuCores / Math.max(1, mac?.coreCount ?? Infinity),
+  gbShare: memoryBytes / Math.max(1, mac?.memoryTotalBytes ?? Infinity),
+});
+const isNothing = ({ cores, gb }: Uses) => (cores ?? 0) < NOTHING && gb < NOTHING;
 
 type Session = MonitorSession;
 export type Command = MonitorSession['agent']['background'][number];
@@ -26,9 +34,9 @@ export type Command = MonitorSession['agent']['background'][number];
 export interface SessionFacts {
   session: Session;
   /** All it uses; `null` where its programs were not read. */
-  total: Pair | null;
+  total: Uses | null;
   /** By what it runs, the heaviest first. */
-  kinds: readonly { key: string; group: LoadGroup; uses: Pair }[];
+  kinds: readonly { key: string; group: LoadGroup; uses: Uses }[];
   /** The oldest first. */
   commands: readonly Command[];
   moreCommands: number;
@@ -39,13 +47,13 @@ export interface SessionFacts {
 export interface ProgramFacts {
   key: string;
   program: OutsideProgram;
-  uses: Pair;
+  uses: Uses;
 }
 
 interface AgentFacts {
   key: string;
   agent: AgentElsewhere;
-  uses: Pair;
+  uses: Uses;
 }
 
 /** What one reading says for this page, apart from where it stands. Each list has the heaviest first, as Rust told it. */
@@ -59,8 +67,8 @@ export interface Facts {
   heaviest: string | null;
 }
 
-/** One program over many readings: its app, else the plain word it goes by, else its name. */
-export const programKey = ({ app, plain, name }: OutsideProgram): string => app ?? plain ?? name;
+/** One program over many readings: its app, else the plain word it goes by, else its name; each kind apart, since an app and a name may read alike. */
+export const programKey = ({ app, plain, name }: OutsideProgram): string => (app !== null ? `app:${app}` : plain !== null ? `plain:${plain}` : `name:${name}`);
 const agentKey = ({ tool, folder }: Pick<AgentElsewhere, 'tool' | 'folder'>) => `${tool}:${folder.join('/')}`;
 
 export const leadOf = {
@@ -75,23 +83,24 @@ function quietSince({ agent }: Session): number | null {
 }
 
 export function factsOf(sample: LoadRead, sessions: readonly Session[]): Facts {
+  const uses = (load: { cpuCores: number | null; memoryBytes: number }) => usesOf(load, sample.mac);
   const of = sessions.map((session): SessionFacts => {
     const load = session.agent.pid === null ? undefined : sample.sessions[session.agent.pid];
     const commands = session.agent.background.toSorted((a, b) => a.step.startedAtMs - b.step.startedAtMs);
-    const kinds = (load?.groups ?? []).map((group) => ({ key: group.tool, group, uses: pairOf(group) }));
+    const kinds = (load?.groups ?? []).map((group) => ({ key: group.tool, group, uses: uses(group) }));
     return {
       session,
-      total: load ? pairOf(load) : null,
-      kinds: kinds.filter(({ uses }, index) => index === 0 || !isNothing(uses)),
+      total: load ? uses(load) : null,
+      kinds: kinds.filter((kind, index) => index === 0 || !isNothing(kind.uses)),
       commands: commands.slice(0, COMMANDS_SHOWN),
       moreCommands: Math.max(0, commands.length - COMMANDS_SHOWN),
       quietSinceMs: quietSince(session),
     };
   });
-  const programs = (sample.outsidePrograms?.programs ?? []).map((program) => ({ key: programKey(program), program, uses: pairOf(program) }));
+  const programs = (sample.outsidePrograms?.programs ?? []).map((program) => ({ key: programKey(program), program, uses: uses(program) }));
   const agents = (sample.outsidePrograms?.agents ?? [])
-    .map((agent) => ({ key: agentKey(agent), agent, uses: pairOf(agent.load) }))
-    .filter(({ uses }) => uses.cores >= NOTHING || uses.gb >= 0.1)
+    .map((agent) => ({ key: agentKey(agent), agent, uses: uses(agent.load) }))
+    .filter((each) => (each.uses.cores ?? 0) >= NOTHING || each.uses.gb >= 0.1)
     .sort((a, b) => shareOf(b.uses) - shareOf(a.uses));
   const named = (who: LoadRead['weights'][number]['who']): string | null => {
     if (who.kind === 'agent') return leadOf.agent(agentKey(who));
@@ -149,9 +158,11 @@ export interface Held {
   lead: string | null;
   challenger: { key: string; readings: number } | null;
   peaks: readonly Peak[];
+  /** The share each area's scale reaches to. */
+  reach: Reach;
 }
 
-export const NOTHING_HELD: Held = { sample: null, isWhole: false, openFor: '', open: [], kinds: {}, programs: [], agents: [], lead: null, challenger: null, peaks: [] };
+export const NOTHING_HELD: Held = { sample: null, isWhole: false, openFor: '', open: [], kinds: {}, programs: [], agents: [], lead: null, challenger: null, peaks: [], reach: NO_REACH };
 
 function leadAfter({ lead, challenger }: Held, { heaviest }: Facts, isStillThere: boolean): Pick<Held, 'lead' | 'challenger'> {
   if (heaviest === null || heaviest === lead) return { lead: heaviest === null && !isStillThere ? null : lead, challenger: null };
@@ -200,21 +211,17 @@ export function holdGlance(before: Held, { sample, facts, width, nowMs, pressed,
   const programs = keepPlaces(base.programs, facts.programs.map(({ key }) => key), rooms.programs, nowMs, mustOf('program'));
   const agents = keepPlaces(base.agents, facts.agents.map(({ key }) => key), rooms.agents, nowMs, mustOf('agent'));
 
-  const reachIn = (places: readonly Place[], of: readonly { key: string; uses: Pair }[]) => max(places.map(({ key }) => shareOf(of.find((each) => each.key === key)?.uses ?? { cores: 0, gb: 0 })));
+  const reachIn = (places: readonly Place[], of: readonly { key: string; uses: Uses }[]) => max(places.map(({ key }) => shareOf(of.find((each) => each.key === key)?.uses ?? UNUSED)));
   const peak: Peak = {
     atMs: nowMs,
     sessions: max(facts.sessions.map((each) => (open.includes(each.session.key) ? reachIn(kinds[each.session.key]!, each.kinds) : each.total ? shareOf(each.total) : 0))),
     programs: reachIn(programs, facts.programs),
-    agents: reachIn(agents, facts.agents),
+    // Those past the row stand in it at a press.
+    agents: max(facts.agents.map((each) => shareOf(each.uses))),
   };
-  return { ...led, sample, isWhole: before.isWhole || facts.isWhole, openFor, open, kinds, programs, agents, peaks: [...base.peaks.filter(({ atMs }) => nowMs - atMs < HOLD_MS), peak] };
+  const peaks = [...base.peaks.filter(({ atMs }) => nowMs - atMs < HOLD_MS), peak];
+  return { ...led, sample, isWhole: before.isWhole || facts.isWhole, openFor, open, kinds, programs, agents, peaks, reach: reachAfter(base.reach, peaks) };
 }
-
-const reachOf = ({ peaks }: Held): Reach => ({
-  sessions: max(peaks.map(({ sessions }) => sessions)),
-  programs: max(peaks.map(({ programs }) => programs)),
-  agents: max(peaks.map(({ agents }) => agents)),
-});
 
 const sessionOfLead = (lead: string, facts: Facts) => facts.sessions.find(({ session }) => lead.startsWith(`session:${session.key}:`))?.session.key ?? null;
 
@@ -228,5 +235,12 @@ export function stageOf(held: Held, facts: Facts, box: { width: number; height: 
   const widths = widthsOf(facts.sessions.map(({ session }) => session.key), open, box.width, sessionOfLead(held.lead ?? '', facts), turn);
   const standing = new Set(widths.sessions.map(({ key }) => key));
   const commands = max(facts.sessions.map((each) => (standing.has(each.session.key) && open.has(each.session.key) ? each.commands.length : 0)));
-  return { widths, heights: heightsOf(box, reachOf(held), { commands, hasSessions: facts.sessions.length > 0 }, over) };
+  return { widths, heights: heightsOf(box, held.reach, { commands, hasSessions: facts.sessions.length > 0 }, over) };
+}
+
+/** The agents of other folders that stand now: those held, or, a press further, the next that have no room beside them. */
+export function agentsAtTurn(held: Held, facts: Facts, room: number, turn: number): readonly Place[] {
+  const others = facts.agents.filter(({ key }) => !held.agents.some((place) => place.key === key));
+  const at = (turn % (1 + Math.ceil(others.length / room))) - 1;
+  return at < 0 ? held.agents : others.slice(at * room, (at + 1) * room).map(({ key }) => ({ key, goneMs: null }));
 }

@@ -40,6 +40,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         standsOf={() => open?.stands ?? null}
         cameOf={() => came}
         isNewShown={false}
+        project={null}
         continuesThere={continuesThere}
         state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
         spellOf={() => ({ doing: 'rests', isReopened: false, ...spell })}

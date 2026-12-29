@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useTypingShortcuts } from './use-typing-shortcut';
@@ -33,6 +34,16 @@ describe('useTypingShortcuts', () => {
     press({ key: 'ㅏ', code: 'KeyK', metaKey: true });
 
     expect(onFire).toHaveBeenCalledTimes(1);
+  });
+
+  it('fires once for a held key that asks for it, and keeps the repeats from everyone else', () => {
+    const onFire = vi.fn();
+    renderHook(() => useTypingShortcuts([{ combo: { key: 't', meta: true }, onFire, once: true }]));
+    press({ key: 't', code: 'KeyT', metaKey: true });
+    const repeat = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 't', code: 'KeyT', metaKey: true, repeat: true });
+    window.dispatchEvent(repeat);
+    expect(onFire).toHaveBeenCalledTimes(1);
+    expect(repeat.defaultPrevented).toBe(true);
   });
 
   it('answers from a field held while it saves, and leaves one being typed in alone', () => {
@@ -175,5 +186,23 @@ describe('useTypingShortcuts', () => {
 
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers from the frame that shows it on', () => {
+    const onFire = vi.fn();
+    const { rerender } = renderHook(
+      ({ ready }: { ready: boolean }) => {
+        useTypingShortcuts([{ combo: { key: '/' }, onFire, disabled: !ready }]);
+        // Layout effects run once the new screen stands and before it is painted.
+        useLayoutEffect(() => {
+          if (ready) press({ key: '/', code: 'Slash' });
+        }, [ready]);
+      },
+      { initialProps: { ready: false } },
+    );
+
+    rerender({ ready: true });
+
+    expect(onFire).toHaveBeenCalledTimes(1);
   });
 });

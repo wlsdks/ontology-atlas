@@ -5,7 +5,7 @@ import { formatSourceBytes, sourceFolderOf, type LibrarySourceRow } from "@/enti
 import { passageLabelText } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
 import { RowButton } from "@/shared/ui";
-import { pageRowClass } from "@/shared/ui/page-ground";
+import { areaRowClass } from "@/shared/ui/surfaces/area";
 import { controlClass } from "@/shared/ui/control-class";
 import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -89,7 +89,7 @@ export function SourceRow({
         })}`}
         hoverSurface="lift"
         hoverInk="strong"
-        className={cn("group relative", INDEX_ROW_INSET, pageRowClass(active, "pr-5.5"))}
+        className={cn("group relative", INDEX_ROW_INSET, areaRowClass(active))}
       >
         <IndexGlyph><FileText size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
         <span className="sr-only">{row.name}</span>
@@ -111,7 +111,7 @@ export function SourceRow({
         {nameCarriesFormat(row.name, row.format) ? null : (
           <span
             data-testid="library-source-format"
-            className="flex-none font-mono text-caption tabular-nums text-[color:var(--color-text-quaternary)]"
+            className={cn("flex-none font-mono text-caption tabular-nums", active ? "text-[color:var(--color-text-tertiary)]" : "text-[color:var(--color-text-quaternary)]")}
           >
             {row.format ? row.format.toUpperCase() : t("sources.noFormat")}
           </span>
@@ -157,7 +157,7 @@ export function SourceRow({
             hoverInk: "strong",
             hoverSurface: "lift",
             active: hitOpen,
-            className: cn(INDEX_ROW_INSET, pageRowClass(false), "pl-9"),
+            className: cn(INDEX_ROW_INSET, areaRowClass(false), "pl-9"),
           })}
         >
           {/* Only the address wears the accent link ink; tinting the quoted line would dress the file's own words as a control. */}

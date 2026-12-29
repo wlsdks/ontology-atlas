@@ -179,10 +179,16 @@ fn answered(
     });
     let folder = ticket.folder.as_deref();
     let number = ticket.number;
-    let how_to_take = || {
-        format!(
+    let next = if !ticket.is_taken() {
+        Some(format!(
             "Nothing was written. To take it, call start_ticket with take \"{number}\", may_change and done_when; its own points come first."
-        )
+        ))
+    } else if ticket.closed.is_none() {
+        Some(format!(
+            "Do one point of done_when at a time. As soon as you saw it met, and before you go on to the next, call update_ticket with ticket \"{number}\" and checked: the person watches it fill in."
+        ))
+    } else {
+        None
     };
     ToolOutput::json(&Answer {
         ticket: ticket.number.to_string(),
@@ -190,7 +196,7 @@ fn answered(
         folder: folder.map(|folder| folder.display().to_string()),
         already_open,
         taken: ticket.is_taken(),
-        next: (!ticket.is_taken()).then(how_to_take),
+        next,
         written_by: match ticket.written_by {
             WrittenBy::Agent => "agent",
             WrittenBy::Person => "person",

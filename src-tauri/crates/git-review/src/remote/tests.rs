@@ -95,6 +95,43 @@ fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
     assert!(scratch.work.join("three.md").exists());
 }
 
+/// Only a merge the person pressed for starts what the repository names.
+#[cfg(unix)]
+#[test]
+fn a_pull_that_merges_or_moves_on_starts_no_hook() {
+    use std::os::unix::fs::PermissionsExt;
+    for diverged in [true, false] {
+        let scratch = Scratch::new("pull-hooks");
+        scratch.add_origin();
+        scratch.git(&["push", "-q", "-u", "origin", "main"]);
+        push_from_another_computer(&scratch, "two.md", "two");
+        if diverged {
+            scratch.commit("three.md", "three");
+        }
+        let mark = scratch.work.with_file_name("hook-ran");
+        let folder = scratch.work.join(".git").join("hooks");
+        std::fs::create_dir_all(&folder).unwrap();
+        for name in [
+            "commit-msg",
+            "post-checkout",
+            "post-commit",
+            "post-index-change",
+            "post-merge",
+            "pre-commit",
+            "pre-merge-commit",
+            "prepare-commit-msg",
+            "reference-transaction",
+        ] {
+            let hook = folder.join(name);
+            std::fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\n", mark.display())).unwrap();
+            std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        git_pull(scratch.vault()).expect("it pulls");
+        assert!(!mark.exists(), "diverged {diverged}");
+        assert!(scratch.work.join("two.md").exists());
+    }
+}
+
 /// Everything the bare remote holds outside its objects, byte for byte: refs, `HEAD`, config.
 fn remote_state(scratch: &Scratch) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
     fn read(
@@ -204,10 +241,9 @@ fn a_pull_says_how_many_files_it_changed() {
     push_from_another_computer(&scratch, "new.md", "new");
     scratch.commit("mine.md", "mine");
 
-    let changed = || match git_pull(scratch.vault()).expect("the pull merges") {
-        GitPullResult::Pulled { changed_files, .. } => changed_files,
-        GitPullResult::InWay { in_way: files, .. }
-        | GitPullResult::Changed { changed: files, .. } => panic!("in the way: {files:?}"),
+    let changed = || match git_pull(scratch.vault()).expect("the pull merges").ended {
+        PullEnded::Pulled { changed_files, .. } => changed_files,
+        other => panic!("{other:?}"),
     };
     assert_eq!(changed(), Some(1), "the other side's file, not mine");
     assert_eq!(changed(), Some(0), "nothing left to bring");
@@ -674,4 +710,41 @@ fn a_fetch_leaves_the_persons_own_branches_and_tags_whatever_the_repository_asks
     scratch.git(&["switch", "-q", "--detach"]);
     assert_eq!(fetched(), Ok(false));
     assert_eq!(scratch.git(&own), before);
+}
+
+/// The open branch was never pushed. What `origin` has is asked for all the same, and a name it no longer has
+/// goes.
+#[test]
+fn a_fetch_on_a_branch_without_an_upstream_asks_origin() {
+    let scratch = Scratch::new("fetch-no-upstream");
+    scratch.git(&["switch", "-q", "-c", "mine"]);
+    let result = git_fetch(scratch.vault()).unwrap();
+    assert!(!result.ok, "there is no remote to ask");
+    assert_eq!(result.summary, "remote-no-upstream");
+
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "origin", "main", "main:gone"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    let origin = scratch.git(&["remote", "get-url", "origin"]);
+    scratch.git(&["-C", &origin, "branch", "-q", "-D", "gone"]);
+
+    let result = git_fetch(scratch.vault()).unwrap();
+    assert!(result.ok);
+    assert_eq!(
+        (result.upstream.as_str(), result.ahead, result.behind),
+        ("", None, None)
+    );
+    let at_origin = scratch.git(&["-C", &origin, "rev-parse", "main"]);
+    let here = |name: &str| scratch.git(&["for-each-ref", "--format=%(objectname)", name]);
+    assert_eq!(here("refs/remotes/origin/main"), at_origin);
+    assert_eq!(here("refs/remotes/origin/gone"), "");
+
+    // In a mirror the pruning would take this very branch.
+    let mirror = "+refs/heads/*:refs/heads/*";
+    scratch.git(&["config", "remote.origin.fetch", mirror]);
+    let before = scratch.git(&["for-each-ref"]);
+    let result = git_fetch(scratch.vault()).unwrap();
+    assert!(!result.ok);
+    assert_eq!(result.summary, "remote-writes-over-branches");
+    assert_eq!(scratch.git(&["for-each-ref"]), before);
 }

@@ -70,6 +70,12 @@ export interface MoruCorner {
 
 export type CornerSpot = Pick<MoruCorner, 'right' | 'line'>;
 
+/** On the title bar's foot, at one place on every screen; the largest of him would stand over what starts under it. */
+export const onTheTitleBar = (place: MoruPlace): MoruCorner => ({ right: 24, line: 44, tallest: 64, place });
+
+/** The room the bar's end keeps for his body or, while he is off, his door: 24 from the edge and 12 from what the bar holds. */
+export const ROOM_ON_THE_TITLE_BAR = { him: 88, hisDoor: 128 } as const;
+
 /** Constant time. */
 export function placeInCorner({ right, line }: CornerSpot, size: MoruSize, window: WindowSize): Point {
   const body = MORU_BODY[size];

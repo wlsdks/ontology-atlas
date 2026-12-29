@@ -36,6 +36,7 @@ const SETTINGS: Settings = Settings {
     have_begun: |_, _| Vec::new(),
     holds_conversation: |_, _, _| false,
     own_status_line: |_, _| OwnStatusLine::None,
+    denied_reads: |_, _| Ok(Vec::new()),
 };
 const TASK: &str = "00000000-0000-4000-8000-000000000001";
 const PLANTED: &str = "hunter2";

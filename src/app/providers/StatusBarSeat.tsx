@@ -8,6 +8,7 @@ import { COMPUTER_NAMESPACES } from '@/i18n/workbench-namespaces';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
+import { dropRouteCrossfade } from '@/shared/lib/navigation/route-crossfade';
 import { useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { resolveActiveNavDestination } from '@/shared/lib/navigation/nav-destination';
 import { autoClearOffer } from '@/shared/lib/preferences/auto-clear-offer-preference';
@@ -59,6 +60,11 @@ function Seat({ pathname }: { pathname: string }) {
   const [isDrawn, setIsDrawn] = useState(false);
   if (isOpen && !isOnWork && !isOnComputer && !isDrawn) setIsDrawn(true);
   if (isOnWork && isDrawn) setIsDrawn(false);
+  // A menu press waits for the pane to fade out: one still waiting would open its screen over this later press.
+  const leaveFor: typeof navigate = (address) => {
+    dropRouteCrossfade();
+    return navigate(address);
+  };
   // A layout effect, so that a screen which opens it on arrival does so afterwards.
   const shownOver = useRef(pathname);
   useLayoutEffect(() => {
@@ -75,12 +81,13 @@ function Seat({ pathname }: { pathname: string }) {
       {isDrawn ? <SilentSuspense><ComputerPanelApart onExited={() => setIsDrawn(false)} /></SilentSuspense> : null}
       {offersAutoClear ? <SilentSuspense><AutoClearOffer /></SilentSuspense> : null}
       <StatusBar
-        isComputerOpen={isOpen || isOnComputer}
+        isComputerOpen={isOpen}
+        isOnComputer={isOnComputer}
         isOnTrees={isOnTrees}
         onComputer={computerPanel.toggle}
         // The session that is open in Work is open there again after the worktrees.
-        onTrees={() => void navigate({ to: '/$locale/work-status/', search: previous => ({ session: isOnWork ? (previous as MonitorSearch).session : undefined, view: isOnTrees ? undefined : 'worktrees' }) })}
-        onUsage={() => void navigate(AGENTS_CHAT_ADDRESS)}
+        onTrees={() => void leaveFor({ to: '/$locale/work-status/', search: previous => ({ session: isOnWork ? (previous as MonitorSearch).session : undefined, view: isOnTrees ? undefined : 'worktrees' }) })}
+        onUsage={() => void leaveFor(AGENTS_CHAT_ADDRESS)}
       />
     </>
   );

@@ -31,7 +31,7 @@ export function BroughtCommits({ vaultPath, merge, onOpen }: { vaultPath: string
   if (!brought || brought.commits.length < 2) return null;
   const { commits, more } = brought;
   return (
-    <section data-testid="git-brought-commits" className="mt-1 max-w-(--git-measure)">
+    <section data-testid="git-brought-commits" className="mt-1">
       <button
         type="button"
         aria-expanded={isOpen}

@@ -393,8 +393,10 @@ export function useTopologyFocusNavigation({
     const screenX = (node.x - current.tx) * current.tscale + width / 2;
     if (screenX >= measured.safeInsetLeft && screenX <= width - measured.safeInsetRight) return;
     const target = selectionSlideTarget(world, world.dial, slug, current, { width, height }, measured, overviewScaleRef.current, current.tscale);
-    if (target && !sameCameraTarget(target, current)) moveCamera(target, tokens, "spring");
-  }, [selectionReframeToken, cameraTargetRef, cameraTokens, focusedSlugRef, moveCamera, overviewScaleRef, realmTransitionRef, view3dRef, viewportRef, worldRef]);
+    if (!target || sameCameraTarget(target, current)) return;
+    focusLeashPxRef.current = branchTargetLeash(node, target, width, height, measured);
+    moveCamera(target, tokens, "spring");
+  }, [selectionReframeToken, cameraTargetRef, cameraTokens, focusLeashPxRef, focusedSlugRef, moveCamera, overviewScaleRef, realmTransitionRef, view3dRef, viewportRef, worldRef]);
 
   /** Brings a concept to the middle of the free map at the zoom the map has, choosing nothing. */
   const showNode = useCallback((slug: string) => {

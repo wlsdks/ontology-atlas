@@ -1,4 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
+
+import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
 interface Combo {
   key: string;
@@ -21,6 +23,8 @@ export interface TypingShortcut {
    * and so does one whose own handler took the press.
    */
   inFields?: boolean;
+  /** Fires once however long the key is held, for what a repeat would do again and again. */
+  once?: boolean;
 }
 
 /**
@@ -50,11 +54,8 @@ function comboMatches(event: KeyboardEvent, combo: Combo): boolean {
 export function useTypingShortcuts(shortcuts: TypingShortcut[]) {
   // Call sites pass a fresh array literal every render, so depending on it tore the
   // window listener down and rebuilt it on every frame of a canvas-heavy page. The
-  // ref keeps the listener installed once and still reads the current callbacks.
-  const shortcutsRef = useRef(shortcuts);
-  useEffect(() => {
-    shortcutsRef.current = shortcuts;
-  });
+  // ref keeps the listener installed once and still reads the current callbacks, from the frame that shows them on.
+  const shortcutsRef = useLatestRef(shortcuts);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -91,11 +92,11 @@ export function useTypingShortcuts(shortcuts: TypingShortcut[]) {
         if (combo.withoutControl && event.ctrlKey) continue;
         if (!comboMatches(event, combo)) continue;
         event.preventDefault();
-        onFire();
+        if (!shortcut.once || !event.repeat) onFire();
         return;
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, []);
+  }, [shortcutsRef]);
 }

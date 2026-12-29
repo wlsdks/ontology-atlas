@@ -5,14 +5,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Subject, Text, wire};
+use confined_files::is_same_folder;
 use folder_answers::evidence::Belonging;
 use task_changes::{Limits, Lines, PlaceOf, Request, Worktree, read};
 use work_tickets::{Left, LeftLine, Scope, SettledAs, Ticket, TicketNumber};
 
 use crate::compositions::tickets::agents::TalkNow;
-use crate::compositions::tickets::belongs::{
-    asks_the_map, count_in, count_outside, grouped, place_of,
-};
+use crate::compositions::tickets::belongs::{asks_the_map, count_outside, grouped, kept, place_of};
 use crate::compositions::tickets::git_reads::{Changed, committed_at};
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::keeps_left::also_left_by;
@@ -23,6 +22,7 @@ use crate::compositions::tickets::row::{
 };
 use crate::compositions::tickets::rows::{Open, count, row_of, sharing_with};
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
+use crate::{resolve_as_far_as_it_exists, worktree_folders};
 
 pub(crate) struct TicketOpen;
 
@@ -60,6 +60,16 @@ pub(crate) enum TicketOpenOutput {
     },
 }
 
+/// How Work's session list is asked for the agents of a ticket. The list tells no worktree of a repository
+/// it is asked for by another folder than its top, such as the one that has the map.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SessionPlace {
+    pub(crate) repository_path: String,
+    /// The id a session names the ticket's worktree by.
+    pub(crate) worktree: String,
+}
+
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OpenedTicket {
@@ -71,9 +81,13 @@ pub(crate) struct OpenedTicket {
     pub(crate) from: Vec<WrittenFrom>,
     /// The worktree it is done in; `null` until it is taken.
     pub(crate) folder: Option<String>,
+    /// Where the sessions of its agent are told; `null` where Git lists its worktree no more.
+    pub(crate) session_place: Option<SessionPlace>,
     /// As it was set at the start; `row.places` has what was added too.
     pub(crate) may_change: Vec<TicketPlace>,
     pub(crate) widened: Vec<PlacesAdded>,
+    /// The other branches it went on in, the first one first. `row.branch` is the last of them.
+    pub(crate) went_on: Vec<BranchMove>,
     pub(crate) must_not: Vec<MustNot>,
     pub(crate) done_when: Vec<DoneWhen>,
     pub(crate) found: Vec<FoundLine>,
@@ -129,13 +143,33 @@ pub(crate) struct PlacesAdded {
 
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct BranchMove {
+    pub(crate) went_on_at: Moment,
+    pub(crate) branch: String,
+    /// The branch it was on before; `null` where none was checked out.
+    pub(crate) from: Option<String>,
+}
+
+/// A commit of the work.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CommitMade {
+    pub(crate) commit: String,
+    pub(crate) made_at: Moment,
+    pub(crate) subject: String,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum MustNot {
     /// Git can check it.
     Place {
         place: TicketPlace,
-        /// The changed files that lie in it; `null` where it is a concept the map did not tell of, or the
+        /// The changed files that lie in it and in no place added later; `null` where it is a concept the map did not tell of, or the
         /// changes were not read.
         changed: Option<Count>,
+        /// When the scope was widened into it or a part of it after all; `null` while it stands as it was set.
+        widened_at: Option<Moment>,
     },
     /// Only a reader can check it.
     Words { words: String },
@@ -152,6 +186,20 @@ pub(crate) struct DoneWhen {
     /// Another agent than the ticket's, where one said it.
     pub(crate) by: Option<String>,
     pub(crate) checked_at: Option<Moment>,
+    /// The files of the work that changed on the disk since it was last said to be met, there or in the close; `null` of one that
+    /// is not met, and where the files are not on the disk any more.
+    pub(crate) changed_since: Option<Count>,
+    /// The looks at it before the last one, the first one first.
+    pub(crate) earlier: Vec<PointLook>,
+}
+
+/// What an agent wrote when it looked at a condition.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PointLook {
+    pub(crate) looked_at: Moment,
+    pub(crate) how: Option<String>,
+    pub(crate) by: Option<String>,
 }
 
 #[wire(output)]
@@ -232,6 +280,8 @@ pub(crate) struct TicketCommits {
     pub(crate) newest_at: Option<Moment>,
     /// The commit of main that has it.
     pub(crate) landed: Option<String>,
+    /// The newest first, at most 200, without merges.
+    pub(crate) made: Vec<CommitMade>,
 }
 
 #[wire(output)]
@@ -289,6 +339,8 @@ pub(crate) struct TicketFile {
     pub(crate) lines: Option<LinesChanged>,
     /// Whether a commit of the work changes it. One that is `false` waits for its first commit.
     pub(crate) is_committed: bool,
+    /// When it last changed on the disk; `null` once the work has left its worktree, and of a file that is gone.
+    pub(crate) changed_at: Option<Moment>,
 }
 
 #[wire(output)]
@@ -379,6 +431,7 @@ fn text_of(path: &Path, most: u64) -> Option<(String, bool)> {
 
 /// An opened ticket before the map was asked.
 struct Draft {
+    session_place: Option<SessionPlace>,
     tops: Tops,
     stands: Stands,
     /// The open ones it may meet, itself not among them.
@@ -416,13 +469,27 @@ impl Reads {
             base_of(top, ticket, ticket.landed.as_ref(), now)
         });
         let newest = ticket.commit.clone();
+        let between = base.as_deref().zip(newest.as_deref());
+        let made =
+            between.and_then(|(base, commit)| asked.repository.made_between(top, base, commit));
+        let made = made
+            .iter()
+            .flat_map(|made| made.iter())
+            .map(|one| CommitMade {
+                commit: one.commit.clone(),
+                made_at: one.at,
+                subject: one.subject.clone(),
+            });
         let commits = TicketCommits {
+            made: made.collect(),
             newest_at: newest.as_ref().and_then(|commit| committed_at(top, commit)),
             landed: ticket.landed.as_ref().map(|landed| landed.commit.clone()),
             base,
             newest,
         };
+        let own = present.own_worktree_of(ticket);
         Draft {
+            session_place: own.and_then(|place| session_place(top, &place.folder)),
             files: self.files_of(asked, present, ticket, &stands, &commits),
             tops: present.tops(&asked.store),
             others,
@@ -490,6 +557,7 @@ impl Reads {
                 path: file.path().to_string(),
                 lines: file.lines,
                 is_committed,
+                changed_at: file.on_disk_at,
             };
             (told, file)
         });
@@ -534,6 +602,7 @@ impl Reads {
                 Lines::Counted { added, removed } => Some(LinesChanged { added, removed }),
                 Lines::Binary | Lines::NotCounted { .. } => None,
             },
+            on_disk_at: file.changed_at.and_then(Moment::at_epoch_ms),
         });
         Some(told.collect())
     }
@@ -576,14 +645,27 @@ impl Draft {
             files => files,
         };
         let missing = map.missing;
-        let must_not_changed = |scope: &Scope| count_in(scope, &missing, files.as_ref().ok()?);
-        let must_not = ticket.must_not_change.iter().map(|scope| MustNot::Place {
-            place: place_of(scope),
-            changed: must_not_changed(scope).map(count),
+        let must_not = ticket.must_not_change.iter().map(|scope| {
+            let files = files.as_ref().ok();
+            let kept = files.and_then(|files| kept(scope, &ticket.widened, &missing, files));
+            let taken_in = kept.as_ref().and_then(|kept| kept.taken_in);
+            MustNot::Place {
+                place: place_of(scope),
+                changed: kept.map(|kept| count(kept.changed)),
+                widened_at: taken_in.or_else(|| ticket.widened_into(scope)),
+            }
         });
         let words = ticket.must_not.iter().cloned();
         let must_not = must_not.chain(words.map(|words| MustNot::Words { words }));
         let must_not = must_not.collect();
+        // Before the files are given away.
+        let on_disk: Vec<Moment> = files.as_ref().map_or_default(|files| {
+            let on_disk = files.iter().filter_map(|(_, file, _)| file.on_disk_at);
+            on_disk.collect()
+        });
+        let done_when = ticket.done_when.iter();
+        let done_when = done_when.map(|point| DoneWhen::of(point, ticket.closed, &on_disk));
+        let done_when = done_when.collect();
         let (outside, changes) = match files {
             Err(changes) => (None, changes),
             Ok(files) => {
@@ -605,14 +687,16 @@ impl Draft {
             asked: ticket.asked.clone(),
             asked_is: ticket.asked_is.into(),
             from: self.from,
+            session_place: self.session_place,
             folder: ticket
                 .folder
                 .as_ref()
                 .map(|folder| folder.to_string_lossy().into_owned()),
             may_change: ticket.may_change.iter().map(place_of).collect(),
             widened: ticket.widened.iter().map(PlacesAdded::of).collect(),
+            went_on: ticket.went_on.iter().map(BranchMove::of).collect(),
             must_not,
-            done_when: ticket.done_when.iter().map(DoneWhen::of).collect(),
+            done_when,
             found: ticket.found.iter().map(FoundLine::of).collect(),
             did: ticket.did.iter().map(Said::of).collect(),
             decided: ticket.decided.iter().map(Said::of).collect(),
@@ -624,6 +708,18 @@ impl Draft {
             path,
         }
     }
+}
+
+/// It reads Git's small files and starts no program.
+fn session_place(top: &Path, folder: &Path) -> Option<SessionPlace> {
+    let top = resolve_as_far_as_it_exists(&top.to_string_lossy());
+    let mut listed = worktree_folders(&top).into_iter();
+    listed.find_map(|(at, worktree)| {
+        is_same_folder(&at, folder).then(|| SessionPlace {
+            repository_path: top.to_string_lossy().into_owned(),
+            worktree,
+        })
+    })
 }
 
 fn written_from(asked: &Asked, present: &Present, from: &[LeftLine]) -> Vec<WrittenFrom> {
@@ -684,9 +780,28 @@ impl PlacesAdded {
     }
 }
 
+impl BranchMove {
+    fn of(moved: &work_tickets::WentOn) -> Self {
+        Self {
+            went_on_at: moved.at,
+            branch: moved.branch.clone(),
+            from: moved.from.clone(),
+        }
+    }
+}
+
 impl DoneWhen {
-    fn of(point: &work_tickets::DoneWhen) -> Self {
-        let check = point.check.as_ref();
+    /// `on_disk`: when each file of the work last changed there; none once the work is off the disk.
+    fn of(point: &work_tickets::DoneWhen, closed: Option<Moment>, on_disk: &[Moment]) -> Self {
+        let check = point.last_check();
+        let earlier = point
+            .checks
+            .split_last()
+            .map_or_default(|(_, before)| before);
+        // A close says it of each point once more, also where the same words are not written again.
+        let said = check.map(|check| check.at).max(closed);
+        let is_met = point.met == work_tickets::Met::Met;
+        let said = said.filter(|_| is_met && !on_disk.is_empty());
         Self {
             text: point.text.clone(),
             met: match point.met {
@@ -697,6 +812,26 @@ impl DoneWhen {
             how: check.and_then(|check| check.how.clone()),
             by: check.and_then(|check| check.by.clone()),
             checked_at: check.map(|check| check.at),
+            changed_since: said.map(|said| {
+                let later = on_disk.iter().filter(|at| is_after(**at, said));
+                count(later.count())
+            }),
+            earlier: earlier.iter().map(PointLook::of).collect(),
+        }
+    }
+}
+
+/// A ticket keeps whole seconds, so what was written within the same one came before.
+fn is_after(changed: Moment, said: Moment) -> bool {
+    changed.epoch_ms().div_euclid(1000) > said.epoch_ms().div_euclid(1000)
+}
+
+impl PointLook {
+    fn of(check: &work_tickets::Check) -> Self {
+        Self {
+            looked_at: check.at,
+            how: check.how.clone(),
+            by: check.by.clone(),
         }
     }
 }

@@ -156,6 +156,8 @@ impl Desk {
             account: None,
             status_line: None,
             talk: Some(Arc::<HeardAlone>::clone(&self.talk) as _),
+            model: None,
+            other_rules: None,
         }
     }
 

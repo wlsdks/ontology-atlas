@@ -128,6 +128,7 @@ export function HarnessSectionView({
   report,
   filter,
   prelude = null,
+  headAction = null,
   scopes = null,
   scopesReading = false,
   onResetFilter,
@@ -147,6 +148,8 @@ export function HarnessSectionView({
   filter: ToolFilter;
   /** Lines the page puts above the tab's own title (a skipped read, the first check's notice). */
   prelude?: ReactNode;
+  /** What stands at the right end of the tab's title, and what it has to say under the lead. */
+  headAction?: ReactNode;
   /** Every scope's settings files, once the app has read them; `null` lists the repository's alone. */
   scopes?: HarnessScopes | null;
   /** The first read of the other settings files is still running. */
@@ -303,12 +306,13 @@ export function HarnessSectionView({
   );
 
   const header = (
-    <header className="flex flex-col gap-1.5">
+    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5">
       <h2 id={titleId} className="flex items-center gap-2 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
         {say(`${tab}.title`)}
         {groupLines}
       </h2>
-      <p className={LEAD}>{say(`${tab}.lead`)}</p>
+      {headAction}
+      <p className={cn(LEAD, 'col-span-2')}>{say(`${tab}.lead`)}</p>
     </header>
   );
 

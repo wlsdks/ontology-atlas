@@ -135,6 +135,11 @@ export function RouteFocusManager() {
       if (personActedSinceArrival) focusMovedSinceArrival = true;
     };
 
+    // What is being written in is the person's, even where the page put the focus there or no key said so (dictation, a paste).
+    const noteWriting = () => {
+      focusMovedSinceArrival = true;
+    };
+
     const focusDestination = (): boolean => {
       const main = document.querySelector<HTMLElement>('#main');
       // The loading placeholder's `#main` is not the destination: focus would drop to body when
@@ -182,6 +187,7 @@ export function RouteFocusManager() {
       document.removeEventListener('focusin', noteFocusMove, true);
       document.removeEventListener('keydown', notePersonInput, true);
       document.removeEventListener('pointerdown', notePersonInput, true);
+      document.removeEventListener('input', noteWriting, true);
       settle?.();
       giveUp?.();
     };
@@ -199,6 +205,7 @@ export function RouteFocusManager() {
     document.addEventListener('keydown', notePersonInput, true);
     document.addEventListener('pointerdown', notePersonInput, true);
     document.addEventListener('focusin', noteFocusMove, true);
+    document.addEventListener('input', noteWriting, true);
     scheduleFocus();
     giveUp = deadline(() => {
       focusDestination();

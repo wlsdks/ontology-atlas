@@ -77,7 +77,8 @@ function newestUsage(history: LoadHistory) {
 }
 
 /** What the chart can show, over it: this computer first, then every session, each with its last fifteen minutes on this computer's scale. */
-export function WatchList({ monitor }: { monitor: Monitor }) {
+/** `endsOnArea`: the steps stand open under it, so its cards end where their box does. */
+export function WatchList({ monitor, endsOnArea }: { monitor: Monitor; endsOnArea: boolean }) {
   const t = useTranslations('workStatus.computer');
   const { sessions, load, nowMs, selected, go } = monitor;
   const { history } = load;
@@ -94,7 +95,7 @@ export function WatchList({ monitor }: { monitor: Monitor }) {
     return endedAtMs === null && pid !== null ? (newest?.sessions.get(pid) ?? null) : null;
   };
   return (
-    <ul data-testid="timeline-watch-list" className="scrollbar-subtle grid max-h-39 flex-none auto-rows-[4rem] grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-2 overflow-y-auto px-5 pt-4 text-body leading-body" style={{ maxWidth: `${(sessions.length + 1) * WIDEST_CARD_REM}rem` }}>
+    <ul data-testid="timeline-watch-list" className={cn('scrollbar-subtle grid max-h-39 flex-none auto-rows-[4rem] grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-2 overflow-y-auto pl-5 pt-4 text-body leading-body', endsOnArea ? 'pr-(--area-gap)' : 'pr-5')} style={{ maxWidth: `${(sessions.length + 1) * WIDEST_CARD_REM}rem` }}>
       <WatchCard old={old} selected={selected === null} onSelect={() => go.select(null)} tile={<ComputerTile />} name={t('name')} usage={newest?.mac ?? null} spark={{ record: sparks.computer, window: sparks.window, top: sparks.top, token: '--color-text-secondary' }} />
       {sessions.map((session, index) => (
         <WatchCard

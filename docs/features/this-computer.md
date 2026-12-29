@@ -17,7 +17,7 @@ address opened on another system says so.
 Three views stand in the title bar: **At a glance**, **Last 15 minutes** and **Ports**. The
 page opens at a glance the first time and then on the view left last. The
 address names the view (`?view=overview`, `chart` or `ports`; `table` is the first one with
-every program listed, `disk` with the disk opened), and changing it
+the programs listed, `disk` with the disk opened), and changing it
 adds no step to Back.
 
 The bar at the foot of every screen raises a quick look at the same figures, a
@@ -46,8 +46,8 @@ cut where together they would pass it. The first reading has no cores yet, since
 rate needs two.
 
 Under the bars every session, program and agent of another folder stands as two
-columns, CPU and memory, on one scale: three cores are as high as 4.9 GB, so a
-column of either kind shows the same share. The sessions stand at the left in
+columns, CPU and memory, each as high as its share of all the cores or all the
+memory of this Mac: on one of 18 cores and 64 GB, 1.8 cores are as high as 6.4 GB. The sessions stand at the left in
 their colours, the rest at the right. A figure stands over a column from 1.0 up,
 and over a lower one under the pointer or the keyboard.
 
@@ -63,11 +63,13 @@ and over a lower one under the pointer or the keyboard.
   never cut: in a narrow window **N more sessions** counts those without room, and
   a press shows them in turn.
 - **Programs** are the five that hold the largest share of this Mac when the page
-  opens. **N more** lists every one in the place of the columns, by weight, with its
-  memory and its CPU; the same press or Escape closes the list. An app shows its
+  opens. **N more** counts the programs without a column and lists the 40 heaviest in the
+  place of the columns, by weight, each with its memory and its CPU, and the others
+  as one sum with how many they are; the same press or Escape closes the list. An app shows its
   own icon, any other program its name, in plain words where its own says little:
   **Terminal commands** for `zsh` and `bash`.
-- **Agents in other folders** stand under them, by tool and folder.
+- **Agents in other folders** stand under them, by tool and folder; a press on
+  **N more** shows those without room in turn.
 - **Ports** counts the ports in use and shows the servers' numbers and the apps; a press
   leads to the tab.
 - **The disk** says how much is free and, once measured, how much build cache can go,
@@ -79,7 +81,13 @@ leads to it in Work.
 
 Places do not change while the page is open: with each reading only heights
 slide. One who left keeps an empty place for a minute, then the heaviest that has
-none takes it. The scale grows at once and comes down after a minute.
+none takes it. The scale moves in steps: up at once, so no column is cut, and down
+only after a minute clearly under the lower step.
+
+Cores that were not read, as in the first reading after the window was hidden, are
+never a zero: a column shows its memory alone, the list says **Reading**, and
+**Uses the most now** waits. While the names are not read either, a bar shows what
+no session holds as one part without a name.
 
 What a reading means is worked out in Rust beside the figures (`computer-load`):
 who weighs most, whose an open port is and whether it is a server, and the plain
@@ -87,9 +95,17 @@ word for a program. The page adds places and holds, so an agent that asks later 
 told the same.
 
 An app's icon is asked of macOS while the page shows, for an app of the last
-reading and no other, and is kept in memory alone. It stands only to name that app,
+reading and no other, and is kept in memory alone. macOS gives it, like the app's
+name, for an app that runs; Atlas opens no file of the app. It stands only to name that app,
 beside its name or with the name on hover and for a screen reader, and is never
 redrawn. Without one the name stands, in the list with a neutral sign.
+
+## What it reads
+
+The load as [Work](./work-status.md#load) does, and with it Work's list of
+worktrees, sessions and their steps. No file is watched for this page. Git is asked
+what changed in the worktrees only while the last 15 minutes, which mark commits, or
+the disk, which counts merged worktrees, is open: never at a glance.
 
 ## Last 15 minutes
 

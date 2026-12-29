@@ -41,7 +41,7 @@ it('keeps the open page when Escape closes the folder switcher over it, and clos
   render(
     <FixedLocalVault vault={vault}>
       <IntlProvider locale="en" messages={enMessages}>
-        <VaultSwitchChip place="bar" />
+        <VaultSwitchChip />
         <Reader />
       </IntlProvider>
     </FixedLocalVault>,

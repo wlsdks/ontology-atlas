@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { ON_A_MAC } from "./browsers-of-each-system";
 import { failedLoad, loadAt, openTimeline, passTime } from "./monitor-timeline-fixture";
 import { failOnConsoleNoise, openView, setHidden, setLoad } from "./work-status-bridge";
 
@@ -37,6 +38,8 @@ const lineAt = (page: Page, minutes: number, agosS: readonly number[]) =>
   }, { spanS: minutes * 60, agos: agosS });
 
 test.describe("The chart of this computer", () => {
+  // Atlas reads the load on macOS alone.
+  test.use({ userAgent: ON_A_MAC });
   failOnConsoleNoise();
 
   test("gives a record of seconds one minute, and says that it goes on by itself", async ({ page }) => {
@@ -106,7 +109,7 @@ test.describe("The chart of this computer", () => {
     await page.keyboard.press("End");
     const end = await crosshair(page).getAttribute("aria-valuetext");
     await page.keyboard.press("Shift+ArrowLeft");
-    await expect(crosshair(page)).toHaveAttribute("aria-valuetext", /^09:33:\d\d · \d+\.\d cores$/);
+    await expect(crosshair(page)).toHaveAttribute("aria-valuetext", /^09:33:\d\d · \d+\.\d cores( · .+ \d+\.\d)+/);
     expect(await crosshair(page).getAttribute("aria-valuetext")).not.toBe(end);
     await page.keyboard.press("Escape");
     await expect(card(page)).toHaveCount(0);

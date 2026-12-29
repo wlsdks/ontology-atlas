@@ -1,13 +1,13 @@
 import type { Page } from "@playwright/test";
 
 import type { Acts } from "../../../src/shared/lib/atlas-client/call";
-import type { BranchRefusal, BranchSwitched, FoundAside, Here, StashReturned } from "../../../src/shared/contract/branch-acts";
+import type { BranchMerged, BranchRefusal, BranchSwitched, FoundAside, Here, MergeFrom, MergeLooked, MergeToUndo, MergeUndone, StashReturned } from "../../../src/shared/contract/branch-acts";
 import type { ListedRefs, Stash } from "../../../src/shared/contract/git-history";
 import { fakeOperations } from "../fake-operations";
 import { installGitBridge, type GitAnswers } from "./git-bridge";
 import { answerRepository, changesWith, commitLike, nowAnswers, recordedChanges, type RepositoryAnswers } from "./repository-answers";
 
-type BranchAct = "branch_switch" | "branch_create" | "stash_make" | "stash_return" | "stash_drop" | "stash_restore";
+type BranchAct = "branch_switch" | "branch_create" | "stash_make" | "stash_return" | "stash_drop" | "stash_restore" | "branch_merge" | "merge_undo";
 type Rows = Parameters<typeof changesWith>[0];
 
 /** The act a person pressed, with what the page asked Rust for. */
@@ -24,26 +24,46 @@ export interface ActingRepository {
   endPop: (as: Partial<Extract<StashReturned, { kind: "returned" }>>) => void;
   /** Ends the next switch in another way than *switched*. */
   endSwitch: (as: (stash: string | null) => BranchSwitched) => void;
+  /** The next switch is done by Git, and answered once this is over. */
+  holdSwitch: (until: Promise<void>) => void;
+  /** What a look at a merge says beside 7 commits and 25 files without a conflict. */
+  mergeLooks: (as: Partial<MergeLooked>) => void;
+  /** Ends the next merge in another way than *merged*; while it is awaited, Git is at work. */
+  endMerge: (as: () => BranchMerged | Promise<BranchMerged>) => void;
+  /** Ends the next undoing of a merge in another way than whole. */
+  endUndoMerge: (as: MergeUndone) => void;
+  /** The merge stands without its commit from now on. */
+  stopMerge: () => Promise<void>;
+  /** Another program goes to that branch. */
+  switchTo: (branch: string) => Promise<void>;
   /** The sessions Rust sees from now on. */
   agents: (sessions: { state: string; worktreeId: string }[]) => Promise<void>;
   /** The uncommitted files from now on. */
   rows: (rows: Rows) => Promise<void>;
 }
 
+/** The commit that a merge here makes. */
+export const MERGE_COMMIT = "7".padStart(40, "0");
+
 /** A repository whose branches, stashes and uncommitted files move with the six branch acts, in place of Rust and Git. */
 export async function actingRepository(page: Page, { refs, rows = [], git = {}, aside, ...answers }: Partial<RepositoryAnswers> & { refs: ListedRefs; aside?: () => FoundAside; rows?: Rows; git?: GitAnswers }): Promise<ActingRepository> {
   const headHash = refs.head.hash;
-  let now = { rows, head: headHash };
+  let now: { rows: Rows; head: string | null; operation: "merge" | null } = { rows, head: headHash, operation: null };
   const put = new Map<string, Rows>();
   const dropped = new Map<string, Stash>();
   const refusals = new Map<BranchAct, BranchRefusal>();
   const failures = new Map<BranchAct, Acts[BranchAct]["code"]>();
   let popEnd: Partial<Extract<StashReturned, { kind: "returned" }>> = {};
   let ending: ((stash: string | null) => BranchSwitched) | null = null;
+  let held: Promise<void> | null = null;
+  let looks: Partial<MergeLooked> = {};
+  let mergeEnd: (() => BranchMerged | Promise<BranchMerged>) | null = null;
+  let merged: MergeToUndo | null = null;
+  let undoneAs: MergeUndone | null = null;
   const pressed: Pressed[] = [];
   let made = 0;
 
-  const changes = () => ({ ...(now.rows.length === 0 ? recordedChanges("nothing changed") : changesWith(now.rows)), head: now.head });
+  const changes = () => ({ ...(now.rows.length === 0 ? recordedChanges("nothing changed") : changesWith(now.rows)), head: now.head, operation: now.operation });
   const statusOf = (here: Here) => ({ branch: here.branch ?? here.head?.slice(0, 7), detached: here.branch === null, headHash: here.head, headShortHash: here.head?.slice(0, 7) ?? null });
   const here = (): Here => ({ branch: refs.head.kind === "detached" ? null : refs.head.name, head: now.head });
 
@@ -91,6 +111,8 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
     ending = null;
     if (other === null || other.kind === "switched") goTo(branch, hash);
     await moved();
+    await held;
+    held = null;
     return other ?? { kind: "switched", branch, stash, isHookLeftOut: false, leftCommit: null, notWritten: [] };
   };
   const fake = <Name extends BranchAct>(act: Name, press: (input: Acts[Name]["input"]) => Promise<Acts[Name]["did"]>) => {
@@ -111,11 +133,33 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
       },
     };
   };
+  const standAt = async (hash: string) => {
+    goTo(refs.head.kind === "detached" ? "" : refs.head.name, hash);
+    refs.branches.find((branch) => branch.isCurrent)!.hash = hash;
+    await moved();
+  };
   const hashOf = (name: string) => refs.branches.find((branch) => branch.name === name)?.hash;
   await fakeOperations(page, {
     ...(aside ? { set_aside_found: aside } : {}),
     branch_switch: fake("branch_switch", ({ to, changes: way }) =>
       switched(to.branch, hashOf(to.branch) ?? refs.remotes.flatMap((remote) => remote.branches).find((branch) => branch.name === to.branch)!.hash, way)),
+    merge_count: ({ from }: { from: MergeFrom }) => ({ here: here(), commit: hashOf(from.branch) ?? now.head!, commits: 7, leftFrom: "here", against: null, ...(looks.against ? { against: looks.against } : {}) }),
+    merge_look: ({ from }: { from: MergeFrom }) => ({ here: here(), commit: hashOf(from.branch) ?? now.head!, commits: 7, brings: { kind: "merge", files: 25, conflicts: { total: 0, names: [] }, undecided: { total: 0, names: [] } }, against: null, ...looks }),
+    merge_last: () => ({ merge: merged }),
+    branch_merge: fake("branch_merge", async () => {
+      const other = mergeEnd;
+      mergeEnd = null;
+      if (other) return await other();
+      const [before, commit] = [now.head!, MERGE_COMMIT];
+      merged = { branch: here().branch!, before, commit, against: null };
+      await standAt(commit);
+      return { kind: "merged", how: "merge", before, commit, elsewhere: null, files: 25, notWritten: [], kept: [] };
+    }),
+    merge_undo: fake("merge_undo", async ({ before }) => {
+      merged = null;
+      await standAt(before);
+      return undoneAs ?? { kind: "undone", here: here(), notWritten: [] };
+    }),
     branch_create: fake("branch_create", ({ name, start }) => (start.kind === "here" ? switched(name, now.head!, "bring") : switched(name, start.commit, start.changes))),
     stash_make: fake("stash_make", async ({ message }) => {
       const stash = keep(message ?? null);
@@ -147,8 +191,28 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
     endPop: (as) => {
       popEnd = as;
     },
+    holdSwitch: (until) => {
+      held = until;
+    },
     endSwitch: (as) => {
       ending = as;
+    },
+    mergeLooks: (as) => {
+      looks = as;
+    },
+    endMerge: (as) => {
+      mergeEnd = as;
+    },
+    endUndoMerge: (as) => {
+      undoneAs = as;
+    },
+    stopMerge: async () => {
+      now = { ...now, operation: "merge" };
+      await moved();
+    },
+    switchTo: async (branch) => {
+      goTo(branch, hashOf(branch)!);
+      await moved();
     },
     agents: (sessions) =>
       page.evaluate((all) => {

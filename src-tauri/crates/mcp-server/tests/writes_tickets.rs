@@ -230,6 +230,15 @@ fn a_ticket_goes_from_its_start_to_its_close_and_the_next_agent_is_told_of_it() 
     assert_eq!(closed["added"], json!(["widen", "close"]));
     assert_eq!(closed["met_without_how"], json!(["heat is shown"]));
     assert_eq!(closed["outside_scope"], json!(["src/contract.ts"]));
+    assert_eq!(closed["in_must_not_change"], json!(["src/contract.ts"]));
+    let widened = first.gets(
+        "update_ticket",
+        &json!({
+            "ticket": "T-1",
+            "widen": { "may_change": ["src/contract.ts"], "why": "the panel needs a new answer" },
+        }),
+    );
+    assert_eq!(widened["in_must_not_change"], json!([]));
 
     let text = shop.ticket(1);
     for line in [
@@ -454,9 +463,11 @@ fn an_agent_takes_the_ticket_a_person_wrote_once() {
         (&taken["ticket"], &taken["already_open"]),
         (&json!("T-2"), &json!(false))
     );
-    assert_eq!(
-        (&taken["taken"], &taken["next"]),
-        (&json!(true), &Value::Null)
+    assert_eq!(taken["taken"], true);
+    let next = taken["next"].as_str().expect("what to do next");
+    assert!(
+        next.contains("call update_ticket with ticket \"T-2\" and checked"),
+        "{next}"
     );
     assert_eq!(
         taken["done_when"],
@@ -528,6 +539,56 @@ fn a_ticket_of_a_task_with_eight_points_is_closed_and_a_line_of_another_agent_is
     let many = json!({ "ticket": "T-1", "close": report(21) });
     let said = codex.is_refused("update_ticket", &many, "invalid_arguments");
     assert!(said.contains("may have 20"), "{said}");
+}
+
+#[test]
+fn a_point_is_marked_while_the_work_goes_on_and_the_answer_says_which_are_open() {
+    let shop = Shop::new();
+    let mut agent = shop.agent_in("menu-bar");
+    agent.gets("start_ticket", &heat());
+    let mark = |met: &str, how: &str| {
+        let point = json!({ "point": 2, "met": met, "how": how });
+        json!({ "ticket": "T-1", "checked": [point] })
+    };
+    let told = agent.gets("update_ticket", &mark("met", "seen on a fanless Mac"));
+    assert_eq!(told["added"], json!(["checked"]));
+    assert_eq!(told["closed"], false);
+    assert_eq!(told["met_without_how"], json!([]));
+    assert_eq!(
+        told["done_when"],
+        json!([
+            { "point": 1, "text": "heat is shown", "met": "open" },
+            { "point": 2, "text": "right on a Mac with no fan", "met": "met" },
+        ])
+    );
+    let text = shop.ticket(1);
+    assert!(text.contains("- [ ] heat is shown"), "{text}");
+    assert!(text.contains("- [x] right on a Mac with no fan"), "{text}");
+    assert!(text.contains("Z seen on a fanless Mac"), "{text}");
+    let told = agent.gets(
+        "update_ticket",
+        &mark("not_met", "the last change broke it"),
+    );
+    assert_eq!(told["done_when"][1]["met"], "not_met");
+
+    let ours = shop.ticket(1);
+    let point = |point: u32| json!({ "point": point, "met": "met", "how": "seen" });
+    let checked = |points: Value| json!({ "ticket": "T-1", "checked": points });
+    let report = close(&json!([{ "met": "met" }, { "met": "met" }]));
+    for (arguments, words) in [
+        (checked(json!([point(3)])), "it has 2, and the first is 1"),
+        (checked(json!([point(0)])), "it has 2, and the first is 1"),
+        (checked(json!([point(1), point(1)])), "names point 1 twice"),
+        (mark("met", " "), "checked[0].how must not be empty"),
+        (
+            with(checked(json!([point(1)])), "close", report),
+            "Give checked or close, not both",
+        ),
+    ] {
+        let said = agent.is_refused("update_ticket", &arguments, "invalid_arguments");
+        assert!(said.contains(words), "{said}");
+    }
+    assert_eq!(shop.ticket(1), ours);
 }
 
 /// A map in the worktree: `menu-bar` with a file of its own and one of an element it lists, and `sound`.

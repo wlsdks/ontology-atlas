@@ -16,12 +16,10 @@
   "withoutTicket": "Work without a ticket",
   "leftAgain": "Left again and again",
   "row": {
-    "ended": "Done · not merged",
     "outside": "{count, plural, one {# file outside} other {# files outside}}",
     "left": "{count} left",
     "sharesWith": "same files as {tickets}",
-    "gone": "The branch is gone",
-    "notKnown": "Its state is not known",
+    "sharesWithMany": "same files as {count} tickets",
     "offMap": "{count} not on the map",
     "notInForm": "Not in ticket form",
     "newer": "Written by a newer Atlas"
@@ -56,12 +54,6 @@
   "seeChanges": "View changes",
   "openInWork": "Open in Work",
   "set": "Set at the start",
-  "soFar": "Done so far",
-  "done": "What was done",
-  "mergedAt": "merged {time}",
-  "endedAt": "{time} · done, not merged",
-  "changed": "{count, plural, one {# file changed} other {# files changed}}",
-  "changedOutside": "{count, plural, one {# file changed} other {# files changed}}, <out>{outside} outside the scope</out>",
   "changedNone": "No file changed yet",
   "changedNoneAtAll": "No file changed",
   "changedNotKnown": "Git could not say what changed",
@@ -69,32 +61,25 @@
   "widenedAt": "Scope widened at {time}",
   "outside": "Outside the scope",
   "outsideWhy": "The agent gave no reason",
-  "blocks": "One block is one file.",
-  "blocksLong": "One block is one file. Longer means more changed.",
-  "filesOf": "Files changed in {place}",
-  "moreFiles": "<name></name> and {more} more",
-  "noFile": "No file",
   "topFolder": "Top folder",
   "lines": "+{added} −{removed}",
   "linesNotCounted": "Lines not counted",
-  "notCommitted": "not committed yet",
+  "notCommitted": "{count} not committed",
   "mustNotPlaces": "Places not to touch",
   "mustNotWords": "Not to change",
-  "checkedInGit": "Checked in Git",
   "noneChanged": "No files changed",
   "someChanged": "{count, plural, one {# file changed} other {# files changed}}",
   "gitCannot": "Git cannot check this",
   "gitDidNot": "Git could not say",
   "doneWhen": "Done when",
-  "resultsAt": "Results the agent wrote at {time}",
-  "resultsLater": "The agent writes the results when it finishes",
   "resultsNever": "The agent wrote no results",
   "result": {
     "open": "No result yet",
     "met": "Done",
     "said-met": "Only says it is done",
     "not-met": "Not done",
-    "not-checked": "Not checked"
+    "not-checked": "Not checked",
+    "changedSince": "{count, plural, one {# file changed} other {# files changed}} since it was checked"
   },
   "left": "Left to do",
   "settledBy": {
@@ -127,7 +112,6 @@
     "unread": "This ticket could not be read. Atlas keeps trying."
   },
   "question": {
-    "waiting": "Waiting for {time}",
     "inWords": "Answer in words",
     "answeredInWork": "This one is answered in Work, where all of it can be read.",
     "toWork": "Answer in Work",
@@ -150,9 +134,8 @@
   "findFailed": "The search did not work. Try once more.",
   "findGoesOn": "Still reading older tickets…",
   "findMore": "Show more",
-  "changedNoScope": "{count, plural, one {# file changed} other {# files changed}}. No scope was set.",
-  "changedNotCompared": "{count, plural, one {# file changed} other {# files changed}}. Outside the scope cannot be counted.",
-  "notOnMap": "Not on the map",
+  "notOnMap": "Not on the map: {places}",
+  "notOnMapHere": "This name is not on the map",
   "notCompared": "Files not compared with the scope",
   "noScope": "No scope was set",
   "writtenDown": "Written down",
@@ -209,7 +192,8 @@
     "lastCommit": "last commit {time}",
     "notCounted": "Git did not tell in time which files changed",
     "none": "Every branch with commits has a ticket.",
-    "unread": "These branches could not be read. Atlas keeps trying."
+    "unread": "These branches could not be read. Atlas keeps trying.",
+    "reading": "Reading the changed files"
   },
   "again": {
     "title": "Left again and again",
@@ -262,5 +246,54 @@
     "file-changed": "A rules file changed just now, so nothing was added. The text above is the new one."
   },
   "yesterday": "yesterday {time}",
-  "onDay": "{day}, {time}"
+  "onDay": "{day}, {time}",
+  "beganAt": "began {time}",
+  "takenIn": "Taken into the scope at {time}",
+  "now": {
+    "runs": "Running",
+    "test": "Running tests",
+    "build": "Building",
+    "typecheck": "Checking types",
+    "lint": "Running the linter",
+    "install": "Installing",
+    "still": "Last did something {time} ago"
+  },
+  "tabs": {
+    "label": "Parts of the ticket",
+    "plan": "Plan and result",
+    "left": "Left",
+    "history": "History"
+  },
+  "history": {
+    "written": "Written",
+    "began": "Began",
+    "widened": "Scope widened",
+    "went-on": "Moved branch",
+    "from": "from <branch></branch>",
+    "found": "Found",
+    "checked": "Condition checked",
+    "committed": "{count, plural, one {# commit} other {# commits}}",
+    "closed": "Closed",
+    "merged": "Merged",
+    "met": "{met} of {of} conditions checked",
+    "left": "{count} left"
+  },
+  "placesChanged": "Where it changed",
+  "files": "{count, plural, one {# file} other {# files}}",
+  "fileCount": "{count, plural, one {# file} other {# files}}",
+  "metOf": "{met} of {of} checked",
+  "noConditions": "No condition was set",
+  "unchanged": "Nothing changed in {places}",
+  "stillPlaces": "Nothing changed in",
+  "scopeIs": "Scope: {places}",
+  "standing": {
+    "not-begun": "Not begun",
+    "works": "Working",
+    "waits": "Waits for you",
+    "rests": "At rest",
+    "done": "To merge",
+    "merged": "Merged",
+    "gone": "No branch",
+    "not-known": "Not known"
+  }
 }

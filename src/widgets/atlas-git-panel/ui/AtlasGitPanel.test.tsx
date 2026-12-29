@@ -2223,7 +2223,7 @@ describe("AtlasGitPanel — merges, Pull and what is only here", () => {
       history: [{ ...HISTORY[0], subject: "Merge branch 'side'", files: [], isMerge: true }],
     });
     renderPanel(<Panel vaultPath="/repo/vault" />);
-    expect(await screen.findByTestId("atlas-git-history-item")).toHaveTextContent("머지로 들여옴");
+    expect(await screen.findByTestId("atlas-git-history-item")).toHaveTextContent("Merge로 들여옴");
   });
 
   it("counts the files a merge brought onto its first-parent line", async () => {

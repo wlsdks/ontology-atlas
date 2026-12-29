@@ -41,6 +41,17 @@ pub(crate) struct OutsideProgram {
     pub(crate) sum: ProgramSum,
 }
 
+/// The programs without a line of their own, as one sum.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(any(test, feature = "typescript"), derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RestOfPrograms {
+    /// How many programs; `count` is of their processes.
+    pub(crate) programs: u32,
+    #[serde(flatten)]
+    pub(crate) sum: ProgramSum,
+}
+
 /// What runs outside the sessions the page sent. An agent of this repository that is not among them
 /// is left out.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -50,7 +61,7 @@ pub(crate) struct OutsidePrograms {
     /// Largest share of the cores or the memory first, at most 40.
     pub(crate) programs: Vec<OutsideProgram>,
     /// Those past 40 as one sum; none when none.
-    pub(crate) rest: Option<ProgramSum>,
+    pub(crate) rest: Option<RestOfPrograms>,
     /// Largest memory first, at most 20.
     pub(crate) agents: Vec<AgentElsewhere>,
 }
@@ -161,12 +172,13 @@ pub(super) fn outside_programs(
             .then_with(|| a_program.name.cmp(&b_program.name))
             .then_with(|| a_program.app.cmp(&b_program.app))
     });
-    let rest = largest_first
-        .split_off(largest_first.len().min(MAX_PROGRAMS))
-        .into_iter()
-        .map(|(_, sum)| sum)
-        .reduce(ProgramSum::plus)
-        .map(ProgramSum::rounded);
+    let past = largest_first.split_off(largest_first.len().min(MAX_PROGRAMS));
+    let programs_past = u32::try_from(past.len()).unwrap_or(u32::MAX);
+    let sums = past.into_iter().map(|(_, sum)| sum);
+    let rest = sums.reduce(ProgramSum::plus).map(|sum| RestOfPrograms {
+        programs: programs_past,
+        sum: sum.rounded(),
+    });
     let programs = largest_first
         .into_iter()
         .filter_map(|(program, sum)| {

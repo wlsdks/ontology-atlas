@@ -20,7 +20,7 @@ export interface ModelsOffer {
 /** What Claude Code documents for `--effort`; a model without one of them takes the next lower it has. */
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 /** The names Claude Code itself documents for `--model`; each takes its newest of that kind. */
-const CLAUDE_MODELS: ModelsOfTalk = ['opus', 'sonnet', 'haiku', 'fable'].map((id) => ({ id, name: `${id[0]!.toUpperCase()}${id.slice(1)}`, description: null, efforts: CLAUDE_EFFORTS }));
+export const CLAUDE_MODELS: ModelsOfTalk = ['opus', 'sonnet', 'haiku', 'fable'].map((id) => ({ id, name: `${id[0]!.toUpperCase()}${id.slice(1)}`, description: null, efforts: CLAUDE_EFFORTS }));
 /** What is known before the program is asked. Codex has other ones for each account, and says which. */
 export const OFFERED_UNASKED: Readonly<Record<TalkProgramId, ModelsOffer>> = {
   'claude-code': { models: CLAUDE_MODELS, answers: null, efforts: CLAUDE_EFFORTS },

@@ -1,4 +1,4 @@
-import type { AgentElsewhere, LoadGroup, LoadRead, OutsideProgram, ProgramSum, SessionLoad } from '@/shared/lib/work-status/tauri-work-status';
+import type { AgentElsewhere, LoadGroup, LoadRead, OutsideProgram, SessionLoad } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { gigabytes } from './units';
@@ -35,7 +35,7 @@ export interface Held {
   gb: number;
 }
 
-const heldBy = ({ cpuCores, memoryBytes }: Pick<ProgramSum, 'cpuCores' | 'memoryBytes'>): Held => ({ cores: cpuCores, gb: gigabytes(memoryBytes) });
+const heldBy = ({ cpuCores, memoryBytes }: Pick<OutsideProgram, 'cpuCores' | 'memoryBytes'>): Held => ({ cores: cpuCores, gb: gigabytes(memoryBytes) });
 const together = (parts: readonly Held[]): Held => ({
   cores: parts.every(({ cores }) => cores === null) ? null : parts.reduce((sum, { cores }) => sum + (cores ?? 0), 0),
   gb: parts.reduce((sum, { gb }) => sum + gb, 0),
@@ -56,9 +56,10 @@ export function elsewhereRowsOf(sample: LoadRead, namedAtMost: number): Elsewher
 
 export interface OutsideRows {
   /** `null`: not read in this sample. */
-  named: (Held & { name: string })[] | null;
+  named: (Held & Pick<OutsideProgram, 'name' | 'plain' | 'app'>)[] | null;
+  /** The other programs, those Rust did not name among them. */
   more: (Held & { count: number }) | null;
-  /** What is left of the computer's own figure; the programs past Rust's cap are in it, for it counts them as processes. */
+  /** What is left of the computer's own figure. */
   system: Held | null;
   /** It holds more of the cores or the memory in use than all the others together, so it is named first. */
   isSystemLargest: boolean;
@@ -75,9 +76,12 @@ function largestOf(programs: readonly OutsideProgram[], mac: LoadRead['mac'], co
 export function outsideRowsOf(sample: LoadRead, sessions: readonly MonitorSession[], namedAtMost: number): OutsideRows {
   const programs: OutsideProgram[] | null = sample.outsidePrograms?.programs ?? null;
   const largest = largestOf(programs ?? [], sample.mac, namedAtMost);
-  const past = programs?.filter(program => !largest.has(program)).map(heldBy) ?? [];
+  const rest = sample.outsidePrograms?.rest ?? null;
+  const past = [...(programs ?? []).filter(program => !largest.has(program)), ...(rest ? [rest] : [])].map(heldBy);
+  const pastCount = Math.max(0, (programs?.length ?? 0) - largest.size) + (rest?.programs ?? 0);
   const accounted = together([
     ...(programs ?? []).map(heldBy),
+    ...(rest ? [heldBy(rest)] : []),
     ...(sample.outsidePrograms?.agents ?? []).map(({ load }) => heldBy(load)),
     ...sessions.flatMap(({ agent }) => {
       const load = agent.pid === null ? undefined : sample.sessions[agent.pid];
@@ -90,8 +94,8 @@ export function outsideRowsOf(sample: LoadRead, sessions: readonly MonitorSessio
     gb: Math.max(0, gigabytes(mac.memoryUsedBytes) - accounted.gb),
   };
   return {
-    named: programs?.filter(program => largest.has(program)).map(program => ({ name: program.name, ...heldBy(program) })) ?? null,
-    more: past.length > 0 ? { count: past.length, ...together(past) } : null,
+    named: programs?.filter(program => largest.has(program)).map(program => ({ name: program.name, plain: program.plain, app: program.app, ...heldBy(program) })) ?? null,
+    more: past.length > 0 ? { count: pastCount, ...together(past) } : null,
     system,
     isSystemLargest: system !== null && ((system.cores !== null && system.cores > (accounted.cores ?? 0)) || system.gb > accounted.gb),
   };

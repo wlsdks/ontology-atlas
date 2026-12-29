@@ -60,7 +60,7 @@ Signs the helper Atlas Hand, the MCP program and the built macOS .app, with the 
 Environment:
   APPLE_SIGNING_IDENTITY        Required codesign identity name or SHA-1 hash.
   ATLAS_LOCAL_SIGNING_IDENTITY  For --local: a certificate you made on this Mac.
-  ATLAS_HAND_PROFILE            The provisioning profile, for an app built with ATLAS_MAC_HAND=1.
+  ATLAS_HAND_PROFILE            Optional: a provisioning profile, for an app built with ATLAS_MAC_HAND=1.
   MACOS_APP_PATH                Optional .app path. Defaults to the Tauri release bundle.
 `);
 }
@@ -167,7 +167,6 @@ function handEntitlements() {
     isInApp: hasHand(program),
     env: process.env,
     isAdhoc: adhoc,
-    isTrial: adhoc || localIdentity !== null,
   });
   if (problem) fail(problem);
   // One of an earlier signature would name an entitlement this one does not have.

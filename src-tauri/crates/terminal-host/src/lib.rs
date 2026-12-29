@@ -73,8 +73,8 @@ pub use judging::{
 };
 pub use opening::{
     AccountFolder, Agent, Arrived, HearsTalk, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed,
-    MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State, StatusLine, TalkStart, Tell,
-    Usage,
+    MOST_TERMINALS, Opening, OtherRules, Page, Program, Refusal, Size, State, StatusLine,
+    TalkStart, Tell, Usage,
 };
 #[cfg(unix)]
 pub use own_shell::in_own_shell;

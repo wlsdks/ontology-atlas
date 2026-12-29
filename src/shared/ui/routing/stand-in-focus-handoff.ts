@@ -1,8 +1,9 @@
-const STAND_IN_SELECTOR = '#main[data-route-loading]';
+const STAND_IN_SELECTOR = '#main:is([data-route-loading], [data-may-give-way])';
 const installed = new WeakSet<Document>();
 
 /**
- * Focus a person puts on a loading stand-in's `#main` moves to the `#main` that replaces it.
+ * Focus a person puts on a loading stand-in's `#main` moves to the `#main` that replaces it. So does focus on
+ * a screen that says with `data-may-give-way` that another may still take its place.
  * Hydration swaps a static page's stand-in in the same commit that hydrates the shell, so this
  * starts at module load, before any effect could run, and watches the DOM only while a stand-in
  * holds focus.

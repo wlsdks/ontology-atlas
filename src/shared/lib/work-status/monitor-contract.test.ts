@@ -87,7 +87,7 @@ const LOAD: LoadRead = {
       { name: 'Sample Browser', app: 'org.example.browser', plain: null, count: 9, cpuCores: 0.75, memoryBytes: 4 * GIB },
       { name: 'Sample Database', app: 'org.example.database', plain: null, count: 1, cpuCores: null, memoryBytes: 256 * MIB },
     ],
-    rest: { count: 31, cpuCores: 0.25, memoryBytes: GIB },
+    rest: { programs: 12, count: 31, cpuCores: 0.25, memoryBytes: GIB },
     agents: [{ tool: 'codex', folder: ['sample-warehouse'], load: { memoryBytes: 2 * GIB, cpuCores: 1.5, groups: [{ tool: 'rust', count: 3, memoryBytes: 2 * GIB, cpuCores: 1.5 }] } }],
   },
   weights: [

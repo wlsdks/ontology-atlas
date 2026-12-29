@@ -7,7 +7,7 @@ use agents_at_work::sampled_answers::{NOW_MS, assert_answers_and_hides_names};
 use crate::load::agents_elsewhere::AgentElsewhere;
 use crate::load::attribute::{LoadGroup, SessionLoad, ToolGroup};
 use crate::load::ports::{PortHolder, PortRow};
-use crate::load::programs::{OutsideProgram, OutsidePrograms, ProgramSum};
+use crate::load::programs::{OutsideProgram, OutsidePrograms, ProgramSum, RestOfPrograms};
 use crate::load::weights::{WeighedHolder, Weight};
 use crate::load::{LoadRead, LoadStatus, MacLoad, Pressure};
 
@@ -57,6 +57,42 @@ fn weights() -> Vec<Weight> {
             share: 0.125,
         },
     ]
+}
+
+fn outside_programs() -> OutsidePrograms {
+    OutsidePrograms {
+        programs: vec![
+            OutsideProgram {
+                name: text("Sample Browser"),
+                app: Some(text("org.example.browser")),
+                plain: None,
+                sum: ProgramSum {
+                    count: 9,
+                    cpu_cores: Some(0.75),
+                    memory_bytes: 4 * GIB,
+                },
+            },
+            OutsideProgram {
+                name: text("Sample Database"),
+                app: Some(text("org.example.database")),
+                plain: None,
+                sum: ProgramSum {
+                    count: 1,
+                    cpu_cores: None,
+                    memory_bytes: 256 * MIB,
+                },
+            },
+        ],
+        rest: Some(RestOfPrograms {
+            programs: 12,
+            sum: ProgramSum {
+                count: 31,
+                cpu_cores: Some(0.25),
+                memory_bytes: GIB,
+            },
+        }),
+        agents: vec![agent_elsewhere()],
+    }
 }
 
 #[test]
@@ -130,36 +166,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 is_airplay: false,
             },
         ]),
-        outside_programs: Some(OutsidePrograms {
-            programs: vec![
-                OutsideProgram {
-                    name: text("Sample Browser"),
-                    app: Some(text("org.example.browser")),
-                    plain: None,
-                    sum: ProgramSum {
-                        count: 9,
-                        cpu_cores: Some(0.75),
-                        memory_bytes: 4 * GIB,
-                    },
-                },
-                OutsideProgram {
-                    name: text("Sample Database"),
-                    app: Some(text("org.example.database")),
-                    plain: None,
-                    sum: ProgramSum {
-                        count: 1,
-                        cpu_cores: None,
-                        memory_bytes: 256 * MIB,
-                    },
-                },
-            ],
-            rest: Some(ProgramSum {
-                count: 31,
-                cpu_cores: Some(0.25),
-                memory_bytes: GIB,
-            }),
-            agents: vec![agent_elsewhere()],
-        }),
+        outside_programs: Some(outside_programs()),
         weights: weights(),
     };
     assert_answers_and_hides_names(include_str!("contract_samples/load-ports.json"), &answer);

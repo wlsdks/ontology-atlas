@@ -6,6 +6,8 @@ import koMessages from '../../../../messages/ko.json';
 import { harnessReportOf, type HarnessReport } from '@/entities/agent-files';
 import type { useHarnessExperiments } from '@/features/harness-report';
 import type { HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
+import type { RulesListUnread, SavedRules } from '@/shared/contract/new-tasks';
+import { twoVersions } from '@/shared/lib/started-work/started-work.fixture';
 import type { ExperimentRecord, ExperimentRecords, ExperimentText } from '@/shared/lib/project-source/tauri-harness-experiments';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
@@ -118,6 +120,15 @@ vi.mock('@/entities/harness-improve', () => ({
       },
     };
   },
+}));
+const saved = vi.hoisted(() => ({ rules: null as SavedRules | null | undefined, project: null as string | null, whyUnread: null as RulesListUnread | null }));
+vi.mock('@/shared/lib/started-work/saved-rules', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSavedRules: (project: string | null) => {
+    saved.project = project;
+    return project === null ? null : saved.rules;
+  },
+  useWhyRulesUnread: () => saved.whyUnread,
 }));
 const compareAgain = vi.fn();
 vi.mock('@/entities/harness-conflicts', () => ({
@@ -952,5 +963,56 @@ describe('the Experiments tab', () => {
     const before = state.reloadNonce;
     fireEvent.click(within(failed).getByTestId('harness-experiments-retry'));
     expect(state.reloadNonce).toBe(before + 1);
+  });
+});
+
+describe('the versions of the rules', () => {
+  const said = koMessages.ruleVersions;
+  const tabIds = () => screen.getAllByRole('tab').map(({ id }) => id);
+  const connect = (rules: SavedRules | null | undefined, view: string) => {
+    state.app = true;
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    saved.rules = rules;
+    saved.whyUnread = null;
+    window.history.replaceState(null, '', `/ko/architecture/?view=${view}`);
+  };
+
+  it('has no tab before anything is saved, and Context offers the first save', async () => {
+    connect({ ...twoVersions, versions: [], next: 1 }, 'context');
+    await mount();
+    expect(saved.project).toBe('/repo');
+    expect(tabIds()).not.toContain('harness-tab-versions');
+    expect(screen.getByTestId('harness-rules-save')).toHaveTextContent('규칙 v1 저장');
+  });
+
+  it('saves the rules of the project a map stands in, where no code folder is connected', async () => {
+    connect({ ...twoVersions, versions: [], next: 1 }, 'context');
+    state.vaultPath = '/repo/atlas';
+    state.report = { status: 'ready', sourceRoot: '', report: fakeReport() };
+    await mount();
+    expect(saved.project).toBe('/repo/atlas');
+    expect(screen.getByTestId('harness-rules-save')).toBeVisible();
+  });
+
+  it('says why the versions cannot be read in the place of the save', async () => {
+    connect(null, 'context');
+    saved.whyUnread = 'damaged';
+    await mount();
+    expect(screen.getByTestId('harness-rules-unread')).toHaveTextContent(said.listNotRead.damaged);
+    expect(screen.queryByTestId('harness-rules-save')).toBeNull();
+  });
+
+  it('stands last once a version is saved', async () => {
+    connect(twoVersions, 'versions');
+    await mount();
+    expect(tabIds().at(-1)).toBe('harness-tab-versions');
+    expect(screen.getByText(said.onlyHere)).toBeVisible();
+    expect(screen.queryByTestId('harness-rules-save')).toBeNull();
+  });
+
+  it('answers its address with Context where no version is left', async () => {
+    connect({ ...twoVersions, versions: [] }, 'versions');
+    await mount();
+    expect(document.querySelector('[data-harness-section="context"]')).not.toBeNull();
   });
 });

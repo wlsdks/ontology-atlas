@@ -13,6 +13,7 @@ mod spent;
 #[cfg(test)]
 mod tests;
 
+use std::cell::LazyCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -125,10 +126,11 @@ impl Load {
             by_pid: listing.by_pid(),
             atlas: computer.atlas(),
         };
+        let running_apps = || computer.running_apps();
         let mut apps = Apps {
             read: AppIdentifiers::default(),
             earlier: last.map(|last| &last.apps),
-            ask: &|app| computer.app_identifier(app),
+            running: LazyCell::new(&running_apps),
         };
         let processes: Vec<ProcessLoad> = listed
             .iter()
@@ -137,8 +139,11 @@ impl Load {
                 let pid = one.fact.pid;
                 let ports = computer.listening_ports(pid);
                 let listens = ports.as_ref().is_some_and(|ports| !ports.is_empty());
-                let program = (listens || !chains.is_under_an_agent(one.fact))
-                    .then(|| Program::of(one.fact, computer.executable(pid).as_deref(), &mut apps));
+                let program = (listens || !chains.is_under_an_agent(one.fact)).then(|| {
+                    let file = computer.executable(pid);
+                    let is_new = last.is_none_or(|last| last.key_of(pid) != Some(one.key));
+                    Program::of(one.fact, file.as_deref(), is_new, &mut apps)
+                });
                 let rate = since.as_ref().zip(*usage);
                 ProcessLoad {
                     pid,

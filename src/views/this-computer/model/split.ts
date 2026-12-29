@@ -1,5 +1,6 @@
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { LoadRead, OutsideProgram } from '@/shared/lib/work-status/tauri-work-status';
+import type { ThisComputer } from '@/shared/lib/work-status/this-computer';
 import { gigabytes, type MonitorSession } from '@/widgets/work-monitor';
 
 import { programKey } from './glance';
@@ -8,7 +9,7 @@ export type Measure = 'cores' | 'gb';
 
 export interface SplitPart {
   key: string;
-  what: { is: 'session'; session: MonitorSession } | { is: 'program'; program: OutsideProgram } | { is: 'elsewhere' | 'programs' | 'system' };
+  what: { is: 'session'; session: MonitorSession } | { is: 'program'; program: OutsideProgram } | { is: 'elsewhere' | 'programs' | 'system' | 'unnamed' };
   from: number;
   amount: number;
 }
@@ -49,11 +50,22 @@ export function splitOf({ mac, sessions: loads, outsidePrograms }: LoadRead, ses
     const load = session.agent.pid === null ? undefined : loads[session.agent.pid];
     if (load) add(session.key, { is: 'session', session }, amountOf(load));
   }
-  add('elsewhere', { is: 'elsewhere' }, sumOf((outsidePrograms?.agents ?? []).map(({ load }) => load)));
+  // Without the names nothing is told apart: what no session holds is one part.
+  if (outsidePrograms === null) {
+    add('unnamed', { is: 'unnamed' }, room);
+    return { total, used, left: Math.max(0, total - used), parts };
+  }
+  add('elsewhere', { is: 'elsewhere' }, sumOf(outsidePrograms.agents.map(({ load }) => load)));
   for (const program of large) add(`program:${programKey(program)}`, { is: 'program', program }, amountOf(program));
-  add('programs', { is: 'programs' }, sumOf([...programs.filter((program) => !large.includes(program)), ...(outsidePrograms?.rest ? [outsidePrograms.rest] : [])]));
+  add('programs', { is: 'programs' }, sumOf([...programs.filter((program) => !large.includes(program)), ...(outsidePrograms.rest ? [outsidePrograms.rest] : [])]));
   add('system', { is: 'system' }, room);
   return { total, used, left: Math.max(0, total - used), parts };
+}
+
+/** A first sample has no cores: they begin as one part, by the figure the bar at the foot of the window already says. */
+export function withToldCores(sample: LoadRead, told: ThisComputer): LoadRead {
+  if (sample.mac === null || typeof told !== 'object' || told.cpuPercent === null) return sample;
+  return { ...sample, sessions: {}, outsidePrograms: null, mac: { ...sample.mac, cpuCores: (told.cpuPercent / 100) * sample.mac.coreCount } };
 }
 
 /** How far past a limit a width must go before what stands in it changes, so that no name flickers at the limit. */

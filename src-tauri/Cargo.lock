@@ -2765,6 +2765,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "git-auto-pull"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "git-calls",
+ "git-review",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tempfile",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "vault-index",
+]
+
+[[package]]
 name = "git-calls"
 version = "0.1.0"
 dependencies = [
@@ -4854,6 +4879,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-vision"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bfc194758a2d5d7540b1ad283bfb9ca318ec608991892326e95b428230b2689b"
+dependencies = [
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-web-kit"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4875,7 +4911,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ontology-atlas"
-version = "2.19.0"
+version = "2.20.0"
 dependencies = [
  "act-door",
  "actor-kit",
@@ -4902,6 +4938,7 @@ dependencies = [
  "folder-answers",
  "folder-projects",
  "futures-util",
+ "git-auto-pull",
  "git-calls",
  "git-history",
  "git-review",
@@ -4935,6 +4972,7 @@ dependencies = [
  "rayon",
  "reqwest",
  "rfd",
+ "rule-versions",
  "rustix",
  "semver",
  "serde",
@@ -5545,8 +5583,8 @@ dependencies = [
 
 [[package]]
 name = "quiet-hand"
-version = "0.0.3"
-source = "git+https://github.com/wlsdks/quiet-hand?rev=ff2a07369ee2e6b876cfc3a8f387e3fb60d89b7c#ff2a07369ee2e6b876cfc3a8f387e3fb60d89b7c"
+version = "0.0.13"
+source = "git+https://github.com/wlsdks/quiet-hand?rev=2520bc9ec1613be27c15607b7a58a9cbddbba093#2520bc9ec1613be27c15607b7a58a9cbddbba093"
 dependencies = [
  "libc",
  "objc2",
@@ -5556,6 +5594,7 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "objc2-quartz-core",
+ "objc2-vision",
  "serde",
  "serde_json",
 ]
@@ -5897,6 +5936,18 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rule-versions"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "uuid",
 ]
 
 [[package]]
@@ -6404,6 +6455,8 @@ dependencies = [
  "libc",
  "machine-calls",
  "machine-facts",
+ "masked-words",
+ "memchr",
  "model-calls",
  "rfc3339-time",
  "secret-text",
@@ -6720,6 +6773,7 @@ dependencies = [
  "machine-calls",
  "masked-words",
  "proptest",
+ "rule-versions",
  "secret-text",
  "serde",
  "serde_json",
@@ -7440,6 +7494,7 @@ dependencies = [
  "libc",
  "machine-calls",
  "proptest",
+ "rule-versions",
  "rustix",
  "serde",
  "serde_json",

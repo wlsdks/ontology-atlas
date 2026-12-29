@@ -164,10 +164,10 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("work-status-cleanup")).toHaveCount(0);
   });
 
-  test("Windows: opens on the tasks, Worktrees is whole, and this computer says what is not read", async ({ page }) => {
+  test("Windows: opens on a terminal, Worktrees is whole, and this computer says what is not read", async ({ page }) => {
     const { rows } = monitorFour(Date.now());
     await openFour(page, { agentProcessesRead: NO_SOURCE, load: NO_SOURCE, pulse: null });
-    await expect(page.getByTestId("work-new-task").getByTestId("work-box-text")).toBeVisible();
+    await expect(page.getByTestId("work-project").getByTestId("work-terminal")).toBeVisible();
     await openView(page, "worktrees");
     await expect(page.getByTestId("worktree-line")).toHaveCount(rows.length);
     await expect(computer(page)).toHaveText("This computerNot read");
@@ -215,9 +215,9 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("timeline-band")).toHaveCount(0);
   });
 
-  test("no session: Work offers a new task and lists no agent", async ({ page }) => {
+  test("no session: Work is a terminal in the project and lists no agent", async ({ page }) => {
     await openWorkStatus(page, [main], {}, { width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
-    await expect(page.getByTestId("work-new-task").getByTestId("work-box-text")).toBeVisible();
+    await expect(page.getByTestId("work-project").getByTestId("work-terminal")).toBeVisible();
     await expect(page.getByTestId("work-elsewhere")).toHaveCount(0);
     await expect(workRows(page)).toHaveCount(0);
   });
@@ -272,9 +272,9 @@ test.describe("Monitor's states", () => {
     await openSamples(page, withSample(quiet, 505, { state: "replied" }));
     await expect(elsewhereRowOf(page, "A long session name")).toContainText("failed · 4 min ago");
     await expect(elsewhereRowOf(page, "Rebuilt review screen")).toContainText("quiet");
-    await expect(elsewhereRowOf(page, "Read the session list")).toContainText("finished 4 min ago");
+    await expect(elsewhereRowOf(page, "Read the session list")).toContainText("answered 4 min ago");
     await openElsewhere(page, "Read the session list");
-    await expect(page.getByTestId("work-elsewhere-changed")).toContainText("3 files not committed");
+    await expect(page.getByTestId("work-left")).toContainText("3 files aren’t committed");
   });
 
   test("loaded, then overloaded: Resources names the cause, and red comes only with the second", async ({ page }) => {

@@ -61,6 +61,7 @@ impl From<NotWritten> for ToolError {
             NotWritten::NoSuchTicket => ErrorCode::NoSuchTicket,
             NotWritten::NoSuchLine
             | NotWritten::NotItsPoints(_)
+            | NotWritten::NoSuchPoint(_)
             | NotWritten::TooManyPoints
             | NotWritten::NotTaken => ErrorCode::InvalidArguments,
             NotWritten::Newer => ErrorCode::WrittenByNewer,
@@ -82,6 +83,9 @@ impl From<NotWritten> for ToolError {
             NotWritten::NotItsPoints(points) => format!(
                 "close.done_when must have {points} entries, one for each point of the ticket in its order."
             ),
+            NotWritten::NoSuchPoint(points) => format!(
+                "checked names a point the ticket does not have: it has {points}, and the first is 1."
+            ),
             NotWritten::NotTaken => {
                 "No agent has taken this ticket yet: call start_ticket with take, may_change and done_when."
                     .into()
@@ -94,7 +98,7 @@ impl From<NotWritten> for ToolError {
             }
             NotWritten::Busy => "Another program is writing a ticket.".into(),
             NotWritten::Full => {
-                "This ticket has no room left for what was found or widened; a close alone still fits."
+                "This ticket has no room left for what was found, checked or widened; a close alone still fits."
                     .into()
             },
             NotWritten::NoSuchLine | NotWritten::TooManyPoints | NotWritten::Io(_) => {

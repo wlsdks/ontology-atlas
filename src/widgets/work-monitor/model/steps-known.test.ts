@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { FIXTURE_NOW_MS as NOW, sessionOf } from './monitor.fixture';
-import type { HeldHand } from './monitor-view';
+import type { HeldHand } from '@/shared/lib/work-status/signals/step-trail';
 import { stepsKnownFromMs } from './steps-known';
 
 const ago = (seconds: number) => NOW - seconds * 1000;

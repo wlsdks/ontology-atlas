@@ -13,7 +13,8 @@
     "checks": "フック・CI",
     "improve": "改善",
     "conflicts": "コンフリクト",
-    "experiments": "実験記録"
+    "experiments": "実験記録",
+    "versions": "ルールのバージョン"
   },
   "retry": "もう一度読み込む",
   "toolsSource": "出典",

@@ -37,7 +37,7 @@ export interface FolderAnswers {
 }
 
 export function folderAnswersOf(all: ReadonlyMap<string, AnswerTurn>, rootPath: string | null, rows: ReadonlyMap<string, ForYouQuestionRow> = sentRows): FolderAnswers {
-  const turns = new Map([...all].filter(([, turn]) => turn.rootPath === rootPath));
+  const turns = new Map([...all].filter(([, turn]) => turn.rootPath === rootPath && turn.subject === 'question'));
   const over = [...turns.values()].filter((turn) => !isUnderWay(turn));
   return {
     turns,

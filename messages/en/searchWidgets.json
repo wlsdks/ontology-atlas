@@ -160,7 +160,8 @@
       "searchPalette": "Search",
       "hubRail": "Hub bar",
       "docsPalette": "Ontology documents · search",
-      "work": "Work"
+      "work": "Work",
+      "git": "Git"
     },
     "rows": {
       "walkNeighbors": "Move to a connected concept",
@@ -225,7 +226,8 @@
       "toggleTaskResult": "Collapse or expand changed files and terminals",
       "stepChangedFiles": "While reading a changed file, open the one before or after",
       "closeChangedFile": "Close the changed file you are reading",
-      "goTo_thisComputer": "Go to This computer"
+      "goTo_thisComputer": "Go to This computer",
+      "newBranch": "New branch"
     },
     "keys": {
       "drag": "Drag",

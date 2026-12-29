@@ -18,11 +18,14 @@ async function openTickets(page: Page, search = "", change: (planted: PlantedTic
   await openMapOnApp(page, "/en/topology/?guides=off");
   await page.goto(`/en/tickets/${search}`);
   await expect(page.getByTestId("tickets")).toBeVisible();
+  // The launch cover holds the page inert while it names a slow opening, so a row under it takes no focus yet.
+  await expect(page.getByTestId("cold-start-cover")).toHaveCount(0);
   return tickets;
 }
 
 const row = (page: Page, number: string) => page.getByTestId(`ticket-row-${number}`);
 const opened = (page: Page) => page.getByTestId("ticket-open");
+const showLeft = (page: Page) => page.getByTestId("ticket-tab-left").click();
 
 test("the ticket that waits is open first, and an answer given here lets it go", async ({ page }) => {
   await openTickets(page);
@@ -63,6 +66,7 @@ test("a new ticket keeps its words while the person is on another screen, then s
 
 test("what a finished ticket left becomes a ticket, or is said not to be needed and taken back", async ({ page }) => {
   await openTickets(page, "?ticket=T-20");
+  await showLeft(page);
   const left = page.getByTestId("ticket-left");
   await left.getByTestId("ticket-left-L2").getByRole("button", { name: "Make a ticket" }).click();
   await expect(left.getByTestId("ticket-settled-L2")).toContainText("Became T-25");
@@ -76,6 +80,7 @@ test("what a finished ticket left becomes a ticket, or is said not to be needed 
 
 test("a ticket made from a line that was left says where it came from, and leads back there", async ({ page }) => {
   await openTickets(page, "?ticket=T-20");
+  await showLeft(page);
   await page.getByTestId("ticket-left-L2").getByRole("button", { name: "Make a ticket" }).click();
   await row(page, "T-25").click();
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-25");
@@ -86,11 +91,11 @@ test("a ticket made from a line that was left says where it came from, and leads
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-20");
 });
 
-test("a ticket tears once, as its work is merged before the person's eyes, and not a line of it moves", async ({ page }) => {
+test("a ticket tears once, as its work is merged before the person's eyes, and nothing on it moves", async ({ page }) => {
   const { planted, changed } = await openTickets(page, "?ticket=T-23");
   const paper = page.getByTestId("ticket-paper");
   await expect(paper).not.toHaveAttribute("data-torn");
-  const tops = () => paper.locator(".paper-ticket-line").evaluateAll((lines) => lines.map((line) => Math.round(line.getBoundingClientRect().top)));
+  const tops = () => paper.locator("h3, li").evaluateAll((lines) => lines.map((line) => Math.round(line.getBoundingClientRect().top)));
   const joined = await tops();
   const working = planted.opened["T-23"]!;
   if (working.kind !== "open") throw new Error("T-23 is planted open");
@@ -177,16 +182,18 @@ test("every changed file is drawn, also where the map does not have the places o
     waiting.ticket.changes.places[0]!.of = { kind: "scope", place: gone };
   });
   const paper = page.getByTestId("ticket-paper");
-  await expect(paper).toContainText("6 files changed. Outside the scope cannot be counted");
-  await expect(paper).toContainText("Not on the map");
-  await expect(paper.locator(".file-block")).toHaveCount(6);
+  await expect(paper).toContainText("6 files");
+  const places = paper.getByRole("button", { expanded: false });
+  for (let shut = await places.count(); shut > 0; shut -= 1) await places.first().click();
+  await expect(paper.locator(".ticket-file")).toHaveCount(6);
+  await expect(paper.locator("[data-place=left-the-map]")).toContainText("not on the map");
   await expect(paper).toContainText("Files not compared with the scope");
 });
 
 test("a line another agent wrote names it, and a line of the ticket's own agent names nobody", async ({ page }) => {
   await openTickets(page, "?ticket=T-20");
   const named = opened(page).getByText("by Codex", { exact: true });
-  await expect(named).toHaveCount(4);
+  await expect(named).toHaveCount(2);
   const why = page.getByTestId("ticket-why").getByRole("listitem");
   await expect(why.filter({ hasText: "Found" })).toContainText("by Codex");
   await expect(why.filter({ hasText: "Decided" })).not.toContainText("by Codex");
@@ -198,4 +205,44 @@ test("what the agent did stands first beside why, and a ticket without such a li
   await expect(page.getByTestId("ticket-why").getByRole("listitem").first()).toContainText("The cancel page asks for a reason");
   await row(page, "T-24").click();
   await expect(opened(page).getByRole("heading", { name: "Why it was done this way" })).toBeVisible();
+});
+
+test("the state, the parts of a ticket and its history are told apart, and the part that was open stays from ticket to ticket", async ({ page }) => {
+  await openTickets(page, "?ticket=T-20");
+  await expect(page.getByTestId("ticket-standing")).toContainText("Merged");
+  await expect(row(page, "T-23")).toContainText("Working");
+  await page.getByTestId("ticket-tab-history").click();
+  const history = page.getByTestId("ticket-history");
+  await expect(history.getByRole("heading").first()).toHaveText("Merged");
+  await expect(history.getByRole("heading").last()).toHaveText("Began");
+  await expect(history.getByRole("link", { name: "test(orders): cover each reason" })).toHaveAttribute("href", /\/git\/?\?commit=/);
+  await row(page, "T-23").click();
+  await expect(page.getByTestId("ticket-standing")).toContainText("Working");
+  await expect(history).toContainText("feat/shop-23");
+  await page.getByTestId("ticket-tab-plan").click();
+  await expect(page.getByTestId("ticket-now")).toContainText("pnpm vitest run");
+  await expect(page.getByTestId("ticket-steps").getByRole("listitem")).toHaveCount(6);
+  await expect(page.getByTestId("ticket-tab-left")).toHaveCount(0);
+});
+
+test("a condition is ticked before the person's eyes while its agent works, and says what changed since", async ({ page }) => {
+  const { planted, changed } = await openTickets(page, "?ticket=T-23");
+  const conditions = opened(page).getByRole("listitem");
+  const first = conditions.filter({ hasText: "A seat stays taken" });
+  const second = conditions.filter({ hasText: "It is free again" });
+  await expect(opened(page)).toContainText("1 of 2 checked");
+  await expect(first).toContainText("passes with the clock moved ten minutes");
+  await expect(first).toContainText("2 files changed since it was checked");
+  await expect(second.locator("[data-result]")).toHaveAttribute("data-result", "open");
+
+  const working = planted.opened["T-23"]!;
+  if (working.kind !== "open") throw new Error("T-23 is planted open");
+  Object.assign(working.ticket.doneWhen[1]!, { met: "met", how: "left the page in a second window", checkedAt: new Date().toISOString(), changedSince: 0 });
+  changed();
+  await expect(opened(page)).toContainText("2 of 2 checked");
+  await expect(second.locator("[data-result]")).toHaveAttribute("data-result", "met");
+  await expect(second.getByTestId("ticket-changed-since")).toHaveCount(0);
+
+  await page.getByTestId("ticket-tab-history").click();
+  await expect(page.getByTestId("ticket-history").getByRole("heading", { name: "Condition checked" })).toHaveCount(3);
 });

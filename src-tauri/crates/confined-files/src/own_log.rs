@@ -1,7 +1,7 @@
 //! A log only one Atlas writes: whole lines added at its end, under a lock held until it is dropped.
 
 use std::fs::{File, TryLockError};
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use crate::durable_write::{flush_folder, write_file_durably};
@@ -44,7 +44,19 @@ pub struct OwnLog {
     path: PathBuf,
     file: File,
     last_line: LastLine,
-    _locked_until_dropped: File,
+    _locked_until_dropped: Locked,
+}
+
+/// A program started while the lock is held shares the open file until it runs its own code, so closing
+/// ours alone would leave the lock with it: unlocking takes it from both.
+#[derive(Debug)]
+struct Locked(File);
+
+impl Drop for Locked {
+    fn drop(&mut self) {
+        // A failed unlock leaves what closing leaves: the lock goes with the last copy.
+        let _ = self.0.unlock();
+    }
 }
 
 impl OwnLog {
@@ -86,6 +98,14 @@ impl OwnLog {
         })
     }
 
+    /// All the log holds now.
+    pub fn read(&mut self) -> io::Result<Vec<u8>> {
+        let mut held = Vec::new();
+        self.file.seek(SeekFrom::Start(0))?;
+        perform_read(&self.path, || self.file.read_to_end(&mut held))?;
+        Ok(held)
+    }
+
     /// Adds `line`, given without its line feed, in one write. An error leaves it unknown whether the
     /// line is there; the next one starts on a line of its own in either case.
     pub fn append(&mut self, line: &[u8], durable: Durable) -> io::Result<()> {
@@ -112,14 +132,14 @@ impl OwnLog {
 }
 
 /// Of a file nothing replaces. A trim replaces the log itself, so two programs could each lock one.
-fn lock(path: &Path) -> Result<File, OwnLogRefused> {
+fn lock(path: &Path) -> Result<Locked, OwnLogRefused> {
     let file = open_or_create(path)?;
     let asked = perform(Operation::Lock, path, || match file.try_lock() {
         Err(TryLockError::Error(error)) => Err(error),
         answered => Ok(answered),
     });
     match asked {
-        Ok(Ok(())) => Ok(file),
+        Ok(Ok(())) => Ok(Locked(file)),
         Ok(Err(_)) => Err(OwnLogRefused::HeldByAnother),
         Err(error) => Err(OwnLogRefused::NoLock(error)),
     }

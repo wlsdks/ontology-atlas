@@ -1505,7 +1505,7 @@ in a test browser that installs the faked app runtime). The bundled
                            chart until 2026-12-29, redirects to `/this-computer?view=chart`
 /this-computer             This computer (tile and `g x`, on macOS): who uses its cores and memory
                            now, and its last minutes. `?view=` is one closed list
-                           (`COMPUTER_VIEWS`): `overview` (with `table`, every program listed, with
+                           (`COMPUTER_VIEWS`): `overview` (with `table`, the programs listed, with
                            `disk`, the disk opened), `chart` or `ports` (who has which port, and the
                            stop of a server of this repository), none the one left last; `session=`, `unit=`, `span=` and `at=` hold the chart's picture.
                            Work, the panel over any screen and this page share one reader,

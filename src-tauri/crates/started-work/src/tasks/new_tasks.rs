@@ -3,18 +3,21 @@
 
 use std::path::{Path, PathBuf};
 
+use agent_talk::program::ModelName;
 use atlas_contract::{Text, wire};
-use confined_files::real_path;
+use confined_files::{is_same_folder, real_path};
 use uuid::Uuid;
 
+use super::rules::ChosenRules;
 use super::{Held, StartedWork};
 use crate::answers::{PickedPlace, Refusal};
 use crate::branch_name::prefix;
 use crate::chosen_place::{Stands, stands};
 use crate::git::Git;
+use crate::place::is_the_worktree_named;
 use crate::project::{
-    Checkout, absolute, is_of_a_remote, main_checkout, newest_branches, own_place, short_name,
-    starting_point,
+    Checkout, absolute, is_of_a_remote, is_something_at, main_checkout, newest_branches, own_place,
+    short_name, starting_point,
 };
 use crate::project_settings::{Found, Kept, NotKept, ProjectSettings, Setting, Told, key};
 use crate::terminals;
@@ -52,6 +55,20 @@ pub struct ForThisTask {
     /// The full name of a branch that is there, here or of a remote, to go on with in place of a new one.
     pub goes_on_with: Option<Text<1024>>,
     pub opens: Opens,
+    /// `None` leaves it to the person's own settings.
+    pub model: Option<ModelName>,
+    /// `None` is the usual one of the model.
+    pub rules: Option<ChosenRules>,
+}
+
+/// A worktree beside the main checkout, with a branch checked out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkedWorktree {
+    /// The checkout of its project that the person opened, the main one where that is.
+    pub repository: PathBuf,
+    pub top: PathBuf,
+    /// By its full name.
+    pub branch: String,
 }
 
 /// What stands in the task's first terminal.
@@ -274,6 +291,41 @@ impl Held {
 }
 
 impl StartedWork {
+    /// The linked worktree of the project `asked` that `folder` lies in, for a task that goes on in it. It may
+    /// lie outside every folder the person opened, so Git is asked in the project alone.
+    pub fn worktree_of(&self, asked: &Path, folder: &Path) -> Result<LinkedWorktree, Refusal> {
+        let checkout = Checkout::granted(asked, &self.settings)?;
+        let folder = real_path(folder).map_err(|_| Refusal::FolderGone)?;
+        // Another repository below the worktree is not the worktree.
+        let mut above = folder.ancestors();
+        let top = above.find(|above| is_something_at(&above.join(".git")));
+        let top = top.ok_or(Refusal::FolderGone)?;
+        let mut listed = checkout.folders.iter();
+        let listed = listed.find(|one| is_same_folder(&one.path, top));
+        let listed = listed.ok_or(Refusal::FolderGone)?;
+        let first = checkout.folders.first();
+        if first.is_some_and(|main| is_same_folder(&main.path, top)) {
+            let folder = top.to_path_buf();
+            return Err(Refusal::BranchOpenHere { folder });
+        }
+        if !is_the_worktree_named(top, checkout.shared()) {
+            return Err(Refusal::FolderReplaced);
+        }
+        let branch = listed.branch.as_ref().ok_or(Refusal::BranchGone)?;
+        // The task's project has to stay one the person opened, and no task works in its own checkout.
+        let main = checkout.main(&self.settings);
+        let is_open = (self.settings.is_granted)(&main);
+        let repository = if is_open { main } else { checkout.top };
+        if is_same_folder(&repository, top) {
+            return Err(Refusal::NotGranted);
+        }
+        Ok(LinkedWorktree {
+            repository,
+            branch: format!("refs/heads/{branch}"),
+            top: top.to_path_buf(),
+        })
+    }
+
     /// Keeps what a person told of new tasks in `folder` from here on. Without this call every
     /// project starts Atlas's own way.
     pub fn keep_settings_in(&self, folder: &Path) {

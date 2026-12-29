@@ -15,6 +15,7 @@ use confined_files::VaultRoot;
 use serde::Serialize;
 
 use crate::answer_stamp::answer_stamps;
+use crate::bare_address::bare_address_end;
 use crate::body_findings::{is_title_line, section_heading};
 use crate::document::{Document, RawShape};
 use crate::recorded_unknowns::concept_files;
@@ -35,13 +36,32 @@ pub struct AskedQuestion {
 pub struct AnswerPassage {
     /// The 1-based line of the file the passage starts on.
     pub line: usize,
-    /// The passage on one line, without the dated mark.
+    /// The passage on one line as the document writes it, without the dated mark: what compares with
+    /// any other text of the document.
     pub text: String,
+    /// The characters of `text`, by their UTF-16 place, that are no words of it: each backslash that
+    /// keeps a mark from being Markdown or ends a line, and the space a line of nothing else leaves.
+    pub marks: Vec<usize>,
     /// `(a person's answer, YYYY-MM-DD)`, spelled as the request spells it.
     pub stamp: String,
     /// The statement of the open question it stands beneath, one of `questions`; `None` anywhere
     /// else in the document.
     pub under: Option<String>,
+}
+
+impl AnswerPassage {
+    /// The passage as it reads: what compares with words a person typed.
+    pub fn words(&self) -> String {
+        let mut marks = self.marks.iter().peekable();
+        let units: Vec<u16> = self
+            .text
+            .encode_utf16()
+            .enumerate()
+            .filter(|(at, _)| marks.next_if_eq(&at).is_none())
+            .map(|(_, unit)| unit)
+            .collect();
+        String::from_utf16_lossy(&units)
+    }
 }
 
 /// The questions and the dated answers of one document, each in line order.
@@ -221,6 +241,8 @@ struct Folded {
     text: String,
     /// Where each line starts in `text`, and its line of the file.
     starts: Vec<(usize, usize)>,
+    /// Where each `\\` that ends a line before another stands in `text`.
+    breaks: Vec<usize>,
 }
 
 impl Folded {
@@ -228,11 +250,15 @@ impl Folded {
         let mut folded = Self {
             text: String::new(),
             starts: Vec::with_capacity(lines.len()),
+            breaks: Vec::new(),
         };
         for line in lines {
             let text = unquoted(line.text);
             if text.is_empty() {
                 continue;
+            }
+            if folded.text.ends_with('\\') {
+                folded.breaks.push(folded.text.len() - 1);
             }
             fold_line(&mut folded.text, text);
             folded
@@ -261,6 +287,9 @@ fn push_passages(lines: &[FoldedLine], passages: &mut Vec<AnswerPassage>) {
         passages.push(AnswerPassage {
             line: folded.line_at(start),
             text: words.to_string(),
+            marks: marks_in(words, |at| {
+                folded.breaks.binary_search(&(start + at)).is_ok()
+            }),
             stamp: stamp.text(),
             under: None,
         });
@@ -288,6 +317,68 @@ fn answer_words(text: &str, from: usize, to: usize) -> Option<(usize, &str)> {
     (!words.is_empty()).then(|| (to - opened.len(), words))
 }
 
+/// The UTF-16 places in `text` of the backslashes no reader sees. One inside a code span or a bare
+/// address is a letter there. `is_break` tells the byte places where a line ended.
+fn marks_in(text: &str, is_break: impl Fn(usize) -> bool) -> Vec<usize> {
+    let mut marks = Vec::new();
+    let mut characters = text.char_indices().peekable();
+    // The end of the code span or the address being passed.
+    let mut verbatim_to = 0;
+    let mut place = 0;
+    let mut last_read = ' ';
+    while let Some((at, character)) = characters.next() {
+        let here = place;
+        place += character.len_utf16();
+        if at >= verbatim_to {
+            match character {
+                '`' => verbatim_to = code_span_end(text, at),
+                'h' | 'H' | 'w' | 'W' => verbatim_to = bare_address_end(text, at).unwrap_or(at),
+                '\\' if is_break(at) => {
+                    marks.push(here);
+                    if last_read == ' ' && characters.next_if(|(_, next)| *next == ' ').is_some() {
+                        marks.push(place);
+                        place += 1;
+                    }
+                    continue;
+                }
+                '\\' => {
+                    if let Some((_, next)) =
+                        characters.next_if(|(_, next)| next.is_ascii_punctuation())
+                    {
+                        marks.push(here);
+                        place += 1;
+                        last_read = next;
+                        continue;
+                    }
+                }
+                _ => {}
+            }
+        }
+        last_read = character;
+    }
+    marks
+}
+
+/// Where the code span that opens at `at` ends, or the run of backticks when none closes it.
+fn code_span_end(text: &str, at: usize) -> usize {
+    let run = |from: usize| {
+        text.bytes()
+            .skip(from)
+            .take_while(|byte| *byte == b'`')
+            .count()
+    };
+    let opening = run(at);
+    let mut from = at + opening;
+    while let Some(next) = text.get(from..).and_then(|rest| rest.find('`')) {
+        let closing = run(from + next);
+        from += next + closing;
+        if closing == opening {
+            return from;
+        }
+    }
+    at + opening
+}
+
 /// A line without the marks of the quote it stands in.
 fn unquoted(mut line: &str) -> &str {
     while let Some(rest) = line.strip_prefix('>') {
@@ -310,6 +401,7 @@ mod tests {
         AnswerPassage {
             line,
             text: text.to_string(),
+            marks: vec![],
             stamp: STAMP.to_string(),
             under: under.map(str::to_string),
         }
@@ -390,6 +482,36 @@ mod tests {
     }
 
     #[test]
+    fn a_backslash_is_a_mark_in_prose_and_a_letter_in_code_and_in_an_address() {
+        for (written, text, words) in [
+            (r"3\~5일 \*all\*", r"3\~5일 \*all\*", "3~5일 *all*"),
+            (
+                r"It reads `C:\.git\config`.",
+                r"It reads `C:\.git\config`.",
+                r"It reads `C:\.git\config`.",
+            ),
+            (r"``a`\.b`` \. `\", r"``a`\.b`` \. `\", r"``a`\.b`` . `\"),
+            (r"\`C:\\.git\`", r"\`C:\\.git\`", r"`C:\.git`"),
+            (
+                r"C:\dir\ https://a.b/c\_d \_e",
+                r"C:\dir\ https://a.b/c\_d \_e",
+                r"C:\dir\ https://a.b/c\_d _e",
+            ),
+            ("😀 a\\\n\\\n\\# b", "😀 a\\ \\ \\# b", "😀 a # b"),
+            (
+                "Uses `foo\\\nbar` x",
+                "Uses `foo\\ bar` x",
+                "Uses `foo\\ bar` x",
+            ),
+        ] {
+            let passages = read(&format!("{written} {STAMP}\n")).passages;
+            assert_eq!(passages.len(), 1, "{written}");
+            assert_eq!(passages[0].text, text);
+            assert_eq!(passages[0].words(), words, "{written}");
+        }
+    }
+
+    #[test]
     fn a_dated_answer_alone_on_its_line_dates_the_block_above_it() {
         assert_eq!(
             read(&format!("Lead.\n\nPoints return.\n\n{STAMP}\n")).passages,
@@ -437,8 +559,8 @@ mod tests {
             serde_json::json!({
                 "questions": [{ "line": 7, "statement": "Who?" }],
                 "passages": [
-                    { "line": 4, "text": "Yes.", "stamp": STAMP, "under": null },
-                    { "line": 8, "text": "Ann.", "stamp": STAMP, "under": "Who?" },
+                    { "line": 4, "text": "Yes.", "marks": [], "stamp": STAMP, "under": null },
+                    { "line": 8, "text": "Ann.", "marks": [], "stamp": STAMP, "under": "Who?" },
                 ],
             })
         );

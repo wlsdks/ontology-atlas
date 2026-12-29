@@ -118,7 +118,7 @@ describe("one Escape on the map closes the innermost open surface alone", () => 
       example: false, status: "loaded", handle: { kind: "directory", name: "shop" }, manifest: { docs: [] }, recentVaults: [],
       open: vi.fn(), openRecent: vi.fn(), forgetRecent: vi.fn(),
     } as unknown as FixedVault;
-    render(<TheMap><FixedLocalVault vault={vault}><VaultSwitchChip place="map" /></FixedLocalVault></TheMap>);
+    render(<TheMap><FixedLocalVault vault={vault}><VaultSwitchChip /></FixedLocalVault></TheMap>);
     const chip = screen.getByTestId("vault-switch-chip");
     fireEvent.click(chip);
     expect(chip).toHaveAttribute("aria-expanded", "true");
@@ -134,7 +134,7 @@ describe("one Escape on the map closes the innermost open surface alone", () => 
       example: true, status: "loaded", handle: null, manifest: { docs: [] }, recentVaults: [],
       open: openFolder, openRecent: vi.fn(), forgetRecent: vi.fn(), close: vi.fn(),
     };
-    const over = (vault: object) => <TheMap><FixedLocalVault vault={vault as FixedVault}><VaultSwitchChip place="map" /></FixedLocalVault></TheMap>;
+    const over = (vault: object) => <TheMap><FixedLocalVault vault={vault as FixedVault}><VaultSwitchChip /></FixedLocalVault></TheMap>;
     const pressOpen = () => fireEvent.keyDown(document.body, { key: "o", code: "KeyO", metaKey: true });
     const { unmount } = render(over(example));
     pressOpen();

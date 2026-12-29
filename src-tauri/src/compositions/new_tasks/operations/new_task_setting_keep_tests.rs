@@ -42,6 +42,7 @@ impl Desk {
         };
         let work = StartedWork::new(settings, host, Accounts::default(), SignIns::default());
         work.keep_settings_in(&root.join("records"));
+        work.keep_rules_in(&root.join("records"));
         Self { root, work }
     }
 

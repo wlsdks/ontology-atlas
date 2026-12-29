@@ -6,7 +6,7 @@ import { EMPTY_SESSION_REGISTRY, forgetSessions, NUMBER_KEPT_MS, numbersOnly, re
 const AT = 1_766_400_000_000;
 /** One session's program by its pid, started `pid` seconds into the day. */
 const agent = (pid: number, over: Partial<RunningAgent> = {}) =>
-  ({ key: `agent:${pid}`, pid, startedAtMs: AT + pid * 1000, name: `Sample ${pid}`, line: { kind: 'noStep', sinceMs: null }, ...over }) as RunningAgent;
+  ({ key: `agent:${pid}`, pid, startedAtMs: AT + pid * 1000, name: `Sample ${pid}`, worktreeIds: [`own-${pid}`], line: { kind: 'noStep', sinceMs: null }, ...over }) as RunningAgent;
 const marks = (registry: SessionRegistry) => registry.sessions.map(({ agent: { pid }, key, number, hue }) => ({ pid, key, number, hue }));
 
 describe('registerSessions', () => {
@@ -32,6 +32,15 @@ describe('registerSessions', () => {
       }
     });
     expect(marks(registry).map(({ hue }) => hue)).toEqual([1, 2, 3, 4, 5, null, null]);
+  });
+
+  it('keeps every worktree a session was seen at work in, also after a read names it no more and after it ended', () => {
+    const inside = (...worktreeIds: string[]) => agent(1, { worktreeIds });
+    let registry = registerSessions(EMPTY_SESSION_REGISTRY, [inside('own')], AT);
+    registry = registerSessions(registry, [inside('own', 'other')], AT + 1_000);
+    registry = registerSessions(registry, [inside('own')], AT + 100_000);
+    registry = registerSessions(registry, [], AT + 101_000);
+    expect(registry.sessions.map(({ workedIn }) => workedIn)).toEqual([['own', 'other']]);
   });
 
   it('frees a number 15 minutes after its session ended, never its key', () => {
@@ -71,6 +80,17 @@ describe('registerSessions', () => {
     const endedAt = (startedAtMs: number) => registerSessions(working, [], AT + 600_000, last(startedAtMs)).sessions.map(({ endedAtMs }) => endedAtMs);
     expect(endedAt(AT + 1000)).toEqual([AT + 5000]);
     expect(endedAt(AT + 9000)).toEqual([AT + 600_000]);
+  });
+
+  it('keeps the tool uses of a session that ended while the page was left, and of no later program of its pid', () => {
+    const uses = [{ atMs: AT, count: 2 }];
+    const working = registerSessions(EMPTY_SESSION_REGISTRY, [agent(1, { isListed: true, toolUsesPer20s: uses })], AT);
+    const ended = agent(1, { isListed: false, toolUsesPer20s: [], line: { kind: 'ended', endedAtMs: AT, files: null, sinceMs: null } });
+    const opened = registerSessions(numbersOnly(working), [ended], AT + 1000);
+    expect(opened.sessions).toMatchObject([{ key: 'k1', endedAtMs: AT, toolUsesPer20s: uses }]);
+    expect(registerSessions(opened, [ended], AT + 2000)).toBe(opened);
+    const later = registerSessions(opened, [agent(1, { startedAtMs: AT + 900_000, isListed: true, toolUsesPer20s: [] })], AT + 3000);
+    expect(later.sessions.map(({ toolUsesPer20s }) => toolUsesPer20s)).toEqual([uses, []]);
   });
 
   it('takes a program that reuses a pid as another session', () => {

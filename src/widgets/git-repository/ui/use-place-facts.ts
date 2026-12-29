@@ -29,7 +29,7 @@ export function useCommitsFacts() {
     const sharesNone = count > 0 && fork.hash === null && fork.changedFiles === null && fork.behind !== null;
     return t(sharesNone ? "apart" : "notHeld", { count, branch });
   };
-  const agentOf = (state: AgentState | undefined) => (state === undefined || state === "open" ? null : { state, words: t(state === "working" ? "agentWorks" : "agentWaits") });
+  const agentOf = (state: AgentState | undefined) => (state === undefined || state === "open" ? null : { state, words: t(state === "working" ? "agentWorks" : state === "waiting" ? "agentWaits" : "filesChange") });
   return { factsOf, agentOf };
 }
 

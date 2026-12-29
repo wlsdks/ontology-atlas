@@ -38,7 +38,7 @@ pub struct Reads {
     pub computers: usize,
     /// The process of each read, in order.
     pub programs: Vec<u32>,
-    pub apps: Vec<PathBuf>,
+    pub apps: usize,
     pub folders: Vec<u32>,
     pub arguments: Vec<u32>,
 }
@@ -298,10 +298,10 @@ impl Processes for ScriptedProcesses {
         script.still_running(pid)?.executable.clone()
     }
 
-    fn app_identifier(&self, app: &Path) -> Option<String> {
+    fn running_apps(&self) -> HashMap<PathBuf, String> {
         let mut script = self.script();
-        script.reads.apps.push(app.into());
-        script.apps.get(app).cloned()
+        script.reads.apps += 1;
+        script.apps.clone()
     }
 
     fn working_folder(&self, pid: u32) -> Option<PathBuf> {

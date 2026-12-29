@@ -90,12 +90,14 @@ export async function openGit(page: Page): Promise<void> {
 }
 
 /** A line of the sidebar by its name in the code: `changes`, `branches/feat`, `branch:feat/a`. */
-export const sideRow = (page: Page, key: string) => page.locator(`[data-side="${key}"]`).getByRole("button");
+export const sideRow = (page: Page, key: string) => page.locator(`[data-side="${key}"] [data-row-index]`);
 
 /** Presses a line of the sidebar, brought over the list first where the window has no room for it. */
 export async function goToPlace(page: Page, key: string): Promise<void> {
   if (!(await page.getByTestId("git-side").isVisible())) await page.getByTestId("git-side-open").click();
   await sideRow(page, key).click();
+  // In a small window it slides away with the choice, and holds the band once more until it is gone.
+  await page.locator('[data-testid="git-side"][inert]').waitFor({ state: "detached" });
 }
 
 /** Git's documents, reached from the rail of the folder that is open. */

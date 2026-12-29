@@ -23,13 +23,13 @@ const SAMPLE: LoadRead = {
   weights: [{ who: { kind: 'session', pid: 301 }, share: 0.17 }],
 };
 
-function Page({ openTab }: { openTab: () => void }) {
+function Page({ openTab, sample = SAMPLE }: { openTab: () => void; sample?: LoadRead }) {
   const [side, setSide] = useState<Side>('columns');
-  const monitor = monitorOf({ sessions: [sessionOf(1)], load: { ...LOAD_PENDING, status: 'read', sample: SAMPLE } });
+  const monitor = monitorOf({ sessions: [sessionOf(1)], load: { ...LOAD_PENDING, status: 'read', sample } });
   return <IntlProvider locale="en" messages={en}><Overview monitor={{ ...monitor, go: { ...monitor.go, openTab } }} side={side} onSide={setSide} onPorts={() => undefined} /></IntlProvider>;
 }
 
-it('opens every program in the place of the columns, and Escape brings the columns and the focus back', () => {
+it('opens the programs in the place of the columns, and Escape brings the columns and the focus back', () => {
   render(<Page openTab={() => undefined} />);
   const press = screen.getByTestId('computer-more-programs');
   const shown = names.filter((name) => screen.queryByTitle(new RegExp(`^${name}:`))).length;
@@ -47,4 +47,32 @@ it('leads from the one that uses most to its session', () => {
   render(<Page openTab={openTab} />);
   fireEvent.click(screen.getByRole('button', { name: en.thisComputer.openSession }));
   expect(openTab).toHaveBeenCalledWith('sessions', { session: 'k1' });
+});
+
+it('gives the keyboard the button that ends the list, and the heading once that button is gone', () => {
+  const [first] = SAMPLE.outsidePrograms!.programs;
+  render(<Page openTab={() => undefined} sample={{ ...SAMPLE, outsidePrograms: { programs: [first!], rest: null, agents: [] } }} />);
+  fireEvent.click(screen.getByRole('button', { name: /^program-0:/ }));
+  expect(screen.getByTestId('computer-more-programs')).toHaveFocus();
+  fireEvent.click(screen.getByTestId('computer-more-programs'));
+  expect(screen.getByRole('heading', { name: en.workStatus.resources.programs })).toHaveFocus();
+});
+
+it('counts programs and not processes past the named ones, and says no figure for cores that were not read', () => {
+  const programs = SAMPLE.outsidePrograms!.programs.map((program) => ({ ...program, cpuCores: null }));
+  render(<Page openTab={() => undefined} sample={{ ...SAMPLE, outsidePrograms: { programs, rest: { programs: 3, count: 90, cpuCores: null, memoryBytes: GB }, agents: [] } }} />);
+  expect(screen.getByRole('button', { name: /^program-0:/ })).toHaveAccessibleName('program-0: 0.8 GB');
+  fireEvent.click(screen.getByTestId('computer-more-programs'));
+  expect(screen.getByTestId('computer-more-programs')).toHaveTextContent('11 programs');
+  const rows = screen.getAllByTestId('computer-program').map((row) => row.textContent);
+  expect(rows.at(-1)).toContain('3 more');
+  expect(rows.join()).not.toContain('0.0');
+});
+
+it('names nobody as using the most while the cores are not read', () => {
+  const { rerender } = render(<Page openTab={() => undefined} />);
+  expect(screen.getByTestId('computer-heaviest')).toBeVisible();
+  const sessions: LoadRead['sessions'] = { 301: { cpuCores: null, memoryBytes: GB, groups: [{ tool: 'rust', count: 2, cpuCores: null, memoryBytes: GB }] } };
+  rerender(<Page openTab={() => undefined} sample={{ ...SAMPLE, sessions }} />);
+  expect(screen.queryByTestId('computer-heaviest')).toBeNull();
 });

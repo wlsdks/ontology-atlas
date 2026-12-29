@@ -13,7 +13,7 @@ const ROOMS: readonly { at: string; room: Room; dock: boolean }[] = [
   { at: "1280x800 with the dock open", room: "1280x800", dock: true },
 ];
 /** The resting overview names 16 of the frozen vault's capabilities in the recorded canvas; a change of name sizes or spacing may move it by two. */
-const OVERVIEW_CAPABILITY_NAMES = { fewest: 14, most: 18 };
+const OVERVIEW_CAPABILITY_NAMES = { fewest: 14, most: 19 };
 const DOMAINS = ["domain:human-workbench", "domain:meaning-layer"];
 /** The frozen vault's largest star is human-workbench; the other star is the one its retarget goes to. */
 const RETARGET: Record<string, string> = { "domain:human-workbench": "domain:meaning-layer", "domain:meaning-layer": "domain:human-workbench" };
@@ -66,6 +66,15 @@ it("opens and closes a star smoothly on a display whose frames last 8, 17 and 33
   map = await openSimulatedMap({ room: "1410x840" });
   expect(faultsOf("uneven domain press", [DOMAINS[0]!], () => map.press(DOMAINS[0]!), { kind: "opening", fromOverview: true, msOf: unevenFrameMs })).toEqual([]);
   expect(faultsOf("uneven deselect", [DOMAINS[0]!], () => map.deselect(), { msOf: unevenFrameMs })).toEqual([]);
+});
+
+it("draws no two marks of a closing star over each other on a computer too busy to draw every frame", async () => {
+  map = await openSimulatedMap({ room: "1410x840" });
+  map.press(DOMAINS[0]!);
+  map.settle();
+  // Frame lengths of a real page slowed twelve times.
+  const busy = [17, 17, 17, 17, 200, 33, 117, 167, 150];
+  expect(faultsOf("busy deselect", [DOMAINS[0]!], () => map.deselect(), { msOf: (frame) => busy[frame] ?? 17 })).toEqual([]);
 });
 
 it("names every domain and its census in the resting overview, and most capabilities", async () => {

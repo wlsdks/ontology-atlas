@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
-import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import type { RulesUnusable, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { homeShort } from '@/shared/lib/work-status/home-short';
 
 import type { Refusal } from '../../model/work/work-desk';
@@ -62,11 +62,23 @@ export function useAccountWords(): (task: StartedTask) => AccountWords | null {
   };
 }
 
+/** A copy that still lies beside the folder's own rules, by what kept it there. */
+const OF_THE_COPY = { placeInUse: 'copyStillRead', notWritten: 'copyStays', placeTaken: 'copyStays', throughLink: 'copyStays', noRoom: 'copyStays' } as const satisfies Partial<Record<RulesUnusable, string>>;
+
+/** Why a version of the rules could not be used, so that nothing was started. */
+export function useRulesRefusalWords(): (version: number, why: RulesUnusable) => string {
+  const t = useTranslations('ruleVersions');
+  // Of version 0 the list itself could not be read, or the task is on its folder's rules beside a copy. A changed
+  // copy is told as the agent ends too, when nothing failed to start.
+  return (version, why) => why === 'copyChanged' ? t(why) : version === 0 ? t(why in OF_THE_COPY ? OF_THE_COPY[why as keyof typeof OF_THE_COPY] : 'listUnread') : t('layFailed', { number: version, reason: t(`reason.${why}`) });
+}
+
 /** Why nothing was started or changed, and what the person can do about it. */
 export function useRefusalWords(): (why: Refusal) => string {
   const kept = useTranslations('settingsGathered.newTask');
   const t = useTranslations('workStatus.startWork');
   const accountWordsOf = useAccountRefusalWords();
+  const rulesWordsOf = useRulesRefusalWords();
   return (why) => {
     switch (why.is) {
       case 'tooLong':
@@ -86,6 +98,8 @@ export function useRefusalWords(): (why: Refusal) => string {
       case 'account':
         // Of a task its row says it; this is the box, which keeps the text.
         return accountWordsOf(why.why, true);
+      case 'rules':
+        return rulesWordsOf(why.version, why.why);
       case 'notSupportedHere':
         return t('notHere');
       case 'notGranted':
@@ -109,6 +123,7 @@ export function useRefusalWords(): (why: Refusal) => string {
       case 'unknown':
       case 'notItsCheckout':
       case 'terminalsRun':
+      case 'holdsFiles':
       case 'lineStays':
       case 'notSaved':
         return t(`fail.${why.is}`);

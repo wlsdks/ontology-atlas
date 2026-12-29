@@ -122,7 +122,7 @@ pub enum SettledBy {
     AnotherComputer,
 }
 
-/// The newest word an agent gave of one point of `done_when`.
+/// A word an agent gave of one point of `done_when`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Check {
     pub at: Moment,
@@ -134,7 +134,14 @@ pub struct Check {
 pub struct DoneWhen {
     pub text: String,
     pub met: Met,
-    pub check: Option<Check>,
+    /// Every word on it, the newest last. [`Self::met`] is what that one said.
+    pub checks: Vec<Check>,
+}
+
+impl DoneWhen {
+    pub fn last_check(&self) -> Option<&Check> {
+        self.checks.last()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -143,6 +150,15 @@ pub struct Widened {
     pub by: Option<String>,
     pub may_change: Vec<Scope>,
     pub why: String,
+}
+
+/// The work went on in another branch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WentOn {
+    pub at: Moment,
+    pub branch: String,
+    /// None where the worktree had no branch checked out before.
+    pub from: Option<String>,
 }
 
 /// A line of `## Found`. One written by hand may have no time.
@@ -229,6 +245,8 @@ pub struct Ticket {
     pub must_not: Vec<String>,
     pub done_when: Vec<DoneWhen>,
     pub widened: Vec<Widened>,
+    /// The branches it went on in, the first one first; [`Self::branch`] is the last of them.
+    pub went_on: Vec<WentOn>,
     pub found: Vec<Finding>,
     pub did: Vec<Said>,
     pub decided: Vec<Said>,
@@ -246,6 +264,18 @@ impl Ticket {
     pub fn scope(&self) -> Vec<Scope> {
         let widened = self.widened.iter().flat_map(|more| &more.may_change);
         self.may_change.iter().chain(widened).cloned().collect()
+    }
+
+    /// The places added since the start. A file in one of them breaks no promise of the start.
+    pub fn scope_added(&self) -> Vec<Scope> {
+        let widened = self.widened.iter().flat_map(|more| &more.may_change);
+        widened.cloned().collect()
+    }
+
+    /// When the scope was first widened into `place`, or into a part of it.
+    pub fn widened_into(&self, place: &Scope) -> Option<Moment> {
+        let into = |more: &&Widened| more.may_change.iter().any(|it| it.meets(place));
+        self.widened.iter().find(into).map(|more| more.at)
     }
 
     /// Every line that was left, settled or not.
@@ -269,10 +299,7 @@ impl Ticket {
     pub fn last_word(&self) -> Moment {
         let widened = self.widened.iter().map(|more| more.at);
         let found = self.found.iter().filter_map(|found| found.at);
-        let checks = self
-            .done_when
-            .iter()
-            .filter_map(|point| point.check.as_ref());
+        let checks = self.done_when.iter().filter_map(DoneWhen::last_check);
         let checked = checks.map(|check| check.at);
         let words = widened.chain(found).chain(checked).chain(self.closed);
         words.chain(self.began).fold(self.written, Moment::max)

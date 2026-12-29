@@ -1,11 +1,14 @@
 pub(crate) mod cut_off_acts;
+pub(crate) mod ended_sessions;
 pub(crate) mod hand_in_talks;
 pub(crate) mod new_tasks;
 pub(crate) mod opens_with_mac;
 #[cfg(target_os = "macos")]
 pub(crate) mod plans_used;
+pub(crate) mod project_terminals;
 pub(crate) mod projects_folder;
 pub(crate) mod task_asks;
+pub(crate) mod task_folders;
 pub(crate) mod tickets;
 pub(crate) mod wiki;
 pub(crate) mod work_changes;

@@ -79,8 +79,8 @@ export function ListFoot({ rows }: { rows: readonly { testId: string; name: stri
             aria-current={isOpened ? 'true' : undefined}
             onClick={onOpen}
             className={cn(
-              'ml-2 flex h-9 items-center justify-between rounded-card pl-3.25 text-left text-body leading-body outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-              isOpened ? 'w-[calc(100%-0.5rem)] rounded-r-none bg-[color:var(--color-elevated)] pr-5.75 font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'w-[calc(100%-1.125rem)] pr-3.25 text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]',
+              'ml-2 flex h-9 w-[calc(100%-1.125rem)] items-center justify-between rounded-card px-3.25 text-left text-body leading-body outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
+              isOpened ? 'bg-[color:var(--color-raised)] font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]',
             )}
           >
             {name}

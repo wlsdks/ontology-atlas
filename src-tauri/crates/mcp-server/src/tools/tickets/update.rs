@@ -28,17 +28,26 @@ struct Answer {
     /// What this call brought. A line that stood there already is not written again.
     added: Vec<&'static str>,
     closed: bool,
+    /// The points as they stand now, so that an agent sees which one it marked and which are open.
+    done_when: Vec<Condition>,
     /// Points said to be met without a word on how that was seen.
     met_without_how: Vec<String>,
     /// Files in no place of the scope that is known; `null` where Git did not answer.
     outside_scope: Option<Vec<String>>,
-    /// Files changed in a place of `must_not_change`; `null` where Git did not answer, or where none is
+    /// Files changed in a place of `must_not_change` and in none added since; `null` where Git did not answer, or where none is
     /// found and a place is not known.
     in_must_not_change: Option<Vec<String>>,
     /// Concepts of the two lists whose files the vault does not tell.
     concepts_not_known: Vec<String>,
     /// Files past those two lists' first 40.
     files_not_named: usize,
+}
+
+#[derive(Serialize)]
+struct Condition {
+    point: usize,
+    text: String,
+    met: &'static str,
 }
 
 pub(super) fn call(
@@ -56,7 +65,8 @@ pub(super) fn call(
         more.push(Addition::Place(place));
         added.push("branch");
     }
-    let brings_new_lines = !update.found.is_empty() || update.widen.is_some();
+    let brings_new_lines =
+        !update.found.is_empty() || update.widen.is_some() || !update.checked.is_empty();
     if !update.found.is_empty() {
         more.push(Addition::Found(update.found));
         added.push("found");
@@ -72,6 +82,11 @@ pub(super) fn call(
             why: widen.why,
         });
         added.push("widen");
+    }
+    if !update.checked.is_empty() {
+        let checks = update.checked.into_iter();
+        more.extend(checks.map(|(point, checked)| Addition::Check { point, checked }));
+        added.push("checked");
     }
     if let Some(close) = update.close {
         more.push(Addition::Close(close));
@@ -117,6 +132,7 @@ fn answered(
     });
     let scope = ticket.scope();
     let must_not = &ticket.must_not_change;
+    let added_later = ticket.scope_added();
     let top = ticket.folder.as_deref().unwrap_or_else(|| store.top());
     let map = ConceptPlaces::of(
         context,
@@ -136,6 +152,7 @@ fn answered(
         );
         let found: Vec<String> = changed
             .iter()
+            .filter(|it| !it.is_surely_in(&added_later, &map))
             .filter_map(|it| it.inside(must_not, &map))
             .collect();
         let is_known = !found.is_empty() || map.not_known(must_not).is_empty();
@@ -147,20 +164,37 @@ fn answered(
         not_named += files.len().saturating_sub(MOST_FILES_NAMED);
         files.truncate(MOST_FILES_NAMED);
     }
-    let has_no_how = |check: &Option<Check>| check.as_ref().is_none_or(|it| it.how.is_none());
+    let has_no_how = |check: Option<&Check>| check.is_none_or(|it| it.how.is_none());
     let met = ticket.done_when.iter().filter(|it| it.met == Met::Met);
-    let met_without_how = met.filter(|it| has_no_how(&it.check));
+    let met_without_how = met.filter(|it| has_no_how(it.last_check()));
     ToolOutput::json(&Answer {
         ticket: ticket.number.to_string(),
         branch: ticket.branch.clone(),
         added,
         closed: ticket.closed.is_some(),
+        done_when: points_now(ticket),
         met_without_how: met_without_how.map(|it| it.text.clone()).collect(),
         outside_scope: outside,
         in_must_not_change: kept,
         concepts_not_known: map.not_known(scope.iter().chain(must_not)),
         files_not_named: not_named,
     })
+}
+
+fn points_now(ticket: &Ticket) -> Vec<Condition> {
+    let points = ticket.done_when.iter().enumerate();
+    let points = points.map(|(at, point)| Condition {
+        point: at + 1,
+        text: point.text.clone(),
+        met: match point.met {
+            Met::Met => "met",
+            // A ticket is written with an empty box: nothing was said of it yet.
+            Met::NotMet if point.last_check().is_none() => "open",
+            Met::NotMet => "not_met",
+            Met::NotChecked => "not_checked",
+        },
+    });
+    points.collect()
 }
 
 /// The commit is settled with main later, also after the branch is gone.
@@ -258,6 +292,13 @@ impl Changed {
             .iter()
             .all(|(name, marks)| lies_in(scopes, name, marks, map, true));
         (!is_inside).then(|| self.name_now()).flatten()
+    }
+
+    /// Whether each name of it lies in one of `scopes`; a file that only lies near a concept's does not.
+    fn is_surely_in(&self, scopes: &[Scope], map: &ConceptPlaces) -> bool {
+        self.names
+            .iter()
+            .all(|(name, marks)| lies_in(scopes, name, marks, map, false))
     }
 
     fn inside(&self, scopes: &[Scope], map: &ConceptPlaces) -> Option<String> {

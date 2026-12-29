@@ -9,7 +9,8 @@
 //! - [`resources`]: what a process and the whole computer use now. Read on macOS alone; any other
 //!   system answers that it has no source.
 //! - [`program_search`]: the folders a program is looked for in, and the one that has it.
-//! - [`app_bundle`]: the identifier and the icon of an app.
+//! - [`app_bundle`]: the icon of an app by its folder.
+//! - [`running_app`]: the identifier and the icon of an app that runs.
 //! - [`bundled_server`]: the MCP server beside the app's own program.
 //! - [`disk`]: the bytes this user may still write where a path is, and what a folder would give back.
 //! - [`free_port`]: whether a server could start on a port.
@@ -56,6 +57,7 @@ pub mod process_key;
 pub mod processes;
 pub mod program_search;
 pub mod resources;
+pub mod running_app;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod scripted;
 pub mod settings_page;

@@ -222,6 +222,23 @@ impl Unended {
     }
 }
 
+/// A change that was made, as its line tells it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Made {
+    /// With `n`, which change it is, as [`Unended`] names one.
+    pub id: String,
+    pub n: u64,
+    /// When its line was written, in milliseconds since 1970.
+    pub at: i64,
+    pub will: Value,
+}
+
+/// The changes of `act` in the repository of `folder` that `held`, the bytes of a log, says were made.
+pub(crate) fn made_in(held: &[u8], act: &str, folder: &Path, most: usize) -> Vec<Made> {
+    let repository = repository_folder(folder);
+    HeldLines::of(held).made(act, &repository, most)
+}
+
 /// What an earlier Atlas left of a request it was pressed for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Receipt {
@@ -264,6 +281,11 @@ impl ActLog {
 
     pub(crate) fn unended(&self) -> &[Unended] {
         &self.unended
+    }
+
+    /// All it holds now.
+    pub(crate) fn held(&mut self) -> io::Result<Vec<u8>> {
+        self.file.read()
     }
 
     /// The line is on the disk when this returns.

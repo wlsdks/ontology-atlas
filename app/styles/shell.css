@@ -111,26 +111,6 @@ body *::-webkit-scrollbar {
   right: calc(var(--topology-node-popover-right-inset) + var(--agent-panel-width));
 }
 
-/* With the dock open the tool row keeps `--chrome-inset / 2`, so both sides of the seam match and the gap is 24px. */
-[data-agent-panel-open='true'] [data-agent-dock-adjacent-rail='true'] {
-  right: calc(var(--chrome-inset) / 2);
-}
-
-/* The top row stands in the map the panel leaves at every width, folding by measure (`use-toolbar-fold.ts`). */
-[data-testid='topology-top-toolbar'][data-right-inspector-reserve='recenter-in-remaining-map'] {
-  margin-right: calc(var(--map-panel-width) + var(--topology-node-popover-right-inset));
-}
-
-[data-right-inspector-reserve='recenter-in-remaining-map'] > [data-toolbar-right-column] {
-  margin-right: calc(-1 * (var(--map-panel-width) + var(--topology-node-popover-right-inset)));
-}
-
-[data-testid='topology-top-toolbar'][data-agent-dock-adjacent-rail='true'] {
-  transition-property: left;
-  transition-duration: var(--agent-panel-reflow-duration);
-  transition-timing-function: var(--topology-motion-ease-out);
-}
-
 /*
  * Replaces sonner's factory transition (400ms, default `ease`, slow ramp) with the app ramp:
  * `--motion-base` in, `--motion-fast` out. Outside any layer, with specificity (0,3,0): sonner

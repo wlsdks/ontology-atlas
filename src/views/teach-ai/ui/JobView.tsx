@@ -11,6 +11,7 @@ import { keepSignature, useSignature } from '@/shared/lib/preferences/taught-job
 import { useSurfaceSwap } from '@/shared/lib/render-timing/use-presence';
 import { controlClass } from '@/shared/ui';
 import { PageListButton } from '@/shared/ui/layout/page-list-button';
+import { Area } from '@/shared/ui/surfaces/area';
 import { SECTION_WORD } from '@/shared/ui/surfaces/banded-body';
 
 import { newTalk, TALK } from '../model/job-talk';
@@ -46,7 +47,7 @@ export function JobView({ folder, work, who, agent, rules, listSeat }: { /** In 
   // An agent starts when its conversation is first looked at, not behind a case.
   const [wasTalk, setWasTalk] = useState(isTalk);
   if (isTalk && !wasTalk) setWasTalk(true);
-  const list = useFoldedList(one !== null || isTalk, '[data-case],[data-testid=teach-talk]', true);
+  const list = useFoldedList(one !== null || isTalk, '[data-case],[data-testid=teach-talk]', { readsUnchosen: true });
   const listId = useId();
   const scroll = useKeptScroll(`${folder.rootPath}:teach:${work.id}:${one?.id ?? 'rules'}`);
 
@@ -124,48 +125,50 @@ export function JobView({ folder, work, who, agent, rules, listSeat }: { /** In 
             list={list}
             onTalk={onTalk}
           />
-          {isTalk ? null : (
-            <div ref={scroll} className={cn('atlas-scroll-quiet min-h-0 min-w-0 flex-1 overflow-y-auto', list.isShown && FOLDED_AWAY)} data-testid="teach-page">
-              <div className={cn(COLUMNS, 'gap-y-10 py-7 @min-[1536px]/page:pt-8')}>
-                {one ? (
-                  <article key={one.id} className="motion-swap-in min-w-0">
-                    <div className="flex items-baseline justify-between gap-4">
-                      <h3 className={SECTION_WORD}>{t(work.madeUp ? 'case.madeUp' : 'case.received')}</h3>
-                      <button type="button" onClick={toRules} data-testid="teach-to-rules" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' }), '-my-1 leading-label tabular-nums @wide/page:hidden')}>{heading}</button>
-                    </div>
-                    <p className="mt-1.5 whitespace-pre-line text-pretty text-body-lg leading-[1.4375rem] text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]" data-testid="teach-received">{one.text}</p>
-                    <Letter
-                      work={work}
-                      one={one}
-                      signing={signing}
-                      change={change}
-                      keep={keep}
-                      leads={!isFilled && work.panel === null}
-                      onRedo={(id, note) => void folder.redoOne(work.id, id, note)}
-                      onRedoWaiting={(id) => {
-                        void folder.redoWaiting(work.id, id);
-                        toLetter(id);
-                      }}
-                      onGoTo={(id) => {
-                        change((now) => withOpened(now, id));
-                        toLetter(id);
-                      }}
-                      focus={focus}
-                    />
-                  </article>
-                ) : null}
-                <div className={cn('min-w-0', one && '@max-wide/page:border-t @max-wide/page:border-[color:var(--color-divider)] @max-wide/page:pt-5')}>
-                  {column}
+          <Area left="fold" right="sheet" className={cn('flex-1', list.isShown && FOLDED_AWAY)}>
+            {isTalk ? null : (
+              <div ref={scroll} className="atlas-scroll-quiet min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="teach-page">
+                <div className={cn(COLUMNS, 'gap-y-10 py-7 @min-[1536px]/page:pt-8')}>
+                  {one ? (
+                    <article key={one.id} className="motion-swap-in min-w-0">
+                      <div className="flex items-baseline justify-between gap-4">
+                        <h3 className={SECTION_WORD}>{t(work.madeUp ? 'case.madeUp' : 'case.received')}</h3>
+                        <button type="button" onClick={toRules} data-testid="teach-to-rules" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' }), '-my-1 leading-label tabular-nums @wide/page:hidden')}>{heading}</button>
+                      </div>
+                      <p className="mt-1.5 whitespace-pre-line text-pretty text-body-lg leading-[1.4375rem] text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]" data-testid="teach-received">{one.text}</p>
+                      <Letter
+                        work={work}
+                        one={one}
+                        signing={signing}
+                        change={change}
+                        keep={keep}
+                        leads={!isFilled && work.panel === null}
+                        onRedo={(id, note) => void folder.redoOne(work.id, id, note)}
+                        onRedoWaiting={(id) => {
+                          void folder.redoWaiting(work.id, id);
+                          toLetter(id);
+                        }}
+                        onGoTo={(id) => {
+                          change((now) => withOpened(now, id));
+                          toLetter(id);
+                        }}
+                        focus={focus}
+                      />
+                    </article>
+                  ) : null}
+                  <div className={cn('min-w-0', one && '@max-wide/page:border-t @max-wide/page:border-[color:var(--color-divider)] @max-wide/page:pt-5')}>
+                    {column}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-          {talk && agent.id && wasTalk ? (
-            <div className={cn(COLUMNS, 'min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] pt-7 pb-5', !isTalk && 'hidden', list.isShown && FOLDED_AWAY)} data-testid="teach-talk-page">
-              <JobTalk key={agent.id} folder={folder} workId={work.id} job={work.name} jobPath={jobPath} talk={talk} agent={agent} runtimeId={agent.id} isShown={isTalk} />
-              {isTalk ? <div className="atlas-scroll-quiet min-h-0 overflow-y-auto @max-wide/page:hidden">{column}</div> : null}
-            </div>
-          ) : null}
+            )}
+            {talk && agent.id && wasTalk ? (
+              <div className={cn(COLUMNS, 'min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] pt-7 pb-5', !isTalk && 'hidden')} data-testid="teach-talk-page">
+                <JobTalk key={agent.id} folder={folder} workId={work.id} job={work.name} jobPath={jobPath} talk={talk} agent={agent} runtimeId={agent.id} isShown={isTalk} />
+                {isTalk ? <div className="atlas-scroll-quiet min-h-0 overflow-y-auto @max-wide/page:hidden">{column}</div> : null}
+              </div>
+            ) : null}
+          </Area>
         </div>
       )}
       {atRest || isLeavingRest ? (

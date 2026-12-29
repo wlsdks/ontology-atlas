@@ -17,6 +17,7 @@
 #[cfg(test)]
 use test_git_settings as _;
 
+pub mod brought;
 pub mod commands;
 pub mod discard;
 mod document;
@@ -32,6 +33,7 @@ mod replaced_filter_tests;
 pub mod repository_changes;
 pub mod repository_commit;
 pub mod repository_files;
+pub mod seen_edits;
 mod snapshot;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod test_support;
@@ -59,6 +61,8 @@ pub use repository_changes::is_picture;
 
 /// What a switch of branches or a returning stash writes, and what stands in its way.
 pub use remote::in_way::arriving;
+/// What merging a commit into the checked-out branch would bring, and in which files it would stop.
+pub use remote::in_way::merging;
 
 // How many files wait to be committed?
 

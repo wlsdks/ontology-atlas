@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import type {
-  AgentSessionsRead, CommandLineRead, ComputerInALine, FilePulseRead, LoadAnswer, OpenWorktree, ServerStopInput, ServerStopped, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
+  AgentSessionsRead, CommandLineRead, ComputerInALine, FilePulseRead, LastWords, LoadAnswer, OpenWorktree, ServerStopInput, ServerStopped, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
 } from '@/shared/contract/work-status';
 
 import { offer, press } from '../atlas-client/act';
@@ -93,6 +93,14 @@ export async function readStepTrail(repositoryPath: string, since: number | null
 }
 
 /**
+ * What the person last asked of the opened session and what its agent answered since. `null` names no
+ * session: Rust lets go of what it held.
+ */
+export async function readLastWords(repositoryPath: string, openedPid: number | null): Promise<Reply<LastWords | null>> {
+  return isWorkStatusAvailable() ? call('work_status_last_words', { repositoryPath, openedPid }) : NO_APP;
+}
+
+/**
  * The counted file changes of the worktrees drawn as rooms. Asking starts or narrows the one
  * watcher to those worktrees; Rust answers from memory, so every notice since the last ask arrives
  * in one answer. `null` where this system has no pulse.
@@ -101,7 +109,7 @@ export async function readFilePulse(repositoryPath: string, worktreeIds: readonl
   return isWorkStatusAvailable() ? call('work_status_file_pulse', { repositoryPath, worktreeIds }) : NO_APP;
 }
 
-/** Whether anything changed in the worktree the open folder stands in; `null` outside a repository. It starts the pulse's watcher for that worktree while the pulse is on. */
+/** Whether anything changed in the worktree the open folder stands in; `null` outside a repository. It starts the pulse's watcher for every worktree of the repository while the pulse is on. */
 export async function readOpenWorktree(vaultPath: string): Promise<Reply<OpenWorktree | null>> {
   return isWorkStatusAvailable() ? call('work_status_open_worktree', { vaultPath }) : NO_APP;
 }

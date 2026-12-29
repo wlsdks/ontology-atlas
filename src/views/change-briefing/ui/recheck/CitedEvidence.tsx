@@ -83,8 +83,8 @@ export function CitedEvidence({ row, code, isRead, changes }: { row: RecheckRow;
 function CodeBox({ label, children }: { label: string; children: ReactNode }) {
   const scroller = useRef<HTMLElement>(null);
   const edges = useScrollEdges(scroller);
-  return <div data-testid="review-code" className={cn('flex max-h-[max(20rem,calc(100cqh_-_var(--review-question-room)))] flex-none flex-col overflow-hidden [--review-question-room:15rem] @min-[64rem]/code:[--review-question-room:11.5rem] @max-[44rem]/code:[--review-question-room:14rem] rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]', FOLDED_QUESTION.code)}>
-    <section ref={scroller} aria-label={label} tabIndex={0} style={scrollEdgeMask(edges === 'top' ? null : edges && 'bottom')} className="min-h-0 flex-1 overflow-y-auto rounded-panel outline-offset-[-2px]">{children}</section>
+  return <div data-testid="review-code" className={cn('flex max-h-[max(20rem,calc(100cqh_-_var(--review-question-room)))] flex-none flex-col overflow-hidden [--review-question-room:15rem] @min-[64rem]/code:[--review-question-room:11.5rem] @max-[44rem]/code:[--review-question-room:14rem] rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]', FOLDED_QUESTION.code)}>
+    <section ref={scroller} aria-label={label} tabIndex={0} style={scrollEdgeMask(edges === 'top' ? null : edges && 'bottom')} className="min-h-0 flex-1 overflow-y-auto rounded-card outline-offset-[-2px]">{children}</section>
   </div>;
 }
 

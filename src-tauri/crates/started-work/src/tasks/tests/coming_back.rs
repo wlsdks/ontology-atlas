@@ -410,7 +410,7 @@ fn a_newer_kept_line_is_kept_as_it_is() {
     let task = desk.started("one");
     desk.wait_for_begin(task.id);
     let file = desk.at(&format!("home/kept/{}.json", task.session));
-    let newer = "{\"format\":2,\"tool\":\"another\"}";
+    let newer = "{\"format\":3,\"tool\":\"another\"}";
     fs::write(&file, newer).unwrap();
     desk.restart();
     assert_eq!(desk.work.list().unwrap(), []);

@@ -44,6 +44,7 @@ export function HarnessOwnFiles({
   renderDocument,
   codeRepository,
   prelude = null,
+  headAction = null,
   scrollScope,
   listSeat = null,
   onAskAgent = null,
@@ -55,6 +56,7 @@ export function HarnessOwnFiles({
   /** What stands under the list's last heading: the way to connect a code folder. */
   codeRepository: ReactNode;
   prelude?: ReactNode;
+  headAction?: ReactNode;
   scrollScope: string | null;
   listSeat?: HTMLElement | null;
   onAskAgent?: ((prompt: string) => void) | null;
@@ -74,9 +76,12 @@ export function HarnessOwnFiles({
       {listSeat ? createPortal(<PageListButton list={list} controls={listId} name="files" count={files.length} />, listSeat) : null}
       <HarnessPanes columns="own" list={list}>
         <HarnessListPane id={listId} scrollKey={scrollScope && `${scrollScope}:context`} className="gap-4.5 pt-3 pr-3 pl-7 @max-fold/page:pr-7">
-          <h2 id={titleId} className="px-3 pt-3 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-            {t('ownFiles.title')}
-          </h2>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-3 pt-3">
+            <h2 id={titleId} className="text-balance text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+              {t('ownFiles.title')}
+            </h2>
+            {headAction}
+          </div>
           {prelude}
           <div data-testid="harness-items" onKeyDown={(event) => moveInPane(event, chooseKey)} className="flex flex-col gap-4.5">
             {groups.map((group) => (
@@ -102,7 +107,7 @@ export function HarnessOwnFiles({
             <div className="mt-0.5 ml-1 rounded-panel bg-[color:var(--frame-card)] px-4 py-3.5">{codeRepository}</div>
           </section>
         </HarnessListPane>
-        <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail bg-transparent">
+        <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail">
           {chosen ? (
             <AgentFileSheet
               key={chosen.item.key}

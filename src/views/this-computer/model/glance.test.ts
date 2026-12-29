@@ -3,8 +3,8 @@ import { expect, it } from 'vitest';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 
-import { factsOf, holdGlance, keepPlaces, leadOf, NOTHING_HELD, type Held } from './glance';
-import { answerPlace, heightsOf, openSessionsOf, widthsOf } from './glance-layout';
+import { agentsAtTurn, factsOf, holdGlance, keepPlaces, leadOf, NOTHING_HELD, programKey, usesOf, type Held } from './glance';
+import { answerPlace, barsOf, heightsOf, NO_REACH, openSessionsOf, reachAfter, shareOf, widthsOf } from './glance-layout';
 
 const GB = 1024 ** 3;
 const SECOND = 1000;
@@ -37,7 +37,7 @@ it('names another as the one that uses most only after it led three readings', (
     held = holdGlance(held, { sample, facts: factsOf(sample, [session]), width: 1600, nowMs: NOW + index * 5 * SECOND, pressed: new Set(), isPointed: false });
     return held.lead;
   });
-  const [bySession, byProgram] = [leadOf.session(session.key, 'rust'), leadOf.program('terminal')];
+  const [bySession, byProgram] = [leadOf.session(session.key, 'rust'), leadOf.program('plain:terminal')];
   expect(leads).toEqual([bySession, bySession, bySession, bySession, bySession, bySession, byProgram]);
 });
 
@@ -59,23 +59,33 @@ it('folds quiet sessions, then the lightest at work until the right side has its
 
 it('stands every area on one scale that leaves room for its figure, its names and the commands', () => {
   const box = { width: 1604, height: 745 };
-  const { widths, heights } = { widths: widthsOf(['a', 'b'], new Set(['a']), box.width), heights: heightsOf(box, { sessions: 0.96, programs: 0.4, agents: 0.37 }, { commands: 3, hasSessions: true }, { sessions: 0, programs: 0, agents: 0 }) };
+  const { widths, heights } = { widths: widthsOf(['a', 'b'], new Set(['a']), box.width), heights: heightsOf(box, { sessions: 0.16, programs: 0.08, agents: 0.063 }, { commands: 3, hasSessions: true }, { sessions: 0, programs: 0, agents: 0 }) };
   expect(widths.sessions).toMatchObject([{ left: 0, width: 350 }, { left: 398, width: 100 }]);
   expect(widths.right).toEqual({ left: 546, width: 1058 });
-  expect(heights.sessionsGround - 0.96 * heights.full).toBeGreaterThanOrEqual(75);
-  expect(heights.programsGround - 0.4 * heights.full).toBeGreaterThanOrEqual(75);
-  expect(heights.agentsGround - 0.37 * heights.full).toBeGreaterThan(heights.agentsHead + 28);
+  expect(heights.sessionsGround - 0.16 * heights.full).toBeGreaterThanOrEqual(75);
+  expect(heights.programsGround - 0.08 * heights.full).toBeGreaterThanOrEqual(75);
+  expect(heights.agentsGround - 0.063 * heights.full).toBeGreaterThan(heights.agentsHead + 28);
   expect(heights.doors.disk + heights.doors.height).toBe(box.height - 22);
 });
 
 it('puts the answer beside its column, and over it where a neighbour or the edge is in the way', () => {
-  const column = (left: number, cores: number) => ({ left, unit: 117, bar: 37, cores, gb: 0 });
+  const column = (left: number, cores: number) => ({ left, unit: 117, bar: 37, cores, gb: 0, coresShare: cores / 3, gbShare: 0 });
   const on = { full: 400, ground: 500, edge: 374, height: 60, stays: false };
   expect(answerPlace([column(0, 2.8), column(117, 0.7)], 0, on).isOver).toBe(false);
   const over = answerPlace([column(0, 2.5), column(117, 2.8)], 0, on);
   expect(over.isOver).toBe(true);
   expect(over.top + 60).toBeLessThan(500 - (2.8 / 3) * 400 - 22);
   expect(answerPlace([column(0, 0.7), column(300, 2.8)], 1, on).isOver).toBe(true);
+});
+
+it('stands a bar that is alone in the middle, and the answer clear of it', () => {
+  const uses = (cores: number | null, gb: number) => ({ cores, gb, coresShare: cores === null ? null : cores / 18, gbShare: gb / 64 });
+  expect(barsOf(uses(2, 3), 38)).toEqual({ cores: -39, gb: 1 });
+  expect(barsOf(uses(0.04, 3), 38)).toEqual({ cores: null, gb: -19 });
+  expect(barsOf(uses(null, 3), 38)).toEqual({ cores: null, gb: -19 });
+  expect(barsOf(uses(2, 0.04), 38)).toEqual({ cores: -19, gb: null });
+  const on = { full: 400, ground: 500, edge: 600, height: 24, stays: false };
+  for (const alone of [uses(3, 0), uses(0, 9)]) expect(answerPlace([{ left: 0, unit: 100, bar: 38, ...alone }], 0, on).left).toBeGreaterThan(50 + 19 + 8);
 });
 
 it('cuts no session at any width: each stands whole in a turn of its own, the one that leads in the first', () => {
@@ -92,4 +102,35 @@ it('cuts no session at any width: each stands whole in a turn of its own, the on
     }
     expect(seen.size).toBe(keys.length);
   }
+});
+
+it('shows the same share of this computer as high for cores as for memory, and none where the cores were not read', () => {
+  const { mac } = readingOf('session');
+  expect(shareOf(usesOf({ cpuCores: 9, memoryBytes: 0 }, mac))).toBe(shareOf(usesOf({ cpuCores: 0, memoryBytes: 32 * GB }, mac)));
+  const facts = factsOf({ ...readingOf('session'), sessions: { [session.agent.pid!]: { cpuCores: null, memoryBytes: GB, groups: [] } } }, [session]);
+  expect(facts.sessions[0]!.total).toMatchObject({ cores: null, coresShare: null, gb: 1 });
+});
+
+it('raises the scale at once and lowers it only when all of a minute is clearly under a step', () => {
+  const at = (sessions: number) => ({ ...NO_REACH, sessions });
+  expect(reachAfter(NO_REACH, [at(0.17)]).sessions).toBe(0.2);
+  expect(reachAfter(at(0.2), [at(0.21)]).sessions).toBe(0.25);
+  // Back and forth over the step at 0.16.
+  expect([0.155, 0.162, 0.15].map((peak) => reachAfter(at(0.2), [at(peak)]).sessions)).toEqual([0.2, 0.2, 0.2]);
+  expect(reachAfter(at(0.2), [at(0.14)]).sessions).toBe(0.16);
+  expect(reachAfter(NO_REACH, [at(1.3)]).sessions).toBe(1.3);
+});
+
+it('keeps an app and a program of one name apart', () => {
+  const named = { name: 'zsh', plain: null, count: 1, cpuCores: 0, memoryBytes: 0 };
+  expect(new Set([{ ...named, app: 'zsh' }, { ...named, app: null }].map(programKey)).size).toBe(2);
+});
+
+it('shows the agents without room in turns, then those held again', () => {
+  const agent = (folder: string, gb: number) => ({ tool: 'codex' as const, folder: [folder], load: { cpuCores: 0, memoryBytes: gb * GB, groups: [] } });
+  const agents = ['a', 'b', 'c', 'd'].map((folder, index) => agent(folder, 4 - index));
+  const sample: LoadRead = { ...readingOf('session'), outsidePrograms: { programs: [], rest: null, agents } };
+  const facts = factsOf(sample, []);
+  const held: Held = { ...NOTHING_HELD, agents: [{ key: 'codex:a', goneMs: null }] };
+  expect([0, 1, 2, 3].map((turn) => agentsAtTurn(held, facts, 2, turn).map(({ key }) => key))).toEqual([['codex:a'], ['codex:b', 'codex:c'], ['codex:d'], ['codex:a']]);
 });

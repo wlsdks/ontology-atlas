@@ -33,10 +33,6 @@
   "quietFor": "Quiet {age}",
   "commandCount": "{count, plural, one {# command} other {# commands}}",
   "canClear": "{size} GB can be cleared",
-  "plain": {
-    "terminal": "Terminal commands",
-    "webPage": "Web page in an app"
-  },
   "moreSessions": "{count, plural, one {# more session} other {# more sessions}}",
   "ports": {
     "field": "Port number",

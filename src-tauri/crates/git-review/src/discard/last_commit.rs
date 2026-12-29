@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use act_door::Turn;
+use git_calls::index_lock::end_left;
 
 use crate::classify::first_nonempty_line;
 use crate::held_text::{Act, Aside, Left, Version};
@@ -22,6 +23,7 @@ pub(super) fn index_lock(repo_root: &Path) -> Result<Option<PathBuf>, String> {
         return Err(coded("git-command-failed", printed.stderr));
     }
     let folder = PathBuf::from(printed.stdout.trim_end_matches(['\r', '\n']));
+    end_left(repo_root, &folder.join("index"));
     let lock = folder.join("index.lock");
     Ok(lock.symlink_metadata().is_ok().then_some(lock))
 }

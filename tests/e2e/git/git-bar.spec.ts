@@ -51,8 +51,8 @@ const places = (page: Page) =>
     const one = (id: string) => document.querySelector(`[data-testid="${id}"]`)!;
     return {
       branch: edges(one("git-branch")),
-      facts: [...one("git-bar-facts").children].flatMap((fact) => edges(fact)),
-      presses: [...one("git-sync").children].flatMap((press) => edges(press)),
+      facts: edges(one("git-band-facts")),
+      presses: [...one("git-bar").querySelectorAll("button")].flatMap((press) => edges(press)),
       rail: [...document.querySelectorAll('[data-testid^="app-nav-rail-item-"]')].flatMap((tile) => edges(tile)),
     };
   });
@@ -79,8 +79,9 @@ for (const [width, height] of WIDTHS) {
     await page.setViewportSize({ width, height });
     await installGitBridge(page, { status: { branch: LONG_BRANCH, ahead: 104, behind: 0, changedCount: 0, changes: [] }, prePushHook: true });
     await openGit(page);
-    const facts = page.getByTestId("git-bar-facts");
-    await expect(facts).toContainText("Skips the pre-push hook");
+    await expect(page.getByTestId("git-band-facts")).toHaveText("104 commits to push");
+    // A narrow bar leaves it to the hint of Push.
+    await expect(page.locator('[data-fact="skips-hook"]')).toBeVisible({ visible: width > 1040 });
     await expect(page.getByTestId("git-push")).toContainText("104");
     await expect(page.getByTestId("git-branch")).toContainText("2026-12-22");
     const read = await page.evaluate((labelPx) => {
@@ -88,7 +89,7 @@ for (const [width, height] of WIDTHS) {
       const parts = [
         document.querySelector("[data-page-title]")!,
         document.querySelector('[data-testid="git-branch"]')!,
-        ...document.querySelectorAll('[data-testid="git-bar-facts"] > li'),
+        ...document.querySelectorAll('[data-fact="skips-hook"]'),
         document.querySelector('[data-testid="git-sync"]')!,
         ...document.querySelectorAll('[data-testid="git-side-open"]'),
       ].filter(shown);
@@ -100,7 +101,7 @@ for (const [width, height] of WIDTHS) {
           if (one.left < two.right - 0.5 && two.left < one.right - 0.5 && one.top < two.bottom - 0.5 && two.top < one.bottom - 0.5)
             covered.push(`${parts[a]!.textContent} / ${parts[b]!.textContent}`);
         }
-      const cut = [...document.querySelectorAll('[data-testid="git-bar-facts"] > li')].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1);
+      const cut = [...document.querySelectorAll('[data-fact]')].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1);
       const small: string[] = [];
       const walker = document.createTreeWalker(document.querySelector('[data-testid="git-page"]')!, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -137,7 +138,7 @@ for (const [width, height] of WIDTHS.slice(0, 2))
         const panel = text.closest<HTMLElement>(".atlas-tooltip")!;
         await Promise.all(panel.getAnimations().map((each) => each.finished));
         const { left, right, top, bottom, width: wide } = panel.getBoundingClientRect();
-        const beside = [...document.querySelectorAll('[data-testid="git-sync"] button, [data-testid="git-bar-facts"] > li, [data-testid="git-branch"]')];
+        const beside = [...document.querySelectorAll('[data-testid="git-sync"] button, [data-testid="git-branch"]')];
         const covered = beside.filter((el) => {
           const part = el.getBoundingClientRect();
           return part.width > 0 && part.left < right && left < part.right && part.top < bottom && top < part.bottom;
@@ -175,8 +176,29 @@ test("on no branch the hint keeps to the commit, whose own notice says how to ge
   await expect(branchHint(page)).toHaveText(["f3e793f"]);
 });
 
+test("the presses of the bar are one row: one height, one round corner, one line of icons and one of words", async ({ page }) => {
+  for (const [width, height] of [[1040, 720], [1728, 1085]] as const) {
+    await page.setViewportSize({ width, height });
+    if (width === 1040) {
+      await installGitBridge(page, { status: { ahead: 2, behind: 3 } });
+      await openGit(page);
+    }
+    await expect(page.getByTestId("git-pull"), "one press at most is due").toHaveAttribute("data-due", "");
+    await expect(page.locator("[data-due]")).toHaveCount(1);
+    const rows = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-testid="git-sync"] button, [data-testid="git-branch-acts"] button')].map((press) => {
+        const box = press.getBoundingClientRect();
+        const middle = (el: Element) => { const { top, bottom } = el.getBoundingClientRect(); return Math.round(top + bottom); };
+        return [box.top, box.height, getComputedStyle(press).borderRadius, getComputedStyle(press).borderTopWidth, middle(press.querySelector("svg")!), middle(press.lastElementChild!)].join(" ");
+      }),
+    );
+    expect(rows).toHaveLength(5);
+    expect(new Set(rows).size, rows.join("\n")).toBe(1);
+  }
+});
+
 test("the bar says that Push skips the pre-push hook, and the press says it whole to the keyboard", async ({ page }) => {
-  await page.setViewportSize({ width: 1040, height: 720 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await installGitBridge(page, { status: { ahead: 2 }, prePushHook: true });
   await openGit(page);
   await expect(page.locator('[data-fact="skips-hook"]')).toHaveText("Skips the pre-push hook");
@@ -212,6 +234,7 @@ test("a refused Pull reads to its last word, the setting that stopped it", async
 });
 
 test("a press that cannot act keeps the focus and says why, and starts nothing", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await installGitBridge(page, { status: { ahead: 1, behind: 1 } });
   await openGit(page);
   const push = page.getByTestId("git-push");

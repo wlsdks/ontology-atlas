@@ -10,6 +10,17 @@ function middleCut(name: string, keepEnd: number, wholeUpTo: number): number {
   return /[\uDC00-\uDFFF]/.test(name[cut] ?? '') ? cut - 1 : cut;
 }
 
+/** A name whose middle gives way first, drawn only: what is around it says the name. */
+export function MiddleCut({ name, keepEnd, wholeUpTo = keepEnd }: { name: string; keepEnd: number; wholeUpTo?: number }) {
+  const cut = middleCut(name, keepEnd, wholeUpTo);
+  return (
+    <>
+      {cut > 0 ? <span className="min-w-0 truncate">{name.slice(0, cut)}</span> : null}
+      <span className={cut > 0 ? 'flex-none whitespace-pre' : 'min-w-0 truncate'}>{name.slice(cut)}</span>
+    </>
+  );
+}
+
 /**
  * A file's or an untracked folder's name alone, its middle giving way first so the ending and extension stay readable; a name
  * written whole gives way at its end in a row too narrow for it. The full path is its title and its
@@ -27,14 +38,7 @@ export function MiddleCutName({ path, keepEnd, wholeUpTo = keepEnd, isSaidAround
   className?: string;
 }) {
   const pathId = useId();
-  const { name } = pathName(path);
-  const cut = middleCut(name, keepEnd, wholeUpTo);
-  const pieces = (
-    <>
-      {cut > 0 ? <span className="min-w-0 truncate">{name.slice(0, cut)}</span> : null}
-      <span className={cut > 0 ? 'flex-none whitespace-pre' : 'min-w-0 truncate'}>{name.slice(cut)}</span>
-    </>
-  );
+  const pieces = <MiddleCut name={pathName(path).name} keepEnd={keepEnd} wholeUpTo={wholeUpTo} />;
   if (isSaidAround) return <span aria-hidden className={cn('flex min-w-0', className)} data-testid={testId}>{pieces}</span>;
   return (
     <>

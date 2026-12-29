@@ -6,6 +6,7 @@ use hardened_git::{GitReadError, OperationInProgress};
 use source_scan::{FolderPlacementError, place_folder};
 
 use super::classify::first_nonempty_line;
+use super::index_lock::end_left;
 use super::runner::{GitRun, hardened_repository, run_git};
 use super::worktree_places::{common_dir, main_folder};
 use atlas_contract::coded_error::coded;
@@ -368,15 +369,17 @@ pub fn get_remote_url(repo_root: &Path, remote_name: &str) -> Result<Option<Stri
     answer(repo_root, &["remote", "get-url", remote_name])
 }
 
-/// What Git was stopped in the middle of. One that did not answer is an error, never "nothing".
+/// What Git was stopped in the middle of. One that did not answer is an error, never "nothing". A step of
+/// Atlas's own that was cut off is ended first.
 pub fn unfinished(repo_root: &Path) -> Result<Option<OperationInProgress>, String> {
     let place = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
     if !place.success {
         let said = first_nonempty_line(&place.stderr);
         return Err(coded("git-command-failed", said.unwrap_or_default()));
     }
-    let git_dir = place.stdout.trim_end_matches(['\r', '\n']);
-    Ok(OperationInProgress::in_git_dir(Path::new(git_dir)))
+    let git_dir = Path::new(place.stdout.trim_end_matches(['\r', '\n']));
+    end_left(repo_root, &git_dir.join("index"));
+    Ok(OperationInProgress::in_git_dir(git_dir))
 }
 
 /// The full ref of the branch `HEAD` is on, with or without a commit; `None` on a detached head.

@@ -9,12 +9,14 @@
       "cutOff": "{count, plural, one {# change to check} other {# changes to check}}",
       "questions": "{count, plural, one {# question} other {# questions}}",
       "harness": "{count, plural, one {# memory proposal} other {# memory proposals}}",
-      "kept": "{count, number} to decide"
+      "kept": "{count, number} to decide",
+      "autoPull": "Auto-pull"
     },
     "join": {
       "two": "{a} and {b}",
       "three": "{a}, {b} and {c}",
-      "four": "{a}, {b}, {c} and {d}"
+      "four": "{a}, {b}, {c} and {d}",
+      "five": "{a}, {b}, {c}, {d} and {e}"
     },
     "oldest": "the oldest from {age} ago",
     "none": "Nothing waiting",
@@ -56,9 +58,22 @@
     }
   },
   "kept": {
-    "does": "Write what you decided in the document, then press Mark as decided. {open, select, yes {Questions still written in it stay in this list.} other {It leaves this list.}}",
     "nothing": "The document does not say what to decide",
-    "unread": "Atlas could not read the document. Open it to see why."
+    "unread": "Atlas could not read the document. Open it to see why.",
+    "lineDone": "Recording the answer ticks this question off",
+    "writes": "Atlas writes your words into the document as they are. You can undo it until you answer its next question or quit Atlas, and nothing leaves this Mac.",
+    "decided": "Mark as decided",
+    "markedDecided": "Marked as decided. Agents may write in this document now.",
+    "decidedDoes": "{open, select, yes {Marking it lets agents write in the document. Its open questions stay on this list, and an agent writes your answers to them.} other {Marking it takes the document off this list, and agents may write in it again.}} Until then it stays kept for you.",
+    "nextQuestion": "Answer the next question",
+    "unsure": "Saved, but your answer could not be found in the document again. Check it.",
+    "refused": {
+      "gone": "The document no longer asks this, so nothing was written. Your answer is kept.",
+      "changed": "The document changed meanwhile, so nothing was written. Look at it and press again.",
+      "failed": "The document could not be saved. Your answer is kept.",
+      "undoChanged": "The document changed after your answer was written, so nothing was undone.",
+      "undoFailed": "The document could not be saved, so your answer is still in it."
+    }
   },
   "cutOff": {
     "title": "Atlas closed before it recorded how a change ended",
@@ -113,6 +128,26 @@
       "tickets_rule_add": {
         "title": "Atlas closed before it recorded whether the ticket rule was added",
         "look": "Look at the end of AGENTS.md and CLAUDE.md in the project. A file that got the rule has a part called “Tickets” there."
+      },
+      "auto_pull_set": {
+        "title": "Atlas closed before it recorded your Auto-pull switch",
+        "look": "The bar in Git shows whether it is on now."
+      },
+      "main_forward": {
+        "title": "Atlas closed before it recorded how bringing new commits into main ended",
+        "look": "Look at main in Git. It is either where it was or at the newest commit of origin, and no commit is lost. If files changed there that you did not touch, they came from origin."
+      },
+      "task_folder_tidy": {
+        "title": "Clearing a worktree away was cut off: {on}",
+        "look": "Open the task in Work. If it was cleared away you can bring it back, and its files are kept."
+      },
+      "task_folder_bring_back": {
+        "title": "Bringing a worktree back was cut off: {on}",
+        "look": "Open the task in Work and press Bring back. What was kept is still there."
+      },
+      "ended_session_go_on": {
+        "title": "Going on with a session of another app was cut off: {on}",
+        "look": "If this worktree is on the list in Work, it went on. If not, press again."
       }
     },
     "about": "About",
@@ -199,7 +234,8 @@
     "changes": "May it make {count, plural, one {this change} other {these # changes}}?",
     "delete": "May it delete this?",
     "read": "May it read outside this folder?",
-    "other": "May it go on?"
+    "other": "May it go on?",
+    "terminal": "Answer it in the terminal"
   },
   "artifact": {
     "newFile": "New file in Claude Code's memory folder"
@@ -250,6 +286,7 @@
     "subagents": "{count} of {total, plural, one {# subagent} other {# subagents}}"
   },
   "askInCard": "Allow or deny it on the conversation's permission card",
+  "askInTerminal": "Opens the terminal that asks",
   "applyInCard": "Apply or cancel it on the card in the conversation",
   "askNotWhole": "Only one short, plain command can be allowed here. Answer this one in the conversation.",
   "action": {
@@ -262,7 +299,7 @@
     "notNow": "Not now",
     "tickets": "See it in Tickets",
     "map": "Show on the map",
-    "decide": "Decide in the document"
+    "git": "Open Git"
   },
   "keys": "↵ keep · N not now · J/K move",
   "keysOpen": "↵ open in Improve · N not now · J/K move",
@@ -332,5 +369,14 @@
   "seeWork": "See Work",
   "settled": {
     "on": "Answered {date}"
+  },
+  "groupAutoPull": "Auto-pull",
+  "autoPull": {
+    "signIn": "Auto-pull cannot sign in to origin for {branch}",
+    "stopped": "Auto-pull could not bring new commits into {branch}",
+    "signInDoes": "Sign in in a terminal, then press Check again at Auto-pull in Git. Nothing is checked until then.",
+    "stoppedDoes": "Git shows why, and what you can do.",
+    "waits": "New commits for {branch} have waited for more than a day",
+    "waitsDoes": "Git shows what Auto-pull waits for, and what ends it."
   }
 }

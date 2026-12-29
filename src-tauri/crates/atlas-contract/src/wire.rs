@@ -70,6 +70,11 @@ impl<T> Definite for BTreeMap<String, T> {}
 pub struct Text<const MAX: usize>(String);
 
 impl<const MAX: usize> Text<MAX> {
+    /// `None` past the limit, as an input is refused there.
+    pub fn of(text: String) -> Option<Self> {
+        text.chars().nth(MAX).is_none().then_some(Self(text))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -78,10 +83,7 @@ impl<const MAX: usize> Text<MAX> {
 impl<'de, const MAX: usize> Deserialize<'de> for Text<MAX> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let text = String::deserialize(deserializer)?;
-        if text.chars().nth(MAX).is_some() {
-            return Err(D::Error::custom(format!("over {MAX} characters")));
-        }
-        Ok(Self(text))
+        Self::of(text).ok_or_else(|| D::Error::custom(format!("over {MAX} characters")))
     }
 }
 

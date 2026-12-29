@@ -3,8 +3,9 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
-import type { SessionHue } from '@/widgets/work-monitor';
-import { RunningBar, StepLine, useAgeWords } from '@/widgets/work-monitor';
+import { StepLine } from '@/shared/ui/step-line/step-line';
+import { Area } from '@/shared/ui/surfaces/area';
+import { RunningBar, type SessionHue, useAgeWords } from '@/widgets/work-monitor';
 import type { SessionStep } from './timeline-work';
 import { clock } from './timeline-words';
 
@@ -17,7 +18,7 @@ export function SessionSteps({ hue, steps, width, codeAdvance }: { hue: SessionH
   const words = useAgeWords();
   const room = Math.floor((width - SIDES_PX) / codeAdvance);
   return (
-    <section aria-label={t('reads.live.label')} data-testid="timeline-steps" className="scrollbar-subtle flex-none overflow-y-auto bg-[color:var(--color-elevated)] px-4 py-3 text-label" style={{ width }}>
+    <Area as="aside" top="bar" left="pane" right="sheet" aria-label={t('reads.live.label')} data-testid="timeline-steps" className="scrollbar-subtle mt-(--area-inset) flex-none overflow-y-auto px-4 py-3 text-label" style={{ width }}>
       <ol>
         {steps.map(({ step, subagent, asked }) => {
           const tookMs = step.endedAtMs === null ? null : step.endedAtMs - step.startedAtMs;
@@ -36,6 +37,6 @@ export function SessionSteps({ hue, steps, width, codeAdvance }: { hue: SessionH
           );
         })}
       </ol>
-    </section>
+    </Area>
   );
 }

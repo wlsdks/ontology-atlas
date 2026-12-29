@@ -199,6 +199,18 @@ describe("useTopologyFocusNavigation", () => {
     expect(deps.focusLeashPxRef.current!.x).toBeGreaterThan(Math.abs(1500 - target.tx) * target.tscale);
   });
 
+  it("lets the camera reach a selection's place clear of a panel that widened over it", () => {
+    let right = 300;
+    const { deps, hook, select } = setup({ selectionReframeToken: 0, cameraTargetRef: ref({ tx: 800, ty: 0, tscale: 1 }), cameraTokens: <T,>(t: T) => ({ ...t, safeInsetRight: right }) });
+    select("f", { click: true });
+    right = 1000;
+    deps.selectionReframeToken = 1;
+    hook.rerender("f");
+    const target = deps.cameraTargetRef.current;
+    expect(target.tx).toBeGreaterThan(800);
+    expect(deps.focusLeashPxRef.current!.x).toBeGreaterThan(Math.abs(800 - target.tx) * target.tscale);
+  });
+
   it("waits for scoped entry to finish before framing an initial selected capability", () => {
     const phase = ref({ phase: "entering" });
     const { deps } = setup({ realmTransitionRef: phase as never }, "f");

@@ -122,8 +122,8 @@ fn owned(table: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
 
 /// `env` without settings that conflict with literal paths or relocate the repository, and with no
 /// prompt. A local read also cannot fetch or take an optional lock. `keeps_transports` is for the
-/// two runs that must reach a remote: a network verb the caller named as one, and the snapshot
-/// commit, whose hooks are the person's own and may reach their remote.
+/// runs that must reach a remote: a network verb the caller named as one, and a commit or a merge of
+/// the person's, whose hooks are their own and may reach their remote.
 pub fn git_env(
     env: impl IntoIterator<Item = (OsString, OsString)>,
     keeps_transports: bool,

@@ -1,5 +1,5 @@
-//! What of the person's choices is kept as an item of a keychain and in no file, which any program of the
-//! account can write: an agent could so pick an app for itself, or turn on what the person turned off.
+//! What of the person's choices is kept as an item of a keychain. Only the data protection keychain keeps other
+//! programs of the account from writing it; the login keychain does not.
 
 use crate::picks::NotRead;
 

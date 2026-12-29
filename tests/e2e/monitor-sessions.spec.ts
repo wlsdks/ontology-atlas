@@ -19,6 +19,7 @@ import {
   setRows,
   setSessions,
   setTrail,
+  setWords,
 } from "./work-status-bridge";
 
 /**
@@ -108,13 +109,39 @@ test.describe("Work's agents", () => {
     await expect(card.getByTestId("running-ask-question")).toHaveText("Push 2 commits to origin?");
     await expect(card.getByTestId("running-ask-command")).toHaveText("git push -u origin fix/session-list-homes");
     await expect(card.getByTestId("running-ask-where")).toContainText("Answer in Claude Code in Ghostty");
-    await expect(card.getByTestId("running-ask-where")).toContainText("fix-session-list-homes");
+    await expect(card.getByTestId("work-elsewhere-says")).toHaveText("Waiting for your answer.");
     for (const button of ["allow", "deny", "open-there"]) await expect(page.getByTestId(`running-ask-${button}`)).toHaveCount(0);
     await expect(stage(page).getByTestId("monitor-opened")).toBeVisible();
     await page.keyboard.press("Enter");
     const since = (await bridgeCalls(page)).invoked.slice(before).map((each) => each.command);
-    expect(since.filter((command) => !/^work_status_|^plugin:|^task_asks$|^started_work_(list|preview)$/.test(command)), "commands besides the screen's own reads").toEqual([]);
+    expect(since.filter((command) => !/^work_status_|^plugin:|^task_asks$|^started_work_(list|preview)$|^project_(start|terminals)$|^terminal_runs_program$/.test(command)), "commands besides the screen's own reads").toEqual([]);
     expect((await bridgeCalls(page)).stopsAsked).toEqual([]);
+  });
+
+  test("shows what was asked and answered of the opened session alone, and nothing once it is switched off", async ({ page }) => {
+    await openSessions(page, withSample(FIVE, 501, { state: "replied", subagents: [] }));
+    const said = (request: string, answer: string) => ({ kind: "read" as const, request: { text: request, isCut: false }, answer: { text: answer, isCut: false } });
+    await setWords(page, { 501: said("make it faster", `${"A long line. ".repeat(130)}\n\nShall I commit?`), 503: said("not opened", "not opened") });
+    const asked = async () => (await bridgeCalls(page)).sent.filter((sent) => sent.includes("openedPid")).map((sent) => (JSON.parse(sent) as { openedPid: number | null }).openedPid);
+    expect(await asked(), "asks while no session is open").toEqual([]);
+
+    await openElsewhere(page, "First use, step by step");
+    await expect(stage(page).getByTestId("work-last-request")).toContainText("make it faster");
+    const answer = stage(page).getByTestId("work-last-answer");
+    // What it asks at the end stands under the fold.
+    await expect(answer.getByText("Shall I commit?").last()).toBeInViewport();
+    await answer.getByRole("button", { name: "Show all" }).click();
+    await expect(answer.getByText("Shall I commit?")).toHaveCount(1);
+    await expect(page.getByText("not opened")).toHaveCount(0);
+    expect(new Set((await asked()).filter((pid) => pid !== null)), "sessions asked about").toEqual(new Set([501]));
+
+    await page.evaluate(() => {
+      localStorage.setItem("atlas.workStatus.wordsRead", "off");
+      window.dispatchEvent(new StorageEvent("storage", { key: "atlas.workStatus.wordsRead", newValue: "off" }));
+    });
+    await expect(stage(page).getByTestId("work-last-request")).toHaveCount(0);
+    await expect(answer).toHaveCount(0);
+    expect((await asked()).at(-1), "Rust is told to let go").toBeNull();
   });
 
   test("calls a session failed only after a failed step stood last for 60 s", async ({ page }) => {
@@ -130,7 +157,7 @@ test.describe("Work's agents", () => {
     await expect(failing).toContainText("failed · 55 s ago");
     await runFor(page, 10_000);
     await expect(failing).toHaveAttribute("data-state", "failed");
-    await expect(failing).toContainText("failed · 1 min ago");
+    await expect(failing).toContainText("Failed 1 min ago.");
     await expect(elsewhereRowOf(page, "A long session name")).toContainText("failed · 1 min ago");
   });
 
@@ -144,8 +171,10 @@ test.describe("Work's agents", () => {
     const shown = opened.getByTestId("monitor-opened-step");
     // The newest stands over them.
     await expect(page.getByTestId("work-doing-now")).toContainText("notes-10.md");
-    await expect(shown).toHaveCount(9);
+    await expect(shown).toHaveCount(5);
     await expect(shown.first()).toContainText("notes-9.md");
+    await page.getByTestId("monitor-more-steps").click();
+    await expect(shown).toHaveCount(9);
     await shown.first().hover();
     await page.mouse.wheel(0, 80);
     await expect.poll(() => stage(page).evaluate((pane) => pane.scrollTop)).toBeGreaterThan(0);
@@ -210,7 +239,7 @@ test.describe("Work's agents", () => {
     await expect(row).toHaveAttribute("data-state", "working");
     await runTo(startMs + 602_000);
     await expect(row).toHaveAttribute("data-state", "quiet");
-    await expect(row).toContainText("quiet for 10 min");
+    await expect(row).toContainText("No activity for 10 min.");
   });
 
   test("keeps an ended session's steps where it is open", async ({ page }) => {
@@ -232,13 +261,40 @@ test.describe("Work's agents", () => {
       : row));
     await setRows(page, leaves("running"));
     await expect(stage(page)).toHaveAttribute("data-state", "quiet", { timeout: 20_000 });
-    await expect(stage(page)).toContainText("quiet for 2 min");
+    await expect(stage(page)).toContainText("No activity for 2 min.");
     await setRows(page, leaves("ended"));
-    await expect(stage(page)).toContainText("ended 2 min ago", { timeout: 20_000 });
+    await expect(stage(page)).toContainText("Its program ended 2 min ago.", { timeout: 20_000 });
     await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
   });
 
-  test("draws a long command on two lines at most, and no step or path wider than its place", async ({ page }) => {
+  test("goes on in Atlas with a session that ended elsewhere, and says why while it still runs there", async ({ page }) => {
+    const nowMs = Date.now();
+    const [gone, stays] = [{ ...FIVE[0]!, state: "replied" as const, subagents: [] }, FIVE[4]!];
+    const world = monitorWorld(nowMs, [gone, stays]);
+    const goesOnAs = { task: taskOf(nowMs, gone, { title: gone.branch }), refused: ["ended-session-runs" as const] };
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", sessions: world.sessions, goesOnAs, width: 1440, height: 900 });
+    await setWords(page, { [gone.pid]: { kind: "read", request: { text: "make it faster", isCut: false }, answer: null } });
+    await openElsewhere(page, gone.name);
+    const guide = stage(page).getByTestId("work-elsewhere-guide");
+    await expect(guide).toContainText("End this session in Ghostty to go on with it here.");
+    const goOn = guide.getByRole("button", { name: "Continue here" });
+    await expect(goOn, "while its program runs").toHaveCount(0);
+
+    await setSamples(page, nowMs, [stays]);
+    await setRows(page, world.rows.map((row) => (row.id === gone.branch.replaceAll("/", "-") ? { ...row, agentProcesses: [] } : row)));
+    await expect(guide).toContainText("This session ended in Ghostty.", { timeout: 20_000 });
+    await expect(stage(page).getByTestId("work-last-request"), "what one decides by whether to go on").toContainText("make it faster");
+    await goOn.click();
+    await expect(guide.getByRole("alert")).toContainText("This session still runs in another app.");
+    await goOn.click();
+    await expect(stage(page)).toHaveCount(0);
+    await expect(workRowOf(page, gone.branch)).toHaveCount(1);
+    await expect(page.getByTestId("work-task")).toBeVisible();
+    const sent = (await bridgeCalls(page)).sent.filter((each) => each.includes('"pid"') && each.includes('"cols"'));
+    expect(sent.map((each) => (JSON.parse(each) as { input: { pid: number } }).input.pid)).toEqual([gone.pid, gone.pid]);
+  });
+
+  test("draws a long command on one line, and no step or path wider than its place", async ({ page }) => {
     const words = ["pnpm", "vitest", "--run", ...Array.from({ length: 30 }, (_, index) => `src/part/number-${index}.test.ts`)];
     const deep = `src/${"folder/".repeat(20)}rows.ts`;
     const world = monitorWorld(Date.now(), withSample(FIVE, 501, { steps: [{ words, startedAgoS: 50, endedAgoS: 40 }, { words, startedAgoS: 5, endedAgoS: null }], files: [[deep, 10]] }));
@@ -248,10 +304,11 @@ test.describe("Work's agents", () => {
       await page.setViewportSize({ width, height });
       await expect(page.getByTestId("work-doing-now")).toBeVisible();
       const lines = await page.getByTestId("work-doing-now").getByTestId("monitor-step").evaluate((element) => Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)));
-      expect(lines, `at ${width}`).toBe(2);
-      expect(await stage(page).evaluate((pane) => pane.scrollWidth - pane.clientWidth), `at ${width}`).toBe(0);
+      expect(lines, `at ${width}`).toBe(1);
+      // Read before the next frame, the columns of the wider window still stand.
+      await expect.poll(() => stage(page).evaluate((pane) => pane.scrollWidth - pane.clientWidth), `at ${width}`).toBe(0);
       const file = page.getByTestId("monitor-opened-file").first();
-      expect(await file.evaluate((row) => row.scrollWidth - row.clientWidth), `at ${width}`).toBe(0);
+      await expect.poll(() => file.evaluate((row) => row.scrollWidth - row.clientWidth), `at ${width}`).toBe(0);
       await expect(file.getByText("rows.ts", { exact: true })).toBeVisible();
     }
   });
@@ -309,7 +366,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     await startWritingTurn(page, isLinux ? { leftRunning: false } : {});
     await rail(page).getByTestId("app-nav-rail-item-workStatus").click();
     await expect(elsewhereRows(page)).toHaveCount(5);
-    await expect(page.getByTestId("work-box-text")).toBeVisible();
+    await expect(page.getByTestId("work-project").getByRole("textbox")).toBeAttached();
     await lookOver(page);
     await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
     return picture;
@@ -409,7 +466,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
   test("macOS: asks in the list without taking the focus, and is answered beside it with its whole command, once", async ({ page }) => {
     const picture = await openWithConversation(page, "macos");
     const command = `git push origin ${"HEAD:refs/heads/a-branch-with-a-long-name-".repeat(6)}`;
-    const box = page.getByTestId("work-box-text");
+    const box = page.getByTestId("work-project").getByRole("textbox");
     await box.focus();
     const asked = askCommand(page, command, picture.pushFolder);
     const row = workRows(page).filter({ has: page.getByTestId("work-asked") });

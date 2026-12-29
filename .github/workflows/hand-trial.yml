@@ -12,6 +12,10 @@ name: Hand Trial
 on:
   workflow_dispatch:
     inputs:
+      with_profile:
+        description: "Sign with a provisioning profile too, which a release goes without"
+        type: boolean
+        default: false
       profile_only:
         description: "Stop once the provisioning profile is there and fits"
         type: boolean
@@ -40,7 +44,7 @@ jobs:
   # Holds the App Store Connect key, so it runs repository scripts with Node.js alone: no install, no build.
   profile:
     name: Find or make the provisioning profile
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && (inputs.with_profile || inputs.profile_only) }}
     environment: release-signing
     runs-on: ubuntu-latest
     # budget: 90s (estimated: checkout, Node setup and a few requests)
@@ -109,6 +113,12 @@ jobs:
         with:
           node-version: 24
 
+      # Before the build, so that nobody waits for an app they could not open.
+      - name: Check who the app will be encrypted for
+        env:
+          RECIPIENT_CERTIFICATE: ${{ inputs.recipient_certificate }}
+        run: node scripts/desktop-release/recipient-certificate.mjs --out="$RUNNER_TEMP/recipient.pem"
+
       - name: Enable Corepack pnpm
         run: |
           corepack enable
@@ -156,6 +166,8 @@ jobs:
   sign:
     name: Sign the app with the hand
     needs: [profile, build]
+    # Goes on where the profile was not asked for, and not where it was and failed.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.profile.result == (inputs.with_profile && 'success' || 'skipped') }}
     environment: release-signing
     runs-on: macos-15
     # budget: 180s (estimated: two downloads, a certificate import and one signature)
@@ -172,6 +184,7 @@ jobs:
           node-version: 24
 
       - name: Download the profile
+        if: ${{ inputs.with_profile }}
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: atlas-hand-profile
@@ -186,14 +199,19 @@ jobs:
       # The digests travel as job outputs, not inside the artifacts, so these are the files the jobs above made.
       - name: Require the files the jobs above made and unpack the app
         env:
+          WITH_PROFILE: ${{ inputs.with_profile }}
           PROFILE_SHA256: ${{ needs.profile.outputs.sha256 }}
           UNSIGNED_SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
-          for digest in "$PROFILE_SHA256" "$UNSIGNED_SHA256"; do
-            [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "a job reported no digest" >&2; exit 1; }
-          done
-          echo "${PROFILE_SHA256}  ${RUNNER_TEMP}/profile/atlas-hand.provisionprofile" | shasum -a 256 --check --strict
-          echo "${UNSIGNED_SHA256}  ${RUNNER_TEMP}/unsigned/macos-unsigned.tar" | shasum -a 256 --check --strict
+          require() {
+            [[ "$1" =~ ^[0-9a-f]{64}$ ]] || { echo "a job reported no digest" >&2; exit 1; }
+            echo "$1  $2" | shasum -a 256 --check --strict
+          }
+          require "$UNSIGNED_SHA256" "$RUNNER_TEMP/unsigned/macos-unsigned.tar"
+          if [[ "$WITH_PROFILE" == "true" ]]; then
+            require "$PROFILE_SHA256" "$RUNNER_TEMP/profile/atlas-hand.provisionprofile"
+            echo "ATLAS_HAND_PROFILE=$RUNNER_TEMP/profile/atlas-hand.provisionprofile" >> "$GITHUB_ENV"
+          fi
           mkdir -p src-tauri/target/release
           /usr/bin/tar -xf "$RUNNER_TEMP/unsigned/macos-unsigned.tar" -C src-tauri/target/release
 
@@ -222,8 +240,8 @@ jobs:
           security default-keychain -s "$KEYCHAIN_PATH"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$APPLE_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 
-      - name: Sign the app with the profile
-        run: ATLAS_HAND_PROFILE="$RUNNER_TEMP/profile/atlas-hand.provisionprofile" node scripts/desktop/sign-macos-app.mjs
+      - name: Sign the app
+        run: node scripts/desktop/sign-macos-app.mjs
 
       - name: Verify that the signature fits the hand
         run: node scripts/verify-macos/verify-hand-signing.mjs

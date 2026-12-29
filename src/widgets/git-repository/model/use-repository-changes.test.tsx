@@ -7,6 +7,7 @@ import recorded from "../../../../tests/fixtures/git-screen/git_repository_chang
 import type { ReadOf } from "@/tests/helpers/late-read";
 
 import type { RepositoryRead } from "./read-changes";
+import { useChangingWorktrees } from "./open-worktree-look";
 import { refreshChangedFileCount } from "./use-changed-file-count";
 import { useRepositoryChanges } from "./use-repository-changes";
 
@@ -98,6 +99,27 @@ it("settles an act whose read another act overtook only with the read that follo
   expect(answers).toHaveLength(0);
 });
 
+it("reads at once after an act and shows files and bar only when its words have stood, one read more where another act overtook it", async () => {
+  read.mockResolvedValue(merging);
+  const land = vi.fn();
+  const { result } = renderHook(() => useRepositoryChanges("/repo", async () => ({ land })));
+  await act(async () => {});
+  read.mockClear().mockResolvedValue(over);
+  let haveStood = () => {};
+  const words = new Promise<void>((resolve) => (haveStood = resolve));
+  const settled = vi.fn();
+  await act(async () => void result.current.refresh(true, words).then(settled));
+  expect(read).toHaveBeenCalledOnce();
+  expect(result.current.read.shown).toBe(merging);
+  expect(land).not.toHaveBeenCalled();
+  await act(async () => void result.current.refresh(true));
+  await act(async () => haveStood());
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(result.current.read.shown).toBe(over);
+  expect(land).toHaveBeenCalledOnce();
+  expect(settled).toHaveBeenCalledOnce();
+});
+
 it("lands nothing that waited for the pointer once the list is gone, and the next read has it", async () => {
   read.mockResolvedValue(merging);
   const land = vi.fn();
@@ -120,7 +142,7 @@ it("lands nothing that waited for the pointer once the list is gone, and the nex
 
 describe("while nothing changes", () => {
   const quiet = { ...merging, operation: null, lock: null, tookMs: 80 } as RepositoryRead;
-  const told = { stamp: "s1", watchedSinceAt: new Date(0).toISOString() as string | null, lastChangeAt: null as string | null };
+  const told = { stamp: "s1", watchedSinceAt: new Date(0).toISOString() as string | null, lastChangeAt: null as string | null, changingWorktreeIds: [] as string[] };
   let now: typeof told | null;
   const bar = vi.fn(async () => ({ land: () => {} }));
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -133,10 +155,14 @@ describe("while nothing changes", () => {
     return hook;
   };
 
+  const see = (state: DocumentVisibilityState) => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.spyOn(document, "hasFocus").mockReturnValue(true);
-    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    see("visible");
     now = told;
     look.mockReset().mockImplementation(async () => now);
     read.mockResolvedValue(quiet);
@@ -182,6 +208,16 @@ describe("while nothing changes", () => {
     expect(bar).toHaveBeenCalledTimes(1);
   });
 
+  it("tells in which worktrees files change, and of none once other windows hide the page", async () => {
+    await open();
+    const { result } = renderHook(() => useChangingWorktrees("/repo"));
+    now = { ...told, changingWorktreeIds: ["there"] };
+    await pass(2_100);
+    expect(result.current).toEqual(["there"]);
+    act(() => see("hidden"));
+    expect(result.current).toEqual([]);
+  });
+
   it("returns to ten seconds when the watcher reports an error", async () => {
     await open();
     await pass(30_000);
@@ -214,10 +250,10 @@ describe("while nothing changes", () => {
     expect(read.mock.calls.length).toBeLessThanOrEqual(6);
   });
 
-  it("goes on believing the watcher after files changed while the window was behind", async () => {
+  it("goes on believing the watcher after files changed while the page was hidden", async () => {
     const { result } = await open();
     await pass(30_000);
-    act(() => void window.dispatchEvent(new Event("blur")));
+    act(() => see("hidden"));
     await pass(60_000);
     read.mockResolvedValue(other);
     now = { ...told, watchedSinceAt: new Date(Date.now() + 1).toISOString() };
@@ -261,12 +297,26 @@ describe("while nothing changes", () => {
     expect(read).toHaveBeenCalled();
   });
 
-  it("asks nothing behind another window, and has the watcher ended", async () => {
+  it("asks nothing while the page is hidden, has the watcher ended, and asks again once it is seen", async () => {
     await open();
     look.mockClear();
     pause.mockClear();
-    act(() => void window.dispatchEvent(new Event("blur")));
+    act(() => see("hidden"));
     await pass(10 * 60_000);
     expect([look.mock.calls.length, read.mock.calls.length, pause.mock.calls.length]).toEqual([0, 0, 1]);
+    act(() => see("visible"));
+    await pass(1_000);
+    expect(read).toHaveBeenCalled();
+    await pass(2_100);
+    expect(look).toHaveBeenCalled();
+  });
+
+  it("goes on telling where files change while another program has the keyboard", async () => {
+    await open();
+    const { result } = renderHook(() => useChangingWorktrees("/repo"));
+    act(() => void window.dispatchEvent(new Event("blur")));
+    now = { ...told, changingWorktreeIds: ["there"] };
+    await pass(2_100);
+    expect(result.current).toEqual(["there"]);
   });
 });

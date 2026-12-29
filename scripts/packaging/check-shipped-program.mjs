@@ -9,8 +9,8 @@
  * the variable that asks for it may be set, nor may the app's program hold its name. `--trial` is for the
  * walk itself, whose app carries that and no helper.
  *
- * Whether an app with the hand may be released is told by its signature alone. Here the mark in its program,
- * by which the signing knows it, has to agree with what the build was asked for
+ * The mark of the hand in the app's program, by which the signing knows it, has to agree with what the
+ * build was asked for
  * (`scripts/lib/macos-artifact/hand-signing.mjs`).
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';

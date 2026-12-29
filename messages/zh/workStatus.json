@@ -18,7 +18,7 @@
       "on": "开",
       "off": "关"
     },
-    "status": "为了显示哪些会话在等你回复，Atlas 会读取 {tool} 自己的会话列表。“工作”“等你决定”或“Git”页面打开期间，它每 10 秒运行一次 <code>{command}</code>，并在 {tool} 会话开始或结束 1 秒后再运行一次。在 Mac 上，为了显示在菜单栏中，即使没有打开任何页面，也会在会话变化后以及每 5 分钟运行一次；列表无法读取或收不到变化通知时会更频繁。运行时不联网，Atlas 不写入任何内容。",
+    "status": "为了显示哪些会话在等你回复，Atlas 会读取 {tool} 自己的会话列表。“工作”“这台电脑”“等你决定”或“Git”页面打开期间，它每 10 秒运行一次 <code>{command}</code>，并在 {tool} 会话开始或结束 1 秒后再运行一次。在 Mac 上，为了显示在菜单栏中，即使没有打开任何页面，也会在会话变化后以及每 5 分钟运行一次；列表无法读取或收不到变化通知时会更频繁。运行时不联网，Atlas 不写入任何内容。",
     "off": "Atlas 不读取 {tool} 的会话列表，所以无法知道哪个会话在等你回复，哪个已经回复完。",
     "unreadable": "无法读取 {tool} 会话列表。{reason}",
     "absent": "这台电脑上没有 {tool}。",
@@ -57,11 +57,15 @@
       "label": "每个代理在做什么",
       "caption": "显示智能体和子智能体当前的步骤、已用时间和最近的步骤。"
     },
+    "words": {
+      "label": "最后的请求和回复",
+      "caption": "打开在其他应用中启动的会话时，显示你最后的请求和智能体最后的回复。"
+    },
     "turnOn": "打开",
     "files": {
       "label": "文件名",
       "caption": "显示每个工作树中改动的文件名。",
-      "status": "工作页面打开期间，Atlas 使用 Git 在统计改动文件时给出的文件名：每个工作树最多 500 个未提交和 60 个已提交的文件。它不打开任何文件，名称只保存在内存中，不发送任何内容。"
+      "status": "工作页面，或“这台电脑”页面的最近 15 分钟或磁盘打开期间，Atlas 使用 Git 在统计改动文件时给出的文件名：每个工作树最多 500 个未提交和 60 个已提交的文件。它不打开任何文件，名称只保存在内存中，不发送任何内容。"
     }
   },
   "names": {
@@ -74,7 +78,7 @@
     "off": "Atlas 不监视文件改动。工作树的改动会在 Atlas 下次读取 Git 时显示。"
   },
   "load": {
-    "status": "工作页面、这台电脑的页面或面板，或菜单栏面板打开期间，Atlas 每 5 秒读取一次每个智能体、它启动的命令，以及这台 Mac 上你的其他程序使用了多少内存和 CPU、监听了哪些端口，还有这台 Mac 的内存、CPU 和 GPU 有多忙。对于监听端口的程序，它还会读取其运行所在的文件夹，并显示文件夹名称。如果那是 Node.js 或 Python 程序，macOS 会把它的整个命令行和环境变量一并交出；Atlas 只保留脚本的文件名，并立即清除其余内容。菜单栏面板还会读取磁盘剩余空间、温度和风扇转速。为了窗口底部状态栏中的数字，在其他页面上，只要窗口可见，Atlas 也会每 15 秒读取一次内存、CPU 和已打开端口的数量。对于属于某个应用的程序，它会向 macOS 询问该应用的标识符和图标，只保留在内存中；Atlas 不会打开程序的其他文件。读取的内容既不保存，也不发送。停止服务器时，Atlas 会在这台 Mac 的日志中添加一行：时间、端口、服务器类型和结果。",
+    "status": "工作页面、这台电脑的页面或面板，或菜单栏面板打开期间，Atlas 每 5 秒读取一次每个智能体、它启动的命令，以及这台 Mac 上你的其他程序使用了多少内存和 CPU、监听了哪些端口，还有这台 Mac 的内存、CPU 和 GPU 有多忙。对于监听端口的程序，它还会读取其运行所在的文件夹，并显示文件夹名称。如果那是 Node.js 或 Python 程序，macOS 会把它的整个命令行和环境变量一并交出；Atlas 只保留脚本的文件名，并立即清除其余内容。菜单栏面板还会读取磁盘剩余空间、温度和风扇转速。为了窗口底部状态栏中的数字，在其他页面上，只要窗口可见，Atlas 也会每 15 秒读取一次内存、CPU 和已打开端口的数量。对于属于某个应用的程序，它会向 macOS 询问该应用的标识符和图标，只保留在内存中；Atlas 不会打开程序的文件。读取的内容既不保存，也不发送。停止服务器时，Atlas 会在这台 Mac 的日志中添加一行：时间、端口、服务器类型和结果。",
     "off": "Atlas 不读取内存、CPU、GPU 和端口。",
     "tool": {
       "agent": "代理程序",
@@ -85,6 +89,10 @@
       "python": "Python 程序",
       "git": "Git",
       "other": "其他程序"
+    },
+    "plain": {
+      "terminal": "终端命令",
+      "webPage": "应用内网页"
     }
   },
   "unreadable": "未能读取 {repo}",
@@ -142,7 +150,6 @@
     "script": "脚本，{count} 行",
     "programs": "正在运行 {programs}",
     "stepFailed": "失败",
-    "waitsForSubagents": "正在等待 {count} 个子代理",
     "shares": "与 {who} 共用文件夹",
     "running": "已运行 {age}",
     "justStarted": "刚开始",
@@ -150,7 +157,8 @@
     "seeCommits": "查看 {count} 个提交",
     "finished": "{age} 前结束",
     "ran": "{age} 前运行",
-    "failed": "{age} 前失败"
+    "failed": "{age} 前失败",
+    "answered": "{age} 前答复完毕"
   },
   "act": {
     "leftover": {
@@ -187,8 +195,12 @@
     "cancel": "取消"
   },
   "live": {
-    "status": "工作页面打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体最近 15 分钟的步骤：命令或工具及其对象、开始和结束时间、是否失败、提出的问题、子智能体的任务、脚本说明和上下文大小。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。",
+    "status": "工作页面、“这台电脑”页面或智能体正在处理的工单打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体最近 15 分钟的步骤：命令或工具及其对象、开始和结束时间、是否失败、提出的问题、子智能体的任务、脚本说明和上下文大小。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。",
     "off": "不读取步骤，所以每一行只显示状态。"
+  },
+  "words": {
+    "status": "在工作页面打开其他应用中的 {tool} 会话时，Atlas 每 5 秒从该会话的文件读取你亲自发送的最后一条消息，以及智能体在其后结束这一轮时的回复。只读取你打开的那个会话，看起来像密码或密钥的内容会被遮盖，请求最多 600 字，回复最多 2,000 字。只保存在内存中，从不记录或发送，关闭会话或关闭此项后立即丢弃。",
+    "off": "不读取对话内容，所以打开的会话只显示状态和步骤。"
   },
   "preview": {
     "title": "一眼看到智能体在哪里工作",
@@ -310,13 +322,41 @@
     "warp": "Warp",
     "wezterm": "WezTerm",
     "kitty": "kitty",
-    "alacritty": "Alacritty"
+    "alacritty": "Alacritty",
+    "orca": "Orca",
+    "cmux": "cmux"
   },
   "side": {
     "steps": "最近的步骤",
-    "files": "文件",
-    "jobs": "后台",
-    "context": "上下文 {tokens, number} 个令牌"
+    "jobs": "后台"
+  },
+  "left": {
+    "title": "剩余事项",
+    "nothing": "没有剩余事项",
+    "step": {
+      "commit": "让智能体提交更改",
+      "push": "让智能体推送",
+      "merge": "决定是否合并到 {base}"
+    },
+    "says": {
+      "uncommitted": "有 {count} 个文件未提交",
+      "here": "{count} 个提交只在这台电脑上",
+      "pushed": "{count} 个提交已推送，但还不在 {base} 中",
+      "beyond": "{count} 个提交还不在 {base} 中",
+      "checking": "正在确认提交到了哪里"
+    },
+    "words": {
+      "commit": "提交{of, select, branch {分支} other {工作树}} <code>{name}</code> 中的更改",
+      "push": "推送{of, select, branch {分支} other {工作树}} <code>{name}</code> 的提交",
+      "merge": "把{of, select, branch {分支} other {工作树}} <code>{name}</code> 的提交合并到 {base}"
+    },
+    "copy": "复制要说的话",
+    "copied": "已复制",
+    "notCopied": "无法复制",
+    "files": "{count} 个已更改的文件",
+    "count": "{count} 个",
+    "concepts": "相关概念",
+    "citedFiles": "{count} 个文件"
   },
   "worktree": {
     "missing": "文件夹不存在"
@@ -556,7 +596,7 @@
     "agentEnded": "Claude Code 已结束。点“继续”会接着对话。",
     "terminal": "终端",
     "closeTerminal": "关闭此终端",
-    "elsewhere": "Atlas 之外的终端",
+    "elsewhere": "在其他应用中打开的会话",
     "computer": "这台电脑",
     "end": "结束，保留工作树和分支",
     "endAsk": "这里还有正在运行的内容。要结束会话吗？工作树、分支和已保存的文件会保留。",
@@ -579,6 +619,7 @@
       "now": "刚刚",
       "deleted": "已删除",
       "none": "还没有文件更改",
+      "tidied": "取回后即可查看更改的文件",
       "noneFound": "未发现更改，可能有 Atlas 看不到的更改",
       "total": "已更改的文件 {count, number}",
       "atLeast": "已更改的文件至少 {count, number} 个",
@@ -638,7 +679,8 @@
       "notSaved": "无法在这台电脑上保存新名称，因此保留了原来的名称。请稍后再试。",
       "branchGone": "这个分支已不在仓库中。请选择其他分支。",
       "branchOpenHere": "这个分支已在 {folder} 中打开，无法为它新建工作树。请选择其他分支。",
-      "branchHasTask": "已有任务在这个分支上工作。请在列表中打开它并继续。"
+      "branchHasTask": "已有任务在这个分支上工作。请在列表中打开它并继续。",
+      "holdsFiles": "未提交的文件仍在保管中。请先取回，再从列表移除。"
     },
     "starting": "正在启动",
     "lookThere": "请看终端",
@@ -675,21 +717,25 @@
       "goneWithBranch": "工作树不在原来的位置，分支也不在了。工作树可能被移动或删除了。如果没有需要的内容，可以把任务从列表中移除。",
       "moved": "这个任务的工作树被移到了别处。对话只能在原来的位置继续。在终端运行下面的命令就能移回去。",
       "replaced": "Git 不再把这个位置的内容当作这个任务的工作树。Atlas 没有改动任何内容。请从列表中移除，然后新建工作树。",
+      "inTheWay": "已清理的工作树原来的位置上有别的内容。把它移到别处后，就可以在这里取回工作树。{count, plural, =0 {} other {保管的 {count} 个文件仍然完好。}}",
       "unfinished": "工作树没有创建完，可能缺少文件。请从列表中移除，然后新建工作树。",
       "unknown": "现在无法确认这个任务的工作树在哪里。这并不表示它不在了。Atlas 会继续确认，找到后就能继续。",
       "repositoryNotFound": "没有找到这个任务的仓库。它可能被移动了，或者磁盘没有连接。它回到下面的位置后就能继续。",
       "notGranted": "Atlas 已不能打开这个仓库。重新选择它的文件夹就能继续。",
       "notBegun": "这个任务没有开始。工作树不存在，只留下了下面的分支。请从列表中移除，然后新建工作树。",
-      "notBegunNothingLeft": "这个任务没有开始，也没有留下任何东西。请从列表中移除，然后新建工作树。"
+      "notBegunNothingLeft": "这个任务没有开始，也没有留下任何东西。请从列表中移除，然后新建工作树。",
+      "tidied": "{count, plural, =0 {这个工作树已清理。提交在下面的分支上。} other {这个工作树已清理。{count} 个未提交的文件已保管，提交在下面的分支上。}}"
     },
     "placeWord": {
       "gone": "工作树不在原位",
       "moved": "工作树已移动",
       "replaced": "不再是它的工作树",
+      "inTheWay": "原位置被占用",
       "unfinished": "工作树未创建完",
       "unknown": "工作树未确认",
       "repositoryNotFound": "找不到仓库",
-      "notGranted": "需要重新选择文件夹"
+      "notGranted": "需要重新选择文件夹",
+      "tidied": "已清理"
     },
     "lost": {
       "damaged": "之前的 {count} 个任务的记录已损坏，无法显示在列表中。工作树和分支仍在。",
@@ -706,22 +752,19 @@
     "panels": {
       "foldList": "收起任务列表",
       "openList": "展开任务列表",
-      "foldResult": "收起已更改的文件和终端",
-      "openResult": "展开已更改的文件和终端"
+      "foldResult": "收起已更改的文件",
+      "openResult": "展开已更改的文件"
     },
     "marks": {
-      "terminalFailed": "终端失败",
-      "terminalFinished": "终端已结束",
       "overlap": "重叠 {count}"
     },
     "programFinished": "已结束",
-    "programFailed": "失败",
     "noteOf": "智能体的说明，命令共 {count} 个字符",
     "wantsCommand": "它想运行一条命令",
     "readThere": "{count} 个字符，请在终端中阅读",
     "readInChat": "{count} 个字符，请在对话中阅读",
     "answerThere": "请在终端中回答",
-    "result": "已更改的文件和终端",
+    "result": "已更改的文件",
     "stopped": "已停止",
     "file": {
       "new": "新文件",
@@ -821,7 +864,6 @@
       "open": "在设置中查看",
       "undo": "撤销"
     },
-    "openElsewhere": "在 Atlas 之外的终端中打开",
     "closePlace": "关闭并返回任务",
     "create": "创建工作树",
     "createAgain": "重新创建",
@@ -880,8 +922,6 @@
     "keepsMaking": "关闭后仍会继续创建",
     "noCommitYet": "完成首次提交后即可创建",
     "noCommitName": "没有提交",
-    "there": "已有的工作树",
-    "thereAll": "显示全部",
     "notice": {
       "made": "已创建工作树“{branch}”",
       "open": "打开",
@@ -893,7 +933,21 @@
     "again": "重试",
     "chooseFolder": "选择文件夹",
     "folder": "文件夹",
-    "noTerminalOpen": "此工作树中没有打开的终端。"
+    "noTerminalOpen": "此工作树中没有打开的终端。",
+    "shellStarts": "正在启动 shell。",
+    "tabs": {
+      "add": "新标签页",
+      "agents": "智能体",
+      "commands": "项目命令",
+      "newWorktree": "新工作树…",
+      "signIn": "需要登录",
+      "accountUnknown": "无法读取账户",
+      "accountUnknownHere": "无法读取此项目使用的 Claude Code 账户。现在在这里启动的 Claude Code 会使用终端自己的账户。",
+      "fiveHour": "5 小时用量 {percent, number}%",
+      "weekly": "每周用量 {percent, number}%",
+      "failed": "终端未能打开",
+      "restart": "重新启动"
+    }
   },
   "conversation": {
     "view": {
@@ -940,5 +994,109 @@
       "gap": "{from} 到 {to} 的对话不在这里。",
       "gapAround": "{time} 前后的部分对话不在这里。"
     }
+  },
+  "worktreeCard": {
+    "card": "{name} 的工作树",
+    "doing": "{who}, {what}",
+    "reads": "正在查看文件夹…",
+    "readsText": "正在确认能否清理。",
+    "goes": "{count, plural, =0 {改动的文件都已提交} other {清理后仍保留 {count} 个文件}}",
+    "goesText": "{count, plural, =0 {分支保留，只删除文件夹。} other {由本机的 Git 保管，只删除文件夹。}}",
+    "tidy": "立即清理",
+    "tidying": "正在清理…",
+    "kept": "保留",
+    "gone": "删除",
+    "uncommitted": "{count} 个未提交的文件",
+    "files": "已保管 {count} 个文件",
+    "ignored": "{count} 个 Git 忽略的文件",
+    "more": "等另外 {count} 个",
+    "comesBack": "取回时会恢复。可能需要重新安装或构建。",
+    "see": "查看",
+    "copy": "复制",
+    "copyPath": "复制路径",
+    "fileManager": "{app, select, finder {在 Finder 中显示} explorer {在资源管理器中显示} other {在文件管理器中显示}}",
+    "running": "{what, select, terminal {终端还开着} resting {智能体还开着} other {工作期间保持原样}}",
+    "runningText": "{what, select, terminal {结束终端后即可清理。} other {结束智能体后即可清理。}}",
+    "end": "{what, select, terminal {结束终端} other {结束智能体}}",
+    "tidied": "这个工作树已清理",
+    "tidiedText": "{age} 前只删除了文件夹。",
+    "bringBack": "取回",
+    "bringingBack": "正在取回…",
+    "held": "还有 {count} 个文件没有放回",
+    "heldText": "它们仍由本机的 Git 保管。如果文件夹里有重复的文件，请移开后再按。",
+    "heldName": "如果放不回来，请把这个名称告诉智能体。",
+    "copyHeldName": "复制 Git 名称",
+    "giveBack": "放回文件",
+    "stays": "现在无法清理",
+    "stay": {
+      "agent": "有智能体正在这个文件夹里工作。",
+      "program": "其他程序正在使用这个文件夹。请先结束它，再重新打开这张卡片。",
+      "terminal": "其他应用的终端开在这个文件夹里。请先关闭它，再重新打开这张卡片。",
+      "locked": "这个工作树在 Git 中被锁定。可在终端用 git worktree unlock 解锁。",
+      "unfinished": "合并或变基尚未完成。请完成或中止后再重新打开这张卡片。",
+      "holds-worktree": "这个文件夹里还有其他工作树。",
+      "submodule": "它含有子模块，无法原样恢复，因此保留。",
+      "secret": "其中有可能包含机密的文件。请先移走，再重新打开这张卡片。",
+      "too-much": "文件过大或过多，Git 无法保管。请移走或删除，再重新打开这张卡片。",
+      "cannot-hold": "其中有 Git 无法原样保管的文件。请提交或移走后再重新打开这张卡片。",
+      "being-written": "有文件正在写入。请稍后再打开这张卡片。",
+      "no-branch": "它不在任何分支上。请先创建分支，再重新打开这张卡片。",
+      "opened": "这个文件夹在 Atlas 的文件夹列表中。请先从列表中移除，再重新打开这张卡片。",
+      "untold": "未能完整读取文件夹的状态，因此保留。请稍后再打开这张卡片。"
+    },
+    "leftOnDisk": "文件夹未能全部删除，剩下的文件在 {folder}。",
+    "inTheWay": "文件夹已恢复，但还有 {count} 个文件没有放回，仍由本机的 Git 保管。",
+    "stillHeld": "这次没能放回。",
+    "notKnown": "无法确认结果。重新打开这张卡片可查看当前状态。"
+  },
+  "outside": {
+    "works": "正在工作。",
+    "nothingToAnswer": "这个会话现在没有需要回答的内容。",
+    "subagents": "{count, plural, =1 {1 个子代理正在工作。} other {{count} 个子代理正在分工工作。}}",
+    "runs": "正在运行。",
+    "unread": "Atlas 无法读取它在做什么。",
+    "answered": "{age} 前答复完毕。",
+    "answeredOnce": "答复完毕。",
+    "lookForQuestion": "请到{terminal, select, none {终端} other { {terminal} }}中查看它是否提了问题。",
+    "answerThere": "如果它提了问题，请到{terminal, select, none {终端} other { {terminal} }}中回答。",
+    "quiet": "已有 {age} 没有动静。",
+    "quietNow": "没有动静。",
+    "failed": "{age} 前失败。",
+    "failedOnce": "失败。",
+    "look": "请到{terminal, select, none {终端} other { {terminal} }}中查看。",
+    "ended": "程序在 {age} 前结束。",
+    "waits": "正在等待你的回答。",
+    "waitedFor": "已等待 {age}",
+    "now": "正在做的事",
+    "last": "刚做完的事",
+    "running": "已运行 {age}",
+    "before": "在那之前做的事",
+    "took": "用时 {age}",
+    "lately": "最近做的事",
+    "terminalIsThere": "{terminal, select, none {这个会话的终端在另一个应用中。} other {这个会话的终端在 {terminal} 中。}}",
+    "seeHere": "这里只显示它在做什么。要对话或停止，请到{terminal, select, none {那个应用} other { {terminal} }}中操作。",
+    "endThere": "这里只显示它在做什么。在{terminal, select, none {那个应用} other { {terminal} }}中结束此会话后，就可以在这里继续。",
+    "endedThere": "此会话已在{terminal, select, none {另一个应用} other { {terminal} }}中结束。",
+    "sameTalk": "可以在 Atlas 的终端中继续同一段对话。",
+    "goOn": "在这里继续",
+    "goingOn": "正在打开…",
+    "goOnUnknown": "无法确认是否已打开。请查看工作列表中是否有此工作树。",
+    "does": {
+      "reads": "阅读代码",
+      "edits": "修改代码",
+      "tests": "测试",
+      "builds": "构建和检查",
+      "web": "网页搜索",
+      "runs": "运行命令"
+    },
+    "stop": {
+      "stopped": "已停止",
+      "maybeStopped": "可能已停止",
+      "failed": "失败",
+      "ended": "已结束"
+    },
+    "request": "最后的请求",
+    "answer": "最后的回复",
+    "goesOn": "这里只显示到此处，其余内容在{terminal, select, none {那个应用} other { {terminal} }}中。"
   }
 }

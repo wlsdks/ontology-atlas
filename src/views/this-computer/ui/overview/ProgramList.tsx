@@ -6,12 +6,14 @@ import { cn } from '@/shared/lib/cn';
 import type { OutsideProgram } from '@/shared/lib/work-status/tauri-work-status';
 import { AppPicture, useAppIcon } from '@/shared/ui/app-icon/app-icon';
 
-import { keepPlaces, NOTHING, type Pair, type Place, type ProgramFacts } from '../../model/glance';
-import { FULL } from '../../model/glance-layout';
-import { OUTSIDE_INKS } from './Columns';
-import { askProgramIcon, useProgramName } from './program-name';
+import { useProgramName } from '@/widgets/work-monitor';
 
-const ROWS = 20;
+import { keepPlaces, type Place, type ProgramFacts, type Uses } from '../../model/glance';
+import { NOTHING } from '../../model/glance-layout';
+import { OUTSIDE_INKS } from './Columns';
+import { askProgramIcon } from './program-icon';
+
+const ROWS = 21;
 const ROW_AT_LEAST = 28;
 const MIDDLE = 56;
 const HEAD = 66;
@@ -34,21 +36,23 @@ function Sign({ program }: { program: OutsideProgram }) {
   return <Drawn aria-hidden className="size-4.5" />;
 }
 
-function Row({ of, name, uses, height, memory, cores }: { of: OutsideProgram | null; name: string; uses: Pair; height: number; memory: { bar: number; width: number }; cores: { bar: number; width: number } }) {
+function Row({ of, name, uses, height, memory, cores }: { of: OutsideProgram | null; name: string; uses: Uses; height: number; memory: { bar: number; width: number }; cores: { bar: number; width: number } }) {
+  const t = useTranslations('workStatus');
   return (
     <li data-testid="computer-program" className="flex items-center" style={{ height }}>
       <span className="grid w-5.5 flex-none place-items-center">{of ? <Sign program={of} /> : null}</span>
       <span className="ml-3 w-35 flex-none truncate text-[color:var(--color-text-primary)]" title={name}>{name}</span>
       <span className="ml-2 flex-none" style={{ width: memory.width }}><i aria-hidden className={BAR} style={{ width: Math.max(2, memory.bar), background: OUTSIDE_INKS.gb }} /></span>
       <span className={cn(FIGURE, 'w-15.5', uses.gb >= 0.1 && STRONG)}>{memoryWords(uses.gb)}</span>
-      <span className="ml-7 flex-none" style={{ width: cores.width }}>{uses.cores >= NOTHING ? <i aria-hidden className={BAR} style={{ width: Math.max(2, cores.bar), background: OUTSIDE_INKS.cores }} /> : null}</span>
-      <span className={cn(FIGURE, 'w-8.5', uses.cores >= NOTHING && STRONG)}>{uses.cores.toFixed(1)}</span>
+      <span className="ml-7 flex-none" style={{ width: cores.width }}>{(uses.cores ?? 0) >= NOTHING ? <i aria-hidden className={BAR} style={{ width: Math.max(2, cores.bar), background: OUTSIDE_INKS.cores }} /> : null}</span>
+      {/* A word where the cores were not read, which reaches into the empty room of its bar. */}
+      <span className={cn(FIGURE, 'flex w-8.5 justify-end whitespace-nowrap', (uses.cores ?? 0) >= NOTHING && STRONG)}>{uses.cores === null ? t('computer.verdict.first') : uses.cores.toFixed(1)}</span>
     </li>
   );
 }
 
-/** Every program outside sessions, in the place it had when the list was opened. */
-export function ProgramList({ programs, rest, width, height, nowMs }: { programs: readonly ProgramFacts[]; rest: { count: number; uses: Pair } | null; width: number; height: number; nowMs: number }) {
+/** The programs outside sessions that Rust named, in the places they had when the list was opened, and the others as one sum. */
+export function ProgramList({ programs, rest, width, height, nowMs }: { programs: readonly ProgramFacts[]; rest: { programs: number; uses: Uses } | null; width: number; height: number; nowMs: number }) {
   const t = useTranslations('workStatus');
   const nameOf = useProgramName();
   const [places, setPlaces] = useState<readonly Place[]>([]);
@@ -60,20 +64,20 @@ export function ProgramList({ programs, rest, width, height, nowMs }: { programs
   const cores = Math.round((each - FIXED) * 0.52);
   const memory = each - FIXED - cores;
   const all = [...programs.map(({ uses }) => uses), ...(rest ? [rest.uses] : [])];
-  // Both keep one share: three cores are as long as 4.9 GB, and the longest of all fills its part.
-  const one = Math.max(0.001, ...all.map((uses) => Math.max(uses.cores / FULL.cores / cores, uses.gb / FULL.gb / memory)));
+  // One length is one share of this computer in both, and the longest of all fills its part.
+  const one = Math.max(0.00001, ...all.map((uses) => Math.max((uses.coresShare ?? 0) / cores, uses.gbShare / memory)));
   const rowHeight = Math.max(ROW_AT_LEAST, Math.floor((height - HEAD - FOOT) / ROWS));
   const rows = next.length + (rest ? 1 : 0);
   const perHalf = halves === 1 ? rows : Math.max(ROWS, Math.ceil(rows / 2));
-  const drawn = (key: string, of: OutsideProgram | null, name: string, uses: Pair) => (
-    <Row key={key} of={of} name={name} uses={uses} height={rowHeight} memory={{ bar: uses.gb / FULL.gb / one, width: memory }} cores={{ bar: uses.cores / FULL.cores / one, width: cores }} />
+  const drawn = (key: string, of: OutsideProgram | null, name: string, uses: Uses) => (
+    <Row key={key} of={of} name={name} uses={uses} height={rowHeight} memory={{ bar: uses.gbShare / one, width: memory }} cores={{ bar: (uses.coresShare ?? 0) / one, width: cores }} />
   );
   const items = [
     ...next.map(({ key }) => {
       const found = programs.find((program) => program.key === key);
       return found ? drawn(key, found.program, nameOf(found.program), found.uses) : <li key={key} aria-hidden style={{ height: rowHeight }} />;
     }),
-    ...(rest ? [drawn('rest', null, t('resources.rest', { count: rest.count }), rest.uses)] : []),
+    ...(rest ? [drawn('rest', null, t('resources.rest', { count: rest.programs }), rest.uses)] : []),
   ];
   return (
     <div data-testid="computer-program-list" className="settings-section-in scrollbar-subtle absolute inset-x-0 overflow-y-auto" style={{ top: HEAD, bottom: FOOT }}>

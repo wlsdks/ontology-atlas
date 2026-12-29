@@ -6,14 +6,14 @@ use atlas_contract::Moment;
 use confined_files::{FormatStanding, tag_standing};
 use hardened_git::CommitId;
 
-use crate::additions::{Addition, Close, GitFacts, WorkPlace};
+use crate::additions::{Addition, Checked, Close, GitFacts, WorkPlace};
 use crate::agent_name;
 use crate::kept_text::{kept_line, moment_text};
 use crate::page::{Bullet, Page};
 use crate::scope::Scope;
 use crate::ticket::{
     AskedIs, Check, DoneWhen, Finding, Landed, Left, LeftLine, LineId, Met, Said, Settled,
-    SettledAs, SettledBy, Ticket, TicketNumber, Widened, WrittenBy,
+    SettledAs, SettledBy, Ticket, TicketNumber, WentOn, Widened, WrittenBy,
 };
 
 const FORMAT: &str = "ontology-atlas-ticket/v1";
@@ -39,6 +39,8 @@ pub enum Found {
 pub(crate) enum Unfit {
     /// It has so many points and another number was answered.
     Points(usize),
+    /// It has so many points and one past them was named.
+    NoSuchPoint(usize),
     NoSuchLine,
 }
 
@@ -79,6 +81,9 @@ const BY: &str = "(by ";
 const UNNAMED: &str = "another agent";
 
 const DONE_WHEN: &str = "Done when";
+const WENT_ON: &str = "Went on";
+/// Between the branch it went on in and the one it came from.
+const BEFORE: &str = ", before ";
 const LEFT_OUT: &str = "Left out";
 const NOT_CHECKED: &str = "Not checked";
 const NOT_NEEDED: &str = "not needed";
@@ -160,6 +165,7 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         must_not: texts("Must not").collect(),
         done_when: page.bullets(DONE_WHEN).iter().map(point_of).collect(),
         widened: texts("Widened").filter_map(|it| widened_of(&it)).collect(),
+        went_on: texts(WENT_ON).filter_map(|it| went_on_of(&it)).collect(),
         found: texts("Found").map(|it| finding_of(&it)).collect(),
         did: texts("Did").map(|it| said_of(&it)).collect(),
         decided: texts("Decided").map(|it| said_of(&it)).collect(),
@@ -225,7 +231,7 @@ fn point_of(line: &Bullet) -> DoneWhen {
         .chain([("[?]", Met::NotChecked)])
         .find_map(|(mark, met)| Some((met, boxed(mark)?)))
         .unwrap_or((Met::NotChecked, &line.text));
-    let check = line.below.iter().rev().find_map(|below| {
+    let checks = line.below.iter().filter_map(|below| {
         let (at, how) = dated(below.trim_start_matches(['-', '*', ' ']))?;
         let Said { by, text } = said_of(how);
         let how = (!text.is_empty()).then_some(text);
@@ -234,7 +240,7 @@ fn point_of(line: &Bullet) -> DoneWhen {
     DoneWhen {
         text: text.trim().to_string(),
         met,
-        check,
+        checks: checks.collect(),
     }
 }
 
@@ -258,6 +264,19 @@ fn widened_of(line: &str) -> Option<Widened> {
         by,
         may_change,
         why: why.trim().to_string(),
+    })
+}
+
+/// `2026-12-29T01:55:00Z "feat/b", before "feat/a"`: a branch may have any quote mark in its name.
+fn went_on_of(line: &str) -> Option<WentOn> {
+    let (at, rest) = dated(line)?;
+    let mut names = serde_json::Deserializer::from_str(rest).into_iter::<String>();
+    let branch = names.next()?.ok().filter(|name| !name.is_empty())?;
+    let from = rest.get(names.byte_offset()..)?.strip_prefix(BEFORE);
+    Some(WentOn {
+        at,
+        branch,
+        from: from.and_then(|name| serde_json::from_str(name.trim()).ok()),
     })
 }
 
@@ -476,7 +495,26 @@ pub(crate) fn add(
             let widened = signed(by, &format!("{places}: {}", line(why)));
             add_new(page, "Widened", &format!("{at} {widened}"));
         }
-        Addition::Place(place) => stand_at(page, place),
+        Addition::Check { point, checked } => {
+            let points = ticket.done_when.len();
+            let at = point.checked_sub(1).filter(|at| *at < points);
+            let at = at.ok_or(Unfit::NoSuchPoint(points))?;
+            // Looked at once more it holds for what stands now, so also the same words get a new time.
+            mark_point(page, at, checked, true, by, now);
+        }
+        Addition::Place(place) => {
+            let before = page.value("branch");
+            if let Some(branch) = place
+                .branch
+                .as_ref()
+                .filter(|now| before.as_ref() != Some(*now))
+            {
+                let quoted = |name: &str| serde_json::Value::from(name).to_string();
+                let from = before.map_or_default(|name| format!("{BEFORE}{}", quoted(&name)));
+                page.add(WENT_ON, &format!("- {at} {}{from}", quoted(branch)));
+            }
+            stand_at(page, place);
+        }
         Addition::Git(facts) => add_git(page, facts),
         Addition::Close(close) => add_close(page, ticket, close, by, now)?,
         Addition::Settle { line, how } => {
@@ -514,6 +552,33 @@ fn add_git(page: &mut Page, facts: &GitFacts) {
     }
 }
 
+/// Marks the point at `at`, and where `is_told` adds below it when and how that was seen.
+fn mark_point(
+    page: &mut Page,
+    at: usize,
+    checked: &Checked,
+    is_told: bool,
+    by: Option<&str>,
+    now: Moment,
+) {
+    // Looked for anew: a line added below one point moves those behind it.
+    let Some(bullet) = page.bullets(DONE_WHEN).into_iter().nth(at) else {
+        return;
+    };
+    if point_of(&bullet).met != checked.met {
+        page.set_box(&bullet, mark_of(checked.met));
+    }
+    if is_told {
+        let how = signed(by, &how_kept(checked).unwrap_or_default());
+        page.add_below(&bullet, format!("{} {how}", moment_text(now)).trim_end());
+    }
+}
+
+fn how_kept(checked: &Checked) -> Option<String> {
+    let how = kept_line(checked.how.as_deref()?, LONGEST_HOW);
+    (!how.is_empty()).then_some(how)
+}
+
 fn add_close(
     page: &mut Page,
     ticket: &Ticket,
@@ -528,30 +593,16 @@ fn add_close(
     }
     page.set("closed", &moment_text(now));
     for (at, (point, checked)) in ticket.done_when.iter().zip(&close.done_when).enumerate() {
-        let how = checked
-            .how
-            .as_deref()
-            .map(|how| kept_line(how, LONGEST_HOW));
-        let how = how.filter(|how| !how.is_empty());
+        let how = how_kept(checked);
+        let last = point.last_check();
         let is_checked = checked.met != Met::NotChecked;
-        let is_news = checked.met != point.met || point.check.is_none();
-        let is_said = point.check.as_ref().is_some_and(|last| {
+        let is_news = checked.met != point.met || last.is_none();
+        let is_said = last.is_some_and(|last| {
             checked.met == point.met && last.by.as_deref() == by && last.how == how
         });
-        if is_said {
-            continue;
-        }
-        let is_told = how.is_some() || (is_news && (is_checked || point.check.is_some()));
-        // Looked for anew: a line added below one point moves those behind it.
-        let Some(bullet) = page.bullets(DONE_WHEN).into_iter().nth(at) else {
-            continue;
-        };
-        if checked.met != point.met {
-            page.set_box(&bullet, mark_of(checked.met));
-        }
-        if is_told {
-            let how = signed(by, &how.unwrap_or_default());
-            page.add_below(&bullet, format!("{} {how}", moment_text(now)).trim_end());
+        let is_told = how.is_some() || (is_news && (is_checked || last.is_some()));
+        if !is_said {
+            mark_point(page, at, checked, is_told, by, now);
         }
     }
     for (heading, lines) in [("Did", &close.did), ("Decided", &close.decided)] {

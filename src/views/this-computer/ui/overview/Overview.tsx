@@ -1,16 +1,18 @@
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
+import { useThisComputer } from '@/shared/lib/work-status/this-computer';
 import { Button } from '@/shared/ui';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { CleanupSeat, DiskBlock, diskNow, DiskMeter, gigabytes, portLinesOf, useDiskRun, useLastSamples, type Monitor } from '@/widgets/work-monitor';
+import { CleanupSeat, DiskBlock, diskNow, DiskMeter, portLinesOf, useDiskRun, useLastSamples, useProgramName, type Monitor } from '@/widgets/work-monitor';
 
-import { factsOf, holdGlance, leadOf, NOTHING_HELD, stageOf, type Facts, type Held, type Pair, type Stage } from '../../model/glance';
-import { ANSWER_WIDTH, answerPlace, columnAt, type AnswerPlace, type Neighbour } from '../../model/glance-layout';
+import { agentsAtTurn, factsOf, holdGlance, leadOf, NOTHING_HELD, stageOf, UNUSED, usesOf, type Facts, type Held, type Stage, type Uses } from '../../model/glance';
+import { ANSWER_WIDTH, NO_REACH, answerPlace, columnAt, type AnswerPlace, type Neighbour } from '../../model/glance-layout';
+import { withToldCores } from '../../model/split';
 import { useBox } from '../chart/Drawing';
 import { Column, Ground, OUTSIDE_INKS, PRESS, ProgramIcon, SLIDE } from './Columns';
 import { LoadOff } from '../LoadOff';
@@ -18,14 +20,14 @@ import { DiskDoor } from './DiskDoor';
 import { LoadBar } from './LoadBar';
 import { PortsDoor } from './PortsDoor';
 import { ProgramList } from './ProgramList';
-import { useProgramName } from './program-name';
 import { SessionColumns } from './SessionColumns';
 
-/** What the right side shows: the columns, every program, or the disk. */
+/** The line of an agent's folder under its mark. */
+const FOLDER_LINE = 26;
+
+/** What the right side shows: the columns, the programs as a list, or the disk. */
 export type Side = 'columns' | 'programs' | 'disk';
 
-const NO_ROOM = { sessions: 0, programs: 0, agents: 0 };
-const UNUSED: Pair = { cores: 0, gb: 0 };
 const ANSWER_WITH_BUTTON = 60;
 const ANSWER_ALONE = 24;
 /** The lower part never gets lower than its columns need; the page scrolls instead. */
@@ -41,11 +43,13 @@ interface Answer {
 /** The answer stands beside the column that leads, wherever that is drawn. */
 function answerOf(held: Held, facts: Facts, { widths, heights }: Stage, stays: boolean): Answer | null {
   const { full } = heights;
-  const row = (width: number, places: Held['programs'], of: readonly { key: string; uses: Pair }[], shift = 0): Neighbour[] =>
+  const row = (width: number, places: Held['programs'], of: readonly { key: string; uses: Uses }[], shift = 0): Neighbour[] =>
     places.map(({ key }, index) => {
       const { left, unit, bar } = columnAt(width, places.length, index);
       return { left: shift + left, unit, bar, ...(of.find((each) => each.key === key)?.uses ?? UNUSED) };
     });
+  // Memory alone does not tell who uses the most.
+  const isUnread = (columns: readonly Neighbour[], index: number) => columns[index]!.cores === null;
   for (const { session, kinds, total } of facts.sessions) {
     if (!held.lead?.startsWith(`session:${session.key}:`)) continue;
     const at = widths.sessions.find(({ key }) => key === session.key);
@@ -54,11 +58,13 @@ function answerOf(held: Held, facts: Facts, { widths, heights }: Stage, stays: b
     const index = at.isOpen ? places.findIndex(({ key }) => leadOf.session(session.key, key) === held.lead) : 0;
     if (index < 0) return null;
     const columns = at.isOpen ? row(at.width, places, kinds, at.left) : [{ ...columnAt(at.width, 1, 0), left: at.left, ...(total ?? UNUSED) }];
+    if (isUnread(columns, index)) return null;
     return { area: 'sessions', session: session.key, place: answerPlace(columns, index, { full, ground: heights.sessionsGround, edge: at.left + at.width + widths.gap / 2, height: ANSWER_WITH_BUTTON, stays }) };
   }
   const outside = (area: 'programs' | 'agents', width: number, ground: number): Answer | null => {
     const index = held[area].findIndex(({ key }) => leadOf[area === 'programs' ? 'program' : 'agent'](key) === held.lead);
-    return index < 0 ? null : { area, session: null, place: answerPlace(row(width, held[area], facts[area]), index, { full, ground, edge: width, height: ANSWER_ALONE, stays }) };
+    const columns = row(width, held[area], facts[area]);
+    return index < 0 || isUnread(columns, index) ? null : { area, session: null, place: answerPlace(columns, index, { full, ground, edge: width, height: ANSWER_ALONE, stays }) };
   };
   return outside('programs', widths.right.width, heights.programsGround) ?? outside('agents', widths.agents, heights.agentsGround);
 }
@@ -77,37 +83,49 @@ function LowerPart({ sample, facts, monitor, side, onSide, onPorts }: { sample: 
   const stand = useRef<HTMLDivElement>(null);
   const box = useBox(stand);
   const more = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const isTurned = useRef(false);
   const [pressed, setPressed] = useState<ReadonlySet<string>>(new Set());
   const [turn, setTurn] = useState(0);
+  const [agentTurn, setAgentTurn] = useState(0);
   const [isPointed, setPointed] = useState(false);
   const [kept, setKept] = useState(NOTHING_HELD);
   const [overFor, setOverFor] = useState<string | null>(null);
 
-  const close = () => {
-    onSide('columns');
-    more.current?.focus();
+  // What was pressed leaves with its side: the keyboard goes on from the button that ends the new one, or from the heading.
+  const turnTo = (next: Side) => {
+    isTurned.current = true;
+    onSide(next);
   };
+  useLayoutEffect(() => {
+    if (!isTurned.current) return;
+    isTurned.current = false;
+    (more.current ?? heading.current)?.focus({ preventScroll: true });
+  }, [side]);
+  const close = () => turnTo('columns');
   useScreenEscape(side !== 'columns', close);
 
   const width = box?.width ?? 0;
   const held = box === null ? kept : holdGlance(kept, { sample, facts, width, nowMs, pressed, isPointed });
   if (held !== kept) setKept(held);
 
-  const stage = box && stageOf(held, facts, box, NO_ROOM, turn);
-  let answer = stage && answerOf(held, facts, stage, overFor === held.lead);
+  const stage = box && stageOf(held, facts, box, NO_REACH, turn);
+  const agents = stage ? agentsAtTurn(held, facts, stage.widths.rooms.agents, agentTurn) : held.agents;
+  const shownNow = { ...held, agents };
+  let answer = stage && answerOf(shownNow, facts, stage, overFor === held.lead);
   let drawn = stage;
   if (box && answer?.place.isOver) {
-    drawn = stageOf(held, facts, box, { ...NO_ROOM, [answer.area]: (answer.session ? ANSWER_WITH_BUTTON : ANSWER_ALONE) + 4 }, turn);
-    answer = answerOf(held, facts, drawn, true);
+    drawn = stageOf(held, facts, box, { ...NO_REACH, [answer.area]: (answer.session ? ANSWER_WITH_BUTTON : ANSWER_ALONE) + 4 }, turn);
+    answer = answerOf(shownNow, facts, drawn, true);
     if (overFor !== held.lead) setOverFor(held.lead);
   }
 
-  const saysOf = (name: string, { cores, gb }: Pair) => `${name}: ${cores.toFixed(1)} ${t('resources.cores')}, ${gb.toFixed(1)} ${t('resources.gb')}`;
+  const saysOf = (name: string, { cores, gb }: Uses) => `${name}: ${cores === null ? '' : `${cores.toFixed(1)} ${t('resources.cores')}, `}${gb.toFixed(1)} ${t('resources.gb')}`;
   const openSession = (session: string) => go.openTab('sessions', { session });
   const outside = sample.outsidePrograms;
-  const rest = outside?.rest ? { count: outside.rest.count, uses: { cores: outside.rest.cpuCores ?? 0, gb: gigabytes(outside.rest.memoryBytes) } } : null;
+  const rest = outside?.rest ? { programs: outside.rest.programs, uses: usesOf(outside.rest, sample.mac) } : null;
   const shown = facts.programs.filter(({ key }) => held.programs.some((place) => place.key === key)).length;
-  const hidden = facts.programs.length - shown + (rest?.count ?? 0);
+  const hidden = facts.programs.length - shown + (rest?.programs ?? 0);
   const HEADING = 'text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 
   const ports = sample.ports && !monitor.load.namesGone ? portLinesOf(sample.ports, facts.sessions.map(({ session }) => session)) : null;
@@ -148,9 +166,9 @@ function LowerPart({ sample, facts, monitor, side, onSide, onPorts }: { sample: 
             {facts.sessions.length === 0 ? null : <i aria-hidden className={cn('absolute inset-y-0 w-px bg-[color:var(--color-divider)]', SLIDE)} style={{ left: drawn.widths.right.left - drawn.widths.gap / 2 }} />}
             <section aria-label={t(side === 'disk' ? 'resources.disk' : 'resources.programs')} className={cn('absolute inset-y-0', SLIDE)} style={{ left: drawn.widths.right.left, width: drawn.widths.right.width }}>
               <div className="absolute inset-x-0 top-4 z-10 flex h-7 items-center gap-2">
-                <h2 className={HEADING}>{t(side === 'disk' ? 'resources.disk' : 'resources.programs')}</h2>
+                <h2 ref={heading} tabIndex={-1} className={cn(HEADING, 'outline-hidden')}>{t(side === 'disk' ? 'resources.disk' : 'resources.programs')}</h2>
                 {side === 'columns' && hidden === 0 ? null : (
-                  <button ref={more} type="button" data-testid="computer-more-programs" aria-expanded={side !== 'columns'} onClick={() => (side === 'columns' ? onSide('programs') : close())}
+                  <button ref={more} type="button" data-testid="computer-more-programs" aria-expanded={side !== 'columns'} onClick={() => turnTo(side === 'columns' ? 'programs' : 'columns')}
                     className={cn('flex h-7 items-center gap-1.5 rounded-chip px-1.5 transition-colors duration-[var(--motion-fast)] hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]', PRESS)}>
                     {side === 'disk' ? own('close') : own(side === 'programs' ? 'programCount' : 'morePrograms', { count: side === 'programs' ? shown + hidden : hidden })}
                     <ChevronDown aria-hidden className={cn('size-3.5', side !== 'columns' && 'rotate-180')} />
@@ -173,7 +191,7 @@ function LowerPart({ sample, facts, monitor, side, onSide, onPorts }: { sample: 
                     if (!facing) return null;
                     const { left, unit, bar } = columnAt(drawn.widths.right.width, held.programs.length, index);
                     return (
-                      <Column key={key} id={key} left={left} width={unit} bar={bar} ground={drawn.heights.programsGround} full={drawn.heights.full} uses={facing.uses} inks={OUTSIDE_INKS} says={saysOf(nameOf(facing.program), facing.uses)} onPress={() => onSide('programs')}>
+                      <Column key={key} id={key} left={left} width={unit} bar={bar} ground={drawn.heights.programsGround} full={drawn.heights.full} uses={facing.uses} inks={OUTSIDE_INKS} says={saysOf(nameOf(facing.program), facing.uses)} onPress={() => turnTo('programs')}>
                         <ProgramIcon program={facing.program} />
                       </Column>
                     );
@@ -184,17 +202,17 @@ function LowerPart({ sample, facts, monitor, side, onSide, onPorts }: { sample: 
                     <>
                       <h2 className={cn('absolute left-0 flex h-7 items-center gap-2', HEADING, SLIDE)} style={{ top: drawn.heights.agentsHead, width: drawn.widths.right.width }}>
                         <span className="truncate">{own('elsewhere')}</span>
-                        {facts.agents.length > held.agents.length ? <span className="flex-none text-body font-normal text-[color:var(--color-text-secondary)]">{own('morePrograms', { count: facts.agents.length - held.agents.length })}</span> : null}
+                        {facts.agents.length > agents.length ? <Button size="sm" variant="ghost" data-testid="computer-more-agents" className="flex-none" onClick={() => setAgentTurn(agentTurn + 1)}>{own('morePrograms', { count: facts.agents.length - agents.length })}</Button> : null}
                       </h2>
-                      {held.agents.map(({ key }, index) => {
+                      {agents.map(({ key }, index) => {
                         const facing = facts.agents.find((each) => each.key === key);
                         if (!facing) return null;
-                        const { left, unit, bar } = columnAt(drawn.widths.agents, held.agents.length, index);
+                        const { left, unit, bar } = columnAt(drawn.widths.agents, agents.length, index);
                         const folder = facing.agent.folder.join('/') || t('resources.unnamedFolder');
                         const tool = t(`tool.${facing.agent.tool}`);
                         return (
                           <div key={key}>
-                            <Column id={key} left={left} width={unit} bar={bar} ground={drawn.heights.agentsGround} full={drawn.heights.full} uses={facing.uses} inks={OUTSIDE_INKS} says={saysOf(`${tool}, ${folder}`, facing.uses)}>
+                            <Column id={key} left={left} width={unit} bar={bar} ground={drawn.heights.agentsGround} full={drawn.heights.full} uses={facing.uses} inks={OUTSIDE_INKS} says={saysOf(`${tool}, ${folder}`, facing.uses)} isStop below={FOLDER_LINE}>
                               <AgentMark tool={facing.agent.tool} size="title" />
                             </Column>
                             <span className={cn('absolute truncate px-1 text-center text-[color:var(--color-text-primary)]', SLIDE)} style={{ left, width: unit, top: drawn.heights.agentsGround + 46 }} title={folder}>{folder}</span>
@@ -206,7 +224,7 @@ function LowerPart({ sample, facts, monitor, side, onSide, onPorts }: { sample: 
                     </>
                   )}
                   {ports ? <PortsDoor lines={ports} onOpen={onPorts} at={doorAt('ports')} /> : null}
-                  {offered ? <DiskDoor disk={offered} onOpen={() => onSide('disk')} at={doorAt('disk')} /> : null}
+                  {offered ? <DiskDoor disk={offered} onOpen={() => turnTo('disk')} at={doorAt('disk')} /> : null}
                 </div>
               ) : null}
             </section>
@@ -222,6 +240,7 @@ export function Overview({ monitor, side, onSide, onPorts }: { monitor: Monitor;
   const t = useTranslations('workStatus');
   const { load } = monitor;
   const { latest, withCores, isStale } = useLastSamples(monitor);
+  const told = useThisComputer(false);
   const sessions = useMemo(() => monitor.sessions.filter((session) => session.endedAtMs === null), [monitor.sessions]);
   const facts = useMemo(() => latest && factsOf(latest, sessions), [latest, sessions]);
 
@@ -232,7 +251,7 @@ export function Overview({ monitor, side, onSide, onPorts }: { monitor: Monitor;
     <div data-testid="computer-overview" className="scrollbar-subtle flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="relative flex-none px-8 pt-5">
         {hasFailed ? <p className="absolute right-8 top-5 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('tower.failed')}</p> : null}
-        <LoadBar measure="cores" sample={latest?.mac?.cpuCores === null ? (withCores ?? latest) : latest} sessions={sessions} dim={dim} />
+        <LoadBar measure="cores" sample={latest?.mac?.cpuCores === null ? (withCores ?? withToldCores(latest, told)) : latest} sessions={sessions} dim={dim} />
         <LoadBar measure="gb" sample={latest} sessions={sessions} dim={dim} />
       </div>
       <div className={cn('flex flex-1 flex-col', dim && 'opacity-55')}>

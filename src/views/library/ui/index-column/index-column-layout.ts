@@ -1,4 +1,4 @@
-/** Rows start where the Wiki list's start and end where `pageRowClass` ends them: the open one runs into its page. */
+/** Rows start where the Wiki list's start and end where `areaRowClass` ends them, before the page. */
 export const INDEX_LIST_INSET = "pl-2";
 /** 32 px, like the Wiki list's one-line rows; the words start on the search field's text line. */
 export const INDEX_ROW_INSET = "min-h-8 gap-2 px-3 py-0";

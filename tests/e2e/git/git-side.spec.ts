@@ -34,7 +34,7 @@ const REFS = refsWith({
 });
 
 async function open(page: Page, answers: Partial<RepositoryAnswers> = {}): Promise<void> {
-  await installGitBridge(page, { status: { branch: answers.refs?.head.kind === "branch" ? answers.refs.head.name : "fix/one", ahead: 1, behind: 0 } });
+  await installGitBridge(page, { status: { branch: answers.refs?.head.kind === "branch" ? answers.refs.head.name : "fix/one", ahead: 0, behind: 0 } });
   await answerRepository(page, {
     changes: [{ ...recordedChanges("nothing changed"), head: at(1) }], commits: past(1, "here"), ownName: "Me", refs: REFS,
     histories: { [at(100)]: past(100, "over there"), [at(300)]: past(300, "held"), [at(400)]: past(400, "tagged"), [at(2)]: past(2, "main") },
@@ -49,7 +49,7 @@ async function open(page: Page, answers: Partial<RepositoryAnswers> = {}): Promi
 }
 
 const head = (page: Page) => page.getByTestId("git-place-head");
-const band = (page: Page) => page.getByTestId("git-band");
+const band = (page: Page) => page.getByTestId("git-side").getByTestId("git-band");
 /** As it is drawn; the panel holds the same words once more for a screen reader. */
 const hint = (page: Page) => page.locator('.atlas-tooltip > [data-testid="git-side-hint"]');
 const commitRow = (page: Page) => page.getByTestId("git-commit-row");
@@ -68,7 +68,7 @@ test("a press on another branch reads its commits, and Git is asked to change no
   await sideRow(page, `branch:${LONG}`).click();
   await expect(head(page)).toContainText("19 commits are not in main");
   await expect(commitRow(page)).toHaveCount(3);
-  await commitRow(page).nth(1).getByRole("button").click();
+  await commitRow(page).nth(1).locator("[data-row-index]").click();
   await expect(page.getByTestId("git-commit-heading")).toContainText("over there 2");
 
   // The map and back: the branch and its commit are as they were.
@@ -89,7 +89,7 @@ test("a branch another folder has open, a tag, a stash, a worktree and a submodu
   await open(page);
   await sideRow(page, "branches/in-default").click();
   await sideRow(page, "branch:docs/held").click();
-  await expect(head(page)).toContainText("Can't switch: open in another worktree");
+  await expect(head(page)).toContainText("Can't switch: open in the worktree held");
   await expect(head(page)).toContainText("3 commits with no link to main");
   await page.mouse.move(1_200, 500);
   await sideRow(page, "branch:docs/held").hover();
@@ -114,7 +114,7 @@ test("a branch another folder has open, a tag, a stash, a worktree and a submodu
   await expect(page.getByTestId("git-place-facts")).toHaveText("docs/held");
   await sideRow(page, "submodules").click();
   await expect(page.locator('[data-side="submodule:lib/fonts"]')).toContainText("abcdef1");
-  await expect(sideRow(page, "submodule:lib/fonts"), "nothing opens it").toHaveCount(0);
+  await expect(sideRow(page, "submodule:lib/fonts").getByRole("button"), "nothing opens it").toHaveCount(0);
   expect(await gitActs(page)).toEqual([]);
 });
 
@@ -180,7 +180,8 @@ test("the branches stand in one group until they are counted, then settle into t
   await expect(sideRow(page, "branch:feat/part-1")).toBeVisible();
   await expect(heading).toHaveCount(0);
   await expect(held).toHaveCount(0);
-  await expect(page.getByTestId("git-band-facts")).toHaveText("");
+  // Until then the line under the name says which branch it follows.
+  await expect(page.getByTestId("git-band-facts")).toHaveText(/^origin\//);
   const first = await placesOf(page);
   // Every place a line is drawn at, from here on.
   await page.evaluate(() => {
@@ -258,13 +259,12 @@ test("the checked-out branch stands in the band and in no row, and the picker op
 
   await page.getByTestId("git-side-fold").click();
   await expect(press).toHaveCount(1);
-  await expect(page.locator("[data-page-header-bar]").getByTestId("git-branch-press")).toContainText("feat/here");
+  await expect(page.getByTestId("git-bar").getByTestId("git-branch-press")).toContainText("feat/here");
   await page.setViewportSize({ width: 1040, height: 720 });
   await expect(press).toHaveCount(1);
   await page.getByTestId("git-side-open").click();
-  await expect(band(page)).toContainText("feat/here");
-  await expect(press, "over the list the band only says it").toHaveCount(1);
-  await expect(band(page).getByTestId("git-branch-press")).toHaveCount(0);
+  await expect(press, "over the list its own band opens it").toHaveCount(1);
+  await expect(band(page).getByTestId("git-branch-press")).toContainText("feat/here");
 });
 
 test("a search lists what it finds flat, out of every fold, and the arrows walk every part from top to bottom", async ({ page }) => {
@@ -387,15 +387,71 @@ test("in a small window the search lies folded in its icon, opens over the name,
   await expect(icon).toHaveCount(0);
 });
 
-test("the divider before Fetch always has a press before it, also where New branch has gone", async ({ page }) => {
-  const divider = page.getByTestId("git-sync").locator("[data-chrome-divider]");
-  await page.setViewportSize({ width: 1040, height: 720 });
+/** Where the sidebar and what stands beside it are in each frame from a press until all is still. */
+const lefts = (page: Page, press: string) =>
+  page.evaluate(async (press) => {
+    const leftOf = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().left ?? null;
+    const frames: { side: number | null; beside: number }[] = [];
+    document.querySelector<HTMLElement>(`[data-testid="${press}"]`)!.click();
+    const from = performance.now();
+    while (performance.now() - from < 600) {
+      await new Promise(requestAnimationFrame);
+      frames.push({ side: leftOf('[data-testid="git-side"]'), beside: leftOf('[data-side-glides]:not([data-testid="git-bar"] *)')! });
+    }
+    return frames;
+  }, press);
+const between = (values: (number | null)[], low: number, high: number) => values.filter((value) => value !== null && value > low + 1 && value < high - 1).length;
+
+test("the page slides over the sidebar as it folds and opens, and in a small window the sidebar slides itself", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1728, height: 1085 });
   await open(page);
-  await expect(page.getByTestId("git-sync").getByRole("button", { name: /^Fetch/ })).toBeVisible();
-  await expect(page.getByTestId("git-new-branch")).toBeHidden();
-  await expect(page.getByTestId("git-stash-press")).toBeVisible();
-  await expect(divider).toBeVisible();
-  await page.setViewportSize({ width: 1512, height: 945 });
-  await expect(page.getByTestId("git-new-branch")).toBeVisible();
-  await expect(divider).toBeVisible();
+  await expect(commitRow(page).first()).toBeVisible();
+  const width = await page.getByTestId("git-side").evaluate((side) => side.getBoundingClientRect().width);
+
+  const folding = await lefts(page, "git-side-fold");
+  const start = folding.at(-1)!.beside;
+  expect(folding.at(-1)!.side, "it is gone once the page lies over its place").toBeNull();
+  expect(folding.find(({ beside }) => beside < start + width - 1)?.side, "it stands still under the page").toBe(start);
+  expect(between(folding.map(({ beside }) => beside), start, start + width)).toBeGreaterThan(2);
+
+  const opening = await lefts(page, "git-side-open");
+  expect(between(opening.map(({ beside }) => beside), start, start + width)).toBeGreaterThan(2);
+  expect(opening.at(-1)).toEqual({ side: start, beside: start + width });
+
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(page.getByTestId("git-side")).toHaveCount(0);
+  const over = await lefts(page, "git-side-open");
+  expect(between(over.map(({ side }) => side), start - width, start)).toBeGreaterThan(2);
+  expect(over.at(-1)).toEqual({ side: start, beside: start });
+  const away = await lefts(page, "git-side-fold");
+  expect(between(away.map(({ side }) => side), start - width, start)).toBeGreaterThan(2);
+  expect(away.at(-1)).toEqual({ side: null, beside: start });
+});
+
+test("a sidebar on its way out of a small window takes the second press, and stands again where the page widens meanwhile", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await open(page);
+  const start = (await page.getByTestId("git-page").boundingBox())!.x;
+  await page.getByTestId("git-side-open").click();
+  await expect(page.getByTestId("git-side")).toBeVisible();
+  const under = await page.evaluate(async (left) => {
+    const at = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+    at("git-side-fold").click();
+    await new Promise(requestAnimationFrame);
+    const hit = document.elementFromPoint(left + 120, 300)?.closest("[data-testid]")?.getAttribute("data-testid");
+    // As a window made larger before the slide has ended.
+    at("git-page").style.width = "1400px";
+    return hit;
+  }, start);
+  expect(under, "no row of the list takes it").toBe("git-side-leaving");
+  await expect(page.getByTestId("git-side-leaving")).toHaveCount(0);
+  const stands = await page.getByTestId("git-side").evaluate(async (side) => {
+    await Promise.allSettled(side.getAnimations().map((animation) => animation.finished));
+    return side.getBoundingClientRect().x;
+  });
+  expect(stands, "the end of the slide holds it nowhere").toBe(start);
+  await page.getByTestId("git-side-fold").click();
+  await expect(page.getByTestId("git-side")).toHaveCount(0);
 });

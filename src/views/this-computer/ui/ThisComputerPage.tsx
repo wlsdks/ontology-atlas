@@ -103,7 +103,9 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
     nameTask: () => undefined,
   }), [navigate, replaceSearch]);
   const { session } = search;
-  const monitor = useNamedMonitor({ ...read, search: useMemo(() => ({ session }), [session]), go });
+  // Commits stand on the chart, and the disk says which worktrees are merged; at a glance neither is shown.
+  const readsChanges = view === 'chart' || view === 'disk';
+  const monitor = useNamedMonitor({ ...read, watchesFiles: false, readsChanges, search: useMemo(() => ({ session }), [session]), go });
   const chart = useChart(read.root, search);
   const tabs = (
     <TabBar placement="toolbar" idPrefix={TABS} testId="computer-views" ariaLabel={own('title')} activeKey={tab}

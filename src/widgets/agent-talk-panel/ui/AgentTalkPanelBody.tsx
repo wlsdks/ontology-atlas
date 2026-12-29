@@ -84,6 +84,7 @@ import { useCommandList } from './chat-panel/composer/use-command-list';
 import { useFileList } from './chat-panel/composer/use-file-list';
 import { CommandsNotice, NeedsTerminalNotice, TalkNotice, ToolsLeftOutNotice, WholeWordsNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
+import { useFirstQuestion } from './chat-panel/talk/use-first-question';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
 import { TRANSCRIPT_STOP_CLASS } from './transcript/notice-class';
@@ -741,6 +742,7 @@ export function AgentTalkPanelBody({
   /** Only the person can go on, in the terminal: what passes meanwhile is no work and no silence of the agent. */
   const asksAtFirst = isFirstQuestion(talk.needs);
   const waitsInTerminal = busy && (asksAtFirst || talk.needs === 'asks');
+  const firstQuestion = useFirstQuestion({ t, needs: busy ? talk.needs : null, sessionId, vaultRoot, folderName: vaultRoot ? folderNameOf(vaultRoot) : null, door: askDoor ?? null });
   // Nothing of the turn has begun before the first question is answered, so its clock begins after it.
   const clockPhase = asksAtFirst ? null : turnClockPhaseOf(busy, awaitingAnswer);
   const { turnElapsedLabel, turnTookLabel, turnNowMs } = useTurnClock({
@@ -904,9 +906,9 @@ export function AgentTalkPanelBody({
     outlives: activeTurnOutlivesScreen || mapping.driving,
     waiting: waitsForPerson,
     stopping: turnStopping,
-    request: mappingRequest,
+    request: mappingRequest ?? firstQuestion,
     activity: () => runningActivity ?? activityNow(),
-    asking: awaitingAnswer,
+    asking: awaitingAnswer || waitsInTerminal,
     // Any Stop ends the whole run, the composer's included.
     stop: () => macHand.stopFirst(() => (mapping.driving ? mapping.stop() : stopRequestTurn())),
     onTurnWorkChange, onTurnStopChange, onBusyChange,

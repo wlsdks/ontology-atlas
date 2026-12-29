@@ -61,6 +61,13 @@ describe('outside sessions', () => {
     expect(more).toMatchObject({ count: 1, cores: 0 });
   });
 
+  it('puts what Rust did not name with the other programs, and none of it with macOS', () => {
+    const rest = { programs: 4, count: 60, cpuCores: 0.2, memoryBytes: 2 * GB };
+    const { more, system } = outsideRowsOf(sampleOf({ outsidePrograms: { ...sample.outsidePrograms!, rest } }), [], 1);
+    expect(more).toMatchObject({ count: 6, gb: 3.5 });
+    expect(system!.gb).toBeCloseTo(10 - 3 - 3.5);
+  });
+
   it('what is left is never below nothing, and unread cores stay unread', () => {
     const over = { ...sample, sessions: { 301: holds(5, 20) } };
     expect(outsideRowsOf(over, [one], 5).system).toEqual({ cores: 0, gb: 0 });

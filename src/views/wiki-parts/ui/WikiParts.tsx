@@ -14,7 +14,7 @@ import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { Button, PageHeaderBar } from '@/shared/ui';
 import { PageListButton } from '@/shared/ui/layout/page-list-button';
-import { PAGE_GROUND } from '@/shared/ui/page-ground';
+import { Area } from '@/shared/ui/surfaces/area';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 
 import { useWikiPart } from '../model/use-wiki';
@@ -33,7 +33,13 @@ const DAY_TICK_MS = 60_000;
  * The Wiki that work writes: the parts of the code, and beside them why each is as it is. What stands here was
  * said in a commit whose lines still stand; nobody writes a page, and a reason leaves with its code.
  */
-export function WikiParts({ read, search, documents }: { read: WikiPartsRead; search: LibrarySearch; documents: WikiDocuments }) {
+export function WikiParts({ read, search, documents, isSettled }: {
+  read: WikiPartsRead;
+  search: LibrarySearch;
+  documents: WikiDocuments;
+  /** Whether this screen stays; until then the folder's documents may take its place. */
+  isSettled: boolean;
+}) {
   const title = useTranslations('library.workspace')('title');
   const listId = useId();
   const folded = useFoldedList(true, '[data-row]');
@@ -48,17 +54,19 @@ export function WikiParts({ read, search, documents }: { read: WikiPartsRead; se
   const keptScroll = useKeptScroll(scrollKey);
   const trouble = troubleOf(read);
   return (
-    <main id="main" tabIndex={-1} data-testid="wiki-parts" className="topology-ui-scale flex min-h-0 w-full flex-1 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] outline-none">
+    <main id="main" tabIndex={-1} data-testid="wiki-parts" data-may-give-way={isSettled ? undefined : true} className="topology-ui-scale flex min-h-0 w-full flex-1 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] outline-none">
       <PageHeaderBar title={title} titleAs="p" list={<PageListButton list={folded} name="parts" count={parts.length} controls={listId} />} />
       <div className="flex min-h-0 flex-1">
         <nav id={listId} aria-label={title} data-testid="wiki-list" onClickCapture={folded.onClickCapture} className={cn('flex w-[var(--docs-list-width)] flex-none flex-col @max-fold/page:w-full', !folded.isShown && FOLDED_AWAY)}>
           <PartsList parts={parts} recent={changes} documents={documents} root={trouble ? null : repository.root} map={map} opened={opened} />
         </nav>
-        <div
+        <Area
+          left="fold"
+          right="sheet"
           key={scrollKey}
           ref={keptScroll}
           data-testid="wiki-page"
-          className={cn(PAGE_GROUND, 'atlas-scroll-quiet @container/wiki flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-tl-card', folded.isShown && FOLDED_AWAY)}
+          className={cn('atlas-scroll-quiet @container/wiki flex-1 overflow-y-auto', folded.isShown && FOLDED_AWAY)}
         >
           {trouble ? <Trouble trouble={trouble} repository={repository} /> : (
             <div className="mx-auto w-full max-w-[1172px] px-10 pb-10 pt-5.5 @max-[900px]/wiki:pr-6 @max-[900px]/wiki:[--wiki-code-w:88px] @max-[900px]/wiki:[--wiki-join-w:32px]">
@@ -68,7 +76,7 @@ export function WikiParts({ read, search, documents }: { read: WikiPartsRead; se
               ) : recent?.kind === 'read' ? <RecentPage recent={changes} isCut={recent.isCut} parts={byKey} nowMs={nowMs} words={words} /> : <Reading />}
             </div>
           )}
-        </div>
+        </Area>
       </div>
     </main>
   );

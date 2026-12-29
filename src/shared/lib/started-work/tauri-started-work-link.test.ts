@@ -80,6 +80,16 @@ describe('startedWorkLink', () => {
     ]);
   });
 
+  it('names the model and the version of one task, and goes on with the folder\'s rules where asked', async () => {
+    const own = { model: 'opus', rules: { kind: 'version', number: 2 } } as const;
+    await startedWorkLink.start(startedTask.id, { ...request, ...own }, size);
+    await startedWorkLink.continueTask(startedTask.id, '', size, true);
+    expect(native.invoke.mock.calls).toEqual([
+      ['started_work_start', { task: startedTask.id, ...request, ...own, ...size }],
+      ['started_work_continue', { task: startedTask.id, message: '', withTheFoldersRules: true, ...size }],
+    ]);
+  });
+
   it('reads what new tasks start with, keeps one setting, and has a folder picked', async () => {
     const answer: NewTaskSettingsOutput = { kind: 'unread', why: 'not-granted' };
     const picked = { is: 'done', value: { id: 'p1', folder: '/trees' } };

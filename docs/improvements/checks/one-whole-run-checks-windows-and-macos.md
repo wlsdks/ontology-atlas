@@ -67,6 +67,11 @@ release.
 GitHub gave the macOS lint of the branch's run no computer for 15 minutes, and that run ended red. Only
 the run waited, no merge.
 
+On 29 December 2026 macOS left this run too: in three days it had taken 130 minutes of the scarcest
+computers for `main` alone. A release's preparation now asks for macOS once, when all else is green. The Windows tests, which had grown
+to more than the 40 minutes one machine may take, are again shared, but built only once
+([how](windows-tests-are-built-once.md)).
+
 ## Where the idea came from
 
 Our own records of the day. That large projects test some systems after the merge is in

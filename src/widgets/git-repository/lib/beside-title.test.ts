@@ -11,9 +11,9 @@ const quiet = { upstream: null, otherAuthor: null, found: null };
 
 it("says the rarest fact alone: the remote's place, a tag, another person, and never the area", () => {
   const tagged = commit({ tags: ["v1.2.0"] });
-  expect(besideTitle(tagged, { ...quiet, upstream: "origin/main", otherAuthor: "Jun" })).toEqual({ text: "origin/main", isMark: true });
-  expect(besideTitle(tagged, { ...quiet, otherAuthor: "Jun" })).toEqual({ text: "v1.2.0", isMark: true });
-  expect(besideTitle(commit(), { ...quiet, otherAuthor: "Jun" })).toEqual({ text: "Jun", isMark: false });
+  expect(besideTitle(tagged, { ...quiet, upstream: "origin/main", otherAuthor: "Jun" })).toEqual({ text: "origin/main", as: "remote" });
+  expect(besideTitle(tagged, { ...quiet, otherAuthor: "Jun" })).toEqual({ text: "v1.2.0", as: "tag" });
+  expect(besideTitle(commit(), { ...quiet, otherAuthor: "Jun" })).toEqual({ text: "Jun", as: "words" });
   expect(besideTitle(commit(), quiet)).toBeNull();
 });
 

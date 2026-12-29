@@ -483,8 +483,10 @@ fn what_the_person_allowed_stays_in_app_data() {
         "hand/turned-off",
         "harness-improve/settings.json",
         "build-output-rule.json",
+        "git-auto-pull.json",
         "load-read.json",
         "project-settings.json",
+        "rule-versions/versions.json",
         "session-list.json",
     ]
     .map(|path| line(path, "consent = true"))

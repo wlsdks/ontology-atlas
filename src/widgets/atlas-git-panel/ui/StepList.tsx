@@ -121,11 +121,11 @@ export interface PendingRow {
   delta: { added: number; removed: number } | null;
 }
 
-/** One row of the timeline: the open one takes the ground of the page beside it and touches it. */
+/** One row of the timeline: the open one wears the ground of the page beside it. */
 function rowClass(isOpen: boolean): string {
   return cn(
-    "relative grid grid-cols-[minmax(0,1fr)_auto] items-start py-1.5 pl-3.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
-    isOpen ? cn(GIT_ROW_OPEN, "w-full") : "w-[calc(100%-0.625rem)] rounded-card pr-2.5 transition-colors hover:bg-[color:var(--color-overlay-1)]",
+    "relative grid grid-cols-[minmax(0,1fr)_auto] w-[calc(100%-0.625rem)] items-start py-1.5 pr-2.5 pl-3.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
+    isOpen ? GIT_ROW_OPEN : "rounded-card transition-colors hover:bg-[color:var(--color-overlay-1)]",
   );
 }
 const rowName = (isOpen: boolean) =>
