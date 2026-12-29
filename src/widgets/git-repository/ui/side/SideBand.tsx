@@ -49,7 +49,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
       </span>
     </>
   );
-  const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5" : "pr-12");
+  const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5 @max-[30rem]/git:pr-1" : "pr-12");
   return (
     <div ref={ref} data-testid="git-band" className={cn("relative h-16", fold === null ? cn("shrink-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5 @max-fold/page:min-w-0 @max-fold/page:shrink", GIT_COLUMN_LINE, SIDE_INSET) : cn("shrink-0", BAND_STRIP))}>
       {picker === null ? (
