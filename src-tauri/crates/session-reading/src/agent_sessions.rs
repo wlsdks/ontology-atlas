@@ -121,8 +121,10 @@ pub fn conversations_in(_: &Path, _: &Path) -> Vec<(uuid::Uuid, PathBuf)> {
 /// What a session's requests were sent with, as Claude Code writes it into the session's file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RanWith {
+    /// An account's sign-in at Anthropic.
     ASignIn,
-    AKey,
+    /// Which key, or whose server, no word tells.
+    AKeyOrElsewhere,
 }
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
@@ -697,9 +699,9 @@ impl Reader {
     }
 
     /// Holds a read's status and lists, raising the serial when either changed.
-    fn take(&mut self, ListRead { status, homes }: ListRead) {
-        self.is_read_whole =
-            status == ReadStatus::Read && homes.iter().all(|home| home.sessions.is_ok());
+    fn take(&mut self, read: ListRead) {
+        self.is_read_whole = read.is_whole();
+        let ListRead { status, homes, .. } = read;
         let has_changed = self.held.take(homes, now_ms());
         self.remember_listed();
         if has_changed || status != self.status {
@@ -1051,7 +1053,11 @@ pub(crate) fn listed_across(
                 sessions,
             }
         });
-    ListRead::across(asked.collect())
+    let homes: Vec<_> = asked.collect();
+    ListRead {
+        may_leave_one_out: homes.len() == HOMES_CAP,
+        ..ListRead::across(homes)
+    }
 }
 
 /// Whether the home's `sessions/` folder holds a session file (`<pid>.json`). A folder that is

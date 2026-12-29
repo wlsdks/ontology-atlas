@@ -1,12 +1,15 @@
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turns};
+use agent_accounts::AccountId;
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 use session_reading::agent_sessions::EndedSession;
-use started_work::{Ask, EarlierConversation, ForThisTask, LinkedWorktree, Opens, ReportAsked, StartAnswer};
+use started_work::{
+    Ask, EarlierConversation, ForThisTask, LinkedWorktree, Opens, ReportAsked, StartAnswer,
+};
 use terminal_host::Size;
 use uuid::Uuid;
 
 use crate::compositions::ended_sessions::failure::EndedSessionFailure;
-use crate::compositions::ended_sessions::reads::{ItsAccount, Reads};
+use crate::compositions::ended_sessions::reads::Reads;
 
 #[cfg(unix)]
 #[cfg(test)]
@@ -43,7 +46,7 @@ pub(crate) struct Wanted {
 pub(crate) struct ToGoOnWith {
     ended: EndedSession,
     worktree: LinkedWorktree,
-    account: ItsAccount,
+    account: AccountId,
 }
 
 impl Operation for EndedSessionGoOn {
@@ -115,10 +118,15 @@ impl Performs<EndedSessionGoOn> for Reads {
             return Became::NotDone(EndedSessionFailure::WorktreeGone);
         };
         // Asked at the press alone, as the person's shell starts for it.
-        match self.work.opens_by(seen.account.id, &seen.worktree.top) {
-            Ok(by) if by == seen.account.by => {}
-            Ok(_) => return Became::NotDone(EndedSessionFailure::OtherSignIn),
-            Err(why) => return Became::NotDone(EndedSessionFailure::of_account(&why)),
+        let signed_in = self.work.opens_signed_in(seen.account, &seen.worktree.top);
+        if let Err(why) = signed_in {
+            return Became::NotDone(EndedSessionFailure::of_account(&why));
+        }
+        // That can take seconds, in which it may have been opened elsewhere.
+        match (self.ended_of)(wanted.pid) {
+            Ok(ended) if ended == seen.ended => {}
+            Ok(_) => return Became::NotDone(EndedSessionFailure::Runs),
+            Err(why) => return Became::NotDone(EndedSessionFailure::of_session(why)),
         }
         let ask = Ask {
             id: wanted.task,
@@ -135,7 +143,7 @@ impl Performs<EndedSessionGoOn> for Reads {
                 ran_in: seen.worktree.top.clone(),
             }),
             report: ReportAsked::No,
-            account: seen.account.id,
+            account: seen.account,
             size: wanted.size,
         };
         // No turn is taken for it: the worktree is there, so nothing of the repository is made.

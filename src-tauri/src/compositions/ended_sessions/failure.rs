@@ -20,6 +20,8 @@ pub(crate) enum EndedSessionFailure {
     /// It ran with an account that is not on Atlas's list. On another one, what was said would be sent with
     /// that one's sign-in.
     OtherAccount,
+    /// It ran with a key or at another provider, and no file tells which one that was.
+    RanWithAKey,
     /// What opens now signs in otherwise than the session did, or the person's shell decides it.
     OtherSignIn,
     /// The session's file, or Claude Code itself, does not say by what sign-in it opens.
@@ -88,6 +90,7 @@ impl FailureCode for EndedSessionFailure {
             Self::NotGranted => "ended-session-not-granted",
             Self::MainCheckout => "ended-session-main-checkout",
             Self::OtherAccount => "ended-session-other-account",
+            Self::RanWithAKey => "ended-session-ran-with-a-key",
             Self::OtherSignIn => "ended-session-other-sign-in",
             Self::SignInNotTold => "ended-session-sign-in-not-told",
             Self::SignedOut => "ended-session-signed-out",
@@ -107,6 +110,7 @@ impl FailureCode for EndedSessionFailure {
             Self::NotGranted
             | Self::MainCheckout
             | Self::OtherAccount
+            | Self::RanWithAKey
             | Self::OtherSignIn
             | Self::SignInNotTold
             | Self::SignedOut => FailureClass::NotAllowed,

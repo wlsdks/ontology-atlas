@@ -76,17 +76,10 @@ fn may_start(
     })
 }
 
-/// What the program sends with where it opens now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OpensBy {
-    ASignIn,
-    AKey,
-}
-
 impl StartedWork {
-    /// What an agent in `folder` would open with, for who goes on with what was said before. Of the terminal's
-    /// own account a key counts too; a shell that decides, and nobody signed in, are refusals.
-    pub fn opens_by(&self, account: AccountId, folder: &Path) -> Result<OpensBy, AccountRefusal> {
+    /// Whether an agent in `folder` would open with the sign-in of `account`, for who goes on with what was said
+    /// under it before. Nobody signed in is a refusal too: whoever signs in then may be someone else.
+    pub fn opens_signed_in(&self, account: AccountId, folder: &Path) -> Result<(), AccountRefusal> {
         let account = self.accounts.to_open(account)?;
         let question = Question {
             tool: self.settings.program,
@@ -95,11 +88,9 @@ impl StartedWork {
         };
         let answer = self.ask_anew(&question, LONGEST_CHECK, || self.held().is_over);
         let listed = account.as_ref().and_then(|own| own.address.as_ref());
-        match may_start(listed, answer.as_ref()) {
-            Ok(OpensWith::TheAccount) => Ok(OpensBy::ASignIn),
-            Ok(OpensWith::ASignInToCome) => Err(AccountRefusal::NotSignedIn),
-            Err(AccountRefusal::KeyUsed { .. }) if account.is_none() => Ok(OpensBy::AKey),
-            Err(why) => Err(why),
+        match may_start(listed, answer.as_ref())? {
+            OpensWith::TheAccount => Ok(()),
+            OpensWith::ASignInToCome => Err(AccountRefusal::NotSignedIn),
         }
     }
 

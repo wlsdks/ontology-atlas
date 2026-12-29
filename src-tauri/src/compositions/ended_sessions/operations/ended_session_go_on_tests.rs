@@ -11,7 +11,7 @@ use act_door::{CatalogueBuilder, Door, Turns};
 use agent_accounts::{AccountId, Accounts};
 use serde_json::{Value, json};
 use session_reading::agent_sessions::{EndedSession, NotEnded};
-use started_work::{Agent, OpensBy, StartedWork};
+use started_work::{Agent, StartedWork};
 use terminal_host::{SignIns, Terminals};
 use test_acts::Acts;
 use tokio::runtime::Builder;
@@ -20,7 +20,7 @@ use uuid::Uuid;
 use super::super::register;
 use crate::act_crash_tests::Scene;
 use crate::compositions::ended_sessions::failure::EndedSessionFailure;
-use crate::compositions::ended_sessions::reads::{ItsAccount, Reads};
+use crate::compositions::ended_sessions::reads::Reads;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
@@ -33,7 +33,7 @@ const STILL_RUNS: u32 = 7;
 const CLAUDE: &str = r#"#!/bin/sh
 case "$1 $2" in
   "--version ") echo "2.1.358 (Claude Code)"; exit ;;
-  "auth status") cat "$HOME/who"; exit ;;
+  "auth status") cat "$HOME/who"; [ -e "$HOME/slow" ] && : > "$HOME/opened-elsewhere"; exit 0 ;;
 esac
 echo "$*" >> "$HOME/calls"
 [ -e "$HOME/forgot" ] && exit 1
@@ -68,8 +68,7 @@ impl Desk {
         let there = beside.to_str().unwrap();
         git(&shop, &["worktree", "add", "-qb", "fix/login", there]);
         let host = Terminals::for_account("tester", &root.join("home"), Path::new("/bin/zsh"));
-        let sign_ins =
-            SignIns::for_account("tester", &root.join("home"), Path::new("/bin/zsh"));
+        let sign_ins = SignIns::for_account("tester", &root.join("home"), Path::new("/bin/zsh"));
         let settings = started_work::Settings {
             is_granted: |folder| !folder.ends_with("not-granted"),
             environment: || std::env::vars_os().collect(),
@@ -92,18 +91,17 @@ impl Desk {
             folder: self.ran_in.clone(),
             home: self.root.join("home/.claude"),
         };
+        let opened_elsewhere = self.root.join("home/opened-elsewhere");
         let ended_of = move |pid| match pid {
             STILL_RUNS => Err(NotEnded::Runs),
+            _ if opened_elsewhere.exists() => Err(NotEnded::Runs),
             _ => Ok(ended.clone()),
         };
         let account_of = |_: &EndedSession, worktree: &Path| {
             if worktree.join("other-account").exists() {
                 return Err(EndedSessionFailure::OtherAccount);
             }
-            Ok(ItsAccount {
-                id: AccountId::Terminal,
-                by: OpensBy::ASignIn,
-            })
+            Ok(AccountId::Terminal)
         };
         let reads = Reads::of(self.work.clone(), Arc::new(ended_of), account_of);
         register(&mut catalogue, &reads);
@@ -152,7 +150,10 @@ fn a_press_opens_the_same_conversation_in_a_task_of_that_worktree() {
     let offer = acts.offer(GO_ON, &asked(41, task)).unwrap();
     let told = offer.to_string();
     let conversation = desk.conversation.to_string();
-    assert!(!told.contains(&conversation), "the page hears no id: {told}");
+    assert!(
+        !told.contains(&conversation),
+        "the page hears no id: {told}"
+    );
     let ended = acts.pressed(&offer).unwrap();
     assert_eq!(ended[0]["did"], "in-a-terminal", "{ended}");
     let rows = desk.work.list().unwrap();
@@ -201,6 +202,10 @@ fn nothing_opens_with_another_sign_in_than_the_session_s() {
     fs::write(home("who"), "no answer").unwrap();
     assert_eq!(refused(), "ended-session-sign-in-not-told");
     fs::write(home("who"), SIGNED_IN).unwrap();
+    fs::write(home("slow"), "").unwrap();
+    assert_eq!(refused(), "ended-session-runs", "opened while it was asked");
+    fs::remove_file(home("slow")).unwrap();
+    fs::remove_file(home("opened-elsewhere")).unwrap();
     let path = "PATH=$HOME/bin:/usr/bin:/bin\nexport CLAUDE_CONFIG_DIR=$HOME/work\n";
     fs::write(home(".zshrc"), path).unwrap();
     assert_eq!(refused(), "ended-session-other-sign-in");
@@ -228,7 +233,10 @@ fn no_empty_conversation_takes_the_place_of_one_that_claude_code_does_not_find()
             sleep(Duration::from_millis(20));
         }
         let resumed = format!("--resume {}\n", desk.conversation).repeat(times);
-        assert_eq!(fs::read_to_string(desk.root.join("home/calls")).unwrap(), resumed);
+        assert_eq!(
+            fs::read_to_string(desk.root.join("home/calls")).unwrap(),
+            resumed
+        );
     };
     ends(1);
     let size = terminal_host::Size { cols: 80, rows: 24 };

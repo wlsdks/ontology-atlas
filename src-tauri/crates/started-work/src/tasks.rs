@@ -8,7 +8,7 @@ use agent_accounts::{Account, AccountId, Accounts};
 use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
-use confined_files::epoch_milliseconds;
+use confined_files::{epoch_milliseconds, is_same_folder};
 use terminal_host::{Arrived, HearsTalk, NotTyped, OwnMessage, Sent, SignIns, Size, Terminals};
 use uuid::Uuid;
 
@@ -49,7 +49,7 @@ pub use project_folder::ProjectFolder;
 use tidying::refused_for;
 pub use tidying::{FolderClaimed, TaskWorktree};
 use who_is_signed_in::OpensWith;
-pub use who_is_signed_in::{OpensBy, signed_in};
+pub use who_is_signed_in::signed_in;
 
 pub use new_tasks::{
     BranchToStartFrom, ChosenPlace, ChosenStart, ForThisTask, KeptBranch, KeptFolder, KeptPlace,
@@ -1009,7 +1009,8 @@ fn earlier_one(ask: &Ask, destination: &Destination) -> Result<Option<Uuid>, Ref
     let Some(earlier) = &ask.conversation else {
         return Ok(None);
     };
-    let is_there = destination.makes == Makes::Nothing && destination.folder == earlier.ran_in;
+    let is_there =
+        destination.makes == Makes::Nothing && is_same_folder(&destination.folder, &earlier.ran_in);
     is_there
         .then_some(Some(earlier.id))
         .ok_or(Refusal::FolderGone)

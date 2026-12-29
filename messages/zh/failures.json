@@ -327,6 +327,7 @@
   "ended-session-not-granted": "Atlas 无法打开此文件夹。请重新选择文件夹后再试。",
   "ended-session-main-checkout": "此会话是在项目的主文件夹中结束的。只有工作树中的会话可以在这里继续。",
   "ended-session-other-account": "此会话使用的账户不在 Atlas 的列表中。为避免用其他账户发送对话，没有打开。请在设置中添加该账户后再按。",
+  "ended-session-ran-with-a-key": "该会话使用 API key 或其他服务器运行。没有记录说明是哪个密钥，为避免对话以其他账号发送，没有打开。请在原应用的终端中继续。",
   "ended-session-other-sign-in": "现在打开 Claude Code 会使用与该会话不同的登录。为避免对话以其他账号发送，没有打开。请在终端运行 claude auth status 检查登录。",
   "ended-session-sign-in-not-told": "无法确认该会话使用了哪个登录。为避免对话以其他账号发送，没有打开。旧版 Claude Code 的对话可能会这样。",
   "ended-session-signed-out": "尚未登录 Claude Code。请登录后再按一次。",

@@ -6,21 +6,14 @@ use confined_files::verbatim;
 use session_reading::agent_sessions::{
     EndedSession, NotEnded, RanWith, conversation_found_with, ran_with,
 };
-use started_work::{OpensBy, StartedWork};
+use started_work::StartedWork;
 
 use super::failure::EndedSessionFailure;
 
 /// The session that ran as a process, once no program has its conversation open.
 type EndedOf = dyn Fn(u32) -> Result<EndedSession, NotEnded> + Send + Sync;
 
-/// What a session ran with, as far as its config home and its file tell it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) struct ItsAccount {
-    pub(super) id: AccountId,
-    pub(super) by: OpensBy,
-}
-
-type AccountOf = fn(&EndedSession, &Path) -> Result<ItsAccount, EndedSessionFailure>;
+type AccountOf = fn(&EndedSession, &Path) -> Result<AccountId, EndedSessionFailure>;
 
 #[derive(Clone)]
 pub(crate) struct Reads {
@@ -44,7 +37,7 @@ impl Reads {
 pub(crate) fn account_it_ran_with(
     ended: &EndedSession,
     worktree: &Path,
-) -> Result<ItsAccount, EndedSessionFailure> {
+) -> Result<AccountId, EndedSessionFailure> {
     let terminals = machine_calls::home::home_folder().map(|home| home.join(".claude"));
     let is_its = |folder: &Path| is_same_place(folder, &ended.home);
     let account = if terminals.is_some_and(|folder| is_its(&folder)) {
@@ -57,12 +50,11 @@ pub(crate) fn account_it_ran_with(
         its.ok_or(EndedSessionFailure::OtherAccount)?.id
     };
     let file = conversation_found_with(&ended.home, worktree, ended.session);
-    let by = match ran_with(&file.ok_or(EndedSessionFailure::NoConversation)?) {
-        Some(RanWith::ASignIn) => OpensBy::ASignIn,
-        Some(RanWith::AKey) => OpensBy::AKey,
-        None => return Err(EndedSessionFailure::SignInNotTold),
-    };
-    Ok(ItsAccount { id: account, by })
+    match ran_with(&file.ok_or(EndedSessionFailure::NoConversation)?) {
+        Some(RanWith::ASignIn) => Ok(account),
+        Some(RanWith::AKeyOrElsewhere) => Err(EndedSessionFailure::RanWithAKey),
+        None => Err(EndedSessionFailure::SignInNotTold),
+    }
 }
 
 fn is_same_place(one: &Path, other: &Path) -> bool {

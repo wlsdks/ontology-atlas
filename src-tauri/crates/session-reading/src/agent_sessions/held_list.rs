@@ -18,6 +18,8 @@ const WORD_HELD_MS: i64 = 10 * 60 * 1000;
 pub(crate) struct ListRead {
     pub(crate) status: ReadStatus,
     pub(crate) homes: Vec<HomeRead>,
+    /// As many config homes were asked as one read asks at most.
+    pub(crate) may_leave_one_out: bool,
 }
 
 /// What one config home that holds session files said, or why it said nothing.
@@ -37,7 +39,19 @@ impl ListRead {
             Some(failure) if homes.iter().all(|read| read.sessions.is_err()) => failure,
             _ => ReadStatus::Read,
         };
-        Self { status, homes }
+        Self {
+            status,
+            homes,
+            may_leave_one_out: false,
+        }
+    }
+
+    /// Whether it tells of every session: each config home gave its list.
+    pub(super) fn is_whole(&self) -> bool {
+        let mut homes = self.homes.iter();
+        self.status == ReadStatus::Read
+            && !self.may_leave_one_out
+            && homes.all(|home| home.sessions.is_ok())
     }
 
     /// There is no session to hold a word of.
@@ -45,6 +59,7 @@ impl ListRead {
         Self {
             status,
             homes: vec![],
+            may_leave_one_out: false,
         }
     }
 }
