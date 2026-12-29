@@ -41,6 +41,16 @@
   box-shadow: 0 0 8px color-mix(in srgb, var(--outside-light) 30%, transparent);
   opacity: 0;
 }
+/* In the picture of a terminal, 60 by 42: an element of its own, so its blink repaints no picture. */
+.outside-cursor {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  width: 5px;
+  height: 9px;
+  border-radius: 0.8px;
+  background: currentColor;
+}
 .outside-guide {
   background: var(--color-overlay-2);
 }

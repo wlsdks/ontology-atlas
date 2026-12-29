@@ -1051,6 +1051,6 @@
     },
     "request": "最后的请求",
     "answer": "最后的回复",
-    "goesOn": "这里只显示到此处，其余内容在{terminal, select, none {那个应用} other {{terminal}}}中。"
+    "goesOn": "这里只显示到此处，其余内容在{terminal, select, none {那个应用} other { {terminal} }}中。"
   }
 }
