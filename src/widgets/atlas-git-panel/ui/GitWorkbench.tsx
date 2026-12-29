@@ -323,7 +323,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
           ref={timelineRef}
           id={timelineId}
           onClickCapture={list.onClickCapture}
-          className={cn(gitListColumn(props.head !== null), "min-h-0 @max-fold/page:flex-1", props.head === null ? "pt-(--page-toolbar-height) @max-fold/page:pt-2" : "pt-0", !list.isShown && FOLDED_AWAY)}
+          className={cn(gitListColumn(props.head !== null), "min-h-0 @max-fold/page:flex-1", props.head === null ? "pt-2" : "pt-0", !list.isShown && FOLDED_AWAY)}
         >
           {props.head}
           <MergedWorktreesDoor t={t} vaultPath={vaultPath} />

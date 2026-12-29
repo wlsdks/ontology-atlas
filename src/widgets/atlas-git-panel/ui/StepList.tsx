@@ -244,7 +244,7 @@ export function StepList({
             <li
               key={`day-${item.bucket.key}`}
               aria-hidden
-              className="flex h-10 items-end gap-2 pr-5 pb-1.5 pl-3 text-body text-[color:var(--color-text-tertiary)]"
+              className="flex h-10 items-end gap-2 pr-5 pb-1.5 pl-(--git-row-out) text-body text-[color:var(--color-text-tertiary)]"
             >
               {item.bucket.relation === "today" || item.bucket.relation === "yesterday" ? (
                 <>
@@ -283,7 +283,7 @@ export function StepList({
             <li
               key="outside-row"
               data-testid="atlas-git-outside-row"
-              className="flex min-h-9 items-center py-1.5 pr-5 pl-3"
+              className="flex min-h-9 items-center py-1.5 pr-5 pl-(--git-row-out)"
             >
               {/* Wraps rather than cuts: the sentence is the whole fact. */}
               <span className="min-w-0 text-body leading-body text-[color:var(--color-text-secondary)]">
@@ -372,12 +372,12 @@ export function StepList({
         );
       })}
       {!hasCommits && history.length === 0 ? (
-        <li className="flex flex-col gap-1 py-3 pr-5 pl-3">
+        <li className="flex flex-col gap-1 py-3 pr-5 pl-(--git-row-out)">
           <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("historyEmpty")}</p>
           <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("historyEmptyHint")}</p>
         </li>
       ) : hasMore ? (
-        <li className="py-2 pr-5 pl-3">
+        <li className="py-2 pr-5 pl-(--git-row-out)">
           <button
             type="button"
             data-testid="atlas-git-history-more"
@@ -399,7 +399,7 @@ export function StepList({
       ) : (
         <li
           data-testid="atlas-git-history-end"
-          className="py-3 pr-5 pl-3 text-label leading-label text-[color:var(--color-text-tertiary)]"
+          className="py-3 pr-5 pl-(--git-row-out) text-label leading-label text-[color:var(--color-text-tertiary)]"
         >
           {t("historyEnd")}
         </li>
