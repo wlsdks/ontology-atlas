@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Acts } from "../../src/shared/lib/atlas-client/call";
 
 import { MUCH, openCleanUp } from "./computer-clean-up-fixture";
-import { bridgeCalls, failOnConsoleNoise } from "./work-status-bridge";
+import { bridgeCalls, failOnConsoleNoise, sentTo } from "./work-status-bridge";
 
 /** Clean up, a view of This computer: one press removes what is merged, then clears the build cache. */
 
@@ -62,7 +62,7 @@ for (const [length, samples] of [["long", MUCH], ["short", MUCH.slice(0, 3)]] as
     await page.keyboard.press("Enter");
     await expect(rule).toHaveAttribute("data-keeps-free", "off");
     await expect(choice).toBeFocused();
-    const asked = (await bridgeCalls(page)).invoked.filter(({ command }) => command === "build_output_rule_set").map(({ args }) => JSON.parse(args) as { ask: string; input?: { amount: string | null } });
+    const asked = (await sentTo(page, "build_output_rule_set")) as { ask: string; input?: { amount: string | null } }[];
     expect(asked.filter(({ ask }) => ask === "offer").map(({ input }) => input?.amount)).toEqual(["gb200", null]);
   });
 }

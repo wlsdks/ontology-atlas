@@ -1001,6 +1001,10 @@ export function failOnConsoleNoise() {
 export const bridgeCalls = (page: Page) =>
   page.evaluate(() => (window as unknown as { __workStatusCalls: () => BridgeCalls }).__workStatusCalls());
 
+/** What the page sent for one operation, in order. */
+export const sentTo = async (page: Page, operation: keyof Operations | keyof Acts) =>
+  (await bridgeCalls(page)).invoked.filter(({ command }) => command === operation).map(({ args }) => JSON.parse(args) as unknown);
+
 // ---------------------------------------------------------------- picture D
 
 /** A step as Rust reads it from a session's records, its times seconds before `nowMs`. */

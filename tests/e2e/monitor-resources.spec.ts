@@ -1,12 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import type { Acts, Operations } from "../../src/shared/lib/atlas-client/call";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 
 import { CALM, everyKind, LOADED, longestNames, openPorts, openResources, outsidePort, sessionServers, sessionPort, TWELVE_LOADED, withLoad } from "./monitor-resources-fixture";
 import { FIVE, TWELVE } from "./monitor-sessions-fixture";
 import { buildOutputAnswers } from "../helpers/build-output-answers";
-import { bridgeCalls, failOnConsoleNoise, openView, row, setBuildOutput, setHidden, setLoad, setRows, setStop } from "./work-status-bridge";
+import { bridgeCalls, failOnConsoleNoise, openView, row, sentTo, setBuildOutput, setHidden, setLoad, setRows, setStop } from "./work-status-bridge";
 
 /**
  * The panel of this computer with the bridge stubbed: its bars, its list of ports and that of who uses it, and the
@@ -290,7 +289,6 @@ const disk = (page: Page) => page.getByTestId("monitor-disk");
 const diskLine = (page: Page) => page.getByTestId("monitor-disk-line");
 const diskAct = (page: Page) => page.getByTestId("monitor-disk-act");
 /** What the page sent under the name of an operation, in order. */
-const sentTo = async (page: Page, operation: keyof Operations | keyof Acts) => (await bridgeCalls(page)).invoked.filter(({ command }) => command === operation).map(({ args }) => JSON.parse(args) as unknown);
 const diskAsks = async (page: Page) => (await sentTo(page, "build_output_read")).length;
 
 for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, "ko"], [1040, "ja"], [1040, "zh"]] as const) {
