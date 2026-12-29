@@ -207,9 +207,10 @@ as that run is green.
 The workflow `.github/workflows/release-macos.yml` is two-stage and dispatched
 from `main`; pushing a tag alone starts nothing. An unprivileged admission job
 checks `workflow_dispatch` and `refs/heads/main`, then runs main's
-`desktop:release-source --mode=admit`: the tag must name a commit on `main`'s
-first-parent history (a state `main` had, its head included), that commit must
-contain the newest published stable release, and its `.github/workflows` must
+`desktop:release-source --mode=admit`: the tag must name the exact head of a
+branch `main` merged (the second parent of a merge on `main`'s first-parent
+history), or a commit of that history itself. No other commit of a branch is
+taken. The commit must contain the newest published stable release, and its `.github/workflows` must
 equal those of `main`'s head, whose workflow file runs the release. Every later
 job builds, pins and rechecks that tag commit, not `main`'s head, before
 signing, draft creation, and publication, so `main` keeps merging during a
@@ -239,9 +240,43 @@ replaced by any job of the run, a job's output only by that job.
 
 Three paths use it. **Beta, then promotion**: cut `vX.Y.Z-beta.N`, install it by
 hand, then promote the same bytes to `vX.Y.Z` (steps 1 to 3, then step 7).
-**Direct stable cut**: cut `vX.Y.Z` (steps 1 to 6), for example a same-day fix.
+**Direct stable cut**: cut `vX.Y.Z` (steps 1 to 6) with the one command below.
 A fix found while using a beta merges to `main` and is cut as the next
 `-beta.N`; a promotion is never patched.
+
+### One command
+
+A direct stable cut is one command, from the version branch to publication:
+
+```bash
+pnpm desktop:release -- --ref=<version branch>
+```
+
+Before it, the version branch contains `main` and its own last commit, is pushed
+and has a draft pull request. Run the command in the background: it takes hours.
+It asks GitHub and Git how far the release is and does the next step:
+
+| What is true | What it does next |
+|---|---|
+| The pull request is open, nothing asked yet | What `pr:land` refuses at once, and `desktop:release-github`: secrets, environments, version files, a free tag and Release |
+| Nothing refuses it | `desktop:release-prepare`: every check and every file of the branch's head |
+| The head is prepared | `pr:land`. A head that moved is prepared again first |
+| The pull request is merged, no tag yet | `desktop:release-source --mode=candidate` and `desktop:release-tag` on the merged head; when this process did not prepare that commit, also the release's own verdicts on it |
+| The release would admit it | Pushes `vX.Y.Z` of `package.json` on that commit |
+| The tag is pushed | `desktop:release-source --mode=admit`, and `desktop:release-prepare` on the tag when this process did not prepare it |
+| No release run exists | Dispatches it |
+| The run is going | Watches it |
+| The run waits at the `release` environment | Stops with exit 0 and prints what to check and the approval command (step 4) |
+| The release is public | Opens the `/download` facts pull request, lands it, then `desktop:release-status` |
+
+It writes nothing down between the steps, so after a failure, an interruption or
+the approval the same command goes on; `--tag=vX.Y.Z` does the same once the tag
+is pushed. It never approves, and never moves or deletes a tag: a tag of that
+version on another commit stops it. A red run is named with its rerun command
+and never dispatched a second time. It works in checkouts of its own under the
+system's temporary folder; the landing clears the version branch's worktree.
+
+### The same steps by hand
 
 **1. Check GitHub prerequisites.** `desktop:release-github` checks `gh` auth,
 the active workflow, the `release-signing` policy, secret names at their scopes,
@@ -256,9 +291,9 @@ pnpm desktop:release-github -- --tag=<tag>
 The legacy names `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and
 `APPLE_TEAM_ID` are refused at repository scope; delete any that reappear.
 
-**2. Prove locally, then tag a commit `main` had.** The tag names the commit
-that merged the version: `main`'s head right after that merge, or that same
-merge commit once `main` has moved on.
+**2. Prepare, land, then tag the prepared commit.** The tag names the head of the
+version branch, which is the commit that was prepared, not the commit that merged
+it. Merges that land meanwhile change nothing about that commit.
 
 The version pull request changes `package.json`, so its CI run executes every
 lane. When a last change still has to ship, put the version commit on that
@@ -287,23 +322,20 @@ since the tag names the merge commit. Prepared files are kept three days. A job
 that no runner took is asked for again up to six times (`rerun-lost-jobs.yml`).
 
 ```bash
-pnpm desktop:release-prepare -- --ref=<version branch>   # then land it with pnpm pr:land
-pnpm desktop:release-preflight
-git fetch origin main --tags
-git tag <tag> <the version merge commit on origin/main>
-git push origin <tag>
+pnpm desktop:release-prepare -- --ref=<version branch>
+COMMIT="$(git rev-parse origin/<version branch>)"   # the prepared commit
+pnpm pr:land <version pull request>
+git fetch origin main
+pnpm desktop:release-source -- --mode=candidate --tag=<tag> --sha="$COMMIT" --main-sha="$(git rev-parse origin/main)"
+git switch --detach "$COMMIT"   # the push hook refuses a commit that is not checked out
+git push origin "$COMMIT:refs/tags/<tag>"
 pnpm desktop:release-source -- --mode=admit --tag=<tag> --main-sha="$(git rev-parse origin/main)"
 ```
 
-**3. Dispatch and watch.** This first starts, on the tag, the release files
-(`build-release-files.yml`) when no run built what the tag ships, and waits until
-GitHub lists that run: the release run itself can build only `main`'s head. It
-starts the CI runs the release waits for and the commit's tree lacks: a
-full-set `checks.yml` and a whole run of `windows-beta-check.yml`. A failed
-one is left for you, with its rerun command. Then it dispatches with
-`--ref main`, starts the whole browser suite (`e2e.yml`) on the tag, finds the
+**3. Dispatch and watch.** This dispatches with `--ref main`, finds the
 `workflow_dispatch` run by its title and dispatch time on `main`, and runs
-`gh run watch --exit-status` on it. A beta
+`gh run watch --exit-status` on it. It starts no check and no build: those are
+`desktop:release-prepare`'s, which also takes the tag as `--ref`. A beta
 cut ends here: the release is published as a pre-release and the command prints
 the promotion commands.
 
@@ -327,14 +359,14 @@ waits for it. That job runs no checkout and no `run:` step, only the official
 download and attestation actions, because it holds the OIDC token that signs.
 
 Admission refuses a tag whose `.github/workflows` differ from `main`'s head at
-dispatch, because the workflow file that runs is `main`'s: tag a commit after
-the workflow change, or `main`'s head. GitHub refused `GITHUB_TOKEN` a release
+dispatch, because the workflow file that runs is `main`'s: tag a commit that holds the
+same files. GitHub refused `GITHUB_TOKEN` a release
 whose target commit's workflow files differed from the default branch's, which
 blocked v1.5.0's staging. The draft release therefore names no
 `target_commitish`; the tag, pushed by a person, pins the commit and
 `desktop:release-source --mode=pin` rechecks it before staging and publish. A
 workflow change landing while a run goes has not been tried since; if staging
-or publication is refused for it, tag `main`'s head and dispatch again.
+or publication is refused for it, cut the next version.
 
 The `attest-release` attestation names the workflow that signed: `main`'s head
 at dispatch, which may be newer than the tag's commit. The unsigned files'
@@ -345,8 +377,10 @@ from, the tag's.
 environment. The owner or, by the owner's standing instruction of 2026-12-12,
 the agent running a release the owner asked for gives this approval. Before it:
 
-- for the first release with Atlas Hand, a beta too: an app signed by
-  `hand-trial.yml` was used on the owner's Mac (record `fa353794`);
+- for v2.20.0, the first release with Atlas Hand: an app signed by
+  `hand-trial.yml` was used on the owner's Mac (record `fa353794`). From the
+  release after it on, the app of the release's own draft is that proof, and no
+  separate trial build is made;
 - every earlier job of the run succeeded, and the draft holds every asset of
   all three platforms with its checksum;
 - for a stable release, someone installed those exact bytes on a real Mac,
@@ -376,9 +410,10 @@ asset hashes to the step summary, and uploads an
 `main`.
 
 **5. Land the download facts.** After a successful run, `desktop:release-run`
-regenerates the `/download` facts, re-reads the repository's star and fork
-counts for the same page, and opens a PR with the operator's credentials. Land it with `pnpm pr:land <number>`; if that part failed, retry it
-alone:
+regenerates the `/download` facts in a checkout of its own, re-reads the
+repository's star and fork counts for the same page, and opens a PR with the
+operator's credentials. Land it with `pnpm pr:land <number>`; if that part
+failed, retry it alone, and it goes on where it stopped:
 
 ```bash
 pnpm desktop:release-run -- --tag=<tag> --refresh-only
@@ -398,7 +433,8 @@ pnpm desktop:release-status -- --pr=<number> --tag=<tag>
 pnpm desktop:goal-audit -- --pr=<number> --tag=<tag>
 ```
 
-`desktop:release-status` reports blockers split into local and external, with
+`--pr` is the version pull request: its head, or the commit that merged it, is
+what the tag names. `desktop:release-status` reports blockers split into local and external, with
 copyable `commands[]` and, for signing, `missingSecrets[]`. It supports
 `--json`, `--json-file=<path>`, and `--markdown-file=<path>`. Run standalone,
 it records `local_preflight` as skipped; `desktop:goal-audit` runs the
@@ -411,7 +447,8 @@ check it with `pnpm desktop:verify-hosted`.
 
 ```bash
 git fetch origin --tags
-git tag vX.Y.Z "vX.Y.Z-beta.N^{commit}" && git push origin vX.Y.Z
+git switch --detach "vX.Y.Z-beta.N^{commit}"   # the push hook refuses a commit that is not checked out
+git tag vX.Y.Z && git push origin vX.Y.Z
 pnpm desktop:release-run -- --tag=vX.Y.Z --promote-from=vX.Y.Z-beta.N
 ```
 
@@ -761,9 +798,9 @@ that version; a press shows the command again.
 | `check-release-credentials` or `sign-macos` fails on secrets | `pnpm desktop:release-github -- --tag=<tag>`, then `node scripts/desktop-release/apple-signing-setup.mjs verify`; set values with the commands above |
 | Admission fails: version | Align the four version files at the tagged commit; `pnpm desktop:release-tag -- --tag=<tag> --ref=<tag>` |
 | Admission fails: release facts | The previous release's facts PR has not landed; land it or `pnpm desktop:release-run -- --tag=<previous tag> --refresh-only` |
-| Admission fails: tag not on `main`'s first-parent history | Tag the merge commit `main` holds for the change, or `main`'s head, and dispatch again |
+| Admission fails: the tag names neither a commit of `main`'s first-parent history nor the head of a branch it merged | The tag stays; cut the next version, whose tag names the head of its merged branch. `desktop:release-source -- --mode=candidate` asks this before a tag is pushed |
 | Admission fails: tag lacks the newest stable release | Tag a commit after that release's, such as `main`'s head |
-| Admission fails: workflows differ from `main`'s head | A workflow change landed after the tagged commit: tag a commit after it, or `main`'s head |
+| Admission fails: workflows differ from `main`'s head | A workflow change landed after the tagged commit: cut the next version from a branch that contains it |
 | `find-release-files` refuses to build a commit other than `main`'s head | `gh workflow run build-release-files.yml --ref <tag>`, then dispatch again once that run is going (`desktop:release-run` does both) |
 | `take-release-files` fails because GitHub did not answer | Rerun the job: it has already asked three times, and nothing is proven against the files |
 | `take-release-files` names a mismatch | Do not rerun over it: delete the `build-release-files.yml` run it names, then dispatch the release again so it builds new files |

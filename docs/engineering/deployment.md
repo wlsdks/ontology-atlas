@@ -154,9 +154,11 @@ only the protected dispatched run can.
 
 ### Tagging rules the rehearsal cannot enforce
 
-- **Tag a commit `main` had.** `desktop:release-source` admits a tag on the
-  default branch's first-parent history that contains the newest stable
-  release and holds the same `.github/workflows` as the dispatched head.
+- **Tag the prepared commit.** `desktop:release-source` admits the exact head of
+  a branch the default branch merged (the second parent of that merge), or a
+  commit on the default branch's first-parent history. It must contain the
+  newest stable release and hold the same `.github/workflows` as the dispatched
+  head.
 - **Dispatch from `main`.** After admission, every job pins the admitted SHA;
   later merges to `main` do not invalidate the release.
 - **A rerun needs a clean release slot.** `desktop:release-slot` fails closed if
