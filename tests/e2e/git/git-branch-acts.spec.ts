@@ -603,27 +603,30 @@ test("New branch shows what it will do, starts from another branch on a press, a
   await expect(page.getByTestId("new-worktree").getByTestId("work-box-branch-field")).toHaveValue("docs/apart-now");
 });
 
-test("a switch that ends late leads nobody back from the screen they went to, and its answer waits on Git", async ({ page }) => {
+test("a branch that is made late leads nobody back from the screen they went to, and its answer waits on Git", async ({ page }) => {
   const { holdSwitch } = await open(page);
   let end: () => void = () => {};
   holdSwitch(new Promise<void>((resolve) => (end = resolve)));
-  await goToPlace(page, "branch:main");
-  await head(page).getByTestId("git-switch").click();
+  await page.keyboard.press("Meta+Shift+b");
+  await page.getByTestId("git-new-branch-form").getByRole("textbox").fill("late");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("git-new-branch-create")).toHaveAttribute("aria-busy", "true");
   await page.getByTestId("app-nav-rail-item-map").click();
   await expect(page.getByTestId("git-page")).toHaveCount(0);
-  const elsewhere = page.url();
-  const urls: string[] = [];
-  page.on("framenavigated", (frame) => urls.push(frame.url()));
+  const paths: string[] = [];
+  page.on("framenavigated", (frame) => paths.push(new URL(frame.url()).pathname));
+  const reads = () => page.evaluate(() => (window as unknown as { __repository: { calls: { command: string }[] } }).__repository.calls.length);
+  const before = await reads();
   end();
-  await page.getByTestId("app-nav-rail-item-map").hover();
-  // The read of the repository after the act has ended once the rail's own count answers again.
-  await expect.poll(() => page.evaluate(() => new Promise((resolve) => setTimeout(() => resolve(true), 600)))).toBe(true);
-  expect(page.url()).toBe(elsewhere);
-  expect(urls).toEqual([]);
+  // The repository is read again before anybody would be led to what the act came to.
+  await expect.poll(reads).toBeGreaterThan(before);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 300)))));
+  expect(paths.filter((path) => path.includes("/git"))).toEqual([]);
+  expect(new URL(page.url()).pathname).toBe("/en/topology/");
   await page.getByTestId("app-nav-rail-item-git").click();
-  await expect(branchPress(page)).toContainText("main");
-  await goToPlace(page, "history");
-  await expect(head(page)).toContainText("Switched.");
+  await expect(branchPress(page)).toContainText("docs/late");
+  await openOwnBranch(page);
+  await expect(head(page)).toContainText("Created and switched.");
 });
 
 test("a name with several slashes stands whole behind the beginning that is offered", async ({ page }) => {
