@@ -9,7 +9,7 @@ import { HolderSign } from '../ports/HolderSign';
 import { PRESS, SLIDE } from './Columns';
 
 const CHIP = 66;
-/** The height of a row too. */
+/** The least height of a row too: tiles grow to fill the box. */
 const ICON = 44;
 const GAP = 6;
 const PADDING = 40;
@@ -29,13 +29,13 @@ export function PortsDoor({ lines, at, onOpen }: { lines: readonly PortLine[]; a
       className={cn('group/door absolute flex flex-col justify-between gap-2 overflow-hidden rounded-card bg-[color:var(--color-elevated)] px-5 pb-5 pt-3.5 text-left', SLIDE, PRESS)}>
       <span aria-hidden className="absolute inset-0 transition-colors duration-[var(--motion-fast)] group-hover/door:bg-[color:var(--color-overlay-1)] group-active/door:bg-[color:var(--color-overlay-2)]" />
       <span className="relative flex h-7 items-center gap-2 text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]"><Plug aria-hidden className="size-4.5" />{t('ports')} {count}</span>
-      <span aria-hidden className="relative flex min-h-4 flex-col gap-1.5">
+      <span aria-hidden className="relative flex min-h-4 flex-1 flex-col gap-1.5">
         {packed.map(({ wide, slim }, row) => (
-          <span key={row} className="flex h-11 min-h-4 items-center gap-1.5">
+          <span key={row} className="flex min-h-0 flex-1 gap-1.5">
             {wide.map(({ key, ports, session }) => (
-              <span key={key} className="grid h-full flex-none place-items-center rounded-chip bg-[color:var(--work-part-unheld)] font-mono text-[color:var(--color-text-primary)]" style={{ width: CHIP, background: session ? `color-mix(in srgb, ${sessionColour(session.hue)} var(--work-part-tint), var(--color-elevated))` : undefined }}>{ports[0]}</span>
+              <span key={key} className="grid flex-1 place-items-center rounded-chip bg-[color:var(--work-part-unheld)] font-mono text-[color:var(--color-text-primary)]" style={{ background: session ? `color-mix(in srgb, ${sessionColour(session.hue)} var(--work-part-tint), var(--color-elevated))` : undefined }}>{ports[0]}</span>
             ))}
-            {slim.map(({ key, app, isMacos, name }) => <span key={key} title={name ?? 'macOS'}><HolderSign app={app} isMacos={isMacos} size="large" /></span>)}
+            {slim.map(({ key, app, isMacos, name }) => <span key={key} title={name ?? 'macOS'} className="grid flex-1 place-items-center rounded-chip bg-[color:var(--color-overlay-1)]"><HolderSign app={app} isMacos={isMacos} size="large" /></span>)}
           </span>
         ))}
       </span>
