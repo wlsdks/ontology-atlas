@@ -5,6 +5,7 @@
 //! every path stay in Rust.
 
 mod file_read;
+pub(super) mod ran_with;
 mod records;
 mod steps;
 mod subagents;
@@ -12,6 +13,7 @@ mod tail;
 #[cfg(test)]
 mod tests;
 mod trail;
+pub(crate) mod words;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -136,6 +138,12 @@ impl Follower {
 
     pub(crate) fn facts(&self, key: &SessionKey) -> Option<&SessionFacts> {
         self.sessions.get(key)?.facts.as_ref()
+    }
+
+    /// The session's own file, once its `cwd` said that it is the session's.
+    pub(crate) fn transcript(&self, key: &SessionKey) -> Option<&Path> {
+        let accepted = self.sessions.get(key)?.accepted()?;
+        Some(&accepted.transcript)
     }
 
     /// The steps of a session's lead and of its running subagents, for the step trail; none before

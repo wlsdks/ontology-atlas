@@ -36,7 +36,7 @@ export interface TaskSpell {
 const Red = ({ children }: { children: ReactNode }) => <span className="text-[color:var(--workshop-act-text)]">{children}</span>;
 
 /** What Monitor reads of the agent: the command it runs, or when it came to rest. */
-function SessionLine({ session, ink, nowMs }: { session: ListRow; ink: string; nowMs: number }) {
+function SessionLine({ session, isTask, ink, nowMs }: { session: ListRow; /** Started here; another's is told in the words its own screen uses. */ isTask: boolean; ink: string; nowMs: number }) {
   const t = useTranslations('workStatus');
   const { agent } = session;
   const newest = newestStepOf(agent)?.step ?? null;
@@ -49,7 +49,7 @@ function SessionLine({ session, ink, nowMs }: { session: ListRow; ink: string; n
     case 'quiet':
       return agent.lastSignAtMs === null ? null : <Sentence text={(age) => t('row.subagent.quiet', { age })} sinceMs={agent.lastSignAtMs} nowMs={nowMs} />;
     default:
-      if (agent.line.kind === 'finished' && agent.line.endedAtMs !== null) return <Sentence text={(age) => t('row.finished', { age })} sinceMs={agent.line.endedAtMs} nowMs={nowMs} />;
+      if (agent.line.kind === 'finished' && agent.line.endedAtMs !== null) return <Sentence text={(age) => t(isTask ? 'row.finished' : 'row.answered', { age })} sinceMs={agent.line.endedAtMs} nowMs={nowMs} />;
       return t(agent.state === 'finished' ? 'group.finished' : 'group.idle');
   }
 }
@@ -81,7 +81,7 @@ export function TaskState({ task, session, ask, chosen, isStopping, stayedListed
     if (isStopping) return t('startWork.stopping');
     if (task?.phase.is === 'failed') return <Red>{t('startWork.notStarted')}</Red>;
     if (task?.phase.is === 'making') return <Making startedAt={task.startedAt} />;
-    if (stands) return <Heard stands={stands} asked={ask ? titleOf(ask, true) : waitsForPerson(session) ? question(session.agent.ask!) : null} step={session?.agent.state === 'working' && !isOnlyRunning(session.agent) ? <SessionLine session={session} ink={ink} nowMs={nowMs} /> : null} nowMs={nowMs} />;
+    if (stands) return <Heard stands={stands} asked={ask ? titleOf(ask, true) : waitsForPerson(session) ? question(session.agent.ask!) : null} step={session?.agent.state === 'working' && !isOnlyRunning(session.agent) ? <SessionLine session={session} isTask={task !== null} ink={ink} nowMs={nowMs} /> : null} nowMs={nowMs} />;
     // A request that waits here is told at once, up to ten seconds before Claude Code's own list tells of it.
     if (ask) return <span className="text-[color:var(--color-text-primary)]">{titleOf(ask, true)}</span>;
     if (waitsForPerson(session)) return <span className="text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span>;
@@ -90,7 +90,7 @@ export function TaskState({ task, session, ask, chosen, isStopping, stayedListed
     if (task?.isWithoutAgent && !elsewhere) return t('startWork.terminalOnly');
     if (task && hasEnded(task)) {
       // Its program runs on, so one that rests has not finished.
-      if (elsewhere) return elsewhere.agent.state === 'working' ? <SessionLine session={elsewhere} ink={ink} nowMs={nowMs} /> : t('startWork.runs');
+      if (elsewhere) return elsewhere.agent.state === 'working' ? <SessionLine session={elsewhere} isTask ink={ink} nowMs={nowMs} /> : t('startWork.runs');
       const check = task.account?.check;
       if (check?.is === 'running') return t('taskAccount.checking');
       if ((check?.is === 'refused' && task.holdsMessage) || (task.rules?.refused && task.rules.refused !== 'copyChanged') || task.fromEarlierRun === 'noAgentOpened') return <Red>{t('startWork.notStarted')}</Red>;
@@ -100,7 +100,7 @@ export function TaskState({ task, session, ask, chosen, isStopping, stayedListed
     if (task && spell.doing === 'unheard') return t('startWork.lookThere');
     if (task && spell.doing === 'runs') return t('startWork.runs');
     if (spell.isReopened && isAtRest) return t('group.idle');
-    return session ? <SessionLine session={session} ink={ink} nowMs={nowMs} /> : <span className="font-terminal text-code">{task?.branch}</span>;
+    return session ? <SessionLine session={session} isTask={task !== null} ink={ink} nowMs={nowMs} /> : <span className="font-terminal text-code">{task?.branch}</span>;
   };
   return <span data-testid="work-task-state" className={cn('block h-4 truncate text-label leading-label tabular-nums', ink)}>{said()}</span>;
 }

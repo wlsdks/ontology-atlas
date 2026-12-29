@@ -1078,6 +1078,9 @@ mod terminal {
             ("wezterm-gui", TerminalProgram::Wezterm),
             ("kitty", TerminalProgram::Kitty),
             ("alacritty", TerminalProgram::Alacritty),
+            ("orca-terminal-ho", TerminalProgram::Orca),
+            ("Orca Helper (Ren", TerminalProgram::Orca),
+            ("cmux", TerminalProgram::Cmux),
         ] {
             assert_eq!(terminal_for_name(name), Some(terminal), "{name}");
         }
@@ -1086,8 +1089,7 @@ mod terminal {
             "login",
             "tmux",
             "Orca Agents",
-            "orca-terminal-ho",
-            "cmux",
+            "orca-menu-bar",
             "launchd",
             "Codex",
         ] {

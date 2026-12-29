@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import type {
-  AgentSessionsRead, CommandLineRead, ComputerInALine, FilePulseRead, LoadAnswer, OpenWorktree, ServerStopInput, ServerStopped, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
+  AgentSessionsRead, CommandLineRead, ComputerInALine, FilePulseRead, LastWords, LoadAnswer, OpenWorktree, ServerStopInput, ServerStopped, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
 } from '@/shared/contract/work-status';
 
 import { offer, press } from '../atlas-client/act';
@@ -90,6 +90,14 @@ export async function setSessionNamesRead(on: boolean): Promise<void> {
  */
 export async function readStepTrail(repositoryPath: string, since: number | null): Promise<Reply<StepTrailRead | null>> {
   return isWorkStatusAvailable() ? call('work_status_step_trail', { repositoryPath, since }) : NO_APP;
+}
+
+/**
+ * What the person last asked of the opened session and what its agent answered since. `null` names no
+ * session: Rust lets go of what it held.
+ */
+export async function readLastWords(repositoryPath: string, openedPid: number | null): Promise<Reply<LastWords | null>> {
+  return isWorkStatusAvailable() ? call('work_status_last_words', { repositoryPath, openedPid }) : NO_APP;
 }
 
 /**

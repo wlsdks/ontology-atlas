@@ -134,6 +134,8 @@ export const ACCEPTED = {
       'workStatus.terminal.iterm': "a terminal app's own name, shown as written",
       'workStatus.terminal.atlas': "this app's own name, shown as written",
       'workStatus.terminal.ghostty': "a terminal app's own name, shown as written",
+      'workStatus.terminal.orca': "a terminal app's own name, shown as written",
+      'workStatus.terminal.cmux': "a terminal app's own name, shown as written",
       'workStatus.terminal.vscode': "a terminal app's own name, shown as written",
       'workStatus.terminal.cursor': "a terminal app's own name, shown as written",
       'workStatus.terminal.warp': "a terminal app's own name, shown as written",

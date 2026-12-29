@@ -1,31 +1,41 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
-import type { AskAnswer, ListRow, Monitor, MonitorActions } from '@/widgets/work-monitor';
+import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
+import { type AskAnswer, goesOnHereOf, type ListRow, type Monitor, type MonitorActions, PROBE } from '@/widgets/work-monitor';
+import { useLastWords } from '../../../model/use-last-words';
 import { useAnswerSaid } from '../../ask/ask-words';
 import { WaitCard } from '../../ask/WaitCard';
-import { BranchName, PROBE, StateWord, WaitWord } from '@/widgets/work-monitor';
 import { BackgroundSteps, LastSteps } from './LastSteps';
-import { DoingNow, Subagents, stepNowOf } from './DoingNow';
-import { hasChanges } from './has-changes';
+import { DoingNow, stepNowOf } from './DoingNow';
+import { LastWords } from './LastWords';
+import { OutsideAsk } from './OutsideAsk';
+import { OutsideGuide, OutsideLight } from './OutsideGuide';
+import { StateSentence } from './StateSentence';
+import { SubagentLanes } from './SubagentLanes';
 import { useLettersAcross } from './use-letters-across';
 
-/** Before and after a step's command: its time, how long it took, and their gaps. */
-const STEP_SIDES_PX = 144;
+/** Beside a step's command: the column's own margins, its time, how long it took, and their gaps. */
+const STEP_SIDES_PX = 200;
 
 export interface ElsewhereStageProps {
   monitor: Monitor;
   session: ListRow;
-  /** What it changed, before the steps it took, where there is no room beside them. */
+  /** What it left to do and changed, before the steps it took, where there is no room beside them. */
   changed: ReactNode;
+  /** That is told, here or beside. */
+  hasPanel: boolean;
   /** Goes to its commits, for a request to push them. */
   onSeeCommits: () => void;
+  /** The session goes on as this task. */
+  onWentOn: (task: string) => void;
 }
 
-/** An agent in no terminal of a task's: what it does now or asks, and what it did before. One in Atlas's own chat is answered here. */
-export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: ElsewhereStageProps) {
+/** An agent in no terminal of a task's: in one sentence what it does and whether it needs the person, then the work behind that. One in Atlas's own chat is answered here. */
+export function ElsewhereStage({ monitor, session, changed, hasPanel, onSeeCommits, onWentOn }: ElsewhereStageProps) {
   const t = useTranslations('workStatus');
   const card = useTranslations('workCard');
   const [isScrolled, setIsScrolled] = useState(false);
@@ -48,51 +58,57 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
     },
   };
   const stop = monitor.actions.stops.get(agent.key);
-  const branch = <BranchName branch={agent.branch ?? agent.folder?.split('/').at(-1) ?? ''} className="font-terminal text-code leading-code text-[color:var(--color-text-secondary)]" />;
   const names = new Map(sessions.map((each) => [each.agent.key, each.name]));
   const sharedWith = agent.sharesWith.map((key) => names.get(key) ?? key);
-  const about = [
-    t(`tool.${agent.tool}`),
-    agent.model,
-    agent.contextTokens !== null ? t('side.context', { tokens: agent.contextTokens }) : null,
-    agent.pid !== null ? `pid ${agent.pid}` : null,
-    own !== null && !hasChanges(own) ? t(own.uncommitted === null ? 'computer.verdict.unread' : 'startWork.pane.none') : null,
-  ].filter((each) => each !== null);
+  const isOutside = agent.tool !== 'atlas';
+  const works = agent.state === 'working' && agent.line.kind !== 'ended';
+  // Rust reads them out of Claude Code's own files alone.
+  const words = useLastWords(monitor.root, agent.tool === 'claudeCode' && monitor.switches.list && monitor.switches.words ? pidOfAgentKey(agent.key) : null);
+  const isAtRest = !works && !isAsking;
+  const asked = isAsking && ask.kind === 'outside' ? (ask.step?.step ?? null) : null;
+  const above = isAsking ? asked : stepNowOf(agent, nowMs);
+  const isUnread = own !== null && (own.uncommitted === null || (own.commits === null && !own.onBase));
+  // Work that is already in the base branch, or committed to it, has no panel, and was a change all the same.
+  const place = monitor.worktrees.find(({ id }) => id === agent.worktreeId);
+  const isCommittedSince = (place?.lastCommitAt ?? 0) * 1000 >= (agent.startedAtMs ?? Infinity);
+  const hadWork = own !== null && (isCommittedSince || (own.onBase ? own.unpushed !== 0 : (own.commits ?? []).length > 0 || place?.standing === 'merged'));
+  const files = own === null || hasPanel ? null : isUnread ? t('computer.verdict.unread') : hadWork ? null : t('startWork.pane.none');
   return (
-    <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="motion-swap-in min-h-0 min-w-0 flex-1 overflow-y-auto motion-reduce:[animation:none]">
-      <div className="px-5 py-6">
-        <div ref={box} data-testid="monitor-opened" className="relative max-w-220">
+    <div className="motion-swap-in relative flex min-h-0 min-w-0 flex-1 flex-col rounded-[inherit] motion-reduce:[animation:none]">
+      {isOutside && works ? <OutsideLight /> : null}
+      <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="relative min-h-0 flex-1 overflow-y-auto">
+        <div ref={box} data-testid="monitor-opened" className="relative mx-auto grid max-w-172 grid-cols-[minmax(0,1fr)] gap-8 px-6 pb-8 pt-12">
           <span ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-terminal text-code">{PROBE}</span>
+          {isOutside ? <OutsideGuide terminal={agent.terminal} stands={agent.line.kind === 'ended' ? 'ended' : works ? 'works' : 'rests'} goesOnHere={isAsking ? null : goesOnHereOf(agent, monitor.worktrees, monitor.switches.list)} project={monitor.root} onWentOn={onWentOn} /> : null}
           {isAsking ? (
-            <div data-testid="work-elsewhere-ask" className="motion-swap-in rounded-panel bg-[color:var(--color-amber-source-a12)] px-1 pt-3 shadow-[inset_0_0_0_1px_var(--color-amber-source-a42)] motion-reduce:[animation:none]">
-              <div className="flex min-w-0 items-center gap-4 px-3"><WaitWord sinceMs={ask.sinceMs} nowMs={nowMs} />{branch}</div>
-              <WaitCard
-                ask={ask}
-                actions={actions}
-                whole
-                seeCommits={commits > 0 ? <Button size="sm" variant="ghost" data-testid="monitor-see-commits" onClick={onSeeCommits}>{t('row.seeCommits', { count: commits })}</Button> : null}
-              />
+            <div data-testid="work-elsewhere-ask" className={cn('motion-swap-in -mx-4 rounded-card bg-[color:var(--terminal-ground)] motion-reduce:[animation:none]', ask.kind === 'outside' ? 'px-4 pb-5 pt-5' : 'px-1 pt-3')}>
+              {ask.kind === 'outside' ? <OutsideAsk ask={ask} nowMs={nowMs} /> : (
+                <WaitCard
+                  ask={ask}
+                  actions={actions}
+                  whole
+                  seeCommits={commits > 0 ? <Button size="sm" variant="ghost" data-testid="monitor-see-commits" onClick={onSeeCommits}>{t('row.seeCommits', { count: commits })}</Button> : null}
+                />
+              )}
             </div>
           ) : (
-            <>
-              <div className="flex min-h-7 min-w-0 items-center gap-4">
-                {/* Without its colour in the views of this computer: nothing here is told apart by it. */}
-                <StateWord row={{ ...session, hue: null }} nowMs={nowMs} />
-                {branch}
-                {stop ? <Button size="sm" variant="outline" data-testid="monitor-stop" className="ml-auto flex-none" onClick={stop}>{card('stop')}</Button> : null}
-              </div>
-              {answered ? <p role="status" data-testid="work-answered" className="motion-swap-in pt-1.5 text-body leading-body text-[color:var(--color-text-secondary)] motion-reduce:[animation:none]">{answerSaid(answered)}</p> : null}
-              <DoingNow agent={agent} nowMs={nowMs} />
-            </>
+            <StateSentence agent={agent} nowMs={nowMs} showsAnswer={words?.answer != null} aside={stop ? <Button size="sm" variant="outline" data-testid="monitor-stop" className="flex-none" onClick={stop}>{card('stop')}</Button> : null} />
           )}
-          <Subagents subagents={agent.allSubagents} nowMs={nowMs} letters={letters} />
+          {!isAsking && answered ? <p role="status" data-testid="work-answered" className="motion-swap-in text-body leading-body text-[color:var(--color-text-secondary)] motion-reduce:[animation:none]">{answerSaid(answered)}</p> : null}
+          {words ? <LastWords words={words} isAtRest={isAtRest} terminal={agent.terminal} /> : null}
+          {isAsking ? null : <DoingNow agent={agent} nowMs={nowMs} letters={letters} />}
+          <SubagentLanes subagents={agent.allSubagents} nowMs={nowMs} />
           {changed}
-          <LastSteps key={trail.status} row={session} trail={trail} nowMs={nowMs} isScrolled={isScrolled} above={isAsking ? null : stepNowOf(agent, nowMs)} letters={letters} />
+          <LastSteps key={trail.status} row={session} trail={trail} nowMs={nowMs} isScrolled={isScrolled} isAsking={isAsking} above={above} letters={letters} />
           <BackgroundSteps steps={agent.background.map(({ step }) => step)} letters={letters} />
-          <p className="flex flex-wrap gap-x-4 pt-6 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{about.map((each) => <span key={each}>{each}</span>)}</p>
-          {sharedWith.length > 0 ? <p className="pt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('row.shares', { who: sharedWith.join(', ') })}</p> : null}
+          {files !== null || sharedWith.length > 0 ? (
+            <div className="grid gap-1 text-body leading-body text-[color:var(--color-text-secondary)]">
+              {files ? <p>{files}</p> : null}
+              {sharedWith.length > 0 ? <p>{t('row.shares', { who: sharedWith.join(', ') })}</p> : null}
+            </div>
+          ) : null}
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

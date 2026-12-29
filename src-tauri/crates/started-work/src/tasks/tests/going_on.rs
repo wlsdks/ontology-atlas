@@ -294,3 +294,138 @@ fn a_terminal_alone_opens_in_a_worktree_that_is_there() {
     assert_eq!(desk.said("where").unwrap().trim_end(), folder);
     assert!(desk.calls().is_empty());
 }
+
+#[test]
+fn an_ended_conversation_goes_on_in_its_own_worktree_and_again_after_a_restart() {
+    let mut desk = Desk::new();
+    let (shop, there) = (desk.at("shop"), desk.at("beside"));
+    git(
+        &shop,
+        &[
+            "worktree",
+            "add",
+            "-qb",
+            "fix/login",
+            there.to_str().unwrap(),
+        ],
+    );
+    let conversation = Uuid::new_v4();
+    let began = format!("home/said/began-{conversation}");
+    fs::write(desk.at(&began), "").unwrap();
+
+    let found = desk.work.worktree_of(&shop, &there).unwrap();
+    assert_eq!((&found.repository, &found.top), (&shop, &there));
+    let Err(Refusal::BranchOpenHere { folder }) = desk.work.worktree_of(&shop, &shop) else {
+        panic!("no task works in the main checkout")
+    };
+    assert_eq!(folder, shop);
+
+    let ask = |reference: &str| Ask {
+        own: on(reference),
+        conversation: Some(EarlierConversation {
+            id: conversation,
+            ran_in: there.clone(),
+        }),
+        ..desk.ask("")
+    };
+    desk.branch_with_work("free");
+    let elsewhere = desk
+        .work
+        .start(&Turns::of_the_app(), &ask("refs/heads/free"));
+    assert!(
+        matches!(elsewhere, StartAnswer::Refused { .. }),
+        "a new folder would not hold the conversation: {elsewhere:?}"
+    );
+    let StartAnswer::Started { task } = desk.work.start(&Turns::of_the_app(), &ask(&found.branch))
+    else {
+        panic!("it goes on")
+    };
+    assert_eq!(task.folder, there);
+    let resumed = |times: usize| Some(format!("resume {conversation}\n").repeat(times));
+    let told = || format!("{:?}", desk.said("calls"));
+    until(|| desk.said("calls") == resumed(1), told);
+
+    desk.restart();
+    let rows = desk.work.list().unwrap();
+    desk.work.continue_with(rows[0].id, "", SIZE).unwrap();
+    let told = || format!("{:?}", desk.said("calls"));
+    until(|| desk.said("calls") == resumed(2), told);
+}
+
+#[test]
+fn a_worktree_outside_what_was_opened_is_found_by_its_project_alone() {
+    let mut desk = Desk::new();
+    desk.work.settings.is_granted = |folder| folder.ends_with("shop");
+    let (shop, there) = (desk.at("shop"), desk.at("beside"));
+    let place = there.to_str().unwrap();
+    git(&shop, &["worktree", "add", "-qb", "fix/login", place]);
+    let found = |asked: &Path, folder: &Path| desk.work.worktree_of(asked, folder);
+    let below = there.join("deep");
+    fs::create_dir(&below).unwrap();
+    for folder in [&there, &below] {
+        let found = found(&shop, folder).unwrap();
+        assert_eq!((&found.repository, &found.top), (&shop, &there));
+        assert_eq!(found.branch, "refs/heads/fix/login");
+    }
+    assert_eq!(found(&there, &there), Err(Refusal::NotGranted));
+
+    let second = desk.at("second");
+    let place = second.to_str().unwrap();
+    git(&shop, &["worktree", "add", "-qb", "fix/other", place]);
+    let entry = fs::read_to_string(there.join(".git")).unwrap();
+    fs::copy(second.join(".git"), there.join(".git")).unwrap();
+    assert_eq!(found(&shop, &there), Err(Refusal::FolderReplaced));
+    fs::write(there.join(".git"), entry).unwrap();
+    assert!(found(&shop, &there).is_ok());
+
+    let other = below.join("vendored");
+    test_git_settings::repository(&other, &test_git_settings::TESTER);
+    assert_eq!(found(&shop, &other), Err(Refusal::FolderGone));
+    fs::remove_file(there.join(".git")).unwrap();
+    fs::write(
+        there.join(".git"),
+        format!("gitdir: {}", other.join(".git").display()),
+    )
+    .unwrap();
+    assert_eq!(found(&shop, &there), Err(Refusal::FolderReplaced));
+}
+
+#[test]
+fn a_worktree_opened_without_its_main_folder_takes_no_task_itself() {
+    let mut desk = Desk::new();
+    desk.work.settings.is_granted = |folder| folder.ends_with("beside");
+    let (shop, there, second) = (desk.at("shop"), desk.at("beside"), desk.at("second"));
+    for (branch, folder) in [("fix/login", &there), ("fix/other", &second)] {
+        let folder = folder.to_str().unwrap();
+        git(&shop, &["worktree", "add", "-qb", branch, folder]);
+    }
+    let found = |folder: &Path| desk.work.worktree_of(&there, folder);
+    assert_eq!(found(&there), Err(Refusal::NotGranted));
+    assert_eq!(found(&second).unwrap().repository, there);
+    assert!(matches!(found(&shop), Err(Refusal::BranchOpenHere { .. })));
+}
+
+#[test]
+fn a_start_without_the_right_to_change_the_repository_makes_nothing_of_it() {
+    let desk = Desk::new();
+    git(&desk.at("shop"), &["branch", "fix/login"]);
+    let before = git(&desk.at("shop"), &["worktree", "list"]);
+    let ask = Ask {
+        own: on("refs/heads/fix/login"),
+        ..desk.ask("go on")
+    };
+    let answer = desk.work.start_in_what_is_there(&ask);
+    let why = Refusal::FolderGone;
+    assert_eq!(answer, StartAnswer::Refused { why });
+    assert_eq!(git(&desk.at("shop"), &["worktree", "list"]), before);
+    assert!(desk.work.held().tasks.is_empty(), "no row is left of it");
+
+    let there = desk.at("beside");
+    let place = there.to_str().unwrap();
+    git(
+        &desk.at("shop"),
+        &["worktree", "add", "-q", place, "fix/login"],
+    );
+    let answer = desk.work.start_in_what_is_there(&ask);
+    assert!(matches!(answer, StartAnswer::Started { .. }), "{answer:?}");
+}
