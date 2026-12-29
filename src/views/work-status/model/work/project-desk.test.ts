@@ -64,6 +64,13 @@ describe('the terminals of a project folder', () => {
     expect(openShell).toHaveBeenCalledExactlyOnceWith('own-1', expect.anything());
   });
 
+  it('starts the first shell, and the one that takes its place, at the size its place holds', async () => {
+    const { desk, openShell } = deskOver();
+    await desk.arrive(ROOT, { cols: 80, rows: 30 });
+    await desk.close(ROOT, 'new-1');
+    expect(openShell.mock.calls).toEqual([['own-1', { cols: 80, rows: 30 }], ['own-1', { cols: 80, rows: 30 }]]);
+  });
+
   it('finds those that run there, and opens none beside them', async () => {
     const { desk, openShell, ids } = deskOver(['left-1', 'left-2']);
     await desk.arrive(ROOT);
