@@ -58,8 +58,9 @@ import { ProjectTabs, useTerminalTab } from './terminals/ProjectTabs';
 import { TaskTabs } from './terminals/TaskTabs';
 import { useStartables } from './terminals/use-startables';
 import { isFolderAway, isTidiedAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
-import { cameInRow } from './row-line';
+import { cameInRow, glyphOf } from './row-line';
 import { headOf } from './came/what-came';
+import type { RowGlyph } from './StateGlyph';
 import { useTaskAddress } from '../../model/work/use-task-address';
 import { useTaskChanges } from './use-task-changes';
 import { useTaskEnds } from './use-task-ends';
@@ -74,6 +75,9 @@ const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift
 /** From the page's left edge: the list's button over the list's right end, then the tabs, 8 past the list. */
 const LIST_BUTTON_X = 244;
 const HEAD_X = 288;
+
+/** The marks of a row whose agent has nothing left to do by itself. */
+const RESTING: ReadonlySet<RowGlyph | null> = new Set<RowGlyph>(['done', 'idle', 'stopped']);
 
 /** Of the open tabs and their panels. */
 const TABS = 'work';
@@ -382,7 +386,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const came = hasCame ? <WhatCameBlock end={end} isBack={isBack} agentName={tool('claudeCode')} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
   const taskRow = shown?.kind === 'task' ? shown : null;
-  const restsHere = taskRow !== null && !waitsForPerson(taskRow.session) && standsOf(taskRow)?.is !== 'works' && standsOf(taskRow)?.is !== 'waits' && spellOf(taskRow).doing !== 'works';
+  // By the mark its own row has, so the card never advises beside a row that says it runs.
+  const restsHere = taskRow !== null && !waitsForPerson(taskRow.session) && RESTING.has(glyphOf(taskRow.task, taskRow.session, spellOf(taskRow), standsOf(taskRow)));
   const leftOfTask = task && !isTidiedAway(task) ? <LeftToDo trees={leftAt(task.folder, monitor)} base={monitor.baseBranch ?? ''} isAtRest={restsHere} /> : null;
 
   const ofRules = useTranslations('ruleVersions');

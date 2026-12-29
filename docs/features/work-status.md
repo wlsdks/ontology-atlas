@@ -173,7 +173,7 @@ on the right, under
   and a command such as `/review` get none.
   In the conversation the message shows the person's own words; one folded line under them, *Atlas
   asked for a report*, opens to what Atlas put behind them.
-- **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: at rest the
+- **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: while it rests, by the same mark as its row, the
   next step and a sentence to copy, while the agent works only where its work is. With nothing left there is no card.
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their

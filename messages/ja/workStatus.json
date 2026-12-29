@@ -338,9 +338,9 @@
       "beyond": "コミット{count}件がまだ{base}にありません"
     },
     "words": {
-      "commit": "{of, select, branch {ブランチ} other {ワークツリー}} <code>{name}</code> の変更をコミットして",
-      "push": "{of, select, branch {ブランチ} other {ワークツリー}} <code>{name}</code> のコミットをプッシュして",
-      "merge": "{of, select, branch {ブランチ} other {ワークツリー}} <code>{name}</code> のコミットを {base} にマージして"
+      "commit": "{of, select, branch {ブランチ} other {ワークツリー}}<code>{name}</code>の変更をコミットして",
+      "push": "{of, select, branch {ブランチ} other {ワークツリー}}<code>{name}</code>のコミットをプッシュして",
+      "merge": "{of, select, branch {ブランチ} other {ワークツリー}}<code>{name}</code>のコミットを{base}にマージして"
     },
     "copy": "伝える言葉をコピー",
     "copied": "コピーしました",

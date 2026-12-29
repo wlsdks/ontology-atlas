@@ -213,6 +213,29 @@ it('goes to the commits of the session they were asked for on, not of the one op
   expect(toCommits()).toBe(1);
 });
 
+it.each([
+  ['a program that runs in another terminal', [], { state: 'finished' }, 'works', false],
+  ['an agent at work', startedTask.terminals, { state: 'working' }, 'works', false],
+  ['an agent that finished', startedTask.terminals, { state: 'finished' }, 'done', true],
+] as const)('advises the next step beside %s as its row marks it', async (_whose, terminals, agent, glyph, advises) => {
+  listed = [{ ...first, terminals: [...terminals] }];
+  onTestFinished(() => void (listed = [first, second]));
+  await workDesk.refresh();
+  const { worktrees, activity } = elsewhereIn(1);
+  const monitor = { ...choosing(first, { worktreeId: worktrees[0]!.id, ...agent }), activity, worktrees: [{ ...worktrees[0]!, path: first.folder }] };
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={monitor} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  await screen.findByTestId('work-task');
+  expect(rowOf('first').querySelector('[data-glyph]')).toHaveAttribute('data-glyph', glyph);
+  // The test's window holds one panel at a time.
+  fireEvent.click(screen.getByTestId('work-panel-result'));
+  const card = await screen.findByTestId('work-left');
+  expect(within(card).queryAllByTestId('work-left-words')).toHaveLength(advises ? 1 : 0);
+});
+
 it('follows a session chosen elsewhere to its task, and moves no view when that session is later read in another folder', async () => {
   await workDesk.refresh();
   const at = (task: StartedTask) => (
