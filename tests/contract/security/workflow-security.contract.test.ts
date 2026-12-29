@@ -315,9 +315,11 @@ describe("workflow security contract", () => {
 
     const jobs = Object.fromEntries(["profile", "build", "sign"].map((job) => [job, jobBlock(source, job)]));
     expect(keysAt(source.slice(source.indexOf("\njobs:\n") + 7), 2)).toEqual(Object.keys(jobs));
-    expect(jobHeader(source, "profile")).toMatch(/^    if: \$\{\{ github\.ref == 'refs\/heads\/main' \}\}$/m);
+    expect(jobHeader(source, "profile")).toContain("    if: ${{ github.ref == 'refs/heads/main' && (inputs.with_profile || inputs.profile_only) }}\n");
     expect(jobHeader(source, "build")).toContain("    if: ${{ github.ref == 'refs/heads/main' && !inputs.profile_only }}\n");
+    // The build runs on main alone, and a profile that was asked for and failed signs nothing.
     expect(jobHeader(source, "sign")).toMatch(/^    needs: \[profile, build\]$/m);
+    expect(jobHeader(source, "sign")).toContain("needs.build.result == 'success' && needs.profile.result == (inputs.with_profile && 'success' || 'skipped')");
 
     const api = ["APPLE_API_KEY_P8_BASE64", "APPLE_API_KEY_ID", "APPLE_API_ISSUER_ID"];
     const certificate = ["APPLE_CERTIFICATE_P12_BASE64", "APPLE_CERTIFICATE_PASSWORD"];
@@ -343,7 +345,7 @@ describe("workflow security contract", () => {
       "Require the files the jobs above made and unpack the app",
       "Write the certificate the app is encrypted for",
       "Import Apple Developer ID certificate",
-      "Sign the app with the profile",
+      "Sign the app",
       "Verify that the signature fits the hand",
       "Pack and encrypt the app and report the digests",
       "Upload the encrypted app",
