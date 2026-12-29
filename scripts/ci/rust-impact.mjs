@@ -9,7 +9,7 @@
  * A pull request or main's hourly run tests the portable crates its change selects, on Linux, and starts
  * none of `WHOLE_RUN_JOBS`. The hourly run's change is everything since the last commit of main whose
  * own run was green (`--green`, newest first). A scheduled run, and one started by hand on main or a tag, is a whole run: it
- * starts every one of them and tests every crate. By hand on a branch, `--systems` names the systems whose jobs start
+ * tests every crate, on a tag on every system and on main on `SYSTEMS_OF_MAIN`. By hand on a branch, `--systems` names the systems whose jobs start
  * (`windows`, `macos`, `linux`), or `all` for a whole run; without a name the plan refuses.
  *
  * A changed file selects its crate (the deepest workspace member whose folder holds it; any other
@@ -44,7 +44,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { JOBS_OF_SYSTEM, PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
+import { JOBS_OF_SYSTEM, PORTABLE_JOB, SYSTEMS_OF_MAIN, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
 import { MAIN_EVENT, lastGreenCommit } from './plan-base.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
@@ -458,7 +458,9 @@ export function systemsByHand({ systems = '', ref = '' }) {
   const named = [...new Set(systems.split(/\s+/).filter(Boolean))];
   const unknown = named.filter((name) => name !== 'all' && !SYSTEMS.includes(name));
   if (unknown.length > 0) throw new Error(`no such system: ${unknown.join(', ')}; name ${SYSTEMS.join(', ')} or all`);
-  const wholeOnly = ref === 'refs/heads/main' || ref.startsWith('refs/tags/');
+  const isMain = ref === 'refs/heads/main';
+  const wholeOnly = isMain || ref.startsWith('refs/tags/');
+  if (isMain && named.length === 0) return SYSTEMS_OF_MAIN;
   if (named.includes('all') || (wholeOnly && named.length === 0)) return SYSTEMS;
   if (wholeOnly) throw new Error('main and a tag take whole runs alone, which a release and `pnpm main:health` read; name no system');
   if (named.length === 0) {
@@ -471,10 +473,10 @@ export function systemsByHand({ systems = '', ref = '' }) {
 /** The workflow outputs for a plan; `portable` names the crates `rust-test-crates.mjs` calls portable. */
 export function planOutputs(plan, portable) {
   const { mode, reason } = plan;
-  const systems = mode === 'whole' ? SYSTEMS : plan.systems ?? [];
+  const systems = plan.systems ?? [];
   return {
     mode, reason, crates: [...plan.crates].sort().join(' '),
-    portable: !plan.systems && portable.some((name) => plan.crates.includes(name)),
+    portable: mode !== 'systems' && portable.some((name) => plan.crates.includes(name)),
     ...Object.fromEntries(SYSTEMS.map((name) => [name, systems.includes(name)])),
   };
 }
@@ -545,7 +547,7 @@ function changesSince(base, head, graph) {
 }
 
 /** What a run this plan may reuse has passed: a whole run for a whole run, the portable tests for the hourly one. */
-const reuseArgs = (outputs) => (outputs.mode === 'whole' ? ['--whole-rust-run'] : [`--require-job=${PORTABLE_JOB}`]);
+const reuseArgs = (outputs) => (outputs.mode === 'whole' ? [`--whole-rust-run=${SYSTEMS.filter((name) => outputs[name])}`] : [`--require-job=${PORTABLE_JOB}`]);
 
 function passingRunOfTree(options, outputs) {
   const result = spawnSync(
@@ -561,8 +563,10 @@ function passingRunOfTree(options, outputs) {
 /** What one event checks: a whole run every crate, a pull request or main's hourly run what its change selects. */
 export function planFor(options, graph) {
   if (options.event === 'schedule' || options.event === 'workflow_dispatch') {
-    const systems = options.event === 'schedule' ? SYSTEMS : systemsByHand(options);
-    if (systems.length === SYSTEMS.length) return everyCratePlan(graph, `a ${options.event} run checks every crate`, 'whole');
+    const systems = options.event === 'schedule' ? SYSTEMS_OF_MAIN : systemsByHand(options);
+    if (systems === SYSTEMS_OF_MAIN || systems.length === SYSTEMS.length) {
+      return { ...everyCratePlan(graph, `a ${options.event} run checks every crate`, 'whole'), systems };
+    }
     return { ...everyCratePlan(graph, `started by hand for ${systems.join(' and ')}`, 'systems'), systems };
   }
   const target = baseFor(options);

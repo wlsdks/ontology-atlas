@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { parse } from "yaml";
 
+import { JOBS_OF_SYSTEM, PORTABLE_JOB } from "../../desktop/whole-rust-run.mjs";
 import { chooseRun, waitForRun } from "./find-release-files.mjs";
 import { RELEASE_FILES_WORKFLOW_PATH as FILES_WORKFLOW_PATH } from "../../lib/release-workflows.mjs";
 import { attestationArgs, boundSubjects, digestReports, expectedReleaseFiles, ghJson, sha256Of } from "./release-files.mjs";
@@ -426,15 +427,18 @@ test("the taking command exits 1 and reports no digest when no attestation answe
   });
 });
 
-/** `gh run list` as it answers for each workflow, the two early ones with these conclusions. */
-const listed = (checks, browser) => {
+/** The whole Rust run while its macOS jobs wait, with those of the other systems as given. */
+const rustJobs = (conclusion) => [PORTABLE_JOB, ...JOBS_OF_SYSTEM.windows, ...JOBS_OF_SYSTEM.linux].map((name) => ({ name, conclusion }));
+
+/** `gh run list` as it answers for each workflow, with these conclusions; the Rust run is still going. */
+const listed = (checks, browser, rust = "success") => {
   const row = (databaseId, displayTitle, conclusion) => [{ databaseId, displayTitle, conclusion, status: conclusion ? "completed" : "in_progress", createdAt: "2026-12-29T04:00:00Z", event: "workflow_dispatch" }];
-  return { "--workflow checks.yml": row(1, "Checks: full set", checks), "--workflow e2e.yml": row(2, "Browser suite: whole run", browser), "run list": [] };
+  return { "--workflow checks.yml": row(1, "Checks: full set", checks), "--workflow e2e.yml": row(2, "Browser suite: whole run", browser), "--workflow windows-beta-check.yml": row(4, "Rust Checks", ""), "run view 4": { jobs: rustJobs(rust) }, "run list": [] };
 };
 const branch = { "commits/release%2Fv9.8.7": { sha: built, commit: { tree: { sha: tree } } }, "compare/main...": { behind_by: 0 }, "/runs?event": { workflow_runs: [] }, "workflow run": "" };
 const startedBy = ({ calls }) => calls.filter((line) => line.startsWith("workflow run")).map((line) => line.split(" ")[2]);
 
-test("preparing starts the checks the branch's tree lacks, and builds no app before Checks and the browser suite are green", () => {
+test("preparing starts the checks the branch's tree lacks, and builds no app before all that needs no Mac is green", () => {
   const args = ["--", "--ref=release/v9.8.7", "--wait-minutes=0"];
   const first = command("prepare-release.mjs", args, { ...branch, "run list": [] });
   assert.deepEqual(startedBy(first), ["checks.yml", "windows-beta-check.yml", "e2e.yml"]);
@@ -447,9 +451,9 @@ test("preparing starts the checks the branch's tree lacks, and builds no app bef
 
   const green = command("prepare-release.mjs", args, { ...branch, ...listed("success", "success") });
   assert.equal(green.status, 0, green.stderr);
-  assert.deepEqual(startedBy(green), ["windows-beta-check.yml", "build-release-files.yml"]);
-  for (const [checks, browser] of [["failure", "success"], ["success", "failure"], ["success", ""]]) {
-    const held = command("prepare-release.mjs", args, { ...branch, ...listed(checks, browser) });
+  assert.deepEqual(startedBy(green), ["build-release-files.yml"]);
+  for (const [checks, browser, rust] of [["failure", "success"], ["success", "failure"], ["success", ""], ["success", "success", ""]]) {
+    const held = command("prepare-release.mjs", args, { ...branch, ...listed(checks, browser, rust) });
     assert.equal(held.status, 1);
     assert.ok(!startedBy(held).includes("build-release-files.yml"), `an app was built with Checks ${checks} and the browser suite ${browser || "going"}`);
   }
@@ -464,7 +468,7 @@ test("preparing waits for a second browser suite after a red one, and for a run 
   const green = listed("success", "failure");
   const suites = [...green["--workflow e2e.yml"], { ...green["--workflow e2e.yml"][0], databaseId: 3, conclusion: "", status: "in_progress", createdAt: "2026-12-29T05:00:00Z" }];
   const again = command("prepare-release.mjs", args, { ...branch, ...green, "--workflow e2e.yml": suites });
-  assert.deepEqual(startedBy(again), ["windows-beta-check.yml"], "a third suite was started beside the second");
+  assert.deepEqual(startedBy(again), [], "a third suite was started beside the second");
   assert.match(again.stdout, /not starting e2e\.yml[^\n]*still in_progress/);
 
   const lost = { "actions/runs/1/attempts/1/jobs": { jobs: [{ name: "macOS", conclusion: "cancelled", runner_name: "" }] } };

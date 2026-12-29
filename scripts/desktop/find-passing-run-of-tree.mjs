@@ -7,7 +7,7 @@
  *
  *   node scripts/desktop/find-passing-run-of-tree.mjs --workflow=<file> --tree=<sha> [--repo=owner/name]
  *     [--exclude-run=<id>] [--exclude-event=<event>] [--exempt-job=<name>]...
- *     [--require-job=<name> | --whole-rust-run]
+ *     [--require-job=<name> | --whole-rust-run=<systems>]
  *
  * `--require-job` asks for that job alone, and `--whole-rust-run` for a run that `whole-rust-run.mjs`
  * calls whole. `--exclude-event` leaves out the runs of an event that checks less than this one.
@@ -25,13 +25,13 @@ export const RUN_LIMIT = 40;
 
 /**
  * The newest run whose head has `tree` and whose every job but the exempt ones concluded `success`;
- * with `requireJob`, that job; with `wholeRust`, a whole Rust run, or the one behind a run that reused it.
+ * with `requireJob`, that job; with `wholeRust`, a whole Rust run of those systems, or the one behind a run that reused it.
  * A run whose jobs were all skipped (a draft, a queued component) proves nothing and never matches.
  *
- * @param {{ runs: Array<{ databaseId: number, headSha: string }>, tree: string, treeOf: (sha: string) => string | null, jobsOf: (id: number) => Array<{ name: string, conclusion: string }>, exemptJobs?: string[], requireJob?: string | null, wholeRust?: boolean, dispatchTitle?: string | null }} input
+ * @param {{ runs: Array<{ databaseId: number, headSha: string }>, tree: string, treeOf: (sha: string) => string | null, jobsOf: (id: number) => Array<{ name: string, conclusion: string }>, exemptJobs?: string[], requireJob?: string | null, wholeRust?: string[] | null, dispatchTitle?: string | null }} input
  * @returns {number | null}
  */
-export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], requireJob = null, wholeRust = false, dispatchTitle = null, excludeEvent = null }) {
+export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], requireJob = null, wholeRust = null, dispatchTitle = null, excludeEvent = null }) {
   const exempt = new Set(exemptJobs);
   for (const run of runs) {
     if (excludeEvent !== null && run.event === excludeEvent) continue;
@@ -39,7 +39,7 @@ export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], 
     if (dispatchTitle !== null && run.event === "workflow_dispatch" && run.displayTitle !== dispatchTitle) continue;
     if (treeOf(run.headSha) !== tree) continue;
     if (wholeRust) {
-      const behind = WHOLE_RUN_EVENTS.includes(run.event) ? wholeRunBehind(run.databaseId, jobsOf) : null;
+      const behind = WHOLE_RUN_EVENTS.includes(run.event) ? wholeRunBehind(run.databaseId, jobsOf, wholeRust) : null;
       if (behind !== null) return behind;
       continue;
     }
@@ -50,7 +50,7 @@ export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], 
 }
 
 function parseArgs(argv) {
-  const options = { repo: DEFAULT_REPO, workflow: "", tree: "", excludeRun: "", exemptJobs: [], requireJob: null, wholeRust: false, dispatchTitle: null, excludeEvent: null };
+  const options = { repo: DEFAULT_REPO, workflow: "", tree: "", excludeRun: "", exemptJobs: [], requireJob: null, wholeRust: null, dispatchTitle: null, excludeEvent: null };
   for (const arg of argv) {
     if (arg.startsWith("--repo=")) options.repo = arg.slice("--repo=".length);
     else if (arg.startsWith("--workflow=")) options.workflow = arg.slice("--workflow=".length);
@@ -58,7 +58,7 @@ function parseArgs(argv) {
     else if (arg.startsWith("--exclude-run=")) options.excludeRun = arg.slice("--exclude-run=".length);
     else if (arg.startsWith("--exempt-job=")) options.exemptJobs.push(arg.slice("--exempt-job=".length));
     else if (arg.startsWith("--require-job=")) options.requireJob = arg.slice("--require-job=".length);
-    else if (arg === "--whole-rust-run") options.wholeRust = true;
+    else if (arg.startsWith("--whole-rust-run=")) options.wholeRust = arg.slice("--whole-rust-run=".length).split(",");
     else if (arg.startsWith("--exclude-event=")) options.excludeEvent = arg.slice("--exclude-event=".length);
     else if (arg.startsWith("--dispatch-title=")) options.dispatchTitle = arg.slice("--dispatch-title=".length);
     else throw new Error(`unknown argument: ${arg}`);

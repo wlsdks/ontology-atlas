@@ -1481,7 +1481,7 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
       for (const job of jobNames(workflow.source)) {
         const header = jobHeader(workflow.source, job);
         // A job no pull request starts needs no word on drafts.
-        const guarded = header.includes(DRAFT_GUARD) || /^    if: github\.event_name != 'pull_request' && [^|]+$/m.test(header);
+        const guarded = header.includes(DRAFT_GUARD) || /^    if: (?:\$\{\{ !failure\(\) && !cancelled\(\) && )?github\.event_name != 'pull_request' && [^|]+$/m.test(header);
         expect(guarded, `${workflow.name}: job ${job} runs on a draft`).toBe(true);
       }
     }

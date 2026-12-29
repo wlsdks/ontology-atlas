@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 /**
  * Starts, on the version branch, everything a release of its Git tree reads: the full-set Checks run,
- * the Windows, macOS and Linux Rust checks and the whole browser suite, and once Checks and the browser
- * suite are green, the release files (`build-release-files.yml`). The files need the scarce macOS
- * runner for longest, and those two refuse most trees while the Rust run is still going, so a tree
- * they refuse builds no app. It waits for them up to `--wait-minutes`; run it in the background.
+ * the whole browser suite and the Rust checks of all three systems, and once everything that needs no
+ * macOS runner is green, the release files (`build-release-files.yml`). A macOS runner is the scarcest, so
+ * it is borrowed last: the app is built once, beside the macOS Rust jobs, which wait the same way. It waits for them up to `--wait-minutes`; run it in the background.
  *
  * The release takes the files while its commit differs from the built one only in tests
  * (`../later-changes.mjs`), and the runs while the tag's tree is the branch's; main may move on after
@@ -19,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { chooseRun, readRunsOfFiles } from "./find-release-files.mjs";
 import { CHANNEL, FILES_WORKFLOW, REPO, ghJson, parseOptions } from "./release-files.mjs";
 import { readUntilSettled } from "../release-run-gate.mjs";
-import { readEarlyVerdicts, startBrowserSuite, startMissingGateRuns, startRun } from "./start-release-runs.mjs";
+import { readVerdictsWithoutMac, startBrowserSuite, startMissingGateRuns, startRun } from "./start-release-runs.mjs";
 
 const PREFIX = "release-prepare";
 const log = (line) => console.log(`[${PREFIX}] ${line}`);
@@ -40,12 +39,12 @@ function requireAdmissible({ ref, tree }) {
   }
 }
 
-/** Throws unless Checks and the browser suite end green in time: a tree they refuse builds no app. */
-async function requireEarlyVerdicts(target, waitMinutes) {
-  const entries = await readUntilSettled({ read: () => readEarlyVerdicts(target), waitMinutes, prefix: PREFIX });
+/** Throws unless all that needs no macOS runner ends green in time: a tree it refuses builds no app. */
+async function requireVerdictsWithoutMac(target, waitMinutes) {
+  const entries = await readUntilSettled({ read: () => readVerdictsWithoutMac(target), waitMinutes, prefix: PREFIX });
   const refused = entries.filter(({ verdict }) => !verdict.ok);
   if (refused.length === 0) return;
-  throw new Error(`${FILES_WORKFLOW} is not started on ${target.ref}: ${refused.map(({ verdict }) => verdict.message).join(" ")} Run this again once both are green; what passed is not run again.`);
+  throw new Error(`${FILES_WORKFLOW} is not started on ${target.ref}: ${refused.map(({ verdict }) => verdict.message).join(" ")} Run this again once they are green; what passed is not run again.`);
 }
 
 async function main(argv) {
@@ -53,7 +52,7 @@ async function main(argv) {
     repo: REPO,
     ref: { pattern: /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]*$/ },
     channel: CHANNEL,
-    "wait-minutes": { pattern: /^\d+$/, fallback: "60" },
+    "wait-minutes": { pattern: /^\d+$/, fallback: "90" },
   });
   const readHead = () => ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(ref)}`]);
   const head = readHead();
@@ -72,7 +71,7 @@ async function main(argv) {
   if (run ?? going) {
     log(`not starting ${FILES_WORKFLOW} on ${ref}: run ${(run ?? going).id} ${run ? "built" : "is building"} what this branch ships`);
   } else {
-    await requireEarlyVerdicts(target, Number(waitMinutes));
+    await requireVerdictsWithoutMac(target, Number(waitMinutes));
     const { sha: newest } = readHead();
     if (newest !== sha) throw new Error(`${ref} moved to ${newest} while its checks ran on ${sha}, and nothing checked the newer commit. Run this again.`);
     if (!startRun({ ...target, file: FILES_WORKFLOW, then: "the release takes its files" })) throw new Error("the release has no files yet.");

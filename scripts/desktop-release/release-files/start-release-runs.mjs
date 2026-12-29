@@ -9,11 +9,13 @@ import { spawnSync } from "node:child_process";
 import { RELEASE_CI_WORKFLOWS, inputFlags, judgeWorkflowRuns, nextStepFor as nextCiStepFor } from "../../desktop/check-release-ci-runs.mjs";
 import { WHOLE_RUN_TITLE, judgeBrowserRuns } from "../check-release-browser-gate.mjs";
 import { judgeFullChecksRuns, nextStepFor as nextFullChecksStepFor } from "../check-release-full-checks.mjs";
+import { countsAsWhole, passedJobsOf } from "../../desktop/whole-rust-run.mjs";
 import { listRunJobs, listWorkflowRuns, newestCountedRuns } from "../release-run-gate.mjs";
 import { isAboutToRerun, readRun } from "./release-files.mjs";
 
 const BROWSER_WORKFLOW = "e2e.yml";
 const CHECKS_WORKFLOW = "checks.yml";
+const [RUST_WORKFLOW] = RELEASE_CI_WORKFLOWS;
 
 function gh(args) {
   const result = spawnSync(process.env.OATLAS_GH_BIN || "gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -87,14 +89,24 @@ const artifactsOf = (repo) => (id) => {
 };
 
 /**
- * The browser gate's verdict, except that a whole run started after a red one is waited for: the gate
- * reads the newest finished run, which must refuse a publish and must not refuse a second try.
+ * A gate's verdict, except that a run started after a red one is waited for: the gate reads the newest
+ * finished run, which must refuse a publish and must not refuse a second try.
  */
-function judgeSuite({ runs, repo }) {
-  const verdict = judgeBrowserRuns({ runs, artifactsOf: artifactsOf(repo) });
-  const { running } = newestCountedRuns(runs, (run) => run?.displayTitle === WHOLE_RUN_TITLE);
+function orNewerRun(verdict, runs, counts) {
+  const { running } = newestCountedRuns(runs, counts);
   if (verdict.ok || !running || Date.parse(running.createdAt) < Date.parse(verdict.run?.createdAt ?? 0)) return verdict;
-  return { ok: false, state: "running", run: running, message: `the whole browser suite is still ${running.status}${running.url ? ` (${running.url})` : ""}.` };
+  return { ok: false, state: "running", run: running, message: `${running.displayTitle || "a newer run"} is still ${running.status}${running.url ? ` (${running.url})` : ""}.` };
+}
+
+const judgeSuite = ({ runs, repo }) =>
+  orNewerRun(judgeBrowserRuns({ runs, artifactsOf: artifactsOf(repo) }), runs, (run) => run?.displayTitle === WHOLE_RUN_TITLE);
+
+/** The whole Rust run as far as it needs no macOS runner: its macOS jobs start last, beside the app's build. */
+function judgeOtherSystems({ runs, repo }) {
+  const jobsOf = (id) => listRunJobs({ repo, id, fail: refuse });
+  const verdict = orNewerRun(judgeWorkflowRuns({ runs, workflow: RUST_WORKFLOW, jobsOf }), runs, (run) => countsAsWhole(run, jobsOf));
+  if (verdict.state !== "running" || !passedJobsOf(jobsOf(verdict.run.databaseId), ["windows", "linux"])) return verdict;
+  return { ...verdict, ok: true, state: "success" };
 }
 
 /**
@@ -130,13 +142,14 @@ function settled({ repo }, read) {
 }
 
 /**
- * The verdicts of the full-set Checks run and the whole browser suite, which end long before the Rust
- * run does. One that was just started is not listed at once, so an absent one counts as going.
+ * The verdicts of everything that needs no macOS runner. A run that was just started is not listed at
+ * once, so an absent one counts as going.
  */
-export function readEarlyVerdicts(target) {
+export function readVerdictsWithoutMac(target) {
   const { repo } = target;
   return [
     settled(target, () => judgeFullChecksRuns({ runs: listRuns(target, CHECKS_WORKFLOW) })),
     settled(target, () => judgeSuite({ runs: listRuns(target, BROWSER_WORKFLOW), repo })),
+    settled(target, () => judgeOtherSystems({ runs: listRuns(target, RUST_WORKFLOW.file, RUST_WORKFLOW.isHarmless), repo })),
   ].map((verdict) => ({ verdict }));
 }

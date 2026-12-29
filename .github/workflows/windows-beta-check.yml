@@ -579,10 +579,12 @@ jobs:
 
   # The Windows jobs cannot see `cfg(unix)` (260 sites) or macOS-only code, and a macOS runner is free
   # for this public repository. Lint and tests are two jobs so neither waits for the other.
+  # They start once every other job of the run passed or was left out: a macOS runner is borrowed last and
+  # once (2026-12-29). Main's own run starts neither, so no run of main would keep a cache for them.
   lint-rust-macos:
     name: Lint Rust on macOS
-    needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.macos == 'true'
+    needs: [plan, audit-rust, format-rust, test-rust-linux, check-rust-linux, lint-rust-windows, windows-differential, build-rust-tests-windows, test-rust-windows]
+    if: ${{ !failure() && !cancelled() && github.event_name != 'pull_request' && needs.plan.outputs.macos == 'true' }}
     runs-on: macos-15
     # budget: 320s (measured on 2026-12-24: 138 to 311 s)
     timeout-minutes: 15
@@ -603,13 +605,6 @@ jobs:
           toolchain: 1.101.0
           components: clippy
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
       # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
       # empty stand-in saves building the MCP program, as the Windows lint job does.
       - name: Place a stand-in MCP sidecar for cargo
@@ -620,8 +615,8 @@ jobs:
 
   test-rust-macos:
     name: Test Rust on macOS
-    needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.macos == 'true'
+    needs: [plan, audit-rust, format-rust, test-rust-linux, check-rust-linux, lint-rust-windows, windows-differential, build-rust-tests-windows, test-rust-windows]
+    if: ${{ !failure() && !cancelled() && github.event_name != 'pull_request' && needs.plan.outputs.macos == 'true' }}
     runs-on: macos-15
     # budget: 1280s (measured on 2026-12-24: 945 to 1279 s; a 15-minute limit cut it off twice before)
     timeout-minutes: 40
@@ -640,13 +635,6 @@ jobs:
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
           toolchain: 1.101.0
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Tauri's build script requires the `externalBin` file to exist; no test starts it (the MCP
       # tests start the binary Cargo builds for them), so an empty stand-in replaces the program.

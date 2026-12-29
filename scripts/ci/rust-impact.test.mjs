@@ -307,7 +307,9 @@ test('a scheduled run, one by hand on main or a tag, and one that names every sy
   const branch = { event: 'workflow_dispatch', ref: 'refs/heads/fix/x' };
   for (const options of [{ event: 'schedule', ref: 'refs/heads/main' }, main, { ...main, ref: 'refs/tags/v2.0.0' }, { ...branch, systems: 'all' }, { ...branch, systems: 'linux macos windows' }]) {
     const { mode, portable, windows, macos, linux } = planOutputs(planFor(options, GRAPH), PORTABLE);
-    assert.deepEqual([mode, portable, windows, macos, linux], ['whole', true, true, true, true], JSON.stringify(options));
+    // A macOS runner is borrowed for a release alone.
+    const isOfMain = options.ref === 'refs/heads/main';
+    assert.deepEqual([mode, portable, windows, macos, linux], ['whole', true, true, !isOfMain, true], JSON.stringify(options));
   }
 });
 
@@ -387,7 +389,15 @@ test('a pull request and the hourly run start only Linux jobs, and the whole run
     id, name, starts: /\n {4}if: (.+)\n/.exec(block)[1], runner: /\n {4}runs-on: (.+)\n/.exec(block)[1],
   })));
   for (const [system, names] of Object.entries(JOBS_OF_SYSTEM)) {
-    assert.deepEqual(jobs.filter(({ starts }) => starts === `github.event_name != 'pull_request' && needs.plan.outputs.${system} == 'true'`).map(({ name }) => name), names, system);
+    const own = `github.event_name != 'pull_request' && needs.plan.outputs.${system} == 'true'`;
+    const starts = system === 'macos' ? `\${{ !failure() && !cancelled() && ${own} }}` : own;
+    assert.deepEqual(jobs.filter((job) => job.starts === starts).map(({ name }) => name), names, system);
+  }
+  // A macOS runner is the scarcest, so every other job of the run ends green before one is asked for.
+  const isOnMac = ({ runner }) => runner.startsWith('macos');
+  const others = [...new Set(jobs.filter((job) => !isOnMac(job)).map(({ id }) => id))].sort();
+  for (const { id } of jobs.filter(isOnMac)) {
+    assert.deepEqual(/\n {4}needs: \[(.+)\]\n/.exec(workflowJobs(workflow).get(id))[1].split(', ').sort(), others, id);
   }
   const before = jobs.filter(({ name }) => !WHOLE_RUN_JOBS.includes(name));
   assert.deepEqual(before.map(({ id, runner }) => [id, runner]), ['audit-rust', 'format-rust', 'plan', 'test-rust-linux'].map((id) => [id, 'ubuntu-latest']));

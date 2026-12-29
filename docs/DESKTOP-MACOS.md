@@ -272,8 +272,9 @@ it needs lands on `main` and is cut as the next version or `-beta.N`.
 Prepare the version branch as soon as it contains all of `main` and its own last
 commit is pushed, and leave it running in the background. This starts, on the
 branch, a full-set `checks.yml`, a whole Rust run and the whole browser suite,
-and once `checks.yml` and the browser suite are green, the release files: a tree
-those two refuse builds no app. The slowest run takes about 40 minutes. It
+and once everything that needs no macOS runner is green, the release files. A
+macOS runner is borrowed last: the macOS Rust jobs wait for every other job of
+their run, so both start on a tree nothing else can refuse. It
 refuses a branch that lacks commits of `main`, and starts nothing until the
 release facts pass the check that admission repeats on the tag; it reads your
 checkout, which must hold the branch as pushed. The release then takes the files

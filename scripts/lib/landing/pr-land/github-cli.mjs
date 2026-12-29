@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 
 import { MAIN_EVENT } from '../../../ci/plan-base.mjs';
 import { FAILING_SPEC_TITLE } from '../../../ci/run-playwright-ci.mjs';
-import { WHOLE_RUN_EVENTS, countsAsWhole } from '../../../desktop/whole-rust-run.mjs';
+import { SYSTEMS_OF_MAIN, WHOLE_RUN_EVENTS, countsAsWhole } from '../../../desktop/whole-rust-run.mjs';
 import { NO_FULL_RUN, NO_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, holdingRun, unrunJobs } from './main-health.mjs';
 import { neverAcquiredRunner, readsOtherJobs } from './workflow-runs.mjs';
 
@@ -185,7 +185,7 @@ export function createGithub(slug, run = ghRun, sleep = sleepBlocking) {
     };
     let partial = 0;
     for (const row of rows) {
-      if (countsAsWhole(row, jobsOf)) yield row;
+      if (countsAsWhole(row, jobsOf, SYSTEMS_OF_MAIN)) yield row;
       else if ((partial += 1) >= PARTIAL_RUST_RUNS) return;
     }
   }
