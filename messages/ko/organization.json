@@ -510,8 +510,8 @@
       "unknown": "아직 모름",
       "unsupported": "근거 없음"
     },
-    "flagged": "폴더에 없는 숫자나 말한 사람의 말",
-    "numbersNotFound": "폴더에 없는 숫자: {numbers}",
+    "flagged": "근거로 적은 곳에 없는 숫자나 말한 사람의 말",
+    "numbersNotFound": "근거로 적은 곳에 없는 숫자: {numbers}",
     "speakerWords": "말한 사람의 말이 들어 있어요",
     "countsLabel": "줄의 근거",
     "restsOn": "이 줄의 근거",

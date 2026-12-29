@@ -510,8 +510,8 @@
       "unknown": "まだ不明",
       "unsupported": "根拠なし"
     },
-    "flagged": "フォルダーにない数字、または話した人の言葉",
-    "numbersNotFound": "フォルダーにない数字：{numbers}",
+    "flagged": "根拠に挙げた場所にない数字、または話した人の言葉",
+    "numbersNotFound": "根拠に挙げた場所にない数字：{numbers}",
     "speakerWords": "話した人の言葉が入っています",
     "countsLabel": "行の根拠",
     "restsOn": "この行の根拠",

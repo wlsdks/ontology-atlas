@@ -66,8 +66,8 @@ describe('the fix request', () => {
       'Rui to confirm the threshold of 700.',
     ]);
     const request = buildFixDeliverableRequest({ vaultRoot: ROOT, kind: 'weekly', path: PATH, overview: OVERVIEW, lines: marked, locale: 'ko' });
-    expect(request).toContain('We pay around 450 refunds a month. | 근거 없음; 폴더에 없는 숫자: 450; 말한 사람의 말');
-    expect(request).toContain('A refund approval takes 4 days. | 폴더에 없는 숫자: 4');
+    expect(request).toContain('We pay around 450 refunds a month. | 근거 없음; 근거로 적은 곳에 없는 숫자: 450; 말한 사람의 말');
+    expect(request).toContain('A refund approval takes 4 days. | 근거로 적은 곳에 없는 숫자: 4');
     expect(request).not.toContain('Finance closes its books');
   });
 });

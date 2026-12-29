@@ -99,7 +99,7 @@ A place that holds several answers at once reads as its weakest answer, each
 answer as the strongest basis behind it: a line may state the one that rests
 only on someone's word. A proposing line with no citation has an empty margin
 and is plain text, not a press. A flagged line carries a small dot on its mark
-and one quiet line under its text: the numbers not in the folder (full-width
+and one quiet line under its text: the numbers not in the places it cites (full-width
 digits read as the numbers they are), or that it carries a speaker's words,
 which counts every holder a speaking seat has had, past ones included.
 
