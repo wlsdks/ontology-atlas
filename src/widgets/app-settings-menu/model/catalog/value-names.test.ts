@@ -35,6 +35,7 @@ const VALUES: Record<string, readonly unknown[]> = {
   'zoom-speed': MAP_SPEEDS,
   'walked-path': [true, false],
   'workshop-read-steps': [true, false],
+  'workshop-read-words': [true, false],
   'workshop-read-sessions': [true, false],
   'workshop-read-names': [true, false],
   'workshop-read-pulse': [true, false],

@@ -43,6 +43,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
 
+use crate::last_words::LastWords;
 #[cfg(target_os = "macos")]
 use crate::step_trail;
 use agents_at_work::agent_processes::AgentProcess;
@@ -62,15 +63,18 @@ use held_list::HomeRead;
 use held_list::{HeldList, ListRead};
 #[cfg(unix)]
 pub use homes::{
-    config_homes, conversation_file, conversations_in, holds_conversation, keeps_conversation,
+    config_homes, conversation_file, conversation_found_with, conversations_in, holds_conversation,
+    keeps_conversation,
 };
 use machine_facts::AgentTool;
-pub use of_one::runs_now;
+pub use of_one::{EndedSession, NotEnded, ended_session, runs_now};
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
-use parse::{ListedSession, SessionState};
+use parse::{ListedSession, SessionKey, SessionState};
 use session_facts::SessionFacts;
 #[cfg(target_os = "macos")]
-use session_files::{Follower, Target};
+pub use session_files::ran_with::ran_with;
+#[cfg(target_os = "macos")]
+use session_files::{Follower, Target, words::WordsFile};
 
 /// No task has an account on this system.
 #[cfg(not(unix))]
@@ -96,10 +100,31 @@ pub fn conversation_file(_: &[PathBuf], _: &Path, _: uuid::Uuid) -> Option<PathB
     None
 }
 
+/// As above: no session is gone on with.
+#[cfg(not(unix))]
+pub fn conversation_found_with(_: &Path, _: &Path, _: uuid::Uuid) -> Option<PathBuf> {
+    None
+}
+
+/// As above.
+#[cfg(not(target_os = "macos"))]
+pub fn ran_with(_: &Path) -> Option<RanWith> {
+    None
+}
+
 /// As above: no kept talk is looked for.
 #[cfg(not(unix))]
 pub fn conversations_in(_: &Path, _: &Path) -> Vec<(uuid::Uuid, PathBuf)> {
     Vec::new()
+}
+
+/// What a session's requests were sent with, as Claude Code writes it into the session's file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RanWith {
+    /// An account's sign-in at Anthropic.
+    ASignIn,
+    /// Which key, or whose server, no word tells.
+    AKeyOrElsewhere,
 }
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
@@ -199,6 +224,18 @@ enum StepsRead {
     Asked,
 }
 
+/// Of a session once listed, what a person needs to go on with it after it ended.
+struct ListedBefore {
+    pid: u32,
+    key: SessionKey,
+    folder: PathBuf,
+    /// The config home it ran with, which is its account's.
+    home: PathBuf,
+}
+
+/// The program of one row goes long before as many others were listed.
+const LISTED_BEFORE_CAP: usize = 256;
+
 /// What of a row last answered changes though no read brought a new list.
 #[derive(Debug, PartialEq, Eq)]
 struct AnsweredRow {
@@ -227,9 +264,16 @@ struct Reader {
     /// The files were forgotten since the last ask, so the next one reads them again at once.
     files_forgotten: bool,
     status: ReadStatus,
+    /// Every config home gave its list at the last read.
+    is_read_whole: bool,
     held: HeldList,
+    /// The sessions listed since the read was switched on, those that ended too, the newest last.
+    listed_before: Vec<ListedBefore>,
     #[cfg(target_os = "macos")]
     follower: Follower,
+    /// Of the one session a page has open, while it asks.
+    #[cfg(target_os = "macos")]
+    words: Option<WordsFile>,
     serial: u64,
     answered: Vec<AnsweredRow>,
 }
@@ -270,7 +314,7 @@ pub(super) fn sessions_read(
     };
     #[cfg(target_os = "macos")]
     if steps_ask {
-        STEPS.renew();
+        STEPS.renew(OF_STEPS);
     }
     let read = read_held(
         folders,
@@ -283,7 +327,7 @@ pub(super) fn sessions_read(
     // Counts from the end of a read that took longer than the lease.
     #[cfg(target_os = "macos")]
     if steps_ask {
-        STEPS.renew();
+        STEPS.renew(OF_STEPS);
     }
     read
 }
@@ -414,9 +458,14 @@ fn read_held(
 /// comes every 2 s, or one late, never lets them go, and another page's stepless ask never does.
 #[cfg(target_os = "macos")]
 const STEPS_LEASE: Duration = Duration::from_secs(10);
-/// Ends the steps on its own clock, so a page that asks nothing more leaves none held.
+/// Ends the steps, and the words of the opened session, each on a clock of its own: a page that asks
+/// nothing more leaves none held, and the steps are asked for while no session is open.
 #[cfg(target_os = "macos")]
-static STEPS: Lease = Lease::trying(STEPS_LEASE, end_steps);
+static STEPS: Lease<2> = Lease::trying(STEPS_LEASE, [end_steps, end_words]);
+#[cfg(target_os = "macos")]
+const OF_STEPS: usize = 0;
+#[cfg(target_os = "macos")]
+const OF_WORDS: usize = 1;
 
 /// `STEPS_LEASE` passed with no steps ask: every step held leaves memory. `false` while a read
 /// holds the reader.
@@ -431,6 +480,60 @@ fn end_steps() -> bool {
         reader.end_steps();
     }
     true
+}
+
+/// `STEPS_LEASE` passed with no ask for them. `false` while a read holds the reader.
+#[cfg(target_os = "macos")]
+fn end_words() -> bool {
+    let mut guard = match READER.try_lock() {
+        Ok(guard) => guard,
+        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        Err(TryLockError::WouldBlock) => return false,
+    };
+    if let Some(reader) = guard.as_mut() {
+        reader.words = None;
+    }
+    true
+}
+
+/// What the person last asked of the session `pid` in a worktree of `root`, and what its agent answered.
+/// Only this ask reads any of it, of one session at a time, and what it read goes `STEPS_LEASE` after the
+/// last ask, or at once as `forget_last_words` says.
+pub(crate) fn last_words(root: &Path, pid: u32) -> LastWords {
+    #[cfg(target_os = "macos")]
+    {
+        // Outside the lock: it reads a few small files of each worktree.
+        let worktrees = worktree_folders(root);
+        let mut guard = match READER.try_lock() {
+            Ok(guard) => guard,
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) => return LastWords::NotRead,
+        };
+        let words = guard.as_mut().map_or(LastWords::NotRead, |reader| {
+            reader.last_words(pid, &worktrees)
+        });
+        drop(guard);
+        // Counts from the end of the read, and whatever it left held has a clock from here on.
+        STEPS.renew(OF_WORDS);
+        words
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (root, pid);
+        LastWords::NotRead
+    }
+}
+
+/// The page closed the session, or the person switched this read off.
+pub(crate) fn forget_last_words() {
+    #[cfg(target_os = "macos")]
+    if let Some(reader) = READER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_mut()
+    {
+        reader.words = None;
+    }
 }
 
 #[expect(
@@ -463,15 +566,35 @@ impl Reader {
         }
         let is_due = self.pace.take_turn(now, sessions);
         if is_due {
-            let names_wanted = self
-                .names_asked
-                .is_some_and(|asked| now.saturating_duration_since(asked) < STEADY_GAP);
-            let list = read(names_wanted && self.names_switch.is_on());
-            // A long read counts from its end, so the next one never follows it at once.
-            self.pace.read_ended(Instant::now());
-            self.take(list);
+            self.read_the_list(now, read);
         }
         Some(is_due)
+    }
+
+    /// Whether the list, read anew where it is a second old, tells of every session that runs.
+    fn list_for_press(
+        &mut self,
+        now: Instant,
+        sessions: &[SeenSession],
+        read: impl FnOnce(bool) -> ListRead,
+    ) -> bool {
+        if !self.list_switch.is_on() {
+            return false;
+        }
+        if self.pace.take_press_turn(now, sessions) {
+            self.read_the_list(now, read);
+        }
+        sessions.is_empty() || self.is_read_whole
+    }
+
+    fn read_the_list(&mut self, now: Instant, read: impl FnOnce(bool) -> ListRead) {
+        let names_wanted = self
+            .names_asked
+            .is_some_and(|asked| now.saturating_duration_since(asked) < STEADY_GAP);
+        let list = read(names_wanted && self.names_switch.is_on());
+        // A long read counts from its end, so the next one never follows it at once.
+        self.pace.read_ended(Instant::now());
+        self.take(list);
     }
 
     /// Whether the files are read with steps at this ask: a steps ask, which names its repository,
@@ -528,6 +651,42 @@ impl Reader {
         step_trail::clear();
     }
 
+    #[cfg(target_os = "macos")]
+    fn last_words(&mut self, pid: u32, worktrees: &[(PathBuf, String)]) -> LastWords {
+        let opened = self.list_switch.is_on().then(|| {
+            let sessions = self.held.sessions();
+            let mut of_repository = sessions
+                .into_iter()
+                .filter(|entry| worktree_of(&entry.folder, worktrees).is_some());
+            let entry = of_repository.find(|entry| entry.pid == pid)?;
+            self.follower.transcript(entry.key.as_ref()?)
+        });
+        let ended = || self.transcript_of_ended(pid, worktrees);
+        let Some(transcript) = opened.flatten().map(Path::to_path_buf).or_else(ended) else {
+            self.words = None;
+            return LastWords::NotRead;
+        };
+        let held = self.words.take().filter(|words| words.is_of(&transcript));
+        self.words
+            .insert(held.unwrap_or_else(|| WordsFile::of(&transcript)))
+            .read()
+    }
+
+    /// The file of a session listed before whose program has gone: what was said last is what a person
+    /// decides by whether to go on with it.
+    #[cfg(target_os = "macos")]
+    fn transcript_of_ended(&self, pid: u32, worktrees: &[(PathBuf, String)]) -> Option<PathBuf> {
+        let mut before = self.listed_before.iter();
+        let before = before.find(|before| before.pid == pid)?;
+        let runs = |listed: &ListedSession| listed.pid == pid;
+        if self.held.sessions().into_iter().any(runs) {
+            return None;
+        }
+        worktree_of(&before.folder, worktrees)?;
+        let session = before.key.file_stem().parse().ok()?;
+        conversation_found_with(&before.home, &before.folder, session)
+    }
+
     /// The person's steps switch: off drops every step held at once.
     fn switch_steps(&mut self, on: bool) {
         self.steps_switch = Switch::of(on);
@@ -538,12 +697,35 @@ impl Reader {
     }
 
     /// Holds a read's status and lists, raising the serial when either changed.
-    fn take(&mut self, ListRead { status, homes }: ListRead) {
+    fn take(&mut self, read: ListRead) {
+        self.is_read_whole = read.is_whole();
+        let ListRead { status, homes, .. } = read;
         let has_changed = self.held.take(homes, now_ms());
+        self.remember_listed();
         if has_changed || status != self.status {
             self.status = status;
             self.serial += 1;
         }
+    }
+
+    /// O(listed × [`LISTED_BEFORE_CAP`]).
+    fn remember_listed(&mut self) {
+        let listed = self.held.sessions_by_home().into_iter();
+        let listed = listed.filter_map(|(home, session)| {
+            Some(ListedBefore {
+                pid: session.pid,
+                key: session.key.clone()?,
+                folder: session.folder.clone(),
+                home: home.to_path_buf(),
+            })
+        });
+        let listed: Vec<ListedBefore> = listed.collect();
+        // One program may have begun another conversation since.
+        self.listed_before
+            .retain(|before| !listed.iter().any(|now| now.pid == before.pid));
+        self.listed_before.extend(listed);
+        let over = self.listed_before.len().saturating_sub(LISTED_BEFORE_CAP);
+        self.listed_before.drain(..over);
     }
 
     /// The answer to an ask holding `held_serial`, with rows only when they changed since; a
@@ -691,9 +873,11 @@ pub fn set_reading(on: bool) {
     }
     reader.list_switch = choice;
     reader.held = HeldList::default();
+    reader.listed_before.clear();
     #[cfg(target_os = "macos")]
     {
         reader.follower.clear();
+        reader.words = None;
         step_trail::clear();
     }
     reader.status = ReadStatus::default();
@@ -867,7 +1051,11 @@ pub(crate) fn listed_across(
                 sessions,
             }
         });
-    ListRead::across(asked.collect())
+    let homes: Vec<_> = asked.collect();
+    ListRead {
+        may_leave_one_out: homes.len() == HOMES_CAP,
+        ..ListRead::across(homes)
+    }
 }
 
 /// Whether the home's `sessions/` folder holds a session file (`<pid>.json`). A folder that is

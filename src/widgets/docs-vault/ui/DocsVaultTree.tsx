@@ -20,9 +20,9 @@ import { CONTAINMENT_LISTS } from '@/shared/lib/open-vault/validation-protocol';
 import { cn } from '@/shared/lib/cn';
 import { normalizeForMatch } from '@/shared/lib/search-match/normalize-for-match';
 import { RowButton } from '@/shared/ui';
-import { pageRowClass } from '@/shared/ui/page-ground';
+import { areaRowClass } from '@/shared/ui/surfaces/area';
 
-const TREE_ROW_INSET_PX = 10;
+const TREE_ROW_INSET_PX = 4;
 const TREE_INDENT_PX = 12;
 /** The press and hover a row that stays in its list answers with; the open one is part of its page. */
 const ROW_LIFT = 'motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99]';
@@ -224,7 +224,7 @@ function TreeNode({
         hoverInk="strong"
         className={cn(
           'group transition-[background-color,color,transform] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset',
-          pageRowClass(active),
+          areaRowClass(active),
           !active && ROW_LIFT,
         )}
         style={{ paddingLeft: `${TREE_ROW_INSET_PX + depth * TREE_INDENT_PX}px` }}
@@ -253,7 +253,7 @@ function TreeNode({
         aria-current={holdsOpen ? 'true' : undefined}
         className={cn(
           'font-[var(--font-weight-signature)] transition-[background-color,color,transform]',
-          pageRowClass(holdsOpen),
+          areaRowClass(holdsOpen),
           !holdsOpen && cn(ROW_LIFT, 'hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-secondary)]'),
         )}
         style={{ paddingLeft: `${TREE_ROW_INSET_PX + depth * TREE_INDENT_PX}px` }}
@@ -273,7 +273,7 @@ function TreeNode({
         {docCount > 0 ? (
           <span
             data-token="engraved-numeral"
-            className="flex-none font-mono text-label tabular-nums text-[color:var(--engraved-numeral-face)] [text-shadow:var(--engraved-numeral-text-shadow)]"
+            className={cn('flex-none font-mono text-label tabular-nums [text-shadow:var(--engraved-numeral-text-shadow)]', holdsOpen ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--engraved-numeral-face)]')}
           >
             {docCount}
           </span>
@@ -369,7 +369,7 @@ export function DocsVaultTree({
       data-testid="docs-vault-tree"
       data-answered-query={search?.query}
       aria-busy={searchBehind || ordered === null}
-      className="flex h-full flex-col gap-0.5 overflow-auto py-2 pl-0.5 [--map-node-hole-fill:var(--map-node-stroke-element)]"
+      className="flex h-full flex-col gap-0.5 overflow-auto py-2 pl-2 [--map-node-hole-fill:var(--map-node-stroke-element)]"
     >
       {ordered?.childrenOf(ordered.tree).map((child) => (
         <TreeNode

@@ -16,6 +16,8 @@ pub struct Program {
     pub is_the_systems_own: bool,
     /// An application brought it along.
     pub is_an_apps_own: bool,
+    /// Neither of the two, by a file the system told.
+    pub is_a_persons_own: bool,
 }
 
 /// A program that runs the script it is given.
@@ -54,7 +56,13 @@ impl Program {
                 .unwrap_or_else(|| process.name.clone()),
             is_the_systems_own: file.is_some_and(is_the_systems_own),
             is_an_apps_own: file.is_some_and(is_an_apps_own),
+            is_a_persons_own: file.is_some_and(Self::is_a_persons_own),
         }
+    }
+
+    /// Whether a program run from `file` is neither a part of the system nor one an application brought.
+    pub fn is_a_persons_own(file: &Path) -> bool {
+        !is_the_systems_own(file) && !is_an_apps_own(file)
     }
 }
 

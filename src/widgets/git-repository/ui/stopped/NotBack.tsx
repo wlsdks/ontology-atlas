@@ -1,8 +1,8 @@
 import { useTranslations } from "use-intl";
 
+import { FormSentence } from "@/features/commit-author";
 import type { GitNotBack } from "@/shared/lib/git/repository/merge";
 
-import { FormSentence } from "../form/FormSentence";
 import { GitsWords } from "../form/GitsWords";
 import { useFileNames } from "../use-file-names";
 

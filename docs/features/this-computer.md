@@ -14,9 +14,9 @@ is a tile of its own on the rail, among what is set up, and `g x`. It stands in
 the installed app on macOS alone, since load is read nowhere else; an
 address opened on another system says so.
 
-Two views stand in the title bar: **At a glance** and **Last 15 minutes**. The
+Three views stand in the title bar: **At a glance**, **Last 15 minutes** and **Ports**. The
 page opens at a glance the first time and then on the view left last. The
-address names the view (`?view=overview` or `chart`; `table` is the first one with
+address names the view (`?view=overview`, `chart` or `ports`; `table` is the first one with
 the programs listed, `disk`, an address kept from before, opens the first view), and changing it
 adds no step to Back.
 
@@ -129,6 +129,46 @@ crosshair there, and a session in it opens that session's chart at the same mome
 and span. The plot is one stop for the keyboard: arrows move the moment, Home and
 End jump, Escape lets go.
 
+## Ports
+
+A field asks for the one thing a person comes with: a port that is blocked. It has the
+keyboard as the tab opens. A typed number is answered beside it, and all but its
+holder steps back; Escape empties it. Eight common ports stand under it, always the same
+in the same places, and a press on one asks for it.
+
+| Who has the port | What it says | What a press does |
+|---|---|---|
+| A server of this project | its session, or **No session found that started it** | **Stop**, asked in its row |
+| macOS's AirPlay receiver, on 5000 or 7000 | that it is | opens the setting that turns it off |
+| Another app, or macOS | its name | nothing |
+| Somebody Atlas cannot name | **In use, but Atlas cannot tell by what** | nothing |
+| Nobody | **Nothing uses it** | nothing |
+
+That a port is free is found by trying it, since the list of who listens holds the
+person's own programs alone. Atlas binds it and lets it go at each reading, never
+listening, only while this tab shows.
+
+**Servers** stand one a row, sessions first by number, then the rest by how long they
+have run. A bar shows since when on a clock of the last 24 hours. One process is
+one row, since a stop ends one process.
+
+**Stop** is offered for a server a session of this page started, and for one that no agent
+is behind when it runs from a folder of this project and neither an app nor macOS
+started it. Without a session it is offered for Node.js and Python alone, never in another
+Git checkout inside the project, and never under an agent Atlas started. Atlas knows
+Claude Code and Codex by their programs; a server of another agent in a terminal reads as one
+without a session. The question stands in its row, with **Cancel** under the keyboard. A yes looks
+again and sends one `SIGTERM`; the row then says that it stopped, that it still runs and where
+to end it, that it started again, that another program took the port, or that nothing
+was stopped and why. It never sends a second one by itself, and offers none while it says so.
+The rule and what is logged are in
+[the written exception](../../.claude/rules/surface-exceptions-workshop.md).
+
+**Apps** and macOS stand under them with their ports, and nothing here ends one.
+
+In a window under 1,280 px the common ports take two rows and the clock leaves; since when
+stays in words.
+
 ## States
 
 | State | What shows |
@@ -137,4 +177,6 @@ End jump, Escape lets go.
 | No reading came yet | the totals of the foot of the window, or empty bars that say they are read, and **Reading sessions and programs** |
 | The read is off | **Reading is off** with **Turn on**; the chart keeps its tool uses |
 | A sample failed, or none came for 15 seconds | the last figures dim, with a word that they were not read; the chart breaks its line |
+| No server runs | **No server is running** in the place of the rows |
+| The ports were not read | the rows say so; the common ports are still tried |
 | Windows, Linux | no tile; the address says that load is not read there |

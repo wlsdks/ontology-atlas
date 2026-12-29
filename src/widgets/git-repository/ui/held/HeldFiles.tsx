@@ -2,6 +2,7 @@ import { useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode, type Re
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 
+import { SentencePress } from "@/features/commit-author";
 import type { GitHeldAct, GitHeldFile } from "@/shared/lib/git/repository/discard";
 import { scrollEdgeMask, useScrollEdges } from "@/shared/lib/overlays/use-scroll-edges";
 import { holdFor } from "@/shared/lib/scheduling/delays";
@@ -13,7 +14,6 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { folderOf, nameOf } from "../../lib/file-names";
 import { partsThatDiffer } from "../../lib/folder-forms";
 import type { FileSaid } from "../../model/file-acts";
-import { SentencePress } from "../form/FormSentence";
 import { FileSentence, type FileSentencePresses } from "../pane/FileSentence";
 import { HeldName } from "./HeldName";
 
@@ -163,7 +163,7 @@ export function HeldFiles({ vaultPath, acts, isOpen, onOpen, said, room, presses
         data-testid="git-held-line"
         data-closes-up=""
         style={column ? { bottom: column.foot } : undefined}
-        className={cn("flex shrink-0 items-end", column ? "sticky z-1 mt-5 h-9 border-t border-[color:var(--color-border-soft)] bg-[color:var(--git-list-ground)]" : "mt-3")}
+        className={cn("flex shrink-0 items-end", column ? "sticky z-1 mt-5 h-9 border-t border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]" : "mt-3")}
       >
         <button
           type="button"

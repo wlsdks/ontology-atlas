@@ -79,6 +79,7 @@ export const TYPOGRAPHY_RULES = {
 export const ACCEPTED = {
   '*': {
     residue: {
+      'atlasGit.confirmButton': 'a Git command name, shown as developers type it',
       'atlasGit.remoteFetch': 'a Git command name, shown as developers type it',
       'atlasGit.remotePush': 'a Git command name, shown as developers type it',
       'atlasGit.track.pullLabel': 'a Git command name, shown as developers type it',
@@ -134,6 +135,8 @@ export const ACCEPTED = {
       'workStatus.terminal.iterm': "a terminal app's own name, shown as written",
       'workStatus.terminal.atlas': "this app's own name, shown as written",
       'workStatus.terminal.ghostty': "a terminal app's own name, shown as written",
+      'workStatus.terminal.orca': "a terminal app's own name, shown as written",
+      'workStatus.terminal.cmux': "a terminal app's own name, shown as written",
       'workStatus.terminal.vscode': "a terminal app's own name, shown as written",
       'workStatus.terminal.cursor': "a terminal app's own name, shown as written",
       'workStatus.terminal.warp': "a terminal app's own name, shown as written",

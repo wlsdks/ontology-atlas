@@ -11,6 +11,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { besideTitle, type BesideTitle } from "../../lib/beside-title";
 import { canOpen, type LandedRow } from "../../lib/landed-rows";
 import { MERGED, mergedAlone, readSubject } from "../../lib/read-subject";
+import { CommitMarks } from "../github/CommitMarks";
 import { ListLine } from "../ListLine";
 import { ROW_MENU_KEYS } from "../acts/RowMenuPress";
 import { TagMark } from "../TagMark";
@@ -75,8 +76,8 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
   const isFoundShort = found === null || short.toLowerCase().includes(found.toLowerCase());
   const brought = t("history.brought", { count: commit.brought ?? 0 });
   return (
-    <ListLine top={top} height={height} data-testid="git-commit-row" data-commit={commit.hash} data-own={isOwn || undefined} className="-left-3.5 right-0">
-      <div className={cn("group relative flex min-w-0 flex-1 items-center gap-3.5 mr-2.5 pr-2.5 pl-7.75 text-body", isOpen ? GIT_ROW_OPEN : cn("rounded-card", HOVER))}>
+    <ListLine top={top} height={height} data-testid="git-commit-row" data-commit={commit.hash} data-own={isOwn || undefined} className="-left-(--git-row-out) right-0">
+      <div className={cn("group relative flex min-w-0 flex-1 items-center gap-3.5 mr-1.5 pr-3.5 pl-[calc(var(--git-row-out)+--spacing(4.25))] text-body", isOpen ? GIT_ROW_OPEN : cn("rounded-card", HOVER))}>
         <RowButton
           data-row-index={index}
           tabIndex={tabIndex}
@@ -102,7 +103,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
               shape: "link",
               tone: "muted",
               hoverInk: "strong",
-              className: cn("absolute inset-y-0 left-3.5 z-1 w-4.25 justify-end pr-0.75", !isOpen && !isUnfolded && "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"),
+              className: cn("absolute inset-y-0 left-(--git-row-out) z-1 w-4.25 justify-end pr-0.75", !isOpen && !isUnfolded && "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"),
             })}
           >
             <ChevronRight aria-hidden size={ICON_SIZE.sm} className={cn("transition-transform", isUnfolded && "rotate-90")} />
@@ -112,6 +113,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
           <Subject id={`${id}-title`} text={isFoundShort ? short : title} quiet={isFoundShort && short !== title ? MERGED : ""} whole={title} found={found} room={room} className={cn(TITLE_UNDER_MENU, inkOf(isOpen))} />
           <TitleMenu />
           {beside === null ? null : <Beside id={`${id}-beside`} beside={beside} found={found} label={beside.text === upstream ? t("history.upstreamHere", { upstream }) : undefined} />}
+          <CommitMarks hash={commit.hash} />
           <RowFacts commit={commit} otherAuthor={otherAuthor} />
         </span>
       </div>
@@ -120,7 +122,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
 });
 
 /** What stands under an opened merge, on one ground of its own. */
-const INSET = "mr-2.5 ml-2 min-w-0 flex-1 bg-[color:var(--color-overlay-1)]";
+const INSET = "mr-1.5 ml-2 min-w-0 flex-1 bg-[color:var(--color-overlay-1)]";
 
 /** One commit that a merge brought. */
 export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, height, isOpen, tabIndex, room, found, otherAuthor, onOpen, onFocus }: RowPlace & { row: LandedRow & { kind: "merged" }; otherAuthor: string | null }) {
@@ -130,7 +132,7 @@ export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, 
   return (
     <ListLine top={top} height={height} data-testid="git-merged-row" data-commit={commit.hash}>
       <div className={cn(INSET, isFirst && "rounded-t-card", isLast && "rounded-b-card")}>
-        <div className={cn("relative flex h-8 min-w-0 items-center rounded-chip pr-2.5 pl-3.5 text-body", isOpen ? "bg-[color:var(--color-canvas)]" : HOVER)}>
+        <div className={cn("relative flex h-8 min-w-0 items-center rounded-chip pr-3.5 pl-3.5 text-body", isOpen ? "bg-[color:var(--color-canvas)]" : HOVER)}>
           <RowButton
             data-row-index={index}
             tabIndex={tabIndex}
@@ -146,6 +148,7 @@ export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, 
             <Subject id={`${id}-title`} text={title} found={found} room={room} className={cn(TITLE_UNDER_MENU, inkOf(isOpen))} />
             <TitleMenu />
             {scope === null ? null : <Beside id={`${id}-beside`} beside={{ text: scope, as: "words" }} found={found} />}
+            <CommitMarks hash={commit.hash} />
             <RowFacts commit={commit} otherAuthor={otherAuthor} />
           </span>
         </div>
@@ -165,7 +168,7 @@ export function RestRow({ index, top, height, tabIndex, count, hasFailed, isFirs
   return (
     <ListLine top={top} height={height} data-testid="git-merged-rest">
       <div className={cn(INSET, "rounded-b-card", isFirst && "rounded-t-card")}>
-        <RowButton size="sm" data-row-index={index} tabIndex={tabIndex} onFocus={() => onFocus(index)} onClick={onPress} className={cn("h-8 rounded-chip py-0 pr-2.5 pl-3.5 text-body", TERTIARY, HOVER)}>
+        <RowButton size="sm" data-row-index={index} tabIndex={tabIndex} onFocus={() => onFocus(index)} onClick={onPress} className={cn("h-8 rounded-chip py-0 pr-3.5 pl-3.5 text-body", TERTIARY, HOVER)}>
           <span role="status">{hasFailed ? t("history.broughtFailed") : count === null ? t("historyMoreBusy") : t("docHistoryMore", { count })}</span>
         </RowButton>
       </div>

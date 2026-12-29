@@ -38,7 +38,8 @@
     "connectors": "mcp 服务器 连接 服务",
     "schedules": "计划 定时检查 自动化 运行",
     "git": "git 仓库 远程 分支 历史 自动 提交 作者 邮箱 pull email",
-    "projectSources": "代码文件夹 源码 仓库"
+    "projectSources": "代码文件夹 源码 仓库",
+    "commitAuthor": "提交 作者 名字 邮箱 账号 git"
   },
   "kept": {
     "title": "保存在此文件夹中的文件",

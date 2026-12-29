@@ -268,7 +268,7 @@ pub(super) fn fetch(
 }
 
 /// An anonymous GET straight to GitHub: no proxy, no redirect, https only, at most `limit` bytes.
-pub(super) fn public_request<'a>(
+pub(crate) fn public_request<'a>(
     url: &'a str,
     headers: &'a [(String, String)],
     timeout: Duration,

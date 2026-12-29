@@ -20,7 +20,7 @@ A task begins with one sentence, with the account, the branch and the place on t
 - The person's own shell in each open project's folder.
 - What a task's agent asks, answered once in Atlas or in its terminal (`src-tauri/src/compositions/task_asks/talks.rs`).
 - Agents in the repository's worktrees, and the steps each took, on macOS; which agents, on Linux.
-- This computer's load, on macOS: in the bar at the foot of the window, in a panel over any screen and on a page of its own, `/this-computer`; and stopping one dev server.
+- This computer's load, on macOS: in the bar at the foot of the window, in a panel over any screen and on a page of its own, `/this-computer`; stopping one dev server, with or without a session, and who has a port.
 - Cleaning up merged worktrees.
 
 ## Excludes

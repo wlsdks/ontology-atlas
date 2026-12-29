@@ -30,7 +30,7 @@ const said = (row: SideRow): string => {
 const NOBODY: ReadonlyMap<string, AgentState> = new Map();
 const COUNTED: PastDefault = { defaultBranch: "main", against: "origin/main", commits: { "fix/map": 0, "feat/list": 4, notes: 2, "feat/chat": null, "feat/plan": 7 } };
 const read = ({ refs = REFS, past = COUNTED, agents = NOBODY, ...more }: Partial<Parameters<typeof sideRows>[0] & { refs: ListedRefs; agents: ReadonlyMap<string, AgentState> }> = {}) =>
-  sideRows({ refs, need: branchesByNeed(refs, past, agents), past, folds: new Map(), typed: "", changes: 0, hasOntology: true, ...more });
+  sideRows({ refs, need: branchesByNeed(refs, past, agents), past, folds: new Map(), typed: "", changes: 0, hasGithub: false, hasOntology: true, ...more });
 /** The rows of the branches alone. */
 const branchesOf = (...asked: Parameters<typeof read>) => {
   const rows = read(...asked);
@@ -44,7 +44,7 @@ describe("sideRows", () => {
   });
 
   it.each([["they are counted", undefined], ["Git took too long", { ...COUNTED, commits: null }]])("says of no branch that it is in the default one before %s", (_, past) => {
-    const rows = sideRows({ refs: REFS, need: branchesByNeed(REFS, past, NOBODY), past, folds: new Map(), typed: "", changes: 0, hasOntology: true });
+    const rows = sideRows({ refs: REFS, need: branchesByNeed(REFS, past, NOBODY), past, folds: new Map(), typed: "", changes: 0, hasGithub: false, hasOntology: true });
     expect(sideParts(rows).branches.map((index) => said(rows[index]!)).slice(1)).toEqual(["  main", "  fix/map", "  notes", "  feat/chat", "  feat/plan"]);
   });
 
@@ -141,4 +141,10 @@ it("keeps a commit that was left behind first among the branches, until a branch
   expect(branchesOf({ left: [{ hash: at(70), title: "try a wider list" }] })[0]).toBe("  try a wider list");
   const held = REFS.branches.find((branch) => !branch.isCurrent)!.hash;
   expect(branchesOf({ left: [{ hash: held, title: "try a wider list" }] })[0]).toBe("  main");
+});
+
+it("has a place for GitHub after History only where origin names it", () => {
+  const places = (hasGithub: boolean) => read({ hasGithub }).filter((row) => row.kind === "place").map((row) => row.key);
+  expect(places(true)).toEqual(["changes", "history", "github", "ontology"]);
+  expect(places(false)).toEqual(["changes", "history", "ontology"]);
 });

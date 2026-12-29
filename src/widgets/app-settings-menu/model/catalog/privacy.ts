@@ -8,6 +8,7 @@ import { definedSettingPreference } from '@/shared/lib/settings/setting-preferen
 import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
 import { switchName } from '@/shared/lib/settings/value-names';
 import { stepsRead } from '@/shared/lib/work-status/use-steps-read';
+import { wordsRead } from '@/shared/lib/work-status/use-words-read';
 
 const onOff = switchName('settingsGathered.on', 'settingsGathered.off');
 
@@ -40,6 +41,14 @@ export const PRIVACY_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsGathered.workshop.steps.label',
     keywordsKey: 'settingsGathered.workshop.steps.keywords',
     preference: definedSettingPreference(stepsRead),
+    valueName: onOff,
+  },
+  {
+    id: 'workshop-read-words',
+    section: 'privacy',
+    labelKey: 'settingsGathered.workshop.words.label',
+    keywordsKey: 'settingsGathered.workshop.words.keywords',
+    preference: definedSettingPreference(wordsRead),
     valueName: onOff,
   },
   {

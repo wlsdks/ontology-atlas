@@ -47,6 +47,11 @@
       "label": "What each agent is doing",
       "caption": "Shows each agent's and subagent's step now and how long it has run.",
       "keywords": "steps subagents commands files tools time monitor read"
+    },
+    "words": {
+      "label": "Last request and answer",
+      "caption": "When you open a session from another app, shows what you last asked and what the agent last answered.",
+      "keywords": "last request answer message prompt conversation session workshop read"
     }
   },
   "library": {

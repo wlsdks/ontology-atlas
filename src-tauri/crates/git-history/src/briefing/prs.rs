@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(crate) mod cache;
 pub(crate) mod inventory;
-mod response;
+pub(crate) mod response;
 pub(super) use response::FetchError;
 use response::PullLookupFailure;
 
@@ -54,7 +54,7 @@ pub struct PullDescriptions {
     pub saved: Option<cache::SaveReport>,
 }
 
-fn github_repository(raw: &str) -> Option<String> {
+pub(crate) fn github_repository(raw: &str) -> Option<String> {
     let path = raw
         .strip_prefix("https://github.com/")
         .or_else(|| raw.strip_prefix("git@github.com:"))?;

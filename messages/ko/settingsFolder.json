@@ -38,7 +38,8 @@
     "connectors": "mcp 서버 연결 서비스",
     "schedules": "예약 점검 자동화 실행",
     "git": "깃 git 저장소 원격 브랜치 이력 pull 자동 커밋 작성자 이메일",
-    "projectSources": "코드 폴더 소스 코드 저장소"
+    "projectSources": "코드 폴더 소스 코드 저장소",
+    "commitAuthor": "커밋 작성자 이름 이메일 깃 계정 git"
   },
   "kept": {
     "title": "이 폴더에 저장되는 파일",

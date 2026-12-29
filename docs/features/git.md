@@ -87,6 +87,10 @@ On a page under 704 the names are only spoken.
   its mark and a word say whether it is working or waiting for the person, and
   a press opens Work. Other tools are not seen, and none seen is not proof of none. It
   follows Work's own switch.
+- **The commit author** ends the bar: the name the next commit here carries. Its press
+  opens the name, the email and the file they are set in, and *Change* sets both for this
+  repository alone. The mark is amber while none of the last 200 commits carries that
+  email. Settings has the same row under the open folder.
 
 ### Push
 
@@ -163,8 +167,8 @@ the local one by itself. It is off until a person switches it on, for one reposi
 and carries the branch's own name: *Auto-pull main*. A repository without `origin`
 does not show it.
 
-- **On**, Atlas asks `origin` at once, then every 10 minutes while Atlas runs, with
-  its window open or closed. It only fast-forwards: it never pushes, merges, prunes
+- **On**, Atlas asks `origin` at once, or once the last Fetch is 10 minutes old, and
+  then every 10 minutes while Atlas runs, with its window open or closed. It only fast-forwards: it never pushes, merges, prunes
   or discards. The branch the person is on never changes, unless it is that one.
 - **It waits**, and the bar says for what: an unfinished merge or rebase, commits
   that are not pushed, any uncommitted file, a file in the way, a Claude Code session
@@ -208,11 +212,12 @@ less often.
   its commits the default branch does not have; for the default branch that is its
   distance from the remote's. When an agent waits or works on it, that comes first. A
   press opens the list of branches. On no branch it shows the short commit and says so.
-- **Places**: Changes with its number of files, History, and Ontology,
+- **Places**: Changes with its number of files, History, [GitHub](#github) where `origin`
+  names it, and Ontology,
   called *Documents* in a folder without concepts and left out for one without
   documents. A plain arrival opens Changes when a file is uncommitted, else
   History; the next one opens what was left. The address names every place:
-  `?tab=changes`, `history` or `ontology`, and `?at=branch:<name>`, `remote:`,
+  `?tab=changes`, `history`, `github` or `ontology`, and `?at=branch:<name>`, `remote:`,
   `tag:`, `stash:<commit>` or `worktree:<folder>`. `?commit=<hash>` alone opens
   History, and an address that names something gone falls back to a plain arrival.
   History stays lit while the checked-out branch's own commits are open.
@@ -607,6 +612,41 @@ The commit closes once the branch no longer has it, as after an amend in a
 terminal, but not while no branch is checked out, as during a bisect.
 The newest one, once a person opens it, also says how to take it back and keep its
 changes, unless it is a merge, the first commit, or not known to be unpushed.
+
+## GitHub
+
+Which commits passed CI and how far each deployment has come, for a repository whose
+`origin` is on `github.com`. It is about the person's own commits: the default branch,
+their branches and what is deployed. Atlas does not sign in, so only a public repository
+has an answer.
+
+- **It asks on a press alone.** *Ask GitHub* is one request, the jobs of one run another,
+  *Ask how far it is deployed* another, and whether a deployment arrived one for each
+  environment on that commit. A press that asks says so in its hint, with the questions
+  left this hour once GitHub told. Arriving, coming back and opening a commit whose runs
+  passed ask nothing. A request sends the repository's name, this computer's internet
+  address and the Atlas version. The answers stand until Atlas quits and are never written
+  to disk.
+- **The line** holds the newest commits of the default branch, as many as fit, at most 36,
+  the newest at the right. Each wears its state by shape and ink. A ring is a commit that
+  GitHub ran nothing for; a grey dot is one that was not asked for, or that the answer says
+  too little of.
+- **Environments** stand under the commit each was sent to, with how many commits came
+  after it. An older one stands at the left without a stem, and one outside the branch
+  says so. That a deployment was sent does not say that it arrived: its commit offers to ask.
+- **Rows**: one a branch, by the commit of its newest run, what waits for a person first,
+  then what failed. A row says when newer commits here were not checked, and names the owner
+  of a fork, which never counts for the line. Five that passed are shown, the others behind
+  a press.
+- **An opened commit** shows its deployments and its runs over its files, here and in
+  History. A run opens to its jobs on one scale of time, with the step that failed. The log
+  is on GitHub, where a link leads. A run that had not ended is drawn as of the moment it
+  was seen, without anything that moves; *Ask again* looks once more.
+- **History** wears the same marks at the end of a commit's title once GitHub was asked.
+- **Without an answer** the page says which it is: a limit with the time it ends, a
+  repository GitHub does not show, no connection, or an `origin` that is elsewhere. An
+  answer from before stays under that notice. Atlas never tries again by itself.
+- The sidebar counts the branches that wait for a person and those that failed.
 
 ## An unfinished merge
 

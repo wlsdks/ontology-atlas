@@ -121,6 +121,7 @@ pub(crate) async fn started_work_start(
                 model,
                 rules,
             },
+            conversation: None,
             report: report_asked(asks_report),
             account,
             size: Size { cols, rows },

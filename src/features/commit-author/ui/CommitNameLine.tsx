@@ -4,7 +4,7 @@ import { gitErrorMessage } from "@/shared/lib/git/tauri-git";
 import type { GitIdentity } from "@/shared/lib/git/repository/identity";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 
-import type { CommitName } from "../../model/use-commit-name";
+import type { CommitName } from "../model/use-commit-name";
 import { FormSentence, SentencePress } from "./FormSentence";
 
 /** What else a person may want to know of that name, the weightiest first. */

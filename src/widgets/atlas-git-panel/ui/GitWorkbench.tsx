@@ -24,7 +24,8 @@ import { buildTimeline, type CommitSplit } from "../model/timeline-model";
 import type { RestoreSaid, UnheldQuestion } from "../model/restore-said";
 import type { RestoreDocument } from "../model/use-git-restore";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
-import { GIT_EDGE, GIT_LIST_COLUMN, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
+import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
+import { GIT_EDGE, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
 import { describeSnapshotSubject } from "@/shared/lib/git/atlas-git-record";
 import type { UncommittedLines } from "./commit-detail/RestoreDock";
@@ -323,7 +324,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
           ref={timelineRef}
           id={timelineId}
           onClickCapture={list.onClickCapture}
-          className={cn(GIT_LIST_COLUMN, "min-h-0 @max-fold/page:flex-1", props.head === null ? "pt-(--page-toolbar-height) @max-fold/page:pt-2" : "pt-0", !list.isShown && FOLDED_AWAY)}
+          className={cn(gitListColumn(props.head !== null), "min-h-0 @max-fold/page:flex-1", props.head === null ? "pt-2" : "pt-0", !list.isShown && FOLDED_AWAY)}
         >
           {props.head}
           <MergedWorktreesDoor t={t} vaultPath={vaultPath} />

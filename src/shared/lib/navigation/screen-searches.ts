@@ -286,7 +286,7 @@ export const monitorSearch = screenSearch(monitorFields);
  * The page of this computer: at a glance, its last minutes as a chart; and at a glance with every program listed
  * (`table`), or with the disk opened.
  */
-export const COMPUTER_VIEWS = ["overview", "chart", "table", "disk"] as const;
+export const COMPUTER_VIEWS = ["overview", "chart", "ports", "table", "disk"] as const;
 
 const computerFields = {
   view: oneOf(COMPUTER_VIEWS),
@@ -308,7 +308,7 @@ export const computerSearch = screenSearch(computerFields);
 const gitAt = (text: string) => (/^(branch|remote|tag|stash|left|worktree):./.test(text) ? text : undefined);
 
 const gitFields = {
-  tab: oneOf(["changes", "history", "ontology"]),
+  tab: oneOf(["changes", "history", "github", "ontology"]),
   at: gitAt,
   document: anyText,
   commit: commitHash,

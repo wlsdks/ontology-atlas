@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
-import { CommitNameFields, useCommitName } from '@/widgets/git-repository';
+import { CommitNameFields, useCommitName } from '@/features/commit-author';
 
 type CommitName = ReturnType<typeof useCommitName>;
 

@@ -31,10 +31,10 @@ The folder's own files decide, never a setting (`VaultShape`, from
 - A folder with documents under `organization/` (the template alone is
   enough) and no concept is an organization folder. Its rail is
   [Teach the AI](teach-ai.md), Today, Map, Flow, Organization, Measures,
-  Deliverables, Git, Agents and Automations, with no
+  Deliverables, Git, Agents, This computer and Automations, with no
   Wiki: files are added on Organization, and the Wiki's screens speak of wiki
   pages this folder never has. While no document carries one of the seven
-  types, the rail is Teach the AI, Organization, Git and Agents; the tiles left
+  types, the rail is Teach the AI, Organization, Git, Agents and This computer; the tiles left
   out keep their addresses and `G` keys, and the first typed document brings
   them at once. In the installed
   app `/` opens `/today` once the folder holds a document carrying

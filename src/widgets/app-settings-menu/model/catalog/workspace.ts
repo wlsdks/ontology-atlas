@@ -72,6 +72,12 @@ export const WORKSPACE_CATALOG: readonly SettingsCatalogEntry[] = [
     address: DESTINATION_ADDRESS.git,
   },
   {
+    id: 'folder-commit-author',
+    section: 'workspace',
+    labelKey: 'atlasGit.account.author',
+    keywordsKey: 'settingsFolder.keywords.commitAuthor',
+  },
+  {
     id: 'folder-project-sources',
     section: 'workspace',
     labelKey: 'settingsFolder.kept.projectSources',

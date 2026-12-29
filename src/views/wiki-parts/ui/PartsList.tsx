@@ -11,7 +11,7 @@ import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { Input } from '@/shared/ui/fields/input';
 import { RowList } from '@/shared/ui/controls/row-list';
-import { pageRowClass } from '@/shared/ui/page-ground';
+import { areaRowClass } from '@/shared/ui/surfaces/area';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -123,7 +123,7 @@ export function PartsList({ parts, recent, documents, root, map, opened, nowMs, 
                     type="button"
                     data-row
                     data-testid="wiki-all"
-                    className={cn(ROW, pageRowClass(false), 'text-label leading-label text-[color:var(--color-indigo-accent)]')}
+                    className={cn(ROW, areaRowClass(false), 'text-label leading-label text-[color:var(--color-indigo-accent)]')}
                     onClick={() => {
                       setUnfolded(new Set([...unfolded, item.group]));
                       focus.focus(item.next);
@@ -157,7 +157,7 @@ function GroupHead({ name, count }: { name: string; count?: number }) {
 
 function ListRow({ ref, search, isOpen, testId, title, day, children }: { ref?: (element: HTMLElement | null) => void; search: LibrarySearch; isOpen: boolean; testId: string; title?: string; day?: string; children: ReactNode }) {
   return (
-    <Link ref={ref} to="/$locale/library/" search={search} data-row data-testid={testId} aria-current={isOpen || undefined} title={title} className={cn(ROW, pageRowClass(isOpen))}>
+    <Link ref={ref} to="/$locale/library/" search={search} data-row data-testid={testId} aria-current={isOpen || undefined} title={title} className={cn(ROW, areaRowClass(isOpen))}>
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {day ? <span data-testid="wiki-row-day" className="flex-none text-label leading-label font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{day}</span> : null}
     </Link>
@@ -168,7 +168,7 @@ function FootRow({ name, count, search, testId }: { name: string; count: number;
   const t = useTranslations('wikiParts.list');
   const format = useFormatter();
   return (
-    <Link to="/$locale/library/" search={search} data-row data-testid={testId} className={cn(ROW, pageRowClass(false))}>
+    <Link to="/$locale/library/" search={search} data-row data-testid={testId} className={cn(ROW, areaRowClass(false))}>
       <span className="min-w-0 flex-1 truncate">{name}</span>
       <span className="flex-none text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{count > 0 ? format.number(count) : t('none')}</span>
     </Link>
@@ -182,7 +182,7 @@ function FoundRows({ name, rows }: { name: string; rows: readonly { key: string;
       <GroupHead name={name} count={rows.length} />
       {rows.map((row) => (
         <li key={row.key}>
-          <Link to="/$locale/library/" search={row.search} data-row data-testid="wiki-found-row" title={row.detail ? `${row.name} · ${row.detail}` : row.name} className={cn(ROW, pageRowClass(false), row.detail && 'h-auto flex-col items-start gap-0 py-1.5')}>
+          <Link to="/$locale/library/" search={row.search} data-row data-testid="wiki-found-row" title={row.detail ? `${row.name} · ${row.detail}` : row.name} className={cn(ROW, areaRowClass(false), row.detail && 'h-auto flex-col items-start gap-0 py-1.5')}>
             <span className="line-clamp-2 min-w-0 max-w-full [overflow-wrap:anywhere]"><Words text={row.name} /></span>
             {row.detail ? <span className="min-w-0 max-w-full truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{row.detail}</span> : null}
           </Link>

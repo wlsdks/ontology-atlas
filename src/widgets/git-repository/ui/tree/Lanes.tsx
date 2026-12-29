@@ -72,7 +72,7 @@ function Hook({ middle, by, ink, onGone }: LandedHook & { onGone: () => void }) 
   return (
     <g ref={root} data-testid="git-landed-hook" className={BRANCH_INK[ink]}>
       <path d={pathOf({ kind: "turn", ink, isDotted: false, x: 0, toX: LANE_STEP, from: middle + 2, to: middle + ROW_HEIGHT - RING_RADIUS })} vectorEffect="non-scaling-stroke" className="fill-none stroke-current stroke-2" />
-      <circle cx={LANE_STEP} cy={middle + ROW_HEIGHT} r={RING_RADIUS} className="fill-[color:var(--git-list-ground)] stroke-current stroke-2" />
+      <circle cx={LANE_STEP} cy={middle + ROW_HEIGHT} r={RING_RADIUS} className="fill-[color:var(--color-elevated)] stroke-current stroke-2" />
     </g>
   );
 }

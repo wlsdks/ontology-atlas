@@ -25,7 +25,7 @@ import {
   useToast,
 } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
-import { PAGE_GROUND } from '@/shared/ui/page-ground';
+import { areaClass } from '@/shared/ui/surfaces/area';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
 import { DocsVaultUnifiedPalette, StrandedDocumentRows, useFollowMovedDocument, useStrandedDocuments } from '@/widgets/docs-vault';
@@ -510,8 +510,8 @@ function DocsVaultContent({
 
         <main
           id="main"
-      tabIndex={-1}
-          className={cn('flex min-w-0 flex-1 flex-col overflow-hidden', !emptyFolder && cn(PAGE_GROUND, 'rounded-tl-card'))}
+          tabIndex={-1}
+          className={cn('flex min-w-0 flex-1 flex-col overflow-hidden', !emptyFolder && areaClass({ top: 'bar', left: docListCollapsed ? 'sheet' : 'pane', right: 'sheet' }))}
           /**
            * Measures in the installed app whether dot directories were read, a desktop capability a browser
            * cannot prove (`.claude/rules/surfaces.md`). `-` means no capability

@@ -14,7 +14,7 @@ import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { Button, PageHeaderBar } from '@/shared/ui';
 import { PageListButton } from '@/shared/ui/layout/page-list-button';
-import { PAGE_GROUND } from '@/shared/ui/page-ground';
+import { Area } from '@/shared/ui/surfaces/area';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 
 import { useWikiPart } from '../model/use-wiki';
@@ -61,11 +61,13 @@ export function WikiParts({ read, search, documents, isSettled }: {
         <nav id={listId} aria-label={title} data-testid="wiki-list" onClickCapture={folded.onClickCapture} className={cn('flex w-[var(--docs-list-width)] flex-none flex-col @max-fold/page:w-full', !folded.isShown && FOLDED_AWAY)}>
           <PartsList parts={parts} recent={changes} documents={documents} root={trouble ? null : repository.root} map={map} opened={opened} nowMs={nowMs} words={words} />
         </nav>
-        <div
+        <Area
+          left="fold"
+          right="sheet"
           key={scrollKey}
           ref={keptScroll}
           data-testid="wiki-page"
-          className={cn(PAGE_GROUND, 'atlas-scroll-quiet @container/wiki flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-tl-card', folded.isShown && FOLDED_AWAY)}
+          className={cn('atlas-scroll-quiet @container/wiki flex-1 overflow-y-auto', folded.isShown && FOLDED_AWAY)}
         >
           {trouble ? <Trouble trouble={trouble} repository={repository} /> : (
             <div className="mx-auto w-full max-w-[1172px] px-10 pb-10 pt-5.5 @max-[900px]/wiki:pr-6">
@@ -75,7 +77,7 @@ export function WikiParts({ read, search, documents, isSettled }: {
               ) : recent?.kind === 'read' ? <RecentPage recent={changes} isCut={recent.isCut} parts={byKey} nowMs={nowMs} words={words} /> : <Reading />}
             </div>
           )}
-        </div>
+        </Area>
       </div>
     </main>
   );

@@ -5,6 +5,8 @@ import type { Reading } from './reading';
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** Opens the page of macOS's settings that holds the switch of its AirPlay receiver. */
+    airplay_settings_open: { kind: 'fetch'; input: AirplaySettingsOpenInput; output: null; code: 'settings-not-opened' };
     /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
     build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
     /** What Atlas cleared of build output by itself, and whether a disk runs out all the same. */
@@ -25,10 +27,14 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
     /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
     work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
+    /** What the person last asked of the opened session and what its agent answered since, masked and cut. */
+    work_status_last_words: { kind: 'fetch'; input: WorkStatusLastWordsInput; output: LastWords; code: never };
     /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
     work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
     /** Whether anything changed in the worktree the open folder stands in, without reading it, and in which worktrees of the repository files change now. */
     work_status_open_worktree: { kind: 'fetch'; input: WorkStatusOpenWorktreeInput; output: OpenWorktree | null; code: never };
+    /** Whether a server could start on each of a few ports now. */
+    work_status_ports_free: { kind: 'fetch'; input: WorkStatusPortsFreeInput; output: Array<PortTried>; code: never };
     /** Which agent session holds which worktree of a repository, and how each worktree stands against the base branch. */
     work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
     /** The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent. */
@@ -41,7 +47,7 @@ declare module '@/shared/lib/atlas-client/call' {
     build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
     /** Sets under how much free space Atlas clears the build output of one repository by itself, or switches that off. */
     build_output_rule_set: { kind: 'act'; input: BuildOutputRuleSetInput; shown: null; did: BuildOutputRuleSet; code: 'build-output-no-such-amount' | 'build-output-not-offered' | 'build-output-rule-not-written' };
-    /** Asks one development server that an agent session started to end, and says whether it did. */
+    /** Asks one development server of a repository to end, and says whether it did. */
     server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
     /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
     work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
@@ -170,6 +176,8 @@ unknown: number, };
  * The agent program a process is.
  */
 export type AgentTool = "claudeCode" | "codex";
+
+export type AirplaySettingsOpenInput = Record<symbol, never>;
 
 /**
  * An amount of free space a person can have kept.
@@ -479,6 +487,16 @@ export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding,
  */
 isByRule: boolean, };
 
+export type LastWords = { "kind": "not-read" } | { "kind": "read",
+/**
+ * Absent where no message is marked as a person's own.
+ */
+request: Said | null,
+/**
+ * Absent until the agent answered the request.
+ */
+answer: Said | null, };
+
 export type LeftAgent = { pid: number, tool: AgentTool,
 /**
  * Seconds since the epoch.
@@ -626,8 +644,8 @@ export type PlainText = string;
 export type PortHolder = { "kind": "session", pid: number, } | { "kind": "outsideAgent" } | { "kind": "agent" } | { "kind": "macos" } | { "kind": "outside" };
 
 /**
- * One server: a process that listens, or several that run a script of one name in one folder for
- * one holder and started together. An agent program's own ports have no row.
+ * One server: one process that listens, so that each can be stopped by itself. An agent program's own
+ * ports have no row.
  */
 export type PortRow = {
 /**
@@ -649,6 +667,10 @@ name: PlainText | null,
  */
 app: PlainText | null,
 /**
+ * macOS's Control Center on one of the two ports of its AirPlay receiver, which the person can switch off.
+ */
+isAirplay: boolean,
+/**
  * The file name of the script it runs; none when it has none to show.
  */
 script: PlainText | null,
@@ -658,18 +680,21 @@ script: PlainText | null,
  */
 folder: Array<PlainText>,
 /**
- * When the oldest of its processes started, in seconds since the epoch.
+ * When it started, in seconds since the epoch.
  */
 startedAt: number | null,
 /**
- * Its processes' own memory; none when not read of each.
+ * Its own memory; none when not read.
  */
 memoryBytes: number | null,
 /**
- * The process a stop names, with the start and the ports of this row; none: no Stop for it, as
- * for every row of more than one process.
+ * The process a stop names, with the start and the ports of this row; none: no Stop for it.
  */
 stopPid: number | null, };
+
+export type PortTried = { port: number, state: PortUse, };
+
+export type PortUse = "free" | "taken" | "unsure";
 
 export type ProgramIcon = {
 /**
@@ -715,6 +740,16 @@ shortFreeBytes: ByteSize | null,
  */
 gainedBytes: ByteSize, };
 
+export type Said = {
+/**
+ * Its lines, without what may be a secret and without letters no person sees.
+ */
+text: string,
+/**
+ * More was said than `text` holds.
+ */
+isCut: boolean, };
+
 /**
  * The server as its row shows it. The offer refuses one that is no longer so.
  */
@@ -724,9 +759,9 @@ export type ServerStopInput = { repositoryPath: AskedRepository, pid: number,
  */
 startSecond: number, ports: AskedPorts,
 /**
- * The agent session it runs for.
+ * The agent session it runs for; `null` for one no agent is above.
  */
-sessionPid: number, };
+sessionPid?: number | null, };
 
 /**
  * What became of a server that got the signal.
@@ -842,7 +877,7 @@ export type SubagentsStatus = "read" | "unknown";
  * The program an agent runs in, from its ancestors: this app by its own number, any other by its
  * kernel name.
  */
-export type TerminalProgram = "atlas" | "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty";
+export type TerminalProgram = "atlas" | "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty" | "orca" | "cmux";
 
 export type ToolUseStep = {
 /**
@@ -919,6 +954,12 @@ export type WorkStatusFilePulseInput = { repositoryPath: AskedRepository, worktr
 
 export type WorkStatusFingerprintInput = { repositoryPath: AskedRepository, };
 
+export type WorkStatusLastWordsInput = { repositoryPath: AskedRepository,
+/**
+ * The process of the opened session; left out as it is closed or this read switched off.
+ */
+openedPid?: number | null, };
+
 export type WorkStatusLoadInput = { repositoryPath: AskedRepository, sessionPids?: Array<number> | null,
 /**
  * By session pid, when its step now started: its answer then has the cores of the programs that
@@ -927,6 +968,12 @@ export type WorkStatusLoadInput = { repositoryPath: AskedRepository, sessionPids
 stepStartsMs?: { [key in number]: number } | null, };
 
 export type WorkStatusOpenWorktreeInput = { vaultPath: AskedVault, };
+
+export type WorkStatusPortsFreeInput = {
+/**
+ * Those past nine are not tried.
+ */
+ports: AskedPorts, };
 
 export type WorkStatusReadInput = { repositoryPath: AskedRepository, };
 
@@ -1020,6 +1067,11 @@ committedFiles: Array<string>,
  * How many paths `base...HEAD` changed, so a list cut at 60 still says how many.
  */
 committedCount: number | null,
+/**
+ * Every path the branch changed reads the same in the base, as after a squash merge; a path the
+ * base changed since then hides it. None when unread.
+ */
+inBase: boolean | null,
 /**
  * `false` when Git was late for a part, which stands here as none and is read at the next ask.
  * What Git refused is none as well, and no ask changes that.

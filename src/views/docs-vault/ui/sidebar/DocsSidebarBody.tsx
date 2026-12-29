@@ -46,7 +46,7 @@ import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-displa
 import { cn } from "@/shared/lib/cn";
 import { Chip, IconButton, RowButton, Surface, Tooltip, controlClass } from "@/shared/ui";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
-import { PAGE_GROUND, pageRowClass } from "@/shared/ui/page-ground";
+import { areaRowClass } from "@/shared/ui/surfaces/area";
 import { fieldClass } from '@/shared/ui/control-class';
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
 
@@ -563,7 +563,7 @@ export function DocsSidebarBody({
               <>
                 <ul
                   data-testid="docs-sidebar-recently-changed-list"
-                  className="flex flex-col gap-0.5 pl-0.5"
+                  className="flex flex-col gap-0.5 pl-2"
                 >
                   {recentlyChangedDocs
                     .slice(0, RECENTLY_CHANGED_STRIP_MAX)
@@ -574,7 +574,7 @@ export function DocsSidebarBody({
                           <RowButton
                             active={active}
                             onClick={() => onSelect(doc.slug)}
-                            className={cn("group relative", pageRowClass(active), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
+                            className={cn("group relative pl-1", areaRowClass(active), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                           >
                             <DocumentMark doc={doc} />
                             <span className="min-w-0 flex-1 truncate">
@@ -618,7 +618,7 @@ export function DocsSidebarBody({
                 </span>
               ) : null}
             </div>
-            <ul aria-label={tAgentFiles("listAria")} className="flex flex-col gap-0.5 pl-0.5">
+            <ul aria-label={tAgentFiles("listAria")} className="flex flex-col gap-0.5 pl-2">
               {agentFiles.records.map((record) => {
                 const active = selectedSlug === record.slug;
                 const driftTitle = record.drift
@@ -631,11 +631,11 @@ export function DocsSidebarBody({
                       onClick={() => onSelect(record.slug)}
                       title={driftTitle || undefined}
                       aria-current={active ? "true" : undefined}
-                      className={cn("group relative", pageRowClass(active), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
+                      className={cn("group relative pl-1", areaRowClass(active), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                     >
                       <FileText size={ICON_SIZE.sm} className="flex-none opacity-60" aria-hidden />
                       <span className="min-w-0 flex-1 truncate">{record.path}</span>
-                      <span className="flex-none font-mono text-caption text-[color:var(--color-text-quaternary)]">
+                      <span className={cn("flex-none font-mono text-caption", active ? "text-[color:var(--color-text-tertiary)]" : "text-[color:var(--color-text-quaternary)]")}>
                         {record.tools.map((tool) => AGENT_TOOL_LABELS[tool] ?? tool).join(" · ")}
                       </span>
                       {record.drift.length > 0 ? (
@@ -657,7 +657,7 @@ export function DocsSidebarBody({
         {pinnedSlugs.length > 0 ? (
           <section className="flex-none border-b border-[color:var(--color-overlay-2)] pb-1">
             <SectionLabel>{t("pinnedHeader", { count: pinnedSlugs.length })}</SectionLabel>
-            <ul className="flex max-h-[22vh] flex-col gap-0.5 overflow-auto pl-0.5">
+            <ul className="flex max-h-[22vh] flex-col gap-0.5 overflow-auto pl-2">
               {pinnedSlugs.map((slug) => {
                 const d = docsBySlug.get(slug);
                 if (!d) return null;
@@ -668,7 +668,7 @@ export function DocsSidebarBody({
                       <RowButton
                         active={active}
                         onClick={() => onSelect(slug)}
-                        className={cn("min-w-0 flex-1 pr-7", active ? PAGE_GROUND : "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
+                        className={cn("min-w-0 flex-1 pr-7 pl-1", areaRowClass(active), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                       >
                         <Star
                           size={ICON_SIZE.sm}
@@ -721,7 +721,7 @@ export function DocsSidebarBody({
         {recentOthers.length > 0 ? (
           <section className="flex-none border-t border-[color:var(--color-overlay-2)] pb-2">
             <SectionLabel>{t("recentHeader", { count: recentOthers.length })}</SectionLabel>
-            <ul className="flex max-h-[22vh] flex-col gap-0.5 overflow-auto pl-0.5">
+            <ul className="flex max-h-[22vh] flex-col gap-0.5 overflow-auto pl-2">
               {recentOthers.map((slug) => {
                 const d = docsBySlug.get(slug);
                 if (!d) return null;
@@ -729,7 +729,7 @@ export function DocsSidebarBody({
                   <li key={slug}>
                     <RowButton
                       onClick={() => onSelect(slug)}
-                      className={cn("group relative", pageRowClass(false), "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
+                      className={cn("group relative pl-1", areaRowClass(false), "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                     >
                       <DocumentMark doc={d} />
                       <span className="truncate">

@@ -11,7 +11,7 @@ import { installLibraryWorkHarness } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
 import { MAP_CHAT_DOOR } from './map-chat-door';
-import { SHEET_GAP } from './page-fit';
+import { AREA_GAP, AREA_INSET, SHEET_GAP } from './page-fit';
 
 /**
  * For you behind the desktop bridge. The documents' rows are what Rust's `for_you_rows` answers
@@ -303,10 +303,11 @@ test.describe('the two panes fill the page', () => {
       const bar = (await page.getByTestId('status-bar').boundingBox())!;
       for (const pane of ['for-you-queue', 'for-you-stage']) {
         const box = (await page.getByTestId(pane).boundingBox())!;
-        expect(Math.abs(box.y + box.height - (bar.y - SHEET_GAP)), pane).toBeLessThanOrEqual(1);
+        const foot = pane === 'for-you-stage' ? AREA_INSET : 0;
+        expect(Math.abs(box.y + box.height - (bar.y - SHEET_GAP - foot)), pane).toBeLessThanOrEqual(1);
       }
       const stageBox = (await page.getByTestId('for-you-stage').boundingBox())!;
-      expect(Math.abs(stageBox.x + stageBox.width - (size.width - SHEET_GAP))).toBeLessThanOrEqual(1);
+      expect(Math.abs(stageBox.x + stageBox.width - (size.width - SHEET_GAP - AREA_GAP))).toBeLessThanOrEqual(1);
       await expect(page.getByTestId('for-you-quote')).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId('for-you-sheet')).toBeVisible();
       await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });

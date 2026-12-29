@@ -13,6 +13,7 @@ import { behindOf, type SideRow } from "../../lib/side-rows";
 import type { LaneInk } from "../../lib/tree/inks";
 import { ROW_MENU_KEYS, RowMenuPress, UNDER_ROW_MENU } from "../acts/RowMenuPress";
 import { BRANCH_INK } from "../branch-ink";
+import { CheckCounts } from "../github/CheckCounts";
 import { ListLine } from "../ListLine";
 import { PLACE_GLYPH, SECTION_GLYPH } from "./place-glyph";
 import { BESIDE, INK, LINE, LINE_CARD, LINE_OPEN, LINE_REST, LINE_STILL, MARK_SEAT, NAME_STEP } from "./side-class";
@@ -131,13 +132,14 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
   switch (row.kind) {
     case "place": {
       const Glyph = PLACE_GLYPH[row.place.kind];
-      const name = row.place.kind === "ontology" ? t(`tabs.${reading ?? "ontology"}`) : t(row.place.kind === "changes" ? "side.changes" : "side.history");
+      const name = row.place.kind === "ontology" ? t(`tabs.${reading ?? "ontology"}`) : row.place.kind === "github" ? t("github.place") : t(row.place.kind === "changes" ? "side.changes" : "side.history");
       return (
         <ListLine {...frame}>
           {press(INK.plain, "", <>
             <Mark ink={isOpen ? INK.strong : INK.quiet}><Glyph size={ICON_SIZE.md} /></Mark>
             <span className="min-w-0 flex-1 truncate">{name}</span>
             {row.count === null ? null : <span data-side-beside="" className={cn(BESIDE, INK.strong)}>{t("side.files", { count: row.count })}</span>}
+            {row.place.kind === "github" ? <CheckCounts /> : null}
           </>)}
         </ListLine>
       );

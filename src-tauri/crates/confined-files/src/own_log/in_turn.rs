@@ -1,11 +1,10 @@
 //! A lock another Atlas holds for a moment only, waited for.
 
-use std::fs::File;
 use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use super::{OwnLogRefused, lock};
+use super::{Locked, OwnLogRefused, lock};
 use crate::fault_points::{Operation, perform};
 use crate::literal_path::literal_path;
 
@@ -13,7 +12,7 @@ const LOOK_GAP: Duration = Duration::from_millis(5);
 
 /// Held until it is dropped.
 #[derive(Debug)]
-pub struct InTurn(#[expect(dead_code, reason = "its lock ends as it is closed")] File);
+pub struct InTurn(#[expect(dead_code, reason = "its lock ends as it is dropped")] Locked);
 
 /// Locks the file at `path` once whoever holds it lets go, and gives up after `limit`: another program
 /// may stand still with it. The file is made where there is none, and stays.

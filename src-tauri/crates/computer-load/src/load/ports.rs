@@ -34,11 +34,10 @@ pub(crate) enum PortHolder {
     Outside,
 }
 
-/// Processes that share a row started no further apart than this.
-const STARTED_TOGETHER_SECONDS: u64 = 60;
+const AIRPLAY_PORTS: [u16; 2] = [5000, 7000];
 
-/// One server: a process that listens, or several that run a script of one name in one folder for
-/// one holder and started together. An agent program's own ports have no row.
+/// One server: one process that listens, so that each can be stopped by itself. An agent program's own
+/// ports have no row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(any(test, feature = "typescript"), derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -55,17 +54,18 @@ pub(crate) struct PortRow {
     /// The bundle identifier of the app it belongs to, as in the list of outside programs; none for a
     /// program that is no app's, and for any that runs for an agent.
     pub(crate) app: Option<PlainText>,
+    /// macOS's Control Center on one of the two ports of its AirPlay receiver, which the person can switch off.
+    pub(crate) is_airplay: bool,
     /// The file name of the script it runs; none when it has none to show.
     pub(crate) script: Option<PlainText>,
     /// The name of its working folder, after the name of one above it when that tells more; empty
     /// when there is none to show.
     pub(crate) folder: Vec<PlainText>,
-    /// When the oldest of its processes started, in seconds since the epoch.
+    /// When it started, in seconds since the epoch.
     pub(crate) started_at: Option<i64>,
-    /// Its processes' own memory; none when not read of each.
+    /// Its own memory; none when not read.
     pub(crate) memory_bytes: Option<u64>,
-    /// The process a stop names, with the start and the ports of this row; none: no Stop for it, as
-    /// for every row of more than one process.
+    /// The process a stop names, with the start and the ports of this row; none: no Stop for it.
     pub(crate) stop_pid: Option<u32>,
 }
 
@@ -88,9 +88,10 @@ impl PortRow {
     }
 }
 
-/// Whether process `pid`, listening on exactly `ports` under session `session_pid`, may be stopped.
+/// Whether process `pid`, listening on exactly `ports` under session `session_pid` or under no agent
+/// program, may be stopped.
 pub(super) struct StopQuestion<'a> {
-    pub(super) session_pid: u32,
+    pub(super) session_pid: Option<u32>,
     pub(super) pid: u32,
     pub(super) ports: &'a [u16],
 }
@@ -140,27 +141,6 @@ impl Server<'_, '_> {
 
     fn kind(&self) -> ToolGroup {
         group_for(&self.process.fact.name, self.process.fact.tool)
-    }
-
-    /// Both run a script of one name in one folder for one holder and started together. Never for a session's
-    /// server, which a person may stop alone.
-    fn shares_a_row(&self, other: &Self, facts: &ServerFacts<'_>) -> bool {
-        let (own, others) = (self.process.fact, other.process.fact);
-        let is_read_alike = self
-            .script(facts.load)
-            .is_some_and(|script| other.script(facts.load) == Some(script))
-            && self
-                .folder(facts.load)
-                .is_some_and(|folder| other.folder(facts.load) == Some(folder));
-        let started_together = own
-            .started_at
-            .zip(others.started_at)
-            .is_some_and(|(a, b)| a.abs_diff(b) <= STARTED_TOGETHER_SECONDS);
-        !matches!(self.process.holder, Holder::Session(_))
-            && self.process.holder == other.process.holder
-            && self.unsent_agent == other.unsent_agent
-            && is_read_alike
-            && started_together
     }
 
     fn holder(&self, ServerFacts { load, names }: &ServerFacts<'_>) -> PortHolder {
@@ -249,60 +229,37 @@ pub(super) fn servers<'a, 'b>(
     Some(servers.collect())
 }
 
-/// The servers of each row, its oldest first. A server joins a row by its oldest, so a row spans no
-/// more than the time that makes them one. O(servers × rows).
-fn by_row<'s, 'a, 'b>(
-    servers: &'s [Server<'a, 'b>],
-    facts: &ServerFacts<'_>,
-) -> Vec<Vec<&'s Server<'a, 'b>>> {
-    let mut oldest_first: Vec<&Server<'_, '_>> = servers.iter().collect();
-    oldest_first.sort_by_key(|server| (server.process.fact.started_at, server.process.fact.pid));
-    let mut rows: Vec<Vec<&Server<'_, '_>>> = vec![];
-    for server in oldest_first {
-        let shared = rows.iter_mut().find(|row| {
-            row.first()
-                .is_some_and(|oldest| oldest.shares_a_row(server, facts))
-        });
-        match shared {
-            Some(row) => row.push(server),
-            None => rows.push(vec![server]),
-        }
-    }
-    rows
-}
-
-/// The rows by their lowest port. `may_stop` is asked only about a session's server that is alone on
-/// its ports. O(servers² × folder depth).
+/// The rows by their lowest port. `may_stop` is asked only about a server of a session or of no
+/// agent that is alone on its ports. O(servers² × folder depth).
 pub(super) fn port_rows(
     servers: &[Server<'_, '_>],
     facts: &ServerFacts<'_>,
     may_stop: impl Fn(&StopQuestion<'_>) -> bool,
 ) -> Vec<PortRow> {
     let names = facts.names;
-    let mut rows: Vec<(Option<&Path>, PortRow)> = by_row(servers, facts)
+    let mut rows: Vec<(Option<&Path>, PortRow)> = servers
         .iter()
-        .filter_map(|sharers| {
-            let server = *sharers.first()?;
+        .map(|server| {
             let process = server.process;
             let folder = server.folder(facts.load);
             let holder = server.holder(facts);
-            let stop_pid = match holder {
-                PortHolder::Session { pid } if server.is_alone_on_its_ports => Some(StopQuestion {
-                    session_pid: pid,
+            let session_pid = match holder {
+                PortHolder::Session { pid } => Some(Some(pid)),
+                PortHolder::Outside => Some(None),
+                PortHolder::OutsideAgent | PortHolder::Agent | PortHolder::Macos => None,
+            };
+            let stop_pid = session_pid
+                .filter(|_| server.is_alone_on_its_ports)
+                .map(|session_pid| StopQuestion {
+                    session_pid,
                     pid: process.fact.pid,
                     ports: &server.ports,
-                }),
-                _ => None,
-            }
-            .filter(&may_stop)
-            .map(|question| question.pid);
+                })
+                .filter(&may_stop)
+                .map(|question| question.pid);
             let kind = server.kind();
-            let ports: BTreeSet<u16> = sharers
-                .iter()
-                .flat_map(|server| server.ports.iter().copied())
-                .collect();
             let mut row = PortRow {
-                ports: ports.into_iter().collect(),
+                ports: server.ports.clone(),
                 holder,
                 tool: kind,
                 name: (server.is_an_apps_own() || !super::is_told_by_its_kind(kind))
@@ -316,15 +273,15 @@ pub(super) fn port_rows(
                     .and_then(|script| names.shown(script, FILE_NAME_MAX)),
                 folder: folder.map_or_else(Vec::new, |folder| names.names(folder)),
                 started_at: process.fact.started_at,
-                memory_bytes: sharers
-                    .iter()
-                    .map(|server| server.process.load.memory_bytes)
-                    .sum(),
+                memory_bytes: process.load.memory_bytes,
                 stop_pid,
                 is_server: false,
+                is_airplay: holder == PortHolder::Macos
+                    && process.load.program.as_ref().is_some_and(receives_airplay)
+                    && AIRPLAY_PORTS.iter().any(|port| server.ports.contains(port)),
             };
             row.is_server = row.runs_a_server();
-            Some((folder, row))
+            (folder, row)
         })
         .collect();
     let apart: Vec<Option<Vec<PlainText>>> = rows
@@ -349,6 +306,10 @@ pub(super) fn port_rows(
     let mut rows: Vec<PortRow> = rows.into_iter().map(|(_, row)| row).collect();
     rows.sort_by(|a, b| (&a.ports, a.started_at).cmp(&(&b.ports, b.started_at)));
     rows
+}
+
+fn receives_airplay(program: &Program) -> bool {
+    program.app.as_deref() == Some("com.apple.controlcenter")
 }
 
 /// What a row says of what the program is and where it runs.

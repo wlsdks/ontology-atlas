@@ -38,7 +38,8 @@
     "connectors": "サーバ 接続 サービス　mcp servers connections services",
     "schedules": "スケジュール 定期チェック 自動化 実行　schedules scheduled checks automations runs",
     "git": "git　リポジトリ リモート ブランチ 履歴 自動 コミット 作成者 メール　git repository remote branch history pull author email",
-    "projectSources": "コードフォルダ ソースコード リポジトリ　code folder source code repository"
+    "projectSources": "コードフォルダ ソースコード リポジトリ　code folder source code repository",
+    "commitAuthor": "コミット 作成者 名前 メール アカウント　git"
   },
   "kept": {
     "title": "このフォルダに保存されるファイル",

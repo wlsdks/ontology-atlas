@@ -1,0 +1,315 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import type { GitPastCommit } from "@/shared/lib/git/repository/history";
+
+import { branchLike, refsWith } from "../../helpers/repository-refs";
+import { goToPlace, installGitBridge, openGit, sideRow } from "./git-bridge";
+import { branchOf, environmentOf, fakeGithub, hashOf, jobOf, lineOf, NOW, REPOSITORY, runOf, runsOf, ZONE, type GithubWorld } from "./github-answers";
+import { answerRepository, recordedChanges } from "./repository-answers";
+
+/**
+ * The place "GitHub" over a stand-in that counts what would leave this computer: it asks on a press alone, draws
+ * no more than it was told, gives every refusal its own words and keeps still between two answers.
+ */
+test.use({ timezoneId: ZONE });
+
+const minutesAgo = (minutes: number) => new Date(Date.parse(NOW) - minutes * 60_000).toISOString();
+const COMMITS: GitPastCommit[] = Array.from({ length: 40 }, (_, index) => ({
+  hash: hashOf("a", index), shortHash: hashOf("a", index).slice(0, 10), subject: `feat(order): step ${index}`, author: "You", isoTime: minutesAgo(5 + index * 40), merge: false, brought: null, broughtBy: null, pullRequestTitle: null, tags: [],
+}));
+const main = (index: number) => COMMITS[index]!.hash;
+const [FAILED, PASSED, FORK] = [hashOf("b"), hashOf("c"), hashOf("d")];
+
+const failing = runOf("Checks", "failed", minutesAgo(12), minutesAgo(5));
+const passing = runOf("Browser suite", "passed", minutesAgo(12), minutesAgo(3));
+const going = runOf("Checks", "running", minutesAgo(6));
+const failedJob = jobOf("Planned checks", "failed", [minutesAgo(12), minutesAgo(11), minutesAgo(5)], { step: { number: 7, name: "Run pnpm checks:changed", startedAt: minutesAgo(8) } });
+
+const world = (more: Partial<GithubWorld> = {}): GithubWorld => ({
+  line: lineOf(COMMITS),
+  runs: runsOf(
+    { [main(0)]: [going], [main(1)]: [runOf("Checks", "passed", minutesAgo(40), minutesAgo(31))], [FAILED]: [failing, passing], [PASSED]: [runOf("Checks", "passed", minutesAgo(20), minutesAgo(12))] },
+    [
+      branchOf("feat/pay", "failed", FAILED, minutesAgo(12), { otherPassed: 1, passed: 1 }),
+      branchOf("main", "running", main(0), minutesAgo(6)),
+      branchOf("feat/ship", "passed", PASSED, minutesAgo(20)),
+    ],
+    { oldestRunAt: COMMITS[8]!.isoTime, withoutRun: [2, 3, 4, 5].map(main) },
+  ),
+  jobs: {
+    [failing.id]: { askedAt: NOW, startedAt: minutesAgo(12), endedAt: minutesAgo(5), jobsTotal: 1, jobs: [failedJob] },
+    [going.id]: { askedAt: NOW, startedAt: minutesAgo(6), endedAt: null, jobsTotal: 1, jobs: [jobOf("Planned checks", "running", [minutesAgo(6), minutesAgo(5), null], { step: { number: 3, name: "Install dependencies", startedAt: minutesAgo(4) } })] },
+  },
+  deployments: { askedAt: NOW, more: 0, isCut: false, environments: [environmentOf("github-pages", main(3), 3), environmentOf("release", main(3), 3)] },
+  arrivals: {
+    "deployment of github-pages": { askedAt: NOW, state: "success", at: minutesAgo(60) },
+    "deployment of release": { askedAt: NOW, state: "unrecognized", at: null },
+  },
+  ...more,
+});
+
+async function openGithub(page: Page, given: GithubWorld = world(), { width = 1440, place = "github" }: { width?: number; place?: string } = {}) {
+  await page.clock.install({ time: new Date(NOW) });
+  await page.setViewportSize({ width, height: 900 });
+  await installGitBridge(page, { status: { branch: "main" } });
+  await answerRepository(page, {
+    changes: [{ ...recordedChanges("nothing changed"), head: main(0) }],
+    commits: COMMITS,
+    histories: Object.fromEntries([FAILED, PASSED].map((hash) => [hash, [{ ...COMMITS[0]!, hash, shortHash: hash.slice(0, 10) }]])),
+    refs: refsWith({ head: { kind: "branch", name: "main", hash: main(0) }, branches: [branchLike("main", main(0), { isCurrent: true }), branchLike("feat/pay", FAILED), branchLike("feat/ship", PASSED)] }),
+  });
+  const { requests } = await fakeGithub(page, given);
+  await openGit(page);
+  if (place !== "") await goToPlace(page, place);
+  return requests;
+}
+
+const branch = (page: Page, name: string) => page.locator(`[data-branch-checks="${name}"] [data-row-index]`);
+const mark = (page: Page, hash: string) => page.locator(`[data-testid="git-github-mark"][data-commit="${hash}"]`);
+const close = (page: Page) => page.getByTestId("git-commit-close").click();
+async function askGithub(page: Page) {
+  await page.getByTestId("git-github-ask").click();
+  await expect(page.getByTestId("git-github-asked")).toBeVisible();
+}
+
+test("asks GitHub on a press alone, and once for each thing", async ({ page }) => {
+  const requests = await openGithub(page);
+  await expect(page.getByTestId("git-github-lead")).toContainText(REPOSITORY);
+  await expect(page.getByTestId("git-github-mark").first()).toHaveAttribute("data-state", "unknown");
+  for (const place of ["changes", "history", "github"]) await goToPlace(page, place);
+  await page.clock.fastForward(10 * 60_000);
+  await page.getByTestId("app-nav-rail-item-library").click();
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(page.getByTestId("git-github-ask")).toBeVisible();
+  expect(requests).toEqual([]);
+
+  await askGithub(page);
+  expect(requests).toEqual(["runs"]);
+  await expect(page.getByTestId("git-github-told")).toContainText("1 Failed, 1 Running");
+
+  await branch(page, "feat/pay").click();
+  await expect(page.getByTestId("git-job-stop")).toContainText("Failed at step 7 of 12");
+  await expect(page.getByTestId("git-job-stop")).toContainText("pnpm checks:changed");
+  expect(requests).toEqual(["runs", `run ${failing.id}`]);
+  await close(page);
+  await branch(page, "feat/pay").click();
+  await expect(page.getByTestId("git-job-stop")).toBeVisible();
+  await branch(page, "feat/ship").click();
+  await expect(page.getByTestId("git-run")).toHaveAttribute("data-state", "passed");
+  expect(requests).toHaveLength(2);
+
+  await page.getByTestId("git-github-ask-deployments").click();
+  await expect(page.getByTestId("git-github-flag")).toHaveCount(2);
+  expect(requests).toHaveLength(3);
+  await mark(page, main(3)).click();
+  await expect(page.getByTestId("git-commit-environment").first()).toContainText("Sent to github-pages");
+  await page.getByTestId("git-github-ask-arrival").click();
+  await expect(page.getByTestId("git-commit-environment").first()).toContainText("Deployed");
+  // A word of GitHub that Atlas does not know is never read as deployed.
+  await expect(page.getByTestId("git-commit-environment").last()).not.toContainText("Deployed");
+  expect(requests.slice(3)).toEqual(["deployment of github-pages", "deployment of release"]);
+
+  await page.getByTestId("app-nav-rail-item-library").click();
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(page.getByTestId("git-github-asked")).toBeVisible();
+  expect(requests).toHaveLength(5);
+});
+
+test("tells no run, not known and a word it does not know apart, and keeps a fork out of the line", async ({ page }) => {
+  const given = world();
+  const strange = runOf("Checks", "unrecognized", minutesAgo(30), minutesAgo(29), { githubWord: "startled" });
+  const runs = runsOf(
+    { [main(1)]: [strange], [FORK]: [runOf("Checks", "failed", minutesAgo(9), minutesAgo(8))] },
+    [branchOf("main", "failed", FORK, minutesAgo(9), { owner: "stranger", onThisComputer: false, title: null }), branchOf("feat/ship", "unknown", PASSED, minutesAgo(600), { workflows: [] })],
+    { oldestRunAt: COMMITS[8]!.isoTime, withoutRun: [main(2)] },
+  );
+  await openGithub(page, { ...given, runs });
+  await askGithub(page);
+  await expect(mark(page, main(1))).toHaveAccessibleName(/startled/);
+  await expect(mark(page, main(1))).toHaveAttribute("data-state", "none");
+  await expect(mark(page, main(2))).toHaveAccessibleName(/No run/);
+  for (const hash of [main(0), main(3), main(12)]) {
+    await expect(mark(page, hash)).toHaveAttribute("data-state", "unknown");
+    await expect(mark(page, hash)).toHaveAccessibleName(/Not known/);
+  }
+  await expect(page.locator('[data-testid="git-github-mark"][data-state="failed"]')).toHaveCount(0);
+
+  await expect(branch(page, "feat/ship")).toHaveAccessibleName(/^Not known/);
+  await expect(page.locator('[data-branch-checks="feat/ship"]')).not.toContainText("passed");
+
+  await branch(page, "stranger:main").click();
+  await expect(page.getByTestId("git-commit-elsewhere")).toContainText("This commit is not on this computer");
+  await expect(page.getByTestId("git-run")).toHaveAttribute("data-state", "failed");
+});
+
+test("stands each environment on its commit, and no two names cover one another", async ({ page }) => {
+  const long = "production-of-the-orders-in-the-far-north";
+  const environments = [environmentOf("github-pages", main(3), 3), environmentOf(long, main(2), 2), environmentOf("release", hashOf("e"), 120)];
+  await openGithub(page, world({ deployments: { askedAt: NOW, more: 2, isCut: false, environments } }));
+  await askGithub(page);
+  await page.getByTestId("git-github-ask-deployments").click();
+  const flag = (name: string) => page.getByTestId("git-github-flag").filter({ hasText: name });
+  await expect(flag("release")).toContainText("120 behind");
+  await expect(flag("release").locator("[data-stem]")).toHaveCount(0);
+  await expect(page.getByTestId("git-github-line")).toContainText("2 more environments on GitHub");
+  await expect(page.locator('[data-testid="git-environment"] svg')).toHaveCount(0);
+
+  for (const width of [1040, 1440, 1728, 2400]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(async () => {
+      const { boxes, line, last, pages, stem, scrolls } = await page.getByTestId("git-github-line").evaluate((section) => {
+        const box = (element: Element) => element.getBoundingClientRect().toJSON() as DOMRect;
+        const marks = [...section.querySelectorAll('[data-testid="git-github-mark"]')];
+        const flags = [...section.querySelectorAll('[data-testid="git-github-flag"]')];
+        const pagesFlag = flags.find((each) => each.textContent?.includes("github-pages"))!;
+        return { boxes: flags.map(box), line: box(section), last: box(marks.at(-1)!), pages: box(marks.at(-4)!), stem: box(pagesFlag.querySelector("[data-stem]")!), scrolls: section.scrollWidth > section.clientWidth };
+      });
+      expect(Math.abs(line.right - 16 - last.right)).toBeLessThan(1);
+      expect(Math.abs(stem.left - (pages.left + pages.width / 2))).toBeLessThan(1.5);
+      expect(scrolls).toBe(false);
+      for (const [index, a] of boxes.entries()) {
+        expect(a.right).toBeLessThanOrEqual(line.right);
+        for (const b of boxes.slice(index + 1)) expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true);
+      }
+    }).toPass();
+  }
+});
+
+test("each refusal has its own words, the answer before it stays, and nothing is asked again by itself", async ({ page }) => {
+  const given = world({ runs: { kind: "not-found" } });
+  const requests = await openGithub(page, given);
+  const ask = page.getByTestId("git-github-ask");
+  await ask.click();
+  await expect(page.getByRole("alert")).toContainText(`GitHub shows no public repository ${REPOSITORY}`);
+  await expect(page.getByRole("link", { name: "Open on GitHub" })).toHaveAttribute("href", `https://github.com/${REPOSITORY}`);
+  for (const kind of ["unreachable", "unreadable"] as const) {
+    given.runs = { kind };
+    await ask.click();
+    await expect(page.getByRole("alert")).toContainText("Could not reach GitHub");
+  }
+  given.runs = world().runs;
+  await askGithub(page);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  given.runs = { kind: "limited", resetsAt: "2026-12-30T01:47:00+09:00" };
+  await ask.click();
+  await expect(page.getByTestId("git-github-strip")).toContainText("GitHub answers again at 01:47");
+  await expect(ask).toHaveCount(0);
+  await expect(branch(page, "feat/pay")).toBeVisible();
+  await branch(page, "feat/pay").click();
+  await expect(page.getByTestId("git-run").first()).toContainText("GitHub answers again at 01:47");
+  expect(requests).toHaveLength(5);
+  await page.clock.fastForward(17 * 60_000);
+  await expect(ask).toBeVisible();
+  await expect(page.getByTestId("git-github-strip")).toHaveCount(0);
+  expect(requests).toHaveLength(5);
+});
+
+test("another host has no line in the sidebar, and its address says why", async ({ page }) => {
+  await openGithub(page, world({ origin: { kind: "other", host: "gitlab.com" }, line: null }), { place: "history" });
+  await expect(sideRow(page, "github")).toHaveCount(0);
+  await page.goto("/en/git/?tab=github");
+  await expect(page.getByTestId("git-github-lead")).toContainText("origin is at gitlab.com");
+  await expect(page.getByTestId("git-github-ask")).toHaveCount(0);
+});
+
+test("a run that goes on stands still, and the answer moves nothing", async ({ page }) => {
+  await openGithub(page, world());
+  const boxes = () => page.evaluate(() => ['[data-testid="git-github"] header', '[data-testid="git-github-line"]', '[data-mark-index="0"]'].map((selector) => {
+    const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+    return [x, y, width, height];
+  }));
+  const before = await boxes();
+  await askGithub(page);
+  expect(await boxes()).toEqual(before);
+
+  await branch(page, "main").click();
+  await expect(page.getByTestId("git-run-seen")).toHaveText("As of 01:31");
+  const pane = page.getByTestId("git-commit-github");
+  const isStill = () => page.getByTestId("git-github").evaluate((section) => section.getAnimations({ subtree: true }).every(({ playState }) => playState === "finished"));
+  await expect.poll(isStill).toBe(true);
+  await page.mouse.move(2, 890);
+  const first = await pane.screenshot();
+  await page.clock.fastForward(30_000);
+  expect((await pane.screenshot()).equals(first)).toBe(true);
+});
+
+test("forty branches, fourteen jobs and a step of three hundred letters keep their lines", async ({ page }) => {
+  const DAY = 26 * 60;
+  const run = runOf("Checks", "failed", minutesAgo(DAY), minutesAgo(0));
+  const jobs = [
+    jobOf("Longest", "failed", [minutesAgo(DAY), minutesAgo(DAY), minutesAgo(0)], { step: { number: 2, name: `Run ${"x".repeat(300)}`, startedAt: minutesAgo(30) } }),
+    jobOf("Shortest", "cancelled", [minutesAgo(2), minutesAgo(2), minutesAgo(2)]),
+    ...Array.from({ length: 12 }, (_, index) => jobOf(`Part ${index} ${"of a long name ".repeat(6)}`, "passed", [minutesAgo(30), minutesAgo(20), minutesAgo(10)])),
+  ];
+  const branches = Array.from({ length: 40 }, (_, index) => branchOf(`feat/part-${index}-${"of-a-long-name-".repeat(5)}`, index < 20 ? "failed" : "passed", index === 0 ? FAILED : hashOf("9", index), minutesAgo(index), { title: "a title without an end ".repeat(12), workflows: ["Checks", "Browser suite", "Release"], passed: index < 20 ? 0 : 1 }));
+  await openGithub(page, world({ runs: runsOf({ [FAILED]: [run] }, branches), jobs: { [run.id]: { askedAt: NOW, startedAt: minutesAgo(DAY), endedAt: minutesAgo(0), jobsTotal: 14, jobs } } }), { width: 1040 });
+  await askGithub(page);
+  const rows = page.getByTestId("git-github-branch");
+  await expect(rows).toHaveCount(25);
+  await page.getByRole("button", { name: "Show 15 more branches that passed" }).click();
+  await expect(rows).toHaveCount(40);
+  expect(await rows.evaluateAll((all) => [...new Set(all.map((row) => row.getBoundingClientRect().height))])).toEqual([56]);
+
+  await rows.first().locator("[data-row-index]").click();
+  const passed = page.getByTestId("git-jobs-passed");
+  await expect(passed).toHaveText("12 jobs passed");
+  await passed.click();
+  const job = page.getByTestId("git-job");
+  await expect(job).toHaveCount(14);
+  await expect(job.first()).toContainText("26h 0m");
+  await expect(job.nth(1)).toContainText("0s");
+  const { heights, isCut, scrolls } = await page.getByTestId("git-run-jobs").evaluate((box) => {
+    const lines = [...box.querySelectorAll('[data-testid="git-job"] > div:first-child')];
+    return { heights: [...new Set(lines.map((line) => line.getBoundingClientRect().height))], isCut: lines.some((line) => line.lastElementChild!.scrollWidth > line.lastElementChild!.clientWidth), scrolls: box.scrollWidth > box.clientWidth };
+  });
+  expect(heights).toEqual([32]);
+  expect(isCut).toBe(false);
+  expect(scrolls).toBe(false);
+});
+
+test("the keyboard alone goes from the sidebar to a step that failed and back, and every state has its shape", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openGithub(page, world(), { place: "history" });
+  await sideRow(page, "github").focus();
+  await page.keyboard.press("Enter");
+  await page.getByTestId("git-github-ask").focus();
+  await page.keyboard.press("Enter");
+  await expect(branch(page, "feat/pay")).toBeVisible();
+  const shapes = await page.getByTestId("git-github-branch").evaluateAll((rows) => rows.map((row) => row.querySelector("svg")!.innerHTML));
+  expect(new Set(shapes).size).toBe(3);
+
+  await branch(page, "feat/pay").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(branch(page, "main")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("git-job-stop")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("git-commit-github")).toHaveCount(0);
+  await expect(branch(page, "feat/pay")).toBeFocused();
+
+  const newest = mark(page, main(0));
+  await newest.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(mark(page, main(1))).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(newest).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("git-run")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(newest).toBeFocused();
+});
+
+test("the account at the end of the bar says whose name commits carry, and changes it", async ({ page }) => {
+  await openGithub(page, world(), { place: "" });
+  await page.getByTestId("git-account-press").click();
+  const panel = page.getByTestId("git-account-panel");
+  await expect(panel.getByTestId("git-account-author")).toContainText("You me@x.example");
+  await panel.getByTestId("git-account-change").click();
+  await expect(panel.getByTestId("git-name-name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel.getByTestId("git-account-change")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});

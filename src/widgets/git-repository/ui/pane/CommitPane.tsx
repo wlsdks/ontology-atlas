@@ -6,6 +6,7 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 import { fileOfCommit, type PaneFile } from "../../model/pane-file";
 import { useFileLines } from "../../model/use-file-lines";
+import { CommitGithub } from "../github/CommitGithub";
 import { NO_WORDS, type RowWords } from "../files/use-row-words";
 import { ListNotice } from "../files/ListNotice";
 import { fileTree, filesInOrder } from "../../lib/file-tree";
@@ -116,7 +117,12 @@ function CommitRead({ ref, vaultPath, commit, changedMeanwhile, takesBack, onOpe
       label={commit.subject}
       files={files}
       lines={lines}
-      top={<CommitHeading vaultPath={vaultPath} commit={commit} takesBack={takesBack} onOpen={onOpen} onClose={onClose} />}
+      top={
+        <>
+          <CommitHeading vaultPath={vaultPath} commit={commit} takesBack={takesBack} onOpen={onOpen} onClose={onClose} />
+          <CommitGithub hash={commit.hash} />
+        </>
+      }
       chooser={tree ? (isBeside, folding) => <CommitFiles tree={tree} inView={inView} isBeside={isBeside} folding={folding} onFile={(path) => paneRef.current?.focusHeading(path)} /> : undefined}
       titleOver={(path) => titles.get(path) ?? null}
       startAt={null}

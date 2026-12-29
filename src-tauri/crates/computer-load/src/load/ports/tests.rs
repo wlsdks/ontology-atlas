@@ -107,6 +107,26 @@ fn each_kind_of_server_reads_apart() {
 }
 
 #[test]
+fn control_center_is_airplay_only_on_the_ports_of_its_receiver() {
+    let mut mac = FakeMac::with_cpu();
+    let center = PathBuf::from("/System/Library/CoreServices/ControlCenter.app");
+    mac.apps
+        .insert(center.clone(), "com.apple.controlcenter".into());
+    for (pid, ports) in [(51, &[5000, 7000][..]), (52, &[50_279])] {
+        outside(&mut mac, pid, "ControlCenter", "/", ports);
+        mac.executables
+            .insert(pid, center.join("Contents/MacOS/ControlCenter"));
+    }
+    outside(&mut mac, 53, "node", "/repo", &[5000]);
+    let rows = rows(&mut mac, &[]);
+    let airplay = rows.iter().filter(|row| row.is_airplay);
+    assert_eq!(
+        airplay.map(|row| &row.ports[..]).collect::<Vec<_>>(),
+        [[5000, 7000]]
+    );
+}
+
+#[test]
 fn one_kind_of_server_in_two_folders_of_one_name_reads_apart() {
     let mut mac = FakeMac::with_cpu();
     outside(&mut mac, 40, "node", "/Users/me/shop/web", &[3000]);
@@ -241,92 +261,35 @@ fn one_process_on_three_ports_is_one_row_with_one_stop() {
     );
 }
 
-/// Two servers of one script in one folder, started a second apart.
-fn alike() -> FakeMac {
+/// Two servers of one script in one folder, started together, are still stopped one by one; another
+/// project's and an app's are stopped from here by nobody.
+#[test]
+fn each_process_has_its_row_and_only_one_of_the_repository_a_stop() {
+    const EDITOR: &str = "/Applications/Sample Editor.app/Contents/Resources/node";
     let mut mac = FakeMac::with_cpu();
-    for (pid, port) in [(40, 3577), (41, 3576)] {
-        outside(&mut mac, pid, "node", "/tmp/base", &[port]);
+    for (pid, folder, port) in [
+        (40, "/repo/dist", 3748),
+        (41, "/repo/dist", 3749),
+        (42, "/Users/me/shop", 3750),
+        (43, "/repo", 3751),
+    ] {
+        outside(&mut mac, pid, "node", folder, &[port]);
+    }
+    for pid in [40, 41] {
         mac.scripts.insert(pid, "serve.mjs".to_string());
     }
-    mac.process(41).started_at = Some(EPOCH_SECONDS - 99);
-    mac
-}
-
-#[test]
-fn processes_of_one_script_and_folder_started_together_share_a_row() {
-    let mut mac = alike();
-    let shared = rows(&mut mac, &[]);
-    assert_eq!(told(&shared), ["3576 3577 | serve.mjs | base | outside"]);
-    assert_eq!(shared[0].started_at, Some(EPOCH_SECONDS - 100), "the older");
-    assert_eq!(shared[0].memory_bytes, Some(128 * MIB));
-    for (apart_seconds, count) in [(60, 1), (61, 2)] {
-        mac.process(41).started_at = Some(EPOCH_SECONDS - 100 + apart_seconds);
-        assert_eq!(rows(&mut mac, &[]).len(), count, "{apart_seconds}");
-    }
-    // A third within a minute of the second and not of the first starts a row of its own.
-    let mut mac = alike();
-    mac.process(41).started_at = Some(EPOCH_SECONDS - 60);
-    outside(&mut mac, 42, "node", "/tmp/base", &[3578]);
-    mac.scripts.insert(42, "serve.mjs".to_string());
-    mac.process(42).started_at = Some(EPOCH_SECONDS - 30);
+    mac.executables.insert(43, EDITOR.into());
+    let rows = rows(&mut mac, &[]);
     assert_eq!(
-        told(&rows(&mut mac, &[])),
+        told(&rows),
         [
-            "3576 3577 | serve.mjs | base | outside",
-            "3578 | serve.mjs | base | outside",
+            "3748 | serve.mjs | repo/dist | outside | stop",
+            "3749 | serve.mjs | repo/dist | outside | stop",
+            "3750 | Node | shop | outside",
+            "3751 | Sample Editor | repo | outside",
         ]
     );
-}
-
-#[test]
-fn processes_that_differ_or_were_not_read_never_share_a_row() {
-    type Change = fn(&mut FakeMac);
-    let changes: [(&str, Change); 6] = [
-        ("another folder of one name", |mac| {
-            mac.folders.insert(41, "/tmp/other/base".into());
-        }),
-        ("another script", |mac| {
-            mac.scripts.insert(41, "other.mjs".to_string());
-        }),
-        ("no script", |mac| mac.scripts.clear()),
-        ("one script unread", |mac| {
-            mac.scripts.remove(&41);
-        }),
-        ("no folder", |mac| mac.folders.clear()),
-        ("no start", |mac| mac.process(41).started_at = None),
-    ];
-    for (change, apply) in changes {
-        let mut mac = alike();
-        apply(&mut mac);
-        let rows = rows(&mut mac, &[]);
-        assert_eq!(rows.len(), 2, "{change}");
-    }
-    assert_eq!(rows(&mut alike(), &[]).len(), 1);
-}
-
-/// Under one agent they share a row; under two, or under a session, they do not.
-#[test]
-fn processes_share_a_row_only_under_one_holder_that_is_no_session() {
-    let under = |parents: [u32; 2]| {
-        let mut mac = alike();
-        for agent in [30, 35] {
-            mac.add(agent, 1, "codex", Some(AgentTool::Codex), "/elsewhere", 300);
-        }
-        mac.process(40).parent = parents[0];
-        mac.process(41).parent = parents[1];
-        mac
-    };
-    assert_eq!(
-        told(&rows(&mut under([30, 30]), &[])),
-        ["3576 3577 | serve.mjs | base | agent outside"]
-    );
-    for (parents, sent) in [([30, 35], &[][..]), ([30, 1], &[]), ([30, 30], &[30])] {
-        assert_eq!(rows(&mut under(parents), sent).len(), 2, "{parents:?}");
-    }
-    let mut outside = alike();
-    assert_eq!(told(&rows(&mut outside, &[])).len(), 1);
-    outside.process(41).parent = 30;
-    assert_eq!(told(&rows(&mut outside, &[])).len(), 1, "no agent 30");
+    assert_eq!(rows[1].stop_pid, Some(41));
 }
 
 #[test]
@@ -489,6 +452,7 @@ fn what_an_agent_holds_or_a_person_left_on_is_a_server_and_an_app_is_none() {
             started_at: None,
             memory_bytes: None,
             stop_pid: None,
+            is_airplay: false,
         };
     for (row, is_one) in [
         (

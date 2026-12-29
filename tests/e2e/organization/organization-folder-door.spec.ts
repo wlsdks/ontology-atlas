@@ -68,7 +68,7 @@ test.describe("organization folder door", () => {
     await page.getByTestId("new-folder-create").click();
     await page.waitForURL(/\/en\/teach\/$/, { timeout: 30_000 });
     await expect(page.getByTestId("app-nav-rail-item-teach")).toHaveAttribute("data-active", "true");
-    expect(await railOrder(page)).toEqual(["teach", "organization", "git", "agents"]);
+    expect(await railOrder(page)).toEqual(["teach", "organization", "git", "agents", "thisComputer"]);
     expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");
   });
 
@@ -102,7 +102,7 @@ test.describe("organization folder door", () => {
     await dialog.getByTestId("first-run-create").click();
     await dialog.getByTestId("new-folder-create").click();
     await expect(dialog).toHaveCount(0);
-    await expect.poll(() => railOrder(page), { timeout: 30_000 }).toEqual(["teach", "organization", "git", "agents"]);
+    await expect.poll(() => railOrder(page), { timeout: 30_000 }).toEqual(["teach", "organization", "git", "agents", "thisComputer"]);
     await expect(page).toHaveURL(/\/en\/teach\/$/);
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "claims-engagement does not have the screen you were on, so this opened Teach the AI." })).toBeVisible();
     expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");
@@ -159,7 +159,7 @@ test.describe("organization folder door", () => {
     await writeDesktopFile(page, "organization/roles/claims-team-lead.md", ROLE);
     await expect(screen).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
     // The first typed document brings the other tiles at once, and the page stays.
-    await expect.poll(() => railOrder(page)).toEqual(["teach", "today", "organizationMap", "flow", "organization", "measures", "deliverables", "git", "agents", "automations"]);
+    await expect.poll(() => railOrder(page)).toEqual(["teach", "today", "organizationMap", "flow", "organization", "measures", "deliverables", "git", "agents", "thisComputer", "automations"]);
     await page.getByTestId("organization-view-list").click();
     await expect(screen).toHaveAttribute("data-organization-view", "list");
     await dropOnApp(page, {

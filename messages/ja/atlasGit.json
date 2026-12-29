@@ -5,7 +5,7 @@
   "loadErrorNext": "フォルダが残っているか確認して、もう一度お試しください。",
   "notInitialized": "このフォルダはまだGitリポジトリではありません",
   "notInitializedHint": "Gitリポジトリにすると、コミットするたびに、何がいつ誰によって変更されたかが記録に残ります。",
-  "neverSent": "リモートブランチはまだありません",
+  "neverSent": "リモートブランチなし",
   "sendBranchHint": "このブランチのコミットをorigin/{branch}にプッシュします。以降のプッシュとプルもそこに対して行います。",
   "upstreamUnknown": "このブランチのプッシュ先は未設定です",
   "statusAdded": "追加{count}件",
@@ -1000,5 +1000,102 @@
       "there": "{folder}を開き、そこでプルを押して取り込んでみてください。",
       "nowhere": "{branch}に切り替えてから、プルを押して取り込んでみてください。"
     }
+  },
+  "github": {
+    "place": "GitHub",
+    "placeLead": "どのコミットがCIを通り、どこまでデプロイされたかがわかります",
+    "leaves": "押したときだけ問い合わせます。送るのはリポジトリ名{repository}、このコンピューターのIPアドレス、Atlasのバージョンです。サインインはせず、答えはディスクに残しません。",
+    "ask": "GitHubに問い合わせる",
+    "askAgain": "もう一度問い合わせる",
+    "asking": "GitHubに問い合わせ中",
+    "costOne": "GitHubにはサインインなしで1時間に60回まで問い合わせられます。今回は1回分です。",
+    "costLeft": "{time}まで残り{left}回です。",
+    "asked": "{when}にGitHubが答えた状態",
+    "fewLeft": "{time}まであと{left}回問い合わせられます",
+    "state": {
+      "waiting": "承認待ち",
+      "failed": "失敗",
+      "running": "実行中",
+      "queued": "待機中",
+      "passed": "成功",
+      "cancelled": "キャンセル",
+      "skipped": "スキップ"
+    },
+    "line": {
+      "title": "{branch}の最新{count}コミット",
+      "noRun": "実行なし",
+      "unknown": "未確認",
+      "notKnown": "不明",
+      "commit": "{title}、{state}、{when}"
+    },
+    "deploy": {
+      "ask": "どこまでデプロイされたか問い合わせる",
+      "behind": "{count}個前",
+      "same": "最新のコミット",
+      "none": "デプロイなし",
+      "sent": "{when}に{environment}へ送信",
+      "askState": "デプロイの結果を問い合わせる",
+      "success": "デプロイ済み",
+      "failure": "デプロイ失敗",
+      "pending": "デプロイ中",
+      "inactive": "新しいデプロイに置き換え済み",
+      "more": "GitHubにほかの環境が{count}件",
+      "moreAtLeast": "GitHubにほかの環境が{count}件以上",
+      "elsewhere": "{branch}にないコミット",
+      "title": "デプロイ"
+    },
+    "row": {
+      "othersPassed": "ほかの実行{count}件は成功",
+      "allPassed": "{count}件の実行がすべて成功",
+      "newerHere": "その後の{count}コミットは未確認",
+      "notHere": "このコンピューターにないコミット",
+      "more": "成功したブランチをあと{count}件表示"
+    },
+    "runs": {
+      "title": "CIの実行{count}件",
+      "none": "このコミットのCI実行はありません",
+      "seen": "{time}時点"
+    },
+    "job": {
+      "failedAt": "{total}ステップ中{at}番目で失敗",
+      "runningAt": "{total}ステップ中{at}番目",
+      "waits": "GitHubで誰かが承認すると続きます",
+      "passed": "{count}件のジョブが成功"
+    },
+    "openOnGitHub": "GitHubで開く",
+    "limit": {
+      "title": "GitHubに{time}からまた問い合わせられます",
+      "body": "GitHubには、サインインなしでは1つのIPアドレスから1時間に60回まで問い合わせられます。同じアドレスの人と、AtlasのPR読み込みもこの回数を使います。"
+    },
+    "private": {
+      "title": "GitHubに公開リポジトリ{repository}がありません",
+      "body": "非公開か、GitHubにないリポジトリです。サインインせずに問い合わせたため、どちらかはわかりません。Fetch、Pull、Push、Historyは今までどおり使えます。"
+    },
+    "offline": {
+      "title": "GitHubに接続できませんでした",
+      "body": "インターネット接続を確認して、もう一度問い合わせてください。Atlasが自動で問い合わせ直すことはありません。"
+    },
+    "other": {
+      "title": "originはGitHubにありません",
+      "body": "originは{host}にあります。AtlasはGitHubのCIとデプロイだけを読みます。"
+    },
+    "noRuns": {
+      "title": "GitHubにこのリポジトリのCI実行はありません"
+    },
+    "openLog": "GitHubでログを見る",
+    "run": {
+      "started": "{when}に開始"
+    }
+  },
+  "account": {
+    "press": "アカウント",
+    "title": "このリポジトリで使うアカウント",
+    "author": "コミットの作成者",
+    "authorUse": "ここで作るコミットに記録されます",
+    "from": "<code>{file}</code>で設定",
+    "change": "変更",
+    "unfamiliar": "直近200コミットにないメールアドレスです",
+    "fromHere": "このリポジトリで設定",
+    "hint": "コミットの作成者：{name}"
   }
 }

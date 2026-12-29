@@ -83,9 +83,9 @@ export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, sk
   };
   return (
     <TooltipProvider delayDuration={300}>
-      <div data-testid="git-bar" className={cn("relative flex h-16 shrink-0 items-center pr-5 @max-[30rem]/git:pr-2 shadow-[inset_0_-1px_0_var(--color-divider)]", GIT_EDGE, GIT_PAGE_GROUND)}>
+      <div data-testid="git-bar" className={cn("relative flex h-16 shrink-0 items-center pr-5 @max-[30rem]/git:pr-2", GIT_EDGE, GIT_PAGE_GROUND)}>
         {band}
-        <div className="flex shrink-0 items-center pl-3">
+        <div data-side-glides="" className="flex shrink-0 items-center pl-3">
           {presses ? (
             <div role="group" aria-label={t("track.remoteBare")} data-testid="git-sync" className="flex items-center">
               {press("fetch", t("remoteFetch"))}

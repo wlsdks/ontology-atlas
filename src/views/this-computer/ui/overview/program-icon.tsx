@@ -5,7 +5,7 @@ import type { OutsideProgram } from '@/shared/lib/work-status/tauri-work-status'
 import { AppPicture, useAppIcon } from '@/shared/ui/app-icon/app-icon';
 
 /** Answered only for an app that the last reading told of. */
-const askProgramIcon = async (app: string): Promise<string | null> => {
+export const askProgramIcon = async (app: string): Promise<string | null> => {
   const reply = await call('work_status_app_icon', { app });
   return reply.kind === 'ok' ? reply.value.png : null;
 };

@@ -1,10 +1,10 @@
 import { useTranslations } from "use-intl";
 
 import { shellQuote } from "@/entities/vault-session";
+import { FormSentence, SentencePress } from "@/features/commit-author";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 
 import { useFileNames } from "../use-file-names";
-import { FormSentence, SentencePress } from "./FormSentence";
 
 /** Another Git held the index while Atlas tidied it: which files may look staged, and the command that ends it. */
 export function StillStaged({ paths }: { paths: readonly string[] }) {

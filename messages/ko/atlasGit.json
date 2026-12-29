@@ -454,7 +454,7 @@
     "close": "커밋 닫기"
   },
   "messageLabel": "커밋 제목",
-  "confirmButton": "커밋",
+  "confirmButton": "Commit",
   "pushOptIn": "Commit하고 Push",
   "identity": {
     "line": "작성자 {name} · {email}",
@@ -1000,5 +1000,102 @@
       "there": "{folder} 폴더를 열고 Pull을 눌러 직접 받아 보세요.",
       "nowhere": "{branch} 브랜치로 Switch한 뒤 Pull을 눌러 직접 받아 보세요."
     }
+  },
+  "github": {
+    "place": "GitHub",
+    "placeLead": "커밋마다 CI가 통과했는지, 어디까지 배포됐는지 보여 줘요",
+    "leaves": "누를 때만 물어요. 저장소 이름 {repository}, 이 컴퓨터의 인터넷 주소, Atlas 버전을 보내요. 로그인하지 않고, 답을 디스크에 남기지 않아요.",
+    "ask": "GitHub에 묻기",
+    "askAgain": "다시 묻기",
+    "asking": "GitHub에 묻는 중",
+    "costOne": "GitHub에 로그인 없이 한 시간에 물을 수 있는 60번 중 1번을 써요.",
+    "costLeft": "{time}까지 {left}번 남았어요.",
+    "asked": "{when}에 GitHub이 알려 준 상태",
+    "fewLeft": "{time}까지 {left}번 더 물을 수 있어요",
+    "state": {
+      "waiting": "승인 대기",
+      "failed": "실패",
+      "running": "진행 중",
+      "queued": "시작 전",
+      "passed": "통과",
+      "cancelled": "취소됨",
+      "skipped": "건너뜀"
+    },
+    "line": {
+      "title": "{branch}의 최근 커밋 {count}개",
+      "noRun": "실행 없음",
+      "unknown": "아직 안 물음",
+      "notKnown": "알 수 없음",
+      "commit": "{title}, {state}, {when}"
+    },
+    "deploy": {
+      "ask": "어디까지 배포됐는지 묻기",
+      "behind": "{count}개 뒤",
+      "same": "가장 새 커밋",
+      "none": "배포한 적 없음",
+      "sent": "{when} {environment}에 보냄",
+      "askState": "배포가 끝났는지 묻기",
+      "success": "배포됨",
+      "failure": "배포 실패",
+      "pending": "배포 중",
+      "inactive": "더 새 배포로 바뀜",
+      "more": "GitHub에 환경 {count}개 더 있음",
+      "moreAtLeast": "GitHub에 환경 {count}개 이상 더 있음",
+      "elsewhere": "{branch}에 없는 커밋",
+      "title": "배포"
+    },
+    "row": {
+      "othersPassed": "다른 실행 {count}개는 통과",
+      "allPassed": "실행 {count}개 모두 통과",
+      "newerHere": "그 뒤 커밋 {count}개는 확인 안 됨",
+      "notHere": "이 컴퓨터에 없는 커밋",
+      "more": "통과한 브랜치 {count}개 더 보기"
+    },
+    "runs": {
+      "title": "CI 실행 {count}개",
+      "none": "이 커밋에는 CI 실행이 없어요",
+      "seen": "{time}에 본 모습"
+    },
+    "job": {
+      "failedAt": "{total}단계 중 {at}단계에서 실패",
+      "runningAt": "{total}단계 중 {at}단계",
+      "waits": "누군가 GitHub에서 승인해야 이어져요",
+      "passed": "작업 {count}개 통과"
+    },
+    "openOnGitHub": "GitHub에서 열기",
+    "limit": {
+      "title": "{time}부터 GitHub에 다시 물을 수 있어요",
+      "body": "로그인 없이는 인터넷 주소 하나가 GitHub에 한 시간에 60번까지 물을 수 있어요. 같은 주소를 쓰는 사람과 Atlas의 PR 읽기가 이 횟수를 함께 써요."
+    },
+    "private": {
+      "title": "GitHub에 공개된 {repository} 저장소가 없어요",
+      "body": "비공개이거나 GitHub에 없는 저장소예요. 로그인하지 않고 물어서 어느 쪽인지는 알 수 없어요. Fetch, Pull, Push와 History는 그대로 쓸 수 있어요."
+    },
+    "offline": {
+      "title": "GitHub에 연결하지 못했어요",
+      "body": "인터넷 연결을 확인하고 다시 물어보세요. Atlas가 스스로 다시 묻지는 않아요."
+    },
+    "other": {
+      "title": "origin이 GitHub에 있지 않아요",
+      "body": "origin은 {host}에 있어요. Atlas는 GitHub의 CI와 배포만 읽어요."
+    },
+    "noRuns": {
+      "title": "이 저장소에는 GitHub의 CI 실행이 없어요"
+    },
+    "openLog": "GitHub에서 로그 보기",
+    "run": {
+      "started": "{when} 시작"
+    }
+  },
+  "account": {
+    "press": "계정",
+    "title": "이 저장소에서 쓰는 계정",
+    "author": "커밋 작성자",
+    "authorUse": "여기서 만드는 커밋에 적혀요",
+    "from": "<code>{file}</code>에서 정함",
+    "change": "바꾸기",
+    "unfamiliar": "최근 커밋 200개에 없는 이메일이에요",
+    "fromHere": "이 저장소에서 정함",
+    "hint": "커밋 작성자 {name}"
   }
 }

@@ -1,7 +1,7 @@
 import { useTranslations } from "use-intl";
 
+import { FormSentence, SentencePress } from "@/features/commit-author";
 import type { AbortDone } from "../../model/merge-acts";
-import { FormSentence, SentencePress } from "../form/FormSentence";
 
 /** The merge is gone. The edits it took with it can come back for as long as Atlas runs. */
 export function MergeAborted({ done, onPutBack }: { done: AbortDone; onPutBack: (putBack: number, paths: readonly string[]) => void }) {

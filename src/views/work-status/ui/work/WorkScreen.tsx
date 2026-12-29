@@ -18,11 +18,13 @@ import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window'
 import { useTellTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { IconButton, PageHeaderBar } from '@/shared/ui';
+import { Area } from '@/shared/ui/surfaces/area';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
 import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow, listRowsOf, rowNameOf, runsAgent, runsElsewhere, seenDoing, taskNamesOf, useLowDisk, useOpenArrivingTask, waitsForPerson, withNames, type WorkRow, workRowsOf, WorkStatusReads } from '@/widgets/work-monitor';
 import { boxOf, canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
+import { isLeft, leftAt, leftBy, type LeftTree } from '../../model/work/left-to-do';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
@@ -34,10 +36,10 @@ import { PlaceName } from './computer/PlaceName';
 import { PlaceStage } from './computer/PlaceStage';
 import { ElsewhereChanged } from './elsewhere/ElsewhereChanged';
 import { ElsewhereStage } from './elsewhere/ElsewhereStage';
-import { hasChanges } from './elsewhere/has-changes';
 import { OpenFile } from './file/OpenFile';
 import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
+import { LeftToDo } from './left/LeftToDo';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
 import { SizeOffer } from './head/SizeOffer';
@@ -65,13 +67,13 @@ import { ProjectTabs, useTerminalTab } from './terminals/ProjectTabs';
 import { TaskTabs } from './terminals/TaskTabs';
 import { useStartables } from './terminals/use-startables';
 import { isFolderAway, isTidiedAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
-import { cameInRow, glyphOf } from './row-line';
+import { cameInRow, glyphOf, isAtRest } from './row-line';
 import { headOf } from './came/what-came';
 import { useTaskAddress } from '../../model/work/use-task-address';
 import { useTaskChanges } from './use-task-changes';
 import { useTaskEnds } from './use-task-ends';
 import { useTreesWords } from './use-trees-words';
-import { NAME_CLASS, STAGE_CLASS } from './work-classes';
+import { NAME_CLASS } from './work-classes';
 import { folderRowKey, WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
 
@@ -221,6 +223,13 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (unseenKey && document.hasFocus()) onSeen(unseenKey);
   }, [unseenKey, onSeen, nowMs]);
 
+  /** The session that is open now, for a press that ends later. */
+  const onShow = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    onShow.current = place ? null : selectedKey;
+    return () => void (onShow.current = null);
+  }, [place, selectedKey]);
+
   const select = (session: ListRow | null) => {
     const key = session?.key ?? null;
     if (place) go.openTab('sessions', { session: key });
@@ -294,9 +303,13 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     const row = work.rows.find(({ key }) => key === id);
     return row ? nameOf(row) : null;
   };
-  // Only in a worktree of the repository is it known what it changed, and only a change gets a panel.
-  const changedThere = elsewhere === null ? undefined : monitor.activity.get(elsewhere.agent.worktreeId ?? '');
-  const changesThere = changedThere !== undefined && hasChanges(changedThere) && monitor.worktrees.some(({ id }) => id === elsewhere?.agent.worktreeId);
+  // Only in a worktree of the repository is it known what it left, and only something left gets a panel.
+  const leftThere = elsewhere === null ? [] : leftBy(elsewhere, monitor);
+  const changesThere = leftThere.some(isLeft);
+  // An agent that still writes in the same worktree would have its half-written files committed.
+  const othersRestIn = ({ id }: LeftTree, key: string | null) =>
+    [...listRowsOf(monitor.board, monitor.sessions), ...listRowsOf(monitor.inTasks.board, monitor.inTasks.sessions)].every((other) => other.key === key || other.endedAtMs !== null || !other.agent.worktreeIds.includes(id) || isAtRest(other));
+  const restsThere = (tree: LeftTree) => isAtRest(elsewhere) && othersRestIn(tree, elsewhere?.key ?? null);
   const { room, open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null || (changesThere && 'both'));
   // The place first, as its own row does: a session open before it, or marked on it, is then in the pane.
   useScreenEscape(selected !== null || place !== null, () => {
@@ -396,6 +409,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const hasCame = end && !(isBack && end.came.told.kind === 'nothing' && headOf(end.came).is === 'left');
   const came = hasCame ? <WhatCameBlock end={end} isBack={isBack} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
+  const taskRow = shown?.kind === 'task' ? shown : null;
+  const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
+  const leftOfTask = task && !isTidiedAway(task) ? <LeftToDo trees={leftAt(task.folder, monitor)} base={monitor.baseBranch ?? ''} isAtRest={restsHere} /> : null;
+
   const ofRules = useTranslations('ruleVersions');
   // An answer was seen to end on it: a version that began nothing was not tried.
   const tried = task?.rules && hasCame && headOf(end.came).is === 'finished' ? task : null;
@@ -491,8 +508,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           />
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isNothingChosen && opensTerminal ? <ProjectTabs key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} startables={startables} idPrefix={TABS} /> : null}
         {task ? <span title={task.folder} data-testid="work-branch" className="-ml-1 flex min-w-0 max-w-80 shrink-9 items-center gap-1.5 text-[color:var(--color-text-tertiary)]"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span> : null}
+        {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
-        {elsewhere ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{elsewhere.agent.tool === 'atlas' ? tool('atlas') : t(elsewhere.agent.terminal === 'atlas' ? 'openInAtlas' : 'openElsewhere')}</span> : null}
         {place ? <PlaceName name={status('tab.worktrees')} onClose={() => go.openTab('sessions')} /> : null}
         {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
@@ -556,7 +573,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           />
         ) : null}
         <div className="flex min-w-0 flex-1">
-          <div className={cn(STAGE_CLASS, !stands.list && 'ml-2', !isResultBeside && 'mr-2')}>
+          <Area left={stands.list ? 'pane' : 'sheet'} right={isResultBeside ? 'pane' : 'sheet'} className="flex-1">
             {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
             {place ? (
               <PlaceStage monitor={renamed} conflicts={conflicts} notice={stands.list ? null : notice} />
@@ -565,10 +582,17 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 key={elsewhere.key}
                 monitor={renamed}
                 session={elsewhere}
-                changed={changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} form="over" commitsAsked={commitsAsked} /> : null}
+                hasPanel={changesThere}
+                changed={changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="over" commitsAsked={commitsAsked} /> : null}
                 onSeeCommits={() => {
                   if (room === 'both' && !stands.result) fold('result');
                   setCommitsAskedOf({ key: elsewhere.key, times: commitsAsked + 1 });
+                }}
+                onWentOn={(id) => {
+                  // Whoever opened something else meanwhile stays there.
+                  if (onShow.current !== elsewhere.key) return;
+                  desk.openTask(id);
+                  select(null);
                 }}
               />
             ) : task && shown ? (
@@ -584,9 +608,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 {opensTerminal ? <ProjectStage key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} startables={startables} nameOf={(id) => terminalTab(id, projectTabs.tabs.find((tab) => tab.id === id)?.number ?? 1).name} idPrefix={TABS} onLeave={leave} /> : null}
               </>
             ) : null}
-          </div>
-          {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} form="beside" commitsAsked={commitsAsked} /> : null}
-          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
+          </Area>
+          {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
+          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} left={leftOfTask} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>

@@ -20,7 +20,7 @@ const CUT_AT = 4096;
 const BUTTON_CLASS = 'rounded-card font-[var(--font-weight-emphasis)]';
 
 /** The command as written, when all of it is known. */
-const wholeOf = (full: string | null | undefined): string | null => (full && [...full].length < CUT_AT ? full : null);
+export const wholeOf = (full: string | null | undefined): string | null => (full && [...full].length < CUT_AT ? full : null);
 
 function Breakable({ text }: { text: string }) {
   return text.split(/(?<=[ /])/).map((part, index) => (
@@ -50,7 +50,7 @@ function AskedCommand({ line, shown, className }: { line: StepLine; shown: strin
 }
 
 /** Said under a command that is not all there: what follows `&&` can be what matters. */
-function GoesOn() {
+export function GoesOn() {
   const t = useTranslations('workStatus.ask');
   return <p data-testid="running-ask-goes-on" className="mt-1 text-label leading-label text-[color:var(--color-status-warning)]">{t('commandGoesOn')}</p>;
 }

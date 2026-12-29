@@ -105,7 +105,7 @@ it.each([[true, 1], [false, 0]])('marks what ended in the shown terminal as seen
 function elsewhereIn(pid: number, agent: Partial<RunningAgent> = {}, patch: Partial<Monitor> = {}): Monitor {
   const session = sessionOf(pid, agent);
   const id = session.agent.worktreeId!;
-  const activity = { uncommitted: 0, files: [], commits: [{ hash: '0a1b2c3d4e', subject: 'fix: pay' }], onBase: false } as unknown as WorktreeActivity;
+  const activity = { uncommitted: 0, files: [], commits: [{ hash: '0a1b2c3d4e', subject: 'fix: pay' }], onBase: false, unpushed: 1, removedFiles: [], committedFiles: [], committedCount: null } as unknown as WorktreeActivity;
   return monitorOf({ sessions: [session], selected: session, activity: new Map([[id, activity]]), worktrees: [{ id, path: `/sample/${pid}`, branch: 'fix/pay', lastCommitAt: null, agentProcesses: [] as WorktreeRow['agentProcesses'] } as WorktreeRow], board: { groups: [{ key: agent.ask ? 'needsYou' : 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } }, ...patch });
 }
 
@@ -147,8 +147,7 @@ it('leads to the tab of an agent that waits in the project folder, from its row 
 
   view.rerender(drawn(session!));
   await waitFor(() => expect(select).toHaveBeenLastCalledWith(null));
-  screen.getByText('Open in a terminal of Atlas');
-  expect(screen.queryByText('Open in a terminal outside Atlas')).toBeNull();
+  screen.getByText('This session’s terminal is in Atlas.');
 });
 
 const NOBODY = { groups: [], counts: { agents: 0, subagents: 0, worktrees: 1 } };
@@ -169,7 +168,7 @@ it('stays on a session that ends while it is open, and hands the typing focus to
   await screen.findByTestId('work-elsewhere-stage');
   const ended = { ...open.selected!, endedAtMs: open.nowMs - 10_000 };
   rerender(drawn({ ...open, board: NOBODY, sessions: [ended], selected: ended }));
-  expect(screen.getByTestId('work-elsewhere-stage')).toHaveTextContent('ended 10 s ago');
+  expect(screen.getByTestId('work-elsewhere-stage')).toHaveTextContent('Its program ended 10 s ago.');
   expect(rowOf('k1')).toHaveAttribute('aria-current', 'true');
   expect(rowOf('k1')).toHaveTextContent('ended 10 s ago');
   // Its address is let go, as after a reload.
@@ -213,8 +212,50 @@ it('goes to the commits of the session they were asked for on, not of the one op
   fireEvent.click(await screen.findByTestId('monitor-see-commits'));
   expect(toCommits()).toBe(1);
   rerender(drawn(elsewhereIn(2)));
-  expect(screen.getByTestId('monitor-commits')).toBeInTheDocument();
+  expect(screen.getByTestId('work-left')).toBeInTheDocument();
+  expect(screen.queryByTestId('monitor-commits')).toBeNull();
   expect(toCommits()).toBe(1);
+});
+
+it.each([
+  ['a program that runs in another terminal', [], { state: 'finished' }, 'works', false],
+  ['an agent at work', startedTask.terminals, { state: 'working' }, 'works', false],
+  ['an agent that finished', startedTask.terminals, { state: 'finished' }, 'done', true],
+] as const)('advises the next step beside %s as its row marks it', async (_whose, terminals, agent, glyph, advises) => {
+  listed = [{ ...first, terminals: [...terminals] }];
+  onTestFinished(() => void (listed = [first, second]));
+  await workDesk.refresh();
+  const { worktrees, activity } = elsewhereIn(1);
+  const monitor = { ...choosing(first, { worktreeId: worktrees[0]!.id, ...agent }), activity, worktrees: [{ ...worktrees[0]!, path: first.folder }] };
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={monitor} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  await screen.findByTestId('work-task');
+  expect(rowOf('first').querySelector('[data-glyph]')).toHaveAttribute('data-glyph', glyph);
+  // The test's window holds one panel at a time.
+  fireEvent.click(screen.getByTestId('work-panel-result'));
+  const card = await screen.findByTestId('work-left');
+  expect(within(card).queryAllByTestId('work-left-words')).toHaveLength(advises ? 1 : 0);
+});
+
+it.each([
+  ['alone at rest', {}, null, true],
+  ['silent in the middle of its turn', { state: 'quiet' }, null, false],
+  ['beside one that writes there', {}, { state: 'working' }, false],
+  ['beside one that rests there', {}, { state: 'finished' }, true],
+] as const)('advises for a session of another app %s', async (_how, agent, other, advises) => {
+  await workDesk.refresh();
+  const monitor = elsewhereIn(1, { state: 'finished', ...agent });
+  const place = { worktreeId: monitor.selected!.agent.worktreeId, worktreeIds: monitor.selected!.agent.worktreeIds };
+  const sessions = [...monitor.sessions, ...(other ? [sessionOf(2, { ...place, ...other })] : [])];
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={{ ...monitor, sessions, board: { ...monitor.board, groups: [{ key: 'working', agents: sessions.map((session) => session.agent) }] } }} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  expect(within(await screen.findByTestId('work-left')).queryAllByTestId('work-left-words')).toHaveLength(advises ? 1 : 0);
 });
 
 it('follows a session chosen elsewhere to its task, and moves no view when that session is later read in another folder', async () => {
