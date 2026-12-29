@@ -3,31 +3,21 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { MOTION } from '@/shared/motion';
-import { gigabytes, sessionColour, SessionTile, useProgramName, type MonitorSession } from '@/widgets/work-monitor';
+import { sessionColour, SessionTile } from '@/widgets/work-monitor';
 
-import { placesUnder, roomFor, splitOf, type Measure, type SplitPart } from '../../model/split';
-import { programKey } from '../../model/glance';
+import { roomFor, type Measure, type Split, type SplitPart } from '../../model/split';
 import { useBox } from '../chart/Drawing';
 
 const SEAM = 2;
-const START = 12;
+const START = 10;
 const GAP = 8;
 const TILE = 18;
 /** Two digits and one decimal, so a figure that gains a digit moves no name. */
 const FIGURE = 34;
-/** A program of this width stands out by its own name. */
-const STANDS_OUT = 92;
-const TILE_FITS = TILE + 4;
+const LEFT_ROOM = 96;
 
-interface Held {
-  rooms: Readonly<Record<string, number>>;
-  standing: readonly string[];
-}
-const NOTHING_HELD: Held = { rooms: {}, standing: [] };
-const isSame = (a: Held, b: Held) =>
-  a.standing.join('\0') === b.standing.join('\0') && Object.keys(a.rooms).length === Object.keys(b.rooms).length && Object.entries(b.rooms).every(([key, room]) => a.rooms[key] === room);
+const EMPHASIS = 'font-[var(--font-weight-emphasis)]';
 
 /** How wide each of `words` is drawn, and the element that measures them; `null` before. */
 function useWidths(words: readonly string[]): [ReadonlyMap<string, number> | null, ReactNode] {
@@ -40,107 +30,97 @@ function useWidths(words: readonly string[]): [ReadonlyMap<string, number> | nul
   return [widths, <span key="ruler" ref={ruler} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 h-0 overflow-hidden whitespace-nowrap">{words.map((word) => <span key={word} className="absolute">{word}</span>)}</span>];
 }
 
-/** What of the cores or of the memory is used, and by whom: every part slides to its new width as a reading comes. */
-export function LoadBar({ measure, sample, sessions, dim }: { measure: Measure; sample: LoadRead | null; sessions: readonly MonitorSession[]; dim: boolean }) {
+/** What of one thing this computer has is in use: its name, the figure, and a bar as wide as all of it. */
+export function BarLine({ id, name, used, total, left, leftInk, dim = false, children }: {
+  id: Measure | 'disk';
+  name: string;
+  /** `null`: it is still being read. */
+  used: string | null;
+  total: string;
+  left: string | null;
+  leftInk?: string;
+  dim?: boolean;
+  children?: ReactNode;
+}) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer.bar');
-  const nameOf = useProgramName();
+  return (
+    <section data-testid={`computer-bar-${id}`} aria-label={name} className={cn('flex h-10 items-center gap-4 whitespace-nowrap text-body leading-body tabular-nums', dim && 'opacity-55')}>
+      <div className="flex w-47 flex-none items-baseline">
+        <h2 className={cn('w-15 flex-none text-body-lg text-[color:var(--color-text-primary)]', EMPHASIS)}>{name}</h2>
+        {used === null ? <span className="text-[color:var(--color-text-tertiary)]">{t('computer.verdict.first')}</span> : (
+          <>
+            <b data-testid="computer-bar-used" className={cn('text-question leading-question text-[color:var(--color-text-primary)]', EMPHASIS)}>{used}</b>
+            <span className="ml-2 text-[color:var(--color-text-tertiary)]">/ {total}</span>
+          </>
+        )}
+      </div>
+      <div className="relative flex h-10 min-w-0 flex-1 overflow-hidden rounded-chip bg-[color:var(--color-overlay-1)]">
+        {children}
+        {left === null ? null : (
+          <span data-testid="computer-bar-left" className="ml-auto flex items-center gap-2 pl-3 pr-3.5">
+            <span className="text-[color:var(--color-text-tertiary)]">{own('left')}</span>
+            <b className={cn(EMPHASIS, leftInk ?? 'text-[color:var(--color-text-secondary)]')}>{left}</b>
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Who holds what of the cores or of the memory, in the order of the rows beneath: every part slides to its new width as a reading comes. */
+export function LoadBar({ measure, split, dim, lit }: { measure: Measure; split: Split | null; dim: boolean; /** The part whose row the pointer or the keyboard is on. */ lit: string | null }) {
+  const t = useTranslations('workStatus');
+  const own = useTranslations('thisComputer');
   const isStill = useReducedMotion();
   const ground = useRef<HTMLDivElement>(null);
   const width = useBox(ground)?.width ?? 0;
-  const [held, setHeld] = useState(NOTHING_HELD);
+  const [rooms, setRooms] = useState<Readonly<Record<string, number>>>({});
 
-  const mac = sample?.mac ?? null;
-  const total = mac === null ? 1 : measure === 'cores' ? mac.coreCount : gigabytes(mac.memoryTotalBytes);
-  const toPx = (amount: number) => (amount / total) * width;
-  const split = sample && splitOf(sample, sessions, measure, (key, amount) => roomFor(toPx(amount), [STANDS_OUT], held.standing.includes(key) ? 1 : 0) === 1);
-
-  const kindOf = ({ agent }: MonitorSession) => {
-    const weightOf = (group: { cpuCores: number | null; memoryBytes: number }) => (measure === 'cores' ? (group.cpuCores ?? 0) : group.memoryBytes);
-    const largest = (agent.pid === null ? [] : [...(sample?.sessions[agent.pid]?.groups ?? [])]).sort((a, b) => weightOf(b) - weightOf(a))[0];
-    return largest === undefined ? '' : largest.tool === 'agent' ? t(`tool.${agent.tool}`) : t(`load.tool.${largest.tool}`);
-  };
-  const wordsOf = ({ what }: SplitPart) => (what.is === 'session' ? kindOf(what.session) : what.is === 'program' ? nameOf(what.program) : what.is === 'unnamed' ? '' : own(what.is));
+  const total = split?.total ?? 1;
+  const wordsOf = ({ what: { is } }: SplitPart) => (is === 'session' || is === 'unnamed' ? '' : is === 'programs' ? t('resources.programs') : is === 'quiet' ? own('quietSessions') : is === 'system' ? t('resources.macos') : own('bar.elsewhere'));
   const parts = (split?.parts ?? []).map((part) => ({ ...part, words: wordsOf(part) }));
   const [widths, ruler] = useWidths([...new Set(parts.map(({ words }) => words))]);
   // A new name is measured before the next paint; the parts stay meanwhile, or none of them would slide.
   const isDrawn = width > 0 && widths !== null;
   const isMeasured = isDrawn && parts.every(({ words }) => widths.has(words));
-
   const placed = parts.map((part) => {
-    const wide = toPx(part.amount);
     const word = widths?.get(part.words) ?? 0;
-    const limits = part.what.is === 'session'
-      ? [TILE_FITS, START + TILE + GAP + FIGURE, START + TILE + GAP + FIGURE + GAP + word + GAP]
-      : [START + FIGURE, START + word + GAP + FIGURE];
-    return { ...part, word, room: roomFor(wide - SEAM, limits, isMeasured ? held.rooms[part.key] : undefined) };
+    const limits = part.what.is === 'session' ? [TILE + 4, START + TILE + GAP + FIGURE] : part.what.is === 'unnamed' ? [] : [START + FIGURE, START + word + GAP + FIGURE + GAP];
+    return { ...part, room: roomFor((part.amount / total) * width - SEAM, limits, isMeasured ? rooms[part.key] : undefined) };
   });
-  if (isMeasured) {
-    const next: Held = {
-      rooms: Object.fromEntries(placed.map(({ key, room }) => [key, room])),
-      standing: placed.flatMap(({ what }) => (what.is === 'program' ? [programKey(what.program)] : [])),
-    };
-    if (!isSame(held, next)) setHeld(next);
-  }
+  if (isMeasured && (Object.keys(rooms).length !== placed.length || placed.some(({ key, room }) => rooms[key] !== room))) setRooms(Object.fromEntries(placed.map(({ key, room }) => [key, room])));
 
-  // What has no room in its part stands under it; a part whose figure reads 0.0 says nothing.
-  const under = placed.filter(({ what, room, amount }) => amount >= 0.05 && room < (what.is === 'session' ? 1 : 2));
-  const starts = placesUnder(under.map(({ what, from, word, room }) => ({ from: toPx(from), width: what.is === 'session' ? TILE : word + (room === 0 ? GAP + FIGURE : 0) })), START);
-  const shiftOf = new Map(under.map(({ key, from }, index) => [key, starts[index]! - toPx(from)]));
-
-  const name = t(measure === 'cores' ? 'resources.cpu' : 'resources.memory');
   const unit = t(measure === 'cores' ? 'resources.cores' : 'resources.gb');
   const slide = isStill ? { duration: 0 } : MOTION.slow;
   return (
-    <section data-testid={`computer-bar-${measure}`} aria-label={name} className={cn('relative whitespace-nowrap text-body leading-body tabular-nums text-[color:var(--color-text-primary)]', dim && 'opacity-55')}>
-      <div className="flex h-7 items-baseline gap-3">
-        <h2 className="text-body-lg font-[var(--font-weight-emphasis)]">{name}</h2>
-        {split === null ? <span className="text-[color:var(--color-text-tertiary)]">{t('computer.verdict.first')}</span> : (
-          <span>
-            <b data-testid="computer-bar-used" className="text-question leading-question font-[var(--font-weight-emphasis)]">{split.used.toFixed(1)}</b>
-            <span className="text-[color:var(--color-text-tertiary)]"> / {Math.round(split.total)} {unit}</span>
-          </span>
-        )}
-      </div>
+    <BarLine id={measure} name={t(measure === 'cores' ? 'resources.cpu' : 'resources.memory')} dim={dim}
+      used={split?.used.toFixed(1) ?? null} total={`${Math.round(total)} ${unit}`}
+      left={split && (split.left / total) * width >= LEFT_ROOM ? split.left.toFixed(1) : null}>
       {ruler}
-      {/* The line under the bar is always kept, so a name that moves there moves nothing else. */}
-      <div ref={ground} className="mb-9 mt-1.5 flex h-12 rounded-chip bg-[color:var(--color-overlay-2)]">
-        {isDrawn ? (
-          <AnimatePresence initial={false}>
-            {placed.map(({ key, what, amount, words, room }) => {
-              const session = what.is === 'session' ? what.session : null;
-              const figure = amount.toFixed(1);
-              const label = session ? session.name : words;
-              return (
-                <motion.div key={key} data-testid="computer-part" data-part={key} title={`${label} ${figure} ${unit}`.trim()} className="relative h-full flex-none"
-                  initial={{ width: '0%' }} animate={{ width: `${(amount / total) * 100}%` }} exit={{ width: '0%' }} transition={slide}>
-                  <div
-                    className={cn('absolute inset-y-0 left-0 right-0.5 flex items-center gap-2 overflow-hidden rounded-chip', session ? (room === 1 ? 'justify-center' : 'pl-3') : 'bg-[color:var(--work-part-unheld)] pl-3')}
-                    style={session ? { background: `color-mix(in srgb, ${sessionColour(session.hue)} var(--work-part-tint), var(--color-canvas))` } : undefined}
-                  >
-                    {session && room > 0 ? <SessionTile number={session.number} hue={session.hue} /> : null}
-                    {!session && room > 1 && words ? <span>{words}</span> : null}
-                    {room > (session ? 1 : 0) ? <b className="text-body-lg font-[var(--font-weight-strong)]">{figure}</b> : null}
-                    {session && room > 2 ? <span>{words}</span> : null}
-                  </div>
-                  {shiftOf.has(key) ? (
-                    <span data-testid="computer-part-under" className="absolute left-0 top-full flex h-5.5 items-center gap-2 pt-1" style={{ transform: `translateX(${shiftOf.get(key)}px)` }}>
-                      {session ? <SessionTile number={session.number} hue={session.hue} /> : <span>{words}</span>}
-                      {!session && room === 0 ? <b className="font-[var(--font-weight-strong)]">{figure}</b> : null}
-                    </span>
-                  ) : null}
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-        ) : null}
-        {split && isDrawn ? (
-          <span data-testid="computer-bar-left" className="flex min-w-0 items-center gap-2 overflow-hidden pl-3.5">
-            <span className="text-[color:var(--color-text-secondary)]">{own('left')}</span>
-            <b className="text-body-lg font-[var(--font-weight-emphasis)]">{split.left.toFixed(1)}</b>
-          </span>
-        ) : null}
-      </div>
-    </section>
+      <div ref={ground} className="pointer-events-none absolute inset-0" />
+      {isDrawn ? (
+        <AnimatePresence initial={false}>
+          {placed.map(({ key, what, amount, words, room }) => {
+            const session = what.is === 'session' ? what.session : null;
+            const figure = amount.toFixed(1);
+            const isLit = lit === key || (lit === 'system' && what.is === 'unnamed');
+            return (
+              <motion.div key={key} data-testid="computer-part" data-part={key} data-lit={isLit || undefined} title={`${session?.name ?? (words || t('resources.system'))} ${figure} ${unit}`} className="relative h-full flex-none"
+                initial={{ width: '0%' }} animate={{ width: `${(amount / total) * 100}%` }} exit={{ width: '0%' }} transition={slide}>
+                <div
+                  className={cn('absolute inset-y-0 left-0 right-0.5 flex items-center gap-2 overflow-hidden rounded-chip text-[color:var(--color-text-secondary)]', room < 2 ? 'justify-center' : 'pl-2.5', !session && 'bg-[color:var(--work-part-unheld)]', isLit && 'outline-[1.5px] -outline-offset-[1.5px] outline-[color:var(--color-text-primary)]')}
+                  style={session ? { background: `color-mix(in srgb, ${sessionColour(session.hue)} var(--work-part-tint), var(--color-canvas))` } : undefined}
+                >
+                  {session && room > 0 ? <SessionTile number={session.number} hue={session.hue} /> : null}
+                  {!session && room > 1 ? <span>{words}</span> : null}
+                  {room > (session ? 1 : 0) ? <b className={cn(EMPHASIS, 'text-[color:var(--color-text-primary)]')}>{figure}</b> : null}
+                </div>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      ) : null}
+    </BarLine>
   );
 }

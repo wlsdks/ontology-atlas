@@ -17,7 +17,7 @@ address opened on another system says so.
 Two views stand in the title bar: **At a glance** and **Last 15 minutes**. The
 page opens at a glance the first time and then on the view left last. The
 address names the view (`?view=overview` or `chart`; `table` is the first one with
-the programs listed, `disk` with the disk opened), and changing it
+the programs listed, `disk`, an address kept from before, opens the first view), and changing it
 adds no step to Back.
 
 The bar at the foot of every screen raises a quick look at the same figures, a
@@ -29,63 +29,67 @@ the read is off in [What this screen reads](./work-status.md#what-this-screen-re
 
 ## At a glance
 
-One bar for the cores and one for the memory, each as wide as the whole of it.
-Its parts stand in a fixed order: each session in its colour with its number,
-the agents of other folders, a program large enough to stand out, the other
-programs, macOS and the rest, and what is left. As a reading comes, each
-part slides to its new width; a new one opens from nothing in its own place and
-one that ended closes there. With reduced motion they change at once.
+Three bars, each as wide as the whole of what it measures: the cores, the
+memory and the disk. The parts of the first two stand in the order of the rows
+beneath: each session in its colour with its number, the quiet sessions, the
+agents of other folders, the programs, macOS, and at the right end what is left. As a
+reading comes, each part slides to its new width; with reduced motion it
+changes at once. A width near the limit for its words changes nothing until it is
+clearly past it.
 
-A session's part says its cores or gigabytes and, where there is room, what most
-of it is, such as **Rust build**. A name without room stands on the line under
-the bar, which is always kept, so nothing below moves. A width near the
-limit changes nothing until it is clearly past it.
+The light end of the disk's bar is the build cache that can go, and the line under
+it says how much with **Clear**; at its right stands the rule that clears it by itself.
+Once no cache can go, the line offers the merged worktrees instead.
 
-A part's figures are counted another way than the computer's own, so a part is
-cut where together they would pass it. The first reading has no cores yet, since a
-rate needs two.
+Under the bars every holder has a row on one set of columns: who it is, what it
+does, its cores with a bar, its memory with a bar. A bar's length is its share of all
+the cores or all the memory of this Mac, on one scale for both: on 18 cores and
+64 GB, 1.8 cores are as long as 6.4 GB. A figure that reads 0.0 has no bar. **The
+rows add up to the bars**: an amount is counted another way than the computer's own, so
+where all together would pass it the later ones are cut, and macOS is what is left.
+The pointer or the keyboard on a row outlines its part in the bars.
 
-Under the bars every session, program and agent of another folder stands as two
-columns, CPU and memory, each as high as its share of all the cores or all the
-memory of this Mac: on one of 18 cores and 64 GB, 1.8 cores are as high as 6.4 GB. The sessions stand at the left in
-their colours, the rest at the right. A figure stands over a column from 1.0 up,
-and over a lower one under the pointer or the keyboard.
-
-- **A session** shows what it runs, such as **Rust build**, and under its ground the
-  commands it left running in the background, as bars that are full at 15
-  minutes. A command of a tool Atlas knows goes by a plain word, such as **Browser
-  tests**; any other keeps its own words, and the whole command is its tooltip.
-  No load is known of a single command, and none is said.
-- **A quiet session** folds after ten minutes in which it did nothing, left nothing
-  running and waited for nobody: its number, one pair of columns, how long it is
-  quiet and its name. A press opens it until the page is left. Where the right side
-  would get too narrow, the lightest of the working ones fold too. A session is
-  never cut: in a narrow window **N more sessions** counts those without room, and
-  a press shows them in turn.
-- **Programs** are the five that hold the largest share of this Mac when the page
-  opens. **N more** counts the programs without a column and lists the 40 heaviest in the
-  place of the columns, by weight, each with its memory and its CPU, and the others
-  as one sum with how many they are; the same press or Escape closes the list. An app shows its
-  own icon, any other program its name, in plain words where its own says little:
-  **Terminal commands** for `zsh` and `bash`.
-- **Agents in other folders** stand under them, by tool and folder; a press on
-  **N more** shows those without room in turn.
-- **The disk** says how much is free and, once measured, how much build cache can go,
-  the light part of its bar; a press opens the clear.
+- **Sessions**, by number. A row says that the session waits for the person, the step that runs,
+  that it works, or how long it is quiet, and **Open session** leads to it in Work. Under it stand
+  the kinds of program it runs, such as **Rust build**, and the commands it left running in the background, with how
+  long they run; no load is known of a single command, and none is said. With one or two
+  sessions these are open, with more a press on the name opens them.
+- **Quiet sessions**: two or more that did nothing for ten minutes, left nothing running and wait
+  for nobody share one row, which a press opens.
+- **Agents in other folders**, by folder and tool: five, then the others as one row.
+- **Programs**: the heaviest have a row (ten with no session, seven with one or two, five with more), and **N other programs** holds
+  the rest with its sum; **Show all** lists those Rust named, and the same press or Escape folds them.
+  An app shows its own icon, any other program a neutral sign and its name, in plain words where
+  its own says little: **Terminal commands** for `zsh` and `bash`.
+- **macOS**: what no row holds.
 
 **Uses the most now** stands beside whoever holds the largest share of all cores or
-of all memory, and moves only after another led three readings. For a session it
-leads to it in Work.
+of all memory, and moves only after another led three readings. A program keeps its place
+until it is clearly out of the heaviest. The scale moves in steps: up at once, so no bar is
+cut, and down only after a minute clearly under the lower step.
 
-Places do not change while the page is open: with each reading only heights
-slide. One who left keeps an empty place for a minute, then the heaviest that has
-none takes it. The scale moves in steps: up at once, so no column is cut, and down
-only after a minute clearly under the lower step.
+## The first second
 
-Cores that were not read, as in the first reading after the window was hidden, are
-never a zero: a column shows its memory alone, the list says **Reading**, and
-**Uses the most now** waits. While the names are not read either, a bar shows what
-no session holds as one part without a name.
+What is known is shown at once, and what is missing says that it is being read, never 0:
+
+1. The page draws its tabs and bars before it knows the folder. The bars carry the totals
+   the foot of the window already says, each as one part, over **Reading sessions and programs**.
+2. The load is asked as soon as the folder is known, and not after the worktrees are read. Sessions
+   and programs land together; where the sessions take longer than 1.5 seconds, the programs stand first.
+3. A CPU figure needs two readings. Until the second, the column says **Measuring CPU** and nobody
+   uses the most. A reading without one is followed by another a second later, once, and not after the ordinary five.
+
+Someone who comes back within ten seconds sees the last reading, dimmed, with how old it is, until a new
+one lands. After ten seconds it is gone, like every name a hidden page holds.
+
+## The quick panel
+
+The same three bars, one line each, with the clear of the disk; under them two lists of one
+height, so nothing moves between them. **Sessions and programs** holds who uses the
+cores and the memory, by the same figures as the page; sessions with next to nothing share
+one row of tiles. **Ports** groups what listens by session, then outside sessions, then apps
+and macOS: what it is, its ports, how long it runs, and **Stop** for a server of a session, which asks first.
+Two ports are named and the others counted; the pointer or the keyboard on the count names all.
 
 What a reading means is worked out in Rust beside the figures (`computer-load`):
 who weighs most, whose an open port is and whether it is a server, and the plain
@@ -96,14 +100,14 @@ An app's icon is asked of macOS while the page shows, for an app of the last
 reading and no other, and is kept in memory alone. macOS gives it, like the app's
 name, for an app that runs; Atlas opens no file of the app. It stands only to name that app,
 beside its name or with the name on hover and for a screen reader, and is never
-redrawn. Without one the name stands, in the list with a neutral sign.
+redrawn. Without one a neutral sign stands there.
 
 ## What it reads
 
 The load as [Work](./work-status.md#load) does, and with it Work's list of
 worktrees, sessions and their steps. No file is watched for this page. Git is asked
 what changed in the worktrees only while the last 15 minutes, which mark commits, or
-the disk, which counts merged worktrees, is open: never at a glance.
+the disk, which offers merged worktrees, has no build cache left to clear: at a glance else never.
 
 ## Last 15 minutes
 
@@ -130,7 +134,7 @@ End jump, Escape lets go.
 | State | What shows |
 |---|---|
 | No folder of code is known | the choice of one |
-| No reading came yet | the two empty bars and the heading of the programs |
+| No reading came yet | the totals of the foot of the window, or empty bars that say they are read, and **Reading sessions and programs** |
 | The read is off | **Reading is off** with **Turn on**; the chart keeps its tool uses |
 | A sample failed, or none came for 15 seconds | the last figures dim, with a word that they were not read; the chart breaks its line |
 | Windows, Linux | no tile; the address says that load is not read there |

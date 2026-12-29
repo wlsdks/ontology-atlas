@@ -17,14 +17,14 @@ import { Meter, WholePart } from './Meter';
 import { SMALL_BUTTON_CLASS } from './small-button';
 import { usedFigure } from './used-figure';
 
-const FREE_INK: Record<DiskFigures['tone'], string> = {
+export const FREE_INK: Record<DiskFigures['tone'], string> = {
   plain: 'text-[color:var(--color-text-primary)]',
   low: 'text-[color:var(--color-status-warning)]',
   full: 'text-[color:var(--workshop-act-text)]',
 };
 
 /** How many merged worktrees can go; none where the cleanup is not offered. */
-function useMergedCount({ worktrees, activity, sessions }: Monitor): number {
+function useMergedCount({ worktrees, activity, sessions }: Pick<Monitor, 'worktrees' | 'activity' | 'sessions'>): number {
   return useMemo(() => {
     if (!isCleanupAvailable() || worktrees.length < 2) return 0;
     return worktreeGroupsOf(worktrees, activity, sessions).find(({ key }) => key === 'merged')?.lines.length ?? 0;
@@ -63,22 +63,27 @@ function PairedLabel({ label, other }: { label: string; other: string }) {
   );
 }
 
+const HEIGHT = 'h-12';
+
+/** The light part of the disk's bar, and beside the words that name it. */
+export const ClearableMark = () => <i aria-hidden data-testid="monitor-disk-mark" className="h-3.5 w-1 flex-none rounded-micro bg-[color:var(--color-text-primary)]" />;
+
 /** How much of the disk is in use; nothing until it is read, or where Atlas offers nothing for it. */
 export function DiskMeter({ run }: { run: DiskRun }) {
   const t = useTranslations('workStatus');
   const disk = diskNow(run);
   if (!disk) return null;
-  const { totalGb, freeGb, tone, usedShare } = diskFiguresOf(disk);
+  const { totalGb, freeGb, tone, usedShare, clearableShare } = diskFiguresOf(disk);
   return (
     <Meter id="disk" name={t('resources.disk')} dim={false}
       figure={t.rich('resources.usedOf', { used: totalGb - freeGb, total: totalGb, unit: t('resources.gb'), figure: usedFigure })}
-      bar={<WholePart share={usedShare} settles={run.hasFreed} />}
-      note={<span data-testid="monitor-disk-free" data-tone={tone} className={FREE_INK[tone]}>{t('resources.left', { left: `${freeGb} ${t('resources.gb')}` })}</span>} />
+      bar={<WholePart share={usedShare} clearable={clearableShare} settles={run.hasFreed} />}
+      left={<span data-testid="monitor-disk-free" data-tone={tone} className={tone === 'plain' ? undefined : FREE_INK[tone]}>{t('resources.left', { left: String(freeGb) })}</span>} />
   );
 }
 
-/** What of the disk is build output that can go, the press that clears it, and the rule that does so by itself. */
-export function DiskBlock({ monitor, run }: { monitor: Monitor; run: DiskRun }) {
+/** What of the disk is build output that can go and the press that clears it; on the page also the rule that does so by itself. */
+export function DiskBlock({ monitor, run, place: stands }: { monitor: Pick<Monitor, 'root' | 'nowMs' | 'baseBranch' | 'worktrees' | 'activity' | 'sessions'>; run: DiskRun; place: 'page' | 'panel' }) {
   const t = useTranslations('workStatus');
   const { root, nowMs, baseBranch } = monitor;
   const merged = useMergedCount(monitor);
@@ -102,7 +107,7 @@ export function DiskBlock({ monitor, run }: { monitor: Monitor; run: DiskRun }) 
   }, [hasButton]);
 
   // Its room is kept until the first answer, so what stands below does not move.
-  if (!run.isAnswered) return <div aria-hidden data-testid="monitor-disk-pending" className="h-12" />;
+  if (!run.isAnswered) return <div aria-hidden data-testid="monitor-disk-pending" className={HEIGHT} />;
   if (!disk || !row) return null;
 
   const act = (pressed: DiskButton) => {
@@ -120,8 +125,9 @@ export function DiskBlock({ monitor, run }: { monitor: Monitor; run: DiskRun }) 
   return (
     <section ref={place} tabIndex={-1} data-testid="monitor-disk" data-line={row.line.key} aria-label={t('resources.disk')} className="whitespace-nowrap text-body leading-body tabular-nums outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-8 gap-y-1 text-[color:var(--color-text-primary)]">
-        <div ref={ref} className="flex h-7 items-center gap-3">
-          <span data-testid="monitor-disk-line">{wordsOf(row.line)}</span>
+        <div ref={ref} className={cn('flex h-7 items-center gap-3', stands === 'panel' && 'w-full')}>
+          {row.line.key === 'line' ? <ClearableMark /> : null}
+          <span data-testid="monitor-disk-line" className={cn(stands === 'panel' && 'min-w-0 flex-1 truncate')}>{wordsOf(row.line)}</span>
           {button ? (
             <Button size="sm" variant={isPrimary ? 'primary' : 'ghost'} data-testid="monitor-disk-act" data-act={button.kind} title={hint} aria-description={hint} aria-describedby={note} busy={button.kind === 'stop' && button.isStopping}
               className={cn('flex-none', isPrimary ? 'h-7 rounded-card px-3' : SMALL_BUTTON_CLASS)}
@@ -131,9 +137,9 @@ export function DiskBlock({ monitor, run }: { monitor: Monitor; run: DiskRun }) 
             </Button>
           ) : null}
         </div>
-        {disk.rule && offersRule(disk, row) ? <DiskRuleRow rule={disk.rule} isRefused={run.isRuleRefused} /> : null}
+        {stands === 'page' && disk.rule && offersRule(disk, row) ? <DiskRuleRow rule={disk.rule} isRefused={run.isRuleRefused} /> : null}
       </div>
-      <p id={note} data-testid="monitor-disk-note" className="mt-0.5 min-h-4.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{row.note ? t(`disk.note.${row.note}`) : null}</p>
+      <p id={note} data-testid="monitor-disk-note" className={cn('mt-0.5 min-h-4.5 text-label leading-label text-[color:var(--color-text-tertiary)]', row.line.key === 'line' && 'pl-4')}>{row.note ? t(`disk.note.${row.note}`) : null}</p>
       <LiveAnnouncer message={said} />
     </section>
   );

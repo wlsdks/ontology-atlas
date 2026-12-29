@@ -31,6 +31,8 @@ export interface DiskFigures {
   freeGb: number;
   /** 0 to 1. */
   usedShare: number;
+  /** Of `usedShare`: what the next press would clear. */
+  clearableShare: number;
   tone: 'plain' | 'low' | 'full';
 }
 
@@ -46,10 +48,12 @@ const FULL_GB = 5;
 export function diskFiguresOf(disk: OfferedDisk): DiskFigures {
   const { freeBytes, diskBytes } = disk;
   const freeGb = diskGigabytes(freeBytes);
+  const usedShare = diskBytes > 0 ? Math.min(1, Math.max(0, 1 - freeBytes / diskBytes)) : 0;
   return {
     totalGb: Math.floor(diskGigabytes(diskBytes)),
     freeGb: Math.floor(freeGb),
-    usedShare: diskBytes > 0 ? Math.min(1, Math.max(0, 1 - freeBytes / diskBytes)) : 0,
+    usedShare,
+    clearableShare: diskBytes > 0 ? Math.min(usedShare, (nextStep(disk)?.sizeGb ?? 0) / diskGigabytes(diskBytes)) : 0,
     tone: freeGb < FULL_GB ? 'full' : disk.isLow ? 'low' : 'plain',
   };
 }

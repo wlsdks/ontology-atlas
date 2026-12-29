@@ -4,7 +4,7 @@ import { FULL_SAMPLES } from '@/shared/lib/work-status/signals/load';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
 import type { LoadRead, MacLoad } from '@/shared/contract/work-status';
-import { LOAD_SAMPLE_MS, LOAD_SHARED_MS, useWorktreeLoad } from './use-worktree-load';
+import { LOAD_SAMPLE_MS, LOAD_SHARED_MS, RATE_ASK_MS, useWorktreeLoad } from './use-worktree-load';
 
 const native = vi.hoisted(() => ({ readLoad: vi.fn<ReadOf<'work_status_load'>>(), setLoadRead: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
@@ -54,6 +54,20 @@ describe('useWorktreeLoad', () => {
     expect(native.setLoadRead.mock.calls).toEqual([[true]]);
     await settle(LOAD_SAMPLE_MS);
     expect(native.readLoad.mock.calls[1]).toEqual(['/repo', [20, 30], { 20: 1_000 }]);
+  });
+
+  it('asks once more a second after a sample without CPU figures, and at once when the sessions become known meanwhile', async () => {
+    const unrated: LoadRead = { ...SAMPLE, mac: { ...mac, cpuCores: null } };
+    native.readLoad.mockResolvedValue(unrated);
+    const { rerender } = renderHook(({ pids }) => useWorktreeLoad('/rated', true, pids), { initialProps: { pids: [] as number[] } });
+    await settle(0);
+    rerender({ pids: [20] });
+    await settle(0);
+    expect(native.readLoad.mock.calls.map(([, pids]) => pids), 'without a pause').toEqual([[], [20]]);
+    await settle(RATE_ASK_MS);
+    expect(native.readLoad).toHaveBeenCalledTimes(3);
+    await settle(LOAD_SAMPLE_MS - 1);
+    expect(native.readLoad, 'the soon ask comes once').toHaveBeenCalledTimes(3);
   });
 
   it('tells Running of every answered sample, with the pids it asked for', async () => {

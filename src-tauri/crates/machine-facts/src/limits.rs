@@ -13,6 +13,8 @@ pub(crate) const READ_DEADLINE: Duration = Duration::from_secs(2); // Q57
 pub const TABLE_KEPT_FOR: Duration = Duration::from_secs(10); // Q57
 /// Asks for load this close together share one reading of it.
 pub(crate) const LOAD_SHARED_FOR: Duration = Duration::from_secs(4); // Q58
+/// A reading with no rates is shared only this long: the next makes them.
+pub(crate) const UNRATED_SHARED_FOR: Duration = Duration::from_secs(1); // Q58
 /// It waits for a table as long as that may take, and then reads for a few milliseconds.
 pub(crate) const LOAD_READ_DEADLINE: Duration = Duration::from_secs(4); // Q58
 /// Two readings further apart than this make no rate: nobody looked in between.

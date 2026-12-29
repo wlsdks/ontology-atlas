@@ -17,6 +17,7 @@ use std::cell::LazyCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use actor_kit::{Earlier, Known, Lane, Source};
 use atlas_contract::Why;
@@ -25,6 +26,7 @@ use machine_calls::processes::Processes;
 use machine_calls::resources::{
     ComputerUse, CpuTicks, ProgramArguments, Resources, Unmeasured, Usage,
 };
+use tokio::time::Instant;
 
 use crate::limits::{RATE_LAPSE, READ_DEADLINE};
 use crate::listing::{Listing, ProcessFacts, self_and_ancestors};
@@ -56,6 +58,7 @@ pub struct Load {
     pub busy_cores: Option<f64>,
     /// Whether a reading close enough before this one makes its rates.
     pub has_rates: bool,
+    began: Instant,
     apps: AppIdentifiers,
     folders: OncePerLife<PathBuf>,
     scripts: OncePerLife<String>,
@@ -94,6 +97,11 @@ impl Load {
         self.apps.folder(identifier)
     }
 
+    /// Whether it began at least `age` ago.
+    pub(crate) fn is_older_than(&self, age: Duration) -> bool {
+        self.began.elapsed() >= age
+    }
+
     fn key_of(&self, pid: u32) -> Option<ProcessKey> {
         Some(self.table.listing.births.get(&pid)?.key)
     }
@@ -107,6 +115,7 @@ impl Load {
         script_name: ScriptName,
         earlier: Option<Earlier<'_, Self>>,
     ) -> Result<Self, Why> {
+        let began = Instant::now();
         let listing = &table.listing;
         let last = earlier.map(|earlier| earlier.reading);
         let rated = earlier.filter(|earlier| earlier.ago <= RATE_LAPSE);
@@ -204,6 +213,7 @@ impl Load {
             busy_cores: rated
                 .and_then(|earlier| busy_cores(as_a_whole.cpu, earlier.reading.computer.cpu)),
             has_rates,
+            began,
             apps,
             folders,
             scripts,
@@ -219,7 +229,7 @@ impl Load {
         table: ProcessTable,
         computer: &C,
         script_name: ScriptName,
-        earlier: Option<(&Self, std::time::Duration)>,
+        earlier: Option<(&Self, Duration)>,
     ) -> Result<Self, Why> {
         let earlier = earlier.map(|(reading, ago)| Earlier { reading, ago });
         Self::read(Arc::new(table), computer, script_name, earlier)

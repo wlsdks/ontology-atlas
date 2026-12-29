@@ -18,7 +18,7 @@ vi.mock('@/shared/lib/agent-accounts/tauri-agent-accounts-link', () => ({ agentA
 
 import { StatusBar } from './StatusBar';
 
-const calm: ComputerLine = { cpuPercent: 14, memoryPercent: 48, memoryUsedGb: 31, memoryTotalGb: 64, isMemoryShort: false, ports: 10 };
+const calm: ComputerLine = { cpuPercent: 14, cpuCores: 2.5, coreCount: 18, memoryPercent: 48, memoryUsedGb: 31, memoryTotalGb: 64, memoryUsedBytes: 31 * 1024 ** 3, memoryTotalBytes: 64 * 1024 ** 3, isMemoryShort: false, ports: 10 };
 const tell = (computer: ThisComputer, work: WorkInTheBar | null = null) => Object.assign(told, { computer, work });
 
 const figures = (percent: number): AccountUsage => ({ is: 'figures', fiveHour: { percent, resetsAt: Date.now() + 3_600_000 }, weekly: null, readAt: Date.now() });

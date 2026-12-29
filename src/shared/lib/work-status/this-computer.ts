@@ -15,9 +15,14 @@ const SECOND_ASK_MS = 5000;
 export interface ComputerLine {
   /** `null` until a second reading makes a rate. */
   cpuPercent: number | null;
+  /** The same in cores; `null` as `cpuPercent` is. */
+  cpuCores: number | null;
+  coreCount: number;
   memoryPercent: number;
   memoryUsedGb: number;
   memoryTotalGb: number;
+  memoryUsedBytes: number;
+  memoryTotalBytes: number;
   /** macOS itself says that memory is short. */
   isMemoryShort: boolean;
   /** How many ports are listened on; `null`: not told. */
@@ -38,9 +43,13 @@ interface Figures {
 
 const lineOf = ({ cpuCores, coreCount, memoryUsedBytes, memoryTotalBytes }: Figures, isMemoryShort: boolean, ports: number | null): ComputerLine => ({
   cpuPercent: cpuCores === null ? null : share(cpuCores, coreCount),
+  cpuCores,
+  coreCount,
   memoryPercent: share(memoryUsedBytes, memoryTotalBytes),
   memoryUsedGb: Math.round(memoryUsedBytes / BYTES_PER_GB),
   memoryTotalGb: Math.round(memoryTotalBytes / BYTES_PER_GB),
+  memoryUsedBytes,
+  memoryTotalBytes,
   isMemoryShort,
   ports,
 });
@@ -60,7 +69,7 @@ function say(next: ThisComputer) {
 
 /** The first reading after a pause has no rate: what was known of the cores stands until the next. */
 function sayLine(line: ComputerLine) {
-  say(line.cpuPercent === null && typeof now === 'object' ? { ...line, cpuPercent: now.cpuPercent } : line);
+  say(line.cpuPercent === null && typeof now === 'object' ? { ...line, cpuPercent: now.cpuPercent, cpuCores: now.cpuCores } : line);
 }
 
 /** A reading of Work's, so that the bar and the screen never say two figures of one computer. */

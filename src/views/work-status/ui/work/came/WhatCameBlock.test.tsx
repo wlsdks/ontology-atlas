@@ -23,7 +23,7 @@ afterEach(() => {
 const [onSettle, press] = [vi.fn(), vi.fn()];
 const drawn = (end: TaskEnd, isBack = false) => (
   <IntlProvider locale="en" messages={en} timeZone="UTC">
-    <WhatCameBlock end={end} isBack={isBack} agentName="Claude Code" nowMs={NOW_MS} files={{ listed: ['src/total.mjs'], openPath: null, press }} titleOf={(concept) => `Title of ${concept}`} onSettle={onSettle} />
+    <WhatCameBlock end={end} isBack={isBack} nowMs={NOW_MS} files={{ listed: ['src/total.mjs'], openPath: null, press }} titleOf={(concept) => `Title of ${concept}`} onSettle={onSettle} />
   </IntlProvider>
 );
 const draw = (end: TaskEnd) => {

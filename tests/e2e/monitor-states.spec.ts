@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { ON_A_MAC, ON_LINUX_X64 } from "./browsers-of-each-system";
 import { seedFirstRunSeen } from "./first-run-seed";
-import { CALM, LOADED, TWELVE_LOADED, openResources } from "./monitor-resources-fixture";
+import { CALM, LOADED, TWELVE_LOADED, openPorts, openResources } from "./monitor-resources-fixture";
 import { FIVE, TWELVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { failedLoad, openTimeline, passTime } from "./monitor-timeline-fixture";
 import { elsewhereRowOf, elsewhereRows, inAtlas, openElsewhere, stoppedTaskOf, workRows } from "./work-screen-fixture";
@@ -112,6 +112,7 @@ test.describe("Monitor's states", () => {
     const { load } = monitorFour(Date.now());
     await openFour(page, { view: "resources", load: { ...load, ports: null } });
     await expect(computer(page)).toContainText(/Memory\s*75%/);
+    await openPorts(page);
     await expect(page.getByTestId("monitor-resources")).toContainText("Ports not read");
   });
 
@@ -228,7 +229,7 @@ test.describe("Monitor's states", () => {
     await expect(page.getByTestId("timeline-watch")).toHaveCount(1);
     await openView(page, "resources");
     await expect(page.locator("[data-testid=monitor-programs-row][data-session]")).toHaveCount(0);
-    await expect(page.getByTestId("monitor-programs")).toContainText("Programs outside sessions");
+    await expect(page.getByTestId("monitor-programs")).toContainText("Used by");
   });
 
   test("twelve sessions: Work lists each in a list that scrolls over the bar, and opens one with every subagent", async ({ page }) => {

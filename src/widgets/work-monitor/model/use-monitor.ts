@@ -171,6 +171,8 @@ export interface MonitorRead {
   heldSinceMs?: number | null;
   /** `root` can be read; otherwise only the tasks Atlas started are, and nothing is said of any repository. */
   isUsable?: boolean;
+  /** The worktrees were asked for and answered, or could not be; until then no session is missing. */
+  isRepositoryRead?: boolean;
   /** A session pressed elsewhere is of this repository. */
   isWhereArrived?: boolean;
   /** The folder on whose grant this computer is read, where `root` is no repository to read. */
@@ -186,7 +188,7 @@ export interface MonitorRead {
 }
 
 /** Every read, held answer and move of Monitor for one repository: what Work, the panel and the page of this computer draw from. */
-export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, isWhereArrived = true, computerRoot = null, hasList = true, watchesFiles = true, readsChanges = true, go: givenGo }: MonitorRead): Monitor {
+export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, isRepositoryRead = true, isWhereArrived = true, computerRoot = null, hasList = true, watchesFiles = true, readsChanges = true, go: givenGo }: MonitorRead): Monitor {
   const navigate = useNavigate({ from: '/$locale' });
   const address = useMemo(() => addressOf(search), [search]);
   const visible = usePageVisible();
@@ -278,7 +280,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
 
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const platform = platformOf(snapshot, navigator.userAgent);
-  const reading = (isUsable && snapshot === null) || (sessionList.status === 'pending' && processesUnread === null);
+  const reading = !isRepositoryRead || (isUsable && snapshot === null) || (sessionList.status === 'pending' && processesUnread === null);
   const ownGo = useMonitorGo(address);
   const go = givenGo ?? ownGo;
   useAddressCorrections(address, { reading: reading || processesUnread !== null, sessions }, go);
