@@ -73,7 +73,7 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
   ], [rows, ownCleanup, run]);
 
   const sheet = box && { width: Math.max(0, box.width - SIDES), height: box.height };
-  const { diskHeight, isWithoutBars } = cleanUpLayoutOf(rows, { ...(sheet ?? { width: 0, height: 0 }), isMeasuring, isUnfolded: false });
+  const { diskHeight, isShort } = cleanUpLayoutOf(rows, { ...(sheet ?? { width: 0, height: 0 }), isMeasuring, isUnfolded: false });
   const rule = offered?.rule ? <DiskRuleRow rule={offered.rule} isRefused={disk.isRuleRefused} /> : null;
   const isKnown = disk.isAnswered && worktrees.length > 0;
   return (
@@ -94,12 +94,12 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
             <motion.div key={isMeasuring ? 'measuring' : 'known'} layoutScroll initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={isReduced ? MOTION.fast : MOTION.slow}
               className="scrollbar-subtle absolute inset-0 overflow-y-auto px-8 pt-4">
               <Groups rows={rows} box={sheet} isMeasuring={isMeasuring} plan={plan} run={run} cleanup={ownCleanup} stops={run ? null : stops} />
-              {isWithoutBars ? <div className="mt-7">{rule}</div> : null}
+              {isShort && !isMeasuring ? <div className="mt-7">{rule}</div> : null}
             </motion.div>
           ) : null}
         </AnimatePresence>
       </div>
-      {isWithoutBars ? null : <div className="mt-5 h-7 flex-none px-8">{rule}</div>}
+      {isShort ? null : <div className="mt-5 h-7 flex-none px-8">{rule}</div>}
       <LiveAnnouncer message={isTold && words ? words : stops.announced} />
       <CleanupSeat />
     </div>

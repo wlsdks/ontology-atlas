@@ -68,8 +68,8 @@ export interface CleanUpLayout {
   kept: readonly KeptPlace[];
   /** The kept worktrees that stand behind the toggle. */
   keptBehind: number;
-  /** Nothing on the page is drawn as a bar: its lines are low, and what follows them comes at once. */
-  isWithoutBars: boolean;
+  /** The page ends above the foot of its sheet: what follows its lines comes at once. */
+  isShort: boolean;
 }
 
 const barOf = (row: CleanUpRow, scale: number) => (gbOf(row) > 0 ? Math.max(LEAST_BAR, gbOf(row) * scale) : 0);
@@ -148,22 +148,19 @@ interface Counted {
   rows: number;
   keptLines: number;
   groups: number;
-  isMeasuring: boolean;
 }
 
-/** Every part grows from its least to its most by one share of the height there is to spare. */
-function heightsOf({ rows, keptLines, groups, isMeasuring }: Counted, height: number) {
+/** Every part grows from its least to its most by one share of the height there is to spare, and no further: a taller tile would hold nothing. */
+function heightsOf({ rows, keptLines, groups }: Counted, height: number) {
   const least = FIXED + 48 + rows * 60 + keptLines * 60 + groups * HEADING + (groups - 1) * 16 - groups * GAP + OVER_THE_RULE;
-  const mostKept = isMeasuring ? 80 : 40;
-  const range = 32 + rows * 80 + keptLines * mostKept + (groups - 1) * 12;
+  const range = 32 + rows * 40 + keptLines * 20 + (groups - 1) * 12;
   const share = Math.min(1, Math.max(0, (height - least) / range));
-  // Past their most every tile takes as much of what is left, so that no empty band stays under the last.
-  const more = Math.floor(Math.max(0, height - least - range) / Math.max(1, rows + keptLines));
   return {
     diskHeight: Math.round(48 + 32 * share),
-    rowHeight: Math.round(56 + 80 * share) + more,
-    keptHeight: Math.round(56 + mostKept * share) + more,
+    rowHeight: Math.round(56 + 40 * share),
+    keptHeight: Math.round(56 + 20 * share),
     groupGap: Math.round(16 + 12 * share),
+    isShort: height > least + range,
   };
 }
 
@@ -179,8 +176,8 @@ export function cleanUpLayoutOf(rows: CleanUpRows, { width, height, isMeasuring,
   const rowLines = lines.merged.length + lines.cache.length + lines.keptRows.length;
   const goingGroups = Number(lines.merged.length > 0) + Number(lines.cache.length > 0);
   const heights = (keptLines: number) => {
-    const filled = heightsOf({ rows: rowLines, keptLines, groups: Math.max(1, goingGroups + Number(keptLines > 0 || areKeptRows)), isMeasuring }, height);
-    return isWithoutBars ? { ...filled, rowHeight: ROW_WITHOUT_BARS, keptHeight: ROW_WITHOUT_BARS } : filled;
+    const filled = heightsOf({ rows: rowLines, keptLines, groups: Math.max(1, goingGroups + Number(keptLines > 0 || areKeptRows)) }, height);
+    return isWithoutBars ? { ...filled, rowHeight: ROW_WITHOUT_BARS, keptHeight: ROW_WITHOUT_BARS, isShort: true } : filled;
   };
   const tiles = areKeptRows ? [] : rows.kept;
   const mostInALine = isMeasuring && tiles.length <= MOST_WHILE_FEW.tiles ? Math.min(inALine, MOST_WHILE_FEW.inALine) : inALine;
@@ -197,6 +194,5 @@ export function cleanUpLayoutOf(rows: CleanUpRows, { width, height, isMeasuring,
     kept: keptLines.flatMap((line) => line.map((of) => ({ of, width: evenWidth(line.length, width) }))),
     barHeight: Math.min(MOST_BAR, Math.round(rowHeight / 4) * 2),
     keptBehind: tiles.length - first.length,
-    isWithoutBars,
   };
 }

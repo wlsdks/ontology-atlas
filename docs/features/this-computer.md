@@ -216,7 +216,7 @@ A worktree put back has no size, since its build output did not come back.
 | A sample failed, or none came for 15 seconds | the last figures dim, with a word that they were not read; the chart breaks its line |
 | No server runs | **No server is running** in the place of the rows |
 | The worktrees are being measured | every worktree with an empty place for its size, and no press |
-| Nothing can go | **Nothing to clean up now** with **Fetch**, and what holds the disk and why it stays; low rows where none holds 1 GB |
+| Nothing can go | **Nothing to clean up now** with **Fetch**, and what holds the disk and why it stays; low rows where none holds 1 GB. A short list ends the page, with the rule right after it |
 | The fetch failed | **Could not reach origin**, and the page as it was |
 | The disk is not told | what is merged and what stays, without figures; no build cache to clear |
 | The ports were not read | the rows say so; the common ports are still tried |

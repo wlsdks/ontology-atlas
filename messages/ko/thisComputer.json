@@ -110,7 +110,7 @@
       "program": "프로그램이 돌고 있음",
       "inUse": "쓰는 중",
       "justUsed": "빌드한 지 1시간 안 됨",
-      "files": "여기만 있는 파일이 있음",
+      "files": "여기에만 있는 파일이 있음",
       "secret": "비밀 파일이 있음",
       "terminalOnly": "터미널에서만 지울 수 있음",
       "originAhead": "origin에 새 커밋이 있음",

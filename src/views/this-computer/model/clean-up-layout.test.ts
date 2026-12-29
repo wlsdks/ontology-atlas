@@ -50,8 +50,9 @@ describe('heights', () => {
     expect([diskHeight, rowHeight, keptHeight, groupGap]).toEqual([48, 56, 56, 16]);
   });
 
-  it.each([865, 1000, 1500])('fill a sheet %i high down to the rule', (height) => {
-    const { diskHeight, rowHeight, keptHeight, groupGap, barHeight } = cleanUpLayoutOf(some, { ...SHEET, height });
+  it.each([530, 560, 600])('fill a sheet %i high down to the rule', (height) => {
+    const { diskHeight, rowHeight, keptHeight, groupGap, barHeight, isShort } = cleanUpLayoutOf(some, { ...SHEET, height });
+    expect(isShort).toBe(false);
     const HEADER = 20 + 40 + 8;
     const HEADINGS = 2 * 36;
     const RULE = 28 + 20;
@@ -59,6 +60,19 @@ describe('heights', () => {
     expect(height - RULE - foot).toBeGreaterThanOrEqual(40);
     expect(height - RULE - foot).toBeLessThan(80);
     expect(barHeight).toBeLessThanOrEqual(60);
+  });
+});
+
+describe('a page with few lines on a high sheet', () => {
+  const lone = rowsOf({ cache: [row('a', 1)], kept: keptRows(3) });
+
+  it('keeps its tiles low, and ends where they end', () => {
+    const { rowHeight, keptHeight, diskHeight, isShort } = cleanUpLayoutOf(lone, SHEET);
+    expect([rowHeight, keptHeight, diskHeight, isShort]).toEqual([96, 76, 80, true]);
+  });
+
+  it('does the same while it is measured', () => {
+    expect(cleanUpLayoutOf(lone, { ...SHEET, isMeasuring: true })).toMatchObject({ keptHeight: 76, isShort: true });
   });
 });
 
@@ -82,8 +96,8 @@ describe('a page on which nothing is drawn as a bar', () => {
   const small = (count: number) => Array.from({ length: count }, (_, index) => row(`small-${index}`, 0.5));
 
   it('has low lines, and spreads its tiles evenly over them', () => {
-    const { kept, keptHeight, isWithoutBars } = cleanUpLayoutOf(rowsOf({ kept: small(7) }), SHEET);
-    expect([isWithoutBars, keptHeight]).toEqual([true, 56]);
+    const { kept, keptHeight, isShort } = cleanUpLayoutOf(rowsOf({ kept: small(7) }), SHEET);
+    expect([isShort, keptHeight]).toEqual([true, 56]);
     const [first, last] = [kept[0]!.width, kept[6]!.width];
     expect(kept.map(({ width }) => width)).toEqual([first, first, first, first, last, last, last]);
     expect(4 * first + 3 * GAP).toBeCloseTo(3 * last + 2 * GAP, 0);
@@ -97,8 +111,8 @@ describe('a page on which nothing is drawn as a bar', () => {
   });
 
   it('is no page with one bar, nor one that is still measured', () => {
-    expect(cleanUpLayoutOf(rowsOf({ kept: [...small(6), row('large', 4)] }), SHEET).isWithoutBars).toBe(false);
-    expect(cleanUpLayoutOf(rowsOf({ kept: small(7) }), { ...SHEET, isMeasuring: true }).isWithoutBars).toBe(false);
+    expect(cleanUpLayoutOf(rowsOf({ kept: [...small(6), row('large', 4)] }), SHEET).rowHeight).toBe(96);
+    expect(cleanUpLayoutOf(rowsOf({ kept: small(7) }), { ...SHEET, isMeasuring: true }).keptHeight).toBe(76);
   });
 });
 
