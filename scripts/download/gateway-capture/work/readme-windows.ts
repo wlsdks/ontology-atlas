@@ -64,6 +64,8 @@ async function shootTaskWindow(browser: Browser, shot: Shot, name: string, task:
   await openFolderFromFirstRun(page, shot.locale);
   await navigateInApp(page, `/${shot.locale}/work-status/`);
   await workRows(page).filter({ hasText: task }).getByRole("button").first().click();
+  // The list tells what the finished task left out a moment after the task itself.
+  if (isShipDone) await workRows(page).filter({ hasText: shot.words.shop.ship }).filter({ hasText: /left out|빼놓은 일/ }).waitFor();
   await settle(page);
   const picture = await shoot(page, `${name}.${shot.locale}`, { ...WHOLE, height }, promised);
   await page.context().close();
@@ -80,8 +82,8 @@ export async function shootFirstWindow(browser: Browser, { baseUrl, locale }: Om
   const shot = { baseUrl, locale, words: wordsOf(locale) };
   const { ship, shipAsked, shipDone, leftOutSeen } = shot.words.shop;
   const [running, done] = await Promise.all([
-    shootTaskWindow(browser, shot, "work-running", ship, [shipAsked, "pnpm test"], { isShipDone: false, height: 720 }),
-    shootTaskWindow(browser, shot, "work-done", ship, [shipAsked, shipDone, leftOutSeen], { height: 720 }),
+    shootTaskWindow(browser, shot, "work-running", ship, [shipAsked, "pnpm test"], { isShipDone: false, height: 760 }),
+    shootTaskWindow(browser, shot, "work-done", ship, [shipAsked, shipDone, leftOutSeen], { height: 760 }),
   ]);
   return { "work-running": running, "work-done": done };
 }
