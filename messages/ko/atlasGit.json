@@ -610,6 +610,8 @@
     "createInWorktree": "새 워크트리에 만들기…",
     "switched": "{count, plural, =0 {Switch했어요.} other {Switch했어요. 파일 #개도 가져왔어요.}}",
     "switchedStashed": "Switch했어요. 파일 {count, number}개는 Stashes에 있어요.",
+    "made": "{count, plural, =0 {만들고 Switch했어요.} other {만들고 Switch했어요. 파일 #개도 가져왔어요.}}",
+    "madeStashed": "만들고 Switch했어요. 파일 {count, number}개는 Stashes에 있어요.",
     "back": "{count, plural, =0 {돌아왔어요.} other {돌아왔어요. 파일 #개도 그대로예요.}}",
     "from": "이전 브랜치: <b>{branch}</b>",
     "hookLeftOut": "저장소의 post-checkout은 실행하지 않았어요.",

@@ -166,7 +166,8 @@ less often.
   it: another agent, a terminal or the person. It keeps its place, and one that would be
   folded takes the last place in sight. History's dot stands still while the sidebar moves one. An agent seen
   working or waiting there says so instead. It follows Work's *Watch file changes* switch, on
-  macOS, and nothing is watched while Git is behind another window.
+  macOS, and it goes on beside a terminal that has the
+  keyboard. Nothing is watched once other windows hide all of Atlas.
 - **A field** over the branches finds a branch, a tag, a stash or a worktree by name,
   once there are more than eight branches and tags. What it finds stands flat, out of
   every fold, the checked-out branch too. Enter opens the first one and Escape clears
@@ -314,7 +315,7 @@ a file that starts unticked is not among them unless it was ticked by itself.
 A commit ends the narrowing.
 
 The page reads again on arrival, when the window comes to the front, after each
-act, and while it is in front when something in the worktree changed. It asks every two seconds
+act, and while any of it is in sight when something in the worktree changed. It asks every two seconds
 whether anything did (`work_status_open_worktree`: stats of Git's own files and macOS's
 file-change notices, no Git process) and reads at most once in ten seconds, a slow repository less
 often. With nothing told it reads once a minute, because macOS can drop a notice; where nobody

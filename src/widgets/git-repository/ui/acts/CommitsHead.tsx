@@ -72,7 +72,7 @@ export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts
     ];
     return head({
       answer: said,
-      facts: said.stash !== null ? t("switchedStashed", { count: said.files }) : t("switched", { count: said.files }),
+      facts: t(said.stash !== null ? (said.isNew ? "madeStashed" : "switchedStashed") : said.isNew ? "made" : "switched", { count: said.files }),
       note: lines.length === 0 ? null : lines.map((words, at) => <p key={at}>{words}</p>),
       press: leftCommit !== null ? (
         <AnswerPress onClick={() => onNewBranch({ name: leftCommit.hash.slice(0, 7), commit: leftCommit.hash })}>{t("newBranchAsks")}</AnswerPress>

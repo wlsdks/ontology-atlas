@@ -307,9 +307,21 @@ test("hooks run on while the person is elsewhere, and Stop ends them", async ({ 
     { changes: { ...before, hooks: { commit: true, prePush: false } } },
   );
   await title(page).fill("fix(shop): count refunds");
+  const topAt = async (width: number) => {
+    await page.setViewportSize({ width, height: 900 });
+    return (await commit(page).boundingBox())?.y;
+  };
+  const tops: [number, number | undefined][] = [];
+  for (const width of [1728, 1512, 1040]) {
+    await topAt(width);
+    // The sidebar folds after the window got narrow.
+    await expect(page.locator("#git-side")).toHaveCount(width > 1100 ? 1 : 0);
+    tops.push([width, await topAt(width)]);
+  }
   await title(page).press("ControlOrMeta+Enter");
   const running = page.getByTestId("git-commit-running").filter({ visible: true });
   await expect(running).toContainText("Running commit hooks · 0:0");
+  for (const [width, top] of tops) await expect.poll(() => topAt(width), { message: `the press stays under the pointer while the commit runs, at ${width}` }).toBe(top);
   await pressWaiting(page);
   await leaveAndReturn(page);
   await expect(running).toBeVisible();

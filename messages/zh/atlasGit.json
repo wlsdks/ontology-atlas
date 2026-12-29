@@ -606,6 +606,8 @@
     "createInWorktree": "在新工作树中创建…",
     "switched": "{count, plural, =0 {已切换。} other {已切换，并带上了 # 个文件。}}",
     "switchedStashed": "已切换。{count, number} 个文件在 Stashes 中。",
+    "made": "{count, plural, =0 {已创建并切换。} other {已创建并切换，并带上了 # 个文件。}}",
+    "madeStashed": "已创建并切换。{count, number} 个文件在 Stashes 中。",
     "back": "{count, plural, =0 {已返回。} other {已返回，# 个文件保持原样。}}",
     "from": "之前的分支是 <b>{branch}</b>。",
     "hookLeftOut": "没有运行仓库的 post-checkout。",

@@ -45,8 +45,7 @@ pub(crate) struct OpenWorktree {
 
 impl Operation for WorkStatusOpenWorktree {
     const NAME: &'static str = "work_status_open_worktree";
-    const SUMMARY: &'static str =
-        "Whether anything changed in the worktree the open folder stands in, without reading it, and in which worktrees of the repository files change now.";
+    const SUMMARY: &'static str = "Whether anything changed in the worktree the open folder stands in, without reading it, and in which worktrees of the repository files change now.";
 }
 
 impl Fetch for WorkStatusOpenWorktree {
@@ -83,8 +82,7 @@ impl Fetches<WorkStatusOpenWorktree> for Running {
         let pulse = pulses.get(&id);
         Ok(Some(OpenWorktree {
             stamp,
-            watched_since_at: pulse
-                .and_then(|pulse| Moment::at_epoch_ms(pulse.watched_since_ms?)),
+            watched_since_at: pulse.and_then(|pulse| Moment::at_epoch_ms(pulse.watched_since_ms?)),
             last_change_at: pulse.and_then(|pulse| Moment::at_epoch_ms(pulse.last_change_at_ms?)),
             changing_worktree_ids: changing(&pulses, now_ms()),
         }))

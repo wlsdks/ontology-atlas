@@ -283,7 +283,7 @@ test("New branch takes a name, says beside the field why one cannot be had, and 
   await page.keyboard.press("Enter");
   await expect(form).toHaveCount(0);
   await expect(branchPress(page)).toContainText("main-next");
-  await expect(head(page)).toContainText("Switched, with your 2 files.");
+  await expect(head(page)).toContainText("Created and switched, with your 2 files.");
 
   await goToPlace(page, "tags");
   await sideRow(page, "tag:v2.17.0").click();

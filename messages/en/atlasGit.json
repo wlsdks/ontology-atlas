@@ -610,6 +610,8 @@
     "createInWorktree": "Create in a new worktree…",
     "switched": "{count, plural, =0 {Switched.} one {Switched, with your # file.} other {Switched, with your # files.}}",
     "switchedStashed": "Switched. Your {count, plural, one {# file is} other {# files are}} in Stashes.",
+    "made": "{count, plural, =0 {Created and switched.} one {Created and switched, with your # file.} other {Created and switched, with your # files.}}",
+    "madeStashed": "Created and switched. Your {count, plural, one {# file is} other {# files are}} in Stashes.",
     "back": "{count, plural, =0 {Back.} one {Back, with your # file as it was.} other {Back, with your # files as they were.}}",
     "from": "You were on <b>{branch}</b>.",
     "hookLeftOut": "The repository's post-checkout did not run.",

@@ -606,6 +606,8 @@
     "createInWorktree": "新しいワークツリーに作成…",
     "switched": "{count, plural, =0 {切り替えました。} other {切り替えました。ファイル#件も持ってきました。}}",
     "switchedStashed": "切り替えました。ファイル{count, number}件はStashesにあります。",
+    "made": "{count, plural, =0 {作成して切り替えました。} other {作成して切り替えました。ファイル#件も持ってきました。}}",
+    "madeStashed": "作成して切り替えました。ファイル{count, number}件はStashesにあります。",
     "back": "{count, plural, =0 {戻りました。} other {戻りました。ファイル#件も元のままです。}}",
     "from": "前のブランチは<b>{branch}</b>です。",
     "hookLeftOut": "リポジトリのpost-checkoutは実行していません。",
