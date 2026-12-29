@@ -59,11 +59,11 @@
     "noServers": "没有正在运行的服务器",
     "apps": "应用",
     "now": "现在",
-    "hour": "{hour, plural, =0 {午夜} other {#点}}",
+    "hour": "{hour, plural, =0 {午夜} other {# 点}}",
     "since": {
       "today": "从 {time} 起",
       "yesterday": "从昨天 {time} 起",
-      "day": "从{date}起"
+      "day": "从 {date} 起"
     },
     "sessionGoesOn": "会话继续工作"
   }
