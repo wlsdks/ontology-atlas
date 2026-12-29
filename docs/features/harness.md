@@ -8,7 +8,7 @@ routes: [/architecture]
 
 # Harness
 
-### `/architecture` — Harness: Context, Guardrails, Hooks & CI, Improve, Conflicts, Experiments
+### `/architecture` — Harness: Context, Guardrails, Hooks & CI, Improve, Conflicts, Experiments, Rule versions
 
 **The tab is Harness (`harness.title`) and it answers "what does an agent meet in this repository"**
 (2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`).
@@ -33,6 +33,19 @@ the skipped line with its reason; a failed read keeps the earlier list under a l
 failure. Atlas only reads these files; the agent writes them. With no declared record the tab is
 not drawn and `?view=experiments` shows an empty state; in a browser the address is the app-only
 page and no command is sent.
+
+**Rule versions** (`versions`, app only) comes last once the project has a saved version
+(2026-12-29, `docs/specs/2026-12-25-harness-versions.md`). It is saved at Context's title: **Save rules as v1**
+keeps what Claude Code reads there by itself (`CLAUDE.md`, `.claude/rules/` and the files they
+bring in with `@`), and gives way to "Same as rules v1" until one of them changes. Permissions, hooks and settings
+are in no version. Rules that lead out of the project, name a secret file or cannot be read are not saved, and the
+line under the button names the file and its line. The tab lists the four models of Claude Code, each with the rules
+its next tasks read when that model is picked, and **Back to v2**, one readable version back, or back to the folder's
+rules from the oldest. Then come the versions, each with who uses it. One that a model or a listed task uses cannot be deleted; a damaged one says so and can be. The
+versions stand in the app's own data, one folder for each repository, and nothing in the repository changes. A list of
+versions that cannot be read stays as it is: Context says why in the place of the save, and tasks start on the
+folder's rules. With no version `?view=versions` shows Context. Where a task cannot start on one (Windows) the models are not listed.
+What a task does with its version: [Work](work-status.md).
 
 **The Architecture view was removed on 2026-12-11** (owner,
 `docs/records/decisions/2026-12-11-harness-drops-architecture-view-f28c5ff9-d23e-4926-b334-d8e71487ee84.md`).

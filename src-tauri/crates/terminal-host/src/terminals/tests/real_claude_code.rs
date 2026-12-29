@@ -28,6 +28,12 @@ fn uses(word: &str) -> Option<Value> {
         "WRITE-C" => {
             Some(json!({ "name": "Write", "input": { "file_path": "c", "content": "x" } }))
         }
+        "LAY-MORE" => Some(json!({
+            "name": "Write",
+            "input": { "file_path": ".claude/rules/atlas-version/new.md", "content": "new" },
+        })),
+        "READ-SECRET" => Some(json!({ "name": "Read", "input": { "file_path": "secret.txt" } })),
+        "READ-PAGE" => Some(json!({ "name": "Read", "input": { "file_path": "web/page.ts" } })),
         "CHOOSE" => Some(json!({ "name": "AskUserQuestion", "input": choice })),
         _ => None,
     }
@@ -49,6 +55,8 @@ struct Model {
     said: Arc<Mutex<u32>>,
     /// All that Claude Code told it since its answers.
     asked: Arc<Mutex<String>>,
+    /// The whole of the last request that could use a tool.
+    last: Arc<Mutex<String>>,
 }
 
 impl Model {
@@ -123,9 +131,21 @@ impl Model {
         let has_tools = asked["tools"]
             .as_array()
             .is_some_and(|tools| !tools.is_empty());
-        let word = ["RUN-A", "RUN-B", "WRITE-C", "PLAN-A", "CHOOSE"]
-            .into_iter()
-            .find(|word| text.contains(word));
+        if has_tools {
+            *self.last.lock().unwrap() = asked.to_string();
+        }
+        let word = [
+            "RUN-A",
+            "RUN-B",
+            "WRITE-C",
+            "PLAN-A",
+            "CHOOSE",
+            "LAY-MORE",
+            "READ-SECRET",
+            "READ-PAGE",
+        ]
+        .into_iter()
+        .find(|word| text.contains(word));
         let tool = match word {
             _ if results.iter().any(|result| result.contains("File created")) => {
                 Some(json!({ "name": "ExitPlanMode", "input": {} }))
@@ -198,7 +218,15 @@ impl Talk {
         message: &str,
         told: impl FnOnce(&Arc<Questions>) -> Arc<dyn HearsTalk>,
     ) -> Self {
-        let mut desk = Desk::with("/bin/zsh");
+        Self::begin_at(Desk::with("/bin/zsh"), mode, message, told)
+    }
+
+    fn begin_at(
+        mut desk: Desk,
+        mode: &str,
+        message: &str,
+        told: impl FnOnce(&Arc<Questions>) -> Arc<dyn HearsTalk>,
+    ) -> Self {
         let model = Model::default();
         let found = std::env::split_paths(&std::env::var_os("PATH").unwrap())
             .map(|folder| folder.join("claude"))
@@ -464,4 +492,104 @@ fn a_message_that_ends_in_the_name_of_a_file_is_sent_and_the_file_is_read() {
         );
         thread::sleep(Duration::from_secs(1));
     }
+}
+
+/// Rules at every place Claude Code reads some from, each with `mark` in it.
+fn write_rules(folder: &Path, mark: &str) {
+    for (file, text) in [
+        ("CLAUDE.md", format!("ROOT-{mark} @docs/style.md")),
+        ("docs/style.md", format!("BROUGHT-IN-{mark}")),
+        (".claude/CLAUDE.md", format!("INNER-{mark}")),
+        (".claude/rules/all.md", format!("RULE-{mark}")),
+        (
+            ".claude/rules/web.md",
+            format!("---\npaths: [\"web/**\"]\n---\nSCOPED-{mark} @../../docs/web.md"),
+        ),
+        ("docs/web.md", format!("PULLED-IN-{mark}")),
+        ("docs/linked.md", format!("LINKED-{mark}")),
+        ("shared/more.md", format!("BEHIND-A-FOLDER-{mark}")),
+        (
+            ".claude/rules/atlas-version-old/b.md",
+            format!("NEIGHBOUR-{mark}"),
+        ),
+    ] {
+        let file = folder.join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+    for (link, to) in [
+        ("linked.md", "../../docs/linked.md"),
+        ("far", "../../shared"),
+    ] {
+        let link = folder.join(".claude/rules").join(link);
+        if !link.exists() {
+            std::os::unix::fs::symlink(to, link).unwrap();
+        }
+    }
+}
+
+#[test]
+#[ignore = "runs the installed Claude Code"]
+fn a_run_on_a_version_reads_that_alone_and_the_folder_s_locks_hold() {
+    // Letters that a pattern reads as others.
+    let odd = tempfile::Builder::new().prefix("a (b) [c]+@!").tempdir();
+    let mut desk = Desk::within(odd.unwrap(), "/bin/zsh");
+    let work = desk.work();
+    write_rules(&work, "SAVED");
+    fs::write(work.join("docs/hidden.md"), "HIDDEN-SAVED").unwrap();
+    let root = fs::read_to_string(work.join("CLAUDE.md")).unwrap();
+    fs::write(work.join("CLAUDE.md"), format!("{root}\n@docs/hidden.md\n")).unwrap();
+    let none = rule_versions::ReadLocks::default();
+    let saved = rule_versions::Rules::read(&work, &none).unwrap();
+    write_rules(&work, "OF-NOW");
+    fs::create_dir_all(work.join("web")).unwrap();
+    fs::write(work.join("web/page.ts"), "export {};").unwrap();
+    fs::write(work.join("secret.txt"), "THE-SECRET").unwrap();
+    let refuses = "echo HOOK-SAID-NO >&2; exit 2";
+    let locks = json!({
+        "permissions": { "allow": ["Bash", "Read"], "deny": ["Read(./secret.txt)", "Read(docs/hidden.md)"] },
+        "hooks": { "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": refuses }] }] },
+    });
+    fs::write(work.join(".claude/settings.json"), locks.to_string()).unwrap();
+    let locks = rule_versions::ReadLocks::of(["docs/hidden.md"]);
+    let saved = saved.that_may_be_read(&work, &locks);
+    desk.other_rules = Some(OtherRules {
+        leaves_out: rule_versions::files_to_leave_out(&work).unwrap(),
+        unwritten: rule_versions::files_of_the_copy(&work).unwrap(),
+        laid: Arc::new(rule_versions::lay(&work, &saved).unwrap()),
+    });
+    let talk = Talk::begin_at(desk, "default", "READ-PAGE", Questions::told);
+    talk.wait_for_results(1);
+    let read = || talk.model.last.lock().unwrap().clone();
+    until(
+        "the scoped rule",
+        || read().contains("SCOPED-SAVED"),
+        || talk.screen.text(),
+    );
+    for place in [
+        "ROOT",
+        "BROUGHT-IN",
+        "INNER",
+        "RULE",
+        "SCOPED",
+        "PULLED-IN",
+        "LINKED",
+        "BEHIND-A-FOLDER",
+        "NEIGHBOUR",
+    ] {
+        assert!(read().contains(&format!("{place}-SAVED")), "{place}");
+        assert!(!read().contains(&format!("{place}-OF-NOW")), "{place}");
+    }
+    assert!(!read().contains("HIDDEN-SAVED"));
+    talk.say("READ-SECRET");
+    let denied = talk.wait_for_results(2);
+    assert!(!denied.contains("THE-SECRET"), "{denied}");
+    talk.say("RUN-A");
+    let of_the_hook = talk.wait_for_results(3);
+    assert!(of_the_hook.contains("HOOK-SAID-NO"), "{of_the_hook}");
+    assert_eq!(talk.ran("a"), 0);
+    talk.say("LAY-MORE");
+    let kept_out = talk.wait_for_results(4);
+    assert!(kept_out.contains("denied"), "{kept_out}");
+    assert!(!work.join(".claude/rules/atlas-version/new.md").exists());
 }

@@ -13,7 +13,8 @@
     "checks": "Hooks & CI",
     "improve": "Improve",
     "conflicts": "Conflicts",
-    "experiments": "Experiments"
+    "experiments": "Experiments",
+    "versions": "Rule versions"
   },
   "retry": "Read it again",
   "toolsSource": "Source",

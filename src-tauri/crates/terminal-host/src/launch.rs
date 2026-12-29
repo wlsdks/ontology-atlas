@@ -8,7 +8,7 @@ use agent_talk::program::{HOOK_PROGRAM, OnAccount, TalkProgram};
 use machine_calls::process_key::ProcessKey;
 
 use crate::account::Account;
-use crate::agent_line::{account_variables, agent_line};
+use crate::agent_line::{HandsOver, account_variables, agent_line};
 use crate::agent_marks::AgentMarks;
 use crate::environment::environment;
 use crate::pseudo_terminal::{Start, Started, start};
@@ -43,8 +43,14 @@ impl Launch {
         let (agent, told) = match &opening.program {
             Program::Shell => (None, None),
             Program::Talk(program, start) => {
-                let hands_over = of_the_line.is_some();
-                let told = agent_line(&account.shell, *program, start, on, hands_over, &marks)?;
+                let hands_over = match (&opening.other_rules, &of_the_line) {
+                    (Some(_), _) => HandsOver::OrStartsNothing,
+                    (None, Some(_)) => HandsOver::WhereItTakesThem,
+                    (None, None) => HandsOver::Nothing,
+                };
+                let model = opening.model.as_ref();
+                let shell = &account.shell;
+                let told = agent_line(shell, *program, start, on, model, hands_over, &marks)?;
                 (Some(*program), Some(told))
             }
             Program::Ruled(run) => {

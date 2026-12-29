@@ -995,6 +995,7 @@ pub fn run() {
                 let work = app.state::<started_work::StartedWork>();
                 work.keep_in(&store.join("started-work"));
                 work.keep_settings_in(&store);
+                work.keep_rules_in(&store);
                 let launched = app_shell::webview_verify::launch_folders();
                 let app_data = store.clone();
                 let launching = app.handle().clone();
@@ -1545,6 +1546,7 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
     have_begun: work_status::begun_among,
     holds_conversation: work_status::holds_conversation,
     own_status_line: harness_scopes::own_status_line,
+    denied_reads: harness_scopes::denied_reads,
 };
 
 const CONCEPT_CODE: app_shell::concept_code_file::ConceptCode =

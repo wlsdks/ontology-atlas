@@ -11,6 +11,7 @@ use confined_files::{
     ProbeFolder, StoredError, StoredRecord, prune_set_aside, read_stored, remove_copies_of,
     remove_left_temporaries, remove_stored, replace_stored,
 };
+use rule_versions::VersionNumber;
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -60,6 +61,12 @@ pub(crate) struct KeptLine {
     /// The account of the tool it runs on for good. Without one it is the terminal's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) account: Option<Account>,
+    /// The model it is started with each time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) model: Option<String>,
+    /// The version of the rules it reads. Without one it reads its folder's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) rules: Option<KeptRules>,
     /// The first one, and the spare where there is one. None until an agent is opened: a start that
     /// Atlas died in left it so. With one an agent was opened, which does not say that its conversation
     /// began: the person may have left the question whether to trust the folder.
@@ -84,6 +91,13 @@ pub(crate) struct KeptLine {
     later: Map<String, Value>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct KeptRules {
+    /// What all worktrees of its repository share, which the versions are kept by.
+    pub(crate) project: PathBuf,
+    pub(crate) version: VersionNumber,
+}
+
 impl KeptLine {
     pub(crate) fn new(first: Uuid, repository: PathBuf, worktree: PathBuf, branch: String) -> Self {
         Self {
@@ -96,6 +110,8 @@ impl KeptLine {
             name: None,
             tool: CLAUDE_CODE.into(),
             account: None,
+            model: None,
+            rules: None,
             conversations: Vec::new(),
             started_at: 0,
             has_begun: false,

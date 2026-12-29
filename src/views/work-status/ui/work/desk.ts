@@ -1,6 +1,7 @@
 import { talkBoxes } from '@/features/talk-box';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { followRunning, holdRunning } from '@/shared/lib/navigation/running-things';
+import { readSavedRulesAgain } from '@/shared/lib/started-work/saved-rules';
 import { startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-link';
 import { endTerminal, terminalLink, terminalRunsProgram } from '@/shared/lib/terminal-host/tauri-terminal-link';
 import { openTerminal, type OpenTerminal } from '@/features/terminal';
@@ -18,6 +19,7 @@ export const workDesk = createWorkDesk<OpenTerminal>({
   newId: () => crypto.randomUUID(),
   asksReport: () => reportPreference.read() === 'ask',
   onForgotten: talkBoxes.forget,
+  onAnswered: readSavedRulesAgain,
 });
 
 // Atlas ends every terminal and forgets every sentence that no agent was given, so quitting asks first.

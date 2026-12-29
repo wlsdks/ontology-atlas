@@ -99,7 +99,15 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 66] = [
+pub const NO_APP_FILE: [(&str, &str); 68] = [
+    (
+        "confined_files::laid_folder::lay_folder",
+        "the .gitignore of that folder in a task's worktree, taken away with it",
+    ),
+    (
+        "confined_files::laid_folder::write_new",
+        "a rule file in the worktree of a task, taken away when its agent ends",
+    ),
     (
         "hook_relay::windows::connect",
         "the pipe of a run, which it only opens; no file lies there",

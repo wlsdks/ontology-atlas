@@ -4931,6 +4931,7 @@ dependencies = [
  "rayon",
  "reqwest",
  "rfd",
+ "rule-versions",
  "rustix",
  "semver",
  "serde",
@@ -5896,6 +5897,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rule-versions"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
 name = "rusqlite"
 version = "0.44.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6716,6 +6729,7 @@ dependencies = [
  "machine-calls",
  "masked-words",
  "proptest",
+ "rule-versions",
  "secret-text",
  "serde",
  "serde_json",
@@ -7436,6 +7450,7 @@ dependencies = [
  "libc",
  "machine-calls",
  "proptest",
+ "rule-versions",
  "rustix",
  "serde",
  "serde_json",
