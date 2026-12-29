@@ -258,7 +258,7 @@ website has none.
 
 | Part | What it says | A press |
 |---|---|---|
-| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1** | opens the accounts in Agents |
+| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | opens the accounts in Agents |
 | **Worktrees** | how many there are, and what is left in them, on hover | opens the worktrees in Work, in the place of the task |
 | **This computer** | CPU and memory as shares, and how many ports are open | raises the panel of this computer |
 | **61 GB left on disk**, only while the disk runs short | the space that is left | raises the same panel |
@@ -563,6 +563,17 @@ notice an app ever sends and asks whether to allow them, and that question must 
 A clear of its own is told in a message on whatever screen is open (**Build cache auto-cleared: 4 GB more free**, with
 **Show**), once the person looks at the window and at most every 10 minutes for all of them; not while the panel of this computer is open, whose line says it. Without the rule that
 line stands under a tenth of the disk.
+
+A map kept inside a repository tells of the builds of the whole repository around it, not of the map's
+folder alone.
+
+**Atlas says that build cache piled up** (**60 GB of build cache has piled up**, with **Set auto-clear**,
+which raises this panel). It looks from three minutes after Atlas opens, on a Mac, while no rule is on: 20 GB or more that
+could go, or 5 GB on a disk with less than a fifth free. Reading every build takes seconds, so each start of
+Atlas reads them once, unless the panel did, and again only after 10 GB of free space went. A repository
+that does not list the opened checkout as its own, as for a copied worktree, is never read or cleared. The
+message comes while the person looks at the window, once each time Atlas runs, until they press or close it on
+this computer; whoever has a rule on is told nothing. The same row is found by **build cache** or **disk space** in Command-K (**This computer**) and in Settings › Work.
 
 Then the ports: listening TCP only, of this account only. Servers come first, in one block, each a bar: a
 grey plate with every port it listens on, then what it is, how long it has run and for whom. A

@@ -50,6 +50,8 @@ interface ToastMetadata {
   offer?: string;
   /** News nobody asked for: it is said once no notice offering an act stands, so it never covers an Undo. */
   waits?: boolean;
+  /** The person closed it; not called where it went by itself. */
+  onClosed?: () => void;
 }
 
 export interface ToastApi {
@@ -371,7 +373,10 @@ export function useToast(): ToastApi {
         id,
         // sonner keeps what the box held before unless it is told otherwise.
         ...(replaced ? { action: undefined, description: undefined, duration: undefined } : {}),
-        onDismiss: () => left(id),
+        onDismiss: () => {
+          left(id);
+          metadata?.onClosed?.();
+        },
         onAutoClose: () => left(id),
         ...(action ? {
           action: {

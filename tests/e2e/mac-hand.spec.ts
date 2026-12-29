@@ -312,7 +312,7 @@ test("the switch on Atlas Hand turns the hand off, says what was done last, and 
   const desk = await installDesk(page, { picks: [picked(REMINDERS)], atWork: [works({ conversation: "another" })] });
   await openApps(page);
   const row = page.getByTestId("mac-hand-switch-row");
-  await expect(row).toContainText("끄면 모든 에이전트가 바로 멈추고, 다시 켤 때까지 꺼져 있어요.");
+  await expect(row).toContainText("끄면 모든 에이전트가 바로 멈춰요.");
   desk.keeps = false;
   await row.getByRole("radio", { name: "끔" }).click();
   await expect(row).toContainText("Mac 제어 꺼짐");

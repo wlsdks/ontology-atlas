@@ -124,7 +124,7 @@ impl Desk {
         use crate::atlas_hand::stand_in::{NAMED, StandIn};
         use crate::atlas_hand::start::Bundled;
         use crate::kept_item::keychain::Keychains;
-        use crate::kept_item::place::{IS_FROM_A_WORKFLOW, Signed, place_of};
+        use crate::kept_item::place::{Signed, place_of};
         use machine_calls::signed_by::{OwnGroup, own_group};
 
         let signed = match own_group() {
@@ -132,7 +132,7 @@ impl Desk {
             OwnGroup::Without => Signed::WithoutGroup,
             OwnGroup::NotTold => Signed::NotTold,
         };
-        let place = place_of(signed, IS_FROM_A_WORKFLOW);
+        let place = place_of(signed);
         log::info!("{HAND_IS_IN_THIS_BUILD}, and keeps the person's choices in: {place:?}");
         let Some(keychains) = place.ok().and_then(|place| Keychains::open(&place)) else {
             log::error!("the hand is not offered: there is no place for the person's choices");

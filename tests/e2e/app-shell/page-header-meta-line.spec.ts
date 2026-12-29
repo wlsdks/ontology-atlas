@@ -4,8 +4,8 @@ import { installGitBridge, openGit } from '../git/git-bridge';
 /**
  * A page header's meta stands on the bar's row while everything fits there at its natural width;
  * past that width it moves to a line directly under the bar. Nothing is hidden and nothing shrinks:
- * the bar's actions stay inside the window and the meta's words stay whole. The meta of
- * Git is its branch; a planted button beside it carries the long case.
+ * the bar's actions stay inside the window and the meta's words stay whole. A planted button carries
+ * the long case: Git's own meta is its branch, which a wide window shows in the list beside the page.
  */
 
 const LONG_FACT = 'ontology-atlas-workshop-control-tower-integration-repository, read from its own folder a moment ago';
@@ -99,7 +99,7 @@ test('the line under the bar starts under the page’s name', async ({ page }) =
   const lefts = await page.evaluate(() => {
     return {
       name: document.querySelector('[data-page-title]')!.getBoundingClientRect().left,
-      meta: document.querySelector('[data-page-header-meta] [data-testid="git-branch"] svg')!.getBoundingClientRect().left,
+      meta: document.querySelector('[data-page-header-meta]')!.firstElementChild!.getBoundingClientRect().left,
     };
   });
   expect(Math.abs(lefts.meta - lefts.name), 'the fact starts under the name').toBeLessThanOrEqual(1);

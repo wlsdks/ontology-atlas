@@ -11,16 +11,18 @@ import {
   FOLDER_OPTIONAL_DESTINATIONS,
   type RailDestinationId,
 } from "@/shared/config/destinations";
+import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
 import { withSearch, type AppAddress } from "@/shared/lib/navigation/app-address";
 import { HOME_QUERY_KEYS } from "@/shared/lib/navigation/screen-searches";
 import type { FolderShape } from "@/shared/lib/open-vault/open-vault-protocol";
 import type searchWords from "@/messages/en/searchWidgets.json";
 import type { SearchScreen } from "../lib/screen-matches";
 
-type PlaceId = "conflicts" | "unverified" | "workarounds";
+type PlaceId = "computer" | "conflicts" | "unverified" | "workarounds";
 
 /** Places a rail tile does not name: they stand inside the destination beside them. */
 const PLACES: readonly { id: PlaceId; within: RailDestinationId; address: AppAddress }[] = [
+  { id: "computer", within: "workStatus", address: withSearch(DESTINATION_ADDRESS.workStatus, { view: "resources" }) },
   { id: "conflicts", within: "architecture", address: withSearch(DESTINATION_ADDRESS.architecture, { view: "conflicts" }) },
   { id: "unverified", within: "changes", address: DESTINATION_ADDRESS.unverified },
   { id: "workarounds", within: "map", address: withSearch(DESTINATION_ADDRESS.map, { [HOME_QUERY_KEYS.lens]: "workarounds" }) },
@@ -52,7 +54,7 @@ export function useSearchScreens(shape: FolderShape | null, isExample: boolean):
       words: wordsOf(t(wordsKey(id))),
     }));
     if (isExample || !shape) return destinations;
-    const places = PLACES.filter(({ within }) => shown.has(within)).map(({ id, within, address }): SearchScreen => ({
+    const places = PLACES.filter(({ id, within }) => shown.has(within) && (id !== "computer" || hostPlatformFrom(navigator.userAgent) === "macos")).map(({ id, within, address }): SearchScreen => ({
       id,
       destination: within,
       address,
