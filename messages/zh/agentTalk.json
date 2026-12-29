@@ -251,6 +251,7 @@
     "another": "有自己的对话",
     "anotherEnds": "选择后会停止当前回答",
     "afterTurn": "回答结束后可以更改",
+    "newestOfEach": "每个名称都使用最新版本",
     "unnamed": "默认模型",
     "default": "默认",
     "direct": "直接连接模型",

@@ -40,6 +40,7 @@ import { endedReceipt, workReceipt } from '../work-receipts/work-receipt';
 import { requestOf } from './ask-of-talk';
 import { askThePerson, type Pressed } from './ask-the-person';
 import { NO_MODEL_NAMED, type ModelsOffer } from './models-of-talk';
+import { claudeVersions } from '@/shared/lib/agent-chat/claude-versions';
 import { modelsTold } from './models-told';
 import { offerShownOf } from './offer-shown';
 import { forPanelOf, latestOf, listedIn, openTalks, summariesOf, unseenOf } from './past-talks';
@@ -443,6 +444,7 @@ export function useTalkSession({
 
   const noteMode = useCallback(({ runsWith: { mode, model } }: TalkView) => {
     if (model !== null && model !== toldModelRef.current) {
+      claudeVersions.note(model);
       // The first one told is what it began with; another was picked in its terminal.
       if (toldModelRef.current !== null && modelRef.current.chosen !== null) {
         modelRef.current = NO_MODEL;

@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 
 import en from '../../../../messages/en.json';
 
+import { claudeVersions } from '@/shared/lib/agent-chat/claude-versions';
 import type { TalkSessionChoices } from '../model/session-choices/talk-session-choices';
 import { OFFERED_UNASKED } from '../model/talk/models-of-talk';
 import { modelsTold } from '../model/talk/models-told';
@@ -38,6 +39,7 @@ const rows = (name: string) => within(group(name)).getAllByRole('option').map((r
 
 afterEach(() => {
   modelsTold.forget();
+  claudeVersions.forget();
   vi.clearAllMocks();
 });
 
@@ -49,6 +51,14 @@ describe('who answers', () => {
     expect(rows('Codex')).toEqual([words.unnamed]);
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Opus');
     expect(screen.getByRole('option', { selected: true })).toHaveFocus();
+  });
+
+  it('says the version of a Claude model once a session on this computer ran on it', () => {
+    claudeVersions.note('claude-opus-5-6');
+    open();
+    expect(rows('Claude Code')).toEqual([words.unnamed, 'Opus 5.6', 'Sonnet', 'Haiku', 'Fable']);
+    expect(screen.getByTestId('who')).toHaveTextContent('Opus 5.6');
+    expect(screen.getByText(words.newestOfEach)).toBeInTheDocument();
   });
 
   it('names the models of an account once its program told them, the one it takes by itself first of all by name', async () => {
@@ -63,7 +73,7 @@ describe('who answers', () => {
   it('names the account that answers on the heading of Claude Code alone, and nothing where there is one', async () => {
     const asked = vi.spyOn(pageTalkWire, 'account').mockResolvedValue({ kind: 'of-the-list', name: 'Work' });
     open();
-    expect(await within(group('Claude Code')).findByText('Work')).toBeInTheDocument();
+    expect(await within(group('Claude Code')).findByText(`Work · ${words.newestOfEach}`)).toBeInTheDocument();
     expect(asked).toHaveBeenLastCalledWith({ folder: '/vault', fix: null }, 'talk-1');
     expect(group('Codex')).not.toHaveTextContent('Work');
 
@@ -71,14 +81,14 @@ describe('who answers', () => {
       asked.mockResolvedValue({ kind: 'the-terminals', name });
       fireEvent.click(screen.getByTestId('who'));
       fireEvent.click(screen.getByTestId('who'));
-      expect(await within(group('Claude Code')).findByText(shown)).toBeInTheDocument();
+      expect(await within(group('Claude Code')).findByText(`${shown} · ${words.newestOfEach}`)).toBeInTheDocument();
     }
 
     asked.mockResolvedValue(null);
     fireEvent.click(screen.getByTestId('who'));
     fireEvent.click(screen.getByTestId('who'));
     await act(async () => {});
-    expect(group('Claude Code').firstElementChild).toHaveTextContent(/^Claude Code$/);
+    expect(group('Claude Code').firstElementChild).toHaveTextContent(new RegExp(`^Claude Code${words.newestOfEach}$`));
     asked.mockRestore();
   });
 

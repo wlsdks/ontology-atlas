@@ -251,6 +251,7 @@
     "another": "Has its own chat",
     "anotherEnds": "Picking one stops this answer",
     "afterTurn": "Can change once this answer is done",
+    "newestOfEach": "Each is its newest version",
     "unnamed": "Default model",
     "default": "Default",
     "direct": "Direct to a model",

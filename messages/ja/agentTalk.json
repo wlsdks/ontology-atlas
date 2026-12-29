@@ -251,6 +251,7 @@
     "another": "別の会話になります",
     "anotherEnds": "選ぶと今の回答を止めます",
     "afterTurn": "回答が終わると変更できます",
+    "newestOfEach": "それぞれ最新版が答えます",
     "unnamed": "既定のモデル",
     "default": "既定",
     "direct": "モデルに直接",
