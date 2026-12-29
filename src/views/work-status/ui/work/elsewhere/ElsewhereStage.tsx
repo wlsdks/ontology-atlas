@@ -60,7 +60,8 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
   const sharedWith = agent.sharesWith.map((key) => names.get(key) ?? key);
   const isOutside = agent.tool !== 'atlas';
   const works = agent.state === 'working' && agent.line.kind !== 'ended';
-  const words = useLastWords(monitor.root, isOutside && monitor.switches.list && monitor.switches.words ? agent.pid : null);
+  // Rust reads them out of Claude Code's own files alone.
+  const words = useLastWords(monitor.root, agent.tool === 'claudeCode' && monitor.switches.list && monitor.switches.words ? agent.pid : null);
   const isAtRest = !works && !isAsking;
   const asked = isAsking && ask.kind === 'outside' ? (ask.step?.step ?? null) : null;
   const above = isAsking ? asked : stepNowOf(agent, nowMs);

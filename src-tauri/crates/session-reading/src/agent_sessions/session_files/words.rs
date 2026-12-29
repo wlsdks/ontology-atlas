@@ -29,6 +29,8 @@ pub(crate) struct WordsFile {
     identity: Option<(u64, u64)>,
     /// The start of the first line not read yet.
     read_to: u64,
+    /// The file's length when it was last read whole: at the same length nothing is new.
+    length: Option<u64>,
     request: Option<Said>,
     answer: Option<Said>,
 }
@@ -39,6 +41,7 @@ impl WordsFile {
             path: path.to_path_buf(),
             identity: None,
             read_to: 0,
+            length: None,
             request: None,
             answer: None,
         }
@@ -68,6 +71,9 @@ impl WordsFile {
                 ..Self::of(&self.path)
             };
         }
+        if self.length == Some(meta.len()) {
+            return Some(());
+        }
         let looked_from = meta.len().saturating_sub(LOOK_BACK_BYTES);
         let mut lines = LinesBack {
             file,
@@ -78,8 +84,8 @@ impl WordsFile {
             lines_end: None,
         };
         let mut found = Found::default();
-        while found.request.is_none() && lines.take(&mut |line| found.take(line))? {}
-        if found.request.is_some() || !lines.floor_is_line_start {
+        while !found.is_at_request && lines.take(&mut |line| found.take(line))? {}
+        if found.is_at_request || !lines.floor_is_line_start {
             // An answer before this request answered another one.
             self.request = found.request;
             self.answer = found.answer;
@@ -87,6 +93,7 @@ impl WordsFile {
             self.answer = found.answer;
         }
         self.read_to = lines.lines_end.unwrap_or(self.read_to);
+        self.length = Some(meta.len());
         Some(())
     }
 }
@@ -94,6 +101,9 @@ impl WordsFile {
 /// What lines taken from the newest back have said so far.
 #[derive(Default)]
 struct Found {
+    /// The latest message of the person's was met. One with no words to show still ends the search, so no
+    /// older one is ever taken for it.
+    is_at_request: bool,
     request: Option<Said>,
     answer: Option<Said>,
 }
@@ -103,6 +113,7 @@ impl Found {
     fn take(&mut self, line: &[u8]) -> bool {
         match spoken(line) {
             Some((Speaker::Person, text)) => {
+                self.is_at_request = true;
                 self.request = Said::of(&text, REQUEST_MAX_CHARS);
             }
             Some((Speaker::Agent, text)) if self.answer.is_none() => {
@@ -110,7 +121,7 @@ impl Found {
             }
             _ => {}
         }
-        self.request.is_none()
+        !self.is_at_request
     }
 }
 
@@ -183,48 +194,48 @@ fn spoken(line: &[u8]) -> Option<(Speaker, String)> {
     }
     let line: Line =
         whole_characters::read_or_mend(line, |line| serde_json::from_slice(line)).ok()?;
-    if line.is_meta || line.is_sidechain || line.is_compact_summary || line.is_api_error_message {
+    let marks = [
+        line.is_meta,
+        line.is_sidechain,
+        line.is_compact_summary,
+        line.is_api_error_message,
+    ];
+    if marks.contains(&Some(true)) {
         return None;
     }
     let (speaker, content) = match line.kind.as_str() {
-        "user" if is_human(line.origin.as_ref()) => (Speaker::Person, line.message?.content?),
+        "user" if is_human(line.origin.as_ref()) => (Speaker::Person, line.message?.content),
         // Typed while the agent worked.
         "attachment" => {
             let queued = line.attachment?;
             let is_typed = queued.kind == "queued_command"
                 && queued.command_mode == "prompt"
                 && is_human(queued.origin.as_ref())
-                && !queued.is_meta;
-            (Speaker::Person, is_typed.then_some(queued.prompt)??)
+                && queued.is_meta != Some(true);
+            (Speaker::Person, is_typed.then_some(queued.prompt)?)
         }
         "assistant" => {
             let message = line.message?;
             let is_closing = message.stop_reason.as_deref() == Some("end_turn");
-            (Speaker::Agent, is_closing.then_some(message.content)??)
+            (Speaker::Agent, is_closing.then_some(message.content)?)
         }
         _ => return None,
     };
+    let content = content?;
+    let is_picture = matches!(speaker, Speaker::Person) && content.has_picture();
     let text = content.text();
-    (!text.trim().is_empty()).then_some((speaker, text))
+    (is_picture || !text.trim().is_empty()).then_some((speaker, text))
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is a mark of its own in the file's record"
-)]
 struct Line {
     #[serde(rename = "type")]
     kind: String,
-    #[serde(default)]
-    is_meta: bool,
-    #[serde(default)]
-    is_sidechain: bool,
-    #[serde(default)]
-    is_compact_summary: bool,
-    #[serde(default)]
-    is_api_error_message: bool,
+    is_meta: Option<bool>,
+    is_sidechain: Option<bool>,
+    is_compact_summary: Option<bool>,
+    is_api_error_message: Option<bool>,
     origin: Option<Origin>,
     message: Option<Message>,
     attachment: Option<Queued>,
@@ -253,8 +264,7 @@ struct Queued {
     kind: String,
     #[serde(default)]
     command_mode: String,
-    #[serde(default)]
-    is_meta: bool,
+    is_meta: Option<bool>,
     origin: Option<Origin>,
     prompt: Option<Content>,
 }
@@ -273,18 +283,23 @@ enum Block {
     Text {
         text: String,
     },
+    Image,
     #[serde(other)]
     Other,
 }
 
 impl Content {
+    fn has_picture(&self) -> bool {
+        matches!(self, Self::Blocks(blocks) if blocks.iter().any(|block| matches!(block, Block::Image)))
+    }
+
     fn text(self) -> String {
         match self {
             Self::Text(text) => text,
             Self::Blocks(blocks) => {
                 let texts = blocks.into_iter().filter_map(|block| match block {
                     Block::Text { text } => Some(text),
-                    Block::Other => None,
+                    Block::Image | Block::Other => None,
                 });
                 texts.collect::<Vec<_>>().join("\n\n")
             }

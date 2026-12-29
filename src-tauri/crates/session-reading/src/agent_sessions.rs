@@ -433,27 +433,51 @@ fn end_steps() -> bool {
     };
     if let Some(reader) = guard.as_mut() {
         reader.end_steps();
+    }
+    true
+}
+
+/// How long one ask for the opened session's words keeps them: two of the page's 5 s paces. A clock of
+/// their own, since the steps are asked for while no session is open.
+#[cfg(target_os = "macos")]
+const WORDS_LEASE: Duration = Duration::from_secs(10);
+#[cfg(target_os = "macos")]
+static WORDS: Lease = Lease::trying(WORDS_LEASE, end_words);
+
+/// `WORDS_LEASE` passed with no ask for them. `false` while a read holds the reader.
+#[cfg(target_os = "macos")]
+fn end_words() -> bool {
+    let mut guard = match READER.try_lock() {
+        Ok(guard) => guard,
+        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        Err(TryLockError::WouldBlock) => return false,
+    };
+    if let Some(reader) = guard.as_mut() {
         reader.words = None;
     }
     true
 }
 
 /// What the person last asked of the session `pid` in a worktree of `root`, and what its agent answered.
-/// Only this ask reads any of it, of one session at a time, and what it read goes with the steps' lease:
-/// 10 s after the last ask, or at once as `forget_last_words` says.
+/// Only this ask reads any of it, of one session at a time, and what it read goes `WORDS_LEASE` after the
+/// last ask, or at once as `forget_last_words` says.
 pub(crate) fn last_words(root: &Path, pid: u32) -> LastWords {
     #[cfg(target_os = "macos")]
     {
-        STEPS.renew();
+        // Outside the lock: it reads a few small files of each worktree.
+        let worktrees = worktree_folders(root);
         let mut guard = match READER.try_lock() {
             Ok(guard) => guard,
             Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
             Err(TryLockError::WouldBlock) => return LastWords::NotRead,
         };
-        let worktrees = worktree_folders(root);
-        guard.as_mut().map_or(LastWords::NotRead, |reader| {
+        let words = guard.as_mut().map_or(LastWords::NotRead, |reader| {
             reader.last_words(pid, &worktrees)
-        })
+        });
+        drop(guard);
+        // Counts from the end of the read, and whatever it left held has a clock from here on.
+        WORDS.renew();
+        words
     }
     #[cfg(not(target_os = "macos"))]
     {

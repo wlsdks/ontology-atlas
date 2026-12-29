@@ -83,4 +83,14 @@ describe('useLastWords', () => {
     await settle(0);
     expect(result.current?.request?.text).toBe('to 41');
   });
+
+  it('draws nothing old after a long hide in which no timer ran', async () => {
+    const { result } = open();
+    await settle(0);
+    setVisibility('hidden');
+    vi.setSystemTime(Date.now() + HIDDEN_KEEP_MS);
+    native.readLastWords.mockResolvedValueOnce(NOT_READ);
+    setVisibility('visible');
+    expect(result.current).toBeNull();
+  });
 });

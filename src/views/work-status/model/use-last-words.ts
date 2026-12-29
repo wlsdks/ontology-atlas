@@ -24,6 +24,7 @@ export function useLastWords(root: string, pid: number | null): WordsOfSession |
     if (pid === null) return;
     let next: CancelDelay | undefined;
     let forgetting: CancelDelay | undefined;
+    let hiddenAtMs: number | null = null;
     /** Rises when an answer still on its way may no longer be taken. */
     let turn = 0;
     const stopAsking = () => {
@@ -42,8 +43,15 @@ export function useLastWords(root: string, pid: number | null): WordsOfSession |
     const onVisibility = () => {
       stopAsking();
       forgetting?.();
-      if (document.visibilityState === 'visible') void ask();
-      else forgetting = deadline(() => setHeld(null), HIDDEN_KEEP_MS);
+      if (document.visibilityState !== 'visible') {
+        hiddenAtMs ??= Date.now();
+        forgetting = deadline(() => setHeld(null), HIDDEN_KEEP_MS);
+        return;
+      }
+      // A hidden page's timers may not have run.
+      if (hiddenAtMs !== null && Date.now() - hiddenAtMs >= HIDDEN_KEEP_MS) setHeld(null);
+      hiddenAtMs = null;
+      void ask();
     };
     onVisibility();
     document.addEventListener('visibilitychange', onVisibility);

@@ -1361,7 +1361,7 @@ mod steps_lease {
     /// With a page that asks nothing more, the lease's own end empties the reader and the trail.
     #[test]
     fn the_lease_ending_with_no_ask_empties_the_trail() {
-        use crate::agent_sessions::{READER, end_steps, known_hands};
+        use crate::agent_sessions::{READER, end_steps, end_words, known_hands};
         use crate::step_trail;
         let plants = plant("lease-trail");
         let listed = listed(&plants.repo, SESSION_ID);
@@ -1386,17 +1386,12 @@ mod steps_lease {
             let guard = READER.lock().expect("the reader");
             let reader = guard.as_ref().expect("a reader");
             let hands = reader.follower.known_hands(&super::key(), super::PID);
-            let holds_words = reader.words.is_some();
-            !holds_words && hands.is_empty() && step_trail::read(&plants.repo, None).is_none()
+            hands.is_empty() && step_trail::read(&plants.repo, None).is_none()
         };
         hold();
         let reading = READER.lock().expect("the reader");
         assert!(!end_steps(), "it waits on no read");
         drop(reading);
-        assert!(end_steps());
-        assert!(holds_none());
-        hold();
-        crate::agent_sessions::forget_last_words();
         let holds_words = || {
             READER
                 .lock()
@@ -1404,6 +1399,17 @@ mod steps_lease {
                 .as_ref()
                 .is_some_and(|reader| reader.words.is_some())
         };
+        assert!(end_steps());
+        assert!(holds_none());
+        hold();
+        let reading = READER.lock().expect("the reader");
+        assert!(!end_words(), "it waits on no read");
+        drop(reading);
+        assert!(end_words());
+        assert!(!holds_words(), "gone while the steps are still asked for");
+        assert!(!holds_none(), "the steps stay");
+        hold();
+        crate::agent_sessions::forget_last_words();
         assert!(
             !holds_words(),
             "closing the session lets go of its words at once"

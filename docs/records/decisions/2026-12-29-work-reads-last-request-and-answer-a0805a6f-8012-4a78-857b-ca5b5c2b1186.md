@@ -7,7 +7,7 @@ date: 2026-12-29
 **Why**: The owner opened another app's session in Work and could not tell what it was about. On 2026-12-29 they chose the drawing with the two texts ("this is much better"), told what would be read.
 **Prior**: Overturns, here alone, `3c8614d6`'s refusal of a question's first line; narrows "a message" in the falsifier of `a4745bcf` to any but these two.
 **Decision**: From that session's own file Atlas reads the newest message marked as the person's and the words that ended the agent's turn after it.
-- Only an ask that names the opened session reads them, every 5 s while Work is visible.
+- Only an ask that names the opened session reads them, each second until the first read, then every 5 s, while Work is visible.
 - Any other message, a tool's result and a summary are not taken; without the mark no request is shown.
 - Masked, then cut to 600 and 2,000 characters.
 - In memory only, gone as the session is closed, a switch goes off, or 10 s after the last ask; never on a list row, notice, menu bar, file, log, network or other agent.

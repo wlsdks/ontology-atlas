@@ -1,5 +1,5 @@
 //! The person's latest request and the agent's closing words after it, of the one session the page has
-//! open. They are held in memory with the last steps ask and go to nobody but that page: `Debug` says how
+//! open. They are held in memory for 10 s after the page's last ask and go to nobody but that page: `Debug` says how
 //! long a text is and never what it says.
 
 use atlas_contract::wire;
@@ -47,7 +47,11 @@ impl Said {
     /// `None` where nothing a person can read is left. The mask goes over the text before the cut, so no
     /// cut hides what makes a word a secret.
     pub(crate) fn of(raw: &str, max_chars: usize) -> Option<Self> {
-        let looked_at = raw.get(..raw.floor_char_boundary(LOOKED_AT_BYTES))?;
+        let mut looked_at = raw.get(..raw.floor_char_boundary(LOOKED_AT_BYTES))?;
+        if looked_at.len() < raw.len() {
+            // Its last letters may be half of a secret the mask knows only whole.
+            looked_at = looked_at.trim_end_matches(|letter: char| letter.is_ascii_graphic());
+        }
         let masked = masked_words::masked(looked_at);
         let whole = masked.trim();
         if whole.is_empty() {

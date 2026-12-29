@@ -240,3 +240,33 @@ fn a_link_is_not_followed() {
     std::os::unix::fs::symlink(&talk.words.path, &link).expect("a link");
     assert_eq!(WordsFile::of(&link).read(), LastWords::NotRead);
 }
+
+#[test]
+fn a_latest_message_without_words_never_lets_an_older_one_stand_for_it() {
+    let picture = json!([{ "type": "image", "source": {} }]);
+    let mut talk = Talk::of(&[asks("older"), answers("Done.")]);
+    talk.goes_on(&[
+        json!({ "type": "user", "origin": { "kind": "human" }, "message": { "content": picture } }),
+    ]);
+    assert_eq!(talk.texts(), (None, None));
+    talk.goes_on(&[answers("I see it.")]);
+    assert_eq!(talk.texts(), (None, Some("I see it.".into())));
+    talk.goes_on(&[
+        json!({ "type": "user", "isMeta": null, "origin": { "kind": "human" },
+        "message": { "content": "newest" } }),
+    ]);
+    assert_eq!(talk.texts(), (Some("newest".into()), None));
+}
+
+#[test]
+fn a_word_cut_by_what_is_looked_at_is_not_shown() {
+    let blank = " ".repeat(64 * 1024 - 4);
+    let said = Said::of(
+        &format!("Use{blank}ghp_{}", "a1B2".repeat(9)),
+        ANSWER_MAX_CHARS,
+    );
+    assert_eq!(
+        said.map(|said| (said.text, said.is_cut)),
+        Some(("Use".into(), true))
+    );
+}
