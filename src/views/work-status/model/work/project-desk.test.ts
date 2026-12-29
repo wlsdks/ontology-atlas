@@ -108,6 +108,14 @@ describe('the terminals of a project folder', () => {
     expect(terminals.get('new-2')!.run).toHaveBeenCalledWith('claude', undefined);
   });
 
+  it('says of a tab opened now that the account could not be read', async () => {
+    const { desk, folder } = deskOver();
+    await desk.arrive(ROOT);
+    folder.isAccountUnknown = true;
+    await desk.openTab(ROOT, claude);
+    await vi.waitFor(() => expect(desk.of(ROOT).start?.isAccountUnknown).toBe(true));
+  });
+
   it('counts a terminal only while a program runs in it, or it cannot be told', async () => {
     const { desk, sent, runs } = deskOver();
     await desk.arrive(ROOT);

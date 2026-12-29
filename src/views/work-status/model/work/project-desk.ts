@@ -63,6 +63,8 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
   /** The terminals in which something may run; only a clear no takes one out. */
   const busy = new Set<string>();
   let cancelAsk: CancelDelay | undefined;
+  /** Closed here: an answer read before the close still names them. */
+  const closed = new Set<string>();
   /** How many terminals open in each project now. */
   const opening = new Map<string, number>();
   let there: ReadonlyMap<string, readonly number[]> = new Map();
@@ -160,6 +162,8 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     if (program) void start(id, program);
     if (!hasStartLines || wantsFocus === project) terminal(id).focus();
     if (wantsFocus === project) wantsFocus = null;
+    // Since the last look the account may have become one that cannot be read, which the tab then says.
+    if (!hasStartLines) void look(project);
   }
 
   function takeStartLines(project: string) {
@@ -174,7 +178,7 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     const { id, folder, branch, commands, isAccountUnknown, terminals: running } = told;
     set(project, { start: { id, folder, branch, commands, isAccountUnknown } });
     for (const { terminal: left } of running) {
-      if (!of(project).isOpening && !of(project).tabs.some((tab) => tab.id === left)) set(project, { tabs: add(project, left), shown: of(project).shown ?? left });
+      if (!closed.has(left) && !of(project).isOpening && !of(project).tabs.some((tab) => tab.id === left)) set(project, { tabs: add(project, left), shown: of(project).shown ?? left });
     }
     return told;
   }
@@ -189,6 +193,7 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     terminals.get(id)?.close();
     terminals.delete(id);
     busy.delete(id);
+    closed.add(id);
   }
 
   /** The person came to the folder: a terminal that runs is in front, a new one where there is none. The one whose end they saw goes. */
