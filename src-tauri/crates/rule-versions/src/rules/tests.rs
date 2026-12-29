@@ -200,3 +200,25 @@ fn a_lock_put_on_after_a_save_holds_for_the_copy_also_behind_a_link() {
         "the link is gone, and its text is not"
     );
 }
+
+#[test]
+#[cfg(unix)]
+fn every_version_that_is_saved_can_be_laid() {
+    let project = project(&[
+        ("CLAUDE.md", "@docs/style.md @docs/Style.md @DOCS/style.md"),
+        ("docs/style.md", "style"),
+    ]);
+    let rules = read(&project).unwrap();
+    assert_eq!(names(&rules), ["CLAUDE.md", "docs/style.md"]);
+    let worktree = tempfile::tempdir().unwrap();
+    crate::lay(worktree.path(), &rules).unwrap();
+
+    let root = project.path().join("project");
+    fs::write(root.join("CLAUDE.md"), "\n@.gitignore").unwrap();
+    fs::write(root.join(".gitignore"), "target").unwrap();
+    let refused = read(&project).unwrap_err();
+    assert_eq!(
+        (refused.line, refused.why),
+        (Some(2), WhyNotRead::Unreadable)
+    );
+}

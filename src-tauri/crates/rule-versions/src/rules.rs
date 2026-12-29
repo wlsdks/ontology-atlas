@@ -272,6 +272,13 @@ impl<'a> Reading<'a> {
                 let Some(real) = found.filter(|real| !self.is_locked(&below, real)) else {
                     continue;
                 };
+                if self.is_held_as(&below, &real) {
+                    continue;
+                }
+                // The copy has one of its own there.
+                if below.eq_ignore_ascii_case(".gitignore") {
+                    return Err(refused(WhyNotRead::Unreadable));
+                }
                 let text = self.text_at(&real, &below);
                 // What is no text, as a picture, Claude Code does not bring in either.
                 if let Some(text) = text.map_err(|found| refused(found.why))? {
@@ -280,6 +287,13 @@ impl<'a> Reading<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Whether the file is held already, spelled another way on a disk that takes both for one.
+    fn is_held_as(&self, file: &str, real: &str) -> bool {
+        self.texts.iter().any(|(name, held)| {
+            name.to_lowercase() == file.to_lowercase() && held.real().unwrap_or(name) == real
+        })
     }
 
     /// The real path of `file` below the root, through every link. `None` where nothing stands.
