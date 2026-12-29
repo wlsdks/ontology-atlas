@@ -630,7 +630,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const copyAsk = async () => {
     if (!overview) return;
-    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }), nobodyNamed: t('nobodyNamed'), holderUnread: t('unread.holder'), ruledOut: (date) => t('ruledOut', { date }), saidDifferently: t('meeting.betweenThem'), answerLabel });
+    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }), nobodyNamed: t('nobodyNamed'), holderUnread: t('unread.holder'), ruledOut: (date) => t('ruledOut', { date }), namesGone: (says, values) => t('paperNamesGone', { title: values.map((value) => (documents.has(value) ? titleOf(value) : answerLabel(says, value))).join(', ') }), saidDifferently: t('meeting.betweenThem'), answerLabel });
     if (await copyText(text)) toast.show(t('copied'), 'info');
   };
 

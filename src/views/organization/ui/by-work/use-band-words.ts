@@ -55,14 +55,13 @@ export function useBandWords({ documents, holderUnread, titleOf, relationLabel, 
       },
       question: (row: QuestionRow) => (row.kind === 'question'
         ? row.text
-        : row.lastAnswerEnded.length > 0
-          ? t('paperNamesGone', { title: list(row.lastAnswerEnded.map((value) => named(row.says, value))) })
-          : missingLine(documents.get(row.slug), row.says, holderUnread.has(row.slug), {
-            relationLabel,
-            nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }),
-            holderUnread: t('unread.holder'),
-            ruledOut: (date) => t('ruledOut', { date: dayWords(date) }),
-          })),
+        : missingLine(documents.get(row.slug), row, holderUnread.has(row.slug), {
+          relationLabel,
+          nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }),
+          holderUnread: t('unread.holder'),
+          ruledOut: (date) => t('ruledOut', { date: dayWords(date) }),
+          namesGone: (says, values) => t('paperNamesGone', { title: list(values.map((value) => named(says, value))) }),
+        })),
       titleOf,
     };
   }, [ageOf, answerLabel, dayWords, documents, holderUnread, locale, relationLabel, t, titleOf]);

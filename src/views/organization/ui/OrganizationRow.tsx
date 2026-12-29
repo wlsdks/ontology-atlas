@@ -97,14 +97,13 @@ export function OrganizationRow({
       return (
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="line-clamp-2 break-words">
-            {row.lastAnswerEnded.length > 0
-              ? t('paperNamesGone', { title: row.lastAnswerEnded.map(answerText).join(', ') })
-              : missingLine(documents.get(row.slug), row.says, holderUnread.has(row.slug), {
-                relationLabel,
-                nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }),
-                holderUnread: t('unread.holder'),
-                ruledOut: (date) => t('ruledOut', { date: dayWords(date) }),
-              })}
+            {missingLine(documents.get(row.slug), row, holderUnread.has(row.slug), {
+              relationLabel,
+              nobodySaid: (says) => t('nobodySaidOf', { says, relation: relationLabel(says) }),
+              holderUnread: t('unread.holder'),
+              ruledOut: (date) => t('ruledOut', { date: dayWords(date) }),
+              namesGone: (_says, values) => t('paperNamesGone', { title: values.map(answerText).join(', ') }),
+            })}
           </span>
           <DocumentLine document={documents.get(row.slug)} fallback={row.slug} />
         </span>
