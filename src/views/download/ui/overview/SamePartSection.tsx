@@ -17,6 +17,7 @@ export function SamePartSection() {
         <h2 id={TITLE_ID} className={CLAIM_CLASS}>
           <span className="block">{t('head1')}</span> <span className="block">{t('head2')}</span>
         </h2>
+        <p className={styles.line}>{t('line')}</p>
       </div>
       <div className={styles.meet}>
         <div className={styles.task}>

@@ -11,7 +11,7 @@
 }
 
 /* These two write no spaces, so a line would break inside a word. Two classes win over `lang-cjk.css`. */
-.page.page:lang(ja) :is(h1, h2, h3, p) {
+.page.page:lang(ja) :is(h1, h2, h3, p, a) {
   word-break: auto-phrase;
 }
 
@@ -103,11 +103,6 @@
   font-size: 1.25rem;
   font-weight: var(--font-weight-emphasis);
   line-height: 1.75rem;
-}
-
-.needs {
-  max-width: 40rem;
-  margin: 10px auto 0;
 }
 
 .window {
@@ -236,6 +231,7 @@
 .places small,
 .around small {
   font-size: var(--text-body);
+  line-height: 1;
   font-weight: 400;
   color: var(--color-text-tertiary);
 }
@@ -251,39 +247,27 @@
 }
 
 .around ul {
-  display: flex;
-  gap: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 496px) repeat(2, minmax(0, 268px));
+  grid-template-rows: auto 1fr;
+  gap: 40px 32px;
+  justify-content: center;
   width: var(--col);
   margin: 0 auto;
 }
 
-.around li {
-  flex: var(--share) 1 0;
-  min-width: 0;
+/* Moru's picture is as tall as the other three together, and each picture stands at the app's own size. */
+.around li:nth-child(1) {
+  grid-row: 1 / span 2;
 }
 
-.around .framed {
-  display: grid;
-  align-items: center;
-  height: var(--row);
-  background: var(--map-ground);
-}
-
-.around .words {
-  --share: 208;
-}
-
-.around .words p {
-  margin-bottom: 28px;
+.around li:nth-child(2) {
+  grid-column: 2 / -1;
 }
 
 .last {
-  padding: calc(0.55 * var(--gap)) 32px 0;
+  padding: var(--gap) 32px 0;
   text-align: center;
-}
-
-.lastHead {
-  margin: calc(0.8 * var(--gap)) 0 28px;
 }
 
 /* Too narrow for the rail beside its places: it lies over them, and the two tasks stand over their map. */
@@ -319,22 +303,16 @@
   }
 
   .around ul {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 496px) minmax(0, 568px);
+    grid-template-rows: auto auto 1fr;
   }
 
-  .around .framed {
-    height: auto;
+  .around li:nth-child(1) {
+    grid-row: 1 / span 3;
   }
 
-  .around .words {
-    display: flex;
-    flex: none;
-    gap: 32px;
-    width: 100%;
-  }
-
-  .around .words > div {
-    flex: 1;
+  .around li:nth-child(n + 2) {
+    grid-column: 2;
   }
 }
 
@@ -370,6 +348,7 @@
   }
 
   .rail a {
+    gap: 8px;
     padding: 0 6px;
   }
 
@@ -386,18 +365,9 @@
     margin-bottom: 16px;
   }
 
-  .around ul,
-  .around .words {
+  .around ul {
+    display: flex;
     flex-direction: column;
     gap: 48px;
-  }
-
-  .around li,
-  .around .words > div {
-    flex: none;
-  }
-
-  .around .words p {
-    margin-bottom: 0;
   }
 }

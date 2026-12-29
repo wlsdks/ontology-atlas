@@ -70,7 +70,7 @@ test.describe("overview — still", () => {
       const headings = page.locator("main h1, main h2");
       expect(await headings.count()).toBe(5);
       for (const heading of await headings.all()) await expect(heading).toBeVisible();
-      for (const id of ["overview-hero-others", "overview-leaves", "overview-closing-others", "overview-needs"]) await expect(page.getByTestId(id)).toBeVisible();
+      for (const id of ["overview-hero-others", "overview-hero-needs", "overview-closing-others", "overview-leaves"]) await expect(page.getByTestId(id)).toBeVisible();
     });
   });
 });

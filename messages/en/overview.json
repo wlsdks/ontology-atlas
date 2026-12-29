@@ -11,6 +11,7 @@
   "same": {
     "head1": "Two agents changed different files.",
     "head2": "Both changed Payments.",
+    "line": "Your agent draws this map. Payments is used by the three lit parts.",
     "oneRowAlt": "Fix free shipping, finished four minutes ago.",
     "oneAlt": "It changed two files in Payments. Another task also changed Payments: Find orders by phone.",
     "twoRowAlt": "Find orders by phone, still working.",
@@ -92,7 +93,6 @@
     },
     "menuBar": {
       "name": "Menu bar",
-      "only": "Mac",
       "line": "See who waits with the window closed, and allow a command right there."
     },
     "search": {
@@ -101,10 +101,8 @@
     }
   },
   "end": {
-    "plain": "Your code never comes to Atlas.\nWhat an agent reads goes to that agent’s provider.",
     "honest": "Atlas sends only an update check by itself, and asks your Git remote where you turn Auto-pull on. On a Mac it also joins your login items. You can turn each of them off.",
     "more": "Read more in the Guide",
-    "head": "Start in a repository you already have.",
-    "free": "Atlas is free and open source."
+    "head": "Start in a repository you already have."
   }
 }
