@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -33,7 +34,10 @@ beforeEach(() => {
     return Promise.resolve({ kind: 'ok', value: value as unknown as BuildOutputRead });
   });
 });
-afterEach(() => {
+afterEach(async () => {
+  // Every provider shows what sonner's one store holds, so a message left standing would open the next test.
+  toast.dismiss();
+  await act(() => vi.advanceTimersByTimeAsync(1000));
   vi.useRealTimers();
   window.localStorage.clear();
 });
