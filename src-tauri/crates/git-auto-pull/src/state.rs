@@ -113,7 +113,8 @@ pub(crate) enum AutoPullStopped {
     OtherBranch { branch: String },
     /// Origin no longer has the branch.
     BranchGone,
-    /// What origin sends would land on local branches, as in a mirror, so it is not asked.
+    /// The repository is a mirror: it writes origin's branches over its own, and so keeps none of origin's
+    /// apart that Auto-pull could go by. It is not asked.
     WritesOverBranches,
     /// Git did not say how the repository stands, three times in a row.
     Unread,

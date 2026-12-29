@@ -148,7 +148,18 @@ impl Check {
         }
         let standing = match self.now()? {
             Now::Main(main) => self.bring_in(main)?,
-            Now::WithoutOrigins { .. } => Standing::Stopped(AutoPullStopped::BranchGone, 0),
+            Now::WithoutOrigins { .. } => {
+                // Origin may have it, and something here keeps it from being stored.
+                let is_kept_out = |because: &AutoPullStopped| {
+                    matches!(
+                        because,
+                        AutoPullStopped::OriginRefused { .. } | AutoPullStopped::LockLeft { .. }
+                    )
+                };
+                let known = self.known().ask_stopped.map(|(because, _)| because);
+                let because = known.filter(is_kept_out);
+                Standing::Stopped(because.unwrap_or(AutoPullStopped::BranchGone), 0)
+            }
             Now::CannotAct(standing) => standing,
         };
         Ok(match standing {
