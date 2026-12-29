@@ -42,7 +42,6 @@
   "documentTitle": "マップ",
   "srHeading": "マップ",
   "selectionAnnouncement": "{name}を選択しました。依存先{deps, number}件、依存元{referenced, number}件。",
-  "mobileTagline": "概念マップ。",
   "workspace": {
     "subtitle": "概念<b>{concepts}</b>件 · つながり<b>{relations}</b>件{growth}",
     "eyebrow": "概念{concepts}件"
@@ -211,8 +210,6 @@
     "relayoutToast": "マップを並べ直しています",
     "spotlightEmptyTooltip": "最近の変更はありません。文書を編集するとここに表示されます",
     "spotlightLabel": "最近",
-    "switchToMyDataLabel": "オントロジーフォルダを開く",
-    "switchToMyDataTooltip": "オントロジーフォルダを開く：その概念がマップに表示されます（{commandKey}O）",
     "close": "閉じる",
     "shortcutsTooltip": "キーボードショートカット (?)",
     "documentsLabel": "文書で見る",

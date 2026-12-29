@@ -1,5 +1,4 @@
 {
-  "tileLabel": "Git",
   "title": "Git",
   "loading": "正在检查此文件夹的更改…",
   "loadError": "无法读取此文件夹的更改",
@@ -666,7 +665,6 @@
     "seeChanges": "查看 Changes",
     "leftKept": "你离开的提交还在。",
     "leftKeep": "要长期保留，请放进新分支。",
-    "leftNewBranch": "从该提交新建分支…",
     "newBranchAsks": "新建分支…",
     "leftFacts": "<b>{commit}</b>，你离开的提交",
     "backPopped": "{count, plural, =0 {已返回。} other {已返回，# 个文件也已恢复。}}",

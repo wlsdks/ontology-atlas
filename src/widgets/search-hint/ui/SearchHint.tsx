@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { ChevronDown, ListTree, Map as MapIcon, Search } from 'lucide-react';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { cn } from '@/shared/lib/cn';
-import { ChromeDivider, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
+import { CHROME_GROUP_ON_BAR, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 import { useMapView } from '@/shared/lib/preferences/map-view-preferences';
 import { View3dMenu, viewMessageKey, type ViewMenuActions } from './View3dMenu';
@@ -15,20 +15,8 @@ interface Props {
   onToggleExpandAll?: () => void;
   allExpanded?: boolean;
   density?: 'default' | 'compact-focus';
-  /**
-   * Below `md` the expanded INDEX is a full-bleed sheet; with it open this lane
-   * withdraws, as the utility lane does, or its top edge pokes out above the sheet.
-   */
-  phoneSheetSuppressed?: boolean;
-  /**
-   * Placement inside the map's top toolbar. `TopologyCommandChrome` owns position, insets and
-   * the INDEX and inspector reserves; this lane only shrinks.
-   */
-  className?: string;
-  /** The bar's first segment: the open folder's switcher; below `lg` no chrome names the folder. */
+  /** The open folder's switcher, as in every title bar; below `lg` no chrome names the folder. */
   folderSegment?: ReactNode;
-  /** Before a folder is open, the way to open one takes the folder's place at every width. */
-  openFolderSegment?: ReactNode;
   /** The recent-changes lens, the second "draw" segment after View. */
   recentSegment?: ReactNode;
   /** Everything the View menu offers beyond the map shape. */
@@ -61,10 +49,7 @@ export function SearchHint({
   onToggleExpandAll,
   allExpanded = false,
   density = 'default',
-  phoneSheetSuppressed = false,
-  className,
   folderSegment,
-  openFolderSegment,
   recentSegment,
   viewMenu,
   growthReplaying = false,
@@ -106,16 +91,9 @@ export function SearchHint({
        * An item of the toolbar box, not a self-centred overlay: sharing one box with the activity
        * group makes this lane yield instead of drawing over it.
        */
-      className={cn(
-        'pointer-events-none max-w-full min-w-0 shrink grow basis-0',
-        phoneSheetSuppressed && 'block',
-        className,
-      )}
+      className="max-w-full min-w-0 shrink grow basis-0"
       data-testid="topology-search-action-lane"
       data-search-lane-density={density}
-      data-phone-sheet-utility-contract={
-        phoneSheetSuppressed ? 'hidden-below-md-while-index-sheet-owns-surface' : undefined
-      }
     >
       <div data-toolbar-lane="" className="flex min-w-0 items-center gap-[var(--topology-chrome-gap)] justify-start">
         <ChromeGroup
@@ -124,19 +102,13 @@ export function SearchHint({
           data-chrome-group="identity-find-draw"
           // Only the folder's name shrinks, once everything beside it has folded. At the last fold the bare
           // icons stand closer, for the smallest window at the larger text.
-          className="pointer-events-auto min-w-0 shrink group-data-[toolbar-folded~=bell-word]/map-toolbar:[&_[data-chrome-segment]]:px-2"
+          className={cn(CHROME_GROUP_ON_BAR, "min-w-0 shrink gap-1.5 group-data-[toolbar-folded~=bell-word]/map-toolbar:gap-0 group-data-[toolbar-folded~=bell-word]/map-toolbar:[&_[data-chrome-segment]]:px-2")}
         >
           {folderSegment ? (
             // Below `lg` no chrome names the folder, as in a page's title bar.
-            <div className="flex min-w-0 items-center group-data-[toolbar-folded~=folder-word]/map-toolbar:shrink-0 [&_[data-chrome-segment]]:shrink group-data-[toolbar-folded~=folder-word]/map-toolbar:[&_[data-chip-label]]:hidden group-data-[toolbar-folded~=menu-mark]/map-toolbar:[&_.lucide-chevron-down]:hidden [&>div]:min-w-0 [&>div]:shrink" data-testid="topology-folder-chip">
+            <div className="flex min-w-0 items-center [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink group-data-[toolbar-folded~=folder-word]/map-toolbar:shrink-0 group-data-[toolbar-folded~=folder-word]/map-toolbar:[&_[data-chip-label]]:hidden group-data-[toolbar-folded~=folder-word]/map-toolbar:[&_[data-chip-picture]]:block group-data-[toolbar-folded~=folder-word]/map-toolbar:[&_[data-crumb-words]]:sr-only group-data-[toolbar-folded~=folder-word]/map-toolbar:[&_[data-crumb-picture]]:inline-block group-data-[toolbar-folded~=menu-mark]/map-toolbar:[&_.lucide-chevron-down]:hidden [&>div]:min-w-0 [&>div]:shrink" data-testid="topology-folder-chip">
               {folderSegment}
-              <ChromeDivider />
             </div>
-          ) : openFolderSegment ? (
-            <>
-              {openFolderSegment}
-              {tools ? <ChromeDivider /> : null}
-            </>
           ) : null}
           {tools ? (
             <>
@@ -157,7 +129,6 @@ export function SearchHint({
               >
                 {t('searchLabel')}
               </ChromeSegment>
-              <ChromeDivider />
             </>
           ) : null}
           {viewShown ? (

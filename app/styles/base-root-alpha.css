@@ -83,7 +83,6 @@
     --topology-floating-panel-border: rgba(255, 255, 255, 0.075);
     --topology-floating-panel-shadow: var(--shadow-elevation-2);
     --topology-floating-panel-divider: rgba(255, 255, 255, 0.06);
-    --topology-floating-control-desktop-top: 140px;
     /*
      * Topology chrome DENSITY tokens.
      * The brand pill, the top-center search/refresh HUD lane,
@@ -332,7 +331,10 @@
      * panel and the bar start on one line.
      */
     --topology-node-popover-inset: var(--chrome-inset);
-    --topology-node-popover-top: var(--topology-node-popover-inset);
+    /* Measured from the window: the title bar, then the inset the panels keep inside the sheet. */
+    --topology-node-popover-top: calc(
+      var(--app-title-bar-height) / var(--topology-ui-scale-factor) + var(--topology-node-popover-inset)
+    );
     --topology-node-popover-right-inset: var(--topology-node-popover-inset);
     /* Map DOM surface (focus ring/panel) uses the app-wide ramp's "move" step directly —
        splitting the same 180ms into two handles means one side will eventually lag.

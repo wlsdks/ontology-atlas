@@ -1,5 +1,4 @@
 {
-  "tileLabel": "Git",
   "title": "Git",
   "loading": "このフォルダの変更を確認しています…",
   "loadError": "このフォルダの変更を読み取れませんでした",
@@ -666,7 +665,6 @@
     "seeChanges": "Changesを見る",
     "leftKept": "離れたコミットは残っています。",
     "leftKeep": "長く残すには、新しいブランチに入れてください。",
-    "leftNewBranch": "そのコミットから新しいブランチ…",
     "newBranchAsks": "新しいブランチ…",
     "leftFacts": "<b>{commit}</b>、離れたコミット",
     "backPopped": "{count, plural, =0 {戻りました。} other {戻りました。ファイル#件も戻りました。}}",
