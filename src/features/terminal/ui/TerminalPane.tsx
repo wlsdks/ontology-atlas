@@ -29,7 +29,7 @@ export function TerminalPane({ terminal, name, readerMode = false, isEndSaid = f
   const look = useSyncExternalStore(terminal.onLook, terminal.look);
   const hintId = useId();
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const { hasEnded, problem } = useSyncExternalStore(terminal.onStatus, terminal.status);
+  const { hasEnded, problem, untyped } = useSyncExternalStore(terminal.onStatus, terminal.status);
   const [isFinding, setIsFinding] = useState(false);
   const [isDraggedOver, setIsDraggedOver] = useState(false);
   const leave = useEffectEvent(onLeave);
@@ -79,6 +79,7 @@ export function TerminalPane({ terminal, name, readerMode = false, isEndSaid = f
       )}
       <div role="status">{hasEnded && !isEndSaid && <p className="border-t border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4 py-2 text-body text-[color:var(--color-text-secondary)]">{t('ended')}</p>}</div>
       <div role="alert">{problem !== null && <p className="border-t border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4 py-2 text-body text-[color:var(--color-status-warning)]">{t('problem')}</p>}</div>
+      <div role="status">{untyped !== null && !hasEnded && <p className="border-t border-[color:var(--color-divider)] bg-[color:var(--color-elevated)] px-4 py-2 text-body text-[color:var(--color-text-secondary)]">{t('untyped', { line: untyped })}</p>}</div>
     </div>
   );
 }

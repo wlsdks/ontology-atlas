@@ -815,6 +815,7 @@
       "undo": "撤销"
     },
     "openElsewhere": "在 Atlas 之外的终端中打开",
+    "openInAtlas": "在 Atlas 的终端中打开",
     "closePlace": "关闭并返回任务",
     "create": "创建工作树",
     "createAgain": "重新创建",
@@ -892,6 +893,8 @@
       "commands": "项目命令",
       "newWorktree": "新工作树…",
       "signIn": "需要登录",
+      "accountUnknown": "无法读取账户",
+      "accountUnknownHere": "无法读取此项目使用的 Claude Code 账户。现在在这里启动的 Claude Code 会使用终端自己的账户。",
       "fiveHour": "5 小时用量 {percent, number}%",
       "weekly": "每周用量 {percent, number}%",
       "failed": "终端未能打开",

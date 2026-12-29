@@ -714,7 +714,7 @@
     "readThere": "{count} characters, read in its terminal",
     "readInChat": "{count} characters, read in its chat",
     "answerThere": "Answer in its terminal",
-    "result": "Changed files and terminals",
+    "result": "Changed files",
     "stopped": "Stopped",
     "file": {
       "new": "new file",
@@ -815,6 +815,7 @@
       "undo": "Undo"
     },
     "openElsewhere": "Open in a terminal outside Atlas",
+    "openInAtlas": "Open in a terminal of Atlas",
     "closePlace": "Close and go back to the task",
     "create": "Create worktree",
     "createAgain": "Create again",
@@ -892,6 +893,8 @@
       "commands": "Project commands",
       "newWorktree": "New worktree…",
       "signIn": "Needs sign-in",
+      "accountUnknown": "Account not readable",
+      "accountUnknownHere": "Atlas could not read which Claude Code account this project uses. Claude Code started here now uses the terminal's own account.",
       "fiveHour": "5-hour use {percent, number}%",
       "weekly": "Weekly use {percent, number}%",
       "failed": "The terminal did not open",

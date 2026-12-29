@@ -191,6 +191,16 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (isUsable && !isProjectShown) void projectDesk.look(root);
   }, [isUsable, isProjectShown, root]);
   useEffect(() => void startedPrograms.look(), [nowMs]);
+  // An agent that runs in a tab of the project's folder is the tab's, not one of a terminal elsewhere.
+  const inTabs = [...work.elsewhere, ...work.rows.flatMap((row) => (row.kind === 'session' ? [row.session] : [])), ...(elsewhere ? [elsewhere] : [])].flatMap(({ agent }) => (agent.terminal === 'atlas' && agent.pid !== null ? [agent.pid] : []));
+  const inTabsKey = inTabs.join();
+  useEffect(() => {
+    if (inTabsKey !== '') void projectDesk.seePrograms();
+  }, [inTabsKey, projectTabs.tabs, nowMs]);
+  const tabOf = ({ agent }: ListRow): string | null => {
+    const tab = agent.terminal === 'atlas' && agent.pid !== null ? projectDesk.tabOf(agent.pid) : null;
+    return tab?.project === root ? tab.id : null;
+  };
   const terminalTab = useTerminalTab();
   const [chosenBefore, setChosenBefore] = useState<string | null>(null);
   if (chosenBefore !== chosen) {
@@ -218,8 +228,23 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     // Only Monitor's own sessions have a place in the address.
     select(monitor.sessions.some(({ key }) => key === row.session?.key) ? row.session : null);
   };
+  const openProject = (tab?: string) => {
+    desk.openTask(NEW_TASK);
+    select(null);
+    if (tab !== undefined) projectDesk.choose(root, tab);
+    projectDesk.focus(root);
+  };
+  // One chosen from elsewhere, as in the menu bar, goes to its tab as well.
+  const leadToTab = useEffectEvent((tab: string) => openProject(tab));
+  const chosenTab = elsewhere && tabOf(elsewhere);
+  useEffect(() => {
+    if (chosenTab !== null) leadToTab(chosenTab);
+  }, [chosenTab]);
   const open = (row: WorkRow) => {
-    if (row.kind === 'session') return select(row.session);
+    if (row.kind === 'session') {
+      const tab = tabOf(row.session);
+      return tab === null ? select(row.session) : openProject(tab);
+    }
     show(row);
     // What waits for the person stands in its agent's tab.
     if (waitsForPerson(row.session)) desk.showTerminal(row.key, null);
@@ -387,11 +412,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     onOutside: (worktree, repository) => arrivingSession.write({ worktree, repository, isOfOpenFolder: repository === monitor.root }),
   };
   const projectName = projects?.nameOf(root) ?? folderName(root);
-  const openProject = () => {
-    desk.openTask(NEW_TASK);
-    select(null);
-    projectDesk.focus(root);
-  };
   const focusTab = () => {
     const now = task && (shownPlainOf(task, desk.read().shown) ?? stageTerminalOf(task));
     if (now) desk.terminal(now.id).focus();
@@ -412,7 +432,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             name={nameOf(shown!)}
             shownPlain={plain?.id ?? null}
             state={state}
-            startables={startables && (task.repository === root ? startables : { ...startables, commands: [] })}
+            agents={startables?.agents ?? []}
             idPrefix={TABS}
             isTakenOffBelow={takesOffBelow}
             onFocus={focusTab}
@@ -420,7 +440,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           />
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isProjectShown ? <ProjectTabs key={root} project={root} name={projectName} tabs={projectTabs} startables={startables} idPrefix={TABS} /> : null}
         {task ? <span title={task.folder} data-testid="work-branch" className="-ml-1 flex min-w-0 max-w-80 shrink-9 items-center gap-1.5 text-[color:var(--color-text-tertiary)]"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span> : null}
-        {elsewhere ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{elsewhere.agent.tool === 'atlas' ? tool('atlas') : t('openElsewhere')}</span> : null}
+        {elsewhere ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{elsewhere.agent.tool === 'atlas' ? tool('atlas') : t(elsewhere.agent.terminal === 'atlas' ? 'openInAtlas' : 'openElsewhere')}</span> : null}
         {place ? <PlaceName name={tabWords(place)} onClose={() => go.openTab('sessions')} /> : null}
         {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
@@ -455,7 +475,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             list={work}
             chosen={chosen}
             isNewShown={isFormShown}
-            project={isUsable ? { name: projectName, isOpen: isProjectShown, onOpen: openProject } : null}
+            project={isUsable ? { name: projectName, isOpen: isProjectShown, onOpen: () => openProject() } : null}
             continuesThere={task && canGoOn(task) ? task.id : null}
             state={state}
             spellOf={spellOf}

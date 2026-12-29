@@ -1,4 +1,5 @@
 import type { OwnFolder, StartCommand } from '@/shared/contract/project-terminals';
+import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import type { TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
 
 import type { StartedPrograms, Startable } from './started-programs';
@@ -7,7 +8,8 @@ import { SIZE_BEFORE_SHOWN, type DeskTerminal, type Refusal } from './work-desk'
 export interface ProjectTerminal extends DeskTerminal {
   onPrompt(listener: () => void): () => void;
   onKeyTyped(listener: () => void): () => void;
-  run(line: string): void;
+  onSent(listener: (text: string) => void): () => void;
+  run(line: string, may?: Promise<boolean>): Promise<boolean>;
 }
 
 export interface ProjectDeskParts<Shown extends ProjectTerminal> {
@@ -16,6 +18,10 @@ export interface ProjectDeskParts<Shown extends ProjectTerminal> {
   openShell: (project: OwnFolder['id'], size: TerminalSize) => Promise<Told<string>>;
   open: (terminal: string) => Shown;
   end: (terminal: string) => Promise<void>;
+  /** `null` where the system does not say. */
+  runsProgram: (terminal: string) => Promise<boolean | null>;
+  /** The numbers of the programs in each terminal of any project's own folder. */
+  programsThere: () => Promise<ReadonlyMap<string, readonly number[]>>;
   programs: StartedPrograms;
 }
 
@@ -28,7 +34,7 @@ export interface ProjectTab {
 /** The terminals of one project's own folder. */
 export interface ProjectTabs {
   /** `null` until the first answer. */
-  start: { id: OwnFolder['id']; folder: string; branch: string | null; commands: readonly StartCommand[] } | null;
+  start: { id: OwnFolder['id']; folder: string; branch: string | null; commands: readonly StartCommand[]; isAccountUnknown: boolean } | null;
   tabs: readonly ProjectTab[];
   shown: string | null;
   /** The terminal under whose prompt the start lines stand. */
@@ -38,15 +44,28 @@ export interface ProjectTabs {
   refusal: Refusal | null;
 }
 
+/** What may start a program: Enter, and the keys beside it that a shell takes for one. */
+const STARTS = /[\r\n\x0f]/;
+/** Typing rests so long before it is asked what runs, and a line has reached the shell by then. */
+const ASKED_AFTER_MS = 1000;
+/** While something runs it is asked again, so that what ended is no longer counted. */
+const ASKED_AGAIN_MS = 5000;
+
 const NOTHING: ProjectTabs = { start: null, tabs: [], shown: null, startsIn: null, isOpening: false, refusal: null };
 
 /** The terminals in the own folders of the projects, as this page holds them: leaving the screen or choosing another project ends none. */
-export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShell, open, end, programs }: ProjectDeskParts<Shown>) {
+export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShell, open, end, runsProgram, programsThere, programs }: ProjectDeskParts<Shown>) {
   let state: Readonly<Record<string, ProjectTabs>> = {};
   const terminals = new Map<string, Shown>();
   const listeners = new Set<() => void>();
   /** The project whose first terminal takes the typing focus as it opens. */
   let wantsFocus: string | null = null;
+  /** The terminals in which something may run; only a clear no takes one out. */
+  const busy = new Set<string>();
+  let cancelAsk: CancelDelay | undefined;
+  /** How many terminals open in each project now. */
+  const opening = new Map<string, number>();
+  let there: ReadonlyMap<string, readonly number[]> = new Map();
 
   const of = (project: string): ProjectTabs => state[project] ?? NOTHING;
   function set(project: string, next: Partial<ProjectTabs>) {
@@ -58,12 +77,40 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     for (const listener of listeners) listener();
   };
 
+  const isLive = (id: string) => !terminal(id).status().hasEnded;
+
+  function askLater(afterMs: number) {
+    cancelAsk?.();
+    cancelAsk = afterRest(() => void askWhatRuns(), afterMs);
+  }
+
+  /** Asks each terminal whether a program runs in it. */
+  async function askWhatRuns() {
+    const before = busy.size;
+    await Promise.all([...terminals.keys()].filter(isLive).map(async (id) => {
+      if (await runsProgram(id).then((runs) => runs === false, () => false)) busy.delete(id);
+      else if (terminals.has(id)) busy.add(id);
+    }));
+    if (busy.size !== before) tell();
+    if ([...busy].some((id) => terminals.has(id) && isLive(id))) askLater(ASKED_AGAIN_MS);
+  }
+
   function terminal(id: string): Shown {
     const held = terminals.get(id);
     if (held) return held;
     const opened = open(id);
     terminals.set(id, opened);
     opened.onStatus(tell);
+    // Until it is known, as its startup files may run something.
+    busy.add(id);
+    askLater(ASKED_AFTER_MS);
+    opened.onSent((text) => {
+      if (STARTS.test(text) && !busy.has(id)) {
+        busy.add(id);
+        tell();
+      }
+      askLater(ASKED_AFTER_MS);
+    });
     return opened;
   }
 
@@ -73,9 +120,12 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     return [...tabs, { id, number: Math.max(0, ...tabs.map(({ number }) => number)) + 1 }];
   }
 
-  function start(id: string, program: Startable) {
+  /** Answers whether it was typed. */
+  async function start(id: string, program: Startable, may?: Promise<boolean>): Promise<boolean> {
     programs.start(id, program);
-    terminal(id).run(program.line);
+    const isTyped = await terminal(id).run(program.line, may);
+    if (!isTyped) programs.forget(id);
+    return isTyped;
   }
 
   async function ask<Value>(project: string, answer: Promise<Told<Value>>): Promise<Value | null> {
@@ -92,19 +142,22 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
   };
 
   async function openAnother(project: string, { program, hasStartLines }: { program?: Startable; hasStartLines: boolean }) {
-    const { start: at, isOpening, shown } = of(project);
-    if (at === null || isOpening) return;
+    const { start: at, shown } = of(project);
+    if (at === null) return;
+    opening.set(project, (opening.get(project) ?? 0) + 1);
     set(project, { isOpening: true, refusal: null });
     const id = await ask(project, openShell(at.id, sizeOf(shown)));
-    if (id === null) return set(project, { isOpening: false });
-    set(project, { tabs: add(project, id), shown: id, startsIn: hasStartLines ? id : of(project).startsIn, isOpening: false });
+    opening.set(project, opening.get(project)! - 1);
+    const isOpening = opening.get(project)! > 0;
+    if (id === null) return set(project, { isOpening });
+    set(project, { tabs: add(project, id), shown: id, startsIn: hasStartLines ? id : of(project).startsIn, isOpening });
     if (hasStartLines) {
       const stop = terminal(id).onKeyTyped(() => {
         stop();
         takeStartLines(project);
       });
     }
-    if (program) start(id, program);
+    if (program) void start(id, program);
     if (!hasStartLines || wantsFocus === project) terminal(id).focus();
     if (wantsFocus === project) wantsFocus = null;
   }
@@ -113,22 +166,39 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     if (of(project).startsIn !== null) set(project, { startsIn: null });
   }
 
-  /** Reads the folder anew, and finds the terminals that a page before this one left running. `false` where it was not read. */
-  async function look(project: string): Promise<boolean> {
+  /** Reads the folder anew, and finds the terminals that a page before this one left running. `null` where it was not read. */
+  async function look(project: string): Promise<OwnFolder | null> {
     set(project, { refusal: null });
     const told = await ask(project, read(project));
-    if (told === null) return false;
-    const { id, folder, branch, commands, terminals: running } = told;
-    set(project, { start: { id, folder, branch, commands } });
-    for (const left of running) {
+    if (told === null) return null;
+    const { id, folder, branch, commands, isAccountUnknown, terminals: running } = told;
+    set(project, { start: { id, folder, branch, commands, isAccountUnknown } });
+    for (const { terminal: left } of running) {
       if (!of(project).isOpening && !of(project).tabs.some((tab) => tab.id === left)) set(project, { tabs: add(project, left), shown: of(project).shown ?? left });
     }
-    return true;
+    return told;
   }
 
-  /** The person came to the folder: the first terminal opens where there is none. */
+  function drop(project: string, id: string) {
+    const { tabs, shown, startsIn } = of(project);
+    const at = tabs.findIndex((tab) => tab.id === id);
+    if (at < 0) return;
+    const left = tabs.filter((tab) => tab.id !== id);
+    programs.forget(id);
+    set(project, { tabs: left, shown: shown === id ? ((left[at] ?? left.at(-1))?.id ?? null) : shown, startsIn: startsIn === id ? null : startsIn, refusal: null });
+    terminals.get(id)?.close();
+    terminals.delete(id);
+    busy.delete(id);
+  }
+
+  /** The person came to the folder: a terminal that runs is in front, a new one where there is none. The one whose end they saw goes. */
   async function arrive(project: string) {
-    if ((await look(project)) && of(project).tabs.length === 0) await openAnother(project, { hasStartLines: true });
+    const { shown } = of(project);
+    if (shown !== null && !isLive(shown)) drop(project, shown);
+    const left = of(project);
+    if (left.shown !== null && !isLive(left.shown)) set(project, { shown: left.tabs.find(({ id }) => isLive(id))?.id ?? left.shown });
+    if (!(await look(project)) || of(project).isOpening || of(project).tabs.some(({ id }) => isLive(id))) return;
+    await openAnother(project, { hasStartLines: true });
   }
 
   return {
@@ -143,12 +213,16 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     arrive,
     openTab: (project: string, program?: Startable) => openAnother(project, { program, hasStartLines: false }),
     /** Runs it in the terminal the start lines stand in. */
-    startHere(project: string, program: Startable) {
+    async startHere(project: string, program: Startable) {
       const { startsIn } = of(project);
       if (startsIn === null) return;
       takeStartLines(project);
-      start(startsIn, program);
       terminal(startsIn).focus();
+      // Only Claude Code has accounts here, and the shell keeps the one it was opened on.
+      if (program.agent !== 'claudeCode') return void start(startsIn, program);
+      const now = look(project);
+      const isOnAccount = now.then((told) => told?.terminals.some(({ terminal: id, isOnAccount }) => id === startsIn && isOnAccount) ?? false);
+      if (!(await start(startsIn, program, isOnAccount)) && (await now) !== null && !(await isOnAccount)) await openAnother(project, { program, hasStartLines: false });
     },
     takeStartLines,
     choose(project: string, id: string) {
@@ -156,17 +230,9 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     },
     /** Closing the last one brings the first screen again. */
     async close(project: string, id: string) {
-      if (!terminal(id).status().hasEnded) await end(id);
-      const { tabs, shown, startsIn } = of(project);
-      const at = tabs.findIndex((tab) => tab.id === id);
-      if (at < 0) return;
-      const left = tabs.filter((tab) => tab.id !== id);
-      const next = shown === id ? ((left[at] ?? left.at(-1))?.id ?? null) : shown;
-      programs.forget(id);
-      set(project, { tabs: left, shown: next, startsIn: startsIn === id ? null : startsIn, refusal: null });
-      terminals.get(id)?.close();
-      terminals.delete(id);
-      if (next === null) {
+      if (isLive(id)) await end(id);
+      drop(project, id);
+      if (of(project).shown === null) {
         wantsFocus = project;
         await openAnother(project, { hasStartLines: true });
       }
@@ -177,7 +243,19 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
       if (shown === null) wantsFocus = project;
       else terminal(shown).focus();
     },
-    /** Of all projects. */
-    running: (): string[] => Object.values(state).flatMap(({ tabs }) => tabs.map(({ id }) => id)).filter((id) => !terminal(id).status().hasEnded),
+    /** Of all projects, those in which a program runs or it cannot be told. */
+    running: (): string[] => Object.values(state).flatMap(({ tabs }) => tabs.map(({ id }) => id)).filter((id) => busy.has(id) && isLive(id)),
+    askWhatRuns,
+    /** Reads anew which programs run in which terminal. */
+    async seePrograms() {
+      there = await programsThere();
+      tell();
+    },
+    /** The tab in which the program of this number runs, as an agent of the list of sessions; `null` where no tab holds it. */
+    tabOf(program: number): { project: string; id: string } | null {
+      const terminal = [...there].find(([, programs]) => programs.includes(program))?.[0];
+      const project = terminal && Object.keys(state).find((each) => of(each).tabs.some(({ id }) => id === terminal));
+      return project ? { project, id: terminal } : null;
+    },
   };
 }

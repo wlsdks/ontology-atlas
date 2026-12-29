@@ -18,8 +18,8 @@ export function useTabKeys(tabs: { keys: readonly string[]; shown: string; onCho
   };
   const disabled = tabs === null;
   useTypingShortcuts([
-    { combo: withCommand('t'), inFields: true, disabled, onFire: fire(({ onAdd }) => onAdd()) },
-    { combo: withCommand('w'), inFields: true, disabled, onFire: fire(({ onClose }) => onClose()) },
+    { combo: withCommand('t'), inFields: true, once: true, disabled, onFire: fire(({ onAdd }) => onAdd()) },
+    { combo: withCommand('w'), inFields: true, once: true, disabled, onFire: fire(({ onClose }) => onClose()) },
     ...(isApplePlatform() ? PLACES.map((place) => ({ combo: withCommand(String(place)), inFields: true, disabled: disabled || place > tabs.keys.length, onFire: fire(({ keys, onChoose }) => onChoose(keys[place - 1]!)) })) : []),
   ]);
   const turn = useEffectEvent((event: KeyboardEvent) => {

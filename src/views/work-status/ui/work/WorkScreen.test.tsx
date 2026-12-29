@@ -19,6 +19,7 @@ import en from '../../../../../messages/en.json';
 import type { Monitor } from '../../model/monitor-view';
 import { monitorOf, sessionOf } from '../../model/monitor.fixture';
 import type { RowStanding } from '../../model/talk/row-standing';
+import { AGENT_IN_A_TAB } from '../../model/work/project-desk.fixture';
 import { endOf } from './came/came.fixture';
 import { workDesk } from './desk';
 import WorkScreen from './WorkScreen';
@@ -113,6 +114,35 @@ it.each(['finished', 'endedWithWork'] as const)('marks what ended in another ter
   );
   await screen.findByTestId('work-elsewhere-stage');
   expect(onSeen).toHaveBeenCalledWith('end-1');
+});
+
+it('leads to the tab of an agent that waits in the project folder, from its row and from another screen', async () => {
+  listed = [];
+  onTestFinished(() => void (listed = [first, second]));
+  const focused = vi.fn();
+  focusOf.set('project', focused);
+  await workDesk.refresh();
+  const waits = elsewhereIn(1, { pid: AGENT_IN_A_TAB, terminal: 'atlas', group: 'needsYou', state: 'waitingApproval', ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', sinceMs: 0, folder: '/sample/repo', step: null, terminal: null, question: null, push: null } as unknown as RunningAgent['ask'] });
+  const [session] = waits.sessions;
+  const select = vi.fn();
+  const drawn = (selected: Monitor['selected']) => (
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={{ ...waits, selected, go: { ...waits.go, select } }} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>
+  );
+  const view = render(drawn(null));
+  await screen.findByRole('textbox', { name: 'terminal' });
+  // The tabs' programs are known from the first look on.
+  await act(() => new Promise((done) => setTimeout(done, 20)));
+  focused.mockClear();
+  fireEvent.click(rowOf(session!.key));
+  expect(focused).toHaveBeenCalled();
+  expect(select).not.toHaveBeenCalledWith(session!.key);
+
+  view.rerender(drawn(session!));
+  await waitFor(() => expect(select).toHaveBeenLastCalledWith(null));
+  screen.getByText('Open in a terminal of Atlas');
+  expect(screen.queryByText('Open in a terminal outside Atlas')).toBeNull();
 });
 
 const NOBODY = { groups: [], counts: { agents: 0, subagents: 0, worktrees: 1 } };

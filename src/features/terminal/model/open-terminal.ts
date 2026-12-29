@@ -21,7 +21,7 @@ import { drawOnGraphicsCard } from '../screen/graphics-card';
 import { keptLook, libraryOptions, type LookSource, type TerminalLook } from '../screen/look';
 import { markScrolledBack } from '../screen/scrolled-back';
 import { onMovedAlone } from './moved-alone';
-import { whenPromptStands } from './prompt-stands';
+import { whenLineAwaited, whenPromptStands } from './prompt-stands';
 import { typedInOrder } from './typed-in-order';
 
 const SIZE_BEFORE_SHOWN = { cols: 100, rows: 30 };
@@ -32,6 +32,8 @@ export type TerminalStatus = {
   readonly hasEnded: boolean;
   /** Why the last act did not reach the program; null while all is well. */
   readonly problem: unknown;
+  /** The line of `run` that was not typed, as the shell never came to its prompt; null once the person goes on. */
+  readonly untyped: string | null;
 };
 
 /** Where the rows stand in the place the terminal fills. */
@@ -46,6 +48,9 @@ export interface TerminalGrid {
 
 /** What goes to the program for Enter alone: with Shift or Option other letters go, and a paste is wrapped. */
 const isEnter = (typed: string) => typed.endsWith('\r') && !typed.startsWith('\x1b');
+
+/** What the library answers a program by itself, which a shell that starts may wait for. Alt with one of the last three is a key. */
+const isAnswer = (sent: string) => /^\x1b(?:\[[?>]|\[[\d;]*(?:\$y|[cnRt])$|\[[IO]$|[\]P_].)/.test(sent);
 
 /** Whether the person went to write somewhere else since the focus stood on `before`. */
 const writesElsewhere = (before: Element | null): boolean =>
@@ -77,8 +82,14 @@ export interface OpenTerminal {
   type(text: string): void;
   /** Tells once that a shell stands at its prompt; the answer stops it. */
   onPrompt(listener: () => void): () => void;
-  /** Types `line` and Enter as soon as the shell stands at its prompt. */
-  run(line: string): void;
+  /** Hears of what goes to the program by keys, a paste or `run`; the answer stops it. */
+  onSent(listener: (text: string) => void): () => void;
+  /**
+   * Types `line` and Enter as soon as the shell takes them as a command. What the person types until then follows
+   * the line, or goes alone where the line cannot be typed, which `status` then says. With `may`, nothing is typed
+   * where that is told no. Answers whether it was typed.
+   */
+  run(line: string, may?: Promise<boolean>): Promise<boolean>;
   /** How it looks. A change is live: the program, the screen, the scroll place and a half-typed syllable stay. */
   readonly look: () => TerminalLook;
   readonly onLook: (listener: () => void) => () => void;
@@ -160,7 +171,7 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
     if (!isForTheApp(event) && !MODIFIERS.has(event.key)) keyTyped.tell();
   }, true);
 
-  let status: TerminalStatus = { hasEnded: false, problem: null };
+  let status: TerminalStatus = { hasEnded: false, problem: null, untyped: null };
   const statusListeners = new Set<() => void>();
   function setStatus(next: Partial<TerminalStatus>) {
     if (Object.entries(next).every(([name, value]) => status[name as keyof TerminalStatus] === value)) return;
@@ -180,10 +191,22 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
   const send = typedInOrder(link.write, (problem) => setStatus({ problem }));
   const gridListeners = new Set<() => void>();
   const enterListeners = new Set<() => void>();
+  const sentListeners = new Set<(text: string) => void>();
+  function sendTyped(text: string) {
+    if (isEnter(text)) {
+      setStatus({ untyped: null });
+      for (const listener of enterListeners) listener();
+    }
+    send(text);
+    for (const listener of sentListeners) listener(text);
+  }
+  /** What the person typed while a line of `run` waits; null while none does. */
+  let held: string[] | null = null;
   const typed = terminal.onData((text) => {
     if (status.hasEnded) return;
-    if (isEnter(text)) for (const listener of enterListeners) listener();
-    send(text);
+    if (isAnswer(text)) send(text);
+    else if (held) held.push(text);
+    else sendTyped(text);
   });
   const resized = terminal.onResize(({ cols, rows }) => link.resize(cols, rows));
   let toldRow = -1;
@@ -354,6 +377,27 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
     return () => waiting.dispose();
   }
 
+  const lineAwaited = () => new Promise<boolean>((answer) => {
+    const waiting = whenLineAwaited(terminal, link.awaitsLine, (isAwaited) => {
+      rules.splice(rules.indexOf(waiting), 1);
+      answer(isAwaited);
+    });
+    rules.push(waiting);
+  });
+
+  async function run(line: string, may: Promise<boolean> = Promise.resolve(true)): Promise<boolean> {
+    if (held) return false;
+    const keys: string[] = (held = []);
+    const mayType = await may.catch(() => false);
+    const isTyped = mayType && (await lineAwaited()) && !status.hasEnded;
+    held = null;
+    if (isClosed || status.hasEnded) return false;
+    if (isTyped) sendTyped(`${line}\r`);
+    keys.forEach(sendTyped);
+    if (mayType && !isTyped) setStatus({ untyped: line });
+    return isTyped;
+  }
+
   return {
     library: terminal,
     status: () => status,
@@ -381,9 +425,11 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
       terminal.paste(text);
     },
     onPrompt,
-    run(line) {
-      onPrompt(() => terminal.input(`${line}\r`));
+    onSent(listener) {
+      sentListeners.add(listener);
+      return () => void sentListeners.delete(listener);
     },
+    run,
     look: () => look,
     onLook: lookChange.add,
     textSize: () => fontSize,
@@ -411,6 +457,7 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
       statusListeners.clear();
       gridListeners.clear();
       enterListeners.clear();
+      sentListeners.clear();
       for (const each of [lookChange, textResize, keyTyped]) each.clear();
       terminal.dispose();
     },

@@ -1,5 +1,6 @@
 import { Channel } from '@tauri-apps/api/core';
 
+import { call as ask } from '@/shared/lib/atlas-client/call';
 import type { Attached } from '@/shared/contract/terminal';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
@@ -49,6 +50,10 @@ export function terminalLink(id: string): TerminalLink {
         sent = next;
       }
       return next;
+    },
+    async awaitsLine() {
+      const reply = await ask('terminal_awaits_line', { terminal: id });
+      return reply.kind === 'ok' && reply.value.awaits;
     },
     resize(cols, rows) {
       call('terminal_resize', { id, cols, rows }).catch(tell);

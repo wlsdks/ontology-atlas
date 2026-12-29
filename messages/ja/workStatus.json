@@ -815,6 +815,7 @@
       "undo": "元に戻す"
     },
     "openElsewhere": "Atlas外のターミナルで開いています",
+    "openInAtlas": "Atlasのターミナルで開いています",
     "closePlace": "閉じて作業に戻る",
     "create": "ワークツリーを作成",
     "createAgain": "もう一度作成",
@@ -892,6 +893,8 @@
       "commands": "プロジェクトのコマンド",
       "newWorktree": "新しいワークツリー…",
       "signIn": "サインインが必要",
+      "accountUnknown": "アカウントを読み取れません",
+      "accountUnknownHere": "このプロジェクトで使うClaude Codeのアカウントを読み取れませんでした。今ここで起動するClaude Codeは、ターミナル既定のアカウントを使います。",
       "fiveHour": "5時間の使用量{percent, number}%",
       "weekly": "週間の使用量{percent, number}%",
       "failed": "ターミナルを開けませんでした",

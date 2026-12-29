@@ -526,7 +526,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       task_earlier_talk: ({ task }) => ({ terminal: earlierTalks[task] ?? null }),
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
-      project_start: ({ folder }) => ({ kind: "read", project: { id: "own-folder", folder, branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], terminals: ownTerminals.slice() } }),
+      project_start: ({ folder }) => ({ kind: "read", project: { id: "own-folder", folder, branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], terminals: ownTerminals.map((terminal) => ({ terminal, isOnAccount: true })), isAccountUnknown: false } }),
+      terminal_place: () => ({ kind: "read", branch: "main", commands: [{ line: "pnpm dev", text: "vite" }] }),
+      project_terminals: () => ({ terminals: [] }),
+      terminal_awaits_line: () => ({ awaits: true }),
       code_folder_refs: () => ({ kind: "read", refs: structuredClone(refs) }),
       new_task_settings: ({ repositoryPath }) => ({
         kind: "read",

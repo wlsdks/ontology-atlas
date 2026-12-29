@@ -44,7 +44,7 @@ export function ProjectTabs({ project, name, tabs: { tabs, shown, start }, start
       onFocus={() => projectDesk.focus(project)}
       runsNothing={async (id) => projectDesk.terminal(id).status().hasEnded || workDesk.runsNothing([id])}
       onClose={(id) => projectDesk.close(project, id)}
-      add={{ where: start.branch ?? name, startables, onOpen: (program) => void projectDesk.openTab(project, program) }}
+      add={{ branch: start.branch, name, place: start.id, agents: startables?.agents ?? [], onOpen: (program) => void projectDesk.openTab(project, program) }}
     />
   );
 }
