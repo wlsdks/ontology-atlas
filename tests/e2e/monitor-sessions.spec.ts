@@ -309,7 +309,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     await startWritingTurn(page, isLinux ? { leftRunning: false } : {});
     await rail(page).getByTestId("app-nav-rail-item-workStatus").click();
     await expect(elsewhereRows(page)).toHaveCount(5);
-    await expect(page.getByTestId("work-project").getByRole("textbox")).toBeVisible();
+    await expect(page.getByTestId("work-project").getByRole("textbox")).toBeAttached();
     await lookOver(page);
     await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
     return picture;

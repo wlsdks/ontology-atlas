@@ -25,7 +25,11 @@ test('shows in the window, opened again, what Settings changed since its words w
   await page.getByTestId('new-task-prefix').fill('fix/');
   await page.getByTestId('new-task-prefix').press('Enter');
   await expect.poll(() => newTasksKept(page).kept[SHOP]).toEqual({ prefix: 'fix/' });
-  await page.keyboard.press('Escape');
+  // One Escape for the field, one for Settings.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('app-settings-overlay')).toHaveCount(0, { timeout: 500 });
+  }).toPass();
   await page.getByTestId('work-new').click();
   await expect(name).toHaveValue('fix/fix-the-cart-total');
 });

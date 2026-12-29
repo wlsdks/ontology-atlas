@@ -738,11 +738,13 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
   await pickedFolderOpens(page);
 }
 
-/** Chooses another folder for Work, from the list of places over the form or from the one button where no form stands. */
+/** Chooses another folder for Work, from the list of places in the window for a new worktree, which it closes again. */
 export async function chooseOtherFolder(page: Page): Promise<void> {
-  const choose = page.getByTestId("work-status-choose");
-  await choose.click();
-  if ((await choose.getAttribute("aria-haspopup")) === "listbox") await page.getByRole("option").last().click();
+  await page.getByTestId("work-new").click();
+  await page.getByTestId("new-worktree").getByTestId("work-status-choose").click();
+  await page.getByRole("option").last().click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("new-worktree")).toHaveCount(0);
 }
 
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
