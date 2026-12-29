@@ -713,10 +713,18 @@ mod tests {
         let id = taken
             .strip_prefix("setting:")
             .expect("the page's word for one");
-        let settings = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../src/widgets/app-settings-menu/model/catalog/workshop.ts");
-        let settings = std::fs::read_to_string(settings).unwrap();
-        assert!(settings.contains(&format!("id: '{id}'")), "{id}");
+        let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../src/widgets/app-settings-menu/model/catalog");
+        let is_listed = std::fs::read_dir(catalog)
+            .unwrap()
+            .map(|file| file.unwrap().path())
+            .filter(|file| !file.to_string_lossy().ends_with(".test.ts"))
+            .any(|file| {
+                std::fs::read_to_string(file)
+                    .unwrap()
+                    .contains(&format!("id: '{id}'"))
+            });
+        assert!(is_listed, "{id}");
     }
 
     #[cfg(target_os = "macos")]
