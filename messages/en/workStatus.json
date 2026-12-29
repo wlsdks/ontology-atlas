@@ -320,6 +320,7 @@
     "cmux": "cmux"
   },
   "side": {
+    "steps": "Last steps",
     "files": "Files",
     "jobs": "In the background"
   },

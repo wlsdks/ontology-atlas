@@ -320,6 +320,7 @@
     "cmux": "cmux"
   },
   "side": {
+    "steps": "最近的步骤",
     "files": "文件",
     "jobs": "后台"
   },
