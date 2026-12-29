@@ -6,7 +6,7 @@
 //! opens with and not who pays.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use agent_accounts::{Account, AccountId, Refusal as AccountRefusal, SignedIn};
@@ -77,6 +77,23 @@ fn may_start(
 }
 
 impl StartedWork {
+    /// Whether an agent in `folder` would open with the sign-in of `account`, for who goes on with what was said
+    /// under it before. Nobody signed in is a refusal too: whoever signs in then may be someone else.
+    pub fn opens_signed_in(&self, account: AccountId, folder: &Path) -> Result<(), AccountRefusal> {
+        let account = self.accounts.to_open(account)?;
+        let question = Question {
+            tool: self.settings.program,
+            account: account.as_ref().map(|own| OsString::from(&own.folder)),
+            folder: Some(folder.to_path_buf()),
+        };
+        let answer = self.ask_anew(&question, LONGEST_CHECK, || self.held().is_over);
+        let listed = account.as_ref().and_then(|own| own.address.as_ref());
+        match may_start(listed, answer.as_ref())? {
+            OpensWith::TheAccount => Ok(()),
+            OpensWith::ASignInToCome => Err(AccountRefusal::NotSignedIn),
+        }
+    }
+
     /// Its caller is opening the task's agent. The terminal's own account is whichever the shell opens, so
     /// nothing is asked about it.
     pub(super) fn check_who_is_signed_in(&self, id: Uuid) -> Result<OpensWith, UnopenedAgent> {

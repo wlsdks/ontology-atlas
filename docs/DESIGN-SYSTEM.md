@@ -231,6 +231,7 @@ Line height is a pair of its size, on a 2px grid in `rem`, plus ratio steps (`--
 - Korean sets the upper limit and Latin follows; no locale branching, because one paragraph mixes both.
 - `text-[length:var(--text-display)]` keeps the size and loses the pair (`arbitrarySizeSelectors`). A conditional size (`sm:text-...`) misaligns the pair: use ramp utilities for it or an explicit `leading-*` covering both.
 - **The hand's ring** (`app/styles/hand-ring.css`, `src/features/mac-hand/`): the app of this Mac an agent works in stands in a 2px violet ring, `--hand-deep` through `--hand` to `--hand-light` with `--hand-glow` round it, the colours the hand draws round that app's window. It stands above the message box and at the foot of the rail, only while the work goes on, and never moves; no other control, text or state wears the violet.
+- **The light of a session in another app** (`app/styles/outside-session.css`, `src/views/work-status/ui/work/elsewhere/`): while its agent works, the middle of Work stands in a 1.25px teal ring (`--outside-light`), brightest at its top, and a glint runs along that edge every five seconds; at rest, waiting or ended there is none. The small window mark over those rows of the list wears the same teal, and no other control, text or state does. A lane's bar is `--outside-lane`. Under reduced motion the ring stands still without the glint.
 - In `cn()` write size first, line height second: tailwind-merge lets a later `text-<step>` absorb a preceding `leading-*`.
 
 ### Icons, radius, shadow

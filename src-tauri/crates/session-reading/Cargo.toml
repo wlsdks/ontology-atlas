@@ -28,6 +28,7 @@ agents-at-work = { path = "../agents-at-work" }
 atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 git-calls = { path = "../git-calls" }
+masked-words = { path = "../masked-words" }
 machine-calls = { path = "../machine-calls" }
 machine-facts = { path = "../machine-facts" }
 rfc3339-time = { path = "../rfc3339-time" }
@@ -36,6 +37,7 @@ whole-characters = { path = "../whole-characters" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 unicode-segmentation = "1"
+memchr = "2"
 uuid = { version = "1", features = ["serde", "v4"] }
 # A test dependency only: no build that ships asks for `typescript`. MIT.
 ts-rs = { version = "12.0.1", optional = true }

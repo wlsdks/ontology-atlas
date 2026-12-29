@@ -33,6 +33,6 @@ export function useTaskSessions(rows: readonly AgentSessionRow[], { nowMs, comma
   return useMemo(() => {
     // One that ended has no program any more; the task's own terminal says so.
     const running = boardAgents(board).filter(agent => agent.pid !== null);
-    return { board, sessions: running.map(agent => ({ key: `task:${agent.worktreeId}:${agent.key}`, number: 0, hue: null, agent, name: agent.name ?? '', endedAtMs: null, toolUsesPer20s: agent.toolUsesPer20s })) };
+    return { board, sessions: running.map(agent => ({ key: `task:${agent.worktreeId}:${agent.key}`, number: 0, hue: null, agent, name: agent.name ?? '', endedAtMs: null, toolUsesPer20s: agent.toolUsesPer20s, workedIn: agent.worktreeIds })) };
   }, [board]);
 }

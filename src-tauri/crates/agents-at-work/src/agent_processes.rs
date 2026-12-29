@@ -39,12 +39,15 @@ pub enum TerminalProgram {
     Wezterm,
     Kitty,
     Alacritty,
+    Orca,
+    Cmux,
 }
 
 /// The terminal program a kernel name (at most 16 bytes) is, from a closed list. Measured on
 /// 2026-12-21 with `ps -c` on real ancestors: Terminal (`Terminal`, the shell under a root
-/// `login`). From the app bundle's executable name: VS Code (`Code`; its pty host and helpers
-/// `Code Helper…`). From each vendor's bundle, not run here: iTerm2 (`iTerm2`, its server
+/// `login`), and on 2026-12-29 Orca (`orca-terminal-ho`, the first 16 bytes of its host's name, which
+/// launchd starts). From the app bundle's executable name: VS Code (`Code`; its pty host and helpers
+/// `Code Helper…`), cmux (`cmux`), Orca (`Orca`, `Orca Helper…`). From each vendor's bundle, not run here: iTerm2 (`iTerm2`, its server
 /// `iTermServer-…`), Ghostty (`ghostty`), Cursor (`Cursor`, `Cursor Helper…`), Warp (`stable`,
 /// `Warp`), WezTerm (`wezterm-gui`), kitty (`kitty`), Alacritty (`alacritty`).
 pub fn terminal_for_name(name: &str) -> Option<TerminalProgram> {
@@ -61,6 +64,11 @@ pub fn terminal_for_name(name: &str) -> Option<TerminalProgram> {
         "wezterm-gui" | "wezterm" => TerminalProgram::Wezterm,
         "kitty" => TerminalProgram::Kitty,
         "alacritty" | "Alacritty" => TerminalProgram::Alacritty,
+        "Orca" => TerminalProgram::Orca,
+        name if name.starts_with("orca-terminal-h") || name.starts_with("Orca Helper") => {
+            TerminalProgram::Orca
+        }
+        "cmux" => TerminalProgram::Cmux,
         _ => return None,
     })
 }

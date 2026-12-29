@@ -31,7 +31,8 @@ pub(crate) fn is_id(text: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-/// A session's id as its list gives it: only used to find its files, never sent, logged or shown.
+/// A session's id as its list gives it: used to find its files, and given to Claude Code alone where a person
+/// goes on with it. Never sent to the page, logged or shown.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub(crate) struct SessionKey(String);
 
