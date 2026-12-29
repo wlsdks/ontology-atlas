@@ -40,7 +40,7 @@ This produces an `out/` directory with HTML/JS/CSS only. No server runtime.
 
 No deploy secrets are required — Pages uses the workflow's `GITHUB_TOKEN` via
 OIDC. The macOS tag release workflow (`.github/workflows/release-macos.yml`, with
-`build-release-files.yml` for the unsigned files) is
+`build-release-files.yml` and `build-release-files-macos.yml` for the unsigned files) is
 intentionally app-only and separate: it publishes signed/notarized DMGs and does
 not deploy the website. `.github/workflows/hand-trial.yml` signs one app for a trial
 of the hand and publishes nothing (`docs/DESKTOP-MACOS.md`).
@@ -123,7 +123,7 @@ pnpm desktop:release-rehearsal --tag=vX.Y.Z
 
 Run the untagged rehearsal before creating every `v*` tag. It walks the
 `admit-release`, `build-macos` and `sign-macos` jobs of
-`.github/workflows/release-macos.yml` and `build-release-files.yml` **in job order** on your machine, so a
+`.github/workflows/release-macos.yml` and `build-release-files-macos.yml` **in job order** on your machine, so a
 step that would stop the runner stops you first — for free.
 
 No other workflow runs these gates, and a developer's machine has tools the

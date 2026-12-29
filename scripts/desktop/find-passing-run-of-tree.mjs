@@ -18,7 +18,7 @@
 import { appendFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
-import { WHOLE_RUN_EVENTS, wholeRunBehind } from "./whole-rust-run.mjs";
+import { WHOLE_RUN_EVENTS, runBehind } from "./whole-rust-run.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 export const RUN_LIMIT = 40;
@@ -39,7 +39,7 @@ export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], 
     if (dispatchTitle !== null && run.event === "workflow_dispatch" && run.displayTitle !== dispatchTitle) continue;
     if (treeOf(run.headSha) !== tree) continue;
     if (wholeRust) {
-      const behind = WHOLE_RUN_EVENTS.includes(run.event) ? wholeRunBehind(run.databaseId, jobsOf, wholeRust) : null;
+      const behind = WHOLE_RUN_EVENTS.includes(run.event) ? runBehind(run.databaseId, jobsOf, wholeRust) : null;
       if (behind !== null) return behind;
       continue;
     }

@@ -100,7 +100,7 @@ test("the signing, the app and the program in Rust name the same mark, group and
 });
 
 test("the build of a release has the hand", () => {
-  const step = read(".github/workflows/build-release-files.yml").split("- name: Build release app bundle\n")[1].split("\n\n")[0];
+  const step = read(".github/workflows/build-release-files-macos.yml").split("- name: Build release app bundle\n")[1].split("\n\n")[0];
   assert.match(step, /^ {10}ATLAS_MAC_HAND: "1"$/m);
 });
 
