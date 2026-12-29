@@ -72,9 +72,9 @@ process.stdout.write(JSON.stringify([{ databaseId: 1, status: "completed", concl
   }
 });
 
-test("the release workflow runs this gate in the job staging waits for", () => {
+test("the release workflow runs this gate in the job signing waits for", () => {
   const release = readFileSync(join(process.cwd(), ".github", "workflows", "release-macos.yml"), "utf8");
   const job = release.slice(release.indexOf("\n  require-green-ci:\n"), release.indexOf("\n  find-release-files:\n"));
   assert.match(job, /node scripts\/desktop-release\/check-release-full-checks\.mjs --repo="\$GITHUB_REPOSITORY" --sha="\$RELEASE_SHA" --tree="\$RELEASE_TREE" --tag="\$RELEASE_TAG"/);
-  assert.match(job, /sparse-checkout: \|\n\s+scripts\/desktop\n\s+scripts\/desktop-release\n/);
+  assert.match(job, /sparse-checkout: scripts\n/);
 });

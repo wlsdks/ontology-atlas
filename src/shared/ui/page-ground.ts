@@ -12,16 +12,10 @@ export const PAGE_GROUND = cn(
   '[--map-node-hole-fill:var(--map-node-stroke-project)]',
 );
 
-/** How far a list's other rows end before the page. */
-const ROW_GAP = 'w-[calc(100%-0.625rem)]';
-
 /**
- * A row of a list beside its page, in a container without right padding: the open one takes the
- * page's ground and runs into it, so it neither lifts nor shrinks. `openPadding` is the row's own
- * right padding plus the gap, which keeps what stands at the row's end in line with the others.
+ * A row of a list beside its page, in a container without right padding. Every row ends 10px before the
+ * page. The open one is a whole box of the page's ground, the size of the pointed-at one; it neither lifts nor shrinks.
  */
-export function pageRowClass(isOpen: boolean, openPadding: 'pr-4.5' | 'pr-5' | 'pr-5.5' | 'pr-9.5' = 'pr-5'): string {
-  return isOpen
-    ? cn(PAGE_GROUND, 'rounded-l-card rounded-r-none', openPadding)
-    : ROW_GAP;
+export function pageRowClass(isOpen: boolean): string {
+  return cn('w-[calc(100%-0.625rem)]', isOpen && PAGE_GROUND);
 }

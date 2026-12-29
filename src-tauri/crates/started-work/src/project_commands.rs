@@ -3,7 +3,10 @@
 //! and a few signs, so no script text reaches the shell.
 
 use confined_files::ProbeFolder;
+use icu_properties::CodePointMapData;
+use icu_properties::props::GeneralCategory;
 use masked_words::without_secrets;
+use secret_text::MASK;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -11,7 +14,7 @@ const FILE: &str = "package.json";
 const LARGEST_FILE: u64 = 1024 * 1024;
 const MOST: usize = 3;
 const LONGEST_NAME: usize = 64;
-const LONGEST_TEXT: usize = 200;
+const LONGEST_TEXT: usize = 2000;
 
 /// The scripts a person starts most, in that order. No package manager has a command of its own under one
 /// of these names that would run in the script's place, but for those `ScriptRunner::line` knows.
@@ -23,7 +26,8 @@ const BY_ITSELF: [&str; 4] = ["prepare", "prepack", "postpack", "prepublish"];
 pub struct ProjectCommand {
     /// What a press types.
     pub line: String,
-    /// The script's own text, on one line and without what looks like a secret. It is only shown.
+    /// The script's own text, without what looks like a secret and with each hidden character spelled out. It is
+    /// only shown.
     pub text: String,
 }
 
@@ -140,9 +144,37 @@ fn rank_of(name: &str) -> usize {
     }
 }
 
+/// By the rule of the consent card (`mcp-server/src/consent/shown_text.rs`): a character that breaks or hides a
+/// line is spelled out as `\u{<hex>}`, so no script reads as less than it runs.
 fn shown(text: &str) -> String {
-    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    without_secrets(&line).chars().take(LONGEST_TEXT).collect()
+    let category = CodePointMapData::<GeneralCategory>::new();
+    let is_hidden = |one: char| {
+        use GeneralCategory::{Control, Format, LineSeparator, ParagraphSeparator};
+        let of = category.get(one);
+        [Control, Format, LineSeparator, ParagraphSeparator].contains(&of)
+    };
+    let masked = without_secrets(text);
+    let whole: String = if !text.contains(is_hidden) {
+        masked
+    } else if masked.contains(MASK) {
+        // Spelled out, a character in the middle of a secret would keep its halves from being known as one.
+        MASK.into()
+    } else {
+        let spelled = text.chars().map(|one| {
+            if is_hidden(one) {
+                format!("\\u{{{:x}}}", u32::from(one))
+            } else {
+                one.into()
+            }
+        });
+        spelled.collect()
+    };
+    let mut letters = whole.chars();
+    let mut kept: String = letters.by_ref().take(LONGEST_TEXT).collect();
+    if letters.next().is_some() {
+        kept.push('…');
+    }
+    kept
 }
 
 #[cfg(test)]

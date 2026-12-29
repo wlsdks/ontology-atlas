@@ -109,7 +109,7 @@ export async function readFilePulse(repositoryPath: string, worktreeIds: readonl
   return isWorkStatusAvailable() ? call('work_status_file_pulse', { repositoryPath, worktreeIds }) : NO_APP;
 }
 
-/** Whether anything changed in the worktree the open folder stands in; `null` outside a repository. It starts the pulse's watcher for that worktree while the pulse is on. */
+/** Whether anything changed in the worktree the open folder stands in; `null` outside a repository. It starts the pulse's watcher for every worktree of the repository while the pulse is on. */
 export async function readOpenWorktree(vaultPath: string): Promise<Reply<OpenWorktree | null>> {
   return isWorkStatusAvailable() ? call('work_status_open_worktree', { vaultPath }) : NO_APP;
 }

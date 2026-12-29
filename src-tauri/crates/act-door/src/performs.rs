@@ -70,6 +70,10 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
     /// it stopped and does the whole of it once more, since that is what has the line.
     const STOPS_FIRST: Option<StopOf<A, Self>> = None;
 
+    /// `true` declares that this act only moves a branch forward to a commit its remote has: it takes no
+    /// commit and no text away, so a rule may begin it. Its line is never written afterwards.
+    const ONLY_MOVES_A_BRANCH_FORWARD: bool = false;
+
     /// Reads what would change, and changes nothing.
     fn offer(&self, input: A::Input, budget: &Budget) -> OfferOf<A, Self>
     where

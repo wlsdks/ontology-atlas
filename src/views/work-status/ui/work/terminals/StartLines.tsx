@@ -8,7 +8,7 @@ import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { Startable } from '../../../model/work/started-programs';
-import { AgentMark } from '../AgentMark';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { FOCUS_CLASS } from '../work-classes';
 import type { StartableAgent, Startables } from './use-startables';
 
@@ -52,7 +52,7 @@ export function StartLines({ terminal, startables, onStart }: { terminal: OpenTe
         ) : null}
         {commands.length > 0 ? (
           <ul aria-label={t('tabs.commands')}>
-            {commands.map((command) => <Line key={command.line} icon={<Play size={ICON_SIZE.md} />} name={command.name} onPress={() => onStart(command)}>{command.text}</Line>)}
+            {commands.map((command) => <Line key={command.line} icon={<Play size={ICON_SIZE.md} />} name={command.name} title={command.text} onPress={() => onStart(command)}>{command.text}</Line>)}
           </ul>
         ) : null}
       </div>
@@ -60,11 +60,11 @@ export function StartLines({ terminal, startables, onStart }: { terminal: OpenTe
   );
 }
 
-function Line({ icon, name, isAgent = false, onPress, children }: { icon: ReactNode; name: string; isAgent?: boolean; onPress: () => void; children: ReactNode }) {
+function Line({ icon, name, title, isAgent = false, onPress, children }: { icon: ReactNode; name: string; title?: string; isAgent?: boolean; onPress: () => void; children: ReactNode }) {
   return (
     <li>
       {/* The keyboard stays in the terminal, where the next key belongs. */}
-      <button type="button" data-testid="work-start-line" onMouseDown={(event) => event.preventDefault()} onClick={onPress} className={cn('grid h-10 w-full grid-cols-[28px_182px_minmax(0,1fr)] items-center rounded-card px-3.5 text-left font-terminal text-terminal leading-code text-[color:var(--color-text-tertiary)] transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
+      <button type="button" data-testid="work-start-line" title={title} onMouseDown={(event) => event.preventDefault()} onClick={onPress} className={cn('grid h-10 w-full grid-cols-[28px_182px_minmax(0,1fr)] items-center rounded-card px-3.5 text-left font-terminal text-terminal leading-code text-[color:var(--color-text-tertiary)] transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
         <span aria-hidden className="flex">{icon}</span>
         <span className={cn('truncate pr-3', isAgent ? 'font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         <span className="truncate">{children}</span>
@@ -73,8 +73,9 @@ function Line({ icon, name, isAgent = false, onPress, children }: { icon: ReactN
   );
 }
 
-function AgentFact({ agent: { isSignedOut, usage } }: { agent: StartableAgent }) {
+function AgentFact({ agent: { isSignedOut, isAccountUnknown, usage } }: { agent: StartableAgent }) {
   const t = useTranslations('workStatus.startWork.tabs');
+  if (isAccountUnknown) return t('accountUnknown');
   if (isSignedOut) return t('signIn');
   return usage?.limits.map(({ window, percent }) => <span key={window} className="motion-swap-in mr-7 tabular-nums">{t(window, { percent })}</span>) ?? null;
 }

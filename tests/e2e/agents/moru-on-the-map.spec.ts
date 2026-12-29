@@ -136,24 +136,24 @@ test('the card folds into him once it has stood, and comes back under the pointe
   await expect(card).toHaveCount(0);
 });
 
-test('nobody having put him elsewhere he stands under the notifications, and a concept\'s panel starts under him', async ({ page }) => {
+test('nobody having put him elsewhere he stands on the title bar, and a concept\'s panel starts under it', async ({ page }) => {
   await openMap(page);
   await hide(page);
   await expect(him(page)).toBeVisible();
   await waitForAnimationsDone(page.locator('body'));
   // The hit area is 4 wider and 6 taller than his body on each side.
   const body = async () => { const { x, y, width, height } = await box(page); return { right: x + width - 4, feet: y + height - 6 }; };
-  expect(await body()).toEqual({ right: 1016, feet: 106 });
+  expect(await body()).toEqual({ right: 1016, feet: 44 });
 
   await page.getByRole('treeitem', { name: /billing step 10/ }).click();
   const inspector = page.locator('[data-fixed-surface-role="selected-node-inspector"]');
   await expect(inspector).toBeVisible();
   await waitForAnimationsDone(page.locator('body'));
-  await expect.poll(async () => Math.round((await inspector.boundingBox())!.y)).toBe(106);
-  expect(await body()).toEqual({ right: 1016, feet: 106 });
+  await expect.poll(async () => Math.round((await inspector.boundingBox())!.y)).toBe(44 + 24);
+  expect(await body()).toEqual({ right: 1016, feet: 44 });
 });
 
-test('put on one of the map\'s own controls he goes to his corner, and steps straight up into the head of the panel that opens there', async ({ page }) => {
+test('put on one of the map\'s own controls he goes to his corner, and steps straight down into the head of the panel that opens there', async ({ page }) => {
   await openMap(page);
   await hide(page);
   await expect(him(page)).toBeVisible();
@@ -168,7 +168,7 @@ test('put on one of the map\'s own controls he goes to his corner, and steps str
   await expect.poll(() => box(page)).toEqual(corner);
   await him(page).click();
   await expect(surface(page)).toBeVisible();
-  expect(await page.getByTestId('moru-seated').boundingBox()).toEqual({ ...corner, y: corner.y - (106 - 63) });
+  expect(await page.getByTestId('moru-seated').boundingBox()).toEqual({ ...corner, y: corner.y + (63 - 44) });
   await page.getByTestId('moru-seated').click();
   await expect(him(page)).toBeVisible();
   expect(await box(page)).toEqual(corner);

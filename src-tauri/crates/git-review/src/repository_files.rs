@@ -30,8 +30,9 @@ pub mod test_support;
 mod tests;
 
 pub(super) use differences::Difference;
+pub use listing::ChangedFile;
 pub use listing::Listing;
-pub(super) use listing::{ChangedFile, How, Mode, Staged};
+pub(super) use listing::{How, Mode, Staged};
 pub use on_disk::look_at;
 pub(super) use on_disk::{LARGEST_READ, OnDisk, Seen};
 pub(super) use refusals::{Judged, NoTick, is_stored_by_git, judge};

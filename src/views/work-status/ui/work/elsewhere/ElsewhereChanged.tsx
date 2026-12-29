@@ -6,11 +6,9 @@ import { useFileConcepts } from '@/features/vault-ontology';
 import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
-import type { Monitor } from '../../../model/monitor-view';
-import type { ListRow } from '../../sessions/list-layout';
+import type { ListRow, Monitor } from '@/widgets/work-monitor';
 import { heldInPlace, openedFiles, type OpenedFile } from '../../sessions/opened-facts';
-import { useAgeWords } from '../../sessions/use-age';
-import { useFrozen } from '../../sessions/use-frozen';
+import { useAgeWords, useFrozen } from '@/widgets/work-monitor';
 import { FilePath } from '../FilePath';
 import { useHandHold } from '../use-hand-hold';
 import { FOCUS_CLASS, RAISED_CLASS, RESULT_GROUND_CLASS, RESULT_WIDTH_CLASS } from '../work-classes';

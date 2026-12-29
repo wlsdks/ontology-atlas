@@ -4,12 +4,13 @@ import { TEXT_SIZE_ROOT_PERCENT } from "../../../../src/shared/lib/preferences/t
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { answerWorkarounds, serveFakeWorkarounds } from "../../fake-workarounds-commands";
 import { SMALLEST_WINDOW } from "../../page-fit";
-import { openMapOnApp } from "../open-map-on-app";
+import { MAP_CHAT_DOOR } from "../../map-chat-door";
+import { openMapOnApp, READY_AGENT } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForAnimationsDone, waitForBoxStill, waitFrames } from "../../settle";
 
 /**
- * The map's toolbar keeps one row at every width the app allows: what you already visited gives way
+ * The map's tools stand in the title bar and keep one row at every width the app allows: what you already visited gives way
  * first, and no piece leaves the window or passes under another (`use-toolbar-fold.ts`).
  */
 
@@ -24,7 +25,7 @@ const REPORT = {
 async function openMap(page: Page, locale: string, textSize: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true, writable: true });
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true, writable: true });
   await page.addInitScript((size) => window.localStorage.setItem("atlas.appearance.text-size", size), textSize);
   await serveFakeWorkarounds(page);
   await openMapOnApp(page, `/${locale}/topology/?guides=off&e2e=1`);
@@ -106,20 +107,27 @@ test("the View menu holds a folded chip's row and no other, fits the smallest wi
   await expect(page.getByTestId("topology-trail-chip-trigger")).toBeAttached();
   const menu = page.getByTestId("topology-view-3d-menu");
   const folded = [];
-  // The concept stays open: beside its panel a window of the smallest width folds the history too.
-  for (const width of WIDTHS) {
-    await page.setViewportSize({ width, height: 720 });
+  // A concept's panel stands under the bar and takes none of its room; the talk stands beside it and does.
+  for (const beside of ["a concept", "the talk"]) {
+    await page.setViewportSize(SMALLEST_WINDOW);
+    if (beside === "the talk") {
+      await page.getByTestId(MAP_CHAT_DOOR).click();
+      await expect(page.getByTestId("agent-talk-panel")).toBeVisible();
+      await waitForAnimationsDone(page.locator("body"));
+    }
     await toolbarStill(page);
     await page.getByTestId("topology-view-3d").click();
     await expect(menu).toBeVisible();
+    // The open menu lifts the bar over the panels, and the talk's top reaches as high as the bar.
+    await expect(page.locator("[data-page-header-bar]"), `what the lifted bar paints over ${beside}`).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const names = (await readToolbar(page)).folded.split(" ");
     folded.push(names.includes("history-chip"));
-    await expect(page.getByTestId("topology-view-menu-history"), `History at ${width}`).toBeVisible({ visible: names.includes("history-chip") });
-    await expect(page.getByTestId("topology-view-menu-workarounds"), `workarounds at ${width}`).toBeVisible({ visible: names.includes("workaround-chip") });
+    await expect(page.getByTestId("topology-view-menu-history"), `History beside ${beside}`).toBeVisible({ visible: names.includes("history-chip") });
+    await expect(page.getByTestId("topology-view-menu-workarounds"), `workarounds beside ${beside}`).toBeVisible({ visible: names.includes("workaround-chip") });
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
   }
-  expect(folded, "both cases were seen").toEqual([false, true, true]);
+  expect(folded, "both cases were seen").toEqual([false, true]);
   await page.getByTestId("topology-view-3d").click();
   await expect(menu).toBeVisible();
   expect((await menu.boundingBox())!.y + (await menu.boundingBox())!.height).toBeLessThanOrEqual(720);
@@ -129,8 +137,11 @@ test("the View menu holds a folded chip's row and no other, fits the smallest wi
   await page.getByTestId("topology-view-menu-history").click();
   const list = page.getByTestId("topology-trail-chip-popover");
   await expect(list).toBeVisible();
-  const segment = (await page.getByTestId("topology-view-3d").boundingBox())!;
-  expect(Math.abs((await list.boundingBox())!.x - segment.x)).toBeLessThanOrEqual(1);
+  // Under View as far as the bar allows: beside the talk the list is held inside what is left of it.
+  const [segment, bar, shown] = [(await page.getByTestId("topology-view-3d").boundingBox())!, (await page.getByTestId("topology-top-toolbar").boundingBox())!, (await list.boundingBox())!];
+  expect(shown.x).toBeLessThanOrEqual(segment.x + 1);
+  expect(shown.x + shown.width).toBeLessThanOrEqual(bar.x + bar.width + 1);
+  expect(shown.y).toBeGreaterThanOrEqual(segment.y + segment.height);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("topology-view-3d")).toBeFocused();
 });
@@ -150,7 +161,7 @@ async function expectMenuInsidePanel(page: Page, trigger: string, where: string)
 
 for (const locale of ["en", "ko"]) {
   for (const textSize of TEXT_SIZES) {
-    test(`beside a panel in the smallest window the folder, search, view and legend stay clear of it, ${locale} at ${TEXT_SIZE_ROOT_PERCENT[textSize]}% text`, async ({ page }) => {
+    test(`in the smallest window the tools stand over a panel and the legend ends before it, ${locale} at ${TEXT_SIZE_ROOT_PERCENT[textSize]}% text`, async ({ page }) => {
       test.setTimeout(90_000);
       await openMap(page, locale, textSize);
       await page.setViewportSize(SMALLEST_WINDOW);
@@ -160,6 +171,7 @@ for (const locale of ["en", "ko"]) {
         await waitForBoxStill(panel);
         await toolbarStill(page);
         const read = await expectOneRow(page, where);
+        expect(read.toolbar.bottom, `the bar ends above the panel, ${where}`).toBeLessThanOrEqual((await panel.boundingBox())!.y);
         // Folder, search and View: three segments, each its own press.
         expect(read.segments.length, `every command stands, ${where}`).toBeGreaterThanOrEqual(3);
         const edge = (await panel.boundingBox())!.x;
@@ -172,7 +184,6 @@ for (const locale of ["en", "ko"]) {
         }
         for (const [index, segment] of read.segments.entries()) {
           expect(segment.width, `segment ${index} is wide enough to press, ${where}`).toBeGreaterThanOrEqual(24);
-          expect(segment.right, `segment ${index} ends before the panel, ${where}`).toBeLessThanOrEqual(edge);
           if (index > 0) expect(segment.left, `segment ${index} clears the one before it, ${where}`).toBeGreaterThanOrEqual(read.segments[index - 1]!.right - 0.5);
         }
       };

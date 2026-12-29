@@ -22,7 +22,7 @@ const RUNS_ONLY_DURING_WORK: Record<string, string> = {
   "motion-run-orbit": "rail run ring light, mounted only while the destination's run works",
   "outside-glint": "glint on the ring of a session in another app, mounted only while its agent works",
   "outside-cursor": "cursor of that session's small terminal, mounted only while its agent works",
-  "motion-writing-dot": "dot on an agent's chip and on a fix, mounted only while that agent writes",
+  "motion-writing-dot": "dot on an agent's chip, on a fix and on a branch in Git, mounted only while that agent writes",
 };
 
 const KEYWORDS = new Set([

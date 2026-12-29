@@ -246,7 +246,7 @@ export interface HandSigns {
 }
 
 /** What only the page knew of an agent, for its row once it left. */
-type Remembered = Pick<RunningAgent, 'startedAtMs' | 'name' | 'terminal' | 'worktreeId' | 'toolUsesPer20s'> & {
+type Remembered = Pick<RunningAgent, 'startedAtMs' | 'name' | 'terminal' | 'worktreeId'> & {
   /** At rest when the list last named its session. */
   rested: (Pick<RunningAgent, 'group' | 'state' | 'line' | 'seenKey'> & { atMs: number }) | null;
 };
@@ -266,13 +266,13 @@ function rememberedOf(memory: RunningMemory, key: string, startedAtMs: number | 
  * and its start, which tells it from a later program of the same pid, while only its session is.
  */
 function rememberedAfter(memory: RunningMemory, agent: RunningAgent, nowMs: number): Remembered {
-  const { key, startedAtMs, name, terminal, worktreeId, toolUsesPer20s, isListed, group, state, line, seenKey } = agent;
+  const { key, startedAtMs, name, terminal, worktreeId, isListed, group, state, line, seenKey } = agent;
   const known = memory.known.get(key);
   if (known && known.startedAtMs !== null && startedAtMs === null) return known;
   const before = rememberedOf(memory, key, startedAtMs);
   const isAtRest = state === 'finished' || state === 'idle';
   const rested = !isListed ? (before?.rested ?? null) : isAtRest ? { group, state, line, seenKey, atMs: nowMs } : null;
-  return { startedAtMs, name: name ?? before?.name ?? null, terminal, worktreeId, toolUsesPer20s, rested };
+  return { startedAtMs, name: name ?? before?.name ?? null, terminal, worktreeId, rested };
 }
 
 /** The agent, still at rest for the moment between its session leaving the list and its program ending. */
@@ -478,7 +478,7 @@ const atMost = (activity: AgentActivity, cap: AgentActivity): AgentActivity => (
 
 function runningStep(step: AgentStep, hand: HandSigns | undefined): RunningStep {
   const kind = step.line.kind;
-  const compiling = (kind === 'build' || kind === 'test') && step.endedAtMs === null && (hand?.rustCores ?? 0) >= COMPILING_CORES;
+  const compiling = (kind === 'build' || kind === 'test' || kind === 'rustBuild' || kind === 'rustTest') && step.endedAtMs === null && (hand?.rustCores ?? 0) >= COMPILING_CORES;
   return { step, kind: compiling ? 'compiling' : kind, running: step.endedAtMs === null };
 }
 
@@ -862,7 +862,7 @@ function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: Work
     recent: [],
     contextTokens: null,
     answeredAtMs: null,
-    toolUsesPer20s: remembered?.toolUsesPer20s ?? [],
+    toolUsesPer20s: [],
     seenKey: `${key}@${program}:${lastHereMs}`,
   };
 }

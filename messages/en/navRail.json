@@ -30,7 +30,8 @@
     "architecture": "What your agent reads, what stops it, and what checks it",
     "git": "Uncommitted files, and commit, push and pull",
     "workStatus": "Hand a task to an agent here, and see which one needs you",
-    "tickets": "What each agent set out to do, and what it left"
+    "tickets": "What each agent set out to do, and what it left",
+    "thisComputer": "What uses the CPU, memory, ports and disk"
   },
   "usage": {
     "agentFallback": "Your agent",
@@ -45,5 +46,6 @@
   "measures": "Measures",
   "flow": "Flow",
   "today": "Today",
-  "needsInputBadge": "{count, plural, one {# needs you} other {# need you}}"
+  "needsInputBadge": "{count, plural, one {# needs you} other {# need you}}",
+  "thisComputer": "This computer"
 }

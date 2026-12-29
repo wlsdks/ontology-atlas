@@ -5,7 +5,7 @@ import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/d
 import { readLastWords } from '@/shared/lib/work-status/tauri-work-status';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
-import { FIRST_TRAIL_ASK_MS, TRAIL_ASK_MS } from './use-step-trail';
+import { FIRST_TRAIL_ASK_MS, TRAIL_ASK_MS } from '@/shared/lib/work-status/use-step-trail';
 
 export interface WordsOfSession {
   request: Said | null;

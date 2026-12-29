@@ -2,8 +2,10 @@ import { expect, it, vi } from 'vitest';
 
 import type { WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
-import { sessionOf } from '../monitor.fixture';
-import { goesOnHereOf, goOnHere, type pressGoOn } from './go-on-here';
+import { goesOnHereOf } from '@/widgets/work-monitor';
+import { sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
+
+import { goOnHere, type pressGoOn } from './go-on-here';
 
 type Answer = Awaited<ReturnType<typeof pressGoOn>>;
 const pressing = (answer: Answer) => vi.fn(async (_pid: number, _repository: string, _task: string) => answer);

@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { TriangleAlert } from "lucide-react";
 
 import { cn } from "@/shared/lib/cn";
-import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import type { SyncMessage } from "../../model/use-sync-acts";
@@ -25,7 +24,7 @@ export function SyncAnswer({
   }, [message.text, takesFocus]);
   const failed = message.tone === "failed";
   return (
-    <div className={cn("shrink-0 border-b border-[color:var(--color-divider)] py-3", PAGE_HEADER_FRAMES.page)}>
+    <div className={"shrink-0 border-b border-[color:var(--color-divider)] px-5 py-3"}>
       <p
         ref={ref}
         tabIndex={-1}

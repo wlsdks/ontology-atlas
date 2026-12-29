@@ -9,7 +9,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../messages/en.json';
-import { monitorOf } from '../../model/monitor.fixture';
+import { monitorOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { workDesk } from './desk';
 import WorkScreen from './WorkScreen';
 
@@ -100,7 +100,7 @@ it('goes on with what is written, once, and has the words back where nothing ope
   fireEvent.change(field, { target: { value: 'And the tests' } });
   fireEvent.keyDown(field, { key: 'Enter' });
   fireEvent.keyDown(field, { key: 'Enter' });
-  expect(goOn.mock.calls).toEqual([['refunds', 'And the tests']]);
+  expect(goOn.mock.calls).toEqual([['refunds', 'And the tests', undefined]]);
   expect(screen.getByTestId('talk-under-way')).toHaveTextContent('And the tests');
   expect(screen.getByTestId('work-continue')).toBeDisabled();
   await act(async () => refuse());
@@ -109,7 +109,7 @@ it('goes on with what is written, once, and has the words back where nothing ope
   goOn.mockClear();
   fireEvent.change(field, { target: { value: '' } });
   fireEvent.click(screen.getByTestId('work-continue'));
-  expect(goOn.mock.calls, 'without a word it only opens').toEqual([['refunds', '']]);
+  expect(goOn.mock.calls, 'without a word it only opens').toEqual([['refunds', '', undefined]]);
   await act(async () => refuse());
   goOn.mockRestore();
 });

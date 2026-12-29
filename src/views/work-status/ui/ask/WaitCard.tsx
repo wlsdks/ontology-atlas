@@ -5,10 +5,10 @@ import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board'
 import type { StepLine } from '@/shared/lib/work-status/tauri-work-status';
 import { Button } from '@/shared/ui';
 
-import type { MonitorActions } from '../../model/monitor-view';
+import type { MonitorActions } from '@/widgets/work-monitor';
 import { askTarget, goesOn, useAnswerSaid, useAskQuestion, useAskWhere, type AtlasAsk, type OutsideAsk } from './ask-words';
 import { FolderPath } from './FolderPath';
-import { useAnswerGuard } from './use-answer-guard';
+import { useAnswerGuard } from '@/widgets/work-monitor';
 import { useHidesPart } from './use-hides-part';
 
 /** A command takes at most two lines, broken after a space or a slash, so no argument is split unseen. */

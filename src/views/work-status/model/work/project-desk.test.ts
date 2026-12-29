@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OwnFolder } from '@/shared/contract/project-terminals';
 import type { Told } from '@/shared/lib/started-work/started-work-link';
@@ -9,33 +9,50 @@ import { createStartedPrograms, type Startable } from './started-programs';
 const ROOT = '/sample/shop';
 const claude: Startable = { line: 'claude', name: 'Claude Code', agent: 'claudeCode' };
 
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
 function deskOver(running: string[] = []) {
-  const folder: OwnFolder = { id: 'own-1', folder: ROOT, branch: 'main', commands: [], terminals: running };
+  const folder: OwnFolder = { id: 'own-1', folder: ROOT, branch: 'main', commands: [], terminals: running.map((terminal) => ({ terminal, isOnAccount: true })), isAccountUnknown: false };
   const typed = new Map<string, () => void>();
+  const sent = new Map<string, (text: string) => void>();
   const terminals = new Map<string, { focus: ReturnType<typeof vi.fn>; run: ReturnType<typeof vi.fn> }>();
+  const ended = new Set<string>();
+  /** What the system says of each terminal; a no where it is not named. */
+  const runs = new Map<string, boolean | null>();
   let made = 0;
-  const openShell = vi.fn(async (): Promise<Told<string>> => ({ is: 'done', value: `new-${(made += 1)}` }));
+  const openShell = vi.fn(async (): Promise<Told<string>> => {
+    const id = `new-${(made += 1)}`;
+    folder.terminals.push({ terminal: id, isOnAccount: true });
+    return { is: 'done', value: id };
+  });
   const end = vi.fn(() => Promise.resolve());
+  const runsProgram = vi.fn(async (id: string) => runs.get(id) ?? (runs.has(id) ? null : false));
+  const window = { isHidden: false };
   const desk = createProjectDesk({
-    read: () => Promise.resolve({ is: 'done', value: folder }),
+    read: () => Promise.resolve({ is: 'done', value: { ...folder, terminals: folder.terminals.filter(({ terminal }) => !ended.has(terminal)) } }),
     openShell,
     end,
+    runsProgram,
+    isHidden: () => window.isHidden,
+    programsThere: async () => new Map([['new-1', [70, 71]]]),
     programs: createStartedPrograms(() => Promise.resolve(null), () => 0),
     open: (id) => {
-      const shown = { focus: vi.fn(), run: vi.fn() };
+      const shown = { focus: vi.fn(), run: vi.fn(async (_line: string, may: Promise<boolean> = Promise.resolve(true)) => may) };
       terminals.set(id, shown);
       return {
         ...shown,
         library: { cols: 120, rows: 40 },
         onStatus: () => () => {},
         onKeyTyped: (listener: () => void) => (typed.set(id, listener), () => void typed.delete(id)),
-        status: () => ({ hasEnded: false }),
+        onSent: (listener: (text: string) => void) => (sent.set(id, listener), () => void sent.delete(id)),
+        status: () => ({ hasEnded: ended.has(id) }),
         close: vi.fn(),
       } as unknown as ProjectTerminal;
     },
   });
   const ids = () => desk.of(ROOT).tabs.map(({ id }) => id);
-  return { desk, openShell, end, typed, terminals, ids };
+  return { desk, openShell, end, typed, sent, terminals, ids, runs, runsProgram, window, ended, folder };
 }
 
 describe('the terminals of a project folder', () => {
@@ -64,8 +81,8 @@ describe('the terminals of a project folder', () => {
 
     const second = deskOver();
     await second.desk.arrive(ROOT);
-    second.desk.startHere(ROOT, claude);
-    expect(second.terminals.get('new-1')!.run).toHaveBeenCalledExactlyOnceWith('claude');
+    await second.desk.startHere(ROOT, claude);
+    expect(second.terminals.get('new-1')!.run).toHaveBeenCalledExactlyOnceWith('claude', expect.anything());
     expect([second.ids(), second.desk.of(ROOT).startsIn]).toEqual([['new-1'], null]);
   });
 
@@ -82,5 +99,80 @@ describe('the terminals of a project folder', () => {
     expect(end).toHaveBeenCalledTimes(3);
     expect(ids()).toEqual(['new-4']);
     expect(desk.of(ROOT).startsIn).toBe('new-4');
+  });
+
+  it('starts Claude Code in a tab of its own once the account was changed since the shell opened', async () => {
+    const { desk, folder, terminals, ids } = deskOver();
+    await desk.arrive(ROOT);
+    folder.terminals = [{ terminal: 'new-1', isOnAccount: false }];
+    await desk.startHere(ROOT, claude);
+    await expect(terminals.get('new-1')!.run.mock.results[0]!.value).resolves.toBe(false);
+    expect(ids()).toEqual(['new-1', 'new-2']);
+    expect(terminals.get('new-2')!.run).toHaveBeenCalledWith('claude', undefined);
+  });
+
+  it('says of a tab opened now that the account could not be read', async () => {
+    const { desk, folder } = deskOver();
+    await desk.arrive(ROOT);
+    folder.isAccountUnknown = true;
+    await desk.openTab(ROOT, claude);
+    await vi.waitFor(() => expect(desk.of(ROOT).start?.isAccountUnknown).toBe(true));
+  });
+
+  it('counts a terminal only while a program runs in it, or it cannot be told', async () => {
+    const { desk, sent, runs } = deskOver();
+    await desk.arrive(ROOT);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(desk.running(), 'a shell at its prompt').toEqual([]);
+    sent.get('new-1')!('ls');
+    expect(desk.running()).toEqual([]);
+    runs.set('new-1', true);
+    sent.get('new-1')!('\r');
+    expect(desk.running(), 'at once, before anything is asked').toEqual(['new-1']);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(desk.running()).toEqual(['new-1']);
+    runs.set('new-1', null);
+    await desk.askWhatRuns();
+    expect(desk.running(), 'not told').toEqual(['new-1']);
+    runs.set('new-1', false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(desk.running(), 'it ended by itself').toEqual([]);
+  });
+
+  it('asks nothing while the window is hidden, and at Quit all the same', async () => {
+    const { desk, runs, runsProgram, window } = deskOver();
+    runs.set('new-1', true);
+    await desk.arrive(ROOT);
+    await vi.advanceTimersByTimeAsync(1000);
+    window.isHidden = true;
+    runsProgram.mockClear();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runsProgram).not.toHaveBeenCalled();
+    runs.set('new-1', false);
+    await desk.askWhatRuns();
+    expect(desk.running()).toEqual([]);
+  });
+
+  it('finds the tab an agent runs in by the number of its program', async () => {
+    const { desk } = deskOver();
+    await desk.arrive(ROOT);
+    await desk.seePrograms();
+    expect(desk.tabOf(71)).toEqual({ project: ROOT, id: 'new-1' });
+    expect(desk.tabOf(72)).toBeNull();
+  });
+
+  it('opens a tab for each of two quick presses', async () => {
+    const { desk, ids } = deskOver();
+    await desk.arrive(ROOT);
+    await Promise.all([desk.openTab(ROOT), desk.openTab(ROOT)]);
+    expect(ids()).toEqual(['new-1', 'new-2', 'new-3']);
+  });
+
+  it('shows whoever comes back a terminal that runs, not the one whose end they saw', async () => {
+    const { desk, ended, ids } = deskOver();
+    await desk.arrive(ROOT);
+    ended.add('new-1');
+    await desk.arrive(ROOT);
+    expect([ids(), desk.of(ROOT).shown]).toEqual([['new-2'], 'new-2']);
   });
 });

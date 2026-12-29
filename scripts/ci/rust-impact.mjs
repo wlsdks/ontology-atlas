@@ -8,9 +8,9 @@
  *
  * A pull request or main's hourly run tests the portable crates its change selects, on Linux, and starts
  * none of `WHOLE_RUN_JOBS`. The hourly run's change is everything since the last commit of main whose
- * own run was green (`--green`, newest first). A scheduled run, and one started by hand on main or a tag, is a whole run: it
- * starts every one of them and tests every crate. By hand on a branch, `--systems` names the systems whose jobs start
- * (`windows`, `macos`, `linux`), or `all` for a whole run; without a name the plan refuses.
+ * own run was green (`--green`, newest first). A scheduled run, and one started by hand on main, tests every
+ * crate on `SYSTEMS_OF_MAIN`. By hand anywhere, `--systems` names the systems whose jobs start (`windows`, `macos`,
+ * `linux`, or `all`); on a branch or a tag the plan refuses without a name.
  *
  * A changed file selects its crate (the deepest workspace member whose folder holds it; any other
  * `src-tauri/` file is the app's), and every crate that depends on a selected one, through a path
@@ -44,7 +44,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { JOBS_OF_SYSTEM, PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
+import { JOBS_OF_SYSTEM, PORTABLE_JOB, SYSTEMS_OF_MAIN, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
 import { MAIN_EVENT, lastGreenCommit } from './plan-base.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
@@ -451,18 +451,17 @@ export function everyCratePlan(graph, reason, mode = 'all') {
 const SYSTEMS = Object.keys(JOBS_OF_SYSTEM);
 
 /**
- * The systems a run started by hand checks; every one for a whole run. On 2026-12-24 eight runs by
+ * The systems a run started by hand checks. On 2026-12-24 eight runs by
  * hand on branches took 566 machine minutes, with no way to ask for one system.
  */
 export function systemsByHand({ systems = '', ref = '' }) {
   const named = [...new Set(systems.split(/\s+/).filter(Boolean))];
   const unknown = named.filter((name) => name !== 'all' && !SYSTEMS.includes(name));
   if (unknown.length > 0) throw new Error(`no such system: ${unknown.join(', ')}; name ${SYSTEMS.join(', ')} or all`);
-  const wholeOnly = ref === 'refs/heads/main' || ref.startsWith('refs/tags/');
-  if (named.includes('all') || (wholeOnly && named.length === 0)) return SYSTEMS;
-  if (wholeOnly) throw new Error('main and a tag take whole runs alone, which a release and `pnpm main:health` read; name no system');
+  if (named.includes('all')) return SYSTEMS;
+  if (named.length === 0 && ref === 'refs/heads/main') return SYSTEMS_OF_MAIN;
   if (named.length === 0) {
-    throw new Error('name what this branch needs: gh workflow run windows-beta-check.yml --ref <branch> -f systems=windows'
+    throw new Error('name what this branch or tag needs: gh workflow run windows-beta-check.yml --ref <branch> -f systems=windows'
       + ' (or macos, linux, two of them, or all, which takes 60 to 90 machine minutes)');
   }
   return named;
@@ -471,10 +470,10 @@ export function systemsByHand({ systems = '', ref = '' }) {
 /** The workflow outputs for a plan; `portable` names the crates `rust-test-crates.mjs` calls portable. */
 export function planOutputs(plan, portable) {
   const { mode, reason } = plan;
-  const systems = mode === 'whole' ? SYSTEMS : plan.systems ?? [];
+  const systems = plan.systems ?? [];
   return {
     mode, reason, crates: [...plan.crates].sort().join(' '),
-    portable: !plan.systems && portable.some((name) => plan.crates.includes(name)),
+    portable: (!plan.systems || plan.systems.includes('linux')) && portable.some((name) => plan.crates.includes(name)),
     ...Object.fromEntries(SYSTEMS.map((name) => [name, systems.includes(name)])),
   };
 }
@@ -544,8 +543,8 @@ function changesSince(base, head, graph) {
   });
 }
 
-/** What a run this plan may reuse has passed: a whole run for a whole run, the portable tests for the hourly one. */
-const reuseArgs = (outputs) => (outputs.mode === 'whole' ? ['--whole-rust-run'] : [`--require-job=${PORTABLE_JOB}`]);
+/** What a run this plan may reuse has passed: the jobs of the same systems, or the portable tests for the hourly one. */
+const reuseArgs = (outputs) => (outputs.mode === 'systems' ? [`--whole-rust-run=${SYSTEMS.filter((name) => outputs[name])}`] : [`--require-job=${PORTABLE_JOB}`]);
 
 function passingRunOfTree(options, outputs) {
   const result = spawnSync(
@@ -558,12 +557,11 @@ function passingRunOfTree(options, outputs) {
   return /^run=(\d+)$/m.exec(result.stdout ?? '')?.[1] ?? null;
 }
 
-/** What one event checks: a whole run every crate, a pull request or main's hourly run what its change selects. */
+/** What one event checks: a scheduled run or one by hand every crate, a pull request or main's hourly run what its change selects. */
 export function planFor(options, graph) {
   if (options.event === 'schedule' || options.event === 'workflow_dispatch') {
-    const systems = options.event === 'schedule' ? SYSTEMS : systemsByHand(options);
-    if (systems.length === SYSTEMS.length) return everyCratePlan(graph, `a ${options.event} run checks every crate`, 'whole');
-    return { ...everyCratePlan(graph, `started by hand for ${systems.join(' and ')}`, 'systems'), systems };
+    const systems = options.event === 'schedule' ? SYSTEMS_OF_MAIN : systemsByHand(options);
+    return { ...everyCratePlan(graph, `a ${options.event} run checks every crate on ${systems.join(' and ')}`, 'systems'), systems };
   }
   const target = baseFor(options);
   if (target.every) return everyCratePlan(graph, target.every);
@@ -592,7 +590,7 @@ function main() {
   console.log(lines.join('\n'));
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const left = outputs.mode === 'whole' ? '' : '\nWindows, macOS and the app on Linux are checked by the whole run of main, every four hours.\n';
+    const left = SYSTEMS.some((name) => String(outputs[name]) === 'true') ? '' : '\nWindows and the app on Linux are checked by the whole run of main, every four hours, and macOS before a release.\n';
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Rust impact: ${outputs.mode}\n\n${outputs.reason}\n\nCrates: ${outputs.crates || '(none)'}\n${left}`);
   }
 }

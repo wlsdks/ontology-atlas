@@ -84,6 +84,7 @@ export const VOCABULARY = {
         'harness.checks.path.event.pull_request': 'the name Git hosts give it',
         'metadata.siteName': "the product's name",
         'projectPages.detail.documentTitleSuffix': "the product's name",
+        'searchWidgets.shortcuts.rows.newBranch': "a Git term kept as developers say it",
         'atlasGit.act.newBranch': "a Git term kept as developers say it",
         'atlasGit.act.newBranchAsks': "a Git term kept as developers say it",
         'atlasGit.finder.new': "a Git term kept as developers say it",

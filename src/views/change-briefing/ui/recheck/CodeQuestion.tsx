@@ -9,6 +9,7 @@ import { useRecheckLines } from '../../model/use-recheck-lines';
 import type { ReviewQueue } from '../../model/use-review-queue';
 import { AnswerColumn } from './AnswerColumn';
 import { CitedEvidence, WhatChanged } from './CitedEvidence';
+import { useCorrectedMarks } from './DocumentQuestion';
 import { FOLDED_QUESTION } from './folded-question';
 import { NewSinceCheck } from './NewSinceCheck';
 import { questionOf } from './recheck-copy';
@@ -23,6 +24,7 @@ export function CodeQuestion({ queue, board, code, isRead, isUnread, map, onRead
   const citesLines = (code?.places.length ?? 0) > 0;
   const { isRead: areFilesRead } = useRecheckLines(isRead && !citesLines ? changes : null);
   const isReading = !isRead || !areFilesRead;
+  const marks = useCorrectedMarks(row.docSlug);
   const next = queue.beside(1);
   /** What a document the folder no longer holds said. */
   const says = doc === null ? (code?.says ?? row.summary) : null;
@@ -41,7 +43,7 @@ export function CodeQuestion({ queue, board, code, isRead, isUnread, map, onRead
       </div>
       <CitedEvidence key={key} row={row} code={code} isRead={isRead} changes={changes} />
       {doc ? <div className={cn('-mt-4 -mr-8 -ml-10 flex flex-1', FOLDED_QUESTION.document)}>
-        <div data-testid="review-document" className={ASKED_COLUMN}><AskedDocument via={OPENED_FROM_REVIEW} key={key} doc={doc} onRead={onRead} /></div>
+        <div data-testid="review-document" className={ASKED_COLUMN}><AskedDocument via={OPENED_FROM_REVIEW} key={key} doc={doc} onRead={onRead} answers={marks} /></div>
         {map}
       </div> : null}
     </div>

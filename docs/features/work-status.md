@@ -35,6 +35,8 @@ on the right, under
 - **A terminal at once.** With no task chosen Work is the person's shell in the project's own folder, the cursor at
   its prompt. Under the first prompt stand the installed agents, with how much of the plan is used where Atlas knows
   it, and up to three commands of `package.json`. A press runs one there; the first key typed takes the lines away.
+  What is typed before the shell is ready goes behind the line; a shell that asks something at its start gets no line,
+  and the terminal says so. Claude Code opens in a new tab where the project's account was changed since.
   An agent started so is an ordinary program: no worktree, and no task in the list. The first row under
   **New worktree** in the list leads back to this folder.
 - **Tabs and +.** The title bar holds the terminals of that folder, or of the chosen task, whose agent comes first
@@ -42,7 +44,9 @@ on the right, under
   worktree. `⌘T` opens a terminal, `⌘W` closes the tab, `⌃Tab` and `⌘1` to `⌘9` choose one (on Linux
   `Ctrl+Shift+T`, `Ctrl+Shift+W` and `Ctrl+Tab`). A terminal that may still run something asks before it closes. A tab is named by what was
   started in it from Atlas for as long as that runs. Leaving Work and coming back finds every tab as it was.
-  All terminals together are twelve at most, and quitting counts them all.
+  All terminals together are twelve at most. Quitting asks where a program runs in one of them, and not for a shell
+  at its prompt in the project's folder. **+** shows the branch and the commands of the folder it opens in. An agent
+  that waits in a tab leads there from its row.
 
 - **New worktree.** `⌘N` (`Ctrl+Shift+N` elsewhere) opens one window over any screen, and in Work the first row
   of the list and **+** do; where the project's folder cannot be used the same form is Work's page. One sentence and Enter: Atlas makes
@@ -61,6 +65,21 @@ on the right, under
   says so.
 - **Terminal only.** Chosen in the place of the agent, it opens the worktree and a plain terminal. The sentence
   then only names the branch.
+- **A model and its rules.** Once the project has a saved [version of its rules](harness.md), the window has two
+  more choices beside the agent: the model, which begins with the person's own settings, and the rules, which begin
+  with the usual ones of that model. They are for this task alone. Where no model is picked and one has a usual
+  version, the line under them says that picking it starts on that. They show neither for a terminal alone nor for a
+  worktree that is there. Before anything is saved the window is as it was, and so is the line that starts Claude
+  Code. The version is laid into the task's own worktree as `.claude/rules/atlas-version/`, which Git ignores, as
+  the agent opens; the folder's own rule files are left out of that run, and the copy goes when the agent ends.
+  The agent may not edit it. Should somebody change it all the same, it stays and the task says so.
+  A file that the settings keep the agent from reading is in no version and in no copy.
+  Every later start of the task takes the same model and version. While the agent runs, the title bar names the
+  version, and a line over the task's terminals says that `claude` started by hand there reads the folder's rules as
+  well. A version that cannot be used starts no agent, on no other rules: the task says why, with **Try again** and
+  **Start with my folder's rules**. An alias or another program under the name `claude` is such a reason, since it
+  could drop the settings that go with a version, and so is a Claude Code before 2.1.239. After the first answer of a task on a version that is not the
+  usual one of its model, one question asks whether that model takes it from now on; either answer ends it.
 - **For good.** The branch prefix, the starting point and the folder of every new worktree of a project are kept in
   [Settings › New worktree](./cross-cutting/app-settings-menu.md) alone. The window
   says when a kept branch or folder is gone, or what was kept cannot be read, with the way there.
@@ -276,6 +295,7 @@ Finder. **Rename** gives the task another name there.
 | It rests | how many files will be kept, what stays and what goes; **Clear away now** |
 | Something in it would be lost | why it stays, with the files' names, and no press |
 | It was cleared away | when, and what is kept; **Bring back** |
+| It was cleared away, and something else stands at its place now | to move that elsewhere, how many files are kept, and the path; **Bring back** once the place is free |
 | It is back, and other content stood in the way of kept files | how many are kept still; **Put files back**, and **Copy Git name** for an agent to get them by where the press cannot |
 
 **Clear away now** removes the folder alone. The branch stays, and what is not committed is kept in this
@@ -283,7 +303,7 @@ computer's Git first: changed files, new ones, and those Git ignores, such as no
 what a package manager or a build makes again goes for good: `node_modules`, Cargo's `target` and any cache
 marked as one. **Bring back** makes the same folder again at the same place, with those files as they were,
 also after a restart of Atlas; the task goes on in it. A folder stays while anything in it could not be
-kept: an ignored file whose name may hold a secret, more than 200 MB of ignored files, another
+kept: a file whose name may hold a secret and that the branch's newest commit does not have, ignored, new or staged, more than 200 MB of ignored files, another
 repository inside it, or an edit that Git was told to pass over. The project's own folder and one on Atlas's list are never cleared away, and nothing is
 without a press. While files are kept the task cannot be taken off the list. Not on Windows, where Atlas
 cannot tell which programs work in a folder.
@@ -298,14 +318,14 @@ website has none.
 | Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | opens the accounts in Agents |
 | **Worktrees** | how many there are, and what is left in them, on hover | opens the worktrees in Work, in the place of the task |
 | **This computer** | CPU and memory as shares, and how many ports are open | raises the panel of this computer |
-| **61 GB left on disk**, only while the disk runs short | the space that is left | raises the same panel |
+| **61 GB left on disk**, in Work, only while the disk runs short | the space that is left | raises the same panel |
 
 **This computer** is a panel, not a screen: it rises from the bar over whatever is open and is as high as
 what it says. The address does not change. The same press, Escape, a press beside it or another screen
 lowers it. It shows what holds the cores, the memory, the disk and the ports now, with **Clear** for build
-cache; **CPU and memory chart** opens [the chart](#the-chart) in Work.
+cache; **See everything** opens [This computer](./this-computer.md), the page with the chart.
 
-The worktrees and the chart stand where a task would. The cross beside their name, Escape, any row of the
+The worktrees stand where a task would. The cross beside their name, Escape, any row of the
 list or Work in the menu goes back to the work; so does a second press on Worktrees.
 
 The bar reads this computer every 15 seconds while the window is seen; Work reads it every 5 seconds and
@@ -313,14 +333,13 @@ tells the bar, so the two never say different figures. A figure that was not rea
 a word, never a zero. Memory turns amber when macOS says that it is short, a plan from 85 % on. On Linux
 there is no **This computer**, since neither load nor ports are read there.
 
-In the worktrees, the panel of this computer and the chart one session can be marked: its worktrees, its programs and ports,
-its own chart. The mark stays from one of them to the next.
+In the worktrees and the panel of this computer one session can be marked: its worktrees, its programs and ports.
+The mark stays from one of them to the next.
 A press on it again lets it go; Escape goes back to the work, where that session is then open. Opening a place or leaving it adds a step to Back,
-and Back and Forward find the task that was open at each step. Marking a session, a unit or a span does not. The address holds the view, a
-key such as `k3` that the page counts itself, beside no place the open task (`task`), and on the chart (`?view=timeline`) the unit, span and
-moment: never a process id, a name or an id of Claude Code's. A key from before a
+and Back and Forward find the task that was open at each step. Marking a session does not. The address holds the view, a
+key such as `k3` that the page counts itself, and beside no place the open task (`task`): never a process id, a name or an id of Claude Code's. A key from before a
 restart opens the view plain. The menu always opens the work, with the task or the
-session that was open, also when it is pressed on Work itself. The chart opens as it was left, with its unit, its span and the chart or its table. A task's agent has the task's name in all of them.
+session that was open, also when it is pressed on Work itself. An address of the chart from before it left Work (`?view=timeline`) opens it on its page, with what it held. A task's agent has the task's name in all of them.
 
 Each session has a number. A session takes the lowest free one and keeps it; one
 to five have a colour, from six on the tile is neutral, and a number is free
@@ -563,26 +582,6 @@ No row moves, enters or grows while the pointer or focus is in the list, and for
 one second after; its words change at once, so a new wait is told where the row stands.
 While its steps are scrolled, new ones wait behind **2 new steps**.
 
-## The chart
-
-In a row over it stand this computer and every session, each with its cores, its memory and its last
-fifteen minutes; the one pressed is charted.
-
-Cores or memory over 5 or 15 minutes, for the whole computer split by session, or
-for the one chosen. Until a span is chosen the time begins at the first reading and
-grows to fifteen minutes, never shorter than one; a chosen span is shown whole, with **Recorded from** and
-no line before the record. The record starts when Work first reads the load, lives in
-memory only and stays while the page is left; a failed read, a hide, or a stretch
-of more than 12 seconds without a sample breaks the line, and the time the screen
-was closed says so. Under the line: commands of 30 seconds or more, commits, waits
-and tool uses for each 20 seconds; one session adds its failed steps and its
-steps at the side. A peak names every session that held a quarter or more of it,
-then the command that ran; it never says one caused it, and it skips commands
-that only wait (`sleep`, `tail -f`, a waiting loop). A press on it holds the
-crosshair there, and a session in it opens that session's chart at the same moment
-and span. The plot is one stop for the keyboard: arrows move the moment, Home and
-End jump, Escape lets go. **Show as table** gives the same values a minute a row.
-
 ## This computer
 
 A bar each for the cores, the memory and the disk, in each session's colour for the first two, with what is
@@ -714,7 +713,7 @@ Branches are compared only while Worktrees is open, since comparing runs Git in 
 
 ## What this screen reads
 
-The sliders button at the end of the title bar, while the worktrees or the chart is open, and at the top of the panel of this computer in Work, opens **What this screen reads**: one
+The sliders button at the end of the title bar, while the worktrees are open, and at the top of the panel of this computer in Work, opens **What this screen reads**: one
 row each for session status, session names, what each agent is doing, file
 changes, and memory, CPU, GPU and ports, each with a switch, all on by default,
 and one for the names of changed files, which has none since it is a Git read like the
@@ -740,7 +739,7 @@ session missing from the list is not counted or named.
 
 ## Steps and file names
 
-While Work is visible and steps are on, the app reads every five seconds the
+While Work or [This computer](./this-computer.md) is visible and steps are on, the app reads every five seconds the
 last 15 minutes of each session's and running subagent's steps from Claude Code's
 own files, at most 200 for one and 5,000 in all. A session is read back at 2 MiB a
 read and 8 MiB in all until 15 minutes are covered, and again after a hide longer
@@ -760,7 +759,7 @@ worktree, from the Git read that counts them. No file is opened, and Windows rea
 
 ## Load
 
-On macOS, every five seconds while Work is visible and load is on, and under the same switch while the panel of
+On macOS, every five seconds while Work or [This computer](./this-computer.md) is visible and load is on, and under the same switch while the panel of
 [the menu bar](menu-bar.md#this-mac) is open, the app
 reads memory, CPU time, name and listening TCP ports of each of the person's own
 processes; the working folder of one that listens on a port and of the agent it runs
@@ -925,15 +924,15 @@ took 1.6 s on this Mac. Spec:
 | Git missing | `atlasGit.install.*` |
 | Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose another folder; no native error text |
 | Reading | the bar says **Reading**, without a figure, until this computer is read once |
-| No agent at work | **New worktree**; this computer alone in its panel and the chart |
-| A load sample failed, or none came for 15 seconds | **Not read** in the bar once its own reading fails too; the panel keeps the last figures dim, with no Stop on an old port; the chart breaks its line; the return is spoken |
+| No agent at work | **New worktree**; this computer alone in its panel |
+| A load sample failed, or none came for 15 seconds | **Not read** in the bar once its own reading fails too; the panel keeps the last figures dim, with no Stop on an old port; the return is spoken |
 | Build output: no amount yet · clearing · nothing left · none at all | **Measuring build cache** · **Clearing build cache** · **No build cache to clear** · **No Cargo build cache**, without a note |
 | A clear failed, or free space did not grow | `workStatus.disk.failed`, `workStatus.disk.partly` (something in a folder could not be deleted) or `workStatus.disk.noGain`, with **Clear**; when free space did not grow and only whole folders are left, their amount on the button and the note that the next build starts over |
 | Auto-clear is on: nothing to do yet or cleared · could not look for 10 minutes · the last try did not help · the choice was not kept | `workStatus.disk.rule.checked` or `workStatus.disk.rule.result` · `workStatus.disk.rule.missed` with how long · `workStatus.disk.failed` or `workStatus.disk.noGain` · `workStatus.disk.rule.refused` in the row, and what stood before stands |
 | The disk was not read, or clearing is not offered there | no disk block |
 | No port | **No port to show** |
 | Only the main checkout | **Only the main checkout is here** |
-| Windows | the tasks and their terminals, and Worktrees; the panel says `workStatus.platform.windows` and offers no chart |
+| Windows | the tasks and their terminals, and Worktrees; the panel says `workStatus.platform.windows` and leads nowhere |
 | Linux | the tasks and their terminals, agents by worktree, and Worktrees; no **This computer** in the bar |
 
 `tests/e2e/monitor-states.spec.ts` walks them.

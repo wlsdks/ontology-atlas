@@ -7,15 +7,12 @@ import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
-import { hasEnded } from '../../model/work/work-desk';
+import { hasEnded, isOnlyRunning, type ListRow, runsElsewhere, type SeenDoing, useAge, waitsForPerson } from '@/widgets/work-monitor';
 import { useAskQuestion } from '../ask/ask-words';
-import { isOnlyRunning, type ListRow } from '../sessions/list-layout';
-import { LiveStepLine } from '../sessions/StepLine';
-import { useAge } from '../sessions/use-age';
+import { LiveStepLine } from '@/shared/ui/step-line/step-line';
 import { useTitleOf } from './answer/asked-words';
 import { useSecondsSince } from './use-seconds-since';
 import { isFolderAway, lostPlaceOf, usePlaceWords } from './use-place-words';
-import { runsElsewhere, waitsForPerson, type SeenDoing } from './work-rows';
 
 /** Letters of the code face, 6px each, that the line has room for. */
 const COMMAND_ROOM = 32;
@@ -96,7 +93,7 @@ export function TaskState({ task, session, ask, chosen, isStopping, stayedListed
       if (elsewhere) return elsewhere.agent.state === 'working' ? <SessionLine session={elsewhere} isTask ink={ink} nowMs={nowMs} /> : t('startWork.runs');
       const check = task.account?.check;
       if (check?.is === 'running') return t('taskAccount.checking');
-      if ((check?.is === 'refused' && task.holdsMessage) || task.fromEarlierRun === 'noAgentOpened') return <Red>{t('startWork.notStarted')}</Red>;
+      if ((check?.is === 'refused' && task.holdsMessage) || (task.rules?.refused && task.rules.refused !== 'copyChanged') || task.fromEarlierRun === 'noAgentOpened') return <Red>{t('startWork.notStarted')}</Red>;
       return endedAtMs === null ? t('startWork.stopped') : <Sentence text={(age) => t('row.finished', { age })} sinceMs={endedAtMs} nowMs={nowMs} />;
     }
     if (task && spell.doing === 'starts') return t('startWork.starting');

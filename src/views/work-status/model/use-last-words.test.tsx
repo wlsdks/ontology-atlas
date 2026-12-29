@@ -5,7 +5,7 @@ import type { LastWords } from '@/shared/contract/work-status';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 import type { ReadOf } from '@/tests/helpers/late-read';
 import { useLastWords } from './use-last-words';
-import { FIRST_TRAIL_ASK_MS, TRAIL_ASK_MS } from './use-step-trail';
+import { FIRST_TRAIL_ASK_MS, TRAIL_ASK_MS } from '@/shared/lib/work-status/use-step-trail';
 
 const native = vi.hoisted(() => ({ readLastWords: vi.fn<ReadOf<'work_status_last_words'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));

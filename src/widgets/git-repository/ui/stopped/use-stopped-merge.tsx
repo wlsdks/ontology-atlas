@@ -15,13 +15,14 @@ import type { CommitName } from "../../model/use-commit-name";
 import { useMergeActs } from "../../model/use-merge-acts";
 import { MergeAborted } from "./MergeAborted";
 import { StoppedAct } from "./StoppedAct";
-import { StoppedMerge } from "./StoppedMerge";
+import { StoppedMerge, type MergeCame } from "./StoppedMerge";
 
 const ABORT = '[data-testid="git-merge-abort"]';
 
 /** What stands in the form's place while Git is stopped, and what an abort leaves there. */
-export function useStoppedMerge({ vaultPath, stopped, shown, name, next, placeRef, isActing, readAgain, onFirstOpen, onPutBack }: {
+export function useStoppedMerge({ vaultPath, came, stopped, shown, name, next, placeRef, isActing, readAgain, onFirstOpen, onPutBack }: {
   vaultPath: string;
+  came: MergeCame | null;
   stopped: GitStopped | null;
   shown: RepositoryRead | null;
   name: CommitName;
@@ -77,6 +78,7 @@ export function useStoppedMerge({ vaultPath, stopped, shown, name, next, placeRe
     ) : (
       <StoppedMerge
         stopped={stopped}
+        came={came}
         takes={takes}
         branch={branch}
         name={name}

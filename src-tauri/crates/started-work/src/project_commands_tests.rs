@@ -87,13 +87,24 @@ fn a_file_that_is_not_what_it_should_be_gives_no_line() {
 }
 
 #[test]
-fn a_script_is_shown_on_one_line_without_its_secrets() {
+fn a_script_is_shown_without_its_secrets_and_with_what_it_hides() {
     let token = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
-    let package = format!(r#"{{ "scripts": {{ "dev": "vite\n  --port 3000 --token={token}" }} }}"#);
-    let (_folder, probe) = folder(&package, &[]);
-    let text = commands_of(&probe).remove(0).text;
-    assert!(
-        text.starts_with("vite --port 3000") && !text.contains(token),
-        "{text}"
-    );
+    let hidden = "vite \u{202e}x\u{200b}\u{1b}\nrm -r y";
+    let parted = format!("vite {}\u{200b}{}", &token[..9], &token[9..]);
+    let long = "x".repeat(LONGEST_TEXT + 1);
+    for (script, expected) in [
+        (hidden, "vite \\u{202e}x\\u{200b}\\u{1b}\\u{a}rm -r y"),
+        (
+            &format!("vite --port 3000 --token={token}"),
+            "vite --port 3000 --token=",
+        ),
+        (&parted, MASK),
+        (&long, &format!("{}…", &long[1..])),
+    ] {
+        let package = serde_json::json!({ "scripts": { "dev": script } }).to_string();
+        let (_folder, probe) = folder(&package, &[]);
+        let text = commands_of(&probe).remove(0).text;
+        assert!(text.starts_with(expected), "{text}");
+        assert!(!text.contains(&token[..9]), "{text}");
+    }
 }

@@ -2,16 +2,13 @@ import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import type { StepTrailState } from '@/shared/lib/work-status/signals/step-trail';
 import type { AgentStep } from '@/shared/lib/work-status/tauri-work-status';
 import { RUN_CLOCK_SPAN_S, stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
-import type { StepTrailState } from '../../../model/monitor-view';
-import { stepsKnownFromMs } from '../../../model/steps-known';
-import type { ListRow } from '../../sessions/list-layout';
+import { StepLine, type StepOnLine } from '@/shared/ui/step-line/step-line';
+import { type ListRow, stepsKnownFromMs, useAgeWords, useFrozen } from '@/widgets/work-monitor';
 import { heldInPlace, openedSteps, type OpenedStep } from '../../sessions/opened-facts';
-import { StepLine, type StepOnLine } from '../../sessions/StepLine';
-import { useAgeWords } from '../../sessions/use-age';
-import { useFrozen } from '../../sessions/use-frozen';
 import { FOCUS_CLASS } from '../work-classes';
 
 /** Enough to see what it was at; the whole list is a press away. */

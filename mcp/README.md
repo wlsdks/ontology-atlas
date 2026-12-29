@@ -1198,6 +1198,8 @@ once. It is no concept, and no vault read or query returns it.
   vault does not have, or gives no file in this repository. `outside_scope` then
   still lists every file that lies in no known place, and `in_must_not_change` is
   `null` unless a file was found.
+- **The scope may be widened into a place that was not to change.** A file in it is
+  then no breach any more; the place stays on the ticket, with when that was.
 - **What is kept:** each line at most 300 characters, with what looks like a
   secret masked before it reaches the disk; 100 findings, and nothing found or
   widened past 64 KiB. A close still fits up to 256 KiB, the most that is read.

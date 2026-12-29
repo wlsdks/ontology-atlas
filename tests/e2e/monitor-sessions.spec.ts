@@ -114,7 +114,7 @@ test.describe("Work's agents", () => {
     await expect(stage(page).getByTestId("monitor-opened")).toBeVisible();
     await page.keyboard.press("Enter");
     const since = (await bridgeCalls(page)).invoked.slice(before).map((each) => each.command);
-    expect(since.filter((command) => !/^work_status_|^plugin:|^task_asks$|^started_work_(list|preview)$|^project_start$/.test(command)), "commands besides the screen's own reads").toEqual([]);
+    expect(since.filter((command) => !/^work_status_|^plugin:|^task_asks$|^started_work_(list|preview)$|^project_(start|terminals)$|^terminal_runs_program$/.test(command)), "commands besides the screen's own reads").toEqual([]);
     expect((await bridgeCalls(page)).stopsAsked).toEqual([]);
   });
 
@@ -202,7 +202,7 @@ test.describe("Work's agents", () => {
     ];
     const session = (stepCpuCores: number, groups: ReturnType<typeof loadGroup>[]) => ({ memoryBytes: GB, cpuCores: 1, groups, stepCpuCores });
     const agentProgram = loadGroup("agent", 1, 300 * MB, 0.05);
-    const loadWith = (building: ReturnType<typeof session>): LoadAnswer => ({ status: "read", mac: null, ports: null, outsidePrograms: null, sessions: { 311: session(0, [loadGroup("agent", 1, 600 * MB, 1), loadGroup("node", 2, 400 * MB, 0.9)]), 312: building } });
+    const loadWith = (building: ReturnType<typeof session>): LoadAnswer => ({ status: "read", mac: null, ports: null, outsidePrograms: null, weights: [], sessions: { 311: session(0, [loadGroup("agent", 1, 600 * MB, 1), loadGroup("node", 2, 400 * MB, 0.9)]), 312: building } });
     const building = (cores: number) => session(cores, [agentProgram, loadGroup("rust", 1, 2 * GB, cores)]);
     await openSessions(page, samples, { nowMs: startMs, load: loadWith(building(0.2)) });
     let atMs = startMs + 30_000;

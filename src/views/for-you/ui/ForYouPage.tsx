@@ -38,6 +38,8 @@ async function stillWaits(row: ForYouRow, reads: ForYouSourceReads, rootPath: st
       return reads.sessions.status === 'ready' && reads.sessions.rows.some((candidate) => forYouRowKey(candidate) === key);
     case 'harness':
       return reads.harness.status === 'ready' && reads.harness.rows.some((proposal) => proposal.kind === row.proposal.kind);
+    case 'autoPull':
+      return reads.pulls?.some(({ branch, folders }) => branch === row.need.branch && folders.some((folder) => row.need.folders.includes(folder))) ?? false;
     case 'cutOff':
       return reads.cutOff.status === 'ready' && reads.cutOff.rows.some(({ id, n }) => id === row.cutOff.id && n === row.cutOff.n);
     case 'kept':

@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 import type { AgentStep } from '@/shared/lib/work-status/tauri-work-status';
 
-import { LiveStepLine } from '../../sessions/StepLine';
+import { LiveStepLine } from '@/shared/ui/step-line/step-line';
 import { doesOf } from './step-does';
 import { DoesMark, NAME_CLASS, Time } from './row-parts';
 

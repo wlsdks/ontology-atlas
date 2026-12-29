@@ -10,7 +10,9 @@ import type { BranchActs } from "../../model/use-branch-acts";
 import { useNamedFiles } from "../../model/use-refusal-words";
 import { PlaceHead } from "../PlaceHead";
 import { useStashTime } from "../use-place-facts";
+import { GitsWords } from "../form/GitsWords";
 import { AnswerPress } from "./AnswerPress";
+import { KeptTexts } from "./KeptTexts";
 
 /** A sentence names this many files and counts the rest. */
 const FILES_NAMED = 3;
@@ -42,6 +44,8 @@ function useEndWords(): (ended: StashEnd, onBranch: string | null) => ReactNode[
         if (now === null) return [t("unclearEnd")];
         return now === ended.asked ? [t.rich("nowOn", { branch: now, b: mono }), t("unseen")] : [t.rich("stillOn", { branch: now, b: mono }), t("unclearEnd")];
       }
+      case "not-merged":
+        return [...alsoInFolder(ended.left), t("popNote")];
       case "not-returned":
       case "put-back":
         return [t("popNote")];
@@ -128,14 +132,24 @@ export function StashHead({ stash, files, onBranch, acts, onSeeChanges }: {
   const isHalfDone = ended?.kind === "not-switched" || ended?.kind === "unclear";
   const facts = isHalfDone
     ? files === null ? undefined : t("allHere", { count: files })
-    : ended?.kind === "not-returned" ? t("notReturned") : ended?.kind === "put-back" ? t("putBackDone") : t("popNote");
+    : ended?.kind === "not-merged" ? t("merged.onlyStashed") : ended?.kind === "not-returned" ? t("notReturned") : ended?.kind === "put-back" ? t("putBackDone") : t("popNote");
   const lines = [...(ended === null ? [] : endWords(ended, onBranch)), ...(acts.waits ? [t(`waits.${acts.waits}`)] : [])];
   return (
     <PlaceHead
       {...frame}
       facts={facts}
       answer={said}
-      note={lines.length === 0 ? null : lines.map((words, at) => <p key={at}>{words}</p>)}
+      note={lines.length === 0 ? null : (
+        <>
+          {lines.map((words, at) => <p key={at}>{words}</p>)}
+          {ended?.kind !== "not-merged" ? null : (
+            <>
+              <KeptTexts texts={ended.kept} heading={t("merged.stashedKept")} testId="git-merge-kept" />
+              <GitsWords lines={ended.said} />
+            </>
+          )}
+        </>
+      )}
       kept={1}
       press={
         <span className="flex gap-2">

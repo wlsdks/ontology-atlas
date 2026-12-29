@@ -4,37 +4,38 @@
 
 ## Layer 1 promises
 
-1. **Start without a gate.** `pnpm desktop:dev` opens a usable first screen;
-   no login or access check.
-2. **Choose a folder.** The app opens a Markdown folder into the
-   map and editing; the website opens none.
+1. **Start without a gate**: no login or access check.
+2. **Choose a folder.** The app opens a Markdown folder, the website none.
 3. **The answer lives on the user's disk.** Vault frontmatter is the ontology;
    only the user's files hold it. Atlas keeps beside them only:
    - what it can rebuild or ask again: folder records, grants,
      preferences, its index;
+   - where Auto-pull is on (git-auto-pull.json);
    - each folder's last place: map, Merged; lost without harm;
    - agent chats or their lines, kept by Remove and Reconnect;
-   - the agent undo store: a turn's files, only to restore them, never
-     read as the ontology, pruned to the last chats, deleted with
+   - the agent undo store: a turn's files, to restore, never read
+     as the ontology, pruned to last chats, gone with
      an unlisted folder's state;
-   - a started work's worktree and branch, until a person removes them,
-     a fix's (`atlas/fix-*`) until Discard or Remove;
+   - a started work's worktree and branch, until removed, a
+     fix's (`atlas/fix-*`) by Discard or Remove;
    - work tickets in the repository's Git folder;
+   - saved rule versions, until deleted;
    - a line per started work (repository, worktree, branch, gist, end,
-     typed name, tool, account, talks, start, files held) until
-     off the list, or gone from disk and Git;
+     typed name, tool, account, model, rules, talks, start, files held)
+     until off the list or gone from disk and Git;
    - a Claude account's name, folder, address, uses, plan use, until
      taken off, and in tasks and chats;
-   - the act log: what each press changed;
+   - the act log: what each press or rule changed;
    - what `surface-exceptions.md` names.
-4. **Single-person first.** One person's folder before any team.
+4. **One person's folder** before any team.
 
 ## What leaves the computer
 
 - Each outbound path is a row of
   `src/widgets/app-settings-menu/model/outbound-paths.ts`, which Settings
-  lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Only the update check runs unasked, and can
-  be turned off; a new unasked transfer needs a decision record.
+  lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Only
+  two run unasked: the update check, until turned off, and Auto-pull, once a
+  person turns it on for a repository. Another needs a decision record.
 - An LLM connection (own key or local model) is opt-in, says what leaves,
   and logs each transfer locally.
 - External MCP and agents in terminals talk to their own provider; never claim

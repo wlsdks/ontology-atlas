@@ -38,11 +38,13 @@
  * Tailwind v4 scans the whole repository without `@source`; class-like text in markdown
  * (`text-[var(…)]`) generates CSS that the bundler rejects and breaks the dev server. Scan code only.
  * Every `@import` comes first: CSS ends its imports at the first other rule, and Vite refuses the rest.
- * `scripts/vite` holds the class names of the boot frame that `index.html` carries.
+ * `scripts/vite` holds the class names of the boot frame that `index.html` carries. A test's words are
+ * left out: a release build empties the tests, and must write the CSS every other build writes.
  */
 @source "../app/**/*.{ts,tsx}";
 @source "../src/**/*.{ts,tsx}";
 @source "../scripts/vite/*.ts";
+@source not "../src/**/*.test.{ts,tsx}";
 
 /*
  * Tailwind's own `hover:`, except that a disabled control never answers it, so it looks the same with

@@ -4,13 +4,11 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
-import type { AskAnswer, Monitor, MonitorActions } from '../../../model/monitor-view';
 import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
-import { goesOnHereOf } from '../../../model/work/go-on-here';
+import { type AskAnswer, goesOnHereOf, type ListRow, type Monitor, type MonitorActions, PROBE } from '@/widgets/work-monitor';
 import { useLastWords } from '../../../model/use-last-words';
 import { useAnswerSaid } from '../../ask/ask-words';
 import { WaitCard } from '../../ask/WaitCard';
-import type { ListRow } from '../../sessions/list-layout';
 import { BackgroundSteps, LastSteps } from './LastSteps';
 import { DoingNow, stepNowOf } from './DoingNow';
 import { hasChanges } from './has-changes';
@@ -20,7 +18,6 @@ import { OutsideGuide, OutsideLight } from './OutsideGuide';
 import { StateSentence } from './StateSentence';
 import { SubagentLanes } from './SubagentLanes';
 import { useLettersAcross } from './use-letters-across';
-import { PROBE } from '../../sessions/use-code-advance';
 
 /** Beside a step's command: the column's own margins, its time, how long it took, and their gaps. */
 const STEP_SIDES_PX = 200;

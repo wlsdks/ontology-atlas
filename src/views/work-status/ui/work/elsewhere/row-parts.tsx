@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { useAge } from '../../sessions/use-age';
+import { useAge } from '@/widgets/work-monitor';
 import type { StepDoes } from './step-does';
 
 export const NAME_CLASS = 'min-w-0 flex-1 truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';

@@ -27,6 +27,8 @@ const A_PASSWORD: &str =
     "Nothing was done. This is a field for a password, which you never fill in.";
 const NOT_THIS_WAY: &str = "Nothing was done: this part cannot be used that way now, or it would \
                             bring the app in front of the person. Look again.";
+const ANOTHER_WINDOW: &str = "Nothing was done: the app would do this in another of its windows than the one you worked in. \
+     Bring that window forward with the app's Window menu, then look again.";
 const NOT_TAKEN: &str = "Nothing was done: the app did not take it. Look again.";
 const TOO_SLOW: &str = "Nothing was done: the app did not answer in time. It may be busy, or show more than can be read. \
      Look again once; if it is so again, tell the person and go on without it.";
@@ -207,6 +209,7 @@ impl Desk {
             Why::Ambiguous => Answer::saying(Code::LookFirst, SEVERAL_PARTS),
             Why::Secret => Answer::saying(Code::NothingChangedYet, A_PASSWORD),
             Why::NotOffered => Answer::saying(Code::NothingChangedYet, NOT_THIS_WAY),
+            Why::OtherWindow => Answer::saying(Code::NothingChangedYet, ANOTHER_WINDOW),
             Why::Failed => Answer::saying(Code::NothingChangedYet, NOT_TAKEN),
         }
     }

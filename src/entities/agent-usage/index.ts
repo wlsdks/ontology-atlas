@@ -1,3 +1,3 @@
 export { LIMIT_WINDOWS, limitLevel, limitPercent } from './model/agent-usage';
 export type { LimitLevel, LimitWindow } from './model/agent-usage';
-export { agentProductName } from './model/agent-product-name';
+export { agentProductMark, agentProductName } from './model/agent-product-name';

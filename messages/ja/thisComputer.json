@@ -1,0 +1,36 @@
+{
+  "title": "このコンピュータ",
+  "view": {
+    "overview": "ひと目で",
+    "chart": "過去15分"
+  },
+  "bar": {
+    "elsewhere": "ほかのフォルダ",
+    "programs": "ほかのプログラム",
+    "system": "macOSなど",
+    "left": "残り"
+  },
+  "commands": "バックグラウンドのコマンド",
+  "elsewhere": "ほかのフォルダのエージェント",
+  "kind": {
+    "test": "テスト",
+    "build": "ビルド",
+    "typecheck": "型チェック",
+    "lint": "リント",
+    "install": "インストール",
+    "compiling": "コンパイル",
+    "browserTest": "ブラウザーテスト",
+    "rustTest": "Rustテスト",
+    "rustBuild": "Rustビルド",
+    "preview": "画面プレビュー"
+  },
+  "heaviest": "いま最も多く使用中",
+  "openSession": "セッションを開く",
+  "morePrograms": "あと{count}個",
+  "programCount": "{count}個",
+  "close": "閉じる",
+  "quietFor": "{age}動きなし",
+  "commandCount": "コマンド{count}",
+  "canClear": "{size} GB空けられます",
+  "moreSessions": "ほかのセッション{count}件"
+}

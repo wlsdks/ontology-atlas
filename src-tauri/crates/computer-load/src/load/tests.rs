@@ -225,7 +225,7 @@ fn no_gpu_figure_leaves_the_rest_and_a_failed_read_fails_the_sample_only() {
     let failed = serde_json::to_value(LoadRead::failed()).expect("serializes");
     assert_eq!(
         failed,
-        serde_json::json!({"status": "failed", "sessions": {}, "mac": null, "ports": null, "outsidePrograms": null})
+        serde_json::json!({"status": "failed", "sessions": {}, "mac": null, "ports": null, "outsidePrograms": null, "weights": []})
     );
     assert_eq!(
         serde_json::to_value(LoadStatus::Read).expect("serializes"),

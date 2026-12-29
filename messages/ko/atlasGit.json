@@ -1,5 +1,4 @@
 {
-  "tileLabel": "Git",
   "title": "Git",
   "loading": "이 폴더의 변경을 확인하는 중…",
   "loadError": "이 폴더의 변경을 읽지 못했어요",
@@ -188,25 +187,34 @@
     "context": {
       "ego": "이 개념의 이웃"
     },
-    "broughtIn": "머지로 들여옴"
+    "broughtIn": "Merge로 들여옴",
+    "fetchWritesOver": "여기서 Fetch하면 로컬 브랜치를 덮어써서 받지 않았어요. 꼭 필요하면 터미널에서 Fetch하세요."
   },
-  "monitorWorktrees": "머지된 워크트리 {count}개가 남아 있어요. 작업 화면에서 정리",
+  "monitorWorktrees": "Merge된 워크트리 {count}개가 남아 있어요. 작업 화면에서 정리",
   "tabs": {
     "ontology": "온톨로지",
     "documents": "문서"
   },
   "calm": {
-    "clean": "커밋할 변경 없음"
+    "clean": "커밋할 변경 없음",
+    "lastCommit": "마지막 커밋"
   },
-  "turnWait": "기다리는 중: {behind, select, commit {진행 중인 커밋이} pull {Pull이} push {Push가} fetch {Fetch가} file {파일 변경이} merge {머지 취소가} settings {Git 설정 변경이} recheck {확인한 개념의 커밋이} fix {수정 작업용 워크트리 만들기가} other {수정 작업이나 워크트리 정리가}} 끝나면 바로 시작해요.",
+  "turnWait": "기다리는 중: {behind, select, commit {진행 중인 커밋이} pull {Pull이} push {Push가} fetch {Fetch가} file {파일 변경이} merge {Merge 취소가} settings {Git 설정 변경이} recheck {확인한 개념의 커밋이} fix {수정 작업용 워크트리 만들기가} other {수정 작업이나 워크트리 정리가}} 끝나면 바로 시작해요.",
   "bar": {
+    "hint": {
+      "fetch": "원격 저장소에 새 커밋이 있는지 확인해요. 파일은 그대로예요.",
+      "pull": "{upstream}의 새 커밋을 이 폴더로 받아요.",
+      "push": "이 브랜치의 커밋을 {upstream}에 올려요.",
+      "newBranch": "새 작업을 할 브랜치를 만들고 그리로 옮겨가요.",
+      "stash": "커밋 안 한 파일을 잠시 치워 둬요. Stashes에서 다시 꺼내요."
+    },
     "toPull": "Pull할 커밋 {count, number}개",
-    "toPush": "Push 안 한 커밋 {count, number}개",
+    "toPush": "Push할 커밋 {count, number}개",
+    "toBoth": "Pull할 커밋 {pull, number}개, Push할 커밋 {push, number}개",
     "lastFetch": "마지막 Fetch {when}",
     "lastFetchJustNow": "마지막 Fetch 방금",
     "noFetch": "Fetch 기록 없음",
     "noRemote": "커밋은 이 컴퓨터에 쌓여요",
-    "noBranch": "브랜치 없음",
     "pushSkipsHook": "Atlas는 pre-push 훅을 건너뛰어요.",
     "pullInWay": "Pull하지 않았어요. Pull하면 덮어쓰게 되는 파일을 먼저 옮기세요: {name}{more, plural, =0 {} other { 외 #개}}",
     "pullChanged": "Pull하지 않았어요. Pull을 막고 있는 내 변경부터 커밋하세요: {name}{more, plural, =0 {} other { 외 #개}}",
@@ -216,27 +224,41 @@
       "pullFirst": "Push는 Pull한 다음에 돼요.",
       "unnamed": "함께 커밋된 파일을 Changes에서 먼저 확인하세요.",
       "detached": "브랜치를 열면 할 수 있어요",
-      "merging": "먼저 머지를 마치거나 중단하세요."
+      "merging": "먼저 Merge를 마치거나 중단하세요."
     },
     "justNow": "방금"
   },
+  "pullNotice": {
+    "failed": "Pull하지 못했어요",
+    "pulled": "Pull했어요",
+    "aside": "커밋 안 한 변경을 따로 두었어요",
+    "inStash": "커밋 안 한 변경은 Stashes에 있어요.",
+    "inStashOverlapped": "커밋 안 한 변경이 새 내용과 겹쳤어요. 원래 변경은 Stashes에 있어요.",
+    "inCommit": "커밋 안 한 변경은 이 커밋에만 있어요: {commit}",
+    "earlierToo": "전에 끝나지 않은 Pull의 변경도 Stashes에 있어요.",
+    "earlierAlone": "전에 끝나지 않은 Pull의 변경이 Stashes에 있어요.",
+    "earlierInCommit": "전에 끝나지 않은 Pull의 변경은 이 커밋에만 있어요: {commit}",
+    "copy": "커밋 해시 복사",
+    "kept": "제자리에 두지 못한 내용은 여기에 있어요",
+    "more": "외 {count, number}개"
+  },
   "merge": {
-    "title": "끝나지 않은 머지",
+    "title": "끝나지 않은 Merge",
     "ready": "해결됨",
     "keepFile": "파일 남기기",
     "deleteFile": "파일 지우기",
-    "finish": "머지 마치기",
-    "finishScope": "해결한 파일과 나머지 머지 내용을 커밋해요.",
-    "finishScopeAll": "해결한 파일과 나머지 머지 내용, 그 밖에 스테이징된 변경을 모두 커밋해요.",
+    "finish": "Merge 마치기",
+    "finishScope": "해결한 파일과 나머지 Merge 내용을 커밋해요.",
+    "finishScopeAll": "해결한 파일과 나머지 Merge 내용, 그 밖에 스테이징된 변경을 모두 커밋해요.",
     "finishTakesToo": "직접 또는 다른 프로그램이 스테이징해서 함께 들어가요: {names}",
     "others": "그 밖의 내 변경 {count, number}개",
-    "goesIn": "머지에 들어감",
+    "goesIn": "Merge에 들어감",
     "leftOut": "제외",
-    "abort": "머지 중단",
+    "abort": "Merge 중단",
     "abortBody": "충돌 난 파일 {count, number}개에서 해결하거나 고친 내용은 사라지고, 되찾을 수 없어요.",
     "deletedHere": "이 브랜치에서 지움",
     "deletedThere": "상대 쪽에서 지움",
-    "abortTitle": "머지를 중단할까요?",
+    "abortTitle": "Merge를 중단할까요?",
     "keepOurs": "이 브랜치 파일 쓰기",
     "takeTheirs": "상대 쪽 파일 쓰기",
     "conflicts": "충돌 난 파일 {count, number}개",
@@ -247,32 +269,32 @@
     "usesTheirs": "상대 쪽 파일로 정함",
     "fileKept": "파일 남김",
     "fileDeleted": "파일 지움",
-    "clean": "충돌 없이 머지된 파일 {count, number}개",
-    "abortKept": "충돌 없이 머지된 파일 {count, number}개에서 나중에 고친 내용은 사라져요. Atlas를 닫을 때까지 되찾을 수 있어요.",
+    "clean": "충돌 없이 Merge된 파일 {count, number}개",
+    "abortKept": "충돌 없이 Merge된 파일 {count, number}개에서 나중에 고친 내용은 사라져요. Atlas를 닫을 때까지 되찾을 수 있어요.",
     "abortWaits": "먼저 이 파일들을 따로 복사해 두고, 고친 내용을 실행 취소하거나 파일을 다른 곳으로 옮기세요:",
-    "aborted": "머지를 중단했어요.",
+    "aborted": "Merge를 중단했어요.",
     "putBackEdits": "파일 {count, number}개에서 고친 내용 되찾기",
-    "putBackNote": "파일이 중단하기 직전 모습으로 돌아와요. 머지로 들어온 변경도 들어 있어요.",
-    "abortInTerminal": "Atlas에서 머지를 중단하려면 Git 2.38 이상이 필요해요. 터미널에서 중단하면 충돌 난 파일에서 고친 내용과 스테이징한 변경이 모두 사라져요.",
-    "abortSeveral": "여러 브랜치를 한꺼번에 머지한 것은 Atlas에서 중단할 수 없어요. 터미널에서 중단하면 충돌 난 파일에서 고친 내용과 스테이징한 변경이 모두 사라져요.",
+    "putBackNote": "파일이 중단하기 직전 모습으로 돌아와요. Merge로 들어온 변경도 들어 있어요.",
+    "abortInTerminal": "Atlas에서 Merge를 중단하려면 Git 2.38 이상이 필요해요. 터미널에서 중단하면 충돌 난 파일에서 고친 내용과 스테이징한 변경이 모두 사라져요.",
+    "abortSeveral": "여러 브랜치를 한꺼번에 Merge한 것은 Atlas에서 중단할 수 없어요. 터미널에서 중단하면 충돌 난 파일에서 고친 내용과 스테이징한 변경이 모두 사라져요.",
     "sideReplaced": "바꾸기 전에 고친 내용은 Atlas를 닫을 때까지 되찾을 수 있어요.",
     "sideNotHeld": "이 파일에서 고친 내용이 사라지고, 되찾을 수 없어요.",
     "sideOurs": "이 브랜치",
     "sideTheirs": "상대 쪽",
-    "abortChanged": "중단하지 않았어요. 묻는 사이에 파일이 바뀌었어요. 다시 확인하고 머지 중단을 누르세요.",
-    "abortRefused": "Git이 머지를 중단하지 못했어요. 모두 그대로 있어요.",
+    "abortChanged": "중단하지 않았어요. 묻는 사이에 파일이 바뀌었어요. 다시 확인하고 Merge 중단을 누르세요.",
+    "abortRefused": "Git이 Merge를 중단하지 못했어요. 모두 그대로 있어요.",
     "settleChanged": "아무것도 하지 않았어요. {name} 파일이 화면에 보인 뒤에 바뀌었어요.",
     "notBack": "끝내지 못했어요. 누르기 전과 달라진 파일이 있어요: {names}",
     "sideSize": "{side}, {size}",
-    "merging": "<code>{ours}</code> 브랜치에 머지하는 중: <code>{theirs}</code>",
+    "merging": "<code>{ours}</code> 브랜치에 Merge하는 중: <code>{theirs}</code>",
     "howToResolve": "편집기에서 남길 줄만 두고 <code>{start}</code>, <code>{middle}</code>, <code>{end}</code> 줄을 지운 뒤 저장하세요. 그러면 해결됨으로 바뀌어요.",
     "asksOurs": "이 브랜치 파일을 쓸까요?",
     "asksTheirs": "상대 쪽 파일을 쓸까요?",
     "asksKeep": "파일을 남길까요?",
     "asksDelete": "파일을 지울까요?",
-    "abortWaitsTitle": "아직 머지를 중단할 수 없어요",
+    "abortWaitsTitle": "아직 Merge를 중단할 수 없어요",
     "close": "닫기",
-    "finished": "머지를 마쳤어요.",
+    "finished": "Merge를 마쳤어요.",
     "notReady": "마치지 못했어요. 아직 해결되지 않은 파일: {names}"
   },
   "stopped": {
@@ -306,6 +328,7 @@
     "row": {
       "waiting": "답 필요",
       "working": "작업 중",
+      "changing": "파일 바뀌는 중",
       "open": "열림"
     }
   },
@@ -421,7 +444,7 @@
     "changedMeanwhile": "커밋하는 동안 바뀐 파일 {count, number}개",
     "chosenFiles": "고른 파일 {count, number}개",
     "copyHash": "전체 해시 복사",
-    "brought": "머지된 커밋 {count}개",
+    "brought": "Merge된 커밋 {count}개",
     "moreBody": "설명 더 보기",
     "lessBody": "설명 접기"
   },
@@ -480,7 +503,7 @@
     "bringBack": "되살리기",
     "stagedApart": "버리지 않았어요. {name} 파일은 스테이징한 내용과 지금 내용이 달라서, 버리면 둘 중 하나가 사라져요. 먼저 터미널에서 커밋하거나 스테이징을 취소하세요.",
     "nameTaken": "버리지 않았어요. {name} 파일이 돌아올 자리에 다른 파일이나 폴더가 있어요. 그것을 옮긴 다음 다시 버리기를 누르세요.",
-    "operation": "버리지 않았어요. 이 저장소에서 머지나 리베이스 같은 작업이 끝나지 않았어요. 먼저 마치거나 중단하세요.",
+    "operation": "버리지 않았어요. 이 저장소에서 Merge나 리베이스 같은 작업이 끝나지 않았어요. 먼저 마치거나 중단하세요.",
     "notHere": "버리지 않았어요. {name} 파일은 Atlas에서 버릴 수 없어요. 터미널에서 하세요.",
     "changedSince": "버리지 않았어요. {name} 파일이 화면에 보인 뒤에 바뀌었어요.",
     "unsupported": "이 컴퓨터에서는 Atlas가 휴지통을 쓸 수 없어요. 파일은 그대로 있으니 폴더에서 지우세요.",
@@ -498,7 +521,7 @@
     "backUnstaged": "{name} 파일의 내용을 되찾았어요. 스테이징은 풀려 있어요.",
     "gone": "이 내용은 이제 보관돼 있지 않아요.",
     "deleteAgain": "다시 지우기",
-    "abortedAt": "{time}에 머지 중단",
+    "abortedAt": "{time}에 Merge 중단",
     "sideAt": "{time}에 충돌 해결"
   },
   "side": {
@@ -521,7 +544,6 @@
     "openIn": "워크트리 {folder}에 열려 있어요",
     "left": "떠나온 커밋",
     "files": "파일 {count, number}개",
-    "lastCommit": "마지막 커밋",
     "lastCommitAt": "마지막 커밋 {when}",
     "showMore": "{count, number}개 더 보기",
     "notInYet": "아직 {branch}에 안 들어간 브랜치",
@@ -532,12 +554,17 @@
     "apart": "커밋 {count, number}개, {branch}에서 갈라진 브랜치가 아니에요",
     "agentWorks": "에이전트가 작업 중이에요",
     "agentWaits": "에이전트가 답을 기다려요",
+    "filesChange": "지금 파일이 바뀌고 있어요",
     "alone": "브랜치가 아니라 커밋 하나에 있어요",
     "aloneNote": "여기서 만든 커밋을 남기려면 브랜치가 필요해요.",
-    "heldElsewhere": "다른 워크트리에 열려 있어 Switch할 수 없어요",
+    "heldElsewhere": "워크트리 {folder}에서 쓰는 중이라 Switch할 수 없어요",
     "inside": "{branch}에 모두 있어요"
   },
   "act": {
+    "rowMenu": "할 수 있는 것",
+    "menuFrom": "여기서 시작",
+    "menuElsewhere": "다른 워크트리에 열림",
+    "menuCopyHash": "해시 복사",
     "branchAndStash": "브랜치와 Stash",
     "newBranch": "New branch",
     "stash": "Stash",
@@ -568,11 +595,23 @@
     "cancel": "취소",
     "close": "닫기",
     "stashAndSwitch": "Stash하고 Switch",
-    "createAndSwitch": "만들고 Switch",
     "branchName": "새 브랜치 이름",
-    "startsFrom": "<b>{from}</b>에서 시작해요.{count, plural, =0 {} other { 커밋 안 한 파일 #개도 함께 가요.}}",
+    "branchNameHint": "이름",
+    "prefix": "앞부분: {prefix}",
+    "prefixes": "브랜치 이름의 앞부분",
+    "noPrefix": "앞부분 없이",
+    "becomesCurrent": "만들면 지금 브랜치가 돼요",
+    "opensInWorktree": "새 워크트리에 열려요",
+    "filesCome": "커밋 안 한 파일 {count, number}개도 함께 와요",
+    "filesAsk": "커밋 안 한 파일 {count, number}개를 어떻게 할지 다음에 골라요",
+    "startsAt": "{name}에서 시작. 바꾸기",
+    "worktreeInstead": "이 폴더에서 에이전트가 작업 중이라 여기서는 브랜치를 바꿀 수 없어요. 새 워크트리에 만들면 둘 다 계속할 수 있어요.",
+    "create": "만들기",
+    "createInWorktree": "새 워크트리에 만들기…",
     "switched": "{count, plural, =0 {Switch했어요.} other {Switch했어요. 파일 #개도 가져왔어요.}}",
     "switchedStashed": "Switch했어요. 파일 {count, number}개는 Stashes에 있어요.",
+    "made": "{count, plural, =0 {만들고 Switch했어요.} other {만들고 Switch했어요. 파일 #개도 가져왔어요.}}",
+    "madeStashed": "만들고 Switch했어요. 파일 {count, number}개는 Stashes에 있어요.",
     "back": "{count, plural, =0 {돌아왔어요.} other {돌아왔어요. 파일 #개도 그대로예요.}}",
     "from": "이전 브랜치: <b>{branch}</b>",
     "hookLeftOut": "저장소의 post-checkout은 실행하지 않았어요.",
@@ -632,7 +671,6 @@
     "seeChanges": "Changes 보기",
     "leftKept": "떠나온 커밋은 남아 있어요.",
     "leftKeep": "오래 두려면 새 브랜치에 담아 주세요.",
-    "leftNewBranch": "떠나온 커밋으로 New branch…",
     "newBranchAsks": "New branch…",
     "leftFacts": "<b>{commit}</b>, 떠나온 커밋",
     "backPopped": "{count, plural, =0 {돌아왔어요.} other {돌아왔어요. 파일 #개도 돌아왔어요.}}",
@@ -646,7 +684,80 @@
       "stashesAll": "변경은 모두 Stashes에 있어요.",
       "again": "다시 누르면 이어서 해요.",
       "show": "Stash 보기"
-    }
+    },
+    "blockedCommitBody": "커밋 안 한 {count, plural, =1 {이 파일을} other {이 파일들을}} 덮어쓰게 돼요. 먼저 커밋한 뒤 다시 해 주세요.",
+    "mergeAsk": {
+      "looking": "충돌하는지 보고 있어요",
+      "counting": "커밋과 파일을 세고 있어요.",
+      "clean": "충돌 없이 Merge할 수 있어요",
+      "clash": "파일 {count, number}개가 충돌해요",
+      "clashBody": "Merge하면 {count, plural, =1 {이 파일} other {이 파일들}}에서 멈추고, Changes에서 고쳐 커밋하면 끝나요.",
+      "blocked": "지금은 Merge할 수 없어요",
+      "unknown": "충돌하는지 확인하지 못했어요",
+      "brings": "커밋 {commits, number}개, 파일 {files, number}개가 들어와요.",
+      "holds": "커밋 {commits, number}개, 파일 {files, number}개",
+      "here": "지금 브랜치",
+      "kept": "커밋 안 한 파일 {count, number}개는 그대로 있어요.",
+      "go": "Merge",
+      "goAndFix": "Merge하고 충돌 고치기",
+      "drop": "여기에 놓으면 Merge",
+      "commits": "커밋 {count, number}개",
+      "again": "다시 확인",
+      "maybe": "Merge할 수 있어요",
+      "maybeBody": "Git 설정에 정한 Merge 프로그램이 이 파일을 합쳐요. 충돌할 수도 있어요.",
+      "maybeToo": "Git 설정에 정한 Merge 프로그램이 합치는 파일 {count, number}개도 충돌할 수 있어요.",
+      "uncommitted": "커밋 안 한 파일 {count, number}개",
+      "fillName": "이름과 이메일 채우기",
+      "band": {
+        "alreadyIn": "커밋이 이미 모두 여기 있어요",
+        "unfinished": "멈춘 Git 작업을 먼저 마치세요",
+        "onNoBranch": "지금은 브랜치가 아니라 커밋에 있어요",
+        "noCommit": "아직 커밋이 없어요",
+        "branchGone": "이 브랜치는 이제 없어요",
+        "locked": "다른 Git이 쓰고 있어요",
+        "foundAside": "중간에 끊긴 작업이 있어요",
+        "agentWorks": "에이전트가 작업 중이에요",
+        "agentWaits": "에이전트가 답을 기다려요",
+        "stopped": "멈춘 Git 작업을 먼저 마치세요",
+        "busy": "다른 작업이 진행 중이에요",
+        "other": "지금은 Merge할 수 없어요"
+      },
+      "putAside": "Stashes에 넣기"
+    },
+    "merged": {
+      "here": "Merge했어요",
+      "whole": "{count, plural, =0 {Merge했어요.} other {Merge했어요. 커밋 #개가 들어왔어요.}}",
+      "undo": "Merge 되돌리기",
+      "undone": "Merge를 되돌렸어요",
+      "onlyFiles": "파일은 Merge 전으로 돌아왔지만, 브랜치에는 Merge가 남아 있을 수 있어요. 지금은 브랜치가 아니라 커밋 하나에 있어요. 사이드바에서 브랜치를 골라 Switch하세요.",
+      "takenBack": "Merge하지 않았어요. 모두 그대로예요.",
+      "notWritten": "Git이 이 파일을 바꾸지 못했어요:",
+      "onlyStashed": "Merge하지 않았어요. Git이 이미 추적하던 파일의 변경은 Stashes에 있어요.",
+      "stashedKept": "이 파일의 전 내용을 여기에 두었어요:",
+      "givenUp": "Git이 Merge를 그만뒀어요",
+      "asBefore": "커밋 안 한 변경은 그대로예요.",
+      "givenUpKept": "이 파일은 제자리에 되돌리지 못했어요. 전 내용은 여기에 두었어요:",
+      "noCommit": "내용은 모두 합쳤지만 커밋을 만들지 못했어요. 아래에서 Git이 말한 것을 해결한 뒤 Merge 마치기를 누르세요.",
+      "byPerson": "멈췄어요. 내용은 모두 합쳤고 Merge 마치기만 남았어요.",
+      "pressName": "Merge: {branch}, 지금 브랜치에",
+      "menuInto": "지금 브랜치에",
+      "menuOf": "{branch} 메뉴",
+      "cutOffKept": "전에 중간에 끊긴 Merge나 Pull의 파일 내용을 여기에 두었어요:",
+      "undoPress": "되돌리기",
+      "nothing": "Merge한 것도 바뀐 것도 없어요.",
+      "undoneBut": "Merge를 되돌렸지만 이 파일은 되돌리지 못했어요",
+      "undoneUnseen": "Merge를 되돌렸지만 파일까지 다 돌아왔는지는 확인하지 못했어요",
+      "undonePartly": "Merge를 일부만 되돌렸어요",
+      "branchMayStay": "브랜치에는 Merge가 남아 있을 수 있어요. 지금은 브랜치가 아니라 커밋 하나에 있어요. 사이드바에서 브랜치를 골라 Switch하세요.",
+      "notBack": "이 파일은 되돌리지 못했어요:",
+      "elsewhere": "{on, select, branch {Merge가 다른 브랜치에 들어갔어요: {branch}} other {Merge가 브랜치가 아니라 커밋 하나에 들어갔어요}}",
+      "stoppedElsewhere": "{on, select, branch {Merge가 다른 브랜치에서 멈췄어요: {branch}} other {Merge가 브랜치가 아니라 커밋 하나에서 멈췄어요}}",
+      "changedMeanwhile": "Merge하는 사이에 바뀐 파일이에요. 누군가의 작업일 수 있어서 그대로 두었어요:",
+      "leftBehind": "그만둔 Merge가 남긴 파일이에요. 내 변경이 아니에요:"
+    },
+    "noteUnread": "전에 끊긴 작업의 기록을 읽지 못했어요",
+    "keptNameless": "어느 파일이었는지는 이 파일을 열어야 알 수 있어요",
+    "leftByMergeBody": "앞선 Merge가 쓴 파일이 남아 있어요. 그때 쓴 내용 그대로이고 내가 고친 것은 없으니, 버린 뒤 다시 확인하세요."
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other { 외 #개}}",
@@ -675,7 +786,7 @@
     "nothingToStash": "Stash할 파일이 없어요.",
     "locked": "바꾼 것이 없어요. 다른 Git이 여기에 쓰고 있어요: {file}. 끝나면 다시 하세요.",
     "unfinished": {
-      "merge": "먼저 머지를 마치거나 중단하세요.",
+      "merge": "먼저 Merge를 마치거나 중단하세요.",
       "rebase": "먼저 리베이스를 마치거나 중단하세요.",
       "cherryPick": "먼저 체리픽을 마치거나 중단하세요.",
       "revert": "먼저 리버트를 마치거나 중단하세요.",
@@ -686,7 +797,23 @@
     "beingWritten": "바꾼 것이 없어요. 편집기 같은 다른 프로그램이 그 사이 이 파일을 저장했어요: {files}. 다시 보고 한 번 더 누르세요.",
     "marked": "Stash하지 않았어요. Git이 변경을 무시하도록 표시된 파일이에요: {files}. 먼저 터미널에서 표시를 푸세요.",
     "unmovable": "바꾼 것이 없어요. 이 폴더의 권한 때문에 이 파일을 옮길 수 없어요: {files}. 폴더의 권한을 바꾼 뒤 다시 하세요.",
-    "busy": "다른 Stash나 Switch가 이 저장소에서 진행 중이에요. 바꾼 것이 없어요. 끝나면 다시 하세요."
+    "busy": "다른 Stash나 Switch가 이 저장소에서 진행 중이에요. 바꾼 것이 없어요. 끝나면 다시 하세요.",
+    "otherMoved": "바꾼 것이 없어요. 보신 뒤에 브랜치의 커밋이 바뀌었어요: {branch}. 다시 보고 한 번 더 누르세요.",
+    "alreadyIn": "커밋이 이미 모두 여기 있어요: {branch}",
+    "onNoBranch": "지금은 브랜치가 아니라 커밋 하나에 있어요. 먼저 브랜치로 Switch하세요.",
+    "conflicts": "바꾼 것이 없어요. 이 파일이 충돌해요: {files}.",
+    "onlyForward": "바꾼 것이 없어요. Git 설정이 Merge 커밋을 막고 있고, 두 브랜치에 서로 다른 커밋이 있어요.",
+    "unrelated": "바꾼 것이 없어요. 두 브랜치에 같은 커밋이 하나도 없어서 Atlas는 Merge하지 않아요.",
+    "ownMerge": "바꾼 것이 없어요. 이 저장소는 이 파일을 자체 프로그램으로 합치는데, Atlas는 그 프로그램을 실행하지 않아요: {files}. 터미널에서 Merge하세요.",
+    "noIdentity": "커밋에 쓸 이름이나 이메일이 Git에 없어요. 채운 뒤 Merge하세요.",
+    "setting": "Merge 방식을 바꾸는 Git 설정이 있어서 미리 확인할 수 없고, 그래서 시작하지 않아요: {setting}. 터미널에서 Merge하세요.",
+    "gitTooOld": "이 컴퓨터의 Git이 오래된 버전이라 미리 확인할 수 없고, 그래서 시작하지 않아요. Git을 업데이트하거나 터미널에서 Merge하세요.",
+    "tooLong": "확인이 너무 오래 걸려서 Merge를 시작하지 않았어요.",
+    "mergeNotFetched": "이 파일의 내용이 이 컴퓨터에 없어서 Merge를 시작하지 않았어요: {files}. Git이 내려받을 수 있게 터미널에서 Merge하세요.",
+    "notTheLast": "이 Merge 뒤에 브랜치가 또 바뀌어서 여기서는 되돌릴 수 없어요.",
+    "knownOnRemote": "이 Merge는 이미 리모트에 있어서 여기서는 되돌릴 수 없어요: {on}",
+    "leftByMerge": "앞선 Merge가 쓴 파일이 남아 있어요: {files}. 내 변경이 아니에요.",
+    "editsAside": "전에 끊긴 Pull이나 Merge 때의 변경이 아직 커밋에만 있어요. 먼저 Stashes에 넣은 뒤 Merge하세요."
   },
   "finder": {
     "find": "브랜치 찾기",
@@ -704,5 +831,169 @@
     "moreBranches": "브랜치 {count, number}개 더 보기",
     "nothing": "따로 시작한 브랜치",
     "unknown": "갈라진 곳을 찾지 못한 브랜치"
+  },
+  "projectTabs": {
+    "list": "프로젝트",
+    "more": "{count}개 더",
+    "add": "프로젝트 추가",
+    "pick": "다른 폴더 고르기…",
+    "find": "프로젝트 찾기",
+    "none": "맞는 프로젝트가 없어요",
+    "opening": "{name} 여는 중",
+    "moved": "{name}, {count}개 중 {position}번째"
+  },
+  "autoPull": {
+    "name": "{branch} 자동 Pull",
+    "nameAlone": "자동 Pull",
+    "value": {
+      "checking": "origin 확인하는 중",
+      "current": "최신",
+      "brought": "{time} 커밋 {count, number}개 받음",
+      "files": "대기: 커밋 안 한 파일 {count, number}개",
+      "agent": "대기: Claude Code",
+      "unfinished": "대기: {act}",
+      "unsent": "대기: Push할 커밋 {count, number}개",
+      "inWay": "대기: 겹치는 파일",
+      "moment": "대기: 방금 바뀜",
+      "noAnswer": "origin 응답 없음",
+      "signIn": "origin 로그인 필요",
+      "stopped": "Pull하지 못함",
+      "noOrigin": "origin 없음",
+      "noBranch": "로컬 {branch} 없음",
+      "unforeseen": "직접 Pull 필요",
+      "unread": "읽지 못함",
+      "agentAsks": "대기: 내 답변",
+      "notFollowing": "origin을 따르지 않음",
+      "cannotAsk": "origin 확인 못 함",
+      "noOriginBranch": "origin/{branch} 없음"
+    },
+    "panel": {
+      "off": {
+        "title": "꺼져 있어요",
+        "body": "10분마다 {branch}에 새 커밋을 받고, 커밋 안 한 파일이 있으면 기다려요."
+      },
+      "current": {
+        "title": "{branch} 최신",
+        "body": "{time}에 확인했어요."
+      },
+      "files": {
+        "title": "커밋 안 한 파일 {count, number}개 때문에 기다려요",
+        "body": "Stash하면 커밋 {commits, number}개를 받아요. Commit했다면 그다음에 Pull을 누르세요.",
+        "titleThere": "{folder} 폴더의 커밋 안 한 파일 {count, number}개 때문에 기다려요",
+        "bodyThere": "그 폴더에서 Stash하면 커밋 {commits, number}개를 받아요. Commit했다면 거기서 Pull을 누르세요."
+      },
+      "agent": {
+        "title": "Claude Code 작업이 끝나길 기다려요",
+        "body": "끝나면 커밋 {commits, number}개를 받아요."
+      },
+      "unfinished": {
+        "title": "끝나지 않은 {act} 때문에 기다려요",
+        "body": "마치거나 중단하세요. 마쳤다면 그다음에 Pull을 누르세요.",
+        "titleThere": "{folder} 폴더에서 끝나지 않은 {act} 때문에 기다려요",
+        "bodyThere": "그 폴더에서 마치거나 중단하세요. 마쳤다면 거기서 Pull을 누르세요."
+      },
+      "unsent": {
+        "title": "origin에 없는 커밋이 {branch}에 {count, number}개 있어요",
+        "body": "Pull을 누르면 양쪽을 합쳐요. 자동 Pull은 Merge 커밋을 만들지 않아요.",
+        "bodyThere": "{folder} 폴더를 열고 Pull을 누르면 양쪽을 합쳐요. 자동 Pull은 Merge 커밋을 만들지 않아요.",
+        "bodyNowhere": "{branch} 브랜치로 Switch한 뒤 Pull을 누르면 양쪽을 합쳐요. 자동 Pull은 Merge 커밋을 만들지 않아요."
+      },
+      "inWay": {
+        "title": "같은 자리에 {name} 파일이 있어요",
+        "body": "받으면 이 파일의 내용을 덮어써요. Git이 변경으로 보여 주지 않는 파일이니 먼저 다른 곳에 옮겨 두세요.",
+        "titleThere": "{folder} 폴더의 같은 자리에 {name} 파일이 있어요"
+      },
+      "moment": {
+        "title": "{branch} 브랜치가 방금 바뀌었어요",
+        "body": "2분 동안 더 바뀌지 않으면 새 커밋을 받아요."
+      },
+      "noAnswer": {
+        "title": "{time}부터 origin이 응답하지 않아요",
+        "body": "10분마다 다시 확인해요."
+      },
+      "signIn": {
+        "title": "origin에 로그인하지 못했어요",
+        "body": "{time}부터 확인하지 못했어요. 터미널에서 로그인한 뒤 다시 확인하세요."
+      },
+      "stopped": {
+        "title": "새 커밋을 받지 못했어요"
+      },
+      "noOrigin": {
+        "title": "이 저장소에는 origin이 없어요",
+        "body": "먼저 원격 저장소를 연결하세요."
+      },
+      "noBranch": {
+        "title": "origin을 따르는 로컬 {branch} 브랜치가 없어요",
+        "body": "{branch} 브랜치로 한 번 Switch한 뒤 켜세요."
+      },
+      "inWayUnknown": {
+        "title": "받아도 되는지 Git이 미리 확인하지 못했어요",
+        "body": "{pull}"
+      },
+      "unread": {
+        "title": "지금 상태를 읽지 못했어요",
+        "body": "스위치에 보이는 것이 지금과 다를 수 있어요."
+      },
+      "agentAsks": {
+        "title": "Claude Code가 내 답변을 기다려요",
+        "body": "답하고 작업이 끝나면 커밋 {commits, number}개를 받아요."
+      },
+      "notFollowing": {
+        "title": "로컬 {branch} 브랜치가 origin/{branch}를 따르지 않아요",
+        "body": "터미널에서 실행하세요: git branch -u origin/{branch} {branch}"
+      },
+      "cannotAsk": {
+        "title": "여기서는 Atlas가 origin을 확인할 수 없어요"
+      },
+      "noOriginBranch": {
+        "title": "마지막 Fetch 때 origin/{branch}가 없었어요",
+        "body": "Fetch를 눌러 다시 확인하세요. origin에서 이름이 바뀌었다면 터미널에서 실행하세요: git remote set-head origin -a"
+      }
+    },
+    "place": {
+      "elsewhere": "{branch} 브랜치는 {folder} 폴더에 열려 있어요. 새 커밋은 거기로 들어가고, 지금 브랜치는 그대로예요.",
+      "nowhere": "{branch} 브랜치를 연 폴더가 없어요. 브랜치만 앞으로 가고 파일은 바뀌지 않아요."
+    },
+    "did": {
+      "row": "{branch}에 커밋 {count, number}개 받음",
+      "more": "{title} 외 {count, number}개",
+      "hint": "받기 전 {branch} 위치를 보여줘요"
+    },
+    "limits": "Atlas가 켜져 있는 동안 이 저장소만 확인해요. fast-forward만 하고, Push나 버리기는 하지 않아요.",
+    "agentsSeen": "작업 중인 에이전트는 Claude Code만 알아봐요. 다른 에이전트는 파일을 저장한 뒤부터 기다려요.",
+    "agentsUnseen": "설정에서 세션 상태 읽기를 꺼서, Claude Code가 작업 중이어도 알아보지 못해요. 파일을 저장한 뒤부터 기다려요.",
+    "hint": "10분마다 {branch}에 새 커밋을 받고, 커밋 안 한 파일이 있으면 기다려요.",
+    "merge": "Merge",
+    "stopped": {
+      "openTwice": "{branch} 브랜치가 폴더 두 곳에 열려 있어요: {folders}. 한 곳을 다른 브랜치로 Switch하세요.",
+      "folderGone": "{branch} 브랜치를 연 {folder} 폴더가 없어졌어요. 폴더를 되돌리거나 그 워크트리를 지우세요.",
+      "notRecorded": "Atlas가 기록을 먼저 남기지 못해서 바뀐 것은 없어요. 디스크가 찼는지 확인하세요.",
+      "gitRefused": "Git의 답: {said} 바뀐 것은 없어요. {pull}",
+      "gitRefusedBare": "Git이 거절했어요. 바뀐 것은 없어요. {pull}",
+      "repositorySettings": "이 저장소의 Git 설정이 다른 프로그램을 실행하게 되어 있어 새 커밋을 받지 않았어요. 그 설정을 먼저 확인하세요.",
+      "writesOverBranches": "이 저장소의 Fetch 설정은 가져온 것을 로컬 브랜치나 태그에 바로 덮어써요. 그래서 Atlas가 알아서 확인하지 않아요.",
+      "unread": "Git이 저장소 상태를 알려 주지 않았어요. {pull}",
+      "halfWritten": "Git이 받다가 중간에 멈췄어요. {files}: 직접 고친 파일이 아니라 origin에서 온 파일이에요. 버리기를 누른 뒤 Pull을 누르세요.",
+      "halfWrittenThere": "Git이 받다가 중간에 멈췄어요. {folder} 폴더의 {files}: 직접 고친 파일이 아니라 origin에서 온 파일이에요. 그 폴더에서 버리기를 누른 뒤 Pull을 누르세요.",
+      "filesMore": "{names} 외 {count, number}개",
+      "gitSaid": "Git의 답: {said}",
+      "lockLeft": "도중에 끝난 Git이 잠금 파일을 남겼어요: {file}. 거기서 실행 중인 Git이 없으면 그 파일을 지우세요.",
+      "originRefused": "origin을 확인하지 못했어요. Git의 답: {said} Fetch를 눌러 직접 확인해 보세요.",
+      "originRefusedBare": "origin을 확인하지 못했어요. Fetch를 눌러 직접 확인해 보세요.",
+      "tooSlow": "origin 확인이 10분 넘게 걸려서 멈췄어요. 터미널에서 한 번 Fetch한 뒤 다시 확인하세요.",
+      "otherAddress": "켤 때와 origin 주소가 달라졌어요. 새 주소에서 받으려면 껐다가 다시 켜세요.",
+      "otherBranch": "origin의 기본 브랜치가 바뀌었어요: {other}. 그 브랜치를 받으려면 껐다가 다시 켜세요.",
+      "branchGone": "origin에 {branch} 브랜치가 더는 없어요. 이름이 바뀌었다면 이 스위치를 끄고, 터미널에서 실행한 뒤 다시 켜세요: git remote set-head origin -a",
+      "cannotAsk": "이 저장소의 Git 설정에 로그인이나 서명에 쓸 프로그램이 따로 있어서 Atlas가 origin을 확인하지 않아요. 터미널에서 Fetch하면 새 커밋은 그대로 받아요. 그 설정을 전역 Git 설정으로 옮겨도 돼요.",
+      "otherCase": "{folder} 폴더가 {branch} 대신 {other} 이름으로 열려 있어요. 이 디스크에서는 두 이름이 같은 브랜치라, 새 커밋을 받으면 그 폴더의 파일만 예전 그대로 남아요. 그 폴더에서 실행하세요: git checkout {branch}"
+    },
+    "notSet": "스위치를 바꾸지 못해서 그대로예요.",
+    "ask": "다시 확인",
+    "waitsSince": "{time}부터 기다리고 있어요.",
+    "tryPull": {
+      "here": "Pull을 눌러 직접 받아 보세요.",
+      "there": "{folder} 폴더를 열고 Pull을 눌러 직접 받아 보세요.",
+      "nowhere": "{branch} 브랜치로 Switch한 뒤 Pull을 눌러 직접 받아 보세요."
+    }
   }
 }

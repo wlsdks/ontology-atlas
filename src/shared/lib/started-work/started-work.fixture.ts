@@ -1,3 +1,4 @@
+import type { SavedRules } from '@/shared/contract/new-tasks';
 import { vi } from 'vitest';
 
 import type { StartedTask, StartedWorkLink, StartPreview } from './started-work-link';
@@ -33,6 +34,8 @@ export const startedTask: StartedTask = {
   branch: plannedStart.branch,
   folder: plannedStart.folder,
   account: null,
+  model: null,
+  rules: null,
   commit: plannedStart.from.commit,
   baseGone: null,
   startedAt: 1_798_000_100_000,
@@ -70,3 +73,14 @@ export function scriptedStartedWork(calls: Partial<StartedWorkLink> = {}) {
     ...calls,
   };
 }
+
+/** Two versions of a project's rules, the second of them the usual one of Opus. */
+export const twoVersions: SavedRules = {
+  versions: [
+    { number: 2, savedAtMs: 1_798_000_000_000, canBeRead: true, usualOf: ['opus'], answeredFor: ['opus'], inUseBy: null },
+    { number: 1, savedAtMs: 1_797_900_000_000, canBeRead: true, usualOf: [], answeredFor: [], inUseBy: null },
+  ],
+  next: 3,
+  folder: { kind: 'new' },
+  canBeUsedHere: true,
+};

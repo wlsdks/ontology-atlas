@@ -6,6 +6,7 @@ import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accou
 import type { AccountList } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { detectAgentRuntimes, type AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 import { onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import type { StartCommand } from '@/shared/contract/project-terminals';
 
 import type { Startable } from '../../../model/work/started-programs';
 import { projectDesk } from '../desk';
@@ -14,14 +15,21 @@ const TOOL_OF = { claude: 'claudeCode', codex: 'codex' } as const;
 
 export interface StartableAgent extends Startable {
   isSignedOut: boolean;
+  /** Which account it opens on could not be read. */
+  isAccountUnknown: boolean;
   /** How much of its plan is used, of the account it opens on; `null` where Atlas has no figure. */
   usage: PlanUsage['usage'] | null;
 }
 
+/** A command of the project, with the script's whole text. */
+export type StartableCommand = Startable & { text: string };
+
+export const startableCommand = ({ line, text }: StartCommand): StartableCommand => ({ line, name: line, agent: null, text });
+
 export interface Startables {
   agents: readonly StartableAgent[];
-  /** With the script's text; at most three, those a person starts most first. `null` until the file was read. */
-  commands: readonly (Startable & { text: string })[] | null;
+  /** At most three, those a person starts most first. `null` until the file was read. */
+  commands: readonly StartableCommand[] | null;
 }
 
 /**
@@ -46,7 +54,9 @@ export function useStartables(project: string): Startables | null {
     return () => void (isStale = true);
   }, [project, plans.nowMs]);
   const { start } = useSyncExternalStore(projectDesk.subscribe, () => projectDesk.of(project));
-  const list = accounts?.of === project ? accounts.list : null;
+  const asked = accounts?.of === project ? accounts : null;
+  const list = asked?.list ?? null;
+  const isAccountUnknown = start?.isAccountUnknown === true || (asked !== null && list?.chosen?.is !== 'account');
   return useMemo(() => {
     if (runtimes === null) return null;
     const opensOn = list?.chosen?.is === 'account' ? list.chosen.id : null;
@@ -60,9 +70,10 @@ export function useStartables(project: string): Startables | null {
         name: found.label,
         agent: TOOL_OF[command],
         isSignedOut: account?.isSignedOut === true,
+        isAccountUnknown: command === 'claude' && isAccountUnknown,
         usage: (account && plans.accounts.find((plan) => plan.id === account.id)?.usage) ?? null,
       }];
     });
-    return { agents, commands: start?.commands.map(({ line, text }) => ({ line, name: line, agent: null, text })) ?? null };
-  }, [runtimes, start, list, plans.accounts]);
+    return { agents, commands: start?.commands.map(startableCommand) ?? null };
+  }, [runtimes, start, list, isAccountUnknown, plans.accounts]);
 }

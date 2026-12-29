@@ -181,6 +181,11 @@ pub fn would_go_unsigned(repo_root: &Path) -> Result<bool, String> {
     hardened_git::own_commit_goes_unsigned(repo_root, app_environment()).map_err(refused)
 }
 
+/// Whether a merge here checks signatures with a program that the repository names.
+pub fn merge_starts_named_signer(repo_root: &Path) -> Result<bool, String> {
+    hardened_git::merge_starts_named_signer(repo_root, app_environment()).map_err(refused)
+}
+
 /// Refuses when there are any of these documents, before a command changes something of its own or
 /// says something else about them. The run that would store or write one is refused as well.
 pub fn refuse_filtered(documents: &[String]) -> Result<(), String> {
@@ -193,7 +198,7 @@ pub fn refuse_filtered(documents: &[String]) -> Result<(), String> {
 
 /// Every app `git` starts here: `hardened-git`'s one table of arguments, environment and config
 /// pre-read, from the app's search path. Hooks stay off for every run but a person's `commit`, which
-/// runs their pre-commit hook (see `classify_git_error`) and never starts from [`run_local`]; a
+/// runs their pre-commit hook (see `classify_git_error`), and a merge marked as theirs, and neither starts from [`run_local`]; a
 /// local read cannot fetch.
 /// A translations folder that cannot exist: Git finds none there and speaks English, while every
 /// other program keeps the person's locale.
@@ -203,11 +208,11 @@ pub(crate) const NO_TRANSLATIONS: &str = "/dev/null/no-translations";
 pub(crate) const NO_TRANSLATIONS: &str = r"C:\Windows\NUL\no-translations";
 
 /// The setting that keeps Git's own words English, the only words `classify_git_error` reads.
-/// Hooks run only for `commit` (`hardened-git`'s argument table), and a hook runs in the person's
-/// own locale as in their terminal, so a commit points Git alone away from its translations; any
+/// Hooks run only for a person's commit or merge (`hardened-git`'s argument table), and a hook runs in the person's
+/// own locale as in their terminal, so such a run points Git alone away from its translations; any
 /// other run reads in the C locale.
 fn untranslated(args: &[&str]) -> (&'static str, &'static str) {
-    if hardened_git::subcommand_of(args) == Some("commit") {
+    if hardened_git::subcommand_of(args) == Some("commit") || hardened_git::starts_hooks(args) {
         ("GIT_TEXTDOMAINDIR", NO_TRANSLATIONS)
     } else {
         ("LC_ALL", "C")
@@ -454,10 +459,43 @@ pub fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), String> {
     }
 }
 
+/// [`refuse_named_program`] for a merge that asks no remote: only what a commit could change on the way.
+pub fn refuse_setting_changed_on_the_way(cwd: &Path) -> Result<(), String> {
+    match hardened_git::setting_changed_on_the_way(cwd, app_environment()).map_err(refused)? {
+        Some(setting) => Err(coded("network-local-command-config", setting)),
+        None => Ok(()),
+    }
+}
+
 /// Spawns so the wait has a deadline and the whole attempt is ended on expiry. Every run that
 /// reaches a remote starts here, and none does past [`refuse_named_program`].
 pub fn run_network_git(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     run_network_git_bytes(cwd, Purpose::change(turn), args).map(GitRun::from)
+}
+
+/// [`run_network_git`] for a run nobody pressed: given up after `longest`, and ended as soon as `stop`
+/// answers true, so that no press waits behind it.
+pub fn run_network_git_until(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+    longest: Duration,
+    stop: &dyn Fn() -> bool,
+) -> Result<StoppableRun, String> {
+    refuse_named_program(cwd, args)?;
+    let began = Instant::now();
+    // The group is ended at its own clock; this one is for a start or an end the system holds.
+    let is_held = || began.elapsed() > longest.saturating_add(ENDING);
+    let terms = RunTerms {
+        network: true,
+        stop: Some(&|| stop() || is_held()),
+        ..RunTerms::within(Purpose::change(turn), longest)
+    };
+    match run_in_own_group(cwd, args, terms) {
+        Ok(output) => Ok(StoppableRun::Finished(output.into())),
+        Err(FailedRun(GitRunError::Stopped, _)) if !is_held() => Ok(StoppableRun::Stopped),
+        Err(failed) => Err(failed.into_code(args, "git-network-timeout")),
+    }
 }
 
 /// What a pull asks without a turn, each a read of Git's.
@@ -576,6 +614,24 @@ pub fn run_git_write_on_index(
     run_own(cwd, kind, args, terms)
 }
 
+/// A change of `index_file` and of the files in `cwd`, whose Git has `held` open as its input: a lock on
+/// that file lasts until both Atlas and that Git ended.
+pub(crate) fn run_git_write_held(
+    turn: &Turn,
+    cwd: &Path,
+    args: &[&str],
+    index_file: &Path,
+    held: &std::fs::File,
+) -> Result<GitOutput, String> {
+    let kind = LocalRun::Write(turn);
+    let terms = RunTerms {
+        held: Some(held),
+        index_file: Some(index_file),
+        ..kind.terms()
+    };
+    run_own(cwd, kind, args, terms)
+}
+
 /// How a run the person may stop ended.
 #[derive(Debug)]
 pub enum StoppableRun {
@@ -585,7 +641,8 @@ pub enum StoppableRun {
     Stopped,
 }
 
-/// The one run no clock ends: a commit, whose hooks and signing may take as long as they need while
+/// The one run no clock ends: a person's commit, or a merge `hardened_git::as_persons_merge` marked,
+/// whose hooks and signing may take as long as they need while
 /// the page says that they run and offers Stop. Once `stop` answers true, its group is ended as an
 /// expired run's is and the caller has its answer within [`ENDING`], also when the system holds the
 /// start or the end of `git`. One that is stopped before it began starts nothing.
@@ -615,6 +672,7 @@ struct RunTerms<'a> {
     purpose: Purpose,
     network: bool,
     stdin: Option<&'a [u8]>,
+    held: Option<&'a std::fs::File>,
     index_file: Option<&'a Path>,
     /// For a question asked again and again.
     indexes: Option<&'a PageIndexes>,
@@ -631,6 +689,7 @@ impl RunTerms<'_> {
             purpose,
             network: false,
             stdin: None,
+            held: None,
             index_file: None,
             indexes: None,
             variables: &[],
@@ -835,6 +894,7 @@ struct GroupRun {
     purpose: Purpose,
     network: bool,
     stdin: Option<Vec<u8>>,
+    held: Option<std::io::Result<std::fs::File>>,
     index_file: Option<PathBuf>,
     indexes: PageIndexes,
     max_output: usize,
@@ -862,6 +922,7 @@ impl GroupRun {
             purpose: terms.purpose,
             network: terms.network,
             stdin: terms.stdin.map(<[u8]>::to_vec),
+            held: terms.held.map(std::fs::File::try_clone),
             index_file: terms.index_file.map(Path::to_path_buf),
             indexes: terms.indexes.cloned().unwrap_or_default(),
             max_output: terms.max_output,
@@ -882,6 +943,7 @@ impl GroupRun {
         invocation.timeout = self.deadline;
         invocation.stop = Some(&given_up);
         invocation.stdin = self.stdin.as_deref();
+        invocation.held = self.held.transpose().map_err(GitRunError::Spawn)?;
         invocation.index_file = self.index_file.as_deref();
         invocation.kept = self.indexes.kept();
         invocation.end_group = Some(&end_group);

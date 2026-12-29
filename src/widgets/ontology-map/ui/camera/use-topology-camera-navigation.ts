@@ -1,4 +1,5 @@
 import { branchFocusTarget, branchTargetLeash } from "./branch-frame/target";
+import { holdNamedExtent } from "./branch-frame/named-extent";
 import { selectionSlideTarget } from "./branch-frame/selection-margin";
 
 import {
@@ -277,6 +278,7 @@ export function useTopologyCameraNavigation({
     // Put the actual DOM width of INDEX/selection inspector into the same safe inset syntax.
     const tokens = cameraTokens(rawTokens);
     const fitTokens = overviewFitTokens(tokens);
+        if (overviewFitRef.current === "full") holdNamedExtent(world, focusedSlugRef.current, { width, height }, fitTokens);
         const overviewBounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
     const dialFit = dialOverviewFit(world);
     // The overview a deselect lands on: a concept's panel, open or folding behind a deselect in flight, does not count.

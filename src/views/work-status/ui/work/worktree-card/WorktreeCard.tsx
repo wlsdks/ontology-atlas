@@ -17,9 +17,9 @@ import { menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { RowStanding } from '../../../model/talk/row-standing';
-import { isOpen, runsAgent } from '../../../model/work/work-desk';
-import { useAge } from '../../sessions/use-age';
-import { AgentMark } from '../AgentMark';
+import { isOpen } from '../../../model/work/work-desk';
+import { runsAgent, useAge } from '@/widgets/work-monitor';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { taskFolders, workDesk } from '../desk';
 import { lostPlaceOf, usePlaceWords } from '../use-place-words';
 import { useRefusalWords } from '../use-refusal-words';
@@ -176,7 +176,8 @@ function Body({ task, isWorking, isStopping, nowMs, onSeeFiles }: Pick<WorktreeC
   const facts = useFolderFacts(task.id, isThere && tidied === null && !isOpen(task) ? press?.is ?? '' : null);
   const bringBack = (word: string) => <Button size="sm" variant="outline" data-testid="worktree-card-bring-back" busy={press?.is === 'bringsBack'} busyLabel={t('bringingBack')} onClick={() => void taskFolders.bringBack(task.id)}>{word}</Button>;
   const branch = <Fact icon={GitBranch} name={task.branch} isCode acts={<Copy text={task.branch} testId="worktree-card-copy-branch">{t('copy')}</Copy>} />;
-  const folder = (note?: string) => <Fact icon={Folder} name={folderName(task.folder)} isCode note={note} acts={<><Act testId="worktree-card-show" onPress={() => void call('task_folder_show', { task: task.id })}>{t('fileManager', { app: fileManager() })}</Act><Copy text={task.folder} testId="worktree-card-copy-folder">{t('copyPath')}</Copy></>} />;
+  const copyFolder = <Copy text={task.folder} testId="worktree-card-copy-folder">{t('copyPath')}</Copy>;
+  const folder = (note?: string) => <Fact icon={Folder} name={folderName(task.folder)} isCode note={note} acts={<><Act testId="worktree-card-show" onPress={() => void call('task_folder_show', { task: task.id })}>{t('fileManager', { app: fileManager() })}</Act>{copyFolder}</>} />;
 
   if (tidied && lost?.is === 'gone') {
     return (
@@ -206,7 +207,11 @@ function Body({ task, isWorking, isStopping, nowMs, onSeeFiles }: Pick<WorktreeC
     return (
       <>
         <Head title={words.short} text={words.text} said={said} />
-        <Band isRaised>{branch}</Band>
+        <Band isRaised>
+          {tidied && tidied.files > 0 ? <Fact icon={FileText} name={t('files', { count: tidied.files })} /> : null}
+          {branch}
+          {tidied ? <Fact icon={Folder} name={folderName(task.folder)} isCode acts={copyFolder} /> : null}
+        </Band>
       </>
     );
   }

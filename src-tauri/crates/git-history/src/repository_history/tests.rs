@@ -228,6 +228,28 @@ fn a_search_finds_by_subject_body_author_and_hash() {
 }
 
 #[test]
+fn a_search_without_a_start_looks_through_every_branch_and_one_with_it_through_that_one() {
+    let planted = Planted::new("search-every-branch");
+    let here = planted.commit_by(MINA, "one of both");
+    planted.git(&["switch", "--quiet", "--create", "aside"]);
+    let aside = planted.commit_by(MINA, "stop at ten");
+    planted.git(&["update-ref", "refs/remotes/origin/far", &aside]);
+    planted.git(&["switch", "--quiet", "--detach", &here]);
+
+    assert_eq!(planted.found("stop at"), ["stop at ten"]);
+    assert_eq!(planted.found(&aside[..8]), ["stop at ten"]);
+    // Only the remote's branch holds it now.
+    planted.git(&["branch", "--quiet", "--delete", "--force", "aside"]);
+    assert_eq!(planted.found("stop at"), ["stop at ten"]);
+
+    let of_one = |query| subjects(&planted.page(Some(&here), 0, Some(query)));
+    assert!(of_one("stop at").is_empty());
+    assert_eq!(of_one("one of"), ["one of both"]);
+    // The plain history stays that of the checked-out branch.
+    assert_eq!(subjects(&planted.page(None, 0, None)), ["one of both"]);
+}
+
+#[test]
 fn a_history_before_the_first_commit_is_empty_and_outside_a_repository_none() {
     let planted = Planted::new("history-none");
     let page = planted.page(None, 0, None);

@@ -6,9 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { newestStepOf, type RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 import type { TerminalProgram } from '@/shared/lib/work-status/tauri-work-status';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-
-import { isOnlyRunning } from '../../sessions/list-layout';
-import { useAge } from '../../sessions/use-age';
+import { isOnlyRunning, useAge } from '@/widgets/work-monitor';
 
 /** The name of the terminal an agent runs in, or `none`, as the sentences here choose by. */
 export function useTerminalName(): (terminal: TerminalProgram | null) => string {

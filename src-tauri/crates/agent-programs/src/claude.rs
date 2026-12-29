@@ -20,12 +20,12 @@ use std::time::Duration;
 
 use agent_talk::program::{
     AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HoldsBy,
-    HookLine, HookWay, InputLine, IsJudged, LastModel, Named, OnAccount, OwnCommand, Record,
-    Report, RuledCall, RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells,
-    TextOfWord, ToHandOver, ToolCall, ToolGiven, Word,
+    HookLine, HookWay, InputLine, IsJudged, LastModel, ModelName, Named, OnAccount, OwnCommand,
+    Record, Report, RuledCall, RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram,
+    Tells, TextOfWord, ToHandOver, ToolCall, ToolGiven, Word,
 };
 use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::shell_word::ShellWord;
 use crate::{ModeNews, OpensIn, Program, RunningTurn};
@@ -99,6 +99,25 @@ impl TalkProgram for ClaudeCode {
 
     fn goes_on(&self, session: &str) -> String {
         format!(" --resume {session}")
+    }
+
+    fn takes_model(&self, model: &ModelName) -> String {
+        format!(" --model '{}'", model.as_str())
+    }
+
+    fn leaves_out(&self, files: &[String], unwritten: &[String]) -> Option<Map<String, Value>> {
+        // One `/` more has it begin at the root of the disk.
+        let deny = unwritten.iter().map(|path| format!("Edit(/{path})"));
+        let deny: Vec<String> = deny.collect();
+        Some(Map::from_iter([
+            ("claudeMdExcludes".to_owned(), json!(files)),
+            ("permissions".to_owned(), json!({ "deny": deny })),
+        ]))
+    }
+
+    /// One before it reads a rule behind a link all the same.
+    fn leaves_out_since(&self) -> Option<[u16; 3]> {
+        Some([2, 1, 239])
     }
 
     fn refuses_with(&self) -> u8 {

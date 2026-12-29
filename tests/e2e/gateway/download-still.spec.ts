@@ -27,7 +27,8 @@ test.describe("overview — still", () => {
       addEventListener(
         "transitionrun",
         (event) => {
-          if (/color/i.test(event.propertyName)) return;
+          // Words kept back until the visitor's computer is known then show at once: visibility has nothing between its ends.
+          if (/color|^visibility$/i.test(event.propertyName)) return;
           const target = event.target as Element;
           runs.push(`${event.propertyName} on ${target.closest("[data-testid]")?.getAttribute("data-testid") ?? target.tagName}`);
         },
@@ -56,15 +57,15 @@ test.describe("overview — still", () => {
     await waitFrames(page, 3);
     expect(animationsSeen, "an animation exists under reduced motion").toEqual([]);
     const transitionRuns = await page.evaluate(() => (window as unknown as { __transitionRuns: string[] }).__transitionRuns);
-    expect([...new Set(transitionRuns)], "a property other than colour transitioned under reduced motion").toEqual([]);
+    expect([...new Set(transitionRuns)], "something moved under reduced motion").toEqual([]);
 
     const drawn = () => page.evaluate((names) => names.map((name) => document.querySelector(`[data-testid="overview-stage-${name}"]`)!.innerHTML), SCENES);
     await expect.poll(async () => (await drawn()).every(Boolean), { message: "a scene never came" }).toBe(true);
     const first = await drawn();
     await waitFrames(page, 20);
     expect(await drawn(), "a scene moved by itself").toEqual(first);
-    // The first scene ends with the overlap it is there to show.
-    await expect(page.getByTestId("overview-stage-start").getByText("Two tasks changed Payments")).toBeVisible();
+    // The first scene ends on the agent's report, with what it left out.
+    await expect(page.getByTestId("overview-stage-start").getByText("The order history page is not fixed.")).toBeVisible();
   });
 
   test.describe("with scripting off", () => {

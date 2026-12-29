@@ -16,7 +16,7 @@ interface Held {
 }
 
 /** So long a shell without a program may still wait for the line; later it is one whose program is over, unseen between two looks. */
-const LINE_ARRIVES_MS = 10_000;
+const LINE_ARRIVES_MS = 15_000;
 
 /** The programs started so, by terminal. `runsProgram` answers `null` where the system does not say. */
 export function createStartedPrograms(runsProgram: (terminal: string) => Promise<boolean | null>, now: () => number) {

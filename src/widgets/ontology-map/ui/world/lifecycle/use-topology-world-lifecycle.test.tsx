@@ -112,7 +112,7 @@ function storeOf() {
 
 function fixedRefs(worldRef: { current: TopologyWorld | null }) {
   return {
-    worldRef, viewportRef: ref({ width: 0, height: 0, dpr: 1 }), cameraRef: ref(null), overviewFitRef: ref("full"),
+    worldRef, viewportRef: ref({ width: 0, height: 0, dpr: 1 }), cameraRef: ref(null), overviewFitRef: ref("full"), focusedSlugRef: ref(null),
     expandedParentsRef: ref(new Set()), clusteredIdsRef: ref(new Set()), cameraTokens: (t: unknown) => t, cameraTargetRef: ref(null),
     userDrivenCameraRef: ref(false), hasInitializedRef: ref(false), domeRuntimeRef: ref(null), overviewScaleRef: ref(1),
     cameraAngularFreqRef: ref(null), pendingSpotlightFitRef: ref(false), runSpotlightFitRef: ref(null), containerRef: ref(null),

@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { GoesOn, wholeOf } from '../../ask/WaitCard';
 import { StateGlyph } from '../StateGlyph';
 import { goesOn, useAskQuestion, useAskWhere, type OutsideAsk as Ask } from '../../ask/ask-words';
-import { useAge } from '../../sessions/use-age';
+import { useAge } from '@/widgets/work-monitor';
 import { COMMAND_CLASS } from './DoingNow';
 import { Said } from './StateSentence';
 

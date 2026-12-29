@@ -24,6 +24,7 @@ pub mod held_files;
 pub mod named_commit;
 pub mod passages;
 pub mod scoped_reads;
+pub mod second_names;
 #[cfg(any(test, feature = "test-hooks"))]
 #[expect(
     clippy::unwrap_used,

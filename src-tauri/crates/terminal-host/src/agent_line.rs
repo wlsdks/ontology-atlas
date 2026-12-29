@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use agent_talk::program::{
-    Called, ON_THE_ACCOUNT, OnAccount, SETTINGS_OF_THE_LINE, TalkProgram, on_the_path,
+    Called, ModelName, ON_THE_ACCOUNT, OnAccount, SETTINGS_OF_THE_LINE, TalkProgram, on_the_path,
 };
 use uuid::Uuid;
 
@@ -121,12 +121,31 @@ pub(crate) fn named_folder(program: &dyn TalkProgram, folder: &str) -> String {
     variable.map_or_default(|variable| format!(r#"export {variable}="{folder}"; "#))
 }
 
+/// Whether what `call` starts says that it is of the version `since` or a later one.
+fn is_since(call: &str, since: [u16; 3]) -> String {
+    let [major, minor, patch] = since;
+    format!(
+        r"{call} --version </dev/null 2>/dev/null | command awk -F'[^0-9]+' 'NR == 1 {{ is = $1 > {major} || ($1 == {major} && ($2 > {minor} || ($2 == {minor} && $3 >= {patch}))) }} END {{ exit !is }}'"
+    )
+}
+
+/// What the line does with the settings of the run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HandsOver {
+    Nothing,
+    /// The agent starts without them where it may not take them.
+    WhereItTakesThem,
+    /// It starts with them or not at all.
+    OrStartsNothing,
+}
+
 pub(crate) fn agent_line(
     account_shell: &Path,
     program: &dyn TalkProgram,
     start: &TalkStart,
     on: OnAccount,
-    hands_over: bool,
+    model: Option<&ModelName>,
+    hands_over: HandsOver,
     marks: &AgentMarks,
 ) -> Result<AgentLine, Refusal> {
     let message = match start {
@@ -155,19 +174,25 @@ pub(crate) fn agent_line(
             Called::ByTheWord,
         ),
     };
-    let (decides, option) = if hands_over {
-        (decides(program, called), program.takes_settings())
-    } else {
+    let (decides, option) = if hands_over == HandsOver::Nothing {
         (String::new(), String::new())
+    } else {
+        (decides(program, called), program.takes_settings())
     };
+    let model = model.map_or_default(|model| program.takes_model(model));
     let message_behind_a_mark = if has_message { " -- \"$1\"" } else { "" };
     let begin = |session: &Uuid| {
         format!(
-            "{call}{}{option}{message_behind_a_mark}",
+            "{call}{}{model}{option}{message_behind_a_mark}",
             program.begins(&session.to_string())
         )
     };
-    let go_on = |session: &Uuid| format!("{call}{}{option}", program.goes_on(&session.to_string()));
+    let go_on = |session: &Uuid| {
+        format!(
+            "{call}{}{model}{option}",
+            program.goes_on(&session.to_string())
+        )
+    };
     let status = program.refuses_with();
     let runs = match start {
         TalkStart::First { session, .. } => format!("{}; atlas_left=$?", begin(session)),
@@ -198,13 +223,23 @@ pub(crate) fn agent_line(
     };
     let account = of_the_list.map(|variable| format!("{}; ", take_chosen_folder(variable)));
     let account = account.unwrap_or_default();
+    let afterwards = afterwards(marks, program.name(), Then::TheirShell);
+    let or_nothing = if hands_over == HandsOver::OrStartsNothing {
+        let since = program.leaves_out_since();
+        let since = since.map_or_else(|| "false".to_owned(), |since| is_since(&call, since));
+        format!(
+            r#"{{ [ -n "${SETTINGS_OF_THE_LINE}" ] && {since}; }} || {{ {}; atlas_left=126; {afterwards}; exit; }}; "#,
+            marks.takes_no_other_rules()
+        )
+    } else {
+        String::new()
+    };
     Ok(AgentLine {
         shell: line_shell(account_shell),
         line: format!(
-            "{BEFORE}; {knows}; atlas_knew=$?; {}; {account}{decides}{taken}{runs}; {}; {}",
+            "{BEFORE}; {knows}; atlas_knew=$?; {}; {account}{decides}{taken}{or_nothing}{runs}; {}; {afterwards}",
             runs_or_ends(marks),
-            not_there(&knows),
-            afterwards(marks, program.name(), Then::TheirShell)
+            not_there(&knows)
         ),
         variable: has_message.then_some((FIRST_MESSAGE, message.into())),
     })
@@ -272,7 +307,8 @@ mod tests {
             &ClaudeCode,
             start,
             OnAccount::TheTerminals,
-            false,
+            None,
+            HandsOver::Nothing,
             &marks,
         )?;
         let knows = "command -v claude >/dev/null 2>&1";

@@ -48,6 +48,10 @@ impl Processes for OneTree {
         KernelProcesses.executable(pid)
     }
 
+    fn running_apps(&self) -> HashMap<PathBuf, String> {
+        KernelProcesses.running_apps()
+    }
+
     fn working_folder(&self, pid: u32) -> Option<PathBuf> {
         KernelProcesses.working_folder(pid)
     }

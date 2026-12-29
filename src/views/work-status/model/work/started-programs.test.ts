@@ -21,7 +21,7 @@ it('names a terminal by what was started in it until that is over, and not while
   expect(isNamed()).toBe(false);
 
   programs.start('t1', dev);
-  system.now = 11_000;
+  system.now = 16_000;
   await programs.look();
   expect(isNamed(), 'it began and ended between two looks').toBe(false);
 });

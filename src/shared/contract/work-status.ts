@@ -17,6 +17,8 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null; code: never };
     /** What each Claude Code session in the repository's worktrees or an open started task says of itself, and how the last read of the list went. */
     work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
+    /** The icon of an app that a program of the last reading belongs to. */
+    work_status_app_icon: { kind: 'fetch'; input: WorkStatusAppIconInput; output: ProgramIcon; code: never };
     /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
     work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead; code: never };
     /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
@@ -27,7 +29,7 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_last_words: { kind: 'fetch'; input: WorkStatusLastWordsInput; output: LastWords; code: never };
     /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
     work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
-    /** Whether anything changed in the worktree the open folder stands in, without reading it. */
+    /** Whether anything changed in the worktree the open folder stands in, without reading it, and in which worktrees of the repository files change now. */
     work_status_open_worktree: { kind: 'fetch'; input: WorkStatusOpenWorktreeInput; output: OpenWorktree | null; code: never };
     /** Which agent session holds which worktree of a repository, and how each worktree stands against the base branch. */
     work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
@@ -334,6 +336,11 @@ changedAt: number | null,
  */
 isNew: boolean, };
 
+/**
+ * A worktree's id, as the list of worktrees and the agents' read give it.
+ */
+export type ChangingWorktreeId = string;
+
 export type CleanupItem = {
 /**
  * `branch:<name>`, `worktree:<id>`, or `listed:<n>` for a worktree that is never a candidate.
@@ -524,7 +531,11 @@ ports: Array<PortRow> | null,
 /**
  * None: not read in this sample.
  */
-outsidePrograms: OutsidePrograms | null, };
+outsidePrograms: OutsidePrograms | null,
+/**
+ * Every session, agent and program above, the heaviest first.
+ */
+weights: Array<Weight>, };
 
 export type LoadStatus = "read" | "failed";
 
@@ -578,9 +589,22 @@ stamp: string,
  * Every changed file after this is told; `None` while the person has the pulse off and where
  * the system has none.
  */
-watchedSinceAt: Moment | null, lastChangeAt: Moment | null, };
+watchedSinceAt: Moment | null, lastChangeAt: Moment | null,
+/**
+ * The worktrees of the repository, this one too, where a file changed in the last two minutes.
+ * Empty also where nothing watches: it never says that nobody works.
+ */
+changingWorktreeIds: Array<ChangingWorktreeId>, };
 
-export type OutsideProgram = { name: PlainText, count: number, cpuCores: number | null, memoryBytes: number, };
+export type OutsideProgram = { name: PlainText,
+/**
+ * The bundle identifier of the app it belongs to; none for a program that is no app's.
+ */
+app: PlainText | null,
+/**
+ * What it is in plain words, of a program whose own name says little; none for any other.
+ */
+plain: PlainKind | null, count: number, cpuCores: number | null, memoryBytes: number, };
 
 /**
  * What runs outside the sessions the page sent. An agent of this repository that is not among them
@@ -588,17 +612,23 @@ export type OutsideProgram = { name: PlainText, count: number, cpuCores: number 
  */
 export type OutsidePrograms = {
 /**
- * Largest memory first, at most 40.
+ * Largest share of the cores or the memory first, at most 40.
  */
 programs: Array<OutsideProgram>,
 /**
  * Those past 40 as one sum; none when none.
  */
-rest: ProgramSum | null,
+rest: RestOfPrograms | null,
 /**
  * Largest memory first, at most 20.
  */
 agents: Array<AgentElsewhere>, };
+
+/**
+ * What a program without an app is to a person who does not know its name. A closed list: every other
+ * program goes by its own name.
+ */
+export type PlainKind = "terminal" | "webPage" | "node" | "python" | "rust";
 
 /**
  * Plain text from the person's own tool: shown, never parsed, linked or sent on.
@@ -617,9 +647,19 @@ export type PortRow = {
  */
 ports: Array<number>, holder: PortHolder, tool: LoadTool,
 /**
+ * A server a person or an agent started, whoever holds it; an app or a part of macOS that listens is
+ * none. With a holder that is no session, nobody here answers for it.
+ */
+isServer: boolean,
+/**
  * The program's name; none for one its kind tells, Node.js or Python, unless an app brought it.
  */
 name: PlainText | null,
+/**
+ * The bundle identifier of the app it belongs to, as in the list of outside programs; none for a
+ * program that is no app's, and for any that runs for an agent.
+ */
+app: PlainText | null,
 /**
  * The file name of the script it runs; none when it has none to show.
  */
@@ -643,7 +683,12 @@ memoryBytes: number | null,
  */
 stopPid: number | null, };
 
-export type ProgramSum = { count: number, cpuCores: number | null, memoryBytes: number, };
+export type ProgramIcon = {
+/**
+ * 64 by 64 points in base64; `null` for an app that is not in the last reading, and while load is
+ * not switched on.
+ */
+png: string | null, };
 
 export type PulseStep = {
 /**
@@ -655,6 +700,15 @@ atMs: number, count: number, };
  * Where an explicit `git push` sends: its remote and refspecs as written, masked.
  */
 export type PushTarget = { remote: string, refspecs: Array<string>, };
+
+/**
+ * The programs without a line of their own, as one sum.
+ */
+export type RestOfPrograms = {
+/**
+ * How many programs; `count` is of their processes.
+ */
+programs: number, count: number, cpuCores: number | null, memoryBytes: number, };
 
 /**
  * For a message on whatever screen is open: it names no repository.
@@ -714,7 +768,8 @@ memoryBytes: ByteSize | null, } | { "kind": "again", ports: Array<number>, } | {
  */
 export type SessionLoad = { memoryBytes: number, cpuCores: number | null,
 /**
- * Every group with a process in the tree, heaviest by memory first.
+ * Every group with a process in the tree, the one with the largest share of the cores or the memory
+ * first.
  */
 groups: Array<LoadGroup>,
 /**
@@ -729,7 +784,7 @@ export type SnapshotStatus = "ready" | Unread;
  * A step's kind, from its command's words alone and only when certain. The page's `compiling`
  * comes from program names, never from here.
  */
-export type StepKind = "test" | "build" | "typecheck" | "lint" | "install";
+export type StepKind = "test" | "browserTest" | "rustTest" | "build" | "rustBuild" | "typecheck" | "lint" | "install" | "preview";
 
 /**
  * What a step's line shows: the command or target as whole arguments, and what explains it.
@@ -834,6 +889,14 @@ seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: n
  */
 export type Unread = "ungranted" | "ungranted-newer" | "unreadable" | "not-repository" | "git-refused" | "git-missing";
 
+export type WeighedHolder = { "kind": "session", pid: number, } | { "kind": "agent", tool: AgentTool, folder: Array<PlainText>, } | { "kind": "program", name: PlainText, app: PlainText | null, };
+
+export type Weight = { who: WeighedHolder,
+/**
+ * 0 to 1: of all cores or of all memory, whichever is more.
+ */
+share: number, };
+
 export type Why = "no-source" | "refused" | "late" | "failed" | "stopped";
 
 export type WhyNotOffered = "system" | "volume" | "unread";
@@ -857,6 +920,12 @@ readSerial?: number | null,
  * every 5 s; any other ask drops them.
  */
 steps: boolean, };
+
+export type WorkStatusAppIconInput = {
+/**
+ * The bundle identifier `work_status_load` told of a program or of a port.
+ */
+app: string, };
 
 export type WorkStatusCleanupInput = { repositoryPath: AskedRepository, };
 

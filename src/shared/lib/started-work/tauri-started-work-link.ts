@@ -1,6 +1,6 @@
 import type { AskedMap } from '@/shared/contract/work-changes';
-import type { NoTerminalHere, OwnFolder } from '@/shared/contract/project-terminals';
-import type { NewTaskSetting } from '@/shared/contract/new-tasks';
+import type { NoTerminalHere, OwnFolder, StartCommand } from '@/shared/contract/project-terminals';
+import type { NewTaskSetting, UsualRules } from '@/shared/contract/new-tasks';
 import type { SettledAs } from '@/shared/contract/task-asks';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { call } from '@/shared/lib/atlas-client/call';
@@ -22,12 +22,12 @@ async function command<T>(name: string, args: Record<string, unknown> = {}): Pro
 export const startedWorkLink: StartedWorkLink = {
   preview: ({ repositoryPath, message, branch, asksReport, startsFrom, place, goesOnWith, opensTerminalOnly }) =>
     command('started_work_preview', { repositoryPath, message, branch, asksReport, startsFrom, place, goesOnWith, opensTerminalOnly }),
-  start: (box, { repositoryPath, message, branch, asksReport, account, startsFrom, place, goesOnWith, opensTerminalOnly }, { cols, rows }) =>
-    command('started_work_start', { task: box, repositoryPath, message, branch, asksReport, account, startsFrom, place, goesOnWith, opensTerminalOnly, cols, rows }),
+  start: (box, { repositoryPath, message, branch, asksReport, account, startsFrom, place, goesOnWith, opensTerminalOnly, model, rules }, { cols, rows }) =>
+    command('started_work_start', { task: box, repositoryPath, message, branch, asksReport, account, startsFrom, place, goesOnWith, opensTerminalOnly, model, rules, cols, rows }),
   list: () => command('started_work_list'),
   lost: () => command('started_work_lost'),
   rename: (task, name) => command('started_work_rename', { task, name }),
-  continueTask: (task, message, { cols, rows }) => command('started_work_continue', { task, message, cols, rows }),
+  continueTask: (task, message, { cols, rows }, withTheFoldersRules) => command('started_work_continue', { task, message, withTheFoldersRules, cols, rows }),
   openTerminal: (task, { cols, rows }) => command('started_work_open_terminal', { task, cols, rows }),
   end: (task) => command('started_work_end', { task }),
   repickAccount: (task, dialogTitle) => command('started_work_repick_account', { task, dialogTitle }),
@@ -47,6 +47,18 @@ export async function projectFolder(folder: string): Promise<Told<OwnFolder>> {
   const reply = await call('project_start', { folder });
   if (reply.kind === 'failed') throw new Error(reply.failure.code);
   return reply.value.kind === 'read' ? { is: 'done', value: reply.value.project } : { is: 'refused', why: { is: NO_TERMINAL_HERE[reply.value.why] } };
+}
+
+/** What a press can start where a terminal of this task or project folder opens, as it stands now; `null` where none can open. */
+export async function terminalPlace(id: string): Promise<{ branch: string | null; commands: StartCommand[] } | null> {
+  const reply = await call('terminal_place', { id });
+  return reply.kind === 'ok' && reply.value.kind === 'read' ? reply.value : null;
+}
+
+/** The numbers of the programs in each terminal of the projects' own folders. */
+export async function projectTerminalPrograms(): Promise<ReadonlyMap<string, readonly number[]>> {
+  const reply = await call('project_terminals', {});
+  return new Map(reply.kind === 'ok' ? reply.value.terminals.map(({ terminal, programs }) => [terminal, programs]) : []);
 }
 
 /**
@@ -87,6 +99,18 @@ export const keepNewTaskSetting = (repositoryPath: string, setting: NewTaskSetti
  * is false where it was not damaged, and then nothing changed.
  */
 export const startNewTaskSettingsOver = () => offerAndPress('new_task_settings_start_over', {});
+
+/** The versions of the project's rules that are saved, and how its folder stands beside them. */
+export const savedRuleVersions = (repositoryPath: string) => call('rule_versions', { repositoryPath });
+
+/** Saves the rules that stand in the project's folder; `number` is an earlier version where that says the same. */
+export const saveRuleVersion = (repositoryPath: string) => offerAndPress('rule_version_save', { repositoryPath });
+
+/** Which rules the next tasks of the model read. A task that is there keeps what it was started with. */
+export const setUsualRules = (repositoryPath: string, model: string, usual: UsualRules) =>
+  offerAndPress('rule_version_use', { repositoryPath, model, usual });
+
+export const deleteRuleVersion = (repositoryPath: string, number: number) => offerAndPress('rule_version_delete', { repositoryPath, number });
 
 /** Opens the system's folder picker for where new worktrees go. It keeps nothing. Null when the person chose nothing. */
 export const pickNewTaskPlace = (repositoryPath: string, dialogTitle: string): Promise<Told<PickedPlace> | null> =>

@@ -89,7 +89,7 @@ export function SourceRow({
         })}`}
         hoverSurface="lift"
         hoverInk="strong"
-        className={cn("group relative", INDEX_ROW_INSET, pageRowClass(active, "pr-5.5"))}
+        className={cn("group relative", INDEX_ROW_INSET, pageRowClass(active))}
       >
         <IndexGlyph><FileText size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
         <span className="sr-only">{row.name}</span>

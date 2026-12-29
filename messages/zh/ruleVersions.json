@@ -1,0 +1,73 @@
+{
+  "save": "保存为规则 v{number}",
+  "same": "与规则 v{number} 相同",
+  "saveFailed": "规则没能保存。请稍后再试。",
+  "notReadable": {
+    "leadsOutside": "{place} 指向项目之外，因此无法保存规则。",
+    "namesASecret": "{place} 引入了机密文件，因此无法保存规则。",
+    "tooLarge": "{place} 太大，无法随规则保存。",
+    "unreadable": "无法读取 {place}，因此无法保存规则。"
+  },
+  "placeWithLine": "{file} 第 {line} 行",
+  "rules": "规则 v{number}",
+  "folder": "我文件夹的规则",
+  "usual": "常用版本",
+  "model": "模型",
+  "rulesOf": "规则",
+  "ownModel": "默认模型",
+  "guards": "阻止机密文件等权限和钩子在任何版本中都不变。",
+  "pickModel": "选择模型后，会按该模型的常用规则启动。",
+  "pickFolder": "现在无法读取已保存的规则。选择你文件夹的规则即可启动。",
+  "whileRuns": "正在按规则 v{number} 工作。如果你在此文件夹中自己启动 claude，它也会读取文件夹的规则。",
+  "readsBoth": "如果你在此文件夹中自己启动 claude，它也会读取文件夹的规则。",
+  "layFailed": "无法使用规则 v{number}，因此没有启动任何内容。{reason}",
+  "listUnread": "无法读取已保存的规则版本，因此没有启动任何内容。请用你文件夹的规则重新开始。",
+  "listNotRead": {
+    "damaged": "已保存的规则版本列表已损坏，无法使用或保存版本。任务会按你文件夹的规则启动。",
+    "writtenByNewerAtlas": "这些规则版本由更新的 Atlas 保存。更新 Atlas 后即可使用。",
+    "unreadable": "现在无法读取已保存的规则版本。请重新读取文件再试。"
+  },
+  "copyStillRead": "此工作树中另一个代理仍在读取已保存的规则，因此没有启动任何内容。请先结束它，然后重试。",
+  "copyStays": "此工作树的 .claude/rules/atlas-version 中仍有已保存规则的副本，且无法移除。这样启动会同时读取两套规则，因此没有启动任何内容。请重试；如果仍然如此，请查看该文件夹中的内容。",
+  "copyChanged": "代理或其他人更改了此工作树 .claude/rules/atlas-version 中已保存的规则，因此 Atlas 没有删除该文件夹。请把需要的内容移到你自己的规则文件中，删除该文件夹，然后重试。",
+  "onFolder": "用我文件夹的规则开始",
+  "tryAgain": "重试",
+  "keepAsk": "以后 {model} 都用规则 v{number} 吗？",
+  "keepYes": "以后都用 v{number}",
+  "keepNo": "仅此一次",
+  "goBack": {
+    "press": "用回 v{number}",
+    "named": "让 {model} 用回 v{number}",
+    "folder": "用回我文件夹的规则",
+    "folderNamed": "让 {model} 用回我文件夹的规则"
+  },
+  "onlyHere": "保存的规则只在这台电脑的 Atlas 中。在这里的更改从下一个任务开始生效，正在运行的任务保持不变。",
+  "onlyOne": "目前只有 v{number}。修改规则后再保存一次。",
+  "reason": {
+    "gone": "该版本已被删除。",
+    "damaged": "保存的副本已损坏。",
+    "writtenByNewerAtlas": "它由更新版的 Atlas 保存。更新 Atlas 后即可使用。",
+    "unreadable": "无法读取保存的副本。",
+    "throughLink": "工作树中通往 .claude/rules 的路径上有链接。",
+    "placeTaken": ".claude/rules/atlas-version 中有不是 Atlas 放入的文件。",
+    "placeInUse": "此工作树中还有另一个智能体在读取某个版本。",
+    "noRoom": "磁盘已满。",
+    "notWritten": "无法把文件放入工作树。",
+    "settingsUnread": "无法读取你的 Claude Code 设置或项目设置，因此无法得知代理不能读取哪些文件。请修复设置文件，然后重试。",
+    "otherProgram": "你的 shell 中 claude 是别名、其他程序或早于 2.1.239 的版本，或者启动文件指定了另一个账户文件夹，因此 Atlas 无法传入该版本。修改后请重试。"
+  },
+  "usualFolder": "常用规则",
+  "models": "选择模型启动时读取的规则",
+  "saved": "已保存的版本",
+  "usedBy": "使用者",
+  "damaged": "现在无法读取",
+  "notSet": "没能更改。请稍后再试。",
+  "more": "再显示 {count} 个较早的版本",
+  "delete": {
+    "press": "删除",
+    "ask": "删除规则 v{number}",
+    "body": "只删除 Atlas 保存的副本，且无法恢复。文件夹中的规则文件会保留。",
+    "cancel": "取消",
+    "failed": "无法删除规则 v{number}。可能仍有任务在使用它。"
+  }
+}

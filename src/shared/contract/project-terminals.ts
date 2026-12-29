@@ -5,6 +5,12 @@ declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** What a terminal in the folder of an opened project can start, and which run there. */
     project_start: { kind: 'fetch'; input: ProjectStartInput; output: ProjectStartOutput; code: never };
+    /** The terminals in the projects' own folders, with the programs that run in each. */
+    project_terminals: { kind: 'fetch'; input: ProjectTerminalsInput; output: ProjectTerminalsOutput; code: never };
+    /** Whether the shell of a terminal edits its line now, so that a line can be typed there. */
+    terminal_awaits_line: { kind: 'fetch'; input: TerminalAwaitsLineInput; output: TerminalAwaitsLineOutput; code: never };
+    /** What a press can start in the folder of a task or an opened project now, and its branch. */
+    terminal_place: { kind: 'fetch'; input: TerminalPlaceInput; output: TerminalPlaceOutput; code: never };
   }
 }
 
@@ -26,9 +32,19 @@ commands: Array<StartCommand>,
 /**
  * Those that run there, in the order they were opened.
  */
-terminals: Array<string>, };
+terminals: Array<OwnTerminal>,
+/**
+ * Which account the project's new tasks open on cannot be told: a terminal here is on the terminal's own.
+ */
+isAccountUnknown: boolean, };
 
 export type OwnFolderId = string;
+
+export type OwnTerminal = { terminal: string,
+/**
+ * A terminal opened now would be on the same account.
+ */
+isOnAccount: boolean, };
 
 export type ProjectStartInput = {
 /**
@@ -38,12 +54,46 @@ folder: string, };
 
 export type ProjectStartOutput = { "kind": "read", project: OwnFolder, } | { "kind": "unread", why: NoTerminalHere, };
 
+export type ProjectTerminalsInput = Record<symbol, never>;
+
+export type ProjectTerminalsOutput = { terminals: Array<RunsThere>, };
+
+export type RunsThere = { terminal: string,
+/**
+ * By their numbers, as the list of sessions names an agent.
+ */
+programs: Array<number>, };
+
 export type StartCommand = {
 /**
  * What a press types.
  */
 line: string,
 /**
- * The script's text without its secrets, to show.
+ * The script's text without its secrets and with what it hides spelled out, to show.
  */
 text: string, };
+
+export type TerminalAwaitsLineInput = { terminal: string, };
+
+export type TerminalAwaitsLineOutput = {
+/**
+ * Null where the system does not say, as on Windows.
+ */
+awaits: boolean | null, };
+
+export type TerminalPlaceInput = {
+/**
+ * Of a task, or what `project_start` told of a project.
+ */
+id: string, };
+
+export type TerminalPlaceOutput = { "kind": "read",
+/**
+ * Null without Git, or while no branch is checked out.
+ */
+branch: string | null,
+/**
+ * Of `package.json`, three at most.
+ */
+commands: Array<StartCommand>, } | { "kind": "unread", };

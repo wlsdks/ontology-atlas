@@ -6,6 +6,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use agent_programs::ClaudeCode;
+use agent_talk::program::ModelName;
 use agent_talk::{Heard, ItemKey, Leave, RightToAnswer, Said, Wanted};
 use machine_calls::processes::Processes;
 use tempfile::TempDir;
@@ -89,6 +90,8 @@ struct Desk {
     chosen: Option<PathBuf>,
     status_line: Option<StatusLine>,
     talk: Option<Arc<dyn HearsTalk>>,
+    model: Option<ModelName>,
+    other_rules: Option<OtherRules>,
     terminals: Terminals,
 }
 
@@ -100,7 +103,10 @@ impl Drop for Desk {
 
 impl Desk {
     fn with(shell: &str) -> Self {
-        let folder = tempfile::tempdir().unwrap();
+        Self::within(tempfile::tempdir().unwrap(), shell)
+    }
+
+    fn within(folder: tempfile::TempDir, shell: &str) -> Self {
         let home = folder.path().join("home");
         fs::create_dir_all(home.join("bin")).unwrap();
         fs::create_dir(folder.path().join("work")).unwrap();
@@ -119,6 +125,8 @@ impl Desk {
             chosen: None,
             status_line: None,
             talk: None,
+            model: None,
+            other_rules: None,
             terminals: Terminals::default(),
         }
     }
@@ -149,6 +157,8 @@ impl Desk {
             }),
             status_line: self.status_line.clone(),
             talk: self.talk.clone(),
+            model: self.model.clone(),
+            other_rules: self.other_rules.clone(),
         };
         self.terminals.open_as(&self.account, opening)
     }
@@ -594,6 +604,31 @@ fn a_program_beside_the_shell_is_told_wherever_it_runs_and_a_prompt_is_none() {
 }
 
 #[test]
+fn a_line_is_awaited_only_by_a_shell_that_edits_it() {
+    for (shell, question) in [
+        ("/bin/zsh", "read -r -k 1 'a?update? '"),
+        ("/bin/zsh", "read -rs -k 1 'a?update? '"),
+        ("/bin/zsh", "read -r 'a?update? '"),
+        ("/bin/bash", "read -rsn 1 -p 'update? ' a"),
+        ("/bin/bash", "/bin/bash -c 'read -rp \"update? \" a'"),
+    ] {
+        let desk = Desk::with(shell);
+        add_to_startup_files(&desk, question);
+        let id = desk.open(Program::Shell);
+        let screen = desk.watch(&id);
+        let awaits = || desk.terminals.awaits_a_line(&id).unwrap();
+        screen.wait_for("update? ");
+        assert_eq!(awaits(), Some(false), "{shell}, {question}");
+        desk.run(&id, "n");
+        until(question, || awaits() == Some(true), || screen.text());
+        desk.run(&id, "sleep 60");
+        until("sleep", || awaits() == Some(false), || screen.text());
+        desk.terminals.end(&id).unwrap();
+        assert_eq!(awaits(), Some(false), "{shell}, ended");
+    }
+}
+
+#[test]
 fn what_cannot_be_told_from_a_waiting_shell_is_not_called_a_no() {
     let desk = Desk::with("/bin/zsh");
     desk.program(
@@ -745,6 +780,8 @@ fn terminals_for_another_crate_s_tests_open_in_the_home_they_are_given() {
             account: None,
             status_line: None,
             talk: None,
+            model: None,
+            other_rules: None,
         })
         .unwrap();
     let screen = Screen::default();
@@ -765,6 +802,8 @@ fn what_cannot_start_says_so_and_takes_no_place() {
         account: None,
         status_line: None,
         talk: None,
+        model: None,
+        other_rules: None,
     };
     for folder in ["/no/such/folder", "/etc/hosts"] {
         let refused = desk.terminals.open_as(&desk.account, opening(folder));
@@ -1991,6 +2030,7 @@ mod codex;
 mod codex_talk;
 mod codex_typing;
 mod ending;
+mod other_rules;
 mod real_claude_code;
 mod ruled;
 mod typing;

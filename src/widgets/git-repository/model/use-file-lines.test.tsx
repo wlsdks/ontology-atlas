@@ -5,7 +5,7 @@ import type { GitFileLines } from "@/shared/lib/git/repository/changes";
 
 import { isAwaited, isStale } from "./file-lines";
 import type { PaneFile } from "./pane-file";
-import { forgetRead } from "./read-files";
+import { forgetRead, readFiles, settleReadings, tellFilesMoved } from "./read-files";
 import { useFileLines } from "./use-file-lines";
 
 const git = vi.hoisted(() => ({ lines: vi.fn() }));
@@ -30,7 +30,10 @@ beforeEach(() => {
   git.lines.mockReset().mockImplementation(async (_: string, { paths }: { paths: string[] }) => paths.map(answered));
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  readFiles.change(REPO, { files: new Map(), endedAtMs: new Map(), isMoved: false, committed: new Set() });
+  vi.restoreAllMocks();
+});
 
 function open() {
   const page = renderHook(({ readAtMs }) => useFileLines(REPO, null, readAtMs), { initialProps: { readAtMs: 0 } });
@@ -86,4 +89,39 @@ it("keeps the state a person read when Read again came to nothing", async () => 
   await read();
   expect(isStale(file("a"), lines().state)).toBe(true);
   expect(isAwaited(file("a"), lines().state)).toBe(false);
+});
+
+it("does not take a file for read again by the lines that stand a moment longer after it was thrown away", async () => {
+  const { lines, read, form } = open();
+  await read();
+  await waitFor(() => expect(form("a")).toBe("lines"));
+  await read();
+  forgetRead(REPO, (path) => path === "a");
+  // The page draws once more before the list without the file is read.
+  await act(async () => lines().markSeen(["a"]));
+  delete disk.a;
+  await read();
+  disk.a = "two";
+  await read();
+  await waitFor(() => expect(form("a")).toBe("lines"));
+  await read();
+  expect(isStale(file("a"), lines().state)).toBe(false);
+});
+
+it("says nothing of a file that the person's own act changed, and still says it of one changed after", async () => {
+  const { lines, read, form } = open();
+  await read();
+  await waitFor(() => expect(form("b")).toBe("lines"));
+  await read();
+  // A pull writes `a` and leaves `b`.
+  disk.a = "pulled";
+  tellFilesMoved(REPO);
+  settleReadings(REPO, new Map(Object.entries(disk)));
+  await read();
+  await waitFor(() => expect(lines().state.held.get("a")?.answer.stamp).toBe("pulled"));
+  await read();
+  expect(isStale(file("a"), lines().state)).toBe(false);
+  disk = { a: "by an agent", b: "by an agent" };
+  await read();
+  expect([isStale(file("a"), lines().state), isStale(file("b"), lines().state)]).toEqual([true, true]);
 });

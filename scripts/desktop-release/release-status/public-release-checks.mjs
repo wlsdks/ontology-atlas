@@ -5,21 +5,11 @@ import { blocked, ok } from "./check-result.mjs";
 import { prMerged } from "./pull-request-check.mjs";
 import { SIGNING_ENVIRONMENT } from "./signing-secrets-check.mjs";
 
-function defaultBranchCommand(repo) {
-  return `gh repo view ${repo} --json defaultBranchRef --jq .defaultBranchRef.name`;
-}
-
 export function releasePublishCommands({ repo, tag, prNumber }) {
-  const defaultBranch = defaultBranchCommand(repo);
   const commands = [
     `pnpm desktop:release-github -- --repo=${repo} --tag=${tag}`,
     `gh secret list --env ${SIGNING_ENVIRONMENT} --repo ${repo}`,
-    `DEFAULT_BRANCH="$(${defaultBranch})"`,
-    `git fetch origin "$DEFAULT_BRANCH" --tags`,
-    `git tag ${tag} "origin/$DEFAULT_BRANCH"`,
-    `git push origin ${tag}`,
-    `pnpm desktop:release-source -- --mode=admit --repo=${repo} --tag=${tag} --sha="$(git rev-parse "origin/$DEFAULT_BRANCH")"`,
-    `pnpm desktop:release-run -- --repo=${repo} --tag=${tag} --ref="$DEFAULT_BRANCH"`,
+    `pnpm desktop:release -- --repo=${repo} --ref=<version-branch>`,
     `gh release view ${tag} --repo ${repo}`,
     `pnpm desktop:verify-download -- --repo=${repo} --tag=${tag}`,
   ];
@@ -31,9 +21,9 @@ export function releasePublishCommands({ repo, tag, prNumber }) {
 
 export function releaseMissingNext({ prMerged: merged, tag }) {
   if (merged) {
-    return `Configure the protected ${SIGNING_ENVIRONMENT} environment, create ${tag} at the current default-branch head, then dispatch .github/workflows/release-macos.yml from that branch.`;
+    return `Configure the protected ${SIGNING_ENVIRONMENT} environment, then run pnpm desktop:release with the version branch: it prepares the branch, lands it, puts ${tag} on the prepared commit and starts the release.`;
   }
-  return `Merge the desktop PR, configure the protected ${SIGNING_ENVIRONMENT} environment, create ${tag} at the current default-branch head, then dispatch .github/workflows/release-macos.yml from that branch.`;
+  return `Configure the protected ${SIGNING_ENVIRONMENT} environment, then run pnpm desktop:release with the version branch: it prepares the branch, lands its pull request, puts ${tag} on the prepared commit and starts the release.`;
 }
 
 export function isNotFound(message) {

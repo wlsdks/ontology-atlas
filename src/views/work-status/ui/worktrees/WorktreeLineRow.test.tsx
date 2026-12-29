@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import type { WorktreeLine } from '@/shared/lib/work-status/signals/worktree-groups';
 
 import en from '../../../../../messages/en.json';
-import { sessionOf } from '../../model/monitor.fixture';
+import { sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { WorktreeLineRow } from './WorktreeLineRow';
 
 const NOW_MS = 1_766_000_000_000;

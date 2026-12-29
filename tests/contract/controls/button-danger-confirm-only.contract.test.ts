@@ -17,6 +17,9 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/features/project-edit/ui/project-form-action-rows.tsx": {
     row: "Delete a project — the alert dialog opened by the edit form's Delete row, beside Cancel.",
   },
+  "src/views/architecture/ui/rule-versions/RuleVersionsView.tsx": {
+    row: "Delete a saved version of the rules — the question its Delete opens, naming the version, beside Cancel.",
+  },
   "src/views/automations/ui/AutomationScheduleActions.tsx": {
     row: "Remove a schedule — shown only after the trash icon was pressed, beside Cancel.",
   },
@@ -32,7 +35,7 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/teach-ai/ui/JobMenu.tsx": {
     row: "Remove a taught job — the question its tab's menu opens, naming what goes and the file, beside Cancel.",
   },
-  "src/views/work-status/ui/resources/StopQuestion.tsx": {
+  "src/widgets/work-monitor/ui/resources/StopQuestion.tsx": {
     row: "Stop a dev server — the question a port's row asks after Stop server was pressed, beside Cancel.",
   },
   "src/views/work-status/ui/work/head/HeadQuestion.tsx": {

@@ -10,7 +10,7 @@ import type { RunningAgent } from '@/shared/lib/work-status/signals/running-boar
 import en from '../../../../../../messages/en.json';
 import { fileOf, rowsOf } from '../../../model/work/file.fixture';
 import { changesIn, counted, folder } from '../../../model/work/task-changes.fixture';
-import { monitorOf, sessionOf } from '../../../model/monitor.fixture';
+import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { workDesk } from '../desk';
 import WorkScreen from '../WorkScreen';
 import { keptFiles } from './kept-files';

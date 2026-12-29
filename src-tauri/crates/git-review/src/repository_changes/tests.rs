@@ -6,6 +6,8 @@ use super::*;
 use crate::PageIndexes;
 use crate::repository_files::test_support::{Planted, numbered};
 
+#[cfg(target_os = "macos")]
+mod kept;
 mod lines;
 #[cfg(target_os = "macos")]
 mod recorded;
@@ -32,9 +34,18 @@ impl Planted {
         let files = paths.iter().map(|path| FileAsked {
             path: (*path).to_string(),
         });
-        let open = open.iter().map(|path| (*path).to_string()).collect();
+        let open: &[String] = &open
+            .iter()
+            .map(|path| (*path).to_string())
+            .collect::<Vec<_>>();
         let commit = commit.map(str::to_string);
-        let answer = git_file_lines(self.vault(), commit, files.collect(), open);
+        let answer = file_lines(
+            &self.vault(),
+            commit,
+            files.collect(),
+            open,
+            &PageIndexes::default(),
+        );
         serde_json::to_value(answer.expect("the read goes well")).unwrap()
     }
 }

@@ -135,3 +135,12 @@ fn line(key: &str, value: &str) -> String {
     };
     format!("[{section}]\n\t{name} = {}\n", quoted(value))
 }
+
+/// Runs `program` where no file gets a second name, as on an exFAT disk. The process is the program's own.
+#[cfg(target_os = "macos")]
+pub fn without_hard_links(program: &Path) -> Command {
+    let mut run = Command::new("/usr/bin/sandbox-exec");
+    run.args(["-p", "(version 1)(allow default)(deny file-link)"]);
+    run.arg(program);
+    run
+}

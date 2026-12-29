@@ -99,8 +99,8 @@ test("a conflict stands as its two sides, without marks, and nothing is committe
   await finish(page).click({ force: true });
   await expect(conflictRow(page, SECRET).getByRole("button")).toBeFocused();
   expect(await repositoryCalls(page, "git_merge_finish")).toEqual([]);
-  await page.getByTestId("git-bar").getByRole("button", { name: "Push" }).click({ force: true });
-  await expect(page.getByTestId("git-bar")).toContainText("Finish or abort the merge first.");
+  await page.getByTestId("git-sync").getByRole("button", { name: "Push" }).click({ force: true });
+  await expect(page.getByTestId("git-answer")).toContainText("Finish or abort the merge first.");
 });
 
 test("a side, a file kept and one deleted are chosen here, and each choice can be changed", async ({ page }) => {

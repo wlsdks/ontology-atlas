@@ -24,6 +24,12 @@ main, and main's code checks the tag before anything from the tag runs. Every la
 that commit, so merges go on while it runs. Only one release runs at a time. The command that
 merges no longer waits for a release, and the code that made it wait is deleted.
 
+Since 2026-12-29 the release takes the prepared commit itself: the exact head of the version branch,
+once main merged it. Before, it took the merge commit, whose files are the prepared ones only when
+nothing else landed in the 1 to 2 hours of preparation; any other merge voided finished checks and
+builds. `scripts/desktop-release/check-macos-release-source.mjs` holds the rule, and `pnpm
+desktop:release` does the steps in order and goes on where it stopped.
+
 ## What it saved
 
 Not measured on a release yet. Each `pnpm pr:land` now writes where its minutes went to
@@ -37,8 +43,8 @@ signing machine.
 
 ## What it can miss, and when to go back
 
-A change to the workflow files after the tagged commit refuses the release until it is tagged
-again. A workflow change landing while a release runs has not been tried against GitHub's refusal
+A change to the workflow files after the tagged commit refuses that version; the next one takes it.
+The released commit was never main's own head and lacks what merged meanwhile. A workflow change landing while a release runs has not been tried against GitHub's refusal
 that once stopped v1.5.0.
 
 ## Where the idea came from
@@ -48,4 +54,5 @@ second branch.
 
 ## Commits or pull requests
 
-The commits that delete `release-hold.mjs`, and the decision of 2026-12-20 that narrows (63).
+The commits that delete `release-hold.mjs`, the decision of 2026-12-20 that narrows (63), and the
+decision of 2026-12-29 that admits the prepared commit.

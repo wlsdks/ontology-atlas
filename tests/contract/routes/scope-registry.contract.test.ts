@@ -190,6 +190,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   // like the chat width, not a fact about the folder: the same choice should hold when
   // the person opens another folder on the same computer.
   { key: "ontology-atlas:compile-brain", kind: "storage", scope: "global", note: "which side to run compilation on" },
+  { key: "ontology-atlas:git-project-tabs:v1", kind: "storage", scope: "global", note: "which listed folders have a tab on Git, by path, and their order; a folder taken off the list leaves it" },
   { key: "ontology-atlas:launch-folder:v1", kind: "storage", scope: "global", note: "which folder the app opens at launch" },
   { key: "ontology-atlas:closing:v1", kind: "storage", scope: "global", note: "whether closing the window keeps Atlas in the menu bar" },
   { key: "demo:audience-plain:v1", kind: "storage", scope: "global", note: "plain-language register preference" },

@@ -551,6 +551,39 @@ fn a_board_ask_with_load_lists_the_processes_once() {
     );
 }
 
+/// The page names an app; macOS is asked only of one the last reading told of. The Finder stands
+/// in for it, since it always runs.
+#[cfg(target_os = "macos")]
+#[test]
+fn an_icon_is_drawn_only_of_an_app_the_last_reading_told_of() {
+    let folder = repository();
+    let finder = Path::new("/System/Library/CoreServices/Finder.app");
+    let computer = measured_computer_with_codex_in(folder.path());
+    let mut program = process(50, 1, "Finder", folder.path());
+    program.executable = Some(finder.join("Contents/MacOS/Finder"));
+    computer.start(program);
+    computer.has_app(finder, "org.example.told");
+    let use_of_it = ScriptedUse {
+        usage: Some(Usage {
+            memory_bytes: 7,
+            cpu_ns: 1,
+            children_cpu_ns: 0,
+        }),
+        ..ScriptedUse::default()
+    };
+    computer.uses(50, use_of_it);
+    let reads = Reads::open_on(computer);
+    let icon = |app: &str| {
+        let answer = reads.answer("work_status_app_icon", &json!({ "app": app }));
+        answer["png"].is_string()
+    };
+    reads.about(folder.path(), "work_status_load", &json!({}));
+    assert!(icon("org.example.told"));
+    assert!(!icon("com.apple.finder"), "an app nobody told of");
+    reads.switch_load(false);
+    assert!(!icon("org.example.told"), "load is off");
+}
+
 /// The bar at the foot of the window asks beside the board, and for nothing the board did not read.
 #[cfg(target_os = "macos")]
 #[test]

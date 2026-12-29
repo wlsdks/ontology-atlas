@@ -71,14 +71,18 @@ export const rowScope = (row: RecheckRow) => `row:${rowKey(row)}`;
 /** What a row was listed for: its part, the reason, and the change behind it. A mark settles this, not the part. */
 export const rowStand = (row: RecheckRow) => [rowKey(row), row.reason, row.pathGone ? 'gone' : 'moved', row.commit ?? `${row.path}@${row.changedAt}`].join('\0');
 
-/** `recheck` with the rows an Undo brought back that its last reading does not list yet. O(rows). */
+/** `recheck` with the rows its last reading does not list: an Undo brought them back, or a correction to them is not done with. O(rows). */
 export function withReturned(recheck: Recheck, returned: readonly RecheckRow[]): Recheck {
   const listed = new Set(recheck.groups.flatMap((group) => group.rows.map(rowKey)));
   const missing = returned.filter((row) => !listed.has(rowKey(row)));
   if (missing.length === 0) return recheck;
-  const stale = recheck.groups.find((group) => group.reason === 'stale');
-  const groups = recheck.groups.filter((group) => group !== stale);
-  return { ...recheck, groups: [...groups, { ...stale, reason: 'stale', rows: [...(stale?.rows ?? []), ...missing] }], total: recheck.total + missing.length };
+  const groups = [...recheck.groups];
+  for (const row of missing) {
+    const at = groups.findIndex(({ reason }) => reason === row.reason);
+    if (at < 0) groups.push({ reason: row.reason, rows: [row] });
+    else groups[at] = { ...groups[at]!, rows: [...groups[at]!.rows, row] };
+  }
+  return { ...recheck, groups, total: recheck.total + missing.length };
 }
 
 /** One change can stand in both tiers: a tidy-up for one part, the last of several changes for another. */

@@ -19,7 +19,7 @@ it("knows an act of its own until the last one ended, also one that failed, in t
 });
 
 it("counts a commit until what it came to is on the screen", () => {
-  changeNextCommit("/repo", { run: { step: "commit", of: "commit", runsHooks: true, leftOut: [], sinceMs: 0, isShown: true, outcome: { kind: "failed", error: "no" } } });
+  changeNextCommit("/repo", { run: { step: "commit", of: "commit", runsHooks: true, leftOut: [], sinceMs: 0, shownSinceMs: 0, outcome: { kind: "failed", error: "no" } } });
   expect(isOwnActRunning("/repo")).toBe(true);
   changeNextCommit("/repo", { run: null });
   expect(isOwnActRunning("/repo")).toBe(false);

@@ -12,10 +12,8 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
-import type { Monitor } from '../../model/monitor-view';
+import { inHeldOrder, isOnlyRunning, type ListRow, type Monitor, useFrozen, waitsForPerson, type WorkRow, type WorkRows } from '@/widgets/work-monitor';
 import { NEW_TASK, type DeskState } from '../../model/work/work-desk';
-import { isOnlyRunning, type ListRow } from '../sessions/list-layout';
-import { useFrozen } from '../sessions/use-frozen';
 import type { RowCame } from './came/what-came';
 import { TakenOffRow } from './TakenOffRow';
 import { lostPlaceOf } from './use-place-words';
@@ -23,7 +21,6 @@ import type { TaskSpell } from './TaskState';
 import { useHandHold } from './use-hand-hold';
 import { rowsByProject } from './rows-by-project';
 import { RAISED_CLASS, rowClass, rowPressClass } from './work-classes';
-import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
 import { WorktreeCard } from './worktree-card/WorktreeCard';
 
@@ -76,7 +73,8 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
   const elsewhere = sessions
     .filter((session) => (held ? !keys.includes(session.key) : !waitsForPerson(session)))
     .toSorted((a, b) => a.number - b.number);
-  const [inAtlas, outside] = [elsewhere.filter(({ agent }) => agent.tool === 'atlas'), elsewhere.filter(({ agent }) => agent.tool !== 'atlas')];
+  const isInAtlas = ({ agent }: ListRow) => agent.tool === 'atlas' || agent.terminal === 'atlas';
+  const [inAtlas, outside] = [elsewhere.filter(isInAtlas), elsewhere.filter((session) => !isInAtlas(session))];
   const below = new Set(elsewhere.map(({ key }) => key));
   const rows = inHeldOrder([...list.rows.filter((row) => row.kind === 'task'), ...sessions.filter(({ key }) => !below.has(key)).map(sessionRow)], held ? keys : list.rows.map(({ key }) => key));
   useRowGlide(pane, [...rows, ...inAtlas, ...outside].map(({ key }) => `${key}:${inFull.includes(key)}`).join());
@@ -144,7 +142,7 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
             </ul>
           </Fragment>
         ))}
-        {/* Atlas's own chats stand in no terminal at all. */}
+        {/* Atlas's own chats stand in no terminal at all, and an agent in a tab in none outside. */}
         {inAtlas.length > 0 ? <ul className="mt-0.5 grid gap-0.5">{inAtlas.map((session) => item(sessionRow(session)))}</ul> : null}
         {outside.length > 0 ? (
           <section aria-labelledby={elsewhereId}>

@@ -206,6 +206,7 @@ fn only_the_person_reads_the_folder_and_only_what_a_crash_left_is_cleared() {
     };
     let (held, (_, file)) = HandedOver::new(
         &ClaudeCode,
+        None,
         Some(&line),
         NOBODY_LISTENS,
         None,
@@ -313,6 +314,7 @@ fn whoever_types_never_waits_for_the_figures_to_be_told() {
     let home = tempfile::tempdir().unwrap();
     let (held, (_, file)) = HandedOver::new(
         &ClaudeCode,
+        None,
         Some(&line),
         Some(|folder: &Path| {
             HookDesk::new()?.open(folder, &Reporter::here(), of_a_terminal(), Arc::new(Nobody))

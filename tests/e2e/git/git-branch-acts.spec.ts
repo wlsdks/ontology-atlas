@@ -259,28 +259,37 @@ test("the branch's name opens the list: typing narrows it, Enter switches or ope
   await page.keyboard.type("feat/none-such");
   await expect(page.getByTestId("git-finder-new")).toHaveText("New branchfeat/none-such");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("textbox", { name: "Name of the new branch" })).toHaveValue("feat/none-such");
+  await expect(page.getByRole("textbox", { name: "Name of the new branch" })).toHaveValue("none-such");
+  await expect(page.getByTestId("git-new-branch-prefix")).toHaveText("feat/");
 });
 
 test("New branch takes a name, says beside the field why one cannot be had, and starts from a tag too", async ({ page }) => {
   const { pressed, refuse } = await open(page, { rows: manyRows(2) });
   const form = page.getByTestId("git-new-branch-form");
   await page.getByTestId("git-new-branch").click();
-  await expect(form).toContainText("Starts from fix/one. Your 2 uncommitted files come along.");
+  await expect(form).toContainText("Your 2 uncommitted files come along");
+  await expect(form.getByTestId("git-new-branch-start")).toHaveText("fix/one");
+  // The repository's own branches begin with this; Backspace takes it away.
+  await expect(form.getByTestId("git-new-branch-prefix")).toHaveText("docs/");
+  await page.keyboard.press("Backspace");
   await page.keyboard.type("main");
-  refuse("branch_create", { kind: "name-taken", branch: "main" });
-  await page.keyboard.press("Enter");
   await expect(form.getByRole("alert")).toContainText("This branch already exists: main");
-  await page.keyboard.type("-next");
+  await expect(form.getByTestId("git-new-branch-create")).toBeDisabled();
+  await page.keyboard.type(" next");
+  await expect(form.getByRole("textbox")).toHaveValue("main-next");
+  refuse("branch_create", { kind: "name-not-allowed", name: "main-next" });
+  await page.keyboard.press("Enter");
+  await expect(form.getByRole("alert")).toContainText("Git does not allow");
   await page.keyboard.press("Enter");
   await expect(form).toHaveCount(0);
   await expect(branchPress(page)).toContainText("main-next");
-  await expect(head(page)).toContainText("Switched, with your 2 files.");
+  await expect(head(page)).toContainText("Created and switched, with your 2 files.");
 
   await goToPlace(page, "tags");
   await sideRow(page, "tag:v2.17.0").click();
   await head(page).getByTestId("git-branch-from").click();
-  await expect(form).toContainText("Starts from v2.17.0.");
+  await expect(form).toContainText("v2.17.0");
+  await expect(form.getByTestId("git-new-branch-worktree"), "a worktree starts from a branch").toHaveCount(0);
   await page.keyboard.type("fix/old");
   await page.keyboard.press("Enter");
   await question(page).getByTestId("git-switch-go").click();
@@ -356,8 +365,10 @@ test("a question that is left and a refused act keep the way back of the one bef
   await goToPlace(page, "branch:docs/guide");
   await head(page).getByTestId("git-switch").click();
   await page.keyboard.press("Escape");
-  refuse("branch_switch", { kind: "locked", file: ".git/index.lock" });
   await head(page).getByTestId("git-switch").click();
+  await expect(question(page)).toBeVisible();
+  // The answer is looked at anew, whatever was seen before the question.
+  refuse("branch_switch", { kind: "locked", file: ".git/index.lock" });
   await question(page).getByTestId("git-switch-go").click();
   await expect(line(page)).toContainText(".git/index.lock");
   await openOwnBranch(page);
@@ -478,6 +489,25 @@ test("what a stash cut off by a crash left is told once after a start, whatever 
   expect(looks).toBe(1);
 });
 
+test("after a Pull that failed, the edits and texts it kept are named until the person closes it", async ({ page }) => {
+  const kept = [{ name: "notes/plan.md", heldBy: "/work/here/.git/atlas-second-names-1-0/0", isNote: false }, { name: "", heldBy: "/work/here/.git/atlas-second-names-1-0/1", isNote: false }];
+  await open(page, { git: { status: { behind: 1 }, pull: { answer: { ok: false, failed: "local-changes", stashes: [at(900)], kept } } } });
+  const notice = page.getByTestId("git-pull-notice");
+  await page.getByTestId("git-pull").click();
+  await expect(notice.getByRole("heading")).toHaveText("The pull did not go through");
+  await expect(notice.getByRole("listitem")).toHaveText(["Your uncommitted changes are in Stashes.", `${kept[0]!.name}${kept[0]!.heldBy}`, `Only this file tells which file it was${kept[1]!.heldBy}`]);
+  await expect(notice.locator('[data-part="reason"]'), "why it failed, in the one notice there is").not.toBeEmpty();
+  await expect(line(page)).toHaveCount(0);
+  await leaveAndComeBack(page);
+  await notice.getByRole("button", { name: "Show the stash" }).click();
+  await expect(head(page)).toContainText("keep the draft");
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Close" }).click();
+  await expect(notice).toHaveCount(0);
+  await leaveAndComeBack(page);
+  await expect(notice).toHaveCount(0);
+});
+
 test("a press held up by what it found says so, and the same press again goes on", async ({ page }) => {
   const { refuse, pressed } = await open(page, { rows: manyRows(3) });
   refuse("stash_make", { kind: "found-aside", found: { back: [], beside: [], kept: [], stashes: [at(900)] } });
@@ -524,4 +554,129 @@ test("files that a Pop may have written with other bytes are named, and without 
   await page.getByTestId("git-answer-press").click();
   await expect(head(page)).toContainText("Back. Your 3 files are back too.");
   await expect(head(page)).toContainText("may have other bytes than before: src/crlf.bat");
+});
+
+test("the menu of a branch another worktree has open says why it cannot be switched to", async ({ page }) => {
+  const { pressed } = await open(page);
+  await page.locator('[data-side="branch:docs/held"]').click({ button: "right" });
+  const item = page.getByTestId("git-menu-switch");
+  await expect(item).toContainText("open in another worktree");
+  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await item.click({ force: true });
+  await expect(page.getByTestId("git-branch-menu")).toBeVisible();
+  expect(pressed).toEqual([]);
+});
+
+test("New branch shows what it will do, starts from another branch on a press, and goes on in a new worktree where an agent works", async ({ page }) => {
+  await page.clock.install();
+  const { agents } = await open(page, { rows: manyRows(4) });
+  const form = page.getByTestId("git-new-branch-form");
+  await page.keyboard.press("Meta+Shift+b");
+  await expect(form.getByRole("textbox")).toBeFocused();
+  await expect(form).toContainText("becomes your branch");
+  await expect(form).toContainText("Your 4 uncommitted files come along");
+  await expect(form).toContainText("and 1 more");
+  await expect(form.getByTestId("git-new-branch-create")).toBeDisabled();
+
+  await form.getByTestId("git-new-branch-start").click();
+  await page.keyboard.type("main");
+  await page.keyboard.press("Enter");
+  await expect(form.getByTestId("git-new-branch-start")).toHaveText("main");
+  await expect(form.getByRole("textbox"), "the next Enter makes the branch").toBeFocused();
+  await form.getByTestId("git-new-branch-start").click();
+  await expect(form.getByRole("option", { selected: true }), "the start that was picked is the marked one").toContainText("main");
+  await form.getByTestId("git-new-branch-start").click();
+  await expect(form).toContainText("Next you choose what happens to your 4 uncommitted files");
+  const heights = await form.locator("input, button").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height));
+  expect(new Set(heights), "one height for every control of the panel").toEqual(new Set([32]));
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(0);
+
+  await agents([{ state: "working", worktreeId: "main" }]);
+  await page.clock.runFor(2_500);
+  await page.getByTestId("git-side-new-branch").click();
+  await expect(form.getByTestId("git-new-branch-wait")).toContainText("An agent is working in this folder");
+  await form.getByRole("textbox").fill("apart now");
+  await expect(form).toContainText("opens in a new worktree");
+  await page.keyboard.press("Enter");
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId("new-worktree").getByTestId("work-box-branch-field")).toHaveValue("docs/apart-now");
+});
+
+test("a branch that is made late leads nobody back from the screen they went to, and its answer waits on Git", async ({ page }) => {
+  const { holdSwitch } = await open(page);
+  let end: () => void = () => {};
+  holdSwitch(new Promise<void>((resolve) => (end = resolve)));
+  await page.keyboard.press("Meta+Shift+b");
+  await page.getByTestId("git-new-branch-form").getByRole("textbox").fill("late");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("git-new-branch-create")).toHaveAttribute("aria-busy", "true");
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(page.getByTestId("git-page")).toHaveCount(0);
+  const paths: string[] = [];
+  page.on("framenavigated", (frame) => paths.push(new URL(frame.url()).pathname));
+  const reads = () => page.evaluate(() => (window as unknown as { __repository: { calls: { command: string }[] } }).__repository.calls.length);
+  const before = await reads();
+  end();
+  // The repository is read again before anybody would be led to what the act came to.
+  await expect.poll(reads).toBeGreaterThan(before);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 300)))));
+  expect(paths.filter((path) => path.includes("/git"))).toEqual([]);
+  expect(new URL(page.url()).pathname).toBe("/en/topology/");
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(branchPress(page)).toContainText("docs/late");
+  await openOwnBranch(page);
+  await expect(head(page)).toContainText("Created and switched.");
+});
+
+test("a name with several slashes stands whole behind the beginning that is offered", async ({ page }) => {
+  const { pressed } = await open(page);
+  await page.keyboard.press("Meta+Shift+b");
+  const form = page.getByTestId("git-new-branch-form");
+  await expect(form.getByTestId("git-new-branch-prefix")).toContainText("docs/");
+  await form.getByRole("textbox").pressSequentially("ui/button");
+  await page.keyboard.press("Enter");
+  await expect(form).toHaveCount(0);
+  expect(pressed.map(({ act, input }) => [act, "name" in input && input.name])).toEqual([["branch_create", "docs/ui/button"]]);
+});
+
+test("in a narrow window what an act came to stands in view, with the way back", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await open(page, { rows: manyRows(2) });
+  await expect(page.getByTestId("git-lines")).toBeVisible();
+  await page.getByTestId("git-bar").getByRole("button", { name: "Stash" }).click();
+  await expect(head(page).getByRole("button", { name: "Pop" })).toBeVisible();
+  // A row brings its lines all the same.
+  await page.getByTestId("git-stash").locator("[data-row-index]").first().click();
+  await expect(page.getByTestId("git-lines")).toBeVisible();
+});
+
+test("Back closes the panel of a new branch and the list of branches, and leaves the page where it is", async ({ page }) => {
+  await open(page);
+  await goToPlace(page, "branch:main");
+  const address = page.url();
+  await branchPress(page).click();
+  await expect(finder(page)).toBeVisible();
+  await page.goBack();
+  await expect(finder(page)).toHaveCount(0);
+  await expect(page).toHaveURL(address);
+  await page.getByTestId("git-new-branch").click();
+  await expect(page.getByTestId("git-new-branch-form")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("git-new-branch-form")).toHaveCount(0);
+  await expect(page).toHaveURL(address);
+});
+
+test("a cancelled question about the files gives the new branch's name back", async ({ page }) => {
+  await open(page, { rows: manyRows(2) });
+  await goToPlace(page, "branch:main");
+  await sideRow(page, "branch:main").click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^New branch/ }).click();
+  const form = page.getByTestId("git-new-branch-form");
+  await form.getByRole("textbox").fill("docs/kept-name");
+  await page.keyboard.press("Enter");
+  await expect(question(page)).toBeVisible();
+  await question(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(form.getByRole("textbox")).toHaveValue(/kept-name$/);
+  await expect(form).toContainText("main");
 });

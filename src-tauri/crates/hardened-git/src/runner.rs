@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use crate::HardeningError;
-use crate::argv::{hardened_git_argv, is_persons_commit};
+use crate::argv::{hardened_git_argv, starts_hooks};
 use crate::environment::{git_env, show_nesting, with_optional_locks, without_optional_locks};
 use crate::index_copy::IndexCopy;
 use crate::kept_index::{KeptIndexes, Verdict};
@@ -75,6 +75,9 @@ pub struct GitInvocation<'a> {
     pub stop: Option<&'a dyn Fn() -> bool>,
     /// Bytes written to standard input; `None` closes it.
     pub stdin: Option<&'a [u8]>,
+    /// A file `git` has open as its standard input in place of [`Self::stdin`], for a lock on it that
+    /// lasts as long as `git`.
+    pub held: Option<std::fs::File>,
     /// A file `git` takes for the repository's index, as `git` spells it from [`Self::cwd`]. An
     /// inherited `GIT_INDEX_FILE` never reaches a run.
     pub index_file: Option<&'a Path>,
@@ -105,6 +108,7 @@ impl<'a> GitInvocation<'a> {
             timeout: READ_TIMEOUT,
             stop: None,
             stdin: None,
+            held: None,
             index_file: None,
             kept: None,
             end_group: None,
@@ -288,7 +292,8 @@ fn prepare_tree(
 /// The one way to start a hardened `git`: the argument list of [`hardened_git_argv`] and the
 /// environment of [`git_env`], with nothing inherited past them and no console window. `args` is
 /// the subcommand and its arguments; `environment` is the one to start from (`None` is this
-/// process's). Of its runs only a person's `commit` runs their hooks, and only it and a `network`
+/// process's). Of its runs only a person's `commit`, and a merge marked as theirs
+/// ([`as_persons_merge`](crate::as_persons_merge)), run their hooks, and only those and a `network`
 /// run keep transports; [`add_persons_worktree`](crate::add_persons_worktree) does not come through
 /// here. The caller adds standard streams, a process group or a deadline; an extra environment
 /// setting it adds can only narrow what `git` does (`LC_ALL`, `GIT_NO_REPLACE_OBJECTS`).
@@ -328,7 +333,7 @@ fn command_of<S: AsRef<str>>(
 ) -> Result<Command, HardeningError> {
     let base = environment.unwrap_or_else(|| std::env::vars_os().collect());
     let (command_line, shows_nesting) = hardened_git_argv(cwd, args, index, network, &base)?;
-    let runs_hooks = is_persons_commit(args);
+    let runs_hooks = starts_hooks(args);
     let mut environment = git_env(base, network || runs_hooks);
     if let Index::Kept(_) = index {
         with_optional_locks(&mut environment);
@@ -455,12 +460,13 @@ pub(crate) fn watch_over(
     deadline: Option<Instant>,
 ) -> Result<GitOutput, GitRunError> {
     let stopped = || invocation.stop.is_some_and(|stop| stop());
+    let input = match &invocation.held {
+        Some(file) => file.try_clone().map_err(GitRunError::Spawn)?.into(),
+        None if invocation.stdin.is_some() => Stdio::piped(),
+        None => Stdio::null(),
+    };
     command
-        .stdin(if invocation.stdin.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
+        .stdin(input)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     prepare_tree(&mut command, invocation.end_group, invocation.on_spawn);

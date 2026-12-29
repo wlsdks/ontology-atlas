@@ -4,9 +4,9 @@ import type { GitCommitAnswer } from "@/shared/lib/git/repository/commit";
 import { holdsKeptWords } from "@/shared/lib/navigation/kept-words";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 
-import { commit, finishMerge, pushCommitted, type PushWay } from "./commit-press";
+import { commit, finishMerge, pushCommitted, wordsHaveStood, type PushWay } from "./commit-press";
 import { changeNextCommit, landRun, nextCommitOf, pushHeldBy, saidAfterAnEdit, type CommitSaid } from "./next-commit";
-import { readFiles } from "./read-files";
+import { readFiles, settleReadings } from "./read-files";
 import { isTicked, keepListed, leftOutOf, NO_TICKS, setTick } from "./ticks";
 
 const git = vi.hoisted(() => ({
@@ -97,7 +97,7 @@ it("uses the words up with a commit, and leaves out by hand what was left out", 
   expect(isTicked(ticks, row("d.ts"))).toBe(true);
 });
 
-it("ends what was read of the committed files alone, and only once they are committed", async () => {
+it("ends what was read of the committed files alone, once a list is without them", async () => {
   const read = { stamp: "1", landedAtMs: 0 };
   readFiles.change(REPO, { files: new Map([["a.ts", read], ["b.ts", read]]) });
   git.commit.mockResolvedValueOnce({ state: "stopped", stillStaged: [] });
@@ -106,7 +106,11 @@ it("ends what was read of the committed files alone, and only once they are comm
   changeNextCommit(REPO, landRun(nextCommitOf(REPO)));
   git.commit.mockResolvedValueOnce(made());
   await press();
-  expect([...readFiles.of(REPO).files.keys()]).toEqual(["b.ts"]);
+  const readOnes = () => [...readFiles.of(REPO).files.keys()];
+  settleReadings(REPO, new Map([["a.ts", "saved while the hook ran"], ["b.ts", "1"]]));
+  expect(readOnes(), "nobody was shown what it holds now").toEqual(["a.ts", "b.ts"]);
+  settleReadings(REPO, new Map([["b.ts", "1"]]));
+  expect(readOnes()).toEqual(["b.ts"]);
 });
 
 it("ends what was read of the files a finished merge took in", async () => {
@@ -120,6 +124,7 @@ it("ends what was read of the files a finished merge took in", async () => {
   expect(readFiles.of(REPO).files.size).toBe(2);
   git.finish.mockResolvedValueOnce(made());
   await finish();
+  settleReadings(REPO, new Map([["other.ts", "1"]]));
   expect([...readFiles.of(REPO).files.keys()]).toEqual(["other.ts"]);
 });
 
@@ -130,7 +135,7 @@ it("holds a push back while hooks run, and until a commit that holds more has sa
   git.commit.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
   const pressed = press();
   expect(held()).toBeNull();
-  await vi.advanceTimersByTimeAsync(200);
+  await vi.advanceTimersByTimeAsync(300);
   expect(held()).toBe("running");
   answer(made({ alsoHeld: [{ path: "hook.ts", oldPath: null }] }));
   await vi.advanceTimersByTimeAsync(400);
@@ -193,15 +198,20 @@ it("runs one press at a time, and says so only once it takes a while", async () 
   const running = press();
   await press();
   expect(git.commit).toHaveBeenCalledTimes(1);
-  expect(nextCommitOf(REPO).run?.isShown).toBe(false);
-  await vi.advanceTimersByTimeAsync(200);
-  expect(nextCommitOf(REPO).run?.isShown).toBe(true);
-  answer(made());
-  await vi.advanceTimersByTimeAsync(399);
-  expect(nextCommitOf(REPO).run?.outcome).toBeNull();
+  await vi.advanceTimersByTimeAsync(299);
+  expect(nextCommitOf(REPO).run?.shownSinceMs).toBeNull();
   await vi.advanceTimersByTimeAsync(1);
+  expect(nextCommitOf(REPO).run?.shownSinceMs).not.toBeNull();
+  answer(made());
   await running;
+  // The files can be read from here on, though the words are to stand a while.
   expect(nextCommitOf(REPO).run?.outcome).not.toBeNull();
+  const stood = vi.fn();
+  void wordsHaveStood(nextCommitOf(REPO).run).then(stood);
+  await vi.advanceTimersByTimeAsync(399);
+  expect(stood).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(stood).toHaveBeenCalled();
 });
 
 it("drops a plain result at the next edit, and keeps one the person still has to act on", () => {

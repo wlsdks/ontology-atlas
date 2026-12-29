@@ -51,10 +51,12 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/ci/source-rules.mjs --build', runs: 'nothing' },
   { command: 'node scripts/desktop-release/build-updater-manifest.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/check-macos-release-secrets.mjs', runs: 'itself' },
+  { command: 'node scripts/desktop-release/check-release-browser-gate.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/check-release-full-checks.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/make-hand-profile.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/recipient-certificate.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/release-files/bind-release-digests.mjs', runs: 'itself' },
+  { command: 'node scripts/desktop-release/empty-unshipped-tests.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/release-files/find-release-files.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/release-files/take-release-files.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/release-rehearsal.mjs --check-versions', runs: 'itself' },
@@ -114,6 +116,7 @@ const WRAPPERS = Object.freeze(['node scripts/ci/run-with-retry.mjs']);
 /** Hook lanes that read a file list the hook wrote, so the list's checks cannot be read off the line. */
 export const FILE_LIST_LANES = Object.freeze([
   { command: 'xargs -0 pnpm exec eslint --max-warnings=0 --no-warn-ignored --', id: 'eslint-on-changed-files', name: 'eslint on the files this branch changed' },
+  { command: 'xargs -0 rustfmt --edition 2024 --check --', id: 'rustfmt-on-operation-files', name: 'rustfmt on the operation files a macro lists' },
   { command: 'xargs -0 pnpm exec node --test --', id: 'node-test-on-reached-files', name: 'node --test on the script tests the change reaches' },
 ]);
 

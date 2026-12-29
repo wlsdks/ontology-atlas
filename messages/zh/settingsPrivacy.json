@@ -36,6 +36,7 @@
     "tool-downloads": "编码智能体安装",
     "connectors": "MCP 服务器",
     "git-remote": "Git 推送、拉取和获取",
+    "git-auto-pull": "自动拉取",
     "coding-tools": "编码智能体",
     "coding-tools-with-hand": "编码智能体读取的内容（包括你允许的 Mac 应用中的文字）",
     "git-pr-descriptions": "读取 GitHub PR 描述",

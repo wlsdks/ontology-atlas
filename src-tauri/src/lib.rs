@@ -18,6 +18,8 @@ use ::agent_setup::{connectors, detection, install, isolation, runtime};
 use ::branch_acts;
 #[cfg(test)]
 use ::confined_files::verbatim;
+#[cfg(test)]
+use ::git_auto_pull;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_programs::{
@@ -29,14 +31,13 @@ use connected_code::{code_reader, harness_source::connected_code_folder};
 use document_recheck::KeptDates;
 #[cfg(all(test, unix))]
 use git_calls::test_git;
-#[cfg(target_os = "macos")]
-use git_calls::worktree_places::worktree_folders;
 use git_calls::{
     base_line::base_line,
     code_sources::can_be_committed,
     kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
     repo::{RepositoryAround, find_repo_root, locate_repository, project_around},
     runner::{end_runs, environment_before_hardening, hardened_repository},
+    worktree_places::{resolve_as_far_as_it_exists, worktree_folders},
 };
 use git_history::ToolReplies;
 #[cfg(test)]
@@ -331,6 +332,65 @@ fn talks_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> compositions::task_
     talks
 }
 
+/// What keeps `main` up to date where a person switched that on, one for the app.
+fn auto_pull_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_auto_pull::AutoPull {
+    if let Some(pull) = app.try_state::<git_auto_pull::AutoPull>() {
+        return pull.inner().clone();
+    }
+    let running = app.clone();
+    let pull = git_auto_pull::AutoPull::new(
+        app.path().app_data_dir().ok().as_deref(),
+        app.state::<act_door::Door>().inner().clone(),
+        Box::new(move |folder| agent_there(&running, folder)),
+    );
+    app.manage(pull.clone());
+    pull
+}
+
+/// What Claude Code does in the worktree `folder`: of two, the one that works, for until it is done no answer
+/// lets `main` move. A list that is off or not read tells of none.
+#[cfg(target_os = "macos")]
+fn agent_there<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    folder: &std::path::Path,
+) -> Option<git_auto_pull::AgentThere> {
+    use agent_sessions::for_tickets::{AgentStands, agents_in_worktrees};
+    use git_auto_pull::AgentThere;
+
+    /// Another read of the list may run, for a second at most.
+    const TRIES: u8 = 3;
+    let running = work_status::running::Running::of(app);
+    let real = |folder: &std::path::Path| ::confined_files::verbatim::canonicalize(folder).ok();
+    let folder_at = real(folder);
+    for _ in 0..TRIES {
+        if let Some(agents) = agents_in_worktrees(&running, folder) {
+            let stands = |how: AgentStands| {
+                agents.iter().any(|agent| {
+                    agent.stands == how && folder_at.is_some() && real(&agent.worktree) == folder_at
+                })
+            };
+            let works = stands(AgentStands::Works).then_some(AgentThere::Works);
+            return works.or_else(|| {
+                stands(AgentStands::WaitsForThePerson).then_some(AgentThere::WaitsForAnswer)
+            });
+        }
+        if work_status::may_ask().is_err() {
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    None
+}
+
+/// Only on macOS does Atlas read a list of sessions.
+#[cfg(not(target_os = "macos"))]
+fn agent_there<R: tauri::Runtime>(
+    _: &tauri::AppHandle<R>,
+    _: &std::path::Path,
+) -> Option<git_auto_pull::AgentThere> {
+    None
+}
+
 #[cfg(target_os = "macos")]
 fn cleared_alone(app: &tauri::AppHandle) -> Option<app_shell::tray::Cleared> {
     const GIGABYTE: u64 = 1_000_000_000;
@@ -514,6 +574,7 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<started_work::StartedWork>().inner(),
     );
     branch_acts::register(catalogue, &branch_acts::BranchActs);
+    git_auto_pull::register(catalogue, &auto_pull_of(app));
     compositions::tickets::operations::register(
         catalogue,
         &compositions::tickets::reads::Reads::of(what_tickets_ask_of(app)),
@@ -1158,6 +1219,7 @@ pub fn run() {
                 let work = app.state::<started_work::StartedWork>();
                 work.keep_in(&store.join("started-work"));
                 work.keep_settings_in(&store);
+                work.keep_rules_in(&store);
                 let launched = app_shell::webview_verify::launch_folders();
                 let app_data = store.clone();
                 let launching = app.handle().clone();
@@ -1171,6 +1233,8 @@ pub fn run() {
                     compositions::hand_in_talks::clear_what_a_crash_left();
                     install::setup::commands::delete_replaced_node(&app_data);
                 });
+                // After the choice whether Atlas may ask for agents is read above.
+                tauri::async_runtime::spawn(auto_pull_of(app.handle()).watch());
                 harness_improve::runtime::commands::install(app.handle(), store);
             } else {
                 log::error!(
@@ -1708,6 +1772,7 @@ const STARTED_WORK: started_work::Settings = started_work::Settings {
     have_begun: work_status::begun_among,
     holds_conversation: work_status::holds_conversation,
     own_status_line: harness_scopes::own_status_line,
+    denied_reads: harness_scopes::denied_reads,
 };
 
 const CONCEPT_CODE: app_shell::concept_code_file::ConceptCode =
@@ -2167,7 +2232,13 @@ mod quit_tests {
 
         let vault = folder.to_string_lossy().into_owned();
         let one = serde_json::from_value(json!([{ "path": "one.md" }])).unwrap();
-        let shown = git_review::commands::git_file_lines(vault.clone(), None, one, Vec::new());
+        let shown = git_review::repository_changes::file_lines(
+            &vault,
+            None,
+            one,
+            &[],
+            &PageIndexes::default(),
+        );
         let shown = json!(shown.unwrap());
         let stamp = shown[0]["stamp"].as_str().expect("its stamp");
         let chosen = json!([{ "path": "one.md", "oldPath": null, "stamp": stamp }]);

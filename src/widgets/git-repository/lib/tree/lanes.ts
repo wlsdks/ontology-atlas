@@ -1,12 +1,10 @@
 import { ROW_HEIGHT, type ListItem } from "../list-items";
-import { isTrunkMine, type TreeRead, type TreeRow } from "./rows";
+import type { LaneInk } from "./inks";
+import { isTrunkMine, NAME_MIDDLE, rowHeight, type TreeRead, type TreeRow } from "./rows";
 
 /** `--git-lane-step` and `--git-lane-turn`: a path takes no CSS value. */
 export const LANE_STEP = 14;
 export const LANE_TURN = 24;
-
-/** The checked-out branch's line, or any other. */
-export type LaneInk = "mine" | "quiet";
 
 export type Stroke = { ink: LaneInk; isDotted: boolean } & (
   | { kind: "line"; x: number; from: number; to: number }
@@ -30,9 +28,14 @@ export interface LaneFacts {
   isMineHeld: boolean;
   /** The trunk has commits that are not read. */
   hasOlder: boolean;
+  /** Of each drawn branch, by its name. */
+  inks: ReadonlyMap<string, LaneInk>;
+  /** Branches an agent works on: what leads to their next commit is not made yet. */
+  live: ReadonlySet<string>;
 }
 
-export const laneFacts = ({ tree, hasOlder }: TreeRead): LaneFacts => ({
+export const laneFacts = ({ tree, hasOlder }: TreeRead, inks: LaneFacts["inks"], live: LaneFacts["live"]): LaneFacts => ({
+  inks, live,
   isTrunkMine: isTrunkMine(tree), meets: tree.mine?.meets ?? null, isMineHeld: !isTrunkMine(tree) && tree.mine?.rows.length === 0, hasOlder,
 });
 
@@ -42,17 +45,40 @@ export const RING_RADIUS = 3.75;
 
 const xOf = (line: TreeRow["line"]): number => (line === "mine" ? 0 : LANE_STEP);
 const besideOf = (line: TreeRow["line"]): number => (line === "alone" ? xOf("trunk") : xOf(line)) + LANE_STEP;
-const inkOf = (line: TreeRow["line"], isTrunkMine: boolean): LaneInk => (line === "mine" || (line === "trunk" && isTrunkMine) ? "mine" : "quiet");
+const inkOfLine = (line: TreeRow["line"], isTrunkMine: boolean): LaneInk => (line === "mine" || (line === "trunk" && isTrunkMine) ? "mine" : "trunk");
+
+/** The ink of what stands on a row and of the line beside it. */
+export function inkOf(row: TreeRow, { isTrunkMine, inks }: Pick<LaneFacts, "isTrunkMine" | "inks">): LaneInk {
+  const branch = row.kind === "twig" || row.kind === "live" ? row.name : row.kind === "inner" ? row.branch : null;
+  return (branch === null ? undefined : inks.get(branch)) ?? inkOfLine(row.line, isTrunkMine);
+}
 
 /** Whether a twig stands for commits that are not under it. */
 const isFolded = (row: TreeRow): boolean => row.kind === "twig" && !row.isOpen && row.twig.rows > 1;
 
-/** What stands on a line in the middle of `row`; `null` where it only passes. */
-export function markOf(row: TreeRow, { isTrunkMine, isMineHeld, meets }: LaneFacts): LaneMark | null {
-  if (row.kind === "more") return null;
-  if (row.kind === "commit") return { x: xOf(row.line), ink: isMineHeld && row.commit.hash === meets ? "mine" : inkOf(row.line, isTrunkMine), isRing: false };
-  return { x: besideOf(row.line), ink: "quiet", isRing: isFolded(row) };
+/** What stands on a line at the title of `row`; `null` where it only passes, or has no commit to mark. */
+export function markOf(row: TreeRow, facts: LaneFacts): LaneMark | null {
+  if (row.kind === "more" || row.kind === "live") return null;
+  const ink = inkOf(row, facts);
+  if (row.kind === "commit") return { x: xOf(row.line), ink: facts.isMineHeld && row.commit.hash === facts.meets ? "mine" : ink, isRing: false };
+  return { x: besideOf(row.line), ink, isRing: isFolded(row) };
 }
+
+/** Whether an agent works on the branch of `row`. */
+const isLiveRow = (row: TreeRow, { live }: LaneFacts): boolean => row.kind === "live" || (row.kind === "twig" && row.twig.names.some((name) => live.has(name)));
+
+/** Where an agent works: at the name of its branch, over the newest commit, where the next one will stand. */
+export interface LivePlace {
+  name: string;
+  x: number;
+  ink: LaneInk;
+}
+
+export const livePlaceOf = (row: TreeRow, facts: LaneFacts): LivePlace | null =>
+  (row.kind === "twig" || row.kind === "live") && isLiveRow(row, facts) ? { name: row.name, x: besideOf(row.line), ink: inkOf(row, facts) } : null;
+
+export const livePlaceOfLine = (line: "mine" | "trunk", name: string | null | undefined, facts: LaneFacts): LivePlace | null =>
+  name && facts.live.has(name) ? { name, x: xOf(line), ink: inkOfLine(line, facts.isTrunkMine) } : null;
 
 const isUnderAnother = (row: TreeRow | undefined): boolean => row?.kind === "inner" || (row?.kind === "more" && row.under !== null);
 
@@ -72,22 +98,31 @@ export function treeStrokes(items: readonly ListItem[], rows: readonly TreeRow[]
 
   const tops: number[] = [];
   let bottom = 0;
-  let heldAt: number | null = null;
+  /** The middles of the lines' names, in the order of the sections. */
+  const names: number[] = [];
+  let hasHeld = false;
   for (const item of items) {
     if (item.kind === "row") tops[item.index] = bottom;
-    if (item.kind === "held") heldAt = bottom + item.height / 2;
+    if (item.kind === "section") names.push(bottom + NAME_MIDDLE);
+    if (item.kind === "held") hasHeld = true;
     bottom += item.height;
   }
-  const middle = (index: number) => tops[index]! + ROW_HEIGHT / 2;
+  /** Of the row's title. */
+  const middle = (index: number) => tops[index]! + (rows[index]!.kind === "live" ? NAME_MIDDLE : rowHeight(rows[index]!) - ROW_HEIGHT / 2);
 
   /** Where a line begins, goes on and ends, as far as its rows say. */
-  const spans = { mine: { from: heldAt, to: heldAt }, trunk: { from: null as number | null, to: null as number | null } };
+  const spans = { mine: { from: null as number | null, to: null as number | null }, trunk: { from: null as number | null, to: null as number | null } };
   const reach = (of: TreeRow["line"], at: number) => {
     if (of === "alone") return;
     const span = spans[of];
     span.from = Math.min(span.from ?? at, at);
     span.to = Math.max(span.to ?? at, at);
   };
+  // Each begins at its name, over its newest commit.
+  const hasMine = hasHeld || rows.some(({ line: of }) => of === "mine");
+  if (hasMine && names[0] !== undefined) reach("mine", names[0]);
+  const trunkName = names[hasMine ? 1 : 0];
+  if (trunkName !== undefined && rows.some(({ line: of }) => of === "trunk")) reach("trunk", trunkName);
   let myFold: number | null = null;
   let joinAt: number | null = null;
 
@@ -100,10 +135,14 @@ export function treeStrokes(items: readonly ListItem[], rows: readonly TreeRow[]
     if (row.kind === "more" && row.under === null) {
       if (row.more.of === "line") myFold = tops[index]!;
       else if (row.line !== "alone") {
-        turn("quiet", besideOf(row.line), xOf(row.line), middle(index), { isDotted: true });
+        turn(inkOfLine(row.line, facts.isTrunkMine), besideOf(row.line), xOf(row.line), middle(index), { isDotted: true });
         reach(row.line, middle(index) + LANE_TURN);
       }
       continue;
+    }
+    if (row.kind === "live") {
+      turn(inkOf(row, facts), besideOf(row.line), xOf(row.line), middle(index), { isDotted: true });
+      reach(row.line, middle(index) + LANE_TURN);
     }
     if (row.kind !== "twig" && !(row.kind === "commit" && row.isOpen)) continue;
 
@@ -112,21 +151,23 @@ export function treeStrokes(items: readonly ListItem[], rows: readonly TreeRow[]
     const x = besideOf(row.line);
     const lineX = xOf(row.line);
     const isTwig = row.kind === "twig";
+    const ink = inkOf(row, facts);
     const start = middle(isTwig ? index : index + 1);
-    if (!isTwig) {
+    if (isTwig) line(ink, x, tops[index]! + NAME_MIDDLE, start - (isFolded(row) ? RING_RADIUS : 0), isLiveRow(row, facts));
+    else {
       if (last === index) continue;
-      turn("quiet", lineX, x, start - LANE_TURN);
+      turn(ink, lineX, x, start - LANE_TURN);
     }
     let end = middle(last);
-    if (rows[last]!.kind === "more") end = fold("quiet", x, start, tops[last]!);
-    else if (last > index) line("quiet", x, start, end);
+    if (rows[last]!.kind === "more") end = fold(ink, x, start, tops[last]!);
+    else if (last > index) line(ink, x, start, end);
     if (row.line === "alone") continue;
-    turn("quiet", x, lineX, isFolded(row) ? end + RING_RADIUS : end, { to: end + LANE_TURN });
+    turn(ink, x, lineX, isFolded(row) ? end + RING_RADIUS : end, { to: end + LANE_TURN });
     reach(row.line, end + LANE_TURN);
   }
 
   const { mine, trunk } = spans;
-  const trunkInk = inkOf("trunk", facts.isTrunkMine);
+  const trunkInk = inkOfLine("trunk", facts.isTrunkMine);
   if (trunk.from !== null && trunk.to !== null) line(trunkInk, xOf("trunk"), joinAt === null ? trunk.from : Math.min(trunk.from, joinAt), facts.hasOlder ? bottom : trunk.to);
 
   if (mine.from !== null && mine.to !== null) {

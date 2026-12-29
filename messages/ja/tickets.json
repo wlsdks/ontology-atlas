@@ -16,12 +16,10 @@
   "withoutTicket": "チケットのない作業",
   "leftAgain": "繰り返し残る作業",
   "row": {
-    "ended": "完了 · 未マージ",
     "outside": "範囲外のファイル{count}",
     "left": "残り{count}",
     "sharesWith": "{tickets}と同じファイル",
-    "gone": "ブランチがなくなりました",
-    "notKnown": "状態がわかりません",
+    "sharesWithMany": "チケット{count}件と同じファイル",
     "offMap": "マップにない場所{count}",
     "notInForm": "チケットの形式ではありません",
     "newer": "新しいAtlasが書いたチケット"
@@ -56,12 +54,6 @@
   "seeChanges": "変更内容を見る",
   "openInWork": "作業で開く",
   "set": "開始時に決めたこと",
-  "soFar": "ここまでにしたこと",
-  "done": "実際にしたこと",
-  "mergedAt": "{time}マージ",
-  "endedAt": "{time}完了 · 未マージ",
-  "changed": "ファイルを{count}件変更しました",
-  "changedOutside": "ファイルを{count}件変更し、<out>{outside}件は範囲外</out>です",
   "changedNone": "変更したファイルはまだありません",
   "changedNoneAtAll": "変更したファイルはありません",
   "changedNotKnown": "何が変わったかGitで確認できませんでした",
@@ -69,25 +61,17 @@
   "widenedAt": "{time}に広げた範囲",
   "outside": "範囲外",
   "outsideWhy": "エージェントは理由を書いていません",
-  "blocks": "1つの四角が1つのファイルです。",
-  "blocksLong": "1つの四角が1つのファイルです。長いほど多く変わっています。",
-  "filesOf": "{place}で変わったファイル",
-  "moreFiles": "<name></name>ほか{more}件",
-  "noFile": "変更なし",
   "topFolder": "最上位フォルダー",
   "lines": "+{added} −{removed}",
   "linesNotCounted": "行数を数えないファイル",
-  "notCommitted": "コミット前",
+  "notCommitted": "未コミット{count}件",
   "mustNotPlaces": "触らない場所",
   "mustNotWords": "変えないこと",
-  "checkedInGit": "Gitで確認",
   "noneChanged": "変更されたファイルなし",
   "someChanged": "ファイル{count}件が変わりました",
   "gitCannot": "Gitでは確認できません",
   "gitDidNot": "Gitで確認できませんでした",
   "doneWhen": "完了の条件",
-  "resultsAt": "{time}にエージェントが書いた結果",
-  "resultsLater": "終わるときにエージェントが結果を書きます",
   "resultsNever": "エージェントは結果を書いていません",
   "result": {
     "open": "結果はまだありません",
@@ -127,7 +111,6 @@
     "unread": "このチケットを読み込めませんでした。Atlasが読み込みを続けます。"
   },
   "question": {
-    "waiting": "{time}止まっています",
     "inWords": "自分の言葉で答える",
     "answeredInWork": "内容をすべて読める作業画面で答えます。",
     "toWork": "作業で答える",
@@ -150,9 +133,8 @@
   "findFailed": "検索できませんでした。もう一度お試しください。",
   "findGoesOn": "古いチケットを読んでいます…",
   "findMore": "もっと見る",
-  "changedNoScope": "ファイル{count}個を変更しました。範囲は決められていません",
-  "changedNotCompared": "ファイル{count}個を変更しました。範囲外の数はわかりません",
-  "notOnMap": "マップにない名前です",
+  "notOnMap": "マップにない名前：{places}",
+  "notOnMapHere": "マップにない名前です",
   "notCompared": "範囲と比べられなかったファイル",
   "noScope": "範囲は決められていません",
   "writtenDown": "書いてあること",
@@ -209,7 +191,8 @@
     "lastCommit": "{time}に最後のコミット",
     "notCounted": "どのファイルが変わったか、Gitから時間内に答えがありませんでした",
     "none": "コミットのあるブランチにはすべてチケットがあります。",
-    "unread": "これらのブランチを読めませんでした。Atlasが読み直しを続けます。"
+    "unread": "これらのブランチを読めませんでした。Atlasが読み直しを続けます。",
+    "reading": "変更されたファイルを読み込んでいます"
   },
   "again": {
     "title": "繰り返し残ること",
@@ -262,5 +245,53 @@
     "file-changed": "ルールのファイルがたった今変わったので、加えませんでした。上の文章は読み直したものです。"
   },
   "yesterday": "昨日{time}",
-  "onDay": "{day} {time}"
+  "onDay": "{day} {time}",
+  "beganAt": "{time}開始",
+  "takenIn": "{time}に範囲へ入れました",
+  "now": {
+    "runs": "実行中",
+    "test": "テストを実行中",
+    "build": "ビルド中",
+    "typecheck": "型を検査中",
+    "lint": "リントを実行中",
+    "install": "インストール中",
+    "still": "最後の動きは{time}前"
+  },
+  "tabs": {
+    "label": "チケットの項目",
+    "plan": "計画と結果",
+    "left": "残ったこと",
+    "history": "記録"
+  },
+  "history": {
+    "written": "記入",
+    "began": "開始",
+    "widened": "範囲を拡大",
+    "went-on": "ブランチを移動",
+    "from": "<branch></branch>から",
+    "found": "わかったこと",
+    "committed": "コミット{count}件",
+    "closed": "終了",
+    "merged": "マージ",
+    "met": "条件{of}件のうち{met}件を確認",
+    "left": "残り{count}件"
+  },
+  "placesChanged": "変わった場所",
+  "files": "ファイル{count}件",
+  "fileCount": "{count}件",
+  "metOf": "{of}件中{met}件を確認",
+  "noConditions": "決めた条件はありません",
+  "unchanged": "{places}には変更されたファイルがありません",
+  "stillPlaces": "変更のない場所",
+  "scopeIs": "範囲：{places}",
+  "standing": {
+    "not-begun": "開始前",
+    "works": "作業中",
+    "waits": "回答待ち",
+    "rests": "休止中",
+    "done": "マージ待ち",
+    "merged": "マージ済み",
+    "gone": "ブランチなし",
+    "not-known": "状態不明"
+  }
 }

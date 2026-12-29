@@ -8,6 +8,7 @@ import { useChatSuggestions } from "../model/agent/use-chat-suggestions";
 import { useChangedSourceConcepts } from "../model/use-changed-source-concepts";
 import { useTopologyAgentOrchestration } from "../model/agent/use-topology-agent-orchestration";
 import { useMapRelationCaptions } from "../model/agent/use-map-relation-captions";
+import { BAR_END_BESIDE_THE_PANEL } from "../model/moru/follow-panel";
 import { useMoruOfMap } from "../model/moru/use-moru-of-map";
 import { useTopologyTurnCapture } from "../model/agent/use-topology-turn-capture";
 import { useTopologyAssetPreload } from "../model/map-canvas/use-topology-asset-preload";
@@ -52,7 +53,8 @@ import { LiveAnnouncer, WidgetErrorFallback, useToast } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { MapEntryLoadingVisual } from "@/shared/ui/fallbacks/map-entry-loading-visual";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
-import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
+import { TITLE_BAR_END_ROOM_VAR } from "@/shared/lib/overlays/right-dock-reserve";
+import { ROOM_ON_THE_TITLE_BAR } from "@/features/moru";
 import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { useTranslations } from "use-intl";
@@ -599,18 +601,56 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       // `--agent-panel-width`; the two branches never open at once.
       style={
         agentDockOpen || runtimeChatOpen
-          ? ({ '--agent-panel-width': talkRoom, '--agent-dock-reach': talkRoom } as CSSProperties)
-          : undefined
+          ? ({ '--agent-panel-width': talkRoom, '--agent-dock-reach': talkRoom, [TITLE_BAR_END_ROOM_VAR]: `calc(${talkRoom} + ${BAR_END_BESIDE_THE_PANEL}px)` } as CSSProperties)
+          : ({ [TITLE_BAR_END_ROOM_VAR]: `${moru.isInApp && !moru.isOff ? ROOM_ON_THE_TITLE_BAR.him : BAR_END_BESIDE_THE_PANEL}px` } as CSSProperties)
       }
-      className="relative flex h-full w-full overflow-clip bg-[color:var(--color-canvas)]"
+      className="relative flex h-full w-full flex-col overflow-clip bg-[color:var(--frame-canvas)]"
     >
+      <TopologyCommandChrome
+        projectSourceReadiness={projectSourceReadiness}
+        mapAnalysis={mapAnalysis}
+        coverageHidden={!coverageShown}
+        featureActions={mapFeatures.actions}
+        selectedDocumentAddress={datasheetModel?.documentAddress ?? null}
+        routeState={routeState}
+        setRouteState={setRouteState}
+        setVaultAgentPrefill={setVaultAgentPrefill}
+        setOntologySearchOpen={setOntologySearchOpen}
+        setTopologyRelayoutToken={setTopologyRelayoutToken}
+        growthReplaying={growthReplaying}
+        toast={toast}
+        expandAllActive={expandAllActive}
+        analysisMode={analysisMode}
+        footprintTrailEntries={footprintTrailEntries}
+        footprintTrailStepCaptions={footprintTrailStepCaptions}
+        footprintPacketCopied={footprintPacketCopied}
+        copyFootprintPacket={copyFootprintPacket}
+        clearFootprintTrail={clearFootprintTrail}
+        handleFootprintLens={handleFootprintLens}
+        handleFootprintBrush={handleFootprintBrush}
+        agentDockTouchedRef={agentDockTouchedRef}
+        restoreKnown={restoreKnown}
+        topologyPreferences={topologyPreferences}
+        topologyInspectorState={chromeInspectorState}
+        topologyAuthoring={topologyAuthoring}
+        topologyCanvasFocus={topologyCanvasFocus}
+        topologyVaultReadModel={topologyVaultReadModel}
+        topologyGraphProjection={topologyGraphProjection}
+        topologyAgentOrchestration={topologyAgentOrchestration}
+        topologySceneControls={topologySceneControls}
+        topologyRouteControls={topologyRouteControls}
+        topologyNavigationActions={topologyNavigationActions}
+        topologyAgentActivity={topologyAgentActivity}
+        moru={moru}
+        topologyCreateIntent={topologyCreateIntent}
+        topologyExplorationLenses={topologyExplorationLenses}
+        workaroundsLens={workaroundsLens}
+      />
+      <div className="flex min-h-0 flex-1">
       {/* The map's column carries the map's own ground from the page's first frame: the map view
          mounts a task later, and the page's warm canvas showing until then cut to the map's cool
          ground in one frame. */}
       <div className="relative h-full min-w-0 flex-1 bg-[color:var(--map-canvas-bg-near)]">
-        <h1 className="sr-only">
-          {t('srHeading')}
-        </h1>
         <LiveAnnouncer
           message={(() => {
             if (!selectedProject) return "";
@@ -625,49 +665,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         />
         <AgentWorkAnnouncer folder={gitVaultPath} nodes={topologyVaultReadModel.ontologyInsight?.nodes} chatOpen={agentDockOpen || moru.isHere} />
         <>
-          <TopologyCommandChrome
-            projectSourceReadiness={projectSourceReadiness}
-            mapAnalysis={mapAnalysis}
-            coverageHidden={!coverageShown}
-            featureActions={mapFeatures.actions}
-            selectedDocumentAddress={datasheetModel?.documentAddress ?? null}
-            routeState={routeState}
-            setRouteState={setRouteState}
-            setVaultAgentPrefill={setVaultAgentPrefill}
-            setOntologySearchOpen={setOntologySearchOpen}
-            setTopologyRelayoutToken={setTopologyRelayoutToken}
-            growthReplaying={growthReplaying}
-            toast={toast}
-            expandAllActive={expandAllActive}
-            analysisMode={analysisMode}
-            footprintTrailEntries={footprintTrailEntries}
-            footprintTrailStepCaptions={footprintTrailStepCaptions}
-            footprintPacketCopied={footprintPacketCopied}
-            copyFootprintPacket={copyFootprintPacket}
-            clearFootprintTrail={clearFootprintTrail}
-            handleFootprintLens={handleFootprintLens}
-            handleFootprintBrush={handleFootprintBrush}
-            agentDockTouchedRef={agentDockTouchedRef}
-            noFolderSettled={noFolderSettled}
-            restoreKnown={restoreKnown}
-            requestVaultOpen={requestVaultOpen}
-            topologyPreferences={topologyPreferences}
-            topologyInspectorState={chromeInspectorState}
-            topologyAuthoring={topologyAuthoring}
-            topologyCanvasFocus={topologyCanvasFocus}
-            topologyVaultReadModel={topologyVaultReadModel}
-            topologyGraphProjection={topologyGraphProjection}
-            topologyAgentOrchestration={topologyAgentOrchestration}
-            topologySceneControls={topologySceneControls}
-            topologyRouteControls={topologyRouteControls}
-            topologyNavigationActions={topologyNavigationActions}
-            topologyAgentActivity={topologyAgentActivity}
-            moru={moru}
-            topologyCreateIntent={topologyCreateIntent}
-            topologyIndexPresentation={topologyIndexPresentation}
-            topologyExplorationLenses={topologyExplorationLenses}
-            workaroundsLens={workaroundsLens}
-          />
           <TopologyBlockingOverlays
             t={t}
             closeCreateNode={closeCreateNode}
@@ -751,9 +748,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         {/* Every panel a press on the map can open: the second press of a double click passes through them. */}
         <div ref={letsSecondPressThrough} className={`contents ${SECOND_PRESS_CLASS}`}>
         {workaroundsLens.lensProps ? <SilentSuspense><WorkaroundsLens {...workaroundsLens.lensProps} placeReplacesList={placeReplacesList} /></SilentSuspense> : null}
-        {/* The band over the ground moves the window, as every page's title bar does; the map pans
-           from below it. Right after the ground, so the chrome stays above it. */}
-        <TitleBarDragStrip place="map" />
         <TopologyInspectorSurfaces
           topologyKeyboard={topologyKeyboard}
           featurePanelOpen={mapFeatures.open}
@@ -805,6 +799,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       <div data-talk-room="" className="relative shrink-0" style={{ width: talkDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? talkRoom : 0 }}>
         {/* The frame the talk stands on, which the map's sheet ends before; it slides with the panel. */}
         <div aria-hidden data-talk-ground="" className="beside-sheet absolute inset-y-0 left-0 z-20 w-[var(--talk-ground-width)]" style={{ '--talk-ground-width': talkRoom } as CSSProperties} />
+      </div>
       </div>
     </main>
   );

@@ -147,7 +147,7 @@ function GroupHead({ name, count }: { name: string; count?: number }) {
 
 function ListRow({ ref, search, isOpen, testId, title, children }: { ref?: (element: HTMLElement | null) => void; search: LibrarySearch; isOpen: boolean; testId: string; title?: string; children: ReactNode }) {
   return (
-    <Link ref={ref} to="/$locale/library/" search={search} data-row data-testid={testId} aria-current={isOpen || undefined} title={title} className={cn(ROW, pageRowClass(isOpen, 'pr-4.5'))}>
+    <Link ref={ref} to="/$locale/library/" search={search} data-row data-testid={testId} aria-current={isOpen || undefined} title={title} className={cn(ROW, pageRowClass(isOpen))}>
       <span className="min-w-0 truncate">{children}</span>
     </Link>
   );

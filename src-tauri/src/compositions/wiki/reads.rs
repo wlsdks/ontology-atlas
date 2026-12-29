@@ -78,13 +78,11 @@ impl Asked {
 
     /// A path of the whole computer as this repository names it.
     pub(super) fn place_of(&self, whole: &Path) -> Option<RepoPath> {
-        let below = whole.strip_prefix(&self.top).ok()?;
-        let below = below.to_string_lossy().replace('\\', "/");
+        let below = confined_files::segments_below(&self.top, whole)?;
         if below.is_empty() {
-            Some(RepoPath::root())
-        } else {
-            RepoPath::from_parts(below.split('/'))
+            return Some(RepoPath::root());
         }
+        RepoPath::from_parts(below.iter().map(String::as_str))
     }
 }
 
@@ -129,6 +127,8 @@ impl Reads {
         if !(self.needs.is_granted)(&top) {
             return Err(WikiUnread::NotGranted);
         }
+        // As the map spells a path: on Windows Git's top begins with `\\?\`, where `/` parts no folders.
+        let top = confined_files::real_path(&top).unwrap_or(top);
         let repository = hardened_repository(&top);
         let commit = repository.head().map_err(unread)?;
         let commit = commit.ok_or(WikiUnread::NoCommit)?;

@@ -7,11 +7,13 @@
 //! - [`bounded_read`]: a read that ends at a number of bytes and at a deadline.
 //! - [`turn`] and [`running`]: whose turn it is to change a repository, and what was pressed there and
 //!   has not ended.
+//! - [`side_by_side`]: two reads at once, where neither needs the other.
 //! - [`changed`] and [`own_commit`]: a change Atlas makes by itself, and whether Git knows a name for it.
 //! - [`repo`], [`worktree_places`], [`code_sources`] and [`base_line`]: which repository a folder is in,
 //!   where its worktrees lie, where the code of a vault is and which branch work lands on.
 //! - [`classify`]: what Git's own words say went wrong.
 //! - [`hidden_edits`]: the edits a clean `git status` leaves out.
+//! - [`index_lock`]: Git's lock of the index, for a step that must delete nothing it did not compare.
 //! - [`kept_indexes`]: the indexes kept for the questions a page repeats.
 #![deny(unsafe_code)]
 #![cfg_attr(
@@ -34,6 +36,7 @@ pub mod changed;
 pub mod classify;
 pub mod code_sources;
 pub mod hidden_edits;
+pub mod index_lock;
 pub mod kept_indexes;
 pub mod own_commit;
 pub mod repo;
@@ -43,11 +46,8 @@ pub mod repo;
 )]
 pub mod runner;
 pub mod running;
+pub mod side_by_side;
 pub mod source_run;
-#[cfg_attr(
-    not(all(unix, any(test, feature = "test-hooks"))),
-    expect(dead_code, reason = "only a test puts another Git in place")
-)]
 mod stand_in;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod test_git;

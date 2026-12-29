@@ -9,12 +9,14 @@
       "cutOff": "확인할 변경 {count}개",
       "questions": "질문 {count}개",
       "harness": "메모리 제안 {count}개",
-      "kept": "정할 것 {count}개"
+      "kept": "정할 것 {count}개",
+      "autoPull": "자동 Pull"
     },
     "join": {
       "two": "{a}와 {b}",
       "three": "{a}, {b}와 {c}",
-      "four": "{a}, {b}, {c}와 {d}"
+      "four": "{a}, {b}, {c}와 {d}",
+      "five": "{a}, {b}, {c}, {d}와 {e}"
     },
     "oldest": "가장 오래된 것은 {age} 전",
     "none": "기다리는 것 없음",
@@ -56,9 +58,22 @@
     }
   },
   "kept": {
-    "does": "문서에 정한 내용을 적고 ‘정함으로 표시’를 {open, select, yes {누르세요. 문서에 남아 있는 질문은 이 목록에 그대로 있어요.} other {누르면 여기에서 빠져요.}}",
     "nothing": "무엇을 정할지 문서에 적혀 있지 않아요",
-    "unread": "문서 내용을 읽지 못했어요. 문서를 열면 이유를 볼 수 있어요."
+    "unread": "문서 내용을 읽지 못했어요. 문서를 열면 이유를 볼 수 있어요.",
+    "lineDone": "답을 기록하면 답한 질문으로 표시돼요",
+    "writes": "쓴 그대로 문서에 적어요. 다음 질문에 답하거나 Atlas를 끄기 전까지 되돌릴 수 있고, 이 Mac 밖으로 나가는 건 없어요.",
+    "decided": "정함으로 표시",
+    "markedDecided": "정함으로 표시했어요. 이제 에이전트가 이 문서를 고칠 수 있어요.",
+    "decidedDoes": "{open, select, yes {표시하면 에이전트가 이 문서를 고칠 수 있어요. 남은 질문은 이 목록에 그대로 있고, 그 답은 에이전트가 문서에 적어요.} other {표시하면 이 목록에서 빠지고 에이전트가 다시 문서를 고칠 수 있어요.}} 그 전까지는 직접 정할 문서로 남아 있어요.",
+    "nextQuestion": "다음 질문에 답하기",
+    "unsure": "저장했지만 문서에서 답을 다시 찾지 못했어요. 문서를 확인해 주세요.",
+    "refused": {
+      "gone": "문서가 이제 이 질문을 하지 않아서 적지 않았어요. 쓴 답은 남아 있어요.",
+      "changed": "그 사이 문서가 바뀌어서 적지 않았어요. 문서를 보고 다시 눌러 주세요.",
+      "failed": "문서를 저장하지 못했어요. 쓴 답은 남아 있어요.",
+      "undoChanged": "답을 적은 뒤에 문서가 바뀌어서 되돌리지 않았어요.",
+      "undoFailed": "문서를 저장하지 못해서 답이 문서에 그대로 있어요."
+    }
   },
   "cutOff": {
     "title": "변경이 어떻게 끝났는지 기록하기 전에 Atlas가 닫혔어요",
@@ -113,6 +128,14 @@
       "tickets_rule_add": {
         "title": "티켓 규칙을 더했는지 기록하기 전에 Atlas가 닫혔어요",
         "look": "프로젝트의 AGENTS.md와 CLAUDE.md 끝을 확인해 주세요. 규칙이 들어간 파일에는 “Tickets”라는 부분이 있어요."
+      },
+      "auto_pull_set": {
+        "title": "자동 Pull 스위치를 기록하기 전에 Atlas가 닫혔어요",
+        "look": "지금 켜져 있는지는 Git 화면 위쪽에 보여요."
+      },
+      "main_forward": {
+        "title": "새 커밋을 main에 받은 결과를 기록하기 전에 Atlas가 닫혔어요",
+        "look": "Git에서 main을 확인하세요. 원래 자리에 있거나 origin의 최신 커밋에 있고, 사라진 커밋은 없어요. 직접 고치지 않은 파일이 바뀌어 있다면 origin에서 온 파일이에요."
       },
       "task_folder_tidy": {
         "title": "워크트리를 정리하다가 멈췄어요: {on}",
@@ -211,7 +234,8 @@
     "changes": "{count, plural, =1 {이 변경을} other {이 변경 #개를}} 해도 될까요?",
     "delete": "이 파일을 지워도 될까요?",
     "read": "이 폴더 밖을 읽어도 될까요?",
-    "other": "계속해도 될까요?"
+    "other": "계속해도 될까요?",
+    "terminal": "터미널에서 답해 주세요"
   },
   "artifact": {
     "newFile": "Claude Code 메모리 폴더에 새 파일"
@@ -262,6 +286,7 @@
     "subagents": "하위 에이전트 {total}개 중 {count}개"
   },
   "askInCard": "대화의 허락 카드에서 허락하거나 거절해요",
+  "askInTerminal": "질문이 있는 터미널이 열려요",
   "applyInCard": "대화에 있는 카드에서 적용하거나 취소해요",
   "askNotWhole": "짧고 단순한 명령 하나만 여기서 허용할 수 있어요. 이 명령은 대화에서 답해 주세요.",
   "action": {
@@ -274,7 +299,7 @@
     "notNow": "지금은 말고",
     "tickets": "티켓에서 보기",
     "map": "지도에서 보기",
-    "decide": "문서에서 정하기"
+    "git": "Git 열기"
   },
   "keys": "↵ 적용 · N 지금은 말고 · J/K 이동",
   "keysOpen": "↵ 개선에서 열기 · N 지금은 말고 · J/K 이동",
@@ -344,5 +369,14 @@
   "seeWork": "작업 화면 보기",
   "settled": {
     "on": "{date}에 답했어요"
+  },
+  "groupAutoPull": "자동 Pull",
+  "autoPull": {
+    "signIn": "{branch} 자동 Pull이 origin에 로그인하지 못했어요",
+    "stopped": "{branch} 브랜치에 새 커밋을 받지 못했어요",
+    "signInDoes": "터미널에서 로그인한 뒤 Git의 자동 Pull에서 다시 확인을 누르세요. 그때까지 확인하지 않아요.",
+    "stoppedDoes": "이유와 할 수 있는 일이 Git에 나와요.",
+    "waits": "{branch}에 받을 새 커밋이 하루 넘게 기다리고 있어요",
+    "waitsDoes": "무엇을 기다리는지와 끝내는 방법이 Git에 나와요."
   }
 }
