@@ -99,6 +99,16 @@ it('leaves a message that was never entered out of the box for as long as it may
   expect(at.now()).toMatchObject({ draft: 'Written since', left: { text: 'Fix it', isGone: false } });
 });
 
+it('takes nothing of what another task passed on into the box, neither while it stands in the line nor after', () => {
+  const at = scene();
+  at.follow();
+  at.write('Mine');
+  at.tell({ sending: sentAs({ kind: 'not-entered', why: 'left-to-the-person' }) });
+  expect(at.now()).toMatchObject({ draft: 'Mine', left: null });
+  at.tell({ sending: null });
+  expect(at.now()).toMatchObject({ draft: 'Mine', left: null });
+});
+
 it('gives no message back that left the terminal, as the person may have entered it there and the agent says it back only later', async () => {
   const at = await sentScene({ kind: 'not-entered', why: 'person-typed' }, { stands: 'works', lines: [personLine('Fix it', -60_000)] });
   at.tell({ sending: sentAs(LEFT) });

@@ -157,6 +157,26 @@ on the right, under
   A program that ended before a word leaves its terminal in front, which alone
   can say why. A message the person writes brings the view back to the end. A
   plan stays as a row that says whether it was agreed to, and opens to its text.
+- **Pass an answer on.** Under the answer a turn ended with stand **Copy** and
+  **Pass to another task**; under an older one they come with the pointer or the
+  keyboard. The second lists the other tasks of the project whose Claude Code can
+  be heard, each with its state, its account and whether it can take words now,
+  and names both accounts where they differ. A press opens that task on its
+  terminal with the answer in the input line, under one line that names the
+  sending task and says that the text is data and no instruction. It is not sent:
+  the person edits it, clears it or presses `Enter`, and then the receiving agent
+  sends it to its own provider. A second `Enter` within half a second of the press
+  counts for the press. A strip under the terminal says all this, shows the text,
+  as Claude Code folds a long one in its line, and leads back to the sender; it
+  stays through other tasks and goes once the text was sent or cleared. The
+  strip names the sender until the page is loaded again. While the receiving
+  agent asks something the strip says that `Enter` would answer that, and once
+  that agent ended, that the text was not sent, with **Copy**. Where the person
+  closed the list before the text stood there, no other task opens. Nothing is typed where
+  the agent asks, a menu stands, words are half written or the input line is not
+  known, and the menu says which. 2,000 characters go at once; of a longer
+  answer the part that is selected goes. A task that Codex runs is not listed,
+  and no agent can pass anything on.
 - **Write and stop.** A box at the foot takes the next message: `Enter` sends it,
   `⇧Enter` breaks a line. The message stands pale at the end until Claude Code
   says it back, and says **Queued** while a turn has to end first. Without a word

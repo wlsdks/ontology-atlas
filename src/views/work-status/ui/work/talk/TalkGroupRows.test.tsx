@@ -22,7 +22,7 @@ const seatTalk = (command: string) => talkOf({ stands: 'works', turns: [turnOf('
 function Talk({ bodies }: { bodies: LineBody[] }) {
   const markdown = useTalkMarkdown();
   const groups = createTalkGroups()({ lines: bodies.map((body, at) => lineOf(`l${at}`, body)), turns: [turnOf('one')] });
-  return <>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isQueued={false} markdown={markdown} onPress={() => {}} />)}</>;
+  return <>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest isQueued={false} markdown={markdown} onPress={() => {}} />)}</>;
 }
 const show = (...bodies: LineBody[]) => render(<IntlProvider locale="en" messages={en}><Talk bodies={bodies} /></IntlProvider>);
 

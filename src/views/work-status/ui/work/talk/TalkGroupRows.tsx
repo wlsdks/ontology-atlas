@@ -20,6 +20,7 @@ import { controlClass } from '@/shared/ui/control-class';
 
 import type { TalkGroup, TalkRow } from '../../../model/talk/talk-rows';
 import { AskedThing } from '../answer/AskedThing';
+import { AnswerFoot } from '../pass/AnswerFoot';
 import { OpenedBy, StepRows } from './StepRows';
 import { useMissingKeys } from './past-talk';
 import { CODE_CLASS, STEP_CLASS } from './talk-classes';
@@ -147,13 +148,16 @@ function Gap({ from, to }: { from: string | null; to: string | null }) {
 }
 
 /** One turn as it is drawn. It is drawn again only when something in it changed. */
-export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isQueued, markdown, onPress }: { of: TalkOf; group: TalkGroup; /** Its message waits for the agent. */ isQueued: boolean; markdown: Components; onPress: () => void }) {
+export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, isQueued, markdown, onPress }: { of: TalkOf; group: TalkGroup; /** Nothing was said after it. */ isNewest: boolean; /** Its message waits for the agent. */ isQueued: boolean; markdown: Components; onPress: () => void }) {
   return (
     <div data-talk-group={group.id} className="flex flex-col gap-3">
       {group.rows.map((row, at) => {
         switch (row.kind) {
           case 'person': return <Fragment key={row.id}><Said text={row.text} added={row.added} isJoined={!isQueued && group.rows[at + 1]?.kind === 'steps'} />{isQueued && row.id === group.id ? <QueuedMark /> : null}</Fragment>;
-          case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, CHAT_ANSWER_CLASS, 'text-pretty')}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
+          case 'words': {
+            const words = <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, CHAT_ANSWER_CLASS, 'text-pretty')}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
+            return row.id === group.answer ? <div key={row.id} data-answer className="group/answer relative">{words}<AnswerFoot text={row.text} isNewest={isNewest} /></div> : words;
+          }
           case 'steps': return <StepRows key={row.id} isJoined={group.rows[at - 1]?.kind === 'person'} of={of} kinds={row.kinds} onPress={onPress} />;
           case 'picks': return <Picks key={row.id} picks={row.picks} />;
           case 'plan': return <PlanRecord key={row.id} became={row.became} about={row.about} plan={row.plan} isBackInTerminal={row.isBackInTerminal} onPress={onPress} />;
