@@ -54,10 +54,7 @@ pub(super) struct Surroundings {
 
 impl Surroundings {
     pub(super) fn of(root: &Path, computer: &dyn Computer) -> Self {
-        let worktrees = worktree_folders(&checkout_around(root)).into_iter();
-        let worktrees: Vec<_> = worktrees
-            .filter_map(|(folder, id)| Some((real_path(&folder).ok()?, id)))
-            .collect();
+        let worktrees = worktrees_with(&checkout_around(root));
         let processes = computer.processes();
         let volume = computer.volume(root).ok();
         Self {
@@ -118,6 +115,19 @@ pub(super) fn checked_again(
         return Err(Kept::Tracked);
     }
     Surroundings::of(root, computer).check(place, step, computer)
+}
+
+/// The worktrees of the repository `checkout` is one of, by their real paths. None where that repository does
+/// not list `checkout` itself: its `.git` file then names a repository nobody granted, as in a copy of a linked
+/// worktree or a folder from somebody else.
+fn worktrees_with(checkout: &Path) -> Vec<(PathBuf, String)> {
+    let listed: Vec<_> = worktree_folders(checkout)
+        .into_iter()
+        .filter_map(|(folder, id)| Some((real_path(&folder).ok()?, id)))
+        .collect();
+    let is_one =
+        real_path(checkout).is_ok_and(|real| listed.iter().any(|(folder, _)| *folder == real));
+    if is_one { listed } else { Vec::new() }
 }
 
 /// The checkout `root` lies in, as a map is a folder of its repository: Work names that folder until it knows

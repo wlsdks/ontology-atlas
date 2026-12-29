@@ -54,8 +54,8 @@ export function AutoClearOffer() {
     }
     if (disk.isMeasuring) return MEASURING_MS;
     seen.isMeasuring = false;
-    // Given up, as when the Mac slept: read anew at the next look.
-    if (disk.figure === null) seen.measuredAtFree = null;
+    // The panel may have read it before; one given up, as when the Mac slept, is read anew at the next look.
+    seen.measuredAtFree = disk.figure === null ? null : seen.measuredAtFree ?? disk.freeBytes;
     const size = offeredGb(disk);
     if (size === null) return EACH_LOOK_MS;
     // The panel shows the row itself; somebody who looks elsewhere would miss a message that goes by itself.

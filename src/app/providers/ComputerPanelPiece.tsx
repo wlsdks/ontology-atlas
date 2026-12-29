@@ -1,2 +1,2 @@
-/** The panel of this computer for the screens that are not Work; its code and its words come at the first press (`StatusBarSeat.tsx`). */
-export { ComputerPanelApart as default } from '@/views/work-status';
+/** The panel of this computer for the screens that are not Work, and what says once that build cache piled up; their code and their words come when they are first needed (`StatusBarSeat.tsx`). */
+export { AutoClearOffer, ComputerPanelApart as default } from '@/views/work-status';

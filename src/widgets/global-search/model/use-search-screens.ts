@@ -11,6 +11,7 @@ import {
   FOLDER_OPTIONAL_DESTINATIONS,
   type RailDestinationId,
 } from "@/shared/config/destinations";
+import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
 import { withSearch, type AppAddress } from "@/shared/lib/navigation/app-address";
 import { HOME_QUERY_KEYS } from "@/shared/lib/navigation/screen-searches";
 import type { FolderShape } from "@/shared/lib/open-vault/open-vault-protocol";
@@ -53,7 +54,7 @@ export function useSearchScreens(shape: FolderShape | null, isExample: boolean):
       words: wordsOf(t(wordsKey(id))),
     }));
     if (isExample || !shape) return destinations;
-    const places = PLACES.filter(({ within }) => shown.has(within)).map(({ id, within, address }): SearchScreen => ({
+    const places = PLACES.filter(({ id, within }) => shown.has(within) && (id !== "computer" || hostPlatformFrom(navigator.userAgent) === "macos")).map(({ id, within, address }): SearchScreen => ({
       id,
       destination: within,
       address,

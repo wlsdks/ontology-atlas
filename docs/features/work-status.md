@@ -569,8 +569,9 @@ folder alone.
 
 **Atlas says once that build cache piled up** (**60 GB of build cache has piled up**, with **Set auto-clear**,
 which raises this panel). It looks from three minutes after Atlas opens, on a Mac, while no rule is on: 20 GB or more that
-could go, or 5 GB on a disk with less than a fifth free. Reading every build takes seconds, so they are read once
-and again only after 10 GB of free space went. The message comes while the person looks at the window and does not
+could go, or 5 GB on a disk with less than a fifth free. Reading every build takes seconds, so each start of
+Atlas reads them once, unless the panel did, and again only after 10 GB of free space went. A repository
+that does not list the opened checkout as its own, as for a copied worktree, is never read or cleared. The message comes while the person looks at the window and does not
 return on this computer, whatever they do with it; whoever has a rule on is told nothing. The same row is found
 by **build cache** or **disk space** in Command-K (**This computer**) and in Settings › Work.
 

@@ -18,13 +18,14 @@ import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-statu
 import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { StatusBar } from '@/widgets/status-bar';
 
-const pieceIn = (locale: AppLocale) => lazy(async () => {
+const pieceIn = async (locale: AppLocale) => {
   const [piece] = await Promise.all([import('./ComputerPanelPiece'), loadLaterMessages(locale, COMPUTER_NAMESPACES)]);
   return piece;
-});
-const PIECES: Record<AppLocale, ReturnType<typeof pieceIn>> = { en: pieceIn('en'), ko: pieceIn('ko'), ja: pieceIn('ja'), zh: pieceIn('zh') };
-
-const AutoClearOffer = lazy(() => import('./AutoClearOfferPiece'));
+};
+const panelIn = (locale: AppLocale) => lazy(() => pieceIn(locale));
+const PANELS: Record<AppLocale, ReturnType<typeof panelIn>> = { en: panelIn('en'), ko: panelIn('ko'), ja: panelIn('ja'), zh: panelIn('zh') };
+const offerIn = (locale: AppLocale) => lazy(async () => ({ default: (await pieceIn(locale)).AutoClearOffer }));
+const OFFERS: Record<AppLocale, ReturnType<typeof offerIn>> = { en: offerIn('en'), ko: offerIn('ko'), ja: offerIn('ja'), zh: offerIn('zh') };
 
 /** Every build is read then, so not while the app opens. */
 const OFFERS_AFTER_MS = 3 * 60_000;
@@ -47,7 +48,9 @@ function Seat({ pathname }: { pathname: string }) {
   const navigate = useNavigate({ from: '/$locale' });
   const isOnWork = resolveActiveNavDestination(pathname) === 'workStatus';
   const isOnTrees = useCommittedSearchText('view') === 'worktrees' && isOnWork;
-  const ComputerPanelApart = PIECES[useLocale() as AppLocale];
+  const locale = useLocale() as AppLocale;
+  const ComputerPanelApart = PANELS[locale];
+  const AutoClearOffer = OFFERS[locale];
   const isOpen = useIsComputerPanelOpen();
   const offersAutoClear = useOffersAutoClear();
   // It reads for as long as it is mounted, so no longer than it is seen.

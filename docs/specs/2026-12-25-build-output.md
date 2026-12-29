@@ -257,4 +257,7 @@ None.
   panel said "No Cargo build cache" and hid the row (5 of 5 fresh walks). The page asks first about the map's folder,
   which holds no `.git` of its own, so no worktree was found; now the repository around it is read. The control has
   its frame, Settings and Command-K lead to it, and one message says that build cache piled up. First run does not
-  ask: there is no cache yet, and it means nothing to a person without Rust.
+  ask: there is no cache yet, and it means nothing to a person without Rust. A repository
+  is read and cleared only where it lists that checkout as its own: a copied worktree, or a folder whose `.git`
+  file names somebody's repository, reached builds nobody granted. A worktree moved by hand shows none until
+  `git worktree repair`.

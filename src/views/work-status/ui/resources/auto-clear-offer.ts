@@ -1,6 +1,6 @@
 import type { BuildOutputRead } from '@/shared/contract/work-status';
 
-import { clearableGb } from './disk-row';
+import { nextStep } from './disk-row';
 
 /** A pile worth a word on a disk with room, and on one that fills. */
 const PILE_GB = 20;
@@ -12,13 +12,12 @@ const GONE_BYTES = 10_000_000_000;
 
 type Offered = Extract<BuildOutputRead, { kind: 'offered' }>;
 
-/** The GB the offer names; `null` while there is nothing worth one. */
-export function offeredGb({ figure, freeBytes, diskBytes }: Offered): number | null {
-  if (figure === null) return null;
-  const pile = clearableGb(figure.wholeProfileBytes);
-  return pile >= (freeBytes < diskBytes * FULL_SHARE ? PILE_ON_A_FULL_DISK_GB : PILE_GB) ? pile : null;
+/** The GB the offer names, the same as the panel it leads to; `null` while there is nothing worth one. */
+export function offeredGb(disk: Offered): number | null {
+  const pile = nextStep(disk)?.sizeGb ?? 0;
+  return pile >= (disk.freeBytes < disk.diskBytes * FULL_SHARE ? PILE_ON_A_FULL_DISK_GB : PILE_GB) ? pile : null;
 }
 
-/** Whether the builds are worth reading: the first time, then once free space fell. `measuredAtFree`: what was free then. */
-export const isWorthMeasuring = ({ freeBytes }: Offered, measuredAtFree: number | null): boolean =>
-  measuredAtFree === null || measuredAtFree - freeBytes >= GONE_BYTES;
+/** Whether the builds are worth reading: while nobody has, then once free space fell. `measuredAtFree`: what was free then. */
+export const isWorthMeasuring = ({ figure, freeBytes }: Offered, measuredAtFree: number | null): boolean =>
+  measuredAtFree === null ? figure === null : measuredAtFree - freeBytes >= GONE_BYTES;

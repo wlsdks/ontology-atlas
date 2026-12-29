@@ -54,7 +54,7 @@
     "autoClear": {
       "label": "空き不足時にビルドキャッシュを自動削除",
       "caption": "空き容量がどれだけ減ったら削除するかを「このコンピュータ」で選びます。",
-      "keywords": "ディスク 容量 空き ビルドキャッシュ 自動削除 cargo target disk"
+      "keywords": "ディスク 容量 空き ビルドキャッシュ 自動削除　cargo target disk"
     }
   },
   "library": {
