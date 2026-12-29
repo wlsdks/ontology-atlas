@@ -28,7 +28,7 @@ import { intervalHours } from './ImproveHeaderActions';
 import { ImproveKeptDetail } from './ImproveKeptDetail';
 import { ImproveMemoryFolders } from './ImproveMemoryFolders';
 import { ImproveInfo } from './ImprovePopover';
-import { ImproveProposalDetail } from './ImproveProposalDetail';
+import { ImproveProposalDetail } from './proposal/ImproveProposalDetail';
 import { ImproveRead } from './ImproveRead';
 import { ImproveWeekly } from './ImproveWeekly';
 import { writeErrorText, type ImproveT } from './improve-text';
@@ -289,9 +289,8 @@ function ImproveBody({
       <ImproveProposalDetail
         /* Its open choices belong to this proposal: the next one starts closed under the pointer. */
         key={selectedRow.kind}
-        state={state}
+        managed={state.managed}
         proposal={selectedRow.proposal}
-        rank={selectedRow.rank}
         repoName={repositoryName(repoRoot)}
         busy={busy}
         refused={refused.has(selectedRow.kind) ? { error: refused.get(selectedRow.kind) ?? null } : null}

@@ -25,6 +25,7 @@ use super::contract::{
     CommandKey, ConfigFs, Findings, FindingsInput, KeepJudgment, Kind, Reason, SCHEMA, SessionFile,
     SessionRow,
 };
+use answer_format::number;
 use std::io::Read;
 
 /// Context past this many tokens in a turn makes a long session.
@@ -56,6 +57,19 @@ pub(crate) const DAY_MS: u64 = 86_400_000;
 pub(crate) const WEEK_MS: u64 = 7 * DAY_MS;
 /// A subagent's `.meta.json` is read up to this size.
 const META_BYTES: u64 = 64 * 1024;
+
+/// The figure a kind's largest instance may reach, in the unit `ProblemArgs` gives it; `None` for a
+/// kind that no single figure decides.
+pub(crate) fn largest_allowed(kind: Kind) -> Option<f64> {
+    match kind {
+        Kind::WideSubagent => Some(f64::from(SUBAGENT_CALLS)),
+        Kind::LongSession => Some(number::nearest(CONTEXT_BAR)),
+        Kind::BigOutput => Some(number::nearest(BIG_RESULT_CHARS)),
+        Kind::LongCall => Some(number::nearest(LONG_CALL_MS) / 60_000.0),
+        Kind::WaitTurns => Some(f64::from(WAIT_TURNS)),
+        Kind::RepeatCommand | Kind::Overlap => None,
+    }
+}
 
 /// Why a gated read did not finish.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

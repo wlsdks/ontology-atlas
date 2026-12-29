@@ -456,9 +456,15 @@ lead to join and stays a run under its own short session id. It sends nothing, a
 - **Proposals.** Up to three, ranked by that share: start a new session for a new task, read only the part of a large output, reuse a
   command's output, brief subagents narrowly, run long commands in the background, wait for one
   notice instead of checking again, and take turns on heavy commands that overlap another
-  session's (with an (i) on how sessions share one Mac). Each detail shows
-  three facts for its kind, the problem, where it happened behind one press (session short id, time, figure), the diff of
-  the new note and its one index line, and the bytes it adds at every session start. The proposals
+  session's (with an (i) on how sessions share one Mac). Each detail draws its kind's largest
+  figure as a field of dots, white up to the limit and blue past it, under a sentence with the same
+  figure and limit; the limit comes with the proposal from Rust (`problem.limit`). One dot is one
+  call or turn, 1,000 tokens, 100 characters or 10 seconds, and more once a field would pass 3,000
+  dots, as its key says. Repeated and overlapping commands, and a session long only by its
+  messages, have no such figure, so the sessions stand there instead (short id, time, figure);
+  elsewhere those open on a press. Below it are the week's count and share and the note the agent
+  would read; a press on its file name shows the note and its one index line as they will be
+  written. How a kept change is judged is told after Keep, not before. The proposals
   are rows between hairlines, never cards that hold other frames. A kind needs the pattern in
   two sessions; a kind whose starting point has fewer sessions is still keepable and says how many
   more it needs.

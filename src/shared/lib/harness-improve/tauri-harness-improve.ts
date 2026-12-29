@@ -92,6 +92,8 @@ export interface HarnessImproveProblemArgs {
   largest?: number | null;
   /** The most long commands running at one instant in the last 7 days; overlap only. */
   peak?: number | null;
+  /** What the kind's largest figure may reach, in that figure's unit; absent where no one figure decides. */
+  limit?: number | null;
 }
 
 export interface HarnessImproveEvidence {

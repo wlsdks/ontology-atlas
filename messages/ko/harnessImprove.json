@@ -53,13 +53,12 @@
   },
   "proposal": {
     "more": "제안을 적용하거나 넘기면 순위가 낮은 제안 {count}개가 차례로 나와요.",
-    "scopePersonal": "나에게만 적용돼요. 이 Mac의 Claude Code 메모리이고 커밋되지 않아요."
+    "scopePersonal": "내 Claude Code 메모리에만 쓰고 커밋하지 않아요."
   },
   "kinds": {
     "longSession": {
       "title": "새 작업은 새 세션에서",
-      "problem": "세션 {total}개 중 {count}개가 맥락 토큰 15만 개나 내 메시지 15개를 넘었어요. 가장 큰 세션은 메시지 {messages}개에 걸쳐 맥락이 토큰 {context} 개까지 커졌어요. 답할 때마다 맥락 전체를 다시 읽기 때문에 긴 세션에서 새 작업을 할수록 비용이 커져요.",
-      "limit": "메모는 에이전트가 새 세션을 권하게 할 수 있을 뿐이에요. 새 세션을 여는 건 내 몫이에요."
+      "problem": "세션 {total}개 중 {count}개가 맥락 토큰 15만 개나 내 메시지 15개를 넘었어요. 가장 큰 세션은 메시지 {messages}개에 걸쳐 맥락이 토큰 {context} 개까지 커졌어요. 답할 때마다 맥락 전체를 다시 읽기 때문에 긴 세션에서 새 작업을 할수록 비용이 커져요."
     },
     "bigOutput": {
       "title": "필요한 부분만 읽기",
@@ -117,8 +116,8 @@
   },
   "units": {
     "tokens": "토큰 {tokens} 개",
-    "calls": "{count}번",
-    "chars": "{count}자"
+    "calls": "{count, number}번",
+    "chars": "{count, number}자"
   },
   "action": {
     "keep": "적용",
@@ -130,19 +129,21 @@
     "neverHint": "{target}에 대해 다시 제안하지 않아요",
     "undo": "되돌리기",
     "checkNow": "지금 점검",
-    "copy": "복사"
+    "copy": "복사",
+    "keeping": "적용하는 중"
   },
   "kept": {
     "undone": "{file} 파일을 원래대로 돌렸어요.",
     "beforeAvg": "{count, plural, =0 {적용 전에 비교할 세션이 없어요} other {적용 전 세션 #개 평균}}",
-    "afterAvg": "이후 세션 {count}개 평균",
+    "afterAvg": "이후 세션 {count, number}개 평균",
     "exact": "세션 시작 때 · 정확한 값",
     "undoHint": "메모와 목차 줄을 그대로 되돌려요",
     "lowerBetter": "{figure} · 낮을수록 좋아요",
     "date": "{date} 적용",
     "after": "이후 {value}",
     "range": "평소 범위",
-    "sessionsAfter": "이후 세션 {count}개"
+    "sessionsAfter": "이후 세션 {count, number}개",
+    "measure": "적용 후 세션 15개의 ‘{figure}’ 값을 적용 전 세션과 비교해요. 이 문제가 드러난 주는 비교에서 빼요."
   },
   "noticed": {
     "title": "발견했지만 바꿀 것은 없음",
@@ -154,12 +155,12 @@
     "memory": "{path}의 메모 {notes}개",
     "git": "커밋 {commit} 기준 Git 기록",
     "kept": "남기지 않음: 나나 에이전트가 쓴 내용. 숫자는 Claude Code가 세션을 지운 뒤에도 이 Mac에 {days}일 동안 남아요.",
-    "dismissed": "넘긴 제안 {count}개",
+    "dismissed": "넘긴 제안 {count, number}개",
     "restore": "되살리기",
     "keptOff": "남기지 않음: 나나 에이전트가 쓴 내용. 숫자는 Claude Code가 그 세션을 지울 때 함께 사라져요.",
     "settings": "숫자를 남길 기간과 지우기는 설정 › 개인정보·데이터에 있어요.",
-    "waitingSubagents": "진행 중인 하위 에이전트 실행 {count}개는 끝나고 30분 뒤에 읽어요.",
-    "skippedLongCommands": "세션마다 최근 200개를 넘은 긴 명령 {count}개는 겹침을 비교하지 않았어요."
+    "waitingSubagents": "진행 중인 하위 에이전트 실행 {count, number}개는 끝나고 30분 뒤에 읽어요.",
+    "skippedLongCommands": "세션마다 최근 200개를 넘은 긴 명령 {count, number}개는 겹침을 비교하지 않았어요."
   },
   "windows": {
     "body": "개선은 방해가 되지 않도록 이 Mac의 부하를 읽기 때문에 macOS에서만 점검해요."
@@ -342,16 +343,52 @@
     "off": "꺼짐"
   },
   "detail": {
-    "kicker": "제안 {rank} · {unit}의 {share}",
     "where": "어디서 일어났나 · 세션 {count}개",
     "whereSome": "어디서 일어났나 · 세션 {total}개 중 {count}개",
-    "reads": "적용하면 에이전트가 세션마다 읽는 메모",
-    "newNote": "새 메모 {lines}줄",
+    "reads": "적용하면 에이전트가 세션마다 읽어요",
     "indexLine": "목차 끝 1줄",
-    "perSession": "세션을 시작할 때마다",
-    "bytes": "+{bytes} · {from} → {to}",
     "raw": "파일 그대로 보기",
-    "measure": "적용 후 세션 15개의 ‘{figure}’ 값을 적용 전 세션과 비교해요. 이 문제가 드러난 주는 비교에서 빼요."
+    "see": "어디서 일어났는지 보기",
+    "files": "새 파일, 목차에 한 줄",
+    "lead": {
+      "wideSubagent": "하위 에이전트 하나가 도구를 <b>{figure}번</b> 불렀어요. Atlas는 {limit}번을 넘으면 맡긴 범위가 넓다고 봐요.",
+      "longSession": "한 세션의 맥락이 토큰 <b>{figure} 개</b>까지 커졌어요. Atlas는 {limit} 개를 넘으면 길다고 봐요.",
+      "bigOutput": "{tool} 결과 하나가 <b>{figure}자</b>였어요. Atlas는 {limit}자를 넘으면 크다고 봐요.",
+      "longCall": "명령 하나가 세션을 <b>{figure}</b> 동안 붙잡았어요. Atlas는 {limit}을 넘으면 길다고 봐요.",
+      "waitTurns": "한 세션에서 기다리거나 확인만 한 차례가 <b>{figure}번</b>이었어요."
+    },
+    "week": {
+      "wideSubagent": "최근 7일에 {limit}번을 넘은 하위 에이전트가 {count}개였고, 맥락의 {share}를 썼어요.",
+      "longSession": "최근 7일 세션 {total}개 중 {count}개가 기준을 넘었고, 맥락의 {share}를 썼어요.",
+      "bigOutput": "최근 7일에 {limit}자를 넘은 결과가 {count}개였고, 맥락의 {share}를 썼어요.",
+      "longCall": "최근 7일에 {limit}을 넘은 호출이 {count}개였고, 넘긴 시간이 턴 시간의 {share}였어요.",
+      "waitTurns": "최근 7일에 세션 {sessions}개에서 그런 차례가 {turns}번이었고, 맥락의 {share}를 썼어요.",
+      "repeatCommand": "최근 7일 턴 시간의 {share}를 썼어요.",
+      "overlap": "겹친 시간이 최근 7일 턴 시간의 {share}였어요."
+    },
+    "excess": {
+      "upTo": {
+        "wideSubagent": "{limit}번까지",
+        "longSession": "{limit} 개까지",
+        "bigOutput": "{limit}자까지",
+        "longCall": "{limit}까지",
+        "waitTurns": "{limit}번까지"
+      },
+      "over": {
+        "wideSubagent": "넘은 호출",
+        "longSession": "넘은 토큰",
+        "bigOutput": "넘은 글자",
+        "longCall": "넘은 시간",
+        "waitTurns": "넘은 차례"
+      },
+      "dot": {
+        "wideSubagent": "점 하나가 호출 {amount, plural, =1 {한} other {#}} 번",
+        "longSession": "점 하나가 토큰 {amount, number}개",
+        "bigOutput": "점 하나가 글자 {amount, number}개",
+        "longCall": "점 하나가 {amount, number}초",
+        "waitTurns": "점 하나가 차례 {amount, plural, =1 {한} other {#}} 번"
+      }
+    }
   },
   "last": {
     "kicker": "마지막 점검",
@@ -362,42 +399,6 @@
     "startValue": "메모리와 지침 {bytes}",
     "next": "다음 점검",
     "nextValue": "약 {hours}시간 뒤, Mac이 한가할 때"
-  },
-  "facts": {
-    "wideSubagent": {
-      "count": "80번 넘게 호출한 하위 에이전트",
-      "calls": "가장 많이 부른 도구 호출",
-      "contextTokens": "그때 맥락 토큰"
-    },
-    "longCall": {
-      "count": "3분 넘게 붙잡은 호출",
-      "minutes": "모두 합친 시간",
-      "longestMinutes": "가장 긴 호출"
-    },
-    "overlap": {
-      "sessions": "겹친 세션",
-      "minutes": "겹친 시간",
-      "peak": "가장 많을 때 함께 돈 명령"
-    },
-    "longSession": {
-      "count": "기준을 넘은 세션",
-      "messages": "가장 큰 세션의 내 메시지",
-      "contextTokens": "가장 큰 세션의 맥락 토큰"
-    },
-    "bigOutput": {
-      "count": "15,000자 넘게 읽은 결과",
-      "sessions": "그런 결과가 나온 세션",
-      "sizeChars": "가장 큰 결과의 글자 수"
-    },
-    "waitTurns": {
-      "turns": "기다리거나 확인만 한 차례",
-      "sessions": "그런 차례가 10번 넘은 세션",
-      "largest": "가장 많은 세션의 차례"
-    },
-    "repeatCommand": {
-      "sessions": "같은 명령을 세 번 이상 실행한 세션",
-      "minutes": "두 번째 이후 실행 시간"
-    }
   },
   "sub": {
     "wideSubagent": {

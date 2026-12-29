@@ -286,6 +286,10 @@ pub struct ProblemArgs {
     /// The most long commands running at one instant in the last 7 days.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peak: Option<usize>,
+    /// What the kind's largest figure is allowed to reach, in that figure's own unit. The page's
+    /// answer fills it (`analysis::largest_allowed`); a stored finding carries none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<f64>,
 }
 
 /// One instance behind a proposal; `agent` names the subagent when the instance is in one.

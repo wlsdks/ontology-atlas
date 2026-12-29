@@ -3,7 +3,6 @@ import {
   type HarnessImproveKeptRow,
   type HarnessImproveKind,
   type HarnessImproveMeasureUnit,
-  type HarnessImproveProblemArgs,
   type HarnessImproveProposal,
   type HarnessImproveState,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
@@ -103,48 +102,6 @@ export function improveBoard(state: HarnessImproveState): Board {
 export function axisLabels(scaleMax: number): { at: number; bar: boolean }[] {
   const marks = [0.25, 0.5].filter((at) => at < scaleMax - 0.04);
   return [{ at: RAISE_BAR, bar: true }, ...marks.map((at) => ({ at, bar: false })), ...(marks.length === 0 ? [{ at: scaleMax, bar: false }] : [])];
-}
-
-/** The key under `facts.<kind>` of one figure in a proposal's facts strip, and its raw value. */
-export interface ProposalFact {
-  key: string;
-  value: number;
-  /** How the value reads: a count, a token count, minutes, or count of a total. */
-  format: 'count' | 'tokens' | 'minutes' | 'ofTotal';
-  total?: number;
-}
-
-/** Each kind's three problem facts, from the finding's own fields; a field Rust left empty is dropped. */
-export function proposalFacts(kind: HarnessImproveKind, args: HarnessImproveProblemArgs): ProposalFact[] {
-  const fact = (key: keyof HarnessImproveProblemArgs, format: ProposalFact['format']): ProposalFact[] => {
-    const value = args[key];
-    return typeof value === 'number' ? [{ key, value, format }] : [];
-  };
-  switch (kind) {
-    case 'wideSubagent':
-      return [...fact('count', 'count'), ...fact('calls', 'count'), ...fact('contextTokens', 'tokens')];
-    case 'longCall':
-      return [...fact('count', 'count'), ...fact('minutes', 'minutes'), ...fact('longestMinutes', 'minutes')];
-    case 'overlap':
-      return [...fact('sessions', 'count'), ...fact('minutes', 'minutes'), ...fact('peak', 'count')];
-    case 'longSession':
-      return [
-        ...(args.count !== null ? [{ key: 'count', value: args.count, format: 'ofTotal' as const, total: args.total ?? undefined }] : []),
-        ...fact('messages', 'count'),
-        ...fact('contextTokens', 'tokens'),
-      ];
-    case 'bigOutput':
-      return [...fact('count', 'count'), ...fact('sessions', 'count'), ...fact('sizeChars', 'count')];
-    case 'waitTurns':
-      return [...fact('turns', 'count'), ...fact('sessions', 'count'), ...fact('largest', 'count')];
-    case 'repeatCommand':
-      return [...fact('sessions', 'count'), ...fact('minutes', 'minutes')];
-  }
-}
-
-/** The bytes Claude Code reads at session start before and after a Keep adds its index line. */
-export function sessionStartBytes(loadedBytes: number, bytesAdded: number): { from: number; to: number } {
-  return { from: loadedBytes, to: loadedBytes + bytesAdded };
 }
 
 /**

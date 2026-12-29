@@ -102,13 +102,32 @@ describe('before the first check', () => {
 });
 
 describe('the board', () => {
-  it('selects the first proposal on arrival and draws its detail: kicker, facts, the rule and the bytes it adds', () => {
+  it('selects the first proposal on arrival and says in words what its dots draw', () => {
     mount(improveStateFixture());
     expect(proposals()[0]).toHaveAttribute('aria-selected', 'true');
-    expect(within(detail()).getByTestId('harness-improve-kicker')).toHaveTextContent('Proposal 1 · 14% of context');
-    expect(within(detail()).getByTestId('harness-improve-problem')).toHaveTextContent('4/11');
+    const dots = within(detail()).getByTestId('harness-improve-dots');
+    expect(dots).toHaveAttribute('aria-hidden', 'true');
+    expect(dots.dataset).toMatchObject({ dots: '334', dotsToLimit: '150' });
+    expect(within(detail()).getByTestId('harness-improve-lead')).toHaveTextContent("One session's context grew to 334K tokens. Over 150K, Atlas counts it as long.");
     expect(within(detail()).getByTestId('harness-improve-rule')).toHaveTextContent(en.harnessImprove.rules.newSession.body);
-    expect(within(detail()).getByTestId('harness-improve-adds')).toHaveTextContent('+132 bytes · 11.5 kB → 11.6 kB');
+  });
+
+  it('shows both files as Keep writes them on a press of the file name', () => {
+    mount(improveStateFixture());
+    const files = within(detail()).getByTestId('harness-improve-raw-toggle');
+    expect(files).toHaveAccessibleName(expect.stringContaining(en.harnessImprove.detail.raw));
+    fireEvent.click(files);
+    expect(files).toHaveAttribute('aria-expanded', 'true');
+    expect(within(detail()).getByTestId('harness-improve-preview-index')).toHaveTextContent('atlas-long-session.md');
+  });
+
+  it('draws no dots for a session long only by its messages, and shows where it happened instead', () => {
+    const state = improveStateFixture();
+    const long = state.proposals[0]!;
+    mount({ ...state, proposals: [{ ...long, problem: { ...long.problem, contextTokens: 90_000 } }] });
+    expect(within(detail()).queryByTestId('harness-improve-dots')).toBeNull();
+    expect(within(detail()).getByTestId('harness-improve-lead')).toHaveTextContent('15 messages');
+    expect(within(detail()).getAllByTestId('harness-improve-evidence-row')).toHaveLength(2);
   });
 
   it('moves the selection with a press and with the arrow keys', () => {
@@ -250,6 +269,7 @@ describe('Keep, Undo and Skip', () => {
     mount(improveStateFixture({ managed: true }));
     expect(screen.queryByTestId('harness-improve-keep')).toBeNull();
     expect(screen.getByTestId('harness-improve-copy')).toBeInTheDocument();
+    expect(screen.queryByText(en.harnessImprove.proposal.scopePersonal)).toBeNull();
   });
 });
 

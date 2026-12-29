@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { Button, CloseButton, Dialog, DialogBody } from '@/shared/ui';
 
-import { PREVIEW_LINES } from '../../lib/improve-format';
+import { PREVIEW_LINES } from '../../../lib/improve-format';
 
 export interface ImproveDiffFile {
   name: string;

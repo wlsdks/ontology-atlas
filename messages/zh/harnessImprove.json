@@ -53,13 +53,12 @@
   },
   "proposal": {
     "more": "应用或跳过一项提议后，其余 {count} 项排名较低的提议会依次显示。",
-    "scopePersonal": "只对你自己生效。这是此 Mac 上的 Claude Code 记忆，不会提交。"
+    "scopePersonal": "只写入你的 Claude Code 记忆，不会提交。"
   },
   "kinds": {
     "longSession": {
       "title": "新任务，新会话",
-      "problem": "{total} 个会话中有 {count} 个的上下文超过 15 万个 token 或你的消息超过 15 条；最大的一个在 {messages} 条消息中上下文增长到 {context} 个 token。每次回答都会重读整个上下文，所以在长会话里开始的新任务成本更高。",
-      "limit": "笔记只能让智能体建议新开会话；是否新开会话由你决定。"
+      "problem": "{total} 个会话中有 {count} 个的上下文超过 15 万个 token 或你的消息超过 15 条；最大的一个在 {messages} 条消息中上下文增长到 {context} 个 token。每次回答都会重读整个上下文，所以在长会话里开始的新任务成本更高。"
     },
     "bigOutput": {
       "title": "只读需要的部分",
@@ -117,8 +116,8 @@
   },
   "units": {
     "tokens": "{tokens} 个 token",
-    "calls": "{count} 次",
-    "chars": "{count} 个字符"
+    "calls": "{count, number} 次",
+    "chars": "{count, number} 个字符"
   },
   "action": {
     "keep": "保留",
@@ -130,19 +129,21 @@
     "neverHint": "不再针对 {target} 提议",
     "undo": "撤销",
     "checkNow": "立即检查",
-    "copy": "复制"
+    "copy": "复制",
+    "keeping": "正在保留"
   },
   "kept": {
     "undone": "已将 {file} 恢复原样。",
     "beforeAvg": "{count, plural, =0 {保留前没有可比较的会话} other {保留前 # 个会话的平均值}}",
-    "afterAvg": "之后 {count} 个会话的平均值",
+    "afterAvg": "之后 {count, number} 个会话的平均值",
     "exact": "会话开始时 · 精确值",
     "undoHint": "把笔记和目录行原样恢复",
     "lowerBetter": "{figure} · 越低越好",
     "date": "{date} 保留",
     "after": "之后 {value}",
     "range": "常见范围",
-    "sessionsAfter": "之后 {count} 个会话"
+    "sessionsAfter": "之后 {count, number} 个会话",
+    "measure": "保留后会把 15 个会话的“{figure}”与保留前的会话比较，出现该问题的那一周不计入。"
   },
   "noticed": {
     "title": "已发现，无可保留的更改",
@@ -154,11 +155,11 @@
     "memory": "{path} 中的 {notes} 条笔记",
     "git": "提交 {commit} 时的 Git 历史",
     "kept": "不保留：你或智能体写下的内容。即使 Claude Code 删除了会话，数字仍会在这台 Mac 上保留 {days} 天。",
-    "dismissed": "已忽略 {count} 项",
+    "dismissed": "已忽略 {count, number} 项",
     "restore": "恢复",
     "keptOff": "不保留：你或智能体写下的内容。Claude Code 删除会话时，相应数字也随之删除。",
     "settings": "数字保留多久以及删除，在设置 › 隐私 · 数据中。",
-    "waitingSubagents": "仍在进行的 {count} 次子智能体运行会在结束 30 分钟后读取。",
+    "waitingSubagents": "仍在进行的 {count, number} 次子智能体运行会在结束 30 分钟后读取。",
     "skippedLongCommands": "每个会话中超出最近 200 条的长命令有 {count, plural, other {# 条}}未参与重叠比较。"
   },
   "windows": {
@@ -342,16 +343,52 @@
     "off": "关闭"
   },
   "detail": {
-    "kicker": "提案 {rank} · {unit} 的 {share}",
     "where": "发生在哪里 · {count} 个会话",
     "whereSome": "发生在哪里 · {total} 个会话中的 {count} 个",
-    "reads": "保留后智能体每个会话都会读取的笔记",
-    "newNote": "新笔记 {lines} 行",
+    "reads": "保留后，智能体每次会话都会读取",
     "indexLine": "目录末尾 1 行",
-    "perSession": "每次开始会话时",
-    "bytes": "+{bytes} · {from} → {to}",
     "raw": "查看文件原文",
-    "measure": "保留后会把 15 个会话的“{figure}”与保留前的会话比较，出现该问题的那一周不计入。"
+    "see": "查看发生位置",
+    "files": "新文件，目录加一行",
+    "lead": {
+      "wideSubagent": "一个子智能体调用了 <b>{figure} 次</b>工具。超过 {limit} 次，Atlas 就认为任务范围过宽。",
+      "longSession": "一个会话的上下文增长到 <b>{figure} 个 token</b>。超过 {limit}，Atlas 就认为过长。",
+      "bigOutput": "一次 {tool} 结果有 <b>{figure} 个字符</b>。超过 {limit}，Atlas 就认为过大。",
+      "longCall": "一条命令占用会话 <b>{figure}</b>。超过 {limit}，Atlas 就认为过长。",
+      "waitTurns": "一个会话有 <b>{figure} 轮</b>只是在等待或检查。"
+    },
+    "week": {
+      "wideSubagent": "最近 7 天有 {count} 个子智能体超过 {limit} 次，用掉了 {share} 的上下文。",
+      "longSession": "最近 7 天的 {total} 个会话中有 {count} 个超过标准，用掉了 {share} 的上下文。",
+      "bigOutput": "最近 7 天有 {count} 个结果超过 {limit} 个字符，用掉了 {share} 的上下文。",
+      "longCall": "最近 7 天有 {count} 次调用超过 {limit}，超出的时间占轮次时间的 {share}。",
+      "waitTurns": "最近 7 天有 {sessions} 个会话出现了 {turns} 次这样的轮次，用掉了 {share} 的上下文。",
+      "repeatCommand": "用掉了最近 7 天轮次时间的 {share}。",
+      "overlap": "重叠的时间占最近 7 天轮次时间的 {share}。"
+    },
+    "excess": {
+      "upTo": {
+        "wideSubagent": "{limit} 次以内",
+        "longSession": "{limit} 以内",
+        "bigOutput": "{limit} 个以内",
+        "longCall": "{limit}以内",
+        "waitTurns": "{limit} 轮以内"
+      },
+      "over": {
+        "wideSubagent": "超出部分",
+        "longSession": "超出部分",
+        "bigOutput": "超出部分",
+        "longCall": "超出部分",
+        "waitTurns": "超出部分"
+      },
+      "dot": {
+        "wideSubagent": "一点代表{amount, plural, =1 {一次} other { # 次}}调用",
+        "longSession": "一点代表 {amount, number} 个 token",
+        "bigOutput": "一点代表 {amount, number} 个字符",
+        "longCall": "一点代表 {amount, number} 秒",
+        "waitTurns": "一点代表{amount, plural, =1 {一轮} other { # 轮}}"
+      }
+    }
   },
   "last": {
     "kicker": "上次检查",
@@ -362,42 +399,6 @@
     "startValue": "记忆和指令 {bytes}",
     "next": "下次检查",
     "nextValue": "约 {hours} 小时后，在 Mac 空闲时"
-  },
-  "facts": {
-    "wideSubagent": {
-      "count": "调用工具超过 80 次的子智能体",
-      "calls": "调用最多的工具调用次数",
-      "contextTokens": "当时的上下文令牌"
-    },
-    "longCall": {
-      "count": "占住会话超过 3 分钟的调用",
-      "minutes": "总时间",
-      "longestMinutes": "最长的调用"
-    },
-    "overlap": {
-      "sessions": "重叠的会话",
-      "minutes": "重叠的时间",
-      "peak": "最多时同时运行的命令"
-    },
-    "longSession": {
-      "count": "超过标准的会话",
-      "messages": "最大会话中你的消息",
-      "contextTokens": "最大会话的上下文令牌"
-    },
-    "bigOutput": {
-      "count": "读取超过 15,000 字符的结果",
-      "sessions": "出现这些结果的会话",
-      "sizeChars": "最大结果的字符数"
-    },
-    "waitTurns": {
-      "turns": "只在等待或确认的轮次",
-      "sessions": "这类轮次达 10 次以上的会话",
-      "largest": "最多的会话中的轮次"
-    },
-    "repeatCommand": {
-      "sessions": "同一命令运行三次以上的会话",
-      "minutes": "第二次之后的运行时间"
-    }
   },
   "sub": {
     "wideSubagent": {
