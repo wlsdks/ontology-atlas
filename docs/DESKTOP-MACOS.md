@@ -450,16 +450,17 @@ after the build; that job installs nothing and runs only this script.
 `sign-macos` runs it again on its own runner before the certificate is
 imported. The `.p8` is written to a `0600` temporary file only for notarization.
 
-`APPLE_HAND_PROFILE_BASE64` is needed only once a release is built with the hand
-(`ATLAS_MAC_HAND=1`): the base64 of a Developer ID provisioning profile for
+A release is built with the hand (`ATLAS_MAC_HAND=1` in `build-release-files.yml`)
+and needs no provisioning profile: the hand then keeps its choices in the login
+keychain. `APPLE_HAND_PROFILE_BASE64` is optional and moves them out of reach of
+other programs: the base64 of a Developer ID provisioning profile for
 `dev.jinan.ontology-atlas`. The signing puts it into the app with the entitlement
-for its keychain group, and refuses an app with the hand where it is missing,
-expired or does not fit. For a build on your own Mac, `ATLAS_HAND_PROFILE` names
+for its keychain group, and refuses one that is expired or does not fit. For a build on your own Mac, `ATLAS_HAND_PROFILE` names
 the file. An app without the hand uses neither.
 
 `.github/workflows/hand-trial.yml` is a manual run on `main` that makes one signed
-app with the hand and publishes nothing. Its first job finds the App
-ID, the Developer ID certificate and a fitting profile through App Store Connect's
+app with the hand, as a release is, and publishes nothing. With `with_profile` its
+first job finds the App ID, the Developer ID certificate and a fitting profile through App Store Connect's
 API and makes a missing App ID or the profile "Atlas Hand"; it never deletes or
 changes anything there, and never makes a certificate. Where Apple lists several
 certificates it stops and names their serial numbers, and `certificate_serial` picks
