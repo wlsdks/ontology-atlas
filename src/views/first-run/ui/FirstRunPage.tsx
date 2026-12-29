@@ -9,6 +9,7 @@ import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
 import { useLocalVault, type LocalVaultActions } from "@/entities/vault-session";
 import { DoorRecentVaultList, recentVaultRowKey, useForgetFolders } from "@/features/vault-switch";
 import { BuildFromCodeConfirmDialog } from "@/features/first-run-starter";
+import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { DEFAULT_FOLDER_NAME, NewFolderSteps, useNewFolder, type NewFolderHolds, type NewFolderPlacedKind } from "@/widgets/new-folder";
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
@@ -316,6 +317,8 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         <div className="flex h-8 shrink-0 items-center gap-2.5">
           <BrandMark detail="compact" size={28} alt="" />
           <span className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">Ontology Atlas</span>
+          {/* The rail, which holds Settings elsewhere, waits for a folder. */}
+          <span className="ml-auto"><AppSettingsMenu mode="no-folder" triggerVariant="chrome-tile" /></span>
         </div>
         {/* The creation step names itself; the door's promise would push Create off a short window. */}
         {placing ? null : (
