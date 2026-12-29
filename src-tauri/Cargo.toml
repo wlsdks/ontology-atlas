@@ -505,11 +505,9 @@ quiet-hand = { workspace = true, features = ["hand"] }
 tauri-plugin-opener = "2.7.3"
 
 # Cargo's release defaults leave 16 codegen units, no cross-crate inlining, and full debug symbols.
-# Measured on this app: these three take the Rust half of the binary from 13.4 MB to 8.3 MB under fat
-# LTO, with no change to what the code means. Thin LTO would shorten a clean release build by about
-# 35 s of 248 s and time the same on the hashing and walking paths, but it makes the MCP program 6%
-# larger (19.2 MB against 18.1 MB on macOS arm64), and that program is held to a 20 MiB ceiling
-# (`pnpm mcp:program-size:check`), so the release build keeps fat LTO.
+# Full LTO links the whole app on one core, 31 of the 54 minutes of a macOS release build; the thin
+# form shares the work among cores. The MCP program keeps the full form for its 20 MiB ceiling, in
+# `crates/mcp-server/release-size.toml`. Times: `docs/improvements/release/how-the-program-is-linked.md`.
 #
 # Tauri's size guidance names two more that are deliberately absent.
 # `opt-level = "s"` saves a further 1.5 MB by optimising for size over speed; the Rust half of this
@@ -524,7 +522,7 @@ tauri-plugin-opener = "2.7.3"
 # source files and lines.
 [profile.release]
 codegen-units = 1
-lto = "fat"
+lto = "thin"
 debug = "line-tables-only"
 split-debuginfo = "packed"
 strip = true
