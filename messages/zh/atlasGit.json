@@ -218,7 +218,14 @@
       "detached": "切换到分支后即可操作",
       "merging": "请先完成或中止合并。"
     },
-    "justNow": "刚刚"
+    "justNow": "刚刚",
+    "hint": {
+      "fetch": "查看远程是否有新提交。你的文件不会改变。",
+      "pull": "把 {upstream} 的新提交带入此文件夹。",
+      "push": "把此分支的提交发送到 {upstream}。",
+      "newBranch": "为新工作创建分支并切换过去。",
+      "stash": "先收起未提交的文件，可从贮藏中取回。"
+    }
   },
   "pullNotice": {
     "failed": "未能拉取",
@@ -320,7 +327,8 @@
     "row": {
       "waiting": "等你回应",
       "working": "工作中",
-      "open": "已打开"
+      "open": "已打开",
+      "changing": "文件正在变化"
     }
   },
   "files": {
@@ -549,7 +557,8 @@
     "alone": "当前在一个提交上，不在分支上",
     "aloneNote": "要保留在这里创建的提交，需要一个分支。",
     "heldElsewhere": "已在其他工作树中打开，无法切换",
-    "inside": "提交都在 {branch} 中"
+    "inside": "提交都在 {branch} 中",
+    "filesChange": "那里的文件正在变化"
   },
   "act": {
     "branchAndStash": "分支与贮藏",
@@ -582,9 +591,19 @@
     "cancel": "取消",
     "close": "关闭",
     "stashAndSwitch": "贮藏并切换",
-    "createAndSwitch": "创建并切换",
     "branchName": "新分支的名称",
-    "startsFrom": "从 <b>{from}</b> 开始。{count, plural, =0 {} other {# 个未提交的文件会一起带过去。}}",
+    "branchNameHint": "名称",
+    "prefix": "开头：{prefix}",
+    "prefixes": "分支名称的开头",
+    "noPrefix": "无",
+    "becomesCurrent": "创建后成为当前分支",
+    "opensInWorktree": "在新工作树中打开",
+    "filesCome": "{count, number} 个未提交的文件会一起带过去",
+    "filesAsk": "接下来选择如何处理 {count, number} 个未提交的文件",
+    "startsAt": "从 {name} 开始。更改",
+    "worktreeInstead": "智能体正在此文件夹中工作，因此现在不能在这里切换分支。在新工作树中创建，两边都可以继续。",
+    "create": "创建",
+    "createInWorktree": "在新工作树中创建…",
     "switched": "{count, plural, =0 {已切换。} other {已切换，并带上了 # 个文件。}}",
     "switchedStashed": "已切换。{count, number} 个文件在 Stashes 中。",
     "back": "{count, plural, =0 {已返回。} other {已返回，# 个文件保持原样。}}",
@@ -733,7 +752,10 @@
     },
     "noteUnread": "无法读取之前中断的操作的记录",
     "keptNameless": "打开此文件才能知道它原来是哪个文件",
-    "leftByMergeBody": "之前的合并写入的文件还留在这里，内容与当时写入的完全一致，没有你的更改。请放弃这些文件，然后重新检查。"
+    "leftByMergeBody": "之前的合并写入的文件还留在这里，内容与当时写入的完全一致，没有你的更改。请放弃这些文件，然后重新检查。",
+    "rowMenu": "可以做什么",
+    "menuFrom": "从这里开始",
+    "menuCopyHash": "复制哈希"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {，另有 # 个}}",

@@ -1,6 +1,9 @@
 import type { MergeFrom, SwitchTo } from "@/shared/contract/branch-acts";
 import type { ListedRefs } from "@/shared/contract/git-history";
 
+import type { GitPlace } from "./git-place";
+import { lookedAt } from "./looked-at";
+
 /** A branch as Rust merges it, by the name a row shows; `null` for the checked-out one and for no branch. */
 export function mergeSourceOf(refs: ListedRefs, name: string): { name: string; from: MergeFrom } | null {
   const own = refs.branches.find((branch) => branch.name === name);
@@ -19,4 +22,10 @@ export function switchToOf(refs: ListedRefs, { from }: { from: MergeFrom }): Swi
   const own = refs.branches.find((branch) => branch.name === from.branch && branch.hash === found?.hash);
   if (own === undefined) return from;
   return own.isCurrent || own.openIn ? null : { kind: "local", branch: own.name };
+}
+
+/** Where a new branch starts that is asked for on the row of a place; `null` for one that holds no commits of its own. */
+export function startOf(refs: ListedRefs, place: GitPlace): { name: string; commit: string } | null {
+  const looked = lookedAt(refs, place);
+  return looked?.kind === "commits" && looked.start !== null ? { name: looked.name, commit: looked.start } : null;
 }

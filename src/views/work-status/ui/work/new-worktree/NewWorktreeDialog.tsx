@@ -1,8 +1,10 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window';
 import { Dialog } from '@/shared/ui/surfaces/dialog';
 
+import { NEW_TASK } from '../../../model/work/work-desk';
+import { workDesk } from '../desk';
 import { DeskForm, type DeskFormProps } from './DeskForm';
 
 export interface NewWorktreeDialogProps extends DeskFormProps {
@@ -24,6 +26,10 @@ export function NewWorktreeDialog({ isOpen, onExited, ...parts }: NewWorktreeDia
 
 function Opened({ showsTasks, onTask, ...parts }: Omit<NewWorktreeDialogProps, 'isOpen' | 'onExited'> & { titleId: string }) {
   const [openedAtMs] = useState(() => Date.now());
+  useEffect(() => {
+    const asked = newWorktreeWindow.takeAsked();
+    if (asked) workDesk.editBox(NEW_TASK, { project: null, branch: asked.branch, startsFrom: { kind: 'branch', reference: `refs/heads/${asked.startsFrom}` }, goesOnWith: null, preview: null, newBranch: null, refusal: null });
+  }, []);
   const onListed = (id: string) => {
     newWorktreeWindow.close();
     onTask(id);

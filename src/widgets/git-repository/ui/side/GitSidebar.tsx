@@ -5,7 +5,6 @@ import { useFormatter, useTranslations } from "use-intl";
 import type { ListedRefs, PastDefault } from "@/shared/contract/git-history";
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
-import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
@@ -18,20 +17,18 @@ import type { AgentState } from "../../lib/agents-on-branches";
 import { branchesByNeed } from "../../lib/branches-by-need";
 import { placeId, type GitPlace } from "../../lib/git-place";
 import { foldsOver, namesIn, NAMES_AT_A_LOOK, PLACE_HEIGHT, rowOver, SIDE_ROW_HEIGHT, sideItems, sideParts, sideRows, type SideRow } from "../../lib/side-rows";
-import { branchInks, liveBranches, type LaneInk } from "../../lib/tree/inks";
 import type { DroppedStash, LeftCommit } from "../../model/branch-acts";
-import { branchTrees } from "../../model/tree/branch-tree";
+import { useBranchInks } from "../../model/tree/use-branch-inks";
 import { useCommitAge } from "../../model/use-commit-age";
 import { INK, OUTER_INSET, SIDE_INSET, WELL } from "./side-class";
-import { SideBand, type BranchPicker } from "./SideBand";
-import { BranchFacts, SideHeading, SideLine } from "./SideLine";
+import { HereBand, type Here } from "./HereBand";
+import { SideHeading, SideLine } from "./SideLine";
 import { SideList, type DrawnLine, type SideReach } from "./SideList";
 import { useFootMotion } from "./use-foot-motion";
 import { useHeldWhileAimed } from "./use-held-while-aimed";
 import type { SideFold } from "./use-side-fold";
 
 const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
-const NO_INKS: ReadonlyMap<string, LaneInk> = new Map();
 /** The room over and under the foot's lines. */
 const FOOT_ROOM = 18;
 /** The well keeps this much of its lines however much of the foot is unfolded. */
@@ -55,16 +52,9 @@ const isSameStand = (kept: Known, latest: Known) => kept.refs !== null && stands
  * needs the person, and the names looked for less often. One press opens a name in the list beside, and
  * changes nothing on disk.
  */
-export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: latestPast, agents: latestAgents, dropped, left, changes, reading, place, fold, picker, onOpen }: {
+export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: latestPast, agents: latestAgents, said, dropped, left, changes, reading, place, fold, picker, onOpen, onNewBranch }: Here & {
   ref: Ref<HTMLElement>;
   vaultPath: string;
-  status: Pick<GitStatusResult, "branch" | "detached" | "headShortHash" | "upstream">;
-  /** `null` until they are read. */
-  refs: ListedRefs | null;
-  /** Commits that the default branch does not hold, by branch. They come after the names. */
-  past: PastDefault | null | undefined;
-  /** The agents seen on each branch, by its name. */
-  agents: ReadonlyMap<string, AgentState>;
   /** Deleted stashes that can still be put back. */
   dropped: readonly DroppedStash[];
   /** Commits a switch left behind on no branch. */
@@ -75,9 +65,9 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
   reading: "ontology" | "documents" | null;
   place: GitPlace;
   fold: SideFold;
-  /** The band opens the list of branches with it; `null` while the title bar does. */
-  picker: BranchPicker | null;
   onOpen: (place: GitPlace) => void;
+  /** Asks for a branch that starts from the checked-out commit. */
+  onNewBranch: () => void;
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
@@ -89,8 +79,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
   const [{ refs, past, agents }, aim] = useHeldWhileAimed(latest, isSameStand);
   const need = useMemo(() => (refs === null ? null : branchesByNeed(refs, past, agents)), [refs, past, agents]);
 
-  const [{ read, hues }] = branchTrees.use(vaultPath);
-  const inks = useMemo(() => (read === null ? NO_INKS : branchInks(read.tree, hues, liveBranches(read, agents))), [read, hues, agents]);
+  const inks = useBranchInks(vaultPath, agents);
 
   const openId = placeId(place);
   const checkedOut = latestRefs?.head.kind === "branch" ? latestRefs.head.name : null;
@@ -212,7 +201,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
     // The checked-out branch has no row, and History holds its commits.
     const isOpen = row.key === openId || (isHereOpen && row.key === "history" && !isLooking);
     return (
-      <SideLine key={isLeaving ? `leaving ${line.key}` : line.key} line={line} isLeaving={isLeaving} row={row} index={isLeaving ? -1 : index} isOpen={!isLeaving && isOpen} isFlat={isLooking} reading={reading} against={against} ageOf={ageOf} inks={inks} tabIndex={tabIndex} onFocus={onFocus} onPress={() => press(row)} />
+      <SideLine key={isLeaving ? `leaving ${line.key}` : line.key} line={line} isLeaving={isLeaving} row={row} index={isLeaving ? -1 : index} isOpen={!isLeaving && isOpen} isFlat={isLooking} reading={reading} against={against} ageOf={ageOf} inks={inks} tabIndex={tabIndex} onFocus={onFocus} onPress={() => press(row)} onNewBranch={onNewBranch} />
     );
   };
   const drawLine = (line: DrawnLine, tabIndex: number, isLeaving: boolean) =>
@@ -220,11 +209,6 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
   /** A line of a list that is always whole. */
   const stillLine = (index: number, top: number, height: number) => lineOf(index, { item: { kind: "row", key: rows[index]!.key, height, index }, key: rows[index]!.key, top, height }, index === focusIndex ? 0 : -1);
 
-  const here = latestRefs?.branches.find((branch) => branch.isCurrent) ?? null;
-  const upstream = here?.upstream?.kind === "held" ? here.upstream : null;
-  // The default branch has no count of its own: what it holds over the one all are measured against is its distance from it.
-  const hereCommits = here === null ? null : (latestPast?.commits?.[here.name] ?? (upstream !== null && upstream.name === latestPast?.against ? (upstream.apart?.ahead ?? null) : null));
-  const hereAgent = here === null ? null : (latestAgents.get(here.name) ?? null);
   const hasField = refs !== null && namesIn(refs) > NAMES_AT_A_LOOK;
   const wellHeight = wellItems.reduce((sum, item) => sum + item.height, 0);
   return (
@@ -245,26 +229,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
           fold.isOver ? "absolute inset-y-0 left-0 z-10 border-r border-[color:var(--color-border-strong)] shadow-elevation-1" : GIT_COLUMN_LINE,
         )}
       >
-        <SideBand
-          name={status.detached ? (status.headShortHash ?? "") : (status.branch ?? "")}
-          isCommit={status.detached === true}
-          upstream={status.detached ? null : (status.upstream ?? null)}
-          facts={
-            status.detached ? (
-              <span className="truncate">{t("place.alone")}</span>
-            ) : (
-              <>
-                <BranchFacts agent={hereAgent} commits={hereCommits} against={latestPast?.against ?? ""} quiet={INK.plain} />
-                {hereCommits === null && latestPast !== undefined && here?.committedAt ? <span className="truncate">{t("side.lastCommitAt", { when: ageOf(here.committedAt) })}</span> : null}
-              </>
-            )
-          }
-          picker={picker}
-          ageOf={ageOf}
-          isReady={latestRefs !== null}
-          isOpen={isHereOpen}
-          fold={fold}
-        />
+        <HereBand status={status} refs={latestRefs} past={latestPast} agents={latestAgents} said={said} picker={picker} isOpen={isHereOpen} fold={fold} />
         <div
           ref={bodyRef}
           onKeyDown={(event) => {

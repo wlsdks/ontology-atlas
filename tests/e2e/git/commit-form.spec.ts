@@ -203,7 +203,7 @@ test("with nothing left the form goes, and what was committed is one press away 
   const heading = page.getByTestId("git-commit-heading");
   await expect(heading).toContainText("count refunds");
   await expect(heading).toContainText("To take this commit back and keep its changes, ask your agent or run git reset --soft HEAD~1 in a terminal. Only before it is pushed.");
-  await page.getByTestId("git-commit-row").nth(1).getByRole("button").click();
+  await page.getByTestId("git-commit-row").nth(1).locator("[data-row-index]").click();
   await expect(heading).not.toContainText("count refunds");
   await expect(heading).not.toContainText("git reset");
 
@@ -354,7 +354,7 @@ test("the lock of a Pull from the bar is not called another program's, also afte
     { commits: [{ answer: commitAnswer("committed") }] },
     { git: { status: { ahead: 0, behind: 1 }, pull: { answer: { updated: true, message: null, guidance: null }, then: { behind: 0 }, ms: 5_000 } } },
   );
-  await page.getByTestId("git-bar").getByRole("button", { name: "Pull" }).click();
+  await page.getByTestId("git-sync").getByRole("button", { name: "Pull" }).click();
   await leaveAndReturn(page);
   expect(await saysUnderALock(page, before, 12)).not.toContain("Another program");
   expect(await gitActs(page)).toEqual(["git_pull"]);
@@ -410,7 +410,7 @@ test("a push waits when something else went in, and goes with the press beside t
 });
 
 const editedMeanwhile = changesWith([{ ...rows[0]!, stamp: "an agent wrote" }], { branch: "main", head: HASH });
-const barPush = (page: Page) => page.getByTestId("git-bar").getByRole("button", { name: "Push" });
+const barPush = (page: Page) => page.getByTestId("git-sync").getByRole("button", { name: "Push" });
 const pushes = { git: { push: { answer: { pushed: true, upstreamSet: true, message: null, guidance: null } } } };
 
 test("a commit is told though one of its files changed while it was made", async ({ page }) => {
@@ -460,7 +460,7 @@ test("the bar pushes no commit whose hooks still run, nor one with files nobody 
   await comeToFront(page);
   await expect(page.getByTestId("git-push")).toContainText("1");
   await barPush(page).click({ force: true });
-  await expect(page.getByTestId("git-bar-told")).toContainText("Available when the running task ends");
+  await expect(page.getByTestId("git-answer")).toContainText("Available when the running task ends");
   expect(await gitActs(page)).toEqual([]);
 
   await goToPlace(page, "ontology");
@@ -469,7 +469,7 @@ test("the bar pushes no commit whose hooks still run, nor one with files nobody 
   await expect(page.getByTestId("atlas-git-workbench")).toBeVisible();
   await expect.poll(async () => {
     await barPush(page).click({ force: true });
-    return page.getByTestId("git-bar-told").innerText();
+    return page.getByTestId("git-answer").innerText();
   }).toContain("First check in Changes what else was committed.");
   expect(await gitActs(page)).toEqual([]);
 
@@ -491,7 +491,7 @@ test("a push from the bar ends what the form still waited for", async ({ page })
   const said = page.getByTestId("git-commit-made");
   await expect(said).toContainText("Stopped, but the commit was already made.");
   await expect(said.getByRole("button", { name: "Push" })).toBeVisible();
-  await page.getByTestId("git-bar").getByRole("button", { name: "Push" }).click();
+  await page.getByTestId("git-sync").getByRole("button", { name: "Push" }).click();
   await expect(said.getByRole("button", { name: "Push" })).toHaveCount(0);
 });
 
@@ -513,11 +513,11 @@ test("pushes with the commit when it holds what was shown, and pulls first when 
   await expect(said).toContainText("Committed 3 files.");
   await expect(said).toContainText("Pull first, then push again.");
   await expect(title(page)).toHaveValue("");
-  const inBar = (name: string) => page.getByTestId("git-bar").getByRole("button", { name });
+  const inBar = (name: string) => page.getByTestId("git-sync").getByRole("button", { name });
   await expect(inBar("Push")).toHaveAttribute("aria-disabled", "true");
   await expect(inBar("Pull")).not.toHaveAttribute("aria-disabled", "true");
   await said.getByRole("button", { name: "Pull" }).click();
-  await expect(page.getByTestId("git-bar-told")).toContainText("Pulled");
+  await expect(page.getByTestId("git-answer")).toContainText("Pulled");
   await expect(said).not.toContainText("Pull first");
   await said.getByRole("button", { name: "Push" }).click();
   await expect.poll(() => gitActs(page)).toEqual(["git_push_only", "git_pull", "git_push_only"]);
@@ -543,8 +543,8 @@ test("a commit whose push was refused still asks for a pull after a fetch brough
   const said = page.getByTestId("git-commit-made");
   await expect(said.getByRole("button", { name: "Pull" })).toBeVisible();
   await statusNow(page, { behind: 1 });
-  await page.getByTestId("git-bar").getByRole("button", { name: "Fetch" }).click();
-  await expect(page.getByTestId("git-bar-told")).toContainText("Fetched");
+  await page.getByTestId("git-sync").getByRole("button", { name: "Fetch" }).click();
+  await expect(page.getByTestId("git-answer")).toContainText("Fetched");
   await expect(said.getByRole("button", { name: "Pull" })).toBeVisible();
   await expect(said.getByRole("button", { name: "Push" })).toHaveCount(0);
 });
@@ -907,7 +907,7 @@ test("a pull that leaves as many files changed still shows what it brought, and 
 
   const after = many.map((row, index) => (index === 14 ? { ...row, added: 77, stamp: "from the pull" } : row));
   await nowAnswers(page, changesWith(after, { branch: "main" }));
-  await page.getByTestId("git-bar").getByRole("button", { name: "Pull" }).click();
+  await page.getByTestId("git-sync").getByRole("button", { name: "Pull" }).click();
   await expect(page.locator('[data-testid="git-file-row"][data-path="src/file-14.ts"]')).toContainText("+77");
   await expect.poll(async () => (await repositoryCalls(page, "git_repository_history")).length).toBeGreaterThan(historyReads);
   expect(await firstSeen()).toBe(reading);

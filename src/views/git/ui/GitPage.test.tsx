@@ -125,7 +125,8 @@ async function openPage(address = "/ko/git/") {
   );
 }
 
-const facts = async () => (await screen.findByTestId("git-bar")).textContent;
+/** What the branch's band and the bar beside it say. */
+const facts = async () => `${(await screen.findByTestId("git-band")).textContent} ${screen.getByTestId("git-bar").textContent}`;
 const press = async (kind: "fetch" | "pull" | "push") => fireEvent.click(await screen.findByTestId(`git-${kind}`));
 const told = () => screen.getByTestId("git-bar-told");
 
@@ -157,7 +158,7 @@ describe("the bar over every place", () => {
   it("says the branch, what is not pushed and when it was last fetched", async () => {
     answerWith({ git_status: { ...TRACKING, branch: "fix/walk-seams", ahead: 99 } });
     await openPage();
-    expect(await facts()).toContain("Push 안 한 커밋 99개");
+    expect(await facts()).toContain("Push할 커밋 99개");
     expect(await facts()).toContain("마지막 Fetch 12분 전");
     expect(screen.getByTestId("git-branch")).toHaveTextContent("fix/walk-seams");
   });
@@ -247,7 +248,7 @@ describe("the bar over every place", () => {
     expect(told()).toHaveTextContent(koMessages.atlasGit.bar.wait.pullFirst);
     // One live region holds the answer; the counts beside it are not read again with it.
     expect(screen.getAllByText(koMessages.atlasGit.bar.wait.pullFirst)).toHaveLength(1);
-    expect(screen.getByTestId("git-bar-facts").closest("[role='status'], [aria-live]")).toBeNull();
+    expect(screen.getByTestId("git-band-facts").closest("[role='status'], [aria-live]")).toBeNull();
 
     behind = 0;
     await act(async () => void window.dispatchEvent(new Event("focus")));
@@ -484,7 +485,7 @@ describe("the bar over every place", () => {
     await press("push");
     expect(await screen.findByTestId("git-answer")).toHaveTextContent("원격 저장소에 닿지 못했어요");
     expect(screen.getByTestId("git-answer")).toHaveTextContent("could not read from remote repository");
-    expect(await facts()).toContain("Push 안 한 커밋 2개");
+    expect(await facts()).toContain("Push할 커밋 2개");
     expect(told()).toBeEmptyDOMElement();
   });
 
@@ -698,7 +699,7 @@ describe("the bar and the files", () => {
   const comeBack = () => act(async () => void window.dispatchEvent(new Event("focus")));
   /** Stands for the rows: jsdom has no height, so none of them is drawn. */
   const listHeight = () => screen.getByTestId("git-files").style.height;
-  const barSays = () => screen.getByTestId("git-bar-facts").textContent!.includes(koMessages.atlasGit.merge.title);
+  const barSays = () => screen.getByTestId("git-band-facts").textContent!.includes(koMessages.atlasGit.merge.title);
 
   const says = () => `bar ${barSays() ? "merges" : "done"}, list ${screen.queryByTestId("git-stopped") ? "merges" : "done"}`;
 
@@ -926,7 +927,7 @@ describe("the bar and the files", () => {
 });
 
 describe("the places of the sidebar", () => {
-  const place = (key: string) => within(document.querySelector<HTMLElement>(`[data-side="${key}"]`)!).getByRole("button");
+  const place = (key: string) => document.querySelector<HTMLElement>(`[data-side="${key}"] [data-row-index]`)!;
   const EVERY_KIND = { git_changed_file_count: 9, git_repository_changes: recordedChanges.find((each) => each.state === "every kind")!.answer! };
   const NOTHING = { git_changed_file_count: 0 };
   /** The rail counts the files of the open folder; this page only reads that number. */

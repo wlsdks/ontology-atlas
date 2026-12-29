@@ -5,7 +5,7 @@ import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
  * tab keeps everything, so nothing is hidden for good.
  */
 
-export type ShortcutSurface = "global" | "topology" | "docs" | "work";
+export type ShortcutSurface = "global" | "topology" | "docs" | "work" | "git";
 
 export type ShortcutScope = "current" | "topology" | "docs" | "all";
 
@@ -21,6 +21,7 @@ export function surfaceForPathname(pathname: string, libraryTab?: string | null)
   if (normalized.startsWith("/docs")) return "docs";
   if (normalized.startsWith("/library") && libraryTab === "ontology") return "docs";
   if (normalized.startsWith("/work-status")) return "work";
+  if (normalized.startsWith("/git")) return "git";
   return "global";
 }
 

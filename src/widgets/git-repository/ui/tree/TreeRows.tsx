@@ -13,9 +13,10 @@ import type { BesideTitle } from "../../lib/beside-title";
 import { MERGED, mergedAlone, readSubject } from "../../lib/read-subject";
 import type { LaneInk } from "../../lib/tree/inks";
 import type { LivePlace } from "../../lib/tree/lanes";
-import { BRANCH_MENU_KEYS } from "../acts/BranchMenu";
+import { ROW_MENU_KEYS } from "../acts/RowMenuPress";
 import { Subject } from "../history/Subject";
 import { ListLine, STEPS_BACK } from "../ListLine";
+import { TitleMenu } from "../TitleMenu";
 import { TagMark } from "../TagMark";
 import { AgentWords, BranchName, LiveMark } from "./BranchName";
 
@@ -91,7 +92,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
           aria-labelledby={cn(hasTitle && `${id}-title`, twig !== null && `${id}-branch`, twig?.agent && `${id}-agent`)}
           aria-describedby={cn(openable !== null && `${id}-toggle`, beside !== null && `${id}-beside`) || undefined}
           aria-expanded={openable === null ? undefined : isUnfolded}
-          aria-keyshortcuts={cn(openable !== null && "ArrowRight ArrowLeft", twig !== null && BRANCH_MENU_KEYS) || undefined}
+          aria-keyshortcuts={cn(openable !== null && "ArrowRight ArrowLeft", ROW_MENU_KEYS)}
           onFocus={() => onFocus(index)}
           onClick={() => onOpen(commit.hash)}
           className="absolute inset-0 rounded-[inherit]"
@@ -130,6 +131,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
         {hasTitle ? (
           <span className="pointer-events-none relative flex h-[32px] min-w-0 shrink-0 items-center gap-3.5 whitespace-nowrap">
             <Subject id={`${id}-title`} text={short} quiet={short === title ? "" : MERGED} whole={title} found={null} room={room} className={isOpen ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-secondary)]"} />
+            {isLeaving ? null : <TitleMenu />}
             {beside === null ? null : beside.as === "tag" ? (
               <TagMark id={`${id}-beside`} title={commit.tags.join("\n")} more={beside.more} className="max-w-2/5">{beside.text}</TagMark>
             ) : (

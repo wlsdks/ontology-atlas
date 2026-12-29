@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
-import { RowButton } from "@/shared/ui";
+import { IconButton, RowButton } from "@/shared/ui";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
@@ -11,7 +11,7 @@ import type { AgentState } from "../../lib/agents-on-branches";
 import { folderNameOf } from "../../lib/looked-at";
 import { behindOf, type SideRow } from "../../lib/side-rows";
 import type { LaneInk } from "../../lib/tree/inks";
-import { BRANCH_MENU_KEYS } from "../acts/BranchMenu";
+import { ROW_MENU_KEYS, RowMenuPress, UNDER_ROW_MENU } from "../acts/RowMenuPress";
 import { BRANCH_INK } from "../branch-ink";
 import { ListLine } from "../ListLine";
 import { PLACE_GLYPH, SECTION_GLYPH } from "./place-glyph";
@@ -56,7 +56,7 @@ export function SideHeading({ line, isLeaving }: { line: DrawnLine; isLeaving: b
 }
 
 /** One line of the sidebar. The open one takes the ground of the list beside it and touches it. */
-export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, reading, against, ageOf, inks, tabIndex, onFocus, onPress }: {
+export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, reading, against, ageOf, inks, tabIndex, onFocus, onPress, onNewBranch }: {
   line: DrawnLine;
   /** Its part was folded, and it fades where it stood. */
   isLeaving?: boolean;
@@ -74,6 +74,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
   tabIndex: number;
   onFocus: (index: number) => void;
   onPress: () => void;
+  onNewBranch: () => void;
 }) {
   const t = useTranslations("atlasGit");
   const heldWords = useHeldWords();
@@ -109,7 +110,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
       {...stop}
       aria-current={isOpen ? "true" : undefined}
       aria-expanded={"isOpen" in row ? row.isOpen : undefined}
-      aria-keyshortcuts={row.kind === "name" && (row.place.kind === "branch" || row.place.kind === "remote") && !row.branch?.isCurrent ? BRANCH_MENU_KEYS : undefined}
+      aria-keyshortcuts={hasMenu(row) ? ROW_MENU_KEYS : undefined}
       onClick={onPress}
       className={cn(LINE, isOpen ? cn(LINE_OPEN, INK.strong) : cn(ground, ink), className)}
     >
@@ -138,9 +139,15 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
             {press(INK.strong, "group/title pt-1 pl-[calc(var(--git-edge)-var(--side-inset)-1.75rem)]", <>
               <span className="shrink-0 font-[var(--font-weight-strong)]">{t("side.branches")}</span>
               <span className={cn(BESIDE, INK.quiet)}>{row.count}</span>
-              <Chevron aria-hidden size={ICON_SIZE.sm} className={cn("ml-1.5 shrink-0", INK.quiet, row.isOpen && "opacity-0 group-hover/title:opacity-100 group-focus-visible/title:opacity-100")} />
+              <Chevron aria-hidden size={ICON_SIZE.sm} className={cn("ml-9.5 shrink-0", INK.quiet, row.isOpen && "opacity-0 group-hover/title:opacity-100 group-focus-visible/title:opacity-100")} />
               {row.isOpen && row.count > 1 ? <span className={cn(BESIDE, "ml-auto", INK.quiet)}>{t("side.lastCommit")}</span> : null}
             </>)}
+            {/* Behind the same words, unseen, so the press stands beside them at any count. */}
+            <span className="pointer-events-none absolute inset-y-0 left-[calc(var(--git-edge)-1.75rem)] flex items-center pt-1 text-body">
+              <span aria-hidden className="invisible font-[var(--font-weight-strong)]">{t("side.branches")}</span>
+              <span aria-hidden className={cn(BESIDE, "invisible")}>{row.count}</span>
+              <IconButton size="md" tone="muted" hoverInk="strong" hoverSurface="lift" label={t("act.newBranch")} data-testid="git-side-new-branch" onClick={onNewBranch} className="pointer-events-auto ml-1.5 rounded-chip"><Plus aria-hidden size={ICON_SIZE.md} /></IconButton>
+            </span>
           </ListLine>
         );
       return (
@@ -180,11 +187,12 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
       const behind = behindOf(branch);
       const more = [branch?.openIn ? t("side.openIn", { folder: folderNameOf(branch.openIn) }) : null, behind > 0 ? t("bar.toPull", { count: behind }) : null].filter((fact) => fact !== null);
       const says = more.length > 0 || row.title !== row.name;
+      const withMenu = !isLeaving && hasMenu(row);
       const isQuiet = row.isDropped === true || row.isLeft === true;
       const age = branch?.committedAt ? ageOf(branch.committedAt) : null;
       const name = <SideName name={row.name} hasPrefix={row.section === "branches" && !row.isLeft} className={cn("flex-1", row.isCard && !isOpen && "font-[var(--font-weight-emphasis)]")} />;
       const beside = row.isDropped ? t("side.dropped") : row.isLeft ? t("side.left") : age;
-      const end = beside === null ? null : <span data-side-beside="" className={cn(BESIDE, INK.quiet)}>{beside}</span>;
+      const end = beside === null ? null : <span data-side-beside="" className={cn(BESIDE, INK.quiet, withMenu && UNDER_ROW_MENU)}>{beside}</span>;
       const lane = row.section === "branches" && row.isLeft !== true ? inks.get(row.name) : undefined;
       const ink = lane === undefined ? undefined : BRANCH_INK[lane];
       const mark = agent !== null ? <AgentMark state={agent} ink={ink} /> : branch?.isCurrent ? <HereMark /> : ink !== undefined ? <LaneMark ink={ink} /> : isFlat ? <SectionMark section={row.section} /> : null;
@@ -210,17 +218,22 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
                   {mark === null ? null : <Mark>{mark}</Mark>}
                   {name}
                   {/* While its files change the last commit's age says less than that. */}
-                  {agent === "changing" ? <span data-side-agent={agent} className={cn(BESIDE, INK.strong)}>{t("agent.row.changing")}</span> : <>
-                    {agent === null ? null : <span className={BESIDE}><BranchFacts agent={agent} commits={null} against="" /></span>}
+                  {agent === "changing" ? <span data-side-agent={agent} className={cn(BESIDE, INK.strong, withMenu && UNDER_ROW_MENU)}>{t("agent.row.changing")}</span> : <>
+                    {agent === null ? null : <span className={cn(BESIDE, withMenu && end === null && UNDER_ROW_MENU)}><BranchFacts agent={agent} commits={null} against="" /></span>}
                     {end}
                   </>}
                 </>)}
           </Tooltip>
+          {withMenu ? <RowMenuPress className={cn("right-2.5", row.isCard ? "top-0.5" : "inset-y-0 my-auto", isOpen && "right-3.5")} /> : null}
         </ListLine>
       );
     }
   }
 }
+
+const WITH_COMMITS: ReadonlySet<string> = new Set(["branch", "remote", "tag", "worktree"]);
+/** A new branch can start there at the least; a stash has its acts in its head. */
+const hasMenu = (row: SideRow) => row.kind === "name" && WITH_COMMITS.has(row.place.kind);
 
 function SectionMark({ section }: { section: keyof typeof SECTION_GLYPH }) {
   const Glyph = SECTION_GLYPH[section];

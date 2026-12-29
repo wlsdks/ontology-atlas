@@ -266,12 +266,19 @@ test("New branch takes a name, says beside the field why one cannot be had, and 
   const { pressed, refuse } = await open(page, { rows: manyRows(2) });
   const form = page.getByTestId("git-new-branch-form");
   await page.getByTestId("git-new-branch").click();
-  await expect(form).toContainText("Starts from fix/one. Your 2 uncommitted files come along.");
+  await expect(form).toContainText("Your 2 uncommitted files come along");
+  await expect(form.getByTestId("git-new-branch-start")).toHaveText("fix/one");
+  // The repository's own branches begin with this; Backspace takes it away.
+  await expect(form.getByTestId("git-new-branch-prefix")).toHaveText("docs/");
+  await page.keyboard.press("Backspace");
   await page.keyboard.type("main");
-  refuse("branch_create", { kind: "name-taken", branch: "main" });
-  await page.keyboard.press("Enter");
   await expect(form.getByRole("alert")).toContainText("This branch already exists: main");
-  await page.keyboard.type("-next");
+  await expect(form.getByTestId("git-new-branch-create")).toBeDisabled();
+  await page.keyboard.type(" next");
+  await expect(form.getByRole("textbox")).toHaveValue("main-next");
+  refuse("branch_create", { kind: "name-not-allowed", name: "main-next" });
+  await page.keyboard.press("Enter");
+  await expect(form.getByRole("alert")).toContainText("Git does not allow");
   await page.keyboard.press("Enter");
   await expect(form).toHaveCount(0);
   await expect(branchPress(page)).toContainText("main-next");
@@ -280,7 +287,8 @@ test("New branch takes a name, says beside the field why one cannot be had, and 
   await goToPlace(page, "tags");
   await sideRow(page, "tag:v2.17.0").click();
   await head(page).getByTestId("git-branch-from").click();
-  await expect(form).toContainText("Starts from v2.17.0.");
+  await expect(form).toContainText("v2.17.0");
+  await expect(form.getByTestId("git-new-branch-worktree"), "a worktree starts from a branch").toHaveCount(0);
   await page.keyboard.type("fix/old");
   await page.keyboard.press("Enter");
   await question(page).getByTestId("git-switch-go").click();
@@ -545,4 +553,36 @@ test("files that a Pop may have written with other bytes are named, and without 
   await page.getByTestId("git-answer-press").click();
   await expect(head(page)).toContainText("Back. Your 3 files are back too.");
   await expect(head(page)).toContainText("may have other bytes than before: src/crlf.bat");
+});
+
+test("New branch shows what it will do, starts from another branch on a press, and goes on in a new worktree where an agent works", async ({ page }) => {
+  await page.clock.install();
+  const { agents } = await open(page, { rows: manyRows(4) });
+  const form = page.getByTestId("git-new-branch-form");
+  await page.keyboard.press("Meta+Shift+b");
+  await expect(form.getByRole("textbox")).toBeFocused();
+  await expect(form).toContainText("becomes your branch");
+  await expect(form).toContainText("Your 4 uncommitted files come along");
+  await expect(form).toContainText("and 1 more");
+  await expect(form.getByTestId("git-new-branch-create")).toBeDisabled();
+
+  await form.getByTestId("git-new-branch-start").click();
+  await page.keyboard.type("main");
+  await page.keyboard.press("Enter");
+  await expect(form.getByTestId("git-new-branch-start")).toHaveText("main");
+  await expect(form).toContainText("Next you choose what happens to your 4 uncommitted files");
+  const heights = await form.locator("input, button").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height));
+  expect(new Set(heights), "one height for every control of the panel").toEqual(new Set([32]));
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(0);
+
+  await agents([{ state: "working", worktreeId: "main" }]);
+  await page.clock.runFor(2_500);
+  await page.getByTestId("git-side-new-branch").click();
+  await expect(form.getByTestId("git-new-branch-wait")).toContainText("An agent is working in this folder");
+  await form.getByRole("textbox").fill("apart now");
+  await expect(form).toContainText("opens in a new worktree");
+  await page.keyboard.press("Enter");
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId("new-worktree").getByTestId("work-box-branch-field")).toHaveValue("docs/apart-now");
 });

@@ -8,7 +8,7 @@ import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Input } from "@/shared/ui/fields/input";
 import { menuRow, menuSurface } from "@/shared/ui/surfaces/menu-surface";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { CutName, folderNameOf, newestFirst } from "@/widgets/git-repository";
+import { CutName, folderNameOf, newestFirst, useCommitAge } from "@/widgets/git-repository";
 
 /** More branches than this of one kind are found by typing. */
 const ROWS_OF_A_KIND = 50;
@@ -18,23 +18,23 @@ const QUIET = "text-[color:var(--color-text-tertiary)]";
 const TICK_SEAT = "flex w-5 shrink-0 justify-center";
 
 /**
- * The branches under the checked-out one's name: a field, that one, those used last, those other worktrees have
- * open, and *New branch*. Enter switches to the marked one; the checked-out one and one that is open elsewhere are
- * opened to read.
+ * The branches under a press: a field, the checked-out one, those used last, those other worktrees have open, and
+ * *New branch* where one can be asked for. Enter picks the marked one.
  */
-export function BranchFinder({ id, refs, ageOf, onSwitch, onRead, onNew }: {
+export function BranchFinder({ id, refs, onPick, onNew, isInPanel = false }: {
   id: string;
   refs: ListedRefs;
-  ageOf: (isoTime: string) => string;
-  onSwitch: (branch: string) => void;
-  onRead: (branch: string) => void;
+  onPick: (branch: LocalBranch) => void;
   /** With what was typed where no branch has that name. */
-  onNew: (name: string) => void;
+  onNew?: (name: string) => void;
+  /** It opens low in a panel, where less of the page is left under it. */
+  isInPanel?: boolean;
 }) {
+  const ageOf = useCommitAge();
   const t = useTranslations("atlasGit");
   const optionId = useId();
   const [typed, setTyped] = useState("");
-  /** `null` for the first that can be switched to. */
+  /** `null` for the first beside the checked-out one. */
   const [marked, setMarked] = useState<number | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -54,7 +54,6 @@ export function BranchFinder({ id, refs, ageOf, onSwitch, onRead, onNew }: {
   const at = Math.min(marked ?? own.length, options.length - 1);
   const isNew = words !== "" && options.length === 0;
 
-  const press = (branch: LocalBranch) => (branch.openIn === null && !branch.isCurrent ? onSwitch(branch.name) : onRead(branch.name));
   const mark = (next: number) => {
     setMarked(next);
     list.current?.querySelector(`[data-option="${next}"]`)?.scrollIntoView({ block: "nearest" });
@@ -66,8 +65,8 @@ export function BranchFinder({ id, refs, ageOf, onSwitch, onRead, onNew }: {
       if (options.length > 0) mark(Math.min(options.length - 1, Math.max(0, at + (event.key === "ArrowDown" ? 1 : -1))));
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (options[at]) press(options[at]);
-      else if (isNew) onNew(typed.trim());
+      if (options[at]) onPick(options[at]);
+      else if (isNew) onNew?.(typed.trim());
     }
   };
   const row = (branch: LocalBranch, index: number) => (
@@ -79,7 +78,7 @@ export function BranchFinder({ id, refs, ageOf, onSwitch, onRead, onNew }: {
       data-option={index}
       data-branch={branch.name}
       onPointerMove={() => setMarked(index)}
-      onClick={() => press(branch)}
+      onClick={() => onPick(branch)}
       className={cn(menuRow("app", { active: index === at }), "h-8 cursor-default gap-1.5 px-1")}
     >
       <span aria-hidden className={TICK_SEAT}>{branch.isCurrent ? <Check size={ICON_SIZE.md} /> : null}</span>
@@ -113,17 +112,17 @@ export function BranchFinder({ id, refs, ageOf, onSwitch, onRead, onNew }: {
           className="[&_input]:pl-8"
         />
       </div>
-      <ul ref={list} id={`${optionId}-list`} role="listbox" aria-label={t("side.branches")} className="mt-1.5 max-h-[min(520px,60vh)] overflow-y-auto [scrollbar-width:none]">
+      <ul ref={list} id={`${optionId}-list`} role="listbox" aria-label={t("side.branches")} className={cn("mt-1.5 overflow-y-auto [scrollbar-width:none]", isInPanel ? "max-h-[min(320px,40vh)]" : "max-h-[min(520px,60vh)]")}>
         {[...own, ...free].map((branch, index) => row(branch, index))}
         {held.length > 0 ? <li role="presentation" className={cn("flex h-8 items-end pb-1 pl-7.5 text-body", QUIET)}>{t("finder.elsewhere")}</li> : null}
         {held.map((branch, index) => row(branch, own.length + free.length + index))}
         {left > 0 ? <li role="presentation" className={cn("flex h-8 items-center pl-7.5 text-body", QUIET)}>{t("side.more", { count: left })}</li> : null}
         {options.length === 0 ? <li role="presentation" className={cn("flex h-8 items-center pl-7.5 text-body", QUIET)}>{t("side.noMatch")}</li> : null}
       </ul>
-      <button type="button" data-testid="git-finder-new" onClick={() => onNew(isNew ? typed.trim() : "")} className={cn(menuRow("app"), "mt-1.5 h-8 gap-1.5 px-1")}>
+      {onNew === undefined ? null : <button type="button" data-testid="git-finder-new" onClick={() => onNew(isNew ? typed.trim() : "")} className={cn(menuRow("app"), "mt-1.5 h-8 gap-1.5 px-1")}>
         <span aria-hidden className={TICK_SEAT} />
         {isNew ? <span className="flex min-w-0 gap-1.5">{t("act.newBranch")}<span className="min-w-0 truncate font-mono">{typed.trim()}</span></span> : t("finder.new")}
-      </button>
+      </button>}
     </div>
   );
 }

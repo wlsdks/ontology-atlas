@@ -28,7 +28,7 @@ for (const [width, window] of [[NARROWEST_PAGE, { width: 1040, height: 720 }], [
     await expect(page.getByTestId("git-branch")).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId("git-branch")).toContainText("-two-steps-again".slice(-10));
     await expectPressable(commit);
-    await expectPressable(page.getByTestId("git-fetch").or(page.getByTestId("git-sync-menu")).filter({ visible: true }));
+    await expectPressable(page.getByTestId("git-fetch"));
     await expect(list).toHaveText("Files47");
     await expect(list).toHaveAccessibleName("Files 47, Show the list and keep the chat open");
     expect(await pastThePage(page)).toEqual([]);
@@ -123,74 +123,51 @@ test("the ontology's timeline folds the same way", async ({ page }) => {
 /** What waits on both sides, in the two languages whose words are the longest and the shortest. */
 const WAITS = { status: { branch: BRANCH, ahead: 3, behind: 2 }, fetchedMinutesAgo: 5 };
 const REMOTE = {
-  en: { button: "Remote, 2 commits to pull, 3 unpushed commits", pull: "2 commits to pull", push: "3 unpushed commits", pullFirst: "Pull first, then you can push." },
-  ko: { button: "원격 저장소, Pull할 커밋 2개, Push 안 한 커밋 3개", pull: "Pull할 커밋 2개", push: "Push 안 한 커밋 3개", pullFirst: "Push는 Pull한 다음에 돼요." },
+  en: { pull: "Pull, 2 commits to pull", push: "Push, 3 commits to push", pullFirst: "Pull first, then you can push.", stands: "2 commits to pull, 3 commits to push" },
+  ko: { pull: "Pull, Pull할 커밋 2개", push: "Push, Push할 커밋 3개", pullFirst: "Push는 Pull한 다음에 돼요.", stands: "Pull할 커밋 2개, Push할 커밋 3개" },
 } as const;
 
 for (const locale of ["en", "ko"] as const)
-  for (const endRoom of [0, 88])
-    test(`with commits on both sides the title bar keeps Pull and Push behind one button (${locale}, ${endRoom} free at its end)`, async ({ page }) => {
-      const words = REMOTE[locale];
-      await installGitBridge(page, { ...WAITS, pull: { answer: { updated: true, message: null, guidance: null }, then: { behind: 0 } } });
-      await answerRepository(page, { changes: [changesWith(FILES)] });
-      await openGit(page);
-      if (locale === "ko") {
-        await page.goto(page.url().replace("/en/", "/ko/"));
-        await expect(page.getByTestId("git-bar")).toBeVisible({ timeout: 60_000 });
-      }
-      const menu = page.getByTestId("git-sync-menu");
-
-      // The page of the smallest window without the panel still shows the three.
-      await narrowPageTo(page, 976, undefined, endRoom);
-      await expect(menu).toBeHidden();
+  test(`a narrow bar keeps every press, with its count, and speaks its name (${locale})`, async ({ page }) => {
+    const words = REMOTE[locale];
+    await installGitBridge(page, { ...WAITS, pull: { answer: { updated: true, message: null, guidance: null }, then: { behind: 0 } } });
+    await answerRepository(page, { changes: [changesWith(FILES)] });
+    await openGit(page);
+    if (locale === "ko") {
+      await page.goto(page.url().replace("/en/", "/ko/"));
+      await expect(page.getByTestId("git-bar")).toBeVisible({ timeout: 60_000 });
+    }
+    const press = (name: string) => page.getByTestId(`git-${name}`);
+    for (const width of [976, NARROWEST_PAGE]) {
+      await narrowPageTo(page, width);
+      for (const name of ["fetch", "pull", "new-branch", "stash-press"]) await expectPressable(press(name));
       // Push waits for Pull here, so only its place is asked.
-      await expect(page.getByTestId("git-push")).toBeInViewport({ ratio: 0.99 });
-      await expectPressable(page.getByTestId("git-pull"));
+      await expect(press("push")).toBeInViewport({ ratio: 0.99 });
+      await expect(press("pull")).toHaveAccessibleName(words.pull);
+      await expect(press("push")).toHaveAccessibleName(words.push);
       expect(await pastThePage(page)).toEqual([]);
+    }
+    const branch = page.getByTestId("git-branch");
+    await expect(branch).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("git-band-facts")).toContainText(words.stands);
+    expect(await branch.locator("[data-side-name]").evaluate((kept) => kept.getBoundingClientRect().right - kept.closest("[data-testid=git-branch]")!.getBoundingClientRect().right), "the end of the branch's name is whole").toBeLessThanOrEqual(1);
 
-      await narrowPageTo(page, NARROWEST_PAGE, undefined, endRoom);
-      await expect(page.getByTestId("git-push")).toBeHidden();
-      await expectPressable(menu);
-      await expect(menu).toHaveAccessibleName(words.button);
-      await expect(menu).toHaveText(/^2\s*3$/);
-      const bar = (await page.locator("[data-page-header-bar]").boundingBox())!;
-      const end = (await menu.boundingBox())!;
-      expect(end.x + end.width).toBeLessThanOrEqual(bar.x + bar.width - Math.max(endRoom, 20));
-      const branch = page.getByTestId("git-branch");
-      await expect(branch).toBeInViewport({ ratio: 1 });
-      expect(await branch.locator("[data-name-end]").evaluate((kept) => kept.getBoundingClientRect().right - kept.closest("[data-testid=git-branch]")!.getBoundingClientRect().right), "the end of the branch's name is whole").toBeLessThanOrEqual(1);
-      expect(await pastThePage(page)).toEqual([]);
+    await press("push").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("git-answer"), "the reason stands whole on its own line").toHaveText(words.pullFirst);
+    await expect(press("push")).toBeFocused();
+    expect(await gitActs(page)).toEqual([]);
+    await press("pull").press("Enter");
+    await expect.poll(() => gitActs(page)).toEqual(["git_pull"]);
+    await expect(press("pull")).not.toHaveAccessibleName(words.pull);
+  });
 
-      await menu.focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByTestId("git-menu-newBranch")).toBeFocused();
-      await expect(page.getByTestId("git-menu-pull")).toContainText(words.pull);
-      await expect(page.getByTestId("git-menu-push")).toContainText(words.push);
-      await expect(page.getByTestId("git-menu-push")).toContainText(words.pullFirst);
-      expect(await pastThePage(page)).toEqual([]);
-      await page.keyboard.press("End");
-      await page.keyboard.press("Enter");
-      await expect(page.getByTestId("git-answer"), "the reason stands whole on its own line").toHaveText(words.pullFirst);
-      await expect(menu).toBeFocused();
-      expect(await gitActs(page)).toEqual([]);
-      await page.keyboard.press("Enter");
-      await page.getByTestId("git-menu-pull").press("Enter");
-      await expect.poll(() => gitActs(page)).toEqual(["git_pull"]);
-      await expect(menu).not.toHaveAccessibleName(new RegExp(words.pull));
-
-      await giveRoomBack(page);
-      await expect(menu).toBeHidden();
-      // Push waits for Pull here, so only its place is asked.
-      await expect(page.getByTestId("git-push")).toBeInViewport({ ratio: 0.99 });
-      await expectPressable(page.getByTestId("git-pull"));
-    });
-
-test("nothing in a narrow title bar is cut while a merge is not finished", async ({ page }) => {
+test("nothing in a narrow bar is cut while a merge is not finished", async ({ page }) => {
   await installGitBridge(page, { status: { branch: BRANCH, ahead: 3, behind: 2, operation: "merge" } });
   await answerRepository(page, { changes: [changesWith(FILES)] });
   await openGit(page);
   await narrowPageTo(page, NARROWEST_PAGE);
   await expect(page.locator('[data-fact="stopped"]')).toBeInViewport({ ratio: 0.99 });
-  await expectPressable(page.getByTestId("git-sync-menu"));
+  await expectPressable(page.getByTestId("git-fetch"));
   expect(await pastThePage(page)).toEqual([]);
 });

@@ -307,7 +307,7 @@ test("while the history is scrolled, the day or the merge of the first row in vi
   await expect(named).toContainText("December 19");
 
   // A row the keyboard reaches is not left under it.
-  await page.getByTestId("git-commit-row").last().getByRole("button").first().focus();
+  await page.getByTestId("git-commit-row").last().locator("[data-row-index]").focus();
   for (let step = 0; step < 25; step += 1) await page.keyboard.press("ArrowUp");
   const line = (await named.boundingBox())!;
   await expect.poll(async () => (await page.locator("[data-row-index]:focus").boundingBox())!.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
@@ -515,7 +515,7 @@ test("a found word stays in sight where the subject is too long for its row", as
   const [word, box] = [(await mark.boundingBox())!, (await row.locator("[title]").first().boundingBox())!];
   expect(word.x + word.width).toBeLessThanOrEqual(box.x + box.width);
   // A reader still hears the whole subject.
-  await expect(row.getByRole("button")).toHaveAccessibleName(/keep every ordinary order whole .* by the warehouse/);
+  await expect(row.locator("[data-row-index]")).toHaveAccessibleName(/keep every ordinary order whole .* by the warehouse/);
 });
 
 test("a long file waits folded, and says how much is not shown once it is opened", async ({ page }) => {
@@ -560,14 +560,14 @@ test("from the list to the lines and back by keyboard, and to a past commit", as
   await expect(fileRow(page, rows[2]!.path).getByRole("button")).toBeFocused();
 
   await goToPlace(page, "history");
-  await page.getByTestId("git-commit-row").nth(3).getByRole("button").click();
+  await page.getByTestId("git-commit-row").nth(3).locator("[data-row-index]").click();
   await expect(page.getByTestId("git-commit-heading")).toContainText("change 27");
   await expect(rowInView(page)).toHaveCount(0);
   await page.getByTestId("git-commit-files").getByRole("button", { name: /files/ }).click();
   await page.getByTestId("git-commit-files").getByRole("button", { name: /shop\.txt/ }).click();
   await expect(paneFile(page, "src/shop.txt").locator("[data-file-heading]")).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("git-commit-row").nth(3).getByRole("button")).toBeFocused();
+  await expect(page.getByTestId("git-commit-row").nth(3).locator("[data-row-index]")).toBeFocused();
   await goToPlace(page, "changes");
   await expect(paneFile(page, rows[2]!.path)).toBeVisible();
 });
@@ -615,7 +615,7 @@ test("an opened commit that a terminal took off the branch closes", async ({ pag
   await openRepository(page, { changes: [at(past[0]!.hash)], commits: past });
   const row = (subject: string) => page.getByTestId("git-commit-row").filter({ hasText: subject });
   const heading = page.getByTestId("git-commit-heading");
-  await row("change 3").getByRole("button").click();
+  await row("change 3").locator("[data-row-index]").click();
   await expect(heading).toContainText("change 3");
 
   const amended = { ...past[0]!, hash: "b".repeat(40), subject: "other" };
@@ -623,7 +623,7 @@ test("an opened commit that a terminal took off the branch closes", async ({ pag
   await comeToFront(page);
   await expect(heading).toContainText("other");
   await expect(heading).not.toContainText("change 3");
-  await expect(row("other").getByRole("button")).toHaveAttribute("aria-current", "true");
+  await expect(row("other").locator("[data-row-index]")).toHaveAttribute("aria-current", "true");
 });
 
 test("an opened commit stays open while a bisect stands on an older one", async ({ page }) => {
@@ -631,7 +631,7 @@ test("an opened commit stays open while a bisect stands on an older one", async 
   const at = (head: string, branch: string | null) => ({ ...recordedChanges("nothing changed"), head, branch });
   await openRepository(page, { changes: [at(past[0]!.hash, "main")], commits: past });
   const heading = page.getByTestId("git-commit-heading");
-  await page.getByTestId("git-commit-row").filter({ hasText: "change 3" }).getByRole("button").click();
+  await page.getByTestId("git-commit-row").filter({ hasText: "change 3" }).locator("[data-row-index]").click();
   await expect(heading).toContainText("change 3");
 
   await nowStandsOn(page, at(past[1]!.hash, null), past.slice(1));
@@ -727,7 +727,7 @@ test("a past commit left open is found where it was read, and opened again begin
   await page.setViewportSize({ width: 1280, height: 640 });
   await openRepository(page, { changes: [changesWith([])], commits: commits(3) });
   const scrolled = () => page.getByTestId("git-lines").evaluate((pane) => Math.round(pane.scrollTop));
-  await page.getByTestId("git-commit-row").nth(1).getByRole("button").click();
+  await page.getByTestId("git-commit-row").nth(1).locator("[data-row-index]").click();
   await expect(page.locator("[data-pane-file] [data-line]").first()).toBeAttached();
   await page.getByTestId("app-nav-rail-item-map").click();
   await expect(page.getByTestId("git-page")).toHaveCount(0);
@@ -743,8 +743,8 @@ test("a past commit left open is found where it was read, and opened again begin
   await page.getByTestId("app-nav-rail-item-git").click();
   await expect.poll(scrolled).toBe(260);
 
-  await page.getByTestId("git-commit-row").nth(0).getByRole("button").click();
-  await page.getByTestId("git-commit-row").nth(1).getByRole("button").click();
+  await page.getByTestId("git-commit-row").nth(0).locator("[data-row-index]").click();
+  await page.getByTestId("git-commit-row").nth(1).locator("[data-row-index]").click();
   await expect(page.locator("[data-pane-file] [data-line]").first()).toBeAttached();
   await expect.poll(scrolled).toBe(0);
 });

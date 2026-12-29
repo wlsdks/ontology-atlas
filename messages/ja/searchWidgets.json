@@ -157,7 +157,8 @@
       "searchPalette": "検索",
       "hubRail": "ハブバー",
       "docsPalette": "オントロジー文書 · 検索",
-      "work": "作業"
+      "work": "作業",
+      "git": "Git"
     },
     "rows": {
       "walkNeighbors": "つながった概念へ移動",
@@ -221,7 +222,8 @@
       "toggleTaskList": "作業リストをたたむ、または開く",
       "toggleTaskResult": "変更したファイルとターミナルをたたむ、または開く",
       "stepChangedFiles": "変更したファイルを読んでいる間、前後のファイルを開く",
-      "closeChangedFile": "読んでいる変更したファイルを閉じる"
+      "closeChangedFile": "読んでいる変更したファイルを閉じる",
+      "newBranch": "新しいブランチ"
     },
     "keys": {
       "drag": "ドラッグ",

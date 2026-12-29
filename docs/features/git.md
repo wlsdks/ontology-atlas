@@ -31,20 +31,24 @@ everybody who has that folder as their remote reaches, so Atlas refuses to make 
 page offers *Pick a folder* instead. The page works only when the open folder lies inside the working tree Git reports, so a
 repository's settings cannot send it to another folder.
 
-## The title bar
+## The bar
 
-It is the same over every place: Git, the folder, the branch, what stands between
-this computer and the remote, then New branch and Stash, then Fetch, Pull and Push.
+The title bar names the page and the folder. Under it, over the list and the page of
+every place, one bar holds what is done to the checked-out branch: Fetch, Pull and
+Push, then New branch and Stash, always in this order and at the same place. Each is
+an icon over its name, one height, and its count or its age stands beside the icon.
+On a page under 704 the names are only spoken.
 
-- **The branch**, while the sidebar is folded or lies over the list: beside the list
-  the sidebar's band says it, and only one of the two opens the list of branches
-  ([below](#branches-and-stashes)). Its remote branch is in the hint. With no branch
-  checked out, a short commit hash and "No branch" stand there.
 - **What to do next.** Pull and Push hold the number of commits they would bring
-  or send, in the first ink where there is something to do. The numbers are from
-  the last fetch, so the remote may have moved since; how long ago it was goes on
-  while the page is open. An unfinished merge or rebase stands here too, and that
-  commits stay on this computer.
+  or send. At most one press wears a box, the one that is due: Pull where there is
+  something to pull, else Push. The numbers are from the last fetch, so the remote
+  may have moved since; how long ago it was stands on Fetch and goes on while the
+  page is open.
+- **The branch** stands in the blue band at the top of the sidebar, with the commits
+  to pull and to push in words under it, or that it is all in the default branch, that
+  it has no remote branch yet, or the merge or rebase Git stopped in. While the
+  sidebar is folded the band is the first thing in the bar. It opens the list of
+  branches ([below](#branches-and-stashes)), and its hint names the remote branch.
 - **Presses.** One runs at a time. A press that cannot act stays in place and
   says why. It runs on when the person leaves the page, and they find it
   running, or its result, when they are back.
@@ -106,7 +110,7 @@ left there because the edits did not fit what came. A text an earlier Pull kept 
 however this one ends. The fetched commits stay, so the next Pull starts from them. A file another program writes between the look and the
 merge is not seen.
 
-A notice under the title bar, the one a stash cut short uses, says whether the Pull
+A notice under the bar, the one a stash cut short uses, says whether the Pull
 went through, why where it did not, and where the person's uncommitted work is: in
 Stashes, with *Show the stash*, and whether it overlapped with what came; in one commit, with a press that copies its hash; or in a file in Git's
 folder, named with the file it belongs to. It stays through a change of screen. It
@@ -206,10 +210,14 @@ to stand in the row.
   Where only a stash would change them, only bringing them is offered. Files that
   another program saves during the press stop it: they are named, with *See the
   files* and *Switch again*, which asks anew.
+- **The menu of a row.** `•••` stands on the row under the pointer, in the sidebar and in
+  History; a right click and Shift+F10 open the same menu. For a branch it holds *Switch*,
+  *Merge* and *New branch…*, for a tag and a worktree *New branch…*, and for a commit
+  *New branch…*, which starts there, and *Copy hash*.
 - **Merge** brings a branch, or a remote's, into the checked-out one and into no
   other. There are three ways to it, and each only asks: drag the branch's row, of the
   sidebar or of the tree, onto the band of the checked-out branch; press *Merge* in the
-  head over its commits; or open the row's menu by a right click or Shift+F10. A drag
+  head over its commits; or choose it in the row's menu. A drag
   begins once the pointer has moved a few pixels with the button held; Escape, a drop
   elsewhere and leaving the window end it with nothing done. A branch that cannot be
   merged says why in the band, before the drop.
@@ -232,9 +240,17 @@ to stand in the row.
     its leftover, not as a file to commit. *Check again* also counts the uncommitted files
     anew. Edits that only a commit holds are first put in Stashes, by a press that says so
     and merges nothing; the window then looks again and offers the merge.
-- **New branch** starts from the checked-out commit and takes the uncommitted files
-  along; over a tag it starts from the tag's commit. Why a name cannot be had stands
-  beside the field.
+- **New branch** opens one panel under its press in the bar, also from `+` beside
+  *Branches*, from a row's menu and by Shift+Command+B.
+  - The field begins with what the repository's own branches begin with, such as `feat/`,
+    the one used last first; another one can be chosen, typed out or taken away. A blank
+    becomes a hyphen while it is typed. A name that is taken is said under the field.
+  - Under it a small drawing says what the press will do: the new branch in the colour of
+    the checked-out one, the uncommitted files that come along by name, and the branch and
+    commit it starts from. A press on the start opens the list of branches. From another
+    commit than the checked-out one the next window asks what happens to the files.
+  - *Create in a new worktree…* opens the window of a new worktree with the name and the
+    start filled in. While an agent works in this folder it is the panel's own act.
 - **Stash** puts every uncommitted file aside, new ones included and ignored ones
   not, under the branch's name. **Pop** brings them back. **Delete** asks first; a
   deleted stash stays in its section, in a quieter ink, and can be put back until
@@ -244,7 +260,7 @@ to stand in the row.
 - **A stash that was cut off**, by a crash for example. Atlas looks once for each
   repository after a start, when this page first has it open
   (`src/widgets/git-repository/model/found-aside.ts`), and each of these acts looks
-  for itself. What it finds goes back, and a notice under the title bar names the
+  for itself. What it finds goes back, and a notice under the bar names the
   files in their places, those beside another file, those still kept in
   `.atlas-set-aside/` and the stash that holds the changes. It stays until it is
   closed. An act that found something did nothing else; the same press goes on.
@@ -282,10 +298,9 @@ screen and back finds the same line being read, also in an open past commit.
 On a page under 840px (the agent panel beside it) the lines and the commit
 row stay, and the title bar's **Files** or **Commits** button brings the list
 in their place; a press on a row brings the lines back. The branch is cut in
-its middle, never away. Where the presses of the title bar do not fit beside it, one
-**Remote** button holds them all and keeps the two counts, commits to pull and
-unpushed commits; its menu says what each press does or waits for, and an answer
-stands on the line under the title bar. Every place folds the same way.
+its middle, never away. Every press of the bar keeps its place and its count, under 704
+as an icon alone, and an answer stands on the line under the bar. Every place folds the
+same way.
 
 A document's row leads with its name on the map, in the reader's language, and
 its file name stands beside it.
@@ -501,7 +516,7 @@ changes, unless it is a merge, the first commit, or not known to be unpushed.
 
 ## An unfinished merge
 
-A merge can stop halfway, after a Pull or in a terminal. The title bar names it,
+A merge can stop halfway, after a Pull or in a terminal. The band of the branch names it,
 and in the form's place Changes says what goes into which branch and how many
 files are left to resolve.
 

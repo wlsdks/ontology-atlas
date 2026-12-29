@@ -26,12 +26,6 @@ export const ACTIONS_AS_ICONS = {
   icon: 'not-in-[[data-actions-icons]]:hidden',
 } as const;
 
-/** The same for presses that fold into one: `gone` leaves then, `only` stands from then. */
-export const ACTIONS_FOLDED = {
-  gone: 'in-[[data-actions-folded]]:hidden',
-  only: 'not-in-[[data-actions-folded]]:hidden',
-} as const;
-
 /** The page's name: one step with the folder beside it, and told from it by weight and ink. */
 const BAR_TITLE =
   'text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' as const;
@@ -62,7 +56,6 @@ export function PageHeaderBar({
   columns,
   list,
   onMetaAway,
-  hasFoldedActions = false,
   foldsAt = 'fold',
   isOverFolders = false,
   tabsTestId,
@@ -90,8 +83,6 @@ export function PageHeaderBar({
   list?: ReactNode;
   /** On such a page the fact leaves whole when it does not fit, and the caller says it another way; stable. */
   onMetaAway?: (isAway: boolean) => void;
-  /** On such a page the actions fold into one when they do not fit: the caller draws both forms and hides one by `ACTIONS_FOLDED`. */
-  hasFoldedActions?: boolean;
   /** Where the page leaves its list out. */
   foldsAt?: FoldLine;
   /** The page shows several folders at once, so the one in front is not named after its title. */
@@ -110,7 +101,6 @@ export function PageHeaderBar({
     hasMeta: Boolean(meta),
     hasEnd: Boolean(actions || door),
     keepsRow,
-    hasFoldedActions,
     onMetaAway,
   });
   // What sticks inside the page stops below what stands under the bar too, not only below the bar.

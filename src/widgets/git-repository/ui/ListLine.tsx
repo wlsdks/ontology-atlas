@@ -18,7 +18,7 @@ export function ListLine({ top, height, className, children, ...rest }: {
 } & Omit<React.ComponentProps<"li">, "style">) {
   const place: CSSProperties = { height, transform: `translateY(${top}px)` };
   return (
-    <li {...rest} style={place} className={cn("absolute inset-x-0 top-0 flex transition-none", STEPS_BACK, className)}>
+    <li {...rest} style={place} className={cn("group/row absolute inset-x-0 top-0 flex transition-none", STEPS_BACK, className)}>
       {children}
     </li>
   );

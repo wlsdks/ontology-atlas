@@ -218,7 +218,14 @@
       "detached": "ブランチに切り替えるとできます",
       "merging": "先にマージを完了するか中止してください。"
     },
-    "justNow": "たった今"
+    "justNow": "たった今",
+    "hint": {
+      "fetch": "リモートに新しいコミットがあるか調べます。ファイルは変わりません。",
+      "pull": "{upstream}の新しいコミットをこのフォルダーに取り込みます。",
+      "push": "このブランチのコミットを{upstream}に送ります。",
+      "newBranch": "新しい作業のブランチを作り、そこへ移ります。",
+      "stash": "未コミットのファイルをいったん片付けます。スタッシュから戻せます。"
+    }
   },
   "pullNotice": {
     "failed": "プルできませんでした",
@@ -320,7 +327,8 @@
     "row": {
       "waiting": "返答待ち",
       "working": "作業中",
-      "open": "開いています"
+      "open": "開いています",
+      "changing": "ファイル変更中"
     }
   },
   "files": {
@@ -549,7 +557,8 @@
     "alone": "ブランチではなく1つのコミット上にあります",
     "aloneNote": "ここで作ったコミットを残すにはブランチが必要です。",
     "heldElsewhere": "別のワークツリーで開いているため、切り替えられません",
-    "inside": "コミットはすべて{branch}にあります"
+    "inside": "コミットはすべて{branch}にあります",
+    "filesChange": "今そこでファイルが変わっています"
   },
   "act": {
     "branchAndStash": "ブランチとスタッシュ",
@@ -582,9 +591,19 @@
     "cancel": "キャンセル",
     "close": "閉じる",
     "stashAndSwitch": "スタッシュして切り替え",
-    "createAndSwitch": "作成して切り替え",
     "branchName": "新しいブランチの名前",
-    "startsFrom": "<b>{from}</b>から始まります。{count, plural, =0 {} other {未コミットのファイル#件も一緒に移ります。}}",
+    "branchNameHint": "名前",
+    "prefix": "先頭：{prefix}",
+    "prefixes": "ブランチ名の先頭",
+    "noPrefix": "なし",
+    "becomesCurrent": "作成すると現在のブランチになります",
+    "opensInWorktree": "新しいワークツリーで開きます",
+    "filesCome": "未コミットのファイル{count, number}件も一緒に移ります",
+    "filesAsk": "未コミットのファイル{count, number}件をどうするか、次に選びます",
+    "startsAt": "{name}から開始。変更",
+    "worktreeInstead": "このフォルダーでエージェントが作業中のため、ここではブランチを変えられません。新しいワークツリーに作れば、どちらも続けられます。",
+    "create": "作成",
+    "createInWorktree": "新しいワークツリーに作成…",
     "switched": "{count, plural, =0 {切り替えました。} other {切り替えました。ファイル#件も持ってきました。}}",
     "switchedStashed": "切り替えました。ファイル{count, number}件はStashesにあります。",
     "back": "{count, plural, =0 {戻りました。} other {戻りました。ファイル#件も元のままです。}}",
@@ -733,7 +752,10 @@
     },
     "noteUnread": "以前に途中で切れた操作の記録を読み取れませんでした",
     "keptNameless": "どのファイルだったかは、このファイルを開くと分かります",
-    "leftByMergeBody": "以前のマージが書いたファイルが残っています。そのとき書かれた内容のままで、自分の変更は入っていないため、破棄してからもう一度確認してください。"
+    "leftByMergeBody": "以前のマージが書いたファイルが残っています。そのとき書かれた内容のままで、自分の変更は入っていないため、破棄してからもう一度確認してください。",
+    "rowMenu": "できること",
+    "menuFrom": "ここから開始",
+    "menuCopyHash": "ハッシュをコピー"
   },
   "refused": {
     "files": "{name}{more, plural, =0 {} other {ほか#件}}",

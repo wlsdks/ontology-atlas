@@ -182,6 +182,12 @@ const SECTIONS: ShortcutSection[] = [
     ],
   },
   {
+    titleKey: "git",
+    surface: "git",
+    requiresOnScreen: '[data-testid="git-bar"]',
+    rows: [{ keys: ["⌘", "⇧", "B"], labelKey: "newBranch", appOnly: true }],
+  },
+  {
     titleKey: "searchPalette",
     surface: "global",
     rows: [
