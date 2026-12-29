@@ -805,7 +805,7 @@
     "ask": {
       "title": "To ask",
       "onRisk": "Tied to something to check first",
-      "all": "{total} in all",
+      "all": "{total, plural, one {# question written down} other {# questions written down}}",
       "seat": "{seat} {count}",
       "mine": "Mine to answer",
       "seatLink": "{seat} {count}: prepare the meeting",

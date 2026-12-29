@@ -805,7 +805,7 @@
     "ask": {
       "title": "물어볼 것",
       "onRisk": "먼저 챙길 것과 이어진 질문",
-      "all": "모두 {total}개",
+      "all": "적어 둔 질문 {total}개",
       "seat": "{seat} {count}",
       "mine": "내가 답할 것",
       "seatLink": "{seat} {count}: 미팅 준비",

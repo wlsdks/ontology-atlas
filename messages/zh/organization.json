@@ -805,7 +805,7 @@
     "ask": {
       "title": "要问的",
       "onRisk": "与先要处理的事有关的问题",
-      "all": "共 {total} 个",
+      "all": "记下的问题 {total} 个",
       "seat": "{seat} {count}",
       "mine": "要我回答的",
       "seatLink": "{seat} {count}：准备会面",

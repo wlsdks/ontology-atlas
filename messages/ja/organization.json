@@ -805,7 +805,7 @@
     "ask": {
       "title": "聞くこと",
       "onRisk": "先に確認することに関係する質問",
-      "all": "全{total}件",
+      "all": "書いてある質問 {total}件",
       "seat": "{seat}{count}件",
       "mine": "自分が答えること",
       "seatLink": "{seat} {count}：打ち合わせの準備",
