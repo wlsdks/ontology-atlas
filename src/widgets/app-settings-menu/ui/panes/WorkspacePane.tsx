@@ -226,7 +226,7 @@ export function WorkspacePane({
       : t('kept.projectSourcesCount', { count: kept.projectSources });
 
   return (
-    <div className="grid min-w-0 gap-4" data-testid="app-settings-workspace-pane">
+    <div className="grid min-w-0 gap-6" data-testid="app-settings-workspace-pane">
       <SettingsGroup>
         <SettingsRow
           testId="app-settings-workspace-folder"

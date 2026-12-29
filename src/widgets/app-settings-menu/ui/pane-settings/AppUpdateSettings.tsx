@@ -80,7 +80,7 @@ export function AppUpdateSettings() {
   })();
 
   return (
-    <div className="grid min-w-0 gap-3" data-testid="app-settings-update">
+    <div className="min-w-0" data-testid="app-settings-update">
       <SettingsGroup label={t('groups.app')}>
       <SettingsRow
         label={t('rows.version')}
@@ -149,7 +149,7 @@ export function AppUpdateSettings() {
         }
       />
       </SettingsGroup>
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 has-[[role=status]:not-empty]:mt-3">
         <p
           data-testid="app-settings-update-result"
           data-phase={phase.kind}

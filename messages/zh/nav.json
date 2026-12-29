@@ -3,20 +3,13 @@
   "surfaceLoading": "正在加载此页面…",
   "settingsMenu": {
     "triggerAria": "打开应用设置",
-    "triggerTitle": "界面、地图、智能体、隐私和当前文件夹，按设置的保存位置分组",
+    "triggerTitle": "语言、智能体、通知、地图和隐私，按设置的保存位置分组",
     "settingsLabel": "设置",
     "title": "设置",
     "closeLabel": "关闭设置",
     "indexDefaultLabel": "概念列表默认状态",
     "indexDefaultExpanded": "展开",
     "indexDefaultCollapsed": "收起",
-    "canvasBgLabel": "画布背景",
-    "canvasBgCaption": "选择地图的背景纹理，它始终比概念和连线更淡",
-    "canvasBg": {
-      "dot": "圆点（默认）",
-      "web": "连线背景",
-      "depth": "景深圆点"
-    },
     "mcpProofTitle": "测试连接",
     "mcpProofBody": "当 Codex 或 Claude 显示该服务器后，复制下面的提示词并粘贴过去，看智能体能否用这个文件夹里的概念作答。",
     "mcpProofCopy": "复制测试提示词",
@@ -24,30 +17,26 @@
     "section": {
       "screen": "通用",
       "map": "地图",
-      "workshop": "工作",
       "newTask": "新工作树",
       "terminal": "终端",
-      "library": "Wiki",
       "notify": "通知",
       "agents": "智能体",
       "privacy": "隐私 · 数据",
       "workspace": "本体文件夹",
       "about": "关于",
-      "advanced": "高级"
+      "shortcuts": "快捷键"
     },
     "sectionPurpose": {
-      "screen": "语言、启动时打开的文件夹、视图模式和文字大小。",
-      "map": "地图视图、背景、移动速度和访问记录。",
-      "workshop": "工作页面读取的内容，以及清除构建缓存。",
+      "screen": "语言和文字、打开和关闭，以及 Moru。",
+      "map": "地图视图、移动速度和访问记录。",
       "newTask": "点击开始后创建的分支和文件夹。",
       "terminal": "立即应用到所有打开的终端。",
-      "library": "用于生成 Wiki 页面的模型。",
-      "notify": "智能体工作时显示和通知的内容。",
-      "agents": "新工作开始时使用的智能体和模型、智能体写文档的方式，以及编码智能体、模型和 MCP。",
-      "privacy": "离开这台电脑的内容及其记录。",
+      "notify": "智能体如何通知你。",
+      "agents": "对话和写入方式，以及新工作使用的智能体和模型。",
+      "privacy": "离开这台电脑、被读取和留下的内容。",
       "workspace": "当前打开的本体文件夹、其中的文件和语义搜索。",
-      "about": "版本、更新和帮助。",
-      "advanced": "测量工具，以及报告问题时要用的内容。"
+      "about": "版本、更新、帮助和故障排除。",
+      "shortcuts": "现在可用的按键。在任何界面按 ? 也能查看。"
     },
     "frameMeterLabel": "FPS 显示",
     "frameMeterCaption": "显示地图的每秒帧数和最长卡顿。默认关闭，关闭时不做任何测量。",
@@ -65,12 +54,11 @@
     "toggleOn": "开",
     "toggleOff": "关",
     "agentStatusLabel": "显示进行中的工作",
-    "agentStatusCaption": "智能体或你在编辑此文件夹时，地图上会显示“工作中”和最后一次写入的时间。默认开启。",
-    "agentNotificationsLabel": "留在收件箱",
-    "agentNotificationsCaption": "保留任务开始和结束、领域出现或消失的记录。单个概念和单条关系不保留，地图上已经能看到。",
-    "agentNotificationKindsLabel": "保留哪些",
+    "agentStatusCaption": "智能体或人写入此文件夹时，显示在地图上。",
+    "agentNotificationsLabel": "显示智能体的更改",
+    "agentNotificationKindsLabel": "显示内容",
     "notifyGroupMap": "地图上",
-    "notifyGroupInbox": "地图上的收件箱（铃铛图标）",
+    "notifyGroupInbox": "地图上的智能体更改",
     "scope": {
       "computer": "这台电脑",
       "folder": "此文件夹",
@@ -79,11 +67,9 @@
     "mapGroups": {
       "canvas": "画布"
     },
-    "advancedGroups": {
-      "display": "显示"
-    },
     "walkedPathLabel": "访问记录",
-    "walkedPathCaption": "打开的概念按顺序编号，光沿着走过的线流动。"
+    "walkedPathCaption": "打开的概念按顺序编号，光沿着走过的线流动。",
+    "shortcutsKeywords": "按键 快捷键 键位 键盘 keys hotkeys keybindings shortcuts"
   },
   "notificationsAriaLabel": "通知",
   "notificationCloseAriaLabel": "关闭通知"

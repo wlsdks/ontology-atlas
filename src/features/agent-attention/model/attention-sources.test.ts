@@ -129,7 +129,7 @@ describe('knownAgentName', () => {
 
 describe('observeLogSessions', () => {
   const session = (patch: Partial<AgentWorkSession>): AgentWorkSession => ({
-    id: '1000', startAt: 1_000, endAt: 2_000, entryCount: 1, counts: { added: 1, edited: 0, removed: 0 },
+    id: '1000', startAt: 1_000, endAt: 2_000, entries: [], counts: { concepts: { added: 1, edited: 0, removed: 0 }, relations: { added: 0, edited: 0, removed: 0 } },
     lastTarget: null, lastTool: null, agent: 'claude-code', done: false, ...patch,
   });
 
@@ -137,7 +137,7 @@ describe('observeLogSessions', () => {
     const read = observeLogSessions([
       session({}),
       session({ id: '3000', done: true }),
-      session({ id: '5000', done: true, counts: { added: 0, edited: 0, removed: 0 } }),
+      session({ id: '5000', done: true, counts: { concepts: { added: 0, edited: 0, removed: 0 }, relations: { added: 0, edited: 0, removed: 0 } } }),
     ], 'launch');
     expect(read.map((task) => [task.state, task.agent, task.folderName, task.source])).toEqual([
       ['running', 'Claude Code', 'launch', 'log'],

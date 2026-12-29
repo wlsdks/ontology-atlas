@@ -51,7 +51,6 @@ export function AgentActivitySettings() {
         settingId="notifications"
         testId="app-settings-agent-notifications"
         label={t('agentNotificationsLabel')}
-        caption={t('agentNotificationsCaption')}
         control={
           <SegmentSwitch
             ariaLabel={t('agentNotificationsLabel')}

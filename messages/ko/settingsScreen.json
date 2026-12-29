@@ -1,29 +1,22 @@
 {
   "languageLabel": "언어",
-  "viewModeLabel": "보기 모드",
-  "viewModeCaption": "일반: 코드 컴포넌트를 접고 쉬운 말로 보여줘요",
-  "viewModeDev": "개발",
-  "viewModePlain": "일반",
+  "viewModeLabel": "개념 설명",
+  "viewModeCaption": "쉬운 말로 두면 코드 컴포넌트를 접어요.",
+  "viewModeDev": "코드까지",
+  "viewModePlain": "쉬운 말로",
   "textSizeLabel": "글자 크기",
-  "textSizeCaption": "모든 화면의 글자가 커져요. 지도 캔버스의 버튼·막대·이름은 그대로예요",
   "textSize": {
     "default": "기본",
     "large": "크게",
     "larger": "더 크게"
   },
   "railNamesLabel": "왼쪽 메뉴",
-  "railNamesCaption": "아이콘만 두면 가리키거나 키보드로 옮겨 갔을 때 그 이름이 옆에 나와요.",
   "railNames": {
     "icons": "아이콘만",
     "names": "아이콘과 이름"
   },
   "railNamesKeywords": "사이드바, 탭 이름, 메뉴 이름, 라벨, 너비, 좁게",
-  "motionLabel": "움직임",
-  "motionReduced": "시스템 설정 따름 · 줄임",
-  "motionFull": "시스템 설정 따름 · 줄이지 않음",
-  "motionCaptionApp": "시스템 설정 → 손쉬운 사용 → 디스플레이 → 동작 줄이기에서 바꿔요",
   "launchLabel": "앱을 열 때",
-  "launchCaption": "Atlas를 열면 어떤 온톨로지 폴더로 시작할지 정해요.",
   "launchKeywords": "시작, 실행, 마지막 폴더, 자동으로 열기",
   "launch": {
     "several": "여럿이면 묻기",
@@ -31,18 +24,37 @@
     "ask": "항상 묻기"
   },
   "closingLabel": "창을 닫을 때",
-  "closingCaption": "메뉴 막대에 남아 내 차례인 세션을 알려 줄 수 있어요. 메모리는 대부분 돌려줘요.",
+  "closingCaption": "메뉴 막대에 남으면 창이 없어도 답할 것을 알려 줘요.",
   "closingKeywords": "닫기, 창, 종료, 메뉴 막대, 백그라운드",
   "closing": {
     "stay": "메뉴 막대에 남기",
     "quit": "Atlas 종료"
   },
   "opensWithMacLabel": "Mac에 로그인할 때 열기",
-  "opensWithMacCaption": "창 없이 메뉴 막대에 열려서 내 차례인 세션을 알려 주고, 예약한 일을 실행해요.",
+  "opensWithMacCaption": "창 없이 메뉴 막대에서 시작하고, 예약한 일을 실행해요.",
   "opensWithMacTurnedOff": "시스템 설정에서 꺼져 있어요. 켬을 누르면 그 설정이 열려요.",
   "opensWithMacRefused": "macOS가 바꾸지 못했어요. 시스템 설정 › 일반 › 로그인 항목을 확인해 주세요.",
   "opensWithMacKeywords": "로그인, 시작, 자동 실행, 부팅, 메뉴 막대",
   "planUseLabel": "메뉴 막대에 사용 한도 보기",
-  "planUseCaption": "메뉴 막대의 창을 열면 Claude Code와 Codex가 한도를 얼마나 썼는지 보여 줘요. 그때 Codex가 OpenAI에 물어봐요.",
-  "planUseKeywords": "사용 한도, 사용량, 요금제, Claude, 클로드, Codex, 코덱스, 메뉴 막대"
+  "planUseCaption": "메뉴 막대를 열 때 Codex가 OpenAI에 물어봐요.",
+  "planUseKeywords": "사용 한도, 사용량, 요금제, Claude, 클로드, Codex, 코덱스, 메뉴 막대",
+  "viewModeKeywords": "보기 모드 개발 일반 쉬운 말 컴포넌트 접기",
+  "groups": {
+    "display": "보기",
+    "openAndClose": "열고 닫기"
+  },
+  "moru": {
+    "group": "모루",
+    "onScreenLabel": "화면의 모루",
+    "onScreen": {
+      "faceOnly": "얼굴만",
+      "small": "작게",
+      "medium": "보통",
+      "large": "크게"
+    },
+    "onScreenKeywords": "모루 마스코트 캐릭터 크기 숨기기 치우기 얼굴",
+    "restMovesLabel": "쉴 때 움직이기",
+    "restMovesCaption": "끄면 할 말이 있을 때만 움직여요.",
+    "restMovesKeywords": "모루 마스코트 움직임 정지 가만히"
+  }
 }

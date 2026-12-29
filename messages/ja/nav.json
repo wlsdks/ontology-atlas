@@ -3,20 +3,13 @@
   "surfaceLoading": "読み込み中…",
   "settingsMenu": {
     "triggerAria": "アプリの設定を開く",
-    "triggerTitle": "画面、マップ、エージェント、プライバシー、このフォルダを、値の保存先ごとにまとめています",
+    "triggerTitle": "言語、エージェント、通知、マップ、プライバシーを、値の保存先ごとにまとめています",
     "settingsLabel": "設定",
     "title": "設定",
     "closeLabel": "設定を閉じる",
     "indexDefaultLabel": "概念一覧の初期状態",
     "indexDefaultExpanded": "展開",
     "indexDefaultCollapsed": "折りたたみ",
-    "canvasBgLabel": "キャンバスの背景",
-    "canvasBgCaption": "マップの背景の模様を選びます。概念やつながりより常に控えめに表示されます",
-    "canvasBg": {
-      "dot": "ドット（既定）",
-      "web": "接続線の背景",
-      "depth": "奥行きドット"
-    },
     "mcpProofTitle": "接続をテスト",
     "mcpProofBody": "CodexやClaudeにこのサーバが表示されたら、下のプロンプトをコピーして貼り付け、エージェントがこのフォルダの概念で答えるか確かめてください。",
     "mcpProofCopy": "テスト用プロンプトをコピー",
@@ -24,30 +17,26 @@
     "section": {
       "screen": "一般",
       "map": "マップ",
-      "workshop": "作業",
       "newTask": "新しいワークツリー",
       "terminal": "ターミナル",
-      "library": "Wiki",
       "notify": "通知",
       "agents": "エージェント",
       "privacy": "プライバシー・データ",
       "workspace": "オントロジーフォルダ",
       "about": "情報",
-      "advanced": "詳細"
+      "shortcuts": "ショートカット"
     },
     "sectionPurpose": {
-      "screen": "言語、起動時のフォルダー、表示モードと文字サイズ。",
-      "map": "マップの表示、背景、移動の速さと訪問の記録。",
-      "workshop": "作業画面が読むものと、ビルドキャッシュの削除。",
+      "screen": "言語と文字、開くときと閉じるとき、モル。",
+      "map": "マップの表示、移動の速さと訪問の記録。",
       "newTask": "開始で作られるブランチとフォルダ。",
       "terminal": "開いているすべてのターミナルにすぐ反映されます。",
-      "library": "Wikiページを作成するモデル。",
-      "notify": "エージェントの作業中に表示・通知する内容。",
-      "agents": "新しい作業が始まるエージェントとモデル、エージェントの文書の書き方と、コーディングエージェント・モデル・MCP。",
-      "privacy": "このコンピューターの外に出るものとその記録。",
+      "notify": "エージェントからの知らせ方。",
+      "agents": "会話と書き方、新しい作業が始まるエージェントとモデル。",
+      "privacy": "このコンピューターから出るもの、読むもの、残るもの。",
       "workspace": "開いているオントロジーフォルダーとその中のファイル、意味検索。",
-      "about": "バージョン、アップデート、ヘルプ。",
-      "advanced": "計測ツールと、問題を報告するときに使うもの。"
+      "about": "バージョン、アップデート、ヘルプ、トラブルシューティング。",
+      "shortcuts": "今使えるキーです。どの画面でも「?」で見られます。"
     },
     "frameMeterLabel": "FPS表示",
     "frameMeterCaption": "マップの毎秒フレーム数と最も長い停止時間を表示します。既定ではオフで、オフの間は計測しません。",
@@ -65,12 +54,11 @@
     "toggleOn": "オン",
     "toggleOff": "オフ",
     "agentStatusLabel": "作業中を表示",
-    "agentStatusCaption": "エージェントまたは人がこのフォルダを編集している間、マップに「作業中」と最後に書き込んだ時刻を表示します。既定ではオンです。",
-    "agentNotificationsLabel": "受信箱に残す",
-    "agentNotificationsCaption": "タスクの開始と終了、ドメインの出現と消滅を残します。個々の概念やつながりはマップに表示されるため残しません。",
-    "agentNotificationKindsLabel": "残すもの",
+    "agentStatusCaption": "エージェントや人がこのフォルダに書いている間、マップに表示します。",
+    "agentNotificationsLabel": "エージェントの変更を表示",
+    "agentNotificationKindsLabel": "表示する内容",
     "notifyGroupMap": "マップ上",
-    "notifyGroupInbox": "マップの受信箱（ベルのアイコン）",
+    "notifyGroupInbox": "マップのエージェントの変更",
     "scope": {
       "computer": "このコンピュータ",
       "folder": "このフォルダ",
@@ -79,11 +67,9 @@
     "mapGroups": {
       "canvas": "キャンバス"
     },
-    "advancedGroups": {
-      "display": "表示"
-    },
     "walkedPathLabel": "訪問の記録",
-    "walkedPathCaption": "開いた概念に順番に番号が付き、通った線に沿って光が流れます。"
+    "walkedPathCaption": "開いた概念に順番に番号が付き、通った線に沿って光が流れます。",
+    "shortcutsKeywords": "キー ホットキー キー割り当て キーボード ショートカット　keys hotkeys keybindings shortcuts"
   },
   "notificationsAriaLabel": "通知",
   "notificationCloseAriaLabel": "通知を閉じる"

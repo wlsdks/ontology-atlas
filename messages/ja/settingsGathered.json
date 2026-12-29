@@ -21,9 +21,6 @@
     "replayKeywords": "再生 順番 成長　replay"
   },
   "workshop": {
-    "openLabel": "作業画面を開く",
-    "openCaption": "ここから、または「g w」で開きます。",
-    "openKeywords": "エージェント 開く ワークツリー セッション 部屋 ショートカット　workshop g w",
     "readsGroup": "作業画面が読むもの",
     "readsCaption": "すべてこのコンピュータの中だけで読みます。保存も外部への送信もしません。",
     "sessions": {
@@ -50,16 +47,10 @@
       "label": "各エージェントがしていること",
       "caption": "エージェントとサブエージェントが今しているステップと、かかった時間を表示します。",
       "keywords": "ステップ サブエージェント コマンド ファイル ツール 時間 作業 読み取り"
-    },
-    "autoClear": {
-      "label": "ビルドキャッシュの自動削除を設定",
-      "caption": "空き容量がどれだけ減ったら削除するかを「このコンピュータ」で選びます。",
-      "keywords": "ディスク 容量 空き ビルドキャッシュ 自動削除　cargo target disk"
     }
   },
   "library": {
-    "compileGroup": "Wikiページの作成",
-    "brainLabel": "使用モデル",
+    "brainLabel": "Wikiページを作成するモデル",
     "brainCaption": "このコンピューターに両方あるときに使います。片方だけなら、そちらがページを作成します。",
     "brainAgent": "コーディングエージェント",
     "brainLocal": "ローカルモデル",

@@ -1,29 +1,22 @@
 {
   "languageLabel": "言語",
-  "viewModeLabel": "表示モード",
-  "viewModeCaption": "一般：コードのコンポーネントをたたみ、やさしい言葉で表示します",
-  "viewModeDev": "開発者",
-  "viewModePlain": "一般",
+  "viewModeLabel": "概念の説明",
+  "viewModeCaption": "やさしい言葉ではコードコンポーネントを折りたたみます。",
+  "viewModeDev": "コードまで",
+  "viewModePlain": "やさしい言葉で",
   "textSizeLabel": "文字サイズ",
-  "textSizeCaption": "すべての画面で文字が大きくなります。マップ上のボタン、バー、名前の大きさは変わりません",
   "textSize": {
     "default": "標準",
     "large": "大",
     "larger": "特大"
   },
   "railNamesLabel": "左のメニュー",
-  "railNamesCaption": "アイコンだけのときは、ポインタを合わせるかキーボードで移ると、横に名前が出ます。",
   "railNames": {
     "icons": "アイコンだけ",
     "names": "アイコンと名前"
   },
   "railNamesKeywords": "サイドバー ナビゲーション タブ名 ラベル 幅　sidebar rail navigation labels width",
-  "motionLabel": "動き",
-  "motionReduced": "システムに従う・控えめ",
-  "motionFull": "システムに従う・控えめにしない",
-  "motionCaptionApp": "システム設定 → アクセシビリティ → ディスプレイ → 視差効果を減らす で変更できます",
   "launchLabel": "Atlasを開いたとき",
-  "launchCaption": "Atlasを開いたときにどのオントロジーフォルダーから始めるかを決めます。",
   "launchKeywords": "起動 開始 前回のフォルダー 復元　startup launch last folder restore",
   "launch": {
     "several": "複数なら選ぶ",
@@ -31,18 +24,37 @@
     "ask": "毎回選ぶ"
   },
   "closingLabel": "ウィンドウを閉じたとき",
-  "closingCaption": "メニューバーに残って、確認待ちのセッションをお知らせできます。メモリーの大部分は解放します。",
+  "closingCaption": "メニューバーに残ると、ウィンドウがなくても確認待ちをお知らせします。",
   "closingKeywords": "閉じる ウィンドウ 終了 メニューバー バックグラウンド　close window quit menu bar",
   "closing": {
     "stay": "メニューバーに残る",
     "quit": "Atlasを終了"
   },
   "opensWithMacLabel": "Macにログインしたとき開く",
-  "opensWithMacCaption": "ウィンドウなしでメニューバーに開き、確認待ちのセッションをお知らせし、予約した作業を実行します。",
+  "opensWithMacCaption": "ウィンドウなしでメニューバーから始まり、予約した作業を実行します。",
   "opensWithMacTurnedOff": "システム設定でオフになっています。オンを押すと、その設定が開きます。",
   "opensWithMacRefused": "macOSで変更できませんでした。システム設定 › 一般 › ログイン項目を確認してください。",
   "opensWithMacKeywords": "ログイン 起動 自動 メニューバー　login startup launch menu bar",
   "planUseLabel": "メニューバーに使用量を表示",
-  "planUseCaption": "メニューバーのパネルに、Claude CodeとCodexがプランの上限をどれだけ使ったかを表示します。開くとCodexがOpenAIに問い合わせます。",
-  "planUseKeywords": "使用量、上限、プラン、Claude、クロード、Codex、コーデックス、メニューバー"
+  "planUseCaption": "メニューバーを開くと、CodexがOpenAIに問い合わせます。",
+  "planUseKeywords": "使用量、上限、プラン、Claude、クロード、Codex、コーデックス、メニューバー",
+  "viewModeKeywords": "表示モード 開発者 一般 やさしい コンポーネント　view mode plain",
+  "groups": {
+    "display": "表示",
+    "openAndClose": "開くときと閉じるとき"
+  },
+  "moru": {
+    "group": "モル",
+    "onScreenLabel": "画面のモル",
+    "onScreen": {
+      "faceOnly": "顔だけ",
+      "small": "小",
+      "medium": "中",
+      "large": "大"
+    },
+    "onScreenKeywords": "モル マスコット キャラクター 大きさ 隠す 顔　moru mascot size hide",
+    "restMovesLabel": "休んでいるときも動く",
+    "restMovesCaption": "オフにすると、伝えることがあるときだけ動きます。",
+    "restMovesKeywords": "モル マスコット 動き 止める　moru motion still"
+  }
 }

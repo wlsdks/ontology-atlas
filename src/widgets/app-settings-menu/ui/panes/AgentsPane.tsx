@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import { KeyRound, Plug } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 import { DESTINATION_ICON } from '@/shared/config/destinations';
 import { handStandingOf, useHandState } from '@/features/mac-hand';
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -7,6 +7,7 @@ import { useAiConnection } from '../../model/use-ai-connection';
 import { AgentDefaultsSettings } from '../pane-settings/AgentDefaultsSettings';
 import { AskBeforeEveryWriteSettings } from '../pane-settings/AskBeforeEveryWriteSettings';
 import { ChatSettings } from '../pane-settings/ChatSettings';
+import { WikiModelRow } from '../pane-settings/WikiModelRow';
 import { WikiWriteModeSettings } from '../pane-settings/WikiWriteModeSettings';
 import { SettingsDoorRow, SettingsGroup } from '../settings-primitives';
 
@@ -49,13 +50,14 @@ function HandDoor({ onLeave }: { onLeave: () => void }) {
 export function AgentsPane({ onClose }: { onClose: () => void }) {
   const t = useTranslations('settingsAgents');
   return (
-    <div className="grid min-w-0 gap-4" data-testid="app-settings-agents-pane">
+    <div className="grid min-w-0 gap-6" data-testid="app-settings-agents-pane">
       <SettingsGroup label={t('chatHeading')} testId="app-settings-agents-chat">
         <ChatSettings />
       </SettingsGroup>
       <SettingsGroup label={t('writesHeading')} testId="app-settings-agents-writes">
         <AskBeforeEveryWriteSettings />
         <WikiWriteModeSettings />
+        <WikiModelRow />
       </SettingsGroup>
       <AgentDefaultsSettings />
       <SettingsGroup label={t('doorsHeading')} testId="app-settings-agents-doors">
@@ -70,15 +72,6 @@ export function AgentsPane({ onClose }: { onClose: () => void }) {
         />
         <ModelsDoor onLeave={onClose} />
         <HandDoor onLeave={onClose} />
-        <SettingsDoorRow
-          settingId="door-mcp"
-          testId="app-settings-door-mcp"
-          label={t('mcpLabel')}
-          caption={t('mcpCaption')}
-          icon={Plug}
-          address={DESTINATION_ADDRESS.mcp}
-          onLeave={onClose}
-        />
       </SettingsGroup>
     </div>
   );

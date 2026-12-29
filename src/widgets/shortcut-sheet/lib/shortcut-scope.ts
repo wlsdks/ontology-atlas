@@ -1,11 +1,10 @@
+import type { ShortcutSurface } from '@/shared/config/keyboard-shortcuts';
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 
 /**
  * The shortcut sheet's contextual scope: what works on the current screen comes first, and the All
  * tab keeps everything, so nothing is hidden for good.
  */
-
-export type ShortcutSurface = "global" | "topology" | "docs" | "work" | "git";
 
 export type ShortcutScope = "current" | "topology" | "docs" | "all";
 

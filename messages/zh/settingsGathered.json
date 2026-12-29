@@ -21,9 +21,6 @@
     "replayKeywords": "播放 重放 顺序 成长 replay"
   },
   "workshop": {
-    "openLabel": "打开工作页面",
-    "openCaption": "可以在这里打开，或按 g w 打开。",
-    "openKeywords": "智能体 打开 工作树 会话 房间 快捷键 workshop g w",
     "readsGroup": "工作页面读取的内容",
     "readsCaption": "所有内容只在这台电脑上读取，不保存，也不发送到任何地方。",
     "sessions": {
@@ -50,16 +47,10 @@
       "label": "每个智能体在做什么",
       "caption": "显示智能体和子智能体当前的步骤和已用时间。",
       "keywords": "步骤 子智能体 命令 文件 工具 时间 工作 读取"
-    },
-    "autoClear": {
-      "label": "设置自动清除构建缓存",
-      "caption": "在“这台电脑”中选择剩余空间低于多少时清除。",
-      "keywords": "磁盘 空间 容量 构建缓存 自动清除 cargo target disk"
     }
   },
   "library": {
-    "compileGroup": "生成 Wiki 页面",
-    "brainLabel": "模型",
+    "brainLabel": "生成 Wiki 页面的模型",
     "brainCaption": "这台电脑两者都有时使用；只有一个时，由它生成页面。",
     "brainAgent": "编码智能体",
     "brainLocal": "本地模型",

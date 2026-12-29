@@ -4,7 +4,7 @@ import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../messages/en.json';
-import { AdvancedPane } from './AdvancedPane';
+import { TroubleshootingSettings } from './TroubleshootingSettings';
 
 const revealAppLogFolder = vi.fn(() => Promise.resolve());
 const copyText = vi.fn((_text: string) => Promise.resolve(true));
@@ -47,7 +47,7 @@ const copy = en.settingsAbout;
 function renderPane() {
   return render(
     <IntlProvider locale="en" messages={en}>
-      <AdvancedPane />
+      <TroubleshootingSettings />
     </IntlProvider>,
   );
 }
@@ -57,7 +57,7 @@ beforeEach(() => {
   copyText.mockClear();
 });
 
-describe('AdvancedPane', () => {
+describe('TroubleshootingSettings', () => {
   it('previews diagnostics without a folder name or path, then copies what it showed', async () => {
     renderPane();
     expect(screen.queryByTestId('app-settings-about-diagnostics-text')).toBeNull();

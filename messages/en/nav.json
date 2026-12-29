@@ -3,20 +3,13 @@
   "surfaceLoading": "Loading this screen…",
   "settingsMenu": {
     "triggerAria": "Open app settings",
-    "triggerTitle": "Screen, map, agents, privacy and this folder, grouped by where each value lives",
+    "triggerTitle": "Language, agents, notifications, map and privacy, grouped by where each value lives",
     "settingsLabel": "Settings",
     "title": "Settings",
     "closeLabel": "Close settings",
     "indexDefaultLabel": "Concept list default state",
     "indexDefaultExpanded": "Expanded",
     "indexDefaultCollapsed": "Collapsed",
-    "canvasBgLabel": "Canvas background",
-    "canvasBgCaption": "Pick the map's background texture: it always stays fainter than concepts and links",
-    "canvasBg": {
-      "dot": "Dots (default)",
-      "web": "Linked background",
-      "depth": "Depth dots"
-    },
     "mcpProofTitle": "Test the connection",
     "mcpProofBody": "When Codex or Claude lists this server, paste the prompt below and check that the agent answers with a concept from this folder.",
     "mcpProofCopy": "Copy test prompt",
@@ -24,30 +17,26 @@
     "section": {
       "screen": "General",
       "map": "Map",
-      "workshop": "Work",
       "newTask": "New worktree",
       "terminal": "Terminal",
-      "library": "Wiki",
       "notify": "Notifications",
       "agents": "Agents",
       "privacy": "Privacy · data",
       "workspace": "Ontology folder",
       "about": "About",
-      "advanced": "Advanced"
+      "shortcuts": "Shortcuts"
     },
     "sectionPurpose": {
-      "screen": "Language, the folder to start with, view mode and text size.",
-      "map": "The map’s view, background, movement speed and the path you walked.",
-      "workshop": "What Work reads, and clearing build cache.",
+      "screen": "Language and text, opening and closing, and Moru.",
+      "map": "The map’s view, movement speed and the path you walked.",
       "newTask": "The branch and folder Start makes.",
       "terminal": "Applies at once to every open terminal.",
-      "library": "Which model writes the Wiki’s pages.",
-      "notify": "What agents show and tell you while they work.",
-      "agents": "The agent and model new work starts on, how agents write documents, plus coding agents, models and MCP.",
-      "privacy": "What leaves this computer, and its record.",
+      "notify": "How agents reach you.",
+      "agents": "Conversations, how agents write, and what new work starts on.",
+      "privacy": "What leaves this computer, what is read, and what stays.",
       "workspace": "The open ontology folder, the files inside it and its search by meaning.",
-      "about": "Version, updates and help.",
-      "advanced": "Measuring tools and what you need to report a problem."
+      "about": "Version, updates, help and troubleshooting.",
+      "shortcuts": "The keys you can use now. Press ? on any screen for them too."
     },
     "frameMeterLabel": "FPS meter",
     "frameMeterCaption": "Shows frames per second and the worst stall on the map. Off by default: nothing is measured while it is off.",
@@ -65,12 +54,11 @@
     "toggleOn": "On",
     "toggleOff": "Off",
     "agentStatusLabel": "Show work in progress",
-    "agentStatusCaption": "Shows “Working” and the time of the last write on the map while an agent or a person edits this folder. On by default.",
-    "agentNotificationsLabel": "Keep in the inbox",
-    "agentNotificationsCaption": "Keeps when a task starts and ends, and when a domain appears or disappears. Single concepts and single relations are left out: the map already shows them.",
-    "agentNotificationKindsLabel": "What to keep",
+    "agentStatusCaption": "Shows on the map while an agent or a person writes in this folder.",
+    "agentNotificationsLabel": "Show agent changes",
+    "agentNotificationKindsLabel": "What to show",
     "notifyGroupMap": "On the map",
-    "notifyGroupInbox": "Inbox on the map (bell icon)",
+    "notifyGroupInbox": "Agent changes on the map",
     "scope": {
       "computer": "This computer",
       "folder": "This folder",
@@ -79,11 +67,9 @@
     "mapGroups": {
       "canvas": "Canvas"
     },
-    "advancedGroups": {
-      "display": "Display"
-    },
     "walkedPathLabel": "The path you walked",
-    "walkedPathCaption": "Concepts you open are numbered in order, and light flows along the lines you travelled."
+    "walkedPathCaption": "Concepts you open are numbered in order, and light flows along the lines you travelled.",
+    "shortcutsKeywords": "keys, hotkeys, keybindings, keyboard shortcuts"
   },
   "notificationsAriaLabel": "Notifications",
   "notificationCloseAriaLabel": "Close notification"
