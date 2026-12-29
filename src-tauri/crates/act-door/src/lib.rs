@@ -13,7 +13,7 @@ pub use actor_kit::{
     Attached, Attachment, Follower, Position, StreamOwner, Unpublished, Unwritten,
 };
 
-pub use act_log::{LineFollows, LineStands, Record, Unended};
+pub use act_log::{LineFollows, LineStands, Made, Record, Unended};
 pub use caller::{Caller, PageMint, PanelMint, RequestId};
 pub use catalogue::acts::PendingPress;
 pub use catalogue::streams::StreamAsk;
