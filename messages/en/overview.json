@@ -41,7 +41,7 @@
       "alt": "One agent that waits for approval, and one question that the refunds document asks."
     },
     "workStatus": {
-      "line": "Give a task in one sentence; it makes a branch and a worktree and starts Claude Code. Other agents open in a terminal tab.",
+      "line": "Give a task in one sentence; it makes a branch and worktree and starts Claude Code. Other agents open in a terminal tab.",
       "alt": "The screen that asks what to do in shop. The task is written in one sentence, with the personal Claude Code account and a new branch chosen."
     },
     "tickets": {
@@ -61,7 +61,7 @@
     },
     "agents": {
       "only": "Accounts: Mac, Linux",
-      "line": "Keep several Claude accounts, see what each has left, and pick one for new tasks and chats.",
+      "line": "Keep several Claude accounts, see what each has left, and pick one.",
       "alt": "Two Claude accounts, each with its 5-hour and weekly usage. The personal one is chosen."
     },
     "atlasHand": {
@@ -71,7 +71,7 @@
     },
     "thisComputer": {
       "only": "Mac",
-      "line": "See how much CPU and memory each task takes, and stop a server left running.",
+      "line": "See what each task takes, and stop a server left running.",
       "alt": "A table of the CPU and memory each task uses. Search orders by phone takes 2.6 cores and 2.7 GB; Warn when stock runs low takes 1.2 cores and 1.9 GB."
     },
     "myConstellation": {
