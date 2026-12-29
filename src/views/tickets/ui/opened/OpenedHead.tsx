@@ -20,7 +20,7 @@ export function OpenedHead({ title, below, asked, whose, lede, action }: { title
         {below}
         {isTitleAlone ? null : (
           <p className="mt-1.5 max-w-[56.25rem] whitespace-pre-line break-words text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
-            {t('quote', { words: asked })}
+            {t('quote', { words: asked.trim() })}
             {/* A space, not a margin, which would stay in front of the words on a line of their own. */}
             {'\u2002'}
             <span className="whitespace-nowrap text-body text-[color:var(--color-text-quaternary)]">{whose}</span>

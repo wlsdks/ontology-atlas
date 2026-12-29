@@ -346,7 +346,7 @@
       "testFailedRunsAgain": "마지막 테스트가 실패했고, 지금 다시 돌리고 있어요",
       "testNotKnown": "마지막 테스트가 끝났지만 결과는 확인하지 못했어요",
       "testNotKnownRunsAgain": "마지막 테스트의 결과는 확인하지 못했고, 지금 다시 돌리고 있어요",
-      "edited": "{files, plural, =0 {{minutes}분 동안 고친 파일이 없어요} other {{minutes}분 동안 파일 #개를 고쳤어요}}"
+      "edited": "{files, plural, =0 {{minutes}분 동안 바뀐 파일이 없어요} other {{minutes}분 동안 파일 #개가 바뀌었어요}}"
     }
   }
 }

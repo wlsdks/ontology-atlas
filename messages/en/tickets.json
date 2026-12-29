@@ -346,7 +346,7 @@
       "testFailedRunsAgain": "The last test run failed, and the tests are running again",
       "testNotKnown": "The last test run ended, but its outcome is not known",
       "testNotKnownRunsAgain": "The outcome of the last test run is not known, and the tests are running again",
-      "edited": "{files, plural, =0 {No file edited} one {# file edited} other {# files edited}} in {minutes, plural, one {# minute} other {# minutes}}"
+      "edited": "{files, plural, =0 {No file changed} one {# file changed} other {# files changed}} in {minutes, plural, one {# minute} other {# minutes}}"
     }
   }
 }

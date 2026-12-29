@@ -13,7 +13,7 @@ created_by: "agent:claude-code"
 
 Hands work to Claude Code as tasks, and answers which agent needs the person, what each does, what keeps this computer busy, and what is not merged yet.
 
-A task begins with one sentence, with the account, the branch and the place on the map it is meant for; before the start Work shows which other tasks changed files of that place (`src-tauri/src/compositions/work_changes/operations/started_work_at_place.rs`). An agent's state alone picks its group: a question or a wait for approval or an answer is Needs you; failed, quiet or ended with work left is trouble (`src/shared/lib/work-status/signals/running-board.ts:L571-L581`). A task is kept before Git makes anything, so it stays listed after a quit (`src-tauri/crates/started-work/src/tasks.rs:L458-L460`).
+A task begins with one sentence, with the account, the branch and the place on the map it is meant for; before the start Work shows which other tasks changed files of that place (`src-tauri/src/compositions/work_changes/operations/started_work_at_place.rs`). An agent's state alone picks its group: a question or a wait for approval or an answer is Needs you; failed, quiet or ended with work left is trouble (`src/shared/lib/work-status/signals/running-board.ts:L571-L581`). A task is kept before Git makes anything, so it stays listed after a quit (`src-tauri/crates/started-work/src/tasks.rs:L489-L491`).
 
 ## Includes
 - A task's own folder, branch and terminal, on macOS, Linux and Windows, and Continue after it stopped.

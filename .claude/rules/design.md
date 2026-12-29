@@ -41,8 +41,8 @@ is a defect. Source: `docs/DESIGN-SYSTEM.md`, "Scale fixed contract" and
   brand mark and no folder tile; its top cell clears the macOS window buttons.
 - One title bar, `--app-title-bar-height` (44px): the window draws no native
   title, and the page's `PageHeaderBar` reads page name (at x 84 of the
-  window on every page), folder chip (`features/vault-switch`), live fact,
-  views, actions. A page never says its name again under it. Views that do not
+  window on every page), folder chip (`features/vault-switch`), views,
+  live fact, actions. A page never says its name again under it. Views that do not
   fit take a row under the bar, `--page-toolbar-height` (48px). A map without
   the bar leads its top chrome with the folder chip.
   Rules: `docs/DESIGN-SYSTEM.md`, "Title bar".

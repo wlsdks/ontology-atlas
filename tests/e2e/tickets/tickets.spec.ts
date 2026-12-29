@@ -242,7 +242,7 @@ test("a check that ends in a pipe is not called passed, though its step shows no
 
 test("the last quarter of an hour is walked by the arrow keys, and each block lights its line", async ({ page }) => {
   await openTickets(page, "?ticket=T-23");
-  await page.getByTestId("ticket-tab-plan").focus();
+  await page.getByTestId("ticket-tab-history").focus();
   await page.keyboard.press("ArrowRight");
   const activity = page.getByTestId("ticket-activity");
   await expect(page.getByTestId("ticket-tab-activity")).toBeFocused();

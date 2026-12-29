@@ -263,26 +263,14 @@ export function TopologyCommandChrome({
           <SearchHint
             folderSegment={folderSegment}
             recentSegment={
-              // The seat the Recent lens held: the lens is a View menu row, and this line answers what to recheck.
-              // The bundled example has no handle; the line still reads it, read only.
-              vault.status === 'loaded' ? (
-                <>
-                <MapRecheckLine
-                  nodes={ontologyInsight?.nodes}
-                  vaultHandle={vault.handle ?? null}
-                  readiness={projectSourceReadiness}
-                  onSelectNode={(nodeId) => handleSelect(nodeId)}
+              vault.status === 'loaded' && agentChanges.isOffered ? (
+                <AgentChangesChip
+                  unseen={agentFeed.changes.unseen}
+                  isAwaited={agentFeed.changes.waiting !== null}
+                  isOpen={agentChanges.isOpen}
+                  mapPanelOpen={isListOpen}
+                  onToggle={agentChanges.toggle}
                 />
-                {agentChanges.isOffered ? (
-                  <AgentChangesChip
-                    unseen={agentFeed.changes.unseen}
-                    isAwaited={agentFeed.changes.waiting !== null}
-                    isOpen={agentChanges.isOpen}
-                    mapPanelOpen={isListOpen}
-                    onToggle={agentChanges.toggle}
-                  />
-                ) : null}
-                </>
               ) : undefined
             }
             viewSegmentRef={viewSegmentRef}
@@ -355,6 +343,15 @@ export function TopologyCommandChrome({
                   data-testid={`${testId}-set-entry`}
                 >{label}</ChromeSegment>
               )) : null}
+              {/* Last: its count takes seconds, and one that comes before other chips moves them under the pointer. The bundled example has no handle and is counted, read only. */}
+              {vault.status === 'loaded' ? (
+                <MapRecheckLine
+                  nodes={ontologyInsight?.nodes}
+                  vaultHandle={vault.handle ?? null}
+                  readiness={projectSourceReadiness}
+                  onSelectNode={(nodeId) => handleSelect(nodeId)}
+                />
+              ) : null}
               </>
             )}
             lensChip={

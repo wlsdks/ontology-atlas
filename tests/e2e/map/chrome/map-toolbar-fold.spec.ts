@@ -173,8 +173,8 @@ for (const locale of ["en", "ko"]) {
         await toolbarStill(page);
         const read = await expectOneRow(page, where);
         expect(read.toolbar.bottom, `the bar ends above the panel, ${where}`).toBeLessThanOrEqual((await panel.boundingBox())!.y);
-        // Folder, search and View: three segments, each its own press.
-        expect(read.segments.length, `every command stands, ${where}`).toBeGreaterThanOrEqual(3);
+        // Search and View, each its own press; the folder's chip and the count to review stand beside them.
+        expect(read.segments.length, `every command stands, ${where}`).toBeGreaterThanOrEqual(2);
         const edge = (await panel.boundingBox())!.x;
         const legend = (await page.getByTestId("map-legend").boundingBox())!;
         expect(legend.x + legend.width, `the legend ends before the panel, ${where}`).toBeLessThanOrEqual(edge);

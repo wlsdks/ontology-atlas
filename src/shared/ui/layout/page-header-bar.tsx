@@ -40,8 +40,8 @@ const BAR_ENDS = `${BAR_START} pr-[max(var(--app-title-bar-end-room,0px),1.25rem
 
 /**
  * The one title bar of a workbench page, `--app-title-bar-height` tall: the page's name at one x of
- * the window on every screen, the open folder's switcher after it, then the page's live fact, its
- * views (`TabBar placement="toolbar"`) and, on the right, its actions. In the installed app a press
+ * the window on every screen, the open folder's switcher after it, then the page's views
+ * (`TabBar placement="toolbar"`), its live fact and, on the right, its actions. In the installed app a press
  * on anything in it but a control moves the window (`data-tauri-drag-region="deep"`). No lede lives
  * here; it is the first line of the body. What gives way in a narrow bar, and in which order:
  * `bar-fit.ts`. The views then take a row under the bar, `--page-toolbar-height` tall, which does
@@ -121,20 +121,6 @@ export function PageHeaderBar({
             <Title data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap')}>{title}</Title>
             {crumb ? <FolderCrumbSeat crumb={crumb} /> : null}
             {list}
-            {meta ? (
-              <div
-                data-page-header-meta=""
-                data-page-header-meta-place={isMetaBelow ? 'below' : 'row'}
-                className={cn(
-                  'motion-swap-in flex items-center',
-                  // Under the bar it hangs from the bar's lower edge on the row's own gutter; the space
-                  // after the bar holds its height in the page's flow.
-                  isMetaBelow ? cn('absolute inset-x-0 top-full min-w-0 bg-[color:var(--color-canvas)] py-2', BAR_ENDS) : 'ml-1 shrink-0',
-                )}
-              >
-                {meta}
-              </div>
-            ) : null}
           </div>
           {tabs ? (
             <div
@@ -150,6 +136,21 @@ export function PageHeaderBar({
               )}
             >
               <div data-page-tabs-body="" className="flex h-full w-max min-w-0 max-w-full items-center">{tabs}</div>
+            </div>
+          ) : null}
+          {/* After the views, so that a fact that comes, changes or goes moves none of them under a pointer. */}
+          {meta ? (
+            <div
+              data-page-header-meta=""
+              data-page-header-meta-place={isMetaBelow ? 'below' : 'row'}
+              className={cn(
+                'motion-swap-in flex items-center',
+                // Under the bar it hangs from the bar's lower edge on the row's own gutter; the space
+                // after the bar holds its height in the page's flow.
+                isMetaBelow ? cn('absolute inset-x-0 top-full min-w-0 bg-[color:var(--color-canvas)] py-2', BAR_ENDS) : 'shrink-0',
+              )}
+            >
+              {meta}
             </div>
           ) : null}
           {/* The actions are bounded by the row, so a child that declares `min-w-0` gives way inside it instead of past the edge. */}

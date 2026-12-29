@@ -346,7 +346,7 @@
       "testFailedRunsAgain": "上次测试失败了，现在正在重新运行",
       "testNotKnown": "上次测试已结束，但结果未知",
       "testNotKnownRunsAgain": "上次测试的结果未知，现在正在重新运行",
-      "edited": "{files, plural, =0 {{minutes} 分钟内没有修改文件} other {{minutes} 分钟内修改了 # 个文件}}"
+      "edited": "{files, plural, =0 {{minutes} 分钟内没有文件变化} other {{minutes} 分钟内有 # 个文件变化}}"
     }
   }
 }
