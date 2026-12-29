@@ -5,7 +5,6 @@ import { CloseButton } from '../controls/close-button';
 
 /** Who stands for the panel while it is hidden. */
 export interface AgentDockHost {
-  name: string;
   foldLabel: string;
   onFold: () => void;
 }
@@ -13,7 +12,7 @@ export interface AgentDockHost {
 interface TalkHeadProps {
   /** Read out only: the row itself names who the talk is with. */
   title: string;
-  /** Who stands for the talk, or what it is about. */
+  /** What the talk is about; none is drawn for the folder's own talk, whose Moru stands beside it. */
   name: string | null;
   /** Moru stands at the row's right end (`MoruBesideThePanel`), and the panel folds into him. */
   isMoruHere?: boolean;

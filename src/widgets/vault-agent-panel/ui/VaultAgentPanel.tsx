@@ -316,7 +316,7 @@ export function VaultAgentPanel({
         {open ? resizeHandle : null}
         <TalkHead
           title={tChat('folderTalk.title')}
-          name={host?.name ?? null}
+          name={null}
           isMoruHere={host !== null}
           closeLabel={host?.foldLabel ?? t('close')}
           onClose={host?.onFold ?? onClose}
