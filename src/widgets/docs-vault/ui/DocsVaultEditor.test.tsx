@@ -465,8 +465,11 @@ describe('DocsVaultEditor', () => {
     await waitFor(() => expect(theirs.selectionStart, 'the caret stands where the two part').toBe(0));
     fireEvent.click(screen.getByRole('button', { name: words.conflictBackToMine }));
     expect(screen.getByDisplayValue('mine')).toBeInTheDocument();
-    disk = 'theirs again';
+    expect(screen.getByTestId('editor-conflict'), 'the newer text is still in the file').toHaveTextContent(words.saveConflict);
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+    expect(disk, 'to have looked at the newer text is no word to save over it').toBe('theirs');
+    disk = 'theirs again';
     fireEvent.click(await screen.findByRole('button', { name: words.conflictKeepMine }));
     await waitFor(() => expect(disk).toBe('mine'));
     await waitFor(() => expect(screen.queryByTestId('editor-conflict')).not.toBeInTheDocument());
@@ -502,6 +505,34 @@ describe('DocsVaultEditor', () => {
     expect(screen.getByDisplayValue('mine')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: words.asideShow }));
     expect(screen.getByDisplayValue('theirs, edited')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: words.conflictKeepMine }), 'made from the text the file still holds').toBeNull();
+  });
+
+  it('still says the file is newer than the text that came back, once the editor is opened again', async () => {
+    const words = koMessages.vaultWidgets.editor;
+    let disk = 'initial';
+    const onSave = vi.fn(async (_slug: string, content: string, seen: string) => {
+      if (seen !== disk) throw Object.assign(new Error('changed'), { name: 'VaultConflictError' });
+      disk = content;
+      return content;
+    });
+    const open = () => render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => disk} onSave={onSave} onClose={vi.fn()} />);
+    const first = open();
+    fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'mine' } });
+    disk = 'theirs';
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    fireEvent.click(await screen.findByRole('button', { name: words.conflictTakeFile }));
+    await screen.findByDisplayValue('theirs');
+    first.unmount();
+    const second = open();
+    await screen.findByDisplayValue('theirs');
+    fireEvent.click(screen.getByRole('button', { name: words.conflictBackToMine }));
+    second.unmount();
+    open();
+    expect(await screen.findByDisplayValue('mine')).toBeInTheDocument();
+    expect(screen.getByTestId('editor-conflict')).toHaveTextContent(words.saveConflict);
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: '저장' })));
+    expect(disk).toBe('theirs');
   });
 
   it('puts nothing aside when what is on screen is the file\'s earlier text', async () => {
@@ -549,7 +580,7 @@ describe('DocsVaultEditor', () => {
     // Both of their texts come round, whatever the file did meanwhile.
     press(words.conflictBackToMine);
     expect(screen.getByRole('textbox')).toHaveValue('theirs, merged');
-    press('저장');
+    press(words.conflictKeepMine);
     await waitFor(() => expect(disk).toBe('theirs, merged'));
     expect(screen.getByTestId('editor-conflict')).toHaveTextContent(words.conflictFileShown);
     press(words.conflictBackToMine);
@@ -557,7 +588,7 @@ describe('DocsVaultEditor', () => {
 
     // Closing discards what is on screen and nothing that was put aside.
     type('mine, and more');
-    press('저장');
+    press(words.conflictKeepMine);
     await waitFor(() => expect(disk).toBe('mine, and more'));
     type('half a word');
     await conflictWith('theirs, last');
