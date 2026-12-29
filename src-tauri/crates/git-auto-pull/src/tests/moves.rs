@@ -362,6 +362,7 @@ fn a_folder_on_main_in_other_capitals_has_main_open_where_the_disk_says_so() {
 }
 
 /// `origin`'s newest commit gets a signature, which a merge that checks signatures hands to a program.
+#[cfg(unix)]
 #[test]
 fn a_program_the_repository_names_for_signatures_is_not_started() {
     let world = World::switched_on("auto-pull-signature");
