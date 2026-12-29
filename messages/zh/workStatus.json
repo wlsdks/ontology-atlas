@@ -1035,6 +1035,12 @@
     "lately": "最近做的事",
     "terminalIsThere": "{terminal, select, none {这个会话的终端在另一个应用中。} other {这个会话的终端在 {terminal} 中。}}",
     "seeHere": "这里只显示它在做什么。要对话或停止，请到{terminal, select, none {那个应用} other { {terminal} }}中操作。",
+    "endThere": "这里只显示它在做什么。在{terminal, select, none {那个应用} other { {terminal} }}中结束此会话后，就可以在这里继续。",
+    "endedThere": "此会话已在{terminal, select, none {另一个应用} other { {terminal} }}中结束。",
+    "sameTalk": "可以在 Atlas 的终端中继续同一段对话。",
+    "goOn": "在这里继续",
+    "goingOn": "正在打开…",
+    "goOnUnknown": "无法确认是否已打开。请查看工作列表中是否有此工作树。",
     "does": {
       "reads": "阅读代码",
       "edits": "修改代码",

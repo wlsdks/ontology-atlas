@@ -5,6 +5,8 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
 import type { AskAnswer, Monitor, MonitorActions } from '../../../model/monitor-view';
+import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
+import { goesOnHereOf } from '../../../model/work/go-on-here';
 import { useLastWords } from '../../../model/use-last-words';
 import { useAnswerSaid } from '../../ask/ask-words';
 import { WaitCard } from '../../ask/WaitCard';
@@ -30,10 +32,12 @@ export interface ElsewhereStageProps {
   changed: ReactNode;
   /** Goes to its commits, for a request to push them. */
   onSeeCommits: () => void;
+  /** The session goes on as this task. */
+  onWentOn: (task: string) => void;
 }
 
 /** An agent in no terminal of a task's: in one sentence what it does and whether it needs the person, then the work behind that. One in Atlas's own chat is answered here. */
-export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: ElsewhereStageProps) {
+export function ElsewhereStage({ monitor, session, changed, onSeeCommits, onWentOn }: ElsewhereStageProps) {
   const t = useTranslations('workStatus');
   const card = useTranslations('workCard');
   const [isScrolled, setIsScrolled] = useState(false);
@@ -61,7 +65,7 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
   const isOutside = agent.tool !== 'atlas';
   const works = agent.state === 'working' && agent.line.kind !== 'ended';
   // Rust reads them out of Claude Code's own files alone.
-  const words = useLastWords(monitor.root, agent.tool === 'claudeCode' && monitor.switches.list && monitor.switches.words ? agent.pid : null);
+  const words = useLastWords(monitor.root, agent.tool === 'claudeCode' && monitor.switches.list && monitor.switches.words ? pidOfAgentKey(agent.key) : null);
   const isAtRest = !works && !isAsking;
   const asked = isAsking && ask.kind === 'outside' ? (ask.step?.step ?? null) : null;
   const above = isAsking ? asked : stepNowOf(agent, nowMs);
@@ -72,7 +76,7 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
       <section aria-label={session.name} data-testid="work-elsewhere-stage" data-state={agent.state} data-group={session.group} onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)} className="relative min-h-0 flex-1 overflow-y-auto">
         <div ref={box} data-testid="monitor-opened" className="relative mx-auto grid max-w-172 grid-cols-[minmax(0,1fr)] gap-8 px-6 pb-8 pt-12">
           <span ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-terminal text-code">{PROBE}</span>
-          {isOutside ? <OutsideGuide terminal={agent.terminal} works={works} /> : null}
+          {isOutside ? <OutsideGuide terminal={agent.terminal} stands={agent.line.kind === 'ended' ? 'ended' : works ? 'works' : 'rests'} goesOnHere={isAsking ? null : goesOnHereOf(agent, monitor.worktrees, monitor.switches.list)} onWentOn={onWentOn} /> : null}
           {isAsking ? (
             <div data-testid="work-elsewhere-ask" className={cn('motion-swap-in -mx-4 rounded-card bg-[color:var(--terminal-ground)] motion-reduce:[animation:none]', ask.kind === 'outside' ? 'px-4 pb-5 pt-5' : 'px-1 pt-3')}>
               {ask.kind === 'outside' ? <OutsideAsk ask={ask} nowMs={nowMs} /> : (

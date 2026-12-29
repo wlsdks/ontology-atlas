@@ -1035,6 +1035,12 @@
     "lately": "Lately",
     "terminalIsThere": "{terminal, select, none {This session’s terminal is in another app.} other {This session’s terminal is in {terminal}.}}",
     "seeHere": "Here you see what it does. Talk to it or stop it in {terminal, select, none {that app} other {{terminal}}}.",
+    "endThere": "Here you see what it does. End this session in {terminal, select, none {that app} other {{terminal}}} to go on with it here.",
+    "endedThere": "This session ended in {terminal, select, none {another app} other {{terminal}}}.",
+    "sameTalk": "You can go on with the same conversation in a terminal of Atlas.",
+    "goOn": "Continue here",
+    "goingOn": "Opening…",
+    "goOnUnknown": "Atlas could not tell whether it opened. See whether this worktree is on the list.",
     "does": {
       "reads": "Reading code",
       "edits": "Editing code",

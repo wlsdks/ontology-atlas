@@ -14,7 +14,9 @@ import type { AgentStanding, EarlierLines, GivenAnswer, KeptDetail, SettledAs, T
 import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/shared/contract/work-changes";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
+import "../../src/shared/contract/ended-sessions";
 import type { Became } from "../../src/shared/lib/atlas-client/act";
+import type { Acts } from "../../src/shared/lib/atlas-client/call";
 import type { ListedRefs } from "../../src/shared/contract/git-history";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
 import { refsWith } from "../helpers/repository-refs";
@@ -158,6 +160,8 @@ export interface OpenOptions {
   sessionsRead?: AgentSessionsReadStatus;
   /** The tasks started in Atlas, as `started_work_list` answers them; none by default. */
   tasks?: StartedTask[];
+  /** The task a session that ended elsewhere goes on as, under the id the page gives it, once `refused` was said to one press each. */
+  goesOnAs?: { task: StartedTask; refused: Acts["ended_session_go_on"]["code"][] };
   /** What each task changed, as `started_work_changes` answers it; no file by default. */
   changes?: StartedWorkChangesOutput;
   /** What came of each task, as `task_ends` answers it; nothing by default. */
@@ -210,6 +214,7 @@ interface InitArgs {
   sessions: AgentSessionRow[];
   sessionsRead: AgentSessionsReadStatus;
   tasks: StartedTask[];
+  goesOnAs: OpenOptions["goesOnAs"] | null;
   changes: StartedWorkChangesOutput;
   ends: TaskEnd[];
   files: Record<string, StartedWorkFileOutput>;
@@ -252,6 +257,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     sessions: options.sessions ?? [],
     sessionsRead: options.sessionsRead ?? "read",
     tasks: options.tasks ?? [],
+    goesOnAs: options.goesOnAs ?? null,
     changes: options.changes ?? noChanges(options.tasks ?? []),
     ends: options.ends ?? [],
     files: options.files ?? {},
@@ -269,7 +275,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, goesOnAs, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -371,7 +377,20 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       if (pressed) state.buildOutput = { ...state.buildOutput, clearing: { phase, step: pressed } };
     };
 
+    let wantedTask = "";
     const acts: ActFakes = {
+      ended_session_go_on: {
+        offer: ({ task }) => {
+          wantedTask = task;
+          return { shown: null };
+        },
+        press: () => {
+          const code = goesOnAs?.refused.shift();
+          if (code !== undefined) return [{ kind: "not-done", failure: { code, class: "not-now", retry: { kind: "ask" } } }];
+          tasks.push({ ...goesOnAs!.task, id: wantedTask });
+          return [{ kind: "done", did: "in-a-terminal" }];
+        },
+      },
       work_status_cleanup: {
         offer: () => ({ shown: cleanupPlan() }),
         // Three removed, the fourth removing, and the run holds there for a look.

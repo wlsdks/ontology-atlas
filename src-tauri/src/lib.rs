@@ -525,6 +525,7 @@ fn register_operations<R: tauri::Runtime>(
             belongings: belongings_on_the_map(app),
         }),
     );
+    compositions::ended_sessions::operations::register(catalogue, &what_goes_on_here(app));
     compositions::project_terminals::operations::register(
         catalogue,
         app.state::<started_work::StartedWork>().inner(),
@@ -536,6 +537,23 @@ fn register_operations<R: tauri::Runtime>(
             WHAT_CLEARS_A_FOLDER,
         ),
     );
+}
+
+fn what_goes_on_here<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> compositions::ended_sessions::reads::Reads {
+    let ended_of = {
+        let app = app.clone();
+        move |pid| {
+            let running = work_status::running::Running::of(&app);
+            session_reading::agent_sessions::ended_session(&running, pid)
+        }
+    };
+    compositions::ended_sessions::reads::Reads::of(
+        app.state::<started_work::StartedWork>().inner().clone(),
+        std::sync::Arc::new(ended_of),
+        compositions::ended_sessions::reads::account_it_ran_with,
+    )
 }
 
 /// What holds the files of a task's folder, takes that away and says why one stays.

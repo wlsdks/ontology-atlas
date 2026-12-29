@@ -63,12 +63,13 @@ use held_list::HomeRead;
 use held_list::{HeldList, ListRead};
 #[cfg(unix)]
 pub use homes::{
-    config_homes, conversation_file, conversations_in, holds_conversation, keeps_conversation,
+    config_homes, conversation_file, conversation_found_with, conversations_in, holds_conversation,
+    keeps_conversation,
 };
 use machine_facts::AgentTool;
-pub use of_one::runs_now;
+pub use of_one::{EndedSession, NotEnded, ended_session, runs_now};
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
-use parse::{ListedSession, SessionState};
+use parse::{ListedSession, SessionKey, SessionState};
 use session_facts::SessionFacts;
 #[cfg(target_os = "macos")]
 use session_files::{Follower, Target, words::WordsFile};
@@ -200,6 +201,18 @@ enum StepsRead {
     Asked,
 }
 
+/// Of a session once listed, what a person needs to go on with it after it ended.
+struct ListedBefore {
+    pid: u32,
+    key: SessionKey,
+    folder: PathBuf,
+    /// The config home it ran with, which is its account's.
+    home: PathBuf,
+}
+
+/// The program of one row goes long before as many others were listed.
+const LISTED_BEFORE_CAP: usize = 256;
+
 /// What of a row last answered changes though no read brought a new list.
 #[derive(Debug, PartialEq, Eq)]
 struct AnsweredRow {
@@ -229,6 +242,8 @@ struct Reader {
     files_forgotten: bool,
     status: ReadStatus,
     held: HeldList,
+    /// The sessions listed since the read was switched on, those that ended too, the newest last.
+    listed_before: Vec<ListedBefore>,
     #[cfg(target_os = "macos")]
     follower: Follower,
     /// Of the one session a page has open, while it asks.
@@ -603,14 +618,26 @@ impl Reader {
             let entry = of_repository.find(|entry| entry.pid == pid)?;
             self.follower.transcript(entry.key.as_ref()?)
         });
-        let Some(transcript) = opened.flatten() else {
+        let ended = || self.transcript_of_ended(pid, worktrees);
+        let Some(transcript) = opened.flatten().map(Path::to_path_buf).or_else(ended) else {
             self.words = None;
             return LastWords::NotRead;
         };
-        let held = self.words.take().filter(|words| words.is_of(transcript));
+        let held = self.words.take().filter(|words| words.is_of(&transcript));
         self.words
-            .insert(held.unwrap_or_else(|| WordsFile::of(transcript)))
+            .insert(held.unwrap_or_else(|| WordsFile::of(&transcript)))
             .read()
+    }
+
+    /// The file of a session listed before whose program has gone: what was said last is what a person
+    /// decides by whether to go on with it.
+    #[cfg(target_os = "macos")]
+    fn transcript_of_ended(&self, pid: u32, worktrees: &[(PathBuf, String)]) -> Option<PathBuf> {
+        let mut before = self.listed_before.iter();
+        let before = before.find(|before| before.pid == pid)?;
+        worktree_of(&before.folder, worktrees)?;
+        let session = before.key.file_stem().parse().ok()?;
+        conversation_found_with(&before.home, &before.folder, session)
     }
 
     /// The person's steps switch: off drops every step held at once.
@@ -625,10 +652,31 @@ impl Reader {
     /// Holds a read's status and lists, raising the serial when either changed.
     fn take(&mut self, ListRead { status, homes }: ListRead) {
         let has_changed = self.held.take(homes, now_ms());
+        self.remember_listed();
         if has_changed || status != self.status {
             self.status = status;
             self.serial += 1;
         }
+    }
+
+    /// O(listed × [`LISTED_BEFORE_CAP`]).
+    fn remember_listed(&mut self) {
+        let listed = self.held.sessions_by_home().into_iter();
+        let listed = listed.filter_map(|(home, session)| {
+            Some(ListedBefore {
+                pid: session.pid,
+                key: session.key.clone()?,
+                folder: session.folder.clone(),
+                home: home.to_path_buf(),
+            })
+        });
+        let listed: Vec<ListedBefore> = listed.collect();
+        // One program may have begun another conversation since.
+        self.listed_before
+            .retain(|before| !listed.iter().any(|now| now.pid == before.pid));
+        self.listed_before.extend(listed);
+        let over = self.listed_before.len().saturating_sub(LISTED_BEFORE_CAP);
+        self.listed_before.drain(..over);
     }
 
     /// The answer to an ask holding `held_serial`, with rows only when they changed since; a
@@ -776,6 +824,7 @@ pub fn set_reading(on: bool) {
     }
     reader.list_switch = choice;
     reader.held = HeldList::default();
+    reader.listed_before.clear();
     #[cfg(target_os = "macos")]
     {
         reader.follower.clear();

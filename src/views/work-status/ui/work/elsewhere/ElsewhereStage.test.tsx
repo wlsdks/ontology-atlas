@@ -25,7 +25,7 @@ afterEach(() => {
 
 it('says what came of an answer after its request has left, until the next one asks', () => {
   vi.useFakeTimers({ toFake: ['performance'] });
-  const drawn = (session: ListRow) => <IntlProvider locale="en" messages={en}><ElsewhereStage monitor={monitorOf()} session={session} changed={null} onSeeCommits={vi.fn()} /></IntlProvider>;
+  const drawn = (session: ListRow) => <IntlProvider locale="en" messages={en}><ElsewhereStage monitor={monitorOf()} session={session} changed={null} onSeeCommits={vi.fn()} onWentOn={vi.fn()} /></IntlProvider>;
   const { rerender } = render(drawn(asking));
   vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
   const allow = screen.getByTestId('running-ask-allow');
@@ -85,7 +85,7 @@ const step = (name: string, agoMs: number) => ({ tool: 'Bash', line: { words: [n
 const recent = [step('first', 3000), step('second', 2000), step('third', 1000)] as unknown as RunningAgent['recent'];
 const staged = (agent: Partial<RunningAgent>, activity?: WorktreeActivity, group = goesOn.group) => (
   <IntlProvider locale="en" messages={en}>
-    <ElsewhereStage monitor={monitorOf({ activity: new Map(activity ? [[goesOn.agent.worktreeId!, activity]] : []) })} session={{ ...goesOn, group, agent: { ...goesOn.agent, recent, ...agent } }} changed={null} onSeeCommits={vi.fn()} />
+    <ElsewhereStage monitor={monitorOf({ activity: new Map(activity ? [[goesOn.agent.worktreeId!, activity]] : []) })} session={{ ...goesOn, group, agent: { ...goesOn.agent, recent, ...agent } }} changed={null} onSeeCommits={vi.fn()} onWentOn={vi.fn()} />
   </IntlProvider>
 );
 const listed = () => screen.getAllByTestId('monitor-opened-step').map((row) => row.textContent!.replace(/^[\d:]+/, ''));

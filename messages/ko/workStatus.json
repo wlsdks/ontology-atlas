@@ -1035,6 +1035,12 @@
     "lately": "최근에 한 일",
     "terminalIsThere": "{terminal, select, none {이 세션의 터미널은 다른 앱에 있어요.} other {이 세션의 터미널은 {terminal}에 있어요.}}",
     "seeHere": "여기서는 보기만 해요. 말하거나 멈추는 건 {terminal, select, none {그 앱} other {{terminal}}}에서 해요.",
+    "endThere": "여기서는 보기만 해요. {terminal, select, none {그 앱} other {{terminal}}}에서 이 세션을 끝내면 여기서 이어 할 수 있어요.",
+    "endedThere": "{terminal, select, none {다른 앱} other {{terminal}}}에서 끝난 세션이에요.",
+    "sameTalk": "같은 대화를 Atlas 터미널에서 이어 할 수 있어요.",
+    "goOn": "여기서 이어 하기",
+    "goingOn": "여는 중…",
+    "goOnUnknown": "열렸는지 확인하지 못했어요. 작업 목록에 이 워크트리가 있는지 확인해 주세요.",
     "does": {
       "reads": "코드 읽기",
       "edits": "코드 고치기",

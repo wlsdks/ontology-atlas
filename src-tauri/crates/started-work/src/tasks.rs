@@ -53,8 +53,8 @@ pub use who_is_signed_in::signed_in;
 
 pub use new_tasks::{
     BranchToStartFrom, ChosenPlace, ChosenStart, ForThisTask, KeptBranch, KeptFolder, KeptPlace,
-    KeptStart, NewTaskChoices, NewTaskSetting, Opens, PlaceStands, SettingChange, SettingName,
-    SettingNotKept, SettingUndo, SettingsFile,
+    KeptStart, LinkedWorktree, NewTaskChoices, NewTaskSetting, Opens, PlaceStands, SettingChange,
+    SettingName, SettingNotKept, SettingUndo, SettingsFile,
 };
 use new_tasks::{Picked, Undone};
 
@@ -112,6 +112,9 @@ pub struct Ask {
     /// proposed name, or the next free one like it.
     pub branch: Option<String>,
     pub own: ForThisTask,
+    /// A conversation of the worktree it goes on in, which no program has open. The task's agent opens it in
+    /// place of a new one.
+    pub conversation: Option<Uuid>,
     /// Whether the box showed the sentence [`Preview::Would`] gives, which then stands behind the message.
     pub report: ReportAsked,
     /// The account the box showed. The task keeps it for good.
@@ -599,6 +602,7 @@ impl StartedWork {
             let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
             Destination::new_branch(&project, branch)
         };
+        stands_where_it_ran(ask, &destination)?;
         let is_new = destination.makes == Makes::BranchAndWorktree;
         let branch = destination.branch.clone();
         let opens = ask.own.opens;
@@ -606,11 +610,11 @@ impl StartedWork {
         let work = kept_words(&message);
         let task = Task {
             id: ask.id,
-            session: Uuid::new_v4(),
+            session: ask.conversation.unwrap_or_else(Uuid::new_v4),
             spare: None,
             begun: Vec::new(),
             is_of_earlier_run: false,
-            is_agent_opened: false,
+            is_agent_opened: ask.conversation.is_some(),
             repository: project.top.clone(),
             shared: project.shared.clone(),
             title: title_of(&work, &branch),
@@ -628,7 +632,7 @@ impl StartedWork {
             branch,
             account,
             account_is_there: true,
-            has_begun: false,
+            has_begun: ask.conversation.is_some(),
             conversation: InTheAccount::NotSeen,
             account_check: None,
             // Where one that was there began is asked of its history.
@@ -647,7 +651,7 @@ impl StartedWork {
             set_up: None,
             terminals: Vec::new(),
             last_agent: None,
-            may_have_sent: false,
+            may_have_sent: ask.conversation.is_some(),
             is_opening: false,
             is_ending: false,
         };
@@ -992,6 +996,12 @@ fn proposed_in(project: &Project, reserved: &Reserved, message: &str) -> String 
 }
 
 /// A shell is given no message, so none is too long for it.
+/// Claude Code finds a conversation by the folder it ran in, so none goes on in a folder made for it.
+fn stands_where_it_ran(ask: &Ask, destination: &Destination) -> Result<(), Refusal> {
+    let is_there = ask.conversation.is_none() || destination.makes == Makes::Nothing;
+    is_there.then_some(()).ok_or(Refusal::FolderGone)
+}
+
 fn checked_for(opens: Opens, message: &str, report: ReportAsked) -> Result<(), Refusal> {
     match opens {
         Opens::Agent => checked_message(message, report),

@@ -121,6 +121,10 @@
       "task_folder_bring_back": {
         "title": "Bringing a worktree back was cut off: {on}",
         "look": "Open the task in Work and press Bring back. What was kept is still there."
+      },
+      "ended_session_go_on": {
+        "title": "Going on with a session of another app was cut off: {on}",
+        "look": "If this worktree is on the list in Work, it went on. If not, press again."
       }
     },
     "about": "About",

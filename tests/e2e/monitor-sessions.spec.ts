@@ -267,6 +267,33 @@ test.describe("Work's agents", () => {
     await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
   });
 
+  test("goes on in Atlas with a session that ended elsewhere, and says why while it still runs there", async ({ page }) => {
+    const nowMs = Date.now();
+    const [gone, stays] = [{ ...FIVE[0]!, state: "replied" as const, subagents: [] }, FIVE[4]!];
+    const world = monitorWorld(nowMs, [gone, stays]);
+    const goesOnAs = { task: taskOf(nowMs, gone, { title: gone.branch }), refused: ["ended-session-runs" as const] };
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", sessions: world.sessions, goesOnAs, width: 1440, height: 900 });
+    await setWords(page, { [gone.pid]: { kind: "read", request: { text: "make it faster", isCut: false }, answer: null } });
+    await openElsewhere(page, gone.name);
+    const guide = stage(page).getByTestId("work-elsewhere-guide");
+    await expect(guide).toContainText("End this session in Ghostty to go on with it here.");
+    const goOn = guide.getByRole("button", { name: "Continue here" });
+    await expect(goOn, "while its program runs").toHaveCount(0);
+
+    await setSamples(page, nowMs, [stays]);
+    await setRows(page, world.rows.map((row) => (row.id === gone.branch.replaceAll("/", "-") ? { ...row, agentProcesses: [] } : row)));
+    await expect(guide).toContainText("This session ended in Ghostty.", { timeout: 20_000 });
+    await expect(stage(page).getByTestId("work-last-request"), "what one decides by whether to go on").toContainText("make it faster");
+    await goOn.click();
+    await expect(guide.getByRole("alert")).toContainText("This session still runs in another app.");
+    await goOn.click();
+    await expect(stage(page)).toHaveCount(0);
+    await expect(workRowOf(page, gone.branch)).toHaveCount(1);
+    await expect(page.getByTestId("work-task")).toBeVisible();
+    const sent = (await bridgeCalls(page)).sent.filter((each) => each.includes('"pid"') && each.includes('"cols"'));
+    expect(sent.map((each) => (JSON.parse(each) as { input: { pid: number } }).input.pid)).toEqual([gone.pid, gone.pid]);
+  });
+
   test("draws a long command on one line, and no step or path wider than its place", async ({ page }) => {
     const words = ["pnpm", "vitest", "--run", ...Array.from({ length: 30 }, (_, index) => `src/part/number-${index}.test.ts`)];
     const deep = `src/${"folder/".repeat(20)}rows.ts`;

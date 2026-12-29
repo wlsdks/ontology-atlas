@@ -218,6 +218,7 @@ impl Desk {
             message: message.into(),
             branch: None,
             own: ForThisTask::default(),
+            conversation: None,
             report: ReportAsked::No,
             account: AccountId::Terminal,
             size: SIZE,

@@ -1035,6 +1035,12 @@
     "lately": "最近したこと",
     "terminalIsThere": "{terminal, select, none {このセッションのターミナルは別のアプリにあります。} other {このセッションのターミナルは{terminal}にあります。}}",
     "seeHere": "ここでは作業の様子だけが見えます。話しかけたり止めたりするのは{terminal, select, none {そのアプリ} other {{terminal}}}で行います。",
+    "endThere": "ここでは作業の様子だけが見えます。{terminal, select, none {そのアプリ} other {{terminal}}}でこのセッションを終了すると、ここで続けられます。",
+    "endedThere": "{terminal, select, none {別のアプリ} other {{terminal}}}で終了したセッションです。",
+    "sameTalk": "同じ会話をAtlasのターミナルで続けられます。",
+    "goOn": "ここで続ける",
+    "goingOn": "開いています…",
+    "goOnUnknown": "開いたか確認できませんでした。作業一覧にこのワークツリーがあるか確認してください。",
     "does": {
       "reads": "コードを読む",
       "edits": "コードの編集",

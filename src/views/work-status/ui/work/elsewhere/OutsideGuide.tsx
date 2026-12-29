@@ -1,8 +1,13 @@
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { TerminalProgram } from '@/shared/lib/work-status/tauri-work-status';
+import { Button } from '@/shared/ui';
 
+import { goOnHere, type WentOn } from '../../../model/work/go-on-here';
+import { workDesk } from '../desk';
 import { useTerminalName } from './StateSentence';
 
 /** Round the whole of the middle while the agent works, and gone the moment it rests. */
@@ -23,17 +28,56 @@ function TerminalPicture({ works }: { works: boolean }) {
   );
 }
 
-/** Stands where the terminal of a task would begin, and says where this session's is. */
-export function OutsideGuide({ terminal, works }: { terminal: TerminalProgram | null; works: boolean }) {
+/** The press that goes on with an ended session here, and why it did not. */
+function GoOn({ pid, onWentOn }: { pid: number; onWentOn: (task: string) => void }) {
+  const t = useTranslations('workStatus.outside');
+  const sentenceOf = useFailureSentence();
+  const [isOpening, setIsOpening] = useState(false);
+  const [came, setCame] = useState<Exclude<WentOn, { is: 'opened' }> | null>(null);
+  const press = async () => {
+    setCame(null);
+    setIsOpening(true);
+    let went: WentOn = { is: 'unknown' };
+    try {
+      went = await goOnHere(pid, workDesk);
+    } finally {
+      setIsOpening(false);
+      // Its task on the list already took this session's place on the screen.
+      if (went.is === 'opened') onWentOn(went.task);
+      else setCame(went);
+    }
+  };
+  return (
+    <>
+      <Button variant="primary" data-testid="work-go-on-here" className="ml-auto flex-none" busy={isOpening} busyLabel={t('goingOn')} onClick={() => void press()}>{t('goOn')}</Button>
+      {came ? <p role="alert" data-testid="work-go-on-failed" className="motion-swap-in basis-full text-body leading-body text-[color:var(--color-text-primary)] motion-reduce:[animation:none]">{came.is === 'failed' ? sentenceOf(came.failure, t('goOnUnknown')).sentence : t('goOnUnknown')}</p> : null}
+    </>
+  );
+}
+
+export interface OutsideGuideProps {
+  terminal: TerminalProgram | null;
+  stands: 'works' | 'rests' | 'ended';
+  /** The program whose conversation can go on here once it has ended; `null` where it cannot. */
+  goesOnHere: number | null;
+  onWentOn: (task: string) => void;
+}
+
+/** Stands where the terminal of a task would begin, and says where this session's is. One that ended goes on here at a press. */
+export function OutsideGuide({ terminal, stands, goesOnHere, onWentOn }: OutsideGuideProps) {
   const t = useTranslations('workStatus.outside');
   const where = { terminal: useTerminalName()(terminal) };
+  const works = stands === 'works';
+  const isOver = stands === 'ended' && goesOnHere !== null;
+  const says = isOver ? t('sameTalk') : t(stands === 'rests' && goesOnHere !== null ? 'endThere' : 'seeHere', where);
   return (
-    <div data-testid="work-elsewhere-guide" data-works={works || undefined} className="outside-guide -mx-4 flex items-center gap-4 rounded-card p-4">
+    <div data-testid="work-elsewhere-guide" data-works={works || undefined} className="outside-guide -mx-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card p-4">
       <TerminalPicture works={works} />
-      <div className="min-w-0">
-        <p className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('terminalIsThere', where)}</p>
-        <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('seeHere', where)}</p>
+      <div className="min-w-0 flex-1 basis-72">
+        <p className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(stands === 'ended' ? 'endedThere' : 'terminalIsThere', where)}</p>
+        {stands === 'ended' && !isOver ? null : <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{says}</p>}
       </div>
+      {isOver ? <GoOn pid={goesOnHere} onWentOn={onWentOn} /> : null}
     </div>
   );
 }

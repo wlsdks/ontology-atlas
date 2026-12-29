@@ -130,6 +130,7 @@ impl Desk {
             message: SENTENCE.into(),
             branch: Some("fix-login".into()),
             own: ForThisTask::default(),
+            conversation: None,
             report: ReportAsked::No,
             account: AccountId::Terminal,
             size: SIZE,

@@ -111,6 +111,7 @@ pub(crate) async fn started_work_start(
                 goes_on_with,
                 opens: opens(opens_terminal_only),
             },
+            conversation: None,
             report: report_asked(asks_report),
             account,
             size: Size { cols, rows },

@@ -207,6 +207,13 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (unseenKey && document.hasFocus()) onSeen(unseenKey);
   }, [unseenKey, onSeen, nowMs]);
 
+  /** The session that is open now, for a press that ends later. */
+  const onShow = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    onShow.current = place ? null : selectedKey;
+    return () => void (onShow.current = null);
+  }, [place, selectedKey]);
+
   const select = (session: ListRow | null) => {
     const key = session?.key ?? null;
     if (place) go.openTab('sessions', { session: key });
@@ -492,6 +499,12 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 onSeeCommits={() => {
                   if (room === 'both' && !stands.result) fold('result');
                   setCommitsAskedOf({ key: elsewhere.key, times: commitsAsked + 1 });
+                }}
+                onWentOn={(id) => {
+                  // Whoever opened something else meanwhile stays there.
+                  if (onShow.current !== elsewhere.key) return;
+                  desk.openTask(id);
+                  select(null);
                 }}
               />
             ) : task && shown ? (

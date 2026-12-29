@@ -516,6 +516,14 @@ session's terminal is, by name where Atlas knows the app, and that it can only b
 agent works the whole middle stands in a teal ring with a light running along its top; at rest there is no
 light, and a mark says **Stopped**, **May have stopped** (quiet), **Failed** or **Ended**.
 
+A Claude Code session at rest in a worktree says that it can go on here once it is ended in its own app. Once it
+has ended, the guide has a button, **Continue here**: Atlas makes a task of that worktree and opens the same conversation in
+its terminal with Claude Code's own `--resume`, under the account it ran with; from then on it is a task like any other. The
+other app's window and commands that ran there do not come along. The sentence under the button says why where it cannot:
+the session still runs somewhere (two programs in one conversation would lose messages), it ran with an account
+that is not on Atlas's list, its worktree has a task already or is gone, or Atlas did not see the session while it ran. One in the
+project's main folder and other agents than Claude Code have no button. On macOS alone, as the list is read there.
+
 Then one sentence says what it does, and whether it needs the person. One at rest is said to have answered, never to be done, as an agent that asks in plain words rests
 too. Under that stand, for a Claude Code session, **Your last request** and, once the agent rests, over it
 **Its last answer**, with its tables and code and without its pictures: a long one shows its start and its closing words, where an agent asks, and opens

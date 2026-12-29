@@ -1,7 +1,7 @@
 //! The last list of each config home. A home that was not read keeps what it said, and each of its
 //! sessions its last word for a while: a list that did not come says nothing of anybody.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::ReadStatus;
 use super::parse::{ListedSession, SessionState};
@@ -141,10 +141,21 @@ impl HeldList {
 
     /// Every session once, though two homes list it. O(sessions²).
     pub(super) fn sessions(&self) -> Vec<&ListedSession> {
-        let mut merged: Vec<&ListedSession> = vec![];
-        for session in self.by_trust().flat_map(|list| &list.sessions) {
-            if !merged.iter().any(|kept| is_same_session(kept, session)) {
-                merged.push(session);
+        let sessions = self.sessions_by_home().into_iter();
+        sessions.map(|(_, session)| session).collect()
+    }
+
+    /// Those sessions, each with the config home it runs with. O(sessions²).
+    pub(super) fn sessions_by_home(&self) -> Vec<(&Path, &ListedSession)> {
+        let mut merged: Vec<(&Path, &ListedSession)> = vec![];
+        for list in self.by_trust() {
+            for session in &list.sessions {
+                if !merged
+                    .iter()
+                    .any(|(_, kept)| is_same_session(kept, session))
+                {
+                    merged.push((&list.home, session));
+                }
             }
         }
         merged

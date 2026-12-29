@@ -294,3 +294,57 @@ fn a_terminal_alone_opens_in_a_worktree_that_is_there() {
     assert_eq!(desk.said("where").unwrap().trim_end(), folder);
     assert!(desk.calls().is_empty());
 }
+
+#[test]
+fn an_ended_conversation_goes_on_in_its_own_worktree_and_again_after_a_restart() {
+    let mut desk = Desk::new();
+    let (shop, there) = (desk.at("shop"), desk.at("beside"));
+    git(
+        &shop,
+        &[
+            "worktree",
+            "add",
+            "-qb",
+            "fix/login",
+            there.to_str().unwrap(),
+        ],
+    );
+    let conversation = Uuid::new_v4();
+    let began = format!("home/said/began-{conversation}");
+    fs::write(desk.at(&began), "").unwrap();
+
+    let found = desk.work.worktree_of(&there).unwrap();
+    assert_eq!((&found.main, &found.top), (&shop, &there));
+    let Err(Refusal::BranchOpenHere { folder }) = desk.work.worktree_of(&shop) else {
+        panic!("no task works in the main checkout")
+    };
+    assert_eq!(folder, shop);
+
+    let ask = |reference: &str| Ask {
+        own: on(reference),
+        conversation: Some(conversation),
+        ..desk.ask("")
+    };
+    desk.branch_with_work("free");
+    let elsewhere = desk
+        .work
+        .start(&Turns::of_the_app(), &ask("refs/heads/free"));
+    assert!(
+        matches!(elsewhere, StartAnswer::Refused { .. }),
+        "a new folder would not hold the conversation: {elsewhere:?}"
+    );
+    let StartAnswer::Started { task } = desk.work.start(&Turns::of_the_app(), &ask(&found.branch))
+    else {
+        panic!("it goes on")
+    };
+    assert_eq!(task.folder, there);
+    let resumed = |times: usize| Some(format!("resume {conversation}\n").repeat(times));
+    let told = || format!("{:?}", desk.said("calls"));
+    until(|| desk.said("calls") == resumed(1), told);
+
+    desk.restart();
+    let rows = desk.work.list().unwrap();
+    desk.work.continue_with(rows[0].id, "", SIZE).unwrap();
+    let told = || format!("{:?}", desk.said("calls"));
+    until(|| desk.said("calls") == resumed(2), told);
+}

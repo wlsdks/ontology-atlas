@@ -54,6 +54,15 @@ pub struct ForThisTask {
     pub opens: Opens,
 }
 
+/// A worktree beside the main checkout, with a branch checked out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkedWorktree {
+    pub main: PathBuf,
+    pub top: PathBuf,
+    /// By its full name.
+    pub branch: String,
+}
+
 /// What stands in the task's first terminal.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Opens {
@@ -274,6 +283,21 @@ impl Held {
 }
 
 impl StartedWork {
+    /// The linked worktree that `folder` lies in, for a task that goes on in it.
+    pub fn worktree_of(&self, folder: &Path) -> Result<LinkedWorktree, Refusal> {
+        let checkout = Checkout::granted(folder, &self.settings)?;
+        if !checkout.is_linked {
+            let folder = checkout.top;
+            return Err(Refusal::BranchOpenHere { folder });
+        }
+        let branch = checkout.git.line(&["symbolic-ref", "--quiet", "HEAD"]);
+        Ok(LinkedWorktree {
+            main: checkout.main(&self.settings),
+            branch: branch.ok_or(Refusal::BranchGone)?,
+            top: checkout.top,
+        })
+    }
+
     /// Keeps what a person told of new tasks in `folder` from here on. Without this call every
     /// project starts Atlas's own way.
     pub fn keep_settings_in(&self, folder: &Path) {

@@ -41,10 +41,10 @@ pub use project_commands::ProjectCommand;
 pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
 pub use tasks::{
     Ask, BranchToStartFrom, CheckedAccount, ChosenPlace, ChosenStart, EndedTask, FolderClaimed,
-    ForThisTask, KeptBranch, KeptFolder, KeptPlace, KeptStart, NewTaskChoices, NewTaskSetting,
-    NotSettled, Opens, OwnStatusLine, PlaceStands, ProjectFolder, SettingChange, SettingName,
-    SettingNotKept, SettingUndo, Settings, SettingsFile, Standing, StartedWork, Talks, TaskEnd,
-    TaskFolder, TaskFolders, TaskWorktree, signed_in,
+    ForThisTask, KeptBranch, KeptFolder, KeptPlace, KeptStart, LinkedWorktree, NewTaskChoices,
+    NewTaskSetting, NotSettled, Opens, OwnStatusLine, PlaceStands, ProjectFolder, SettingChange,
+    SettingName, SettingNotKept, SettingUndo, Settings, SettingsFile, Standing, StartedWork, Talks,
+    TaskEnd, TaskFolder, TaskFolders, TaskWorktree, signed_in,
 };
 pub use terminal_host::{
     Arrived, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,

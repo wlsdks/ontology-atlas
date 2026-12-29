@@ -65,6 +65,7 @@ impl Desk {
                 opens: Opens::Shell,
                 ..ForThisTask::default()
             },
+            conversation: None,
             report: ReportAsked::No,
             account: AccountId::Terminal,
             size: SIZE,
