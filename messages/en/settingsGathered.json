@@ -52,8 +52,8 @@
       "keywords": "steps subagents commands files tools time monitor read"
     },
     "autoClear": {
-      "label": "Auto-clear build cache when space is low",
-      "caption": "Pick below how much free space Atlas clears, in This computer.",
+      "label": "Set auto-clear for build cache",
+      "caption": "In This computer, choose how low free space gets before Atlas clears build cache.",
       "keywords": "disk space free storage build cache cargo target auto clear full"
     }
   },

@@ -43,7 +43,7 @@ const mount = () => render(<IntlProvider locale="ko" messages={ko}><ToastProvide
 const said = () => screen.queryAllByText(/빌드 캐시가 \d+ GB 쌓였어요/).map(message => message.textContent);
 const measured = () => read.mock.calls.filter(([, readsFigure]) => readsFigure).length;
 
-it('says once that build cache piled up, and leads to where it is set', async () => {
+it('says that build cache piled up, and leads to where it is set', async () => {
   pileGb = 62;
   mount();
   await act(() => vi.advanceTimersByTimeAsync(3000));
@@ -54,6 +54,21 @@ it('says once that build cache piled up, and leads to where it is set', async ()
   const asked = read.mock.calls.length;
   await minutes(120);
   expect(read.mock.calls.length, 'nothing is looked at after that').toBe(asked);
+  expect(autoClearOffer.read(), 'it was answered').toBe(false);
+});
+
+it('comes back with the next start when it went by itself, and not once it was closed', async () => {
+  pileGb = 62;
+  const first = mount();
+  await minutes(60);
+  expect(said(), 'said once while Atlas runs').toEqual([]);
+  expect(autoClearOffer.read()).toBe(true);
+  first.unmount();
+  mount();
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+  expect(said()).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Close notification' }));
+  expect(autoClearOffer.read()).toBe(false);
 });
 
 it('waits for the person to look before it says so', async () => {

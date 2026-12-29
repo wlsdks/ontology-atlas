@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { autoClearOffer } from '@/shared/lib/preferences/auto-clear-offer-preference';
@@ -25,17 +25,18 @@ interface Seen {
 }
 
 /**
- * Says once on this computer that build cache piled up, with the way to where it can be cleared by itself. Whoever has
- * the rule on in a repository that is looked at knows it already and is told nothing.
+ * Says that build cache piled up, with the way to where it can be cleared by itself: once each time Atlas runs, until the
+ * person presses or closes it. Whoever has the rule on in a repository that is looked at is told nothing.
  */
 export function AutoClearOffer() {
   const { root } = useWorkRepository(true);
   const t = useTranslations('agentAttention.notice.autoClearOffer');
   const toast = useToast();
+  const isSaid = useRef(false);
 
   /** Milliseconds until the next look; `null` when there is none. */
   const look = useEffectEvent(async (repository: string, seen: Seen): Promise<number | null> => {
-    if (!autoClearOffer.read()) return null;
+    if (isSaid.current || !autoClearOffer.read()) return null;
     // The panel shows nothing of the disk while its reads are off.
     if (!loadRead.read()) return EACH_LOOK_MS;
     const reply = await readBuildOutput(repository, false);
@@ -60,8 +61,13 @@ export function AutoClearOffer() {
     if (size === null) return EACH_LOOK_MS;
     // The panel shows the row itself; somebody who looks elsewhere would miss a message that goes by itself.
     if (computerPanel.isOpen() || !document.hasFocus()) return UNSEEN_MS;
-    autoClearOffer.write(false);
-    toast.show(t('message', { size }), 'info', { label: t('open'), onClick: computerPanel.open }, { waits: true });
+    isSaid.current = true;
+    const isAnswered = () => autoClearOffer.write(false);
+    const open = () => {
+      isAnswered();
+      computerPanel.open();
+    };
+    toast.show(t('message', { size }), 'info', { label: t('open'), onClick: open }, { waits: true, onClosed: isAnswered });
     return null;
   });
 
