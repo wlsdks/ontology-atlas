@@ -7,7 +7,7 @@ import { IconButton } from "@/shared/ui";
 import type { DocTab } from "../../lib/doc-tabs/doc-tabs";
 import { controlClass } from '@/shared/ui/control-class';
 import { OntologyMapKindGlyph } from '@/shared/ui/ontology-node/map-kind-glyph';
-import { PAGE_GROUND } from '@/shared/ui/page-ground';
+import { areaRowClass } from '@/shared/ui/surfaces/area';
 
 export interface DocsVaultTabStripProps {
   tabs: DocTab[];
@@ -129,10 +129,10 @@ export function DocsVaultTabStrip({
             data-token="docs-tab"
             data-active={active ? "true" : undefined}
             className={cn(
-              "group relative mt-1.5 flex flex-none items-stretch rounded-t-card transition-colors",
-              active
-                ? PAGE_GROUND
-                : "hover:bg-[color:var(--color-overlay-1)]",
+              "group relative my-1.5 mr-1 flex flex-none items-stretch transition-colors",
+              areaRowClass(active),
+              "w-auto",
+              !active && "hover:bg-[color:var(--color-overlay-1)]",
             )}
             style={{
               minWidth: "var(--docs-tab-min)",
@@ -157,7 +157,7 @@ export function DocsVaultTabStrip({
                 size: "sm",
                 tone: active ? "strong" : "muted",
                 className: cn(
-                  "min-w-0 flex-1 gap-1.5 rounded-tl-card pl-3 pr-1",
+                  "min-w-0 flex-1 gap-1.5 rounded-l-card pl-3 pr-1",
                   !active && "group-hover:text-[color:var(--color-text-secondary)]",
                 ),
               })}

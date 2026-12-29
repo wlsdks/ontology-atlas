@@ -13,10 +13,10 @@ export const FOLDED_QUESTION = {
   document: '@max-[44rem]/code:order-2 @max-[44rem]/code:-mr-6',
   /** Out to the pane's edges over its own 24 px gutter. Its presses stand in the room the pane keeps clear for it, so reaching one never scrolls. */
   answers:
-    '@max-[44rem]/code:[&_:is(a,button,input)]:-scroll-mb-26 @max-[44rem]/code:sticky @max-[44rem]/code:bottom-0 @max-[44rem]/code:z-10 @max-[44rem]/code:order-3 @max-[44rem]/code:-mx-6 @max-[44rem]/code:mt-auto @max-[44rem]/code:grid @max-[44rem]/code:auto-cols-fr @max-[44rem]/code:grid-flow-col @max-[44rem]/code:gap-3 @max-[44rem]/code:space-y-0 @max-[44rem]/code:border-t @max-[44rem]/code:border-[color:var(--color-divider)] @max-[44rem]/code:bg-[color:var(--color-canvas)] @max-[44rem]/code:px-6 @max-[44rem]/code:pt-3 @max-[44rem]/code:pb-3.5',
+    '@max-[44rem]/code:[&_:is(a,button,input)]:-scroll-mb-26 @max-[44rem]/code:sticky @max-[44rem]/code:bottom-0 @max-[44rem]/code:z-10 @max-[44rem]/code:order-3 @max-[44rem]/code:-mx-6 @max-[44rem]/code:mt-auto @max-[44rem]/code:grid @max-[44rem]/code:auto-cols-fr @max-[44rem]/code:grid-flow-col @max-[44rem]/code:gap-3 @max-[44rem]/code:space-y-0 @max-[44rem]/code:border-t @max-[44rem]/code:border-[color:var(--color-divider)] @max-[44rem]/code:bg-[color:var(--color-elevated)] @max-[44rem]/code:px-6 @max-[44rem]/code:pt-3 @max-[44rem]/code:pb-3.5',
   /** What an answer opens rises from the bar's own top line and covers the code, never the answers. */
   opened:
-    '@max-[44rem]/code:absolute @max-[44rem]/code:inset-x-0 @max-[44rem]/code:bottom-[calc(100%+1px)] @max-[44rem]/code:m-0 @max-[44rem]/code:max-h-[40dvh] @max-[44rem]/code:overflow-y-auto @max-[44rem]/code:border-t @max-[44rem]/code:border-[color:var(--color-divider)] @max-[44rem]/code:bg-[color:var(--color-canvas)] @max-[44rem]/code:px-6 @max-[44rem]/code:pt-4 @max-[44rem]/code:pb-3.5',
+    '@max-[44rem]/code:absolute @max-[44rem]/code:inset-x-0 @max-[44rem]/code:bottom-[calc(100%+1px)] @max-[44rem]/code:m-0 @max-[44rem]/code:max-h-[40dvh] @max-[44rem]/code:overflow-y-auto @max-[44rem]/code:border-t @max-[44rem]/code:border-[color:var(--color-divider)] @max-[44rem]/code:bg-[color:var(--color-elevated)] @max-[44rem]/code:px-6 @max-[44rem]/code:pt-4 @max-[44rem]/code:pb-3.5',
 } as const;
 
 /** One thing stands open over the bar at a time: each gives way to those before it. */

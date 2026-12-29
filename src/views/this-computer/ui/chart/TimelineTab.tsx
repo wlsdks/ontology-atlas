@@ -11,7 +11,7 @@ import type { Chart } from '../../model/chart-choice';
 import { useBox, type Box } from './Drawing';
 import { Plot } from './Plot';
 import { SessionSteps } from './SessionSteps';
-import { STEPS_WIDTH, type TimelineSize } from './timeline-layout';
+import { STEPS_GAP, STEPS_WIDTH, type TimelineSize } from './timeline-layout';
 import { momentAt, momentsIn, recordOf, windowOf } from './timeline-series';
 import { commitsOf, failuresOf, stepsOf } from './timeline-work';
 import { WatchList } from './WatchList';
@@ -33,7 +33,7 @@ export function TimelineTab({ monitor, chart }: { monitor: Monitor; chart: Chart
   const { selected, trail } = monitor;
   const steps = useMemo(() => (selected && size !== 's' ? stepsOf([selected], trail.hands) : []), [selected, size, trail.hands]);
   // Told rather than measured, so the plot takes its new width in the frame the steps come in.
-  const box = room && { width: room.width - (steps.length > 0 ? STEPS_WIDTH[size] : 0), height: room.height };
+  const box = room && { width: room.width - (steps.length > 0 ? STEPS_WIDTH[size] + STEPS_GAP : 0), height: room.height };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <span aria-hidden className="pointer-events-none invisible absolute">
@@ -47,7 +47,7 @@ export function TimelineTab({ monitor, chart }: { monitor: Monitor; chart: Chart
           <Button size="md" variant="primary" className="mt-4" onClick={() => writeLoadRead(true)}>{t('reads.turnOn')}</Button>
         </div>
       ) : null}
-      <WatchList monitor={monitor} />
+      <WatchList monitor={monitor} endsOnArea={selected !== null && steps.length > 0} />
       <div ref={panes} className="flex min-h-0 flex-1">
         <ChartPane monitor={monitor} chart={chart} size={size} box={box} off={off} codeAdvance={advance.label} />
         {selected && steps.length > 0 ? <SessionSteps hue={selected.hue} steps={steps} width={STEPS_WIDTH[size]} codeAdvance={advance.label} /> : null}

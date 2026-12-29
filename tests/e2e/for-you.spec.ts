@@ -12,7 +12,7 @@ import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
 import { TOAST_SHIFT_VAR } from '../../src/shared/ui/toast/toast-clearance';
 import { MAP_CHAT_DOOR } from './map-chat-door';
-import { SHEET_GAP } from './page-fit';
+import { AREA_GAP, AREA_INSET, SHEET_GAP } from './page-fit';
 
 /**
  * For you behind the desktop bridge. The documents' rows are what Rust's `for_you_rows` answers
@@ -493,10 +493,11 @@ test.describe('the two panes fill the page', () => {
       const bar = (await page.getByTestId('status-bar').boundingBox())!;
       for (const pane of ['for-you-queue', 'for-you-stage']) {
         const box = (await page.getByTestId(pane).boundingBox())!;
-        expect(Math.abs(box.y + box.height - (bar.y - SHEET_GAP)), pane).toBeLessThanOrEqual(1);
+        const foot = pane === 'for-you-stage' ? AREA_INSET : 0;
+        expect(Math.abs(box.y + box.height - (bar.y - SHEET_GAP - foot)), pane).toBeLessThanOrEqual(1);
       }
       const stageBox = (await page.getByTestId('for-you-stage').boundingBox())!;
-      expect(Math.abs(stageBox.x + stageBox.width - (size.width - SHEET_GAP))).toBeLessThanOrEqual(1);
+      expect(Math.abs(stageBox.x + stageBox.width - (size.width - SHEET_GAP - AREA_GAP))).toBeLessThanOrEqual(1);
       await expect(page.getByTestId('for-you-quote')).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId('for-you-sheet')).toBeVisible();
       await expect(page.locator(SEND)).toBeInViewport({ ratio: 1 });
@@ -523,7 +524,7 @@ test.describe('the two panes fill the page', () => {
     await expect(page.getByTestId('for-you-queue').getByRole('link')).toHaveText(/New task, new session/);
     await waitForAnimationsDone(page.locator('body'));
     const [queue, work, stage] = [(await page.getByTestId('for-you-queue').boundingBox())!, (await page.getByTestId('for-you-work').boundingBox())!, (await page.getByTestId('for-you-stage').boundingBox())!];
-    expect(Math.abs(queue.width + stage.width - work.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(queue.width + stage.width + AREA_GAP - work.width)).toBeLessThanOrEqual(1);
     expect(await overflowing(page)).toEqual([]);
   });
 });
@@ -555,10 +556,10 @@ test.describe('the Undo toast', () => {
       await expect(async () => {
         const box = (await toast.boundingBox())!;
         const sheet = (await page.getByTestId('for-you-stage').boundingBox())!;
-        // Centred on the sheet, less the step aside it takes when a control stands within its gap
+        // Centred between the list and the sheet's side, which the area ends a gap before, less the step aside it takes when a control stands within its gap
         // (`toast-clearance.ts`): the queue's rows are taller in some systems' Korean type.
         const aside = await page.evaluate((name) => Number.parseFloat(document.documentElement.style.getPropertyValue(name)) || 0, TOAST_SHIFT_VAR);
-        expect(Math.abs(box.x - aside + box.width / 2 - (sheet.x + sheet.width / 2))).toBeLessThanOrEqual(2);
+        expect(Math.abs(box.x - aside + box.width / 2 - (sheet.x + (sheet.width + AREA_GAP) / 2))).toBeLessThanOrEqual(2);
         const buttons = await stage.getByRole('button').all();
         expect(buttons.length).toBeGreaterThan(0);
         for (const button of buttons) {
