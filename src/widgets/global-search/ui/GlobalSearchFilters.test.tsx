@@ -268,6 +268,21 @@ describe("GlobalSearch filters on the map", () => {
     expect(document.activeElement).toBe(pill("Relations: select on map"));
   });
 
+  it("goes back to the field on Escape from values a pointer opened, and to the pill from values a key opened", async () => {
+    renderSearch();
+    await settled();
+    await openReview();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByTestId("global-search-filter-values")).not.toBeInTheDocument();
+    expect(field()).toHaveFocus();
+
+    pill(filters.review).focus();
+    fireEvent.keyDown(pill(filters.review), { key: "Enter" });
+    await waitFor(() => expect(screen.getByTestId("global-search-filter-values")).toBeInTheDocument());
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(pill(filters.review)).toHaveFocus();
+  });
+
   it("says Relations needs a selection when nothing is selected, and counts nothing", async () => {
     renderSearch();
     await settled();

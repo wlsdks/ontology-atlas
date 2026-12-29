@@ -192,6 +192,7 @@ export function GlobalSearch({
   /** Asked once the dialog has let go of focus, or its focus return would take the caret from the message box. */
   const askOnCloseRef = useRef<string | null>(null);
   const keyboardInteractionRef = useRef(false);
+  const openedByRef = useRef<"pointer" | "keyboard">("keyboard");
   const contentRef = useRef<HTMLDivElement | null>(null);
   /*
    * Release focus as soon as `open` turns false so the next key reaches the page during the exit
@@ -506,7 +507,8 @@ export function GlobalSearch({
 
   const focusField = () => inputRef.current?.focus({ preventScroll: true });
   const pillKey = focusKey !== null && filterKeys.includes(focusKey) ? focusKey : (filterKeys[0] ?? "domain");
-  const openPill = (key: FilterKeyName) => {
+  const openPill = (key: FilterKeyName, by: "pointer" | "keyboard") => {
+    openedByRef.current = by;
     setFocusKey(key);
     setPick(null);
     setOpenKey((current) => (current === key ? null : key));
@@ -678,11 +680,12 @@ export function GlobalSearch({
     open,
     onEscape: () => {
       keyboardInteractionRef.current = true;
-      // The values close to the pill that opened them; a pill hands the key back to the field.
+      // The values close to the pill whose key opened them; a pill hands the key back to the field.
       if (openKey !== null) {
         const key = openKey;
         setOpenKey(null);
-        pillRefs.current.get(key)?.focus();
+        if (openedByRef.current === "keyboard") pillRefs.current.get(key)?.focus();
+        else focusField();
         return;
       }
       if (document.activeElement instanceof HTMLElement && document.activeElement.dataset.filterPillOpen !== undefined) {
