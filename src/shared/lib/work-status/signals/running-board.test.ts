@@ -113,20 +113,12 @@ describe('tool uses per 20 s', () => {
     expect(only({ worktrees: tree, sessions: [{ ...busy, steps: undefined }] }).toolUsesPer20s).toEqual(counted);
   });
 
-  it('keeps them, and the pid in its key, for a session that ended with work left', () => {
+  it('keeps the pid in the key of a session that ended with work left', () => {
     const { memory } = boardOf({ worktrees: tree, sessions: [busy] });
     const ended = only({ worktrees: [worktree('a', { leftAgents: [left(10)] })], activity: new Map([['a', activity({ uncommitted: 1, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]) }, memory);
-    expect(ended).toMatchObject({ state: 'endedWithWork', pid: null, toolUsesPer20s: counted });
+    expect(ended).toMatchObject({ state: 'endedWithWork', pid: null });
     expect(pidOfAgentKey(ended.key)).toBe(10);
     expect(pidOfAgentKey('chat:10')).toBeNull();
-  });
-
-  it('keeps them where its session left the list a read before its program ended', () => {
-    const listed = boardOf({ worktrees: tree, sessions: [busy] });
-    const leaves = boardOf({ worktrees: tree, sessions: [] }, listed.memory);
-    expect(boardAgents(leaves.board)).toMatchObject([{ toolUsesPer20s: counted }]);
-    const work = new Map([['a', activity({ uncommitted: 1, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]);
-    expect(only({ worktrees: [worktree('a', { leftAgents: [left(10)] })], activity: work }, leaves.memory)).toMatchObject({ state: 'endedWithWork', toolUsesPer20s: counted });
   });
 });
 

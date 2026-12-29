@@ -20,6 +20,8 @@ export interface RegisteredSession {
   agent: RunningAgent;
   name: string;
   endedAtMs: number | null;
+  /** Its agent's while the list names it, and the last known after that. */
+  toolUsesPer20s: RunningAgent['toolUsesPer20s'];
 }
 
 /** What a reload of the page keeps of a session: which program it is, and nothing it is called or works in. */
@@ -152,7 +154,9 @@ export function registerSessions(registry: SessionRegistry, agents: readonly Run
     if (agent) {
       waiting.delete(agent);
       const endedAtMs = endOf(agent);
-      kept.push(agent === held.agent && endedAtMs === held.endedAtMs ? held : { ...held, agent, name: nameAfter(held, agent), endedAtMs });
+      const toolUsesPer20s = agent.isListed ? agent.toolUsesPer20s : held.toolUsesPer20s;
+      const isAsHeld = agent === held.agent && endedAtMs === held.endedAtMs && toolUsesPer20s === held.toolUsesPer20s;
+      kept.push(isAsHeld ? held : { ...held, agent, name: nameAfter(held, agent), endedAtMs, toolUsesPer20s });
       continue;
     }
     const endedAtMs = held.endedAtMs ?? lastHereOf(held, left) ?? nowMs;
@@ -171,7 +175,7 @@ export function registerSessions(registry: SessionRegistry, agents: readonly Run
     if (before) free.delete(before);
     const number = before?.number ?? lowestFree(taken);
     taken.add(number);
-    kept.push({ key: before?.key ?? `k${next}`, number, hue: hueOfNumber(number), agent, name: nameOf(agent), endedAtMs: endOf(agent) });
+    kept.push({ key: before?.key ?? `k${next}`, number, hue: hueOfNumber(number), agent, name: nameOf(agent), endedAtMs: endOf(agent), toolUsesPer20s: agent.toolUsesPer20s });
     if (!before) next += 1;
   }
   const sessions = kept.sort((a, b) => a.number - b.number);
