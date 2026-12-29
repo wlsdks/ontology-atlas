@@ -21,7 +21,9 @@ export function OpenedHead({ title, above, asked, whose, lede, action }: { title
         {isTitleAlone ? null : (
           <p className="mt-1.5 max-w-[56.25rem] whitespace-pre-line break-words text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
             {t('quote', { words: asked })}
-            <span className="ml-2.5 inline-block whitespace-nowrap text-body text-[color:var(--color-text-quaternary)]">{whose}</span>
+            {/* A space, not a margin, which would stay in front of the words on a line of their own. */}
+            {'\u2002'}
+            <span className="whitespace-nowrap text-body text-[color:var(--color-text-quaternary)]">{whose}</span>
           </p>
         )}
         {lede ? <p className="mt-1.5 max-w-[56.25rem] break-words text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{lede}</p> : null}
