@@ -10,7 +10,7 @@
     "ask": {
       "review": "从 {count} 个待审阅项里挑出该先看的",
       "changed": "总结最近 {days, plural, =1 {一} other {#}} 天改动的 {count} 个概念",
-      "oddest": "这张地图现在最不对劲的地方在哪里？",
+      "oddest": "这个文件夹的地图现在最不对劲的地方在哪里？",
       "newFolder": "告诉我这个文件夹里有什么"
     },
     "foot": {
