@@ -19,9 +19,9 @@ export interface PlayedScene {
 /**
  * Puts a scene on a stage and plays it. `fetchScene` must keep its identity, since another one takes
  * the scene down and brings the next; one that arrives after it was replaced never reaches the stage.
- * `null` brings nothing yet.
+ * `null` brings nothing: the opening is not known yet, or it draws no scene.
  */
-export function useScene(stage: RefObject<HTMLElement | null>, fetchScene: (() => Promise<StageScene>) | null, share = 0): PlayedScene {
+export function useScene(stage: RefObject<HTMLElement | null>, fetchScene: (() => Promise<StageScene>) | null): PlayedScene {
   const still = usePrefersReducedMotion();
   const player = useRef<ScenePlayer | null>(null);
   const [played, setPlayed] = useState<{ of: typeof fetchScene; state: PlayState | null } | null>(null);
@@ -36,7 +36,7 @@ export function useScene(stage: RefObject<HTMLElement | null>, fetchScene: (() =
     void fetchScene()
       .then((stageScene) => {
         if (left) return;
-        player.current = playScene(stageScene(host), { view: host, onState: say, still, share });
+        player.current = playScene(stageScene(host), { view: host, onState: say, still });
         resized.observe(host);
       })
       .catch(() => {
@@ -53,12 +53,13 @@ export function useScene(stage: RefObject<HTMLElement | null>, fetchScene: (() =
       player.current = null;
       host.replaceChildren();
     };
-  }, [fetchScene, share, stage, still]);
+  }, [fetchScene, stage, still]);
 
+  const shown = fetchScene ? played : null;
   return {
-    state: played?.state ?? null,
-    waiting: fetchScene !== null && played !== null && played.of !== fetchScene,
-    failed: played !== null && played.state === null,
+    state: shown?.state ?? null,
+    waiting: shown !== null && shown.of !== fetchScene,
+    failed: shown !== null && shown.state === null,
     press: () => player.current?.press(),
     point(place) {
       const box = stage.current?.getBoundingClientRect();

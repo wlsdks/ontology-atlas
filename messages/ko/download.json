@@ -49,14 +49,14 @@
         "text": "찾아보기를 누르고 Git 저장소를 고르세요. atlas 폴더를 만들지 물으면 ‘그대로 열기’를 누르세요."
       },
       "task": {
-        "title": "작업에서 할 일을 적고 시작을 눌러요",
-        "text": "Atlas가 새 워크트리와 브랜치를 만들어 Claude Code를 시작하고, 빼놓은 일을 보고해 달라고 부탁해요. 폴더를 믿는지 Claude Code가 물으면 Yes를 고르세요."
+        "title": "작업에서 새 워크트리를 열고 할 일을 적어요",
+        "text": "‘워크트리 만들기’를 누르면 Atlas가 새 워크트리와 브랜치를 만들어 Claude Code를 시작하고, 빼놓은 일을 보고해 달라고 부탁해요. 폴더를 믿는지 Claude Code가 물으면 Yes를 고르세요."
       }
     },
     "differs": {
       "title": "컴퓨터마다 다른 점",
       "mac": "모든 기능을 쓸 수 있어요. 새 버전은 앱이 알려 주고 앱 안에서 설치돼요. 에이전트나 터미널이 처음 일할 때 Atlas가 로그인 항목에 등록돼요. 설정 › 일반에서 끌 수 있어요.",
-      "windows": "창을 닫으면 Atlas가 종료되고, 작업과 하네스의 일부 기능은 Mac에만 있어요. 새 버전이 나와도 앱이 알려 주지 않으니 이 페이지에서 확인하세요. SignPath Foundation이 무료 코드 서명을 마련해 줬지만 인증서가 아직 나오지 않아 서명은 없어요. <policy>코드 서명 정책</policy>",
+      "windows": "창을 닫으면 Atlas가 종료되고, 작업과 하네스의 일부 기능은 Mac에만 있어요. Claude 계정 여러 개와 규칙 버전도 아직 쓸 수 없어요. 새 버전이 나와도 앱이 알려 주지 않으니 이 페이지에서 확인하세요. SignPath Foundation이 무료 코드 서명을 마련해 줬지만 인증서가 아직 나오지 않아 서명은 없어요. <policy>코드 서명 정책</policy>",
       "linux": "창을 닫으면 Atlas가 종료되고, 작업과 하네스의 일부 기능은 Mac에만 있어요. 새 버전은 앱이 알려 줘요. AppImage는 앱이 파일을 바꾸고, .deb와 .rpm은 설치 명령 한 줄을 보여 줘요. AppImage는 앱 메뉴에 등록되지 않아요.",
       "noneTitle": "앱이 없는 기기",
       "none": "Intel Mac, Arm Linux, 휴대폰, 태블릿. Intel Mac에서는 <guide>소스 코드에서 MCP 서버를 실행</guide>할 수 있어요."
@@ -145,45 +145,7 @@
     },
     "window": {
       "title": "AI 에이전트에게 맡기고, 끝나면 보고부터 보세요.",
-      "legend": "예시예요. 보고는 에이전트가 쓰고, Atlas는 맞는지 검사하지 않아요.",
-      "alt": "Atlas 앱의 예시 화면",
-      "job": "무료 배송 버그 고치기",
-      "jobStock": "재고가 적으면 알리기",
-      "jobPhone": "전화번호로 주문 찾기",
-      "task": "5만 원 넘게 사도 배송비가 붙어. 고쳐 줘.",
-      "ran": "명령 2개 실행",
-      "said": "고쳤어요. 테스트 214개도 모두 통과했어요.",
-      "answered": "08:56에 답변 마침",
-      "took": "18분 걸림",
-      "writeHint": "Claude Code에 메시지 보내기",
-      "ended": "방금 끝남",
-      "report": "Claude Code의 보고",
-      "leftWhy": "주문 내역 화면은 안 고쳤어요. 무료로 배송한 주문에도 아직 배송비 3,000원이 보여요:",
-      "decided": "알아서 정한 것",
-      "decidedWhat": "무료 배송 기준 50,000원은 그대로 두고, 비교하는 금액만 바꿨어요",
-      "safe": "새 워크트리에서 일해요. 지금 폴더의 파일은 그대로 있어요.",
-      "ask": "빼놓은 일과 확인 안 한 것도 보고받기",
-      "map": "지도",
-      "harness": "하네스",
-      "wiki": "위키",
-      "turn": "내 차례",
-      "work": "작업",
-      "review": "리뷰",
-      "agents": "에이전트",
-      "newJob": "새 워크트리",
-      "read": "파일 3개 읽음",
-      "changedFiles": "파일 {count}개 바꿈",
-      "edited": "바꿈",
-      "fileAndMore": "{file} 외 {count}개",
-      "minutes": "{minutes}분째",
-      "thisTime": "이번에 파일 3개",
-      "left": "빼놓은 일",
-      "unsure": "확인 안 한 것",
-      "unsureWhat1": "실제 결제 화면. 이 컴퓨터에는 결제 키가 없어요",
-      "unsureWhat2": "오늘 이전에 결제한 주문",
-      "files": "바뀐 파일",
-      "branch": "새 브랜치",
-      "start": "시작"
+      "legend": "예시예요. 보고는 에이전트가 쓰고, Atlas는 맞는지 검사하지 않아요."
     },
     "compass": {
       "title": "AI가 빼놓은 일을 Atlas가 가리켜 줘요.",

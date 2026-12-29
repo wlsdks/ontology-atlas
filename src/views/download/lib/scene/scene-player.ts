@@ -22,26 +22,16 @@ export interface ScenePlayerOptions {
   onState(state: PlayState): void;
   /** Shows the last frame and never moves by itself: the visitor asked for less motion. */
   still: boolean;
-  /** The share of `view` that must be on the screen before the first play. */
-  share?: number;
 }
 
 /** A frame that comes late moves the play no further than two frames of a 60 Hz screen. */
 const LONGEST_STEP_MS = 34;
 
-/** A view taller than the window never shows its share, so this much of the window filled by it is enough. */
-const WINDOW_FILLED = 0.8;
-/** How often a view is looked at on its way to its share. */
-const STEPS = [0.2, 0.4, 0.6, 0.7, 0.8, 0.9, 1];
-
-const isEnough = ({ intersectionRatio, intersectionRect, rootBounds }: IntersectionObserverEntry, share: number) =>
-  intersectionRatio >= share || (rootBounds !== null && intersectionRect.height >= rootBounds.height * WINDOW_FILLED);
-
 /**
  * Plays a scene once when it is on the screen and rests on its last frame. Out of sight or in a hidden
  * tab it stops, and goes on by itself only if it had not been stopped by hand.
  */
-export function playScene(scene: Scene, { view, onState, still, share = 0 }: ScenePlayerOptions): ScenePlayer {
+export function playScene(scene: Scene, { view, onState, still }: ScenePlayerOptions): ScenePlayer {
   let at = 0;
   let last: number | null = null;
   let state: PlayState = 'ready';
@@ -95,15 +85,11 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
   at = still ? scene.total : 0;
   say(still ? 'resting' : 'ready');
 
-  const watch = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry) return;
-      // Once it has begun, any part of it on the screen keeps it going.
-      seen = entry.isIntersecting && (at > 0 || isEnough(entry, share));
-      follow();
-    },
-    { threshold: share > 0 ? [0, ...STEPS.map((step) => step * share)] : 0 },
-  );
+  const watch = new IntersectionObserver(([entry]) => {
+    if (!entry) return;
+    seen = entry.isIntersecting;
+    follow();
+  });
   watch.observe(view);
   document.addEventListener('visibilitychange', follow);
 
@@ -123,7 +109,7 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
     },
     redraw: () => scene.draw(at, answer.read()),
     point(place) {
-      if (state !== 'resting' || still || scene.ignoresPointer) return;
+      if (state !== 'resting' || still) return;
       answer.set(place);
       answers.request();
     },

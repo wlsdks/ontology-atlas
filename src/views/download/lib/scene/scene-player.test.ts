@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { playScene, type PlayState } from './scene-player';
 
-type Sight = { isIntersecting: boolean; intersectionRatio: number; intersectionRect: { height: number }; rootBounds: { height: number } };
+type Sight = { isIntersecting: boolean };
 type Watch = (entries: Sight[]) => void;
 let show: Watch;
 const disconnect = vi.fn();
@@ -26,12 +26,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** So much of a view 1000px tall stands in a window of 1000px, or of the height given. */
-const sight = (share: number, window = 1000): Sight[] => [{ isIntersecting: share > 0, intersectionRatio: share, intersectionRect: { height: share * 1000 }, rootBounds: { height: window } }];
-const IN_VIEW = sight(1);
-const OUT_OF_VIEW = sight(0);
+const IN_VIEW: Sight[] = [{ isIntersecting: true }];
+const OUT_OF_VIEW: Sight[] = [{ isIntersecting: false }];
 
-function start(options: { still?: boolean; share?: number } = {}) {
+function start(options: { still?: boolean } = {}) {
   const drawn: number[] = [];
   const states: PlayState[] = [];
   const destroy = vi.fn();
@@ -53,28 +51,6 @@ describe('a website scene', () => {
     show(IN_VIEW);
     vi.advanceTimersByTime(3000);
     expect(drawn).toHaveLength(frames);
-  });
-
-  it('waits for the asked share of itself, and then goes on with less of it in view', () => {
-    const { drawn } = start({ share: 0.5 });
-    show(sight(0.2));
-    vi.advanceTimersByTime(200);
-    expect(drawn).toEqual([0]);
-    show(IN_VIEW);
-    vi.advanceTimersByTime(200);
-    show(sight(0.2));
-    vi.advanceTimersByTime(3000);
-    expect(drawn.at(-1)).toBe(1000);
-  });
-
-  it('plays in a window too low for the asked share, once it fills most of that window', () => {
-    const { drawn } = start({ share: 0.5 });
-    show(sight(0.3, 450));
-    vi.advanceTimersByTime(200);
-    expect(drawn).toEqual([0]);
-    show(sight(0.4, 450));
-    vi.advanceTimersByTime(3000);
-    expect(drawn.at(-1)).toBe(1000);
   });
 
   it('stops out of sight and goes on where it was, unless a hand stopped it', () => {

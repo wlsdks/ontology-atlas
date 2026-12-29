@@ -1,13 +1,14 @@
 import { useEffect, type RefObject } from 'react';
+import type { Opening } from '../../lib/scene/openings';
 
 /** The room every scene leaves at its foot: one line of controls and the space under it. */
 const FOOT_PX = 44;
 
 /**
  * Ends the stage higher by what the controls take beyond the room a scene leaves for them, so that
- * enlarged or wrapped text never stands on the picture's own words.
+ * enlarged or wrapped text never stands on the picture's own words. Measured anew for each opening.
  */
-export function useStageAboveControls(stage: RefObject<HTMLElement | null>, controls: RefObject<HTMLElement | null>): void {
+export function useStageAboveControls(stage: RefObject<HTMLElement | null>, controls: RefObject<HTMLElement | null>, opening: Opening): void {
   useEffect(() => {
     const bar = controls.current;
     if (!bar) return;
@@ -21,5 +22,5 @@ export function useStageAboveControls(stage: RefObject<HTMLElement | null>, cont
     const watch = new ResizeObserver(fit);
     watch.observe(bar);
     return () => watch.disconnect();
-  }, [controls, stage]);
+  }, [controls, opening, stage]);
 }

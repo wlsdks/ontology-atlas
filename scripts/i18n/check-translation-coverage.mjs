@@ -164,7 +164,6 @@ export const ACCEPTED = {
       'navRail.architecture': 'owner keeps Harness as written',
       'searchWidgets.shortcuts.rows.goTo_architecture': 'owner keeps Harness as written',
       'overview.tiles.harness.name': 'the app names the destination Harness in Chinese too',
-      'download.openings.window.harness': 'the app names the destination Harness in Chinese too',
     },
   },
 };

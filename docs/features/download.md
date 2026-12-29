@@ -27,35 +27,42 @@ reduced motion, shows the new page at once.
   canonical home and the sitemap's only page at priority 1.
 - **`/download`** (remade 2026-12-28) is where many people first meet Atlas, so
   its first screen shows what Atlas does and hands over the file. Top to bottom:
-  one of five moving pictures with its own headline, two lines of what the app
+  one of five openings with its own headline, two lines of what the app
   is, the visitor's own file as the one filled button and what it needs; the
-  app's window at work; every file as a button, under the release line (the tag,
+  app's own window; every file as a button, under the release line (the tag,
   linked to the GitHub release, its day in UTC and *What changed*, which links
   to that release's changelog entry); three steps after the download; what
   differs per system; the file check, folded. Every name, size, hash and date
   comes from the generated release facts (`lib/release/release-files.ts` reads
   `macos-release.generated.ts`). It carries the `SoftwareApplication` JSON-LD.
 - **The five openings** (`ui/opening/`, `lib/scene/openings.ts`) tell one made-up
-  job, free shipping in a small store: a map at night whose left-out part rises
-  as an eclipse, a receipt that prints the report, the word "Done." whose shadow
-  says what was not done, the app's window, and a compass whose needle turns to
-  the gap. A script in the page picks one before the first paint, never the one
+  job, free shipping in a small store. Four are drawn scenes behind the words: a
+  map at night whose left-out part rises as an eclipse, a receipt that prints the
+  report, the word "Done." whose shadow says what was not done, and a compass
+  whose needle turns to the gap. The fifth is the app's own window, in the
+  pictures the Overview shows (`ui/app-picture/WorkWindow.tsx`): it stands under
+  the words in the page's flow, and the task still running gives way once to the
+  finished one, in 240 ms, by CSS alone. A script in the page picks one before the first paint, never the one
   this browser saw last (kept in its localStorage, never sent); `?scene=map`,
-  `receipt`, `word`, `window` or `compass` asks for one. Only that picture's code
-  is fetched. It plays once, rests on its last frame and then answers the
+  `receipt`, `word`, `window` or `compass` asks for one. Only that scene's code
+  is fetched, and none for the window. A scene plays once, rests on its last frame and then answers the
   pointer; one button stops, goes on or replays it and another shows the next.
   It stops out of sight and in a hidden tab. Under reduced motion it stands on
   its last frame. With scripts off the headline and the file stand
-  alone; a picture that cannot be fetched leaves them and the way to another, and
-  the app's window below is then left out. The same page in another language keeps
-  the picture.
+  alone above the app's window; a scene that cannot be fetched leaves them and the
+  way to another. The same page in another language keeps the opening.
+- **A phone always opens on the app's window** (below 48rem, whatever was asked
+  for): a drawn scene's labels need more width and stood there on the page's own
+  words. Two cuts, the list of tasks and the finished one's report, follow the
+  words. No scene is fetched and no other one offered. A window that becomes as
+  narrow turns to it too, and keeps it when it widens again.
 - **Whose file** is settled in the browser. The served page holds the Mac's; a
   script marks the visitor's system before the first paint, so on any other
   computer the button's place stays empty until its own file stands there. A
   phone or tablet, Arm Linux and a system the page does not know (ChromeOS, a
   BSD) get a sentence instead of a file.
-- **The app's window** (`WindowSection.tsx`) is the window opening again, played
-  when half of it is on the screen, and left out when the page opened on it.
+- **The app's window under a drawn scene** (`WindowSection.tsx`) is the same
+  picture, still, and is left out where the page opened on it.
 - **Every file is a button, in one order** (`FileButtons.tsx`): Mac, Windows,
   Linux, whatever the guess. Only the fill follows the visitor's computer; the
   static page fills the Mac's. A user agent names no distribution, so on Linux
@@ -69,7 +76,7 @@ reduced motion, shows the new page at once.
   item, that the Windows beta is unsigned and may be stopped, that its tasks and chats are not yet tried with
   the real Claude Code or Codex, and that the AppImage needs libfuse2.
 - **The three steps** end at a started task: install, open a Git repository with
-  **Browse** (not the Code card, which makes a map), and press Start in Work. The
+  **Browse** (not the Code card, which makes a map), and open a new worktree in Work. The
   first is the visitor's system's and names it. *What differs on each computer*
   says how every other system's file is installed, what works there, how a newer
   version arrives, and where to turn the login item off. The Windows step sends a
@@ -91,9 +98,8 @@ reduced motion, shows the new page at once.
   unsigned; they change together.
 - **Old links**: the head boot script forwards a removed section's anchor,
   on `/download` or `/overview`, to the section that holds it now before the
-  page paints: `#faq` to `#leaves`; `#open`, `#build`, `#start`, `#loop` and `#steps`
-  to `#map`; `#refund` to `#wait`; `#search` and `#overlap` to `#map`; `#stock` to
-  `#every-day`; `#screens`, `#demo`, `#ship` and `#source` to the top of
+  page paints: `#faq` to `#leaves`; `#open`, `#build`, `#start`, `#loop`, `#steps` and `#search`
+  to `#map`; `#refund` to `#forYou`; `#overlap` to `#same-part`; `#stock` to `#places`; `#screens`, `#demo`, `#ship` and `#source` to the top of
   `/overview`.
 - **Linux files**: the release facts generator reads the `.deb`, `.rpm` and
   AppImage from the GitHub Release, all three or none, and refuses a release
@@ -140,7 +146,10 @@ meets every place the installed app has, looking as it looks there.*
   wait until the reader nears them.
 - **What the copy may say**: the agent writes the report and Atlas does not check
   it; a task is handed to Claude Code, and other agents open in a terminal; a
-  place that only a Mac has says so beside its name.
+  place that only a Mac has says so beside its name. So does a place of which one
+  part lacks a system: waiting Claude Code sessions in Needs you are listed on a
+  Mac alone, rule versions and several accounts not on Windows. A task starts from
+  Work on all three.
 - **Old addresses**: `#git` and `#map` are places now. `#review`, `#wait`,
   `#again`, `#tiles` and the older ones lead to what holds them
   (`OLD_OVERVIEW_SECTIONS`, `src/i18n/boot-script.ts`), and `#teach` to the

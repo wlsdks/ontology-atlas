@@ -14,6 +14,7 @@ const heard: string[] = [];
 
 beforeEach(() => {
   root.dataset.opening = 'compass';
+  Element.prototype.scrollIntoView = () => {};
   vi.mocked(fetchScene).mockImplementation(async (opening, { text }) => (stage) => {
     stage.append(opening);
     heard.push(text('left'));
@@ -63,6 +64,17 @@ describe('OpeningSection', () => {
     await act(async () => void nextOpening('compass'));
     await act(async () => arrive());
     expect(screen.getByTestId('download-stage').textContent).toBe('map');
+  });
+
+  it('fetches no scene for the opening made of the app\'s own pictures, and offers only another', async () => {
+    root.dataset.opening = 'window';
+    await open();
+    expect(fetchScene).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Another scene' })]);
+    await act(async () => fireEvent.click(screen.getByRole('button')));
+    expect(screen.getByTestId('download-stage').textContent).toBe('compass');
+    await act(async () => void nextOpening('word'));
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
   });
 
   it('stops and goes on with one button', async () => {

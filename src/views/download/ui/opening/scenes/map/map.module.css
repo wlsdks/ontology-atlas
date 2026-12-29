@@ -107,6 +107,15 @@
   text-wrap: balance;
 }
 
+/* These two write no spaces, so the line would break inside a word. Two classes win over `lang-cjk.css`. */
+.leftOut.leftOut:lang(ja) strong {
+  word-break: auto-phrase;
+}
+
+.leftOut.leftOut:lang(zh) strong {
+  word-break: keep-all;
+}
+
 .leftOut span {
   display: block;
   margin-top: 4px;

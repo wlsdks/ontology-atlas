@@ -16,8 +16,6 @@ export interface Scene {
   /** The length of the play in milliseconds; `draw(total)` is the picture at rest. */
   readonly total: number;
   draw(ms: number, pointer?: ScenePointer): void;
-  /** The scene has controls of its own and does not answer the pointer. */
-  readonly ignoresPointer?: true;
   /** How the answer to the pointer comes and goes, for a scene whose object has weight. */
   readonly spring?: Spring;
   /** Frees what the scene holds beyond its stage, whose content the caller clears. */
