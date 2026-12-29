@@ -1049,6 +1049,11 @@ committedFiles: Array<string>,
  */
 committedCount: number | null,
 /**
+ * Every path the branch changed reads the same in the base, as after a squash merge; a path the
+ * base changed since then hides it. None when unread.
+ */
+inBase: boolean | null,
+/**
  * `false` when Git was late for a part, which stands here as none and is read at the next ask.
  * What Git refused is none as well, and no ask changes that.
  */

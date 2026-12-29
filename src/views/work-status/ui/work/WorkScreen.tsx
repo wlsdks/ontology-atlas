@@ -20,7 +20,7 @@ import { PageHeaderBar } from '@/shared/ui';
 import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
 import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow, listRowsOf, rowNameOf, runsAgent, runsElsewhere, seenDoing, taskNamesOf, useLowDisk, useOpenArrivingTask, waitsForPerson, withNames, type WorkRow, workRowsOf, WorkStatusReads } from '@/widgets/work-monitor';
 import { canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
-import { isLeft, leftAt, leftBy } from '../../model/work/left-to-do';
+import { isLeft, leftAt, leftBy, type LeftTree } from '../../model/work/left-to-do';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
@@ -58,9 +58,8 @@ import { ProjectTabs, useTerminalTab } from './terminals/ProjectTabs';
 import { TaskTabs } from './terminals/TaskTabs';
 import { useStartables } from './terminals/use-startables';
 import { isFolderAway, isTidiedAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
-import { cameInRow, glyphOf } from './row-line';
+import { cameInRow, isAtRest } from './row-line';
 import { headOf } from './came/what-came';
-import type { RowGlyph } from './StateGlyph';
 import { useTaskAddress } from '../../model/work/use-task-address';
 import { useTaskChanges } from './use-task-changes';
 import { useTaskEnds } from './use-task-ends';
@@ -75,9 +74,6 @@ const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift
 /** From the page's left edge: the list's button over the list's right end, then the tabs, 8 past the list. */
 const LIST_BUTTON_X = 244;
 const HEAD_X = 288;
-
-/** The marks of a row whose agent has nothing left to do by itself. */
-const RESTING: ReadonlySet<RowGlyph | null> = new Set<RowGlyph>(['done', 'idle', 'stopped']);
 
 /** Of the open tabs and their panels. */
 const TABS = 'work';
@@ -285,7 +281,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   // Only in a worktree of the repository is it known what it left, and only something left gets a panel.
   const leftThere = elsewhere === null ? [] : leftBy(elsewhere, monitor);
   const changesThere = leftThere.some(isLeft);
-  const restsThere = elsewhere !== null && elsewhere.group !== 'needsYou' && (elsewhere.agent.state !== 'working' || elsewhere.agent.line.kind === 'ended');
+  // An agent that still writes in the same worktree would have its half-written files committed.
+  const othersRestIn = ({ id }: LeftTree, key: string | null) =>
+    [...listRowsOf(monitor.board, monitor.sessions), ...listRowsOf(monitor.inTasks.board, monitor.inTasks.sessions)].every((other) => other.key === key || other.endedAtMs !== null || !other.agent.worktreeIds.includes(id) || isAtRest(other));
+  const restsThere = (tree: LeftTree) => isAtRest(elsewhere) && othersRestIn(tree, elsewhere?.key ?? null);
   const { room, open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null || (changesThere && 'both'));
   // The place first, as its own row does: a session open before it, or marked on it, is then in the pane.
   useScreenEscape(selected !== null || place !== null, () => {
@@ -386,8 +385,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const came = hasCame ? <WhatCameBlock end={end} isBack={isBack} agentName={tool('claudeCode')} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
   const taskRow = shown?.kind === 'task' ? shown : null;
-  // By the mark its own row has, so the card never advises beside a row that says it runs.
-  const restsHere = taskRow !== null && !waitsForPerson(taskRow.session) && RESTING.has(glyphOf(taskRow.task, taskRow.session, spellOf(taskRow), standsOf(taskRow)));
+  const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
   const leftOfTask = task && !isTidiedAway(task) ? <LeftToDo trees={leftAt(task.folder, monitor)} base={monitor.baseBranch ?? ''} isAtRest={restsHere} /> : null;
 
   const ofRules = useTranslations('ruleVersions');

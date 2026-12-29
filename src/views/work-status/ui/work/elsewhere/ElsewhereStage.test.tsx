@@ -54,7 +54,7 @@ const changed = (activity: WorktreeActivity, session = goesOn, { commitsAsked = 
   const monitor = monitorOf({ activity: new Map([[own.id, activity]]), worktrees: [own], ...more });
   return (
     <IntlProvider locale="en" messages={en}>
-      <ElsewhereChanged monitor={monitor} session={session} trees={leftBy(session, monitor)} isAtRest={isAtRest} form="beside" commitsAsked={commitsAsked} />
+      <ElsewhereChanged monitor={monitor} session={session} trees={leftBy(session, monitor)} isAtRest={() => isAtRest} form="beside" commitsAsked={commitsAsked} />
     </IntlProvider>
   );
 };
@@ -158,10 +158,18 @@ it('says in a line that nothing changed or that Git did not answer, and nothing 
   const { unread } = en.workStatus.computer.verdict;
   const { rerender } = render(staged({}));
   expect(screen.queryByText(none)).toBeNull();
-  rerender(staged({}, activityOf([])));
-  expect(screen.getByText(none)).toBeVisible();
-  rerender(staged({}, activityOf([], { uncommitted: null })));
-  expect(screen.getByText(unread)).toBeVisible();
+  for (const [patch, says] of [
+    [{ unpushed: 0 }, none],
+    [{ onBase: false }, none],
+    [{ uncommitted: null }, unread],
+    [{ onBase: false, commits: null }, unread],
+    // Committed to the base branch, and squashed into it.
+    [{ unpushed: 1 }, null],
+    [{ onBase: false, commits: [{ hash: '0a1b2c3', subject: 'fix', at: null }], inBase: true }, null],
+  ] as const) {
+    rerender(staged({}, activityOf([], patch as Partial<WorktreeActivity>)));
+    expect([none, unread].filter((line) => screen.queryByText(line))).toEqual(says === null ? [] : [says]);
+  }
   rerender(staged({}, activityOf(['a.ts'])));
   expect(screen.queryByText(none)).toBeNull();
 });

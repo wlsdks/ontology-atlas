@@ -10,7 +10,7 @@ import { LeftToDo } from '../left/LeftToDo';
 import { RAISED_CLASS, RESULT_GROUND_CLASS, RESULT_WIDTH_CLASS } from '../work-classes';
 
 /** What a session left to do in the worktrees it worked in, and the files it changed. `beside` its steps it is the panel a task's result has, else it stands over them. */
-export function ElsewhereChanged({ ref, monitor, session, trees, form, isAtRest, commitsAsked }: { ref?: RefObject<HTMLElement | null>; monitor: Monitor; session: ListRow; trees: readonly LeftTree[]; form: 'beside' | 'over'; isAtRest: boolean; /** Rises when its commits were asked for from its request, which alone lists them. */ commitsAsked: number }) {
+export function ElsewhereChanged({ ref, monitor, session, trees, form, isAtRest, commitsAsked }: { ref?: RefObject<HTMLElement | null>; monitor: Monitor; session: ListRow; trees: readonly LeftTree[]; form: 'beside' | 'over'; isAtRest: (tree: LeftTree) => boolean; /** Rises when its commits were asked for from its request, which alone lists them. */ commitsAsked: number }) {
   const t = useTranslations('workStatus');
   const files = filesOf(trees);
   return (

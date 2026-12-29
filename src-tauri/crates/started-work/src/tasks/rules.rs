@@ -372,7 +372,10 @@ impl StartedWork {
             let left = if has_copy(&folder) {
                 match self.tracks_the_place(&folder) {
                     Some(true) => Ok(()),
-                    Some(false) => clear_left(&folder),
+                    Some(false) => match self.clear_unless_taken(id, &folder) {
+                        Some(cleared) => cleared,
+                        None => continue,
+                    },
                     None => continue,
                 }
             } else {
@@ -391,6 +394,19 @@ impl StartedWork {
                 }
             }
         }
+    }
+
+    /// Clears the copy while nobody can claim the folder or open an agent in it; `None` where one did since
+    /// the tasks were gathered.
+    pub(super) fn clear_unless_taken(
+        &self,
+        id: Uuid,
+        folder: &Path,
+    ) -> Option<Result<(), NotLaid>> {
+        let terminals = terminals::all(&self.host)?;
+        let mut held = self.held();
+        let is_free = held.find(id)?.may_have_left_rules(&terminals);
+        is_free.then(|| clear_left(folder))
     }
 
     /// What is saved for the project `asked` is in, and how that folder stands beside it.

@@ -7,7 +7,7 @@ import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '@/widgets/work-monitor/mod
 import { byFolder, filesOf, leftBy, leftIn } from './left-to-do';
 
 const commits = (count: number) => Array.from({ length: count }, (_, index) => ({ hash: `${index}`, subject: 'fix', at: null }));
-const read = (patch: Partial<WorktreeActivity> = {}): WorktreeActivity => ({ stamp: '', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true, ...patch });
+const read = (patch: Partial<WorktreeActivity> = {}): WorktreeActivity => ({ stamp: '', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, inBase: false, whole: true, ...patch });
 const tree = (id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow => ({ id, path: `/sample/${id}`, branch: `feat/${id}`, head: null, mainCheckout: false, missing: false, standing: 'ahead', ahead: null, lastCommitAt: FIXTURE_NOW_MS / 1000, lastCommitAuthor: null, lock: null, agentProcesses: [], ...patch });
 
 it.each([
@@ -18,7 +18,9 @@ it.each([
   ['a repository with no remote, whose whole history is on none', {}, { commits: commits(2), unpushed: 500 }, { is: 'beyond', count: 2, isKnown: true }],
   ['a push not read yet', {}, { commits: commits(2), unpushed: null }, { is: 'beyond', count: 2, isKnown: false }],
   ['no commit of its own', {}, {}, { is: 'nothing' }],
-  ['commits that came in by a squash', { standing: 'merged' as const }, { commits: commits(2) }, { is: 'nothing' }],
+  ['commits that came in by a squash', {}, { commits: commits(2), unpushed: 2, inBase: true }, { is: 'nothing' }],
+  ['a branch whose commits came in', { standing: 'merged' as const }, {}, { is: 'nothing' }],
+  ['a squash Git was late to tell of', {}, { commits: commits(2), unpushed: 2, inBase: null, whole: false }, { is: 'beyond', count: 2, isKnown: false }],
   ['the base branch with commits on no remote', {}, { onBase: true, unpushed: 4 }, null],
   ['files Git did not list', {}, { uncommitted: null, commits: commits(1) }, null],
   ['commits Git did not list', {}, { commits: null }, null],

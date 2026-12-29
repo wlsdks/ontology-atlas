@@ -44,7 +44,7 @@ const stepOf = (left: Left): 'commit' | 'push' | 'merge' | null => {
 };
 
 /** What is left to do, a card for each worktree: at rest the act and the words for it, and while the agent works only where its work is. */
-export function LeftToDo({ trees, base, isAtRest, saysNothingLeft = false }: { trees: readonly LeftTree[]; /** The base branch's name. */ base: string; isAtRest: boolean; saysNothingLeft?: boolean }) {
+export function LeftToDo({ trees, base, isAtRest, saysNothingLeft = false }: { trees: readonly LeftTree[]; /** The base branch's name. */ base: string; /** Whether nobody works in it now. */ isAtRest: (tree: LeftTree) => boolean; saysNothingLeft?: boolean }) {
   const t = useTranslations('workStatus.left');
   const cards = trees.filter(isLeft);
   const rest = saysNothingLeft ? trees.filter((tree) => !isLeft(tree)) : [];
@@ -56,7 +56,7 @@ export function LeftToDo({ trees, base, isAtRest, saysNothingLeft = false }: { t
             const { left } = tree;
             const Icon = ICON[left.is];
             const says = left.is === 'nothing' ? '' : t(`says.${left.is}`, { count: left.count, base });
-            const step = isAtRest ? stepOf(left) : null;
+            const step = isAtRest(tree) ? stepOf(left) : null;
             return (
               <li key={tree.id} data-testid="work-left" data-left={left.is} className="flex gap-3 rounded-panel bg-[color:var(--color-overlay-3)] px-4 pb-4 pt-3.5 shadow-[inset_0_1px_0_var(--color-overlay-2)]">
                 <Icon aria-hidden size={20} className="mt-0.5 flex-none text-[color:var(--color-text-primary)]" />

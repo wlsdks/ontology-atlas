@@ -32,12 +32,13 @@ export function leftIn(worktree: Pick<WorktreeRow, 'standing' | 'ahead'>, read: 
   if (read.uncommitted > 0) return { is: 'uncommitted', count: read.uncommitted };
   // A commit on the base branch itself may be the whole history, where the repository has no remote.
   if (read.onBase) return read.unpushed === 0 ? { is: 'nothing' } : null;
-  if (worktree.standing === 'merged') return { is: 'nothing' };
+  // A squash merge leaves its commits out of the base branch, which holds their work.
+  if (worktree.standing === 'merged' || read.inBase) return { is: 'nothing' };
   if (read.commits === null) return null;
   const listed = read.commits.length;
   const count = listed < COMMITS_LISTED ? listed : Math.max(listed, worktree.ahead ?? 0);
   if (count === 0) return { is: 'nothing' };
-  if (read.unpushed === null) return { is: 'beyond', count, isKnown: false };
+  if (read.unpushed === null || (read.inBase === null && !read.whole)) return { is: 'beyond', count, isKnown: false };
   if (read.unpushed === 0) return { is: 'pushed', count };
   // More than its own: the base's commits are on no remote either.
   return read.unpushed > count ? { is: 'beyond', count, isKnown: true } : { is: 'here', count: read.unpushed };

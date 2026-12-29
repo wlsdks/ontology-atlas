@@ -236,6 +236,24 @@ it.each([
   expect(within(card).queryAllByTestId('work-left-words')).toHaveLength(advises ? 1 : 0);
 });
 
+it.each([
+  ['alone at rest', {}, null, true],
+  ['silent in the middle of its turn', { state: 'quiet' }, null, false],
+  ['beside one that writes there', {}, { state: 'working' }, false],
+  ['beside one that rests there', {}, { state: 'finished' }, true],
+] as const)('advises for a session of another app %s', async (_how, agent, other, advises) => {
+  await workDesk.refresh();
+  const monitor = elsewhereIn(1, { state: 'finished', ...agent });
+  const place = { worktreeId: monitor.selected!.agent.worktreeId, worktreeIds: monitor.selected!.agent.worktreeIds };
+  const sessions = [...monitor.sessions, ...(other ? [sessionOf(2, { ...place, ...other })] : [])];
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={{ ...monitor, sessions, board: { ...monitor.board, groups: [{ key: 'working', agents: sessions.map((session) => session.agent) }] } }} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  expect(within(await screen.findByTestId('work-left')).queryAllByTestId('work-left-words')).toHaveLength(advises ? 1 : 0);
+});
+
 it('follows a session chosen elsewhere to its task, and moves no view when that session is later read in another folder', async () => {
   await workDesk.refresh();
   const at = (task: StartedTask) => (

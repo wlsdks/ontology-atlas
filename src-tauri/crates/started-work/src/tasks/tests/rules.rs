@@ -279,6 +279,11 @@ fn a_copy_left_in_a_claimed_folder_goes_once_the_claim_ends() {
     let claimed = desk.work.claim_folder(id).unwrap();
     desk.work.list().unwrap();
     assert!(left.exists(), "its files stand while the folder is claimed");
+    assert!(
+        desk.work.clear_unless_taken(id, &task.folder).is_none(),
+        "nor go to one who found them before the claim"
+    );
+    assert!(left.exists());
     drop(claimed);
     desk.work.list().unwrap();
     assert!(!left.exists());

@@ -363,7 +363,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         { item: cleanupItem("fix/landing-train", 24), reason: { kind: "terminal" } },
       ],
     });
-    const nothingToSay: Omit<WorktreeActivity, "stamp" | "readAtMs"> = { commits: [], uncommitted: 0, latestFile: null, onBase: false, files: [], removedFiles: [], behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true };
+    const nothingToSay: Omit<WorktreeActivity, "stamp" | "readAtMs"> = { commits: [], uncommitted: 0, latestFile: null, onBase: false, files: [], removedFiles: [], behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, inBase: false, whole: true };
 
     /** As Rust: everything for a page that holds nothing, nothing for the serial it holds, else what the spec set. */
     const sinceSerial = <T extends { serial: number; whole: boolean }>(held: T, since: unknown, nothing: Partial<T>): T =>

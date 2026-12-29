@@ -67,7 +67,10 @@ export function ElsewhereStage({ monitor, session, changed, hasPanel, onSeeCommi
   const isAtRest = !works && !isAsking;
   const asked = isAsking && ask.kind === 'outside' ? (ask.step?.step ?? null) : null;
   const above = isAsking ? asked : stepNowOf(agent, nowMs);
-  const files = own !== null && !hasPanel ? t(own.uncommitted === null ? 'computer.verdict.unread' : 'startWork.pane.none') : null;
+  const isUnread = own !== null && (own.uncommitted === null || (own.commits === null && !own.onBase));
+  // Work that is already in the base branch, or committed to it, has no panel, and was a change all the same.
+  const hadWork = own !== null && (own.onBase ? own.unpushed !== 0 : (own.commits ?? []).length > 0 || monitor.worktrees.some(({ id, standing }) => id === agent.worktreeId && standing === 'merged'));
+  const files = own === null || hasPanel ? null : isUnread ? t('computer.verdict.unread') : hadWork ? null : t('startWork.pane.none');
   return (
     <div className="motion-swap-in relative flex min-h-0 min-w-0 flex-1 flex-col rounded-[inherit] motion-reduce:[animation:none]">
       {isOutside && works ? <OutsideLight /> : null}
