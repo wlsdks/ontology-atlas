@@ -11,8 +11,8 @@ subjects:
   - AGENTS.md rule
 method: trial
 metrics:
-  runs: 14
-  arms: 8
+  runs: 20
+  arms: 11
   runs_per_arm: 2
   runs_sentence_last: 4
   runs_sentence_last_ticket: 0
@@ -20,8 +20,10 @@ metrics:
   runs_sentence_first_ticket: 4
   runs_rule_in_repo: 4
   runs_rule_in_repo_ticket: 4
-  codex_runs_sentence_first: 1
+  codex_runs_sentence_first: 3
   codex_runs_sentence_first_ticket: 0
+  codex_runs_sentence_in_first_line: 4
+  codex_runs_sentence_in_first_line_ticket: 0
   codex_runs_rule_in_repo: 1
   codex_runs_rule_in_repo_ticket: 1
   cost_usd: 18.92
@@ -55,8 +57,9 @@ links:
 Where must the sentence that asks for a ticket before any edit stand, so that an
 agent writes one unasked? For Claude Code, at the front of the tool server's
 instructions or in the repository's `AGENTS.md`: 4 of 4 runs each wrote a ticket.
-With the sentence last in those instructions, 0 of 4 did. Codex, one run each,
-wrote none with the sentence near the front and one with the `AGENTS.md` rule.
+With the sentence last in those instructions, 0 of 4 did. Codex wrote none in 7
+runs with the sentence near or at the front, and one in its one run with the
+`AGENTS.md` rule.
 
 ## Why it mattered
 
@@ -81,9 +84,10 @@ Neither request asked for a ticket, but both were about the app's ticket feature
 | Rule | The same server, plus the app's four-point rule in `AGENTS.md` |
 | First, proxy | The same server; a proxy put a reworded sentence before everything |
 | First, built | A new server; a reworded sentence after the line saying what the server is |
+| First line, proxy | The new server; a proxy put that sentence into the very first line (Codex only) |
 
 **Environment:** Claude Code 2.1.358 and Codex CLI 0.180.0 on one Mac,
-2026-12-29, 10:47 to 11:14 KST. The repository has about 18,300 files. Claude Code
+2026-12-29, 10:47 to 11:29 KST. The repository has about 18,300 files. Claude Code
 runs of one trial ran at the same time, with the maintainer's global
 instructions. Load, sessions and worktrees were not sampled.
 
@@ -111,18 +115,25 @@ Claude Code, every run; two values are the two runs:
   tokens than the 2 without, too few runs to size the difference. The 12 runs cost
   18.92 USD by the tool's own count.
 
-Codex, larger task, built server, one run each:
+Codex, larger task. In the last two rows the request said to leave the commit to
+the person, since the sandbox let no Codex run write to `.git`:
 
-| Arm | Wrote a ticket | Seconds | Output tokens |
-|---|---|---|---|
-| First, built | 0 of 1 | 286 | 13,817 |
-| Rule | 1 of 1 | 168 | 7,632 |
+| Arm | Wrote a ticket |
+|---|---|
+| First, built | 0 of 1 |
+| Rule | 1 of 1 |
+| First line, proxy | 0 of 2 |
+| First, built, no commit asked | 0 of 2 |
+| First line, proxy, no commit asked | 0 of 2 |
 
 - **Codex was not shown the sentence at the start: shown.** Its session record
   lists the server by the first line of its instructions only. The sentence is
   the second. The full text came with the tool descriptions, which the run with
-  the rule looked up and the other never did. **That this is why it wrote none is
-  likely**, not tested.
+  the rule looked up and the other never did.
+- **Showing it is not enough: shown for these runs.** With the sentence in that
+  first line, 1 of 4 runs called `start_ticket` before its first change. It was
+  refused, because Codex worked in a copy it had made to get around the
+  read-only `.git`. Another said it would write a ticket and did not.
 - With the rule, it wrote the ticket before its first file change and widened the
   scope once, with a reason, after editing files there. It closed the ticket with
   the commit marked as not met: the sandbox kept `.git` read-only in both runs.
@@ -138,13 +149,12 @@ wording not tested on its own.
 
 ## What it does not show
 
-- Two runs an arm, one for Codex, with one model each.
+- One or two runs an arm, with one model each.
 - One repository, this very product, and both tasks about tickets: its agents may
   be more willing.
 - Place and wording were never separated, and no arm put an unrelated sentence
   in front.
 - Neither the tickets' content nor the effect on map building was scored.
-- A first line that holds the ticket sentence was not tried with Codex.
 - The authors of the feature ran the trial.
 
 This holds while the instructions keep that order and the agents load them this
@@ -153,7 +163,7 @@ for `start_ticket` before its first edit.
 
 ## Sources
 
-- Event streams of the 14 runs: the figures and the order of calls.
+- Event streams of the 20 runs: the figures and the order of calls.
 - The agents' session records: requests, versions, instructions shown.
 - The maintainer's working ticket of that day: 0 tickets, 7 branches.
 - Decisions `4c537888` and `1853c887`. The raw files are not kept.

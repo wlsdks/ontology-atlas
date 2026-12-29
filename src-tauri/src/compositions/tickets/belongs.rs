@@ -1,8 +1,9 @@
 //! Which of a ticket's places each changed file lies in, and what lies outside all of them.
 
+use atlas_contract::Moment;
 use folder_answers::evidence::{Belonging, Placing};
 use task_changes::PlaceOf;
-use work_tickets::{Moment, Scope, Widened};
+use work_tickets::{Scope, Widened};
 
 use super::git_reads::Changed;
 use super::operations::{ChangedIn, PlaceChanged, TicketFile};

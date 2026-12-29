@@ -19,6 +19,7 @@
     "outside": "范围外文件 {count}",
     "left": "遗留 {count}",
     "sharesWith": "与 {tickets} 改动相同文件",
+    "sharesWithMany": "与 {count} 个工单改动相同文件",
     "offMap": "地图上没有的地方 {count}",
     "notInForm": "文件不是工单的格式",
     "newer": "由更新的 Atlas 写入的工单"

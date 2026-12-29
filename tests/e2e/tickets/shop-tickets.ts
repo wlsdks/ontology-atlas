@@ -17,7 +17,7 @@ export function shopTickets(nowMs: number): PlantedTickets {
   const open = (of: TicketRow, patch: Partial<OpenedTicket> = {}) => ({
     kind: "open" as const,
     ticket: {
-      row: of, writtenBy: "agent" as const, asked: of.title, askedIs: "their-words" as const, folder: "/shop", worktree: "shop", wentOn: [], mayChange: of.places, widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], from: [], left: [],
+      row: of, writtenBy: "agent" as const, asked: of.title, askedIs: "their-words" as const, folder: "/shop", sessionPlace: { repositoryPath: "/shop", worktree: "shop" }, wentOn: [], mayChange: of.places, widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], from: [], left: [],
       commits: { base: null, newest: null, newestAt: null, landed: null, made: [] },
       changes: { kind: "read" as const, total: 0, outside: 0, places: of.places.map((place) => ({ of: { kind: "scope" as const, place }, files: [] })) },
       map: "read" as const, markdown: "", path: `/shop/.git/ontology-atlas/tickets/${of.number}.md`, ...patch,

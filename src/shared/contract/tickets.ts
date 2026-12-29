@@ -182,9 +182,9 @@ from: Array<WrittenFrom>,
  */
 folder: string | null,
 /**
- * The id a session names that worktree by; `null` where Git lists it no more.
+ * Where the sessions of its agent are told; `null` where Git lists its worktree no more.
  */
-worktree: string | null,
+sessionPlace: SessionPlace | null,
 /**
  * As it was set at the start; `row.places` has what was added too.
  */
@@ -251,6 +251,16 @@ export type Said = {
  * Another agent than the ticket's, where one said it.
  */
 by: string | null, text: string, };
+
+/**
+ * How Work's session list is asked for the agents of a ticket. The list tells no worktree of a repository
+ * it is asked for by another folder than its top, such as the one that has the map.
+ */
+export type SessionPlace = { repositoryPath: string,
+/**
+ * The id a session names the ticket's worktree by.
+ */
+worktree: string, };
 
 export type SettleHow = "not-needed" | "undo";
 

@@ -30,7 +30,7 @@ export const openedOf = (patch: Partial<OpenedTicket> = {}): OpenedTicket => ({
   asked: 'Make the menu small.',
   askedIs: 'their-words',
   folder: '/w',
-  worktree: null,
+  sessionPlace: null,
   mayChange: [],
   widened: [],
   wentOn: [],

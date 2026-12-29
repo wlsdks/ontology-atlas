@@ -62,6 +62,16 @@ pub(crate) enum TicketOpenOutput {
     },
 }
 
+/// How Work's session list is asked for the agents of a ticket. The list tells no worktree of a repository
+/// it is asked for by another folder than its top, such as the one that has the map.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SessionPlace {
+    pub(crate) repository_path: String,
+    /// The id a session names the ticket's worktree by.
+    pub(crate) worktree: String,
+}
+
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OpenedTicket {
@@ -73,8 +83,8 @@ pub(crate) struct OpenedTicket {
     pub(crate) from: Vec<WrittenFrom>,
     /// The worktree it is done in; `null` until it is taken.
     pub(crate) folder: Option<String>,
-    /// The id a session names that worktree by; `null` where Git lists it no more.
-    pub(crate) worktree: Option<String>,
+    /// Where the sessions of its agent are told; `null` where Git lists its worktree no more.
+    pub(crate) session_place: Option<SessionPlace>,
     /// As it was set at the start; `row.places` has what was added too.
     pub(crate) may_change: Vec<TicketPlace>,
     pub(crate) widened: Vec<PlacesAdded>,
@@ -409,7 +419,7 @@ fn text_of(path: &Path, most: u64) -> Option<(String, bool)> {
 
 /// An opened ticket before the map was asked.
 struct Draft {
-    worktree: Option<String>,
+    session_place: Option<SessionPlace>,
     tops: Tops,
     stands: Stands,
     /// The open ones it may meet, itself not among them.
@@ -463,7 +473,7 @@ impl Reads {
         };
         let own = present.own_worktree_of(ticket);
         Draft {
-            worktree: own.and_then(|place| worktree_id(&place.folder)),
+            session_place: own.and_then(|place| session_place(top, &place.folder)),
             files: self.files_of(asked, present, ticket, &stands, &commits),
             tops: present.tops(&asked.store),
             others,
@@ -653,7 +663,7 @@ impl Draft {
             asked: ticket.asked.clone(),
             asked_is: ticket.asked_is.into(),
             from: self.from,
-            worktree: self.worktree,
+            session_place: self.session_place,
             folder: ticket
                 .folder
                 .as_ref()
@@ -676,11 +686,16 @@ impl Draft {
     }
 }
 
-/// As the sessions of agents are told by it. It reads Git's small files and starts no program.
-fn worktree_id(folder: &Path) -> Option<String> {
-    let listed = worktree_folders(&resolve_as_far_as_it_exists(&folder.to_string_lossy()));
-    let mut listed = listed.into_iter();
-    listed.find_map(|(at, id)| is_same_folder(&at, folder).then_some(id))
+/// It reads Git's small files and starts no program.
+fn session_place(top: &Path, folder: &Path) -> Option<SessionPlace> {
+    let top = resolve_as_far_as_it_exists(&top.to_string_lossy());
+    let mut listed = worktree_folders(&top).into_iter();
+    listed.find_map(|(at, worktree)| {
+        is_same_folder(&at, folder).then(|| SessionPlace {
+            repository_path: top.to_string_lossy().into_owned(),
+            worktree,
+        })
+    })
 }
 
 fn written_from(asked: &Asked, present: &Present, from: &[LeftLine]) -> Vec<WrittenFrom> {

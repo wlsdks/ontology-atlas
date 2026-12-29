@@ -22,6 +22,9 @@ const isCut = (trigger: HTMLElement) => {
   return title !== null && title.scrollWidth > title.clientWidth;
 };
 
+/** More tickets with the same files are counted, so that the places after them are still seen. */
+const NAMED_TICKETS = 2;
+
 function Pressed({ number, title, isOpened, className, isWhole = false, onOpen, children }: { number: string; title: string; isOpened: boolean; className: string; isWhole?: boolean; onOpen: (number: string) => void; children: ReactNode }) {
   return (
     <Tooltip content={title} side="right" description={null} showsWhen={isCut}>
@@ -86,7 +89,7 @@ function OpenRow({ row, isOpened, question, words, onOpen }: { row: Row } & Omit
   // The line is cut at its end, so what a person has to act on stands before the places.
   const facts = [
     ...(outside ? [outside] : []),
-    ...(row.sharesWith.length > 0 ? [t('row.sharesWith', { tickets: row.sharesWith.join(', ') })] : []),
+    ...(row.sharesWith.length > 0 ? [row.sharesWith.length > NAMED_TICKETS ? t('row.sharesWithMany', { count: row.sharesWith.length }) : t('row.sharesWith', { tickets: row.sharesWith.join(', ') })] : []),
     ...known.map(words.place),
     ...(offMap > 0 ? [t('row.offMap', { count: offMap })] : []),
   ].join(', ');

@@ -69,7 +69,9 @@ fn the_files_stand_beside_the_places_that_were_set_at_the_start() {
             group("outside src/legacy", &["src/legacy/old.ts"]),
         ]
     );
-    assert_eq!(ticket["worktree"], "pay");
+    assert_eq!(ticket["sessionPlace"]["worktree"], "pay");
+    let top = ticket["sessionPlace"]["repositoryPath"].as_str().unwrap();
+    assert!(is_same_folder(Path::new(top), &shop.at("shop")), "{top}");
     let made = ticket["commits"]["made"].as_array().unwrap();
     let made: Vec<_> = made.iter().map(|one| one["commit"].as_str().unwrap()).collect();
     assert_eq!(made.len(), 3);

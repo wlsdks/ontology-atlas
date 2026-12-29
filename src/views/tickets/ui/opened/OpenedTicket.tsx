@@ -58,7 +58,7 @@ export function OpenedTicket({ list, question, onSeeAll, onOpen, onAgain, ...alo
   const { ticket, root, words } = alone;
   const { row } = ticket;
   const isTearing = useTears(row.state);
-  const steps = useStepsOfTicket(root, ticket.worktree, isWorkedOn(row) && row.agentNow === 'works');
+  const steps = useStepsOfTicket(ticket.sessionPlace, isWorkedOn(row) && row.agentNow === 'works');
   const { open, settled } = leftOf(ticket, list);
   return (
     <>

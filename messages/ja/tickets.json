@@ -19,6 +19,7 @@
     "outside": "範囲外のファイル{count}",
     "left": "残り{count}",
     "sharesWith": "{tickets}と同じファイル",
+    "sharesWithMany": "チケット{count}件と同じファイル",
     "offMap": "マップにない場所{count}",
     "notInForm": "チケットの形式ではありません",
     "newer": "新しいAtlasが書いたチケット"

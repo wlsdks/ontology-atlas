@@ -19,6 +19,7 @@
     "outside": "범위 밖 파일 {count}",
     "left": "남은 일 {count}",
     "sharesWith": "{tickets} 티켓과 같은 파일",
+    "sharesWithMany": "티켓 {count}장과 같은 파일",
     "offMap": "지도에 없는 곳 {count}",
     "notInForm": "파일이 티켓 모양이 아니에요",
     "newer": "더 새로운 Atlas가 쓴 티켓"

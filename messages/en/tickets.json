@@ -19,6 +19,7 @@
     "outside": "{count, plural, one {# file outside} other {# files outside}}",
     "left": "{count} left",
     "sharesWith": "same files as {tickets}",
+    "sharesWithMany": "same files as {count} tickets",
     "offMap": "{count} not on the map",
     "notInForm": "Not in ticket form",
     "newer": "Written by a newer Atlas"
