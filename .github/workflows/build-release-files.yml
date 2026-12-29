@@ -240,8 +240,8 @@ jobs:
         run: pnpm desktop:release-artifact -- --phase=build
         env:
           ATLAS_BUILD_SKIP_TYPECHECK: "1"
-          ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}
           ATLAS_MAC_HAND: "1"
+          ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}
 
       # tar keeps the bundle's modes and extended attributes, which the artifact's zip would
       # drop. Staging needs the symbols of this binary; Cargo leaves the dSYM as a symlink
