@@ -4,20 +4,18 @@ import type { ChangedIn, DoneWhen, MustNot, OpenedTicket, PlaceOf, TicketFile, T
 export interface SetPlace {
   place: TicketPlace;
   files: TicketFile[] | null;
+  /** When it was added to the scope and why; `null` of one that was set at the start. */
+  added: { widenedAt: string; by: string | null; why: string } | null;
 }
 
 export type Condition = { text: string; result: 'open' | 'met' | 'said-met' | 'not-met' | 'not-checked'; how: string | null; by: string | null };
 
-/** A ticket's two halves line by line: what was set, and what stands opposite it. */
-export interface TicketLines {
+/** What a ticket set and what came of it, each fact once. */
+export interface TicketParts {
   places: SetPlace[];
-  /** Places added at one moment for one reason. */
-  widened: { widenedAt: string; by: string | null; why: string; places: SetPlace[] }[];
   outside: { place: PlaceOf; files: TicketFile[] }[];
   mustNot: MustNot[];
   conditions: Condition[];
-  /** When the agent last wrote a result; `null` before the first. */
-  resultsAt: string | null;
 }
 
 export const placeKey = (place: TicketPlace | PlaceOf): string =>
@@ -32,28 +30,25 @@ function resultOf({ met, how, checkedAt }: DoneWhen): Condition['result'] {
 const isOutside = (of: ChangedIn): of is Extract<ChangedIn, { kind: 'outside' }> => of.kind === 'outside';
 
 /** O(places). */
-export function ticketLines({ mayChange, widened, mustNot, doneWhen, changes }: OpenedTicket): TicketLines {
+export function ticketParts({ mayChange, widened, mustNot, doneWhen, changes }: OpenedTicket): TicketParts {
   const places = changes.kind === 'read' ? changes.places : null;
   const inScope = new Map(places?.flatMap(({ of, files }) => (isOutside(of) ? [] : [[placeKey(of.place), { place: of.place, files }] as const])));
   const stood = new Set<string>();
-  // A place named twice stands once, where it was named first, so that no file is drawn twice.
-  const setPlaces = (set: readonly TicketPlace[]): SetPlace[] =>
+  // A place named twice stands once, where it was named first, so that no file is counted twice.
+  const setPlaces = (set: readonly TicketPlace[], added: SetPlace['added']): SetPlace[] =>
     set.flatMap((place) => {
       const key = placeKey(place);
       if (stood.has(key)) return [];
       stood.add(key);
-      return [{ place, files: places && (inScope.get(key)?.files ?? []) }];
+      return [{ place, files: places && (inScope.get(key)?.files ?? []), added }];
     });
-  const atStart = setPlaces(mayChange);
-  const later = widened.map((added) => ({ ...added, places: setPlaces(added.places) })).filter((added) => added.places.length > 0);
-  // Every changed file has a line, also under a place that is told among the changes alone.
-  const toldAlone = [...inScope].flatMap(([key, each]) => (stood.has(key) ? [] : [each]));
+  const set = [...setPlaces(mayChange, null), ...widened.flatMap(({ places: later, widenedAt, by, why }) => setPlaces(later, { widenedAt, by, why }))];
+  // Every changed file has a place, also under one that is told among the changes alone.
+  const toldAlone = [...inScope].flatMap(([key, each]) => (stood.has(key) ? [] : [{ ...each, added: null }]));
   return {
-    places: [...atStart, ...toldAlone],
-    widened: later,
+    places: [...set, ...toldAlone],
     outside: places?.flatMap(({ of, files }) => (isOutside(of) ? [{ place: of.place, files }] : [])) ?? [],
     mustNot,
     conditions: doneWhen.map((condition) => ({ text: condition.text, how: condition.how, by: condition.by, result: resultOf(condition) })),
-    resultsAt: doneWhen.flatMap(({ checkedAt }) => checkedAt ?? []).toSorted().at(-1) ?? null,
   };
 }

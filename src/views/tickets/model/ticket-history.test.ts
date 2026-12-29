@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+
+import { firstBranchOf, ticketHistory } from './ticket-history';
+import { openedOf, rowOf } from './ticket.fixture';
+
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 28, 5, minute)).toISOString();
+const commit = (name: string, minute: number) => ({ commit: name, madeAt: at(minute), subject: name });
+
+describe('ticketHistory', () => {
+  const ticket = openedOf({
+    row: rowOf('T-1', { branch: 'feat/b', beganAt: at(0), report: { kind: 'closed', closedAt: at(9), left: 0 }, landedAt: at(12) }),
+    wentOn: [{ wentOnAt: at(3), branch: 'feat/b', from: 'feat/a' }],
+    found: [{ foundAt: at(6), by: 'codex', text: 'a cause' }, { foundAt: null, by: null, text: 'without a time' }],
+    commits: { base: 'x', newest: 'c3', newestAt: at(8), landed: 'm', made: [commit('c3', 8), commit('c2', 5), commit('c1', 4)] },
+  });
+
+  it('tells what happened in the order of time, with neighbouring commits together', () => {
+    const told = ticketHistory(ticket).map((event) => (event.kind === 'committed' ? event.commits.map((each) => each.commit).join(' ') : event.kind));
+    expect(told).toEqual(['began', 'went-on', 'c2 c1', 'found', 'c3', 'closed', 'merged']);
+  });
+
+  it('keeps the branch the work began on after it went on in another', () => {
+    expect(firstBranchOf(ticket)).toBe('feat/a');
+    expect(firstBranchOf(openedOf({ row: rowOf('T-1', { branch: 'feat/only' }) }))).toBe('feat/only');
+  });
+
+  it('tells apart when a person wrote it and when an agent took it', () => {
+    const taken = openedOf({ writtenBy: 'person', row: rowOf('T-1', { writtenAt: at(0), beganAt: at(5) }) });
+    expect(ticketHistory(taken).map(({ kind, at: when }) => [kind, when])).toEqual([['written', at(0)], ['began', at(5)]]);
+  });
+});

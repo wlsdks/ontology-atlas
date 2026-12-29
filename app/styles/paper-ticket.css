@@ -1,6 +1,6 @@
 /*
- * A ticket on paper: two halves on one set of rows, joined by a dotted seam or torn along it. The torn halves
- * stand --ticket-tear apart; joined, the right one reaches back over that, so no line moves as they part.
+ * A ticket on paper: two halves, joined by a dotted seam or torn along it. The torn halves stand
+ * --ticket-tear apart; joined, the right one reaches back over that, so no line moves as they part.
  */
 :root {
   --ticket-stub-w: 300px;
@@ -10,15 +10,12 @@
   --ticket-hole-gap: 10px;
   /* The paper's own shadow lies on the pair, not on a half: a mask cuts what its own box casts. */
   --ticket-shadow: drop-shadow(0 1px 0 var(--color-shadow-a18)) drop-shadow(0 10px 22px var(--color-shadow-a18));
-  --ticket-slip-stub-w: 84px;
+  --ticket-slip-stub-w: 104px;
   --ticket-slip-notch: 5px;
-  --file-block-h: 13px;
-  --file-block-gap: 4px;
-  --file-block-radius: 3px;
 }
-/* A time takes less room in Korean than "for 4 min". */
+/* A state takes less room in Korean than "Not merged". */
 :root:not(:lang(ko)) {
-  --ticket-slip-stub-w: 98px;
+  --ticket-slip-stub-w: 118px;
 }
 
 @layer components {
@@ -31,8 +28,8 @@
   .paper-ticket-half {
     position: relative;
     display: grid;
-    grid-row: 1 / span var(--ticket-rows, 1);
-    grid-template-rows: subgrid;
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     background: var(--color-frame);
     box-shadow: inset 0 1px 0 var(--color-overlay-3);
@@ -81,6 +78,7 @@
   }
   .paper-ticket-cast {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     filter: var(--ticket-shadow);
   }
@@ -103,55 +101,36 @@
     background: repeating-linear-gradient(90deg, var(--color-border-strong) 0 3px, transparent 3px 7px);
   }
 
-  .paper-ticket-line {
-    min-width: 0;
-    padding-inline: 24px;
+  /*
+   * The changed places, a row each: its name, how many files and lines, and one file by its name, while work
+   * goes on with the time it changed. Where a row does not fit, the file goes.
+   */
+  .ticket-places {
+    --time-w: 0px;
+    container: ticket-places / inline-size;
   }
-  .paper-ticket-half[data-half='result'] > .paper-ticket-line {
-    padding-inline: 30px 28px;
+  .ticket-places[data-live] {
+    --time-w: 5.25rem;
   }
-  .paper-ticket-line[data-starts='ticket'] {
-    padding-block: 18px 12px;
+  .ticket-place,
+  .ticket-file {
+    display: grid;
+    column-gap: 12px;
+    align-items: center;
   }
-  .paper-ticket-line[data-starts='part'] {
-    padding-top: 12px;
+  .ticket-place {
+    grid-template-columns: 14px minmax(0, 1.15fr) 3.5rem 3.75rem 3.5rem minmax(0, 1fr) var(--time-w);
   }
-  .paper-ticket-line[data-starts='ruled'] {
-    position: relative;
-    padding-top: 13px;
+  .ticket-file {
+    grid-template-columns: minmax(0, 1fr) 3.75rem 3.5rem var(--time-w);
   }
-  .paper-ticket-line[data-starts='ruled']::before {
-    position: absolute;
-    top: 0;
-    right: 24px;
-    left: 24px;
-    height: 1px;
-    background: var(--color-border-soft);
-    content: '';
-  }
-  .paper-ticket-half[data-half='result'] > .paper-ticket-line[data-starts='ruled']::before {
-    right: 28px;
-    left: 30px;
-  }
-  .paper-ticket-line[data-ends='part'] {
-    padding-bottom: 12px;
-  }
-  .paper-ticket-line[data-ends='ticket'] {
-    padding-bottom: 20px;
-  }
-
-  /* One file, as long as the lines that changed in it. --share is the width of one line, --lines how many. */
-  .file-block {
-    width: calc(var(--file-block-h) + var(--lines) * var(--share));
-    max-width: 100%;
-    height: var(--file-block-h);
-    border-radius: var(--file-block-radius);
-    background: var(--color-text-tertiary);
-  }
-  .file-blocks[data-small] {
-    --file-block-h: 8px;
-    --file-block-gap: 3px;
-    --file-block-radius: 2px;
+  @container ticket-places (max-width: 34rem) {
+    .ticket-place {
+      grid-template-columns: 14px minmax(0, 1fr) 3.5rem 3.5rem 3.25rem;
+    }
+    .ticket-place > :nth-child(n + 6) {
+      display: none;
+    }
   }
 
   /*
@@ -203,13 +182,6 @@
     border-radius: var(--radius-card) 0 0 var(--radius-card);
     background: var(--color-elevated);
     box-shadow: none;
-  }
-  .ticket-slip-stub {
-    width: calc(var(--ticket-slip-stub-w) - 8px);
-    border-radius: var(--radius-chip) 0 0 var(--radius-chip);
-    background: var(--color-overlay-3);
-    box-shadow: inset 0 1px 0 var(--color-overlay-2);
-    mask: radial-gradient(circle 1.6px at 100% 50%, transparent 1.4px, #000 1.7px) right top / 100% 5.6px repeat-y;
   }
   /* One stub for each ticket of a count. */
   .ticket-marks {

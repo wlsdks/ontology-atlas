@@ -196,6 +196,12 @@ fn work_that_moves_to_another_worktree_takes_its_ticket_along() {
         .add(number(1), &[Addition::Place(place)])
         .expect("moved");
     assert_eq!(moved.branch.as_deref(), Some("till"));
+    let went_on: Vec<_> = moved
+        .went_on
+        .iter()
+        .map(|it| (it.branch.as_str(), it.from.as_deref()))
+        .collect();
+    assert_eq!(went_on, [("till", Some("main"))]);
     assert!(matches!(
         shop.begun(&shop.till(), &["src/"]),
         Begun::AlreadyOpen(_)

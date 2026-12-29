@@ -1,4 +1,5 @@
 import bundled from '@/src-tauri/crates/agent-setup/src/listed-agents.json';
+import { ownValue } from '@/shared/lib/own-value';
 import { agentDisplayName } from '@/shared/lib/agent-activity/agent-display-name';
 
 /**
@@ -15,4 +16,13 @@ export function agentProductName(id: string | null | undefined, label?: string |
   if (listed) return listed;
   const known = agentDisplayName(trimmed);
   return known !== trimmed ? known : null;
+}
+
+/** The ids one agent has: its own here, and the bundled list's. */
+const LISTED_AS: Readonly<Record<string, string>> = { 'claude-code': 'claude-acp', codex: 'codex-acp', antigravity: 'antigravity-acp' };
+
+/** The bundled mark of an agent by the id it goes by; `null` of one the list does not have. */
+export function agentProductMark(id: string | null | undefined): string | null {
+  const trimmed = id?.trim() ?? '';
+  return bundled.agents.find((agent) => agent.id === (ownValue(LISTED_AS, trimmed) ?? trimmed))?.icon ?? null;
 }

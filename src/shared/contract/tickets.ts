@@ -72,6 +72,11 @@ export type ChangedIn = { "kind": "scope", place: TicketPlace, } | { "kind": "ou
 export type ChangesNotRead = "needs-map" | "gone" | "unreadable";
 
 /**
+ * A commit of the work.
+ */
+export type CommitMade = { commit: string, madeAt: Moment, subject: string, };
+
+/**
  * How many.
  */
 export type Count = number;
@@ -153,10 +158,14 @@ export type Moment = string;
 
 export type MustNot = { "kind": "place", place: TicketPlace,
 /**
- * The changed files that lie in it; `null` where it is a concept the map did not tell of, or the
+ * The changed files that lie in it and in no place added later; `null` where it is a concept the map did not tell of, or the
  * changes were not read.
  */
-changed: Count | null, } | { "kind": "words", words: string, };
+changed: Count | null,
+/**
+ * When the scope was widened into it or a part of it after all; `null` while it stands as it was set.
+ */
+widenedAt: Moment | null, } | { "kind": "words", words: string, };
 
 /**
  * A line that stands as it did.
@@ -173,9 +182,17 @@ from: Array<WrittenFrom>,
  */
 folder: string | null,
 /**
+ * The id a session names that worktree by; `null` where Git lists it no more.
+ */
+worktree: string | null,
+/**
  * As it was set at the start; `row.places` has what was added too.
  */
-mayChange: Array<TicketPlace>, widened: Array<PlacesAdded>, mustNot: Array<MustNot>, doneWhen: Array<DoneWhen>, found: Array<FoundLine>, did: Array<Said>, decided: Array<Said>,
+mayChange: Array<TicketPlace>, widened: Array<PlacesAdded>,
+/**
+ * The other branches it went on in, the first one first. `row.branch` is the last of them.
+ */
+wentOn: Array<WentOn>, mustNot: Array<MustNot>, doneWhen: Array<DoneWhen>, found: Array<FoundLine>, did: Array<Said>, decided: Array<Said>,
 /**
  * First what was left out, then what was not checked.
  */
@@ -276,7 +293,11 @@ newestAt: Moment | null,
 /**
  * The commit of main that has it.
  */
-landed: string | null, };
+landed: string | null,
+/**
+ * The newest first, at most 200, without merges.
+ */
+made: Array<CommitMade>, };
 
 export type TicketFile = {
 /**
@@ -290,7 +311,11 @@ lines: LinesChanged | null,
 /**
  * Whether a commit of the work changes it. One that is `false` waits for its first commit.
  */
-isCommitted: boolean, };
+isCommitted: boolean,
+/**
+ * When it last changed on the disk; `null` once the work has left its worktree, and of a file that is gone.
+ */
+changedAt: Moment | null, };
 
 export type TicketFileShowInput = {
 /**
@@ -550,6 +575,12 @@ stamp: TicketsStamp | null, };
  * Why no ticket is told of. The files are as they were.
  */
 export type TicketsUnread = "not-granted" | "no-repository" | "unreadable";
+
+export type WentOn = { wentOnAt: Moment, branch: string,
+/**
+ * The branch it was on before; `null` where none was checked out.
+ */
+from: string | null, };
 
 /**
  * Who can settle it, by the agent's word.

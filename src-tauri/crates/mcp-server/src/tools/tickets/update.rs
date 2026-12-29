@@ -32,7 +32,7 @@ struct Answer {
     met_without_how: Vec<String>,
     /// Files in no place of the scope that is known; `null` where Git did not answer.
     outside_scope: Option<Vec<String>>,
-    /// Files changed in a place of `must_not_change`; `null` where Git did not answer, or where none is
+    /// Files changed in a place of `must_not_change` and in none added since; `null` where Git did not answer, or where none is
     /// found and a place is not known.
     in_must_not_change: Option<Vec<String>>,
     /// Concepts of the two lists whose files the vault does not tell.
@@ -117,6 +117,7 @@ fn answered(
     });
     let scope = ticket.scope();
     let must_not = &ticket.must_not_change;
+    let added_later = ticket.scope_added();
     let top = ticket.folder.as_deref().unwrap_or_else(|| store.top());
     let map = ConceptPlaces::of(
         context,
@@ -136,6 +137,7 @@ fn answered(
         );
         let found: Vec<String> = changed
             .iter()
+            .filter(|it| added_later.is_empty() || it.outside(&added_later, &map).is_some())
             .filter_map(|it| it.inside(must_not, &map))
             .collect();
         let is_known = !found.is_empty() || map.not_known(must_not).is_empty();

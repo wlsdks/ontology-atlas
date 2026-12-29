@@ -19,7 +19,9 @@ Nobody types a state. The page puts a ticket under what Git and the running agen
 
 ## Includes
 - Writing a ticket in one sentence, and answering the question of an agent that waits.
-- The changed files compared with the scope that was set.
+- One state for each ticket (`src/views/tickets/model/ticket-standing.ts:L9-L24`).
+- The changed files compared with the scope that was set, by place.
+- What its agent runs now, and the history of what happened to it and who did it.
 - Making a ticket of what was left, or saying it is not needed.
 - Branches with commits that no ticket names, and what several tickets keep leaving.
 

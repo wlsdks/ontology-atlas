@@ -45,7 +45,7 @@ export function useTicketWords(nowMs: number) {
     place: (place: PlaceOf | TicketPlace): string => {
       if (place.kind === 'path') return place.path;
       if (place.kind === 'concept') return 'note' in place ? conceptAt(place.note.replace(/\.md$/, ''), place.concept) : conceptAt(place.concept);
-      if (place.kind === 'module-of') return `${place.concept} · ${place.folder}`;
+      if (place.kind === 'module-of') return `${conceptAt(place.note.replace(/\.md$/, ''), place.concept)} · ${place.folder}`;
       return place.folder === '' ? t('topFolder') : place.folder;
     },
     span,

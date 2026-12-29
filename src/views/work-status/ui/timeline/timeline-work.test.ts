@@ -4,7 +4,8 @@ import { EMPTY_LOAD_HISTORY, withLoadSample } from '@/shared/lib/work-status/sig
 import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '../../model/monitor.fixture';
-import type { HeldHand, MonitorSession } from '../../model/monitor-view';
+import type { HeldHand } from '@/shared/lib/work-status/signals/step-trail';
+import type { MonitorSession } from '../../model/monitor-view';
 import { minutesOf } from './timeline-minutes';
 import { bandsOf, commandIn, commandOfHolders, commitsOf, failuresOf, stepsOf, usesAt, usesOf } from './timeline-work';
 

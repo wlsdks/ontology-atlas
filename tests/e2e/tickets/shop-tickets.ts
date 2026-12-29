@@ -3,7 +3,7 @@ import type { PlantedTickets } from "./ticket-fakes";
 
 const concept = (slug: string): TicketPlace => ({ kind: "concept", concept: slug });
 const owned = (slug: string, title: string): PlaceOf => ({ kind: "concept", concept: title, note: `${slug}.md` });
-const file = (path: string, added: number, removed = 0): TicketFile => ({ path, lines: { added, removed }, isCommitted: true });
+const file = (path: string, added: number, removed = 0): TicketFile => ({ path, lines: { added, removed }, isCommitted: true, changedAt: null });
 const left = (line: string, text: string, patch: Partial<LeftInTicket> = {}): LeftInTicket => ({ line, heading: "not-checked", by: null, about: text, text, settledBy: "agent", settled: null, alsoLeftBy: 0, ...patch });
 
 /** A few days of tickets in the sample shop: one of each state, and one of them opened whole. */
@@ -17,8 +17,8 @@ export function shopTickets(nowMs: number): PlantedTickets {
   const open = (of: TicketRow, patch: Partial<OpenedTicket> = {}) => ({
     kind: "open" as const,
     ticket: {
-      row: of, writtenBy: "agent" as const, asked: of.title, askedIs: "their-words" as const, folder: "/shop", mayChange: of.places, widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], from: [], left: [],
-      commits: { base: null, newest: null, newestAt: null, landed: null },
+      row: of, writtenBy: "agent" as const, asked: of.title, askedIs: "their-words" as const, folder: "/shop", worktree: "shop", wentOn: [], mayChange: of.places, widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], from: [], left: [],
+      commits: { base: null, newest: null, newestAt: null, landed: null, made: [] },
       changes: { kind: "read" as const, total: 0, outside: 0, places: of.places.map((place) => ({ of: { kind: "scope" as const, place }, files: [] })) },
       map: "read" as const, markdown: "", path: `/shop/.git/ontology-atlas/tickets/${of.number}.md`, ...patch,
     } satisfies OpenedTicket,
@@ -63,7 +63,7 @@ export function shopTickets(nowMs: number): PlantedTickets {
         asked: "I want to know why people cancel.",
         mayChange: [done.places[0]!],
         widened: [{ widenedAt: ago(160), by: "codex", places: [done.places[1]!], why: "The mail that confirms the cancellation says the reason too." }],
-        mustNot: [{ kind: "place", place: concept("capabilities/payment-cancel"), changed: 0 }],
+        mustNot: [{ kind: "place", place: concept("capabilities/payment-cancel"), changed: 0, widenedAt: null }],
         doneWhen: [
           { text: "The reason is asked before the order is cancelled", met: "met", how: "`cancel.test.ts` passes", by: null, checkedAt: ago(134) },
           { text: "An order can be cancelled without one", met: "met", how: null, by: null, checkedAt: ago(134) },
@@ -73,10 +73,10 @@ export function shopTickets(nowMs: number): PlantedTickets {
         decided: [{ by: null, text: "Five reasons and a free line, because the support team sorts by them." }],
         found: [{ foundAt: ago(170), by: "codex", text: "Old orders have no reason and are shown without one." }],
         left: [left("L1", "Not tried with a real order", { about: "Not tried in the shop itself", settledBy: "person", alsoLeftBy: 2 }), left("L2", "The reason is not in the export yet", { heading: "left-out", by: "codex" }), left("L3", "Not read aloud by a screen reader", { settledBy: "person" })],
-        commits: { base: "11aa22bb", newest: "33cc44dd", newestAt: ago(140), landed: "55ee66ff" },
+        commits: { base: "11aa22bb", newest: "33cc44dd", newestAt: ago(140), landed: "55ee66ff", made: [{ commit: "33cc44dd", madeAt: ago(140), subject: "test(orders): cover each reason" }, { commit: "22bb33cc", madeAt: ago(175), subject: "feat(orders): ask why an order is cancelled" }] },
         changes: { kind: "read", total: 4, outside: 0, places: [{ of: { kind: "scope", place: done.places[0]! }, files: cancel }, { of: { kind: "scope", place: done.places[1]! }, files: [file("src/mail/order-cancelled.tsx", 11, 2)] }] },
       }),
-      "T-16": open(gone, { commits: { base: "11aa22bb", newest: "77aa88bb99cc", newestAt: ago(1_850), landed: null }, changes: { kind: "not-read", why: "gone" } }),
+      "T-16": open(gone, { commits: { base: "11aa22bb", newest: "77aa88bb99cc", newestAt: ago(1_850), landed: null, made: [{ commit: "77aa88bb99cc", madeAt: ago(1_850), subject: "feat(reviews): sort by the newest" }] }, changes: { kind: "not-read", why: "gone" } }),
       "T-15": { kind: "damaged", path: "/shop/.git/ontology-atlas/tickets/T-15.md", text: "---\nformat: ontology-atlas-ticket/v1\nnumber: 15\nmay_change:\n  - capabilities/che", isCut: false },
     },
     without: { kind: "read", map: "read", work: [{ of: without, places: [{ place: owned("capabilities/account-closure", "Account Closure"), files: [file("src/account/closure.tsx", 40, 12), file("messages/en.json", 4, 4)] }] }] },

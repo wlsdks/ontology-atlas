@@ -101,9 +101,9 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
         planted.opened[number] = {
           kind: "open",
           ticket: {
-            row, writtenBy: "person", asked, askedIs: "their-words", folder: null, mayChange: [], widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], left: [],
+            row, writtenBy: "person", asked, askedIs: "their-words", folder: null, worktree: null, wentOn: [], mayChange: [], widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], left: [],
             from: from.map((of) => ({ ...of, text: openOf(of.ticket)?.left.find(({ line }) => line === of.line)?.text ?? null })),
-            commits: { base: null, newest: null, newestAt: null, landed: null }, changes: { kind: "not-taken" }, map: "read", markdown: asked, path: `/tickets/${number}.md`,
+            commits: { base: null, newest: null, newestAt: null, landed: null, made: [] }, changes: { kind: "not-taken" }, map: "read", markdown: asked, path: `/tickets/${number}.md`,
           },
         };
         return { number, notSettled: settle(from, { kind: "by-ticket", settledAt: at, ticket: number }) };

@@ -41,6 +41,8 @@ pub(super) struct Changed {
     /// From the top of the repository: the name it has, then the one it had where it moved.
     pub(super) names: Vec<String>,
     pub(super) lines: Option<LinesChanged>,
+    /// When it last changed on the disk; `None` of a file told by commits alone, and of one that is gone.
+    pub(super) changed_at: Option<Moment>,
 }
 
 impl Changed {
@@ -87,6 +89,7 @@ pub(super) fn committed(folder: &Path, base: &str, commit: &str) -> Option<Vec<C
         changed.push(Changed {
             names,
             lines: lines.map(|(added, removed)| LinesChanged { added, removed }),
+            changed_at: None,
         });
     }
     Some(changed)
@@ -127,6 +130,45 @@ pub(super) fn base_before(folder: &Path, ticket: &Ticket, landed: &Landed) -> Op
         return start.map(str::to_string).or(before);
     }
     base_of(folder, start, commit, &[before?])
+}
+
+/// What a work's commits say of themselves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Made {
+    pub(super) commit: String,
+    pub(super) at: Moment,
+    pub(super) subject: String,
+}
+
+/// The newest first, at most `most`, without the merges that only bring main along. `None` where Git does
+/// not have one of the two commits any more.
+pub(super) fn made_between(
+    folder: &Path,
+    base: &str,
+    commit: &str,
+    most: usize,
+) -> Option<Vec<Made>> {
+    let most = format!("--max-count={most}");
+    let between = format!("{base}..{commit}");
+    let args = [
+        "log",
+        "--no-merges",
+        "--first-parent",
+        "--format=%H %ct %s",
+        &most,
+        &between,
+        "--",
+    ];
+    let rows = String::from_utf8_lossy(&printed(folder, &args)?).into_owned();
+    let read = rows.lines().filter_map(|row| {
+        let mut fields = row.splitn(3, ' ');
+        Some(Made {
+            commit: fields.next()?.to_string(),
+            at: moment(fields.next()?)?,
+            subject: fields.next().unwrap_or_default().to_string(),
+        })
+    });
+    Some(read.collect())
 }
 
 pub(super) fn committed_at(folder: &Path, commit: &str) -> Option<Moment> {

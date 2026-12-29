@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed — the ticket rule stands first (2026-12-29)
+
+- The instructions open with the ticket rule, before the construction card: a
+  task that changes files begins with `start_ticket` and ends with
+  `update_ticket({close})`. At the end of the text no agent followed it.
+- `in_must_not_change` leaves out a file of a place the scope was widened into.
+- Gemini CLI is named `gemini` on a ticket, by what it calls itself.
+- A ticket keeps each branch its work went on to, under `## Went on`.
+
 ### Added — tickets of an agent's work (2026-12-28)
 
 - `start_ticket` and `update_ticket` write what a piece of work was asked, may

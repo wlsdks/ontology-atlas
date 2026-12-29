@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { agentProductMark, agentProductName } from '@/entities/agent-usage';
 import { useAskedMap } from '@/entities/vault-session';
 import { useCodeRepository, type CodeRepository } from '@/features/harness-report';
 import type { RowRead, TicketRow, TicketsUnread } from '@/shared/contract/tickets';
@@ -19,6 +20,7 @@ import { useWorkWithoutTicket } from '@/shared/lib/tickets/use-work-without-tick
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { PageHeaderBar, WaitStage } from '@/shared/ui';
 import { PageListButton } from '@/shared/ui/layout/page-list-button';
+import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { ReadFailedStage, type ReadFailedAction } from '@/shared/ui/status/read-failed-stage';
 import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
@@ -34,7 +36,7 @@ import { WithoutTicket } from './beside/WithoutTicket';
 import { TicketsSide } from './list/TicketsSide';
 import { BelowTicket } from './opened/BelowTicket';
 import { OpenedTicket } from './opened/OpenedTicket';
-import { Gone, NotTaken } from './opened/StubAlone';
+import { NotTaken } from './opened/StubAlone';
 import { Unreadable } from './opened/Unreadable';
 import { useTicketWords, type TicketWords } from './use-ticket-words';
 
@@ -147,7 +149,7 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Tic
     <TwoPanes
       hasPage={page !== null}
       openCount={openCount}
-      head={view === 'new' ? <PageName name={t('new')} /> : opened ? <PageName name={opened} branch={row?.branch ?? null} /> : null}
+      head={view === 'new' ? <PageName name={t('new')} /> : opened ? <PageName name={opened} row={row} words={words} /> : null}
       side={<TicketsSide root={root} list={list} groups={groups} opened={opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} />}
     >
       {page}
@@ -155,11 +157,20 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Tic
   );
 }
 
-function PageName({ name, branch }: { name: string; branch?: string | null }) {
+/** The page's name; of a ticket also who took it, on which branch, and when. */
+function PageName({ name, row = null, words }: { name: string; row?: TicketRow | null; words?: TicketWords }) {
   const t = useTranslations('tickets');
+  const mark = agentProductMark(row?.agent);
+  const branch = row?.branch;
   return (
     <>
       <span className="flex-none whitespace-nowrap text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] tabular-nums">{name}</span>
+      {row?.agent ? (
+        <span data-testid="ticket-agent" className="flex flex-none items-center gap-1.5 whitespace-nowrap text-body text-[color:var(--color-text-secondary)]">
+          {mark ? <MakerMark src={mark} size="control" /> : null}
+          {agentProductName(row.agent) ?? row.agent}
+        </span>
+      ) : null}
       {branch ? (
         <span title={branch} data-testid="ticket-branch" className="flex min-w-0 items-center gap-1.5 text-[color:var(--color-text-tertiary)]">
           <GitBranch aria-hidden size={14} className="flex-none" />
@@ -167,6 +178,7 @@ function PageName({ name, branch }: { name: string; branch?: string | null }) {
           <span className="truncate font-mono text-code leading-code">{branch}</span>
         </span>
       ) : null}
+      {row?.beganAt && words ? <span className="flex-none whitespace-nowrap text-body tabular-nums text-[color:var(--color-text-tertiary)]">{t('beganAt', { time: words.clock(row.beganAt) })}</span> : null}
     </>
   );
 }
@@ -220,21 +232,20 @@ interface OpenedPaneProps {
 }
 
 function OpenedPane({ root, number, map, list, asks, words, onSeeAll, onOpen, onAgain, onRemoved, onPutBack }: OpenedPaneProps) {
-  const t = useTranslations('tickets.opened');
+  const t = useTranslations('tickets');
   const [attempt, setAttempt] = useState(0);
-  const { value, hasFailed } = useOpenTicket(root, number, map, attempt);
-  if (value === undefined && !hasFailed) return null;
+  const listed = rowOf(list.rows.find((read) => numberOfRead(read) === number));
+  const { value, hasFailed } = useOpenTicket(root, number, map, { attempt, isAtWork: listed?.agentNow === 'works' });
+  if (value === undefined && !hasFailed) return <div className="relative h-[60dvh]"><WaitStage mark="reading" delayed data-testid="ticket-reading" title={t('reading')} /></div>;
   if (value?.kind === 'damaged' || value?.kind === 'newer') return <Unreadable number={number} read={value} root={root} onReadAgain={() => setAttempt(attempt + 1)} />;
-  if (value?.kind !== 'open') return <p role="status" data-testid="ticket-not-shown" className="mx-auto max-w-md py-16 text-center text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t(value?.kind === 'gone' ? 'gone' : 'unread')}</p>;
+  if (value?.kind !== 'open') return <p role="status" data-testid="ticket-not-shown" className="mx-auto max-w-md py-16 text-center text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t(value?.kind === 'gone' ? 'opened.gone' : 'opened.unread')}</p>;
   const { ticket } = value;
   const { state, task } = ticket.row;
   const alone = { ticket, root, words, onRemoved, onPutBack };
   return (
     <div className="motion-swap-in" data-testid="ticket-open" data-ticket={number} data-state={state}>
-      {state === 'not-taken' ? <NotTaken {...alone} />
-      : state === 'gone' ? <Gone {...alone} onAgain={onAgain} />
-      : <OpenedTicket ticket={ticket} question={state === 'waits-for-you' ? questionOf(asks, task) : null} words={words} />}
-      <BelowTicket ticket={ticket} list={list} root={root} words={words} onSeeAll={onSeeAll} onOpen={onOpen} />
+      {state === 'not-taken' ? <><NotTaken {...alone} /><BelowTicket ticket={ticket} words={words} onOpen={onOpen} /></>
+      : <OpenedTicket {...alone} list={list} question={state === 'waits-for-you' ? questionOf(asks, task) : null} onSeeAll={onSeeAll} onOpen={onOpen} onAgain={onAgain} />}
     </div>
   );
 }

@@ -67,9 +67,10 @@ pub(super) fn count_outside<'a>(
     is_known.then_some(outside)
 }
 
-/// How many of `files` lie in `scope`; `None` for a concept the map did not tell of.
+/// How many of `files` lie in `scope` and in none of `added`; `None` for a concept the map did not tell of.
 pub(super) fn count_in(
     scope: &Scope,
+    added: &[Scope],
     missing: &[String],
     files: &[(TicketFile, Changed, Option<Belonging>)],
 ) -> Option<usize> {
@@ -80,7 +81,8 @@ pub(super) fn count_in(
     }
     let in_it = files
         .iter()
-        .filter(|(_, file, belongs)| is_surely_in(scope, file, belongs.as_ref()));
+        .filter(|(_, file, belongs)| is_surely_in(scope, file, belongs.as_ref()))
+        .filter(|(_, file, belongs)| !added.iter().any(|it| is_in(it, file, belongs.as_ref())));
     Some(in_it.count())
 }
 
@@ -188,11 +190,13 @@ mod tests {
                 added: Count::of(lines),
                 removed: Count::of(0),
             }),
+            changed_at: None,
         };
         let told = TicketFile {
             path: changed.path().to_string(),
             lines: changed.lines,
             is_committed: true,
+            changed_at: None,
         };
         let belongs = Belonging {
             place: Placing::Nowhere,

@@ -13,7 +13,7 @@ use crate::page::{Bullet, Page};
 use crate::scope::Scope;
 use crate::ticket::{
     AskedIs, Check, DoneWhen, Finding, Landed, Left, LeftLine, LineId, Met, Said, Settled,
-    SettledAs, SettledBy, Ticket, TicketNumber, Widened, WrittenBy,
+    SettledAs, SettledBy, Ticket, TicketNumber, WentOn, Widened, WrittenBy,
 };
 
 const FORMAT: &str = "ontology-atlas-ticket/v1";
@@ -79,6 +79,7 @@ const BY: &str = "(by ";
 const UNNAMED: &str = "another agent";
 
 const DONE_WHEN: &str = "Done when";
+const WENT_ON: &str = "Went on";
 const LEFT_OUT: &str = "Left out";
 const NOT_CHECKED: &str = "Not checked";
 const NOT_NEEDED: &str = "not needed";
@@ -160,6 +161,7 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         must_not: texts("Must not").collect(),
         done_when: page.bullets(DONE_WHEN).iter().map(point_of).collect(),
         widened: texts("Widened").filter_map(|it| widened_of(&it)).collect(),
+        went_on: texts(WENT_ON).filter_map(|it| went_on_of(&it)).collect(),
         found: texts("Found").map(|it| finding_of(&it)).collect(),
         did: texts("Did").map(|it| said_of(&it)).collect(),
         decided: texts("Decided").map(|it| said_of(&it)).collect(),
@@ -258,6 +260,17 @@ fn widened_of(line: &str) -> Option<Widened> {
         by,
         may_change,
         why: why.trim().to_string(),
+    })
+}
+
+/// ``2026-12-29T01:55:00Z `feat/b`, before `feat/a` ``.
+fn went_on_of(line: &str) -> Option<WentOn> {
+    let (at, rest) = dated(line)?;
+    let mut names = rest.split('`').skip(1).step_by(2).map(str::to_string);
+    Some(WentOn {
+        at,
+        branch: names.next().filter(|name| !name.is_empty())?,
+        from: names.next(),
     })
 }
 
@@ -476,7 +489,18 @@ pub(crate) fn add(
             let widened = signed(by, &format!("{places}: {}", line(why)));
             add_new(page, "Widened", &format!("{at} {widened}"));
         }
-        Addition::Place(place) => stand_at(page, place),
+        Addition::Place(place) => {
+            let before = page.value("branch");
+            if let Some(branch) = place
+                .branch
+                .as_ref()
+                .filter(|now| before.as_ref() != Some(*now))
+            {
+                let from = before.map_or_default(|before| format!(", before `{before}`"));
+                page.add(WENT_ON, &format!("- {at} `{branch}`{from}"));
+            }
+            stand_at(page, place);
+        }
         Addition::Git(facts) => add_git(page, facts),
         Addition::Close(close) => add_close(page, ticket, close, by, now)?,
         Addition::Settle { line, how } => {
