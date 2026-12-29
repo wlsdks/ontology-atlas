@@ -77,3 +77,19 @@ it('puts the answer beside its column, and over it where a neighbour or the edge
   expect(over.top + 60).toBeLessThan(500 - (2.8 / 3) * 400 - 22);
   expect(answerPlace([column(0, 0.7), column(300, 2.8)], 1, on).isOver).toBe(true);
 });
+
+it('cuts no session at any width: each stands whole in a turn of its own, the one that leads in the first', () => {
+  const keys = ['a', 'b', 'c', 'd', 'e'];
+  for (const width of [916, 1156, 1388, 1604]) {
+    const seen = new Set<string>();
+    for (let turn = 0; turn < keys.length; turn += 1) {
+      const { sessions, sessionsRoom, moreSessions, moreAt } = widthsOf(keys, new Set(['b']), width, 'e', turn);
+      expect(sessions.at(-1)!.left + sessions.at(-1)!.width).toBeLessThanOrEqual(sessionsRoom);
+      if (moreSessions > 0) expect(moreAt + 100).toBeLessThanOrEqual(sessionsRoom);
+      expect(sessions.length + moreSessions).toBe(keys.length);
+      if (turn === 0) expect(sessions.map(({ key }) => key)).toContain('b');
+      for (const { key } of sessions) seen.add(key);
+    }
+    expect(seen.size).toBe(keys.length);
+  }
+});

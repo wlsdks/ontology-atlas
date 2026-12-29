@@ -745,7 +745,7 @@ export type SnapshotStatus = "ready" | Unread;
  * A step's kind, from its command's words alone and only when certain. The page's `compiling`
  * comes from program names, never from here.
  */
-export type StepKind = "test" | "build" | "typecheck" | "lint" | "install";
+export type StepKind = "test" | "browserTest" | "rustTest" | "build" | "rustBuild" | "typecheck" | "lint" | "install" | "preview";
 
 /**
  * What a step's line shows: the command or target as whole arguments, and what explains it.

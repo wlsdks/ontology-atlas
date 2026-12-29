@@ -47,7 +47,8 @@ function answerOf(held: Held, facts: Facts, { widths, heights }: Stage, stays: b
     });
   for (const { session, kinds, total } of facts.sessions) {
     if (!held.lead?.startsWith(`session:${session.key}:`)) continue;
-    const at = widths.sessions.find(({ key }) => key === session.key)!;
+    const at = widths.sessions.find(({ key }) => key === session.key);
+    if (!at) return null;
     const places = held.kinds[session.key] ?? [];
     const index = at.isOpen ? places.findIndex(({ key }) => leadOf.session(session.key, key) === held.lead) : 0;
     if (index < 0) return null;
@@ -76,6 +77,7 @@ function LowerPart({ sample, facts, monitor, side, onSide }: { sample: LoadRead;
   const box = useBox(stand);
   const more = useRef<HTMLButtonElement>(null);
   const [pressed, setPressed] = useState<ReadonlySet<string>>(new Set());
+  const [turn, setTurn] = useState(0);
   const [isPointed, setPointed] = useState(false);
   const [kept, setKept] = useState(NOTHING_HELD);
   const [overFor, setOverFor] = useState<string | null>(null);
@@ -90,11 +92,11 @@ function LowerPart({ sample, facts, monitor, side, onSide }: { sample: LoadRead;
   const held = box === null ? kept : holdGlance(kept, { sample, facts, width, nowMs, pressed, isPointed });
   if (held !== kept) setKept(held);
 
-  const stage = box && stageOf(held, facts, box, NO_ROOM);
+  const stage = box && stageOf(held, facts, box, NO_ROOM, turn);
   let answer = stage && answerOf(held, facts, stage, overFor === held.lead);
   let drawn = stage;
   if (box && answer?.place.isOver) {
-    drawn = stageOf(held, facts, box, { ...NO_ROOM, [answer.area]: (answer.session ? ANSWER_WITH_BUTTON : ANSWER_ALONE) + 4 });
+    drawn = stageOf(held, facts, box, { ...NO_ROOM, [answer.area]: (answer.session ? ANSWER_WITH_BUTTON : ANSWER_ALONE) + 4 }, turn);
     answer = answerOf(held, facts, drawn, true);
     if (overFor !== held.lead) setOverFor(held.lead);
   }
@@ -121,17 +123,23 @@ function LowerPart({ sample, facts, monitor, side, onSide }: { sample: LoadRead;
           <>
             {facts.sessions.length === 0 ? null : (
               <div
-                className={cn('absolute inset-y-0', drawn.widths.sessionsWidth > drawn.widths.sessionsRoom && 'scrollbar-subtle overflow-x-auto overflow-y-hidden')}
+                className="absolute inset-y-0"
                 style={{ left: 0, width: drawn.widths.sessionsRoom }}
                 onPointerEnter={() => setPointed(true)}
                 onPointerLeave={() => setPointed(false)}
               >
-                {facts.sessions.map((of, index) => (
-                  <SessionColumns key={of.session.key} of={of} at={drawn.widths.sessions[index]!} places={held.kinds[of.session.key] ?? []} heights={drawn.heights} nowMs={nowMs} saysOf={saysOf}
+                {drawn.widths.sessions.map((at) => ({ at, of: facts.sessions.find(({ session }) => session.key === at.key)! })).map(({ at, of }) => (
+                  <SessionColumns key={of.session.key} of={of} at={at} places={held.kinds[of.session.key] ?? []} heights={drawn.heights} nowMs={nowMs} saysOf={saysOf}
                     onOpenSession={() => openSession(of.session.key)}
-                    onUnfold={() => setPressed(new Set([...pressed, of.session.key]))} />
+                    onUnfold={() => {
+                      setPressed(new Set([...[...pressed].filter((key) => key !== of.session.key), of.session.key]));
+                      setTurn(0);
+                    }} />
                 ))}
                 {answerAt('sessions')}
+                {drawn.widths.moreSessions === 0 ? null : (
+                  <Button size="sm" variant="ghost" data-testid="computer-more-sessions" className={cn('absolute top-3.5', SLIDE)} style={{ left: drawn.widths.moreAt }} onClick={() => setTurn(turn + 1)}>{own('moreSessions', { count: drawn.widths.moreSessions })}</Button>
+                )}
               </div>
             )}
             {facts.sessions.length === 0 ? null : <i aria-hidden className={cn('absolute inset-y-0 w-px bg-[color:var(--color-divider)]', SLIDE)} style={{ left: drawn.widths.right.left - drawn.widths.gap / 2 }} />}

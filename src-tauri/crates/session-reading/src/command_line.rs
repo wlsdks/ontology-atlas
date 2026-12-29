@@ -34,10 +34,15 @@ const ELLIPSIS: char = '…';
 #[serde(rename_all = "camelCase")]
 pub(crate) enum StepKind {
     Test,
+    BrowserTest,
+    RustTest,
     Build,
+    RustBuild,
     Typecheck,
     Lint,
     Install,
+    /// A server that shows a screen while it is worked on.
+    Preview,
 }
 
 /// What a step's line shows: the command or target as whole arguments, and what explains it.
@@ -954,6 +959,18 @@ fn subcommand<'a>(args: &'a [String], valued: &[&str]) -> Option<(usize, &'a str
     None
 }
 
+/// What a browser's or a page's own tool does.
+fn screen_kind(program: &str, args: &[String]) -> Option<StepKind> {
+    let sub = subcommand(args, &["--port", "-p", "--config", "-c", "--mode", "-m"]);
+    match (program, sub.map(|(_, sub)| sub)) {
+        ("playwright", Some("test")) | ("cypress", Some("run")) => Some(StepKind::BrowserTest),
+        ("playwright" | "cypress", _) => None,
+        ("vite", None | Some("serve")) | (_, Some("dev" | "preview")) => Some(StepKind::Preview),
+        (_, Some("build")) => Some(StepKind::Build),
+        _ => None,
+    }
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
@@ -964,8 +981,8 @@ fn kind_of(values: &[String]) -> Option<StepKind> {
     let args = values.get(1..).unwrap_or_default();
     match program {
         "cargo" => match subcommand(args, &["--manifest-path", "-C", "--config", "-Z"])?.1 {
-            "test" | "t" | "nextest" | "bench" => Some(StepKind::Test),
-            "build" | "b" | "rustc" => Some(StepKind::Build),
+            "test" | "t" | "nextest" | "bench" => Some(StepKind::RustTest),
+            "build" | "b" | "rustc" => Some(StepKind::RustBuild),
             "check" | "c" => Some(StepKind::Typecheck),
             "clippy" => Some(StepKind::Lint),
             "install" | "fetch" => Some(StepKind::Install),
@@ -999,10 +1016,12 @@ fn kind_of(values: &[String]) -> Option<StepKind> {
             let (at, _) = subcommand(args, &["-p", "--package"])?;
             kind_of(args.get(at..).unwrap_or_default())
         }
-        "vitest" | "jest" | "pytest" | "py.test" | "rspec" | "mocha" | "ava" | "nextest" => {
+        "vitest" | "jest" | "pytest" | "py.test" | "rspec" | "mocha" | "ava" => {
             Some(StepKind::Test)
         }
-        "playwright" => (subcommand(args, &[])?.1 == "test").then_some(StepKind::Test),
+        "playwright" | "cypress" | "vite" | "next" | "astro" | "nuxt" | "storybook" => {
+            screen_kind(program, args)
+        }
         "tsc" | "vue-tsc" | "mypy" | "pyright" => Some(StepKind::Typecheck),
         "eslint" | "oxlint" | "golangci-lint" | "swiftlint" | "stylelint" | "shellcheck"
         | "clippy-driver" => Some(StepKind::Lint),

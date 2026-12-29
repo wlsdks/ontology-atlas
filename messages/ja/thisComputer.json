@@ -18,7 +18,11 @@
     "typecheck": "型チェック",
     "lint": "リント",
     "install": "インストール",
-    "compiling": "コンパイル"
+    "compiling": "コンパイル",
+    "browserTest": "ブラウザーテスト",
+    "rustTest": "Rustテスト",
+    "rustBuild": "Rustビルド",
+    "preview": "画面プレビュー"
   },
   "heaviest": "いま最も多く使用中",
   "openSession": "セッションを開く",
@@ -31,5 +35,6 @@
   "plain": {
     "terminal": "ターミナルのコマンド",
     "webPage": "アプリ内のWeb画面"
-  }
+  },
+  "moreSessions": "ほかのセッション{count}件"
 }

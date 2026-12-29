@@ -18,7 +18,11 @@
     "typecheck": "类型检查",
     "lint": "代码检查",
     "install": "安装",
-    "compiling": "编译"
+    "compiling": "编译",
+    "browserTest": "浏览器测试",
+    "rustTest": "Rust 测试",
+    "rustBuild": "Rust 构建",
+    "preview": "界面预览"
   },
   "heaviest": "现在占用最多",
   "openSession": "打开会话",
@@ -31,5 +35,6 @@
   "plain": {
     "terminal": "终端命令",
     "webPage": "应用内网页"
-  }
+  },
+  "moreSessions": "还有 {count} 个会话"
 }

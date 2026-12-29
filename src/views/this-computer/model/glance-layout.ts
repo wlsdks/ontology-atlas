@@ -4,9 +4,14 @@ import type { Pair } from './glance';
 export const FULL: Pair = { cores: 3, gb: 4.9 };
 export const shareOf = ({ cores, gb }: Pair): number => Math.max(cores / FULL.cores, gb / FULL.gb);
 
+/** The right side at its narrowest. */
+const rightAtLeast = (width: number) => Math.min(RIGHT_AT_LEAST, width * 0.45);
+
 /** From the window to the content of the page: the rail, the edge and the page's own sides. */
 const WINDOW_BESIDE = 124;
 const FOLDED = 100;
+/** The press that counts the sessions without room. */
+const MORE = 100;
 const RIGHT_AT_LEAST = 640;
 const FOOT = 22;
 /** The heading of an area and the room for the figure over its tallest column. */
@@ -33,8 +38,9 @@ export interface SessionWidth {
 export interface Widths {
   sessions: readonly SessionWidth[];
   gap: number;
-  /** What the sessions need, and what they get; the difference scrolls. */
-  sessionsWidth: number;
+  /** The sessions that have no room here, none ever cut, and where their count stands. */
+  moreSessions: number;
+  moreAt: number;
   sessionsRoom: number;
   right: { left: number; width: number };
   door: number;
@@ -67,28 +73,51 @@ export function openSessionsOf(sessions: readonly FoldingSession[], pressed: Rea
   const rightWith = (open: number) => width - open * wide - (sessions.length - open) * FOLDED - sessions.length * gap;
   let open = heaviest.length;
   while (open > 1 && (open > most || rightWith(open) < RIGHT_AT_LEAST)) open -= 1;
-  const kept = new Set([...heaviest.filter(({ key }) => pressed.has(key)), ...heaviest].slice(0, Math.max(open, pressed.size)).map(({ key }) => key));
+  const canStand = Math.max(1, Math.floor((width - rightAtLeast(width)) / (wide + gap)));
+  const kept = new Set([...[...pressed].reverse(), ...heaviest.map(({ key }) => key)].filter((key, index, all) => all.indexOf(key) === index).slice(0, Math.max(open, Math.min(pressed.size, canStand))));
   return sessions.filter(({ key }) => kept.has(key)).map(({ key }) => key);
 }
 
-export function widthsOf(sessions: readonly string[], open: ReadonlySet<string>, width: number): Widths {
+/** The sessions in turns of what fits whole beside the press that counts the others: those that stand open and `lead` come in the first. */
+function turnsOf(sessions: readonly string[], open: ReadonlySet<string>, lead: string | null, room: number, widthOf: (key: string) => number, gap: number): string[][] {
+  const needed = sessions.reduce((sum, key) => sum + widthOf(key) + gap, -gap);
+  if (needed <= room) return [[...sessions]];
+  const rank = (key: string) => (open.has(key) ? 0 : key === lead ? 1 : 2);
+  const turns: string[][] = [];
+  let left = 0;
+  for (const key of sessions.toSorted((a, b) => rank(a) - rank(b))) {
+    if (turns.length === 0 || left + widthOf(key) + gap + MORE > room) {
+      turns.push([]);
+      left = 0;
+    }
+    turns.at(-1)!.push(key);
+    left += widthOf(key) + gap;
+  }
+  return turns;
+}
+
+export function widthsOf(sessions: readonly string[], open: ReadonlySet<string>, width: number, lead: string | null = null, turn = 0): Widths {
   const window = windowOf(width);
   const gap = gapOf(width, sessions.length);
+  const widthOf = (key: string) => (open.has(key) ? openWidth(width, sessions.length) : FOLDED);
+  const turns = turnsOf(sessions, open, lead, width - rightAtLeast(width) - gap, widthOf, gap);
+  const standing = new Set(turns[turn % Math.max(1, turns.length)]);
+  const moreSessions = sessions.length - standing.size;
   let left = 0;
-  const placed = sessions.map((key) => {
-    const isOpen = open.has(key);
-    const at = { key, isOpen, left, width: isOpen ? openWidth(width, sessions.length) : FOLDED };
+  const placed = sessions.filter((key) => standing.has(key)).map((key) => {
+    const at = { key, isOpen: open.has(key), left, width: widthOf(key) };
     left += at.width + gap;
     return at;
   });
-  const rightWidth = placed.length === 0 ? width : Math.max(width - left, Math.min(RIGHT_AT_LEAST, width * 0.45));
+  const rightWidth = placed.length === 0 ? width : moreSessions > 0 ? rightAtLeast(width) : width - left;
   const sessionsRoom = width - rightWidth - (placed.length === 0 ? 0 : gap);
   const door = Math.max(window < 1280 ? 220 : 300, Math.round(rightWidth * (placed.length === 0 ? 0.36 : 0.44)));
   const agents = Math.max(0, rightWidth - gap - door);
   return {
     sessions: placed,
     gap,
-    sessionsWidth: Math.max(0, left - gap),
+    moreSessions,
+    moreAt: left,
     sessionsRoom,
     right: { left: width - rightWidth, width: rightWidth },
     door,

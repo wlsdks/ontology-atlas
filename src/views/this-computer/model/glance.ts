@@ -216,14 +216,17 @@ const reachOf = ({ peaks }: Held): Reach => ({
   agents: max(peaks.map(({ agents }) => agents)),
 });
 
+const sessionOfLead = (lead: string, facts: Facts) => facts.sessions.find(({ session }) => lead.startsWith(`session:${session.key}:`))?.session.key ?? null;
+
 export interface Stage {
   widths: Widths;
   heights: Heights;
 }
 
-export function stageOf(held: Held, facts: Facts, box: { width: number; height: number }, over: Reach): Stage {
+export function stageOf(held: Held, facts: Facts, box: { width: number; height: number }, over: Reach, turn = 0): Stage {
   const open = new Set(held.open);
-  const widths = widthsOf(facts.sessions.map(({ session }) => session.key), open, box.width);
-  const commands = max(facts.sessions.map((each) => (open.has(each.session.key) ? each.commands.length : 0)));
+  const widths = widthsOf(facts.sessions.map(({ session }) => session.key), open, box.width, sessionOfLead(held.lead ?? '', facts), turn);
+  const standing = new Set(widths.sessions.map(({ key }) => key));
+  const commands = max(facts.sessions.map((each) => (standing.has(each.session.key) && open.has(each.session.key) ? each.commands.length : 0)));
   return { widths, heights: heightsOf(box, reachOf(held), { commands, hasSessions: facts.sessions.length > 0 }, over) };
 }

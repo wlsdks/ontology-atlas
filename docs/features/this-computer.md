@@ -53,19 +53,23 @@ and over a lower one under the pointer or the keyboard.
 
 - **A session** shows what it runs, such as **Rust build**, and under its ground the
   commands it left running in the background, as bars that are full at 15
-  minutes. No load is known of a single command, and none is said.
+  minutes. A command of a tool Atlas knows goes by a plain word, such as **Browser
+  tests**; any other keeps its own words, and the whole command is its tooltip.
+  No load is known of a single command, and none is said.
 - **A quiet session** folds after ten minutes in which it did nothing, left nothing
   running and waited for nobody: its number, one pair of columns, how long it is
   quiet and its name. A press opens it until the page is left. Where the right side
-  would get too narrow, the lightest of the working ones fold too.
+  would get too narrow, the lightest of the working ones fold too. A session is
+  never cut: in a narrow window **N more sessions** counts those without room, and
+  a press shows them in turn.
 - **Programs** are the five that hold the largest share of this Mac when the page
   opens. **N more** lists every one in the place of the columns, by weight, with its
   memory and its CPU; the same press or Escape closes the list. An app shows its
   own icon, any other program its name, in plain words where its own says little:
   **Terminal commands** for `zsh` and `bash`.
 - **Agents in other folders** stand under them, by tool and folder.
-- **The disk** says how much is free and how much build cache can go; a press opens
-  the clear.
+- **The disk** says how much is free and, once measured, how much build cache can go,
+  the light part of its bar; a press opens the clear.
 
 **Uses the most now** stands beside whoever holds the largest share of all cores or
 of all memory, and moves only after another led three readings. For a session it

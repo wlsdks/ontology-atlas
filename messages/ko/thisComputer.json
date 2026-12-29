@@ -18,7 +18,11 @@
     "typecheck": "타입 검사",
     "lint": "린트",
     "install": "설치",
-    "compiling": "컴파일"
+    "compiling": "컴파일",
+    "browserTest": "브라우저 테스트",
+    "rustTest": "Rust 테스트",
+    "rustBuild": "Rust 빌드",
+    "preview": "화면 미리보기"
   },
   "heaviest": "지금 가장 많이 써요",
   "openSession": "세션 열기",
@@ -31,5 +35,6 @@
   "plain": {
     "terminal": "터미널 명령",
     "webPage": "앱 속 웹 화면"
-  }
+  },
+  "moreSessions": "세션 {count}개 더"
 }

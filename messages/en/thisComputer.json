@@ -18,7 +18,11 @@
     "typecheck": "Type check",
     "lint": "Lint",
     "install": "Install",
-    "compiling": "Compile"
+    "compiling": "Compile",
+    "browserTest": "Browser tests",
+    "rustTest": "Rust tests",
+    "rustBuild": "Rust build",
+    "preview": "Screen preview"
   },
   "heaviest": "Uses the most now",
   "openSession": "Open session",
@@ -31,5 +35,6 @@
   "plain": {
     "terminal": "Terminal commands",
     "webPage": "Web page in an app"
-  }
+  },
+  "moreSessions": "{count, plural, one {# more session} other {# more sessions}}"
 }

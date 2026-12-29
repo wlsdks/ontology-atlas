@@ -143,9 +143,11 @@ function ShellColumn({ children }: { children: ReactNode }) {
   const closeNewFolder = useCallback(() => setNewFolderOpen(false), []);
   /* A code project's new map is where its first draft is written, as the picked-code confirm goes. */
   const landOnMap = useCallback(() => void navigate(DESTINATION_ADDRESS.map), [navigate]);
+  // This computer is the same with any folder, so without one it asks for none.
+  const asksForFolder = resolveActiveNavDestination(pathname) !== "thisComputer";
   const folderCrumb = useCallback(
-    (place: FolderCrumbPlace) => <FolderCrumb place={place} onNew={openNewFolder} />,
-    [openNewFolder],
+    (place: FolderCrumbPlace) => <FolderCrumb place={place} asks={asksForFolder && place === "bar"} onNew={openNewFolder} />,
+    [asksForFolder, openNewFolder],
   );
   const folderScope = useVaultSessionIdentityScope();
   const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
@@ -209,11 +211,11 @@ function ShellColumn({ children }: { children: ReactNode }) {
  * The open folder at the start of the title bar, or on a map's chrome; before a folder is open,
  * the way to choose one, which only a title bar offers.
  */
-function FolderCrumb({ place, onNew }: { place: FolderCrumbPlace; onNew: () => void }) {
+function FolderCrumb({ place, asks, onNew }: { place: FolderCrumbPlace; asks: boolean; onNew: () => void }) {
   const vault = useLocalVault("handle", "manifest", "partialTotal", "status");
   const hydrated = useHydrated();
   const opening = vault.status === "opening" || vault.status === "loading";
-  if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return place === "bar" ? <NoFolderCrumb /> : null;
+  if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return asks ? <NoFolderCrumb /> : null;
   return (
     <>
       <SilentSuspense><AllProjectsCrumb place={place} /></SilentSuspense>

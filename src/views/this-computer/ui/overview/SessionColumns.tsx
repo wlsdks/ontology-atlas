@@ -29,11 +29,13 @@ function CommandBar({ command, top, width, ink, nowMs }: { command: Command; top
   // A whole command line is longer than a word: it stands where it has more room.
   const isInside = long > NAME_INSIDE && (kind !== null || long - 24 >= width - long - 10);
   const room = isInside ? long - 24 : width - long - 10;
+  const whole = step.line.full ?? step.line.words.join(' ');
   return (
-    <li data-testid="computer-command" className="absolute left-0 h-8.5" style={{ top, width }}>
+    <li data-testid="computer-command" title={whole} className="absolute left-0 h-8.5" style={{ top, width }}>
       <span aria-hidden className={cn('absolute inset-y-0 left-0 rounded-chip', SLIDE)} style={{ width: long, background: ink }} />
       <span className={cn('absolute inset-y-0 flex min-w-0 items-center gap-2', SLIDE)} style={{ left: isInside ? 12 : long + 10, width: room }}>
-        {kind ? <span className="flex-none text-[color:var(--color-text-primary)]" title={step.line.full ?? step.line.words.join(' ')}>{t(`kind.${kind}`)}</span> : <span className="min-w-0"><StepLine step={step} room={Math.max(6, Math.floor((room - AGE_ROOM) / LETTER))} ink="primary" /></span>}
+        {kind ? <span className="flex-none text-[color:var(--color-text-primary)]">{t(`kind.${kind}`)}</span> : <span aria-hidden className="min-w-0"><StepLine step={step} room={Math.max(6, Math.floor((room - AGE_ROOM) / LETTER))} ink="primary" /></span>}
+        <span className="sr-only">{whole}</span>
         <b className="flex-none font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{age(step.startedAtMs, nowMs)}</b>
       </span>
     </li>
