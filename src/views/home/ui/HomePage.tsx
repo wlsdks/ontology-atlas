@@ -55,7 +55,6 @@ import { MapEntryLoadingVisual } from "@/shared/ui/fallbacks/map-entry-loading-v
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { TITLE_BAR_END_ROOM_VAR } from "@/shared/lib/overlays/right-dock-reserve";
 import { ROOM_ON_THE_TITLE_BAR } from "@/features/moru";
-import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { useTranslations } from "use-intl";
 import { lazy, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -186,15 +185,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     removeStoredText("demo:open-search", "session");
     return true;
   });
-  const [shortcutsOpen, setShortcutsOpen] = useState(() => {
-    if (readStoredText("demo:open-shortcuts", "session") !== "1") return false;
-    removeStoredText("demo:open-shortcuts", "session");
-    return true;
-  });
-  useSurfaceRequest(OPEN_SHORTCUTS_EVENT, () => {
-    setShortcutsOpen(true);
-    return true;
-  });
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [docsDrawerOpen, setDocsDrawerOpen] = useState(false);
   // Not read in a `useState` initializer, which mismatches hydration on the className;
   // `useSyncExternalStore` applies the stored value after mount.

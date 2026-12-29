@@ -208,7 +208,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
 
   // One-shot intent handed from one screen to the next (session)
   { key: "demo:open-search", kind: "storage", scope: "global", note: "session: intent to open the search palette" },
-  { key: "demo:open-shortcuts", kind: "storage", scope: "global", note: "session: intent to open the shortcut sheet" },
   { key: "ontology-atlas:route-focus-intent", kind: "storage", scope: "global", note: "session: focus target after a route change" },
   { key: "ontology-atlas:settings-locale-focus", kind: "storage", scope: "global", note: "session: focus on the language field of the settings sheet" },
   { key: "ontology-atlas:agent-chat-intent:pending", kind: "storage", scope: "global", note: "session: runner id handed from the agent destination to the map chat dock" },
@@ -354,7 +353,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:chat-opened-wiki", kind: "event", scope: "global", file: "src/widgets/agent-talk-panel/ui/chat-markdown/ChatLink.tsx", note: "A link in the chat opened a Wiki page or source; a dock over the Wiki steps aside" },
   { key: "ontology-atlas:preference-change", kind: "event", scope: "global", file: "src/shared/lib/preferences/preference-storage/define-preference.ts", note: "Same-tab change of a definePreference store" },
   { key: "ontology-atlas:open-settings", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that a visible settings trigger open the sheet" },
-  { key: "ontology-atlas:open-shortcuts", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that the keyboard shortcut sheet open" },
   { key: "ontology-atlas:open-search", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that the search palette open" },
   { key: "ontology-atlas:close-surfaces", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that open modal surfaces close, for an arrival from outside the app" },
   { key: "ontology-atlas:local-endpoint-change", kind: "event", scope: "global", note: "" },

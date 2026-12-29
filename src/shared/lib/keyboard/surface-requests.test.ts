@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   OPEN_SETTINGS_EVENT,
-  OPEN_SHORTCUTS_EVENT,
+  OPEN_SEARCH_EVENT,
   requestSettingsOpen,
-  requestShortcutSheet,
+  requestSearchOpen,
   useSurfaceRequest,
 } from "./surface-requests";
 
@@ -34,13 +34,13 @@ describe("surface requests", () => {
 
   it("keeps the two events apart", () => {
     const settings = vi.fn(() => true);
-    const shortcuts = vi.fn(() => true);
+    const search = vi.fn(() => true);
     const a = renderHook(() => useSurfaceRequest(OPEN_SETTINGS_EVENT, settings));
-    const b = renderHook(() => useSurfaceRequest(OPEN_SHORTCUTS_EVENT, shortcuts));
+    const b = renderHook(() => useSurfaceRequest(OPEN_SEARCH_EVENT, search));
 
-    expect(requestShortcutSheet()).toBe(true);
+    expect(requestSearchOpen()).toBe(true);
     expect(settings).not.toHaveBeenCalled();
-    expect(shortcuts).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenCalledTimes(1);
 
     a.unmount();
     b.unmount();

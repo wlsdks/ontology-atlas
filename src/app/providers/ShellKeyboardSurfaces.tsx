@@ -4,7 +4,6 @@ import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useShellKeyClaimed } from "@/shared/lib/keyboard/shell-key-claims";
 import {
   OPEN_SEARCH_EVENT,
-  OPEN_SHORTCUTS_EVENT,
   requestSettingsOpen,
   useSurfaceRequest,
   useSurfacesCloseRequest,
@@ -39,13 +38,6 @@ export function ShellKeyboardSurfaces({ disabled }: { disabled: boolean }) {
     }
     setSearchOpen(next);
   }, []);
-
-  useSurfaceRequest(OPEN_SHORTCUTS_EVENT, () => {
-    if (!sheetLive) return false;
-    setSearchOpen(false);
-    setSheetOpen(true);
-    return true;
-  });
 
   useSurfaceRequest(OPEN_SEARCH_EVENT, () => {
     if (!searchLive) return false;
