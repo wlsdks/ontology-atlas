@@ -4,7 +4,7 @@ use started_work::TaskWorktree;
 use uuid::Uuid;
 
 use crate::compositions::task_folders::failure::TaskFolderFailure;
-use crate::compositions::task_folders::reads::{Reads, ToMakeAgain, refused_as, task_of};
+use crate::compositions::task_folders::reads::{Reads, Room, ToMakeAgain, refused_as, task_of};
 
 pub(crate) struct TaskFolderBringBack;
 
@@ -95,6 +95,7 @@ impl Performs<TaskFolderBringBack> for Reads {
             Ok(claimed) => claimed,
             Err(why) => return Became::NotDone(refused_as(&why)),
         };
+        let mut is_new = false;
         if !of.is_there {
             let back = ToMakeAgain {
                 main: &of.main,
@@ -103,23 +104,27 @@ impl Performs<TaskFolderBringBack> for Reads {
                 head: &tidied.head,
                 points_at: tidied.points_at(),
             };
-            let has_room = (self.needs.make_room)(turn, &back);
-            // A set-up that did not end well is on the task's row; the folder is good.
-            if !has_room || self.work.make_again(turn, of).is_err() {
-                return Became::NotDone(TaskFolderFailure::GitStopped);
-            }
+            is_new = match (self.needs.make_room)(turn, &back) {
+                Room::Back => false,
+                // A set-up that did not end well is on the task's row; the folder is good.
+                Room::Free => match self.work.make_again(turn, of) {
+                    Ok(_) => true,
+                    Err(_) => return Became::NotDone(TaskFolderFailure::GitStopped),
+                },
+                Room::No => return Became::NotDone(TaskFolderFailure::GitStopped),
+            };
         }
-        if let Some(changes) = &tidied.changes {
-            if !(self.needs.give_back)(turn, &of.folder, &tidied.name, &changes.commit) {
-                let files = u32::try_from(changes.files).unwrap_or(u32::MAX);
-                return Became::Done(TaskFolderBroughtBack::FilesHeld { files });
-            }
-        } else {
-            (self.needs.let_go)(turn, &of.main, &tidied.name, &tidied.head);
+        if let Some(changes) = &tidied.changes
+            && !(self.needs.give_back)(turn, &of.folder, tidied, is_new)
+        {
+            let files = u32::try_from(changes.files).unwrap_or(u32::MAX);
+            return Became::Done(TaskFolderBroughtBack::FilesHeld { files });
         }
-        // A disk that does not take this leaves a row that says files are held; one press on it finds them
-        // all in the folder.
-        let _ = self.work.set_tidied(id, None);
+        // Held until the line says that nothing is. Where the disk does not take that, the row says so and
+        // the next press finds all of it in the folder.
+        if self.work.set_tidied(id, None).is_ok() {
+            (self.needs.let_go)(turn, &of.main, &tidied.name, tidied.points_at());
+        }
         Became::Done(TaskFolderBroughtBack::Whole)
     }
 

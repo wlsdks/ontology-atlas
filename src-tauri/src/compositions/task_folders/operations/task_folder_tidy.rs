@@ -21,7 +21,7 @@ pub(crate) struct TaskFolderTidyInput {
 /// What a person is shown before the press.
 #[wire(output)]
 pub(crate) struct TaskFolderTidyShown {
-    /// Changed and new files that will be held.
+    /// Changed, new and ignored files that will be held.
     files: u32,
 }
 
@@ -49,18 +49,16 @@ impl Operation for TaskFolderTidy {
 
 impl Act for TaskFolderTidy {
     /// Git reads every file of the worktree, twice where one is changed.
-    const DEADLINE: Duration = Duration::from_mins(1);
+    const DEADLINE: Duration = Duration::from_mins(2);
     type Input = TaskFolderTidyInput;
     type Shown = TaskFolderTidyShown;
     type Did = TaskFolderTidied;
     type Failure = TaskFolderFailure;
 }
 
-impl Reads {
-    fn may_go(&self, of: &TaskWorktree) -> Result<(), TaskFolderFailure> {
-        (self.needs.what_goes)(&of.folder)
-            .map(drop)
-            .map_err(|_| TaskFolderFailure::Stays)
+impl InTheFolder {
+    fn count(&self) -> usize {
+        self.files.len() + self.ignored.len()
     }
 }
 
@@ -73,7 +71,7 @@ impl Performs<TaskFolderTidy> for Reads {
         let seen = Performs::<TaskFolderTidy>::look(self, &id).map_err(Halt::Refused)?;
         Ok(Offered {
             shown: TaskFolderTidyShown {
-                files: u32::try_from(seen.holds.files.len()).unwrap_or(u32::MAX),
+                files: u32::try_from(seen.holds.count()).unwrap_or(u32::MAX),
             },
             targets: vec![(id, seen)],
         })
@@ -87,8 +85,9 @@ impl Performs<TaskFolderTidy> for Reads {
         if !of.is_there {
             return Err(TaskFolderFailure::NotThere);
         }
-        let holds = (self.needs.in_the_folder)(&of.folder).map_err(|_| TaskFolderFailure::Stays)?;
-        self.may_go(&of)?;
+        let holds = self
+            .in_the_folder(&of.folder)
+            .map_err(|_| TaskFolderFailure::Stays)?;
         Ok(FolderSeen { of, holds })
     }
 
@@ -117,7 +116,10 @@ impl Performs<TaskFolderTidy> for Reads {
             Ok(claimed) => claimed,
             Err(why) => return Became::NotDone(refused_as(&why)),
         };
-        let is_noted = |held: &HeldAs<'_>| {
+        let is_noted = |held: Option<&HeldAs<'_>>| {
+            let Some(held) = held else {
+                return self.work.set_tidied(id, of.tidied.clone()).is_ok();
+            };
             // The log has it before the line does, and both before anything leaves the folder.
             let found = Record::default().name("held", held.changes.unwrap_or(&holds.head));
             let tidied = Tidied {
@@ -127,7 +129,7 @@ impl Performs<TaskFolderTidy> for Reads {
                 name: held.name.to_string(),
                 changes: held.changes.map(|commit| HeldChanges {
                     commit: commit.to_string(),
-                    files: holds.files.len(),
+                    files: holds.count(),
                 }),
             };
             cleared.also_recorded(&found).is_ok() && self.work.set_tidied(id, Some(tidied)).is_ok()
@@ -140,8 +142,8 @@ impl Performs<TaskFolderTidy> for Reads {
             whose: &of.whose.to_string(),
             earlier: earlier.map(|changes| changes.commit.as_str()),
         };
-        let went = (self.needs.clear_away)(cleared.turn(), &what, &is_noted, &|| {
-            self.may_go(of).is_ok()
+        let went = (self.needs.clear_away)(cleared.turn(), &what, &is_noted, &|moved| {
+            (self.needs.ignored_files_of_moved)(moved).as_ref() == Ok(&holds.ignored)
         });
         let why = match went {
             ClearedAway::Gone => return Became::Done(TaskFolderTidied::Whole),
@@ -149,12 +151,7 @@ impl Performs<TaskFolderTidy> for Reads {
                 let folder = folder.display().to_string();
                 return Became::Done(TaskFolderTidied::LeftOnDisk { folder });
             }
-            ClearedAway::NotBegun => {
-                // Where the disk refuses even this, the row says that files are held, and one press on
-                // it finds them all in the folder.
-                let _ = self.work.set_tidied(id, of.tidied.clone());
-                TaskFolderFailure::Stays
-            }
+            ClearedAway::NotBegun => TaskFolderFailure::Stays,
             ClearedAway::HoldsOthers => TaskFolderFailure::HoldsOthers,
             ClearedAway::NotNoted => TaskFolderFailure::NotSaved,
         };

@@ -1,11 +1,12 @@
 //! Why the folder of one worktree stays while a person clears it away on purpose, with its changes held
 //! elsewhere (`docs/features/work-status.md`). Unlike the one-press cleanup it asks nothing of the
-//! base branch, and the folder may lie outside the repository.
+//! base branch, the folder may lie outside the repository, and what Git ignores there is named to be
+//! held too.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::{
-    Census, Guard, IGNORED_CHECK_CAP, OperationInProgress, is_in_a_made_folder, normalize,
+    Census, FilesNow, OperationInProgress, held_by, is_made_folder, names_a_secret, normalize,
     shortened, submodules,
 };
 use crate::cleanup::holders;
@@ -13,8 +14,9 @@ use crate::operations::{FetchState, KeptReason};
 
 /// Finder writes one into any folder it shows.
 const OF_THE_FINDER: &str = ".DS_Store";
-/// A file Git ignores that is longer is taken for one the main checkout does not have.
-const LONGEST_COMPARED: u64 = 16 * 1024 * 1024;
+/// More than this is not held, so that a press ends within its time and the repository stays small.
+const MOST_FILES: usize = 20_000;
+const MOST_BYTES: u64 = 200 * 1024 * 1024;
 
 /// Some paths by name, and how many more there are.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,8 +38,8 @@ pub enum Stays {
     Submodule,
     /// Git ignores these and their names say that they hold a secret.
     Secret(Named),
-    /// Git ignores these, and the main checkout does not have the same.
-    OnlyHere(Named),
+    /// Git ignores these, and they are more than is held.
+    TooMuch(Named),
     /// Only the repository's own settings name the program that writes these.
     Filtered(Named),
     /// It is the project's own folder, or Git lists no worktree there.
@@ -46,13 +48,12 @@ pub enum Stays {
     Untold,
 }
 
-/// What goes with the folder and does not come back with it: what Git ignores, without what a package
-/// manager or a build makes again.
-pub fn what_goes(folder: &Path) -> Result<Named, Stays> {
+/// The files Git ignores in `folder`, for the caller to hold: without what a package manager or a build
+/// makes again. An error where the folder stays.
+pub fn ignored_files(folder: &Path) -> Result<Vec<String>, Stays> {
     let holders = holders();
     // Without a fetch the base is as last seen, and nothing here is judged by it.
     let census = Census::read(folder, holders, FetchState::Failed).map_err(|_| Stays::Untold)?;
-    let census = census.without(Guard::Uncommitted).without(Guard::Files);
     let path = normalize(&folder.to_string_lossy());
     let (entry, id) = census
         .entries
@@ -83,54 +84,60 @@ pub fn what_goes(folder: &Path) -> Result<Named, Stays> {
     if !own.is_empty() || git_dir.join("modules").exists() {
         return Err(Stays::Submodule);
     }
-    let ignored = census.files(&path, &[])?;
-    if ignored.len() > IGNORED_CHECK_CAP {
-        return Err(Stays::OnlyHere(some(ignored)));
-    }
-    let made_again = |name: &String| {
-        let name = Path::new(name);
-        name.ends_with(OF_THE_FINDER)
-            || name.ends_with("node_modules")
-            || is_in_a_made_folder(&path, &name.join(OF_THE_FINDER))
-    };
-    let of_a_person: Vec<String> = ignored.into_iter().filter(|it| !made_again(it)).collect();
-    let only_here: Vec<String> = of_a_person
-        .iter()
-        .filter(|name| !census.main_has(&path, name))
-        .cloned()
-        .collect();
-    if only_here.is_empty() {
-        Ok(some(of_a_person))
-    } else {
-        Err(Stays::OnlyHere(some(only_here)))
+    ignored_in(&path)
+}
+
+/// The same once the folder has another name, by which Git does not know it: whether anybody works in it
+/// by now, and the ignored files it has now.
+pub fn ignored_files_of_moved(folder: &Path) -> Result<Vec<String>, Stays> {
+    let path = normalize(&folder.to_string_lossy());
+    match held_by(holders().as_deref(), &path) {
+        Some(why) => Err(why.into()),
+        None => ignored_in(&path),
     }
 }
 
-impl Census {
-    /// Whether the main checkout has at `name` what the worktree has there: a file with the same bytes,
-    /// or a folder that is ignored there too, as a build writes in each.
-    fn main_has(&self, worktree: &Path, name: &str) -> bool {
-        let (own, other) = (worktree.join(name), self.main.join(name));
-        let (Ok(here), Ok(there)) = (
-            std::fs::symlink_metadata(&own),
-            std::fs::symlink_metadata(&other),
-        ) else {
-            return false;
-        };
-        if here.is_dir() && there.is_dir() {
-            let asked = ["check-ignore", "--quiet", "--", name];
-            return super::read(&self.main, &asked).is_some();
+fn ignored_in(worktree: &Path) -> Result<Vec<String>, Stays> {
+    let entries = FilesNow::read(worktree).ok_or(Stays::Untold)?.ignored;
+    let (mut files, mut secret, mut sizes) = (Vec::new(), Vec::new(), Vec::new());
+    for entry in entries {
+        let mut size = 0;
+        let mut places = vec![PathBuf::from(&entry)];
+        while let Some(name) = places.pop() {
+            let place = worktree.join(&name);
+            // A name that Git and the disk spell apart is not found, and nothing is passed over in silence.
+            let found = std::fs::symlink_metadata(&place).map_err(|_| Stays::Untold)?;
+            if name.ends_with(OF_THE_FINDER) || (found.is_dir() && is_made_folder(&place)) {
+                continue;
+            }
+            let told = name.to_str().ok_or(Stays::Untold)?.to_string();
+            if name.ends_with(".git") || names_a_secret(&name) {
+                secret.push(told);
+            } else if found.is_dir() {
+                for inside in std::fs::read_dir(&place).map_err(|_| Stays::Untold)? {
+                    places.push(name.join(inside.map_err(|_| Stays::Untold)?.file_name()));
+                }
+            } else if found.is_file() || found.is_symlink() {
+                size += found.len();
+                files.push(told);
+            }
+            if files.len() > MOST_FILES {
+                return Err(Stays::TooMuch(some(vec![entry])));
+            }
         }
-        if here.is_symlink() && there.is_symlink() {
-            let leads = |path: &Path| std::fs::read_link(path).ok();
-            return leads(&own).is_some() && leads(&own) == leads(&other);
-        }
-        here.is_file()
-            && there.is_file()
-            && here.len() == there.len()
-            && here.len() <= LONGEST_COMPARED
-            && std::fs::read(&own).is_ok_and(|own| std::fs::read(&other).is_ok_and(|it| it == own))
+        sizes.push((size, entry));
     }
+    if !secret.is_empty() {
+        return Err(Stays::Secret(some(secret)));
+    }
+    if sizes.iter().map(|(size, _)| size).sum::<u64>() > MOST_BYTES {
+        let largest = sizes.into_iter().max_by_key(|(size, _)| *size);
+        return Err(Stays::TooMuch(some(
+            largest.into_iter().map(|(_, entry)| entry).collect(),
+        )));
+    }
+    files.sort();
+    Ok(files)
 }
 
 fn some(paths: Vec<String>) -> Named {
@@ -146,7 +153,6 @@ impl From<KeptReason> for Stays {
             KeptReason::Terminal => Self::Terminal,
             KeptReason::HoldsWorktree { paths, more } => Self::HoldsWorktree(Named { paths, more }),
             KeptReason::Secret { paths, more } => Self::Secret(Named { paths, more }),
-            KeptReason::Files { paths, more } => Self::OnlyHere(Named { paths, more }),
             KeptReason::Filtered { paths, more } => Self::Filtered(Named { paths, more }),
             _ => Self::Untold,
         }

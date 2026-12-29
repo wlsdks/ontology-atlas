@@ -1,10 +1,5 @@
 //! A worktree cleared away and brought back, over real repositories.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "it makes and reads a repository with the plain Git"
-)]
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -64,19 +59,42 @@ impl Beside {
             self.git(&["status", "--porcelain", "-uall"]),
             self.git(&["diff", "--cached"]),
             self.git(&["diff"]),
-            vec![self.text("새 폴더/새 것.md"), self.text(NOTE)],
+            vec![
+                self.text("새 폴더/새 것.md"),
+                self.text(NOTE),
+                self.text("dist/out.js"),
+            ],
         )
     }
 
     fn holds(&self) -> Held {
-        let seen = Holdable::read(&self.folder).unwrap();
-        Held::make(&a_turn(), &self.folder, &seen, WHOSE).unwrap()
+        Held::make(&a_turn(), &self.folder, &self.seen(), WHOSE).unwrap()
+    }
+
+    /// What is there, with the one ignored file.
+    fn seen(&self) -> Holdable {
+        Holdable {
+            ignored: vec!["dist/out.js".into()],
+            ..Holdable::read(&self.folder).unwrap()
+        }
+    }
+
+    fn removed(&self, held: &Held) -> Removed {
+        remove_folder(&a_turn(), &self.repo.work, &self.folder, held, &|_| true)
+    }
+
+    fn back(&self, held: &Held) -> Room {
+        let back = ToMakeAgain {
+            branch: "work/first",
+            head: &held.of.head,
+            points_at: held.points_at(),
+        };
+        make_room(&a_turn(), &self.repo.work, &self.folder, &back)
     }
 
     fn tidied(&self) -> Held {
         let held = self.holds();
-        let removed = remove_folder(&a_turn(), &self.repo.work, &self.folder, &held);
-        assert_eq!(removed, Removed::Gone);
+        assert_eq!(self.removed(&held), Removed::Gone);
         held
     }
 
@@ -99,7 +117,11 @@ impl Beside {
 
     fn give_back(&self, held: &Held) -> GivenBack {
         let changes = held.changes.as_deref().unwrap();
-        give_back(&a_turn(), &self.folder, &held.name, changes)
+        let given = give_back(&a_turn(), &self.folder, &held.name, changes, false);
+        if given == GivenBack::Whole {
+            let_go(&a_turn(), &self.repo.work, &held.name, changes);
+        }
+        given
     }
 }
 
@@ -127,18 +149,21 @@ fn commits_outlive_their_branch_and_the_branch_comes_back() {
     let own = worktree("hold-branch");
     own.git(&["add", "-A"]);
     own.git(&["commit", "-qm", "three"]);
-    let head = own.git(&["rev-parse", "HEAD"]);
-    let held = own.tidied();
-    assert_eq!((&held.changes, held.points_at()), (&None, head.as_str()));
+    fs::remove_dir_all(own.folder.join("dist")).unwrap();
+    let tip = own.git(&["rev-parse", "HEAD"]);
+    let seen = Holdable::read(&own.folder).unwrap();
+    let held = Held::make(&a_turn(), &own.folder, &seen, WHOSE).unwrap();
+    assert_eq!(own.removed(&held), Removed::Gone);
+    assert_eq!((&held.changes, held.points_at()), (&None, tip.as_str()));
     own.repo.git(&["branch", "-qD", "work/first"]);
     own.repo
         .git(&["-c", "gc.reflogExpire=now", "gc", "-q", "--prune=now"]);
     let turn = a_turn();
     let top = &own.repo.work;
-    assert!(!branch_stands(&turn, top, "-x", &head));
-    assert!(branch_stands(&turn, top, "work/first", &head));
+    assert!(!branch_stands(&turn, top, "-x", &tip));
+    assert!(branch_stands(&turn, top, "work/first", &tip));
     let again = own.repo.git(&["rev-parse", "refs/heads/work/first"]);
-    assert_eq!(again, head);
+    assert_eq!(again, tip);
 }
 
 #[test]
@@ -147,8 +172,7 @@ fn what_is_written_after_the_hold_keeps_the_folder() {
     let held = own.holds();
     own.write("새 폴더/늦은 것.md", "late\n");
     let before = own.changes();
-    let removed = remove_folder(&a_turn(), &own.repo.work, &own.folder, &held);
-    assert_eq!(removed, Removed::NotBegun);
+    assert_eq!(own.removed(&held), Removed::NotBegun);
     assert_eq!(own.changes(), before);
     assert_eq!(own.text("새 폴더/늦은 것.md").as_deref(), Some("late\n"));
     assert_eq!(own.beside(), ["첫 일"]);
@@ -163,8 +187,7 @@ fn neither_the_project_s_own_folder_nor_a_locked_one_goes() {
     own.repo.git(&["worktree", "lock", &at]);
     let held = own.holds();
     let before = own.changes();
-    let removed = remove_folder(&a_turn(), &own.repo.work, &own.folder, &held);
-    assert_eq!(removed, Removed::NotBegun);
+    assert_eq!(own.removed(&held), Removed::NotBegun);
     assert_eq!(
         (own.changes(), own.beside()),
         (before, vec!["첫 일".into()])
@@ -172,21 +195,35 @@ fn neither_the_project_s_own_folder_nor_a_locked_one_goes() {
 
     let seen = Holdable::read(&own.repo.work).unwrap();
     let held = Held::make(&a_turn(), &own.repo.work, &seen, WHOSE).unwrap();
-    let removed = remove_folder(&a_turn(), &own.repo.work, &own.repo.work, &held);
+    let removed = remove_folder(&a_turn(), &own.repo.work, &own.repo.work, &held, &|_| true);
     assert_eq!(removed, Removed::NotBegun);
     assert_eq!(own.repo.text("b.md"), "b\n");
 }
 
-/// Atlas may end after the changes are held and before the folder goes.
+/// Atlas may end after the changes are held and before the folder goes, and the person goes on.
 #[test]
 fn changes_that_never_left_the_folder_are_let_go_of_there() {
     let own = worktree("hold-cut");
     let before = own.changes();
     let held = own.holds();
-    let again = own.holds();
-    assert!(again.is_same_as(&own.folder, held.changes.as_deref().unwrap()));
+    own.write("later.md", "written since\n");
     assert_eq!(own.give_back(&held), GivenBack::Whole);
+    assert_eq!(own.names(), "");
+    assert_eq!(
+        own.give_back(&held),
+        GivenBack::Whole,
+        "a line may say so still"
+    );
+    fs::remove_file(own.folder.join("later.md")).unwrap();
     assert_eq!(own.changes(), before);
+
+    let held = own.holds();
+    own.git(&["add", "-A"]);
+    own.git(&["commit", "-qm", "all of it"]);
+    // The text that was staged alone is in no commit.
+    assert_eq!(own.give_back(&held), GivenBack::StillHeld);
+    own.write(NOTE, "staged\n");
+    assert_eq!(own.give_back(&held), GivenBack::Whole);
 }
 
 #[test]
@@ -198,8 +235,6 @@ fn other_changes_in_the_way_keep_them_held() {
     assert_eq!(own.give_back(&held), GivenBack::StillHeld);
     assert_eq!(own.text(NOTE).as_deref(), Some("somebody else\n"));
     assert_eq!(own.text("새 폴더/새 것.md"), None);
-    let other = own.holds();
-    assert!(!other.is_same_as(&own.folder, held.changes.as_deref().unwrap()));
     own.git(&["checkout", "-q", "--", "."]);
     assert_eq!(own.give_back(&held), GivenBack::Whole);
 }
@@ -214,11 +249,16 @@ fn a_folder_nobody_could_bring_back_whole_is_not_held() {
     assert_eq!(refused, Err(NotHeld::Files(vec!["안의 저장소/".into()])));
     fs::remove_dir_all(own_repository).unwrap();
 
-    own.git(&["update-index", "--assume-unchanged", "b.md"]);
     own.write("b.md", "hidden\n");
-    let refused = Holdable::read(&own.folder);
-    assert_eq!(refused, Err(NotHeld::Files(vec!["b.md".into()])));
-    own.git(&["update-index", "--no-assume-unchanged", "b.md"]);
+    for (mark, unmark) in [
+        ("--assume-unchanged", "--no-assume-unchanged"),
+        ("--skip-worktree", "--no-skip-worktree"),
+    ] {
+        own.git(&["update-index", mark, "b.md"]);
+        let refused = Holdable::read(&own.folder);
+        assert_eq!(refused, Err(NotHeld::Files(vec!["b.md".into()])), "{mark}");
+        own.git(&["update-index", unmark, "b.md"]);
+    }
 
     own.git(&["stash", "-q", "-u"]);
     own.git(&["checkout", "-q", "--detach", &head]);
@@ -244,7 +284,7 @@ fn no_name_but_its_own_is_ever_taken_away() {
 fn a_press_that_cannot_be_written_down_or_is_called_off_leaves_all_as_it_was() {
     let own = worktree("hold-press");
     let before = own.changes();
-    let seen = Holdable::read(&own.folder).unwrap();
+    let seen = own.seen();
     let what = |earlier| ToClear {
         main: &own.repo.work,
         folder: &own.folder,
@@ -253,7 +293,7 @@ fn a_press_that_cannot_be_written_down_or_is_called_off_leaves_all_as_it_was() {
         earlier,
     };
     let turn = a_turn();
-    let press = |earlier, noted, goes| clear_away(&turn, &what(earlier), &|_| noted, &|| goes);
+    let press = |earlier, noted, goes| clear_away(&turn, &what(earlier), &|_| noted, &|_| goes);
     assert_eq!(press(None, false, true), Err(NotHeld::NotNoted));
     assert_eq!(press(None, true, false), Ok(Removed::NotBegun));
     let head = own.git(&["rev-parse", "HEAD"]);
@@ -266,33 +306,52 @@ fn a_press_that_cannot_be_written_down_or_is_called_off_leaves_all_as_it_was() {
     let earlier = own.holds();
     let commit = earlier.changes.clone().unwrap();
     assert_eq!(press(Some(&commit), true, true), Ok(Removed::Gone));
-    let back = ToMakeAgain {
-        branch: "work/first",
-        head: &head,
-        points_at: &commit,
-    };
-    assert!(make_room(&turn, &own.repo.work, &own.folder, &back));
+    assert_eq!(own.back(&earlier), Room::Free);
     own.add_again();
     assert_eq!(own.give_back(&earlier), GivenBack::Whole);
     assert_eq!(own.changes(), before);
 }
 
-/// Atlas ends after the folder took its other name and before Git forgot the worktree.
+/// Atlas ends after the folder took its other name and before it is compared, or another program takes the
+/// place at once: what was written since the hold is nowhere else.
 #[test]
-fn a_press_cut_off_half_way_makes_room_for_the_same_place() {
+fn a_folder_that_was_not_compared_gets_its_name_back() {
     let own = worktree("hold-half");
-    let before = own.changes();
     let held = own.holds();
-    let moved = moved_place(&own.folder, held.points_at()).unwrap();
-    rename(&own.folder, &moved).unwrap();
-    let back = ToMakeAgain {
-        branch: "work/first",
-        head: &held.of.head,
-        points_at: held.points_at(),
-    };
-    assert!(make_room(&a_turn(), &own.repo.work, &own.folder, &back));
-    assert!(own.beside().is_empty(), "{:?}", own.beside());
-    own.add_again();
+    let at = own.folder.clone();
+    let removed = remove_folder(&a_turn(), &own.repo.work, &own.folder, &held, &|moved| {
+        fs::write(moved.join("late.md"), "written after the hold\n").unwrap();
+        fs::create_dir_all(at.join("cache")).is_ok()
+    });
+    assert!(matches!(removed, Removed::Left(_)), "{removed:?}");
+    assert_eq!(own.back(&held), Room::No, "something stands there");
+    fs::remove_dir_all(&own.folder).unwrap();
+    assert_eq!(own.back(&held), Room::Back);
+    let late = own.text("late.md");
+    assert_eq!(late.as_deref(), Some("written after the hold\n"));
+    let before = own.changes();
+    assert_eq!(own.beside(), ["첫 일"]);
     assert_eq!(own.give_back(&held), GivenBack::Whole);
     assert_eq!(own.changes(), before);
+}
+
+/// The hook of the repository may write into a new worktree what the person had there.
+#[test]
+fn files_a_hook_made_in_the_new_folder_give_way() {
+    let own = worktree("hold-hook");
+    let before = own.changes();
+    let held = own.tidied();
+    own.add_again();
+    own.write("dist/out.js", "made by the hook\n");
+    own.write("dist/more.js", "made by the hook\n");
+    let changes = held.changes.as_deref().unwrap();
+    let given = |is_new| give_back(&a_turn(), &own.folder, &held.name, changes, is_new);
+    assert_eq!(given(false), GivenBack::StillHeld);
+    assert_eq!(
+        own.text("dist/out.js").as_deref(),
+        Some("made by the hook\n")
+    );
+    assert_eq!(given(true), GivenBack::Whole);
+    assert_eq!(own.changes(), before);
+    assert!(own.text("dist/more.js").is_some());
 }

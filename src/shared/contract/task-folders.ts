@@ -51,15 +51,15 @@ export type TaskFolderTidyInput = { task: string, };
  */
 export type TaskFolderTidyShown = {
 /**
- * Changed and new files that will be held.
+ * Changed, new and ignored files that will be held.
  */
 files: number, };
 
 export type Uncommitted = { files: number, named: NamedPaths, };
 
-export type WhatGoes = { "kind": "folder", forGood: NamedPaths, } | { "kind": "nothing", why: WhyItStays, };
+export type WhatGoes = { "kind": "folder", ignored: number, } | { "kind": "nothing", why: WhyItStays, };
 
 /**
  * Why the folder is not cleared away: in it is something that would not come back.
  */
-export type WhyItStays = { "kind": "agent" } | { "kind": "program" } | { "kind": "terminal" } | { "kind": "locked" } | { "kind": "unfinished" } | { "kind": "holds-worktree", named: NamedPaths, } | { "kind": "submodule" } | { "kind": "secret", named: NamedPaths, } | { "kind": "only-here", named: NamedPaths, } | { "kind": "cannot-hold", named: NamedPaths, } | { "kind": "being-written", named: NamedPaths, } | { "kind": "no-branch" } | { "kind": "untold" };
+export type WhyItStays = { "kind": "agent" } | { "kind": "program" } | { "kind": "terminal" } | { "kind": "locked" } | { "kind": "unfinished" } | { "kind": "holds-worktree", named: NamedPaths, } | { "kind": "submodule" } | { "kind": "secret", named: NamedPaths, } | { "kind": "too-much", named: NamedPaths, } | { "kind": "cannot-hold", named: NamedPaths, } | { "kind": "being-written", named: NamedPaths, } | { "kind": "no-branch" } | { "kind": "opened" } | { "kind": "untold" };

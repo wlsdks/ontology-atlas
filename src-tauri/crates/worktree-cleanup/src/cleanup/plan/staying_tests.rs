@@ -25,8 +25,8 @@ fn an_unmerged_worktree_with_changes_may_go() {
     let folder = task(&repo);
     fs::write(folder.join("own.md"), "edited\n").unwrap();
     fs::write(folder.join("new.md"), "new\n").unwrap();
-    assert_eq!(what_goes(&folder), Ok(named(&[])));
-    assert_eq!(what_goes(&repo.main), Err(Stays::NoWorktree));
+    assert_eq!(ignored_files(&folder), Ok(vec![]));
+    assert_eq!(ignored_files(&repo.main), Err(Stays::NoWorktree));
 }
 
 #[test]
@@ -35,46 +35,56 @@ fn whoever_works_there_and_a_lock_keep_it() {
     let folder = task(&repo);
     let inside = Running::sleep_in(&folder);
     // The test may itself run below an agent.
-    let kept = what_goes(&folder);
+    let kept = ignored_files(&folder);
     assert!(
         matches!(kept, Err(Stays::Program | Stays::Agent)),
         "{kept:?}"
     );
     drop(inside);
     let inside = Running::shell_in(&folder);
-    let kept = what_goes(&folder);
+    let kept = ignored_files(&folder);
     assert!(
         matches!(kept, Err(Stays::Terminal | Stays::Agent)),
         "{kept:?}"
     );
     drop(inside);
     repo.git(&["worktree", "lock", &arg(&folder)]);
-    assert_eq!(what_goes(&folder), Err(Stays::Locked));
+    assert_eq!(ignored_files(&folder), Err(Stays::Locked));
 }
 
 #[test]
-fn what_git_ignores_goes_only_where_nothing_is_lost_with_it() {
+fn every_ignored_file_is_named_but_what_is_made_again() {
     let repo = Repo::new("stay-ignored");
     let folder = task(&repo);
-    fs::create_dir_all(folder.join("target")).unwrap();
-    fs::write(folder.join("target/CACHEDIR.TAG"), "a cache").unwrap();
-    assert_eq!(what_goes(&folder), Ok(named(&[])), "it is built again");
+    let write = |name: &str, text: &str| {
+        let place = folder.join(name);
+        fs::create_dir_all(place.parent().unwrap()).unwrap();
+        fs::write(place, text).unwrap();
+    };
+    write("target/CACHEDIR.TAG", "a cache");
+    write("target/.env", "of a build");
+    write("rust/Cargo.toml", "[package]");
+    write("rust/target/debug/out", "seeded, with no tag");
+    assert_eq!(ignored_files(&folder), Ok(vec![]), "it is built again");
 
-    fs::create_dir_all(folder.join("notes")).unwrap();
-    fs::write(folder.join("notes/one.md"), "mine\n").unwrap();
-    let only_here = Err(Stays::OnlyHere(named(&["notes"])));
-    assert_eq!(what_goes(&folder), only_here);
+    write("notes/one.md", "mine\n");
+    write("notes/deep/two.md", "mine\n");
     fs::create_dir_all(repo.main.join("notes")).unwrap();
-    fs::write(repo.main.join("notes/one.md"), "mine\n").unwrap();
-    assert_eq!(what_goes(&folder), Ok(named(&["notes"])));
+    fs::write(repo.main.join("notes/one.md"), "another\n").unwrap();
+    let mine = Ok(vec!["notes/deep/two.md".into(), "notes/one.md".into()]);
+    assert_eq!(ignored_files(&folder), mine);
+    assert_eq!(ignored_files_of_moved(&folder), mine);
 
-    fs::write(folder.join(".env.local"), "KEY=1\n").unwrap();
-    fs::write(repo.main.join(".env.local"), "KEY=1\n").unwrap();
-    let secret = Err(Stays::Secret(named(&[".env.local"])));
+    write("notes/.env.local", "KEY=1\n");
+    let secret = Err(Stays::Secret(named(&["notes/.env.local"])));
+    assert_eq!(ignored_files(&folder), secret);
+    fs::remove_file(folder.join("notes/.env.local")).unwrap();
+
+    let big = fs::File::create(folder.join("notes/film")).unwrap();
+    big.set_len(MOST_BYTES + 1).unwrap();
     assert_eq!(
-        what_goes(&folder),
-        secret,
-        "no secret is read to compare it"
+        ignored_files(&folder),
+        Err(Stays::TooMuch(named(&["notes"])))
     );
 }
 
@@ -91,5 +101,5 @@ fn a_merge_under_way_keeps_it() {
         .output()
         .unwrap();
     assert!(!merge.status.success(), "it stops with a conflict");
-    assert_eq!(what_goes(&folder), Err(Stays::Unfinished));
+    assert_eq!(ignored_files(&folder), Err(Stays::Unfinished));
 }

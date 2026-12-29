@@ -708,7 +708,7 @@ impl StartedWork {
         // Listed under the lock: a terminal opened since would be missing from an older list.
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         let task = held.find(id).ok_or(Refusal::Unknown)?;
-        if task.is_opening {
+        if task.is_opening || task.is_folder_claimed {
             return Err(Refusal::Busy);
         }
         if !task.row(&terminals).can_continue {

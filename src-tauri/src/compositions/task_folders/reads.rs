@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use act_door::Turn;
 use atlas_contract::wire;
-use started_work::{Refusal, StartedWork};
+use started_work::{Refusal, StartedWork, Tidied};
 use uuid::Uuid;
 
 use super::failure::TaskFolderFailure;
@@ -36,8 +36,8 @@ pub(crate) enum WhyItStays {
     Secret {
         named: NamedPaths,
     },
-    /// Git ignores these, and the project's own folder does not have the same.
-    OnlyHere {
+    /// Git ignores these, and they are more than is held.
+    TooMuch {
         named: NamedPaths,
     },
     /// Git could not give these back as they are.
@@ -49,6 +49,8 @@ pub(crate) enum WhyItStays {
         named: NamedPaths,
     },
     NoBranch,
+    /// It is on Atlas's list of folders itself.
+    Opened,
     /// Git or the disk did not say.
     Untold,
 }
@@ -59,6 +61,8 @@ pub(crate) struct InTheFolder {
     pub(crate) branch: String,
     pub(crate) head: String,
     pub(crate) files: Vec<String>,
+    /// Files Git ignores, without what a package manager or a build makes again.
+    pub(crate) ignored: Vec<String>,
 }
 
 pub(crate) struct ToClear<'a> {
@@ -94,21 +98,36 @@ pub(crate) struct ToMakeAgain<'a> {
     pub(crate) points_at: &'a str,
 }
 
-type ClearAway =
-    fn(&Turn, &ToClear<'_>, &dyn Fn(&HeldAs<'_>) -> bool, &dyn Fn() -> bool) -> ClearedAway;
+/// Told where all is held, or `None` where nothing is any more. Whether that is written down.
+pub(crate) type IsNoted<'a> = &'a dyn Fn(Option<&HeldAs<'_>>) -> bool;
+
+type ClearAway = fn(&Turn, &ToClear<'_>, IsNoted<'_>, &dyn Fn(&Path) -> bool) -> ClearedAway;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Room {
+    /// The folder has its name again, with all in it.
+    Back,
+    Free,
+    No,
+}
 
 pub(crate) type Later = Box<dyn FnOnce() + Send>;
 
 /// What others know and do. Each is described where it is written.
 #[derive(Clone, Copy)]
 pub(crate) struct Needs {
-    /// What Git ignores there and goes for good, though the project's own folder has it too.
-    pub(crate) what_goes: fn(&Path) -> Result<NamedPaths, WhyItStays>,
+    /// Whether the person chose this very folder, or one in it, to open in Atlas.
+    pub(crate) is_opened: fn(&Path) -> bool,
+    /// What Git ignores there and has to be held too.
+    pub(crate) ignored_files: fn(&Path) -> Result<Vec<String>, WhyItStays>,
+    /// The same once the folder has another name.
+    pub(crate) ignored_files_of_moved: fn(&Path) -> Result<Vec<String>, WhyItStays>,
+    /// Without the ignored files.
     pub(crate) in_the_folder: fn(&Path) -> Result<InTheFolder, WhyItStays>,
     pub(crate) clear_away: ClearAway,
-    pub(crate) make_room: fn(&Turn, &ToMakeAgain<'_>) -> bool,
-    /// Whether all is in the folder again, and nothing held any more.
-    pub(crate) give_back: fn(&Turn, &Path, name: &str, commit: &str) -> bool,
+    pub(crate) make_room: fn(&Turn, &ToMakeAgain<'_>) -> Room,
+    /// Whether all is in the folder again. It is held still.
+    pub(crate) give_back: fn(&Turn, &Path, &Tidied, is_new: bool) -> bool,
     pub(crate) let_go: fn(&Turn, &Path, name: &str, commit: &str),
     /// Does it on a thread that nobody waits for.
     pub(crate) later: fn(Later),
@@ -126,6 +145,16 @@ impl Reads {
             work,
             needs: Arc::new(needs),
         }
+    }
+
+    /// All that clearing `folder` away has to hold, or why it stays.
+    pub(super) fn in_the_folder(&self, folder: &Path) -> Result<InTheFolder, WhyItStays> {
+        if (self.needs.is_opened)(folder) {
+            return Err(WhyItStays::Opened);
+        }
+        let mut holds = (self.needs.in_the_folder)(folder)?;
+        holds.ignored = (self.needs.ignored_files)(folder)?;
+        Ok(holds)
     }
 }
 

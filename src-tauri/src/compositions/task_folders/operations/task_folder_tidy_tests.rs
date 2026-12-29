@@ -246,6 +246,75 @@ fn a_task_that_runs_or_holds_what_git_does_not_keeps_its_folder() {
     assert_eq!(acts.offer(TIDY, &nobody), Err("task-folder-not-there"));
 }
 
+/// Git shows neither, and nothing else would tell the person that they are gone.
+#[test]
+fn a_file_git_is_told_to_pass_over_keeps_the_folder_and_an_ignored_one_is_held() {
+    let desk = Desk::new();
+    fs::write(desk.shop().join(".gitignore"), "notes/\n").unwrap();
+    git(&desk.shop(), &["add", "."]);
+    git(&desk.shop(), &["commit", "-qm", "ignore"]);
+    fs::create_dir(desk.shop().join("notes")).unwrap();
+    fs::write(desk.shop().join("notes/old.md"), "old\n").unwrap();
+    let (acts, task) = (desk.acts(), desk.rests());
+    git(&task.folder, &["checkout", "-q", "HEAD", "--", "."]);
+    fs::remove_file(task.folder.join("새 것.md")).unwrap();
+    git(
+        &task.folder,
+        &["update-index", "--skip-worktree", "note.md"],
+    );
+    fs::write(task.folder.join("note.md"), "mine alone\n").unwrap();
+    assert_eq!(acts.offer(TIDY, &asked(&task)), Err("task-folder-stays"));
+    let facts = desk.facts(&task);
+    assert_eq!(facts["goes"]["why"]["named"]["paths"], json!(["note.md"]));
+    git(
+        &task.folder,
+        &["update-index", "--no-skip-worktree", "note.md"],
+    );
+    git(&task.folder, &["checkout", "-q", "HEAD", "--", "."]);
+
+    fs::create_dir(task.folder.join("notes")).unwrap();
+    let mine = task.folder.join("notes/only here.md");
+    fs::write(&mine, "a day of work\n").unwrap();
+    let facts = desk.facts(&task);
+    assert_eq!(facts["goes"], json!({ "kind": "folder", "ignored": 1 }));
+    assert_eq!(press(&acts, TIDY, &task)["did"]["kind"], "whole");
+    assert!(!mine.exists());
+    assert_eq!(desk.row(&task).tidied.map(|it| it.files), Some(1));
+    assert_eq!(press(&acts, BRING_BACK, &task)["did"]["kind"], "whole");
+    assert_eq!(fs::read_to_string(&mine).unwrap(), "a day of work\n");
+}
+
+#[test]
+fn a_task_taken_off_the_list_since_the_offer_keeps_its_folder() {
+    let desk = Desk::new();
+    let (acts, task) = (desk.acts(), desk.rests());
+    let offer = acts.offer(TIDY, &asked(&task)).unwrap();
+    desk.work.set_aside(task.id).unwrap();
+    let told = acts.pressed(&offer);
+    assert!(!format!("{told:?}").contains("\"done\""), "{told:?}");
+    assert!(task.folder.exists());
+    assert_eq!(git(&desk.shop(), &["for-each-ref", "refs/atlas"]), "");
+}
+
+/// The line says still that files are held, and Git has let go of them or they went on in the folder.
+#[test]
+fn a_press_cut_off_before_its_line_was_written_leaves_no_dead_end() {
+    let desk = Desk::new();
+    let (acts, task) = (desk.acts(), desk.rests());
+    press(&acts, TIDY, &task);
+    let told = desk.work.task_worktree(task.id).unwrap().tidied;
+    press(&acts, BRING_BACK, &task);
+    desk.work.set_tidied(task.id, told.clone()).unwrap();
+    assert_eq!(press(&acts, BRING_BACK, &task)["did"]["kind"], "whole");
+
+    desk.work.set_tidied(task.id, told).unwrap();
+    fs::write(task.folder.join("더.md"), "went on\n").unwrap();
+    assert_eq!(press(&acts, TIDY, &task)["did"]["kind"], "whole");
+    assert_eq!(press(&acts, BRING_BACK, &task)["did"]["kind"], "whole");
+    assert!(task.folder.join("더.md").exists());
+    assert_eq!(desk.row(&task).tidied, None);
+}
+
 #[test]
 fn a_task_without_changes_loses_its_folder_alone_and_leaves_the_list() {
     let desk = Desk::new();

@@ -114,6 +114,10 @@ impl StartedWork {
         self.check_nothing_runs(id)?;
         let mut held = self.held();
         let task = held.find(id).ok_or(Refusal::Unknown)?;
+        // Taken off the list, it has no line to say where its files are.
+        if task.line_taken_out.is_some() {
+            return Err(Refusal::Unknown);
+        }
         if std::mem::replace(&mut task.is_folder_claimed, true) {
             return Err(Refusal::Busy);
         }
@@ -134,6 +138,9 @@ impl StartedWork {
     /// Has the work's line say that its folder is cleared away, or with `None` that nothing is held any
     /// more. Where the disk does not take it nothing changed.
     pub fn set_tidied(&self, id: Uuid, tidied: Option<Tidied>) -> Result<(), Refusal> {
+        if !self.held.keeps_lines() {
+            return Err(Refusal::NotSaved);
+        }
         let before = {
             let mut held = self.held();
             let task = held.find(id).ok_or(Refusal::Unknown)?;

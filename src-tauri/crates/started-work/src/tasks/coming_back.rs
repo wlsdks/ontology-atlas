@@ -286,6 +286,11 @@ impl Shared {
         self.lines.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Whether a line can be written at all.
+    pub(super) fn keeps_lines(&self) -> bool {
+        self.lines().is_some()
+    }
+
     /// The line of a work as the disk has it now.
     pub(super) fn standing(&self, first: Uuid) -> Option<KeptLine> {
         self.lines().as_ref()?.standing(first).ok()?

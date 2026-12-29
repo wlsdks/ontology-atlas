@@ -24,6 +24,7 @@ use putting_aside::{Notes, PutAside, put_aside};
 use set_aside::Alone;
 
 mod file_bytes;
+mod held_there;
 pub mod holding;
 mod making;
 pub(crate) mod putting_aside;

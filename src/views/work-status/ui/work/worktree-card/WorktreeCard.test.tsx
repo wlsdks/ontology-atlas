@@ -21,7 +21,7 @@ vi.mock('../desk', () => ({
 }));
 
 const none = { paths: [], more: 0 };
-const read = vi.fn((_task: string): TaskFolderFactsOutput => ({ uncommitted: { files: 0, named: none }, goes: { kind: 'folder', forGood: none } }));
+const read = vi.fn((_task: string): TaskFolderFactsOutput => ({ uncommitted: { files: 0, named: none }, goes: { kind: 'folder', ignored: 0 } }));
 const rests: StartedTask = { ...startedTask, terminals: [], canContinue: true };
 const onClose = vi.fn();
 const onSeeFiles = vi.fn();
@@ -43,14 +43,15 @@ afterEach(() => {
 });
 
 it('names what stays and what goes before the press, and presses only once that is read', async () => {
-  read.mockReturnValueOnce({ uncommitted: { files: 12, named: { paths: ['src/apps.rs', 'src/ax.rs'], more: 10 } }, goes: { kind: 'folder', forGood: { paths: ['config.local'], more: 0 } } });
+  read.mockReturnValueOnce({ uncommitted: { files: 12, named: { paths: ['src/apps.rs', 'src/ax.rs'], more: 10 } }, goes: { kind: 'folder', ignored: 3 } });
   show(rests);
   expect(screen.getByTestId('worktree-card-tidy')).toBeDisabled();
-  await screen.findByText('12 files stay when you clear this away');
+  await screen.findByText('15 files stay when you clear this away');
   const [stays, goes] = [screen.getByRole('region', { name: 'Stays' }), screen.getByRole('region', { name: 'Goes' })];
   expect(stays).toHaveTextContent('apps.rs, ax.rs and 10 more');
   expect(stays).toHaveTextContent(rests.branch);
-  expect(goes).toHaveTextContent('config.local');
+  expect(stays).toHaveTextContent('3 files Git ignores');
+  expect(goes).toHaveTextContent('fix-login');
   fireEvent.click(screen.getByTestId('worktree-card-see'));
   expect(onSeeFiles).toHaveBeenCalled();
   fireEvent.click(screen.getByTestId('worktree-card-tidy'));
@@ -58,7 +59,7 @@ it('names what stays and what goes before the press, and presses only once that 
 });
 
 it('says why a worktree stays, and offers no press for it', async () => {
-  read.mockReturnValueOnce({ uncommitted: null, goes: { kind: 'nothing', why: { kind: 'only-here', named: { paths: ['local.db'], more: 0 } } } });
+  read.mockReturnValueOnce({ uncommitted: null, goes: { kind: 'nothing', why: { kind: 'too-much', named: { paths: ['local.db'], more: 0 } } } });
   show(rests);
   await screen.findByText('It cannot be cleared away now');
   expect(card()).toHaveTextContent('local.db');

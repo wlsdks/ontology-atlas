@@ -35,9 +35,9 @@ pub(crate) struct Uncommitted {
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum WhatGoes {
-    /// The folder may be cleared away. `for_good` is ignored by Git and in the project's own folder too.
+    /// The folder may be cleared away. So many files that Git ignores are held too.
     Folder {
-        for_good: NamedPaths,
+        ignored: u32,
     },
     Nothing {
         why: WhyItStays,
@@ -76,23 +76,38 @@ impl Fetches<TaskFolderFacts> for Reads {
         if !of.is_there {
             return Err(refused(TaskFolderFailure::NotThere));
         }
-        let held = (self.needs.in_the_folder)(&of.folder);
-        let uncommitted = held.as_ref().ok().map(|held| Uncommitted {
-            files: u32::try_from(held.files.len()).unwrap_or(u32::MAX),
-            named: first_of(&held.files),
-        });
-        let goes = match held.and_then(|_| (self.needs.what_goes)(&of.folder)) {
-            Ok(for_good) => WhatGoes::Folder { for_good },
-            Err(why) => WhatGoes::Nothing { why },
+        let (uncommitted, goes) = match self.in_the_folder(&of.folder) {
+            Ok(held) => (
+                Some(Uncommitted::of(&held.files)),
+                WhatGoes::Folder {
+                    ignored: count(held.ignored.len()),
+                },
+            ),
+            Err(why) => {
+                // The files that are not in the way of anything are told all the same.
+                let held = (self.needs.in_the_folder)(&of.folder).ok();
+                (
+                    held.map(|held| Uncommitted::of(&held.files)),
+                    WhatGoes::Nothing { why },
+                )
+            }
         };
         Ok(TaskFolderFactsOutput { uncommitted, goes })
     }
 }
 
-fn first_of(files: &[String]) -> NamedPaths {
-    let more = files.len().saturating_sub(NAMED);
-    NamedPaths {
-        paths: files.iter().take(NAMED).cloned().collect(),
-        more: u32::try_from(more).unwrap_or(u32::MAX),
+impl Uncommitted {
+    fn of(files: &[String]) -> Self {
+        Self {
+            files: count(files.len()),
+            named: NamedPaths {
+                paths: files.iter().take(NAMED).cloned().collect(),
+                more: count(files.len().saturating_sub(NAMED)),
+            },
+        }
     }
+}
+
+fn count(files: usize) -> u32 {
+    u32::try_from(files).unwrap_or(u32::MAX)
 }

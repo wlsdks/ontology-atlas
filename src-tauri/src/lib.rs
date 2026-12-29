@@ -542,7 +542,7 @@ fn register_operations<R: tauri::Runtime>(
 const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
     use branch_acts::holding;
     use compositions::task_folders::reads::{
-        ClearedAway, HeldAs, InTheFolder, NamedPaths, Needs, WhyItStays,
+        ClearedAway, HeldAs, InTheFolder, NamedPaths, Needs, Room, WhyItStays,
     };
 
     fn named(mut paths: Vec<String>) -> NamedPaths {
@@ -553,10 +553,10 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
     }
 
     #[cfg(not(windows))]
-    fn what_goes(folder: &std::path::Path) -> Result<NamedPaths, WhyItStays> {
-        use work_screen::staying::{Named, Stays, what_goes};
+    fn why(why: work_screen::staying::Stays) -> WhyItStays {
+        use work_screen::staying::{Named, Stays};
         let named = |Named { paths, more }| NamedPaths { paths, more };
-        what_goes(folder).map(named).map_err(|why| match why {
+        match why {
             Stays::Agent => WhyItStays::Agent,
             Stays::Program => WhyItStays::Program,
             Stays::Terminal => WhyItStays::Terminal,
@@ -569,28 +569,37 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
             Stays::Secret(paths) => WhyItStays::Secret {
                 named: named(paths),
             },
-            Stays::OnlyHere(paths) => WhyItStays::OnlyHere {
+            Stays::TooMuch(paths) => WhyItStays::TooMuch {
                 named: named(paths),
             },
             Stays::Filtered(paths) => WhyItStays::CannotHold {
                 named: named(paths),
             },
             Stays::NoWorktree | Stays::Untold => WhyItStays::Untold,
-        })
-    }
-
-    #[cfg(windows)]
-    fn what_goes(_: &std::path::Path) -> Result<NamedPaths, WhyItStays> {
-        Err(WhyItStays::Untold)
+        }
     }
 
     Needs {
-        what_goes,
+        is_opened: |folder| {
+            let chosen = granted_vault::chosen_folders();
+            chosen.iter().any(|it| it.starts_with(folder))
+        },
+        #[cfg(not(windows))]
+        ignored_files: |folder| work_screen::staying::ignored_files(folder).map_err(why),
+        #[cfg(not(windows))]
+        ignored_files_of_moved: |folder| {
+            work_screen::staying::ignored_files_of_moved(folder).map_err(why)
+        },
+        #[cfg(windows)]
+        ignored_files: |_| Err(WhyItStays::Untold),
+        #[cfg(windows)]
+        ignored_files_of_moved: |_| Err(WhyItStays::Untold),
         in_the_folder: |folder| match holding::Holdable::read(folder) {
             Ok(holds) => Ok(InTheFolder {
                 branch: holds.branch,
                 head: holds.head,
                 files: holds.files,
+                ignored: holds.ignored,
             }),
             Err(why) => Err(match why {
                 holding::NotHeld::Files(files) => WhyItStays::CannotHold {
@@ -611,6 +620,7 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
                 branch: what.seen.branch.clone(),
                 head: what.seen.head.clone(),
                 files: what.seen.files.clone(),
+                ignored: what.seen.ignored.clone(),
             };
             let to_clear = holding::ToClear {
                 main: what.main,
@@ -619,11 +629,12 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
                 whose: what.whose,
                 earlier: what.earlier,
             };
-            let is_noted = |held: &holding::Held| {
-                is_noted(&HeldAs {
+            let is_noted = |held: Option<&holding::Held>| {
+                let held = held.map(|held| HeldAs {
                     name: &held.name,
                     changes: held.changes.as_deref(),
-                })
+                });
+                is_noted(held.as_ref())
             };
             match holding::clear_away(turn, &to_clear, &is_noted, may_go) {
                 Ok(holding::Removed::Gone) => ClearedAway::Gone,
@@ -639,10 +650,15 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
                 head: back.head,
                 points_at: back.points_at,
             };
-            holding::make_room(turn, back.main, back.folder, &known)
+            match holding::make_room(turn, back.main, back.folder, &known) {
+                holding::Room::Back => Room::Back,
+                holding::Room::Free => Room::Free,
+                holding::Room::No => Room::No,
+            }
         },
-        give_back: |turn, folder, name, commit| {
-            holding::give_back(turn, folder, name, commit) == holding::GivenBack::Whole
+        give_back: |turn, folder, tidied, is_new| {
+            let (name, commit) = (tidied.name.as_str(), tidied.points_at());
+            holding::give_back(turn, folder, name, commit, is_new) == holding::GivenBack::Whole
         },
         let_go: holding::let_go,
         later: |work| {

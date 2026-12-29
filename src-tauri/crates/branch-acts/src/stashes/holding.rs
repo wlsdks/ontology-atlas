@@ -1,17 +1,19 @@
 //! What a worktree has beside its commits, held in Git under a name of Atlas's own while its folder is
 //! gone. It is made and proved as a stash is, and stands on no list a person or another program clears.
 
+use std::collections::BTreeSet;
 use std::fs::rename;
 use std::path::{Path, PathBuf};
 
 use act_door::Turn;
 use confined_files::is_same_folder;
+use git_calls::hidden_edits::edits_hidden_from_status;
 use git_calls::repo::valid_hash;
-use git_calls::runner::run_git;
 use shown_changes::held_files::HeldFiles;
 
 use super::file_bytes::{FileBytes, Stands};
-use super::making::{make, staged_now};
+use super::held_there::{has_all_of, make_way};
+use super::making::{FLUSHED, make, staged_now};
 use super::returning::{can_return, is_returned};
 use super::set_aside::is_any;
 use super::{Stash, require_possible};
@@ -75,10 +77,13 @@ pub struct Holdable {
     pub head: String,
     /// Changed and new files by name, each once.
     pub files: Vec<String>,
+    /// Files Git ignores, as the caller found them, held with the rest.
+    pub ignored: Vec<String>,
 }
 
 impl Holdable {
-    /// Of the worktree whose top is `top`, where all of it could be held. It changes nothing.
+    /// Of the worktree whose top is `top`, where all of it could be held, with no word of what Git
+    /// ignores there. It changes nothing.
     pub fn read(top: &Path) -> Result<Self, NotHeld> {
         let here = Here::read(top)?;
         let (Some(branch), Some(head)) = (here.branch.clone(), here.head.clone()) else {
@@ -94,11 +99,24 @@ impl Holdable {
             return Err(NotHeld::Files(own));
         }
         require_possible(top, &here)?;
+        // Marked with `--skip-worktree`, a file never shows as changed, and no stash takes it.
+        let hidden = edits_hidden_from_status(top, &[], top)?;
+        if !hidden.is_empty() {
+            return Err(NotHeld::Files(hidden));
+        }
         let files = Uncommitted::read(top)?.into_names();
         Ok(Self {
             branch,
             head,
             files,
+            ignored: Vec::new(),
+        })
+    }
+
+    /// Whether `top` has the same files by name, those Git ignores left out.
+    fn is_read_again(&self, top: &Path) -> bool {
+        Self::read(top).is_ok_and(|now| {
+            (&now.branch, &now.head, &now.files) == (&self.branch, &self.head, &self.files)
         })
     }
 }
@@ -126,28 +144,30 @@ pub struct Held {
 impl Held {
     /// Holds what `seen` says of `top`, for `whose`: letters, digits and `-` alone.
     fn make(turn: &Turn, top: &Path, seen: &Holdable, whose: &str) -> Result<Self, NotHeld> {
-        if Holdable::read(top)? != *seen || !is_one_name(whose) {
+        if !seen.is_read_again(top) || !is_one_name(whose) {
             return Err(NotHeld::Stopped);
         }
         let here = Here {
             branch: Some(seen.branch.clone()),
             head: Some(seen.head.clone()),
         };
-        let (changes, places, staged) = if seen.files.is_empty() {
+        let (changes, places, staged) = if seen.files.is_empty() && seen.ignored.is_empty() {
             (None, Vec::new(), staged_now(top)?)
         } else {
-            let made = make(turn, top, &here, None)?;
-            let places = made
-                .places
-                .into_iter()
-                .map(|place| (place.name, place.mine));
-            (Some(made.hash), places.collect(), made.staged)
+            let made = make(turn, top, &here, None, &seen.ignored)?;
+            let places = made.places.into_iter();
+            let places: Vec<_> = places.map(|place| (place.name, place.mine)).collect();
+            let held: BTreeSet<_> = places.iter().map(|(name, _)| name.as_slice()).collect();
+            if !seen.ignored.iter().all(|it| held.contains(it.as_bytes())) {
+                return Err(NotHeld::Stopped);
+            }
+            (Some(made.hash), places, made.staged)
         };
         let points_at = changes.clone().unwrap_or_else(|| seen.head.clone());
         // Named by its commit too, so nothing that is held already is ever written over.
         let name = format!("{NAMES}/{whose}/{points_at}");
         let names_it = ["update-ref", name.as_str(), points_at.as_str()];
-        is_made(turn, top, &names_it);
+        is_made(turn, top, &[&FLUSHED[..], &names_it].concat());
         if commit_of(top, &name)?.as_ref() != Some(&points_at) {
             return Err(NotHeld::Stopped);
         }
@@ -171,15 +191,9 @@ impl Held {
                 None => matches!(now, Ok(Stands::Nothing)),
             }
         };
-        Holdable::read(top).as_ref() == Ok(&self.of)
+        self.of.is_read_again(top)
             && staged_now(top).as_ref() == Ok(&self.staged)
             && self.places.iter().all(is_same)
-    }
-
-    /// Whether an earlier press held the very same under `commit`.
-    fn is_same_as(&self, top: &Path, commit: &str) -> bool {
-        let own = self.changes.as_deref();
-        own.is_some_and(|own| holds_the_same(top, own, commit))
     }
 
     /// The commit that has all of it: the changes, or the newest of the branch.
@@ -203,60 +217,33 @@ fn is_one_name(whose: &str) -> bool {
 /// How giving held changes back ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GivenBack {
-    /// All of it is in the folder, staged as it was. Nothing is held any more.
+    /// All of it is in the folder, or in its commits.
     Whole,
     /// It is still held: other changes stand in its way, or Git stopped.
     StillHeld,
 }
 
-/// Puts the changes `commit` back into the folder `top`, and lets go of them once all are there.
-pub fn give_back(turn: &Turn, top: &Path, name: &str, commit: &str) -> GivenBack {
-    if !is_own_name(name, commit) || commit_of(top, name) != Ok(Some(commit.to_string())) {
+/// Puts the changes `commit` back into the folder `top`. They are held still: once the caller has written
+/// down that all are there it lets go of them. `is_new` says that this press made the folder.
+pub fn give_back(turn: &Turn, top: &Path, name: &str, commit: &str, is_new: bool) -> GivenBack {
+    if !is_own_name(name, commit) {
         return GivenBack::StillHeld;
     }
-    let stash = Stash::read(top, commit).ok().flatten();
-    let returnable = stash.and_then(|stash| can_return(top.to_path_buf(), stash).ok());
-    let is_there = match returnable {
-        Some(returnable) => is_returned(turn, &returnable),
-        // A press that was cut off before the folder went left them where they were.
-        None => is_in(turn, top, commit),
+    // A press that was cut off may have let go of the name already. Git has the commit for weeks still.
+    let Ok(Some(stash)) = Stash::read(top, commit) else {
+        return GivenBack::StillHeld;
     };
-    if !is_there {
+    if is_new && make_way(top, &stash).is_err() {
         return GivenBack::StillHeld;
     }
-    let_go(turn, top, name, commit);
-    GivenBack::Whole
-}
-
-/// Whether what `top` has beside its commits is what `commit` holds, to the byte.
-fn is_in(turn: &Turn, top: &Path, commit: &str) -> bool {
-    let Ok(here) = Here::read(top) else {
-        return false;
-    };
-    make(turn, top, &here, None).is_ok_and(|made| holds_the_same(top, &made.hash, commit))
-}
-
-/// Whether two stashes hold the same files, staged alike, on the same commit.
-fn holds_the_same(top: &Path, one: &str, other: &str) -> bool {
-    let (Ok(Some(one)), Ok(Some(other))) = (Stash::read(top, one), Stash::read(top, other)) else {
-        return false;
-    };
-    let tree = |commit: &str| tree_of(top, commit);
-    let new = |stash: &Stash| stash.new.as_deref().map(tree);
-    let files = |stash: &Stash| (tree(&stash.hash), tree(&stash.index));
-    let (own, others) = (files(&one), files(&other));
-    one.base == other.base
-        && own.0.is_some()
-        && own.1.is_some()
-        && own == others
-        && new(&one) == new(&other)
-        && new(&one) != Some(None)
-}
-
-fn tree_of(top: &Path, commit: &str) -> Option<String> {
-    let tree = format!("{commit}^{{tree}}");
-    let found = run_git(top, &["rev-parse", "--verify", "--quiet", &tree]).ok()?;
-    found.success.then(|| found.stdout.trim().to_string())
+    let returnable = can_return(top.to_path_buf(), stash);
+    let is_there = returnable.is_ok_and(|returnable| is_returned(turn, &returnable))
+        || matches!(Stash::read(top, commit), Ok(Some(stash)) if has_all_of(top, &stash));
+    if is_there {
+        GivenBack::Whole
+    } else {
+        GivenBack::StillHeld
+    }
 }
 
 /// Only one of [`NAMES`] that points at `commit`, and only while it does.
@@ -299,42 +286,46 @@ pub struct ToClear<'a> {
     pub seen: &'a Holdable,
     /// See [`Held::make`].
     pub whose: &'a str,
-    /// The changes that a press which was cut off held already.
+    /// The changes that an earlier press holds still.
     pub earlier: Option<&'a str>,
 }
 
 /// Holds what is in the folder and in no commit, has `is_noted` write down where, and takes the folder
-/// away once `may_go` was asked last. Unless it is gone nothing is held that was not before.
+/// away once `may_go` was asked of it, by the name it has right before it goes. Where it does not go,
+/// `is_noted` is told `None`: all is as it was before.
 pub fn clear_away(
     turn: &Turn,
     what: &ToClear<'_>,
-    is_noted: &dyn Fn(&Held) -> bool,
-    may_go: &dyn Fn() -> bool,
+    is_noted: &dyn Fn(Option<&Held>) -> bool,
+    may_go: &dyn Fn(&Path) -> bool,
 ) -> Result<Removed, NotHeld> {
     let held = Held::make(turn, what.folder, what.seen, what.whose)?;
-    let is_earlier = |commit: &str| held.changes.as_deref() == Some(commit);
+    let is_another = what.earlier.is_some() && what.earlier != held.changes.as_deref();
     let let_go = || {
-        if !what.earlier.is_some_and(is_earlier) {
+        if what.earlier.is_none() || is_another {
             held.let_go(turn, what.main);
         }
     };
     if let Some(earlier) = what.earlier
-        && !held.is_same_as(what.folder, earlier)
+        && is_another
+        && !matches!(Stash::read(what.folder, earlier), Ok(Some(earlier)) if has_all_of(what.folder, &earlier))
     {
         let_go();
         return Err(NotHeld::HoldsOthers);
     }
-    if !is_noted(&held) {
+    if !is_noted(Some(&held)) {
         let_go();
         return Err(NotHeld::NotNoted);
     }
-    let removed = if may_go() {
-        remove_folder(turn, what.main, what.folder, &held)
-    } else {
-        Removed::NotBegun
-    };
+    let removed = remove_folder(turn, what.main, what.folder, &held, may_go);
     if removed == Removed::NotBegun {
-        let_go();
+        // As long as a line names it, it is held.
+        if is_noted(None) {
+            let_go();
+        }
+    } else if let Some(earlier) = what.earlier.filter(|_| is_another) {
+        let name = format!("{NAMES}/{}/{earlier}", what.whose);
+        self::let_go(turn, what.main, &name, earlier);
     }
     Ok(removed)
 }
@@ -342,7 +333,7 @@ pub fn clear_away(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Removed {
     Gone,
-    /// The worktree is gone, and the disk would not let all its files go. They lie in this folder.
+    /// The folder is not at its place any more, and files of it lie in this one still.
     Left(PathBuf),
     /// The folder is as it was.
     NotBegun,
@@ -351,46 +342,106 @@ pub enum Removed {
 /// Takes the folder of a worktree away, whose changes are held.
 ///
 /// The folder takes another name first, so nobody ever finds half of one, and is compared once more under
-/// that: who knows it by its name can write nothing into it from there on. Git asks no such question, as
-/// `--force` lets it forget a worktree with changes. It never forgets one that is locked.
-fn remove_folder(turn: &Turn, main: &Path, folder: &Path, held: &Held) -> Removed {
-    let Some(moved) = moved_place(folder, &held.points_at) else {
+/// that: who knows it by its name can write nothing into it from there on. Only what was compared, and
+/// what Git has forgotten, takes the second name, and only a folder of the second name is ever deleted.
+/// Git asks no question of its own, as `--force` lets it forget a worktree with changes. It never forgets
+/// one that is locked.
+fn remove_folder(
+    turn: &Turn,
+    main: &Path,
+    folder: &Path,
+    held: &Held,
+    may_go: &dyn Fn(&Path) -> bool,
+) -> Removed {
+    let Some(Aside { moved, going }) = Aside::of(folder, &held.points_at) else {
         return Removed::NotBegun;
     };
-    if is_same_folder(main, folder) || clear(&moved).is_err() || rename(folder, &moved).is_err() {
+    if is_same_folder(main, folder)
+        || stands(&moved)
+        || clear(&going).is_err()
+        || rename(folder, &moved).is_err()
+    {
         return Removed::NotBegun;
     }
-    if !held.is_all_of(&moved) || !is_forgotten(turn, main, folder) {
-        // Where even this fails the files are whole in `moved`, and held.
-        return match rename(&moved, folder) {
-            Ok(()) => Removed::NotBegun,
-            Err(_) => Removed::Left(moved),
-        };
+    let is_compared = held.is_all_of(&moved) && may_go(&moved);
+    let forgotten = if is_compared {
+        forget(turn, main, folder, record_of(&moved).as_deref())
+    } else {
+        Some(false)
+    };
+    match forgotten {
+        Some(true) => {}
+        Some(false) if rename(&moved, folder).is_ok() => return Removed::NotBegun,
+        // It is whole in `moved`, and `make_room` gives it its name back.
+        Some(false) | None => return Removed::Left(moved),
     }
-    match clear(&moved) {
+    if rename(&moved, &going).is_err() {
+        return Removed::Left(moved);
+    }
+    match clear(&going) {
         Ok(()) => Removed::Gone,
-        Err(_) => Removed::Left(moved),
+        Err(_) => Removed::Left(going),
     }
 }
 
-/// Has Git forget the worktree at `folder`, where nothing is. Whether it lists none there.
-fn is_forgotten(turn: &Turn, main: &Path, folder: &Path) -> bool {
-    if std::fs::symlink_metadata(folder).is_ok() {
-        return false;
+/// Has Git forget the worktree at `folder`, where nothing is, whose `record` Git keeps. Whether it did;
+/// `None` where nobody can tell.
+fn forget(turn: &Turn, main: &Path, folder: &Path, record: Option<&Path>) -> Option<bool> {
+    if stands(folder) {
+        return Some(false);
     }
     let path = folder.to_string_lossy();
-    is_made(turn, main, &["worktree", "remove", "--force", &path]) == Some(true)
+    let is_made = is_made(turn, main, &["worktree", "remove", "--force", &path]);
+    if record.is_some_and(|record| !stands(record)) {
+        return Some(true);
+    }
+    is_made
 }
 
-/// Readies the place of a folder that was cleared away for the worktree to stand there again: its branch,
-/// also where that was deleted since, and nothing left of a press that was cut off.
-pub fn make_room(turn: &Turn, main: &Path, folder: &Path, back: &ToMakeAgain<'_>) -> bool {
-    if let Some(moved) = moved_place(folder, back.points_at) {
-        let _ = clear(&moved);
+/// Where Git keeps what it knows of the worktree `folder`, by the file that leads there.
+fn record_of(folder: &Path) -> Option<PathBuf> {
+    let leads = std::fs::read_to_string(folder.join(".git")).ok()?;
+    let to = leads.strip_prefix("gitdir:")?.trim();
+    Some(folder.join(to))
+}
+
+/// Whether anything at all is at `place`.
+fn stands(place: &Path) -> bool {
+    std::fs::symlink_metadata(place).is_ok()
+}
+
+/// How the place of a folder that was cleared away was readied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Room {
+    /// A press was cut off before anything was lost: the folder has its name again, with all in it.
+    Back,
+    /// Nothing is there, and the branch stands.
+    Free,
+    No,
+}
+
+/// Readies the place of a folder that was cleared away for the worktree to stand there again, also where a
+/// press was cut off, and where its branch was deleted since.
+pub fn make_room(turn: &Turn, main: &Path, folder: &Path, back: &ToMakeAgain<'_>) -> Room {
+    let Some(Aside { moved, going }) = Aside::of(folder, back.points_at) else {
+        return Room::No;
+    };
+    // Git knows it still, so nobody said yet that all of it is held.
+    if record_of(&moved).is_some_and(|record| stands(&record)) {
+        return if !stands(folder) && rename(&moved, folder).is_ok() {
+            Room::Back
+        } else {
+            Room::No
+        };
     }
+    let _ = clear(&going);
     // Git may list it still, and adds none where it does. Mostly it lists none, and says so.
-    is_forgotten(turn, main, folder);
-    branch_stands(turn, main, back.branch, back.head)
+    forget(turn, main, folder, None);
+    if branch_stands(turn, main, back.branch, back.head) {
+        Room::Free
+    } else {
+        Room::No
+    }
 }
 
 /// What is known of a worktree whose folder is gone.
@@ -402,19 +453,31 @@ pub struct ToMakeAgain<'a> {
     pub points_at: &'a str,
 }
 
-/// A name of Atlas's own beside `folder`, hidden, and on the same disk.
-fn moved_place(folder: &Path, points_at: &str) -> Option<PathBuf> {
-    if !valid_hash(points_at) {
-        return None;
-    }
-    let name = folder.file_name()?.to_string_lossy();
-    let short = points_at.get(..12)?;
-    Some(folder.with_file_name(format!(".{name}.tidied-{short}")))
+/// Two names of Atlas's own beside a folder, hidden, and on the same disk.
+struct Aside {
+    /// For a folder that is not compared yet.
+    moved: PathBuf,
+    /// For one of which nothing is lost.
+    going: PathBuf,
 }
 
-/// Removes the folder `moved`, and follows no link.
-fn clear(moved: &Path) -> std::io::Result<()> {
-    match std::fs::remove_dir_all(moved) {
+impl Aside {
+    fn of(folder: &Path, points_at: &str) -> Option<Self> {
+        if !valid_hash(points_at) {
+            return None;
+        }
+        let name = folder.file_name()?.to_string_lossy();
+        let moved = format!(".{name}.tidied-{}", points_at.get(..12)?);
+        Some(Self {
+            going: folder.with_file_name(format!("{moved}.going")),
+            moved: folder.with_file_name(moved),
+        })
+    }
+}
+
+/// Removes the folder `going`, and follows no link.
+fn clear(going: &Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(going) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         cleared => cleared,
     }

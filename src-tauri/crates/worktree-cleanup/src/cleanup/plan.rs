@@ -38,8 +38,7 @@ pub(super) struct FetchOutcome {
     pub(super) at: Option<u64>,
 }
 
-/// The checks that keep an item. Tests switch one off to prove it is the one that holds, and [`staying`]
-/// those that ask what a person's own press does not.
+/// The checks that keep an item. Tests switch one off to prove it is the one that holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Guard {
     InBase,
@@ -267,6 +266,7 @@ impl Census {
         })
     }
 
+    #[cfg(test)]
     pub(super) fn without(mut self, guard: Guard) -> Self {
         self.off.insert(guard);
         self
@@ -809,11 +809,21 @@ fn names_a_secret(path: &Path) -> bool {
 }
 
 /// Whether a package manager or a build made the folder it is in, whose thousands of names say
-/// nothing of a person's secrets. A cache such as Cargo's `target` holds a `CACHEDIR.TAG`.
+/// nothing of a person's secrets.
 fn is_in_a_made_folder(worktree: &Path, path: &Path) -> bool {
-    path.ancestors().skip(1).any(|above| {
-        above.ends_with("node_modules") || worktree.join(above).join("CACHEDIR.TAG").exists()
-    })
+    let mut above = path.ancestors().skip(1);
+    above.any(|above| !above.as_os_str().is_empty() && is_made_folder(&worktree.join(above)))
+}
+
+/// Whether what `folder` holds is made again by a package manager or a build. A cache holds a
+/// `CACHEDIR.TAG`; Cargo's `target` lacks one where a script made the folder before Cargo did.
+fn is_made_folder(folder: &Path) -> bool {
+    let is_of_cargo = || {
+        folder.ends_with("target")
+            && (folder.join(".rustc_info.json").exists()
+                || folder.with_file_name("Cargo.toml").exists())
+    };
+    folder.ends_with("node_modules") || folder.join("CACHEDIR.TAG").exists() || is_of_cargo()
 }
 
 fn shortened(mut paths: Vec<String>) -> (Vec<String>, u32) {

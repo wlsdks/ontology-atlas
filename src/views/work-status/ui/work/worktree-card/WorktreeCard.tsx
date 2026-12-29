@@ -215,18 +215,20 @@ function Body({ task, isStopping, nowMs, onSeeFiles }: Pick<WorktreeCardProps, '
       </>
     );
   }
-  const forGood = read?.goes.kind === 'folder' ? read.goes.forGood : null;
+  const ignored = read?.goes.kind === 'folder' ? read.goes.ignored : 0;
+  const kept = (uncommitted?.files ?? 0) + ignored;
   const isTidying = press?.is === 'tidies';
   return (
     <>
-      <Head title={read === null ? t('reads') : t('goes', { count: uncommitted?.files ?? 0 })} text={read === null ? t('readsText') : t('goesText', { count: uncommitted?.files ?? 0 })} said={said}>
+      <Head title={read === null ? t('reads') : t('goes', { count: kept })} text={read === null ? t('readsText') : t('goesText', { count: kept })} said={said}>
         <Button size="sm" variant="primary" data-testid="worktree-card-tidy" disabled={read === null && !isTidying} busy={isTidying} busyLabel={t('tidying')} onClick={() => void taskFolders.tidy(task.id)}>{t('tidy')}</Button>
       </Head>
-      <Band label={t('kept')} isRaised>{files}{branch}</Band>
-      <Band label={t('gone')}>
-        {folder(t('comesBack'))}
-        {forGood && forGood.paths.length > 0 ? <Fact icon={FileText} name={t('ignored')} note={<Names of={forGood} />} /> : null}
+      <Band label={t('kept')} isRaised>
+        {files}
+        {ignored > 0 ? <Fact icon={FileText} name={t('ignored', { count: ignored })} /> : null}
+        {branch}
       </Band>
+      <Band label={t('gone')}>{folder(t('comesBack'))}</Band>
     </>
   );
 }
