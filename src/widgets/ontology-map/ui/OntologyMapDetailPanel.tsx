@@ -376,6 +376,7 @@ export function OntologyMapDetailPanel({
           {editMode === "delete" && deleteConcept ? (
             <DeleteConfirm
               title={title}
+              fileName={deleteConcept.fileName}
               referrers={deleteConcept.referrers}
               left={deleteConcept.left}
               onDelete={deleteConcept.onDelete}
@@ -692,12 +693,14 @@ function NamedList({ rows, testId }: { rows: readonly NamedDocument[]; testId: s
 /** Names what still points here, and what stays without its parent, before the file goes; the toast's Undo brings it back. */
 function DeleteConfirm({
   title,
+  fileName,
   referrers,
   left,
   onDelete,
   onDone,
 }: {
   title: string;
+  fileName: string;
   referrers: readonly NamedDocument[];
   left: readonly NamedDocument[];
   onDelete: () => Promise<void>;
@@ -731,7 +734,7 @@ function DeleteConfirm({
     >
       <p className="text-body font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]">{t("deleteTitle", { title })}</p>
       {referrers.length > 0 || left.length === 0 ? (
-        <p className={DELETE_FACT}>{referrers.length > 0 ? t("deleteReferrers", { title, count: referrers.length }) : t("deleteNoReferrers")}</p>
+        <p className={DELETE_FACT}>{referrers.length > 0 ? t("deleteReferrers", { name: fileName, count: referrers.length }) : t("deleteNoReferrers")}</p>
       ) : null}
       {referrers.length > 0 ? <NamedList rows={referrers} testId="map-detail-panel-delete-referrers" /> : null}
       {left.length > 0 ? (

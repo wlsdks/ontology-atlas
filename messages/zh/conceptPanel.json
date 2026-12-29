@@ -10,7 +10,7 @@
     "cancel": "取消",
     "delete": "删除",
     "deleteTitle": "删除“{title}”？",
-    "deleteReferrers": "有 {count} 篇文档引用此概念。在此期间，“{title}”仍会以名称留在地图上。",
+    "deleteReferrers": "有 {count} 篇文档引用此概念。在此期间，地图上只保留文件名“{name}”。",
     "deleteNoReferrers": "没有其他文档指向这里。",
     "deleteMore": "还有 {count} 个",
     "deleteConfirm": "删除",

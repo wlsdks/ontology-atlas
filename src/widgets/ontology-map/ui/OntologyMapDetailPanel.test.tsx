@@ -1213,11 +1213,11 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
     const onDelete = vi.fn().mockResolvedValue(undefined);
     renderPanel(undefined, {
       onEditRelations: vi.fn(),
-      deleteConcept: { referrers: [{ slug: "capabilities/map", title: "Map" }], left: [], onDelete },
+      deleteConcept: { fileName: "views", referrers: [{ slug: "capabilities/map", title: "Map" }], left: [], onDelete },
     });
     openEditMenuItem("map-detail-panel-action-delete");
     const confirm = screen.getByTestId("map-detail-panel-delete-confirm");
-    expect(confirm).toHaveTextContent("“Views” stays on the map as a name while this document names it.");
+    expect(confirm).toHaveTextContent("The map keeps only its file name, “views”, while this document names it.");
     expect(screen.getByTestId("map-detail-panel-delete-referrers")).toHaveTextContent("Map");
     expect(onDelete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("map-detail-panel-delete-confirm-button"));
@@ -1228,9 +1228,9 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
   it("deletes the document it asked about, and closes when that one has changed", async () => {
     const asked = vi.fn().mockRejectedValue(new VaultConflictError("capabilities/views", 1000, 2000));
     const written = vi.fn();
-    const { rerender } = renderPanel(undefined, { deleteConcept: { referrers: [], left: [], onDelete: asked } });
+    const { rerender } = renderPanel(undefined, { deleteConcept: { fileName: "views", referrers: [], left: [], onDelete: asked } });
     openEditMenuItem("map-detail-panel-action-delete");
-    rerender(panelElement(undefined, { deleteConcept: { referrers: [], left: [], onDelete: written } }));
+    rerender(panelElement(undefined, { deleteConcept: { fileName: "views", referrers: [], left: [], onDelete: written } }));
     fireEvent.click(screen.getByTestId("map-detail-panel-delete-confirm-button"));
     await waitFor(() => expect(screen.queryByTestId("map-detail-panel-delete-confirm")).toBeNull());
     expect(asked).toHaveBeenCalledTimes(1);
@@ -1238,7 +1238,7 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
   });
 
   it("names what stays without its parent, instead of saying nothing points here", () => {
-    renderPanel(undefined, { deleteConcept: { referrers: [], left: [{ slug: "elements/card-form", title: "Card form" }], onDelete: vi.fn() } });
+    renderPanel(undefined, { deleteConcept: { fileName: "views", referrers: [], left: [{ slug: "elements/card-form", title: "Card form" }], onDelete: vi.fn() } });
     openEditMenuItem("map-detail-panel-action-delete");
     const confirm = screen.getByTestId("map-detail-panel-delete-confirm");
     expect(confirm).toHaveTextContent("This concept stays on the map without its parent.Card form");
@@ -1246,7 +1246,7 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
   });
 
   it("gives the edit menu the keyboard back when the delete question is left with Escape", async () => {
-    renderPanel(undefined, { onRename: vi.fn(), deleteConcept: { referrers: [], left: [], onDelete: vi.fn() } });
+    renderPanel(undefined, { onRename: vi.fn(), deleteConcept: { fileName: "views", referrers: [], left: [], onDelete: vi.fn() } });
     openEditMenuItem("map-detail-panel-action-delete");
     fireEvent.keyDown(screen.getByTestId("map-detail-panel-delete-confirm"), { key: "Escape" });
     expect(screen.queryByTestId("map-detail-panel-delete-confirm")).toBeNull();
@@ -1340,7 +1340,7 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
 
   it("opens the edit the map's menu asked for, once", () => {
     const onAskedEditTaken = vi.fn();
-    const props = { onRename: vi.fn(), deleteConcept: { referrers: [], left: [], onDelete: vi.fn() } };
+    const props = { onRename: vi.fn(), deleteConcept: { fileName: "views", referrers: [], left: [], onDelete: vi.fn() } };
     const { rerender } = renderPanel(undefined, { ...props, onAskedEditTaken });
     rerender(panelElement(undefined, { ...props, askedEdit: "rename", onAskedEditTaken }));
     expect(screen.getByTestId("map-detail-panel-rename")).toHaveValue("Views");

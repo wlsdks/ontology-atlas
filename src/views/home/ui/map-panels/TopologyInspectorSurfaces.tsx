@@ -541,7 +541,7 @@ export function TopologyInspectorSurfaces({
               documentLost={documentLost}
               undocumented={panelDatasheetModel.undocumented}
               unreadableDocument={unreadableDocument ? docsVaultAddress({ slug: unreadableDocument, via: buildTopologyReturnMarker(panelDatasheetModel.nodeId) }) : null}
-              deleteConcept={conceptWritable ? { referrers: deleteReferrers, left: deleteLeft, onDelete: deleteConcept } : undefined}
+              deleteConcept={conceptWritable && nodeEditTarget?.vaultSlug ? { fileName: nodeEditTarget.vaultSlug.split("/").at(-1)!, referrers: deleteReferrers, left: deleteLeft, onDelete: deleteConcept } : undefined}
               onAskAgent={() => askAgentAboutSelectedNode(changedEvidence)}
               suppressPrimaryAction={talkPresentationVisible}
               onClose={handleDatasheetClose}

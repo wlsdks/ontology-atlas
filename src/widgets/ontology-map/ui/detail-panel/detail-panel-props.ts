@@ -144,7 +144,7 @@ export interface OntologyMapDetailPanelProps {
   /** Its document is in the folder but does not read as a concept: the panel opens it instead of offering to make one. */
   unreadableDocument?: AppAddress | null;
   /** Deletes after a confirmation naming what still points here (`referrers`) and what stays without its parent (`left`). */
-  deleteConcept?: { referrers: readonly { slug: string; title: string }[]; left: readonly { slug: string; title: string }[]; onDelete: () => Promise<void> };
+  deleteConcept?: { fileName: string; referrers: readonly { slug: string; title: string }[]; left: readonly { slug: string; title: string }[]; onDelete: () => Promise<void> };
   onCreateLinked?: () => void;
   /** An edit the map's menu asked for: it opens here at once, and `onAskedEditTaken` lets go of the ask. */
   askedEdit?: ConceptEditMode | null;

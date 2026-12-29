@@ -10,7 +10,7 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "deleteTitle": "Delete “{title}”?",
-    "deleteReferrers": "{count, plural, one {“{title}” stays on the map as a name while this document names it.} other {“{title}” stays on the map as a name while these # documents name it.}}",
+    "deleteReferrers": "{count, plural, one {The map keeps only its file name, “{name}”, while this document names it.} other {The map keeps only its file name, “{name}”, while these # documents name it.}}",
     "deleteNoReferrers": "No other document points here.",
     "deleteMore": "and {count} more",
     "deleteConfirm": "Delete",
