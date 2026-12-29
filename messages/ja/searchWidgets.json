@@ -16,7 +16,7 @@
     "emptyIndexed": "{count}件を検索できます。日本語も英語も使えます。",
     "emptyNoMatch": "{scope}に「{query}」に合う概念はありません。",
     "emptyNoMatchFiltered": "現在の絞り込みでは「{query}」に合う結果がありません。上の絞り込みを解除すると、検索範囲が広がります。",
-    "groupConceptRecent": "概念 · 最近",
+    "groupConcepts": "概念",
     "groupConceptMatch": "概念 · 一致",
     "groupConceptText": "概念 · 文書の本文",
     "groupProjectRecent": "プロジェクト · 最近",

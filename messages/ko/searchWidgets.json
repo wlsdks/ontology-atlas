@@ -16,7 +16,7 @@
     "emptyIndexed": "{count}개 항목을 검색할 수 있어요. 한글·영문 모두 찾아요.",
     "emptyNoMatch": "{scope}에 \"{query}\"와 일치하는 개념이 없어요.",
     "emptyNoMatchFiltered": "활성 필터 안에서 \"{query}\"와 일치하는 결과가 없어요. 위의 필터를 해제하면 더 넓게 찾아요.",
-    "groupConceptRecent": "개념 · 최근",
+    "groupConcepts": "개념",
     "groupConceptMatch": "개념 · 일치",
     "groupConceptText": "개념 · 문서 본문",
     "groupProjectRecent": "프로젝트 · 최근",

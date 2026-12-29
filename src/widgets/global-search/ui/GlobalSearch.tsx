@@ -1096,7 +1096,7 @@ export function GlobalSearch({
             <Command.Group
               heading={filtersActive ? undefined :
                 <span className="px-2 pb-1 pt-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-                  {isEmptyQuery ? t('groupConceptRecent') : t('groupConceptMatch')}
+                  {isEmptyQuery ? t('groupConcepts') : t('groupConceptMatch')}
                 </span>
               }
             >
