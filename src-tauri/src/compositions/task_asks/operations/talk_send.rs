@@ -248,6 +248,7 @@ impl Performs<TalkSend> for Reads {
             WhyNotEntered::NotThere => "not-there",
             WhyNotEntered::Gone => "agent-gone",
             WhyNotEntered::NothingHolds => "nothing-holds",
+            WhyNotEntered::LeftToThePerson => "left-to-the-person",
         };
         Record::default().name("why", why)
     }

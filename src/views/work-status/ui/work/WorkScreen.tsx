@@ -51,6 +51,8 @@ import type { WorktreeForm } from './new-worktree/use-worktree-form';
 import { useAskingTasks } from './new-worktree/use-asking-tasks';
 import { useStartAccounts } from './new-worktree/use-start-accounts';
 import { usePanels } from './panels/use-panels';
+import { PassingContext } from './pass/passing';
+import { usePassing } from './pass/use-passing';
 import { ProjectLine } from './ProjectLine';
 import { ResultPane } from './result/ResultPane';
 import { usePanelOrder } from './result/use-panel-order';
@@ -65,7 +67,7 @@ import { ProjectTabs, useTerminalTab } from './terminals/ProjectTabs';
 import { TaskTabs } from './terminals/TaskTabs';
 import { useStartables } from './terminals/use-startables';
 import { isFolderAway, isTidiedAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
-import { cameInRow, isAtRest } from './row-line';
+import { cameInRow, glyphOf, isAtRest } from './row-line';
 import { headOf } from './came/what-came';
 import { useTaskAddress } from '../../model/work/use-task-address';
 import { useTaskChanges } from './use-task-changes';
@@ -456,6 +458,22 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (row.kind !== 'task' || agent !== 'claudeCode' || accounts.length < 2) return tool(agent);
     return row.task.account?.name ?? accounts.find(({ id }) => id === terminalAccount)?.name ?? t('start.terminalAccount');
   };
+  const passing = usePassing({
+    from: shown?.kind === 'task' ? shown : null,
+    rows: work.rows,
+    project: task ? projectNameOf(task.repository) : '',
+    accounts,
+    standings,
+    asks: (row) => standsOf(row)?.is === 'waits' || waitsForPerson(row.session) || openAsks.some((ask) => ask.task === row.key),
+    glyphOf: (row) => glyphOf(row.task, row.session, spellOf(row), standsOf(row)),
+    nameOf,
+    agentNameOf,
+    open: (row, terminal) => {
+      show(row);
+      desk.showTerminal(row.key, null);
+      desk.terminal(terminal).focus();
+    },
+  });
   const below = (form: WorktreeForm) => {
     if (form.place === null || form.unusable !== undefined) return null;
     if (form.box.place && form.press.does === 'create' && !form.box.opensTerminalOnly) return <PlaceMeeting project={form.place} place={form.box.place} onOpenTask={newWorktree.onTask} />;
@@ -578,7 +596,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 }}
               />
             ) : task && shown ? (
-              <TaskStage key={task.id} task={task} plain={plain && { id: plain.id, name: terminalTab(plain.id, desk.numberOf(plain.id)).name }} idPrefix={TABS} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={fileView && ((isAskedAbove) => <OpenFile isInTalk={isInTalk} view={isAskedAbove ? { ...fileView, onAnswer: null } : fileView} />)} focusFile={focusFile} agentTalk={agentTalk} filePath={file.openPath} goesOn={agent?.goesOn === true} sessionsReadAtMs={monitor.sessionsReadAtMs} />
+              <PassingContext value={passing}><TaskStage key={task.id} task={task} plain={plain && { id: plain.id, name: terminalTab(plain.id, desk.numberOf(plain.id)).name }} idPrefix={TABS} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={fileView && ((isAskedAbove) => <OpenFile isInTalk={isInTalk} view={isAskedAbove ? { ...fileView, onAnswer: null } : fileView} />)} focusFile={focusFile} agentTalk={agentTalk} filePath={file.openPath} goesOn={agent?.goesOn === true} sessionsReadAtMs={monitor.sessionsReadAtMs} onOpenTask={newWorktree.onTask} /></PassingContext>
             ) : isNothingChosen ? (
               <>
                 {isStartShown ? (

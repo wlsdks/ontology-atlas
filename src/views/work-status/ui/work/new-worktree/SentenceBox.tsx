@@ -35,7 +35,7 @@ export function SentenceBox({ form, field, isAgain, makingSinceMs, uncommittedOf
   const leadsThere = press.does === 'openTask' || press.does === 'showOutside';
   const showsPlace = place !== null && press.does === 'create' && !box.opensTerminalOnly;
   return (
-    <div className={cn('rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-2)] transition-colors has-[textarea:focus]:border-[color:var(--color-indigo-focus-ring)]', (isMaking || isOff) && 'opacity-55')}>
+    <div className={cn('rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-2)] transition-colors', isOff ? 'opacity-55' : 'has-[textarea:focus]:border-[color:var(--color-indigo-focus-ring)]', isMaking && 'opacity-55')}>
       <RequestField
         field={field}
         text={box.text}

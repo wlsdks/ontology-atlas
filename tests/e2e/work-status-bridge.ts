@@ -10,7 +10,7 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
-import type { AgentStanding, EarlierLines, GivenAnswer, KeptDetail, SettledAs, TalkChange, TalkView, TaskAsk, TaskAsksItem, TaskEnd, TaskTalkItem } from "../../src/shared/contract/task-asks";
+import type { AgentStanding, EarlierLines, GivenAnswer, KeptDetail, SettledAs, TalkChange, TalkPassInput, TalkView, TaskAsk, TaskAsksItem, TaskEnd, TaskTalkItem } from "../../src/shared/contract/task-asks";
 import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/shared/contract/work-changes";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
@@ -137,6 +137,10 @@ export interface BridgeCalls {
   /** Each message the page handed over for an agent, and each terminal whose agent it had stopped, in order. */
   sends: { terminal: string; id: string; text: string }[];
   stops: string[];
+  /** Each answer the page passed on to another task, in order. */
+  passes: TalkPassInput[];
+  /** Every key and word the page wrote into a terminal. */
+  typed: { id: string; text: string }[];
   /** Animation frames the page asked for while it was hidden. */
   hiddenFrames: number;
 }
@@ -283,7 +287,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const calls = {
       asks: 0, forgets: 0, stopsAsked: [] as number[], pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
       namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
-      commandLines: [] as string[], sent: [] as string[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], answers: [] as { ask: string; answer: GivenAnswer }[], sends: [] as { terminal: string; id: string; text: string }[], stops: [] as string[], hiddenFrames: 0,
+      passes: [] as TalkPassInput[], typed: [] as { id: string; text: string }[], commandLines: [] as string[], sent: [] as string[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], answers: [] as { ask: string; answer: GivenAnswer }[], sends: [] as { terminal: string; id: string; text: string }[], stops: [] as string[], hiddenFrames: 0,
     };
     const target = window as unknown as Record<string, unknown>;
     const hidden = () => document.visibilityState !== "visible";
@@ -463,10 +467,11 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
     const standingOf: Record<string, AgentStanding> = Object.fromEntries(standings.map((standing) => [standing.terminal, standing]));
     const talkTold: Record<string, (item: TaskTalkItem) => void> = {};
-    target.__workStatusTalk = (terminal: string, now: TalkView, changes: TalkChange[]) => {
+    const becameTalk = (terminal: string, now: TalkView, changes: TalkChange[]) => {
       talks[terminal] = now;
       for (const change of changes) talkTold[terminal]?.({ change });
     };
+    target.__workStatusTalk = becameTalk;
     const notHeld = <Code extends string>(code: Code) => ({ refused: { code, class: "changed" as const, retry: { kind: "never" as const } } });
     const streams: StreamFakes = {
       task_talk: {
@@ -519,7 +524,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       },
     };
     /** How the next message and the next stop end; a message is entered and a stop asked for by default. */
-    const talkEnds: Required<TalkEnds> = { send: { kind: "done", did: { kind: "entered" } }, stop: { kind: "done", did: null } };
+    const talkEnds: Required<TalkEnds> = { send: { kind: "done", did: { kind: "entered" } }, stop: { kind: "done", did: null }, pass: { kind: "done", did: "typed" } };
     target.__workStatusTalkEnds = (next: TalkEnds) => { Object.assign(talkEnds, next); };
     acts.talk_send = {
       offer: (given) => {
@@ -527,6 +532,25 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return { shown: null };
       },
       press: () => (talkEnds.send === "never" ? new Promise(() => {}) : [talkEnds.send]),
+    };
+    let passHeld: Promise<void> = Promise.resolve();
+    target.__workStatusHoldPass = () => { passHeld = new Promise((go) => { target.__workStatusLetPass = go; }); };
+    acts.talk_pass = {
+      offer: (given) => {
+        calls.passes.push(given);
+        return { shown: null };
+      },
+      press: async () => {
+        await passHeld;
+        const { terminal, id, intro, text } = calls.passes.at(-1)!;
+        const talk = talks[terminal];
+        if (talk && talkEnds.pass.kind === "done" && talk.sending?.id !== id) {
+          const message = { id, text: `${intro}\n${text}`, state: { kind: "not-entered", why: "left-to-the-person" } } as const;
+          becameTalk(terminal, { ...talk, sending: message }, [{ kind: "sending", message }]);
+          output[terminal] = `${output[terminal] ?? ""}\r\n\u276f ${message.text.replaceAll("\n", "\r\n  ")}`;
+        }
+        return [talkEnds.pass];
+      },
     };
     acts.talk_stop = {
       offer: ({ terminal }) => {
@@ -665,7 +689,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return { attach: 1, cols: 100, rows: 30 };
       },
       git_fetch_code_folder: () => true,
-      terminal_write: () => null,
+      terminal_write: (given) => {
+        calls.typed.push(given as { id: string; text: string });
+        return null;
+      },
       terminal_detach: () => null,
       terminal_resize: () => null,
       terminal_drawn: () => null,
@@ -686,7 +713,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
       // The menu bar's choice, told on every screen.
       if (command === "plan_use_set_read") return answer(null);
-      if (command === "agent_accounts_list") return answer({ is: "done", value: { accounts, chosen: null } });
+      if (command === "agent_accounts_list") return answer({ is: "done", value: { accounts, chosen: { is: "account", id: "computer", isOwn: false } } });
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
       if (Object.hasOwn(acts, command)) return answer(answerAct(command as keyof ActFakes, args as Parameters<typeof answerAct>[1]));
@@ -828,7 +855,7 @@ export const setTold = (page: Page, next: { changes?: StartedWorkChangesOutput; 
   page.evaluate((answers) => (window as unknown as { __workStatusTold: (answers: unknown) => void }).__workStatusTold(answers), next);
 
 /** How a message or a stop handed over ends; `never`: it stays under way. */
-type TalkEnds = { send?: Became<"talk_send"> | "never"; stop?: Became<"talk_stop"> | "never" };
+type TalkEnds = { send?: Became<"talk_send"> | "never"; stop?: Became<"talk_stop"> | "never"; pass?: Became<"talk_pass"> };
 export const talkEnds = (page: Page, next: TalkEnds) => page.evaluate((ends) => (window as unknown as { __workStatusTalkEnds: (next: TalkEnds) => void }).__workStatusTalkEnds(ends), next);
 export const notDone = <Code extends string>(code: Code) => ({ kind: "not-done" as const, failure: { code, class: "changed" as const, retry: { kind: "never" as const } } });
 
@@ -839,6 +866,12 @@ export const askNow = (page: Page, ask: TaskAsk) => page.evaluate((each) => (win
 export const standsNow = (page: Page, standing: AgentStanding) => page.evaluate((each) => (window as unknown as { __workStatusAsks: AsksHook }).__workStatusAsks.stands(each), standing);
 export const askWent = (page: Page, id: string) => page.evaluate((each) => (window as unknown as { __workStatusAsks: AsksHook }).__workStatusAsks.went(each), id);
 export const answersEnd = (page: Page, as: "done" | "failed" | "never") => page.evaluate((each) => (window as unknown as { __workStatusAsks: AsksHook }).__workStatusAsks.endAs(each), as);
+
+/** Words that are passed on stand there only once what this gives is called. */
+export async function holdPass(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => (window as unknown as { __workStatusHoldPass: () => void }).__workStatusHoldPass());
+  return () => page.evaluate(() => (window as unknown as { __workStatusLetPass: () => void }).__workStatusLetPass());
+}
 
 /** The conversation of a terminal is `now` after `changes`, which a page that reads it hears one by one. */
 export const talkBecame = (page: Page, terminal: string, now: TalkView, changes: TalkChange[]) =>

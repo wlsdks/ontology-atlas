@@ -11,6 +11,7 @@ import { hasEnded, isOnlyRunning, type ListRow, runsElsewhere, type SeenDoing, u
 import { useAskQuestion } from '../ask/ask-words';
 import { LiveStepLine } from '@/shared/ui/step-line/step-line';
 import { useTitleOf } from './answer/asked-words';
+import { useAgeAt } from './use-age-at';
 import { useSecondsSince } from './use-seconds-since';
 import { isFolderAway, lostPlaceOf, usePlaceWords } from './use-place-words';
 
@@ -58,12 +59,13 @@ function SessionLine({ session, isTask, ink, nowMs }: { session: ListRow; /** St
 function Heard({ stands, asked, step, nowMs }: { stands: RowStanding; asked: string | null; step: ReactNode; nowMs: number }) {
   const t = useTranslations('workStatus');
   const titleOf = useTitleOf();
+  const ageAt = useAgeAt();
   switch (stands.is) {
     case 'works': return step ?? t('group.working');
     case 'waits': return <span className="text-[color:var(--color-status-warning)]">{stands.ask ? titleOf(stands.ask, true) : (asked ?? t('conversation.inTerminal'))}</span>;
     case 'done': return <Sentence text={(age) => t('row.finished', { age })} sinceMs={stands.atMs} nowMs={nowMs} />;
     case 'failed': return <Red>{stands.atMs === null ? t('state.failed') : <Sentence text={(age) => t('row.failed', { age })} sinceMs={stands.atMs} nowMs={nowMs} />}</Red>;
-    case 'stopped': return t('startWork.stopped');
+    case 'stopped': return stands.atMs === null ? t('startWork.stopped') : t('startWork.stoppedAgo', { age: ageAt(stands.atMs, nowMs) });
   }
 }
 

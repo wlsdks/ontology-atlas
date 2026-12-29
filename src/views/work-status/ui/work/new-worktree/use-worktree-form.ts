@@ -15,6 +15,7 @@ import type { BranchChoice } from '../../../model/work/branch-choices';
 import { startPressOf, type StartPress } from '../../../model/work/start-press';
 import type { TaskProject, TaskProjects } from '../../../model/work/task-projects';
 import { useBranchChoices, type BranchesThere } from '../../../model/work/use-branch-choices';
+import { useStartAccounts, type StartAccounts } from './use-start-accounts';
 import { boxOf, type DeskState, type Refusal, type StartBox, type WorkDesk } from '../../../model/work/work-desk';
 
 /** A pause in typing this long asks what a start would do. */
@@ -65,10 +66,15 @@ export interface WorktreeForm {
   uncommitted: number | null;
   would: PlannedStart | null;
   refusal: Refusal | null;
+  /** `refusal` answered a press on Start, and was not told beforehand. */
+  didNotStart: boolean;
   isNameAtFault: boolean;
   hasNoCommit: boolean;
   /** Claude Code is not on this computer, and what the press starts would need it. */
   lacksAgent: boolean;
+  startAccounts: StartAccounts;
+  /** The account it would open on is not on the list, and Rust refuses such a start. */
+  lacksAccount: boolean;
   unusable?: string;
   /** The versions of its rules; `null` where none can be read, `undefined` until that is known. */
   savedRules: SavedRules | null | undefined;
@@ -140,6 +146,10 @@ export function useWorktreeForm({ boxKey, task, repository, repositoryName, proj
   const leadsThere = press.does === 'openTask' || press.does === 'showOutside';
   const standing = (preview?.is === 'refused' ? preview.why : null) ?? would?.problem ?? null;
   const refusal = leadsThere ? null : (box.refusal ?? standing);
+  const startAccounts = useStartAccounts(place);
+  const { accounts, opensOn } = startAccounts;
+  const lacksAgent = !opensTerminalOnly && !leadsThere && would?.agentMissing === true;
+  const lacksAccount = !opensTerminalOnly && !leadsThere && !lacksAgent && accounts.length > 0 && accounts.every(({ id }) => id !== (account ?? opensOn));
   const isWordless = text.trim() === '' && !opensTerminalOnly;
   // An agent without a sentence, on a branch nobody named, has nothing to begin with.
   const hasNothingToStart = isWordless && press.does === 'create' && goesOnWith === null && branch === null;
@@ -159,14 +169,17 @@ export function useWorktreeForm({ boxKey, task, repository, repositoryName, proj
     uncommitted,
     would,
     refusal,
+    didNotStart: refusal !== null && box.refusal !== null,
     isNameAtFault: goesOnWith === null && (refusal?.is === 'nameTaken' || refusal?.is === 'nameInvalid'),
     hasNoCommit: refusal?.is === 'noCommit',
-    lacksAgent: !opensTerminalOnly && !leadsThere && would?.agentMissing === true,
+    lacksAgent,
+    startAccounts,
+    lacksAccount,
     unusable: cannot,
     savedRules,
     lostRules: savedRules === null && isPicked,
     press,
-    canPress: cannot === undefined && place !== null && !hasNothingToStart && !cannotOffer && (savedRules !== undefined || !isPicked) && (leadsThere || (standing === null && !isCounting && !isGone && chosen?.stand.is !== 'missing')),
+    canPress: cannot === undefined && place !== null && !hasNothingToStart && !lacksAccount && !cannotOffer && (savedRules !== undefined || !isPicked) && (leadsThere || (standing === null && !isCounting && !isGone && chosen?.stand.is !== 'missing')),
     edit: (patch) => desk.editBox(boxKey, { ...patch, refusal: null }),
     chooseProject: (path) => {
       desk.editBox(boxKey, { project: path, branch: null, startsFrom: null, goesOnWith: null, account: null, place: null, model: null, rules: null, preview: null, newBranch: null, refusal: null });

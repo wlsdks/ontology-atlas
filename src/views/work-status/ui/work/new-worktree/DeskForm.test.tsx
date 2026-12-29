@@ -227,6 +227,7 @@ it('keeps the sentence where nothing can start, and says why', async () => {
   );
   expect(screen.getByTestId('work-box-text')).toHaveValue('fix login');
   expect(screen.getByRole('alert')).toHaveTextContent('plain is not a Git repository');
+  expect(screen.queryByText(words.start.lead), 'nothing promises a branch that cannot be made').toBeNull();
   expect(button()).toBeDisabled();
   fireEvent.keyDown(screen.getByTestId('work-box-text'), { key: 'Enter' });
   expect(start).not.toHaveBeenCalled();
@@ -239,7 +240,8 @@ it('keeps the window, the words and the reason where the account let nothing sta
   write(field, 'fix login');
   await planned();
   fireEvent.click(button());
-  expect(await screen.findByRole('alert')).toHaveTextContent(en.workStatus.taskAccount.folderGone);
+  expect(await screen.findByRole('alert')).toHaveTextContent(words.fail.start);
+  expect(screen.getByTestId('work-box-says')).toHaveTextContent(en.workStatus.taskAccount.folderGone);
   expect(field).toHaveValue('fix login');
   expect(screen.getByTestId('work-accounts')).toHaveAttribute('href', '/agents/');
   expect(onClose).not.toHaveBeenCalled();
@@ -468,4 +470,51 @@ it('starts this task alone on the account that was picked, and names none where 
   fireEvent.click(button());
   await waitFor(() => expect(requestOf()).toMatchObject({ account: 'work' }));
   await waitFor(() => expect(boxOf(workDesk.read().boxes, NEW_TASK).account, 'the next task opens on the usual one').toBeNull());
+});
+
+it('asks for an account where the one of the project left the list, which a start would be refused for', async () => {
+  const account = (id: string, name: string) => ({ id, name, canOpen: true, limits: [] });
+  accounts.list = { accounts: [account('computer', 'Home'), account('work', 'Work')], opensOn: null };
+  const { field } = await draw();
+  write(field, 'fix login');
+  await planned();
+  expect(screen.getByTestId('new-worktree-agent')).toHaveTextContent(words.start.chooseAccount);
+  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.start.chooseAccountFirst);
+  expect(button()).toBeDisabled();
+  fireEvent.click(screen.getByTestId('new-worktree-agent'));
+  fireEvent.click((await screen.findAllByTestId('new-worktree-account'))[1]!);
+  expect(screen.queryByTestId('new-worktree-note')).toBeNull();
+  fireEvent.click(button());
+  await waitFor(() => expect(requestOf()).toMatchObject({ account: 'work' }));
+});
+
+it('takes no branch at Enter before one was typed or reached with the keys', async () => {
+  await draw();
+  const find = await openBranches();
+  expect(find).not.toHaveAttribute('aria-activedescendant');
+  fireEvent.keyDown(find, { key: 'Enter' });
+  expect(workDesk.read().boxes[NEW_TASK]!.goesOnWith).toBeNull();
+  fireEvent.keyDown(find, { key: 'ArrowDown' });
+  expect(find).toHaveAttribute('aria-activedescendant', screen.getAllByTestId('new-worktree-branch-row').find((row) => !row.matches('[aria-disabled=true], [disabled]'))!.id);
+  fireEvent.keyDown(find, { key: 'Enter' });
+  expect(workDesk.read().boxes[NEW_TASK]!.goesOnWith).not.toBeNull();
+});
+
+it('tells of the files that a new branch leaves behind in the project folder, and of none on a branch that is there', async () => {
+  await draw({ uncommittedOf: (folder) => (folder === '/code/shop' ? 3 : 0) });
+  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent('3 uncommitted files are not in the new task.');
+  act(() => workDesk.editBox(NEW_TASK, { goesOnWith: 'refs/heads/feat/list' }));
+  expect(screen.queryByText(/uncommitted files are not/)).toBeNull();
+});
+
+it.each([['notSaved', words.fail.start, words.fail.notSaved], ['callFailed', words.fail.startAgain, '']] as const)('says that a start did not happen and that the text stands, with the cause of %s where Rust tells one', async (is, says, cause) => {
+  start = vi.fn(async () => ({ is: 'refused' as const, why: { is } as never }));
+  link.calls = { start };
+  const { field } = await draw();
+  write(field, 'fix login');
+  await planned();
+  fireEvent.click(button());
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(says);
+  expect(alert.parentElement!.textContent).toBe(`${says}${cause}`);
 });

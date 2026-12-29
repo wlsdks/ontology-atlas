@@ -1,10 +1,10 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useTickets } from '@/shared/lib/tickets/use-tickets';
 import { cn } from '@/shared/lib/cn';
-import { together } from '@/shared/lib/agent-chat/message-box';
+import { useToast } from '@/shared/ui/toast/toast';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { WorktreeRow } from '@/shared/contract/work-status';
 
@@ -15,6 +15,8 @@ import { useWhen } from '../new-worktree/use-when';
 import { FOCUS_CLASS } from '../work-classes';
 
 const MOST_BOXES = 8;
+/** Names the notice that a sentence was replaced. */
+const REPLACED = 'work-go-on-replaced';
 const NOTHING: never[] = [];
 
 export interface GoOnRowsProps {
@@ -28,19 +30,39 @@ export interface GoOnRowsProps {
   nowMs: number;
 }
 
-/** What earlier work left. A press fills the sentence or chooses the branch, and starts nothing. */
+/**
+ * What earlier work left. A press fills the sentence or chooses the branch, and starts nothing. It never adds to a
+ * sentence, which would give one agent two jobs: it takes its place, and what a person wrote themselves can be put back.
+ */
 export function GoOnRows({ form, worktrees, tasksOn, baseBranch, onChosen, nowMs }: GoOnRowsProps) {
   const t = useTranslations('workStatus.startWork.start');
+  const ofUndo = useTranslations('workStatus.startWork.keep');
+  const toast = useToast();
+  const latest = useRef({ form, toast });
+  useEffect(() => {
+    latest.current = { form, toast };
+  });
+  useEffect(() => () => latest.current.toast.dismiss(REPLACED), []);
   const titleId = useId();
   const when = useWhen(nowMs);
   const { value: list } = useTickets(form.place, null);
   const branchThere = (name: string | null) => form.branches.choices?.find((choice) => choice.reference === `refs/heads/${name}` && canBeChosen(choice)) ?? null;
   const rows = goOnWith({ tickets: list?.kind === 'read' ? list.rows : NOTHING, worktrees: worktrees.filter(({ branch }) => branchThere(branch) !== null), tasksOn });
   if (rows.length === 0) return null;
+  const wordsOf = (left: GoOnWith) => (left.is === 'ticket' ? t('goOnWords', { ticket: left.number, title: left.title }) : null);
   const choose = (left: GoOnWith) => {
+    const { text, goesOnWith: before } = form.box;
+    const isOwn = text.trim() !== '' && rows.every((row) => wordsOf(row) !== text);
     const goesOnWith = branchThere(left.branch)?.reference ?? null;
-    if (left.is === 'branch') form.edit({ goesOnWith, preview: null });
-    else form.edit({ text: together(form.box.text, t('goOnWords', { ticket: left.number, title: left.title })), goesOnWith, preview: null });
+    const words = wordsOf(left);
+    form.edit({ text: words ?? (isOwn ? text : ''), goesOnWith, preview: null });
+    if (left.is === 'ticket' && isOwn) {
+      const putBack = () => {
+        const now = latest.current.form;
+        if (now.box.text === words && !now.isMaking) now.edit({ text, goesOnWith: before, preview: null });
+      };
+      toast.show(t('wordsReplaced', { ticket: left.number }), 'info', { label: ofUndo('undo'), onClick: putBack, undoes: true }, { offer: REPLACED });
+    }
     onChosen();
   };
   return (

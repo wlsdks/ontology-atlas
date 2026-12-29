@@ -24,6 +24,8 @@ export const openTalk = (of: TalkOf): TaskTalk =>
   });
 
 const places = createPlaceChoice();
+/** Another task opens on its terminal next. */
+export const showTerminalOf = (terminal: string): void => places.choose(terminal, 'terminal');
 const NOTHING_TO_HEAR = () => () => {};
 
 export interface AgentTalk {

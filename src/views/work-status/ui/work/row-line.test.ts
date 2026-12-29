@@ -19,7 +19,7 @@ it('tells what came of a task only while its agent rests in a folder that is the
 });
 
 it('leaves a task that was opened again as it stands, unless what came of it is unread', () => {
-  const reopened = { ...resting, spell: { doing: 'rests', isReopened: true }, stands: { is: 'stopped' } } as const;
+  const reopened = { ...resting, spell: { doing: 'rests', isReopened: true }, stands: { is: 'stopped', atMs: null } } as const;
   expect(cameInRow(startedTask, endOf(), reopened)?.isUnread).toBe(true);
   expect(cameInRow(startedTask, endOf({ settled: 'read' }), reopened)).toBeNull();
   expect(cameInRow(startedTask, endOf({ how: early('by-the-person') }), reopened)).toBeNull();
