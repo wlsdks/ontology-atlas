@@ -248,21 +248,29 @@
 
 .around ul {
   display: grid;
-  grid-template-columns: minmax(0, 496px) repeat(2, minmax(0, 268px));
-  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 496px) minmax(0, 568px);
+  grid-template-rows: auto auto 1fr;
   gap: 40px 32px;
   justify-content: center;
   width: var(--col);
   margin: 0 auto;
 }
 
-/* Moru's picture is as tall as the other three together, and each picture stands at the app's own size. */
+/* Moru over the search, the projects over the menu bar; each picture stands at the app's own size. */
 .around li:nth-child(1) {
   grid-row: 1 / span 2;
 }
 
-.around li:nth-child(2) {
-  grid-column: 2 / -1;
+.around li:nth-child(3) {
+  grid-area: 2 / 2 / span 2;
+}
+
+.around li:nth-child(3) picture {
+  max-width: 416px;
+}
+
+.around li:nth-child(4) {
+  grid-area: 3 / 1;
 }
 
 .last {
@@ -300,19 +308,6 @@
 
   .rail .apart {
     margin-top: 0;
-  }
-
-  .around ul {
-    grid-template-columns: minmax(0, 496px) minmax(0, 568px);
-    grid-template-rows: auto auto 1fr;
-  }
-
-  .around li:nth-child(1) {
-    grid-row: 1 / span 3;
-  }
-
-  .around li:nth-child(n + 2) {
-    grid-column: 2;
   }
 }
 
