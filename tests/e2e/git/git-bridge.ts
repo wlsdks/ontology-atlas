@@ -96,6 +96,8 @@ export const sideRow = (page: Page, key: string) => page.locator(`[data-side="${
 export async function goToPlace(page: Page, key: string): Promise<void> {
   if (!(await page.getByTestId("git-side").isVisible())) await page.getByTestId("git-side-open").click();
   await sideRow(page, key).click();
+  // In a small window it slides away with the choice, and holds the band once more until it is gone.
+  await page.locator('[data-testid="git-side"][inert]').waitFor({ state: "detached" });
 }
 
 /** Git's documents, reached from the rail of the folder that is open. */
