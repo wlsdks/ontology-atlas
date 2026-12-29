@@ -32,14 +32,17 @@ pub(crate) enum RuleVersionUseFailure {
     NotSaved,
 }
 
-impl From<RulesNotKept> for RuleVersionUseFailure {
-    fn from(why: RulesNotKept) -> Self {
+impl RuleVersionUseFailure {
+    fn of(why: RulesNotKept) -> Self {
         match why {
             RulesNotKept::NoProject => Self::NoProject,
             RulesNotKept::NoSuchVersion => Self::NoSuchVersion,
             RulesNotKept::NoSuchModel => Self::NoSuchModel,
             RulesNotKept::FileUnread => Self::FileUnread,
-            _ => Self::NotSaved,
+            RulesNotKept::NothingToSave
+            | RulesNotKept::NotReadable
+            | RulesNotKept::InUse
+            | RulesNotKept::NotSaved => Self::NotSaved,
         }
     }
 }
@@ -133,7 +136,7 @@ impl Performs<RuleVersionUse> for StartedWork {
         } = cleared.target();
         match self.use_rules(folder, model, *usual) {
             Ok(()) => Became::Done(RuleVersionUsed {}),
-            Err(why) => Became::NotDone(why.into()),
+            Err(why) => Became::NotDone(RuleVersionUseFailure::of(why)),
         }
     }
 }
@@ -142,7 +145,8 @@ fn look(
     work: &StartedWork,
     target: &RuleVersionUseTarget,
 ) -> Result<Option<u32>, RuleVersionUseFailure> {
-    Ok(work.check_rules(&target.folder, &target.model, target.usual)?)
+    work.check_rules(&target.folder, &target.model, target.usual)
+        .map_err(RuleVersionUseFailure::of)
 }
 
 #[cfg(test)]

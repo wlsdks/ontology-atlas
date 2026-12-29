@@ -31,14 +31,17 @@ pub(crate) enum RuleVersionDeleteFailure {
     NotSaved,
 }
 
-impl From<RulesNotKept> for RuleVersionDeleteFailure {
-    fn from(why: RulesNotKept) -> Self {
+impl RuleVersionDeleteFailure {
+    fn of(why: RulesNotKept) -> Self {
         match why {
             RulesNotKept::NoProject => Self::NoProject,
             RulesNotKept::NoSuchVersion => Self::NoSuchVersion,
             RulesNotKept::InUse => Self::InUse,
             RulesNotKept::FileUnread => Self::FileUnread,
-            _ => Self::NotSaved,
+            RulesNotKept::NothingToSave
+            | RulesNotKept::NotReadable
+            | RulesNotKept::NoSuchModel
+            | RulesNotKept::NotSaved => Self::NotSaved,
         }
     }
 }
@@ -117,7 +120,7 @@ impl Performs<RuleVersionDelete> for StartedWork {
         let target = cleared.target();
         match self.delete_rules(&target.folder, target.number) {
             Ok(()) => Became::Done(RuleVersionDeleted {}),
-            Err(why) => Became::NotDone(why.into()),
+            Err(why) => Became::NotDone(RuleVersionDeleteFailure::of(why)),
         }
     }
 }
@@ -126,7 +129,8 @@ fn look(
     work: &StartedWork,
     target: &RuleVersionDeleteTarget,
 ) -> Result<Millis, RuleVersionDeleteFailure> {
-    Ok(work.check_unused(&target.folder, target.number)?)
+    work.check_unused(&target.folder, target.number)
+        .map_err(RuleVersionDeleteFailure::of)
 }
 
 #[cfg(test)]

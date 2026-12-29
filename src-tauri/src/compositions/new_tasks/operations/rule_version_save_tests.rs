@@ -7,7 +7,7 @@ use super::{RuleVersionSaveFailure, RuleVersionSaveTarget, look};
 use crate::compositions::new_tasks::operations::new_task_setting_keep::tests::Desk;
 
 fn code(why: RulesNotKept) -> &'static str {
-    RuleVersionSaveFailure::from(why).code()
+    RuleVersionSaveFailure::of(why).code()
 }
 
 #[test]

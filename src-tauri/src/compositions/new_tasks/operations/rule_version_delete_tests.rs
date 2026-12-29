@@ -7,7 +7,7 @@ use super::{RuleVersionDeleteFailure, RuleVersionDeleteTarget, look};
 use crate::compositions::new_tasks::operations::new_task_setting_keep::tests::Desk;
 
 fn code(why: RulesNotKept) -> &'static str {
-    RuleVersionDeleteFailure::from(why).code()
+    RuleVersionDeleteFailure::of(why).code()
 }
 
 fn target(desk: &Desk, number: u32) -> RuleVersionDeleteTarget {

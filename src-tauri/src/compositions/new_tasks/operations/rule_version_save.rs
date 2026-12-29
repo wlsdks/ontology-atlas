@@ -33,14 +33,17 @@ pub(crate) enum RuleVersionSaveFailure {
     NotSaved,
 }
 
-impl From<RulesNotKept> for RuleVersionSaveFailure {
-    fn from(why: RulesNotKept) -> Self {
+impl RuleVersionSaveFailure {
+    fn of(why: RulesNotKept) -> Self {
         match why {
             RulesNotKept::NoProject => Self::NoProject,
             RulesNotKept::NothingToSave => Self::NothingToSave,
             RulesNotKept::NotReadable => Self::NotReadable,
             RulesNotKept::FileUnread => Self::FileUnread,
-            _ => Self::NotSaved,
+            RulesNotKept::NoSuchVersion
+            | RulesNotKept::NoSuchModel
+            | RulesNotKept::InUse
+            | RulesNotKept::NotSaved => Self::NotSaved,
         }
     }
 }
@@ -113,14 +116,15 @@ impl Performs<RuleVersionSave> for StartedWork {
     ) -> Became<RuleVersionSaved, RuleVersionSaveFailure> {
         match self.save_rules(&cleared.target().folder) {
             Ok(number) => Became::Done(RuleVersionSaved { number }),
-            Err(why) => Became::NotDone(why.into()),
+            Err(why) => Became::NotDone(RuleVersionSaveFailure::of(why)),
         }
     }
 }
 
 /// The number it would get. Another number means that somebody saved meanwhile.
 fn look(work: &StartedWork, target: &RuleVersionSaveTarget) -> Result<u32, RuleVersionSaveFailure> {
-    Ok(work.next_rules(&target.folder)?)
+    work.next_rules(&target.folder)
+        .map_err(RuleVersionSaveFailure::of)
 }
 
 #[cfg(test)]
