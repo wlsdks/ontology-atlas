@@ -6,8 +6,8 @@ import { evaluateLocaleCluster, evaluateSeoSurface, parseHead } from './check-se
 const ORIGIN = 'https://example.test';
 const LOCALES = ['en', 'ko'];
 const messages = {
-  en: { firstRun: { subtitle: 'Desktop door.' }, overview: { sections: { start: { head1: 'Gateway headline.' } } } },
-  ko: { firstRun: { subtitle: '데스크톱 문.' }, overview: { sections: { start: { head1: '게이트웨이 제목.' } } } },
+  en: { firstRun: { subtitle: 'Desktop door.' }, overview: { first: { head1: 'Gateway headline.' } } },
+  ko: { firstRun: { subtitle: '데스크톱 문.' }, overview: { first: { head1: '게이트웨이 제목.' } } },
 };
 
 function alternates(route) {
@@ -47,7 +47,7 @@ function greenExport() {
   for (const l of LOCALES) {
     const home = { canonical: `${ORIGIN}/${l}/download/`, route: 'download', title: `Home ${l}`, description: `Home ${l}` };
     pages.set(`/${l}/`, page(home));
-    pages.set(`/${l}/download/`, page({ ...home, body: `<h1>${messages[l].overview.sections.start.head1}</h1>` }));
+    pages.set(`/${l}/download/`, page({ ...home, body: `<h1>${messages[l].overview.first.head1}</h1>` }));
     pages.set(
       `/${l}/guide/`,
       page({

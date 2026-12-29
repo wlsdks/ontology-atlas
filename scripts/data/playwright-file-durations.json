@@ -312,7 +312,7 @@
       "seconds": 2.564,
       "tests": 1
     },
-    "gateway/overview-scenes.spec.ts": {
+    "gateway/overview.spec.ts": {
       "seconds": 41.1,
       "tests": 10
     },

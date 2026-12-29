@@ -276,8 +276,10 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
   assertIncludes(overviewText, overviewPath, [
     // One headline a section, so a section dropping out of a deployment is caught. Needles must
     // survive `renderedText()`, which collapses whitespace runs to one space.
-    koOverviewCopy.sections?.start?.head2,
-    ...["wait", "again", "map", "git", "review", "tiles"].map((part) => koOverviewCopy.sections?.[part]?.head),
+    koOverviewCopy.first?.head2,
+    koOverviewCopy.same?.head2,
+    koOverviewCopy.places?.head,
+    koOverviewCopy.around?.head,
     koOverviewCopy.end?.head,
     // The honesty fact: where the code and the map stay, and what the agent's provider receives.
     koOverviewCopy.end?.honest,

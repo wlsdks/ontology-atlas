@@ -98,14 +98,16 @@
 
 | | macOS (Apple Silicon) | Linux (x64) | Windows (x64, 베타) |
 |---|---|---|---|
-| Claude Code에게 일 맡기기 | 돼요 | 돼요 | 돼요(새 기능) |
-| Claude Code·Codex와 대화 | 돼요 | 돼요 | 돼요(새 기능) |
-| 메뉴 막대의 상태 | 돼요 | 안 돼요 | 안 돼요 |
-| 지도, 리뷰, Git, MCP로 연결한 에이전트 | 돼요 | 돼요 | 돼요 |
+| Claude Code에게 일 맡기기 | 돼요 | 돼요 | 돼요. 실제 Claude Code로는 아직 시험 전 |
+| Claude Code·Codex와 대화 | 돼요 | 돼요 | 돼요. 실제 에이전트로는 아직 시험 전 |
+| 메뉴 막대의 상태, Atlas 밖에서 기다리는 Claude Code 세션 | 돼요 | 안 돼요 | 안 돼요 |
+| 지도, Git, MCP로 연결한 에이전트 | 돼요 | 돼요 | 돼요 |
+| 리뷰와 지도에서 연결한 코드 폴더 읽기 | 돼요 | 돼요 | 안 돼요 |
+| Claude 계정 여러 개, 구독 사용량, 규칙 버전 | 돼요 | 돼요 | 안 돼요 |
 | 서명 | Apple 서명과 공증 | 체크섬과 업데이트 서명 | 서명 없음 |
 | 스스로 업데이트 | 돼요 | AppImage는 돼요. `.deb`와 `.rpm`은 명령 하나를 보여 줘요 | 안 돼요 |
 
-Linux는 glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora)이 필요해요. Intel Mac과 Arm Linux용 앱은 없어요. [소스에서 MCP 서버를 실행](mcp/README.md#1-register-with-an-agent)해 코딩 에이전트를 연결하세요. [릴리스](https://github.com/wlsdks/ontology-atlas/releases)에 파일과 체크섬이 모두 있어요. **Pre-release** 표시가 붙은 릴리스는 베타이고, 앱이 먼저 권하지 않아요.
+기능마다 다른 점은 [다운로드 페이지](https://ontologyatlas.com/ko/download/)에서 비교할 수 있어요. Linux는 glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora)이 필요해요. Intel Mac과 Arm Linux용 앱은 없어요. [소스에서 MCP 서버를 실행](mcp/README.md#1-register-with-an-agent)해 코딩 에이전트를 연결하세요. [릴리스](https://github.com/wlsdks/ontology-atlas/releases)에 파일과 체크섬이 모두 있어요. **Pre-release** 표시가 붙은 릴리스는 베타이고, 앱이 먼저 권하지 않아요.
 
 ## 동작 방식
 

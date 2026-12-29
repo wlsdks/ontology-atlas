@@ -11,7 +11,7 @@ import { atNight, ECLIPSE, UNCHECKED, type Lights } from './timing';
 /** The changed files by their stop: their added and removed lines, and where the label stands from the file. */
 const CHANGES = [
   { stop: 1, added: 1, removed: 1, x: -46, y: -38 },
-  { stop: 3, added: 2, removed: 1, x: -18, y: 20 },
+  { stop: 3, added: 2, removed: 1, x: -46, y: 20 },
   { stop: 4, added: 4, removed: 0, x: 17, y: -9 },
 ] as const;
 
@@ -80,7 +80,7 @@ export function makeLabels(text: SceneText, names: readonly string[]) {
     const { eclipse, eclipseRadius } = anchors;
     const told = easeOut(between(t, ECLIPSE + 0.42, ECLIPSE + 0.85));
     const beside = eclipse.x + eclipseRadius * 1.62;
-    leftOut.style.width = `${clamp(width - beside - 20, 150, 240)}px`;
+    leftOut.style.width = `${clamp(width - beside - 8, 150, 240)}px`;
     place(leftOut, beside, eclipse.y - 46 + 8 * (1 - told), told);
     unchecked.forEach((made, index) => {
       const point = anchors.unchecked[index]!;

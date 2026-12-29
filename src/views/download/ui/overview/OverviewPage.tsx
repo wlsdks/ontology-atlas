@@ -1,105 +1,69 @@
-import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { GatewayNav } from '@/widgets/gateway-chrome';
-import { oldestSystem } from '../../lib/release/release-facts';
-import { filesFor, RELEASE_FILES, type ReleaseFiles } from '../../lib/release/release-files';
+import { cn } from '@/shared/lib/cn';
+import { RELEASE_FILES, type ReleaseFiles } from '../../lib/release/release-files';
 import { noFileReason, useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
-import { OwnFile } from '../files/OwnFile';
+import { WorkWindow } from '../app-picture/WorkWindow';
+import { OwnFile, type OwnFileProps } from '../files/OwnFile';
+import { Terms } from '../files/Terms';
 import { SiteFooter } from '../SiteFooter';
+import { AroundSection } from './AroundSection';
 import { LastSection } from './LastSection';
 import styles from './overview.module.css';
-import { SceneSection } from './SceneSection';
-import { CLAIM_CLASS, HEADING_CLASS, LEAD_CLASS } from './text-class';
-import { TilesSection } from './TilesSection';
+import { PlaceLabel } from './PlaceLabel';
+import { PlacesSection } from './PlacesSection';
+import { SamePartSection } from './SamePartSection';
+import { CLAIM_CLASS } from './text-class';
 
-/** What an agent can be given today, each beside the agents that take it. */
-const TODAY = ['tasks', 'chat', 'map'] as const;
-
-const titleId = (part: string) => `overview-${part}-title`;
-
-/** A part's headline and its line. */
-function Told({ part, head, lead }: { part: string; head: ReactNode; lead: string }) {
-  return (
-    <>
-      <h2 id={titleId(part)} className={HEADING_CLASS}>
-        {head}
-      </h2>
-      <p className={`mt-4 whitespace-pre-line ${LEAD_CLASS}`}>{lead}</p>
-    </>
-  );
-}
+const TITLE_ID = 'overview-start-title';
+const NEEDS_ID = 'overview-hero-needs';
 
 /**
- * Serves /overview: one story told on the page's middle, four tasks handed over at once and what
- * becomes of them, each part a moving scene under its own headline; then nine small ones for every
- * day, what leaves the computer, and the file once more. Every word stands in the prerendered HTML;
- * the scenes are fetched as the visitor comes to them.
+ * Serves /overview in pictures of the app itself: the Work window whole, the part of the map two tasks
+ * both changed, every place of the app beside its own rail, what stands outside the rail, and the
+ * file once more. Every word and picture stands in the prerendered HTML.
  */
 export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFiles }) {
-  const t = useTranslations('overview.sections');
-  const tFiles = useTranslations('download.files');
   const visitor = useVisitorDesktopPlatform();
   const thisComputer = visitorCardPlatform(visitor);
-  const noFile = noFileReason(visitor);
-  const file = thisComputer && filesFor(release, thisComputer).length > 0 ? thisComputer : null;
-  const download = { release, thisComputer, noFile } as const;
+  const download = { release, thisComputer, noFile: noFileReason(visitor) } as const;
 
   return (
     <div className={`${styles.page} relative flex min-h-full w-full flex-col`}>
       <GatewayNav overPicture />
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col overflow-x-clip">
-        <SceneSection
-          name="start"
-          titleId={titleId('start')}
-          className={styles.first}
-          head={
-            <>
-              <p className={styles.eye}>{t('start.eye')}</p>
-              <h1 id={titleId('start')} className={CLAIM_CLASS}>
-                <span className="block">{t('start.head1')}</span> <span className="block">{t('start.head2')}</span>
-              </h1>
-              <p className={`${styles.lead} ${LEAD_CLASS}`}>{t('start.lead')}</p>
-              <OwnFile {...download} testId="overview-hero" needsId={file === 'windows' ? 'overview-hero-needs' : undefined} />
-              {file === 'windows' ? (
-                <p id="overview-hero-needs" data-testid="overview-hero-needs" className={`${styles.needs} break-keep text-body leading-body text-[color:var(--color-text-tertiary)] [text-wrap:balance]`}>
-                  {tFiles('needs.windows', { min: oldestSystem('windows') })}
-                </p>
-              ) : null}
-            </>
-          }
-        >
-          <dl data-testid="overview-today" className={styles.today}>
-            {TODAY.map((what) => (
-              <div key={what}>
-                <dt>{t(`start.today.${what}`)}</dt>
-                <dd>{t(`start.today.${what}With`)}</dd>
-              </div>
-            ))}
-          </dl>
-        </SceneSection>
-        <SceneSection id="wait" name="wait" titleId={titleId('wait')} head={<Told part="wait" head={t('wait.head')} lead={t('wait.lead')} />} caption={t('wait.caption')} tip={t('wait.tip')} />
-        <SceneSection id="again" name="again" titleId={titleId('again')} head={<Told part="again" head={t('again.head')} lead={t('again.lead')} />} caption={t('again.caption')} />
-        <SceneSection
-          id="map"
-          name="map"
-          titleId={titleId('map')}
-          className={styles.map}
-          head={<Told part="map" head={t('map.head')} lead={t('map.lead')} />}
-          caption={t('map.caption')}
-          tip={t('map.tip')}
-        />
-        <SceneSection id="git" name="git" titleId={titleId('git')} head={<Told part="git" head={t('git.head')} lead={t('git.lead')} />} caption={t('git.caption')} tip={t('git.tip')} />
-        <SceneSection
-          id="review"
-          name="review"
-          titleId={titleId('review')}
-          head={<Told part="review" head={t('review.head')} lead={t('review.lead')} />}
-          caption={t('review.caption')}
-        />
-        <TilesSection />
-        <LastSection {...download} file={file} />
+        <FirstSection {...download} />
+        <SamePartSection />
+        <PlacesSection />
+        <AroundSection />
+        <LastSection {...download} />
         <SiteFooter />
       </main>
     </div>
+  );
+}
+
+/** The claim, the visitor's own file with its terms, and the Work window with one task that ends before their eyes. */
+function FirstSection(download: Pick<OwnFileProps, 'release' | 'thisComputer' | 'noFile'>) {
+  const t = useTranslations('overview.first');
+  return (
+    <section aria-labelledby={TITLE_ID} data-testid="overview-start" className={cn(styles.part, styles.first)}>
+      <div className={cn(styles.told, styles.loud)}>
+        <p className={styles.eye}>{t('eye')}</p>
+        <h1 id={TITLE_ID} className={CLAIM_CLASS}>
+          <span className="block">{t('head1')}</span> <span className="block">{t('head2')}</span>
+        </h1>
+        <OwnFile {...download} testId="overview-hero" needsId={NEEDS_ID} />
+        <Terms id={NEEDS_ID} release={download.release} thisComputer={download.thisComputer} />
+      </div>
+      <figure className={styles.window}>
+        <WorkWindow first testId="overview-window" />
+        <figcaption>
+          <PlaceLabel id="workStatus" />
+          <p className={styles.line}>{t('line')}</p>
+          <p className={styles.foot}>{t('foot')}</p>
+        </figcaption>
+      </figure>
+    </section>
   );
 }

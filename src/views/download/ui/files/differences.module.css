@@ -1,0 +1,86 @@
+.parts {
+  width: 100%;
+  margin-top: 40px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--text-body-lg);
+  line-height: var(--leading-body-lg);
+  text-align: left;
+  color: var(--color-text-secondary);
+}
+
+.parts.parts :is(th, td) {
+  padding: 12px 24px 12px 0;
+  font-weight: 400;
+  vertical-align: top;
+  word-break: keep-all;
+}
+
+.parts.parts:lang(ja) :is(th, td) {
+  word-break: auto-phrase;
+}
+
+.parts tr {
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.parts thead th:first-child {
+  width: 40%;
+}
+
+.parts.parts thead th {
+  font-weight: var(--font-weight-emphasis);
+  color: var(--color-text-primary);
+}
+
+.parts tbody th {
+  color: var(--color-text-primary);
+}
+
+.parts td {
+  font-size: var(--text-body);
+  line-height: var(--leading-body-lg);
+  color: var(--color-text-tertiary);
+}
+
+.works {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -3px;
+  color: var(--color-text-primary);
+}
+
+/* A phone names the part over its three answers; the systems' names stay in sight above them. */
+@media (width < 48rem) {
+  .parts,
+  .parts :is(thead, tbody) {
+    display: block;
+  }
+
+  .parts tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 12px;
+    padding: 12px 0;
+  }
+
+  .parts thead {
+    position: sticky;
+    top: 0;
+    background: var(--color-canvas);
+  }
+
+  .parts.parts :is(th, td) {
+    width: auto;
+    padding: 0;
+  }
+
+  .parts tbody th {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+
+  .parts thead th:first-child {
+    position: absolute;
+  }
+}

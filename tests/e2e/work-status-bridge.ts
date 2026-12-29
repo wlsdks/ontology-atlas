@@ -641,7 +641,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       started_work_preview: ({ branch, message, goesOnWith }) => {
         const there = refs.branches.find(({ name }) => goesOnWith === `refs/heads/${name}`);
         const isRemoteOnly = String(goesOnWith ?? "").startsWith("refs/remotes/");
-        const named = branch ?? (String(message).trim().toLowerCase().split(/\s+/).slice(0, 5).join("-") || "work-1");
+        const named = branch ?? (String(message).trim().replace(/[.!?]+$/, "").split(/\s+/).slice(0, 5).join("-") || "work-1");
         const name = goesOnWith ? String(goesOnWith).replace(/^refs\/(heads|remotes\/[^/]+)\//, "") : String(named);
         const isTaken = !goesOnWith && refs.branches.some((each) => each.name === name);
         return {

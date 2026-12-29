@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { currentOpening, nextOpening, OPENINGS, openingScript, SERVED_OPENING } from './openings';
+import { currentOpening, nextOpening, OPENINGS, openingScript, SERVED_OPENING, watchOpening } from './openings';
 
 const root = document.documentElement;
 /** Runs the script as the page does: from its text, with nothing of this module in reach. */
@@ -10,8 +10,27 @@ const visit = () => {
   return root.dataset.opening;
 };
 
-beforeEach(() => localStorage.clear());
+/** A window as wide as a desk's or as narrow as a phone's, which `turn` changes. */
+let narrow = false;
+const heard = new Set<() => void>();
+const turn = (next: boolean) => {
+  narrow = next;
+  for (const changed of heard) changed();
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  narrow = false;
+  vi.stubGlobal('matchMedia', () => ({
+    get matches() {
+      return narrow;
+    },
+    addEventListener: (_: string, changed: () => void) => heard.add(changed),
+    removeEventListener: (_: string, changed: () => void) => heard.delete(changed),
+  }));
+});
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   delete root.dataset.opening;
   history.replaceState(null, '', '/');
@@ -29,6 +48,23 @@ describe('the opening of /download', () => {
     expect(visit()).toBe('compass');
     history.replaceState(null, '', '/?scene=__proto__');
     expect(OPENINGS).toContain(visit());
+  });
+
+  it('opens on the app\'s window on a phone, whatever was asked for, and when a window becomes as narrow', () => {
+    narrow = true;
+    history.replaceState(null, '', '/?scene=compass');
+    expect(visit()).toBe('window');
+    narrow = false;
+    expect(visit()).toBe('compass');
+    const changed = vi.fn();
+    const stop = watchOpening(changed);
+    turn(true);
+    expect(currentOpening()).toBe('window');
+    expect(changed).toHaveBeenCalledOnce();
+    turn(false);
+    expect(currentOpening()).toBe('window');
+    stop();
+    expect(heard.size).toBe(0);
   });
 
   it('keeps the scene when the same page is asked for in another language', () => {

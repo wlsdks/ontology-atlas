@@ -469,12 +469,12 @@ describe('i18n message catalog', () => {
   it('introduces Atlas for AI agents on both pages, and says beside it which ones work today', async () => {
     for (const [locale, agent] of [['en', /AI agents/], ['ko', /AI 에이전트/], ['ja', /AIエージェント/], ['zh', /AI 智能体/]]) {
       const { overview, download } = await readJson(path.join(MESSAGES_DIR, `${locale}.json`));
-      const { eye, head1, head2 } = overview.sections.start;
-      for (const lead of [`${eye} ${head1} ${head2} ${overview.sections.start.lead}`, download.files.lead]) {
+      const { eye, head1, head2 } = overview.first;
+      for (const lead of [`${eye} ${head1} ${head2} ${overview.first.line}`, download.files.lead]) {
         assert.match(lead, agent, `${locale}: the introduction must say Atlas is for AI agents`);
         assert.doesNotMatch(lead, /Claude|Codex/, `${locale}: the introduction must not make Atlas one product's companion`);
       }
-      for (const today of [Object.values(overview.sections.start.today).join(' '), ...Object.values(download.files.needs)]) {
+      for (const today of Object.values(download.files.needs)) {
         assert.match(today, /Claude Code[\s\S]*Codex/, `${locale}: the line beside it must name the agents that work today`);
       }
     }

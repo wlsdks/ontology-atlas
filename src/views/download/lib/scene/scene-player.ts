@@ -1,6 +1,6 @@
 import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 import { pointerAnswer } from './pointer-answer';
-import type { Scene, SceneAct } from './scene';
+import type { Scene } from './scene';
 
 /** `ready` waits or was stopped on the way, `resting` stands at its last frame. */
 export type PlayState = 'ready' | 'playing' | 'resting';
@@ -8,8 +8,6 @@ export type PlayState = 'ready' | 'playing' | 'resting';
 export interface ScenePlayer {
   /** What the one control does: stop, go on, or play again from the start. */
   press(): void;
-  /** Plays what a press inside the scene leads to, from the resting picture; the next `press` begins the scene again. */
-  act(name: string): void;
   /** Draws one instant and stays there. */
   hold(ms: number): void;
   redraw(): void;
@@ -24,28 +22,16 @@ export interface ScenePlayerOptions {
   onState(state: PlayState): void;
   /** Shows the last frame and never moves by itself: the visitor asked for less motion. */
   still: boolean;
-  /** The share of `view` that must be on the screen before the first play. */
-  share?: number;
 }
 
 /** A frame that comes late moves the play no further than two frames of a 60 Hz screen. */
 const LONGEST_STEP_MS = 34;
 
-/** A view taller than the window never shows its share, so this much of the window filled by it is enough. */
-const WINDOW_FILLED = 0.8;
-/** How often a view is looked at on its way to its share. */
-const STEPS = [0.2, 0.4, 0.6, 0.7, 0.8, 0.9, 1];
-
-const isEnough = ({ intersectionRatio, intersectionRect, rootBounds }: IntersectionObserverEntry, share: number) =>
-  intersectionRatio >= share || (rootBounds !== null && intersectionRect.height >= rootBounds.height * WINDOW_FILLED);
-
 /**
  * Plays a scene once when it is on the screen and rests on its last frame. Out of sight or in a hidden
  * tab it stops, and goes on by itself only if it had not been stopped by hand.
  */
-export function playScene(scene: Scene, { view, onState, still, share = 0 }: ScenePlayerOptions): ScenePlayer {
-  /** The scene itself, or the act a press inside it began. */
-  let onStage: SceneAct = scene;
+export function playScene(scene: Scene, { view, onState, still }: ScenePlayerOptions): ScenePlayer {
   let at = 0;
   let last: number | null = null;
   let state: PlayState = 'ready';
@@ -59,10 +45,10 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
     onState(next);
   };
   const frames = createFrameLoop((now) => {
-    at = Math.min(onStage.total, at + (last === null ? 0 : Math.min(LONGEST_STEP_MS, now - last)));
+    at = Math.min(scene.total, at + (last === null ? 0 : Math.min(LONGEST_STEP_MS, now - last)));
     last = now;
-    onStage.draw(at);
-    if (at < onStage.total) return true;
+    scene.draw(at);
+    if (at < scene.total) return true;
     wanted = false;
     say('resting');
     return false;
@@ -83,7 +69,7 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
   const run = () => {
     if (state === 'playing') return;
     quiet();
-    if (at >= onStage.total) [onStage, at] = [scene, 0];
+    if (at >= scene.total) at = 0;
     last = null;
     say('playing');
     frames.request();
@@ -99,15 +85,11 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
   at = still ? scene.total : 0;
   say(still ? 'resting' : 'ready');
 
-  const watch = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry) return;
-      // Once it has begun, any part of it on the screen keeps it going.
-      seen = entry.isIntersecting && (at > 0 || isEnough(entry, share));
-      follow();
-    },
-    { threshold: share > 0 ? [0, ...STEPS.map((step) => step * share)] : 0 },
-  );
+  const watch = new IntersectionObserver(([entry]) => {
+    if (!entry) return;
+    seen = entry.isIntersecting;
+    follow();
+  });
   watch.observe(view);
   document.addEventListener('visibilitychange', follow);
 
@@ -117,31 +99,17 @@ export function playScene(scene: Scene, { view, onState, still, share = 0 }: Sce
       if (wanted) run();
       else pause();
     },
-    act(name) {
-      const begun = scene.acts?.[name];
-      // An act starts from the picture the scene rests on, which another act has already left.
-      if (!begun || onStage !== scene) return;
-      frames.cancel();
-      quiet();
-      onStage = begun;
-      at = still ? begun.total : 0;
-      begun.draw(at);
-      wanted = !still;
-      say(still ? 'resting' : 'ready');
-      follow();
-    },
     hold(ms) {
       wanted = false;
-      onStage = scene;
       frames.cancel();
       quiet();
       at = Math.min(scene.total, Math.max(0, ms));
       scene.draw(at);
       say(at >= scene.total ? 'resting' : 'ready');
     },
-    redraw: () => (onStage === scene ? scene.draw(at, answer.read()) : onStage.draw(at)),
+    redraw: () => scene.draw(at, answer.read()),
     point(place) {
-      if (state !== 'resting' || still || scene.ignoresPointer || onStage !== scene) return;
+      if (state !== 'resting' || still) return;
       answer.set(place);
       answers.request();
     },

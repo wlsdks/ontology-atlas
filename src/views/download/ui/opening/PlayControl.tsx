@@ -1,4 +1,3 @@
-import type { Ref } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { Button } from '@/shared/ui';
@@ -17,16 +16,14 @@ interface PlayControlProps {
   testId: string;
   /** The scene it controls is on its way out. */
   disabled?: boolean;
-  className?: string;
-  ref?: Ref<HTMLButtonElement>;
 }
 
 /** The one control of a moving picture: it stops it, goes on, or plays it again. */
-export function PlayControl({ state, onPress, testId, disabled, className, ref }: PlayControlProps) {
+export function PlayControl({ state, onPress, testId, disabled }: PlayControlProps) {
   const t = useTranslations('download.files.opening');
   const { icon: Icon, label } = CONTROL[state];
   return (
-    <Button ref={ref} variant="ghost" size="sm" className={className} data-testid={testId} disabled={disabled} onClick={onPress}>
+    <Button variant="ghost" size="sm" data-testid={testId} disabled={disabled} onClick={onPress}>
       <Icon size={ICON_SIZE.sm} aria-hidden />
       {t(label)}
     </Button>

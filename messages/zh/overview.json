@@ -1,295 +1,108 @@
 {
-  "sections": {
-    "start": {
-      "eye": "面向 AI 智能体的开发环境（ADE）",
-      "head1": "把开发交给多个 AI 智能体，",
-      "head2": "先看它们没做什么。",
-      "lead": "没做的事由智能体汇报，两个任务改了代码地图的同一部分，Atlas 会提醒你。",
-      "today": {
-        "tasks": "交任务",
-        "tasksWith": "Claude Code",
-        "chat": "对话",
-        "chatWith": "Claude Code、Codex",
-        "map": "连接地图",
-        "mapWith": "支持 MCP 的智能体"
-      }
-    },
-    "wait": {
-      "head": "运行命令之前，它会先问你。",
-      "lead": "看清要运行的命令，再选择仅允许一次或拒绝。",
-      "tip": "这里的两个按钮都可以点。",
-      "caption": "在 Mac 上，等你回答的任务会排到最上面。什么时候询问，取决于你自己的 Claude Code 设置。"
-    },
-    "again": {
-      "head": "没做的事，接着交给它。",
-      "lead": "写一句话，就在同一个对话里继续。",
-      "caption": "报告由智能体写，Atlas 不检查对错。"
-    },
+  "first": {
+    "eye": "面向 AI 智能体的开发环境（ADE）",
+    "head1": "把开发交给多个 AI 智能体，",
+    "head2": "先看它们没做什么。",
+    "line": "每个任务都有自己的工作树和终端；结束时，智能体会写下没做的事。",
+    "foot": "这是示例网店。报告由智能体写，Atlas 不检查对错。",
+    "windowAlt": "工作页面。四个任务中，一个在等回答，两个在工作中，已完成的一个写着 1 件没有做、2 件没有检查。",
+    "reportAlt": "已完成任务的报告：1 件没有做，2 件没有检查。"
+  },
+  "same": {
+    "head1": "两个智能体改的文件不同，",
+    "head2": "却都改了支付。",
+    "line": "这张地图由你的智能体绘制。亮着的三个部分依赖支付。",
+    "oneRowAlt": "修复免运费问题，4 分钟前结束。",
+    "oneAlt": "它改了支付中的 2 个文件。另一个任务也更改了支付：按手机号查订单。",
+    "twoRowAlt": "按手机号查订单，还在工作中。",
+    "twoAlt": "它改了支付中的另一个文件。另一个任务也更改了支付：修复免运费问题。",
+    "mapAlt": "在地图上选中支付。订单、客服和积分会员都在用它。"
+  },
+  "places": {
+    "head": "一共十二个页面。",
+    "line": "它们按这个顺序排在 Mac 应用的左侧。",
+    "nav": "十二个页面",
     "map": {
-      "head": "两个任务都改了支付。\n有三个部分在用它。",
-      "lead": "改的文件不同，只要属于同一部分，Atlas 就会告诉你。\n是否冲突，请看更改的行再判断。",
-      "caption": "这是示例网店。地图是你仓库里的 Markdown；没有地图时按文件比对。",
-      "tip": "也可以指向其他部分看看。"
+      "line": "你的智能体把代码分成几个部分，画出谁依赖谁。可以用平面、六边形、神经三种方式看。",
+      "alt": "用六边形视图看的网店地图。支付和会员各有一格需要再看。"
+    },
+    "architecture": {
+      "only": "规则版本、冲突：Mac 和 Linux",
+      "line": "把智能体读取的规则存成版本，为每个模型选用一个。它还会提前找出将要冲突的分支。",
+      "alt": "为每个模型选择启动时读取哪份规则的列表，以及两个已保存的规则版本。"
+    },
+    "library": {
+      "line": "为什么这样做：把提交里写下的原因和现在的代码连起来。",
+      "alt": "运费规则页面。提交里写下的两个原因，用线连到如今仍在的代码行。"
+    },
+    "forYou": {
+      "only": "Claude Code 会话：Mac",
+      "line": "停下来等你的智能体，和要你回答的问题，都在一处。",
+      "alt": "一个等待批准的智能体，和退款文档提出的一个问题。"
+    },
+    "workStatus": {
+      "line": "用一句话交代，它就建好分支和工作树，启动 Claude Code。其他智能体在终端标签页里打开。",
+      "alt": "新建工作树的窗口。任务写成了一句话，已选好新分支和 Claude Code。"
+    },
+    "tickets": {
+      "line": "智能体打算做的事，和 Git 里真正改动的地方，并排来看。",
+      "alt": "免运费问题的工单。3 个完成条件已确认 2 个，范围之外有 1 个文件被改动。",
+      "changedAlt": "Git 里真正改动的地方：支付的 2 个文件，和范围之外的 1 个优惠券文件。"
+    },
+    "changes": {
+      "line": "代码变了，它会问你写下的说明还对不对。",
+      "alt": "它在问免运费的说明是否还符合现在的代码，并显示引用的代码行。",
+      "thenAlt": "写下说明那天的代码。",
+      "nowAlt": "现在的代码，有一行变了。"
     },
     "git": {
-      "head": "只提交你看过的文件。",
-      "lead": "不想放进去的就取消勾选。\n如果文件在你看过之后又变了，Atlas 会告诉你，而不会提交。",
-      "caption": "这是示例仓库。任务的分支由你自己合并。",
-      "tip": "这里的勾选框和提交按钮都可以点。"
+      "line": "只提交你选中的文件。把分支拖到 main 上，它会先告诉你哪些文件会冲突。",
+      "alt": "3 个改动的文件中选中 2 个准备提交，每个文件都显示改动的行。"
     },
-    "review": {
-      "head": "代码变了，Atlas 会问说明还对不对。",
-      "lead": "引用的代码行，当时和现在并排对照。",
-      "caption": "只找引用的文件有更改的说明。"
+    "agents": {
+      "only": "账户：Mac 和 Linux",
+      "line": "可以放多个 Claude 账户，选择新任务和新对话用哪一个。",
+      "alt": "两个 Claude 账户，以及各自 5 小时和每周的用量。已选中个人账户。"
     },
-    "tiles": {
-      "head": "每天要用的也都在这里。"
+    "atlasHand": {
+      "only": "Mac",
+      "line": "AI 在你的窗口后面代为使用你允许的应用。一关掉，它就停下。",
+      "alt": "选中的 2 个应用。提醒事项已在 macOS 中获得允许。"
+    },
+    "thisComputer": {
+      "only": "Mac",
+      "line": "看每个任务用了多少 CPU 和内存。",
+      "alt": "每个任务所用 CPU 和内存的条形。“按手机号查订单”的 Node.js 用了 2.4 核和 2.1 GB，“库存不足时提醒”用了 1.2 核和 1.9 GB。"
+    },
+    "myConstellation": {
+      "line": "和智能体一起工作的日子，留在一整年的日历上。",
+      "alt": "一整年的日历，标出和智能体一起工作的日子，做得越多越亮。"
     }
   },
-  "scenes": {
-    "start": {
-      "alt": "四个任务像卡片一样叠在一起。最前面的已完成，报告了 1 件没有做的事；一个在等你回答；另外两个在工作中。",
-      "stock": "库存不足时提醒",
-      "phone": "按手机号查订单",
-      "refund": "退款邮件加上订单号",
-      "free": "修复免运费问题",
-      "askedFree": "满 200 元还收运费，修一下。",
-      "working": "工作中",
-      "waits": "等你回答",
-      "report": "智能体的报告",
-      "leftOut": "1 件没有做",
-      "leftOutWhat": "订单记录页面没有改。",
-      "unchecked": "2 件没有检查",
-      "uncheckedWhat": "真实支付页面、今天之前付款的订单"
-    },
-    "wait": {
-      "alt": "退款邮件任务想运行一条命令，正在等你回答。可以仅允许一次，也可以拒绝。",
-      "asks": "它想运行一条命令",
-      "before": "我先往测试邮箱发一封，看看效果。",
-      "purpose": "“向测试邮箱发送一封退款邮件”",
-      "instead": "应该改为怎么做？",
-      "allowPress": "仅允许一次",
-      "allowSaid": "已允许一次",
-      "allowWords": "测试邮箱收到了一封。主题下面能看到订单号。",
-      "denyPress": "拒绝",
-      "denySaid": "已拒绝",
-      "denyWords": "那就不发邮件了。改动的地方我用测试来检查。",
-      "refund": "退款邮件加上订单号",
-      "working": "工作中",
-      "request": "在退款邮件里加上订单号。",
-      "waits": "在等你回答"
-    },
-    "again": {
-      "alt": "把报告里没有做的事，也就是订单记录页面，在同一个对话里再交给它。",
-      "went": "之后它继续工作，但没有新的报告。",
-      "taken": "订单记录页面",
-      "leftOutWhat": "订单记录页面没有改。",
-      "request": "订单记录页面也改一下",
-      "more": "已免运费的订单仍显示 12 元运费：",
-      "leftOut": "没有做的事",
-      "ended": "已结束",
-      "report": "Claude Code 的报告",
-      "reply": "给 Claude Code 发消息",
-      "working": "工作中",
-      "free": "修复免运费问题"
-    },
-    "map": {
-      "label": "示例网店的地图。两个任务都改了支付，订单、客服、积分与会员都在用支付。第二个任务的列表里写着：另一个任务也更改了支付。",
-      "comma": "、",
-      "unusedSays": "这张地图上没有别的部分在用它。",
-      "phone": "按手机号查订单",
-      "free": "修复免运费问题",
-      "working": "工作中",
-      "filesChanged": "已更改的文件",
-      "alsoChanged": "另一个任务也更改了 {part}",
-      "usedBy": "被 {count} 个依赖",
-      "uses": "被依赖",
-      "unused": "没有被依赖",
-      "place-account-closure": "注销账户",
-      "place-campaign-planning": "专题活动",
-      "place-cart": "购物车",
-      "place-checkout": "填写订单",
-      "place-exchange-request": "换货申请",
-      "place-flash-sale": "限时特价",
-      "place-inquiry": "在线咨询",
-      "place-loyalty-point": "积分",
-      "place-membership-tier": "会员等级",
-      "place-order-address-change": "修改地址",
-      "place-order-cancel": "取消订单",
-      "place-order-lookup": "订单查询",
-      "place-order-notification": "订单通知",
-      "place-order-partial-cancel": "部分取消",
-      "place-order-placement": "确认订单",
-      "place-points-accrual": "获得积分",
-      "place-points-redemption": "使用积分",
-      "place-product-detail": "商品详情",
-      "place-product-review": "商品评价",
-      "place-refund-review": "退款审核",
-      "place-restock-alert": "到货提醒",
-      "place-return-request": "退货申请",
-      "place-stock-receiving": "入库处理",
-      "place-warehouse-picking": "出库指令",
-      "place-catalog": "商品",
-      "place-customer": "会员",
-      "place-fulfillment": "配送",
-      "place-inventory": "库存",
-      "place-loyalty": "积分与会员",
-      "place-marketing": "营销",
-      "place-order": "订单",
-      "place-payment": "支付",
-      "place-support": "客服"
-    },
-    "git": {
-      "alt": "Git 界面。四个更改的文件中勾选了三个，旁边是更改的行。勾选框和提交按钮都可以点。",
-      "subject": "偏远地区加收运费",
-      "subjectNeeded": "请填写提交标题",
-      "commit": "提交 {count} 个文件",
-      "commitAndPush": "提交并推送",
-      "uncommitted": "未提交的更改",
-      "leftOut": "未包含 {count} 个文件",
-      "newFile": "新文件",
-      "history": "提交历史",
-      "justNow": "刚刚",
-      "unpushed": "{count} 个未推送的提交",
-      "fetch": "获取",
-      "pull": "拉取",
-      "push": "推送",
-      "feeWas": "应用免运费|条件和偏远地区附加费|。",
-      "feeIs": "应用免运费|条件，偏远地区即使免运费也加收附加费|。",
-      "feeAgain": "订单金额变化后重新计算运费。",
-      "tests": "写明怎样运行测试",
-      "testsWhen": "12 月 13 日",
-      "cartTest": "测试购物车是否保留商品",
-      "cartTestWhen": "12 月 12 日",
-      "cartKept": "关闭标签页后保留购物车",
-      "cartKeptWhen": "12 月 11 日",
-      "refund": "只退订单的一部分",
-      "refundWhen": "12 月 10 日",
-      "store": "写明商店做什么",
-      "storeWhen": "12 月 1 日"
-    },
-    "review": {
-      "tabReview": "待审阅",
-      "tabUnverified": "未验证",
-      "tabMerged": "已合并的变更",
-      "question": "“免运费”的说明现在还符合代码吗？",
-      "answered": "已将“免运费”标记为仍然正确并提交。",
-      "statement": "订单满 200 元免运费。",
-      "why": "引用的 6 行代码中有 1 行变了",
-      "when": "12 月 10 日",
-      "yes": "仍然正确",
-      "yesDoes": "在文档中加一行所检查的提交，并提交。",
-      "no": "不再正确",
-      "noDoes": "选择如何修改文档。",
-      "now": "现在的代码",
-      "then": "12 月 1 日的代码",
-      "noThen": "在应用里，接下来可以交给智能体修改，也可以自己改。文档改好之前，这个问题会一直保留。"
-    }
-  },
-  "tiles": {
-    "menubar": {
-      "name": "菜单栏",
-      "line": "关掉窗口，也能看到谁在等你。",
-      "only": "Mac",
-      "clock": "12 月 28 日 周一  09:00",
-      "task": "退款邮件加上订单号",
-      "waits": "等你批准运行一条命令，已等 1 分钟",
-      "working": "工作中 2",
-      "open": "打开"
-    },
-    "turn": {
-      "name": "等你决定",
-      "line": "只收集需要你决定的事。",
-      "heading": "等你决定",
-      "first": "它想运行一条命令",
-      "firstOf": "Atlas 对话",
-      "second": "部分退款时，积分也要退还吗？",
-      "secondOf": "退款审核、客服",
-      "third": "注销后的订单记录什么时候删除？",
-      "thirdOf": "注销账户、会员",
-      "allow": "仅允许一次"
-    },
-    "account": {
-      "name": "账户",
-      "line": "选择用哪个账户打开新工作树。",
-      "only": "Mac, Linux",
-      "account": "账户",
-      "use": "5 小时用量",
-      "next": "下一个",
-      "work": "公司",
-      "own": "个人",
-      "opens": "下一个工作树的账户：{account}"
-    },
-    "teach": {
-      "name": "教它",
-      "line": "没有代码的工作，回答一次就成为规则。",
-      "link": "查看怎样教",
-      "by": "AI 写的回答",
-      "letter": "200 张是 60 元。\n您是老客户，减 {gap}。",
-      "gap": "老客优惠",
-      "answer": "10%",
-      "question": "老客户优惠多少？",
-      "keep": "保留为规则",
-      "rule": "已定规则"
-    },
-    "chat": {
-      "name": "对话",
-      "line": "撤销对话中的大部分文件更改。",
-      "heading": "这次改动的文件",
-      "undo": "撤销",
-      "undone": "已撤销",
-      "changed": "修改",
-      "gone": "满 200 元免运费。",
-      "back": "满 120 元免运费。",
-      "far": "偏远地区加收运费。",
-      "again": "金额变化后重新计算。"
-    },
-    "wiki": {
-      "name": "Wiki",
-      "line": "在应用里点按出处，会打开所引用的那一行。",
-      "title": "退款规定",
-      "rule": "顾客收到商品后 7 天内可以申请退款。",
-      "next": "已拆封的商品视情况决定。",
-      "page": "第 12 行",
-      "article": "第四条（退款）",
-      "cited": "自签收之日起 7 日内提出的申请，",
-      "rest": "全额退款。"
-    },
-    "harness": {
-      "name": "Harness",
-      "line": "查看智能体读取哪些文件。",
-      "only": "Mac",
-      "heading": "读取的文件",
-      "tool": "工具",
-      "all": "全部"
-    },
-    "computer": {
-      "name": "这台电脑",
-      "line": "查看什么在占用磁盘和端口。",
-      "only": "Mac",
-      "disk": "磁盘",
-      "free": "剩余",
-      "can": "可清除的构建缓存约 {size} GB",
-      "got": "已清除构建缓存，剩余空间多了 {size} GB",
-      "clear": "清除",
-      "ports": "端口",
-      "since": "42 分钟",
-      "sinceDb": "3 小时",
-      "db": "测试数据库"
+  "around": {
+    "head": "左侧之外，还有这些。",
+    "moru": {
+      "name": "Moru",
+      "line": "询问或修改打开的文件夹，改动过的文件可以撤销。",
+      "alt": "与 Moru 的对话。它改动的 2 个文件可以撤销。"
     },
     "projects": {
       "name": "所有项目",
-      "line": "查看哪个项目在等你。",
-      "count": "3 个项目",
-      "asks": "AI 正在 shop 等你回答",
-      "waits": "已等待 1 分钟"
+      "line": "并排看哪个项目在等你。",
+      "alt": "三个项目的小地图。AI 正在 shop 等你回答。"
+    },
+    "menuBar": {
+      "name": "菜单栏",
+      "line": "关掉窗口，也能看到谁在等你，并就地允许命令。"
+    },
+    "search": {
+      "name": "⌘K 搜索",
+      "line": "按名称查找并打开地图上的概念、项目和页面。"
     }
   },
   "end": {
-    "plain": "你的代码不会发送给 Atlas。\n智能体读取的内容会发送给它的服务商。",
     "honest": "Atlas 自动向外发送的只有更新检查，以及在你打开自动拉取的仓库中检查 Git 远程。在 Mac 上，它还会加入登录项。这些都可以关闭。",
     "more": "在指南中了解更多",
-    "head": "从你现有的仓库开始。",
-    "free": "Atlas 免费且开源。"
+    "head": "从你现有的仓库开始。"
   }
 }

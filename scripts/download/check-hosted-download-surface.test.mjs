@@ -82,12 +82,12 @@ const alignedLanding = `<!doctype html>
 const readCopy = (page) => JSON.parse(readFileSync(path.join(REPO_ROOT, "messages", "ko", `${page}.json`), "utf8"));
 const koDownloadCopy = readCopy("download");
 const koOverviewCopy = readCopy("overview");
-const { start, ...parts } = koOverviewCopy.sections;
+const { first, same, places, around } = koOverviewCopy;
 
 const alignedOverview = `<!doctype html>
 <main>
-  <h1><span>${start.head1}</span> <span>${start.head2}</span></h1>
-${Object.values(parts).map(({ head }) => `  <h2>${head}</h2>`).join("\n")}
+  <h1><span>${first.head1}</span> <span>${first.head2}</span></h1>
+${[`${same.head1} ${same.head2}`, places.head, around.head].map((head) => `  <h2>${head}</h2>`).join("\n")}
   <a href="https://github.com/wlsdks/ontology-atlas/releases/download/v1/ontology-atlas_1_aarch64.dmg">${koDownloadCopy.files.mac.get}</a>
   <a href="/ko/download/#files">${koDownloadCopy.files.otherFiles}</a>
   <p>${koOverviewCopy.end.honest}</p>
@@ -177,7 +177,7 @@ test("hosted download surface check takes an overview page with a file or the wa
 });
 
 test("hosted download surface check rejects an overview page that lost a section or the way to the files", async () => {
-  for (const gone of [koOverviewCopy.sections.git.head, koOverviewCopy.end.honest, koDownloadCopy.files.otherFiles]) {
+  for (const gone of [koOverviewCopy.places.head, koOverviewCopy.end.honest, koDownloadCopy.files.otherFiles]) {
     const body = alignedOverview.replace(gone, "");
     await assert.rejects(evaluateWith({ "/ko/overview/": { body } }), /\/ko\/overview\/ is missing expected text/, gone);
   }
