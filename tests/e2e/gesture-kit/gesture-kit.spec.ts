@@ -16,7 +16,7 @@ import { hexPanProblems, hexTiltProblems, zoomsOneWayAbout } from "./gesture-che
 import { openGestureInput } from "./gesture-input";
 import type { GestureFrame } from "./frame-recorder";
 import { joinRecordings, type GestureRecording } from "./gesture-stage";
-import { carryTrace, dragTrace, holdTrace, letGoTrace, TRACKPAD_120, withShift, wheelTrace } from "./gesture-trace";
+import { carryTrace, dragTrace, holdTrace, letGoTrace, MOUSE_60, TRACKPAD_120, withShift, wheelTrace } from "./gesture-trace";
 import { panGains, tiltGains } from "./hand-gains";
 import type { MapPose } from "./map-pose";
 import { conceptStaysInHand, sameConceptsDrawn } from "./node-drag-invariants";
@@ -231,6 +231,11 @@ test("zoomsOneWayAbout names a zoom that turns back and one that leaves its anch
   expect(zoom()).toEqual([]);
   expect(zoom((frames) => setPose(frames[MID_DRAG]!, frames[MID_DRAG - 2]!.pose))).toEqual([expect.stringContaining("turned back")]);
   expect(zoom((frames) => setPose(frames[MID_DRAG]!, { y: 3 }))).toEqual([expect.stringContaining("slipped")]);
+});
+
+test("a hand that reports whole pixels goes straight from a press between two pixels", () => {
+  const drag = dragTrace({ x: 389.2, y: 248.4 }, [{ x: 200, y: 0 }], MOUSE_60);
+  expect(new Set(drag.map((event) => ("y" in event ? event.y : null)))).toEqual(new Set([248]));
 });
 
 test("a drag held, carried on and let go walks the same points as one drag", () => {

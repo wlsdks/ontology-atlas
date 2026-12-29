@@ -10,6 +10,9 @@ import topology from "../../../../messages/ko/topology.json" with { type: 'json'
  * walk answered from this repository's history. Captures go to `HEX_BOARD_CAPTURE_DIR`.
  */
 
+/** Few enough that a 1512 px window names every tile and a 1040 px one still draws tiles; with more the board zooms out, by its own rule. */
+const NAMED_CAPABILITIES = 28;
+
 const CAPTURE_DIR = process.env.HEX_BOARD_CAPTURE_DIR ?? null;
 
 interface Box {
@@ -185,7 +188,7 @@ test("hex board writes the address only on a real change: stale-only and 20 fore
 for (const viewport of [{ width: 1512, height: 982 }]) {
   test(`hex board on the dogfood vault at ${viewport.width}: named, clear, honest, walkable`, async ({ page }) => {
     test.setTimeout(240_000);
-    const vault = dogfoodEvidenceVault();
+    const vault = dogfoodEvidenceVault({ most: NAMED_CAPABILITIES });
     await page.setViewportSize(viewport);
     const map = await openHexBoard(page, vault.files, vault.changes);
     await expect(map).toHaveAttribute("data-hex-evidence", "measured", { timeout: 30_000 });
@@ -217,7 +220,7 @@ for (const viewport of [{ width: 1512, height: 982 }]) {
     const caps = board.tiles.filter((t) => t.kind === "capability");
     expect(caps).toHaveLength(vault.capabilities);
     expect(board.tiles.filter((t) => t.kind === "domain")).toHaveLength(vault.domains);
-    // The real vault opens with its names on.
+    // A vault this size opens with its names on.
     expect(board.band).toBe("names");
     expect(board.frame.spills).toBe(0);
     // At rest the board draws no stroke between domains: its answer is the tiles' state.
@@ -370,7 +373,7 @@ for (const viewport of [{ width: 1512, height: 982 }]) {
 
 test("hex board on the dogfood vault at 1040 opens on tiles with no resting routes and its check-first numbers", async ({ page }) => {
   test.setTimeout(240_000);
-  const vault = dogfoodEvidenceVault();
+  const vault = dogfoodEvidenceVault({ most: NAMED_CAPABILITIES });
   await page.setViewportSize({ width: 1040, height: 760 });
   await openHexBoard(page, vault.files, vault.changes);
   await settled(page);
