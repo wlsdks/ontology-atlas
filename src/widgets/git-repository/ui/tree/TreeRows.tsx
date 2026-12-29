@@ -16,7 +16,7 @@ import type { LivePlace } from "../../lib/tree/lanes";
 import { ROW_MENU_KEYS } from "../acts/RowMenuPress";
 import { Subject } from "../history/Subject";
 import { ListLine, STEPS_BACK } from "../ListLine";
-import { TitleMenu } from "../TitleMenu";
+import { TITLE_UNDER_MENU, TitleMenu } from "../TitleMenu";
 import { TagMark } from "../TagMark";
 import { AgentWords, BranchName, LiveMark } from "./BranchName";
 
@@ -47,6 +47,8 @@ const NAME_LINE = "flex h-[30px] min-w-0 shrink-0 items-end gap-2";
 export interface AgentPlace {
   state: AgentState;
   place: LivePlace;
+  /** The sidebar moves for it, and one branch moves in one place. */
+  isStill: boolean;
 }
 
 /** Every branch at the end of a twig, and how many commits are only on it. */
@@ -132,7 +134,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
         )}
         {hasTitle ? (
           <span className="pointer-events-none relative flex h-[32px] min-w-0 shrink-0 items-center gap-3.5 whitespace-nowrap">
-            <Subject id={`${id}-title`} text={short} quiet={short === title ? "" : MERGED} whole={title} found={null} room={room} className={isOpen ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-secondary)]"} />
+            <Subject id={`${id}-title`} text={short} quiet={short === title ? "" : MERGED} whole={title} found={null} room={room} className={cn(TITLE_UNDER_MENU, isOpen ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-secondary)]")} />
             {isLeaving ? null : <TitleMenu />}
             {beside === null ? null : beside.as === "tag" ? (
               <TagMark id={`${id}-beside`} title={commit.tags.join("\n")} more={beside.more} className="max-w-2/5">{beside.text}</TagMark>

@@ -23,7 +23,7 @@ export function LaneMark({ ink }: { ink: string }) {
 }
 
 /** What goes on in a branch, by its shape: colour never says alone that it waits. `ink` is the branch's own. */
-export function AgentMark({ state, ink = "text-[color:var(--color-text-primary)]" }: { state: AgentState; ink?: string }) {
+export function AgentMark({ state, ink = "text-[color:var(--color-text-secondary)]", isStill = false }: { state: AgentState; ink?: string; /** It moves elsewhere on the screen. */ isStill?: boolean }) {
   if (state === "waiting")
     return (
       <svg {...MARK} className="text-[color:var(--color-status-warning)]">
@@ -32,8 +32,8 @@ export function AgentMark({ state, ink = "text-[color:var(--color-text-primary)]
     );
   if (state === "working" || state === "changing")
     return (
-      <span aria-hidden data-agent-moves="" className={cn("flex size-4 items-center justify-center", ink)}>
-        <span className="motion-writing-dot size-[7px] bg-current [--color-source-page:currentColor]" />
+      <span aria-hidden data-agent-moves={isStill ? undefined : ""} className={cn("flex size-4 items-center justify-center", ink)}>
+        <span className={cn("size-[7px] bg-current", isStill ? "rounded-full" : "motion-writing-dot [--color-source-page:currentColor]")} />
       </span>
     );
   return (

@@ -298,7 +298,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const unreadableStage = (reason: string | null, retry: () => void) => <Unreadable reason={reason} onRetry={retry} />;
 
   const picker: ComponentProps<typeof HereBand>["picker"] = ({ id, close }) =>
-    refs === null ? null : <BranchFinder id={id} refs={refs} onPick={closing(close, branchPresses.onPick)} onNew={closing(close, branchPresses.onNew)} />;
+    refs === null ? null : <BranchFinder id={id} refs={refs} inks={inks} onPick={closing(close, branchPresses.onPick)} onNew={closing(close, branchPresses.onNew)} />;
   const band = status && { status, refs, past, agents, said: bar && hasBandWords(bar) ? <BandWords reading={bar} /> : null };
   /** What an act or Git has to say, right under the bar. */
   const notes = (

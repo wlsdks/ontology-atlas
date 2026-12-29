@@ -11,6 +11,7 @@ import { placeId, type GitPlace } from "../lib/git-place";
 import { commitAlone, lookedAt } from "../lib/looked-at";
 import { holderOf } from "../lib/tree/checked-out";
 import { useFork } from "../model/use-fork";
+import { useBranchInks } from "../model/tree/use-branch-inks";
 import { useBranchTree } from "../model/tree/use-branch-tree";
 import { useCommitName } from "../model/use-commit-name";
 import type { NameCommit, OpenedCommit } from "../model/use-opened-commit";
@@ -100,10 +101,11 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   const isHere = place.kind === "history";
   /** The checked-out commit: until the files are read, as the repository names it. */
   const headNow = shown === null ? refs?.head.hash : shown.head;
-  const tree = useBranchTree(vaultPath, { isAsked: isHere || place.kind === "branch", refs, acts });
+  const tree = useBranchTree(vaultPath, { refs, acts });
   const isTreeSettled = tree.read !== null || tree.isRefused;
   const isTreeLate = useDelayedVisible(place.kind === "branch" && !isTreeSettled, TREE_WAITED_FOR_MS);
   const commits = looked?.kind !== "commits" ? null : place.kind === "branch" ? { ...looked, heldBy: holderOf(tree.read?.tree ?? null, place.name) } : looked;
+  const inks = useBranchInks(vaultPath, agents);
   const isPlain = tree.isRefused && tree.read === null;
   const fork = useFork(vaultPath, isHere ? (isPlain ? (headNow ?? null) : null) : (commits?.start ?? null), refs);
   const merged = useMergeSaid(vaultPath, branchActs, status);
@@ -167,6 +169,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         looked={commits}
         refs={refs}
         fork={fork.isAnswered && (place.kind !== "branch" || isTreeSettled || isTreeLate) ? (fork.read?.fork ?? null) : undefined}
+        ink={commits?.branch ? inks.get(commits.branch.name) : undefined}
         agent={commits?.branch ? agents.get(commits.branch.name) : undefined}
         files={shown?.total ?? 0}
         acts={branchActs}

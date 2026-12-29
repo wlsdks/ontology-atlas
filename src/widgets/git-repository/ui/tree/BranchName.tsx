@@ -27,10 +27,10 @@ export function AgentWords({ state }: { state: AgentState }) {
 }
 
 /** Where the next commit of the branch will stand. `edge` is how far left of the lines its holder starts. */
-export function LiveMark({ place, state, edge = 0 }: { place: LivePlace; state: AgentState; edge?: number }) {
+export function LiveMark({ place, state, isStill, edge = 0 }: { place: LivePlace; state: AgentState; isStill: boolean; edge?: number }) {
   return (
     <span aria-hidden data-testid="git-live-mark" className="pointer-events-none absolute top-3 z-1 -translate-x-1/2" style={{ left: edge + place.x }}>
-      <AgentMark state={state} ink={BRANCH_INK[place.ink]} />
+      <AgentMark state={state} ink={BRANCH_INK[place.ink]} isStill={isStill} />
     </span>
   );
 }

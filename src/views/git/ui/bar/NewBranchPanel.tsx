@@ -32,6 +32,7 @@ export interface NewBranchWait {
 }
 
 const FILES_NAMED = 3;
+const NAME_FIELD = "input";
 const QUIET = "text-[color:var(--color-text-tertiary)]";
 /** Kept free between the panel and the page's edge. */
 const EDGE_MARGIN = 12;
@@ -131,6 +132,8 @@ export function NewBranchPanel({ vaultPath, asked, refs, headCommit, headName, f
   const chooseStart = (branch: LocalBranch) => {
     setStart(branch.isCurrent ? null : { name: branch.name, commit: branch.hash });
     setPicking(false);
+    // The next Enter makes the branch.
+    box.current?.querySelector<HTMLElement>(NAME_FIELD)?.focus({ preventScroll: true });
   };
   // What is checked out now gives the colour of the checked-out branch to the new one.
   const ink: LaneInk = makesWorktree ? "trunk" : "mine";
@@ -171,7 +174,7 @@ export function NewBranchPanel({ vaultPath, asked, refs, headCommit, headName, f
           )}
           <span title={title} className="min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]">{title}</span>
           <span className={cn("shrink-0 text-label leading-body", QUIET)}>{t("menuFrom")}</span>
-          {isPicking && refs !== null ? <BranchFinder id="git-new-branch-starts" refs={refs} onPick={chooseStart} isInPanel /> : null}
+          {isPicking && refs !== null ? <BranchFinder id="git-new-branch-starts" refs={refs} inks={inks} chosen={startBranch?.name} onPick={chooseStart} isInPanel /> : null}
         </div>
       </div>
       {wait === null ? null : <p data-testid="git-new-branch-wait" className="mt-3 rounded-chip bg-[color:var(--color-overlay-2)] px-3 py-2 text-body text-pretty text-[color:var(--color-text-secondary)]">{makesWorktree ? t("worktreeInstead") : wait.words}</p>}

@@ -209,6 +209,7 @@
     },
     "toPull": "{count, plural, one {# commit} other {# commits}} to pull",
     "toPush": "{count, plural, one {# commit} other {# commits}} to push",
+    "toBoth": "{pull, number} to pull, {push, number} to push",
     "lastFetch": "Last fetch {when}",
     "lastFetchJustNow": "Last fetch just now",
     "noFetch": "No fetch recorded",
@@ -562,6 +563,7 @@
   "act": {
     "rowMenu": "What you can do with it",
     "menuFrom": "from here",
+    "menuElsewhere": "open in another worktree",
     "menuCopyHash": "Copy hash",
     "branchAndStash": "Branch and stash",
     "newBranch": "New branch",

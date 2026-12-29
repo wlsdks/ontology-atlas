@@ -202,6 +202,7 @@
   "bar": {
     "toPull": "プルするコミット{count, number}件",
     "toPush": "未プッシュのコミット{count, number}件",
+    "toBoth": "プル{pull, number}件、プッシュ{push, number}件",
     "lastFetch": "最後のフェッチ：{when}",
     "lastFetchJustNow": "最後のフェッチ：たった今",
     "noFetch": "フェッチの記録なし",
@@ -754,6 +755,7 @@
     "leftByMergeBody": "以前のマージが書いたファイルが残っています。そのとき書かれた内容のままで、自分の変更は入っていないため、破棄してからもう一度確認してください。",
     "rowMenu": "できること",
     "menuFrom": "ここから開始",
+    "menuElsewhere": "別のワークツリーで使用中",
     "menuCopyHash": "ハッシュをコピー"
   },
   "refused": {

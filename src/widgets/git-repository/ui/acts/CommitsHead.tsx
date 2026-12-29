@@ -8,8 +8,10 @@ import type { AgentState } from "../../lib/agents-on-branches";
 import type { GitPlace } from "../../lib/git-place";
 import type { LookedAt } from "../../lib/looked-at";
 import { mergeSourceOf, switchToOf } from "../../lib/named-branch";
+import type { LaneInk } from "../../lib/tree/inks";
 import type { BranchActs } from "../../model/use-branch-acts";
 import type { MergeSource } from "../../model/use-merge";
+import { BRANCH_INK } from "../branch-ink";
 import { PlaceHead } from "../PlaceHead";
 import { heldIn, useCommitsFacts } from "../use-place-facts";
 import { AnswerPress } from "./AnswerPress";
@@ -17,12 +19,14 @@ import type { useMergeSaid } from "./merge/use-merge-said";
 import { useReturnedWords } from "./returned-words";
 
 /** The head over the commits of a branch, a tag or a worktree: what it is, and Switch or what stands against it. */
-export function CommitsHead({ place, looked, refs, fork, agent, files, acts, merged, onMerge, onNewBranch, onOpenWork }: {
+export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts, merged, onMerge, onNewBranch, onOpenWork }: {
   place: Extract<GitPlace, { kind: "branch" | "remote" | "tag" | "worktree" }>;
   looked: Extract<LookedAt, { kind: "commits" }> | null;
   refs: ListedRefs | null;
   /** `undefined` while it is read. */
   fork: RefFork | null | undefined;
+  /** Of the branch's line in History. */
+  ink: LaneInk | undefined;
   /** The agent seen in the worktree that has the branch open. */
   agent: AgentState | undefined;
   /** Uncommitted files here. */
@@ -42,7 +46,7 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, mer
   const returnedWords = useReturnedWords();
   const name = looked?.worktree?.folderName ?? looked?.name ?? ("name" in place ? place.name : "");
   const head = (more: { kept?: 1 | 3; facts?: ReactNode; answer?: object; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
-    <PlaceHead kind={place.kind} name={name} facts={factsOf(looked, fork) ?? (fork === undefined ? "" : null)} {...more} />
+    <PlaceHead kind={place.kind} name={name} ink={ink && BRANCH_INK[ink]} facts={factsOf(looked, fork) ?? (fork === undefined ? "" : null)} {...more} />
   );
   if (looked === null || refs === null) return head({});
 

@@ -71,7 +71,7 @@ export function CommitHeading({ vaultPath, commit, takesBack, onOpen }: {
               title={commit.hash}
               aria-label={`${t("commit.copyHash")}: ${commit.shortHash}`}
               onClick={() => void copy(commit.hash)}
-              className={controlClass({ shape: "chip", size: "sm", tone: "secondary", hoverInk: "strong", hoverSurface: "lift", className: "-ml-2.25 h-6 min-h-6 gap-2 border-[color:var(--color-border-strong)] px-2 py-0 font-mono text-label" })}
+              className={controlClass({ shape: "chip", size: "sm", tone: "secondary", hoverInk: "strong", hoverSurface: "lift", className: "-ml-2.25 h-6.5 min-h-6.5 gap-2 border-[color:var(--color-border-strong)] px-2 py-0 font-mono text-label" })}
             >
               <Copied aria-hidden size={ICON_SIZE.md} className="text-[color:var(--color-text-tertiary)]" />
               {commit.shortHash}

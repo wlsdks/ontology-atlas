@@ -103,7 +103,7 @@ export function CommitFiles({ tree, inView, isBeside, onFile }: {
           <Search aria-hidden size={ICON_SIZE.md} className="pointer-events-none absolute top-1/2 left-2.5 z-1 -translate-y-1/2 text-[color:var(--color-text-tertiary)]" />
           <Input
             type="search"
-            size="sm"
+            size="md"
             aria-label={t("files.find")}
             placeholder={t("files.find")}
             data-testid="git-commit-files-find"

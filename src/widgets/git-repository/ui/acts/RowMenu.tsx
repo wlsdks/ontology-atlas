@@ -43,7 +43,7 @@ export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranc
   page: RefObject<HTMLElement | null>;
   /** `null` leaves a row without a menu. */
   menuOf: (row: HTMLElement) => MenuOf | null;
-  /** Another worktree has it open. */
+  /** Not where another worktree has it open. */
   canSwitch: (source: MergeSource) => boolean;
   onMerge: (source: MergeSource) => void;
   onSwitch: (source: MergeSource) => void;
@@ -123,16 +123,18 @@ export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranc
 
   if (asked === null) return null;
   const { of: { name, branch, start, hash }, x, y } = asked;
-  const item = (label: string, note: string | null, testId: string, act: () => void) => (
+  const item = (label: string, note: string | null, testId: string, act: (() => void) | null) => (
     <button
       type="button"
       role="menuitem"
       data-testid={testId}
+      aria-disabled={act === null || undefined}
       onClick={() => {
+        if (act === null) return;
         close();
         act();
       }}
-      className={menuRow("app", { className: "w-full justify-between gap-6" })}
+      className={menuRow("app", { className: cn("w-full justify-between gap-6", act === null && "cursor-default text-[color:var(--color-text-tertiary)]") })}
     >
       {label}
       {note === null ? null : <span className={menuRowNote("app")}>{note}</span>}
@@ -152,7 +154,7 @@ export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranc
       className={cn("fixed z-50 flex w-66 flex-col", menuSurface("app"))}
       style={{ left: x, top: y }}
     >
-      {branch !== null && canSwitch(branch) ? item(t("switch"), null, "git-menu-switch", () => onSwitch(branch)) : null}
+      {branch === null ? null : canSwitch(branch) ? item(t("switch"), null, "git-menu-switch", () => onSwitch(branch)) : item(t("switch"), t("menuElsewhere"), "git-menu-switch", null)}
       {branch === null ? null : item(t("mergeAsk.go"), t("merged.menuInto"), "git-menu-merge", () => onMerge(branch))}
       {start === null ? null : item(t("newBranchAsks"), t("menuFrom"), "git-menu-new-branch", () => onNewBranch(start))}
       {hash === null ? null : item(t("menuCopyHash"), hash.slice(0, SHOWN), "git-menu-copy-hash", () => onCopyHash(hash))}

@@ -14,7 +14,7 @@ import { MERGED, mergedAlone, readSubject } from "../../lib/read-subject";
 import { ListLine } from "../ListLine";
 import { ROW_MENU_KEYS } from "../acts/RowMenuPress";
 import { TagMark } from "../TagMark";
-import { TitleMenu } from "../TitleMenu";
+import { TITLE_UNDER_MENU, TitleMenu } from "../TitleMenu";
 import { Found, Subject } from "./Subject";
 
 /** What a row hears and says in either of its forms. */
@@ -108,7 +108,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
           </button>
         ) : null}
         <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-3.5 whitespace-nowrap">
-          <Subject id={`${id}-title`} text={isFoundShort ? short : title} quiet={isFoundShort && short !== title ? MERGED : ""} whole={title} found={found} room={room} className={inkOf(isOpen)} />
+          <Subject id={`${id}-title`} text={isFoundShort ? short : title} quiet={isFoundShort && short !== title ? MERGED : ""} whole={title} found={found} room={room} className={cn(TITLE_UNDER_MENU, inkOf(isOpen))} />
           <TitleMenu />
           {beside === null ? null : <Beside id={`${id}-beside`} beside={beside} found={found} label={beside.text === upstream ? t("history.upstreamHere", { upstream }) : undefined} />}
         </span>
@@ -141,7 +141,7 @@ export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, 
             className="absolute inset-0 rounded-[inherit]"
           />
           <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-3.5 whitespace-nowrap">
-            <Subject id={`${id}-title`} text={title} found={found} room={room} className={inkOf(isOpen)} />
+            <Subject id={`${id}-title`} text={title} found={found} room={room} className={cn(TITLE_UNDER_MENU, inkOf(isOpen))} />
             <TitleMenu />
             {scope === null ? null : <Beside id={`${id}-beside`} beside={{ text: scope, as: "words" }} found={found} />}
           </span>

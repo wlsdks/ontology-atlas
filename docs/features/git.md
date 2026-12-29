@@ -163,7 +163,8 @@ less often.
   on a branch the most pressing one is said.
 - **Files changing.** Where a file of a worktree changed in the last two minutes, its branch
   wears a moving dot and says *Files changing*, there and in History, whatever program wrote
-  it: another agent, a terminal or the person. It stands over the other rows. An agent seen
+  it: another agent, a terminal or the person. It keeps its place, and one that would be
+  folded takes the last place in sight. History's dot stands still while the sidebar moves one. An agent seen
   working or waiting there says so instead. It follows Work's *Watch file changes* switch, on
   macOS, and nothing is watched while Git is behind another window.
 - **A field** over the branches finds a branch, a tag, a stash or a worktree by name,

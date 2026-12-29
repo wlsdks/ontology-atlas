@@ -23,8 +23,8 @@ export function BandWords({ reading: { facts, presses } }: { reading: SyncBar })
   const t = useTranslations("atlasGit");
   const [fact] = facts;
   if (fact === undefined) {
-    const held = [presses !== null && presses.pull.count > 0 && t("bar.toPull", { count: presses.pull.count }), presses !== null && presses.push.count > 0 && t("bar.toPush", { count: presses.push.count })].filter((each) => each !== false);
-    return <span data-fact="commits" className="truncate">{held.join(", ")}</span>;
+    const [pull, push] = presses === null ? [0, 0] : [presses.pull.count, presses.push.count];
+    return <span data-fact="commits" className="truncate">{pull > 0 && push > 0 ? t("bar.toBoth", { pull, push }) : pull > 0 ? t("bar.toPull", { count: pull }) : t("bar.toPush", { count: push })}</span>;
   }
   if (fact.kind === "stopped")
     return (

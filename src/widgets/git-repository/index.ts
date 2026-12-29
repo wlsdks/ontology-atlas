@@ -8,6 +8,7 @@ export { useChangingWorktrees } from "./model/open-worktree-look";
 export { newestFirst } from "./lib/branches-by-need";
 export { HeadLine, SideOpener, SideOpenerOver } from "./ui/HeadLine";
 export { BRANCH_INK } from "./ui/branch-ink";
+export { LaneMark } from "./ui/side/side-marks";
 export { readSubject } from "./lib/read-subject";
 export { BranchName } from "./ui/tree/BranchName";
 export { useBranchInks } from "./model/tree/use-branch-inks";

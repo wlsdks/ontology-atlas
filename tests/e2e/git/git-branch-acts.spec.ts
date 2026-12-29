@@ -259,7 +259,8 @@ test("the branch's name opens the list: typing narrows it, Enter switches or ope
   await page.keyboard.type("feat/none-such");
   await expect(page.getByTestId("git-finder-new")).toHaveText("New branchfeat/none-such");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("textbox", { name: "Name of the new branch" })).toHaveValue("feat/none-such");
+  await expect(page.getByRole("textbox", { name: "Name of the new branch" })).toHaveValue("none-such");
+  await expect(page.getByTestId("git-new-branch-prefix")).toHaveText("feat/");
 });
 
 test("New branch takes a name, says beside the field why one cannot be had, and starts from a tag too", async ({ page }) => {
@@ -555,6 +556,17 @@ test("files that a Pop may have written with other bytes are named, and without 
   await expect(head(page)).toContainText("may have other bytes than before: src/crlf.bat");
 });
 
+test("the menu of a branch another worktree has open says why it cannot be switched to", async ({ page }) => {
+  const { pressed } = await open(page);
+  await page.locator('[data-side="branch:docs/held"]').click({ button: "right" });
+  const item = page.getByTestId("git-menu-switch");
+  await expect(item).toContainText("open in another worktree");
+  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await item.click({ force: true });
+  await expect(page.getByTestId("git-branch-menu")).toBeVisible();
+  expect(pressed).toEqual([]);
+});
+
 test("New branch shows what it will do, starts from another branch on a press, and goes on in a new worktree where an agent works", async ({ page }) => {
   await page.clock.install();
   const { agents } = await open(page, { rows: manyRows(4) });
@@ -570,6 +582,10 @@ test("New branch shows what it will do, starts from another branch on a press, a
   await page.keyboard.type("main");
   await page.keyboard.press("Enter");
   await expect(form.getByTestId("git-new-branch-start")).toHaveText("main");
+  await expect(form.getByRole("textbox"), "the next Enter makes the branch").toBeFocused();
+  await form.getByTestId("git-new-branch-start").click();
+  await expect(form.getByRole("option", { selected: true }), "the start that was picked is the marked one").toContainText("main");
+  await form.getByTestId("git-new-branch-start").click();
   await expect(form).toContainText("Next you choose what happens to your 4 uncommitted files");
   const heights = await form.locator("input, button").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().height));
   expect(new Set(heights), "one height for every control of the panel").toEqual(new Set([32]));

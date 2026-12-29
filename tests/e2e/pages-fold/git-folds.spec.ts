@@ -123,7 +123,7 @@ test("the ontology's timeline folds the same way", async ({ page }) => {
 /** What waits on both sides, in the two languages whose words are the longest and the shortest. */
 const WAITS = { status: { branch: BRANCH, ahead: 3, behind: 2 }, fetchedMinutesAgo: 5 };
 const REMOTE = {
-  en: { pull: "Pull, 2 commits to pull", push: "Push, 3 commits to push", pullFirst: "Pull first, then you can push.", stands: "2 commits to pull, 3 commits to push" },
+  en: { pull: "Pull, 2 commits to pull", push: "Push, 3 commits to push", pullFirst: "Pull first, then you can push.", stands: "2 to pull, 3 to push" },
   ko: { pull: "Pull, Pull할 커밋 2개", push: "Push, Push할 커밋 3개", pullFirst: "Push는 Pull한 다음에 돼요.", stands: "Pull할 커밋 2개, Push할 커밋 3개" },
 } as const;
 

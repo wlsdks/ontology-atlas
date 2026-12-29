@@ -202,6 +202,7 @@
   "bar": {
     "toPull": "{count, number} 个待拉取的提交",
     "toPush": "{count, number} 个未推送的提交",
+    "toBoth": "{pull, number} 个待拉取，{push, number} 个待推送",
     "lastFetch": "上次获取：{when}",
     "lastFetchJustNow": "上次获取：刚刚",
     "noFetch": "没有获取记录",
@@ -754,6 +755,7 @@
     "leftByMergeBody": "之前的合并写入的文件还留在这里，内容与当时写入的完全一致，没有你的更改。请放弃这些文件，然后重新检查。",
     "rowMenu": "可以做什么",
     "menuFrom": "从这里开始",
+    "menuElsewhere": "已在其他工作树中打开",
     "menuCopyHash": "复制哈希"
   },
   "refused": {

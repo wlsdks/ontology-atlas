@@ -232,7 +232,7 @@ test("the history is what landed, and a merge opens in place to the commits it b
   const heading = page.getByTestId("git-commit-heading");
   await expect(heading, "opening it reads no other commit").toContainText("hold the stock");
   await expect(heading, "what left the row stands on the page").toContainText("#7");
-  await inside.nth(1).getByRole("button").click();
+  await inside.nth(1).locator("[data-row-index]").click();
   await expect(page.getByTestId("git-commit-heading")).toContainText("change 2");
 
   // By keyboard: Left goes back to the merge and closes it, Right opens it, and the arrow down goes in.
@@ -241,7 +241,7 @@ test("the history is what landed, and a merge opens in place to the commits it b
   await expect(page.locator("[data-row-index='0']")).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowDown");
-  await expect(inside.first().getByRole("button")).toBeFocused();
+  await expect(inside.first().locator("[data-row-index]")).toBeFocused();
 
   // Another screen and back: the merge is still open.
   await page.getByTestId("app-nav-rail-item-map").click();
@@ -659,6 +659,8 @@ test("two documents among many new files are found, chosen alone and committed i
   await expect(commit(page), "nothing is chosen by itself that was not before").toHaveText("Commit 52 files");
 
   const search = page.getByRole("searchbox", { name: "File or document name" });
+  const heights = await Promise.all([search, page.getByTestId("git-documents-only")].map(async (each) => (await each.boundingBox())?.height));
+  expect(heights, "one height along the line").toEqual([32, 32]);
   await page.getByTestId("git-documents-only").click();
   await expect(page.getByTestId("git-tick-only")).toHaveText("Select only these 22");
   await search.fill("환불");

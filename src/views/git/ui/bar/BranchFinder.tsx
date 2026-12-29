@@ -8,7 +8,7 @@ import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Input } from "@/shared/ui/fields/input";
 import { menuRow, menuSurface } from "@/shared/ui/surfaces/menu-surface";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { CutName, folderNameOf, newestFirst, useCommitAge } from "@/widgets/git-repository";
+import { CutName, folderNameOf, LaneMark, BRANCH_INK, newestFirst, useCommitAge, type LaneInk } from "@/widgets/git-repository";
 
 /** More branches than this of one kind are found by typing. */
 const ROWS_OF_A_KIND = 50;
@@ -17,13 +17,19 @@ const QUIET = "text-[color:var(--color-text-tertiary)]";
 /** Names stand on one edge, behind the seat of the tick. */
 const TICK_SEAT = "flex w-5 shrink-0 justify-center";
 
+const LineOf = ({ ink }: { ink: LaneInk | undefined }) => (ink === undefined ? null : <LaneMark ink={BRANCH_INK[ink]} />);
+
 /**
  * The branches under a press: a field, the checked-out one, those used last, those other worktrees have open, and
  * *New branch* where one can be asked for. Enter picks the marked one.
  */
-export function BranchFinder({ id, refs, onPick, onNew, isInPanel = false }: {
+export function BranchFinder({ id, refs, inks, chosen, onPick, onNew, isInPanel = false }: {
   id: string;
   refs: ListedRefs;
+  /** Of each branch that has a line in History, by its name. */
+  inks: ReadonlyMap<string, LaneInk>;
+  /** The branch that was picked before, which has the tick and the mark; without one the checked-out branch has the tick. */
+  chosen?: string;
   onPick: (branch: LocalBranch) => void;
   /** With what was typed where no branch has that name. */
   onNew?: (name: string) => void;
@@ -34,7 +40,7 @@ export function BranchFinder({ id, refs, onPick, onNew, isInPanel = false }: {
   const t = useTranslations("atlasGit");
   const optionId = useId();
   const [typed, setTyped] = useState("");
-  /** `null` for the first beside the checked-out one. */
+  /** `null` for the one picked before, else the first beside the checked-out one. */
   const [marked, setMarked] = useState<number | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -51,7 +57,9 @@ export function BranchFinder({ id, refs, onPick, onNew, isInPanel = false }: {
   }, [refs, words]);
   const own = current === null ? [] : [current];
   const options = [...own, ...free, ...held];
-  const at = Math.min(marked ?? own.length, options.length - 1);
+  const ticked = chosen ?? current?.name;
+  const standing = chosen === undefined || words !== "" ? -1 : options.findIndex((branch) => branch.name === chosen);
+  const at = Math.min(marked ?? (standing === -1 ? own.length : standing), options.length - 1);
   const isNew = words !== "" && options.length === 0;
 
   const mark = (next: number) => {
@@ -81,7 +89,7 @@ export function BranchFinder({ id, refs, onPick, onNew, isInPanel = false }: {
       onClick={() => onPick(branch)}
       className={cn(menuRow("app", { active: index === at }), "h-8 cursor-default gap-1.5 px-1")}
     >
-      <span aria-hidden className={TICK_SEAT}>{branch.isCurrent ? <Check size={ICON_SIZE.md} /> : null}</span>
+      <span aria-hidden className={TICK_SEAT}>{branch.name === ticked ? <Check size={ICON_SIZE.md} /> : <LineOf ink={inks.get(branch.name)} />}</span>
       <CutName name={branch.name} keepEnd={KEPT_END} className="flex-1" />
       <span className={cn("max-w-44 shrink-0 truncate pr-1.5 pl-3 text-label tabular-nums", QUIET)}>
         {branch.openIn !== null ? folderNameOf(branch.openIn) : branch.committedAt === null || branch.isCurrent ? null : ageOf(branch.committedAt)}
@@ -89,13 +97,13 @@ export function BranchFinder({ id, refs, onPick, onNew, isInPanel = false }: {
     </li>
   );
   return (
-    <div id={id} data-testid="git-branch-list" className={cn(menuSurface("app"), "absolute top-full left-0 z-10 mt-1.5 w-[min(420px,calc(100vw-6rem))] p-1.5")}>
+    <div id={id} data-testid="git-branch-list" className={cn(menuSurface("app"), "absolute top-full z-10 mt-1.5 p-1.5", isInPanel ? "-left-10.5 w-[calc(100%+--spacing(10.5))]" : "left-0 w-[min(420px,calc(100vw-6rem))]")}>
       <div className="relative">
         <Search aria-hidden size={ICON_SIZE.md} className={cn("pointer-events-none absolute top-1/2 left-2.5 z-1 -translate-y-1/2", QUIET)} />
         <Input
           ref={field}
           type="text"
-          size="sm"
+          size="md"
           role="combobox"
           aria-expanded
           aria-controls={`${optionId}-list`}
