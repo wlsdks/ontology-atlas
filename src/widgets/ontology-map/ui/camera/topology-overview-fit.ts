@@ -9,7 +9,7 @@ export function overviewBoundsFor(
   tokens: OntologyMapTokens,
   expandedParents: ReadonlySet<string>,
   clustered: ReadonlySet<string> | null) {
-  if (fit === "full") return world.bounds;
+  if (fit === "full") return world.dial?.namedExtent ?? world.bounds;
   return world.dial ? { ...world.dial.scene.extent } : computeRevealedBounds(world, tokens, expandedParents, clustered);
 }
 

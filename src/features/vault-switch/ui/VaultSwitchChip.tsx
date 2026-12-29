@@ -16,6 +16,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { menuRow, menuRowNote, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
+import { passFocusToNextPane, takePassedFocus } from '../model/focus-across-panes';
 import { useForgetFolders } from '../model/use-forget-folders';
 import { recentVaultRowKey, type RecentVaultRow } from '../lib/recent-vault-row';
 import { measureSwitcherPlacement, type SwitcherPlacement } from '../lib/switcher-placement';
@@ -76,32 +77,13 @@ const POPOVER_MAX_HEIGHT_PX = 640;
 export const SwitcherHeaderFactContext = createContext<ReactNode>(null);
 
 /**
- * A switch swaps the page for the opening pane and back, and each pane draws its own chip: a chip
- * that held focus as it left hands it to the next chip that mounts, unless the person presses a key
- * or the pointer first, so focus never moves later than their own next action.
- */
-let focusPassesToNextChip = false;
-
-function passFocusToNextChip() {
-  if (focusPassesToNextChip) return;
-  focusPassesToNextChip = true;
-  const drop = () => {
-    focusPassesToNextChip = false;
-    window.removeEventListener('keydown', drop, true);
-    window.removeEventListener('pointerdown', drop, true);
-  };
-  window.addEventListener('keydown', drop, true);
-  window.addEventListener('pointerdown', drop, true);
-}
-
-/**
- * The open folder's name as a chip that opens the folder switcher: quiet text at the start of a
- * page's title bar (`bar`), a chrome chip leading a map's top chrome (`map`), or the first segment
- * of a chrome bar (`segment`), which owns no border of its own. Renders only while a
+ * The open folder's name as a chip that opens the folder switcher: quiet text after the page's name
+ * in every title bar, a map's too. Renders only while a
  * folder is open: the chooser and the sample have no folder to name. `onNew` opens the New steps,
- * which the shell owns: a feature cannot import the widget that holds them.
+ * which the shell owns: a feature cannot import the widget that holds them. With `standIn`, the
+ * control that names the folder in the chip's place, no chip is drawn: ⌘O opens the switcher under it.
  */
-export function VaultSwitchChip({ onNew }: { onNew?: () => void }) {
+export function VaultSwitchChip({ onNew, standIn }: { onNew?: () => void; standIn?: HTMLButtonElement | null }) {
   const t = useTranslations('vaultSwitch');
   const tExample = useTranslations('firstRun.example');
   const vault = useLocalVault('example', 'handle', 'recentVaults', 'status');
@@ -112,15 +94,16 @@ export function VaultSwitchChip({ onNew }: { onNew?: () => void }) {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const setTrigger = useCallback((node: HTMLButtonElement | null) => {
     triggerRef.current = node;
-    if (!node || !focusPassesToNextChip) return;
-    focusPassesToNextChip = false;
-    const active = document.activeElement;
-    if (!active || active === document.body) node.focus({ preventScroll: true });
+    if (node) takePassedFocus(node);
   }, []);
+  const isStoodIn = standIn !== undefined;
+  useLayoutEffect(() => {
+    if (isStoodIn) triggerRef.current = standIn;
+  }, [isStoodIn, standIn]);
   /* A layout cleanup runs before React detaches the trigger, so it still sees the focus. */
   useLayoutEffect(() => () => {
     if (!triggerRef.current || document.activeElement !== triggerRef.current) return;
-    passFocusToNextChip();
+    passFocusToNextPane();
   }, []);
   /* Portalled to `document.body` so INDEX cannot paint over it, hence coordinates; `app-chrome-interaction.spec.ts` measures the placement by elementFromPoint. */
   const [anchor, setAnchor] = useState<SwitcherPlacement | null>(null);
@@ -329,7 +312,8 @@ export function VaultSwitchChip({ onNew }: { onNew?: () => void }) {
 
   return (
     <div ref={ref} className="relative flex shrink-0">
-      <button
+      {isStoodIn ? null : (
+        <button
           {...triggerProps}
           className={controlClass({
             shape: 'row',
@@ -345,6 +329,7 @@ export function VaultSwitchChip({ onNew }: { onNew?: () => void }) {
           <span data-chip-label className={cn('min-w-0 truncate', busy && 'animate-pulse')}>{label}</span>
           {chevron}
         </button>
+      )}
 
       {/* Gated on the anchor alone so `Surface` can play its exit and fire `onExited`. */}
       {anchor && typeof document !== 'undefined'

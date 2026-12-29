@@ -368,7 +368,7 @@ New e2e specs stand on `tests/e2e/work-status-bridge.ts`.
    same process shows none of the old one's steps;
    with the switch off, after a repository change or 10 s after the page hides, neither Rust nor the page holds a step, and
    a return reads the 15 minutes again. Checked: tests under `src-tauri/src/work_status/agent_sessions/session_files/`,
-   `src-tauri/src/work_status/command_line/tests.rs`, `src/views/work-status/model/use-step-trail.test.tsx`.
+   `src-tauri/src/work_status/command_line/tests.rs`, `src/shared/lib/work-status/use-step-trail.test.tsx`.
 5. **The field says only what is certain.** Given a planted repository with two worktrees, `cat a.ts` lights `a.ts`; `cat $F`,
    `grep x src/`, a loop and a failed step light nothing; 7 files uncommitted in both give 7 rings though each list has
    over 60; 20,000 names lay out in under 50 ms and the page never receives an unlit file's name unasked. Checked:

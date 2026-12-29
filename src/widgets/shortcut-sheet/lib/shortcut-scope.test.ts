@@ -15,7 +15,7 @@ describe("surfaceForPathname", () => {
     expect(surfaceForPathname("/ja/topology/")).toBe("topology");
     expect(surfaceForPathname("/zh/")).toBe("topology");
     expect(surfaceForPathname("/zh/docs/")).toBe("docs");
-    expect(surfaceForPathname("/ja/git/")).toBe("global");
+    expect(surfaceForPathname("/ja/git/")).toBe("git");
   });
 
   it('keeps ontology editor shortcuts in the Library ontology tab', () => {

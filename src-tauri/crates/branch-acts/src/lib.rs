@@ -1,4 +1,4 @@
-//! A branch made or gone to, and uncommitted changes put aside in a stash and brought back.
+//! A branch made, gone to or merged in, and uncommitted changes put aside in a stash and brought back.
 //!
 //! Nothing a person wrote is lost on any path. What stands in the way is looked for first and named,
 //! since Git itself writes over an ignored file, puts a committed file back over an edit it was told
@@ -12,6 +12,7 @@ mod act_failure;
 mod branch_names;
 mod git_answers;
 mod here;
+mod merging;
 mod operations;
 mod refusal;
 mod stashes;

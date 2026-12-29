@@ -4850,6 +4850,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-vision"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bfc194758a2d5d7540b1ad283bfb9ca318ec608991892326e95b428230b2689b"
+dependencies = [
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-web-kit"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4871,7 +4882,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ontology-atlas"
-version = "2.19.0"
+version = "2.20.0"
 dependencies = [
  "act-door",
  "actor-kit",
@@ -5542,8 +5553,8 @@ dependencies = [
 
 [[package]]
 name = "quiet-hand"
-version = "0.0.3"
-source = "git+https://github.com/wlsdks/quiet-hand?rev=ff2a07369ee2e6b876cfc3a8f387e3fb60d89b7c#ff2a07369ee2e6b876cfc3a8f387e3fb60d89b7c"
+version = "0.0.10"
+source = "git+https://github.com/wlsdks/quiet-hand?rev=049c3cc4e095384a914aacd9c94a2b266f381346#049c3cc4e095384a914aacd9c94a2b266f381346"
 dependencies = [
  "libc",
  "objc2",
@@ -5553,6 +5564,7 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "objc2-quartz-core",
+ "objc2-vision",
  "serde",
  "serde_json",
 ]

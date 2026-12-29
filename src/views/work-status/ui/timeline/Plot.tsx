@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import type { MonitorSession } from '../../model/monitor-view';
 import { sessionColour } from '../bar/session-colour';
 import { SessionTile } from '../SessionTile';
-import { StepLine } from '../sessions/StepLine';
+import { StepLine } from '@/shared/ui/step-line/step-line';
 import { Drawing, type Box } from './Drawing';
 import { MomentCard } from './MomentCard';
 import { paintPlot } from './paint-plot';

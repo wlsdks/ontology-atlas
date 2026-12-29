@@ -137,7 +137,11 @@ test("a folder change keeps a screen the new rail draws, and else opens that fol
     await chooseDesktopFolder(page, root);
     await page.getByTestId("vault-switch-chip").first().click();
     await page.getByTestId("vault-switch-pick-other").click();
-    await expect(page.getByTestId("vault-switch-chip").first()).toContainText(root.split("/").at(-1)!, { timeout: 30_000 });
+    const name = root.split("/").at(-1)!;
+    // Git names the open folder by its tab once two projects stand there; every other screen by the chip.
+    const chip = page.getByTestId("vault-switch-chip").filter({ hasText: name });
+    const tab = page.locator('[data-testid="project-tab"][aria-selected="true"]:not([aria-busy])').filter({ hasText: name });
+    await expect(chip.or(tab).first()).toBeVisible({ timeout: 30_000 });
   };
   const key = { automations: "u", library: "l", topology: "m", today: "t", "organization-map": "n", git: "g" } as const;
   const landing = { teach: "Teach the AI", today: "Today", topology: "Map" } as const;

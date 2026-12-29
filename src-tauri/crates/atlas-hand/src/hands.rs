@@ -248,7 +248,7 @@ fn why(refusal: &Refusal) -> Why {
         Refusal::AppGone => Why::NotRunning,
         Refusal::InFront => Why::InFront,
         Refusal::CalledOff => Why::Stopped,
-        Refusal::NoSuchPart => Why::Gone,
+        Refusal::NoSuchPart | Refusal::Gone { .. } => Why::Gone,
         Refusal::Ambiguous { .. } => Why::Ambiguous,
         Refusal::Secret => Why::Secret,
         Refusal::LeadsElsewhere
@@ -257,6 +257,13 @@ fn why(refusal: &Refusal) -> Why {
         | Refusal::Doubtful
         | Refusal::CannotPress
         | Refusal::CannotWrite
+        | Refusal::CannotSelect
+        | Refusal::CannotScroll
+        | Refusal::CannotRead { .. }
+        | Refusal::ReaderNotReady
+        | Refusal::LookOnly
+        | Refusal::NotAgreed { .. }
+        | Refusal::WouldLand
         | Refusal::WouldLose
         | Refusal::NoMenu
         | Refusal::NoSuchOption { .. } => Why::NotOffered,

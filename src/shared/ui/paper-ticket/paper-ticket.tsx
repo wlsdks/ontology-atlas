@@ -1,29 +1,25 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
-export interface TicketLine {
-  key: string;
-  /** What was set, on the left half. */
-  promise?: ReactNode;
-  /** What stands opposite it, on the same line. */
-  result?: ReactNode;
-  /** The first line of the ticket, of a part, or of a part under a rule. */
-  starts?: 'ticket' | 'part' | 'ruled';
-  ends?: 'part' | 'ticket';
+interface PaperTicketProps {
+  /** What was promised. */
+  stub: ReactNode;
+  /** What came of it. */
+  body: ReactNode;
+  isTorn: boolean;
+  /** It was joined a moment ago, and comes apart now. */
+  isTearing?: boolean;
+  className?: string;
+  testId?: string;
 }
 
-/** Two halves of paper that share their lines: joined by a seam, or torn along it. */
-export function PaperTicket({ lines, isTorn, isTearing = false, className, testId }: { lines: readonly TicketLine[]; isTorn: boolean; /** It was joined a moment ago, and comes apart now. */ isTearing?: boolean; className?: string; testId?: string }) {
-  const half = (side: 'promise' | 'result') => (
-    <div className="paper-ticket-half" data-half={side}>
-      {lines.map((line) => <div key={line.key} className="paper-ticket-line" data-starts={line.starts} data-ends={line.ends}>{line[side]}</div>)}
-    </div>
-  );
+/** Two halves of paper, each with its own lines: joined by a seam, or torn along it. */
+export function PaperTicket({ stub, body, isTorn, isTearing = false, className, testId }: PaperTicketProps) {
   return (
-    <div data-testid={testId} data-torn={isTorn || undefined} style={{ '--ticket-rows': lines.length } as CSSProperties} className={cn('paper-ticket', isTearing && 'relative', className)}>
-      {half('promise')}
-      {half('result')}
+    <div data-testid={testId} data-torn={isTorn || undefined} className={cn('paper-ticket', isTearing && 'relative', className)}>
+      <div className="paper-ticket-half" data-half="promise"><div>{stub}</div></div>
+      <div className="paper-ticket-half" data-half="result"><div>{body}</div></div>
       {isTorn && isTearing ? <div aria-hidden className="paper-ticket-tear"><div className="paper-ticket-strip" /></div> : null}
     </div>
   );

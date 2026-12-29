@@ -10,7 +10,7 @@ import type { RowStanding } from '../../model/talk/row-standing';
 import { hasEnded } from '../../model/work/work-desk';
 import { useAskQuestion } from '../ask/ask-words';
 import { isOnlyRunning, type ListRow } from '../sessions/list-layout';
-import { LiveStepLine } from '../sessions/StepLine';
+import { LiveStepLine } from '@/shared/ui/step-line/step-line';
 import { useAge } from '../sessions/use-age';
 import { useTitleOf } from './answer/asked-words';
 import { useSecondsSince } from './use-seconds-since';

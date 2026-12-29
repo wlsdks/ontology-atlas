@@ -1,7 +1,7 @@
 import type { ListedRefs, LocalBranch, PastDefault, Stash } from "@/shared/contract/git-history";
 
 import type { AgentState } from "./agents-on-branches";
-import type { BranchesByNeed } from "./branches-by-need";
+import { BRANCHES_AT_A_LOOK, type BranchesByNeed } from "./branches-by-need";
 import { CHANGES, HISTORY, ONTOLOGY, placeId, type GitPlace } from "./git-place";
 import type { ListItem } from "./list-items";
 
@@ -55,7 +55,6 @@ export type SideRow =
 /** More names than this are looked for by typing. */
 export const NAMES_AT_A_LOOK = 8;
 const AGENTS_AT_A_LOOK = 5;
-const BRANCHES_AT_A_LOOK = 10;
 
 const FOLD_KEY: Readonly<Record<FoldedBranches, string>> = { moreAgents: "branches/agents", moreBranches: "branches/more", inDefault: "branches/in-default" };
 
@@ -121,7 +120,7 @@ export function sideRows({ refs, need, past, folds, typed, changes, hasOntology,
   const isLooking = words !== "";
 
   const branchRow = (branch: LocalBranch, more: Partial<NameRow> = {}) =>
-    nameRow({ place: { kind: "branch", name: branch.name }, section: "branches", name: branch.name, branch, commits: past?.commits?.[branch.name] ?? null, ...more });
+    nameRow({ place: { kind: "branch", name: branch.name }, section: "branches", name: branch.name, branch, agent: need.changing.has(branch.name) ? "changing" : null, commits: past?.commits?.[branch.name] ?? null, ...more });
   const remoteRow = (remote: string, branch: string, more: Partial<NameRow> = {}) => nameRow({ place: { kind: "remote", name: `${remote}/${branch}` }, section: "remotes", name: branch, title: `${remote}/${branch}`, ...more });
   const stashRow = ({ hash, message, isNamed, branch }: Stash, more: Partial<NameRow> = {}) =>
     nameRow({ place: { kind: "stash", hash }, section: "stashes", name: isNamed ? message : (branch ?? message), ...more });

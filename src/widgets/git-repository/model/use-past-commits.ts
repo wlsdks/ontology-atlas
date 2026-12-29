@@ -116,7 +116,7 @@ export function usePastCommits(vaultPath: string, { id, head }: CommitsOf, typed
       asked.current += 1;
       return;
     }
-    // Which commit the branch stands on comes with the changed files; until then nothing is asked twice.
+    // Which commit the branch stands on comes with the names or the changed files; until then nothing is asked twice.
     if (head === undefined || (isCurrent && readAfter.current === acts)) return;
     readAfter.current = acts;
     retry();

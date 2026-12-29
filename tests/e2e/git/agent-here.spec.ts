@@ -252,7 +252,9 @@ for (const state of ["waiting", "several"]) {
       await installAgents(page, recorded(state), { prePushHook: true });
       await openGit(page, locale);
       await expect(line(page)).toBeVisible();
-      await expect(page.locator("[data-page-header-meta]")).toHaveAttribute("data-page-header-meta-place", "row");
+      expect(await line(page).evaluate((words) => words.scrollWidth - words.clientWidth), "the line is cut").toBeLessThanOrEqual(0);
+      await expect(line(page)).toBeInViewport({ ratio: 0.99 });
+      expect(await page.getByTestId("git-branch").evaluate((name) => [...name.querySelectorAll(".truncate")].some((part) => part.scrollWidth > part.clientWidth)), "the name is cut").toBe(false);
     });
   }
 }
@@ -267,7 +269,7 @@ for (const width of [1040, 1100, 1440, 2400]) {
       const read = await page.evaluate(() => {
         const shown = (el: Element) => el.getClientRects().length > 0;
         const parts = [
-          ...document.querySelectorAll('[data-page-title], [data-testid="git-branch"], [data-testid="git-agent-here"], [data-testid="git-bar-facts"] > li, [data-testid="git-sync"]'),
+          ...document.querySelectorAll('[data-page-title], [data-testid="git-branch"], [data-testid="git-agent-here"], [data-fact="skips-hook"], [data-testid="git-sync"], [data-testid="git-branch-acts"]'),
         ].filter(shown);
         const boxes = parts.map((el) => el.getBoundingClientRect());
         const covered = boxes.flatMap((one, at) =>
@@ -278,23 +280,18 @@ for (const width of [1040, 1100, 1440, 2400]) {
           ),
         );
         const agent = document.querySelector('[data-testid="git-agent-here"]')!;
-        const branch = document.querySelector('[data-page-header-bar] [data-testid="git-branch"]');
         return {
           covered,
-          cut: [agent, ...document.querySelectorAll('[data-testid="git-bar-facts"] > li')].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
+          cut: [agent, ...document.querySelectorAll('[data-testid="git-bar"] [data-fact="skips-hook"]')].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
           past: boxes.filter((box) => box.right > innerWidth).length,
-          afterBranch: branch && agent.getBoundingClientRect().left - branch.getBoundingClientRect().right,
           facts: [...document.querySelectorAll('[data-testid="git-bar"] [data-fact]')].filter(shown).map((el) => (el as HTMLElement).dataset.fact),
         };
       });
       expect(read.covered, "one part of the bar covers another").toEqual([]);
       expect(read.cut, "words are cut off").toEqual([]);
       expect(read.past, "parts past the window's edge").toBe(0);
-      // Beside the sidebar the band says the branch.
-      if (width < 1360) expect(read.afterBranch).toBeCloseTo(16, 0);
-      else expect(read.afterBranch).toBeNull();
-      // Under 1100 the last fetch gives way first, then the pre-push line; the number stands in its press.
-      expect(read.facts).toEqual(width < 1100 ? [] : ["skips-hook", "last-fetch"]);
+      // A folded sidebar leaves the branch and its one fact to the bar, and the pre-push hook to the hint of Push.
+      expect(read.facts).toEqual(width < 1360 ? ["commits", "last-fetch"] : ["last-fetch", "skips-hook"]);
     });
   }
 }
@@ -328,7 +325,7 @@ test("a session that comes and goes moves nothing but the end of the branch name
   await expect(page.locator('.atlas-tooltip > [data-testid="git-branch-hint"]')).toContainText(LONG_BRANCH);
   await page.mouse.move(700, 600);
   // Spoken as one name: the two drawn pieces alone would put a space inside it.
-  expect(await page.locator("[data-page-header-meta]").ariaSnapshot()).toContain(`button "${LONG_BRANCH}"`);
+  expect(await page.getByTestId("git-branch").ariaSnapshot()).toContain(`button "${LONG_BRANCH}`);
   await answerWith(page, { ...recorded("ended")!, readSerial: 99 });
   await page.clock.runFor(2_500);
   await expect(line(page)).toHaveCount(0);

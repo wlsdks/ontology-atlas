@@ -7,6 +7,7 @@ use serde::Serialize;
 use super::drawn::{GitLine, drawn};
 use super::patch::Patch;
 use super::rows::{FOLDED_OVER, Kind, binary_kind, is_withheld};
+use crate::PageIndexes;
 use crate::document::validate_restore_source;
 use crate::repo::unfinished;
 use crate::repository_files::{
@@ -145,13 +146,15 @@ fn why_binary(path: &str) -> Why {
 }
 
 /// The lines of the uncommitted files `paths`, in that order. Only a file that Git lists as changed
-/// now is read.
+/// now is read. Which ones are withheld is asked at each call: that depends on the text of files
+/// that are not asked for, and only a new look tells whether one was written.
 pub(super) fn uncommitted(
     repo_root: &Path,
     paths: &[String],
     open: &[String],
+    indexes: &PageIndexes,
 ) -> Result<Vec<GitFileLines>, String> {
-    let listing = Listing::read(repo_root)?;
+    let listing = Listing::shown(repo_root, indexes)?;
     let is_asked = |file: &&ChangedFile| paths.contains(&file.path);
     let files: Vec<ChangedFile> = listing.files.iter().filter(is_asked).cloned().collect();
     let operation = unfinished(repo_root)?;

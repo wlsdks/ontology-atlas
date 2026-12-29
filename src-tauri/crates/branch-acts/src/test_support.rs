@@ -6,9 +6,7 @@
     reason = "it makes and reads a repository with the plain Git"
 )]
 
-use std::collections::BTreeMap;
-#[cfg(unix)]
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -35,6 +33,7 @@ pub(crate) struct Planted {
 
 pub(crate) fn run_in(folder: &Path, args: &[&str]) -> Output {
     let mut git = Command::new("git");
+    machine_calls::no_console::hide_console(&mut git);
     git.args(args).current_dir(folder).output().unwrap()
 }
 
@@ -153,7 +152,6 @@ impl Planted {
     }
 
     /// Every text a person can reach here: in a file, staged, or in a stash on the list.
-    #[cfg(unix)]
     pub(crate) fn texts(&self) -> BTreeSet<Vec<u8>> {
         let mut texts: BTreeSet<Vec<u8>> = self.everything().files.into_values().collect();
         let staged = self.git(&["ls-files", "-s"]);
@@ -196,6 +194,29 @@ impl Planted {
              done\nexec git \"$@\""
         );
         test_git_settings::write_stand_in(&folder.join("git"), &on_the_way);
+        let minute = std::time::Duration::from_mins(1);
+        let _git = git_calls::test_git::stand_in::install(&folder, minute);
+        press()
+    }
+
+    /// What `press` ends with, and each question it asks Git, in the order they were asked.
+    #[cfg(unix)]
+    pub(crate) fn asked<T>(&self, press: impl FnOnce() -> T) -> (T, Vec<String>) {
+        let asked = self.dir.join("asked");
+        fs::write(&asked, "").unwrap();
+        let ended = self.before_each(&format!("echo \"$*\" >> '{}'", asked.display()), press);
+        let asked = fs::read_to_string(asked).unwrap();
+        (ended, asked.lines().map(str::to_string).collect())
+    }
+
+    /// Runs `press` with a `git` that does `body` at each run, and is else the real one.
+    #[cfg(unix)]
+    pub(crate) fn before_each<T>(&self, body: &str, press: impl FnOnce() -> T) -> T {
+        let folder = self.dir.join("listening");
+        fs::create_dir_all(&folder).unwrap();
+        let path = std::env::var("PATH").unwrap();
+        let listens = format!("PATH='{path}'\n{body}\nexec git \"$@\"");
+        test_git_settings::write_stand_in(&folder.join("git"), &listens);
         let minute = std::time::Duration::from_mins(1);
         let _git = git_calls::test_git::stand_in::install(&folder, minute);
         press()

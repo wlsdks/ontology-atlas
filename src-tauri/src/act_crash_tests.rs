@@ -57,6 +57,7 @@ type SceneBehind = fn(Door) -> Scene;
 /// and that has no scene fails [`every_act_tells_the_truth_after_a_crash_at_each_step`] by its name.
 const SCENES: &[(&str, SceneBehind)] = &[
     ("branch_create", |door| branch_scene("branch_create", door)),
+    ("branch_merge", |door| branch_scene("branch_merge", door)),
     ("branch_switch", |door| branch_scene("branch_switch", door)),
     #[cfg(target_os = "macos")]
     ("build_output_clear", clearing_scene),
@@ -83,6 +84,7 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("hand_turn_off", |door| hand_scene("hand_turn_off", door)),
     ("hand_turn_on", |door| hand_scene("hand_turn_on", door)),
     ("hand_unpick", |door| hand_scene("hand_unpick", door)),
+    ("merge_undo", |door| branch_scene("merge_undo", door)),
     ("new_task_setting_keep", keep_scene),
     ("new_task_settings_start_over", start_over_scene),
     ("projects_folder_change", change_scene),

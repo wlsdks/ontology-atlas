@@ -28,6 +28,8 @@ export interface ForYouAskRow {
   root?: string;
   /** What the card holds when its turn has already ended, so that a press writes it; `null` for any other ask. */
   card: ChatWaitCard | null;
+  /** Asked in the agent's own terminal: no card stands for it, and its answers are the program's. */
+  isInTerminal?: boolean;
   /** The whole path a read outside the folder asks for; `null` for any other ask. */
   path: string | null;
   /**

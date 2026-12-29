@@ -323,7 +323,8 @@ mod on_unix {
         }
     }
 
-    /// Another Git takes the lock as the abort looks at the times, and gives it back later.
+    /// Another Git takes the lock as the abort looks at the times, and gives it back later. On a busy
+    /// computer the first try alone may take longer than the wait.
     #[test]
     fn a_lock_that_another_git_holds_for_a_moment_is_waited_for() {
         let planted = everything("abort-lock-passes");
@@ -332,7 +333,7 @@ mod on_unix {
         let seen = planted.work.with_file_name("lock-seen");
         let holds = format!(
             "case \" $* \" in *' --refresh '*) if [ -e '{seen}' ]; then rm -f '{lock}'; \
-             else : > '{seen}'; : > '{lock}'; fi;; esac",
+             else : > '{seen}'; : > '{lock}'; sleep 1.1; fi;; esac",
             seen = seen.display(),
             lock = lock.display()
         );

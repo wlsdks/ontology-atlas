@@ -17,7 +17,7 @@ fn the_files_of_work_without_a_ticket_stand_under_the_concept_or_folder_that_has
     assert_eq!(told["work"][0]["of"]["branch"], "pay");
     let file = |path: &str, added: u32| {
         let lines = json!({ "added": added, "removed": 0 });
-        json!({ "path": path, "lines": lines, "isCommitted": true })
+        json!({ "path": path, "lines": lines, "isCommitted": true, "changedAt": null })
     };
     assert_eq!(
         told["work"][0]["places"].take(),

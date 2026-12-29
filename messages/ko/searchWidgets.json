@@ -159,7 +159,8 @@
       "searchPalette": "검색",
       "hubRail": "허브 바",
       "docsPalette": "온톨로지 문서 · 검색",
-      "work": "작업"
+      "work": "작업",
+      "git": "Git"
     },
     "rows": {
       "walkNeighbors": "이어진 개념으로 이동",
@@ -223,7 +224,8 @@
       "toggleTaskList": "작업 목록 접기 또는 펼치기",
       "toggleTaskResult": "바뀐 파일과 터미널 접기 또는 펼치기",
       "stepChangedFiles": "바뀐 파일을 읽는 동안 앞이나 뒤 파일 열기",
-      "closeChangedFile": "읽던 바뀐 파일 닫기"
+      "closeChangedFile": "읽던 바뀐 파일 닫기",
+      "newBranch": "New branch"
     },
     "keys": {
       "drag": "드래그",

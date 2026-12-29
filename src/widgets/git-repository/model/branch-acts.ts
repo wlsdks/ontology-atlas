@@ -1,10 +1,10 @@
 import type { Stash } from "@/shared/contract/git-history";
-import type { NotSwitched, StashReturned } from "@/shared/contract/branch-acts";
+import type { MergeWay, NotSwitched, StashReturned, TextAside } from "@/shared/contract/branch-acts";
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
 import type { BranchRefusal, ChangesGo, Here, SwitchTo } from "@/shared/lib/git/repository/branch-acts";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 
-import type { GitPlace } from "../lib/git-place";
+import { CHANGES, HISTORY, type GitPlace } from "../lib/git-place";
 import { folderMemory } from "./folder-memory";
 
 /** Where a press wants to go: to a branch, or to a new one from another commit than the checked-out one. */
@@ -51,12 +51,18 @@ export type BranchSaid =
   /**
    * `leftCommit` is on no branch now. `from` is where *Go back* leads; `null` from no branch. `files` came along,
    * `stash` holds them otherwise. `isUnseen`: nobody could look whether the folder's files are the branch's.
+   * `isNew`: the same press made the branch.
    */
-  | { kind: "switched"; branch: string; from: string | null; files: number; stash: string | null; isHookLeftOut: boolean; isUnseen: boolean; leftCommit: LeftCommit | null }
+  | { kind: "switched"; branch: string; isNew: boolean; from: string | null; files: number; stash: string | null; isHookLeftOut: boolean; isUnseen: boolean; leftCommit: LeftCommit | null }
   /** `returned` is what brought the files out of their stash; `null` where they came along. */
   | { kind: "back"; branch: string; files: number; returned: Returned | null }
   | { kind: "stashed"; stash: string; files: number; ended: StashEnd }
-  | { kind: "popped"; files: number; message: string; returned: Returned };
+  | { kind: "popped"; files: number; message: string; returned: Returned }
+  /** `before` and `commit`: where the merge found the branch and where it left it; `commits` came in. */
+  | { kind: "merged"; branch: string; theirs: string; commits: number | null; before: string; commit: string }
+  | { kind: "merge-undone"; branch: string; commit: string }
+  /** All is merged and only the commit is missing; `said` are the last lines of Git. */
+  | { kind: "merge-stopped"; because: "no-commit" | "by-person"; said: readonly string[] };
 
 /** What a Pop has to say beside its files being back: why the stash is still listed, and which files may have other bytes. */
 export type Returned = Omit<Extract<StashReturned, { kind: "returned" }>, "kind">;
@@ -78,10 +84,31 @@ export type StashEnd =
   | { kind: "not-switched"; because: NotSwitched; left: readonly string[] }
   /** `asked` is the branch of the switch, `null` where only a stash was made; `here` is what is checked out, where it could be read. */
   | { kind: "unclear"; asked: string | null; here: Here | null }
-  | { kind: "not-returned" };
+  | { kind: "not-returned" }
+  /** Git gave a merge up, and the edits it could not leave in the folder are here. `kept` no stash holds. */
+  | { kind: "not-merged"; left: readonly string[]; kept: readonly TextAside[]; said: readonly string[] };
+
+/** What a merge left to be read beside the place it opened. It stands until the person closes it. */
+export interface MergeNotice {
+  id: number;
+  ended: "merged" | "stopped" | "given-up" | "undone" | "only-files";
+  /** Another program had gone to this branch since the press, and the merge landed there; its `branch` is `null` on a commit alone. */
+  elsewhere: Here | null;
+  /** Files of the merge that Git could not write, or put back by the undoing; `null` where nobody could look. */
+  notWritten: readonly string[] | null;
+  /** Git left them behind: nobody's work. */
+  left: readonly string[];
+  /** They may be somebody's work, so nothing here speaks of deleting them. */
+  changed: readonly string[];
+  kept: readonly TextAside[];
+  said: readonly string[];
+}
 
 export const placeOfSaid = (said: BranchSaid): GitPlace =>
-  said.kind === "stashed" ? { kind: "stash", hash: said.stash } : said.kind === "popped" ? { kind: "changes" } : { kind: "branch", name: said.branch };
+  said.kind === "stashed" ? { kind: "stash", hash: said.stash }
+  : said.kind === "popped" || said.kind === "merge-stopped" ? CHANGES
+  : said.kind === "merged" || said.kind === "merge-undone" ? HISTORY
+  : { kind: "branch", name: said.branch };
 
 /** One deleted from the list, whose commit Git still has. */
 export interface DroppedStash {
@@ -89,7 +116,7 @@ export interface DroppedStash {
   files: number;
 }
 
-export type BranchAct = "switch" | "create" | "stash" | "pop" | "drop" | "putBack";
+export type BranchAct = "switch" | "create" | "stash" | "pop" | "drop" | "putBack" | "merge" | "undoMerge";
 
 interface BranchActsState {
   /** It ends in Rust whatever screen the person is on by then. */
@@ -102,10 +129,13 @@ interface BranchActsState {
   left: readonly LeftCommit[];
   /** A changed file to open in Changes, once. */
   toSee: string | null;
+  /** The commit a merge just made or moved to, from before it is read, the one it stood on and the branch that came in. */
+  landing: { before: string; commit: string; how: MergeWay; theirs: string } | null;
+  mergeNotice: MergeNotice | null;
 }
 
 /** For as long as the app runs, so a deleted stash can be put back until Atlas closes. */
-export const branchActs = folderMemory<BranchActsState>("git-branch-acts", { running: null, asked: null, said: null, dropped: [], left: [], toSee: null });
+export const branchActs = folderMemory<BranchActsState>("git-branch-acts", { running: null, asked: null, said: null, dropped: [], left: [], toSee: null, landing: null, mergeNotice: null });
 
 /** Why Switch, Stash and Pop change nothing now. */
 export type ActWait = "agentWorks" | "agentWaits" | "stopped" | "busy";

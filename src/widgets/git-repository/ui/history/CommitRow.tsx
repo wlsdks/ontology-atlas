@@ -12,6 +12,9 @@ import { besideTitle, type BesideTitle } from "../../lib/beside-title";
 import { canOpen, type LandedRow } from "../../lib/landed-rows";
 import { MERGED, mergedAlone, readSubject } from "../../lib/read-subject";
 import { ListLine } from "../ListLine";
+import { ROW_MENU_KEYS } from "../acts/RowMenuPress";
+import { TagMark } from "../TagMark";
+import { TITLE_UNDER_MENU, TitleMenu } from "../TitleMenu";
 import { Found, Subject } from "./Subject";
 
 /** What a row hears and says in either of its forms. */
@@ -34,12 +37,13 @@ const SECONDARY = "text-[color:var(--color-text-secondary)]";
 
 /** What a row says beside its title, whole: the title gives way to it, and only a very long name is cut. */
 function Beside({ id, beside, found, label }: { id?: string; beside: BesideTitle; found: string | null; label?: string }) {
-  const { text, isMark } = beside;
+  const { text, as, more } = beside;
+  if (as === "tag") return <TagMark id={id} title={text} more={more} className="max-w-3/5"><Found text={text} found={found} /></TagMark>;
   return (
     <span
       id={id}
       title={label ?? text}
-      className={cn("max-w-3/5 shrink-0 truncate", isMark ? cn("font-mono text-label", SECONDARY) : TERTIARY)}
+      className={cn("max-w-3/5 shrink-0 truncate", as === "remote" ? cn("font-mono text-label", SECONDARY) : TERTIARY)}
     >
       <Found text={text} found={found} />
     </span>
@@ -78,6 +82,7 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
           aria-current={isOpen ? "true" : undefined}
           aria-labelledby={`${id}-title`}
           aria-describedby={beside === null ? undefined : `${id}-beside`}
+          aria-keyshortcuts={ROW_MENU_KEYS}
           onFocus={() => onFocus(index)}
           onClick={() => onOpen(commit.hash)}
           className="absolute inset-0 rounded-[inherit]"
@@ -103,7 +108,8 @@ export const LandedCommitRow = memo(function LandedCommitRow({ commit, index, to
           </button>
         ) : null}
         <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-3.5 whitespace-nowrap">
-          <Subject id={`${id}-title`} text={isFoundShort ? short : title} quiet={isFoundShort && short !== title ? MERGED : ""} whole={title} found={found} room={room} className={inkOf(isOpen)} />
+          <Subject id={`${id}-title`} text={isFoundShort ? short : title} quiet={isFoundShort && short !== title ? MERGED : ""} whole={title} found={found} room={room} className={cn(TITLE_UNDER_MENU, inkOf(isOpen))} />
+          <TitleMenu />
           {beside === null ? null : <Beside id={`${id}-beside`} beside={beside} found={found} label={beside.text === upstream ? t("history.upstreamHere", { upstream }) : undefined} />}
         </span>
       </div>
@@ -118,21 +124,28 @@ const INSET = "mr-2.5 ml-2 min-w-0 flex-1 bg-[color:var(--color-overlay-1)]";
 export const MergedCommitRow = memo(function MergedCommitRow({ row, index, top, height, isOpen, tabIndex, room, found, onOpen, onFocus }: RowPlace & { row: LandedRow & { kind: "merged" } }) {
   const { commit, isFirst, isLast } = row;
   const { scope, title } = readSubject(commit);
+  const id = useId();
   return (
     <ListLine top={top} height={height} data-testid="git-merged-row" data-commit={commit.hash}>
       <div className={cn(INSET, isFirst && "rounded-t-card", isLast && "rounded-b-card", isOpen && "mr-0 rounded-r-none")}>
-        <RowButton
-          size="sm"
-          data-row-index={index}
-          tabIndex={tabIndex}
-          aria-current={isOpen ? "true" : undefined}
-          onFocus={() => onFocus(index)}
-          onClick={() => onOpen(commit.hash)}
-          className={cn("h-8 min-w-0 gap-3.5 py-0 pl-3.5 text-body", isOpen ? cn(GIT_ROW_OPEN, "rounded-l-chip") : cn("rounded-chip pr-2.5", HOVER))}
-        >
-          <Subject text={title} found={found} room={room} className={inkOf(isOpen)} />
-          {scope === null ? null : <Beside beside={{ text: scope, isMark: false }} found={found} />}
-        </RowButton>
+        <div className={cn("relative flex h-8 min-w-0 items-center pl-3.5 text-body", isOpen ? cn(GIT_ROW_OPEN, "rounded-l-chip") : cn("rounded-chip pr-2.5", HOVER))}>
+          <RowButton
+            data-row-index={index}
+            tabIndex={tabIndex}
+            aria-current={isOpen ? "true" : undefined}
+            aria-labelledby={`${id}-title`}
+            aria-describedby={scope === null ? undefined : `${id}-beside`}
+            aria-keyshortcuts={ROW_MENU_KEYS}
+            onFocus={() => onFocus(index)}
+            onClick={() => onOpen(commit.hash)}
+            className="absolute inset-0 rounded-[inherit]"
+          />
+          <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-3.5 whitespace-nowrap">
+            <Subject id={`${id}-title`} text={title} found={found} room={room} className={cn(TITLE_UNDER_MENU, inkOf(isOpen))} />
+            <TitleMenu />
+            {scope === null ? null : <Beside id={`${id}-beside`} beside={{ text: scope, as: "words" }} found={found} />}
+          </span>
+        </div>
       </div>
     </ListLine>
   );

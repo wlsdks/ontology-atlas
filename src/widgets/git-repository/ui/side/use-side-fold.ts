@@ -13,6 +13,8 @@ export interface SideFold {
   isShown: boolean;
   /** The page is too narrow for three columns, so it lies over the list and the rest steps back. */
   isOver: boolean;
+  /** The page has no room for three columns. */
+  isNarrow: boolean;
   /** The press that brings it back is there, in the first line of the list. */
   hasOpener: boolean;
   toggle: () => void;
@@ -63,5 +65,5 @@ export function useSideFold(pageRef: RefObject<HTMLElement | null>): { side: Sid
   const close = useCallback(() => {
     if (isOver) show(false);
   }, [isOver, show]);
-  return { side: { isShown, isOver, hasOpener: isNarrow || isFolded, toggle, close }, sideRef, openerRef };
+  return { side: { isShown, isOver, isNarrow, hasOpener: isNarrow || isFolded, toggle, close }, sideRef, openerRef };
 }

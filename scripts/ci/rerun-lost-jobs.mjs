@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
- * Reruns, once, the jobs GitHub cancelled inside a run nobody cancelled: a macOS job that waited
- * without a runner, or lost its runner, ends `cancelled` while its run ends `failure`. A run a
- * person or a newer push cancelled ends `cancelled` and is left alone, and so is every later attempt.
+ * Reruns the jobs GitHub cancelled inside a run nobody cancelled: a macOS job that waited without a
+ * runner, or lost its runner, ends `cancelled` while its run ends `failure`. A run a person or a newer
+ * push cancelled ends `cancelled` and is left alone. A job that lost its runner is rerun once; one no
+ * runner ever took ran nothing, so it is asked for again up to `LAST_ATTEMPT`.
  * A newer push can also leave the older run ended `failure`, by a job that sums up the others; a
  * rerun of it would cancel the newer push's own run, so a run of an outdated head is left alone.
  */
 import { execFileSync } from "node:child_process";
 
-/** Attempts after the first that this script may start, so a lasting outage stops after one. */
-export const AUTOMATIC_RERUNS = 1;
+/** GitHub gives up on a job after 15 minutes without a runner, so an outage ends after about 90. */
+export const LAST_ATTEMPT = 6;
 
 /**
  * Whether a pull request the run was for has moved on to another head since.
@@ -19,15 +20,36 @@ export function isOutdated(run) {
   return (run.pull_requests ?? []).some((pullRequest) => pullRequest.head.sha !== run.head_sha);
 }
 
+/** Jobs that only sum up the others, so a lost one makes them red (`rerun-lost-jobs.test.mjs` holds the list to the workflows). */
+export const SUMMING_JOBS = ["Required checks"];
+
 /**
- * Names the jobs to rerun, or none.
+ * Names the jobs to rerun, or none. A rerun starts every red job, so beside one that ran and failed it
+ * would repeat that failure and keep its answer back. A job cut off twice is a person's to read.
  * @param {{ conclusion: string | null, runAttempt: number }} run
- * @param {Array<{ name: string, conclusion: string | null }>} jobs
+ * @param {Array<{ name: string, conclusion: string | null, runner_name?: string | null }>} jobs
  * @returns {string[]}
  */
 export function lostJobs(run, jobs) {
-  if (run.conclusion !== "failure" || run.runAttempt > AUTOMATIC_RERUNS) return [];
-  return jobs.filter((job) => job.conclusion === "cancelled").map((job) => job.name);
+  if (run.conclusion !== "failure" || run.runAttempt >= LAST_ATTEMPT) return [];
+  const cancelled = jobs.filter((job) => job.conclusion === "cancelled");
+  const isWithoutRunner = (job) => job.conclusion === "cancelled" && !job.runner_name;
+  const red = jobs.filter((job) => !["success", "skipped"].includes(job.conclusion) && !SUMMING_JOBS.includes(job.name));
+  if (!red.every(run.runAttempt > 1 ? isWithoutRunner : (job) => job.conclusion === "cancelled")) return [];
+  return cancelled.map((job) => job.name);
+}
+
+/** A rerun begins within minutes of the end, so a run that stayed red longer was taken up by nobody. */
+const TAKEN_UP_WITHIN_MS = 10 * 60_000;
+
+/**
+ * Whether a finished run is only between two attempts: red for lost jobs alone, and only just.
+ * @param {{ status: string, conclusion: string | null, run_attempt: number, updated_at: string }} run as the GitHub API gives it
+ * @param {() => Parameters<typeof lostJobs>[1]} readJobs of its latest attempt
+ */
+export function isBetweenAttempts(run, readJobs, now = Date.now()) {
+  if (run.status !== "completed" || run.conclusion !== "failure" || now - Date.parse(run.updated_at) > TAKEN_UP_WITHIN_MS) return false;
+  return lostJobs({ conclusion: run.conclusion, runAttempt: run.run_attempt }, readJobs()).length > 0;
 }
 
 function main() {
@@ -46,7 +68,7 @@ function main() {
     console.log(`[rerun-lost-jobs] run ${runId} (attempt ${run.run_attempt}, ${run.conclusion}): nothing GitHub cancelled to rerun`);
     return;
   }
-  console.log(`[rerun-lost-jobs] run ${runId}: GitHub cancelled ${lost.join(", ")}; rerunning the failed jobs once`);
+  console.log(`[rerun-lost-jobs] run ${runId}: GitHub cancelled ${lost.join(", ")}; rerunning the failed jobs`);
   execFileSync("gh", ["api", "-X", "POST", `repos/${repo}/actions/runs/${runId}/rerun-failed-jobs`], { stdio: "inherit" });
 }
 
