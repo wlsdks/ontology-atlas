@@ -17,7 +17,7 @@ export interface GitRepositoryHistory {
 /**
  * The next 200 commits after `skip`, newest first: those made on the branch and the merges into it. A
  * `query` is looked for in subject, body, author and hash of the whole history, what a merge brought
- * included. `null` outside a repository.
+ * included, and without `from` in that of every branch, here and on a remote. `null` outside a repository.
  */
 export async function gitRepositoryHistory(
   vaultPath: string,

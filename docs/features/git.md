@@ -562,7 +562,8 @@ While the list is scrolled, one line at its top keeps saying which day the first
 row in view is of, or which merge brought it.
 
 Search looks in the message, the author and the hash of every commit, those a
-merge brought included, not in file names. The days stay over what was found,
+merge brought included, not in file names. In History it looks through every branch,
+here and on a remote; with a branch chosen, through that one. The days stay over what was found,
 with the count beside the first; a row whose title does not hold the searched
 words shows beside it what does. A commit that is the whole of a merge also
 found is listed once. Enter opens the first one found and Down goes on to the
