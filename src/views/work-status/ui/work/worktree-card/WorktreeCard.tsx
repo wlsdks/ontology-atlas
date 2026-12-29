@@ -65,17 +65,18 @@ export function WorktreeCard({ task, name, beside, state, endedAtMs, isStopping,
     return () => watch.disconnect();
   }, [beside]);
 
-  const close = useEffectEvent((isBackToRow: boolean) => {
+  const backToRow = () => {
     onClose();
-    if (isBackToRow) document.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(task.id)}"]`)?.focus({ preventScroll: true });
-  });
-  useEscapeLayer({ open: true, onEscape: () => close(true), within: [card] });
+    document.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(task.id)}"]`)?.focus({ preventScroll: true });
+  };
+  useEscapeLayer({ open: true, onEscape: backToRow, within: [card] });
+  const close = useEffectEvent(onClose);
   useEffect(() => {
     card.current?.focus({ preventScroll: true });
     const leave = (event: Event) => {
-      if (!(event.target instanceof Node && card.current?.contains(event.target))) close(false);
+      if (!(event.target instanceof Node && card.current?.contains(event.target))) close();
     };
-    const resize = () => close(false);
+    const resize = () => close();
     document.addEventListener('pointerdown', leave, true);
     document.addEventListener('focusin', leave);
     window.addEventListener('resize', resize);
@@ -93,6 +94,7 @@ export function WorktreeCard({ task, name, beside, state, endedAtMs, isStopping,
       open
       ref={card}
       origin="left top"
+      // eslint-disable-next-line no-restricted-syntax -- it stands beside its row and leaves the list in reach: a Dialog would hold the focus and cover the window
       role="dialog"
       tabIndex={-1}
       aria-label={t('card', { name })}

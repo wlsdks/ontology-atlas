@@ -68,8 +68,7 @@ export function createTaskFolders({ refresh, press }: { refresh: () => Promise<u
       came = cameOf(await press[act](task));
     } finally {
       // The list tells of the folder first, so no frame shows the end of the press over the old state.
-      await refresh().catch(() => undefined);
-      say(task, came);
+      await refresh().finally(() => say(task, came));
     }
   };
   return {
