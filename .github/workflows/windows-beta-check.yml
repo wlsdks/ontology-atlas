@@ -1,7 +1,7 @@
 name: Rust Checks
-# A run by hand that is not a whole one says so in its title, which `scripts/desktop/whole-rust-run.mjs`
-# reads: a release or `main` never takes it, green or red, for a whole run. Empty keeps GitHub's title.
-run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.systems != 'all' && (inputs.systems != '' || !(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && format('Rust Checks of {0}', inputs.systems || 'no named system') || '' }}
+# A run by hand names its systems in its title, which `scripts/desktop/whole-rust-run.mjs` reads: a red one
+# speaks for those alone. Empty keeps GitHub's title.
+run-name: ${{ github.event_name == 'workflow_dispatch' && (inputs.systems != '' || github.ref != 'refs/heads/main') && format('Rust Checks of {0}', inputs.systems || 'no named system') || '' }}
 
 # Two kinds of run (2026-12-24):
 #
@@ -9,14 +9,15 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.systems != 'all
 #   crates its change reaches, all on Linux. It starts no Windows or macOS job and no check of the app,
 #   so before a merge the app's own Rust tests run only on the author's computer
 #   (`pnpm checks:changed -- --run`).
-# - A whole run tests and lints every crate on Windows and macOS, compares the goldens on Windows, and
-#   checks, lints and tests the app on Linux. It runs on `main` every four hours, unless a run already
-#   passed it on the same tree. An author whose change needs one system starts that one by hand on the
-#   branch: `gh workflow run windows-beta-check.yml --ref <branch> -f systems=windows` (or `macos`,
-#   `linux`, two of them in quotes, or `all`).
+# - Main's own run, every four hours unless one already passed on the same tree, tests and lints every crate
+#   on Windows, compares the goldens there, and checks, lints and tests the app on Linux.
+# - A run by hand on a branch or a tag does this for the systems it names:
+#   `gh workflow run windows-beta-check.yml --ref <branch> -f systems=windows` (or `macos`, `linux`, two of
+#   them in quotes, or `all`). Only such a run starts the macOS job, because macOS runners are the scarcest:
+#   `pnpm desktop:release-prepare` asks for it once everything else a release needs is green.
 #
-# Nothing waits for a whole run and it holds no merge. `pnpm pr:land` and `pnpm main:health` name a red
-# one with what merged since the last green one, and a release needs a green one of its exact Git tree
+# None of them holds a merge. `pnpm pr:land` and `pnpm main:health` name a red run of main with what merged
+# since the last green one, and a release needs green ones for all three systems
 # (`scripts/desktop/check-release-ci-runs.mjs`). The file keeps its older name because release tools
 # read it.
 #
@@ -30,6 +31,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ".github/workflows/build-release-files.yml"
+      - ".github/workflows/build-release-files-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
       - ".github/actions/install-cargo-nextest/**"
       - ".gitattributes"
@@ -70,7 +72,7 @@ on:
   workflow_dispatch:
     inputs:
       systems:
-        description: "On a branch: windows, macos, linux, two of them, or all. Empty on main and on a tag."
+        description: "windows, macos, linux, two of them, or all. Empty on main alone: Windows and Linux."
         required: false
         type: string
         default: ""
@@ -420,18 +422,15 @@ jobs:
         shell: bash
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
-  # One machine, since nobody waits for it: on 2026-12-24 three shared the tests and built every test
-  # program each. The limit allows for the slowest seen that day: 150 s of setup, 5.3 minutes of build,
-  # three times 338 s of tests, and a minute for the scripts and the key store come to about 26 minutes,
-  # and a cold build after a Cargo.lock change adds three.
-  test-rust-windows:
-    name: Test Rust on Windows
+  # Built once and tested by four machines. Three machines that each built everything took 11.2 minutes
+  # apiece on 2026-12-24; one that did it all was cut off at 40 minutes on 2026-12-29, 13 of them building.
+  build-rust-tests-windows:
+    name: Build the Rust tests on Windows
     needs: plan
     if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
     runs-on: windows-2022
-    # budget: 2520s (measured on 2026-12-29: 13 minutes to build, 22 for 6492 tests, and the key store
-    # after them; a limit of 40 minutes cut that off)
-    timeout-minutes: 60
+    # budget: 900s (881 s in run 52455890574)
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -457,18 +456,6 @@ jobs:
 
       # No Rust cache here or in the app's check on Linux, because both cost more than they saved
       # (`docs/improvements/checks/two-build-caches-cost-more-than-they-gave.md`).
-
-      # The tests write thousands of small files in the temporary folder, which is on C:, the system
-      # disk; the checkout and the build are on D:. A runner without D: keeps its own folder.
-      - name: Keep temporary files on the D drive
-        shell: pwsh
-        run: |
-          if (Test-Path D:\) {
-            New-Item -ItemType Directory -Force D:\test-temp | Out-Null
-            "TEMP=D:\test-temp", "TMP=D:\test-temp" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          }
-          else { Write-Host "No D: drive; temporary files stay in $env:TEMP" }
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -494,27 +481,98 @@ jobs:
       - name: Install cargo-nextest
         uses: ./.github/actions/install-cargo-nextest
 
-      # The `installed` crates read the checkout's node_modules, which only this job installs.
+      # The `installed` crates read the checkout's node_modules, which only the Windows jobs install.
+      - name: Build the tests of the app and platform crates into one archive
+        shell: bash
+        run: >-
+          cargo nextest archive --manifest-path src-tauri/Cargo.toml --locked --profile ci --archive-file rust-tests-windows.tar.zst
+          $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
+
+      - name: Upload the built tests
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: rust-tests-windows
+          path: rust-tests-windows.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  test-rust-windows:
+    name: Test Rust on Windows (${{ matrix.part }}/4)
+    needs: [plan, build-rust-tests-windows]
+    if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
+    runs-on: windows-2022
+    # budget: 540s (6 to 7 minutes in run 52453139666)
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        shell: pwsh
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.101.0
+
+      # The tests write thousands of small files in the temporary folder, which is on C:, the system
+      # disk; the checkout and the build are on D:. A runner without D: keeps its own folder.
+      - name: Keep temporary files on the D drive
+        shell: pwsh
+        run: |
+          if (Test-Path D:\) {
+            New-Item -ItemType Directory -Force D:\test-temp | Out-Null
+            "TEMP=D:\test-temp", "TMP=D:\test-temp" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          }
+          else { Write-Host "No D: drive; temporary files stay in $env:TEMP" }
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install cargo-nextest
+        uses: ./.github/actions/install-cargo-nextest
+
+      - name: Download the built tests
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: rust-tests-windows
+
+      # Unpacked where they were built, since a test program holds the path of the programs it starts.
       - name: Rust tests of the app and platform crates on Windows
         shell: bash
         run: >-
-          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci
-          $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --profile ci --archive-file rust-tests-windows.tar.zst
+          --extract-to src-tauri --extract-overwrite --partition slice:${{ matrix.part }}/4
 
       # The key store against the runner's own Credential Manager. `ATLAS_REAL_KEY_STORE=1` lets the
       # tests in `model-calls`' `real_key_store` write under the `ontology-atlas-ci-probe` service
-      # alone; in the step above they skip. The same crates as that step, so nothing builds again.
-      # `--no-capture` prints each `ran` line, and fewer than two fails the step, so a test that
-      # skipped cannot pass for one that ran.
+      # alone; in the step above they skip. `--no-capture` prints each `ran` line, and fewer than two
+      # fails the step, so a test that skipped cannot pass for one that ran.
       - name: Run the key-store tests against the Windows Credential Manager
+        if: matrix.part == 1
         shell: bash
         env:
           ATLAS_REAL_KEY_STORE: "1"
         run: |
           log="$(mktemp)"
-          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci --no-capture \
-            $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed) \
-            real_key_store 2>&1 | tee "$log"
+          cargo nextest run --profile ci --no-capture --archive-file rust-tests-windows.tar.zst \
+            --extract-to src-tauri --extract-overwrite real_key_store 2>&1 | tee "$log"
           ran="$(grep -c 'real key store: ran ' "$log" || true)"
           if [ "$ran" -lt 2 ]; then
             echo "::error::$ran of the 2 key-store tests ran against the Credential Manager"
@@ -522,14 +580,15 @@ jobs:
           fi
 
   # The Windows jobs cannot see `cfg(unix)` (260 sites) or macOS-only code, and a macOS runner is free
-  # for this public repository. Lint and tests are two jobs so neither waits for the other.
-  lint-rust-macos:
-    name: Lint Rust on macOS
+  # for this public repository. Lint and tests share one job, so a release asks for one runner. Main's
+  # own run never starts it, so no run would keep a build cache for it.
+  check-rust-macos:
+    name: Lint and test Rust on macOS
     needs: plan
     if: github.event_name != 'pull_request' && needs.plan.outputs.macos == 'true'
     runs-on: macos-15
-    # budget: 320s (measured on 2026-12-24: 138 to 311 s)
-    timeout-minutes: 15
+    # budget: 2400s (estimated: the tests took 27 to 34 minutes without a cache on 2026-12-28, the lint 3)
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -547,55 +606,13 @@ jobs:
           toolchain: 1.101.0
           components: clippy
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
-      # empty stand-in saves building the MCP program, as the Windows lint job does.
+      # Tauri's build script requires the `externalBin` file to exist; no test starts it (the MCP
+      # tests start the binary Cargo builds for them), so an empty stand-in replaces the program.
       - name: Place a stand-in MCP sidecar for cargo
         run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
       - name: Lint Rust with clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
-
-  test-rust-macos:
-    name: Test Rust on macOS
-    needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.macos == 'true'
-    runs-on: macos-15
-    # budget: 1280s (measured on 2026-12-24: 945 to 1279 s; a 15-minute limit cut it off twice before)
-    timeout-minutes: 40
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
-        with:
-          toolchain: 1.101.0
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      # Tauri's build script requires the `externalBin` file to exist; no test starts it (the MCP
-      # tests start the binary Cargo builds for them), so an empty stand-in replaces the program.
-      - name: Place a stand-in MCP sidecar for cargo
-        run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
       - name: Install cargo-nextest
         uses: ./.github/actions/install-cargo-nextest
@@ -615,6 +632,11 @@ jobs:
         env:
           RUSTC_BOOTSTRAP: "1"
         run: cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p machine-calls --target-dir src-tauri/target/doc-tests
+
+      # Three cases in these files run `codesign` and skip themselves off macOS, so the Linux
+      # run of the checker tests does not cover them.
+      - name: Checker tests that need codesign
+        run: node --test scripts/verify-macos/verify-macos-install-smoke.test.mjs scripts/packaging/build-atlas-hand.test.mjs
 
   # The Linux app compiles code no other job sees: every `cfg(target_os = "linux")` branch (the
   # Secret Service keyring, the AppImage MCP copy, the NVIDIA guard) and the GTK/WebKitGTK half of

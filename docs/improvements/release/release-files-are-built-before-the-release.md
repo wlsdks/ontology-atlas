@@ -18,10 +18,24 @@ that had been ready for an hour.
 ## What we did
 
 `pnpm desktop:release-prepare` builds the files earlier, on the branch of the new version. The
-release takes a file only if two things hold. The built state has exactly the same Git tree, which
-names every source, tool version and workflow. And GitHub's signed record names the workflow, the
-commit and the run that built it. A building job may report only the files it builds. Checks that
+release takes a file only if two things hold. Since the built state, only merges came and tests
+nothing ships from changed (until 2026-12-29: exactly the same Git tree). And GitHub's signed record
+names the workflow, the commit and the run that built it. The build empties those tests first, so
+their words cannot reach a file. A building job may report only the files it builds. Checks that
 already passed on the same tree count too.
+
+Since 29 December 2026 the macOS files are built apart from those of Windows and Linux, and last. Before,
+one run built all of them and lost all of them together: a finished build of 56 minutes was thrown away
+because a test had to be repaired. A macOS machine is also the hardest to get: of 153 requests in three
+days, 70 got none within 15 minutes, and one release asked eight times. Now it asks for the macOS tests,
+the app, the program for Intel Macs and the signing, and only when all that needs no Mac has passed. The
+release itself builds nothing any more.
+
+A repair also repeats less. Of the 88 commits between 2.18.0 and 2.20.0 that only repaired a test or its
+setup, 38 would have kept the built files under the first rule; with the tests that lie beside the code
+it is 57. The browser suite stands after 22 of them and the Rust tests after 27. The preparation names
+every failed check at once, so one push can repair them all, and the checks a landing needs start with
+the others instead of after them.
 
 ## What it saved
 
@@ -36,12 +50,16 @@ were refused.
 A build store that the release reads, refused: any job on main can write to it. The same commit in
 place of the same tree, refused: the merge makes a new commit each time. The faster way of linking,
 left for a decision of its own since it changes the program (one run each): the app 504 s in place
-of 681 and 55.2 MB in place of 52.1.
+of 681 and 55.2 MB in place of 52.1. It was taken on 2026-12-29 (`how-the-program-is-linked.md`).
 
 ## What it can miss, and when to go back
 
 A build step that downloads something without a fixed version can give another result from the same
-tree. One more merge after the preparation makes it useless.
+tree. A merge after the preparation that brings more than such tests makes it useless.
+
+The macOS tests now start about 25 minutes later than before, so a fault only macOS shows is found
+later. Go back to starting everything at once if macOS becomes easy to get, or if two releases in a row
+are held by such a fault.
 
 ## Where the idea came from
 

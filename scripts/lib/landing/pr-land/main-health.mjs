@@ -37,13 +37,13 @@ export const MAIN_RUN_CHECKS = [
     holdsMerges: true,
   },
   {
-    // Windows, macOS and the app on Linux: no pull request or hourly run starts them (`rust-impact.mjs`).
+    // Windows and the app on Linux: no pull request or hourly run starts them, and macOS waits for a release (`rust-impact.mjs`).
     workflow: 'windows-beta-check.yml',
     events: ['schedule', 'workflow_dispatch'],
     name: 'whole Rust run',
     red: 'merging continues, but a release is refused until a whole run of its tree is green, and no pull request checks what it does, so repair it before other work',
-    idle: 'a defect of Windows, macOS or the app on Linux merged since then is unknown',
-    unread: 'what Windows and macOS make of main is unknown',
+    idle: 'a defect of Windows or the app on Linux merged since then is unknown',
+    unread: 'what Windows and Linux make of main is unknown',
     staleHours: WHOLE_RUST_RUN_STALE_HOURS,
     wholeRustRun: true,
   },

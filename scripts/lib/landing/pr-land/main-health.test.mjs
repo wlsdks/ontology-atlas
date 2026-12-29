@@ -375,7 +375,7 @@ describe("main's whole Rust run", () => {
   it('is called unknown after six hours without a run, not after five', () => {
     const at = (createdAt) => describeMainRun(whole, { conclusion: 'success', createdAt, url: 'u' }, now);
     assert.equal(at('2026-12-24T07:00:00Z'), null);
-    assert.match(at('2026-12-24T05:00:00Z'), /a defect of Windows, macOS or the app on Linux merged since then is unknown/);
+    assert.match(at('2026-12-24T05:00:00Z'), /a defect of Windows or the app on Linux merged since then is unknown/);
   });
 
   it('names a run whose job hit its time limit as red, and passes over one that only gave way', () => {
@@ -391,7 +391,7 @@ describe("main's whole Rust run", () => {
   });
 
   it('is said to be missing when no such run is listed, and nothing is said when the list is unreadable', () => {
-    assert.match(said([]), /^no whole Rust run is among main's latest runs, so what Windows and macOS make of main is unknown/);
+    assert.match(said([]), /^no whole Rust run is among main's latest runs, so what Windows and Linux make of main is unknown/);
     assert.equal(createGithub('owner/repo', () => undefined).readMainRun(whole.workflow, whole.events, { wholeRustRun: true }), null);
   });
 
