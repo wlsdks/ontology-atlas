@@ -26,7 +26,7 @@ use crate::origin::{
 };
 use crate::rules::{WaitsFor, waits_for};
 use crate::schedule::{is_due, newer};
-use crate::standing::{OfRepository, RefusedMove, Standing};
+use crate::standing::{OfRepository, RefusedMove, Standing, UNREAD_TOLD_FROM};
 use crate::state::AutoPullStopped;
 
 /// One check, for as long as its switch stays as it is.
@@ -259,6 +259,8 @@ impl Check {
         }
         // A press is at the remote now: the next minute sees what came of it.
         let Ok(turn) = self.of.0.door.turn_now(claims_of(&self.top, Part::Remote)) else {
+            let now = self.of.clock();
+            self.change(|of| of.was_not_asked(now));
             return;
         };
         self.change(|of| of.is_asking = true);
@@ -486,6 +488,9 @@ impl OfRepository {
         if self.tried_at.is_some_and(is_after) {
             self.too_long = 0;
         }
+        if self.unasked_since.is_some_and(is_after) {
+            (self.unasked_since, self.unread_asks) = (None, 0);
+        }
         // The repository's settings keep Atlas from asking all the same.
         let ends = |(because, since): &(AutoPullStopped, Moment)| {
             *because != AutoPullStopped::CannotAsk && is_after(*since)
@@ -495,11 +500,26 @@ impl OfRepository {
         }
     }
 
+    /// A check was due and origin did not hear of it. The next minute tries again.
+    fn was_not_asked(&mut self, now: Moment) {
+        self.unasked_since.get_or_insert(now);
+    }
+
     fn was_asked(&mut self, asked: Asked, ended: Moment) {
         self.is_asking = false;
         if asked == Asked::Stopped {
+            self.was_not_asked(ended);
             return;
         }
+        if asked == Asked::Unread {
+            self.was_not_asked(ended);
+            self.unread_asks = self.unread_asks.saturating_add(1);
+            if self.unread_asks >= UNREAD_TOLD_FROM {
+                self.ask_stopped = Some((AutoPullStopped::Unread, ended));
+            }
+            return;
+        }
+        (self.unasked_since, self.unread_asks) = (None, 0);
         self.tried_at = Some(ended);
         self.is_ask_due = false;
         if asked != Asked::TooLong {
@@ -531,13 +551,15 @@ impl OfRepository {
             // Its holder is done in a moment.
             Asked::Locked(_) => {
                 self.is_ask_due = true;
+                self.was_not_asked(ended);
                 None
             }
             Asked::TooLong => {
                 self.too_long = self.too_long.saturating_add(1);
+                self.no_answer_since = no_answer_since.or(Some(ended));
                 (usize::from(self.too_long) >= LONGEST.len()).then_some(AutoPullStopped::TooSlow)
             }
-            Asked::Stopped => None,
+            Asked::Stopped | Asked::Unread => None,
         };
         self.ask_stopped = stopped.map(|because| (because, ended));
     }

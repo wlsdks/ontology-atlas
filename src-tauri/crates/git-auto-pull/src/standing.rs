@@ -10,7 +10,7 @@ use crate::rules::{AgentThere, InWay, WaitsFor};
 use crate::state::{AutoPullNeed, AutoPullNewsNow, AutoPullState, AutoPullStopped};
 
 /// This many looks in a row that Git did not answer are told; one alone is a busy computer.
-const UNREAD_TOLD_FROM: u8 = 3;
+pub(crate) const UNREAD_TOLD_FROM: u8 = 3;
 /// A wait that only a person ends is told once it held for this long,
 const LONG_WAIT_MS: i64 = 60 * 60_000;
 /// and the oldest commit that waits is older than this. A file edited a minute ago is nobody's task.
@@ -63,6 +63,10 @@ pub(crate) struct OfRepository {
     pub(crate) is_ask_due: bool,
     /// A person asked, so a move Git refused is tried once more.
     pub(crate) is_move_due: bool,
+    /// Since when a check of origin is due that did not reach it, for a reason that ends by itself.
+    pub(crate) unasked_since: Option<Moment>,
+    /// How many times in a row Git did not say whether a fetch is safe.
+    pub(crate) unread_asks: u8,
     /// How many tries in a row ran out of time.
     pub(crate) too_long: u8,
     /// Why the last ask got nothing, where neither the network nor the sign-in is the reason.
@@ -236,7 +240,9 @@ impl OfRepository {
 
     pub(crate) fn state(&self) -> AutoPullState {
         let before = self.at_rest();
-        if self.is_asking || before.is_none() {
+        let is_unknown = self.unasked_since.is_some() || self.unread > 0;
+        let is_due = is_unknown && before == Some(AutoPullState::Current);
+        if self.is_asking || is_due || before.is_none() {
             let before = before.map(Box::new);
             return AutoPullState::Checking { before };
         }
@@ -258,20 +264,22 @@ impl OfRepository {
             _ if let Some(since) = self.sign_in_since => AutoPullState::SignIn { since_at: since },
             Standing::Stopped(because, commits) => stopped(because, *commits),
             Standing::Waits(what, commits) => waiting(what, *commits),
-            Standing::Current => self.with_nothing_to_bring(),
+            Standing::Current => return self.with_nothing_to_bring(),
         })
     }
 
-    fn with_nothing_to_bring(&self) -> AutoPullState {
-        if let Some((because, _)) = &self.ask_stopped {
+    /// `None` before origin ever answered: that `main` holds all of it is not known then.
+    fn with_nothing_to_bring(&self) -> Option<AutoPullState> {
+        Some(if let Some((because, _)) = &self.ask_stopped {
             stopped(because, 0)
         } else if let Some(since) = self.no_answer_since {
             AutoPullState::NoAnswer { since_at: since }
         } else if let Some((at, commits)) = self.brought {
             AutoPullState::Brought { at, commits }
         } else {
+            self.asked_at?;
             AutoPullState::Current
-        }
+        })
     }
 
     /// Since when the present wait or stop holds.

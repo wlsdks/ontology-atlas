@@ -241,7 +241,9 @@ fn a_press_that_waits_for_the_remote_ends_the_ask_and_goes_first() {
     let waited = presses.join().unwrap();
     assert!(waited < Duration::from_secs(10), "{waited:?}");
     assert_eq!(world.need_kinds(), Vec::<Value>::new());
-    assert_eq!(world.state()["kind"], "current");
+    let checking = json!({ "kind": "checking", "before": null });
+    assert_eq!(world.state(), checking, "origin never answered");
+    assert_eq!(world.read().asked_at, None);
 }
 
 #[test]
@@ -253,7 +255,7 @@ fn a_move_git_refuses_is_told_and_not_tried_again() {
     let real = std::env::var("PATH").unwrap();
     let body = format!(
         "PATH='{real}'\nfor word in \"$@\"; do\n[ \"$word\" = merge ] && {{ echo x >> '{}'; \
-         echo 'fatal: no such luck' >&2; exit 1; }}\ndone\nexec git \"$@\"",
+         echo 'warning: of a setting' >&2; echo 'fatal: no such luck' >&2; exit 1; }}\ndone\nexec git \"$@\"",
         tried.display()
     );
     test_git_settings::write_stand_in(&folder.join("git"), &body);
@@ -388,7 +390,8 @@ fn a_lock_another_fetch_holds_is_tried_again_in_a_minute_and_an_old_one_is_named
     fs::write(&lock, "").unwrap();
     date(&lock, world.time());
     world.after_minutes(0);
-    assert_eq!(world.state()["kind"], "current");
+    let checking = json!({ "kind": "checking", "before": null });
+    assert_eq!(world.state(), checking);
     assert_eq!(world.need_kinds(), Vec::<Value>::new());
     world.after_minutes(1);
     assert_eq!(count(&asked), 2);
@@ -426,7 +429,8 @@ fn a_fetch_that_is_too_slow_gets_longer_twice_and_then_a_person_is_told() {
         world.after_minutes(10);
         let took = began.elapsed();
         assert!(took >= longest, "{took:?} for {longest:?}");
-        assert_ne!(world.state()["kind"], "no-answer");
+        let kind = world.state()["kind"].clone();
+        assert!(kind == "no-answer" || kind == "stopped", "{kind}");
     }
     assert_eq!(world.state()["because"]["kind"], "too-slow");
     assert_eq!(world.need_kinds(), ["stopped"]);
@@ -693,4 +697,129 @@ fn a_main_that_comes_to_stand_for_the_open_branch_leaves_that_one_alone() {
     assert_eq!(world.git(&["rev-parse", "mine"]), mine);
     assert_eq!(world.git(&["status", "--porcelain"]), "");
     assert_eq!(everything_in(&world.work).0, before);
+}
+
+/// A setting Git warns of beside every answer. It is an old one that many a person still has.
+fn with_a_warning(label: &str) -> World {
+    let world = World::switched_on(label);
+    world.git(&["config", "core.fsyncObjectFiles", "true"]);
+    world
+}
+
+#[test]
+fn a_warning_of_git_beside_its_answer_keeps_origin_from_nothing() {
+    let world = with_a_warning("auto-pull-warned-fetch");
+    let (folder, asked) = listening(&world, "");
+    let _git = installed(&folder);
+    world.after_minutes(0);
+    assert_eq!(count(&asked), 1);
+    assert_eq!(world.state(), json!({ "kind": "current" }));
+    assert_eq!(world.read().asked_at, Some(world.time()));
+}
+
+#[test]
+fn a_warning_of_git_beside_its_answer_holds_no_move_back() {
+    let world = with_a_warning("auto-pull-warned-move");
+    // Brought by the person, so that the move alone is what is tried here.
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.git(&["fetch", "-q", "origin"]);
+    world.after_minutes(0);
+    assert_eq!(world.main(), after);
+    assert_eq!(world.move_lines()[1]["became"], "done");
+    assert_eq!(world.state()["kind"], "brought");
+}
+
+#[test]
+fn a_warning_of_git_beside_its_answer_holds_no_move_by_name_back() {
+    let world = with_a_warning("auto-pull-warned-name");
+    world.git(&["switch", "-q", "-c", "mine"]);
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.git(&["fetch", "-q", "origin"]);
+    world.after_minutes(0);
+    assert_eq!(world.main(), after);
+    assert_eq!(world.move_lines()[1]["became"], "done");
+}
+
+/// Git does not say what the name stands for that a fetch would write.
+#[test]
+fn a_check_that_did_not_reach_origin_is_never_told_as_up_to_date() {
+    let world = World::switched_on("auto-pull-guard-error");
+    world.after_minutes(0);
+    let answered = world.read().asked_at;
+    assert_eq!(world.state(), json!({ "kind": "current" }));
+    let (folder, asked) = (world.dir.join("breaks"), world.dir.join("asked"));
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(&asked, "").unwrap();
+    let real = std::env::var("PATH").unwrap();
+    let body = format!(
+        "PATH='{real}'\nfor word in \"$@\"; do\n[ \"$word\" = fetch ] && echo x >> '{}'\n\
+         [ \"$word\" = symbolic-ref ] && {{ echo 'fatal: broken' >&2; exit 128; }}\ndone\n\
+         exec git \"$@\"",
+        asked.display()
+    );
+    test_git_settings::write_stand_in(&folder.join("git"), &body);
+    let git = installed(&folder);
+    world.after_minutes(10);
+    let checking = json!({ "kind": "checking", "before": { "kind": "current" } });
+    assert_eq!(world.state(), checking);
+    assert_eq!(world.need_kinds(), Vec::<Value>::new());
+    world.after_minutes(1);
+    world.after_minutes(1);
+    let unread = json!({ "kind": "stopped", "because": { "kind": "unread" }, "commits": 0 });
+    assert_eq!(world.state(), unread);
+    assert_eq!(world.need_kinds(), ["stopped"]);
+    assert_eq!((world.read().asked_at, count(&asked)), (answered, 0));
+    drop(git);
+    world.after_minutes(1);
+    assert_eq!(world.state(), json!({ "kind": "current" }));
+    assert_eq!(world.read().asked_at, Some(world.time()));
+}
+
+/// The person's own Fetch or Push is at the remote as the check is due.
+#[test]
+fn a_check_that_found_the_remote_taken_is_not_told_as_up_to_date() {
+    let world = World::switched_on("auto-pull-remote-taken");
+    world.after_minutes(0);
+    let answered = world.read().asked_at;
+    let taken = world.turns.wait(claims_of(&world.work, Part::Remote));
+    world.after_minutes(10);
+    let checking = json!({ "kind": "checking", "before": { "kind": "current" } });
+    assert_eq!(world.state(), checking);
+    assert_eq!(world.read().asked_at, answered);
+    drop(taken);
+    world.after_minutes(1);
+    assert_eq!(world.state(), json!({ "kind": "current" }));
+}
+
+/// Git does not say how the repository stands, and so no check of origin began either.
+#[test]
+fn a_look_without_an_answer_is_not_told_as_up_to_date() {
+    let world = World::switched_on("auto-pull-unread-look");
+    world.after_minutes(0);
+    let answered = world.read().asked_at;
+    let folder = world.dir.join("silent");
+    fs::create_dir_all(&folder).unwrap();
+    let real = std::env::var("PATH").unwrap();
+    // Told apart from the read of the page, which asks the same.
+    let silent = world.dir.join("is-silent");
+    let body = format!(
+        "PATH='{real}'\nfor word in \"$@\"; do\n\
+         [ \"$word\" = for-each-ref ] && [ -e '{}' ] && exit 128\ndone\nexec git \"$@\"",
+        silent.display()
+    );
+    test_git_settings::write_stand_in(&folder.join("git"), &body);
+    let _git = installed(&folder);
+    let after_silent_minutes = |minutes: i64| {
+        fs::write(&silent, "").unwrap();
+        world.after_minutes(minutes);
+        fs::remove_file(&silent).unwrap();
+        world.state()
+    };
+    let checking = json!({ "kind": "checking", "before": { "kind": "current" } });
+    assert_eq!(after_silent_minutes(10), checking);
+    assert_eq!(after_silent_minutes(1), checking);
+    assert_eq!(after_silent_minutes(1)["because"]["kind"], "unread");
+    assert_eq!(world.read().asked_at, answered);
+    world.after_minutes(1);
+    assert_eq!(world.state(), json!({ "kind": "current" }));
 }

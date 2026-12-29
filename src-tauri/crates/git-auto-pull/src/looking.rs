@@ -10,6 +10,7 @@ use git_calls::repo::{find_repo_root, get_remote_url};
 use git_calls::runner::{
     LocalReadFailure, filtered_files, is_refused_by_settings, lone_local_git_read,
     merge_starts_named_signer, refuse_setting_changed_on_the_way, replaces_a_filter, run_git,
+    run_git_with_input,
 };
 use git_calls::worktree_places::{checkout_dir, modified};
 use git_review::arriving::{ArrivesBy, Arriving};
@@ -153,11 +154,20 @@ pub(crate) fn is_written_elsewhere(top: &Path, name: &str) -> Result<bool, Strin
 }
 
 fn stands_for_another(top: &Path, name: &str) -> Result<bool, String> {
-    let out = run_git(top, &["symbolic-ref", "-q", name])?;
-    if out.success || out.stderr.trim().is_empty() {
-        Ok(out.success)
-    } else {
-        Err(format!("git symbolic-ref {name}: {}", out.stderr.trim()))
+    says_yes(top, &["symbolic-ref", "-q", name])
+}
+
+/// The answer to a question of yes or no, by Git's exit code alone: it may warn of a setting beside either.
+pub(crate) fn says_yes(top: &Path, args: &[&str]) -> Result<bool, String> {
+    let out = run_git_with_input(top, args, b"")?;
+    match out.code {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        _ => Err(format!(
+            "git {}: {}",
+            args.join(" "),
+            out.stderr_text().trim()
+        )),
     }
 }
 

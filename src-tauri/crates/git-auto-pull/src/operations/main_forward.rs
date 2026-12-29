@@ -5,14 +5,13 @@ use atlas_contract::{Act, Budget, Halt, Operation, wire};
 use git_calls::changed::{Changed, changed_and_said};
 use git_calls::classify::first_nonempty_line;
 use git_calls::repo::checked_out_ref;
-use git_calls::runner::run_git;
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::AskedVault;
 
 use crate::AutoPull;
 use crate::act_failure::AutoPullFailure;
-use crate::looking::{Found, Main, Place, Seen, find_main, is_written_elsewhere, look};
+use crate::looking::{Found, Main, Place, Seen, find_main, is_written_elsewhere, look, says_yes};
 use crate::origin::NO_OTHER_ADDRESS;
 use crate::reading::Asked;
 use crate::rules::waits_for;
@@ -73,14 +72,18 @@ impl AutoPull {
     }
 }
 
+/// The line of Git that names the error, where it warned of something else before.
+fn why(said: &str) -> Option<String> {
+    let is_error = |line: &&str| line.starts_with("fatal: ") || line.starts_with("error: ");
+    let error = said.lines().map(str::trim).find(is_error);
+    error
+        .map(String::from)
+        .or_else(|| first_nonempty_line(said))
+}
+
 /// Whether the branch `name` holds `commit`, also where somebody added to it since.
 fn has(top: &Path, name: &str, commit: &str) -> Result<bool, String> {
-    let out = run_git(top, &["merge-base", "--is-ancestor", commit, name])?;
-    if out.success || out.stderr.trim().is_empty() {
-        Ok(out.success)
-    } else {
-        Err(out.stderr)
-    }
+    says_yes(top, &["merge-base", "--is-ancestor", commit, name])
 }
 
 impl Performs<MainForward> for AutoPull {
@@ -177,7 +180,7 @@ impl Performs<MainForward> for AutoPull {
                 Became::Unknown
             }
             Changed::NotDone => {
-                let line = first_nonempty_line(&said).unwrap_or_default();
+                let line = why(&said).unwrap_or_default();
                 self.standings().git_said(&asked.repository, line);
                 Became::NotDone(AutoPullFailure::GitStopped)
             }
