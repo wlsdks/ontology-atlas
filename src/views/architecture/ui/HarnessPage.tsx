@@ -21,7 +21,7 @@ import { cn } from '@/shared/lib/cn';
 
 import { HARNESS_VIEWS, harnessSearch } from '@/shared/lib/navigation/screen-searches';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
-import { useSavedRules } from '@/shared/lib/started-work/saved-rules';
+import { useSavedRules, useWhyRulesUnread } from '@/shared/lib/started-work/saved-rules';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
 import {
@@ -72,7 +72,7 @@ import { HarnessImproveView, ImproveStatusStrip } from './improve/HarnessImprove
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
 import { ImproveHeaderActions } from './improve/ImproveHeaderActions';
 import { RuleVersionsView } from './rule-versions/RuleVersionsView';
-import { SaveRules } from './rule-versions/SaveRules';
+import { RulesNotRead, SaveRules } from './rule-versions/SaveRules';
 import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
 import { holdFor } from '@/shared/lib/scheduling/delays';
 
@@ -230,6 +230,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   if (readRulesRoot !== undefined && readRulesRoot !== rulesRoot) setRulesRoot(readRulesRoot);
   /* Asked again with every read of the folder, since what stands in its rule files decides what a save would keep. */
   const rules = useSavedRules(rulesRoot, reportState.status === 'ready' ? reportState.report : null);
+  const whyUnread = useWhyRulesUnread(rulesRoot);
   const holdsVersions = !!rules && rules.versions.length > 0;
   /* Until the first answer the address stands: nothing is known to be missing. */
   const lacksVersions = askedView === 'versions' && !holdsVersions && (rulesRoot === null ? readRulesRoot !== undefined : rules !== undefined);
@@ -359,7 +360,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       </span>
     );
 
-  const saveRules = rules && rulesRoot !== null ? <SaveRules key={rulesRoot} project={rulesRoot} rules={rules} /> : null;
+  const saveRules = rules && rulesRoot !== null ? <SaveRules key={rulesRoot} project={rulesRoot} rules={rules} /> : whyUnread ? <RulesNotRead why={whyUnread} /> : null;
   const firstNotice = showFirstNotice ? (
     <ImproveFirstCheckNotice onRendered={reportNotice} onOpen={() => replaceSearch((previous) => withHarnessView(previous, 'improve'))} />
   ) : null;

@@ -9,8 +9,8 @@ use atlas_contract::{Millis, wire};
 use confined_files::epoch_milliseconds;
 use rule_versions::{
     IS_SUPPORTED_HERE, NotKept, NotLaid, NotRead, OfAProject, PLACE, RuleVersions, Rules,
-    SavedVersion, Unusable, UsualAnswer, VersionNumber, WhyNotRead, clear_left, files_to_leave_out,
-    lay,
+    SavedVersion, Unusable, UsualAnswer, VersionNumber, WhyNotRead, clear_in_turn, clear_left,
+    files_to_leave_out, has_copy, lay,
 };
 use terminal_host::OtherRules;
 
@@ -92,6 +92,25 @@ pub enum WhyRulesNotRead {
     NamesASecret,
     TooLarge,
     Unreadable,
+}
+
+/// Why the list of saved versions says nothing.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RulesListUnread {
+    Damaged,
+    WrittenByNewerAtlas,
+    Unreadable,
+}
+
+impl From<RulesUnusable> for RulesListUnread {
+    fn from(why: RulesUnusable) -> Self {
+        match why {
+            RulesUnusable::Damaged => Self::Damaged,
+            RulesUnusable::WrittenByNewerAtlas => Self::WrittenByNewerAtlas,
+            _ => Self::Unreadable,
+        }
+    }
 }
 
 /// What `model` reads from now on.
@@ -230,6 +249,7 @@ impl StartedWork {
             (task.folder.clone(), task.runs_with.rules.clone())
         };
         let Some(KeptRules { project, version }) = rules else {
+            self.clears_the_way(&folder)?;
             return Ok(None);
         };
         let laid = self.laid_in(&folder, &project, version);
@@ -250,10 +270,10 @@ impl StartedWork {
     ) -> Result<OtherRules, RulesUnusable> {
         let versions = self.held.rules.get().ok_or(RulesUnusable::Unreadable)?;
         let rules = versions.rules(project, version)?;
-        let place = PLACE.join("/");
-        let git = Git::at(folder, (self.settings.environment)());
-        let tracked = git.text(&["ls-files", "--cached", "-z", "--", &place]);
-        if !tracked.ok_or(RulesUnusable::NotWritten)?.is_empty() {
+        if self
+            .tracks_the_place(folder)
+            .ok_or(RulesUnusable::NotWritten)?
+        {
             return Err(RulesUnusable::PlaceTracked);
         }
         let leaves_out = files_to_leave_out(folder).ok_or(RulesUnusable::NotWritten)?;
@@ -261,6 +281,22 @@ impl StartedWork {
             leaves_out,
             laid: Arc::new(lay(folder, &rules)?),
         })
+    }
+
+    /// None where Git does not answer.
+    fn tracks_the_place(&self, folder: &Path) -> Option<bool> {
+        let git = Git::at(folder, (self.settings.environment)());
+        let tracked = git.text(&["ls-files", "--cached", "-z", "--", &PLACE.join("/")]);
+        tracked.map(|files| !files.is_empty())
+    }
+
+    /// An agent on its folder's own rules would read a copy that lies there as well.
+    fn clears_the_way(&self, folder: &Path) -> Result<(), UnopenedAgent> {
+        if !has_copy(folder) || self.tracks_the_place(folder) == Some(true) {
+            return Ok(());
+        }
+        clear_in_turn(folder)
+            .map_err(|why| UnopenedAgent::Folder(refused(VersionNumber::new(0), why)))
     }
 
     /// Has the task read its folder's own rules at every later start.
@@ -280,17 +316,19 @@ impl StartedWork {
 
     /// Takes away what a crash left of a task's copy, before the task is shown.
     pub(super) fn clear_left_rules(&self) {
-        let left: Vec<(Uuid, PathBuf)> = {
+        let left: Vec<(Uuid, PathBuf, bool)> = {
             let held = self.held();
             let tasks = held.tasks.iter();
             let may_have_left = tasks.filter(|task| task.may_have_left_rules());
             may_have_left
-                .map(|task| (task.id, task.folder.clone()))
+                .map(|task| (task.id, task.folder.clone(), task.runs_with.rules.is_some()))
                 .collect()
         };
-        for (id, folder) in left {
+        for (id, folder, is_on_a_version) in left {
+            let is_ours = is_on_a_version
+                || (has_copy(&folder) && self.tracks_the_place(&folder) == Some(false));
             // One that another Atlas uses is looked at again.
-            if clear_left(&folder).is_ok()
+            if (!is_ours || clear_left(&folder).is_ok())
                 && let Some(task) = self.held().find(id)
             {
                 task.is_cleared_of_rules = true;
@@ -312,7 +350,7 @@ impl StartedWork {
         let folder = match Rules::read(&checkout.top) {
             Err(found) => found.into(),
             Ok(rules) if rules.is_empty() => FolderRules::Nothing {},
-            Ok(rules) => match project.same_as(&rules) {
+            Ok(rules) => match versions.and_then(|all| all.same_as(&project, &rules)) {
                 Some(number) => FolderRules::SameAs {
                     number: number.get(),
                 },
@@ -367,7 +405,7 @@ impl StartedWork {
         }
         let project = versions.of(checkout.shared());
         let project = project.map_err(|_| RulesNotKept::FileUnread)?;
-        let same = project.same_as(&rules);
+        let same = versions.same_as(&project, &rules);
         Ok(same.unwrap_or_else(|| project.next_number()).get())
     }
 
@@ -450,7 +488,6 @@ impl StartedWork {
 impl Task {
     fn may_have_left_rules(&self) -> bool {
         self.is_of_earlier_run
-            && self.runs_with.rules.is_some()
             && !self.is_cleared_of_rules
             && !self.is_opening
             && self.last_agent.is_none()

@@ -858,12 +858,15 @@ it.each<[RulesUnusable, string[]]>([
   expect(screen.getAllByTestId('work-task-state')[0]).toHaveTextContent(words.notStarted);
 });
 
-it.each([['yes', 'version'], ['no', 'not-this-one']])('asks once after the first task on a version that is not the usual one (%s)', async (press, kind) => {
+it.each([['yes', 'version'], ['no', 'not-this-one']])('asks once after the first answer of a task on a version that is not the usual one (%s)', async (press, kind) => {
   Object.assign(saved, { rules: twoVersions, taken: [] });
-  await drawWithResult({ ...onV1, terminals: startedTask.terminals });
-  expect(screen.queryByTestId('work-keep-rules'), 'it still works').toBeNull();
-  cleanup();
   await drawWithResult({ ...onV1, terminals: [] });
+  expect(screen.queryByTestId('work-keep-rules'), 'no answer on it was heard').toBeNull();
+  cleanup();
+  const next = `account-${drawn + 1}`;
+  heard.ends = new Map([[next, { ...endOf(), task: next }]]);
+  // Claude Code answered, and waits in its terminal for the next message.
+  await drawWithResult({ ...onV1, terminals: startedTask.terminals });
   expect(screen.getByTestId('work-keep-rules')).toHaveTextContent('Use rules v1 for Opus from now on?');
   fireEvent.click(screen.getByTestId(`work-keep-rules-${press}`));
   await waitFor(() => expect(saved.taken).toEqual([[listed[0]!.repository, 'opus', { kind, number: 1 }]]));

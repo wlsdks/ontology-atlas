@@ -51,7 +51,7 @@ fn a_press_saves_once_and_a_number_is_never_given_again() {
         (ONE, ONE, TWO)
     );
     assert_eq!(kept.files(), 3);
-    assert_eq!(kept.now().same_as(&rules("a")), Some(ONE));
+    assert_eq!(kept.versions.same_as(&kept.now(), &rules("a")), Some(ONE));
     kept.versions.delete(&kept.shared(), TWO).unwrap();
     assert_eq!(kept.files(), 2);
     assert_eq!(kept.save("b"), VersionNumber::new(3));
@@ -135,6 +135,8 @@ fn a_changed_copy_is_not_used() {
     assert_eq!(read(), Err(Unusable::WrittenByNewerAtlas));
     std::fs::remove_file(&copy).unwrap();
     assert_eq!(read(), Err(Unusable::Gone));
+    assert_eq!(kept.versions.same_as(&kept.now(), &rules("a")), None);
+    assert_eq!(kept.save("a"), TWO, "the same rules can be saved again");
 }
 
 #[test]

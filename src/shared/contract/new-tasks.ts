@@ -165,7 +165,12 @@ export type RuleVersionsInput = {
  */
 repositoryPath: string, };
 
-export type RuleVersionsOutput = { "kind": "read", rules: SavedRules, } | { "kind": "unread", };
+export type RuleVersionsOutput = { "kind": "read", rules: SavedRules, } | { "kind": "no-project", } | { "kind": "unread", why: RulesListUnread, };
+
+/**
+ * Why the list of saved versions says nothing.
+ */
+export type RulesListUnread = "damaged" | "written-by-newer-atlas" | "unreadable";
 
 /**
  * The versions of one project, and how its folder stands beside them.

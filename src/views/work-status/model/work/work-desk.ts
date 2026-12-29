@@ -27,6 +27,8 @@ export interface DeskParts<Shown extends DeskTerminal> {
   asksReport: () => boolean;
   /** The task is off the list for good, and what else was kept for it can go. */
   onForgotten?: (task: string) => void;
+  /** A start was answered, so what tasks use may be another. */
+  onAnswered?: () => void;
 }
 
 /** The list's order, and the repository it was read for. */
@@ -204,7 +206,7 @@ export const canGoOn = (task: StartedTask): boolean => hasEnded(task) && task.ca
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
-export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, asksReport, onForgotten }: DeskParts<Shown>) {
+export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, asksReport, onForgotten, onAnswered }: DeskParts<Shown>) {
   let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
@@ -488,6 +490,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
         else await sleep(ROW_POLL_MS);
       }
       const answer = await answering;
+      onAnswered?.();
       await refresh();
       if (answer.is === 'refused') {
         // What was on offer may be what was refused, such as a name taken meanwhile.
@@ -617,9 +620,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     /** How the list last stood, for coming back before Monitor has read who waits. */
     lastLook: () => lastLook,
     keepLook(look: ListLook) {
-      const { branch, goesOnWith, rules } = boxOf(state.boxes, NEW_TASK);
+      const { branch, goesOnWith, model, rules } = boxOf(state.boxes, NEW_TASK);
       // A branch was named or chosen for one project, where another may need or have a different one.
-      if (lastLook && lastLook.root !== look.root && [branch, goesOnWith, rules].some((chosen) => chosen !== null)) editBox(NEW_TASK, { branch: null, goesOnWith: null, model: null, rules: null });
+      if (lastLook && lastLook.root !== look.root && [branch, goesOnWith, model, rules].some((chosen) => chosen !== null)) editBox(NEW_TASK, { branch: null, goesOnWith: null, model: null, rules: null });
       lastLook = look;
     },
   };

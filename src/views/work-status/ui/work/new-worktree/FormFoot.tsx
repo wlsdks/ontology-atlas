@@ -20,6 +20,10 @@ import type { WorktreeForm } from './use-worktree-form';
 /** The model of the person's own settings, which Atlas does not name to Claude Code. */
 const OWN_MODEL = '';
 
+/** What the choices are drawn from while the versions cannot be read. */
+const UNREAD: SavedRules = { versions: [], next: 1, folder: { kind: 'nothing' }, canBeUsedHere: true };
+const NOT_READ = 'not-read';
+
 const PRESS_KEY = { create: 'create', startHere: 'startHere', openTerminal: 'openTerminal', openTask: 'openIt', showOutside: 'showIt' } as const;
 
 export interface FormFootProps {
@@ -36,11 +40,12 @@ export interface FormFootProps {
 export function FormFoot({ form, isAgain, makingSinceMs, onAgentChosen, onPress }: FormFootProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
-  const { box, press, isWordless, isMaking, canPress, savedRules, edit } = form;
+  const { box, press, isWordless, isMaking, canPress, savedRules, lostRules, edit } = form;
   const leadsThere = press.does === 'openTask' || press.does === 'showOutside';
   const seconds = useSecondsSince(makingSinceMs);
   const lineId = useId();
-  const choices = press.does === 'create' && !box.opensTerminalOnly && savedRules?.canBeUsedHere && savedRules.versions.length > 0 ? savedRules : null;
+  const offered = savedRules?.canBeUsedHere && savedRules.versions.length > 0 ? savedRules : lostRules ? UNREAD : null;
+  const choices = press.does === 'create' && !box.opensTerminalOnly ? offered : null;
   const word = isAgain && press.does === 'create' ? t('createAgain') : t(PRESS_KEY[press.does]);
   const row = (
     <div className={cn('flex min-h-10 items-center', choices ? 'gap-2' : 'mt-6 gap-4')}>
@@ -81,7 +86,7 @@ export function FormFoot({ form, isAgain, makingSinceMs, onAgentChosen, onPress 
   return (
     <div className="mt-6">
       {row}
-      <LineBelow id={lineId} form={form} isMaking={makingSinceMs !== null} />
+      <LineBelow id={lineId} form={form} saved={choices} isMaking={makingSinceMs !== null} />
     </div>
   );
 }
@@ -91,6 +96,7 @@ function RulesChoice({ form: { box, isMaking, edit }, saved, describedBy }: { fo
   const t = useTranslations('ruleVersions');
   const optionsOf = useRulesOptions();
   const usual = usualRulesOf(saved, box.model);
+  const lost = saved === UNREAD && box.rules?.kind !== 'folder' ? { value: NOT_READ, label: box.rules ? t('rules', { number: box.rules.number }) : t('damaged'), description: box.rules ? t('damaged') : undefined, disabled: true } : null;
   return (
     <>
       <Select
@@ -110,8 +116,8 @@ function RulesChoice({ form: { box, isMaking, edit }, saved, describedBy }: { fo
         ariaLabel={t('rulesOf')}
         ariaDescribedby={describedBy}
         disabled={isMaking}
-        value={valueOfRules(box.rules ?? usual)}
-        options={optionsOf(saved, usual)}
+        value={lost?.value ?? valueOfRules(box.rules ?? usual)}
+        options={[...(lost ? [lost] : []), ...optionsOf(saved, usual)]}
         onChange={(value) => edit({ rules: rulesOfValue(value) })}
       />
       <span className="flex-1" />
@@ -119,13 +125,14 @@ function RulesChoice({ form: { box, isMaking, edit }, saved, describedBy }: { fo
   );
 }
 
-/** Under a row that the choices fill: the note, or what no version changes. */
-function LineBelow({ id, form, isMaking }: { id: string; form: WorktreeForm; isMaking: boolean }) {
+/** Under a row that the choices fill: the note, that the usual rules want a model, or what no version changes. */
+function LineBelow({ id, form, saved, isMaking }: { id: string; form: WorktreeForm; saved: SavedRules; isMaking: boolean }) {
   const t = useTranslations('ruleVersions');
+  const missesUsual = form.box.model === null && form.box.rules === null && saved.versions.some(({ usualOf }) => usualOf.length > 0);
   const { says, lacksAgent } = useNote(form, isMaking);
   return (
     <div className={cn('mt-3 flex min-h-6 min-w-0 items-center gap-2.5 break-keep text-body leading-body', says === null ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>
-      <p id={id} data-testid="new-worktree-note">{says ?? t('guards')}</p>
+      <p id={id} data-testid="new-worktree-note">{says ?? t(missesUsual ? 'pickModel' : 'guards')}</p>
       {lacksAgent ? <AgentsLink door="setUp" /> : null}
     </div>
   );
@@ -144,6 +151,7 @@ function Note({ form, isMaking }: { form: WorktreeForm; isMaking: boolean }) {
 /** One line at most: what blocks first, then what becomes of the text, then what the branch lacks. */
 function useNote(form: WorktreeForm, isMaking: boolean): { says: string | null; lacksAgent: boolean } {
   const t = useTranslations('workStatus.startWork');
+  const ofRules = useTranslations('ruleVersions');
   const { box, press, chosen, isEmpty, place, projects, hasNoCommit, would } = form;
   const unread = isEmpty ? null : textWithoutAgent(chosen === null && box.branch === null, box.opensTerminalOnly);
   const lacksAgent = !box.opensTerminalOnly && would?.agentMissing === true && press.does !== 'openTask' && press.does !== 'showOutside';
@@ -154,6 +162,7 @@ function useNote(form: WorktreeForm, isMaking: boolean): { says: string | null; 
     if (lacksAgent) return t('agentMissing');
     if (press.does === 'openTask') return isEmpty ? null : t('openItNote');
     if (press.does === 'showOutside') return isEmpty ? null : t('showItNote');
+    if (form.lostRules && !box.opensTerminalOnly && box.rules?.kind !== 'folder') return ofRules('pickFolder');
     if (unread !== null) return t(unread === 'names' ? 'terminalNames' : 'terminalTitles');
     if ((chosen?.apart?.behind ?? 0) > 0) return t('behindNote');
     return form.isWordless && form.canPress ? t('opensEmpty') : null;

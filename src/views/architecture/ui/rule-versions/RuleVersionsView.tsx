@@ -43,6 +43,12 @@ export function RuleVersionsView({ project, rules }: { project: string; rules: S
   );
 }
 
+/** The newest version before `number` that can be read, or the folder's own rules. */
+function rulesBefore({ versions }: SavedRules, number: number): UsualRules {
+  const before = versions.find((version) => version.canBeRead && version.number < number);
+  return before ? { kind: 'version', number: before.number } : { kind: 'folder' };
+}
+
 function ModelList({ project, rules }: { project: string; rules: SavedRules }) {
   const t = useTranslations('ruleVersions');
   const id = useId();
@@ -61,7 +67,7 @@ function ModelList({ project, rules }: { project: string; rules: SavedRules }) {
       <ul className="border-t border-[color:var(--color-border-soft)]">
         {CLAUDE_MODELS.map(({ id: model, name }) => {
           const usual = usualRulesOf(rules, model);
-          const older = usual.kind === 'version' ? rules.versions.find(({ number, canBeRead }) => canBeRead && number < usual.number) : undefined;
+          const before = usual.kind === 'folder' ? null : rulesBefore(rules, usual.number);
           return (
             <li key={model} data-model={model} className={cn(ROW, 'grid-cols-[6rem_10rem_minmax(0,1fr)]')}>
               <span id={`${id}-${model}`} className={NAME}>{name}</span>
@@ -74,7 +80,20 @@ function ModelList({ project, rules }: { project: string; rules: SavedRules }) {
                 onChange={(value) => void take(model, rulesOfValue(value))}
               />
               {failed === model ? <p role="alert" className="text-body leading-body text-[color:var(--color-danger-text)]">{t('notSet')}</p>
-                : older ? <Button variant="ghost" size="sm" data-testid="rule-versions-back" disabled={asked !== null} className="-ml-3.5 justify-self-start tabular-nums" onClick={() => void take(model, { kind: 'version', number: older.number })}>{t('goBack', { model: name, number: older.number })}</Button> : null}
+                : before ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="rule-versions-back"
+                    disabled={asked !== null}
+                    className="justify-self-start tabular-nums"
+                    aria-label={before.kind === 'folder' ? t('goBack.folderNamed', { model: name }) : t('goBack.named', { model: name, number: before.number })}
+                    // The second press of a double click would go back once more.
+                    onClick={({ detail }) => { if (detail < 2) void take(model, before); }}
+                  >
+                    {before.kind === 'folder' ? t('goBack.folder') : t('goBack.press', { number: before.number })}
+                  </Button>
+                ) : null}
             </li>
           );
         })}

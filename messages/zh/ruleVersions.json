@@ -16,16 +16,30 @@
   "rulesOf": "规则",
   "ownModel": "默认模型",
   "guards": "阻止机密文件等权限和钩子在任何版本中都不变。",
+  "pickModel": "选择模型后，会按该模型的常用规则启动。",
+  "pickFolder": "现在无法读取已保存的规则。选择你文件夹的规则即可启动。",
   "whileRuns": "正在按规则 v{number} 工作。如果你在此文件夹中自己启动 claude，它也会读取文件夹的规则。",
+  "readsBoth": "如果你在此文件夹中自己启动 claude，它也会读取文件夹的规则。",
   "layFailed": "无法使用规则 v{number}，因此没有启动任何内容。{reason}",
   "listUnread": "无法读取已保存的规则版本，因此没有启动任何内容。请用你文件夹的规则重新开始。",
+  "listNotRead": {
+    "damaged": "已保存的规则版本列表已损坏，无法使用或保存版本。任务会按你文件夹的规则启动。",
+    "writtenByNewerAtlas": "这些规则版本由更新的 Atlas 保存。更新 Atlas 后即可使用。",
+    "unreadable": "现在无法读取已保存的规则版本。请重新读取文件再试。"
+  },
+  "copyStillRead": "此工作树中另一个代理仍在读取已保存的规则，因此没有启动任何内容。请先结束它，然后重试。",
   "onFolder": "用我文件夹的规则开始",
   "tryAgain": "重试",
   "keepAsk": "以后 {model} 都用规则 v{number} 吗？",
   "keepYes": "以后都用 v{number}",
   "keepNo": "仅此一次",
-  "goBack": "让 {model} 用回 v{number}",
-  "onlyHere": "目前只在 Atlas 中。队友和其他终端不会读取。",
+  "goBack": {
+    "press": "用回 v{number}",
+    "named": "让 {model} 用回 v{number}",
+    "folder": "用回我文件夹的规则",
+    "folderNamed": "让 {model} 用回我文件夹的规则"
+  },
+  "onlyHere": "保存的规则只在这台电脑的 Atlas 中。在这里的更改从下一个任务开始生效，正在运行的任务保持不变。",
   "onlyOne": "目前只有 v{number}。修改规则后再保存一次。",
   "reason": {
     "gone": "该版本已被删除。",
@@ -37,13 +51,13 @@
     "placeInUse": "此工作树中还有另一个智能体在读取某个版本。",
     "noRoom": "磁盘已满。",
     "notWritten": "无法把文件放入工作树。",
-    "otherProgram": "你的 shell 中 claude 是别名或其他程序，或者启动文件指定了另一个账户文件夹，因此 Atlas 无法传入该版本。"
+    "otherProgram": "你的 shell 中 claude 是别名或其他程序，或者启动文件指定了另一个账户文件夹，因此 Atlas 无法传入该版本。修改后请重试。"
   },
   "usualFolder": "常用规则",
-  "models": "各模型读取的规则",
+  "models": "选择模型启动时读取的规则",
   "saved": "已保存的版本",
   "usedBy": "使用者",
-  "damaged": "已损坏，无法使用",
+  "damaged": "现在无法读取",
   "notSet": "没能更改。请稍后再试。",
   "more": "再显示 {count} 个较早的版本",
   "delete": {

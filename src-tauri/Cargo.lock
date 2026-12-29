@@ -5901,7 +5901,6 @@ name = "rule-versions"
 version = "0.1.0"
 dependencies = [
  "confined-files",
- "rustix",
  "serde",
  "serde_json",
  "sha2",

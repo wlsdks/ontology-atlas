@@ -48,8 +48,8 @@ pub use who_is_signed_in::signed_in;
 
 use rules::RunsWith;
 pub use rules::{
-    ChosenRules, FolderRules, RulesNotKept, SavedRules, SavedRulesVersion, UsualRules,
-    WhyRulesNotRead,
+    ChosenRules, FolderRules, RulesListUnread, RulesNotKept, SavedRules, SavedRulesVersion,
+    UsualRules, WhyRulesNotRead,
 };
 
 pub use new_tasks::{
@@ -586,12 +586,7 @@ impl StartedWork {
         }
         // Another press in the same box may have come first meanwhile.
         held.check_box(ask.id)?;
-        let is_this_ask = |task: &&Task| {
-            task.phase == Phase::Making
-                && task.shared == project.shared
-                && task.message.as_deref() == Some(&message)
-        };
-        if held.tasks.iter().any(|task| is_this_ask(&task)) {
+        if held.is_making(&project.shared, &message) {
             return Err(Refusal::AlreadyStarting.into());
         }
         let reserved = held.being_made(&project.shared);
@@ -1147,6 +1142,15 @@ impl Held {
         occupied.collect()
     }
 
+    /// Whether the same ask is under way, as after a second press in another box.
+    fn is_making(&self, shared: &Path, message: &str) -> bool {
+        self.tasks.iter().any(|task| {
+            task.phase == Phase::Making
+                && task.shared == shared
+                && task.message.as_deref() == Some(message)
+        })
+    }
+
     fn being_made(&self, shared: &Path) -> Reserved {
         let tasks = self.tasks.iter();
         let making = tasks.filter(|task| task.phase == Phase::Making);
@@ -1227,7 +1231,7 @@ impl Task {
             version: self.runs_with.rules.as_ref()?.version.get(),
             refused: self
                 .rules_refused
-                .or(is_another.then_some(RulesUnusable::OtherProgram)),
+                .or_else(|| is_another.then_some(RulesUnusable::OtherProgram)),
         })
     }
 

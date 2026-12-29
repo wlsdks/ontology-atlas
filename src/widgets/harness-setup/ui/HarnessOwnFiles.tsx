@@ -77,7 +77,7 @@ export function HarnessOwnFiles({
       <HarnessPanes columns="own" list={list}>
         <HarnessListPane id={listId} scrollKey={scrollScope && `${scrollScope}:context`} className="gap-4.5 pt-3 pr-3 pl-7 @max-fold/page:pr-7">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-3 pt-3">
-            <h2 id={titleId} className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+            <h2 id={titleId} className="text-balance text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
               {t('ownFiles.title')}
             </h2>
             {headAction}

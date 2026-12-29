@@ -68,6 +68,8 @@ export interface WorktreeForm {
   unusable?: string;
   /** The versions of its rules; `null` where none can be read, `undefined` until that is known. */
   savedRules: SavedRules | null | undefined;
+  /** A model or a version was picked, and the versions can no longer be read. */
+  lostRules: boolean;
   press: StartPress;
   canPress: boolean;
   edit: (patch: Partial<StartBox>) => void;
@@ -111,11 +113,13 @@ export function useWorktreeForm({ boxKey, task, repository, projects, unusable, 
   }, [isGone, namesake?.reference, desk, boxKey]);
   const savedRules = useSavedRules(readable, box.refusal);
   const picked = box.rules?.kind === 'version' ? box.rules.number : null;
+  const isPicked = box.model !== null || box.rules !== null;
   // A start would go on with a model or a version that the window no longer offers.
-  const cannotOffer = !isMaking && (savedRules === null ? box.model !== null || box.rules !== null : savedRules !== undefined && picked !== null && savedRules.versions.every(({ number }) => number !== picked));
+  const hasNone = savedRules?.versions.length === 0;
+  const cannotOffer = !isMaking && (hasNone ? isPicked : !!savedRules && picked !== null && savedRules.versions.every(({ number }) => number !== picked));
   useEffect(() => {
-    if (cannotOffer) desk.editBox(boxKey, savedRules === null ? { model: null, rules: null } : { rules: null });
-  }, [cannotOffer, savedRules, desk, boxKey]);
+    if (cannotOffer) desk.editBox(boxKey, hasNone ? { model: null, rules: null } : { rules: null });
+  }, [cannotOffer, hasNone, desk, boxKey]);
   const asksReport = reportPreference.use();
   // Settings opens over this form: what is kept there changes what a start makes of the same words.
   const keptForIt = useToldChoices(readable);
@@ -156,8 +160,9 @@ export function useWorktreeForm({ boxKey, task, repository, projects, unusable, 
     hasNoCommit: refusal?.is === 'noCommit',
     unusable: cannot,
     savedRules,
+    lostRules: savedRules === null && isPicked,
     press,
-    canPress: cannot === undefined && place !== null && (leadsThere || (standing === null && !isCounting && !isGone && chosen?.stand.is !== 'missing')),
+    canPress: cannot === undefined && place !== null && !cannotOffer && (savedRules !== undefined || !isPicked) && (leadsThere || (standing === null && !isCounting && !isGone && chosen?.stand.is !== 'missing')),
     edit: (patch) => desk.editBox(boxKey, { ...patch, refusal: null }),
     chooseProject: (path) => {
       setLastChosen(null);

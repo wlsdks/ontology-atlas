@@ -143,11 +143,14 @@ describe('the desk', () => {
     const { desk } = deskOver([]);
     const look = (root: string) => desk.keepLook({ root } as Parameters<typeof desk.keepLook>[0]);
     look('/code/shop');
-    desk.editBox(NEW_TASK, { text: 'fix login', branch: 'mine' });
+    desk.editBox(NEW_TASK, { text: 'fix login', branch: 'mine', model: 'opus' });
     look('/code/shop');
     expect(desk.read().boxes[NEW_TASK]).toMatchObject({ branch: 'mine' });
     look('/code/other');
-    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ text: 'fix login', branch: null });
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ text: 'fix login', branch: null, model: null });
+    desk.editBox(NEW_TASK, { model: 'opus' });
+    look('/code/shop');
+    expect(desk.read().boxes[NEW_TASK], 'a model alone').toMatchObject({ model: null });
   });
 
   it('drops an answer that a later question overtook', async () => {

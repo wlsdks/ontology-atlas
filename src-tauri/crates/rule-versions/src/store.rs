@@ -93,15 +93,6 @@ impl OfAProject {
         about_it.map(|(model, _)| model.as_str())
     }
 
-    /// The version that says the same as `rules`.
-    pub fn same_as(&self, rules: &Rules) -> Option<VersionNumber> {
-        let fingerprint = rules.fingerprint();
-        let mut newest_first = self.versions.iter().rev();
-        newest_first
-            .find(|version| version.fingerprint == fingerprint)
-            .map(|version| version.number)
-    }
-
     pub fn next_number(&self) -> VersionNumber {
         VersionNumber(self.last_number + 1)
     }
@@ -177,6 +168,15 @@ impl RuleVersions {
         Ok(list.projects.get(&key).cloned().unwrap_or_default())
     }
 
+    /// The newest version of `project` that says the same as `rules`, and can be read.
+    pub fn same_as(&self, project: &OfAProject, rules: &Rules) -> Option<VersionNumber> {
+        let fingerprint = rules.fingerprint();
+        let mut newest_first = project.versions.iter().rev();
+        newest_first
+            .find(|version| version.fingerprint == fingerprint && self.rules_in(version).is_ok())
+            .map(|version| version.number)
+    }
+
     /// The version that says so already, or the next one.
     pub fn save(
         &self,
@@ -192,7 +192,7 @@ impl RuleVersions {
         let path = self.copy_at(copy);
         let mut is_written = false;
         let saved = self.change(shared, |project| {
-            if let Some(same) = project.same_as(rules) {
+            if let Some(same) = self.same_as(project, rules) {
                 return Ok(same);
             }
             if !is_written {
@@ -210,21 +210,18 @@ impl RuleVersions {
             });
             Ok(number)
         });
-        let is_listed = saved.is_ok()
-            && self.list().is_ok_and(|list| {
-                matches!(list, StoredRecord::Own(list) if list.projects.values()
-                    .any(|project| project.versions.iter().any(|version| version.copy == copy)))
-            });
-        if is_written && !is_listed {
-            // Nothing names it.
-            let _ = std::fs::remove_file(&path);
+        if is_written && self.names_no(copy) {
+            remove_copy(&path);
         }
         saved
     }
 
     pub fn rules(&self, shared: &Path, number: VersionNumber) -> Result<Rules, Unusable> {
         let project = self.of(shared)?;
-        let version = project.find(number).ok_or(Unusable::Gone)?;
+        self.rules_in(project.find(number).ok_or(Unusable::Gone)?)
+    }
+
+    fn rules_in(&self, version: &SavedVersion) -> Result<Rules, Unusable> {
         match read_copy(&self.copy_at(version.copy)) {
             Ok(StoredRecord::Own(copy)) => {
                 let files = copy.into_inner().files;
@@ -285,11 +282,7 @@ impl RuleVersions {
             }
             Ok(project.versions.remove(at).copy)
         })?;
-        let path = self.copy_at(copy);
-        if let Ok(record) = read_copy(&path) {
-            // The list no longer names it, whether or not it goes.
-            let _ = remove_stored(&path, record);
-        }
+        remove_copy(&self.copy_at(copy));
         Ok(())
     }
 
@@ -333,6 +326,18 @@ impl RuleVersions {
         Err(NotKept::NotSaved)
     }
 
+    /// Whether the list was read and `copy` is in it nowhere.
+    fn names_no(&self, copy: Uuid) -> bool {
+        match self.list() {
+            Ok(StoredRecord::Absent) => true,
+            Ok(StoredRecord::Own(list)) => {
+                let mut versions = list.projects.values().flat_map(OfAProject::versions);
+                versions.all(|version| version.copy != copy)
+            }
+            Ok(StoredRecord::Damaged(_) | StoredRecord::Newer) | Err(_) => false,
+        }
+    }
+
     fn list(&self) -> io::Result<StoredRecord<List>> {
         let path = self.folder.join(LIST);
         read_stored_within(&path, FORMAT_FIELD, FORMAT, LONGEST_LIST, |bytes| {
@@ -362,6 +367,13 @@ impl OfAProject {
             return Err(NotKept::NoSuchVersion);
         }
         Ok(self.usual.insert(model.to_owned(), number))
+    }
+}
+
+/// Of a copy the list names nowhere, whether or not it goes.
+fn remove_copy(path: &Path) {
+    if let Ok(record) = read_copy(path) {
+        let _ = remove_stored(path, record);
     }
 }
 

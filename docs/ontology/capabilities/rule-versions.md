@@ -13,7 +13,7 @@ created_by: "agent:claude-code"
 
 Saves what Claude Code reads in a repository as a numbered version, lets one task or one model read an earlier version, and puts a model back on it in one press.
 
-A version is laid into the task's own worktree only, when its agent opens and never before; if it cannot be laid, no agent starts and the task keeps the reason (`src-tauri/crates/started-work/src/tasks/rules.rs:L225-L243`).
+A version is laid into the task's own worktree only, when its agent opens and never before; if it cannot be laid, no agent starts and the task keeps the reason (`src-tauri/crates/started-work/src/tasks/rules.rs:L244-L263`).
 
 ## Includes
 - Saving `CLAUDE.md`, `.claude/rules/` and the files they bring in: `Rules::read`.

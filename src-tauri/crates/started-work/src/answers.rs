@@ -148,7 +148,7 @@ pub enum Refusal {
     /// See [`Place::Unknown`].
     FolderUnknown,
     /// The version of the rules it is to read cannot be used, so nothing was started. Version 0 is none: the
-    /// usual one could not be looked up.
+    /// usual one could not be looked up, or the task reads its folder's rules and a copy still lies there.
     Rules {
         version: u32,
         why: RulesUnusable,

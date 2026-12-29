@@ -3,17 +3,22 @@
 //!
 //! A copy holds text an agent only reads: never permissions, hooks or settings, so no pick takes a guard away.
 
+#![cfg_attr(
+    test,
+    expect(
+        clippy::disallowed_methods,
+        reason = "a test makes its project, and the links in it, with the plain file calls"
+    )
+)]
+
 mod brought_in;
-#[cfg(unix)]
-mod laid;
-#[cfg(not(unix))]
-#[path = "laid_elsewhere.rs"]
 mod laid;
 mod left_out;
 mod rules;
 mod store;
 
-pub use laid::{Laid, NotLaid, clear_left, lay};
+pub use confined_files::{LaidFolder, NotLaid};
+pub use laid::{clear_in_turn, clear_left, has_copy, lay};
 pub use left_out::files_to_leave_out;
 pub use rules::{NotRead, Rules, WhyNotRead};
 pub use store::{
@@ -24,4 +29,4 @@ pub use store::{
 pub const IS_SUPPORTED_HERE: bool = cfg!(unix);
 
 /// Where the copy lies, below the worktree. Claude Code reads every Markdown file below `.claude/rules`.
-pub const PLACE: [&str; 3] = [".claude", "rules", "atlas-version"];
+pub static PLACE: [&str; 3] = [".claude", "rules", "atlas-version"];

@@ -10,7 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "foundation"
 domain = "hosted-sessions"
-stands_on = ["confined-files", "rustix", "uuid"]
+stands_on = ["confined-files", "uuid"]
 
 [lib]
 doctest = false
@@ -23,10 +23,6 @@ serde_json = "1.0.157"
 # Whether two copies say the same, and whether one still says what was saved; already in the graph.
 sha2 = { version = "0.11.1", default-features = false }
 uuid = { version = "1", features = ["serde", "v4"] }
-
-[target.'cfg(unix)'.dependencies]
-# A folder made below one that is held open; already in the graph.
-rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
 [dev-dependencies]
 tempfile = "3"

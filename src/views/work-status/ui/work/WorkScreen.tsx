@@ -20,7 +20,7 @@ import { PageHeaderBar } from '@/shared/ui';
 import type { Monitor } from '../../model/monitor-view';
 import type { SessionListLine } from '../../model/session-list-line';
 import { useOpenArrivingTask } from '../../model/use-arriving-session';
-import { agentTerminalOf, canGoOn, hasEnded, NEW_TASK, plainTerminalsOf, programStateOf, runsAgent, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
+import { agentTerminalOf, canGoOn, NEW_TASK, plainTerminalsOf, programStateOf, runsAgent, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { worktreesHereOf } from '../../model/work/worktrees-here';
@@ -332,7 +332,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const came = hasCame ? <WhatCameBlock end={end} isBack={isBack} agentName={tool('claudeCode')} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
   const ofRules = useTranslations('ruleVersions');
-  const tried = task?.rules && hasEnded(task) ? task : null;
+  // An answer was seen to end on it: a version that began nothing was not tried.
+  const tried = task?.rules && hasCame && headOf(end.came).is === 'finished' ? task : null;
   const askedVersion = versionToAskAbout(useSavedRules(tried?.repository ?? null, tried?.id), tried);
   const keepRules = tried?.model && askedVersion !== null ? <KeepRulesAsk key={tried.id} project={tried.repository} model={tried.model} version={askedVersion} /> : null;
 

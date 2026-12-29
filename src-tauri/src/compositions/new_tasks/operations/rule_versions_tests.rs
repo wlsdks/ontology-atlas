@@ -4,7 +4,7 @@ use std::time::Duration;
 use act_door::{CatalogueBuilder, Door};
 use atlas_contract::{Budget, Fetches};
 use serde_json::{Value, json};
-use started_work::{FolderRules, UsualRules};
+use started_work::{FolderRules, RulesListUnread, UsualRules};
 
 use super::{RuleVersions, RuleVersionsInput, RuleVersionsOutput};
 use crate::act_crash_tests::Scene;
@@ -100,7 +100,15 @@ fn rule_versions_tells_what_is_saved_and_reads_nothing_of_a_folder_nobody_opened
     };
     assert_eq!((rules.next, &rules.folder), (1, &FolderRules::Nothing {}));
     let unread = read(&desk, "not-granted");
-    assert!(matches!(unread, RuleVersionsOutput::Unread {}));
-    fs::write(desk.list_of_rules(), "{").unwrap();
-    assert!(matches!(read(&desk, "shop"), RuleVersionsOutput::Unread {}));
+    assert!(matches!(unread, RuleVersionsOutput::NoProject {}));
+    for (list, says) in [
+        ("{", RulesListUnread::Damaged),
+        (r#"{"format":2}"#, RulesListUnread::WrittenByNewerAtlas),
+    ] {
+        fs::write(desk.list_of_rules(), list).unwrap();
+        let RuleVersionsOutput::Unread { why } = read(&desk, "shop") else {
+            panic!("it is not read")
+        };
+        assert_eq!(why, says);
+    }
 }

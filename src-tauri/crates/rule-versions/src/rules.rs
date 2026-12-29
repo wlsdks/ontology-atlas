@@ -1,13 +1,12 @@
 //! The files Claude Code reads at the root of a project, read whole.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use confined_files::{
-    PlainParts, ProbeFolder, RepositoryFileRefusal, is_credential_name, is_within, real_path,
-    segments_below,
+    EntryKind, PlainParts, ProbeFolder, RepositoryFileRefusal, is_credential_name, is_within,
+    leads_to_file, real_path, segments_below,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -138,13 +137,12 @@ impl Reading {
         if depth > DEEPEST_FOLDER {
             return Err(unreadable(&shown));
         }
-        let entries = match fs::read_dir(self.root.path().join(&real)) {
-            Ok(entries) => entries,
+        let names = match self.root.names(&real) {
+            Ok(names) => names,
             Err(error) if error.kind() == io::ErrorKind::NotADirectory => return Ok(()),
             Err(_) => return Err(unreadable(&shown)),
         };
-        for entry in entries {
-            let name = entry.map_err(|_| unreadable(&shown))?.file_name();
+        for name in names {
             let name = name.to_str().ok_or_else(|| unreadable(&shown))?;
             let mut below = folder.to_vec();
             below.push(name);
@@ -155,7 +153,7 @@ impl Reading {
             let Some(real) = self.leads_to(&file)? else {
                 continue;
             };
-            if self.root.path().join(&real).is_dir() {
+            if self.is_folder(&real) {
                 self.rule_files(&below, depth + 1)?;
             } else if Path::new(name).extension().is_some_and(|it| it == "md") {
                 let text = self.text_at(&real, &file)?;
@@ -166,12 +164,18 @@ impl Reading {
         Ok(())
     }
 
+    fn is_folder(&self, real: &str) -> bool {
+        let facts = self.root.facts(real);
+        facts.is_ok_and(|facts| facts.is_some_and(|facts| facts.kind == EntryKind::Directory))
+    }
+
     fn follow(&mut self) -> Result<(), NotRead> {
         while let Some(ToFollow { file, depth }) = self.to_follow.pop_front() {
             if depth == DEEPEST {
                 continue;
             }
-            for named in brought_in(&self.texts[&file]) {
+            let found = self.texts.get(&file).map(|text| brought_in(text));
+            for named in found.unwrap_or_default() {
                 let refused = |why| NotRead {
                     file: file.clone(),
                     line: Some(named.line),
@@ -184,12 +188,13 @@ impl Reading {
                 let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder);
                 let Some(below) = below_the_root(folder, &named.path) else {
                     let there = self.root.path().join(folder).join(&named.path);
-                    if there.is_file() {
+                    if leads_to_file(&there) {
                         return Err(refused(WhyNotRead::LeadsOutside));
                     }
                     continue;
                 };
-                if self.texts.contains_key(&below) || !self.root.path().join(&below).is_file() {
+                if self.texts.contains_key(&below) || !leads_to_file(&self.root.path().join(&below))
+                {
                     continue;
                 }
                 if below.split('/').any(is_secret_name) {
@@ -244,10 +249,10 @@ impl Reading {
         let parts: Vec<&str> = real.split('/').collect();
         let parts = PlainParts::new(&parts).map_err(|_| refused(WhyNotRead::Unreadable))?;
         let is_private = |path: &str| path.split('/').any(is_secret_name);
-        let read = self
+        let judged = self
             .root
             .read_judged_file(&parts, LONGEST_FILE, &is_private);
-        let bytes = read
+        let bytes = judged
             .map_err(|refusal| {
                 refused(match refusal {
                     RepositoryFileRefusal::HiddenOrCredential => WhyNotRead::NamesASecret,

@@ -22,6 +22,9 @@ pub fn files_to_leave_out(worktree: &Path) -> Option<Vec<String>> {
             format!("{folder}/{settings}/CLAUDE.md"),
             format!("{own}/**"),
             own,
+            // The pattern above also passes over a name that only begins as the copy's does.
+            format!("{folder}/{settings}/{rules}/{copy}?*/**"),
+            format!("{folder}/{settings}/{rules}/{copy}?*"),
         ]);
     }
     Some(patterns)

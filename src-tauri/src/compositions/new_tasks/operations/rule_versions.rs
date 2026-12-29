@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
-use started_work::{SavedRules, StartedWork};
+use started_work::{Refusal, RulesListUnread, SavedRules, StartedWork};
 
 use super::new_task_settings::LONGEST_PATH;
 
@@ -20,8 +20,12 @@ pub(crate) enum RuleVersionsOutput {
     Read {
         rules: Box<SavedRules>,
     },
-    /// The folder is in no repository the person opened, or what is saved cannot be read.
-    Unread {},
+    /// The folder is in no repository the person opened.
+    NoProject {},
+    /// What is saved cannot be read. It stays as it is, and nothing can be saved meanwhile.
+    Unread {
+        why: RulesListUnread,
+    },
 }
 
 impl Operation for RuleVersions {
@@ -48,11 +52,13 @@ impl Fetches<RuleVersions> for StartedWork {
         _: &Budget,
     ) -> Result<RuleVersionsOutput, Halt<Infallible>> {
         let told = self.saved_rules(Path::new(input.repository_path.as_str()));
-        Ok(told.map_or(RuleVersionsOutput::Unread {}, |rules| {
-            RuleVersionsOutput::Read {
+        Ok(match told {
+            Ok(rules) => RuleVersionsOutput::Read {
                 rules: Box::new(rules),
-            }
-        }))
+            },
+            Err(Refusal::Rules { why, .. }) => RuleVersionsOutput::Unread { why: why.into() },
+            Err(_) => RuleVersionsOutput::NoProject {},
+        })
     }
 }
 

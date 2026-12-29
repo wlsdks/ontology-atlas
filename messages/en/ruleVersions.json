@@ -16,16 +16,30 @@
   "rulesOf": "Rules",
   "ownModel": "Default model",
   "guards": "Permissions and hooks, such as blocking secret files, stay the same in any version.",
+  "pickModel": "Pick a model to start on its usual rules.",
+  "pickFolder": "The saved rules cannot be read now. Pick your folder's rules to start.",
   "whileRuns": "Works with rules v{number}. If you start claude yourself in this folder, it reads your folder's rules as well.",
+  "readsBoth": "If you start claude yourself in this folder, it reads your folder's rules as well.",
   "layFailed": "Rules v{number} could not be used, so nothing was started. {reason}",
   "listUnread": "The saved rule versions could not be read, so nothing was started. Start again with your folder's rules.",
+  "listNotRead": {
+    "damaged": "The list of saved rule versions is damaged, so none can be used or saved. Tasks start with your folder's rules.",
+    "writtenByNewerAtlas": "A newer Atlas wrote the saved rule versions. Update Atlas to use them.",
+    "unreadable": "The saved rule versions cannot be read now. Read the files again to try once more."
+  },
+  "copyStillRead": "Another agent in this worktree still reads saved rules, so nothing was started. End it, then try again.",
   "onFolder": "Start with my folder's rules",
   "tryAgain": "Try again",
   "keepAsk": "Use rules v{number} for {model} from now on?",
   "keepYes": "Use v{number} from now on",
   "keepNo": "Just this once",
-  "goBack": "Put {model} back on v{number}",
-  "onlyHere": "Only in Atlas so far. Teammates and other terminals do not read it.",
+  "goBack": {
+    "press": "Back to v{number}",
+    "named": "Back to v{number} for {model}",
+    "folder": "Back to my folder's rules",
+    "folderNamed": "Back to my folder's rules for {model}"
+  },
+  "onlyHere": "Saved rules stay in Atlas on this computer. A change here applies from the next task; running tasks keep theirs.",
   "onlyOne": "Only v{number} so far. Change a rule and save again.",
   "reason": {
     "gone": "It was deleted.",
@@ -37,13 +51,13 @@
     "placeInUse": "Another agent still reads a version in this worktree.",
     "noRoom": "The disk is full.",
     "notWritten": "The files could not be put into the worktree.",
-    "otherProgram": "In your shell, claude is an alias or another program, or your startup files name another account folder, so Atlas cannot pass the version on."
+    "otherProgram": "In your shell, claude is an alias or another program, or your startup files name another account folder, so Atlas cannot pass the version on. Change that, then try again."
   },
   "usualFolder": "The usual one",
-  "models": "What each model reads",
+  "models": "What a task reads when you pick its model",
   "saved": "Saved versions",
   "usedBy": "In use by",
-  "damaged": "Damaged, cannot be used",
+  "damaged": "Cannot be read now",
   "notSet": "This could not be changed. Try again in a moment.",
   "more": "Show {count, plural, one {# earlier version} other {# earlier versions}}",
   "delete": {

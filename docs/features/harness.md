@@ -36,14 +36,15 @@ page and no command is sent.
 
 **Rule versions** (`versions`, app only) comes last once the project has a saved version
 (2026-12-29, `docs/specs/2026-12-25-harness-versions.md`). It is saved at Context's title: **Save rules as v1**
-keeps what Claude Code reads there by itself (`CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/` and the files they
+keeps what Claude Code reads there by itself (`CLAUDE.md`, `.claude/rules/` and the files they
 bring in with `@`), and gives way to "Same as rules v1" until one of them changes. Permissions, hooks and settings
 are in no version. Rules that lead out of the project, name a secret file or cannot be read are not saved, and the
 line under the button names the file and its line. The tab lists the four models of Claude Code, each with the rules
-its next tasks read and **Put Opus back on v2** while an older readable version is there, then the versions, each
-with who uses it. One that a model or a listed task uses cannot be deleted; a damaged one says so and can be. The
-versions stand in the app's own data, one folder for each repository, and nothing in the repository changes. With
-no version `?view=versions` shows Context. Where a task cannot start on one (Windows) the models are not listed.
+its next tasks read when that model is picked, and **Back to v2**, one readable version back, or back to the folder's
+rules from the oldest. Then come the versions, each with who uses it. One that a model or a listed task uses cannot be deleted; a damaged one says so and can be. The
+versions stand in the app's own data, one folder for each repository, and nothing in the repository changes. A list of
+versions that cannot be read stays as it is: Context says why in the place of the save, and tasks start on the
+folder's rules. With no version `?view=versions` shows Context. Where a task cannot start on one (Windows) the models are not listed.
 What a task does with its version: [Work](work-status.md).
 
 **The Architecture view was removed on 2026-12-11** (owner,

@@ -37,7 +37,7 @@ test("saves the rules twice, gives a model the newer one, and puts it back in on
   const opus = page.locator('[data-model="opus"]');
   await opus.getByRole("combobox").click();
   await page.getByRole("option", { name: "Rules v2" }).click();
-  await opus.getByRole("button", { name: "Put Opus back on v1" }).click();
+  await opus.getByRole("button", { name: "Back to v1 for Opus" }).click();
   await expect(opus.getByRole("combobox")).toHaveText("Rules v1");
   expect(disk.taken).toEqual([["opus", { kind: "version", number: 2 }], ["opus", { kind: "version", number: 1 }]]);
 });

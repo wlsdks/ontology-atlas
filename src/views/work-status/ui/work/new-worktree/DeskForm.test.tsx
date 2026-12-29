@@ -342,7 +342,7 @@ it('asks for the tasks as it opens, so a worktree taken since is not offered as 
 async function drawWith(rules: SavedRules | null, repository: string) {
   native.isApp = true;
   let hasAsked = false;
-  native.invoke = invokeOf({ rule_versions: () => { hasAsked = true; return rules ? { kind: 'read', rules } : { kind: 'unread' }; } }, () => Promise.reject(new Error('not asked here')));
+  native.invoke = invokeOf({ rule_versions: () => { hasAsked = true; return rules ? { kind: 'read', rules } : { kind: 'unread', why: 'damaged' }; } }, () => Promise.reject(new Error('not asked here')));
   const drawn = await draw({ repository });
   await waitFor(() => expect(hasAsked).toBe(true));
   await planned();
@@ -375,10 +375,11 @@ it('starts on the model and the version picked, and takes the usual version of a
   write(field, 'fix login');
   const rules = await screen.findByTestId('new-worktree-rules');
   expect(rules).toHaveTextContent(said.folder);
-  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(said.guards);
+  expect(screen.getByTestId('new-worktree-note'), 'Opus has a usual one that no model picked would miss').toHaveTextContent(said.pickModel);
   await pickIn('new-worktree-rules', 'Rules v1');
   await pickIn('new-worktree-model', 'Opus');
   expect(screen.getByTestId('new-worktree-rules'), 'the usual one of Opus').toHaveTextContent('Rules v2');
+  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(said.guards);
   await pickIn('new-worktree-rules', 'Rules v1');
   await planned();
   fireEvent.click(button());
@@ -410,9 +411,21 @@ it('says why a version could not be used, starts nothing, and keeps the words', 
   expect(onClose).not.toHaveBeenCalled();
 });
 
-it('goes back to the folder where the versions can no longer be read, and says so', async () => {
-  act(() => workDesk.editBox(NEW_TASK, { model: 'opus', refusal: { is: 'rules', version: 0, why: 'unreadable' } }));
+it('keeps what was picked where the versions can no longer be read, until the person takes the folder\'s', async () => {
+  act(() => workDesk.editBox(NEW_TASK, { model: 'opus', rules: { kind: 'version', number: 2 }, refusal: { is: 'rules', version: 0, why: 'unreadable' } }));
   await drawWith(null, '/code/unread');
   expect(screen.getByText(said.listUnread)).toBeVisible();
+  expect(screen.getByTestId('new-worktree-rules')).toHaveTextContent('Rules v2');
+  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(said.pickFolder);
+  await pickIn('new-worktree-rules', said.folder);
+  expect(boxOf(workDesk.read().boxes, NEW_TASK)).toMatchObject({ model: 'opus', rules: { kind: 'folder' } });
+  expect(screen.getByTestId('new-worktree-note')).not.toHaveTextContent(said.pickFolder);
+  await planned();
+  expect(button()).toBeEnabled();
+});
+
+it('starts on no model picked for another project where this one saved no rules', async () => {
+  act(() => workDesk.editBox(NEW_TASK, { model: 'opus', rules: null }));
+  await drawWith({ ...twoVersions, versions: [], next: 1 }, '/code/saved-none');
   await waitFor(() => expect(boxOf(workDesk.read().boxes, NEW_TASK)).toMatchObject({ model: null, rules: null }));
 });

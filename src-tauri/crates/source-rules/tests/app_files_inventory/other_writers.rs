@@ -101,7 +101,7 @@ pub const PASSES_ON: [&str; 91] = [
 /// chose the place of, or none.
 pub const NO_APP_FILE: [(&str, &str); 67] = [
     (
-        "rule_versions::laid::write_new",
+        "confined_files::laid_folder::write_new",
         "a rule file in the worktree of a task, taken away when its agent ends",
     ),
     (

@@ -67,12 +67,18 @@ it.each<[FolderRules, string]>([
   expect(await screen.findByRole('alert')).toHaveTextContent(says);
 });
 
-it('puts a model back on the version before in one press', async () => {
+it('puts a model back one step for each press, and past the oldest version on the rules of the folder', async () => {
   draw('versions');
-  fireEvent.click(await screen.findByRole('button', { name: 'Put Opus back on v1' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Back to v1 for Opus' }), { detail: 1 });
   await waitFor(() => expect(within(rowOf('opus')).getByRole('combobox')).toHaveTextContent('Rules v1'));
   expect(disk.taken).toEqual([['opus', { kind: 'version', number: 1 }]]);
-  expect(within(rowOf('opus')).queryByTestId('rule-versions-back'), 'nothing is older').toBeNull();
+  const further = within(rowOf('opus')).getByRole('button', { name: "Back to my folder's rules for Opus" });
+  await waitFor(() => expect(further).toBeEnabled());
+  fireEvent.click(further, { detail: 2 });
+  expect(disk.taken, 'the second half of a double click').toHaveLength(1);
+  fireEvent.click(further, { detail: 1 });
+  await waitFor(() => expect(within(rowOf('opus')).getByRole('combobox')).toHaveTextContent(said.folder));
+  expect(within(rowOf('opus')).queryByTestId('rule-versions-back'), 'nothing is before them').toBeNull();
   expect(within(rowOf('sonnet')).getByRole('combobox')).toHaveTextContent(said.folder);
 });
 
@@ -101,7 +107,7 @@ it('deletes only a version nobody uses, after a question that names it', async (
 it('goes back past a damaged version, and lets it be deleted but not picked', async () => {
   change({ versions: [{ ...newest!, number: 3 }, { ...newest!, usualOf: [], canBeRead: false }, oldest!] });
   draw('versions');
-  expect(await screen.findByRole('button', { name: 'Put Opus back on v1' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Back to v1 for Opus' })).toBeVisible();
   expect(versionRow(2)).toHaveTextContent(said.damaged);
   expect(within(versionRow(2)!).getByTestId('rule-versions-delete')).toBeVisible();
   fireEvent.click(within(rowOf('haiku')).getByRole('combobox'));

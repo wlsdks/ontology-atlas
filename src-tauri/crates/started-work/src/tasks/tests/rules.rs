@@ -106,8 +106,8 @@ impl Desk {
     }
 }
 
-fn version(number: u32) -> Option<ChosenRules> {
-    Some(ChosenRules::Version { number })
+const fn version(number: u32) -> ChosenRules {
+    ChosenRules::Version { number }
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn a_task_on_a_version_reads_all_of_it_and_is_told_to_leave_the_folder_s_own_out
     let desk = Desk::with_rules("first");
     assert_eq!(desk.saves(), 1);
     desk.changes_rules("second");
-    let task = desk.runs_with(Some("opus"), version(1));
+    let task = desk.runs_with(Some("opus"), Some(version(1)));
     let read = desk.read();
     for (file, text) in [
         ("./.gitignore", "*"),
@@ -157,7 +157,7 @@ fn a_commit_of_everything_and_a_merge_of_the_same_rule_take_nothing_of_the_copy(
         .map(|file| fs::read(shop.join(file)).unwrap())
     };
     let before = (bytes(), git(&shop, &["status", "--porcelain", "--ignored"]));
-    let task = desk.runs_with(Some("opus"), version(1));
+    let task = desk.runs_with(Some("opus"), Some(version(1)));
     assert_eq!(
         (bytes(), git(&shop, &["status", "--porcelain", "--ignored"])),
         before
@@ -225,7 +225,7 @@ fn a_person_who_saved_nothing_starts_as_before() {
 fn a_restart_keeps_model_and_version_and_clears_what_a_crash_left() {
     let mut desk = Desk::with_rules("first");
     desk.saves();
-    let task = desk.runs_with(Some("opus"), version(1));
+    let task = desk.runs_with(Some("opus"), Some(version(1)));
     desk.leaves(task.id);
     let left = task.folder.join(COPY);
     fs::create_dir_all(&left).unwrap();
@@ -244,7 +244,7 @@ fn a_restart_keeps_model_and_version_and_clears_what_a_crash_left() {
 fn another_atlas_takes_no_copy_away_from_a_running_agent() {
     let desk = Desk::with_rules("first");
     desk.saves();
-    let task = desk.runs_with(Some("opus"), version(1));
+    let task = desk.runs_with(Some("opus"), Some(version(1)));
     let other = desk.another_atlas();
     assert_eq!(other.list().unwrap().len(), 1);
     assert!(task.folder.join(COPY).join("CLAUDE.md").exists());
@@ -259,7 +259,7 @@ fn a_version_that_cannot_be_used_starts_nothing_until_the_person_takes_the_folde
     fs::write(place.join("own.md"), "of the project").unwrap();
     git(&desk.at("shop"), &["add", "-A", "-f"]);
     git(&desk.at("shop"), &["commit", "-qm", "own"]);
-    let answer = desk.start_on(Some("opus"), version(1));
+    let answer = desk.start_on(Some("opus"), Some(version(1)));
     let StartAnswer::WithoutAgent { task, why } = answer else {
         panic!("{answer:?}")
     };
@@ -289,6 +289,39 @@ fn a_version_that_cannot_be_used_starts_nothing_until_the_person_takes_the_folde
 }
 
 #[test]
+fn the_folder_s_rules_are_never_read_beside_a_copy_that_lies_there() {
+    let mut desk = Desk::with_rules("first");
+    desk.saves();
+    let task = desk.runs_with(Some("opus"), Some(version(1)));
+    desk.leaves(task.id);
+    let saved = rule_versions::Rules::read(&desk.at("shop")).unwrap();
+    let of_another = rule_versions::lay(&task.folder, &saved).unwrap();
+    desk.work.reads_the_folders_rules(task.id).unwrap();
+    let still_read = Refusal::Rules {
+        version: 0,
+        why: RulesUnusable::PlaceInUse,
+    };
+    assert_eq!(desk.work.continue_with(task.id, "", SIZE), Err(still_read));
+    let copy = task.folder.join(COPY);
+    let leaves_behind = || {
+        fs::create_dir_all(&copy).unwrap();
+        fs::write(copy.join(".gitignore"), "*\n").unwrap();
+        fs::write(copy.join("CLAUDE.md"), "of a crash").unwrap();
+    };
+    drop(of_another);
+    leaves_behind();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
+    desk.wait_for_agent(task.id, Agent::Running);
+    assert!(!copy.exists());
+    desk.press_enter(task.id);
+    desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
+    leaves_behind();
+    desk.restart();
+    desk.work.list().unwrap();
+    assert!(!copy.exists());
+}
+
+#[test]
 fn an_alias_that_hides_its_program_starts_nothing_and_the_message_is_still_there() {
     let desk = Desk::with_rules("first");
     desk.saves();
@@ -296,7 +329,7 @@ fn an_alias_that_hides_its_program_starts_nothing_and_the_message_is_still_there
     let own = fs::read_to_string(&startup).unwrap();
     let hides = "alias claude='claude --settings /mine.json'\n";
     fs::write(&startup, format!("{own}{hides}")).unwrap();
-    let StartAnswer::Started { task } = desk.start_on(Some("opus"), version(1)) else {
+    let StartAnswer::Started { task } = desk.start_on(Some("opus"), Some(version(1))) else {
         panic!("its terminal opens")
     };
     desk.wait_for_agent(task.id, Agent::TakesNoOtherRules);
@@ -344,7 +377,7 @@ fn what_is_saved_is_told_with_who_uses_it_and_how_the_folder_stands() {
     assert_eq!((told().next, told().folder), (2, FolderRules::New {}));
     desk.saves();
     desk.uses("opus", 2);
-    let task = desk.runs_with(Some("sonnet"), version(1));
+    let task = desk.runs_with(Some("sonnet"), Some(version(1)));
     let numbers: Vec<u32> = told().versions.iter().map(|one| one.number).collect();
     assert_eq!(numbers, [2, 1]);
     assert_eq!(told().versions[0].usual_of, ["opus"]);

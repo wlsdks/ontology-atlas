@@ -498,12 +498,28 @@ fn write_rules(folder: &Path, mark: &str) {
         (".claude/rules/all.md", format!("RULE-{mark}")),
         (
             ".claude/rules/web.md",
-            format!("---\npaths: [\"web/**\"]\n---\nSCOPED-{mark}"),
+            format!("---\npaths: [\"web/**\"]\n---\nSCOPED-{mark} @../../docs/web.md"),
+        ),
+        ("docs/web.md", format!("PULLED-IN-{mark}")),
+        ("docs/linked.md", format!("LINKED-{mark}")),
+        ("shared/more.md", format!("BEHIND-A-FOLDER-{mark}")),
+        (
+            ".claude/rules/atlas-version-old/b.md",
+            format!("NEIGHBOUR-{mark}"),
         ),
     ] {
         let file = folder.join(file);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, text).unwrap();
+    }
+    for (link, to) in [
+        ("linked.md", "../../docs/linked.md"),
+        ("far", "../../shared"),
+    ] {
+        let link = folder.join(".claude/rules").join(link);
+        if !link.exists() {
+            std::os::unix::fs::symlink(to, link).unwrap();
+        }
     }
 }
 
@@ -536,7 +552,17 @@ fn a_run_on_a_version_reads_that_alone_and_the_folder_s_locks_hold() {
         || read().contains("SCOPED-SAVED"),
         || talk.screen.text(),
     );
-    for place in ["ROOT", "BROUGHT-IN", "INNER", "RULE", "SCOPED"] {
+    for place in [
+        "ROOT",
+        "BROUGHT-IN",
+        "INNER",
+        "RULE",
+        "SCOPED",
+        "PULLED-IN",
+        "LINKED",
+        "BEHIND-A-FOLDER",
+        "NEIGHBOUR",
+    ] {
         assert!(read().contains(&format!("{place}-SAVED")), "{place}");
         assert!(!read().contains(&format!("{place}-OF-NOW")), "{place}");
     }
@@ -544,7 +570,7 @@ fn a_run_on_a_version_reads_that_alone_and_the_folder_s_locks_hold() {
     let denied = talk.wait_for_results(2);
     assert!(!denied.contains("THE-SECRET"), "{denied}");
     talk.say("RUN-A");
-    let refused = talk.wait_for_results(3);
-    assert!(refused.contains("HOOK-SAID-NO"), "{refused}");
+    let of_the_hook = talk.wait_for_results(3);
+    assert!(of_the_hook.contains("HOOK-SAID-NO"), "{of_the_hook}");
     assert_eq!(talk.ran("a"), 0);
 }

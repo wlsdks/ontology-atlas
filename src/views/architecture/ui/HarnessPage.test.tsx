@@ -6,7 +6,7 @@ import koMessages from '../../../../messages/ko.json';
 import { harnessReportOf, type HarnessReport } from '@/entities/agent-files';
 import type { useHarnessExperiments } from '@/features/harness-report';
 import type { HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
-import type { SavedRules } from '@/shared/contract/new-tasks';
+import type { RulesListUnread, SavedRules } from '@/shared/contract/new-tasks';
 import { twoVersions } from '@/shared/lib/started-work/started-work.fixture';
 import type { ExperimentRecord, ExperimentRecords, ExperimentText } from '@/shared/lib/project-source/tauri-harness-experiments';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
@@ -121,13 +121,14 @@ vi.mock('@/entities/harness-improve', () => ({
     };
   },
 }));
-const saved = vi.hoisted(() => ({ rules: null as SavedRules | null | undefined, project: null as string | null }));
+const saved = vi.hoisted(() => ({ rules: null as SavedRules | null | undefined, project: null as string | null, whyUnread: null as RulesListUnread | null }));
 vi.mock('@/shared/lib/started-work/saved-rules', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSavedRules: (project: string | null) => {
     saved.project = project;
     return project === null ? null : saved.rules;
   },
+  useWhyRulesUnread: () => saved.whyUnread,
 }));
 const compareAgain = vi.fn();
 vi.mock('@/entities/harness-conflicts', () => ({
@@ -972,6 +973,7 @@ describe('the versions of the rules', () => {
     state.app = true;
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     saved.rules = rules;
+    saved.whyUnread = null;
     window.history.replaceState(null, '', `/ko/architecture/?view=${view}`);
   };
 
@@ -990,6 +992,14 @@ describe('the versions of the rules', () => {
     await mount();
     expect(saved.project).toBe('/repo/atlas');
     expect(screen.getByTestId('harness-rules-save')).toBeVisible();
+  });
+
+  it('says why the versions cannot be read in the place of the save', async () => {
+    connect(null, 'context');
+    saved.whyUnread = 'damaged';
+    await mount();
+    expect(screen.getByTestId('harness-rules-unread')).toHaveTextContent(said.listNotRead.damaged);
+    expect(screen.queryByTestId('harness-rules-save')).toBeNull();
   });
 
   it('stands last once a version is saved', async () => {
