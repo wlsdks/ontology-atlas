@@ -10,6 +10,8 @@ import { renderInAppRouter } from '@/tests/helpers/app-router';
 import { missedKinds } from '../../model/checks-path/repeated-fixes-kinds';
 import { kindKey, MissedKinds } from './MissedKinds';
 
+// The opened kind's own press reads the open vault; the list under test does not.
+vi.mock('./MissedKindDetail', () => ({ MissedKindDetail: () => null }));
 vi.mock('@/shared/lib/agent-chat/agent-runtimes', () => ({ detectAgentRuntimes: vi.fn().mockResolvedValue([]) }));
 
 const NAMES = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
@@ -21,8 +23,10 @@ const OVERVIEW = doc('overview', { repeated_fixes_schema: 'repeated-fixes-overvi
 function List({ docs }: { docs: readonly VaultDoc[] }) {
   const say = useTranslations('harness') as never;
   const kinds = missedKinds(docs);
-  const [chosen, setChosen] = useState(kindKey(kinds[0]!));
-  return <MissedKinds kinds={kinds} place={{ vaultRoot: '/work/atlas', repository: '/work', docs }} focusId={chosen} docked onSelect={setChosen} say={say} />;
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [focusKey, setFocusKey] = useState(kindKey(kinds[0]!));
+  const control = { openKey, focusKey, onToggle: (key: string) => { setFocusKey(key); setOpenKey(key); } };
+  return <MissedKinds kinds={kinds} place={{ vaultRoot: '/work/atlas', repository: '/work', docs }} control={control} onFocusKey={setFocusKey} say={say} />;
 }
 
 const show = (docs: readonly VaultDoc[]) =>
@@ -35,14 +39,14 @@ const show = (docs: readonly VaultDoc[]) =>
 const rows = () => screen.getAllByRole('button').filter((button) => button.dataset.optionKey);
 
 describe('MissedKinds', () => {
-  it('folds again even when the chosen kind stands past the fold', async () => {
+  it('folds again even when the open kind stands past the fold', async () => {
     await show([...PAGES, OVERVIEW]);
     expect(rows()).toHaveLength(5);
     fireEvent.click(screen.getByTestId('checks-missed-toggle'));
     fireEvent.click(rows()[6]!);
     fireEvent.click(screen.getByTestId('checks-missed-toggle'));
     expect(rows()).toHaveLength(5);
-    expect(rows()[0]).toHaveAttribute('aria-current', 'true');
+    expect(rows()[0], 'Tab reaches the first row again').toHaveAttribute('tabindex', '0');
   });
 
   it('claims no order and no failure while the agent has not written its overview', async () => {

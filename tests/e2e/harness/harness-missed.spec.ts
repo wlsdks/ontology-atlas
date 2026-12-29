@@ -58,6 +58,9 @@ async function install(page: Page, runtimes: typeof BOTH, options: Parameters<ty
 const missed = (page: Page) => page.getByTestId("checks-missed");
 const stage = (page: Page, id: string) => page.locator(`[role=tab][data-checks-stage="${id}"]`);
 
+/** How far an open row's surface stands past its column, inside what the stage clips. */
+const ROW_REACH_PX = 12;
+
 async function openAfterMerge(page: Page, locale = "ko") {
   await page.goto(`/${locale}/architecture/?view=checks`);
   await stage(page, "merged").click({ timeout: 30_000 });
@@ -122,40 +125,42 @@ test.describe("harness checks, the request for what they missed", () => {
     await openAfterMerge(page);
 
     const rows = missed(page).locator("[data-option-key]");
-    await expect(rows).toHaveText([/The same thing is counted differently.*3$/, /Controls overlap.*2$/]);
-    const detail = page.getByTestId("checks-inspector");
+    await expect(rows).toHaveText([/The same thing is counted differently.*3번 고침$/, /Controls overlap.*2번 고침$/]);
+    const detail = missed(page).locator("[data-open]");
+    await expect(detail, "no kind is open on arrival").toHaveCount(0);
+    await rows.first().press("Enter");
     await expect(detail).toContainText("One folder of 99 notes showed as");
-    await rows.first().focus();
     await page.keyboard.press("ArrowDown");
+    await expect(rows.last()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(detail).toHaveCount(1);
     await expect(detail).toContainText("When a panel was open, the window was narrow");
     await expect(detail).not.toContainText("One folder of 99 notes");
 
-    await page.keyboard.press("End");
-    await expect(detail.locator("[data-checks-detail=missed]"), "arrows go on into the workflows").toHaveCount(0);
-    await rows.last().click();
-    await page.getByTestId("checks-look-today-show").click();
-    const request = await page.getByTestId("checks-look-today-request").textContent();
+    await detail.getByTestId("checks-look-today-show").click();
+    const request = await detail.getByTestId("checks-look-today-request").textContent();
     expect(request).toContain(`${HARNESS_VAULT_ROOT}/repeated-fixes/controls-collide-when-space-is-short.md`);
     expect(request).toContain(HARNESS_SOURCE_ROOT);
     expect(agents.calls, "choosing and reading the request starts no agent").toEqual([]);
 
-    await page.getByTestId("checks-look-today").click();
+    await detail.getByTestId("checks-look-today").click();
     await expect(page.getByTestId("agent-talk-panel")).toHaveAttribute("aria-label", /Claude Code/, { timeout: 30_000 });
     await expect.poll(() => agents.asked, "the request goes out once").toHaveLength(1);
     expect(JSON.stringify(agents.asked[0]), "about the kind chosen").toContain("controls-collide-when-space-is-short.md");
   });
 
-  test("opens a kind in a dialog where no detail is docked", async ({ page }) => {
+  test("closes an open kind on Escape from its own press, with the focus back on its row", async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 720 });
     await install(page, BOTH, { vaultOverrides: LOOKED });
     await mountHarnessVault(page);
     await openAfterMerge(page);
     const row = missed(page).locator("[data-option-key]").last();
     await row.click();
-    const dialog = page.getByTestId("checks-detail-dialog");
-    await expect(dialog.getByTestId("checks-look-today")).toBeVisible();
+    await page.getByTestId("checks-look-today").focus();
     await page.keyboard.press("Escape");
     await expect(row).toBeFocused();
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId("checks-look-today")).toHaveCount(0);
   });
 
   test("names the agent that is left when the named one is gone, and sends nothing to it", async ({ page }) => {
@@ -185,16 +190,16 @@ test.describe("harness checks, the request for what they missed", () => {
         for (const [width, height] of [[1040, 720], [1512, 900], [1920, 1080]] as const) {
           await page.setViewportSize({ width, height });
           await openAfterMerge(page, locale);
+          await missed(page).locator("[data-option-key]").first().click();
           await expect(page.getByTestId(state === "looked" ? "checks-look-today" : "checks-look-today-connect")).toBeVisible();
           await expect(page.getByTestId(state === "looked" ? "checks-look-today-connect" : "checks-look-today")).toHaveCount(0);
           await waitForAnimationsDone(page.locator("body"));
           if (SHOTS) await page.screenshot({ path: `${SHOTS}/${locale}-${state}-${width}.png` });
-          for (const part of [missed(page), page.getByTestId("checks-inspector"), page.getByTestId("checks-path-band")]) {
-            const cut = await part.evaluate((node) =>
+          for (const part of [missed(page), page.getByTestId("checks-path-band")]) {
+            const cut = await part.evaluate((node, ROW_REACH_PX) =>
               [node, ...node.querySelectorAll("*")]
-                .filter((each) => each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).display !== "inline" && !each.classList.contains("sr-only"))
-                .map((each) => each.textContent),
-            );
+                .filter((each) => each.scrollWidth > each.clientWidth + ROW_REACH_PX && getComputedStyle(each).display !== "inline" && !each.classList.contains("sr-only"))
+                .map((each) => each.textContent), ROW_REACH_PX);
             expect(cut, `${state} ${width}`).toEqual([]);
           }
         }
@@ -216,11 +221,10 @@ test.describe("harness checks, the request for what they missed", () => {
             await waitForAnimationsDone(page.locator("body"));
             if (SHOTS) await page.screenshot({ path: `${SHOTS}/${locale}-request-${width}.png` });
           }
-          const cut = await missed(page).evaluate((node) =>
+          const cut = await missed(page).evaluate((node, ROW_REACH_PX) =>
             [node, ...node.querySelectorAll("*")]
-              .filter((each) => each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).display !== "inline")
-              .map((each) => each.textContent),
-          );
+              .filter((each) => each.scrollWidth > each.clientWidth + ROW_REACH_PX && getComputedStyle(each).display !== "inline")
+              .map((each) => each.textContent), ROW_REACH_PX);
           expect(cut, `${state} ${width}`).toEqual([]);
         }
       });

@@ -28,7 +28,6 @@ import {
   type ParityPlace,
   type ParityRow,
   type ScopeHookGroup,
-  type ScopeHookRow,
   type ScopeRowHeading,
   type ScopeRowTag,
 } from '../model/scope-hook-groups';
@@ -69,18 +68,6 @@ function entryExcerpt(entries: readonly ScopeHook[]): string {
 function rawWhen(entries: readonly ScopeHook[]): string {
   const matchers = entries.flatMap((hook) => (hook.matcher ? [hook.matcher] : []));
   return [entries[0]?.event ?? '', ...new Set(matchers)].join(' ');
-}
-
-/** The folder most of a file's rows run their scripts from; a row names its folder only when it differs. */
-function commonFolder(folders: readonly string[]): string {
-  const counts = new Map<string, number>();
-  for (const folder of folders) counts.set(folder, (counts.get(folder) ?? 0) + 1);
-  let best = '';
-  let most = 0;
-  for (const [folder, count] of counts) {
-    if (count > most) [best, most] = [folder, count];
-  }
-  return best;
 }
 
 const EXCERPT_TEXT =
@@ -229,10 +216,6 @@ interface HeadingPlace {
   rows?: readonly ParityRow[];
 }
 
-function singleFilePlace(heading: ScopeRowHeading): HeadingPlace {
-  return { key: heading.file.id, words: scopeWords(heading.file), headings: [heading] };
-}
-
 /**
  * A place's heading on one line: who it reaches in words, which opens "Where settings live" on its
  * scope, the tools, and the files' paths at the right. It stays in view while its rows scroll.
@@ -330,88 +313,78 @@ function listFindings(findings: ScopeFindings, categoryId: SetupGroupId): ScopeF
   );
 }
 
-/** Pane 2 of a hook category: every settings file's hooks under its heading, the repository's first. */
-export function ScopeHookList({
-  group,
-  categoryId,
-  scopes,
-  findings,
-  reportItems,
-  selectedKey,
-  labelledBy,
-  showMarks,
-  onSelect,
-  onExplain,
-  t,
-}: {
+/** What the settings files behind a list of hooks have to say: one that turns hooks off, one Atlas could not read in full. */
+export function ScopeFileNotes({ group, categoryId, scopes, findings, t }: {
   group: ScopeHookGroup;
   categoryId: SetupGroupId;
   scopes: HarnessScopes;
   findings: ScopeFindings;
-  reportItems: ReadonlyMap<string, SetupItem>;
-  selectedKey: string | null;
-  labelledBy: string;
-  /** False keeps each tool's name and leaves out its logo. */
-  showMarks: boolean;
-  onSelect: (key: string) => void;
-  onExplain?: ExplainScope;
   t: TranslateFn;
 }) {
-  const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
-  const lines = listFindings(findings, categoryId);
+  const files = group.headings.map(({ file }) => file);
+  const lines = [...listFindings(findings, categoryId), ...files.flatMap((file) => findingsOfFile(file, findings))];
   return (
-    <div data-testid="scope-hook-list" className="flex flex-col gap-2">
-      {lines.map((finding) => (
-        <FindingLine key={finding.kind} finding={finding} scopes={scopes} t={t} />
-      ))}
-      <div className="flex flex-col">
-        {group.headings.map((heading, index) => {
-          const headingId = `${labelledBy}-${heading.file.id}`;
-          const rows = heading.rows.map((row) => {
-            const path = readableScript(displayPath(hookTitle(row.hook), scopes));
-            return { row, path, ...splitTitle(path) };
-          });
-          const shared = commonFolder(rows.map(({ folder }) => folder));
-          return (
-            <section key={heading.file.id} aria-labelledby={headingId} data-scope-section={scopeWords(heading.file)} className="flex flex-col">
-              <span id={headingId} className="sr-only">
-                {placeLabel(singleFilePlace(heading), scopes, say)}
-              </span>
-              <ScopePlaceHeading
-                place={singleFilePlace(heading)}
-                scopes={scopes}
-                findings={findings}
-                first={index === 0 && lines.length === 0}
-                showMarks={showMarks}
-                onExplain={onExplain}
-                t={t}
-              />
-              {rows.length > 0 ? (
-                <ul role="listbox" aria-labelledby={headingId} className="flex flex-col">
-                  {rows.map(({ row, path, name, folder }) => (
-                    <ScopeHookRowItem
-                      key={scopeOptionKey(heading.file, row.hook)}
-                      file={heading.file}
-                      row={row}
-                      path={path}
-                      name={name}
-                      folder={folder === shared ? '' : folder}
-                      scopes={scopes}
-                      findings={findings}
-                      reportItems={reportItems}
-                      selectedKey={selectedKey}
-                      onSelect={onSelect}
-                      t={t}
-                    />
-                  ))}
-                </ul>
-              ) : null}
-            </section>
-          );
-        })}
-      </div>
-      <p className="sr-only">{say('sectionTotal', { count: group.count })}</p>
+    <div data-testid="scope-file-notes" className="flex flex-col gap-1 pb-2 empty:hidden">
+      {[...new Set(lines)].map((finding, index) => <FindingLine key={`${finding.kind}:${index}`} finding={finding} scopes={scopes} t={t} />)}
+      {files.map((file) => <OneFileNotes key={file.id} file={file} scopes={scopes} t={t} />)}
     </div>
+  );
+}
+
+/** One file's notes, after its path where the words do not name it. */
+function OneFileNotes({ file, scopes, t }: { file: ScopeFile; scopes: HarnessScopes; t: TranslateFn }) {
+  const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
+  const unread = file.status === 'invalid' || file.status === 'unreadable';
+  const partly = !unread && (file.hooksTruncated > 0 || file.unknownEvents > 0);
+  if (!unread && !partly) return null;
+  return (
+    <div className="flex flex-col">
+      {partly ? <ScopePath path={displayPath(file.path, scopes)} className="text-label text-[color:var(--color-text-tertiary)]" /> : null}
+      <FileNotes file={file} scopes={scopes} t={t} />
+      {file.unknownEvents > 0 ? <p data-scope-file-note="unknown-events" className={cn('pt-0.5', NOTE)}>{say('scopes.now.unknownEvents', { count: file.unknownEvents })}</p> : null}
+    </div>
+  );
+}
+
+export interface ScopeRowCells {
+  key: string;
+  name: string;
+  /** The settings file that calls it. */
+  file: string;
+  when: string;
+  title: string;
+  marks: ReactNode;
+}
+
+/** A category's hooks as rows of name, file and moment, the repository's files first. O(hooks). */
+export function scopeRowCells({ group, scopes, findings, reportItems, t }: {
+  group: ScopeHookGroup;
+  scopes: HarnessScopes;
+  findings: ScopeFindings;
+  reportItems: ReadonlyMap<string, SetupItem>;
+  t: TranslateFn;
+}): ScopeRowCells[] {
+  const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
+  return group.headings.flatMap(({ file, rows }) =>
+    rows.map(({ hook, entries }) => {
+      const path = readableScript(displayPath(hookTitle(hook), scopes));
+      const sentence = hookSentence(hook.event, joinedMatcher(entries.map((entry) => entry.matcher)), hook.async === true);
+      const item = reportItemFor(file, hook, scopes, reportItems);
+      return {
+        key: scopeOptionKey(file, hook),
+        name: splitTitle(path).name,
+        file: displayPath(file.path, scopes),
+        when: say(`scopes.whenShort.${sentence.key}`, sentence.values),
+        title: `${path}\n${rawWhen(entries)}`,
+        marks: (
+          <>
+            {/* A script on disk needs no mark; only a missing or unresolved script does. */}
+            {item && item.hookStatus !== 'wired' ? <ItemStatus item={{ ...item, approvalGate: undefined }} oneLine t={t} /> : null}
+            <HookTags tags={rowTags(entries, (entry) => findings.tags.get(scopeHookKey(file.id, entry)) ?? [])} t={t} />
+          </>
+        ),
+      };
+    }),
   );
 }
 
@@ -598,70 +571,6 @@ function dedupeTags(tags: readonly ScopeRowTag[]): ScopeRowTag[] {
  * and its folder when the file's other rows run from elsewhere. The event and matchers as written
  * are its title and wait in the detail.
  */
-function ScopeHookRowItem({
-  file,
-  row,
-  path,
-  name,
-  folder,
-  scopes,
-  findings,
-  reportItems,
-  selectedKey,
-  onSelect,
-  t,
-}: {
-  file: ScopeFile;
-  row: ScopeHookRow;
-  path: string;
-  name: string;
-  folder: string;
-  scopes: HarnessScopes;
-  findings: ScopeFindings;
-  reportItems: ReadonlyMap<string, SetupItem>;
-  selectedKey: string | null;
-  onSelect: (key: string) => void;
-  t: TranslateFn;
-}) {
-  const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
-  const { hook, entries } = row;
-  const key = scopeOptionKey(file, hook);
-  const selected = key === selectedKey;
-  const item = reportItemFor(file, hook, scopes, reportItems);
-  const tags = rowTags(entries, (entry) => findings.tags.get(scopeHookKey(file.id, entry)) ?? []);
-  const sentence = hookSentence(hook.event, joinedMatcher(entries.map((entry) => entry.matcher)), hook.async === true);
-  const when = say(`scopes.whenShort.${sentence.key}`, sentence.values);
-  return (
-    <li role="none" className="border-b border-[color:var(--color-border-soft)]">
-      <RowButton
-        role="option"
-        aria-selected={selected}
-        tabIndex={selected ? 0 : -1}
-        data-option-key={key}
-        data-scope-hook={key}
-        data-scope-entries={entries.length}
-        active={selected}
-        hoverSurface="lift"
-        size="md"
-        onClick={() => onSelect(key)}
-        title={`${path}\n${rawWhen(entries)}`}
-        className="w-full"
-      >
-        <span className={cn('min-w-0 shrink truncate font-mono text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
-          {name}
-        </span>
-        <span data-hook-when className="min-w-0 shrink-[2] truncate text-label text-[color:var(--color-text-tertiary)]">
-          {when}
-        </span>
-        {/* A script on disk needs no mark; only a missing or unresolved script does. */}
-        {item && item.hookStatus !== 'wired' ? <ItemStatus item={{ ...item, approvalGate: undefined }} oneLine t={t} /> : null}
-        <HookTags tags={tags} t={t} />
-        {folder ? <ScopePath path={folder} title={path} className="ml-auto min-w-0 max-w-[45%] shrink-[3] text-label text-[color:var(--color-text-tertiary)]" /> : null}
-      </RowButton>
-    </li>
-  );
-}
-
 /** What the detail can say about the script a hook runs: on disk, missing, or not checkable from here. */
 function ScriptFact({ hook, reportItem, scopes, t }: { hook: ScopeHook; reportItem: SetupItem | null; scopes: HarnessScopes; t: TranslateFn }) {
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;

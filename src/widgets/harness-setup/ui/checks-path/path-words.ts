@@ -38,6 +38,11 @@ export function commandRowName(command: Pick<CommandFact, 'name' | 'checkScript'
   return command.checkScript ? command.tokens.slice(0, command.programLength).join(' ') : command.name;
 }
 
+/** A command's name in its row: another program's own word, since the command stands whole beside it. */
+export function commandCellName(command: CommandFact): string {
+  return command.kind === 'other' && !command.builds ? (command.tokens[0] ?? command.name) : commandRowName(command);
+}
+
 /** Each label once, first seen first: `cargo clippy` run three times is one check. O(n). */
 export function distinctLabels(labels: readonly string[]): string[] {
   return [...new Set(labels)];
@@ -106,6 +111,18 @@ export function systemName(system: HostSystem): string | null {
 export function runsOnLabel(label: string): string {
   const name = systemName(systemOf(label));
   return name ? `${name} (${label})` : label;
+}
+
+/** The systems a job runs on in a cell's width: the first, and how many more; the labels as written on hover. */
+export function runsOnCell(labels: readonly string[]): { text: string; title: string } {
+  const names = [...new Set(labels.map((label) => systemName(systemOf(label)) ?? label))];
+  const [first = '', ...rest] = names;
+  return { text: rest.length > 0 ? `${first} +${rest.length}` : first, title: labels.map(runsOnLabel).join(', ') };
+}
+
+/** True where the runners tell more than the row's cell: several of them, a pinned version, or one Atlas cannot place. */
+export function runsOnSaysMore(labels: readonly string[]): boolean {
+  return labels.length > 1 || labels.some((label) => !/^(?:ubuntu|macos|windows)-latest$/.test(label));
 }
 
 export interface VerdictSentence {

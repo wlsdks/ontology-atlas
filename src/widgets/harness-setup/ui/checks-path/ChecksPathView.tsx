@@ -1,49 +1,41 @@
-import { useId, useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import type { HarnessReport } from '@/entities/agent-files';
 import type { ScopePushTimes } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
+import { cn } from '@/shared/lib/cn';
 import { hostPlatform } from '@/shared/lib/desktop-shell/shared-keyring';
-import { useFoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
-import { useMediaQuery } from '@/shared/lib/use-media-query';
-import { Button, CloseButton, Dialog, DialogBody, EmptyState } from '@/shared/ui';
-import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
-import { PageListButton } from '@/shared/ui/layout/page-list-button';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { EmptyState } from '@/shared/ui';
 
 import { alsoInCi } from '../../model/checks-path/also-in-ci';
 import { buildChecksPath } from '../../model/checks-path/build-checks-path';
 import { checksPathInput } from '../../model/checks-path/checks-path-input';
-import type { JobRow, PathStageId } from '../../model/checks-path/checks-path-types';
-import { missedKinds } from '../../model/checks-path/repeated-fixes-kinds';
+import type { ChecksPath, JobRow, PathStage, PathStageId } from '../../model/checks-path/checks-path-types';
+import { PATH_STAGES } from '../../model/checks-path/path-definition';
 import { pushTimesState, withPushRecord } from '../../model/checks-path/push-times';
-import { moveInPane } from '../HarnessItemList';
-import { HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes } from '../harness-panes';
+import { missedKinds } from '../../model/checks-path/repeated-fixes-kinds';
+import { HarnessListPane, HarnessPanes } from '../harness-panes';
 import { askJobPrompt, askPushPrompt, askRecordPrompt } from './checks-ask-prompt';
-import { ChecksDetail } from './ChecksDetail';
-import { ChecksPushTimes } from './ChecksPushTimes';
 import { ChecksPathBand, STAGE_PANEL_ID, stageTabId } from './ChecksPathBand';
-import { ChecksStageList } from './ChecksStageList';
-import { MissedKindDetail } from './MissedKindDetail';
+import { ChecksPushTimes, hasPushTimes } from './ChecksPushTimes';
+import { ChecksSection, EditSections, type RowSurroundings } from './ChecksStageList';
+import type { EditStage } from './edit-stage';
 import { kindKey, MissedKinds } from './MissedKinds';
 import { MissedPress, type MissedPlace } from './MissedPress';
-import { drawnRows } from './stage-rows';
+import type { RowControl } from './OpeningRow';
+import { StageHead } from './StageHead';
+import { pushHookOf, stageSections } from './stage-rows';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
-const DETAIL_HEADING_ID = 'checks-detail-title';
-/** A row of a stage list, or of the Edit stage's shared hook list. */
-const ROW_SELECTOR = '[data-option-key]';
+const ROW = '[data-option-key]';
+const NOTE = 'text-pretty text-body text-[color:var(--color-text-tertiary)]';
 
-/**
- * Arrows, Home and End move among a stage's rows: docked, the row they reach is selected and the
- * inspector shows it; under 1040 the rows are buttons that open a dialog. O(rows).
- */
+/** Arrows, Home and End move among a stage's rows without opening one. O(rows). */
 function moveAmongRows(event: KeyboardEvent<HTMLElement>, onMove: (key: string) => void) {
   const target = event.target as HTMLElement;
-  if (!target.matches(ROW_SELECTOR)) return;
-  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>(ROW_SELECTOR)].filter((row) => !row.closest('[inert]'));
+  if (!target.matches(ROW)) return;
+  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>(ROW)].filter((row) => !row.closest('[inert]'));
   const index = rows.indexOf(target);
   const last = rows.length - 1;
   const next =
@@ -59,27 +51,34 @@ function moveAmongRows(event: KeyboardEvent<HTMLElement>, onMove: (key: string) 
   onMove(row.dataset.optionKey);
   row.focus();
 }
-/** The heading id the shared hook details give their title. */
-const EDIT_DETAIL_HEADING_ID = 'harness-item-detail-title';
 
-/** Edit's list and detail come from the hook list the other tabs share. */
-export interface EditStage {
-  list: ReactNode;
-  detail: ReactNode;
-  count: number;
-  empty: boolean;
-  /** Moves the hook list's selection, which the shared list keeps. */
-  onMove: (key: string) => void;
+/** What a stage does, in plain words; Pull request counts the jobs nothing here runs first. */
+function happensWords(stage: PathStage, path: ChecksPath, say: Say): string {
+  if (stage.zone === 'ci' && !path.hasCi) return say('checks.path.noCi');
+  if (stage.id === 'pullRequest') return say('checks.path.stage.pullRequest.when', { count: stage.count, only: stage.onlyCiCount ?? 0 });
+  return say(PATH_STAGES.find((entry) => entry.id === stage.id)!.whenKey);
 }
 
-/** The width from which the detail stands in the docked inspector instead of a dialog (`HarnessPanes`). */
-const DOCKED_QUERY = '(min-width: 1040px)';
+/** A stage's two questions side by side, each with its own columns; alone, one takes the full width. */
+function StageColumns({ wide, left, right }: { wide: 'left' | 'right'; left: ReactNode; right: ReactNode }) {
+  if (left === null || right === null) return left ?? right;
+  return (
+    <div
+      className={cn(
+        'grid min-w-0 gap-x-14 gap-y-9',
+        wide === 'left' ? '@min-[68.75rem]/page:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]' : '@min-[68.75rem]/page:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]',
+      )}
+    >
+      {left}
+      {right}
+    </div>
+  );
+}
 
 /**
- * Harness › Checks as the path one change takes: the five stages on a band and the selected stage's
- * contents in the list pane, and the selected row's detail in the docked inspector; under 1040 a
- * click, Enter or Space opens it in a dialog instead. The path is built here, only while Checks is
- * drawn, from texts the scan already read.
+ * Harness › Checks as the path one change takes: the five stages on a band, and under it what
+ * happens at the selected one, a section for each question it answers. A row opens in place, one at
+ * a time. The path is built here, only while Checks is drawn, from texts the scan already read.
  */
 export function ChecksPathView({
   report,
@@ -95,7 +94,6 @@ export function ChecksPathView({
   pushTimesRead,
   missedPlace = null,
   scrollKey = null,
-  listSeat = null,
   say,
 }: {
   report: HarnessReport;
@@ -116,140 +114,122 @@ export function ChecksPathView({
   missedPlace?: MissedPlace | null;
   /** Names the list pane's place while the person is on another screen; null keeps none. */
   scrollKey?: string | null;
-  /** In the title bar: where the press that brings the list stands on a narrow page. */
-  listSeat?: HTMLElement | null;
   say: Say;
 }) {
   const input = useMemo(() => checksPathInput(report, { editCount: edit.count, platform: hostPlatform() }), [report, edit.count]);
   const pushTimes = useMemo(() => pushTimesState(pushTimesRead), [pushTimesRead]);
   const recorded = pushTimes.state === 'read' || pushTimes.state === 'unreadable';
   const path = useMemo(() => withPushRecord(buildChecksPath(input), recorded), [input, recorded]);
-  const { host } = input;
-  const names = path.checkNames;
-  const selected = stage ?? path.initialStage;
-  const current = path.stages.find((entry) => entry.id === selected)!;
-  const [chosenRow, setChosenRow] = useState<string | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const { hostRef, capture } = useSwapHeight(selected);
-  const docked = useMediaQuery(DOCKED_QUERY);
   const ciMarks = useMemo(() => alsoInCi(path), [path]);
-
-  const rows = drawnRows(current);
   const missedDocs = missedPlace?.docs;
   const kinds = useMemo(() => missedKinds(missedDocs ?? []), [missedDocs]);
-  const drawnKinds = selected === 'merged' ? kinds : [];
-  const chosen = rows.find((entry) => entry.id === chosenRow) ?? null;
-  const kind = chosen ? null : (drawnKinds.find((entry) => kindKey(entry) === chosenRow) ?? drawnKinds[0] ?? null);
-  const row = chosen ?? (kind ? null : (rows[0] ?? null));
-  const focusId = kind ? kindKey(kind) : (row?.id ?? null);
+  const selected = stage ?? path.initialStage;
+  const current = path.stages.find((entry) => entry.id === selected)!;
+  const definition = PATH_STAGES.find((entry) => entry.id === selected)!;
+  const sections = useMemo(() => stageSections(current, ciMarks), [current, ciMarks]);
+
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [focusRow, setFocusRow] = useState<string | null>(null);
+  const { hostRef, capture } = useSwapHeight(selected);
+  const headingId = useId();
+
+  const isEdit = selected === 'edit';
+  const isMerged = selected === 'merged';
+  const openKey = isEdit ? edit.openKey : openRow;
+  const open = isEdit ? edit.onOpen : setOpenRow;
+  const rowKeys = [
+    ...(isEdit ? edit.sections.flatMap((section) => section.hooks) : sections.flatMap((section) => section.rows)).map((row) => row.id),
+    ...(isMerged ? kinds.map(kindKey) : []),
+  ];
+  /* Tab reaches one row: the one the keyboard last stood on, else the open one, else the first. */
+  const focusKey = [focusRow, openKey].find((key) => key !== null && rowKeys.includes(key)) ?? rowKeys[0] ?? null;
+  const control: RowControl = {
+    openKey,
+    focusKey,
+    onToggle: (key) => {
+      setFocusRow(key);
+      open(key === openKey ? null : key);
+    },
+  };
   const selectStage = (id: PathStageId) => {
     if (id === selected) return;
     capture();
-    setChosenRow(null);
+    setOpenRow(null);
+    edit.onOpen(null);
+    setFocusRow(null);
     onStage(id);
   };
-  const nothing = path.stages.every((entry) => entry.empty);
-  const folded = useFoldedList(selected === 'edit' || focusId !== null, HARNESS_ROWS);
-  const listId = useId();
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Escape') return moveAmongRows(event, setFocusRow);
+    const target = event.target as HTMLElement;
+    if (openKey === null || !target.closest(`${ROW}, [data-open]`)) return;
+    event.stopPropagation();
+    if (!target.matches(ROW)) target.closest('[data-open]')?.querySelector<HTMLElement>(ROW)?.focus();
+    open(null);
+  };
 
-  const askPrompt = row?.kind === 'job' ? askJobPrompt(row as JobRow, say) : null;
+  const hook = pushHookOf(current);
   const pushPrompt = selected === 'push' ? askPushPrompt(path, say) : null;
-  const pushAsk = pushPrompt !== null && onAskAgent !== null ? () => onAskAgent(pushPrompt) : null;
-  const hookRow = path.stages.find((entry) => entry.id === 'push')?.groups.find((group) => group.id === 'hook')?.rows[0];
-  const hookPath = hookRow?.kind === 'hook' ? hookRow.path : null;
-  const askRecord = onAskAgent !== null ? () => onAskAgent(askRecordPrompt(hookPath, say)) : null;
-  /*
-   * A row's own click picks it (the stage list's or the shared hook list's select callback); this
-   * opens its detail. Focus moves to the row first, so the dialog returns it there on close.
-   */
-  const openDetail = (event: MouseEvent<HTMLElement>) => {
-    if (docked) return;
-    const option = (event.target as HTMLElement).closest<HTMLElement>(ROW_SELECTOR);
-    if (!option || !event.currentTarget.contains(option)) return;
-    option.focus();
-    setDetailOpen(true);
+  const around: RowSurroundings = {
+    stage: current,
+    host: input.host,
+    checkNames: path.checkNames,
+    ciMarks,
+    onAskJob: onAskAgent && ((job: JobRow) => onAskAgent(askJobPrompt(job, say))),
   };
-  const moveRow = (event: KeyboardEvent<HTMLElement>) => {
-    if (selected === 'edit') moveInPane(event, edit.onMove);
-    else moveAmongRows(event, setChosenRow);
-  };
-  const close = docked ? null : <CloseButton label={say('close')} onClick={() => setDetailOpen(false)} className="-mt-1 shrink-0" />;
-  /* Docked, Push's Ask stands in the inspector's foot beside the row's own actions. */
-  const pushAskButton =
-    pushAsk !== null ? (
-      <Button variant="outline" size="sm" data-testid="checks-stage-ask" onClick={pushAsk} className="text-[color:var(--color-text-primary)]">
-        <AtlasIcon name="agents" size={ICON_SIZE.md} />
-        {say('checks.path.askPush')}
-      </Button>
-    ) : null;
-  const askInFoot = docked && row !== null && selected !== 'edit';
-
-  const detail =
-    selected === 'edit' ? (
-      docked ? (
-        edit.detail
-      ) : (
-        <div className="flex items-start gap-3 py-2 pr-4.5">
-          <div className="min-w-0 flex-1 @container/guide-detail">{edit.detail}</div>
-          {close}
-        </div>
-      )
-    ) : kind && missedPlace ? (
-      <MissedKindDetail kind={kind} place={missedPlace} headingId={DETAIL_HEADING_ID} close={close} say={say} />
-    ) : row ? (
-      <ChecksDetail
-        key={row.id}
-        row={row}
-        stage={current}
-        host={host}
-        checkNames={names}
-        headingId={DETAIL_HEADING_ID}
-        askPrompt={askPrompt}
-        onAskAgent={onAskAgent}
-        close={close}
-        ciAnswer={selected === 'push' ? (ciMarks.get(row.id) ?? null) : null}
-        stageAction={askInFoot ? pushAskButton : null}
-        say={say}
-      />
-    ) : (
-      <p id={DETAIL_HEADING_ID} className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">
-        {current.zone === 'ci' && !path.hasCi ? say('checks.path.noCi') : say('checks.path.none')}
-      </p>
+  const drawn = (side: 'left' | 'right') => {
+    const own = sections.filter((section) => section.side === side);
+    return own.length === 0 ? null : (
+      <div className="flex min-w-0 flex-col gap-9">
+        {own.map((section) => <ChecksSection key={section.id} section={section} around={around} control={control} onFocusKey={setFocusRow} say={say} />)}
+      </div>
     );
+  };
+  const times =
+    selected === 'push' && pushTimes.state !== 'absent' && hasPushTimes(pushTimes, hook?.path ?? null) ? (
+      <ChecksPushTimes state={pushTimes} hookPath={hook?.path ?? null} onAskRecord={onAskAgent && (() => onAskAgent(askRecordPrompt(hook?.path ?? null, say)))} say={say} />
+    ) : null;
+  const empty = isEdit ? edit.empty : current.empty;
+  const programs = path.programs.state === 'unreadable' && (selected === 'push' || selected === 'pullRequest') ? path.programs.path : null;
 
+  const nothing = path.stages.every((entry) => entry.empty);
   const list = nothing ? (
     <EmptyState title={say('checks.empty.title')} description={say('checks.empty.body')} />
   ) : (
+    // The open row's surface stands 12px past its column at both sides, inside what the swap clips.
     <div
       ref={hostRef}
       role="tabpanel"
       id={STAGE_PANEL_ID}
       aria-labelledby={stageTabId(selected)}
       data-testid="harness-items"
-      onClick={openDetail}
-      onKeyDown={moveRow}
-      className="mt-1 min-w-0 overflow-hidden"
+      onKeyDown={onKeyDown}
+      className="-mx-3 mt-3 min-w-0 overflow-x-clip px-3"
     >
-      <div key={selected} className="motion-swap-in">
-        <ChecksStageList
-          stage={current}
-          focusId={focusId}
-          onSelect={setChosenRow}
-          edit={edit}
-          everyTool={everyTool}
-          hasCi={path.hasCi}
-          programs={path.programs}
-          onAskPush={askInFoot ? null : pushAsk}
-          pushTimes={selected === 'push' ? <ChecksPushTimes state={pushTimes} hookPath={hookPath} onAskRecord={askRecord} say={say} /> : null}
-          missed={
-            selected !== 'merged' || !missedPlace ? null
-            : kinds.length > 0 ? <MissedKinds kinds={kinds} place={missedPlace} focusId={focusId} docked={docked} onSelect={setChosenRow} say={say} />
-            : <MissedPress place={missedPlace} say={say} />
-          }
-          docked={docked}
-          ciMarks={selected === 'push' ? ciMarks : null}
+      <div key={selected} data-checks-list={selected} className="motion-swap-in flex min-w-0 flex-col gap-7">
+        <StageHead
+          id={headingId}
+          name={say(definition.nameKey)}
+          happens={happensWords(current, path, say)}
+          aside={everyTool && !definition.filtered ? say('checks.everyTool') : null}
+          hook={hook}
+          onAsk={onAskAgent && pushPrompt !== null ? () => onAskAgent(pushPrompt) : null}
           say={say}
         />
+        {programs !== null ? <p className={NOTE}>{say('checks.path.programsUnreadable', { file: programs })}</p> : null}
+        {empty && !(current.zone === 'ci' && !path.hasCi) ? <p className={NOTE}>{say('checks.path.none')}</p> : null}
+        {isEdit ? (
+          <>
+            {edit.lead}
+            <EditSections edit={edit} control={control} onFocusKey={setFocusRow} say={say} />
+            {edit.reading}
+          </>
+        ) : (
+          <StageColumns wide={selected === 'push' ? 'right' : 'left'} left={selected === 'push' ? times : drawn('left')} right={drawn('right')} />
+        )}
+        {!isMerged || !missedPlace ? null
+        : kinds.length > 0 ? <MissedKinds kinds={kinds} place={missedPlace} control={control} onFocusKey={setFocusRow} say={say} />
+        : <MissedPress place={missedPlace} say={say} />}
       </div>
     </div>
   );
@@ -262,38 +242,15 @@ export function ChecksPathView({
       aria-labelledby={titleId}
       className="flex min-h-0 flex-1 flex-col [:lang(ja)_&]:break-keep [:lang(ko)_&]:break-keep"
     >
-      {listSeat && docked && !nothing ? createPortal(<PageListButton list={folded} controls={listId} name="hooks" count={current.count} />, listSeat) : null}
-      <HarnessPanes columns={nothing || !docked ? 'single' : 'inspector'} list={folded}>
-        <HarnessListPane id={listId} scrollKey={scrollKey}>
+      <HarnessPanes columns="single">
+        <HarnessListPane scrollKey={scrollKey} className="pr-10">
           {prelude}
           {header}
           {notices}
           <ChecksPathBand stages={path.stages} missedCount={nothing ? 0 : kinds.length} selected={selected} onSelect={selectStage} say={say} />
           {list}
         </HarnessListPane>
-        {docked && !nothing ? (
-          <HarnessInspector
-            aria-labelledby={selected === 'edit' ? EDIT_DETAIL_HEADING_ID : DETAIL_HEADING_ID}
-            data-testid="checks-inspector"
-            className="group/detail @container/guide-detail"
-          >
-            {detail}
-          </HarnessInspector>
-        ) : null}
       </HarnessPanes>
-      {docked || nothing ? null : (
-        <Dialog
-          // A chosen page that has gone must not leave another's press under the pointer.
-          open={detailOpen && (chosenRow === null || chosenRow === focusId)}
-          onClose={() => setDetailOpen(false)}
-          size="md"
-          labelledBy={selected === 'edit' ? EDIT_DETAIL_HEADING_ID : DETAIL_HEADING_ID}
-          testId="checks-detail-dialog"
-          className="flex max-h-[calc(100dvh-var(--chrome-inset)*2)] flex-col overflow-hidden p-0"
-        >
-          <DialogBody className="group/detail">{detail}</DialogBody>
-        </Dialog>
-      )}
     </section>
   );
 }

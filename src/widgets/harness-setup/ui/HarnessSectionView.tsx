@@ -36,14 +36,15 @@ import { HarnessToolGlyphs } from './HarnessToolGlyphs';
 import { categorySize, HarnessTableRows, LIST_COLUMNS, moveInPane, optionsOf, TABLE_COLUMNS, type SetupCategory } from './HarnessItemList';
 import { HarnessPermissionBar } from './HarnessPermissionBar';
 import { HarnessSessionLoad } from './HarnessSessionLoad';
-import { formatBytes } from './harness-setup-format';
-import { SetupItemDetail, type ExperimentLinks, type TranslateFn } from './harness-setup-item';
-import { leadCell, ScopeHookDetail, ScopeHookList, ScopeParityList, type ExplainScope } from './scope-hooks';
+import { formatBytes, shortLabel } from './harness-setup-format';
+import { ItemStatus, SetupItemDetail, type ExperimentLinks, type TranslateFn } from './harness-setup-item';
+import { leadCell, ScopeFileNotes, ScopeHookDetail, ScopeParityList, scopeRowCells, type ExplainScope } from './scope-hooks';
 import { SkipAskingDetail, SkipAskingGroup } from './HarnessSkipAsking';
 import { skipOptionKey, skipRowOf } from '../model/skip-asking';
 import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from './use-harness-setup-model';
 import type { PathStageId } from '../model/checks-path/checks-path-types';
 import { ChecksPathView } from './checks-path/ChecksPathView';
+import type { EditSection } from './checks-path/edit-stage';
 import type { MissedPlace } from './checks-path/MissedPress';
 import { HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes } from './harness-panes';
 
@@ -200,6 +201,8 @@ export function HarnessSectionView({
     /* A DOM without layout (jsdom) has no scrollIntoView. */
     if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
   }, [initialItem]);
+  /* The hook open under Checks › Edit, which a problem's Show opens from above the stages. */
+  const [openHook, setOpenHook] = useState<string | null>(null);
   const [checksStage, setChecksStage] = useArrivalMemory<PathStageId | null>(scrollScope && `${scrollScope}:harness-stage`, null);
   const [allScripts, setAllScripts] = useState(false);
 
@@ -274,7 +277,10 @@ export function HarnessSectionView({
   const focusIntent = useFocusIntent();
   const show = (key: string) => {
     setChosenItem(key);
-    if (tab === 'checks') setChecksStage('edit');
+    if (tab === 'checks') {
+      setChecksStage('edit');
+      setOpenHook(key);
+    }
     focusIntent.focus(() =>
       document.querySelector<HTMLElement>(`[data-harness-section="${tab}"] [data-option-key="${CSS.escape(key)}"]`),
     );
@@ -422,6 +428,13 @@ export function HarnessSectionView({
       </div>
     ) : null;
 
+  const readingLine = (
+    <p data-testid="harness-scopes-reading" className="flex items-center gap-2 px-2.5 pt-3 text-label text-[color:var(--color-text-tertiary)]">
+      <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-[color:var(--color-text-quaternary)] motion-reduce:animate-none" />
+      {say('scopes.reading', { file: '~/.claude/settings.json · ~/.codex/hooks.json' })}
+    </p>
+  );
+
   const groupBlock = (entry: SetupCategory) => {
     const headingId = `${idPrefix}-${entry.id}`;
     const scopeGroup = scopeGroupOf(entry);
@@ -467,8 +480,6 @@ export function HarnessSectionView({
               </span>
               <span />
             </>
-          ) : tab === 'checks' && !isHookGroup(entry.id) ? (
-            <span className="ml-auto shrink-0 text-label text-[color:var(--color-text-tertiary)]">{say('checks.everyTool')}</span>
           ) : null}
         </div>
         {places && scopes && findings ? (
@@ -479,20 +490,6 @@ export function HarnessSectionView({
             scopes={scopes}
             findings={findings}
             reportItemOf={reportItemOf}
-            selectedKey={selectedKey}
-            labelledBy={headingId}
-            showMarks={showVendorMarks}
-            onSelect={setChosenItem}
-            onExplain={onExplainScope}
-            t={t}
-          />
-        ) : scopeGroup && scopes && findings ? (
-          <ScopeHookList
-            group={scopeGroup}
-            categoryId={entry.id}
-            scopes={scopes}
-            findings={findings}
-            reportItems={all.items}
             selectedKey={selectedKey}
             labelledBy={headingId}
             showMarks={showVendorMarks}
@@ -529,12 +526,7 @@ export function HarnessSectionView({
             </Button>
           </div>
         ) : null}
-        {scopesReading && isHookGroup(entry.id) ? (
-          <p data-testid="harness-scopes-reading" className="flex items-center gap-2 px-2.5 pt-3 text-label text-[color:var(--color-text-tertiary)]">
-            <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-[color:var(--color-text-quaternary)] motion-reduce:animate-none" />
-            {say('scopes.reading', { file: '~/.claude/settings.json · ~/.codex/hooks.json' })}
-          </p>
-        ) : null}
+        {scopesReading && isHookGroup(entry.id) ? readingLine : null}
       </section>
     );
   };
@@ -552,18 +544,18 @@ export function HarnessSectionView({
     </div>
   );
 
-  const scopeOption = selectedKey && scopes && findings ? scopeOptions.find((option) => option.key === selectedKey) : undefined;
-  const scopeLead = scopeOption ? leadCell(scopeOption, reportItemOf) : null;
-  const selectedItem = selectedKey ? (setup.items.get(selectedKey) ?? all.items.get(selectedKey) ?? null) : null;
-  /* "Largest in its group" only where the group has another file to be larger than. */
-  const selectedGroup = selectedItem ? categories.find((entry) => entry.items.some((item) => item.key === selectedItem.key)) : undefined;
-  const largestIn =
-    selectedItem?.bytes != null && selectedGroup && selectedGroup.items.filter((item) => item.bytes !== null).length > 1 &&
-    selectedGroup.items.every((item) => item === selectedItem || (item.bytes ?? -1) < selectedItem.bytes!)
-      ? t(`groups.${selectedGroup.id}`)
-      : null;
-  const detail = skipDetail ?? (
-    scopeOption && scopeLead && scopes && findings ? (
+  const detailOf = (key: string | null) => {
+    const scopeOption = key && scopes && findings ? scopeOptions.find((option) => option.key === key) : undefined;
+    const scopeLead = scopeOption ? leadCell(scopeOption, reportItemOf) : null;
+    const selectedItem = key ? (setup.items.get(key) ?? all.items.get(key) ?? null) : null;
+    /* "Largest in its group" only where the group has another file to be larger than. */
+    const selectedGroup = selectedItem ? categories.find((entry) => entry.items.some((item) => item.key === selectedItem.key)) : undefined;
+    const largestIn =
+      selectedItem?.bytes != null && selectedGroup && selectedGroup.items.filter((item) => item.bytes !== null).length > 1 &&
+      selectedGroup.items.every((item) => item === selectedItem || (item.bytes ?? -1) < selectedItem.bytes!)
+        ? t(`groups.${selectedGroup.id}`)
+        : null;
+    return scopeOption && scopeLead && scopes && findings ? (
       <ScopeHookDetail
         key={scopeOption.key}
         file={scopeLead.file}
@@ -599,11 +591,36 @@ export function HarnessSectionView({
       />
     ) : (
       <p className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>
-    )
-  );
+    );
+  };
+  const detail = skipDetail ?? detailOf(selectedKey);
 
   if (tab === 'checks') {
     const hooks = categories.find((entry) => entry.id === 'hooks');
+    const editSections = categories.filter((entry) => sizeOf(entry) > 0).map((entry): EditSection => {
+      const group = scopeGroupOf(entry);
+      const id = entry.id === 'hooks' ? 'hooks' : 'otherHooks';
+      if (group && scopes && findings) {
+        return {
+          id,
+          hooks: scopeRowCells({ group, scopes, findings, reportItems: all.items, t }).map(({ key, ...cells }) => ({ id: key, ...cells, detail: () => detailOf(key) })),
+          notes: <ScopeFileNotes group={group} categoryId={entry.id} scopes={scopes} findings={findings} t={t} />,
+        };
+      }
+      return {
+        id,
+        hooks: entry.items.map((item) => ({
+          id: item.key,
+          name: shortLabel(item.label),
+          file: item.namedBy ?? item.path,
+          when: item.events ?? '',
+          title: item.path,
+          marks: item.hookStatus && item.hookStatus !== 'wired' ? <ItemStatus item={item} oneLine t={t} /> : null,
+          detail: () => detailOf(item.key),
+        })),
+        notes: null,
+      };
+    });
     return (
       <ChecksPathView
         report={report}
@@ -612,16 +629,13 @@ export function HarnessSectionView({
         notices={problems}
         titleId={titleId}
         edit={{
-          list: (
-            <>
-              {outsideLine}
-              {nothingUnderFilter ? table : <div className="flex flex-col">{categories.map(groupBlock)}</div>}
-            </>
-          ),
-          detail,
+          sections: editSections,
+          lead: <>{outsideLine}{nothingUnderFilter ? table : null}</>,
+          reading: scopesReading ? readingLine : null,
           count: hooks ? sizeOf(hooks) : 0,
           empty: everythingAbsent && !scopesReading,
-          onMove: setChosenItem,
+          openKey: openHook,
+          onOpen: setOpenHook,
         }}
         everyTool={filter !== null}
         stage={checksStage}
@@ -629,7 +643,6 @@ export function HarnessSectionView({
         onAskAgent={onAskAgent}
         pushTimesRead={scopes?.pushTimes}
         missedPlace={missedPlace}
-        listSeat={listSeat}
         scrollKey={scrollScope && `${scrollScope}:${tab}`}
         say={say}
       />
