@@ -543,7 +543,6 @@
     "openIn": "Open in the worktree {folder}",
     "left": "Commit you left",
     "files": "{count, plural, one {# file} other {# files}}",
-    "lastCommit": "Last commit",
     "lastCommitAt": "Last commit {when}",
     "showMore": "Show {count, number} more",
     "notInYet": "Not in {branch} yet",

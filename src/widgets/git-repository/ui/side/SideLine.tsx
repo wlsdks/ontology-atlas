@@ -140,7 +140,6 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
               <span className="shrink-0 font-[var(--font-weight-strong)]">{t("side.branches")}</span>
               <span className={cn(BESIDE, INK.quiet)}>{row.count}</span>
               <Chevron aria-hidden size={ICON_SIZE.sm} className={cn("ml-9.5 shrink-0", INK.quiet, row.isOpen && "opacity-0 group-hover/title:opacity-100 group-focus-visible/title:opacity-100")} />
-              {row.isOpen && row.count > 1 ? <span className={cn(BESIDE, "ml-auto", INK.quiet)}>{t("side.lastCommit")}</span> : null}
             </>)}
             {/* Behind the same words, unseen, so the press stands beside them at any count. */}
             <span className="pointer-events-none absolute inset-y-0 left-[calc(var(--git-edge)-1.75rem)] flex items-center pt-1 text-body">
@@ -192,7 +191,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
       const age = branch?.committedAt ? ageOf(branch.committedAt) : null;
       const name = <SideName name={row.name} hasPrefix={row.section === "branches" && !row.isLeft} className={cn("flex-1", row.isCard && !isOpen && "font-[var(--font-weight-emphasis)]")} />;
       const beside = row.isDropped ? t("side.dropped") : row.isLeft ? t("side.left") : age;
-      const end = beside === null ? null : <span data-side-beside="" className={cn(BESIDE, INK.quiet, withMenu && UNDER_ROW_MENU)}>{beside}</span>;
+      const end = beside === null ? null : <span data-side-beside="" title={beside === age ? t("side.lastCommitAt", { when: age }) : undefined} className={cn(BESIDE, INK.quiet, withMenu && UNDER_ROW_MENU)}>{beside}</span>;
       const lane = row.section === "branches" && row.isLeft !== true ? inks.get(row.name) : undefined;
       const ink = lane === undefined ? undefined : BRANCH_INK[lane];
       const mark = agent !== null ? <AgentMark state={agent} ink={ink} /> : branch?.isCurrent ? <HereMark /> : ink !== undefined ? <LaneMark ink={ink} /> : isFlat ? <SectionMark section={row.section} /> : null;

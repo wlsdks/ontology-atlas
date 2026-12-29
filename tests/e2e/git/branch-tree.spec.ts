@@ -170,6 +170,16 @@ test("a search keeps the plain list, and clearing it brings the tree back", asyn
   await expect(list(page)).toBeVisible();
 });
 
+test("the first commit of each day on a line says the day, unless its heading does", async ({ page }) => {
+  const on = (n: number, day: string) => treeCommit(n, { isoTime: `${day}T03:00:00.000Z` });
+  await open(page, () => treeWith({ ...TREE, commits: [on(10, "2026-10-09"), on(11, "2026-10-09"), on(12, "2026-10-07")] }));
+  const day = (n: number) => rowOf(page, n).getByTestId("git-tree-day");
+  await expect(day(10)).toHaveText("October 9");
+  await expect(day(11)).toHaveCount(0);
+  await expect(day(12)).toHaveText("October 7");
+  await expect(day(main(1))).toHaveCount(0);
+});
+
 test("a branch inside another says which one holds it", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1085 });
   await open(page);

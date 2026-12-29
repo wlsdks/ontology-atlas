@@ -543,7 +543,6 @@
     "openIn": "워크트리 {folder}에 열려 있어요",
     "left": "떠나온 커밋",
     "files": "파일 {count, number}개",
-    "lastCommit": "마지막 커밋",
     "lastCommitAt": "마지막 커밋 {when}",
     "showMore": "{count, number}개 더 보기",
     "notInYet": "아직 {branch}에 안 들어간 브랜치",

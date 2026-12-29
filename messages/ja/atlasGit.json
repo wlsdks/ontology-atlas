@@ -543,7 +543,6 @@
     "openIn": "ワークツリー{folder}で開いています",
     "left": "離れたコミット",
     "files": "ファイル{count, number}件",
-    "lastCommit": "最後のコミット",
     "lastCommitAt": "最後のコミット{when}",
     "showMore": "ほか{count, number}件を表示",
     "notInYet": "まだ{branch}に入っていないブランチ",

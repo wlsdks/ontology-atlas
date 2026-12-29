@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 
+import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
@@ -29,6 +30,7 @@ const ROWS_AHEAD = 40;
 const STANDS_OVER = { ceiling: NAME_HEIGHT };
 const HASH_LETTERS = 7;
 
+const dayOf = ({ isoTime }: GitPastCommit): string => new Date(isoTime).toDateString();
 const hashOf = (row: TreeRow | undefined): string | null => (row === undefined || row.kind === "more" || row.kind === "live" ? null : row.commit.hash);
 
 function agentAt(agents: ReadonlyMap<string, AgentState>, names: readonly (string | null | undefined)[], place: LivePlace | null): AgentPlace | null {
@@ -197,6 +199,20 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
     toggle(holder, false);
   };
 
+  /** The newest commit of each day on a line. The default branch's name says the first one. */
+  const dayStarts = useMemo(() => {
+    const starts = new Set<string>();
+    for (const section of sections) {
+      const onLine = section.rows.filter((row) => row.kind === "commit");
+      const saysDay = section.of === "trunk" && (!facts.isTrunkMine || section.isFurther);
+      onLine.forEach((row, place) => {
+        const before = onLine[place - 1];
+        if (before === undefined ? !saysDay : dayOf(before.commit) !== dayOf(row.commit)) starts.add(row.key);
+      });
+    }
+    return starts;
+  }, [sections, facts]);
+
   // Kept while nothing in it changes, or every row would be drawn again with each answer.
   const words = useMemo(() => {
     const said = new Map<string, TwigWords>();
@@ -296,6 +312,7 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
             isOpen={hashOf(row) === opened}
             twig={words.get(row.key) ?? null}
             beside={row.kind === "commit" || row.kind === "twig" ? besideTitle(commit, { upstream: upstream?.hash === commit.hash && commit.hash !== mine?.hash ? upstream.name : null, otherAuthor: isOwn(commit.author) ? null : commit.author, found: null }) : null}
+            day={dayStarts.has(row.key) ? dayWords(commit.isoTime).text : null}
             openable={openableOf(row)}
             isUnfolded={(row.kind === "commit" || row.kind === "twig") && row.isOpen}
             onOpen={onOpen}
@@ -306,7 +323,7 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
       {leaving.map(({ key, top, height: high, row }) =>
         // Only the row of the branch that came in is gone; the others were pushed out of sight.
         row?.kind !== "twig" ? null : (
-          <TreeCommitRow key={`leaving ${key}`} isLeaving name="" index={-1} top={top} height={high} tabIndex={-1} onFocus={onFocus} kind="twig" commit={row.commit} room={room} isOpen={false} twig={{ names: row.twig.names, commits: row.twig.commits, ink: inkOf(row, facts), agent: null }} beside={null} openable={null} isUnfolded={false} onOpen={onOpen} onToggle={toggle} />
+          <TreeCommitRow key={`leaving ${key}`} isLeaving name="" index={-1} top={top} height={high} tabIndex={-1} onFocus={onFocus} kind="twig" commit={row.commit} room={room} isOpen={false} twig={{ names: row.twig.names, commits: row.twig.commits, ink: inkOf(row, facts), agent: null }} beside={null} day={null} openable={null} isUnfolded={false} onOpen={onOpen} onToggle={toggle} />
         ),
       )}
       <Lanes

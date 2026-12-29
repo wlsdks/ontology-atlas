@@ -512,7 +512,7 @@
   /*
    * Git's three columns, by the window's width. The code matters most, so each takes what its rows need:
    * the sidebar is `-wide` from 1728; the list is `-narrow` below 1100, where the sidebar is folded, `-mid`
-   * below 1600 and `-wide` from 1900. `files`: the files of an opened commit beside its lines.
+   * below 1600 and `-wide` from 1728 too. `files`: the files of an opened commit beside its lines.
    */
   --git-side-w: 288px;
   --git-side-w-wide: 320px;

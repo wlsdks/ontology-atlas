@@ -58,7 +58,7 @@ export interface TwigWords {
 }
 
 /** One commit of the tree, wherever it stands. A branch's row says its name, and under it the newest commit on it; `live` has none yet. */
-export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, commit, index, top, height, tabIndex, room, isOpen, twig, beside, openable, isUnfolded, onOpen, onFocus, onToggle, isLeaving = false }: RowPlace & {
+export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, commit, index, top, height, tabIndex, room, isOpen, twig, beside, day, openable, isUnfolded, onOpen, onFocus, onToggle, isLeaving = false }: RowPlace & {
   /** Its branch was merged, and it fades where it stood. */
   isLeaving?: boolean;
   kind: "commit" | "twig" | "inner" | "live";
@@ -70,6 +70,8 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
   twig: TwigWords | null;
   /** The one thing beside a commit's title. */
   beside: BesideTitle | null;
+  /** On the newest commit of each day, where nothing over it says the day. */
+  day: string | null;
   /** What Right opens, said in words; `null` where nothing stands under the row. */
   openable: string | null;
   isUnfolded: boolean;
@@ -90,7 +92,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
           tabIndex={tabIndex}
           aria-current={isOpen ? "true" : undefined}
           aria-labelledby={cn(hasTitle && `${id}-title`, twig !== null && `${id}-branch`, twig?.agent && `${id}-agent`)}
-          aria-describedby={cn(openable !== null && `${id}-toggle`, beside !== null && `${id}-beside`) || undefined}
+          aria-describedby={cn(openable !== null && `${id}-toggle`, beside !== null && `${id}-beside`, day !== null && `${id}-day`) || undefined}
           aria-expanded={openable === null ? undefined : isUnfolded}
           aria-keyshortcuts={cn(openable !== null && "ArrowRight ArrowLeft", ROW_MENU_KEYS)}
           onFocus={() => onFocus(index)}
@@ -137,6 +139,7 @@ export const TreeCommitRow = memo(function TreeCommitRow({ name: line, kind, com
             ) : (
               <span id={`${id}-beside`} title={beside.text} className={cn("max-w-2/5 shrink-0 truncate text-label", TERTIARY)}>{beside.text}</span>
             )}
+            {day === null ? null : <time id={`${id}-day`} data-testid="git-tree-day" dateTime={commit.isoTime} className={cn("shrink-0 text-label", TERTIARY)}>{day}</time>}
           </span>
         ) : null}
       </div>

@@ -446,6 +446,7 @@ Without a search, History draws the repository's branches. The checked-out branc
 stands on top with its own line in the accent, the default branch under it, and one
 curve joins the two where they part. Every other open branch with commits of its
 own is one row over the commit it leaves from: its name, and under it its newest commit.
+The newest commit of each day on a line says the day at its right.
 Each has a colour of its own, the same on its line, its name and its mark in the sidebar, and
 keeps it while Atlas is open; a tag has a shape of its own. Where an agent works on a branch, its
 mark stands over the newest commit, where the next one will come, and a branch without a commit

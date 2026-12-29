@@ -543,7 +543,6 @@
     "openIn": "已在工作树 {folder} 中打开",
     "left": "离开的提交",
     "files": "{count, number} 个文件",
-    "lastCommit": "最近提交",
     "lastCommitAt": "最近提交 {when}",
     "showMore": "再显示 {count, number} 个",
     "notInYet": "尚未并入 {branch} 的分支",

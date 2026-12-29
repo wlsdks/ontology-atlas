@@ -42,9 +42,9 @@ export function CommitHeading({ vaultPath, commit, takesBack, onOpen }: {
         <div className="min-w-0 max-w-(--git-measure) flex-1">
           <h2 className="text-title font-[var(--font-weight-strong)] break-words text-[color:var(--color-text-primary)]">{title}</h2>
           {kind === null ? null : (
-            <p className="mt-0.5 flex gap-2 text-body text-[color:var(--color-text-tertiary)]">
+            <p className="mt-0.5 text-body text-[color:var(--color-text-tertiary)]">
               <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{kind}</span>
-              {scope}
+              {scope === null ? null : `(${scope})`}
             </p>
           )}
           {body === "" || body === title || body === commit.subject ? null : <CommitBody text={`${body}${commit.bodyCut ? " …" : ""}`} />}
