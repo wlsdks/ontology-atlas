@@ -154,7 +154,7 @@ export function ToolTabs({ tabs, shown, onChoose, label, idPrefix, testId }: { t
               className={cn(
                 'flex min-w-0 items-center gap-2 rounded-[inherit] pl-3 text-body leading-body transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
                 isShown ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]',
-                isShown && close ? 'pr-2' : 'pr-3',
+                !close ? 'pr-3' : isShown ? 'pr-2' : 'pr-7.5',
               )}
             >
               <span aria-hidden className="grid size-3.5 flex-none place-items-center">{icon}</span>
@@ -168,7 +168,7 @@ export function ToolTabs({ tabs, shown, onChoose, label, idPrefix, testId }: { t
                   aria-hidden
                   data-tab-close
                   title={close.label}
-                  className={cn('grid size-6 flex-none place-items-center rounded-chip text-[color:var(--color-text-tertiary)] hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)]', isShown ? '-ml-0.5' : 'absolute top-1/2 right-1 -translate-y-1/2 bg-[color:var(--color-canvas)] opacity-0 group-hover/tab:opacity-100 group-focus-within/tab:opacity-100')}
+                  className={cn('grid size-6 flex-none place-items-center rounded-chip text-[color:var(--color-text-tertiary)] hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)]', isShown ? '-ml-0.5' : 'absolute top-1/2 right-1 -translate-y-1/2 opacity-0 group-hover/tab:opacity-100 group-focus-within/tab:opacity-100')}
                 >
                   <X size={13} />
                 </span>
