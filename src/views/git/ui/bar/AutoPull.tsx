@@ -154,7 +154,7 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
                       }}
                       className={cn(menuRow("app"), "h-12 gap-3")}
                     >
-                      <span className={cn("w-16 shrink-0 truncate text-label leading-body tabular-nums", QUIET)}>{times.short(move.at)}</span>
+                      <span className={cn("w-13 shrink-0 truncate text-label leading-body tabular-nums", QUIET)}>{times.short(move.at)}</span>
                       <span className="flex min-w-0 flex-1 flex-col text-left leading-body">
                         <span className="truncate text-[color:var(--color-text-primary)]">{t("autoPull.did.row", { branch: branch ?? "", count: move.commits })}</span>
                         {move.title === null ? null : <span className={cn("truncate text-label leading-body", QUIET)}>{move.commits > 1 ? t("autoPull.did.more", { title: move.title, count: move.commits - 1 }) : move.title}</span>}
