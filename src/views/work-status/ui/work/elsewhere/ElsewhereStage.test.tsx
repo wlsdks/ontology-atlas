@@ -130,9 +130,9 @@ it('names the concepts that cite the uncommitted files of the session, read from
 
 const step = (name: string, agoMs: number) => ({ tool: 'Bash', line: { words: [name], full: name, description: null, scriptLines: null, kind: null }, startedAtMs: FIXTURE_NOW_MS - agoMs, endedAtMs: FIXTURE_NOW_MS - agoMs + 10, failed: false });
 const recent = [step('first', 3000), step('second', 2000), step('third', 1000)] as unknown as RunningAgent['recent'];
-const staged = (agent: Partial<RunningAgent>, activity?: WorktreeActivity, group = goesOn.group) => (
+const staged = (agent: Partial<RunningAgent>, activity?: WorktreeActivity, group = goesOn.group, worktrees: WorktreeRow[] = []) => (
   <IntlProvider locale="en" messages={en}>
-    <ElsewhereStage monitor={monitorOf({ activity: new Map(activity ? [[goesOn.agent.worktreeId!, activity]] : []) })} session={{ ...goesOn, group, agent: { ...goesOn.agent, recent, ...agent } }} changed={null} hasPanel={(activity?.uncommitted ?? 0) > 0} onSeeCommits={vi.fn()} onWentOn={vi.fn()} />
+    <ElsewhereStage monitor={monitorOf({ worktrees, activity: new Map(activity ? [[goesOn.agent.worktreeId!, activity]] : []) })} session={{ ...goesOn, group, agent: { ...goesOn.agent, recent, ...agent } }} changed={null} hasPanel={(activity?.uncommitted ?? 0) > 0} onSeeCommits={vi.fn()} onWentOn={vi.fn()} />
   </IntlProvider>
 );
 const listed = () => screen.getAllByTestId('monitor-opened-step').map((row) => row.textContent!.replace(/^[\d:]+/, ''));
@@ -169,6 +169,11 @@ it('says in a line that nothing changed or that Git did not answer, and nothing 
   ] as const) {
     rerender(staged({}, activityOf([], patch as Partial<WorktreeActivity>)));
     expect([none, unread].filter((line) => screen.queryByText(line))).toEqual(says === null ? [] : [says]);
+  }
+  // Committed to the base branch and pushed, before and since the session began.
+  for (const [agoS, says] of [[3600, 1], [60, 0]] as const) {
+    rerender(staged({ startedAtMs: FIXTURE_NOW_MS - 600_000 }, activityOf([], { unpushed: 0 }), goesOn.group, [{ ...own, lastCommitAt: FIXTURE_NOW_MS / 1000 - agoS }]));
+    expect(screen.queryAllByText(none)).toHaveLength(says);
   }
   rerender(staged({}, activityOf(['a.ts'])));
   expect(screen.queryByText(none)).toBeNull();
