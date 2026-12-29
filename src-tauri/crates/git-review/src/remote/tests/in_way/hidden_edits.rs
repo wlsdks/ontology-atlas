@@ -461,14 +461,19 @@ fn is_told_on_the_list(pair: &Pair, answer: &Value) {
 /// replace.
 #[test]
 fn edits_that_git_does_not_bring_back_are_on_the_list_of_stashes() {
-    for is_folder in [true, false] {
+    let has_finder_locks = cfg!(target_os = "macos");
+    let shut_folder_or_files: &[bool] = if has_finder_locks {
+        &[true, false]
+    } else {
+        &[true]
+    };
+    for &is_folder in shut_folder_or_files {
         let (pair, inside) = with_seen_edits(true);
         if is_folder {
             set_mode(&pair, 0o555);
-        } else {
-            #[cfg(not(target_os = "macos"))]
-            continue;
-            #[cfg(target_os = "macos")]
+        }
+        #[cfg(target_os = "macos")]
+        if !is_folder {
             for name in ["shut.md", &inside] {
                 lock_in_the_finder(&pair, name, "uchg");
             }
