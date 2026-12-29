@@ -9,18 +9,22 @@ use act_door::Turn;
 use atlas_contract::Moment;
 use confined_files::epoch_milliseconds;
 use git_calls::classify::{classified_error_string, classify_git_error, git_error_text};
-use git_calls::runner::{StoppableRun, is_refused_by_settings, run_network_git_until};
+use git_calls::runner::{StoppableRun, run_network_git_until};
 use git_calls::worktree_places::{modified, open_regular_no_follow};
 
-use crate::looking::Main;
+use crate::looking::{Main, is_a_refusal, lock_at};
+use crate::rules::GitLock;
 
 /// All branches, so that the last fetch is one of all. It takes no name away, which can be the last hold
 /// on somebody's commits, and leaves `FETCH_HEAD` to the person's own `git pull`. A helper that signs in
-/// is told that nobody is there to ask.
-const FETCH: [&str; 8] = [
+/// is told that nobody is there to ask. It names each branch, one that did not change too.
+const FETCH: [&str; 11] = [
     "-c",
     "credential.interactive=false",
+    "-c",
+    "fetch.output=full",
     "fetch",
+    "--verbose",
     "--no-write-fetch-head",
     "--no-prune",
     "--no-prune-tags",
@@ -28,45 +32,177 @@ const FETCH: [&str; 8] = [
     "origin",
 ];
 const NOBODY_TO_ASK: &str = "unable to get password from user";
-const LONGEST: Duration = Duration::from_mins(1);
+/// How long a try may take, the next one after a try that ran out of time.
+pub(crate) const LONGEST: [Duration; 3] = [
+    Duration::from_mins(1),
+    Duration::from_mins(5),
+    Duration::from_mins(10),
+];
 const FETCH_NOTE_LIMIT: u64 = 4 * 1024 * 1024;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Asked {
     Answered,
+    /// It answered, and has no such branch.
+    HasNoSuchBranch,
     /// A press waited for its turn, or Auto-pull was switched off.
     Stopped,
     SignInRefused,
     /// The repository's own settings keep Atlas from asking.
     BySettings,
+    /// It could not be reached.
     NoAnswer,
+    /// Another Git moves the same names, or died on the way: its lock.
+    Locked(Option<GitLock>),
+    TooLong,
+    /// Any other error, with Git's line of it.
+    Refused(Option<String>),
 }
 
-pub(crate) fn ask_origin(turn: &Turn, top: &Path, stop: &dyn Fn() -> bool) -> Asked {
-    let error = match run_network_git_until(turn, top, &FETCH, LONGEST, stop) {
-        Ok(StoppableRun::Stopped) => return Asked::Stopped,
-        Ok(StoppableRun::Finished(run)) if run.success => return Asked::Answered,
-        // How Git ends where no helper has a sign-in and nobody may be asked for one.
-        Ok(StoppableRun::Finished(run)) if run.stderr.contains(NOBODY_TO_ASK) => {
-            return Asked::SignInRefused;
+/// `branch` is looked for in what it answers.
+pub(crate) fn ask_origin(
+    turn: &Turn,
+    top: &Path,
+    branch: &str,
+    longest: Duration,
+    stop: &dyn Fn() -> bool,
+) -> Asked {
+    let asked = match run_network_git_until(turn, top, &FETCH, longest, stop) {
+        Ok(StoppableRun::Stopped) => Asked::Stopped,
+        Ok(StoppableRun::Finished(run)) if run.success => {
+            let name = format!("refs/heads/{branch}");
+            // A clone of some branches alone does not list the others.
+            let is_gone = !lists(&run.stderr, branch) && has_no(turn, top, &name, stop);
+            return if is_gone {
+                Asked::HasNoSuchBranch
+            } else {
+                Asked::Answered
+            };
         }
-        Ok(StoppableRun::Finished(run)) => {
-            classified_error_string(&classify_git_error(&git_error_text(&run), "fetch"))
-        }
-        Err(error) => error,
+        Ok(StoppableRun::Finished(run)) => failure(&git_error_text(&run)),
+        Err(error) if error.split(':').next() == Some("git-network-timeout") => Asked::TooLong,
+        Err(error) if is_a_refusal(&error) => Asked::BySettings,
+        Err(_) => Asked::NoAnswer,
     };
-    let is = |code: &str| error.split(':').next() == Some(code);
-    log::info!(
-        "auto-pull: origin was not fetched: {}",
-        error.split(':').next().unwrap_or_default()
-    );
-    if is("remote-auth") {
-        Asked::SignInRefused
-    } else if is("network-local-command-config") || is_refused_by_settings(&error) {
-        Asked::BySettings
-    } else {
-        Asked::NoAnswer
+    log::info!("auto-pull: origin was not fetched: {}", asked.word());
+    asked
+}
+
+impl Asked {
+    /// For the log, which holds none of Git's words.
+    fn word(&self) -> &'static str {
+        match self {
+            Self::Answered | Self::HasNoSuchBranch => "answered",
+            Self::Stopped => "stopped",
+            Self::SignInRefused => "sign-in",
+            Self::BySettings => "settings",
+            Self::NoAnswer => "no-answer",
+            Self::Locked(_) => "locked",
+            Self::TooLong => "too-long",
+            Self::Refused(_) => "refused",
+        }
     }
+}
+
+/// Whether the fetch names `branch`: ` = [up to date]  main  -> origin/main`.
+fn lists(told: &str, branch: &str) -> bool {
+    let name = format!("origin/{branch}");
+    let mut lands = told.lines().filter_map(|line| line.split_once(" -> "));
+    lands.any(|(_, lands)| lands.split(' ').next() == Some(&name))
+}
+
+fn has_no(turn: &Turn, top: &Path, name: &str, stop: &dyn Fn() -> bool) -> bool {
+    let ask = ["ls-remote", "--quiet", "--exit-code", "origin", name];
+    let ask = [&FETCH[..2], &ask].concat();
+    // Git ends so, and without a word, where nothing has the name.
+    match run_network_git_until(turn, top, &ask, LONGEST[0], stop) {
+        Ok(StoppableRun::Finished(run)) => {
+            !run.success && run.stdout.trim().is_empty() && run.stderr.trim().is_empty()
+        }
+        Ok(StoppableRun::Stopped) | Err(_) => false,
+    }
+}
+
+/// How Git tells that a remote was not reached, or broke off, in lower case. A person's line is down, or the
+/// server is.
+const NOT_REACHED: [&str; 21] = [
+    "could not resolve",
+    "couldn't resolve",
+    "name or service not known",
+    "nodename nor servname",
+    "temporary failure in name resolution",
+    "unable to look up",
+    "failed to connect",
+    "couldn't connect",
+    "could not connect",
+    "unable to connect",
+    "connection refused",
+    "connection reset",
+    "connection closed",
+    "timed out",
+    "is unreachable",
+    "no route to host",
+    "hung up unexpectedly",
+    "unexpected disconnect",
+    "early eof",
+    "returned error: 5",
+    "returned error: 429",
+];
+
+/// What went wrong, by what Git wrote. It is English (`runner::untranslated`).
+fn failure(said: &str) -> Asked {
+    let lower = said.to_lowercase();
+    let has = |tells: &[&str]| tells.iter().any(|tell| lower.contains(tell));
+    // How Git ends where no helper has a sign-in and nobody may be asked for one.
+    if said.contains(NOBODY_TO_ASK) || code_of(said) == "remote-auth" {
+        return Asked::SignInRefused;
+    }
+    // A name in the way, such as `fix` of `fix/one`, or a tag that moved: the next try ends the same.
+    let refused = ["exists; cannot create", "[rejected]"];
+    if !has(&refused) && has(&[".lock'", "but expected", "reference already exists"]) {
+        return Asked::Locked(named_lock(said).and_then(|file| lock_at(&file)));
+    }
+    let is_unknown =
+        has(&["repository not found"]) || has(&["repository '"]) && has(&["' not found"]);
+    if !has(&refused) && !is_unknown && (has(&NOT_REACHED) || code_of(said) == "remote-unreachable")
+    {
+        return Asked::NoAnswer;
+    }
+    // Git's summary of the name says more than the error above it.
+    let tells = [&refused[..], &["(unable to update local ref)"]].concat();
+    let of_a_name = |line: &&str| tells.iter().any(|tell| line.contains(tell));
+    let is_an_error = |line: &&str| {
+        let line = line.to_lowercase();
+        ["error:", "fatal:", "remote:"]
+            .iter()
+            .any(|it| line.starts_with(it))
+    };
+    let lines = || said.lines().map(str::trim).filter(|line| !line.is_empty());
+    let line = lines()
+        .find(of_a_name)
+        .or_else(|| lines().find(is_an_error));
+    Asked::Refused(line.or_else(|| lines().next()).and_then(without_address))
+}
+
+fn code_of(said: &str) -> String {
+    let error = classified_error_string(&classify_git_error(said, "fetch"));
+    error.split(':').next().unwrap_or_default().to_string()
+}
+
+/// `line` as a person may see it: the address can hold a password.
+fn without_address(line: &str) -> Option<String> {
+    let error = classified_error_string(&classify_git_error(line, "fetch"));
+    let (_, said) = error.split_once(": ")?;
+    let said = said.strip_prefix("git fetch: ").unwrap_or(said);
+    let words: Vec<&str> = said.split_whitespace().collect();
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
+/// The lock Git names where it cannot take one: `Unable to create '<file>.lock': File exists.`
+pub(crate) fn named_lock(said: &str) -> Option<PathBuf> {
+    let (before, _) = said.split_once(".lock'")?;
+    let (_, file) = before.rsplit_once('\'')?;
+    Some(format!("{file}.lock").into())
 }
 
 /// When another program last fetched `main` from origin, by the `FETCH_HEAD` of each worktree. `common` is
@@ -88,15 +224,24 @@ pub(crate) fn fetched_by_another(common: &Path, main: &Main) -> Option<Moment> {
         .max_by_key(|at| at.epoch_ms())
 }
 
-/// Whether a fetch, a pull or a push of somebody's went through after `since`: it left its note, or moved
-/// a branch of origin's.
-pub(crate) fn was_reached_after(common: &Path, since: Moment) -> bool {
+/// Whether a fetch, a pull or a push of somebody's went through to `origin_url` after `since`: it left its
+/// note, or moved a branch of origin's. One that fails leaves an empty note.
+pub(crate) fn was_reached_after(common: &Path, origin_url: &str, since: Moment) -> bool {
     let is_after =
         |file: &Path| written_at(file).is_some_and(|at| at.epoch_ms() > since.epoch_ms());
-    // A fetch that fails leaves an empty one.
-    let has_text = |note: &PathBuf| fs::metadata(note).is_ok_and(|note| note.len() > 0);
-    let mut notes = fetch_notes(common).into_iter().filter(has_text);
-    notes.any(|note| is_after(&note))
+    let origin = without_sign_in(origin_url);
+    let is_from_it = |line: &str| {
+        let from = line
+            .split('\t')
+            .nth(2)
+            .and_then(|what| what.split_once(" of "));
+        // `git fetch <address>` leaves the address alone.
+        let from = from.map_or_else(|| line.split('\t').nth(2), |(_, from)| Some(from));
+        from.is_some_and(|url| without_sign_in(url) == origin)
+    };
+    let names_it = |note: &PathBuf| text_of(note).is_some_and(|text| text.lines().any(is_from_it));
+    let mut notes = fetch_notes(common).into_iter();
+    notes.any(|note| is_after(&note) && names_it(&note))
         || any_file_below(&common.join("logs/refs/remotes/origin"), &is_after)
 }
 
@@ -129,7 +274,7 @@ fn any_file_below(folder: &Path, is_it: &dyn Fn(&Path) -> bool) -> bool {
 }
 
 /// An address as Git writes it into `FETCH_HEAD`: without who signs in and without its ending.
-fn without_sign_in(url: &str) -> String {
+pub(crate) fn without_sign_in(url: &str) -> String {
     let (scheme, rest) = match url.split_once("://") {
         Some((scheme, rest)) => (format!("{scheme}://"), rest),
         None => (String::new(), url),
@@ -147,6 +292,46 @@ fn without_sign_in(url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// As Git 2.54 and `ssh` write them.
+    #[test]
+    fn a_line_that_is_down_is_told_apart_from_an_error_that_stays() {
+        for said in [
+            "fatal: unable to access 'https://host.example/a/': Could not resolve host: host.example",
+            "fatal: unable to access 'https://host.example/a/': The requested URL returned error: 503",
+            "ssh: connect to host host.example port 22: Operation timed out\nfatal: Could not read \
+             from remote repository.",
+            "fatal: '/gone' does not appear to be a git repository\nfatal: Could not read from remote \
+             repository.",
+        ] {
+            assert_eq!(failure(said), Asked::NoAnswer, "{said}");
+        }
+        for said in [
+            "error: cannot lock ref 'refs/remotes/origin/main': is at 1 but expected 2",
+            "error: cannot lock ref 'refs/remotes/origin/main': Unable to create '/w/.git/main.lock': \
+             File exists.",
+        ] {
+            assert_eq!(failure(said), Asked::Locked(None), "{said}");
+        }
+        for (said, line) in [
+            (
+                "ERROR: Repository not found.\nfatal: Could not read from remote repository.",
+                "ERROR: Repository not found.",
+            ),
+            (
+                "From host.example:a/b\n = [up to date]      main       -> origin/main\n \
+                 ! [rejected]        v1         -> v1  (would clobber existing tag)",
+                "! [rejected] v1 -> v1 (would clobber existing tag)",
+            ),
+            (
+                "fatal: unable to access 'https://me:secret@host.example/a/': The requested URL \
+                 returned error: 403",
+                "fatal: unable to access '…': The requested URL returned error: 403",
+            ),
+        ] {
+            assert_eq!(failure(said), Asked::Refused(Some(line.into())), "{said}");
+        }
+    }
 
     #[test]
     fn an_address_is_compared_as_git_notes_it() {

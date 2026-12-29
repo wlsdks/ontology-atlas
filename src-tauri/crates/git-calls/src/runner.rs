@@ -454,6 +454,14 @@ pub fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), String> {
     }
 }
 
+/// [`refuse_named_program`] for a merge that asks no remote: only what a commit could change on the way.
+pub fn refuse_setting_changed_on_the_way(cwd: &Path) -> Result<(), String> {
+    match hardened_git::setting_changed_on_the_way(cwd, app_environment()).map_err(refused)? {
+        Some(setting) => Err(coded("network-local-command-config", setting)),
+        None => Ok(()),
+    }
+}
+
 /// Spawns so the wait has a deadline and the whole attempt is ended on expiry. Every run that
 /// reaches a remote starts here, and none does past [`refuse_named_program`].
 pub fn run_network_git(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {

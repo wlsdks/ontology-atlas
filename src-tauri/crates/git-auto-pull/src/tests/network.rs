@@ -86,7 +86,7 @@ fn another_programs_fetch_stands_for_the_next_ten_minutes() {
     assert_eq!(count(&asked), 0);
     assert_eq!(world.main(), after, "what it brought came in all the same");
     let at = Moment::at_epoch_ms(confined_files::epoch_milliseconds(fetched_at)).unwrap();
-    assert_eq!(world.state()["askedAt"], serde_json::to_value(at).unwrap());
+    assert_eq!(world.read().asked_at, Some(at));
     world.after_minutes(1);
     assert_eq!(count(&asked), 1);
     assert_eq!(fs::read(&note).unwrap(), noted);
@@ -101,6 +101,7 @@ fn UNIX(at: Moment) -> SystemTime {
 /// Asked once, told as a refused sign-in, and not asked again until somebody's own fetch went through.
 #[track_caller]
 fn refuses(world: &World, attempts: &dyn Fn() -> usize) {
+    world.switch(true);
     world.after_minutes(0);
     assert_eq!(world.state()["kind"], "sign-in", "{}", world.state());
     assert_eq!(world.need_kinds(), ["sign-in"]);
@@ -111,16 +112,32 @@ fn refuses(world: &World, attempts: &dyn Fn() -> usize) {
     }
     assert_eq!(attempts(), once, "it was asked again");
 
-    // The person's own fetch, once they signed in.
+    // One of another remote says nothing of this sign-in.
     let after = world.others_push(&[("a.md", "changed\n")]);
     let origin = world.dir.join("origin.git");
-    let origin = origin.to_str().unwrap();
-    world.git(&["config", "remote.origin.url", origin]);
-    world.git(&["fetch", "-q", "origin"]);
+    world.git(&["fetch", "-q", origin.to_str().unwrap(), "main"]);
     let note = world.work.join(".git/FETCH_HEAD");
-    let file = fs::File::options().append(true).open(note).unwrap();
-    file.set_modified(UNIX(world.time()) + Duration::from_secs(1))
-        .unwrap();
+    let later = || Moment::at_epoch_ms(world.time().epoch_ms() + 1_000).unwrap();
+    date(&note, later());
+    world.after_minutes(1);
+    assert_eq!(attempts(), once, "another remote's fetch ended the pause");
+    assert_eq!(world.state()["kind"], "sign-in");
+
+    // The person asks for it, and it is refused again.
+    world.read();
+    world.asks();
+    world.after_minutes(1);
+    let twice = attempts();
+    assert!(twice > once, "a press was not heard");
+    world.after_minutes(10);
+    assert_eq!(attempts(), twice);
+
+    // The person's own fetch, once they signed in, as Git notes it.
+    let url = world.git(&["remote", "get-url", "origin"]);
+    let url = url.trim_end_matches(".git");
+    fs::write(&note, format!("{after}\t\tbranch 'main' of {url}\n")).unwrap();
+    world.git(&["update-ref", "refs/remotes/origin/main", &after]);
+    date(&note, later());
     world.after_minutes(1);
     assert_eq!(world.main(), after);
     assert_eq!(world.need_kinds(), Vec::<Value>::new());
@@ -286,6 +303,297 @@ fn a_helper_is_told_that_nobody_is_there() {
     let world = World::switched_on("auto-pull-helped");
     let (address, _) = web_server();
     world.git(&["config", "remote.origin.url", &address]);
+    world.switch(true);
     world.after_minutes(0);
     assert_eq!(world.state()["kind"], "sign-in");
+}
+
+/// Told with Git's own line, and never as a line that is down.
+#[test]
+fn an_answer_that_cannot_be_kept_is_told_as_it_is() {
+    let world = World::switched_on("auto-pull-in-the-way");
+    git_in(&world.others, &["push", "-q", "origin", "main:fix"]);
+    world.after_minutes(0);
+    let push = ["push", "-q", "origin", ":fix"];
+    git_in(&world.others, &push);
+    git_in(&world.others, &["push", "-q", "origin", "main:fix/one"]);
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(10);
+    let state = world.state();
+    assert_eq!(state["because"]["kind"], "origin-refused", "{state}");
+    let said = state["because"]["said"].as_str().unwrap();
+    assert!(said.contains("fix/one -> origin/fix/one"), "{said}");
+    assert_eq!(world.main(), after, "what did come was brought in");
+    assert_eq!(world.need_kinds(), ["stopped"]);
+    world.git(&["update-ref", "-d", "refs/remotes/origin/fix"]);
+    world.after_minutes(10);
+    assert_eq!(world.state()["kind"], "brought");
+
+    git_in(&world.others, &["tag", "v1"]);
+    git_in(&world.others, &["push", "-q", "origin", "v1"]);
+    world.git(&["tag", "v1", "HEAD~1"]);
+    world.git(&["config", "remote.origin.tagOpt", "--tags"]);
+    world.after_minutes(10);
+    let state = world.state();
+    let said = state["because"]["said"].as_str().unwrap_or_default();
+    assert!(said.contains("[rejected]"), "{state}");
+}
+
+#[test]
+fn a_lock_another_fetch_holds_is_tried_again_in_a_minute_and_an_old_one_is_named() {
+    let world = World::switched_on("auto-pull-ref-lock");
+    let (folder, asked) = listening(&world, "");
+    let _git = installed(&folder);
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    let lock = world.work.join(".git/refs/remotes/origin/main.lock");
+    fs::write(&lock, "").unwrap();
+    date(&lock, world.time());
+    world.after_minutes(0);
+    assert_eq!(world.state()["kind"], "current");
+    assert_eq!(world.need_kinds(), Vec::<Value>::new());
+    world.after_minutes(1);
+    assert_eq!(count(&asked), 2);
+    world.after_minutes(10);
+    assert_eq!(count(&asked), 3);
+    let because = json!({ "kind": "lock-left", "file": lock });
+    assert_eq!(world.state()["because"], because);
+    world.after_minutes(1);
+    assert_eq!(count(&asked), 3, "an old one is not tried each minute");
+    fs::remove_file(&lock).unwrap();
+    world.after_minutes(10);
+    assert_eq!(world.main(), after);
+}
+
+/// `world` as Atlas that gives origin these moments.
+fn in_a_hurry(world: &mut World, longest: [Duration; 3]) {
+    let clock = Arc::clone(&world.clock);
+    let clock = move || Moment::at_epoch_ms(clock.load(Ordering::SeqCst)).unwrap();
+    let data = world.dir.join("app");
+    let nobody = Box::new(|_: &Path| None);
+    let clock = Box::new(clock);
+    world.pull = AutoPull::by_clock(Some(&data), world.door.clone(), nobody, clock, longest);
+}
+
+#[test]
+fn a_fetch_that_is_too_slow_gets_longer_twice_and_then_a_person_is_told() {
+    let mut world = World::switched_on("auto-pull-too-slow");
+    let (folder, asked) = listening(&world, "exec sleep 60;");
+    let _git = installed(&folder);
+    let longest = [100, 400, 1_600].map(Duration::from_millis);
+    in_a_hurry(&mut world, longest);
+    for longest in longest {
+        assert_ne!(world.state()["kind"], "stopped");
+        let began = std::time::Instant::now();
+        world.after_minutes(10);
+        let took = began.elapsed();
+        assert!(took >= longest, "{took:?} for {longest:?}");
+        assert_ne!(world.state()["kind"], "no-answer");
+    }
+    assert_eq!(world.state()["because"]["kind"], "too-slow");
+    assert_eq!(world.need_kinds(), ["stopped"]);
+    world.after_minutes(60);
+    assert_eq!(count(&asked), 3, "it takes the line for nothing");
+    world.asks();
+    world.after_minutes(1);
+    assert_eq!(count(&asked), 4);
+}
+
+/// The other repository is checked while the first still waits for its origin.
+#[test]
+fn a_slow_origin_holds_up_no_other_repository() {
+    let mut world = World::switched_on("auto-pull-beside");
+    let second = world.dir.join("second");
+    git_in(&world.dir, &["clone", "-q", "origin.git", "second"]);
+    let url = git_in(&second, &["remote", "get-url", "origin"]);
+    let of_second = repository_folder(&second);
+    let agreed = Agreed::on(&second, "main", &url);
+    assert!(world.pull.switch(&of_second, Some(&agreed)));
+    in_a_hurry(&mut world, [Duration::from_secs(30); 3]);
+    // It takes the call and says nothing, which a stand-in cannot do for a check on another thread.
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/a.git", silent.local_addr().unwrap());
+    world.git(&["config", "remote.origin.url", &address]);
+    world.switch(true);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let _in_it = runtime.enter();
+    world.pull.begin(true);
+    let until = |is_so: &dyn Fn() -> bool| {
+        let began = std::time::Instant::now();
+        while !is_so() {
+            assert!(began.elapsed() < Duration::from_secs(20), "held up");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let _call = silent.accept().unwrap();
+    world.opens(second);
+    world.pull.begin(true);
+    until(&|| world.pull.standings().of(&of_second).asked_at.is_some());
+    let first = repository_folder(&world.work);
+    assert!(
+        !world.pull.standings().begins(&first, true),
+        "it still asks"
+    );
+    // A press ends it at once.
+    let began = std::time::Instant::now();
+    drop(
+        world
+            .turns
+            .wait(claims_of(&world.work, Part::Remote))
+            .unwrap(),
+    );
+    assert!(began.elapsed() < Duration::from_secs(10));
+}
+
+/// The fetch is refused, and one in a terminal still brings `main` along.
+#[test]
+fn a_repository_with_its_own_way_to_connect_is_not_asked_and_needs_nobody() {
+    let world = World::switched_on("auto-pull-own-ssh");
+    world.git(&["config", "core.sshCommand", "ssh -i second"]);
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    let cannot = json!({ "kind": "stopped", "because": { "kind": "cannot-ask" }, "commits": 0 });
+    assert_eq!(world.state(), cannot);
+    assert_eq!(world.need_kinds(), Vec::<Value>::new());
+    world.git(&["fetch", "-q", "origin"]);
+    world.after_minutes(1);
+    assert_eq!(world.main(), after);
+    assert_eq!(world.need_kinds(), Vec::<Value>::new());
+}
+
+/// Another Git took the index as the merge started.
+#[test]
+fn a_lock_met_on_the_way_is_no_refusal() {
+    let world = World::switched_on("auto-pull-met-lock");
+    let (folder, tried) = (world.dir.join("met"), world.dir.join("tried"));
+    fs::create_dir_all(&folder).unwrap();
+    let real = std::env::var("PATH").unwrap();
+    let body = format!(
+        "PATH='{real}'\nfor word in \"$@\"; do\n[ \"$word\" = merge ] && [ ! -e '{0}' ] && {{ \
+         touch '{0}'; echo \"fatal: Unable to create '{1}/.git/index.lock': File exists.\" >&2; \
+         exit 128; }}\ndone\nexec git \"$@\"",
+        tried.display(),
+        world.work.display()
+    );
+    test_git_settings::write_stand_in(&folder.join("git"), &body);
+    let _git = installed(&folder);
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    assert_eq!(world.state(), json!({ "kind": "moment", "commits": 1 }));
+    world.after_minutes(1);
+    assert_eq!(world.main(), after);
+}
+
+/// The reflog is read last: the stand-in switches once the third look has its answer.
+#[test]
+fn a_folder_that_leaves_main_right_before_the_move_keeps_its_new_branch() {
+    let world = World::switched_on("auto-pull-leaves");
+    let (folder, looks) = (world.dir.join("leaves"), world.dir.join("looks"));
+    fs::create_dir_all(&folder).unwrap();
+    let real = std::env::var("PATH").unwrap();
+    let body = format!(
+        "PATH='{real}'\nfor word in \"$@\"; do\nif [ \"$word\" = -g ]; then git \"$@\"; echo x >> '{0}'\n\
+         [ $(grep -c x '{0}') = 3 ] && git -C '{1}' switch -q -c mine; exit 0; fi\ndone\n\
+         exec git \"$@\"",
+        looks.display(),
+        world.work.display()
+    );
+    test_git_settings::write_stand_in(&folder.join("git"), &body);
+    let _git = installed(&folder);
+    let before = world.main();
+    world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    assert_eq!(world.git(&["rev-parse", "mine"]), before);
+    assert_eq!(world.main(), before);
+}
+
+/// Runs `test`, which is ignored, again with the settings of a person's own.
+fn with_settings(settings: &Path, test: &str) {
+    let ran = Command::new(std::env::current_exe().unwrap())
+        .args([test, "--ignored", "--exact", "--nocapture"])
+        .env("ATLAS_TEST_GIT_SETTINGS", settings)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&ran.stdout);
+    let wrong = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.success() && said.contains("1 passed"),
+        "{said}{wrong}"
+    );
+}
+
+/// As Git LFS is set up: for the person, whose program loads what a commit names.
+#[test]
+fn a_file_that_a_filter_of_the_persons_writes_waits_for_a_pull() {
+    let dir = TestFolder::canonical("auto-pull-filter");
+    let (settings, ran) = (dir.join("settings"), dir.join("ran"));
+    let named = format!(
+        "[filter \"big\"]\n\tsmudge = \"touch '{}'; cat\"\n\tclean = cat\n",
+        ran.display()
+    );
+    fs::write(&settings, named).unwrap();
+    with_settings(&settings, "tests::network::a_filtered_file_waits");
+    assert!(!ran.exists(), "the program ran");
+}
+
+#[test]
+#[ignore = "another test starts it"]
+fn a_filtered_file_waits() {
+    let world = World::switched_on("auto-pull-filtered");
+    let plain = world.others_push(&[(".gitattributes", "*.bin filter=big\n")]);
+    world.after_minutes(0);
+    assert_eq!(world.main(), plain, "no such file came");
+    world.others_push(&[("x.bin", "big\n")]);
+    world.after_minutes(10);
+    let in_way = json!({ "kind": "in-way", "file": null, "commits": 1 });
+    assert_eq!((world.main(), world.state()), (plain, in_way));
+}
+
+/// By Git's own trace of what it starts.
+#[test]
+fn a_move_starts_no_maintenance() {
+    let dir = TestFolder::canonical("auto-pull-trace");
+    let (settings, trace) = (dir.join("settings"), dir.join("trace"));
+    let named = format!("[trace2]\n\teventTarget = {}\n", trace.display());
+    fs::write(&settings, named).unwrap();
+    with_settings(&settings, "tests::network::both_kinds_of_a_move");
+    let trace = fs::read_to_string(&trace).unwrap();
+    // A push of the test cleans up at the origin: only what a move started counts.
+    let runs: Vec<Value> = trace
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let is_move = |run: &&Value| {
+        let args = run["argv"].to_string();
+        run["event"] == "start"
+            && (args.contains("--no-overwrite-ignore") || args.contains("--upload-pack=git"))
+    };
+    let moves: Vec<&str> = (runs.iter().filter(is_move))
+        .map(|run| run["sid"].as_str().unwrap())
+        .collect();
+    assert_eq!(moves.len(), 2);
+    for run in runs.iter().filter(|run| run["event"] == "child_start") {
+        let is_of_a_move = moves
+            .iter()
+            .any(|sid| run["sid"].as_str().unwrap().starts_with(sid));
+        assert!(
+            !(is_of_a_move && run["argv"].to_string().contains("maintenance")),
+            "{run}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "another test starts it"]
+fn both_kinds_of_a_move() {
+    let world = World::switched_on("auto-pull-traced");
+    world.git(&["config", "maintenance.auto", "true"]);
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    assert_eq!(world.main(), after);
+    world.git(&["switch", "-q", "-c", "mine"]);
+    let after = world.others_push(&[("a.md", "again\n")]);
+    world.after_minutes(10);
+    assert_eq!(world.main(), after);
 }

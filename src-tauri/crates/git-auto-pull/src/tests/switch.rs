@@ -40,7 +40,7 @@ fn a_press_switches_it_on_for_the_repository_and_the_next_start_checks_it() {
     assert_eq!(world.state(), json!({ "kind": "checking", "before": null }));
 
     let after = world.others_push(&[("a.md", "changed\n")]);
-    world.has_agent(Box::new(|_| false));
+    world.starts_again();
     world.after_minutes(0);
     assert_eq!(world.main(), after, "another start found it on");
 

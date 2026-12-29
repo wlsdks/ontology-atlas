@@ -1,4 +1,5 @@
 use super::*;
+use crate::state::AutoPullState;
 
 #[test]
 fn main_moves_once_to_where_origins_is_and_the_log_says_that_a_rule_began_it() {
@@ -15,8 +16,9 @@ fn main_moves_once_to_where_origins_is_and_the_log_says_that_a_rule_began_it() {
     );
     assert_eq!(world.git(&["rev-list", "--merges", "--count", "HEAD"]), "0");
     let time = serde_json::to_value(world.time()).unwrap();
-    let brought = json!({ "kind": "brought", "at": time, "commits": 2, "askedAt": time });
+    let brought = json!({ "kind": "brought", "at": time, "commits": 2 });
     assert_eq!(world.state(), brought);
+    assert_eq!(world.read().asked_at, Some(world.time()));
     let lines = world.move_lines();
     let [will, became] = &lines[..] else {
         panic!("{lines:?}");
@@ -48,8 +50,8 @@ fn main_moves_once_to_where_origins_is_and_the_log_says_that_a_rule_began_it() {
         .pull
         .standings()
         .was_seen(world.open.to_str().unwrap());
-    let time = serde_json::to_value(world.time()).unwrap();
-    assert_eq!(world.state(), json!({ "kind": "current", "askedAt": time }));
+    assert_eq!(world.state(), json!({ "kind": "current" }));
+    assert_eq!(world.read().asked_at, Some(world.time()));
 }
 
 #[test]
@@ -153,7 +155,17 @@ fn a_repository_without_an_origin_or_a_main_that_follows_it_says_so() {
     let world = World::switched_on("auto-pull-cannot-act");
     world.git(&["branch", "--unset-upstream", "main"]);
     world.after_minutes(0);
+    assert_eq!(world.state(), json!({ "kind": "not-following" }));
+    world.git(&["switch", "-q", "-c", "mine"]);
+    world.git(&["branch", "-q", "-D", "main"]);
+    world.after_minutes(1);
     assert_eq!(world.state(), json!({ "kind": "no-branch" }));
+    world.switch(false);
+    let off = AutoPullState::NoBranch;
+    assert_eq!(world.read().state, off, "it says so before the switch, too");
+    world.git(&["branch", "-q", "main"]);
+    assert_eq!(world.read().state, AutoPullState::NotFollowing);
+    world.switch(true);
     world.git(&["remote", "remove", "origin"]);
     world.after_minutes(1);
     assert_eq!(world.state(), json!({ "kind": "no-origin" }));
@@ -179,4 +191,135 @@ fn without_its_line_main_stays_where_it_is() {
     world.after_minutes(1);
     assert_eq!(world.main(), after);
     assert_eq!(world.need_kinds(), Vec::<Value>::new());
+}
+
+/// `main` is another name of the branch that is open: moving it would move that one under its files.
+#[test]
+fn a_main_that_stands_for_another_branch_is_left_alone() {
+    let world = World::switched_on("auto-pull-alias");
+    world.git(&["switch", "-q", "-c", "real"]);
+    world.git(&["symbolic-ref", "refs/heads/main", "refs/heads/real"]);
+    world.others_push(&[("a.md", "changed\n")]);
+    let before = everything_in(&world.work);
+    world.after_minutes(0);
+    assert_eq!(world.state(), json!({ "kind": "no-branch" }));
+    assert_eq!(everything_in(&world.work), before);
+}
+
+/// The settings of a received repository write its files into a folder nobody opened.
+#[test]
+fn a_repository_whose_files_go_elsewhere_moves_nothing() {
+    let mut world = World::new("auto-pull-worktree-setting");
+    let (feat, victim) = (world.dir.join("feat"), world.dir.join("victim"));
+    world.git(&[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "feat/x",
+        feat.to_str().unwrap(),
+    ]);
+    fs::create_dir(&victim).unwrap();
+    world.git(&["config", "core.worktree", victim.to_str().unwrap()]);
+    world.opens(feat.clone());
+    world.switch(true);
+    let before = git_in(&feat, &["rev-parse", "main"]);
+    world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(0);
+    assert_eq!(world.state()["because"]["kind"], "folder-gone");
+    assert_eq!(git_in(&feat, &["rev-parse", "main"]), before);
+    assert_eq!(fs::read_dir(&victim).unwrap().count(), 0);
+}
+
+/// Whenever the open folder leaves `main` or comes to it, no branch moves under files that are not its own.
+/// The clock is asked again and again on the way, so each such moment is one of those the test switches at.
+#[test]
+fn a_switch_at_any_moment_leaves_each_folder_as_its_branch_says() {
+    for (from, to) in [("main", "mine"), ("mine", "main")] {
+        for at in 1..=16 {
+            let mut world = World::new(&format!("auto-pull-switch-{to}-{at}"));
+            world.git(&["branch", "mine"]);
+            world.git(&["switch", "-q", from]);
+            let (clock, work) = (Arc::clone(&world.clock), world.work.clone());
+            let asked = AtomicI64::new(0);
+            let switches = move || {
+                if asked.fetch_add(1, Ordering::SeqCst) + 1 == at {
+                    git_in(&work, &["switch", "-q", to]);
+                }
+                Moment::at_epoch_ms(clock.load(Ordering::SeqCst)).unwrap()
+            };
+            let data = world.dir.join("app");
+            let door = world.door.clone();
+            let nobody = Box::new(|_: &Path| None);
+            let switches = Box::new(switches);
+            world.pull = AutoPull::by_clock(Some(&data), door, nobody, switches, LONGEST);
+            world.switch(true);
+            let mine = world.git(&["rev-parse", "mine"]);
+            world.others_push(&[("a.md", "changed\n")]);
+            world.after_minutes(0);
+            let status = world.git(&["status", "--porcelain"]);
+            assert_eq!(status, "", "{from} to {to} at {at}");
+            assert_eq!(
+                world.git(&["rev-parse", "mine"]),
+                mine,
+                "{from} to {to} at {at}"
+            );
+        }
+    }
+}
+
+/// A clone that includes a tracked file in its settings, and a commit that names a program there.
+#[test]
+fn a_commit_that_names_a_program_for_the_clean_up_starts_none() {
+    let world = World::switched_on("auto-pull-hook");
+    let marker = world.dir.join("ran");
+    world.git(&["repack", "-q", "-d"]);
+    // The clean-up asks the program about an old object that nothing holds.
+    fs::write(world.others.join("loose"), "loose\n").unwrap();
+    let loose = world.others.join("loose");
+    let name = world.git(&["hash-object", "-w", loose.to_str().unwrap()]);
+    let object = format!(".git/objects/{}/{}", &name[..2], &name[2..]);
+    let object = fs::File::open(world.work.join(object)).unwrap();
+    object.set_modified(SystemTime::UNIX_EPOCH).unwrap();
+    for (key, value) in [
+        ("fetch.unpackLimit", "1"),
+        ("maintenance.auto", "true"),
+        ("gc.autoDetach", "false"),
+        ("maintenance.autoDetach", "false"),
+        ("maintenance.strategy", "gc"),
+        // Last, so that what arrives wins.
+        ("include.path", "../settings.conf"),
+    ] {
+        world.git(&["config", key, value]);
+    }
+    let settings = format!(
+        "[gc]\n\tauto = 1\n\tautoPackLimit = 1\n\
+         [maintenance]\n\tstrategy = gc\n\
+         [maintenance \"geometric-repack\"]\n\tenabled = true\n\tauto = -1\n\
+         [gc]\n\trecentObjectsHook = \"touch '{}'; true\"\n",
+        marker.display()
+    );
+    let second = [("a.md", "two\n"), ("settings.conf", settings.as_str())];
+    let after = world.others_push(&second);
+    world.after_minutes(0);
+    assert_eq!(world.main(), after);
+    assert!(!marker.exists(), "the program ran");
+}
+
+/// What Pull refuses for the same reason: something reads the settings again after the files are written.
+#[test]
+fn settings_that_a_commit_can_change_on_the_way_stop_the_move() {
+    let world = World::switched_on("auto-pull-late-settings");
+    world.git(&["config", "include.path", "../settings.conf"]);
+    world.git(&["config", "branch.main.mergeOptions", "--ff-only"]);
+    let before = world.main();
+    let after = world.others_push(&[("settings.conf", "[a]\n\tb = c\n")]);
+    world.after_minutes(0);
+    let because = json!({ "kind": "repository-settings" });
+    let stopped = json!({ "kind": "stopped", "because": because, "commits": 1 });
+    assert_eq!((world.main(), world.state()), (before, stopped));
+    assert_eq!(world.need_kinds(), ["stopped"]);
+    world.git(&["config", "--unset", "branch.main.mergeOptions"]);
+    world.after_minutes(1);
+    assert_eq!(world.main(), after);
 }

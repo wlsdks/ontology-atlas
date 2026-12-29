@@ -1,25 +1,47 @@
 //! What Atlas remembers of each repository until it quits, and the one state it comes to.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::mem::{Discriminant, discriminant};
 use std::path::{Path, PathBuf};
 
 use atlas_contract::Moment;
 
-use crate::rules::{InWay, WaitsFor};
+use crate::rules::{AgentThere, InWay, WaitsFor};
 use crate::state::{AutoPullNeed, AutoPullNewsNow, AutoPullState, AutoPullStopped};
 
 /// This many looks in a row that Git did not answer are told; one alone is a busy computer.
 const UNREAD_TOLD_FROM: u8 = 3;
+/// A wait that only a person ends is told once it held for this long,
+const LONG_WAIT_MS: i64 = 60 * 60_000;
+/// and the oldest commit that waits is older than this. A file edited a minute ago is nobody's task.
+const OLD_COMMIT_SECONDS: i64 = 24 * 60 * 60;
 
 /// How the last look found `main`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Standing {
     NoOrigin,
     NoBranch,
+    NotFollowing,
     Current,
     Waits(WaitsFor, u32),
     Stopped(AutoPullStopped, u32),
 }
+
+/// A move Git refused or did not end.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RefusedMove {
+    pub(crate) from: String,
+    pub(crate) to: String,
+    /// The first line Git wrote.
+    pub(crate) said: Option<String>,
+}
+
+/// One wait or stop. The number of files or commits in it may change on the way.
+type WaitKind = (
+    Discriminant<AutoPullState>,
+    Option<Discriminant<AutoPullStopped>>,
+    bool,
+);
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct OfRepository {
@@ -35,8 +57,19 @@ pub(crate) struct OfRepository {
     pub(crate) sign_in_since: Option<Moment>,
     /// The newest move and its commits, until it was seen.
     pub(crate) brought: Option<(Moment, u32)>,
-    /// A move Git refused, by where it was to begin and to end: the same one is not tried again.
-    pub(crate) refused: Option<(String, String, AutoPullStopped)>,
+    /// The same one is not tried again, unless a person asks.
+    pub(crate) refused: Option<RefusedMove>,
+    /// The next check asks origin, however lately somebody did.
+    pub(crate) is_ask_due: bool,
+    /// A person asked, so a move Git refused is tried once more.
+    pub(crate) is_move_due: bool,
+    /// How many tries in a row ran out of time.
+    pub(crate) too_long: u8,
+    /// Why the last ask got nothing, where neither the network nor the sign-in is the reason.
+    pub(crate) ask_stopped: Option<(AutoPullStopped, Moment)>,
+    waits: Option<(WaitKind, Moment)>,
+    /// The commits a wait holds back, from and to, and when the oldest was made, in seconds.
+    pub(crate) oldest: Option<(String, String, i64)>,
     unread: u8,
 }
 
@@ -49,10 +82,13 @@ pub(crate) struct Standings {
     pub(crate) named: HashMap<String, PathBuf>,
     /// How often each was switched: a check that began before ends.
     switched: HashMap<PathBuf, u64>,
-    told: HashMap<PathBuf, AutoPullState>,
+    told: (HashMap<PathBuf, AutoPullState>, Vec<AutoPullNeed>),
     changes: u32,
     /// What Git wrote as it refused a move, for the check that began it.
     said: HashMap<PathBuf, String>,
+    /// Those to look at before their minute is over, and those a check is at.
+    pub(crate) wanted: HashSet<PathBuf>,
+    under_way: HashSet<PathBuf>,
 }
 
 impl Standings {
@@ -73,11 +109,29 @@ impl Standings {
         &mut self,
         repository: &Path,
         switched: u64,
+        now: Moment,
         change: impl FnOnce(&mut OfRepository),
     ) {
         if self.switched(repository) == switched {
-            change(self.of.entry(repository.to_path_buf()).or_default());
+            let of = self.of.entry(repository.to_path_buf()).or_default();
+            change(of);
+            of.dates_its_wait(now);
         }
+    }
+
+    /// Whether a check of `repository` begins: one at a time, and only a wanted one unless `each` is due.
+    pub(crate) fn begins(&mut self, repository: &Path, each: bool) -> bool {
+        if self.under_way.contains(repository) || !(each || self.wanted.contains(repository)) {
+            return false;
+        }
+        self.wanted.remove(repository);
+        self.under_way.insert(repository.to_path_buf())
+    }
+
+    /// Whether it is wanted again.
+    pub(crate) fn ends(&mut self, repository: &Path) -> bool {
+        self.under_way.remove(repository);
+        self.wanted.contains(repository)
     }
 
     pub(crate) fn switched(&self, repository: &Path) -> u64 {
@@ -96,10 +150,27 @@ impl Standings {
         }
     }
 
+    /// By a folder as a page spelled it, or as a need did.
+    fn repository_of(&self, folder: &str) -> Option<PathBuf> {
+        let kept = || self.of.iter().find(|(_, of)| of.folder == folder);
+        let named = self.named.get(folder);
+        named.or_else(|| Some(kept()?.0)).cloned()
+    }
+
+    /// The next look at it is due at once.
+    pub(crate) fn wants(&mut self, folder: &str) -> Option<PathBuf> {
+        let repository = self.repository_of(folder)?;
+        self.wanted.insert(repository.clone());
+        Some(repository)
+    }
+
     pub(crate) fn asks_anew(&mut self, folder: &str) {
-        let repository = self.named.get(folder);
-        if let Some(of) = repository.and_then(|repository| self.of.get_mut(repository)) {
-            (of.sign_in_since, of.tried_at) = (None, None);
+        let Some(repository) = self.wants(folder) else {
+            return;
+        };
+        if let Some(of) = self.of.get_mut(&repository) {
+            of.sign_in_since = None;
+            (of.is_ask_due, of.is_move_due) = (true, true);
         }
     }
 
@@ -108,20 +179,34 @@ impl Standings {
     }
 
     /// The news where a state is another one than was told last.
-    pub(crate) fn news(&mut self) -> Option<AutoPullNewsNow> {
+    pub(crate) fn news(&mut self, now: Moment) -> Option<AutoPullNewsNow> {
         let states = self.of.iter().map(|(at, of)| (at.clone(), of.state()));
         let states: HashMap<_, _> = states.collect();
-        if states == self.told {
+        let needs = (self.of.iter()).filter_map(|(at, of)| of.need(self.folders_of(at, of), now));
+        let mut needs_person: Vec<_> = needs.collect();
+        needs_person.sort_by(|one, other| one.folders.cmp(&other.folders));
+        let tells = (states, needs_person.clone());
+        if tells == self.told {
             return None;
         }
-        self.told = states;
+        self.told = tells;
         self.changes = self.changes.wrapping_add(1);
-        let mut needs_person: Vec<_> = self.of.values().filter_map(OfRepository::need).collect();
-        needs_person.sort_by(|one, other| one.folders.cmp(&other.folders));
         Some(AutoPullNewsNow {
             changes: self.changes,
             needs_person,
         })
+    }
+}
+
+impl Standings {
+    /// Each one on Atlas's list that a page named, and the one the check goes through.
+    fn folders_of(&self, repository: &Path, of: &OfRepository) -> Vec<String> {
+        let named = self.named.iter().filter(|(_, at)| *at == repository);
+        let named = named.map(|(folder, _)| folder.clone());
+        let mut folders: Vec<_> = named.chain([of.folder.clone()]).collect();
+        folders.sort_unstable();
+        folders.dedup();
+        folders
     }
 }
 
@@ -154,18 +239,23 @@ impl OfRepository {
         Some(match standing {
             Standing::NoOrigin => AutoPullState::NoOrigin,
             Standing::NoBranch => AutoPullState::NoBranch,
+            Standing::NotFollowing => AutoPullState::NotFollowing,
+            // The sign-in belongs to what was agreed to.
+            Standing::Stopped(
+                because @ (AutoPullStopped::OtherAddress | AutoPullStopped::OtherBranch { .. }),
+                commits,
+            ) => stopped(because, *commits),
             _ if let Some(since) = self.sign_in_since => AutoPullState::SignIn { since_at: since },
-            Standing::Stopped(because, commits) => AutoPullState::Stopped {
-                because: because.clone(),
-                commits: *commits,
-            },
+            Standing::Stopped(because, commits) => stopped(because, *commits),
             Standing::Waits(what, commits) => waiting(what, *commits),
             Standing::Current => self.with_nothing_to_bring(),
         })
     }
 
     fn with_nothing_to_bring(&self) -> AutoPullState {
-        if let Some(since) = self.no_answer_since {
+        if let Some((because, _)) = &self.ask_stopped {
+            stopped(because, 0)
+        } else if let Some(since) = self.no_answer_since {
             AutoPullState::NoAnswer { since_at: since }
         } else if let Some((at, commits)) = self.brought {
             AutoPullState::Brought { at, commits }
@@ -174,18 +264,69 @@ impl OfRepository {
         }
     }
 
-    fn need(&self) -> Option<AutoPullNeed> {
+    /// Since when the present wait or stop holds.
+    pub(crate) fn waits_since(&self) -> Option<Moment> {
+        self.waits.map(|(_, since)| since)
+    }
+
+    fn dates_its_wait(&mut self, now: Moment) {
+        let kind = self.at_rest().as_ref().and_then(wait_kind);
+        self.waits = kind.map(|kind| match self.waits {
+            Some((before, since)) if before == kind => (kind, since),
+            _ => (kind, now),
+        });
+    }
+
+    fn need(&self, folders: Vec<String>, now: Moment) -> Option<AutoPullNeed> {
         let state = self.at_rest()?;
-        let needs = matches!(
-            state,
-            AutoPullState::SignIn { .. } | AutoPullState::Stopped { .. }
-        );
+        let is_long = || {
+            let waited = now.epoch_ms() - self.waits_since()?.epoch_ms();
+            let (_, _, oldest) = self.oldest.as_ref()?;
+            let age = now.epoch_ms().div_euclid(1_000) - oldest;
+            Some(waited >= LONG_WAIT_MS && age > OLD_COMMIT_SECONDS)
+        };
+        let needs = match &state {
+            AutoPullState::Stopped { because, .. } => *because != AutoPullStopped::CannotAsk,
+            AutoPullState::SignIn { .. } => true,
+            AutoPullState::Unfinished { .. }
+            | AutoPullState::Unsent { .. }
+            | AutoPullState::Files { .. }
+            | AutoPullState::InWay { .. }
+            | AutoPullState::Agent {
+                is_waiting: true, ..
+            } => is_long() == Some(true),
+            _ => false,
+        };
         needs.then(|| AutoPullNeed {
-            folders: vec![self.folder.clone()],
-            waits_since_at: None,
+            folders,
+            waits_since_at: self.waits_since(),
             branch: self.branch.clone().unwrap_or_default(),
             state,
         })
+    }
+}
+
+/// `None` for a state that is neither a wait nor a stop.
+fn wait_kind(state: &AutoPullState) -> Option<WaitKind> {
+    let because = match state {
+        AutoPullState::Stopped { because, .. } => Some(discriminant(because)),
+        AutoPullState::SignIn { .. }
+        | AutoPullState::Unfinished { .. }
+        | AutoPullState::Unsent { .. }
+        | AutoPullState::Files { .. }
+        | AutoPullState::InWay { .. }
+        | AutoPullState::Agent { .. }
+        | AutoPullState::Moment { .. } => None,
+        _ => return None,
+    };
+    let is_waiting = matches!(state, AutoPullState::Agent { is_waiting, .. } if *is_waiting);
+    Some((discriminant(state), because, is_waiting))
+}
+
+fn stopped(because: &AutoPullStopped, commits: u32) -> AutoPullState {
+    AutoPullState::Stopped {
+        because: because.clone(),
+        commits,
     }
 }
 
@@ -204,10 +345,15 @@ fn waiting(what: &WaitsFor, commits: u32) -> AutoPullState {
             },
             commits,
         },
-        WaitsFor::Agent => AutoPullState::Agent {
-            is_waiting: false,
+        WaitsFor::Agent(there) => AutoPullState::Agent {
+            is_waiting: *there == AgentThere::WaitsForAnswer,
             commits,
         },
+        WaitsFor::LeftLock(file) => {
+            let file = file.clone();
+            stopped(&AutoPullStopped::LockLeft { file }, commits)
+        }
+        WaitsFor::Settings => stopped(&AutoPullStopped::RepositorySettings, commits),
         WaitsFor::Quiet => AutoPullState::Moment { commits },
     }
 }

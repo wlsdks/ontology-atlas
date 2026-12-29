@@ -452,7 +452,7 @@ Nobody
 watches, so the act's own look asks before each change whether the person still wants it: `build_output`
 reads the rule and the grant again, and refuses once the amount is free. A stop or a failure of one step
 ends the rule's clear; it never goes on to a larger one. `main_forward` reads the switch, the grant and all
-six waiting rules again, and any difference from the first look means no move. Records: `7367e8e8`, `1b5ed682`.
+six waiting rules again, then which branch the folder is on, and any difference from the first look means no move. Records: `7367e8e8`, `1b5ed682`.
 
 **A press outside the page, built.** The small window that turns the hand off is drawn by Atlas itself, so no
 transport carries its press. It calls `Door::by_person`: the offer and its press in one step, by the person,

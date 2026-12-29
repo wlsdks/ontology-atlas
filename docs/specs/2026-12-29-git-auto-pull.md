@@ -55,7 +55,7 @@ Doing nothing keeps the chore. The other ways:
 2. When `origin/main` has commits `main` lacks and no rule holds, Atlas moves `main` forward to exactly the commit it looked at.
 3. When a rule holds, Atlas moves nothing, says what it waits for, and looks again each minute without the network.
 4. When the person presses Pull meanwhile, Pull works as today. A press never waits for an automatic check: the check is ended.
-5. When `origin` refuses the sign-in, Atlas stops asking until a Fetch, Pull or Push of the person succeeds, and a row stands in Needs you.
+5. When `origin` refuses the sign-in, Atlas stops asking until a Fetch, Pull or Push of the person reaches it or they press Auto-pull's own ask, which works whatever branch is open. A row stands in Needs you.
 
 ### When it waits
 
@@ -65,10 +65,10 @@ Judged only when `origin/main` has commits `main` lacks, in this order; the firs
 |---|---|---|
 | 1 | a merge, rebase, cherry-pick, revert, `am` or bisect is unfinished in the folder, or any worktree is rebasing or bisecting `main` | Git's own files |
 | 2 | `main` has a commit `origin/main` lacks | `rev-list` |
-| 3 | `git status` names a file: changed, staged, new or in conflict. Ignored files do not count | `git status` |
-| 4 | a file no commit holds stands where a new commit writes, or Atlas cannot foresee the merge | the look Pull has today |
+| 3 | `git status` names a file: changed, staged, new or in conflict. Ignored files do not count, nor a submodule that only stands on another commit | `git status` |
+| 4 | a file no commit holds stands where a new commit writes, or Atlas cannot foresee the merge, as where a file that comes passes through a filter program such as Git LFS | the look Pull has today |
 | 5 | a Claude Code session in the folder works or waits for an answer, as Switch and Stash judge it | the session list, under its own switch |
-| 6 | the folder's `HEAD` moved less than 2 minutes ago, or its `index.lock` is there | the time of the last entry of its reflog; the file |
+| 6 | the folder's `HEAD` moved less than 2 minutes ago, or a lock of its index, its `HEAD` or `main` is there. One of ten minutes was left by a Git that died: it stops Auto-pull before rule 3 and is named, never deleted | the time of the last entry of its reflog; the files |
 
 - Rules 1 and 2 alone apply where no folder has `main` open.
 - Rule 3 is what protects against an agent Atlas cannot see, such as Codex: its first saved file holds everything back. A session list that is switched off, cannot be read or does not exist, as outside macOS, holds nothing back; rules 3 and 6 still do.
@@ -76,8 +76,8 @@ Judged only when `origin/main` has commits `main` lacks, in this order; the firs
 
 ### What is fetched, and how often
 
-- `git fetch --no-write-fetch-head --no-prune --no-prune-tags --no-recurse-submodules origin`, through the hardened network runner. All branches, so that the bar's "last fetch" is true of all. Nothing is pruned: a name that goes away can be the last hold on somebody's commits, so that stays with the press. It never writes `FETCH_HEAD`, which a person's `git pull` reads. Atlas keeps the time of its own check in memory, and the bar shows the newer of the two.
-- **Every 10 minutes** (guess, the pace Fork and SourceGit use), once for each repository however many worktrees or windows show it, one repository after another. It is left out when `FETCH_HEAD` shows that another program fetched `main` less than 10 minutes ago. It is given up after 60 seconds (guess).
+- `git fetch --verbose --no-write-fetch-head --no-prune --no-prune-tags --no-recurse-submodules origin`, through the hardened network runner. All branches, so that the bar's "last fetch" is true of all. Nothing is pruned: a name that goes away can be the last hold on somebody's commits, so that stays with the press. It never writes `FETCH_HEAD`, which a person's `git pull` reads. Atlas keeps the time of its own check in memory, and the bar shows the newer of the two.
+- **Every 10 minutes** (guess, the pace Fork and SourceGit use), once for each repository however many worktrees or windows show it. A repository that waits for `origin` holds up no other. It is left out when `FETCH_HEAD` shows that another program fetched `main` less than 10 minutes ago. It is given up after 60 seconds, then after 5 and 10 minutes, and then a person is told (all guesses). A lost lock of a name is tried again after a minute.
 - A repository whose `origin` writes over local branches (a mirror) is never fetched this way.
 - A refused SSH key must count as a refused sign-in. Today `classify.rs` calls it `remote-unreachable`, because it tests "could not read from remote" first.
 
@@ -85,7 +85,7 @@ Judged only when `origin/main` has commits `main` lacks, in this order; the firs
 
 | What | Where |
 |---|---|
-| That the switch is on: the real path of the repository's shared Git folder and the folder open then | `<app data>/git-auto-pull.json`, read before each check; one that is missing, damaged or from a newer Atlas means off |
+| That the switch is on: the real path of the repository's shared Git folder, the folder open then, the branch, and a hash of `origin`'s address without its sign-in. Where the branch or the address is another, nothing is asked or moved until a new press | `<app data>/git-auto-pull.json`, read before each check; one that is missing, damaged or from a newer Atlas means off |
 | Each move: a hash that names the repository, the branch, the commits before and after, `"by":"rule"` | `<app data>/acts.log`, written before the move; no line, no move |
 | Last check, what it waits for, whether the newest move was seen | Memory only; a start checks at once |
 
@@ -182,7 +182,7 @@ All are new, against real Git repositories with a local `origin`, a clock the te
 
 1. Say in the sidebar which branches already lie whole inside another one: 9 of 12 did (measured, 2026-12-29). It needs no switch.
 2. Offer the switch once, after the third Pull in a day that only moved `main` forward.
-3. Fewer checks on battery, and a row in Needs you after a day of waiting for files, each once somebody misses it. A second kind of care, only with a chore that was counted. The name then has to change too.
+3. Fewer checks on battery, once somebody misses it. A second kind of care, only with a chore that was counted. The name then has to change too.
 
 ## Guesses
 
@@ -200,3 +200,4 @@ None. The lead shows the name, which differs from the owner's words, with the fi
 - 2026-12-29: words, after 21 answers of simulated readers in Korean. The name stands; the values name what is waited for and that commits are pulled, not only looked for; an agent that waits for the person has words of its own. All 15 readers shown the switch off said they would leave it off, for fear of files changing unseen: a simulated answer, and a warning for the forecast.
 - 2026-12-29: as built. A repository without `origin` does not show the switch, unless it is on, because Connect a remote stands in the bar already. The state is 168 wide, so that every value stands whole in English and Korean. Added values: *Needs your Pull* where Atlas cannot foresee the merge, and *Could not read* where the state has no answer. Needs you shows only the open folder's repository, like its other rows.
 - 2026-12-29: after four reviews, before anybody used it. The panel had sent people to Fetch, Pull, Commit and Stash, which act on the open folder and branch while `main` usually stands elsewhere: each way out now names the folder, and *Check again* asks `origin` itself in place of Fetch. "Commit or stash, and 2 commits come in" was false for the commit, which rule 2 then holds. The off value is *Every 10 min when on*. Added: *Waiting: your answer*, *Cannot check origin*, *Not following origin*, and a stop that names files Git left halfway as `origin`'s. The row in Needs you for a wait of a day, planned for later, is built, because most waits end only when a person acts.
+- 2026-12-29: after four reviews of the Rust half. New stops name what holds Auto-pull: files a move left halfway, a left lock, an error of `origin` that is neither the network nor the sign-in, a fetch that is too slow, another address or default branch, a branch `origin` no longer has, and settings that keep Atlas from asking. The last needs no person. A refused move is made again only when a person asks. Rules 1 to 4, and an agent that waits for an answer, stand in Needs you once they held for an hour and the oldest commit that waits is a day old; this was under Later. A branch open in no folder is moved by `git fetch .` in place of `update-ref`, which moved it under a folder that opened it meanwhile.

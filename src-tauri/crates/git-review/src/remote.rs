@@ -14,7 +14,7 @@ use super::runner::{
 };
 use super::running::{Doing, Part};
 use super::seen_edits::{LeftBefore, SeenEdits, Settled, left_before, listed_stashes};
-use super::turn::{fetch_prune_origin, in_turn_on, with_turn};
+use super::turn::{fetch_prune_origin, in_turn_on, lands_beside_the_persons_own, with_turn};
 use atlas_contract::coded_error::coded;
 use granted_vault::blocking::run_blocking;
 use granted_vault::{GrantedSource, GrantedVault};
@@ -544,7 +544,7 @@ fn telling(
 #[serde(rename_all = "camelCase")]
 pub struct GitFetchResult {
     ok: bool,
-    /// Empty string with `ok:false` when absent.
+    /// Empty when absent: `origin` was fetched then, or with `ok:false` nothing was.
     upstream: String,
     /// Re-measured after the fetch; the screen enables Pull/Push from it.
     ahead: Option<usize>,
@@ -574,22 +574,40 @@ fn fetch_code_folder(turns: &Turns, repository_path: &str) -> Result<bool, Strin
 
 pub(super) fn fetch(turn: &Turn, vault: &GrantedVault) -> Result<GitFetchResult, String> {
     let repo_root = require_repo_root(vault)?;
-    let Some(upstream) = get_upstream_ref(&repo_root)? else {
-        return Ok(GitFetchResult {
-            ok: false,
-            upstream: String::new(),
-            ahead: None,
-            behind: None,
-            // A code, not a sentence: `failures` holds the wording.
-            summary: "remote-no-upstream".to_string(),
-        });
+    let upstream = get_upstream_ref(&repo_root)?;
+    // A code, not a sentence: `failures` holds the wording.
+    let not_asked = |why: &str| GitFetchResult {
+        ok: false,
+        upstream: String::new(),
+        ahead: None,
+        behind: None,
+        summary: why.to_string(),
     };
-    let out = run_network_git(turn, &repo_root, &["fetch", "--prune"])?;
+    let args: &[&str] = if upstream.is_some() {
+        &["fetch", "--prune"]
+    } else if get_remote_url(&repo_root, "origin")?.is_none() {
+        return Ok(not_asked("remote-no-upstream"));
+    } else if !lands_beside_the_persons_own(&repo_root) {
+        // Pruning a mirror takes a branch away that was never pushed, and the open one is such.
+        return Ok(not_asked("remote-writes-over-branches"));
+    } else {
+        &["fetch", "--prune", "--no-prune-tags", "origin"]
+    };
+    let out = run_network_git(turn, &repo_root, args)?;
     if !out.success {
         // Keep git's reason and the next step; a failure without them cannot be fixed.
         let info = classify_git_error(&out.stderr, "fetch");
         return Err(classified_error_string(&info));
     }
+    let Some(upstream) = upstream else {
+        return Ok(GitFetchResult {
+            ok: true,
+            upstream: String::new(),
+            ahead: None,
+            behind: None,
+            summary: "remote-uncounted".to_string(),
+        });
+    };
     // The fetch is done, so counts that do not come are unknown.
     let (ahead, behind) = divergence_counts(&repo_root).unwrap_or_default();
     Ok(GitFetchResult {

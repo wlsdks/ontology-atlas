@@ -29,11 +29,13 @@ pub(super) fn pull_scene(act: &str, door: Door) -> Scene {
     } else {
         let mut on = json!({ "format": 1, "repositories": {} });
         let repository = work.join(".git").to_string_lossy().into_owned();
-        on["repositories"][repository] = json!({ "folder": work });
+        let address = ::confined_files::sha256_hex(b"../origin");
+        on["repositories"][repository] =
+            json!({ "folder": work, "branch": "main", "address": address });
         std::fs::write(&switches, on.to_string()).unwrap();
     }
-    let has_agent = Box::new(|_: &std::path::Path| false);
-    let pull = AutoPull::new(Some(&data), door.clone(), has_agent);
+    let agent_in = Box::new(|_: &std::path::Path| None);
+    let pull = AutoPull::new(Some(&data), door.clone(), agent_in);
     let mut catalogue = CatalogueBuilder::with_door(door);
     register(&mut catalogue, &pull);
     let main = work.join(".git/refs/heads/main");

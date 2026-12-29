@@ -342,19 +342,20 @@ fn auto_pull_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_auto_pull::
     let pull = git_auto_pull::AutoPull::new(
         app.path().app_data_dir().ok().as_deref(),
         app.state::<act_door::Door>().inner().clone(),
-        Box::new(move |folder| has_agent_at_work(&running, folder)),
+        Box::new(move |folder| agent_there(&running, folder)),
     );
     app.manage(pull.clone());
     pull
 }
 
-/// Whether Claude Code works or waits for an answer in the worktree `folder`. A list that is off or not
-/// read tells of none.
-fn has_agent_at_work<R: tauri::Runtime>(
+/// What Claude Code does in the worktree `folder`: of two, the one that works, for until it is done no answer
+/// lets `main` move. A list that is off or not read tells of none.
+fn agent_there<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     folder: &std::path::Path,
-) -> bool {
+) -> Option<git_auto_pull::AgentThere> {
     use agent_sessions::for_tickets::{AgentStands, agents_in_worktrees};
+    use git_auto_pull::AgentThere;
 
     /// Another read of the list may run, for a second at most.
     const TRIES: u8 = 3;
@@ -363,20 +364,22 @@ fn has_agent_at_work<R: tauri::Runtime>(
     let folder_at = real(folder);
     for _ in 0..TRIES {
         if let Some(agents) = agents_in_worktrees(&running, folder) {
-            return agents.iter().any(|agent| {
-                let is_busy = matches!(
-                    agent.stands,
-                    AgentStands::Works | AgentStands::WaitsForThePerson
-                );
-                is_busy && folder_at.is_some() && real(&agent.worktree) == folder_at
+            let stands = |how: AgentStands| {
+                agents.iter().any(|agent| {
+                    agent.stands == how && folder_at.is_some() && real(&agent.worktree) == folder_at
+                })
+            };
+            let works = stands(AgentStands::Works).then_some(AgentThere::Works);
+            return works.or_else(|| {
+                stands(AgentStands::WaitsForThePerson).then_some(AgentThere::WaitsForAnswer)
             });
         }
         if work_status::may_ask().is_err() {
-            return false;
+            return None;
         }
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
-    false
+    None
 }
 
 #[cfg(target_os = "macos")]

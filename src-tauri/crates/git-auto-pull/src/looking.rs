@@ -4,27 +4,43 @@
 use std::path::{Path, PathBuf};
 
 use atlas_contract::Moment;
-use confined_files::repository_folder;
+use confined_files::{epoch_milliseconds, real_path, repository_folder};
 use git_calls::base_line::base_line;
-use git_calls::repo::get_remote_url;
+use git_calls::repo::{find_repo_root, get_remote_url};
 use git_calls::runner::{
-    LocalReadFailure, filtered_files, lone_local_git_read, replaces_a_filter, run_git,
+    LocalReadFailure, filtered_files, is_refused_by_settings, lone_local_git_read,
+    refuse_setting_changed_on_the_way, replaces_a_filter, run_git,
 };
-use git_calls::worktree_places::checkout_dir;
+use git_calls::worktree_places::{checkout_dir, modified};
 use git_review::arriving::{ArrivesBy, Arriving};
-use git_review::repository_files::Listing;
+use git_review::repository_files::{ChangedFile, Listing};
 use hardened_git::{Filtered, OperationInProgress, branches_held, head_moves, worktree_listing};
 use shown_changes::unseen_edits::{marked_names, unseen_among};
 
-use crate::rules::{Facts, InWay, waits_for};
+use crate::rules::{AgentThere, Facts, GitLock, InWay, waits_for};
 
-/// Whether Claude Code works in a folder or waits for an answer there.
-pub type HasAgent = dyn Fn(&Path) -> bool + Send + Sync;
+/// What Claude Code does in a folder, where it is in the middle of something there.
+pub type AgentIn = dyn Fn(&Path) -> Option<AgentThere> + Send + Sync;
 
 pub(crate) enum Found {
     NoOrigin,
-    NoBranch { branch: Option<String> },
+    /// `branch` is origin's default one where it is known.
+    Lacks {
+        origin_url: String,
+        branch: Option<String>,
+        what: Lack,
+    },
     Main(Main),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Lack {
+    /// There is no local branch of the name, or it is another name of some other branch.
+    Local,
+    /// It follows another branch or none.
+    Following,
+    /// It follows origin's, of which nothing is here.
+    Origins,
 }
 
 /// The default branch, which follows origin's of its name.
@@ -65,33 +81,45 @@ pub(crate) fn find_main(top: &Path) -> Result<Found, String> {
         out.map(|out| out.stdout)
     };
     let Some(branch) = base_line(&read).map(|line| line.branch) else {
-        return Ok(Found::NoBranch { branch: None });
+        return Ok(Found::Lacks {
+            origin_url,
+            branch: None,
+            what: Lack::Local,
+        });
     };
     let named = [
         format!("refs/heads/{branch}"),
         format!("refs/remotes/origin/{branch}"),
     ];
-    let format = "--format=%(refname) %(objectname) %(upstream)";
+    let format = "--format=%(refname) %(objectname) %(upstream) %(symref)";
     let refs = printed(top, &["for-each-ref", format, &named[0], &named[1]])?;
     let of = |name: &str| {
         refs.lines().find_map(|line| {
             let mut words = line.split(' ');
             (words.next() == Some(name)).then(|| {
-                let commit = words.next().unwrap_or_default().to_string();
-                (commit, words.next().unwrap_or_default().to_string())
+                let mut word = || words.next().unwrap_or_default().to_string();
+                (word(), word(), word())
             })
         })
     };
-    let (Some((commit, follows)), Some((origins, _))) = (of(&named[0]), of(&named[1])) else {
-        return Ok(Found::NoBranch {
-            branch: Some(branch),
-        });
+    // Moving an alias would move the branch it stands for, under the files of whoever has that one open.
+    let local = of(&named[0]).filter(|(_, _, stands_for)| stands_for.is_empty());
+    let found = match (local, of(&named[1])) {
+        (None, _) => Err(Lack::Local),
+        (Some((_, follows, _)), _) if follows != named[1] => Err(Lack::Following),
+        (Some(_), None) => Err(Lack::Origins),
+        (Some((commit, ..)), Some((origins, ..))) => Ok((commit, origins)),
     };
-    if follows != named[1] {
-        return Ok(Found::NoBranch {
-            branch: Some(branch),
-        });
-    }
+    let (commit, origins) = match found {
+        Ok(found) => found,
+        Err(what) => {
+            return Ok(Found::Lacks {
+                origin_url,
+                branch: Some(branch),
+                what,
+            });
+        }
+    };
     let place = place_of(top, &branch)?;
     Ok(Found::Main(Main {
         origin_url,
@@ -136,8 +164,11 @@ fn place_of(top: &Path, branch: &str) -> Result<Place, String> {
         folders.push(folder);
         return Ok(Place::Several(folders));
     }
-    // A record can name a folder that another repository stands in by now.
-    let is_its_own = folder.is_dir() && repository_folder(&folder) == repository_folder(top);
+    // A record can name a folder that another repository stands in by now, and settings can have Git write
+    // its files elsewhere.
+    let is_its_own = folder.is_dir()
+        && repository_folder(&folder) == repository_folder(top)
+        && find_repo_root(&folder)?.is_some_and(|written| is_same(&written, &folder));
     Ok(if is_its_own {
         Place::In(folder)
     } else {
@@ -145,12 +176,17 @@ fn place_of(top: &Path, branch: &str) -> Result<Place, String> {
     })
 }
 
+pub(crate) fn is_same(one: &Path, other: &Path) -> bool {
+    one == other
+        || matches!((real_path(one), real_path(other)), (Ok(one), Ok(other)) if one == other)
+}
+
 /// What stands against a move of `main` at `now`. It stops at the first rule that holds.
 pub(crate) fn look(
     top: &Path,
     main: Main,
     now: Moment,
-    has_agent: &HasAgent,
+    agent_in: &AgentIn,
 ) -> Result<Seen, String> {
     let range = format!("{}...{}", main.commit, main.origins);
     let counts = printed(top, &["rev-list", "--left-right", "--count", &range])?;
@@ -169,22 +205,35 @@ pub(crate) fn look(
     facts.unfinished = unfinished(top, &seen.main)?.map(Into::into);
     facts.unsent = unsent;
     let Place::In(folder) = &seen.main.place else {
+        facts.lock = lock_on(&repository_folder(top), None, &seen.main.branch);
+        if seen.main.place == Place::Nowhere {
+            facts.names_a_program = !is_the_repository_itself(top);
+        }
         return Ok(seen);
     };
+    let lock = lock_on(
+        &repository_folder(top),
+        checkout_dir(folder).as_deref(),
+        &seen.main.branch,
+    );
+    facts.lock = lock.clone().filter(|lock| lock.was_left(now));
     let to = &seen.main.origins;
     let is_clear = |facts: &Facts| waits_for(facts, now).is_none();
     if is_clear(facts) {
-        facts.files = changed_files(folder)?;
+        facts.files = u32::try_from(changed_files(folder)?.len()).unwrap_or(u32::MAX);
     }
     if is_clear(facts) {
-        facts.in_way = in_way(folder, to)?;
+        facts.in_way = in_way(folder, &seen.main.commit, to)?;
     }
     if is_clear(facts) {
-        facts.has_agent = has_agent(folder);
+        facts.agent = agent_in(folder);
     }
     if is_clear(facts) {
         facts.moved_at = moved_at(folder)?;
-        facts.is_index_locked = is_index_locked(folder);
+        facts.lock = lock;
+    }
+    if is_clear(facts) {
+        facts.names_a_program = can_change_settings(folder)?;
     }
     Ok(seen)
 }
@@ -207,17 +256,23 @@ fn unfinished(top: &Path, main: &Main) -> Result<Option<OperationInProgress>, St
     Ok(None)
 }
 
-/// As `git status` names them, with the edits Git was told not to look for.
-fn changed_files(folder: &Path) -> Result<u32, String> {
+/// As `git status` names them, with the edits Git was told not to look for. A submodule that only stands on
+/// another commit holds nothing unsaved: a move leaves it so, and no stash or commit is due for it.
+pub(crate) fn changed_files(folder: &Path) -> Result<Vec<ChangedFile>, String> {
     let names = marked_names(folder, ".")?;
     let unseen = unseen_among(folder, ".", &names)?;
-    let listing = Listing::read_beside(folder, &names, &unseen)?;
-    Ok(u32::try_from(listing.files.len()).unwrap_or(u32::MAX))
+    let mut files = Listing::read_beside(folder, &names, &unseen)?.files;
+    files.retain(|file| !file.only_stands_on_another_commit());
+    Ok(files)
 }
 
 /// What a move to `commit` would write over that no commit holds, by the look a switch of branches has:
 /// Pull lets an ignored file go that holds the very text that comes, and nobody is there to ask here.
-fn in_way(folder: &Path, commit: &str) -> Result<Option<InWay>, String> {
+fn in_way(folder: &Path, from: &str, commit: &str) -> Result<Option<InWay>, String> {
+    // A filter such as Git LFS may load what the commit says from where the commit says.
+    if !filtered_files(folder, &[], Filtered::MovedByAny(from, commit))?.is_empty() {
+        return Ok(Some(InWay::NotForeseen));
+    }
     if replaces_a_filter(folder)?
         && !filtered_files(folder, &[], Filtered::CheckedOut(commit))?.is_empty()
     {
@@ -242,7 +297,41 @@ fn moved_at(folder: &Path) -> Result<Option<i64>, String> {
     Ok(moves.first().map(|newest| newest.at))
 }
 
-fn is_index_locked(folder: &Path) -> bool {
-    let lock = checkout_dir(folder).map(|git_dir| git_dir.join("index.lock"));
-    lock.is_some_and(|lock| std::fs::symlink_metadata(lock).is_ok())
+/// The first file that would keep the move out: of the folder's own Git folder, or of the branch.
+fn lock_on(common: &Path, git_dir: Option<&Path>, branch: &str) -> Option<GitLock> {
+    let of_the_folder = ["index.lock", "HEAD.lock"].map(|name| Some(git_dir?.join(name)));
+    let of_the_branch = common.join(format!("refs/heads/{branch}.lock"));
+    let mut files = of_the_folder.into_iter().flatten().chain([of_the_branch]);
+    files.find_map(|file| lock_at(&file))
+}
+
+pub(crate) fn lock_at(file: &Path) -> Option<GitLock> {
+    let made_at = epoch_milliseconds(modified(file)?).div_euclid(1_000);
+    Some(GitLock {
+        file: file.to_string_lossy().into_owned(),
+        made_at,
+    })
+}
+
+/// Whether what comes could name a program that Git starts after it wrote the files, as a pull asks.
+fn can_change_settings(folder: &Path) -> Result<bool, String> {
+    match refuse_setting_changed_on_the_way(folder) {
+        Ok(()) => Ok(false),
+        Err(error) if is_a_refusal(&error) => Ok(true),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether `.` leads a fetch to this very repository: its settings can give the name another address, or a
+/// program to reach it with.
+fn is_the_repository_itself(top: &Path) -> bool {
+    let says = |args: &[&str]| run_git(top, args).map(|out| out.stdout);
+    let named = says(&["config", "--get-regexp", r"^remote\.\.\."]);
+    let address = says(&["ls-remote", "--get-url", "."]);
+    named.is_ok_and(|named| named.is_empty()) && address.is_ok_and(|url| url.trim_end() == ".")
+}
+
+/// The repository's own settings keep the run from starting.
+pub(crate) fn is_a_refusal(error: &str) -> bool {
+    error.split(':').next() == Some("network-local-command-config") || is_refused_by_settings(error)
 }

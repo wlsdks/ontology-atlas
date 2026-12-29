@@ -17,12 +17,19 @@ use serde_json::{Value, json};
 use test_folder::TestFolder;
 
 use crate::AutoPull;
-use crate::looking::HasAgent;
+use crate::kept::Agreed;
+use crate::looking::AgentIn;
+use crate::origin::LONGEST;
+use crate::rules::AgentThere;
 use crate::state::AutoPullNow;
 
+mod agreed;
+#[cfg(unix)]
+mod halfway;
 mod moves;
 #[cfg(unix)]
 mod network;
+mod persons_turn;
 mod switch;
 mod waits;
 
@@ -86,8 +93,9 @@ impl World {
         let turns = Turns::shared_with_nobody();
         let door = Door::with_log_in(dir.join("app"), turns.clone());
         let says = Arc::clone(&is_agent_there);
-        let has_agent = Box::new(move |_: &Path| says.load(Ordering::SeqCst));
-        let pull = auto_pull(&dir, &door, &clock, has_agent);
+        let agent_in =
+            Box::new(move |_: &Path| says.load(Ordering::SeqCst).then_some(AgentThere::Works));
+        let pull = auto_pull(&dir, &door, &clock, agent_in);
         let scope = Some(EnforcedScope::as_the_app(&work, &[]));
         Self {
             open: work.clone(),
@@ -111,8 +119,10 @@ impl World {
     }
 
     fn switch(&self, is_on: bool) {
-        let folder = is_on.then_some(self.open.as_path());
-        assert!(self.pull.switch(&repository_folder(&self.work), folder));
+        let origin = || self.git(&["remote", "get-url", "origin"]);
+        let agreed = is_on.then(|| Agreed::on(&self.open, "main", &origin()));
+        let repository = repository_folder(&self.work);
+        assert!(self.pull.switch(&repository, agreed.as_ref()));
     }
 
     /// The page shows another folder from here on.
@@ -122,7 +132,12 @@ impl World {
         self.open = folder;
     }
 
-    fn has_agent(&mut self, says: Box<HasAgent>) {
+    /// Atlas as it starts again, which knows only what its files say.
+    fn starts_again(&mut self) {
+        self.agent_in(Box::new(|_| None));
+    }
+
+    fn agent_in(&mut self, says: Box<AgentIn>) {
         self.pull = auto_pull(&self.dir, &self.door, &self.clock, says);
     }
 
@@ -185,30 +200,47 @@ impl World {
             .collect()
     }
 
+    fn asks(&self) {
+        self.pull.asks_now(self.open.to_str().unwrap());
+    }
+
     fn need_kinds(&self) -> Vec<Value> {
+        let needs = self.needs().into_iter();
+        needs.map(|need| need["state"]["kind"].clone()).collect()
+    }
+
+    fn needs(&self) -> Vec<Value> {
         let mut news = self.pull.0.news.follow();
         let now = tokio::runtime::Builder::new_current_thread()
             .build()
             .unwrap()
             .block_on(news.next())
             .unwrap();
-        let kind = |need: &crate::state::AutoPullNeed| {
-            serde_json::to_value(&need.state).unwrap()["kind"].clone()
-        };
-        now.needs_person.iter().map(kind).collect()
+        let needs = now.needs_person.iter();
+        needs
+            .map(|need| serde_json::to_value(need).unwrap())
+            .collect()
     }
 }
 
-fn auto_pull(
-    dir: &Path,
-    door: &Door,
-    clock: &Arc<AtomicI64>,
-    has_agent: Box<HasAgent>,
-) -> AutoPull {
+fn auto_pull(dir: &Path, door: &Door, clock: &Arc<AtomicI64>, agent_in: Box<AgentIn>) -> AutoPull {
     let clock = Arc::clone(clock);
     let clock = move || Moment::at_epoch_ms(clock.load(Ordering::SeqCst)).unwrap();
-    let data = dir.join("app");
-    AutoPull::by_clock(Some(&data), door.clone(), has_agent, Box::new(clock))
+    let data = Some(dir.join("app"));
+    AutoPull::by_clock(
+        data.as_deref(),
+        door.clone(),
+        agent_in,
+        Box::new(clock),
+        LONGEST,
+    )
+}
+
+/// `file` was last written at `at`.
+fn date(file: &Path, at: Moment) {
+    let since = Duration::from_millis(u64::try_from(at.epoch_ms()).unwrap());
+    let opened = fs::File::options().append(true).open(file).unwrap();
+    opened.set_modified(SystemTime::UNIX_EPOCH + since).unwrap();
 }
 
 /// Every file's bytes outside `.git`, the index, what is checked out and every branch.

@@ -158,11 +158,22 @@ pub fn repository_network_program<S: AsRef<str>>(
 ) -> Result<Option<String>, HardeningError> {
     let environment = environment.unwrap_or_else(|| std::env::vars_os().collect());
     let place = Place::of(cwd, args);
-    let programs = programs_in_reach(place.clone(), &environment, Reach::Kept, NESTED_LIMIT)?;
+    let programs = programs_in_reach(place, &environment, Reach::Kept, NESTED_LIMIT)?;
     if programs.network.is_some() || subcommand_of(args) != Some("pull") {
         return Ok(programs.network);
     }
-    let outer = ReadRepository::at(&place, &environment)?;
+    setting_changed_on_the_way(cwd, Some(environment))
+}
+
+/// The half of [`repository_network_program`] that a run which writes a commit's files into `cwd` meets
+/// also where it asks no remote: the setting through which those files could change the config that a
+/// program started after them reads.
+pub fn setting_changed_on_the_way(
+    cwd: &Path,
+    environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
+) -> Result<Option<String>, HardeningError> {
+    let environment = environment.unwrap_or_else(|| std::env::vars_os().collect());
+    let outer = ReadRepository::at(&Place::Around(cwd.to_path_buf()), &environment)?;
     match &outer.files {
         Some(files) => setting_read_late(cwd, files, &outer.programs, &environment),
         None => Ok(None),
