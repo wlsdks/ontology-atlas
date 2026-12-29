@@ -5,6 +5,7 @@ import type { DrawnTree } from "@/shared/contract/git-history";
 import { hashAt, treeCommit, treeWith, twigAt } from "../../helpers/branch-tree";
 import { branchLike, forkLike, refsWith } from "../../helpers/repository-refs";
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { fakeOperations } from "../fake-operations";
 import { goToPlace, installGitBridge, sideRow } from "./git-bridge";
 import { answerRepository, comeBackFromTerminal, recordedChanges, type RepositoryAnswers } from "./repository-answers";
 
@@ -27,17 +28,17 @@ const TREE = {
 const run = (from: number, count: number) => Array.from({ length: count }, (_, i) => treeCommit(from + i));
 
 /** Rust says that files of these worktrees change; the scripts before it have made what answers the page. */
-const answerChanging = (page: Page, changingWorktreeIds: readonly string[]) =>
-  page.addInitScript((ids) => {
+async function answerChanging(page: Page, changingWorktreeIds: string[]): Promise<void> {
+  await fakeOperations(page, { work_status_open_worktree: () => ({ stamp: "s", watchedSinceAt: new Date(0).toISOString(), lastChangeAt: null, changingWorktreeIds }) });
+  await page.addInitScript(() => {
     const inside = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
     const next = inside.invoke.bind(inside);
-    const answer = { stamp: "s", watchedSinceAt: new Date(0).toISOString(), lastChangeAt: null, changingWorktreeIds: ids };
     inside.invoke = (command, args) => {
       if (command === "git_agents_here") return Promise.resolve({ readSerial: 1, openWorktreeId: "main", sessions: [] });
-      if (/^work_status_(set|pause)_/.test(command)) return Promise.resolve(null);
-      return command === "work_status_open_worktree" || (command === "atlas_fetch" && JSON.stringify(args).includes("work_status_open_worktree")) ? Promise.resolve(answer) : next(command, args);
+      return /^work_status_(set|pause)_/.test(command) ? Promise.resolve(null) : next(command, args);
     };
-  }, changingWorktreeIds);
+  });
+}
 
 async function open(page: Page, tree: () => DrawnTree = () => treeWith(TREE), more: Partial<RepositoryAnswers> = {}, changing: readonly string[] = []): Promise<void> {
   await installGitBridge(page, { status: { branch: "fix/one", ahead: 1, behind: 0 } });
@@ -49,7 +50,7 @@ async function open(page: Page, tree: () => DrawnTree = () => treeWith(TREE), mo
     forks: { [hashAt(500)]: forkLike({ commits: 3, hash: hashAt(main(3)) }) },
     ...more,
   });
-  if (changing.length > 0) await answerChanging(page, changing);
+  if (changing.length > 0) await answerChanging(page, [...changing]);
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
   await page.getByTestId("git-bar").waitFor({ timeout: 60_000 });
