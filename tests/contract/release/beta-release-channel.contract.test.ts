@@ -129,6 +129,7 @@ describe("the browser gate can tell a whole run after its artifacts expire", () 
  * files are of the beta's own tree. Both stable writers must stamp it, and both verifiers demand it.
  */
 const FILES_WORKFLOW = ".github/workflows/build-release-files.yml";
+const MACOS_FILES_WORKFLOW = ".github/workflows/build-release-files-macos.yml";
 const PROMOTE_WORKFLOW = ".github/workflows/promote-release.yml";
 const PROMOTE_SCRIPT = "scripts/desktop-release/promote-beta-release.mjs";
 
@@ -145,8 +146,8 @@ function assertTreeIdentity(files: Record<string, string>): void {
       throw new Error(`${job} takes the built tree from something other than the verified files`);
     }
   }
-  for (const [job, command] of [["build-macos", /desktop:release-artifact -- --phase=build/], ["build-windows", /desktop:build:windows/], ["build-linux", /pnpm tauri build/]] as const) {
-    const all = steps(jobBlock(files[FILES_WORKFLOW], job));
+  for (const [workflow, job, command] of [[MACOS_FILES_WORKFLOW, "build-macos", /desktop:release-artifact -- --phase=build/], [FILES_WORKFLOW, "build-windows", /desktop:build:windows/], [FILES_WORKFLOW, "build-linux", /pnpm tauri build/]] as const) {
+    const all = steps(jobBlock(files[workflow], job));
     const named = stepMatching(all, /id: tree\n[\s\S]*git rev-parse --verify 'HEAD\^\{tree\}'/, `${job} tree step`);
     const build = stepMatching(all, command, `${job} build`);
     if (!build.step.body.includes("ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}") || named.index > build.index) {
@@ -172,7 +173,7 @@ function assertTreeIdentity(files: Record<string, string>): void {
 
 describe("a stable release names its source, so another beta of its version is offered it", () => {
   const files = Object.fromEntries(
-    [RELEASE_WORKFLOW, FILES_WORKFLOW, PROMOTE_WORKFLOW, PROMOTE_SCRIPT, "src-tauri/src/app_shell/update_offer.rs", "src-tauri/src/lib.rs"].map((file) => [
+    [RELEASE_WORKFLOW, FILES_WORKFLOW, MACOS_FILES_WORKFLOW, PROMOTE_WORKFLOW, PROMOTE_SCRIPT, "src-tauri/src/app_shell/update_offer.rs", "src-tauri/src/lib.rs"].map((file) => [
       file,
       readFileSync(file, "utf8"),
     ]),
@@ -186,7 +187,7 @@ describe("a stable release names its source, so another beta of its version is o
     ["the cut's manifest drops the tree", RELEASE_WORKFLOW, ' --tree="${BUILT_TREE}" --repo=', " --repo="],
     ["the cut's manifest names the release's tree", RELEASE_WORKFLOW, '--tree="${BUILT_TREE}" --repo=', '--tree="${RELEASE_TREE}" --repo='],
     ["the cut takes the built tree from its own commit", RELEASE_WORKFLOW, "BUILT_TREE: ${{ needs.take-release-files.outputs.built_tree }}\n      RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}\n    steps:\n      # fetch-depth: 0", "BUILT_TREE: ${{ needs.admit-release.outputs.release_tree }}\n      RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}\n    steps:\n      # fetch-depth: 0"],
-    ["the macOS build stops embedding the tree", FILES_WORKFLOW, "          ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}\n\n      # tar keeps", "\n      # tar keeps"],
+    ["the macOS build stops embedding the tree", MACOS_FILES_WORKFLOW, "          ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}\n\n      # tar keeps", "\n      # tar keeps"],
     ["promotion's draft check drops the tree", PROMOTE_WORKFLOW, '--allow-draft --require-updater --tree="${RELEASE_TREE}"', "--allow-draft --require-updater"],
     ["promotion writes the plain version", PROMOTE_SCRIPT, "version: updaterManifestVersion(version, readTree(options.repo, betaSha)),", "version,"],
     ["the app keeps the default comparator", "src-tauri/src/lib.rs", ".default_version_comparator(", ".no_comparator("],

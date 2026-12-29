@@ -1,0 +1,259 @@
+# Builds the unsigned macOS files a desktop release ships: the app, which it also opens and measures, and
+# the program for Intel Macs. It stands apart from `build-release-files.yml`, which says what the two share,
+# so that a macOS runner is asked for last and once: `pnpm desktop:release-prepare` starts it when every check
+# that needs none, and the Windows and Linux files, are green. A fault there no longer throws a finished
+# app away (`docs/records/decisions/2026-12-29-release-files-outlive-a-test-repair-37a19753-0b43-43ae-a60b-55fa445333c0.md`).
+name: Release Files for macOS
+run-name: "macOS release files of ${{ github.ref_name }}"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  # The Intel program is a job of its own: it takes three times as long as the Linux ones, and the
+  # Linux packages embed only a Linux program, so in the matrix they waited seven minutes for nothing.
+  build-intel-mcp-program:
+    name: Build the x86_64-apple-darwin MCP program for the bundle
+    runs-on: macos-15-intel
+    # budget: 700s (cold, 11m26s in run 50382102373)
+    # A slow macos-15-intel runner was still compiling at 12 minutes in run 48949452448.
+    timeout-minutes: 30
+    outputs:
+      sha256sums: ${{ steps.digest.outputs.sha256sums }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      # So a release may take these files after a commit that repaired only a test.
+      - name: Empty the tests nothing ships from
+        run: node scripts/desktop-release/empty-unshipped-tests.mjs
+
+      - name: Enable Corepack pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.101.0
+          targets: x86_64-apple-darwin
+
+      - name: Build the MCP program
+        run: pnpm mcp:build-binary -- --target x86_64-apple-darwin
+
+      - name: Report the program's digest
+        id: digest
+        run: |
+          digest="$(cd src-tauri/binaries && shasum -a 256 ontology-atlas-mcp-x86_64-apple-darwin)"
+          echo "sha256sums=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the MCP program
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: release-files-mcp-macos-x64
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-apple-darwin
+          if-no-files-found: error
+          retention-days: 3
+
+  # The build steps run third-party build code in a job that references no secret. The
+  # bundle they produce is still executed in the release's `sign-macos` (exact-case probe, install smoke).
+  # A signing or notarization failure reruns that short job alone.
+  build-macos:
+    name: Build unsigned macOS app (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    # The build took 1674 s on 2026-12-29 (run 52453975985). Opening the map takes about 40 s and reading the
+    # closed app 10 minutes. A timeout cancels the build and the rerun repeats all of it.
+    # budget: 3000s
+    timeout-minutes: 120
+    outputs:
+      sha256sums: ${{ steps.archive.outputs.sha256sums }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            runner: macos-15
+    env:
+      TAURI_ARCH: ${{ matrix.arch }}
+
+    steps:
+      # fetch-depth: 0 is required — below `docs-vault:check` and `pnpm build` read the
+      # "last changed date" per document from git history (shallow clone groups all documents
+      # into the same date).
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      # So a release may take these files after a commit that repaired only a test.
+      - name: Empty the tests nothing ships from
+        run: node scripts/desktop-release/empty-unshipped-tests.mjs
+
+      - name: Enable Corepack pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.101.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Desktop readiness
+        run: pnpm desktop:check
+
+      - name: Docs vault freshness
+        run: pnpm docs-vault:check
+
+      - name: Desktop runtime doctor
+        run: pnpm desktop:doctor -- --require-runtime
+
+      # Three cases in these files run `codesign` and skip themselves off macOS, so the Linux
+      # run of the checker tests does not cover them.
+      - name: Checker tests that need codesign
+        run: node --test scripts/verify-macos/verify-macos-install-smoke.test.mjs scripts/packaging/build-atlas-hand.test.mjs
+
+      # The release's admission compares the tag with these files; here no tag exists yet.
+      - name: Verify the version files agree
+        run: node scripts/desktop-release/release-rehearsal.mjs --check-versions
+
+      # The app embeds its source tree, so the updater can tell two builds of one version apart
+      # (src-tauri/src/app_shell/update_offer.rs). The tree is the same on the branch and on the merge commit.
+      - name: Name the source tree the app embeds
+        id: tree
+        shell: bash
+        run: |
+          tree="$(git rev-parse --verify 'HEAD^{tree}')"
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || { echo "no source tree: $tree" >&2; exit 1; }
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+
+      # A release takes these files only for main's head, and the required Checks gate ran
+      # `pnpm typecheck` on that program when it merged (the build script's type check).
+      - name: Build release app bundle
+        run: pnpm desktop:release-artifact -- --phase=build
+        env:
+          ATLAS_BUILD_SKIP_TYPECHECK: "1"
+          ATLAS_MAC_HAND: "1"
+          ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}
+
+      # tar keeps the bundle's modes and extended attributes, which the artifact's zip would
+      # drop. Staging needs the symbols of this binary; Cargo leaves the dSYM as a symlink
+      # into `deps/`, so it is appended with `-L` to carry the directory, not the link.
+      # `/usr/bin/tar` is bsdtar: a GNU tar on PATH reads `-L` as a tape length.
+      - name: Archive unsigned app bundle
+        id: archive
+        run: |
+          /usr/bin/tar -cf "$RUNNER_TEMP/macos-unsigned.tar" -C src-tauri/target/release bundle/macos
+          /usr/bin/tar -rLf "$RUNNER_TEMP/macos-unsigned.tar" -C src-tauri/target/release ontology-atlas.dSYM
+          digest="$(cd "$RUNNER_TEMP" && shasum -a 256 macos-unsigned.tar)"
+          echo "sha256sums=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Upload unsigned app bundle
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: release-files-macos
+          path: ${{ runner.temp }}/macos-unsigned.tar
+          if-no-files-found: error
+          retention-days: 3
+
+      # The bundle build left the shipped MCP program, in the true release profile, where the
+      # program-size gate reads it.
+      - name: Keep the shipped MCP program within its size ceiling
+        run: pnpm mcp:program-size:check
+
+      # What was packed is opened, not the build folder, and in this job: a job of its own would wait for
+      # another macOS runner. The digest above is already reported, so nothing here can change the file.
+      - name: Unpack the app that was uploaded
+        run: |
+          mkdir "$RUNNER_TEMP/unpacked"
+          /usr/bin/tar -xf "$RUNNER_TEMP/macos-unsigned.tar" -C "$RUNNER_TEMP/unpacked" bundle/macos
+
+      # The app's own verifier opens the map of this repository's vault, and the driver requires drawn
+      # pixels on the map's canvas. It needs no Screen Recording or Accessibility grant: the app prints
+      # what it rendered. A cold runner's first WebView is slow, so the wait is longer than a person's Mac needs.
+      - name: Launch the built app and require the map to render
+        run: |
+          app="$RUNNER_TEMP/unpacked/bundle/macos/Ontology Atlas.app"
+          report="$(node scripts/verify-macos/verify-macos-app-launch.mjs "$app" --hold-ms=1000 --require-webview-content --require-webview-route=/en/topology/ "--webview-fixture-vault=$PWD/docs/ontology" --webview-timeout-ms=60000)"
+          printf '%s\n' "$report"
+          grep -F '[desktop-app-verify] launched ' <<<"$report" | grep -qF 'and loaded WebView content' || { echo "The verifier exited 0 without its success line, so nothing was proven." >&2; exit 1; }
+
+      # Atlas stays in the menu bar once its window is closed, so what it costs there is held here: over the
+      # limits of docs/specs/2026-12-25-atlas-at-rest.md nothing is attested.
+      - name: Close the built app's window and hold what stays to its limits
+        run: node scripts/verify-macos/verify-macos-at-rest.mjs "$RUNNER_TEMP/unpacked/bundle/macos/Ontology Atlas.app"
+
+  # Each build job may name only the files it builds, each once. A job's report is the only thing the
+  # signing job below would otherwise believe, so this repository's own script checks it first, in a
+  # job that installs nothing and holds no write.
+  bind-macos-digests:
+    name: Bind each digest to the job that built it
+    needs: [build-intel-mcp-program, build-macos]
+    runs-on: ubuntu-latest
+    # budget: 20s (estimated: a sparse checkout and one script)
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      subjects: ${{ steps.bind.outputs.subjects }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts
+
+      - name: Require each job to report its own files
+        id: bind
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/desktop-release/release-files/bind-release-digests.mjs --workflow=build-release-files-macos.yml
+
+  # Signs which run and commit built each file. The digests come from the build jobs' outputs, not from
+  # the uploaded files, so a file replaced after its job reported it has no attestation. The job holds
+  # the token that signs, so it checks out nothing and runs one official action.
+  attest-macos-files:
+    name: Attest the release files
+    needs: [build-intel-mcp-program, build-macos, bind-macos-digests]
+    runs-on: ubuntu-latest
+    # budget: 30s (attest-release took 14 s in run 50382102373)
+    timeout-minutes: 3
+    permissions:
+      # Mints the short-lived OIDC token Sigstore exchanges for a signing certificate.
+      id-token: write
+      # Stores the signed attestation with the repository; no write over its contents.
+      attestations: write
+    steps:
+      # `sha256sum`'s own format; the pinned action reads it as text when no such file exists.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: ${{ needs.bind-macos-digests.outputs.subjects }}

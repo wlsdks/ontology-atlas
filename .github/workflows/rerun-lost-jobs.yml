@@ -6,7 +6,7 @@ name: Rerun lost jobs
 
 on:
   workflow_run:
-    workflows: ["Browser suite", "Release Desktop", "Release Files", "Checks", "Rust Checks", "Hand Trial"]
+    workflows: ["Browser suite", "Release Desktop", "Release Files", "Release Files for macOS", "Checks", "Rust Checks", "Hand Trial"]
     types: [completed]
 
 permissions: {}

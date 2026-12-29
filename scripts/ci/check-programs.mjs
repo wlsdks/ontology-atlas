@@ -51,6 +51,7 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/ci/source-rules.mjs --build', runs: 'nothing' },
   { command: 'node scripts/desktop-release/build-updater-manifest.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/check-macos-release-secrets.mjs', runs: 'itself' },
+  { command: 'node scripts/desktop-release/check-release-browser-gate.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/check-release-full-checks.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/make-hand-profile.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/recipient-certificate.mjs', runs: 'itself' },

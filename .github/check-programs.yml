@@ -25,6 +25,7 @@ checks:
   desktop-check: pnpm desktop:check
   desktop-check-release-ci-runs: node scripts/desktop/check-release-ci-runs.mjs
   desktop-perf: pnpm desktop:perf
+  desktop-release-browser-gate: pnpm desktop:release-browser-gate
   desktop-release-check-release-full-checks: node scripts/desktop-release/check-release-full-checks.mjs
   desktop-release-recipient-certificate: node scripts/desktop-release/recipient-certificate.mjs
   desktop-release-release-files-bind-release-digests: node scripts/desktop-release/release-files/bind-release-digests.mjs
@@ -305,6 +306,9 @@ programs:
   - command: node scripts/desktop-release/check-macos-release-secrets.mjs
     checks:
       - desktop-release-secrets
+  - command: node scripts/desktop-release/check-release-browser-gate.mjs
+    checks:
+      - desktop-release-browser-gate
   - command: node scripts/desktop-release/check-release-full-checks.mjs
     checks:
       - desktop-release-check-release-full-checks

@@ -169,6 +169,7 @@ const vaultChoiceHook = readText("src/entities/vault-session/model/local-vault/u
 const vaultSidecars = readText("src/entities/vault-session/model/local-vault/vault-sidecars.ts");
 const releaseWorkflow = readText(".github/workflows/release-macos.yml");
 const releaseFilesWorkflow = readText(".github/workflows/build-release-files.yml");
+const macosReleaseFilesWorkflow = readText(".github/workflows/build-release-files-macos.yml");
 const pagesDeployWorkflow = readText(".github/workflows/deploy-pages.yml");
 const downloadReleaseVerifier = readText("scripts/download/check-macos-download-release.mjs");
 const tauriConfigPath = path.join(root, "src-tauri", "tauri.conf.json");
@@ -877,7 +878,7 @@ if (
 }
 
 const admitReleaseJob = workflowJob(releaseWorkflow, "admit-release");
-const buildMacosJob = workflowJob(releaseFilesWorkflow, "build-macos");
+const buildMacosJob = workflowJob(macosReleaseFilesWorkflow, "build-macos");
 const signMacosJob = workflowJob(releaseWorkflow, "sign-macos");
 const buildWindowsJob = workflowJob(releaseFilesWorkflow, "build-windows");
 const takeReleaseFilesJob = workflowJob(releaseWorkflow, "take-release-files");
@@ -930,7 +931,7 @@ if (
 ) {
   pass("macOS signing consumes the admitted commit from release-signing, and the macOS and Windows builds hold no secret and take no input");
 } else {
-  fail("sign-macos must need admit-release, use release-signing, and checkout needs.admit-release.outputs.release_sha; build-macos and build-windows in build-release-files.yml must checkout github.sha outside any environment and reference no secret or input");
+  fail("sign-macos must need admit-release, use release-signing, and checkout needs.admit-release.outputs.release_sha; build-macos in build-release-files-macos.yml and build-windows in build-release-files.yml must checkout github.sha outside any environment and reference no secret or input");
 }
 
 if (

@@ -1,27 +1,23 @@
 #!/usr/bin/env node
 /**
- * Starts, on the version branch, everything a release of its Git tree reads: the full-set Checks run,
- * the whole browser suite and the Rust checks of all three systems, and once everything that needs no
- * macOS runner is green, the release files (`build-release-files.yml`). A macOS runner is the scarcest, so
- * it is borrowed last: the app is built once, beside the macOS Rust jobs, which wait the same way. It waits for them up to `--wait-minutes`; run it in the background.
+ * Brings one commit to where its release lacks nothing: every check a release reads is green and every
+ * file it ships is built and attested. It starts only what is missing, in the order of `stagesOf`, stops
+ * at the first red one, and exits 0 only at the end, so what follows (landing, tag, signing) starts from
+ * a finished preparation. Run it in the background, and again after any stop: what passed stands.
  *
- * The release takes the files while its commit differs from the built one only in tests
- * (`../later-changes.mjs`), and the runs while the tag's tree is the branch's; main may move on after
- * the merge. A run that counts already is not started again.
- * It starts nothing until the checks that could still refuse the tag pass on this checkout, which must
- * hold the branch's tree.
+ * The release takes the runs while the tag's Git tree is this one, and the files also when only tests
+ * changed since (`../later-changes.mjs`).
  *
- *   pnpm desktop:release-prepare -- --ref=<version branch> [--channel=stable|beta] [--wait-minutes=<n>] [--repo=owner/name]
+ *   pnpm desktop:release-prepare -- --ref=<version branch or tag> [--channel=stable|beta] [--wait-minutes=<n> for each stage] [--repo=owner/name]
  */
 import { spawnSync } from "node:child_process";
 
-import { chooseRun, readRunsOfFiles } from "./find-release-files.mjs";
-import { CHANNEL, FILES_WORKFLOW, REPO, ghJson, parseOptions } from "./release-files.mjs";
-import { readUntilSettled } from "../release-run-gate.mjs";
-import { readVerdictsWithoutMac, startBrowserSuite, startMissingGateRuns, startRun } from "./start-release-runs.mjs";
+import { startCheck, stagesOf } from "./release-checks.mjs";
+import { CHANNEL, REPO, ghJson, parseOptions } from "./release-files.mjs";
 
 const PREFIX = "release-prepare";
 const log = (line) => console.log(`[${PREFIX}] ${line}`);
+const POLL_MS = 90_000;
 
 /** What `admit-release` runs on the tag that a pushed tree can already fail. */
 const ADMISSION_CHECKS = ["download:release-facts:check"];
@@ -39,12 +35,51 @@ function requireAdmissible({ ref, tree }) {
   }
 }
 
-/** Throws unless all that needs no macOS runner ends green in time: a tree it refuses builds no app. */
-async function requireVerdictsWithoutMac(target, waitMinutes) {
-  const entries = await readUntilSettled({ read: () => readVerdictsWithoutMac(target), waitMinutes, prefix: PREFIX });
-  const refused = entries.filter(({ verdict }) => !verdict.ok);
-  if (refused.length === 0) return;
-  throw new Error(`${FILES_WORKFLOW} is not started on ${target.ref}: ${refused.map(({ verdict }) => verdict.message).join(" ")} Run this again once they are green; what passed is not run again.`);
+/** A branch that lacks commits of main would be landed with a tree nothing here checked. A landed commit lacks only what came after it. */
+function requireCurrent({ repo, ref, sha }) {
+  const { behind_by: behind, ahead_by: ahead } = ghJson(["api", `repos/${repo}/compare/main...${sha}`]);
+  if (behind > 0 && ahead > 0) throw new Error(`${ref} lacks ${behind} commits of main. Merge origin/main into it, push, and run this again.`);
+}
+
+function requireSameHead({ repo, ref, sha }) {
+  const { sha: newest } = ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(ref)}`]);
+  if (newest !== sha) throw new Error(`${ref} moved to ${newest} while ${sha} was prepared. Run this again for the newer commit.`);
+}
+
+/** What GitHub says of a check, or that it did not say: one unanswered question is no verdict. */
+function judged(check) {
+  try {
+    return check.judge();
+  } catch (error) {
+    return { ok: false, state: "unread", run: null, message: `${check.file}: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+const isStartable = ({ state }) => ["absent", "partial", "expired"].includes(state);
+
+/** Starts what a stage lacks and waits until all of it is green; throws at the first red. */
+async function finishStage({ name, checks }, target, waitMinutes, beforeStart) {
+  const deadline = Date.now() + waitMinutes * 60_000;
+  const started = new Set();
+  for (;;) {
+    const verdicts = checks.map((check) => ({ check, verdict: judged(check) }));
+    const red = verdicts.find(({ verdict }) => verdict.state === "red");
+    if (red) {
+      throw new Error(`${red.verdict.message} Repair it and push, or rerun its failed jobs (gh run rerun ${red.verdict.run.databaseId} --failed --repo ${target.repo}); then run this again. What passed stands.`);
+    }
+    const missing = verdicts.filter(({ check, verdict }) => isStartable(verdict) && !started.has(check));
+    if (missing.length > 0) beforeStart();
+    for (const { check } of missing) {
+      startCheck(check, target);
+      started.add(check);
+      log(`started ${check.file} on ${target.ref}`);
+    }
+    if (verdicts.every(({ verdict }) => verdict.ok)) return log(`${name}: all green on ${target.sha}`);
+    const waiting = verdicts.filter(({ verdict }) => !verdict.ok).map(({ check, verdict }) => (started.has(check) && isStartable(verdict) ? `${check.file} was just started` : verdict.message));
+    if (Date.now() >= deadline) throw new Error(`${name} is not finished on ${target.ref}: ${waiting.join(" ")} Run this again to go on.`);
+    log(`waiting: ${waiting.join(" ")}`);
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
 }
 
 async function main(argv) {
@@ -52,31 +87,19 @@ async function main(argv) {
     repo: REPO,
     ref: { pattern: /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]*$/ },
     channel: CHANNEL,
-    "wait-minutes": { pattern: /^\d+$/, fallback: "90" },
+    "wait-minutes": { pattern: /^\d+$/, fallback: "150" },
   });
-  const readHead = () => ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(ref)}`]);
-  const head = readHead();
-  const { sha } = head;
-  const tree = head.commit?.tree?.sha;
-  const { behind_by: behind } = ghJson(["api", `repos/${repo}/compare/main...${sha}`]);
-  if (behind !== 0) {
-    throw new Error(`${ref} lacks ${behind} commits of main, so main would not get its tree. Merge origin/main into it, push, and run this again.`);
-  }
-  log(`${ref} is ${sha}, tree ${tree}`);
-  requireAdmissible({ ref, tree });
-  const target = { repo, ref, sha, tree, prefix: PREFIX };
-  const { run, going } = chooseRun({ ...readRunsOfFiles({ repo, sha, channel }), repo, tree, sha, log });
-  startMissingGateRuns(target);
-  startBrowserSuite(target);
-  if (run ?? going) {
-    log(`not starting ${FILES_WORKFLOW} on ${ref}: run ${(run ?? going).id} ${run ? "built" : "is building"} what this branch ships`);
-  } else {
-    await requireVerdictsWithoutMac(target, Number(waitMinutes));
-    const { sha: newest } = readHead();
-    if (newest !== sha) throw new Error(`${ref} moved to ${newest} while its checks ran on ${sha}, and nothing checked the newer commit. Run this again.`);
-    if (!startRun({ ...target, file: FILES_WORKFLOW, then: "the release takes its files" })) throw new Error("the release has no files yet.");
-  }
-  log("land the branch, tag the commit that merged it, and dispatch the release; main may move on after that merge, and the release takes these runs while the tree is the same.");
+  const { sha, commit } = ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(ref)}`]);
+  const target = { repo, ref, sha, tree: commit?.tree?.sha, channel };
+  log(`${ref} is ${sha}, tree ${target.tree}`);
+  requireAdmissible(target);
+  const beforeStart = () => {
+    requireSameHead(target);
+    requireCurrent(target);
+  };
+  for (const stage of stagesOf(target)) await finishStage(stage, target, Number(waitMinutes), beforeStart);
+  requireSameHead(target);
+  log(`ready: ${sha}. Its release lacks nothing: land it, tag this very commit and dispatch the release.`);
 }
 
 if (import.meta.main) {
