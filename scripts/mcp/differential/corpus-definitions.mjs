@@ -2174,6 +2174,7 @@ add('tickets', 'ticket-from-start-to-close', { vault: 'miniature-repo' }, [
   call('start_ticket', { ...TICKET, title: 'The same branch asks again' }),
   call('start_ticket', { take: 'T-1' }),
   call('update_ticket', { ticket: 'T-1', found: ['The amount is not checked.'], widen: { may_change: ['ontology/notes.md'], why: 'The note names the currency.' } }),
+  call('update_ticket', { ticket: 'T-1', checked: [{ point: 1, met: 'met', how: 'Read src/payment/charge.ts.' }] }),
   call('update_ticket', { ticket: 'T-1', close: CLOSED }),
   call('update_ticket', { ticket: 'T-1', found: ['A line after the close.'] }),
   call('start_ticket', { ...TICKET, asked_is: 'my_summary', title: 'A second piece of work' }),
@@ -2194,6 +2195,7 @@ add('tickets', 'tickets-that-are-refused', { vault: 'miniature-repo' }, [
   call('update_ticket', { ticket: 'T-1' }),
   call('update_ticket', { ticket: 'T-1', close: { ...CLOSED, done_when: [{ met: 'met' }] } }),
   call('update_ticket', { ticket: 'T-1', close: { ...CLOSED, left: [] } }),
+  call('update_ticket', { ticket: 'T-1', checked: [{ point: 3, met: 'met', how: 'There is no third.' }] }),
 ]);
 add('tickets', 'tickets-where-none-can-be-written', { vault: 'storefront' }, [
   call('start_ticket', TICKET),

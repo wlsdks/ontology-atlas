@@ -53,6 +53,11 @@ pub enum Addition {
         may_change: Vec<Scope>,
         why: String,
     },
+    /// One point of `done_when`, looked at while the work goes on. The first is 1.
+    Check {
+        point: usize,
+        checked: Checked,
+    },
     /// The work goes on in another worktree.
     Place(WorkPlace),
     Git(GitFacts),

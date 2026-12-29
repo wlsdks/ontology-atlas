@@ -70,7 +70,8 @@ alone tells that it works.
 - **Plan and result** is one paper. The stub has what was promised: each condition
   for being done with its result and how it was seen, how many were checked (one the agent only called done is not
   counted), and what
-  must stay as it is. A place there that was taken into the scope later says when,
+  must stay as it is. The agent marks a condition while it works, as soon as it has seen it met; one
+  that is met says how many files of the work changed after it was seen. A place there that was taken into the scope later says when,
   and is no broken promise. The body has a row for each place that changed: files,
   lines added and removed, and one file by its name; a press shows its files.
   Places without a change share one line. Files outside the scope stand below in
@@ -90,7 +91,7 @@ alone tells that it works.
   leads to all of them.
 - **History** tells all that happened on one line of time, the newest first: when it was written, who
   began it on which branch, each time its scope grew and why, a branch it moved to,
-  what was found, its commits, each of which opens in Git, how it was closed and
+  what was found, each look at a condition and what it showed, its commits, each of which opens in Git, how it was closed and
   its merge.
 - A line another agent than the ticket's own wrote names it quietly at its end,
   *by Codex*. The ticket's own agent is not named on a line.

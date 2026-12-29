@@ -44,6 +44,8 @@ pub(super) struct Update {
     pub(super) ticket: TicketNumber,
     pub(super) found: Vec<String>,
     pub(super) widen: Option<Widen>,
+    /// Points by their number, the first is 1, each at most once.
+    pub(super) checked: Vec<(usize, Checked)>,
     pub(super) close: Option<Close>,
     pub(super) folder: Option<PathBuf>,
 }
@@ -83,6 +85,15 @@ enum SettledByWord {
 struct CheckedWord {
     met: MetWord,
     how: Option<String>,
+}
+
+/// `how` is needed: a bare tick would only say that somebody ticked.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PointWord {
+    point: usize,
+    met: MetWord,
+    how: String,
 }
 
 #[derive(Deserialize)]
@@ -235,24 +246,62 @@ impl Update {
             fits(&widen.why, "widen.why", LONGEST_LINE)?;
         }
         let close: Option<CloseWord> = arguments.read("close")?;
+        let checked: Vec<PointWord> = arguments.read("checked")?.unwrap_or_default();
+        if close.is_some() && !checked.is_empty() {
+            return Err(ToolError::invalid(
+                "Give checked or close, not both: close.done_when says it of every point.",
+            ));
+        }
         let update = Self {
             ticket,
             found: list(arguments, "found", MOST_LINES)?,
             widen,
+            checked: points_checked(checked)?,
             close: close.map(CloseWord::checked).transpose()?,
             folder: folder(arguments)?,
         };
         let says_nothing = update.found.is_empty()
             && update.widen.is_none()
+            && update.checked.is_empty()
             && update.close.is_none()
             && update.folder.is_none();
         if says_nothing {
             return Err(ToolError::invalid(
-                "Nothing to add: give found, widen, close or folder.",
+                "Nothing to add: give found, checked, widen, close or folder.",
             ));
         }
         Ok(update)
     }
+}
+
+impl From<MetWord> for Met {
+    fn from(word: MetWord) -> Self {
+        match word {
+            MetWord::Met => Self::Met,
+            MetWord::NotMet => Self::NotMet,
+            MetWord::NotChecked => Self::NotChecked,
+        }
+    }
+}
+
+fn points_checked(words: Vec<PointWord>) -> Result<Vec<(usize, Checked)>, ToolError> {
+    count_fits(words.len(), "checked", MOST_POINTS)?;
+    let mut points: Vec<(usize, Checked)> = Vec::new();
+    for (at, word) in words.into_iter().enumerate() {
+        fits(&word.how, &format!("checked[{at}].how"), LONGEST_HOW)?;
+        if points.iter().any(|(point, _)| *point == word.point) {
+            return Err(ToolError::invalid(format!(
+                "checked names point {} twice.",
+                word.point
+            )));
+        }
+        let checked = Checked {
+            met: word.met.into(),
+            how: Some(word.how),
+        };
+        points.push((word.point, checked));
+    }
+    Ok(points)
 }
 
 impl CloseWord {
@@ -263,11 +312,7 @@ impl CloseWord {
                 fits(how, &format!("close.done_when[{at}].how"), LONGEST_HOW)?;
             }
             Ok(Checked {
-                met: match word.met {
-                    MetWord::Met => Met::Met,
-                    MetWord::NotMet => Met::NotMet,
-                    MetWord::NotChecked => Met::NotChecked,
-                },
+                met: word.met.into(),
                 how: word.how,
             })
         });

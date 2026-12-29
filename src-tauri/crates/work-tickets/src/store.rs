@@ -52,6 +52,8 @@ pub enum NotWritten {
     NoSuchLine,
     #[error("the ticket has {0} points in `done_when`, and another number was answered")]
     NotItsPoints(usize),
+    #[error("the ticket has {0} points in `done_when`, and one past them was named")]
+    NoSuchPoint(usize),
     #[error(
         "the ticket would have more than {} points in `done_when`",
         MOST_POINTS
@@ -100,6 +102,7 @@ impl From<Unfit> for NotWritten {
     fn from(unfit: Unfit) -> Self {
         match unfit {
             Unfit::Points(points) => Self::NotItsPoints(points),
+            Unfit::NoSuchPoint(points) => Self::NoSuchPoint(points),
             Unfit::NoSuchLine => Self::NoSuchLine,
         }
     }
@@ -373,8 +376,12 @@ impl TicketStore {
         more: &[Addition],
         signature: impl Fn(&Ticket) -> Option<String>,
     ) -> Result<Ticket, NotWritten> {
-        let brings_new_lines =
-            |one: &Addition| matches!(one, Addition::Found(_) | Addition::Widen { .. });
+        let brings_new_lines = |one: &Addition| {
+            matches!(
+                one,
+                Addition::Found(_) | Addition::Widen { .. } | Addition::Check { .. }
+            )
+        };
         let turn = self.turn()?;
         let ticket = turn.change(number, |page, ticket| {
             // A person may settle a line of any.

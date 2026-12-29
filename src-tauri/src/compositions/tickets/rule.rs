@@ -15,7 +15,8 @@ pub(super) const RULE: &str = "\
 ## Tickets
 - Before you change files, call `start_ticket` of Ontology Atlas: what was asked, what may change, what \
 must not, and how to tell that it is done. A question or a review needs none.
-- While you work, add with `update_ticket` what you find and why the scope grew.
+- While you work, mark each point with `update_ticket` as soon as you have seen it met, before you go \
+on to the next, and add what you find and why the scope grew.
 - At the end, close it with `update_ticket`: what you decided, left out and did not check.
 - If these tools are missing or refuse, go on with the work without them.
 ";

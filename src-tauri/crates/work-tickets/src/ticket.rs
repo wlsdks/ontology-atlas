@@ -122,7 +122,7 @@ pub enum SettledBy {
     AnotherComputer,
 }
 
-/// The newest word an agent gave of one point of `done_when`.
+/// A word an agent gave of one point of `done_when`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Check {
     pub at: Moment,
@@ -134,7 +134,14 @@ pub struct Check {
 pub struct DoneWhen {
     pub text: String,
     pub met: Met,
-    pub check: Option<Check>,
+    /// Every word on it, the newest last. [`Self::met`] is what that one said.
+    pub checks: Vec<Check>,
+}
+
+impl DoneWhen {
+    pub fn last_check(&self) -> Option<&Check> {
+        self.checks.last()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -292,10 +299,7 @@ impl Ticket {
     pub fn last_word(&self) -> Moment {
         let widened = self.widened.iter().map(|more| more.at);
         let found = self.found.iter().filter_map(|found| found.at);
-        let checks = self
-            .done_when
-            .iter()
-            .filter_map(|point| point.check.as_ref());
+        let checks = self.done_when.iter().filter_map(DoneWhen::last_check);
         let checked = checks.map(|check| check.at);
         let words = widened.chain(found).chain(checked).chain(self.closed);
         words.chain(self.began).fold(self.written, Moment::max)
