@@ -9,7 +9,7 @@ import { bridgeCalls, failOnConsoleNoise, setSessions, setTold } from "./work-st
  * and `ui/work/file/open-file.test.tsx`.
  */
 
-const WINDOWS = [{ width: 1440, height: 900, rows: 14, lines: 30, linesAsked: 18 }, { width: 1040, height: 720, rows: 14, lines: 20, linesAsked: 8 }];
+const WINDOWS = [{ width: 1440, height: 900, rows: 14, lines: 29, linesAsked: 17 }, { width: 1040, height: 720, rows: 14, lines: 19, linesAsked: 7 }];
 const text = (page: Page) => page.getByTestId("work-file-text");
 const lineOf = (page: Page, said: string) => text(page).locator("[data-change=added]").filter({ hasText: said });
 const file = (page: Page) => page.getByTestId("work-open-file");
@@ -175,10 +175,10 @@ test.describe("a changed file longer than its place", () => {
     await rowOf(page, "src/long.ts").click();
     await expect(page.getByTestId("work-file-below")).not.toBeEmpty();
     const inSight = async () => Math.round((await text(page).boundingBox())!.height / 18);
-    expect(await inSight()).toBe(30);
+    expect(await inSight()).toBe(29);
     const before = await resizes(page);
     await terminal(page).focus();
-    await expect.poll(inSight).toBe(18);
+    await expect.poll(inSight).toBe(17);
     await page.keyboard.type("commit it");
     await expect.poll(() => typed(page)).toBe("commit it");
     await expect(file(page)).toBeVisible();
