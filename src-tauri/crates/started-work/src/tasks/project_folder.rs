@@ -101,16 +101,15 @@ impl StartedWork {
         let commands = commands_of(&probe);
         let account = OnAccount::of(&self.account_of_a_new_talk(&folder));
         let mut held = self.held();
-        let known = held.own_folders.iter().position(|one| one.folder == folder);
-        let own = known.unwrap_or_else(|| {
+        if !held.own_folders.iter().any(|one| one.folder == folder) {
             held.own_folders.push(OwnFolder {
                 id: Uuid::new_v4(),
                 folder: folder.clone(),
                 terminals: Vec::new(),
             });
-            held.own_folders.len() - 1
-        });
-        let own = &held.own_folders[own];
+        }
+        let own = held.own_folders.iter().find(|one| one.folder == folder);
+        let own = own.ok_or(Refusal::FolderGone)?;
         let runs = |one: &&Opened| {
             let mut listed = listed.iter();
             listed.any(|listed| listed.id == one.terminal && listed.is_running)

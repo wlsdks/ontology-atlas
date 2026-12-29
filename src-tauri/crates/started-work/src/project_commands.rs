@@ -160,9 +160,12 @@ fn shown(text: &str) -> String {
         // Spelled out, a character in the middle of a secret would keep its halves from being known as one.
         MASK.into()
     } else {
-        let spelled = text.chars().map(|one| match is_hidden(one) {
-            true => format!("\\u{{{:x}}}", u32::from(one)),
-            false => one.into(),
+        let spelled = text.chars().map(|one| {
+            if is_hidden(one) {
+                format!("\\u{{{:x}}}", u32::from(one))
+            } else {
+                one.into()
+            }
         });
         spelled.collect()
     };
