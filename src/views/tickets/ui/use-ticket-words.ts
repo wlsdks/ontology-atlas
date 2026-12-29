@@ -31,8 +31,8 @@ export function useTicketWords(nowMs: number) {
   const locale = useLocale();
   const { manifest } = useLocalVaultState('manifest');
   const titles = useMemo(() => new Map(manifest?.docs.map(({ slug, title, frontmatter }) => [slug, resolveLocaleDisplayName(frontmatter, locale, title)])), [manifest, locale]);
-  /** A ticket names a concept by its slug, and one that left the map keeps it. */
-  const conceptAt = (slug: string, title = slug) => titles.get(slug) ?? title;
+  /** A ticket names a concept by its slug, and one the map does not have is called by the end of it. */
+  const conceptAt = (slug: string, title = slug.slice(slug.lastIndexOf('/') + 1)) => titles.get(slug) ?? title;
   /** At least a minute: a ticket does not count seconds. */
   const span = (moment: string) => {
     const ms = Math.max(MINUTE_MS, nowMs - Date.parse(moment));

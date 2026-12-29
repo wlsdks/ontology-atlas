@@ -102,8 +102,8 @@
   }
 
   /*
-   * The changed places, a row each: its name, how many files and lines, and one file by its name, while work
-   * goes on with the time it changed. Where a row does not fit, the file goes.
+   * The changed places, a row each: its name, one file by its name, how many files and lines, and while work
+   * goes on the time it changed. Where a row does not fit, the file and the time go.
    */
   .ticket-places {
     --time: ;
@@ -119,7 +119,10 @@
     align-items: center;
   }
   .ticket-place {
-    grid-template-columns: 14px minmax(0, 1.6fr) 3.5rem 3.75rem 3.5rem minmax(0, 1fr) var(--time);
+    grid-template-columns: 14px minmax(0, 1.6fr) minmax(0, 1fr) 3.5rem 3.75rem 3.5rem var(--time);
+  }
+  .ticket-place-name.is-file {
+    grid-column: span 2;
   }
   .ticket-file {
     grid-template-columns: minmax(0, 1fr) 3.75rem 3.5rem var(--time);
@@ -128,8 +131,12 @@
     .ticket-place {
       grid-template-columns: 14px minmax(0, 1fr) 3.5rem 3.5rem 3.25rem;
     }
-    .ticket-place > :nth-child(n + 6) {
+    .ticket-place > .ticket-place-file,
+    .ticket-place > .ticket-place-time {
       display: none;
+    }
+    .ticket-place > .ticket-place-name.is-file {
+      grid-column: auto;
     }
     .ticket-file {
       grid-template-columns: minmax(0, 1fr) 3.5rem 3.25rem var(--time);

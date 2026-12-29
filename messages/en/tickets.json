@@ -111,7 +111,6 @@
     "unread": "This ticket could not be read. Atlas keeps trying."
   },
   "question": {
-    "waiting": "Waiting for {time}",
     "inWords": "Answer in words",
     "answeredInWork": "This one is answered in Work, where all of it can be read.",
     "toWork": "Answer in Work",
@@ -135,6 +134,7 @@
   "findGoesOn": "Still reading older tickets…",
   "findMore": "Show more",
   "notOnMap": "Not on the map: {places}",
+  "notOnMapHere": "This name is not on the map",
   "notCompared": "Files not compared with the scope",
   "noScope": "No scope was set",
   "writtenDown": "Written down",
@@ -254,7 +254,8 @@
     "build": "Building",
     "typecheck": "Checking types",
     "lint": "Running the linter",
-    "install": "Installing"
+    "install": "Installing",
+    "still": "Last did something {time} ago"
   },
   "tabs": {
     "label": "Parts of the ticket",
@@ -272,13 +273,13 @@
     "committed": "{count, plural, one {# commit} other {# commits}}",
     "closed": "Closed",
     "merged": "Merged",
-    "met": "{met} of {of} conditions met",
+    "met": "{met} of {of} conditions checked",
     "left": "{count} left"
   },
   "placesChanged": "Where it changed",
   "files": "{count, plural, one {# file} other {# files}}",
   "fileCount": "{count, plural, one {# file} other {# files}}",
-  "metOf": "{met} of {of}",
+  "metOf": "{met} of {of} checked",
   "noConditions": "No condition was set",
   "unchanged": "Nothing changed in {places}",
   "stillPlaces": "Nothing changed in",

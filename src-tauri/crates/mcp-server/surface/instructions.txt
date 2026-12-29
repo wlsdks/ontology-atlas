@@ -1,6 +1,6 @@
 ontology-atlas — markdown vault where each `.md` with a frontmatter `kind:` is one ontology node.
 
-A task that changes files begins with `start_ticket`, before the first edit, and ends with `update_ticket({close})`: the person follows it there. Questions need none.
+A task that changes files begins with `start_ticket`, before the first edit, and ends with `update_ticket({close})`: the person follows it. Questions need none.
 
 ## Construction card
 

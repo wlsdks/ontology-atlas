@@ -82,7 +82,15 @@ function Files({ files, isLive }: { files: readonly TicketFile[]; isLive: boolea
   );
 }
 
-function PlaceRow({ place: { name, files, note }, isLive, isLoud }: { place: PlaceChanged & { note?: ReactNode }; isLive: boolean; isLoud: boolean }) {
+/** A path gives up its folders first. */
+const PathName = ({ path }: { path: string }) => (
+  <span className="flex min-w-0">
+    {folderOf(path) ? <span className="min-w-4 truncate text-[color:var(--color-text-tertiary)]">{folderOf(path)}</span> : null}
+    <span className="max-w-[calc(100%-1rem)] flex-none truncate">{folderOf(path) ? '/' : ''}{fileName(path)}</span>
+  </span>
+);
+
+function PlaceRow({ place: { name, isPath, files, note }, isLive, isLoud }: { place: PlaceChanged & { note?: ReactNode }; isLive: boolean; isLoud: boolean }) {
   const t = useTranslations('tickets');
   const id = useId();
   const [isOpen, setOpen] = useState(false);
@@ -96,11 +104,11 @@ function PlaceRow({ place: { name, files, note }, isLive, isLoud }: { place: Pla
     <>
       <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen(!isOpen)} className={cn('ticket-place group/place min-h-9 w-full text-left text-body-lg leading-body-lg', FOCUS)}>
         <ChevronRight aria-hidden size={ICON_SIZE.md} className={cn('text-[color:var(--color-text-quaternary)] transition-transform group-hover/place:text-[color:var(--color-text-secondary)]', isOpen && 'rotate-90')} />
-        <span title={name} className={cn('truncate', isLoud && 'text-[color:var(--color-status-warning)]')}>{name}</span>
+        <span title={name} className={cn('ticket-place-name min-w-0', isPath ? 'flex items-center gap-2' : 'truncate', isFile && 'is-file', isLoud && 'text-[color:var(--color-status-warning)]')}>{isPath ? <PathName path={name} /> : name}{isFile && isLit ? <LitDot /> : null}</span>
+        {isFile ? null : <span className="ticket-place-file min-w-0"><Named file={last ?? files[0]!} isLit={isLit} /></span>}
         <span className={cn(NUMBER, SECONDARY, 'whitespace-nowrap')}>{t('fileCount', { count: files.length })}</span>
         <Lines added={added} removed={removed} />
-        <span className="ticket-place-file min-w-0">{isFile ? isLit && <LitDot /> : <Named file={last ?? files[0]!} isLit={isLit} />}</span>
-        {isLive ? <span className={cn(NUMBER, 'whitespace-nowrap transition-colors', isLit ? null : TERTIARY)}>{last ? <Ago key={atMs} atMs={atMs} /> : null}</span> : null}
+        {isLive ? <span className={cn('ticket-place-time', NUMBER, 'whitespace-nowrap transition-colors', isLit ? null : TERTIARY)}>{last ? <Ago key={atMs} atMs={atMs} /> : null}</span> : null}
       </button>
       <RowDisclosure open={isOpen} id={id}>
         {note ? <p className={cn('pb-1 pl-6.5 text-body leading-body', TERTIARY)}>{note}</p> : null}

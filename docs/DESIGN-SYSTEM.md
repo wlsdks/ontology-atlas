@@ -90,7 +90,7 @@ For what somebody set out to do against what came of it. Used by Tickets (`src/s
 |---|---|
 | Paper | Two halves on `--color-frame`, the promise `--ticket-stub-w` wide and the result the rest, each with its own lines. They were tied line for line once: a place with fifty files left its opposite half empty. |
 | Joined or torn | Work that goes on is one paper with a dotted seam; work that is over is two, `--ticket-tear` apart. No line moves when it changes. |
-| State | One word with a small ticket as its mark (`Standing.tsx`), the same in a row and at the head; a row of one line keeps the mark. Blue works, amber waits for the person, green is over, the rest take text ink. |
+| State | One word with a small ticket as its mark (`Standing.tsx`), the same in a row and at the head; a row of one line keeps the mark. Blue works, amber waits for the person, green is what Git says is merged, the rest take text ink: also *To merge*, which only the agent says. The arc turns beside a step that runs and nowhere else. |
 | Shadow | On the pair, `--ticket-shadow` in `--color-shadow-a18`, because the notches are cut by a mask, which would cut a half's own shadow too. |
 | A half that is missing | A dashed outline in its place, with why, and no shadow. |
 | In a list | The same paper small: a whole slip where work goes on, one line with the mark of its state otherwise. Its stub is `--ticket-slip-stub-w`, wider in languages whose words are longer than Korean's. |

@@ -111,7 +111,6 @@
     "unread": "无法读取这个工单。Atlas 会继续尝试。"
   },
   "question": {
-    "waiting": "已停下 {time}",
     "inWords": "用自己的话回答",
     "answeredInWork": "这个问题要在工作页面回答，那里能看到全部内容。",
     "toWork": "在工作中回答",
@@ -135,6 +134,7 @@
   "findGoesOn": "正在读更早的工单…",
   "findMore": "显示更多",
   "notOnMap": "地图上没有的名称：{places}",
+  "notOnMapHere": "地图上没有这个名称",
   "notCompared": "未能与范围比较的文件",
   "noScope": "没有定范围",
   "writtenDown": "已写下的内容",
@@ -254,7 +254,8 @@
     "build": "正在构建",
     "typecheck": "正在检查类型",
     "lint": "正在运行 lint",
-    "install": "正在安装"
+    "install": "正在安装",
+    "still": "上次动作在 {time} 前"
   },
   "tabs": {
     "label": "工单内容",
@@ -272,13 +273,13 @@
     "committed": "{count} 个提交",
     "closed": "结束",
     "merged": "合并",
-    "met": "{of} 个条件中满足 {met} 个",
+    "met": "{of} 个条件中已确认 {met} 个",
     "left": "遗留 {count} 项"
   },
   "placesChanged": "改动的位置",
   "files": "{count} 个文件",
   "fileCount": "{count} 个",
-  "metOf": "{of} 个中 {met} 个",
+  "metOf": "{of} 个中已确认 {met} 个",
   "noConditions": "没有设定条件",
   "unchanged": "{places} 没有改动的文件",
   "stillPlaces": "没有改动的位置",

@@ -59,13 +59,17 @@ from ticket to ticket.
 **While its agent works it moves by itself.** Its files are read every 3 seconds
 instead of 10. Beside the state stands what the agent runs (*Running tests*, the
 command, for how long), once a step has taken 3 seconds, so that it does not
-flicker through short ones. A file that changed in the last 30 seconds is lit and
-stands in the row of its place, with how long ago. The step is read as Work reads
-it, under Work's two switches (session list, steps); with either off, or for an
-agent whose steps Atlas cannot read, the state still tells that it works.
+flicker through short ones; where nothing has happened for a minute, that is said
+with how long ago the last step was. Under the paper stand its last six steps, the
+newest first, with how long each took and which failed. A file that changed in the
+last 30 seconds is lit and stands in the row of its place, with how long ago.
+Steps are read as Work reads them, under Work's two switches (session list,
+steps); with either off, or for an agent whose steps Atlas cannot read, the state
+alone tells that it works.
 
 - **Plan and result** is one paper. The stub has what was promised: each condition
-  for being done with its result and how it was seen, how many are met, and what
+  for being done with its result and how it was seen, how many were checked (one the agent only called done is not
+  counted), and what
   must stay as it is. A place there that was taken into the scope later says when,
   and is no broken promise. The body has a row for each place that changed: files,
   lines added and removed, and one file by its name; a press shows its files.

@@ -181,10 +181,10 @@ test("every changed file is drawn, also where the map does not have the places o
   });
   const paper = page.getByTestId("ticket-paper");
   await expect(paper).toContainText("6 files");
-  await expect(paper).toContainText("Not on the map: capabilities/left-the-map");
   const places = paper.getByRole("button", { expanded: false });
   for (let shut = await places.count(); shut > 0; shut -= 1) await places.first().click();
   await expect(paper.locator(".ticket-file")).toHaveCount(6);
+  await expect(paper.locator("[data-place=left-the-map]")).toContainText("not on the map");
   await expect(paper).toContainText("Files not compared with the scope");
 });
 
@@ -216,5 +216,8 @@ test("the state, the parts of a ticket and its history are told apart, and the p
   await row(page, "T-23").click();
   await expect(page.getByTestId("ticket-standing")).toContainText("Working");
   await expect(history).toContainText("feat/shop-23");
+  await page.getByTestId("ticket-tab-plan").click();
+  await expect(page.getByTestId("ticket-now")).toContainText("pnpm vitest run");
+  await expect(page.getByTestId("ticket-steps").getByRole("listitem")).toHaveCount(6);
   await expect(page.getByTestId("ticket-tab-left")).toHaveCount(0);
 });

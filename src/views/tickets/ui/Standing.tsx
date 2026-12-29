@@ -20,7 +20,8 @@ const DRAWN: Readonly<Record<TicketStanding, { ink: string; mark: ReactNode }>> 
   works: { ink: 'text-[color:var(--terminal-blue)]', mark: <><path d={WHOLE} /><path d={STUB} fill="currentColor" /></> },
   waits: { ink: 'text-[color:var(--color-status-warning)]', mark: <><path d={WHOLE} fill="currentColor" /><path d={ASKS} strokeWidth="1.6" className="stroke-[color:var(--color-canvas)]" /></> },
   rests: { ink: 'text-[color:var(--color-text-secondary)]', mark: <><path d={WHOLE} /><path d="M11.6 4.8v4.4M14.8 4.8v4.4" /></> },
-  done: { ink: 'text-[color:var(--color-status-success)]', mark: <><path d={WHOLE} /><path d="M10.6 7.2l1.9 1.9 3.3-4" /></> },
+  // Its agent alone says so: green is what Git says.
+  done: { ink: 'text-[color:var(--color-text-primary)]', mark: <><path d={WHOLE} /><path d="M10.6 7.2l1.9 1.9 3.3-4" /></> },
   merged: { ink: 'text-[color:var(--color-status-success)]', mark: <><path d={STUB} fill="currentColor" /><path d={BODY} fill="currentColor" /></> },
   gone: { ink: 'text-[color:var(--color-text-tertiary)]', mark: <><path d={STUB} /><path d={BODY} strokeDasharray={DASHED} /></> },
   'not-known': { ink: 'text-[color:var(--color-text-tertiary)]', mark: <><path d={WHOLE} /><path d={ASKS} /></> },

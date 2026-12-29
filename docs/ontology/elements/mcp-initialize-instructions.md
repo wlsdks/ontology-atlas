@@ -21,4 +21,4 @@ Composes the guidance an agent receives the moment it connects, ordered so that 
 - Enforcing that a host reads any of it.
 
 ## Uncertainty
-- The JavaScript module's header recorded a live session where these instructions were cut mid-sentence at roughly 2,048 characters. The Rust server sends `src-tauri/crates/mcp-server/surface/instructions.txt` as written (2,048 characters on 2026-12-29), and a unit test in `src-tauri/crates/mcp-server/src/surface.rs` holds it to 2,048 characters with the card and the guide pointer and without an inventory. Whether every host keeps all of it was not tested.
+- The JavaScript module's header recorded a live session where these instructions were cut mid-sentence at roughly 2,048 characters. The Rust server sends `src-tauri/crates/mcp-server/surface/instructions.txt` as written (2,042 characters on 2026-12-29), and a unit test in `src-tauri/crates/mcp-server/src/surface.rs` holds it to 2,048 characters with the card and the guide pointer and without an inventory. Whether every host keeps all of it was not tested.

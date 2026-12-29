@@ -111,7 +111,6 @@
     "unread": "이 티켓을 읽지 못했어요. Atlas가 계속 다시 읽어 볼게요."
   },
   "question": {
-    "waiting": "{time}째 멈춰 있어요",
     "inWords": "직접 답하기",
     "answeredInWork": "내용을 다 볼 수 있는 작업 화면에서 답해요.",
     "toWork": "작업에서 답하기",
@@ -135,6 +134,7 @@
   "findGoesOn": "오래된 티켓을 더 읽고 있어요…",
   "findMore": "더 보기",
   "notOnMap": "지도에 없는 이름: {places}",
+  "notOnMapHere": "지도에 없는 이름이에요",
   "notCompared": "범위와 비교하지 못한 파일",
   "noScope": "정한 범위가 없어요",
   "writtenDown": "적어 둔 것",
@@ -254,7 +254,8 @@
     "build": "빌드하는 중",
     "typecheck": "타입 검사하는 중",
     "lint": "린트 돌리는 중",
-    "install": "설치하는 중"
+    "install": "설치하는 중",
+    "still": "마지막 움직임 {time} 전"
   },
   "tabs": {
     "label": "티켓에서 볼 것",
@@ -272,13 +273,13 @@
     "committed": "커밋 {count}개",
     "closed": "끝냄",
     "merged": "머지",
-    "met": "조건 {of}개 가운데 {met}개 됨",
+    "met": "조건 {of}개 가운데 {met}개 확인",
     "left": "남은 일 {count}개"
   },
   "placesChanged": "바뀐 곳",
   "files": "파일 {count}개",
   "fileCount": "{count}개",
-  "metOf": "{of}개 중 {met}개",
+  "metOf": "{of}개 중 {met}개 확인",
   "noConditions": "정한 조건이 없어요",
   "unchanged": "{places}에는 바뀐 파일이 없어요",
   "stillPlaces": "아직 그대로인 곳",

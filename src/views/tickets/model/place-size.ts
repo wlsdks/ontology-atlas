@@ -4,6 +4,8 @@ import type { TicketFile } from '@/shared/contract/tickets';
 export interface PlaceChanged {
   key: string;
   name: string;
+  /** The name is a path, whose end tells it from its neighbours. */
+  isPath?: boolean;
   files: readonly TicketFile[];
 }
 

@@ -86,7 +86,7 @@ function StillPlaces({ sentence, head, names }: { sentence: 'scopeIs' | 'unchang
 /** The promise: when the work counts as done, and what stays as it is. */
 function Promised({ conditions, mustNot, isEnded, words }: { conditions: readonly Condition[]; mustNot: readonly MustNot[]; isEnded: boolean; words: TicketWords }) {
   const t = useTranslations('tickets');
-  const met = conditions.filter(({ result }) => result === 'met' || result === 'said-met').length;
+  const met = conditions.filter(({ result }) => result === 'met').length;
   const places = mustNot.filter((each) => each.kind === 'place');
   const kept = mustNot.filter((each) => each.kind === 'words');
   return (
@@ -121,13 +121,20 @@ function Result({ ticket, isEnded, words }: { ticket: OpenedTicket; isEnded: boo
   const changed = largestFirst(places.flatMap(({ place, files, added: later }) => (files?.length ? [{
     key: placeKey(place),
     name: words.place(place),
+    isPath: place.kind === 'path',
     files,
-    note: later ? <>{t('widenedAt', { time: words.clock(later.widenedAt) })}. {later.why}<ByAgent agent={later.by} /></> : null,
+    note: later || !words.isOnMap(place) ? (
+      <>
+        {words.isOnMap(place) ? null : <span className="block">{t('notOnMapHere')}</span>}
+        {later ? <>{t('widenedAt', { time: words.clock(later.widenedAt) })}. {later.why}<ByAgent agent={later.by} /></> : null}
+      </>
+    ) : null,
   }] : [])));
   const still = places.filter(({ files }) => !files?.length);
   const names = (set: typeof still) => set.map(({ place }) => words.place(place));
   const known = still.filter(({ place }) => words.isOnMap(place));
-  const offMap = places.filter(({ place }) => !words.isOnMap(place));
+  // One whose files changed says so in its own row.
+  const offMap = still.filter(({ place }) => !words.isOnMap(place));
   return (
     <div className="pb-5 pl-7.5 pr-7 pt-4.5">
       <Head name={t('placesChanged')}>
@@ -150,7 +157,7 @@ function Result({ ticket, isEnded, words }: { ticket: OpenedTicket; isEnded: boo
             {isCompared ? <span>{t('outsideWhy')}</span> : null}
           </Head>
           <div className="mt-1.5">
-            <PlaceRows label={t(isCompared ? 'outside' : 'notCompared')} places={largestFirst(outside.map(({ place, files }) => ({ key: placeKey(place), name: words.place(place), files })))} isLive={isLive} isLoud={isCompared} />
+            <PlaceRows label={t(isCompared ? 'outside' : 'notCompared')} places={largestFirst(outside.map(({ place, files }) => ({ key: placeKey(place), name: words.place(place), isPath: place.kind === 'folder', files })))} isLive={isLive} isLoud={isCompared} />
           </div>
         </div>
       ) : null}

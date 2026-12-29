@@ -13,6 +13,7 @@ import type { TicketsRead } from '../../model/use-is-there';
 import { useStepsOfTicket } from '../../model/use-steps-of-ticket';
 import type { TicketWords } from '../use-ticket-words';
 import { BelowTicket, leftOf, WhatIsLeft } from './BelowTicket';
+import { LastSteps } from './LastSteps';
 import { NowLine } from './NowLine';
 import { TicketHead } from './OpenedHead';
 import { Gone, type AloneProps } from './StubAlone';
@@ -63,13 +64,14 @@ export function OpenedTicket({ list, question, onSeeAll, onOpen, onAgain, ...alo
   return (
     <>
       <TakenHead ticket={ticket} words={words} now={standingOf(row) === 'works' ? <NowLine row={row} steps={steps} /> : null} />
-      {question ? <TicketQuestion key={question.ask} row={row} question={question} words={words} /> : null}
+      {question ? <TicketQuestion key={question.ask} row={row} question={question} /> : null}
       <TicketTabs
         root={root}
         openLeft={open.length}
         plan={
           <>
             {row.state === 'gone' ? <Gone {...alone} onAgain={onAgain} /> : <TicketPaper ticket={ticket} isTearing={isTearing} words={words} />}
+            <LastSteps steps={steps} />
             <BelowTicket ticket={ticket} words={words} onOpen={onOpen} />
           </>
         }

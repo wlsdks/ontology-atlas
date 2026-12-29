@@ -1,6 +1,8 @@
 import type { CommitMade, OpenedTicket, TicketPlace } from '@/shared/contract/tickets';
 
-/** One thing that happened to a ticket. `by` is another agent than the ticket's own, where one did it. */
+import { resultOf } from './ticket-parts';
+
+/** One thing that happened to a ticket. `by` is another agent than the ticket's own, where one did it; `met` counts the conditions whose check it told. */
 export type TicketEvent =
   | { kind: 'written'; at: string }
   | { kind: 'began'; at: string; agent: string | null; branch: string | null; places: TicketPlace[] }
@@ -30,7 +32,7 @@ export function ticketHistory(ticket: OpenedTicket): TicketEvent[] {
     ...wentOn.map(({ wentOnAt, branch, from }) => ({ kind: 'went-on' as const, at: wentOnAt, branch, from })),
     ...found.flatMap(({ foundAt, by, text }) => (foundAt ? [{ kind: 'found' as const, at: foundAt, by, text }] : [])),
     ...commits.made.map((commit) => ({ kind: 'committed' as const, at: commit.madeAt, commits: [commit] })),
-    ...(row.report.kind === 'closed' ? [{ kind: 'closed' as const, at: row.report.closedAt, met: doneWhen.filter(({ met, checkedAt }) => checkedAt !== null && met === 'met').length, of: doneWhen.length, left: left.length }] : []),
+    ...(row.report.kind === 'closed' ? [{ kind: 'closed' as const, at: row.report.closedAt, met: doneWhen.filter((condition) => resultOf(condition) === 'met').length, of: doneWhen.length, left: left.length }] : []),
     ...(row.landedAt ? [{ kind: 'merged' as const, at: row.landedAt, commit: commits.landed }] : []),
   ];
   events.sort((one, other) => Date.parse(one.at) - Date.parse(other.at) || ORDER.indexOf(one.kind) - ORDER.indexOf(other.kind));

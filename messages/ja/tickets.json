@@ -64,7 +64,7 @@
   "topFolder": "最上位フォルダー",
   "lines": "+{added} −{removed}",
   "linesNotCounted": "行数を数えないファイル",
-  "notCommitted": "未コミット {count}件",
+  "notCommitted": "未コミット{count}件",
   "mustNotPlaces": "触らない場所",
   "mustNotWords": "変えないこと",
   "noneChanged": "変更されたファイルなし",
@@ -111,7 +111,6 @@
     "unread": "このチケットを読み込めませんでした。Atlasが読み込みを続けます。"
   },
   "question": {
-    "waiting": "{time}止まっています",
     "inWords": "自分の言葉で答える",
     "answeredInWork": "内容をすべて読める作業画面で答えます。",
     "toWork": "作業で答える",
@@ -134,7 +133,8 @@
   "findFailed": "検索できませんでした。もう一度お試しください。",
   "findGoesOn": "古いチケットを読んでいます…",
   "findMore": "もっと見る",
-  "notOnMap": "マップにない名前: {places}",
+  "notOnMap": "マップにない名前：{places}",
+  "notOnMapHere": "マップにない名前です",
   "notCompared": "範囲と比べられなかったファイル",
   "noScope": "範囲は決められていません",
   "writtenDown": "書いてあること",
@@ -246,7 +246,7 @@
   },
   "yesterday": "昨日{time}",
   "onDay": "{day} {time}",
-  "beganAt": "{time} 開始",
+  "beganAt": "{time}開始",
   "takenIn": "{time}に範囲へ入れました",
   "now": {
     "runs": "実行中",
@@ -254,7 +254,8 @@
     "build": "ビルド中",
     "typecheck": "型を検査中",
     "lint": "リントを実行中",
-    "install": "インストール中"
+    "install": "インストール中",
+    "still": "最後の動きは{time}前"
   },
   "tabs": {
     "label": "チケットの項目",
@@ -269,20 +270,20 @@
     "went-on": "ブランチを移動",
     "from": "<branch></branch>から",
     "found": "わかったこと",
-    "committed": "コミット {count}件",
+    "committed": "コミット{count}件",
     "closed": "終了",
     "merged": "マージ",
-    "met": "条件 {of}件のうち {met}件を満たす",
-    "left": "残り {count}件"
+    "met": "条件{of}件のうち{met}件を確認",
+    "left": "残り{count}件"
   },
   "placesChanged": "変わった場所",
-  "files": "ファイル {count}件",
+  "files": "ファイル{count}件",
   "fileCount": "{count}件",
-  "metOf": "{of}件中 {met}件",
+  "metOf": "{of}件中{met}件を確認",
   "noConditions": "決めた条件はありません",
   "unchanged": "{places}には変更されたファイルがありません",
   "stillPlaces": "変更のない場所",
-  "scopeIs": "範囲: {places}",
+  "scopeIs": "範囲：{places}",
   "standing": {
     "not-begun": "開始前",
     "works": "作業中",

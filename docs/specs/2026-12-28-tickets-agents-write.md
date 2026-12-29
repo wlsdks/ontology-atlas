@@ -368,4 +368,6 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   `AGENTS.md`. The owner asked for a ticket that moves while its agent works, tabs, a state on every ticket, and a history of which
   agent did what on which branch; and refused the halves tied line for line, whose blocks nobody could read. So the opened ticket has
   a state, what the agent runs, three tabs and a row for each place. A place that was taken into the scope later is no longer told as
-  a broken promise. Kept anew: the branch the work went on to, with its time.
+  a broken promise. Kept anew: the branch the work went on to, with its time. A designer who had not drawn it refused the first build: the
+  ticket at work was nearly empty, an arc turned beside a silent agent, and a condition the agent only called done was counted. So the
+  last steps stand under the paper, silence is said with its length, and only what was checked is counted.
