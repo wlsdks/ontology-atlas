@@ -52,10 +52,8 @@ export const FLICK: HandProfile = { reportEveryMs: 8, travel: (t) => t * t, whol
 export const PRESS_HOLD_RELEASE: HandProfile = { ...TRACKPAD_120, holdBeforeReleaseMs: HOLD_PAST_RELEASE_WINDOW_MS };
 
 /** One drag through `offsets` (from the press point), `stepsPerLeg` reports on each straight leg. */
-export function dragTrace(at: Point, offsets: readonly Point[], profile: HandProfile, stepsPerLeg = 24): GestureTrace {
-  // A hand that reports whole pixels presses on one too, or its first move carries the rounding.
-  const reported = (point: Point): Point => (profile.wholePixels ? { x: Math.round(point.x), y: Math.round(point.y) } : point);
-  const from = reported(at);
+export function dragTrace(pressPoint: Point, offsets: readonly Point[], profile: HandProfile, stepsPerLeg = 24): GestureTrace {
+  const from = profile.wholePixels ? { x: Math.round(pressPoint.x), y: Math.round(pressPoint.y) } : pressPoint;
   const trace: GestureEvent[] = [
     { atMs: 0, kind: "move", ...from },
     { atMs: profile.reportEveryMs, kind: "press", ...from },
@@ -69,7 +67,7 @@ export function dragTrace(at: Point, offsets: readonly Point[], profile: HandPro
       const x = legStart.x + (legEnd.x - legStart.x) * share;
       const y = legStart.y + (legEnd.y - legStart.y) * share;
       atMs += profile.reportEveryMs;
-      trace.push({ atMs, kind: "move", ...reported({ x, y }) });
+      trace.push({ atMs, kind: "move", x: profile.wholePixels ? Math.round(x) : x, y: profile.wholePixels ? Math.round(y) : y });
     }
     legStart = legEnd;
   }
