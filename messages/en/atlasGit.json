@@ -927,7 +927,7 @@
         "body": "Switch to {branch} once, then turn this on."
       },
       "inWayUnknown": {
-        "title": "Git could not foresee this merge",
+        "title": "Git could not tell in advance whether it can pull",
         "body": "{pull}"
       },
       "unread": {
