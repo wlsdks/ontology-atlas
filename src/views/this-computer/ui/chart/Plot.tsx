@@ -10,7 +10,8 @@ import { MomentCard } from './MomentCard';
 import { paintPlot } from './paint-plot';
 import { PeakPlates, PLATE_ROOM } from './PeakPlates';
 import { frameOf, LANE, placeBands, placePlates, placeTiles, textWidth, timeLabelsOf, timeOf, xOf, yOf, type TimelineSize } from './timeline-layout';
-import { holdersOf, momentAt, movedTo, peaksOf, scaleOf, type LoadRecord, type Moment, type MomentMove, type ShownWindow, type Unit } from './timeline-series';
+import { holdersOf, momentAt, movedTo, peaksOf, scaleOf, type LoadRecord, type Moment, type MomentMove, type ShownWindow } from './timeline-series';
+import type { Unit } from '../../model/chart-choice';
 import { bandsOf, commandOfHolders, SAMPLE_REACH_MS, usesAt, usesOf, type CommitMark, type SessionStep } from './timeline-work';
 import { BAND_ROOM, BODY_PX, clock, clockMinute, figure, LABEL_PX, useStepWidth } from './timeline-words';
 

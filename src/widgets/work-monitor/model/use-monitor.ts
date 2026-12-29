@@ -7,7 +7,6 @@ import { runningTurns } from '@/shared/lib/agent-chat/running-turns';
 import { useWaitsStage } from '@/features/work-run';
 import { seatAsker } from '@/features/workarounds-fix';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
-import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { withoutRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { readStoredJson, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
@@ -127,22 +126,16 @@ function useSessionRegistry(root: string, agents: readonly RunningAgent[], workt
   return useMemo(() => (refused ? current.sessions.filter(session => agents.includes(session.agent)) : current.sessions), [refused, current, agents]);
 }
 
-type KeptChart = Pick<MonitorAddress, 'unit' | 'span'>;
-/** How the chart opens until the person chooses another unit or span. */
-const PLAIN_CHART: KeptChart = { unit: 'cpu', span: null };
-
 /** Pushes on a tab change, replaces for everything within a tab. */
-function useMonitorGo(root: string, address: MonitorAddress): MonitorGo {
+function useMonitorGo(address: MonitorAddress): MonitorGo {
   const navigate = useNavigate({ from: '/$locale/work-status' });
   const router = useRouter();
   const replaceSearch = useReplaceSearch<MonitorSearch>();
-  // Kept at the press, not once the address says it: a quick Escape comes before that.
-  const [chart, keepChart] = useArrivalMemory<KeptChart>(`work-status:chart:${root}`, PLAIN_CHART);
   return useMemo(() => {
     // A choice made here takes the menu's marker with it, or it would read as another press of the menu.
     const replace = (next: MonitorAddress) => replaceSearch(previous => withoutRouteFocus(searchWith(previous, next)));
     const openTab: MonitorGo['openTab'] = (tab, to) => {
-      void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, tab === 'timeline' ? { ...chart, ...to } : to))), resetScroll: false });
+      void navigate({ to: '/$locale/work-status/', search: previous => withoutRouteFocus(searchWith(previous, addressOnTab(address, tab, to))), resetScroll: false });
     };
     return {
       openTab,
@@ -152,13 +145,8 @@ function useMonitorGo(root: string, address: MonitorAddress): MonitorGo {
         const latest = router.latestLocation.search as MonitorSearch;
         if (latest.view === undefined) void replaceSearch(() => ({ ...latest, task }));
       },
-      setTimeline(patch) {
-        const next = { ...address, ...patch };
-        keepChart({ unit: next.unit, span: next.span });
-        replace(next);
-      },
     };
-  }, [address, chart, keepChart, navigate, replaceSearch, router]);
+  }, [address, navigate, replaceSearch, router]);
 }
 
 /** An unknown session leaves the address once the sessions are read. */
@@ -193,7 +181,7 @@ export interface MonitorRead {
   go?: MonitorGo;
 }
 
-/** Every read, held answer and move of Monitor for one repository: what its four tabs draw from. */
+/** Every read, held answer and move of Monitor for one repository: what Work, the panel and the page of this computer draw from. */
 export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null, isUsable = true, isWhereArrived = true, computerRoot = null, hasList = true, go: givenGo }: MonitorRead): Monitor {
   const navigate = useNavigate({ from: '/$locale' });
   const address = useMemo(() => addressOf(search), [search]);
@@ -287,7 +275,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const platform = platformOf(snapshot, navigator.userAgent);
   const reading = (isUsable && snapshot === null) || (sessionList.status === 'pending' && processesUnread === null);
-  const ownGo = useMonitorGo(root, address);
+  const ownGo = useMonitorGo(address);
   const go = givenGo ?? ownGo;
   useAddressCorrections(address, { reading: reading || processesUnread !== null, sessions }, go);
   useSelectArriving(arrival.notFound, isWhereArrived, sessions, address, go.select);

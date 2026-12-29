@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChartNoAxesColumn } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -12,9 +12,8 @@ import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { Monitor } from '../../model/monitor-view';
-import { withoutNames } from '../../model/use-worktree-load';
 import type { SessionListLine } from '../../model/session-list-line';
-import { heldSamples, NO_SAMPLES, STALE_AFTER_MS } from '../bar/held-samples';
+import { useLastSamples } from '../bar/use-last-samples';
 import { CleanupSeat } from '../CleanupSeat';
 import { WorkStatusReads } from '../WorkStatusReads';
 import { DiskBlock, DiskMeter } from './DiskBlock';
@@ -33,9 +32,10 @@ import { usedFigure } from './used-figure';
 const PART_OF_IT = '[data-place="computer"], [data-transient-surface], [role="dialog"], [role="listbox"]';
 
 /** What this computer does now, over whatever screen is open: it rises from the bar at the foot of the window and is as high as what it says. */
-export function ComputerPanel({ monitor, readsLine, onTimeline, onChooseFolder, onExited }: { monitor: Monitor; /** What is said of the reads of sessions; none where no repository is read. */ readsLine?: SessionListLine; onTimeline: () => void; /** Given where no folder may be read yet, and this computer is read by a folder's grant. */ onChooseFolder?: () => void; onExited?: () => void }) {
+export function ComputerPanel({ monitor, readsLine, onChooseFolder, onExited }: { monitor: Monitor; /** What is said of the reads of sessions; none where no repository is read. */ readsLine?: SessionListLine; /** Given where no folder may be read yet, and this computer is read by a folder's grant. */ onChooseFolder?: () => void; onExited?: () => void }) {
   const t = useTranslations('workStatus');
   const connect = useTranslations('codeFolder');
+  const navigate = useNavigate({ from: '/$locale' });
   const isOpen = useIsComputerPanelOpen();
   const panel = useRef<HTMLElement>(null);
   const close = () => {
@@ -78,11 +78,11 @@ export function ComputerPanel({ monitor, readsLine, onTimeline, onChooseFolder, 
           <h2 className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]">{t('startWork.computer')}</h2>
           <span className="flex-1" />
           {isRead && !onChooseFolder ? (
-            <Button size="sm" variant="ghost" data-testid="monitor-timeline" className={SMALL_BUTTON_CLASS} onClick={() => {
+            <Button size="sm" variant="ghost" data-testid="monitor-see-all" className={SMALL_BUTTON_CLASS} onClick={() => {
               computerPanel.close();
-              onTimeline();
+              void navigate({ to: '/$locale/this-computer/' });
             }}>
-              <span className="flex items-center gap-1.5"><ChartNoAxesColumn aria-hidden size={13} />{t('resources.chart')}</span>
+              {t('resources.seeAll')}
             </Button>
           ) : null}
           {readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} /> : null}
@@ -99,23 +99,6 @@ export function ComputerPanel({ monitor, readsLine, onTimeline, onChooseFolder, 
       {isOpen ? <CleanupSeat /> : null}
     </>
   );
-}
-
-/**
- * The last samples that carried figures. Hiding the page ends every offer Rust made, so
- * `offersStand` is false from then until the next sample, and for one too old to speak of now. What is held here past a failed sample loses its
- * ports and names with the rest.
- */
-function useLastSamples({ load: { sample, namesGone }, visible, nowMs }: Pick<Monitor, 'load' | 'visible' | 'nowMs'>) {
-  const [samples, setSamples] = useState(NO_SAMPLES);
-  let held = sample === null ? samples : heldSamples(samples, sample, nowMs);
-  if (namesGone && held.latest?.sample.ports) held = { ...held, latest: { ...held.latest, sample: withoutNames(held.latest.sample) } };
-  if (held !== samples) setSamples(held);
-  const latest = held.latest?.sample ?? null;
-  const [hiddenAfter, setHiddenAfter] = useState<LoadRead | null>(null);
-  if (!visible && hiddenAfter !== latest) setHiddenAfter(latest);
-  const isStale = held.latest !== null && nowMs - held.latest.atMs > STALE_AFTER_MS;
-  return { latest, withCores: held.withCores?.sample ?? null, isStale, offersStand: visible && !isStale && hiddenAfter !== latest };
 }
 
 /** Why the computer is short of cores or of memory, under the meter it concerns. */

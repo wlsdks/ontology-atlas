@@ -54,7 +54,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
 
   const readyRoot = snapshot?.status === 'ready' ? snapshot.root : null;
 
-  // Another repository starts from the plain address: its sessions, moment and unit were the last one's.
+  // Another repository starts from the plain address: its sessions were the last one's.
   const replaceSearch = useReplaceSearch<MonitorSearch>();
   // A notice of the disk or a link names this computer: its panel opens over Work, and the address is Work's own again.
   const asksComputer = search.view === 'resources';
@@ -148,9 +148,9 @@ function StartedTasks({ unusable, showsWork, isWhereArrived, onChooseFolder, ...
   const { isGranted } = unusable;
   const isComputerOpen = useIsComputerPanelOpen();
   // Nothing is sampled for what does not stand.
-  const isComputerShown = isGranted && (isComputerOpen || read.search.view === 'timeline');
+  const isComputerShown = isGranted && isComputerOpen;
   const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false, computerRoot: isComputerShown ? read.root : null });
-  if (!showsWork) return <>{unusable.withoutTasks}<ComputerPanel monitor={monitor} onTimeline={() => monitor.go.openTab('timeline')} onChooseFolder={isGranted ? undefined : onChooseFolder} /></>;
+  if (!showsWork) return <>{unusable.withoutTasks}<ComputerPanel monitor={monitor} onChooseFolder={isGranted ? undefined : onChooseFolder} /></>;
   return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} onChooseFolder={onChooseFolder} unusable={unusable} isWhereArrived={isWhereArrived} /></Suspense>;
 }
 

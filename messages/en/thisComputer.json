@@ -1,0 +1,25 @@
+{
+  "title": "This computer",
+  "view": {
+    "overview": "At a glance",
+    "chart": "Chart",
+    "table": "Table"
+  },
+  "bar": {
+    "elsewhere": "Other folders",
+    "programs": "Other programs",
+    "system": "macOS etc.",
+    "left": "Free"
+  },
+  "sessions": "Sessions",
+  "commands": "Background commands",
+  "elsewhere": "Agents in other folders",
+  "kind": {
+    "test": "Tests",
+    "build": "Build",
+    "typecheck": "Type check",
+    "lint": "Lint",
+    "install": "Install",
+    "compiling": "Compile"
+  }
+}

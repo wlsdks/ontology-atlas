@@ -21,6 +21,7 @@ export const AUDITED_ROUTES = [
   "/ko/git/",
   "/ko/changes/",
   "/ko/work-status/",
+  "/ko/this-computer/",
   "/ko/tickets/",
   "/ko/for-you/",
   "/ko/agents/",

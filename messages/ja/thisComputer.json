@@ -1,0 +1,25 @@
+{
+  "title": "このコンピュータ",
+  "view": {
+    "overview": "ひと目で",
+    "chart": "チャート",
+    "table": "表"
+  },
+  "bar": {
+    "elsewhere": "ほかのフォルダ",
+    "programs": "ほかのプログラム",
+    "system": "macOSなど",
+    "left": "残り"
+  },
+  "sessions": "セッション",
+  "commands": "バックグラウンドのコマンド",
+  "elsewhere": "ほかのフォルダのエージェント",
+  "kind": {
+    "test": "テスト",
+    "build": "ビルド",
+    "typecheck": "型チェック",
+    "lint": "リント",
+    "install": "インストール",
+    "compiling": "コンパイル"
+  }
+}

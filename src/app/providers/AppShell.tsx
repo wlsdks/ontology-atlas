@@ -3,6 +3,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
 import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
+import { useDestinationsOnThisSystem } from "@/shared/lib/navigation/use-destinations-on-this-system";
 import { useBackspaceStays } from "@/shared/lib/keyboard/use-backspace-stays";
 import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-shortcuts";
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
@@ -364,7 +365,7 @@ function AppNavRailSlot() {
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const vaultShape = useSteadyFolderShape(rootPath, vault.manifest ? contentsOfFolder(vault.manifest).shape : null, Boolean(vault.manifest) && !vault.partialTotal);
   const folderDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
-  const visibleDestinations = useDestinationsHere(desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : folderDestinations);
+  const visibleDestinations = useDestinationsOnThisSystem(useDestinationsHere(desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : folderDestinations));
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
   const railDestinations = useMemo(
     () => (vault.example ? EXAMPLE_RAIL_DESTINATIONS : railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined)),
@@ -409,7 +410,7 @@ function AppNavRailSlot() {
     </>
   );
   const sourceOnly = desktopWithoutVault && isSourceOnlyDestination(pathname);
-  const shownDestinations = useDestinationsHere(sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations);
+  const shownDestinations = useDestinationsOnThisSystem(useDestinationsHere(sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations));
   const railHidden = useRailHidden(pathname);
 
   return (

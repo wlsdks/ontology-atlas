@@ -1,1 +1,1 @@
-export { TimelineTab } from './ui/chart/TimelineTab';
+export { ThisComputerPage } from './ui/ThisComputerPage';

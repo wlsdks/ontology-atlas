@@ -1,0 +1,25 @@
+{
+  "title": "이 컴퓨터",
+  "view": {
+    "overview": "한눈에",
+    "chart": "차트",
+    "table": "표"
+  },
+  "bar": {
+    "elsewhere": "다른 폴더",
+    "programs": "다른 프로그램",
+    "system": "macOS 등",
+    "left": "남음"
+  },
+  "sessions": "세션",
+  "commands": "백그라운드 명령",
+  "elsewhere": "다른 폴더의 에이전트",
+  "kind": {
+    "test": "테스트",
+    "build": "빌드",
+    "typecheck": "타입 검사",
+    "lint": "린트",
+    "install": "설치",
+    "compiling": "컴파일"
+  }
+}

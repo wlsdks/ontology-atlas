@@ -4,7 +4,8 @@ import { useTranslations } from 'use-intl';
 import type { MonitorSession } from '@/widgets/work-monitor';
 import { SessionTile } from '@/widgets/work-monitor';
 import type { PlotFrame } from './timeline-layout';
-import { NAMED_FROM, type Moment, type Unit } from './timeline-series';
+import { NAMED_FROM, type Moment } from './timeline-series';
+import type { Unit } from '../../model/chart-choice';
 import { totalOf } from './timeline-work';
 import { clock, figure } from './timeline-words';
 

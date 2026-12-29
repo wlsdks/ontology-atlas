@@ -21,6 +21,9 @@
     --work-session-more: #cfcdc6;
     --work-unheld: #8d8b84;
     --work-unheld-body: #65635d;
+    /* On the page of this computer a part is a tint of its hue on the sheet, with primary text in it. */
+    --work-part-tint: 26%;
+    --work-part-unheld: color-mix(in srgb, var(--work-unheld) 34%, var(--color-elevated));
 
     /*
      * Workshop's measure forms (src/shared/ui/measure). Fine is grey;

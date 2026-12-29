@@ -45,7 +45,6 @@ import { NewWorktreeDialog } from './new-worktree/NewWorktreeDialog';
 import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
 import { useAskingTasks } from './new-worktree/use-asking-tasks';
 import { WorktreesHere } from './new-worktree/WorktreesHere';
-import { LIST_WIDTH } from './panels/panels';
 import { usePanels } from './panels/use-panels';
 import { ProjectLine } from './ProjectLine';
 import { ResultPane } from './result/ResultPane';
@@ -82,12 +81,11 @@ export interface UnusableFolder {
   isGranted: boolean;
 }
 
-/** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. The worktrees and this computer open in the task's place, so the list is never left. */
+/** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. The worktrees open in the task's place, so the list is never left. */
 export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, onChooseFolder, unusable, isWhereArrived }: { monitor: Monitor; notice: ReactNode; /** Worktrees that change the same lines. */ conflicts?: number; /** What is said of the reads of sessions, beside their switches; none where no repository is read. */ readsLine?: SessionListLine; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const status = useTranslations('workStatus');
-  const tabWords = (tab: 'worktrees' | 'timeline') => status(tab === 'worktrees' ? 'tab.worktrees' : 'resources.chart');
   const placeWords = usePlaceWords();
   const desk = workDesk;
   const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
@@ -234,7 +232,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     else go.select(null);
     // The keyboard stays by what it left; one that typed in a terminal goes back to it.
     if (desk.focused() !== null) return;
-    if (place) document.querySelector<HTMLElement>(`[data-place="${place === 'worktrees' ? place : 'computer'}"]`)?.focus({ preventScroll: true });
+    if (place) document.querySelector<HTMLElement>('[data-place="worktrees"]')?.focus({ preventScroll: true });
     else listRef.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(chosen ?? '')}"]`)?.focus({ preventScroll: true });
   });
   // Asked for on one session: another one opened later is not scrolled to its commits.
@@ -361,7 +359,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     setPresses((presses ?? 0) + 1);
   };
 
-  const computer = <ComputerPanel monitor={renamed} readsLine={readsLine} onTimeline={() => go.openTab('timeline')} onChooseFolder={unusable && !unusable.isGranted ? onChooseFolder : undefined} />;
+  const computer = <ComputerPanel monitor={renamed} readsLine={readsLine} onChooseFolder={unusable && !unusable.isGranted ? onChooseFolder : undefined} />;
   if (isUnusable) return <>{state.tasks === null ? unusable.unknown : unusable.withoutTasks}{computer}</>;
   const columns = (
     <>
@@ -389,7 +387,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
         ) : null}
         {task ? <span title={task.folder} data-testid="work-branch" className="-ml-2 flex min-w-0 max-w-80 shrink-9 items-center gap-1.5 text-[color:var(--color-text-tertiary)]"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span> : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : null}
         {elsewhere ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{elsewhere.agent.tool === 'atlas' ? tool('atlas') : t('openElsewhere')}</span> : null}
-        {place ? <PlaceName name={tabWords(place)} onClose={() => go.openTab('sessions')} /> : null}
+        {place ? <PlaceName name={status('tab.worktrees')} onClose={() => go.openTab('sessions')} /> : null}
         {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
         <SizeOffer agent={agentId && !isInTalk ? desk.terminal(agentId) : null} plain={plainInSight ? desk.terminal(plainInSight) : null} />
@@ -448,7 +446,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
           <div data-result-beside={(task && stands.result) || undefined} className="group/stage flex min-h-0 flex-1">
             {place ? (
-              <PlaceStage monitor={renamed} place={place} conflicts={conflicts} listWidth={stands.list ? LIST_WIDTH : 0} notice={stands.list ? null : notice} />
+              <PlaceStage monitor={renamed} conflicts={conflicts} notice={stands.list ? null : notice} />
             ) : elsewhere ? (
               <ElsewhereStage
                 key={elsewhere.key}

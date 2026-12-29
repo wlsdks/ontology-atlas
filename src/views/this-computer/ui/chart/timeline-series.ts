@@ -1,14 +1,14 @@
 import type { LoadHistory, Usage } from '@/shared/lib/work-status/signals/load-history';
 import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 
-import type { MonitorAddress, MonitorSession } from '@/widgets/work-monitor';
+import type { MonitorSession } from '@/widgets/work-monitor';
+
+import type { ChartChoice, Unit } from '../../model/chart-choice';
 
 /**
  * What the chart draws of the load history: values where they were read, and a named stretch
  * wherever they were not. Nothing is averaged and nothing joins two sides of a stretch.
  */
-
-export type Unit = MonitorAddress['unit'];
 
 const MINUTE_MS = 60_000;
 /** macOS counts memory in binary gigabytes, so a 64 GB Mac reads 64. */
@@ -40,7 +40,7 @@ function firstReadAtMs({ moments, startedAtMs }: LoadHistory): number | null {
  * What is shown: the span the person chose, whole; else everything recorded, up to fifteen minutes.
  * It ends at the newest sample while that is fresh.
  */
-export function windowOf(history: LoadHistory, nowMs: number, span: MonitorAddress['span']): ShownWindow {
+export function windowOf(history: LoadHistory, nowMs: number, span: ChartChoice['span']): ShownWindow {
   const last = history.moments.at(-1);
   const fresh = last !== undefined && !('missing' in last && last.missing === 'closed') && nowMs - last.atMs <= NEXT_SAMPLE_WITHIN_MS;
   const toMs = fresh ? last.atMs : nowMs;

@@ -112,7 +112,8 @@
         "conflicts": "merge conflict|worktrees|overlap",
         "unverified": "uncertain|not checked",
         "workarounds": "hacks|temporary code|technical debt",
-        "computer": "build cache|auto-clear|disk space|free space|storage|CPU|memory|ports"
+        "computer": "build cache|auto-clear|disk space|free space|storage|CPU|memory|ports",
+        "thisComputer": "cpu|memory|ports|disk|programs"
       }
     },
     "askAgent": "Ask the agent"
@@ -223,7 +224,8 @@
       "toggleTaskList": "Collapse or expand the task list",
       "toggleTaskResult": "Collapse or expand changed files and terminals",
       "stepChangedFiles": "While reading a changed file, open the one before or after",
-      "closeChangedFile": "Close the changed file you are reading"
+      "closeChangedFile": "Close the changed file you are reading",
+      "goTo_thisComputer": "Go to This computer"
     },
     "keys": {
       "drag": "Drag",

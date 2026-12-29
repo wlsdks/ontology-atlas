@@ -1,0 +1,25 @@
+{
+  "title": "这台电脑",
+  "view": {
+    "overview": "一览",
+    "chart": "图表",
+    "table": "表格"
+  },
+  "bar": {
+    "elsewhere": "其他文件夹",
+    "programs": "其他程序",
+    "system": "macOS 等",
+    "left": "剩余"
+  },
+  "sessions": "会话",
+  "commands": "后台命令",
+  "elsewhere": "其他文件夹中的智能体",
+  "kind": {
+    "test": "测试",
+    "build": "构建",
+    "typecheck": "类型检查",
+    "lint": "代码检查",
+    "install": "安装",
+    "compiling": "编译"
+  }
+}

@@ -112,7 +112,8 @@
         "conflicts": "충돌 예측|머지|겹침|워크트리",
         "unverified": "확인 안 됨|불확실",
         "workarounds": "임시 코드|땜질|기술 부채",
-        "computer": "빌드 캐시|자동 비우기|디스크|용량|남은 공간|저장 공간|CPU|메모리|포트"
+        "computer": "빌드 캐시|자동 비우기|디스크|용량|남은 공간|저장 공간|CPU|메모리|포트",
+        "thisComputer": "CPU|메모리|포트|디스크|프로그램"
       }
     },
     "askAgent": "에이전트에게 물어보기"
@@ -223,7 +224,8 @@
       "toggleTaskList": "작업 목록 접기 또는 펼치기",
       "toggleTaskResult": "바뀐 파일과 터미널 접기 또는 펼치기",
       "stepChangedFiles": "바뀐 파일을 읽는 동안 앞이나 뒤 파일 열기",
-      "closeChangedFile": "읽던 바뀐 파일 닫기"
+      "closeChangedFile": "읽던 바뀐 파일 닫기",
+      "goTo_thisComputer": "이 컴퓨터로"
     },
     "keys": {
       "drag": "드래그",

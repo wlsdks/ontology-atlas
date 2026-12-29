@@ -1,14 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button } from '@/shared/ui';
-import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
 import type { Monitor } from '@/widgets/work-monitor';
 import { PROBE, stepsKnownFromMs, useCodeAdvance, useFrozen } from '@/widgets/work-monitor';
+import type { Chart } from '../../model/chart-choice';
 import { useBox, type Box } from './Drawing';
 import { MinuteTable } from './MinuteTable';
 import { Plot } from './Plot';
@@ -24,10 +23,10 @@ const BYTES_PER_GB = 1024 ** 3;
 const TABLE_SIDES = 400;
 
 /** The last fifteen minutes of this computer or one session: what was used, what ran, and what the sessions did. */
-export function TimelineTab({ monitor, listWidth }: { monitor: Monitor; /** What the list of work takes of the window. */ listWidth: number }) {
+export function TimelineTab({ monitor, chart, asTable }: { monitor: Monitor; chart: Chart; asTable: boolean }) {
   const t = useTranslations('workStatus');
-  const small = useViewportBelow(1200 + listWidth);
-  const wide = !useViewportBelow(1801 + listWidth);
+  const small = useViewportBelow(1200);
+  const wide = !useViewportBelow(1801);
   const size: TimelineSize = small ? 's' : wide ? 'w' : 'm';
   const body = useRef<HTMLSpanElement>(null);
   const label = useRef<HTMLSpanElement>(null);
@@ -54,32 +53,30 @@ export function TimelineTab({ monitor, listWidth }: { monitor: Monitor; /** What
       ) : null}
       <WatchList monitor={monitor} />
       <div ref={panes} className="flex min-h-0 flex-1">
-        <ChartPane monitor={monitor} size={size} box={box} off={off} codeAdvance={advance.label} />
+        <ChartPane monitor={monitor} chart={chart} asTable={asTable} size={size} box={box} off={off} codeAdvance={advance.label} />
         {selected && steps.length > 0 ? <SessionSteps hue={selected.hue} steps={steps} width={STEPS_WIDTH[size]} codeAdvance={advance.label} /> : null}
       </div>
     </div>
   );
 }
 
-function ChartPane({ monitor, size, box, off, codeAdvance }: { monitor: Monitor; size: TimelineSize; box: Box | null; off: boolean; codeAdvance: number }) {
+function ChartPane({ monitor, chart, asTable, size, box, off, codeAdvance }: { monitor: Monitor; chart: Chart; asTable: boolean; size: TimelineSize; box: Box | null; off: boolean; codeAdvance: number }) {
   const t = useTranslations('workStatus');
-  const { address, go, load } = monitor;
-  const [asTable, setAsTable] = useArrivalMemory(`work-status:chart-table:${monitor.root}`, false);
-
+  const { load } = monitor;
   const [pointedMs, setPointedMs] = useState<number | null>(null);
-  const [heldMs, setHeldMs] = useState(address.at);
-  const [openedAt, setOpenedAt] = useState(address.at);
-  if (openedAt !== address.at) {
-    setOpenedAt(address.at);
-    if (address.at !== null) setHeldMs(address.at);
+  const [heldMs, setHeldMs] = useState(chart.at);
+  const [openedAt, setOpenedAt] = useState(chart.at);
+  if (openedAt !== chart.at) {
+    setOpenedAt(chart.at);
+    if (chart.at !== null) setHeldMs(chart.at);
   }
   // Time stands still under the crosshair.
   const [{ sessions, nowMs, activity, trail, load: read }] = useFrozen(monitor, pointedMs !== null || heldMs !== null);
 
   const single = sessions.find(session => session.key === monitor.selected?.key) ?? null;
   const { history } = read;
-  const { unit } = address;
-  const window = useMemo(() => windowOf(history, nowMs, address.span ?? (off ? 15 : null)), [history, nowMs, address.span, off]);
+  const { unit } = chart;
+  const window = useMemo(() => windowOf(history, nowMs, chart.span ?? (off ? 15 : null)), [history, nowMs, chart.span, off]);
   const record = useMemo(() => recordOf(history, sessions, single, unit, window), [history, sessions, single, unit, window]);
   const drawn = useMemo(() => momentsIn(record, window), [record, window]);
   // A moment this history does not hold, as after a reload, is let go.
@@ -103,11 +100,6 @@ function ChartPane({ monitor, size, box, off, codeAdvance }: { monitor: Monitor;
             {single ? null : <span className="flex items-center gap-1.5"><i aria-hidden className="size-2.25 bg-[color:var(--work-unheld)]" />{t('resources.outsidePrograms')}</span>}
           </p>
         )}
-        <div className="ml-auto flex flex-none items-center gap-2">
-          {off ? null : <Button size="sm" variant="ghost" data-testid="timeline-as-table" className="text-[color:var(--color-text-secondary)]" onClick={() => setAsTable(!asTable)}>{t(asTable ? 'timeline.asChart' : 'timeline.asTable')}</Button>}
-          {off || asTable ? null : <SegmentedControl ariaLabel={`${t('timeline.cpu')}, ${t('timeline.memory')}`} testId="timeline-unit" value={unit} options={[{ value: 'cpu', label: t('timeline.cpu') }, { value: 'memory', label: t('timeline.memory') }]} onChange={next => go.setTimeline({ unit: next })} />}
-          <SegmentedControl ariaLabel={t('timeline.time')} testId="timeline-span" value={window.minutes} options={([5, 15] as const).map(minutes => ({ value: minutes, label: t('timeline.range', { minutes }) }))} onChange={next => go.setTimeline({ span: next })} />
-        </div>
       </div>
       {box === null ? null : asTable && !off ? (
         <MinuteTable label={name} rows={minutesOf(history, sessions, single, steps, window)} single={single} usesRead={monitor.switches.list} startedAtMs={history.startedAtMs} commandRoom={Math.max(12, Math.floor((box.width - TABLE_SIDES) / (codeAdvance * 1.13)))} />
@@ -127,7 +119,7 @@ function ChartPane({ monitor, size, box, off, codeAdvance }: { monitor: Monitor;
             failures={single ? failuresOf(steps, window) : []}
             commits={commitsOf({ sessions, activity }, single, window)}
             crosshair={{ pointedMs, heldMs, onPoint: setPointedMs, onHold: setHeldMs }}
-            onSession={(session, atMs) => go.setTimeline({ session: session.key, at: atMs })}
+            onSession={(session, atMs) => chart.choose({ session: session.key, at: atMs })}
             codeAdvance={codeAdvance}
           />
         </>

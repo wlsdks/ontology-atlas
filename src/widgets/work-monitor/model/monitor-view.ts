@@ -7,7 +7,7 @@ import type { SessionListStatus } from '@/shared/lib/work-status/use-agent-sessi
 import type { TaskSessions } from './use-task-sessions';
 import type { WorktreeLoadState } from './use-worktree-load';
 
-export type MonitorTab = 'sessions' | 'timeline' | 'worktrees';
+export type MonitorTab = 'sessions' | 'worktrees';
 
 /** `null`: neutral, session 6 and up. */
 export type SessionHue = 1 | 2 | 3 | 4 | 5 | null;
@@ -38,20 +38,15 @@ export interface MonitorAddress {
   session: string | null;
   /** The open task, or `new`; only beside no place, and `null` until Work has said it. */
   task: string | null;
-  unit: 'cpu' | 'memory';
-  span: 5 | 15 | null;
-  at: number | null;
 }
 
 export interface MonitorGo {
   /** Pushes one history entry. */
-  openTab(tab: MonitorTab, to?: { session?: string | null; at?: number | null }): void;
+  openTab(tab: MonitorTab, to?: { session?: string | null }): void;
   /** Replaces the entry. */
   select(session: string | null): void;
   /** Says which task is open, for Back and Forward to find; replaces the entry. */
   nameTask(task: string): void;
-  /** Replaces the entry; what `patch` leaves out stays. */
-  setTimeline(patch: Partial<Omit<MonitorAddress, 'tab'>>): void;
 }
 
 export interface MonitorActions {

@@ -20,7 +20,7 @@ const SAMPLE: LoadRead = {
 };
 const tab = (load: Partial<WorktreeLoadState>, more: Partial<Monitor> = {}) => (
   <IntlProvider locale="en" messages={en}>
-    <ComputerPanel monitor={monitorOf({ load: { ...LOAD_PENDING, ...load }, ...more })} onTimeline={() => undefined} />
+    <ComputerPanel monitor={monitorOf({ load: { ...LOAD_PENDING, ...load }, ...more })} />
   </IntlProvider>
 );
 beforeEach(() => computerPanel.open());
