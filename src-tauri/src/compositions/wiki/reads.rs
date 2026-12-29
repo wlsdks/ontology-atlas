@@ -76,15 +76,14 @@ impl Asked {
         }
     }
 
-    /// A path of the whole computer as this repository names it.
+    /// A path of the whole computer as this repository names it. On Windows the map spells it `C:\…` and Git's
+    /// top is `\\?\C:\…`.
     pub(super) fn place_of(&self, whole: &Path) -> Option<RepoPath> {
-        let below = whole.strip_prefix(&self.top).ok()?;
-        let below = below.to_string_lossy().replace('\\', "/");
+        let below = confined_files::segments_below(&self.top, whole)?;
         if below.is_empty() {
-            Some(RepoPath::root())
-        } else {
-            RepoPath::from_parts(below.split('/'))
+            return Some(RepoPath::root());
         }
+        RepoPath::from_parts(below.iter().map(String::as_str))
     }
 }
 
