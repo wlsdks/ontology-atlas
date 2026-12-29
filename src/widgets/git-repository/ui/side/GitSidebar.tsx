@@ -220,6 +220,9 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
         ref={ref}
         id="git-side"
         data-testid="git-side"
+        data-over={fold.isNarrow ? "" : undefined}
+        aria-hidden={fold.isLeaving || undefined}
+        inert={fold.isLeaving}
         aria-label={t("side.title")}
         onKeyDown={(event) => {
           if (event.key === "Escape" && fold.isOver) fold.close();
@@ -229,7 +232,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
           SIDE_INSET,
           GIT_PAGE_GROUND,
           "flex w-(--git-side) shrink-0 flex-col",
-          fold.isOver ? "absolute inset-y-0 left-0 z-10 border-r border-[color:var(--color-border-strong)] shadow-elevation-1" : GIT_COLUMN_LINE,
+          fold.isNarrow ? "absolute inset-y-0 left-0 z-10 border-r border-[color:var(--color-border-strong)] shadow-elevation-1" : cn(GIT_COLUMN_LINE, fold.isLeaving && "absolute inset-y-0 left-0"),
         )}
       >
         <HereBand status={status} refs={latestRefs} past={latestPast} agents={latestAgents} said={said} picker={picker} isOpen={isHereOpen} fold={fold} />

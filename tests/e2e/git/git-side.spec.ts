@@ -386,3 +386,45 @@ test("in a small window the search lies folded in its icon, opens over the name,
   await expect(line).toContainText("Changes");
   await expect(icon).toHaveCount(0);
 });
+
+/** Where the sidebar and what stands beside it are in each frame from a press until all is still. */
+const lefts = (page: Page, press: string) =>
+  page.evaluate(async (press) => {
+    const leftOf = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().left ?? null;
+    const frames: { side: number | null; beside: number }[] = [];
+    document.querySelector<HTMLElement>(`[data-testid="${press}"]`)!.click();
+    const from = performance.now();
+    while (performance.now() - from < 600) {
+      await new Promise(requestAnimationFrame);
+      frames.push({ side: leftOf('[data-testid="git-side"]'), beside: leftOf('[data-side-glides]:not([data-testid="git-bar"] *)')! });
+    }
+    return frames;
+  }, press);
+const between = (values: (number | null)[], low: number, high: number) => values.filter((value) => value !== null && value > low + 1 && value < high - 1).length;
+
+test("the page slides over the sidebar as it folds and opens, and in a small window the sidebar slides itself", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  await open(page);
+  await expect(commitRow(page).first()).toBeVisible();
+  const width = await page.getByTestId("git-side").evaluate((side) => side.getBoundingClientRect().width);
+
+  const folding = await lefts(page, "git-side-fold");
+  const start = folding.at(-1)!.beside;
+  expect(folding.at(-1)!.side, "it is gone once the page lies over its place").toBeNull();
+  expect(folding.find(({ beside }) => beside < start + width - 1)?.side, "it stands still under the page").toBe(start);
+  expect(between(folding.map(({ beside }) => beside), start, start + width)).toBeGreaterThan(2);
+
+  const opening = await lefts(page, "git-side-open");
+  expect(between(opening.map(({ beside }) => beside), start, start + width)).toBeGreaterThan(2);
+  expect(opening.at(-1)).toEqual({ side: start, beside: start + width });
+
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(page.getByTestId("git-side")).toHaveCount(0);
+  const over = await lefts(page, "git-side-open");
+  expect(between(over.map(({ side }) => side), start - width, start)).toBeGreaterThan(2);
+  expect(over.at(-1)).toEqual({ side: start, beside: start });
+  const away = await lefts(page, "git-side-fold");
+  expect(between(away.map(({ side }) => side), start - width, start)).toBeGreaterThan(2);
+  expect(away.at(-1)).toEqual({ side: null, beside: start });
+});
