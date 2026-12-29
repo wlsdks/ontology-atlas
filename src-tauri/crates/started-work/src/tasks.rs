@@ -35,12 +35,15 @@ mod for_a_panel;
 mod new_tasks;
 mod on_an_account;
 mod program_is_there;
+mod project_folder;
 mod who_is_signed_in;
 use coming_back::Looked;
 use ends::OfTask;
 pub use ends::{EndedTask, NotSettled, TaskEnd};
 pub use for_a_panel::CheckedAccount;
 use program_is_there::LONGEST_LOOK;
+use project_folder::OwnFolder;
+pub use project_folder::ProjectFolder;
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
 
@@ -151,6 +154,7 @@ struct Shared {
 #[derive(Default)]
 struct Held {
     tasks: Vec<Task>,
+    own_folders: Vec<OwnFolder>,
     /// The ids of tasks that were ready once, which start nothing again.
     taken_off: Vec<Uuid>,
     /// The project a person types a sentence for, as it was read a moment ago.
@@ -670,8 +674,11 @@ impl StartedWork {
     }
 
     /// The person's own shell in the task's folder, on its account, even where the folder of that is gone:
-    /// on another one the shell would only seem to be the task's.
+    /// on another one the shell would only seem to be the task's. With the id of a [`ProjectFolder`], in that.
     pub fn open_terminal(&self, id: Uuid, size: Size) -> Result<String, Refusal> {
+        if let Some(opened) = self.open_in_own_folder(id, size) {
+            return opened;
+        }
         let folder = self.check_folder(id)?;
         self.follow_accounts();
         let account = self.held().find(id).and_then(|task| task.account.clone());

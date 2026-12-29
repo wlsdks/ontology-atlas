@@ -100,6 +100,22 @@ fn a_project_s_account_opens_the_agent_its_shell_and_the_task_s_plain_terminals(
 }
 
 #[test]
+fn a_shell_in_the_project_s_folder_is_on_the_account_its_new_tasks_open_on() {
+    let desk = Desk::new();
+    let account = AccountId::Own(desk.account("second"));
+    desk.work
+        .accounts
+        .use_in_project(account, &desk.at("shop"))
+        .unwrap();
+    let project = desk.work.project_folder(&desk.at("shop")).unwrap();
+    let terminal = desk.work.open_terminal(project.id, SIZE).unwrap();
+    assert_eq!(
+        desk.asks_in(&terminal, "own"),
+        desk.at("second").display().to_string()
+    );
+}
+
+#[test]
 fn a_task_goes_on_with_its_own_account_and_never_with_another_in_its_place() {
     let mut desk = Desk::new();
     let (first, second) = (desk.account("first"), desk.account("second"));

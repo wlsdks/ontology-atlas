@@ -4,6 +4,7 @@ pub(crate) mod new_tasks;
 pub(crate) mod opens_with_mac;
 #[cfg(target_os = "macos")]
 pub(crate) mod plans_used;
+pub(crate) mod project_terminals;
 pub(crate) mod projects_folder;
 pub(crate) mod task_asks;
 pub(crate) mod tickets;

@@ -1,0 +1,150 @@
+//! The commands a project names in its `package.json`, for a person to press. The file is read and nothing
+//! of it runs: what a press types is a program of the list below and a name that is only letters, digits
+//! and a few signs, so no script text reaches the shell.
+
+use confined_files::ProbeFolder;
+use masked_words::without_secrets;
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
+const FILE: &str = "package.json";
+const LARGEST_FILE: u64 = 1024 * 1024;
+const MOST: usize = 3;
+const LONGEST_NAME: usize = 64;
+const LONGEST_TEXT: usize = 200;
+
+/// The scripts a person starts most, in that order. No package manager has a command of its own under one
+/// of these names that would run in the script's place, but for those `ScriptRunner::line` knows.
+const USUAL: [&str; 6] = ["dev", "start", "serve", "test", "build", "lint"];
+/// Run by the package manager itself, around other commands.
+const BY_ITSELF: [&str; 4] = ["prepare", "prepack", "postpack", "prepublish"];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectCommand {
+    /// What a press types.
+    pub line: String,
+    /// The script's own text, on one line and without what looks like a secret. It is only shown.
+    pub text: String,
+}
+
+#[derive(Deserialize)]
+struct Package {
+    #[serde(default)]
+    scripts: Map<String, Value>,
+    #[serde(default, rename = "packageManager")]
+    manager: Value,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ScriptRunner {
+    Pnpm,
+    Yarn,
+    Bun,
+    Npm,
+}
+
+impl ScriptRunner {
+    const ALL: [(Self, &str, &[&str]); 4] = [
+        (Self::Pnpm, "pnpm", &["pnpm-lock.yaml"]),
+        (Self::Yarn, "yarn", &["yarn.lock"]),
+        (Self::Bun, "bun", &["bun.lock", "bun.lockb"]),
+        (Self::Npm, "npm", &["package-lock.json"]),
+    ];
+
+    /// The one the file names, else the one whose lock file stands beside it.
+    fn of(named: &Value, folder: &ProbeFolder) -> Self {
+        let named = named.as_str().and_then(|named| named.split('@').next());
+        let mut all = Self::ALL.iter();
+        let by_name = all.find(|(_, name, _)| Some(*name) == named);
+        let has_lock = |locks: &&[&str]| locks.iter().any(|lock| folder.has_file(lock));
+        let found = by_name.or_else(|| Self::ALL.iter().find(|(_, _, locks)| has_lock(locks)));
+        found.map_or(Self::Npm, |(manager, _, _)| *manager)
+    }
+
+    /// `run` stands between wherever the short form would mean another command.
+    fn line(self, script: &str) -> String {
+        let is_usual = USUAL.contains(&script);
+        match self {
+            Self::Pnpm if is_usual || script.contains(':') => format!("pnpm {script}"),
+            Self::Yarn if is_usual || script.contains(':') => format!("yarn {script}"),
+            Self::Npm if ["start", "test"].contains(&script) => format!("npm {script}"),
+            Self::Pnpm => format!("pnpm run {script}"),
+            Self::Yarn => format!("yarn run {script}"),
+            Self::Bun => format!("bun run {script}"),
+            Self::Npm => format!("npm run {script}"),
+        }
+    }
+}
+
+/// At most three, those a person starts most first. None where the folder has no such file, or one that
+/// cannot be read as it is meant.
+pub(crate) fn commands_of(folder: &ProbeFolder) -> Vec<ProjectCommand> {
+    let Some(package) = package_of(folder) else {
+        return Vec::new();
+    };
+    let manager = ScriptRunner::of(&package.manager, folder);
+    let mut scripts: Vec<(&str, &str)> = package
+        .scripts
+        .iter()
+        .filter_map(|(name, text)| Some((name.as_str(), text.as_str()?)))
+        .filter(|(name, _)| is_plain_name(name) && !runs_by_itself(name, &package.scripts))
+        .collect();
+    scripts.sort_by_key(|(name, _)| (rank_of(name), *name));
+    let scripts = scripts.into_iter().take(MOST);
+    scripts
+        .map(|(name, text)| ProjectCommand {
+            line: manager.line(name),
+            text: shown(text),
+        })
+        .collect()
+}
+
+fn package_of(folder: &ProbeFolder) -> Option<Package> {
+    if !folder.has_file(FILE) || folder.is_only_in_the_cloud(FILE) {
+        return None;
+    }
+    let text = folder.read_prefix(FILE, LARGEST_FILE + 1).ok()?;
+    if u64::try_from(text.len()).ok()? > LARGEST_FILE {
+        return None;
+    }
+    serde_json::from_slice(&text).ok()
+}
+
+/// It begins with a letter or a digit, so it is no option, and holds nothing a shell reads as its own.
+fn is_plain_name(name: &str) -> bool {
+    name.len() <= LONGEST_NAME
+        && name.starts_with(|first: char| first.is_ascii_alphanumeric())
+        && name
+            .bytes()
+            .all(|one| one.is_ascii_alphanumeric() || b":._-".contains(&one))
+}
+
+fn runs_by_itself(name: &str, scripts: &Map<String, Value>) -> bool {
+    let around = ["pre", "post"].iter().any(|when| {
+        name.strip_prefix(when).is_some_and(|other| {
+            scripts.contains_key(other) || ["install", "publish", "version"].contains(&other)
+        })
+    });
+    around || BY_ITSELF.contains(&name)
+}
+
+/// `desktop:dev` stands right behind `dev`.
+fn rank_of(name: &str) -> usize {
+    let last = name.rsplit(':').next().unwrap_or(name);
+    let place = USUAL.iter().position(|usual| *usual == last);
+    match place {
+        Some(place) if last == name => place * 2,
+        // A project may have dozens of `test:…`; only another way to start it is worth a line.
+        Some(0) => 1,
+        _ => USUAL.len() * 2,
+    }
+}
+
+fn shown(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    without_secrets(&line).chars().take(LONGEST_TEXT).collect()
+}
+
+#[cfg(test)]
+#[path = "project_commands_tests.rs"]
+mod tests;

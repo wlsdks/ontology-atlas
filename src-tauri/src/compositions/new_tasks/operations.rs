@@ -1,7 +1,7 @@
 use started_work::StartedWork;
 
 #[cfg(all(test, unix))]
-pub(crate) use new_task_setting_keep::tests::keep_scene;
+pub(crate) use new_task_setting_keep::tests::{Desk, keep_scene};
 #[cfg(all(test, unix))]
 pub(crate) use new_task_settings_start_over::tests::start_over_scene;
 

@@ -18,6 +18,7 @@ mod last_lines;
 mod making;
 mod place;
 mod project;
+mod project_commands;
 mod project_settings;
 mod report;
 #[cfg(test)]
@@ -34,13 +35,14 @@ pub use answers::{
 pub use branch_name::kept_words;
 pub use destination::Makes;
 pub use git::{BaseLine, FindBase};
+pub use project_commands::ProjectCommand;
 pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
 pub use tasks::{
     Ask, BranchToStartFrom, CheckedAccount, ChosenPlace, ChosenStart, EndedTask, ForThisTask,
     KeptBranch, KeptFolder, KeptPlace, KeptStart, NewTaskChoices, NewTaskSetting, NotSettled,
-    Opens, OwnStatusLine, PlaceStands, SettingChange, SettingName, SettingNotKept, SettingUndo,
-    Settings, SettingsFile, Standing, StartedWork, Talks, TaskEnd, TaskFolder, TaskFolders,
-    signed_in,
+    Opens, OwnStatusLine, PlaceStands, ProjectFolder, SettingChange, SettingName, SettingNotKept,
+    SettingUndo, Settings, SettingsFile, Standing, StartedWork, Talks, TaskEnd, TaskFolder,
+    TaskFolders, signed_in,
 };
 pub use terminal_host::{
     Arrived, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,
