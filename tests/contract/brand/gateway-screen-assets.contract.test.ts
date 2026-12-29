@@ -45,6 +45,7 @@ describe('gateway screen captures: one per locale', () => {
       }
       if (korean!.equals(english!)) copies.push(name);
     }
-    expect(copies, 'a Korean reader sees the English screen').toEqual([]);
+    // These two hold lines of code and no word of the app.
+    expect(copies, 'a Korean reader sees the English screen').toEqual(['review-is', 'review-was']);
   });
 });
