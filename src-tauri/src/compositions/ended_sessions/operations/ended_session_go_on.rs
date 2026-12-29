@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turns};
+use crate::agent_sessions::EndedSession;
+use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use agent_accounts::AccountId;
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
-use session_reading::agent_sessions::EndedSession;
 use started_work::{
     Ask, EarlierConversation, ForThisTask, LinkedWorktree, Opens, ReportAsked, StartAnswer,
 };
@@ -154,8 +154,7 @@ impl Performs<EndedSessionGoOn> for Reads {
             account: seen.account,
             size: wanted.size,
         };
-        // No turn is taken for it: the worktree is there, so nothing of the repository is made.
-        match self.work.start(&Turns::of_the_app(), &ask) {
+        match self.work.start_in_what_is_there(&ask) {
             StartAnswer::Started { .. } | StartAnswer::AlreadyStarted { .. } => {
                 Became::Done(EndedSessionWentOn::InATerminal)
             }

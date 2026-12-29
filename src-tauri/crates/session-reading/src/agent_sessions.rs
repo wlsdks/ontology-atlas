@@ -314,7 +314,7 @@ pub(super) fn sessions_read(
     };
     #[cfg(target_os = "macos")]
     if steps_ask {
-        STEPS.renew();
+        STEPS.renew(OF_STEPS);
     }
     let read = read_held(
         folders,
@@ -327,7 +327,7 @@ pub(super) fn sessions_read(
     // Counts from the end of a read that took longer than the lease.
     #[cfg(target_os = "macos")]
     if steps_ask {
-        STEPS.renew();
+        STEPS.renew(OF_STEPS);
     }
     read
 }
@@ -458,9 +458,14 @@ fn read_held(
 /// comes every 2 s, or one late, never lets them go, and another page's stepless ask never does.
 #[cfg(target_os = "macos")]
 const STEPS_LEASE: Duration = Duration::from_secs(10);
-/// Ends the steps on its own clock, so a page that asks nothing more leaves none held.
+/// Ends the steps, and the words of the opened session, each on a clock of its own: a page that asks
+/// nothing more leaves none held, and the steps are asked for while no session is open.
 #[cfg(target_os = "macos")]
-static STEPS: Lease = Lease::trying(STEPS_LEASE, end_steps);
+static STEPS: Lease<2> = Lease::trying(STEPS_LEASE, [end_steps, end_words]);
+#[cfg(target_os = "macos")]
+const OF_STEPS: usize = 0;
+#[cfg(target_os = "macos")]
+const OF_WORDS: usize = 1;
 
 /// `STEPS_LEASE` passed with no steps ask: every step held leaves memory. `false` while a read
 /// holds the reader.
@@ -477,14 +482,7 @@ fn end_steps() -> bool {
     true
 }
 
-/// How long one ask for the opened session's words keeps them: two of the page's 5 s paces. A clock of
-/// their own, since the steps are asked for while no session is open.
-#[cfg(target_os = "macos")]
-const WORDS_LEASE: Duration = Duration::from_secs(10);
-#[cfg(target_os = "macos")]
-static WORDS: Lease = Lease::trying(WORDS_LEASE, end_words);
-
-/// `WORDS_LEASE` passed with no ask for them. `false` while a read holds the reader.
+/// `STEPS_LEASE` passed with no ask for them. `false` while a read holds the reader.
 #[cfg(target_os = "macos")]
 fn end_words() -> bool {
     let mut guard = match READER.try_lock() {
@@ -499,7 +497,7 @@ fn end_words() -> bool {
 }
 
 /// What the person last asked of the session `pid` in a worktree of `root`, and what its agent answered.
-/// Only this ask reads any of it, of one session at a time, and what it read goes `WORDS_LEASE` after the
+/// Only this ask reads any of it, of one session at a time, and what it read goes `STEPS_LEASE` after the
 /// last ask, or at once as `forget_last_words` says.
 pub(crate) fn last_words(root: &Path, pid: u32) -> LastWords {
     #[cfg(target_os = "macos")]
@@ -516,7 +514,7 @@ pub(crate) fn last_words(root: &Path, pid: u32) -> LastWords {
         });
         drop(guard);
         // Counts from the end of the read, and whatever it left held has a clock from here on.
-        WORDS.renew();
+        STEPS.renew(OF_WORDS);
         words
     }
     #[cfg(not(target_os = "macos"))]

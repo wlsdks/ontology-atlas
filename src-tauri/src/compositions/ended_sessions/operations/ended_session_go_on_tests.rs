@@ -7,10 +7,10 @@ use std::sync::Arc;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use crate::agent_sessions::{EndedSession, NotEnded};
 use act_door::{CatalogueBuilder, Door, Turns};
 use agent_accounts::{AccountId, Accounts};
 use serde_json::{Value, json};
-use session_reading::agent_sessions::{EndedSession, NotEnded};
 use started_work::{Agent, StartedWork};
 use terminal_host::{SignIns, Terminals};
 use test_acts::Acts;

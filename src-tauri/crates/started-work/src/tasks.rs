@@ -473,6 +473,15 @@ impl StartedWork {
     /// starts Claude Code there with the message, or the person's shell alone, once nobody else in `turns` changes the repository. It takes as long as
     /// they do; meanwhile the list holds a row.
     pub fn start(&self, turns: &Turns, ask: &Ask) -> StartAnswer {
+        self.start_with(Some(turns), ask)
+    }
+
+    /// Without the right to change the repository: refused where a branch or a folder would be made.
+    pub fn start_in_what_is_there(&self, ask: &Ask) -> StartAnswer {
+        self.start_with(None, ask)
+    }
+
+    fn start_with(&self, turns: Option<&Turns>, ask: &Ask) -> StartAnswer {
         let begun = self.begin(ask);
         let (project, destination, making) = match begun {
             Ok(begun) => begun,
@@ -481,18 +490,24 @@ impl StartedWork {
                 return self.answer(ask.id, |task| StartAnswer::AlreadyStarted { task });
             }
         };
+        if turns.is_none() && destination.makes != Makes::Nothing {
+            return StartAnswer::Refused {
+                why: Refusal::FolderGone,
+            };
+        }
         let id = making.id;
         // Before the branch is made: a start cut short by a crash is then listed by the next run.
         self.keep(id);
         let is_broken_off = || self.held().is_broken_off(id);
-        let made = if destination.makes == Makes::Nothing {
-            Made::Ready {
+        let made = match turns.filter(|_| destination.makes != Makes::Nothing) {
+            None => Made::Ready {
                 folder: destination.folder,
                 set_up: None,
+            },
+            Some(turns) => {
+                let turn = turns.wait_unless(claims(&project, &destination), &is_broken_off);
+                self.make(turn, &project, &destination, &is_broken_off)
             }
-        } else {
-            let turn = turns.wait_unless(claims(&project, &destination), &is_broken_off);
-            self.make(turn, &project, &destination, &is_broken_off)
         };
         let (folder, set_up) = match made {
             Made::Ready { folder, set_up } => (folder, set_up),

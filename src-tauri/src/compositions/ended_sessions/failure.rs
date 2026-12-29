@@ -1,6 +1,6 @@
+use crate::agent_sessions::NotEnded;
 use agent_accounts::Refusal as AccountRefusal;
 use atlas_contract::{FailureClass, FailureCode, lists_codes};
-use session_reading::agent_sessions::NotEnded;
 use started_work::Refusal;
 
 /// Why no task goes on with the conversation. Nothing was made or opened.

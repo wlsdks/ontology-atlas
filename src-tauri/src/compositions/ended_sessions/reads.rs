@@ -1,11 +1,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::agent_sessions::{EndedSession, NotEnded, RanWith, conversation_found_with, ran_with};
 use agent_accounts::{AccountId, Accounts};
 use confined_files::verbatim;
-use session_reading::agent_sessions::{
-    EndedSession, NotEnded, RanWith, conversation_found_with, ran_with,
-};
 use started_work::StartedWork;
 
 use super::failure::EndedSessionFailure;

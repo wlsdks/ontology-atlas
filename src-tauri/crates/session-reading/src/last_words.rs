@@ -4,7 +4,7 @@
 
 #![cfg_attr(
     not(target_os = "macos"),
-    allow(dead_code, reason = "only macOS reads a session's file")
+    expect(dead_code, reason = "only macOS reads a session's file")
 )]
 
 use atlas_contract::wire;

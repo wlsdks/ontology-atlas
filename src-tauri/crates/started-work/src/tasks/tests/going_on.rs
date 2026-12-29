@@ -404,3 +404,28 @@ fn a_worktree_opened_without_its_main_folder_takes_no_task_itself() {
     assert_eq!(found(&second).unwrap().repository, there);
     assert!(matches!(found(&shop), Err(Refusal::BranchOpenHere { .. })));
 }
+
+#[test]
+fn a_start_without_the_right_to_change_the_repository_makes_nothing_of_it() {
+    let desk = Desk::new();
+    git(&desk.at("shop"), &["branch", "fix/login"]);
+    let before = git(&desk.at("shop"), &["worktree", "list"]);
+    let ask = Ask {
+        own: on("refs/heads/fix/login"),
+        ..desk.ask("go on")
+    };
+    let answer = desk.work.start_in_what_is_there(&ask);
+    let why = Refusal::FolderGone;
+    assert_eq!(answer, StartAnswer::Refused { why });
+    assert_eq!(git(&desk.at("shop"), &["worktree", "list"]), before);
+    assert!(desk.work.held().tasks.is_empty(), "no row is left of it");
+
+    let there = desk.at("beside");
+    let place = there.to_str().unwrap();
+    git(
+        &desk.at("shop"),
+        &["worktree", "add", "-q", place, "fix/login"],
+    );
+    let answer = desk.work.start_in_what_is_there(&ask);
+    assert!(matches!(answer, StartAnswer::Started { .. }), "{answer:?}");
+}
