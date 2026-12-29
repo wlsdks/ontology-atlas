@@ -113,6 +113,14 @@
       "tickets_rule_add": {
         "title": "Atlas 在记录是否加入工单规则之前就关闭了",
         "look": "请查看项目中 AGENTS.md 和 CLAUDE.md 的末尾。加入了规则的文件里有名为“Tickets”的部分。"
+      },
+      "task_folder_tidy": {
+        "title": "清理工作树时中断：{on}",
+        "look": "请在工作界面打开该任务。如已清理可以取回，文件已保管。"
+      },
+      "task_folder_bring_back": {
+        "title": "取回工作树时中断：{on}",
+        "look": "请在工作界面打开该任务并按取回。保管的文件仍在。"
       }
     },
     "about": "对象",

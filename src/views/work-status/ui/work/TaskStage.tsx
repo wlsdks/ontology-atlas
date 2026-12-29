@@ -26,6 +26,7 @@ import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
 import { namesOf } from './left-behind';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords } from './use-refusal-words';
+import { BringBack } from './worktree-card/BringBack';
 import { useSecondsSince } from './use-seconds-since';
 import { PlainTerminal } from './terminals/PlainTerminal';
 import { STAGE_TAB } from './terminals/TaskTabs';
@@ -155,6 +156,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const place = lost && placeWords(task, lost);
   const placeAction = !place ? null : place.next === 'copy' ? <CopyWords text={place.lines[0]!.text} word={t('copyCommand')} />
     : place.next === 'chooseFolder' ? <Button size="xs" variant="primary" data-testid="work-choose-folder" className="flex-none" onClick={onChooseFolder}>{t('chooseFolder')}</Button>
+    : place.next === 'bringBack' ? <BringBack task={task.id} />
     // While a terminal of it is open, End comes first.
     : offersTakeOff(place) && !isOpen(task) ? <Button size="xs" variant={place.next === 'takeOff' ? 'primary' : 'outline'} data-testid="work-take-off-lost" className="flex-none" onClick={() => void desk.takeOff(task.id)}>{t('takeOff')}</Button> : null;
 

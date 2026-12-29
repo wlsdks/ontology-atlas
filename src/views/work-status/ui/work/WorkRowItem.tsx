@@ -53,10 +53,12 @@ export interface WorkRowItemProps {
   sessionsReadAtMs: number;
   onChoose: () => void;
   onContinue: () => void;
+  /** Opens the card of its worktree beside the row; an agent started elsewhere has none. */
+  onCard?: (row: HTMLElement) => void;
 }
 
 /** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const { session } = row;
   const task = row.kind === 'task' ? row.task : null;
@@ -89,6 +91,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
       data-state={session?.agent.state}
       data-waits={waits || undefined}
       data-unread={isUnread || undefined}
+      onContextMenu={onCard && ((event) => { event.preventDefault(); onCard(event.currentTarget); })}
       className={cn('relative overflow-hidden', rowClass(chosen))}
     >
       <button
@@ -97,6 +100,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         aria-current={chosen || undefined}
         title={repository ? `${name}, ${repository}` : name}
         onClick={onChoose}
+        onKeyDown={onCard && ((event) => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); onCard(line.current!); } })}
         className={cn('grid min-h-14 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-2', rowPressClass)}
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>

@@ -263,6 +263,28 @@ it. From the top:
 One row is open at a time, and its name stands in the title bar. An agent that waits stands first among
 the tasks, whatever is open.
 
+### The card of a worktree
+
+A right-click on a task (`Shift+F10` or the menu key on its row) opens a card beside the row. It says whose
+work it is and since when it rests, and gives its branch and its folder: copy either, or show the folder in
+Finder. **Rename** gives the task another name there.
+
+| The worktree | What the card says and offers |
+|---|---|
+| Its agent or a terminal runs | it stays while they do; **End agent**, which asks first where a program would be cut off |
+| It rests | how many uncommitted files will be kept, what stays and what goes, by name; **Clear away now** |
+| Something in it would be lost | why it stays, with the files' names, and no press |
+| It was cleared away | when, and what is kept; **Bring back** |
+| It is back, and other content stood in the way of kept files | how many are kept still; **Put files back** |
+
+**Clear away now** removes the folder alone. The branch stays, and what is not committed, new files
+included, is kept in this computer's Git first. **Bring back** makes the same folder again at the same
+place, with those files as they were, also after a restart of Atlas; the task goes on in it. Files Git ignores
+are not kept: a folder goes only where the project's own folder has the same ones, such as `node_modules`,
+and never with one whose name may hold a secret. The project's own folder is never cleared away, and nothing
+is without a press. While files are kept the task cannot be taken off the list. Not on Windows, where Atlas
+cannot tell which programs work in a folder.
+
 ## The bar at the foot of the window
 
 It stands 32 px high under every screen of the app, so it moves nothing when the screen changes. The

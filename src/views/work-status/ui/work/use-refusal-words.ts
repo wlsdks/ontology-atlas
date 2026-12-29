@@ -109,6 +109,7 @@ export function useRefusalWords(): (why: Refusal) => string {
       case 'unknown':
       case 'notItsCheckout':
       case 'terminalsRun':
+      case 'holdsFiles':
       case 'lineStays':
       case 'notSaved':
         return t(`fail.${why.is}`);

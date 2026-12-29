@@ -1,4 +1,4 @@
-import { Fragment, useId, useRef, type ReactNode, type RefObject } from 'react';
+import { Fragment, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Plus, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -24,6 +24,7 @@ import { rowsByProject } from './rows-by-project';
 import { RAISED_CLASS, rowClass, rowPressClass } from './work-classes';
 import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
+import { WorktreeCard } from './worktree-card/WorktreeCard';
 
 export interface WorkListProps {
   monitor: Monitor;
@@ -78,6 +79,8 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
   const below = new Set(elsewhere.map(({ key }) => key));
   const rows = inHeldOrder([...list.rows.filter((row) => row.kind === 'task'), ...sessions.filter(({ key }) => !below.has(key)).map(sessionRow)], held ? keys : list.rows.map(({ key }) => key));
   useRowGlide(pane, [...rows, ...inAtlas, ...outside].map(({ key }) => `${key}:${inFull.includes(key)}`).join());
+  const [card, setCard] = useState<{ task: string; beside: DOMRect } | null>(null);
+  const cardRow = card && list.rows.find(({ key }) => key === card.task && state.takenOffAtMs[key] === undefined);
   const item = (row: WorkRow) => (
     <WorkRowItem
       key={row.key}
@@ -99,6 +102,7 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
       sessionsReadAtMs={monitor.sessionsReadAtMs}
       onChoose={() => onChoose(row)}
       onContinue={() => onContinue(row.key)}
+      onCard={row.kind === 'task' && row.task.phase.is === 'ready' ? (element) => setCard({ task: row.key, beside: element.getBoundingClientRect() }) : undefined}
     />
   );
   return (
@@ -149,6 +153,23 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
         ) : null}
       </div>
       {notice}
+      {cardRow?.kind === 'task' && card ? (
+        <WorktreeCard
+          key={card.task}
+          task={cardRow.task}
+          name={nameOf(cardRow)}
+          beside={card.beside}
+          state={cardRow.session?.agent.state ?? null}
+          endedAtMs={cameOf(cardRow)?.ageOfMs ?? state.endedAtMs[card.task] ?? null}
+          isStopping={state.stopping.has(card.task)}
+          nowMs={nowMs}
+          onSeeFiles={() => {
+            setCard(null);
+            onChoose(cardRow);
+          }}
+          onClose={() => setCard(null)}
+        />
+      ) : null}
     </nav>
   );
 }

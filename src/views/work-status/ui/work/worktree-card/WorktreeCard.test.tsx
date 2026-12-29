@@ -1,0 +1,106 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import type { TaskFolderFactsOutput } from '@/shared/contract/task-folders';
+import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+
+import en from '../../../../../../messages/en.json';
+import type { FolderPress } from '../../../model/work/task-folders';
+import { WorktreeCard } from './WorktreeCard';
+
+const told = vi.hoisted(() => ({ facts: null as unknown, asked: [] as unknown[][], press: new Map<string, unknown>(), tidy: vi.fn(), bringBack: vi.fn(), forget: vi.fn(), endTask: vi.fn(), runsNothing: vi.fn(async () => false) }));
+vi.mock('@/shared/lib/atlas-client/call', async (original) => ({
+  ...(await original<object>()),
+  call: async (...asked: unknown[]) => {
+    told.asked.push(asked);
+    return told.facts;
+  },
+}));
+vi.mock('../desk', () => ({
+  taskFolders: { subscribe: () => () => undefined, read: () => told.press, tidy: told.tidy, bringBack: told.bringBack, forget: told.forget },
+  workDesk: { endTask: told.endTask, runsNothing: told.runsNothing, rename: vi.fn(async () => null) },
+}));
+
+const none = { paths: [], more: 0 };
+const facts = (over: Partial<TaskFolderFactsOutput> = {}) => ({ kind: 'ok', value: { uncommitted: { files: 0, named: none }, goes: { kind: 'folder', forGood: none }, ...over } });
+const rests: StartedTask = { ...startedTask, terminals: [], canContinue: true };
+const onClose = vi.fn();
+const onSeeFiles = vi.fn();
+const show = (task: StartedTask) =>
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <button type="button" data-row-button={task.id}>row</button>
+      <button type="button">elsewhere</button>
+      <WorktreeCard task={task} name="Fix login" beside={new DOMRect(60, 100, 264, 56)} state={null} endedAtMs={null} isStopping={false} nowMs={Date.now()} onSeeFiles={onSeeFiles} onClose={onClose} />
+    </IntlProvider>,
+  );
+const card = () => screen.getByTestId('worktree-card');
+
+beforeEach(() => void (told.facts = facts()));
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  told.press = new Map();
+  told.asked = [];
+});
+
+it('names what stays and what goes before the press, and presses only once that is read', async () => {
+  told.facts = facts({ uncommitted: { files: 12, named: { paths: ['src/apps.rs', 'src/ax.rs'], more: 10 } }, goes: { kind: 'folder', forGood: { paths: ['node_modules'], more: 0 } } });
+  show(rests);
+  expect(screen.getByTestId('worktree-card-tidy')).toBeDisabled();
+  await screen.findByText('12 uncommitted files will be kept');
+  const [stays, goes] = [screen.getByRole('region', { name: 'Stays' }), screen.getByRole('region', { name: 'Goes' })];
+  expect(stays).toHaveTextContent('apps.rs, ax.rs and 10 more');
+  expect(stays).toHaveTextContent(rests.branch);
+  expect(goes).toHaveTextContent('node_modules');
+  fireEvent.click(screen.getByTestId('worktree-card-see'));
+  expect(onSeeFiles).toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('worktree-card-tidy'));
+  expect(told.tidy).toHaveBeenCalledWith(rests.id);
+});
+
+it('says why a worktree stays, and offers no press for it', async () => {
+  told.facts = facts({ goes: { kind: 'nothing', why: { kind: 'only-here', named: { paths: ['local.db'], more: 0 } } } });
+  show(rests);
+  await screen.findByText('It cannot be cleared away now');
+  expect(card()).toHaveTextContent('local.db');
+  expect(screen.queryByTestId('worktree-card-tidy')).toBeNull();
+});
+
+it('offers to end what runs, asks where a program would be cut off, and reads no folder meanwhile', async () => {
+  show(startedTask);
+  fireEvent.click(screen.getByTestId('worktree-card-end'));
+  await waitFor(() => expect(card()).toHaveTextContent(en.workStatus.startWork.endAsk));
+  expect(told.endTask).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('worktree-card-end'));
+  await waitFor(() => expect(told.endTask).toHaveBeenCalledWith(startedTask.id));
+  expect(told.asked).toEqual([]);
+});
+
+it('brings back what was cleared away, and says what is held while others stand in the way', () => {
+  const { unmount } = show({ ...rests, place: { is: 'gone', branchIsThere: true }, tidied: { at: Date.now(), files: 2 } });
+  expect(card()).toHaveTextContent('2 kept files');
+  fireEvent.click(screen.getByTestId('worktree-card-bring-back'));
+  expect(told.bringBack).toHaveBeenCalledWith(rests.id);
+  unmount();
+  told.press = new Map<string, FolderPress>([[rests.id, { is: 'filesHeld', files: 2 }]]);
+  show({ ...rests, tidied: { at: Date.now(), files: 2 } });
+  expect(card()).toHaveTextContent('2 files are still kept in Git');
+  expect(screen.getByRole('alert')).toHaveTextContent('Other content stands in the same place');
+  expect(told.asked).toEqual([]);
+});
+
+it('closes with Escape back to its row, and with a press elsewhere', async () => {
+  show(rests);
+  expect(card()).toHaveFocus();
+  fireEvent.pointerDown(card());
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(card(), { key: 'Escape' });
+  expect(onClose).toHaveBeenCalled();
+  expect(screen.getByText('row')).toHaveFocus();
+  onClose.mockClear();
+  fireEvent.pointerDown(screen.getByText('elsewhere'));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});

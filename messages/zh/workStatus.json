@@ -634,7 +634,8 @@
       "notSaved": "无法在这台电脑上保存新名称，因此保留了原来的名称。请稍后再试。",
       "branchGone": "这个分支已不在仓库中。请选择其他分支。",
       "branchOpenHere": "这个分支已在 {folder} 中打开，无法为它新建工作树。请选择其他分支。",
-      "branchHasTask": "已有任务在这个分支上工作。请在列表中打开它并继续。"
+      "branchHasTask": "已有任务在这个分支上工作。请在列表中打开它并继续。",
+      "holdsFiles": "未提交的文件仍在保管中。请先取回，再从列表移除。"
     },
     "starting": "正在启动",
     "lookThere": "请看终端",
@@ -676,7 +677,8 @@
       "repositoryNotFound": "没有找到这个任务的仓库。它可能被移动了，或者磁盘没有连接。它回到下面的位置后就能继续。",
       "notGranted": "Atlas 已不能打开这个仓库。重新选择它的文件夹就能继续。",
       "notBegun": "这个任务没有开始。工作树不存在，只留下了下面的分支。请从列表中移除，然后新建工作树。",
-      "notBegunNothingLeft": "这个任务没有开始，也没有留下任何东西。请从列表中移除，然后新建工作树。"
+      "notBegunNothingLeft": "这个任务没有开始，也没有留下任何东西。请从列表中移除，然后新建工作树。",
+      "tidied": "{count, plural, =0 {这个工作树已清理。提交在下面的分支上。} other {这个工作树已清理。{count} 个未提交的文件已保管，提交在下面的分支上。}}"
     },
     "placeWord": {
       "gone": "工作树不在原位",
@@ -685,7 +687,8 @@
       "unfinished": "工作树未创建完",
       "unknown": "工作树未确认",
       "repositoryNotFound": "找不到仓库",
-      "notGranted": "需要重新选择文件夹"
+      "notGranted": "需要重新选择文件夹",
+      "tidied": "已清理"
     },
     "lost": {
       "damaged": "之前的 {count} 个任务的记录已损坏，无法显示在列表中。工作树和分支仍在。",
@@ -943,5 +946,59 @@
       "gap": "{from} 到 {to} 的对话不在这里。",
       "gapAround": "{time} 前后的部分对话不在这里。"
     }
+  },
+  "worktreeCard": {
+    "card": "{name}的工作树",
+    "doing": "{who}, {what}",
+    "reads": "正在查看文件夹…",
+    "readsText": "正在确认能否清理。",
+    "goes": "{count, plural, =0 {没有未提交的文件} other {{count} 个未提交的文件会保留}}",
+    "goesText": "{count, plural, =0 {分支保留，只删除文件夹。} other {由本机的 Git 保管，只删除文件夹。}}",
+    "tidy": "立即清理",
+    "tidying": "正在清理…",
+    "kept": "保留",
+    "gone": "删除",
+    "uncommitted": "{count} 个未提交的文件",
+    "files": "已保管 {count} 个文件",
+    "ignored": "Git 忽略的文件",
+    "more": "等另外 {count} 个",
+    "comesBack": "取回时会回到原处",
+    "see": "查看",
+    "copy": "复制",
+    "copyPath": "复制路径",
+    "fileManager": {
+      "finder": "Finder",
+      "explorer": "资源管理器",
+      "other": "文件管理器"
+    },
+    "running": "{what, select, terminal {终端还开着} other {工作期间保持原样}}",
+    "runningText": "{what, select, terminal {结束终端后即可清理。} other {结束智能体后即可清理。}}",
+    "end": "{what, select, terminal {结束终端} other {结束智能体}}",
+    "tidied": "这个工作树已清理",
+    "tidiedText": "{age}前只删除了文件夹。",
+    "bringBack": "取回",
+    "bringingBack": "正在取回…",
+    "held": "仍有 {count} 个文件在保管中",
+    "heldText": "文件夹里有其他内容，所以没有放回。请先移开重复的文件再按。",
+    "giveBack": "放回文件",
+    "stays": "现在无法清理",
+    "stay": {
+      "agent": "有智能体正在这个文件夹里工作。",
+      "program": "其他程序正在使用这个文件夹。请先结束它，再重新打开。",
+      "terminal": "其他应用的终端开在这个文件夹里。请先关闭它，再重新打开。",
+      "locked": "这个工作树在 Git 中被锁定。可在终端用 git worktree unlock 解锁。",
+      "unfinished": "合并或变基尚未完成。请完成或中止后再重新打开。",
+      "holds-worktree": "这个文件夹里还有其他工作树。",
+      "submodule": "它含有子模块，无法原样恢复，因此保留。",
+      "secret": "其中有可能包含机密的文件。请先移走，再重新打开。",
+      "only-here": "其中有只存在于这里且被 Git 忽略的文件。如不需要，请删除后再重新打开。",
+      "cannot-hold": "其中有 Git 无法原样保管的文件。请提交或移走后再重新打开。",
+      "being-written": "有文件正在写入。请稍后再打开。",
+      "no-branch": "它不在任何分支上。请先创建分支，再重新打开。",
+      "untold": "未能完整读取文件夹的状态，因此保留。请稍后再打开。"
+    },
+    "leftOnDisk": "工作树已清理，但部分文件未能删除，仍在 {folder}。",
+    "inTheWay": "文件夹已恢复，但仍有 {count} 个文件在保管中，原处有其他内容。",
+    "notKnown": "无法确认结果。重新打开这张卡片可查看当前状态。"
   }
 }

@@ -634,7 +634,8 @@
       "notSaved": "The new name could not be saved on this computer, so the old one stays. Try again in a moment.",
       "branchGone": "This branch is not in the repository any more. Choose another branch.",
       "branchOpenHere": "This branch is already open in {folder}, so no worktree can be made for it. Choose another branch.",
-      "branchHasTask": "A task already works on this branch. Open it in the list and go on there."
+      "branchHasTask": "A task already works on this branch. Open it in the list and go on there.",
+      "holdsFiles": "Uncommitted files of this task are still kept. Bring the worktree back, then take the task off the list."
     },
     "starting": "Starting",
     "lookThere": "Look at its terminal",
@@ -676,7 +677,8 @@
       "repositoryNotFound": "The repository of this task was not found. It may have been moved, or its disk is not connected. Once it is back at this place, you can continue.",
       "notGranted": "Atlas may not open this repository any more. Choose its folder again to continue.",
       "notBegun": "This task never started. It has no worktree; only the branch below is left. Take it off the list and start in a new worktree.",
-      "notBegunNothingLeft": "This task never started, and nothing of it is left. Take it off the list and start in a new worktree."
+      "notBegunNothingLeft": "This task never started, and nothing of it is left. Take it off the list and start in a new worktree.",
+      "tidied": "{count, plural, =0 {This worktree was cleared away. Its commits are on the branch below.} one {This worktree was cleared away. # uncommitted file is kept, and its commits are on the branch below.} other {This worktree was cleared away. # uncommitted files are kept, and its commits are on the branch below.}}"
     },
     "placeWord": {
       "gone": "Worktree not in place",
@@ -685,7 +687,8 @@
       "unfinished": "Worktree not finished",
       "unknown": "Worktree not checked yet",
       "repositoryNotFound": "Repository not found",
-      "notGranted": "Folder needs choosing again"
+      "notGranted": "Folder needs choosing again",
+      "tidied": "Cleared away"
     },
     "lost": {
       "damaged": "{count, plural, one {The note of # earlier task is damaged} other {The notes of # earlier tasks are damaged}}, so the list leaves it out. Worktrees and branches are still there.",
@@ -943,5 +946,59 @@
       "gap": "{from} to {to} is missing here.",
       "gapAround": "Something around {time} is missing here."
     }
+  },
+  "worktreeCard": {
+    "card": "Worktree of {name}",
+    "doing": "{who}, {what}",
+    "reads": "Looking at the folder…",
+    "readsText": "Checking whether it can be cleared away.",
+    "goes": "{count, plural, =0 {Every file is committed} one {# uncommitted file will be kept} other {# uncommitted files will be kept}}",
+    "goesText": "{count, plural, =0 {The branch stays, and only the folder goes.} other {Git keeps them here. Only the folder goes.}}",
+    "tidy": "Clear away now",
+    "tidying": "Clearing away…",
+    "kept": "Stays",
+    "gone": "Goes",
+    "uncommitted": "{count, plural, one {# uncommitted file} other {# uncommitted files}}",
+    "files": "{count, plural, one {# kept file} other {# kept files}}",
+    "ignored": "Files Git ignores",
+    "more": "and {count} more",
+    "comesBack": "Comes back to the same place",
+    "see": "See",
+    "copy": "Copy",
+    "copyPath": "Copy path",
+    "fileManager": {
+      "finder": "Finder",
+      "explorer": "Explorer",
+      "other": "File manager"
+    },
+    "running": "{what, select, terminal {A terminal is open in it} other {It stays while the agent works}}",
+    "runningText": "{what, select, terminal {End the terminal to clear the worktree away.} other {End the agent to clear the worktree away.}}",
+    "end": "{what, select, terminal {End terminal} other {End agent}}",
+    "tidied": "This worktree is cleared away",
+    "tidiedText": "Only its folder was removed, {age} ago.",
+    "bringBack": "Bring back",
+    "bringingBack": "Bringing back…",
+    "held": "{count, plural, one {# file is still kept in Git} other {# files are still kept in Git}}",
+    "heldText": "Other changes stand in their place in the folder. Move those away, then press.",
+    "giveBack": "Put files back",
+    "stays": "It cannot be cleared away now",
+    "stay": {
+      "agent": "An agent works in this folder.",
+      "program": "Another program uses this folder. End it, then open this again.",
+      "terminal": "A terminal of another app is open in this folder. Close it, then open this again.",
+      "locked": "Git holds this worktree locked. Unlock it in a terminal with git worktree unlock.",
+      "unfinished": "A merge or rebase is not finished. Finish or abort it, then open this again.",
+      "holds-worktree": "Another worktree lies in this folder.",
+      "submodule": "It has a submodule, which could not be brought back as it is.",
+      "secret": "It has files that may hold secrets. Move them, then open this again.",
+      "only-here": "It has files that are only here and that Git ignores. Remove them if you need none, then open this again.",
+      "cannot-hold": "It has files that Git cannot keep as they are. Commit or move them, then open this again.",
+      "being-written": "Files in it are being written now. Open this again in a moment.",
+      "no-branch": "It is on no branch. Make one, then open this again.",
+      "untold": "Atlas could not read all of the folder, so it stays. Open this again in a moment."
+    },
+    "leftOnDisk": "The worktree is cleared away, but some files could not be removed. They are in {folder}.",
+    "inTheWay": "The folder is back, but {count, plural, one {# file is} other {# files are}} still kept. Other content stands in the same place.",
+    "notKnown": "Atlas could not tell how it ended. Open this card again to see how it stands."
   }
 }

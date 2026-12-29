@@ -61,6 +61,8 @@ export type StartedWorkRefusal =
   | { is: 'agentRuns' }
   /** A task is taken off only once its terminals have ended. */
   | { is: 'terminalsRun' }
+  /** Git holds files of its folder still, which only bringing them back or the list can reach. */
+  | { is: 'holdsFiles' }
   /** Git lists no such folder any more. */
   | { is: 'folderGone' }
   /** See `FolderPlace`: `moved`, `notItsCheckout`, `unfinished`, `unknown`. */
@@ -231,6 +233,11 @@ export interface StartedTask {
   fromEarlierRun: 'agentOpened' | 'noAgentOpened' | null;
   /** Null until Git made a folder; the list has always looked. */
   place: FolderPlace | null;
+  /**
+   * A person cleared the folder away at `at`, and `files` changed or new files of it are held in Git. With `place`
+   * at `there` the folder stands again and those files do not. Null while nothing of the folder is held.
+   */
+  tidied: { at: number; files: number } | null;
   /** Whether the work is listed again after a restart of Atlas. */
   isKept: boolean;
   /** What earlier failed tries of the same box made and could not clear away; each names something. */

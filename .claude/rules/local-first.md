@@ -20,8 +20,8 @@
    - a started work's worktree and branch, until a person removes them,
      a fix's (`atlas/fix-*`) until Discard or Remove;
    - work tickets in the repository's Git folder;
-   - a line per started work (repository, worktree, branch, its gist, how
-     it ended, a typed name, tool, account, talks, start) until
+   - a line per started work (repository, worktree, branch, gist, end,
+     typed name, tool, account, talks, start, files held) until
      off the list, or gone from disk and Git;
    - a Claude account's name, folder, address, uses, plan use, until
      taken off, and in tasks and chats;

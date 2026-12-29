@@ -517,3 +517,7 @@ box shows the sentence.
   panel, which is always the narrow one. The form's list of worktrees that are there went, as the window's own list has the same
   branches. An agent started in the project's folder is a program in a terminal and no task. Not in this slice: the new
   list, two panes side by side, sessions of other apps as tabs, source code and the browser.
+- 2026-12-29: the owner asked for settings of each worktree and chose the card beside its row (`61d34f31`). A press now
+  clears one task's folder away and another brings it back, which ends "a folder removed on a press" among what Work never does.
+  What is uncommitted is held in Git under a ref of Atlas's own. Not in this slice: clearing away by itself, a switch for it,
+  "keep this one", opening the folder in an editor, and worktrees that belong to no task.

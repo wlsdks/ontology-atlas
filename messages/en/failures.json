@@ -311,5 +311,13 @@
   "hand-on-not-kept": "Atlas could not save that Mac control is on, so it stays off. Try again. If this repeats, check your disk space.",
   "hand-turned-off-again": "Mac control was turned off again meanwhile, so it stays off.",
   "round-over-time": "Stopped after 20 minutes, before it finished. Pages it already changed stand as they are. Run it again.",
-  "round-asks-in-the-terminal": "The agent asked something that only its own terminal shows, so nobody could answer and the run ended. Run it again."
+  "round-asks-in-the-terminal": "The agent asked something that only its own terminal shows, so nobody could answer and the run ended. Run it again.",
+  "task-folder-not-there": "The folder of this task is not at its place, or the task is off the list. See the list for how it stands.",
+  "task-folder-not-granted": "Atlas may not open this repository any more. Choose its folder again, then retry.",
+  "task-folder-in-use": "Something still runs in this worktree, so nothing changed. End it, then press again.",
+  "task-folder-stays": "The folder changed meanwhile, so it was not cleared away. Open the card again to see why.",
+  "task-folder-holds-others": "Files kept earlier are still held, so nothing was cleared away. Put those back first.",
+  "task-folder-branch-elsewhere": "This branch is open in another folder now, so nothing was brought back. Switch that folder to another branch, then press.",
+  "task-folder-not-saved": "Atlas could not write its note on this computer, so nothing was cleared away. Check the disk's space and permissions, then press again.",
+  "task-folder-git-stopped": "Git refused this step, so the folder was not made. What was kept is still there."
 }
