@@ -7,6 +7,8 @@ import {
   type SignInSeen,
 } from '@/shared/lib/agent-accounts/agent-accounts-link';
 
+import { isOldReading, timePassed } from './time-passed';
+
 /** What the link said of one account; `late` while no answer came within its wait, `failed` when the app itself did. */
 export type Answer = SignInSeen | { is: 'refused'; why: AccountRefusal } | 'late' | 'failed';
 
@@ -34,6 +36,8 @@ export interface UsedLimit {
   percent: number;
   level: LimitLevel;
   resetsAt: number;
+  /** The share of the window that is over; null where that cannot be told. */
+  passed: number | null;
 }
 
 export type ShownUsage =
@@ -59,8 +63,6 @@ export interface AccountState {
   /** Null where the shell decides the account, since the figures would be another one's. */
   usage: ShownUsage | null;
 }
-
-const OLD_AFTER_MS = 3_600_000;
 
 /** Only the tool's own word means signed out; whatever Atlas could not read keeps the address it knew. */
 export function signInOf(answer: Answer | undefined, address: string | null): AccountSignIn {
@@ -98,9 +100,9 @@ export function usageOf(usage: AccountUsage, nowMs: number): ShownUsage {
     const limit = usage[window];
     if (!limit || limit.resetsAt <= nowMs) return [];
     const percent = limitPercent(limit.percent / 100);
-    return [{ window, percent, level: limitLevel(percent), resetsAt: limit.resetsAt }];
+    return [{ window, percent, level: limitLevel(percent), resetsAt: limit.resetsAt, passed: timePassed({ window, resetsAt: limit.resetsAt, readAt: usage.readAt }, nowMs) }];
   });
-  return limits.length === 0 ? { is: 'afterAnswer' } : { is: 'figures', limits, readAt: usage.readAt, isOld: nowMs - usage.readAt > OLD_AFTER_MS };
+  return limits.length === 0 ? { is: 'afterAnswer' } : { is: 'figures', limits, readAt: usage.readAt, isOld: isOldReading(usage.readAt, nowMs) };
 }
 
 /**

@@ -89,6 +89,11 @@ fn only_folders_claude_code_ran_in_are_found_and_a_listed_one_is_not_found_again
     let found = accounts.find().unwrap();
     let folders: Vec<&Path> = found.iter().map(|one| Path::new(&one.folder)).collect();
     assert_eq!(folders, [&*work, &*elsewhere]);
+    let of_another_app: Vec<bool> = found.iter().map(|one| one.is_another_apps).collect();
+    assert_eq!(of_another_app, [false, true]);
+    let picked = accounts.found_one(&desk.account_folder("work-claude"));
+    assert!(!picked.unwrap().is_another_apps, "told by its name");
+    assert_eq!(accounts.found_one(&elsewhere).as_ref(), Some(&found[1]));
     assert_eq!(accounts.find().unwrap(), found, "an id changed");
 
     let id = found[0].id;

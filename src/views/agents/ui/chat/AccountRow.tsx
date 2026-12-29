@@ -1,127 +1,92 @@
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Check } from 'lucide-react';
 
-import { LIMIT_WINDOWS, type LimitLevel } from '@/entities/agent-usage';
-import type { LimitWords, ShownUsage, UsageWords, UsedLimit } from '@/features/agent-accounts';
+import { LIMIT_WINDOWS } from '@/entities/agent-usage';
+import type { ShownUsage, UsageWords } from '@/features/agent-accounts';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Input } from '@/shared/ui/fields/input';
 import { RadioDot } from '@/shared/ui/fields/radio-row';
 
-import { COLUMNS } from './agent-parts';
+import { CommandLine } from './CommandLine';
+import { Gauge } from './Gauge';
 
-/** Only the last part of a limit is told apart: under that the number says it. */
-const INK: Record<LimitLevel, { figure: string; bar: string }> = {
-  calm: { figure: 'text-[color:var(--color-text-primary)]', bar: 'bg-[color:var(--color-text-tertiary)]' },
-  notice: { figure: 'text-[color:var(--color-text-primary)]', bar: 'bg-[color:var(--color-text-tertiary)]' },
-  warning: { figure: 'text-[color:var(--color-status-warning)]', bar: 'bg-[color:var(--color-status-warning)]' },
+/**
+ * Who the account is, its two limits, and the dots at the edge; with a choice, the ring before them. On a page under 1100px the
+ * limits stand under who it is, and beside a talk, under 44rem, one under the other.
+ */
+const COLUMNS = {
+  choice: 'grid-cols-[1.25rem_minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,1fr)_1.75rem] @max-[68.75rem]/page:grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_1.75rem]',
+  alone: 'grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,1fr)_1.75rem] @max-[68.75rem]/page:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_1.75rem]',
 };
-const OLD_INK = { figure: 'text-[color:var(--color-text-tertiary)]', bar: 'bg-[color:var(--color-text-quaternary)]' };
+const LIMITS = 'col-span-2 grid min-w-0 grid-cols-subgrid items-center @max-[68.75rem]/page:row-start-2 @max-[44rem]/page:gap-y-3 @max-[44rem]/page:*:col-span-2';
 
-/** How much of one limit is used, and how long until it starts anew; drawn back with the time it was read once that is long ago (`asOf`). */
-function Gauge({ limit, words, asOf }: { limit: UsedLimit; words: LimitWords; asOf: string | null }) {
-  const ink = asOf ? OLD_INK : INK[limit.level];
-  return (
-    <div
-      data-testid="agents-account-limit"
-      data-limit-window={limit.window}
-      data-level={limit.level}
-      className="relative grid min-h-11 min-w-0 grid-cols-[3.25rem_4.25rem_minmax(0,1fr)_10rem] items-center text-body leading-body whitespace-nowrap @wide/page:min-h-0 @wide/page:grid-cols-[5.5rem_minmax(0,1fr)_10rem]"
-    >
-      {/* The heads name the limits of a wide page. */}
-      <span className="text-[color:var(--color-text-tertiary)] @wide/page:sr-only">{words.name} </span>
-      <span className={cn('text-display leading-display font-[var(--font-weight-signature)] tabular-nums @wide/page:text-hero @wide/page:leading-hero', ink.figure)}>
-        {limit.percent}
-        <span className="ml-px text-body-lg leading-display @wide/page:leading-hero">%</span>
-      </span>
-      <span aria-hidden className="h-5 overflow-hidden rounded-micro bg-[color:var(--color-overlay-3)]">
-        <span
-          className={cn('block h-full origin-left transition-transform duration-[var(--motion-slow)] ease-[var(--motion-ease)]', ink.bar)}
-          style={{ transform: `scaleX(${Math.min(1, limit.percent / 100)})` }}
-        />
-      </span>
-      <span title={words.resets} className={cn('truncate pl-3 tabular-nums', asOf ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>{asOf ?? words.resetsIn}</span>
-    </div>
-  );
-}
-
-/** What stands in the place of the figures, and what answers it, on the weekly limit's edge. */
+/** What stands in the place of the figures, and what answers it. */
 export interface RowSays {
   /** The state, where the row waits for the person; what to do then stands under it. */
   needs?: string;
   text: ReactNode;
-  /** Beside the sentence at every width, so that the row is no higher with it than after it. */
   press?: ReactNode;
-  /** What to do with a command, under it where there is no room beside. */
-  hint?: ReactNode;
+  /** What to run in a terminal, in the second limit's place. */
+  command?: string;
 }
 
-/** The sentence alone; its press stands where the row has a place for it. */
-export function SaysText({ needs, text, className }: Pick<RowSays, 'needs' | 'text'> & { className?: string }) {
-  return (
-      <div className={cn('min-w-0 text-body leading-body break-keep wrap-anywhere', className, needs === undefined ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}>
-        {needs === undefined ? null : (
-          <p className="flex items-center gap-2 font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-            <span aria-hidden className="h-3.5 w-1.5 shrink-0 bg-[color:var(--color-status-warning)]" />
-            {needs}
-          </p>
-        )}
-        <div className={cn(needs !== undefined && 'mt-0.5')}>{text}</div>
-      </div>
-  );
-}
-
-function Says({ press, hint, ...said }: RowSays) {
+function Says({ needs, text, press, command }: RowSays) {
   return (
     <>
-      <SaysText {...said} className={press ? undefined : hint ? '@max-wide/page:col-span-2' : 'col-span-2'} />
-      {press ? <div className="justify-self-start">{press}</div> : null}
-      {hint ? <div className="@max-wide/page:col-span-2">{hint}</div> : null}
+      <div className={cn('flex min-w-0 items-center justify-between gap-6', command === undefined && 'col-span-2')}>
+        <div className="min-w-0 text-body leading-body break-keep wrap-anywhere text-[color:var(--color-text-secondary)]">
+          {needs === undefined ? null : (
+            <p className="flex items-center gap-2 font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+              <span aria-hidden className="h-3.5 w-1.5 shrink-0 bg-[color:var(--color-status-warning)]" />
+              {needs}
+            </p>
+          )}
+          <div className={cn(needs !== undefined && 'mt-0.5')}>{text}</div>
+        </div>
+        {press ? <div className="shrink-0">{press}</div> : null}
+      </div>
+      {command === undefined ? null : <CommandLine command={command} />}
     </>
   );
 }
 
-/**
- * Said for as long as a pressed check runs, without a place of its own, so that nothing moves: under the address, or level
- * with the name (`beside`) where something stands right below. Its box must be `relative`.
- */
-const BESIDE = {
-  always: 'top-1 right-0 bg-[color:var(--color-elevated)] pl-2',
-  narrow: 'top-full left-0 @max-[54rem]/page:top-1 @max-[54rem]/page:right-0 @max-[54rem]/page:left-auto @max-[54rem]/page:bg-[color:var(--color-elevated)] @max-[54rem]/page:pl-2',
-  never: 'top-full left-0',
-};
-export function CheckingWord({ beside = 'never', children }: { beside?: keyof typeof BESIDE; children: string | null }) {
-  return children === null ? null : (
-    <span aria-hidden data-testid="agents-account-checking" className={cn('absolute text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)]', BESIDE[beside])}>{children}</span>
+/** Tells the terminal's own account from the others once the person named it. */
+function TerminalMark({ children }: { children: string }) {
+  return <span data-testid="agents-account-terminal" className={badgeClass({ className: 'shrink-0 border border-[color:var(--color-divider)] text-[color:var(--color-text-tertiary)]' })}>{children}</span>;
+}
+
+/** Whether somebody is signed in, beside the name. While a pressed check runs its word stands in that place, and nothing moves. */
+function SignInState({ signedIn, checking }: { signedIn: string | null; checking: string | null }) {
+  return (
+    <span className="relative flex min-h-5 min-w-18 shrink-0 items-center text-body leading-body whitespace-nowrap">
+      {signedIn === null ? null : (
+        <span data-testid="agents-account-signed-in" className={cn('flex items-center gap-1.5 text-[color:var(--color-text-secondary)]', checking !== null && 'invisible')}>
+          <Check aria-hidden size={14} strokeWidth={3} className="text-[color:var(--color-status-success)]" />
+          {signedIn}
+        </span>
+      )}
+      {checking === null ? null : <span aria-hidden data-testid="agents-account-checking" className="absolute top-0 left-0 text-[color:var(--color-text-tertiary)]">{checking}</span>}
+    </span>
   );
 }
 
-/**
- * The last row ends with what it says, on the block's own foot: a height of its own would leave each state another foot.
- * Two gauges below each other keep 12 px of air under the lower bar, which that foot takes in, and a single address
- * leaves room for the word that hangs under it.
- */
-const ROW = 'group/account relative items-center not-first:mt-2 last:min-h-0 @max-[54rem]/page:gap-y-1 @max-[54rem]/page:not-first:mt-4 @wide/page:not-first:mt-0';
-
-/** Tells the terminal's own account from the others once the person named it. */
-export function TerminalMark({ children }: { children: string }) {
-  return <span data-testid="agents-account-terminal" className={badgeClass({ className: 'border border-[color:var(--color-divider)] text-[color:var(--color-text-tertiary)]' })}>{children}</span>;
-}
-
 /** One account: who it is, how much of each limit is used, and what can be done with it. */
-export function AccountRow({ id, chosen = false, radio, isDense, name, address = null, mark = null, checking = null, note = null, figures = null, says = null, menu, refused }: {
+export function AccountRow({ id, chosen = false, radio, name, signedIn = null, address = null, mark = null, checking = null, note = null, figures = null, says = null, menu, refused = null }: {
   id: string;
   chosen?: boolean;
   /** Opens new tasks on it; `off` where it cannot be chosen now, `still` while its name is typed, `gone` once it left the list, none where there is nothing to choose. */
   radio?: ComponentProps<'button'> | 'off' | 'still' | 'gone';
-  isDense: boolean;
-  /** Null while it is the only one: the address alone then says which it is. */
+  /** Or the field in which it is typed. */
   name: ReactNode;
+  /** The word for it, where the program said that somebody is signed in. */
+  signedIn?: string | null;
   /** Or a word in its place, where nobody knows one. */
   address?: string | null;
   /** Beside the address: that this is the terminal's own account. */
   mark?: string | null;
-  /** Said while a pressed check of its sign-in runs, in the note's place where one stands. */
+  /** Said while a pressed check of its sign-in runs. */
   checking?: string | null;
   note?: string | null;
   figures?: { shown: Extract<ShownUsage, { is: 'figures' }>; words: UsageWords } | null;
@@ -129,65 +94,62 @@ export function AccountRow({ id, chosen = false, radio, isDense, name, address =
   says?: RowSays | null;
   menu?: ReactNode;
   /** Why the last press on this row changed nothing. */
-  refused: string | null;
+  refused?: string | null;
 }) {
-  const leading = cn('truncate text-body-lg leading-body-lg font-[var(--font-weight-signature)]', chosen || radio === undefined ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]');
+  const isTyped = typeof name !== 'string';
   const shownAddress = address === name ? null : address;
   const who = (
     <>
-      {name === null ? null : typeof name !== 'string' ? name : <span title={name} className={leading}>{name}</span>}
-      {/* An account is named by its address until someone renames it. */}
-      {shownAddress === null && mark === null ? null : (
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-          {shownAddress === null ? null : <span title={shownAddress} data-testid="agents-account-address" className={name === null ? leading : 'max-w-full truncate text-body leading-body text-[color:var(--color-text-tertiary)]'}>{shownAddress}</span>}
+      <span className="flex min-w-0 items-center gap-2.5">
+        {isTyped
+          ? <span className="min-w-0 flex-1">{name}</span>
+          : <span title={name} className="relative truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{name}</span>}
+        {isTyped ? null : <SignInState signedIn={signedIn} checking={checking} />}
+      </span>
+      {shownAddress === null && mark === null && note === null ? null : (
+        <span className="flex min-w-0 items-center gap-x-3 text-body leading-body">
+          {shownAddress === null ? null : <span title={shownAddress} data-testid="agents-account-address" className="relative truncate text-[color:var(--color-text-secondary)]">{shownAddress}</span>}
           {mark === null ? null : <TerminalMark>{mark}</TerminalMark>}
+          {note === null ? null : <span title={note} className="relative min-w-0 shrink-[4] truncate text-[color:var(--color-text-tertiary)]">{note}</span>}
         </span>
       )}
-      {note ? <span title={note} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{checking ?? note}</span> : <CheckingWord beside={name === null ? 'narrow' : 'always'}>{checking}</CheckingWord>}
     </>
   );
-  const ring = radio === 'gone' ? null : (
-    <span className={cn('absolute top-0.75 left-0', radio === 'off' && 'opacity-55')}>
-      <RadioDot checked={chosen} />
-    </span>
-  );
-  const withRing = 'relative grid min-w-0 pl-8';
+  const isPressable = radio !== undefined && typeof radio !== 'string';
+  const place = cn('grid min-w-0', '@max-[68.75rem]/page:col-span-2');
   return (
-    <div data-testid="agents-account" data-account={id} className={cn(COLUMNS, ROW, isDense ? 'min-h-16' : 'min-h-19', figures ? [isDense ? '@max-wide/page:min-h-22' : '@max-wide/page:min-h-24', '@wide/page:last:pt-3', refused === null && '@max-wide/page:last:-mb-3', name === null && '@wide/page:last:pb-1.5'] : [isDense ? 'py-2' : 'py-3', 'last:pb-0 @max-[54rem]/page:min-h-0 @max-[54rem]/page:py-0'])}>
+    <div data-testid="agents-account" data-account={id} className={cn('group/account relative grid min-h-19 items-center gap-x-7 border-t border-[color:var(--color-border-soft)] py-2.5 @max-[68.75rem]/page:gap-y-3.5 @max-[68.75rem]/page:py-4', COLUMNS[radio === undefined ? 'alone' : 'choice'])}>
       {/* Apart from the name, which a radio reads as one label. */}
       <span role="status" className="sr-only">{checking}</span>
-      {radio === undefined ? (
-        <div className="relative grid min-w-0">{who}</div>
-      ) : typeof radio === 'string' ? (
-        <div className={withRing}>{ring}{who}</div>
-      ) : (
+      {radio === undefined ? null : <span className={cn('pointer-events-none relative z-1', radio === 'off' && 'opacity-55')}>{radio === 'gone' ? null : <RadioDot checked={chosen} />}</span>}
+      {isPressable ? (
+        // Its ground is the whole row's, so that a press anywhere on it chooses.
         <button
           type="button"
           {...radio}
           data-testid="agents-account-choose"
-          className={cn(withRing, 'rounded-chip text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]')}
+          className={cn(place, 'text-left before:absolute before:-inset-x-3 before:inset-y-1 before:rounded-chip before:transition-colors group-hover/account:before:bg-[color:var(--color-overlay-1)] focus-visible:outline-hidden focus-visible:before:ring-2 focus-visible:before:ring-[color:var(--color-indigo-focus-ring)]')}
         >
-          {ring}
           {who}
         </button>
-      )}
-      <div className={cn('grid min-w-0 @max-[54rem]/page:col-span-2 @max-[54rem]/page:row-start-2 @wide/page:contents', figures ? 'auto-rows-fr self-stretch' : 'grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1', !figures && radio !== undefined && '@max-[54rem]/page:pl-8')}>
+      ) : <div className={place}>{who}</div>}
+      <div className={cn(LIMITS, radio !== undefined && '@max-[68.75rem]/page:col-start-2', !figures && 'relative z-1')}>
         {figures
           ? LIMIT_WINDOWS.map((window) => {
               const at = figures.shown.limits.findIndex((limit) => limit.window === window);
-              return at < 0 ? <span key={window} className="min-h-11 @wide/page:min-h-0" /> : <Gauge key={window} limit={figures.shown.limits[at]!} words={figures.words.limits[at]!} asOf={figures.words.asOf} />;
+              return at < 0 ? <span key={window} /> : <Gauge key={window} limit={figures.shown.limits[at]!} words={figures.words.limits[at]!} asOf={figures.words.asOf} />;
             })
           : says ? <Says {...says} /> : null}
       </div>
-      <div className="col-start-3 @max-[54rem]/page:col-start-2 @wide/page:col-start-4">{menu}</div>
+      <div className="relative z-1 -mx-0.5 has-[[role=menu]]:z-2 @max-[68.75rem]/page:-col-end-1 @max-[68.75rem]/page:row-start-1">{menu}</div>
       {refused === null ? null : (
-        <p role="alert" data-testid="agents-account-refused" className={cn('col-start-2 pb-4 group-last/account:pb-0 text-body leading-body break-keep text-[color:var(--color-status-warning)] @max-[54rem]/page:col-span-2 @max-[54rem]/page:col-start-1 @wide/page:col-end-4', figures && '@wide/page:pb-0 @wide/page:group-not-last/account:absolute @wide/page:group-not-last/account:bottom-0')}>{refused}</p>
+        <p role="alert" data-testid="agents-account-refused" className={cn('-col-end-1 text-body leading-body break-keep text-[color:var(--color-status-warning)]', radio === undefined ? 'col-start-1' : 'col-start-2')}>{refused}</p>
       )}
     </div>
   );
 }
 
-/** The name typed over on its own line, whose height the field does not change, a little above it to clear the address: Enter or leaving keeps it, Escape puts the old one back. */
+/** The name typed over on its own line, whose height the field does not change: Enter or leaving keeps it, Escape puts the old one back. */
 export function RenameField({ label, name, onDone }: { label: string; name: string; /** Null where nothing is to change. */ onDone: (name: string | null) => void }) {
   const [text, setText] = useState(name);
   const over = useRef(false);

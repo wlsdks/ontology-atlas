@@ -6,7 +6,6 @@ import { useAgentAccounts } from '@/features/agent-accounts';
 import { forgetAgentsPageSelection, selectedOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
-import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { useKeptRowFocus } from '../../lib/use-kept-row-focus';
 import { matchingAgents } from '../../model/agent-paths';
@@ -27,25 +26,11 @@ const CODEX = 'codex-acp';
 
 const BOARD = 'mx-auto grid w-full max-w-[var(--page-max)] gap-8 px-4 py-6' as const;
 
-/**
- * Where the blocks stand, by whether a large Claude leads them and how many come after it. Two columns under it, or, on a page
- * wide enough, one beside it: 33.5% is the least that holds a small agent's three lines and its press at 90rem, and leaves
- * Claude the width its two limits need. A wide page has room for three beside one another where four or more would stand higher
- * than it. A single other one takes the whole width of a page too narrow for two.
- */
-function placesOf(leads: boolean, others: number): string {
-  const columns = others === 1 && leads ? 'grid-cols-1' : 'grid-cols-2 @max-[40rem]/page:grid-cols-1';
-  if (!leads) return cn(columns, others > 2 && '@[90rem]/page:grid-cols-3');
-  if (others === 0 || others > 3) return cn(columns, '[&>:first-child]:col-span-full', others > 3 && '@[90rem]/page:grid-cols-3');
-  const beside = { 1: '', 2: '@[90rem]/page:[&>:first-child]:row-span-2', 3: '@[90rem]/page:[&>:first-child]:row-span-3' }[others];
-  // As high as one account with its figures, so that the ones beside it stay where they are when those arrive.
-  return cn(columns, '[&>:first-child]:col-span-full @[90rem]/page:grid-cols-[minmax(0,1fr)_33.5%] @[90rem]/page:[&>:first-child]:col-span-1 @[90rem]/page:[&>:first-child]:min-h-59', beside);
-}
 const NONE: readonly ChatAgentEntry[] = [];
 
 /**
- * Every agent on one page: a block for each one on this computer or that a chat opens for, Claude first and largest; then a
- * list of every other agent. `list` is null until this computer first answered.
+ * Every agent on one page: a plate for each one on this computer or that a chat opens for, Claude first, the ones with accounts
+ * across the page and the others side by side; then a list of every other agent. `list` is null until this computer first answered.
  */
 export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, onRuntimesChanged }: {
   list: ChatAgentList | null;
@@ -76,10 +61,10 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
     entry: chatOf(CLAUDE),
     accounts,
     addPress: canAdd ? (
-      <TextPress data-testid="agents-add-account" className="gap-2" onClick={() => setAdding(true)}>
+      <Button variant="ghost" size="sm" data-testid="agents-add-account" onClick={() => setAdding(true)}>
         <Plus size={14} aria-hidden />
         {t('accounts.add.action')}
-      </TextPress>
+      </Button>
     ) : null,
     naming,
     onName: setNaming,
@@ -111,7 +96,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   }
   const views = [claude, codex].filter((view) => view !== null);
   const shown = [...chats, ...here].filter((entry) => !isHidden(entry));
-  const leads = claude?.isLarge === true && !isHidden(chatOf(CLAUDE));
+  const small = shown.filter((entry) => !views.some((view) => view.id === entry.id && view.isLarge));
   const noChatHere = chats.every((entry) => entry.lane.reason === 'install');
   const isEmptySaid = noChatHere && (chats.length === 0 || chats.some((entry) => matching.has(entry)));
   const isNoneHere = here.length === 0;
@@ -125,7 +110,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
         </header>
       ) : null}
       {/* Out of view, not gone: an agent keeps what it was asked. */}
-      <ul {...keptFocus} hidden={shown.length === 0} data-testid="agents-here" className={cn('grid gap-3', placesOf(leads, shown.length - (leads ? 1 : 0)))}>
+      <ul {...keptFocus} hidden={shown.length === 0} data-testid="agents-here" className={cn('grid gap-3', small.length > 1 ? 'grid-cols-2 @max-[56rem]/page:grid-cols-1' : 'grid-cols-1')}>
         {views.map((agent) => agent.view)}
         {here.map((entry) => {
           const program = homeRelative(entry.runtime.cliPath ?? '');

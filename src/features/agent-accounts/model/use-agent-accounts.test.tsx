@@ -453,10 +453,10 @@ describe('changing', () => {
 
 describe('adding', () => {
   const folders: FoundFolder[] = [
-    { id: 'one', folder: '/Users/sam/.claude-personal' },
-    { id: 'two', folder: '/Users/sam/Library/Application Support/other-app/claude/2' },
-    { id: 'listed', folder: '/Users/sam/.claude-work' },
-    { id: 'out', folder: '/Users/sam/.claude-old' },
+    { id: 'one', folder: '/Users/sam/.claude-personal', isAnotherApps: false },
+    { id: 'two', folder: '/Users/sam/Library/Application Support/other-app/claude/2', isAnotherApps: true },
+    { id: 'listed', folder: '/Users/sam/.claude-work', isAnotherApps: false },
+    { id: 'out', folder: '/Users/sam/.claude-old', isAnotherApps: false },
   ];
   const added = vi.fn();
   async function search() {
@@ -523,7 +523,7 @@ describe('adding', () => {
     view.rerender({ open: true });
     await settle();
     expect(view.result.current.nextFolder).toBe('.claude-work-2');
-    there = [...there, { id: 'new', folder: '/Users/sam/.claude-work-2' }, { id: 'same', folder: '/Users/sam/.claude-work-3' }];
+    there = [...there, { id: 'new', folder: '/Users/sam/.claude-work-2', isAnotherApps: false }, { id: 'same', folder: '/Users/sam/.claude-work-3', isAnotherApps: false }];
     vi.mocked(link.now.whoIsSignedIn).mockImplementation(async (_tool, id) => ({ ...signedInAtWork, sameAs: id === 'same' ? workAccount : null }) as SignInSeen);
     act(() => { window.dispatchEvent(new Event('focus')); });
     expect(view.result.current.found.map(({ id }) => id), 'while it looks').toEqual(['one']);
@@ -536,7 +536,7 @@ describe('adding', () => {
   it('adds a found folder and one from the picker, and says why one was refused', async () => {
     link.now = scriptedAgentAccounts({
       find: async () => ({ is: 'done', value: folders.slice(0, 1) }),
-      chooseFolder: async () => ({ is: 'done', value: { id: 'picked', folder: '/x' } }),
+      chooseFolder: async () => ({ is: 'done', value: { id: 'picked', folder: '/x', isAnotherApps: false } }),
       add: vi.fn(async (id: string) => (id === 'picked' ? { is: 'refused' as const, why: { is: 'notSignedIn' as const } } : { is: 'done' as const, value: 'new' })),
     });
     const view = await search();

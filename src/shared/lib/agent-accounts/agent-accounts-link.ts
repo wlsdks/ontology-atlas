@@ -130,6 +130,8 @@ export interface FoundFolder {
   /** What `whoIsSignedIn` and `add` take, for this run of Atlas. */
   id: AccountId;
   folder: string;
+  /** It stands where another app keeps its accounts, so that app may change or delete it. */
+  isAnotherApps: boolean;
 }
 
 /** A call rejects only when the app itself fails; every refusal is an answer. */

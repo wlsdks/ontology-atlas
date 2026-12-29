@@ -9,11 +9,11 @@ import type { ChatAgentEntry } from '../../model/chat-agents';
 import { ExternalLink } from '../agent-actions';
 
 /** A sheet about one agent over the page: its title, and Close beside it. */
-export function AgentDialog({ open, title, mark, testId, onClose, onExited, children }: { open: boolean; title: string; mark?: ReactNode; testId: string; onClose: () => void; onExited?: () => void; children: ReactNode }) {
+export function AgentDialog({ open, title, mark, testId, onClose, onExited, className, children }: { open: boolean; title: string; mark?: ReactNode; testId: string; onClose: () => void; onExited?: () => void; className?: string; children: ReactNode }) {
   const t = useTranslations('agents.chat');
   const titleId = useId();
   return (
-    <Dialog open={open} onClose={onClose} onExited={onExited} size="md" labelledBy={titleId} testId={testId} initialFocus="container" className="max-h-[calc(100dvh-4rem)] overflow-y-auto px-6 py-5">
+    <Dialog open={open} onClose={onClose} onExited={onExited} size="md" labelledBy={titleId} testId={testId} initialFocus="container" className={cn('max-h-[calc(100dvh-4rem)] overflow-y-auto px-6 py-5', className)}>
       <div className="flex items-center justify-between gap-6">
         <h2 id={titleId} className="flex min-w-0 items-center gap-3 text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{mark}{title}</h2>
         <TextPress data-testid={`${testId}-close`} onClick={onClose}>{t('close')}</TextPress>
