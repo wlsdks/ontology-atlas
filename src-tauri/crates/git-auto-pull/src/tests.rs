@@ -44,6 +44,10 @@ struct World {
     /// The folder a page has open.
     open: PathBuf,
     door: Door,
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "the tests with stand-in programs take it")
+    )]
     turns: Turns,
     clock: Arc<AtomicI64>,
     is_agent_there: Arc<AtomicBool>,
@@ -200,6 +204,7 @@ impl World {
             .collect()
     }
 
+    #[cfg(unix)]
     fn asks(&self) {
         self.pull.asks_now(self.open.to_str().unwrap());
     }

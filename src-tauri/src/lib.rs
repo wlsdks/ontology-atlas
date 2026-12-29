@@ -349,6 +349,7 @@ fn auto_pull_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_auto_pull::
 
 /// What Claude Code does in the worktree `folder`: of two, the one that works, for until it is done no answer
 /// lets `main` move. A list that is off or not read tells of none.
+#[cfg(target_os = "macos")]
 fn agent_there<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     folder: &std::path::Path,
@@ -378,6 +379,15 @@ fn agent_there<R: tauri::Runtime>(
         }
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
+    None
+}
+
+/// Only on macOS does Atlas read a list of sessions.
+#[cfg(not(target_os = "macos"))]
+fn agent_there<R: tauri::Runtime>(
+    _: &tauri::AppHandle<R>,
+    _: &std::path::Path,
+) -> Option<git_auto_pull::AgentThere> {
     None
 }
 
