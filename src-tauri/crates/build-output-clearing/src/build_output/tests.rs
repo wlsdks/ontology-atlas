@@ -883,6 +883,85 @@ fn the_figure_is_the_same_however_many_folders_are_read_at_once() {
 }
 
 #[test]
+fn a_map_inside_the_repository_tells_of_the_builds_around_it() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let map = desk.main().join("docs/ontology");
+    fs::create_dir_all(&map).unwrap();
+    let read = |root: &Path| {
+        let figure = figure_of(root, &*desk.computer, 1, &|| false);
+        let mut figure = serde_json::to_value(figure.unwrap()).unwrap();
+        figure["readAt"].take();
+        figure
+    };
+    let told = read(&map);
+    assert_eq!(told["hasOutput"], true);
+    assert_eq!(told, read(&desk.main()));
+}
+
+/// How many folders a clear from `root` offers.
+fn offered_from(desk: &Desk, root: &Path) -> usize {
+    let budget = Budget::of(Duration::from_secs(20));
+    let offer = desk
+        .build_output
+        .offer_folders(root, BuildOutputStep::Incremental, &budget);
+    offer.map_or(0, |offer| offer.targets.len())
+}
+
+#[test]
+fn a_copied_worktree_reaches_no_builds_of_the_repository_it_was_copied_from() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let copy = desk.main().with_file_name("copy");
+    let map = copy.join("docs");
+    fs::create_dir_all(&map).unwrap();
+    fs::copy(desk.other().join(".git"), copy.join(".git")).unwrap();
+    let _grant = granted_vault::EnforcedScope::as_the_app(&map, &[&copy]);
+    assert_eq!(offered_from(&desk, &map), 0);
+    assert_eq!(offered_from(&desk, &copy), 0);
+}
+
+#[test]
+fn a_folder_whose_git_file_points_elsewhere_reaches_no_builds_there() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let planted = desk.main().with_file_name("planted");
+    let map = planted.join("docs");
+    let admin = planted.join("g");
+    fs::create_dir_all(&map).unwrap();
+    fs::create_dir_all(&admin).unwrap();
+    fs::write(planted.join(".git"), "gitdir: ./g\n").unwrap();
+    fs::write(admin.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    let common = desk.main().join(".git");
+    fs::write(admin.join("commondir"), common.to_str().unwrap()).unwrap();
+    let _grant = granted_vault::EnforcedScope::as_the_app(&map, &[&planted]);
+    assert_eq!(offered_from(&desk, &map), 0);
+    assert_eq!(offered_from(&desk, &planted), 0);
+}
+
+#[test]
+fn a_map_reaches_the_builds_around_it_only_while_the_repository_is_granted() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let map = confined_files::real_path(&desk.main())
+        .unwrap()
+        .join("docs");
+    fs::create_dir_all(&map).unwrap();
+    let budget = Budget::of(Duration::from_secs(20));
+    let found = {
+        let _grant = granted_vault::EnforcedScope::as_the_app(&map, &[&desk.main()]);
+        let step = BuildOutputStep::Incremental;
+        let found = desk.build_output.offer_folders(&map, step, &budget);
+        let found = found.ok().unwrap();
+        assert!(found.targets[0].0.look().is_ok());
+        found
+    };
+    let _map_alone = granted_vault::EnforcedScope::granting(std::slice::from_ref(&map));
+    assert_eq!(offered_from(&desk, &map), 0);
+    assert!(found.targets[0].0.look().is_err(), "withdrawn since");
+}
+
+#[test]
 fn a_figure_nobody_asks_after_or_of_another_repository_is_given_up() {
     let desk = desk();
     built(&desk.main().join("target/debug"), 3 * HOUR);

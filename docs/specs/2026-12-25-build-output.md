@@ -252,3 +252,12 @@ None.
   than the 30 seconds to show what the first step freed. A look now ends once the first step cleared something, and whole
   folders wait for one that finds nothing left for it: they can go later than before, never more. The one real clear on
   record showed its space within 25 seconds. A disk that takes longer than the next look, a minute on, can still lose one.
+- 2026-12-29: the owner picked no amount although they meant to, and asked whether the rule is easy to miss. In the built
+  app it was: nothing in Settings or Command-K named it, the row's control looked like text, and on opening the
+  panel said "No Cargo build cache" and hid the row (5 of 5 fresh walks). The page asks first about the map's folder,
+  which holds no `.git` of its own, so no worktree was found; now the repository around it is read. The control has
+  its frame, Settings and Command-K lead to it, and a message says that build cache piled up, again at each start until it is pressed or closed. First run does not
+  ask: there is no cache yet, and it means nothing to a person without Rust. A repository
+  is read and cleared only where it lists that checkout as its own: a copied worktree, or a folder whose `.git`
+  file names somebody's repository, reached builds nobody granted. A worktree moved by hand shows none until
+  `git worktree repair`.

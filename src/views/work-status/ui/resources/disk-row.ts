@@ -67,7 +67,7 @@ export function gainedGb(bytes: number): number {
 }
 
 /** What the next press clears: the step that costs the next build least, while it gives 1 GB. */
-function nextStep({ figure }: OfferedDisk): { step: BuildOutputStep; sizeGb: number } | null {
+export function nextStep({ figure }: OfferedDisk): { step: BuildOutputStep; sizeGb: number } | null {
   if (figure === null) return null;
   const incremental = clearableGb(figure.incrementalBytes);
   if (incremental > 0) return { step: 'incremental', sizeGb: incremental };
