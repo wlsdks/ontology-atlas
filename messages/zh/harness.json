@@ -811,6 +811,7 @@
     "connectsClaude": "将此地图连接到 Claude Code",
     "connectsCodex": "将此地图连接到 Codex",
     "repository": "代码仓库",
+    "repositoryLooking": "正在查找包含此文件夹的代码仓库…",
     "repositoryBody": "还没有连接代码文件夹。连接后，该仓库的说明、规则、钩子和检查也会出现在此列表中。",
     "readers": "读取它的智能体",
     "readsDirectly": "直接读取",

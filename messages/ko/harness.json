@@ -811,6 +811,7 @@
     "connectsClaude": "Claude Code에 이 지도를 연결해요",
     "connectsCodex": "Codex에 이 지도를 연결해요",
     "repository": "코드 저장소",
+    "repositoryLooking": "이 폴더가 들어 있는 코드 저장소를 찾고 있어요…",
     "repositoryBody": "아직 연결한 코드 폴더가 없어요. 연결하면 그 저장소의 지침, 규칙, 훅, 검사가 이 목록에 함께 나와요.",
     "readers": "읽는 에이전트",
     "readsDirectly": "바로 읽어요",

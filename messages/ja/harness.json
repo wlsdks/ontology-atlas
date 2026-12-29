@@ -811,6 +811,7 @@
     "connectsClaude": "Claude Codeにこのマップをつなぎます",
     "connectsCodex": "Codexにこのマップをつなぎます",
     "repository": "コードリポジトリ",
+    "repositoryLooking": "このフォルダを含むコードリポジトリを探しています…",
     "repositoryBody": "コードフォルダはまだ接続されていません。接続すると、そのリポジトリの指示、ルール、フック、チェックもこの一覧に並びます。",
     "readers": "読むエージェント",
     "readsDirectly": "直接読みます",
